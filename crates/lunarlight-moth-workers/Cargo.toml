@@ -18,6 +18,12 @@ crate-type = ["cdylib"]
 name = "conformance_worker"
 crate-type = ["cdylib"]
 
+[features]
+# `DiscordGateway`, a Discord bot's session held by a Durable Object and
+# taken up again by its alarm. Off by default, so that a Worker that holds
+# no bot's session builds none.
+gateway = ["dep:lunarlight-gateway", "dep:lunarlight-socket"]
+
 [dependencies]
 # The method, the target, the headers and the response, which the
 # application and the Worker's request are each read into and out of.
@@ -29,6 +35,10 @@ lunarlight-http.workspace = true
 # id is drawn from as well; on a Worker each reaches the JavaScript host.
 lunarlight-clock.workspace = true
 lunarlight-rand = { workspace = true, features = ["system"] }
+# The driver of a bot's session, and the sockets it is carried over, with
+# the `gateway` feature.
+lunarlight-gateway = { workspace = true, optional = true }
+lunarlight-socket = { workspace = true, optional = true }
 # The application, whose scheduled jobs a cron trigger fires, and the
 # streams of events and WebSockets it holds open.
 lunarlight-moth = { workspace = true, features = ["schedule", "socket", "sse"] }
@@ -113,7 +123,7 @@ lunarlight-schedule.workspace = true
 # The example's WebSocket, and the events its stream is handed.
 lunarlight-socket.workspace = true
 lunarlight-sse.workspace = true
-lunarlight-testkit = { workspace = true, features = ["clock", "files", "queue", "schedule", "store", "vectors"] }
+lunarlight-testkit = { workspace = true, features = ["clock", "files", "queue", "rand", "schedule", "socket", "store", "vectors"] }
 # The metrics the tests write as data points, each attribute through a
 # redactor of the rules that ship.
 lunarlight-redact = { workspace = true, features = ["trace"] }

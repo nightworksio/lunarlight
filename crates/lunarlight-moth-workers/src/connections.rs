@@ -145,6 +145,10 @@ impl Said {
 pub struct Object {
     state: DurableObjectState,
     streams: RefCell<Vec<Kept>>,
+    /// The serving of a bot's session the object holds, which an object
+    /// let go of and made again holds none of.
+    #[cfg(feature = "gateway")]
+    live: std::sync::Arc<crate::gateway::Live>,
 }
 
 /// A stream of events the object holds open: the publisher it keeps of
@@ -168,7 +172,15 @@ impl Object {
         Self {
             state,
             streams: RefCell::new(Vec::new()),
+            #[cfg(feature = "gateway")]
+            live: std::sync::Arc::default(),
         }
+    }
+
+    /// The serving of a bot's session the object holds.
+    #[cfg(feature = "gateway")]
+    pub(crate) fn live(&self) -> std::sync::Arc<crate::gateway::Live> {
+        std::sync::Arc::clone(&self.live)
     }
 
     /// The runtime's state of the object, which accepts a socket.
@@ -277,7 +289,7 @@ impl Object {
     }
 
     /// The object's storage, which keeps its alarm.
-    fn storage(&self) -> Result<DurableObjectStorage, Unset> {
+    pub(crate) fn storage(&self) -> Result<DurableObjectStorage, Unset> {
         self.state.storage().map_err(|thrown| unset(&thrown))
     }
 
@@ -290,7 +302,7 @@ impl Object {
 }
 
 /// What the storage answered `asked`, a promise of it or what was thrown.
-async fn done(asked: Result<Promise, JsValue>) -> Result<JsValue, Unset> {
+pub(crate) async fn done(asked: Result<Promise, JsValue>) -> Result<JsValue, Unset> {
     let promise = asked.map_err(|thrown| unset(&thrown))?;
     JsFuture::from(promise)
         .await

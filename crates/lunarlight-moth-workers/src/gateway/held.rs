@@ -1,0 +1,178 @@
+//! The serving of a bot's session in a Durable Object, on the runtime: its
+//! alarm, which comes round each period, the sockets it opens through
+//! `cloudflare:sockets`, and the place it keeps in the object's storage.
+
+use std::fmt;
+use std::future::Future;
+use std::rc::Rc;
+use std::sync::Arc;
+use std::time::Duration;
+
+use lunarlight_clock::{Clock as _, SystemClock};
+use lunarlight_egress::{Egress, NoResolver};
+use lunarlight_egress_workers::Workers;
+use lunarlight_gateway::discord::{self, Identify, Session, Settings};
+use lunarlight_queue::Failure;
+use lunarlight_rand::SystemRandom;
+use lunarlight_secret::Secret;
+use send_wrapper::SendWrapper;
+use wasm_bindgen::JsValue;
+use wasm_bindgen_futures::spawn_local;
+use worker::worker_sys::DurableObjectStorage;
+
+use super::{KEY, Keep, STALE, Stamped, read, served};
+use crate::alarm::Woken;
+use crate::connections::{Object, done};
+use crate::console::said;
+use crate::objects::{Alarm, Working};
+use crate::timer::WorkersTimer;
+
+/// How often the alarm comes round unless told otherwise: a minute, so a
+/// session the platform cut off is taken up again within a minute and the
+/// grace [`STALE`] gives it, and Discord replays what it dispatched since.
+pub const GATEWAY_EVERY: Duration = Duration::from_secs(60);
+
+/// A Discord bot's session held by a Durable Object of its class `Held`,
+/// as the work of the object's alarm, [`Worker::alarm`](crate::Worker::alarm).
+///
+/// Each time the alarm fires it is set again for [`GATEWAY_EVERY`] from then,
+/// before anything else, so that it comes round whatever comes of the
+/// rest. Where the object holds a serving that runs, that is all. Where it
+/// holds none, as an object let go of and made again holds none, a serving
+/// is begun from the place the object kept, or afresh, and runs on beside
+/// the object's other work: each dispatch is handed to the bot's handler,
+/// and each place it moves the session on to is kept in the object's
+/// storage, so that the next serving resumes where this one was cut off.
+///
+/// A serving that stops runs no more until the next alarm. One the handler
+/// stopped is suspended, and the next resumes it; one the session stopped,
+/// as where Discord refused the token, is said, its place forgotten, and
+/// the next alarm begins one afresh. Clearing the alarm, with
+/// `Object::wake_never`, stops one coming round; the serving under way
+/// runs until the object is let go of.
+///
+/// The first alarm is set by the application, with `Object::wake_after`,
+/// in a call or a request it sends the object.
+pub struct DiscordGateway<H> {
+    token: Secret<String>,
+    identify: Identify,
+    settings: Settings,
+    sockets: Egress<Workers, NoResolver>,
+    handler: Rc<H>,
+    every: Duration,
+}
+
+impl<H> DiscordGateway<H> {
+    /// The session of the bot of `token`, which identifies as `identify`
+    /// says, opened through `sockets` and served to `handler`, the alarm
+    /// coming round each [`GATEWAY_EVERY`].
+    ///
+    /// `sockets` are those of [`sockets`](crate::sockets), held to a
+    /// policy that lets the Gateway's hosts be reached.
+    #[must_use]
+    pub fn new(
+        token: Secret<String>,
+        identify: Identify,
+        sockets: Egress<Workers, NoResolver>,
+        handler: H,
+    ) -> Self {
+        Self {
+            token,
+            identify,
+            settings: Settings::new(),
+            sockets,
+            handler: Rc::new(handler),
+            every: GATEWAY_EVERY,
+        }
+    }
+
+    /// The same, the session held to `settings`.
+    #[must_use]
+    pub fn settings(mut self, settings: Settings) -> Self {
+        self.settings = settings;
+        self
+    }
+
+    /// The same, the alarm coming round each `every`.
+    #[must_use]
+    pub const fn every(mut self, every: Duration) -> Self {
+        self.every = every;
+        self
+    }
+
+    /// The session to serve: taken up from `kept`, where the object kept
+    /// a place, and begun afresh otherwise.
+    fn session(&self, kept: Option<discord::Resumable>) -> Session<SystemRandom> {
+        let token = self.token.clone();
+        let (identify, settings) = (self.identify.clone(), self.settings.clone());
+        match kept {
+            Some(kept) => Session::resume_from(token, identify, settings, SystemRandom, kept),
+            None => Session::new(token, identify, settings, SystemRandom),
+        }
+    }
+}
+
+/// The token is a credential, and nothing of it is written.
+impl<H> fmt::Debug for DiscordGateway<H> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("DiscordGateway")
+            .field("every", &self.every)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<H: discord::Handler + 'static> Alarm for DiscordGateway<H> {
+    fn woken<'a>(&'a self, object: &'a Object, _woken: Woken) -> Working<'a> {
+        Box::pin(async move {
+            object
+                .wake_after(self.every)
+                .await
+                .map_err(Failure::again)?;
+            let live = object.live();
+            let now = SystemClock.now();
+            if !live.lapsed(now, STALE) {
+                return Ok(());
+            }
+            let storage = object.storage().map_err(Failure::again)?;
+            let kept = done(storage.get(KEY)).await.map_err(Failure::again)?;
+            let kept = kept.as_string().and_then(|kept| read(&kept));
+            let generation = live.begin(now);
+            let timer = Stamped::new(SystemClock, WorkersTimer, Arc::clone(&live));
+            let session = self.session(kept);
+            let driven = discord::Driven::new(session, self.sockets.clone(), SystemClock, timer);
+            let handler = Rc::clone(&self.handler);
+            let keep = Stored(SendWrapper::new(storage));
+            spawn_local(async move {
+                let served = served(driven, &*handler, &keep, &live, generation).await;
+                if let Err(stopped) = served {
+                    let line = "a bot's session stopped, and the next alarm begins one afresh";
+                    said(None, format_args!("{line}: {stopped}"));
+                }
+            });
+            Ok(())
+        })
+    }
+}
+
+/// The object's storage, where the place of its session is kept.
+///
+/// A Worker runs on one thread, so the storage, which is the runtime's, is
+/// shared as the handler's port asks.
+struct Stored(SendWrapper<DurableObjectStorage>);
+
+impl Keep for Stored {
+    fn keep(&self, place: Option<Secret<String>>) -> impl Future<Output = ()> + Send {
+        let asked = match &place {
+            Some(place) => self.0.put(KEY, JsValue::from_str(place.expose())),
+            None => self.0.delete(KEY),
+        };
+        SendWrapper::new(async move {
+            if let Err(unset) = done(asked).await {
+                said(
+                    None,
+                    format_args!("the place of a bot's session was not kept: {unset}"),
+                );
+            }
+        })
+    }
+}

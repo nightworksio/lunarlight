@@ -459,6 +459,24 @@
 //! A frame, a stream's chunk and a request's body are the application's,
 //! and may hold a credential, so nothing here prints one: a socket's
 //! message shows its length alone, and the host's own lines name none.
+//!
+//! # A bot's session in an object
+//!
+//! The `gateway` feature, off by default, is `DiscordGateway`: a Discord
+//! bot's session held by an object of its class `Held`, as the work of its
+//! alarm. Each time the alarm fires it is set again for `GATEWAY_EVERY`, a
+//! minute unless told otherwise, before anything else.
+//!
+//! Whether an object with only an outbound socket stays in memory is the
+//! platform's to decide, so the alarm works either way. Where the object
+//! holds a serving that runs, it does nothing more. Where it holds none, it
+//! begins one from the place kept in the object's storage, or afresh, and
+//! Discord replays what it dispatched since.
+//!
+//! Each place a handled dispatch moves the session on to is kept, and a
+//! serving whose driver has not waited for a minute past its last wait is
+//! taken as cut off. The application sets the first alarm; clearing it
+//! stops the session being taken up again.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so any
@@ -482,6 +500,11 @@ mod dataset;
 mod entry;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod env;
+#[cfg(all(
+    feature = "gateway",
+    any(test, all(target_family = "wasm", target_os = "unknown"))
+))]
+mod gateway;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod host;
 #[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
@@ -519,6 +542,8 @@ pub use crate::connections::{Connections, Handled, Object, Opened, Said, Socket,
 pub use crate::dataset::{Analytics, Written};
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use crate::env::{Env, Unbound, http, sockets};
+#[cfg(all(feature = "gateway", target_family = "wasm", target_os = "unknown"))]
+pub use crate::gateway::{DiscordGateway, GATEWAY_EVERY};
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use crate::host::Worker;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]

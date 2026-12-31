@@ -1,0 +1,190 @@
+use std::sync::Mutex;
+
+use lunarlight_gateway::Reason;
+use lunarlight_gateway::discord::{GATEWAY, Identify, RESUMING_CLOSE, Session, Settings};
+use lunarlight_socket::Received;
+use lunarlight_testkit::{FakeClock, FakeRandom, FakeTimer, ScriptedWebSocket, ScriptedWebSockets};
+
+use super::*;
+
+const HELLO: &str = r#"{"op":10,"d":{"heartbeat_interval":40000}}"#;
+const IDENTIFY: &str = r#"{"op":2,"d":{"token":"bot-token","intents":512,"properties":{"os":"linux","browser":"my-bot","device":"my-bot"}}}"#;
+const READY: &str = r#"{"op":0,"s":1,"t":"READY","d":{"session_id":"abc","resume_gateway_url":"wss://resume.discord.gg"}}"#;
+const KEPT: &str = "lunarlight-gateway 1\n1\nwss://resume.discord.gg/\nabc";
+
+fn text(frame: &str) -> Received {
+    Received::Text(frame.to_owned())
+}
+
+fn place(id: &str, sequence: u64, url: Option<&str>) -> Resumable {
+    Resumable::new(Secret::new(id.to_owned()), sequence, url).unwrap()
+}
+
+#[test]
+fn a_place_is_kept_a_line_for_each_part_and_read_back_whole() {
+    let resumable = place("abc", 1, Some("wss://resume.discord.gg"));
+    let kept = written(&resumable);
+    assert_eq!(kept.expose(), KEPT);
+    assert!(!format!("{kept:?}").contains("abc"));
+    assert_eq!(read(kept.expose()), Some(resumable));
+    // A place with no address to resume at is read back with none.
+    let unaddressed = place("xyz", 9, None);
+    let kept = written(&unaddressed);
+    assert_eq!(kept.expose(), "lunarlight-gateway 1\n9\n\nxyz");
+    assert_eq!(read(kept.expose()), Some(unaddressed));
+    assert!(KEY.starts_with("lunarlight-gateway/"));
+}
+
+#[test]
+fn a_place_this_version_did_not_write_is_none() {
+    for kept in [
+        "",
+        "lunarlight-gateway 2\n1\n\nabc",
+        "lunarlight-gateway 1\n",
+        "lunarlight-gateway 1\n1",
+        "lunarlight-gateway 1\n1\n",
+        "lunarlight-gateway 1\none\n\nabc",
+        "lunarlight-gateway 1\n-1\n\nabc",
+        "lunarlight-gateway 1\n1\nhttps://resume.discord.gg/\nabc",
+    ] {
+        assert_eq!(read(kept), None, "{kept:?}");
+    }
+}
+
+#[test]
+fn a_serving_lapses_where_none_runs_or_it_has_not_waited_for_long() {
+    assert_eq!(STALE, Duration::from_secs(60));
+    let clock = FakeClock::default();
+    let live = Arc::new(Live::default());
+    assert!(live.lapsed(clock.now(), STALE));
+    let first = live.begin(clock.now());
+    assert_eq!(first, 1);
+    assert!(live.current(first));
+    assert!(!live.lapsed(clock.now(), STALE));
+    // Each wait the driver asks for moves the end the grace is counted from.
+    let timer = Stamped::new(clock.clone(), FakeTimer::new(&clock), Arc::clone(&live));
+    let _waiting = timer.sleep(Duration::from_secs(40));
+    // Forty seconds and the grace of sixty.
+    clock.advance(Duration::from_secs(100));
+    assert!(!live.lapsed(clock.now(), STALE));
+    clock.advance(Duration::from_millis(1));
+    assert!(live.lapsed(clock.now(), STALE));
+    // A serving begun since takes its place, and the first ends as it may.
+    let second = live.begin(clock.now());
+    assert_eq!(second, 2);
+    assert!(!live.current(first));
+    live.ended(first);
+    assert!(!live.lapsed(clock.now(), STALE));
+    live.ended(second);
+    assert!(live.lapsed(clock.now(), STALE));
+}
+
+/// Every place the object was told to keep, or none where it was told to
+/// forget the one it kept.
+#[derive(Default)]
+struct Noted(Mutex<Vec<Option<String>>>);
+
+impl Noted {
+    fn kept(&self) -> Vec<Option<String>> {
+        self.0.lock().unwrap().clone()
+    }
+}
+
+impl Keep for Noted {
+    async fn keep(&self, place: Option<Secret<String>>) {
+        let place = place.map(|place| place.expose().clone());
+        self.0.lock().unwrap().push(place);
+    }
+}
+
+/// A bot that stops at its first dispatch where `stops` says so.
+struct Bot {
+    stops: bool,
+}
+
+impl discord::Handler for Bot {
+    async fn dispatched(&self, _: Dispatch) -> Flow {
+        if self.stops { Flow::Stop } else { Flow::On }
+    }
+}
+
+type Under<'a> = discord::Driven<
+    FakeRandom,
+    &'a ScriptedWebSockets,
+    &'a FakeClock,
+    Stamped<&'a FakeClock, &'a FakeTimer>,
+>;
+
+fn carried<'a>(
+    sockets: &'a ScriptedWebSockets,
+    clock: &'a FakeClock,
+    timer: &'a FakeTimer,
+    live: &Arc<Live>,
+) -> Under<'a> {
+    let identify = Identify::new(1 << 9).properties("linux", "my-bot", "my-bot");
+    let token = Secret::new("bot-token".to_owned());
+    let session = Session::new(token, identify, Settings::new(), FakeRandom::of([]));
+    let stamped = Stamped::new(clock, timer, Arc::clone(live));
+    discord::Driven::new(session, sockets, clock, stamped)
+}
+
+fn greeted() -> ScriptedWebSocket {
+    ScriptedWebSocket::default()
+        .receives(text(HELLO))
+        .expects(IDENTIFY)
+        .receives(text(READY))
+}
+
+#[test]
+fn a_serving_keeps_each_place_and_the_last_as_the_bot_stops_it() {
+    let (clock, keep, live) = (FakeClock::default(), Noted::default(), Arc::default());
+    let timer = FakeTimer::new(&clock);
+    let sockets = ScriptedWebSockets::default().opening(GATEWAY, greeted());
+    let driven = carried(&sockets, &clock, &timer, &live);
+    let generation = live.begin(clock.now());
+    let bot = Bot { stops: true };
+    let served = timer.ran(served(driven, &bot, &keep, &live, generation));
+    assert_eq!(served.unwrap(), Ok(()));
+    let kept = Some(KEPT.to_owned());
+    assert_eq!(keep.kept(), [kept.clone(), kept]);
+    let closed = format!("CLOSE {RESUMING_CLOSE}");
+    assert_eq!(sockets.transcript().last(), Some(&closed));
+    assert!(live.lapsed(clock.now(), STALE));
+}
+
+#[test]
+fn a_serving_another_took_the_place_of_stops_and_keeps_nothing() {
+    let (clock, keep, live) = (FakeClock::default(), Noted::default(), Arc::default());
+    let timer = FakeTimer::new(&clock);
+    let sockets = ScriptedWebSockets::default().opening(GATEWAY, greeted());
+    let driven = carried(&sockets, &clock, &timer, &live);
+    let outdone = live.begin(clock.now());
+    live.begin(clock.now());
+    let bot = Bot { stops: false };
+    let served = timer.ran(served(driven, &bot, &keep, &live, outdone));
+    assert_eq!(served.unwrap(), Ok(()));
+    assert_eq!(keep.kept(), Vec::<Option<String>>::new());
+    let closed = format!("CLOSE {RESUMING_CLOSE}");
+    assert_eq!(sockets.transcript().last(), Some(&closed));
+    // The serving that took its place runs on.
+    assert!(!live.lapsed(clock.now(), STALE));
+}
+
+#[test]
+fn a_session_that_stops_forgets_its_place() {
+    let (clock, keep, live) = (FakeClock::default(), Noted::default(), Arc::default());
+    let timer = FakeTimer::new(&clock);
+    let socket = greeted().receives(Received::Closed(Some(4004)));
+    let sockets = ScriptedWebSockets::default().opening(GATEWAY, socket);
+    let driven = carried(&sockets, &clock, &timer, &live);
+    let generation = live.begin(clock.now());
+    let bot = Bot { stops: false };
+    let served = timer.ran(served(driven, &bot, &keep, &live, generation));
+    let stopped = served.unwrap().unwrap_err();
+    assert_eq!(
+        (stopped.reason(), stopped.code()),
+        (Reason::Closed, Some(4004))
+    );
+    assert_eq!(keep.kept(), [Some(KEPT.to_owned()), None]);
+    assert!(live.lapsed(clock.now(), STALE));
+}
