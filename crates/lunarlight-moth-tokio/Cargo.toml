@@ -25,6 +25,10 @@ host = [
   "dep:lunarlight-store-postgres",
   "dep:lunarlight-store-sqlite",
 ]
+# `gateway`, a bot's session on Discord's Gateway or Slack's Socket Mode
+# served beside the application until the process stops. Off by default,
+# so that a process that holds no bot's session builds none.
+gateway = ["dep:lunarlight-gateway"]
 # TLS the process ends itself, for one clients reach with no proxy in front.
 # Off by default, so that a process behind a proxy, which ends it there,
 # builds nothing of it.
@@ -54,6 +58,8 @@ lunarlight-encoding = { workspace = true, optional = true }
 # The files port, over a directory of the machine.
 lunarlight-files = { workspace = true, optional = true }
 lunarlight-files-std = { workspace = true, optional = true }
+# The drivers of a bot's session, with the `gateway` feature.
+lunarlight-gateway = { workspace = true, optional = true }
 # The error a WebSocket's work is told its socket broke off with.
 lunarlight-http.workspace = true
 # The application served, its scheduled jobs, which this host fires, and
@@ -155,10 +161,11 @@ lunarlight-sql.workspace = true
 lunarlight-store = { workspace = true, features = ["lease", "limit", "once"] }
 # The events the tests' streams are handed.
 lunarlight-sse.workspace = true
-# The fakes: a clock and its timer, the answers of a server, a queue that keeps what it is sent, who
+# The fakes: a clock and its timer, the answers of a server, scripted
+# sockets and random bytes, a queue that keeps what it is sent, who
 # is sent webhooks, a directory of a test's own, and the suite every
 # implementation of the files port passes.
-lunarlight-testkit = { workspace = true, features = ["clock", "files", "http", "queue", "schedule", "webhook-sender"] }
+lunarlight-testkit = { workspace = true, features = ["clock", "files", "http", "queue", "rand", "schedule", "socket", "webhook-sender"] }
 # The webhooks the host's client sends, kept in its database.
 lunarlight-webhook-sender.workspace = true
 # The types the starter project reads a body into and answers with, and

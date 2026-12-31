@@ -3638,6 +3638,7 @@ dependencies = [
  "lunarlight-encoding",
  "lunarlight-files",
  "lunarlight-files-std",
+ "lunarlight-gateway",
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-mcp",

@@ -170,6 +170,14 @@
 //! A job an answer wakes, a [`Wake`](lunarlight_moth::Wake), is left on
 //! it: the process runs the jobs of its schedule alone.
 //!
+//! # A bot's session beside it
+//!
+//! The `gateway` feature, off by default, is the `gateway` module: a
+//! Discord bot's session or a Slack app's served to its handler beside the
+//! application until the process stops, as `lunarlight-gateway`'s drivers
+//! carry them. Discord's is suspended as it stops, and what another session
+//! takes it up from is answered; Slack's is ended.
+//!
 //! # A smaller build
 //!
 //! The `host` feature is `Host` with its [`Config`], the store, the egress,
@@ -222,6 +230,8 @@ mod doors;
 mod error;
 #[cfg(feature = "host")]
 mod files;
+#[cfg(feature = "gateway")]
+pub mod gateway;
 #[cfg(feature = "host")]
 mod host;
 mod jobs;
