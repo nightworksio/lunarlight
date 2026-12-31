@@ -126,7 +126,7 @@ export function apiAt(forge: Forge, root: string): string {
         throw new ForgeError('bad_url');
     }
     const below = forge === 'gitlab' ? '/api/v4' : '/api/v1';
-    const api = `${read.toString().replace(/\/+$/u, '')}${below}`;
+    const api = `${withoutTrailingSlashes(read.toString())}${below}`;
     if (!read.holds(api)) {
         throw new ForgeError('bad_url');
     }
@@ -203,4 +203,13 @@ export function containerRegistryOf(forge: Forge, api: string): string | undefin
         case 'forgejo':
             return host ?? CODEBERG_HOST;
     }
+}
+
+/** The URL without the slashes it ends in, cut by hand so no pattern reads the run of them again. */
+function withoutTrailingSlashes(url: string): string {
+    let end = url.length;
+    while (end > 0 && url[end - 1] === '/') {
+        end -= 1;
+    }
+    return url.slice(0, end);
 }
