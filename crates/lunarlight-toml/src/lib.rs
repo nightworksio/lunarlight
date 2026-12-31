@@ -30,8 +30,11 @@
 //!   with its own bytes, and [`Toml::comment`] what a path names with a
 //!   line above it.
 //! - [`quoted`] writes a text as a basic string, and [`quote_into`] onto a
-//!   buffer: the one writer of a TOML string, which every edit writes
-//!   through. [`bare`] reads a value written without quotes.
+//!   buffer: the one writer of a TOML string on one line, which every
+//!   edit writes through. A text of several lines written over one in
+//!   three quotes, or given a line of its own, stays over lines in three
+//!   quotes, so that a change to one of its lines changes one line of
+//!   the file. [`bare`] reads a value written without quotes.
 //! - [`spelt`] says what a value written without quotes is where it is
 //!   spelt as TOML spells one, a [`Spelt`]: a boolean, an integer, a
 //!   float, a date or a time. Reading leaves that spelling to the program
