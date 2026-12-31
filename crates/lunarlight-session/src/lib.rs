@@ -16,6 +16,7 @@
 //! use lunarlight_testkit::FakeRandom;
 //!
 //! // At sign-in: a new id for the cookie, and the key the store keeps it by.
+//! // An application draws it from `SystemRandom`, and this from a fake.
 //! let id = SessionId::draw(&FakeRandom::seeded(1))?;
 //! let key = id.key();
 //! assert!(key.to_string().starts_with("sha256:"));

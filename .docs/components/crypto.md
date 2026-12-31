@@ -257,6 +257,32 @@ stands against its idle and absolute limits, and the check that a
 request which changes something came from the application's own pages,
 by its `Sec-Fetch-Site` and `Origin` and else its form's token.
 
+<!-- from: crates/lunarlight-session/src/lib.rs -->
+
+```rust
+use std::time::Duration;
+
+use lunarlight_session::{Carried, CrossSite, Limits, SessionId, SessionKey, Standing};
+use lunarlight_testkit::FakeRandom;
+
+// At sign-in: a new id for the cookie, and the key the store keeps it by.
+// An application draws it from `SystemRandom`, and this from a fake.
+let id = SessionId::draw(&FakeRandom::seeded(1))?;
+let key = id.key();
+assert!(key.to_string().starts_with("sha256:"));
+
+// On each request: the cookie's id is looked up by its key alone.
+assert_eq!(SessionKey::of(id.expose()), key);
+let limits = Limits::new().idle(Duration::from_hours(1));
+let (signed_in, now) = (1_800_000_000, 1_800_000_120);
+assert_eq!(limits.standing(signed_in, signed_in, now), Standing::Touch);
+
+// And before anything is changed: the browser says where it was sent from.
+let site = CrossSite::new(["https://notes.example"])?;
+let refused = site.check("POST", Carried::One("cross-site"), Carried::One("https://evil.example"), None);
+assert_eq!(refused.unwrap_err().kind(), "cross_origin");
+```
+
 `lunarlight-signin`'s `Sessions` and `Csrf` keep and guard sessions
 through it.
 
