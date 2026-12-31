@@ -13,8 +13,10 @@
 import { textOf } from '@nightworksio/lunarlight-bytes';
 import { base64 } from '@nightworksio/lunarlight-encoding';
 import {
+    type Author,
     Committed,
     type Flow,
+    type Forge,
     ForgeError,
     type HttpRequest,
     type HttpResponse,
@@ -28,6 +30,7 @@ import {
     type SentMembers,
     blank,
     fullSha,
+    get,
     githubAlone,
     sealed,
     segment,
@@ -35,16 +38,21 @@ import {
 } from '@nightworksio/lunarlight-forge/family/ask';
 import {
     HEADS,
+    type Signed,
     branchNamed,
     checkedPath,
+    checkedSigned,
+    committed,
     moveFrom,
     moveSettled,
     moveUnsaid,
     readStanding,
+    signedOnto,
     standing,
+    unnamed,
     utf8,
 } from '@nightworksio/lunarlight-forge/family/files';
-import { members, root, text } from '@nightworksio/lunarlight-forge/family/read';
+import { members, needFlag, root, text } from '@nightworksio/lunarlight-forge/family/read';
 
 import { type Left, landed, writes } from './commit.ts';
 import { answered } from './query.ts';
@@ -62,27 +70,55 @@ const PLAIN = '100644';
 export class Files {
     readonly #message: string;
     readonly #files: readonly Left[];
+    readonly #signed: Signed;
 
-    private constructor(message: string, files: readonly Left[]) {
+    private constructor(message: string, files: readonly Left[], signed: Signed) {
         this.#message = message;
         this.#files = files;
+        this.#signed = signed;
     }
 
     /** No files yet, to be committed with `message`. */
     static new(message: string): Files {
-        return new Files(message, []);
+        return new Files(message, [], {});
     }
 
     /** The same files, and one at `path` that holds `content`, a text as UTF-8. */
     hold(path: string, content: Uint8Array | string): Files {
         // Bytes of its own, so what a caller changes in those it handed over is not written.
         const held = typeof content === 'string' ? utf8(content) : content.slice();
-        return new Files(this.#message, [...this.#files, { path, content: held }]);
+        return new Files(this.#message, [...this.#files, { path, content: held }], this.#signed);
     }
 
     /** The same files, and none at `path`. */
     remove(path: string): Files {
-        return new Files(this.#message, [...this.#files, { path, content: undefined }]);
+        const removed = [...this.#files, { path, content: undefined }];
+        return new Files(this.#message, removed, this.#signed);
+    }
+
+    /**
+     * The same files, their commit saying `author` wrote it, in place of the token's account, where
+     * the write takes one, as `Change.by` says.
+     */
+    by(author: Author): Files {
+        return new Files(this.#message, this.#files, { ...this.#signed, author });
+    }
+
+    /**
+     * The same files, their commit saying `committer` committed it, where the write takes one, as
+     * `Change.committedBy` says.
+     */
+    committedBy(committer: Author): Files {
+        return new Files(this.#message, this.#files, { ...this.#signed, committer });
+    }
+
+    /**
+     * Whom their commit names.
+     *
+     * @internal
+     */
+    signed(): Signed {
+        return this.#signed;
     }
 
     /** The commit's message. */
@@ -160,6 +196,22 @@ export class CommittingAt implements Flow<Committed> {
     }
 }
 
+/**
+ * The most bytes of a text written in a tree itself: a longer one is made a blob of its own, so that
+ * no one file makes a request of a tree long.
+ */
+export const MOST_INLINE_TEXT: number = 1 << 20;
+
+/**
+ * The most bytes of text one request of a tree writes in it: the files past it go in a tree made on
+ * that one, request by request, so a tree of any size is made within what GitHub takes of one
+ * request.
+ */
+export const MOST_TREE_TEXT: number = 4 << 20;
+
+/** The most files one request of a tree names: those past it go in a tree made on that one. */
+export const MOST_TREE_ENTRIES = 1_000;
+
 /** A file of a tree: its path, what it holds, and that as a text where it is written as one. */
 interface Entry {
     readonly path: string;
@@ -169,10 +221,10 @@ interface Entry {
 
 /**
  * `content` as a text a tree is written with, where it is one: UTF-8 with no NUL, which not every
- * reader of JSON keeps.
+ * reader of JSON keeps, and no longer than {@link MOST_INLINE_TEXT}.
  */
 function inlined(content: Uint8Array): string | undefined {
-    return content.includes(0) ? undefined : textOf(content);
+    return content.length > MOST_INLINE_TEXT || content.includes(0) ? undefined : textOf(content);
 }
 
 /** Each of `files` that holds something, in their order. */
@@ -184,57 +236,88 @@ function entriesOf(files: Files): readonly Entry[] {
         );
 }
 
-/** What is made next of a tree of files alone: a blob of the file of an index, or the tree. */
-interface Making {
-    readonly request: HttpRequest;
-    readonly blob: { readonly index: number; readonly path: string } | undefined;
-}
+/**
+ * What is made next of a tree of files alone: the blob of the file of an index, which is no text, or
+ * the tree of every file before an index, on the tree made before it where there is one.
+ */
+type Making =
+    { readonly at: 'blob'; readonly index: number } | { readonly at: 'tree'; readonly end: number };
 
 /**
  * The request in `repository` that makes the blob of the first of `entries`, from `from` on, that is
- * no text, or the tree where none is left, each text passed over an entry of `tree`: text alone is
- * one request whatever the files.
+ * no text, or the first part of their tree where none is left, with each blob of `blobs`: a file
+ * that is text is written in the tree itself, so that text alone is one request, or one for each
+ * {@link MOST_TREE_TEXT} of it.
  */
 function making(
     repository: Repository,
     entries: readonly Entry[],
-    tree: SentMembers[],
+    blobs: readonly (string | undefined)[],
     from: number,
-): Making {
-    for (const [past, { path, content, inline }] of entries.slice(from).entries()) {
-        if (inline === undefined) {
-            const blob = { content: base64(content), encoding: 'base64' };
-            const request = sealed(repository, 'POST', '/git/blobs', blob);
-            return { request, blob: { index: from + past, path } };
-        }
-        tree.push(entry(path, { content: inline }));
+): [Making, HttpRequest] {
+    const index = entries.findIndex((held, at) => at >= from && held.inline === undefined);
+    const found = entries[index];
+    if (found !== undefined) {
+        const blob = { content: base64(found.content), encoding: 'base64' };
+        return [{ at: 'blob', index }, sealed(repository, 'POST', '/git/blobs', blob)];
     }
-    return { request: sealed(repository, 'POST', '/git/trees', { tree }), blob: undefined };
+    const [end, request] = tree(repository, entries, blobs, 0, undefined);
+    return [{ at: 'tree', end }, request];
 }
 
 /**
- * Where a tree replaced stands: the repository read for its node id, the blob of the file of an
- * index made, the tree made, the commit made, the branch moved on to a commit, or that move not said
- * to be made and the branch read for what became of it. The node id goes along from the read to the
- * move that names it.
+ * The request that makes the tree of `entries` from `from` on, as many as one request takes, on the
+ * tree `base` where it names one, with each blob of `blobs`; and the index of the first entry it
+ * leaves for the next.
+ */
+function tree(
+    repository: Repository,
+    entries: readonly Entry[],
+    blobs: readonly (string | undefined)[],
+    from: number,
+    base: string | undefined,
+): [number, HttpRequest] {
+    const written: SentMembers[] = [];
+    let text = 0;
+    let end = from;
+    for (const { path, content, inline } of entries.slice(from)) {
+        const more = text + (inline === undefined ? 0 : content.length);
+        if (written.length > 0 && (more > MOST_TREE_TEXT || written.length >= MOST_TREE_ENTRIES)) {
+            break;
+        }
+        const held = inline === undefined ? { sha: blobs[end] ?? null } : { content: inline };
+        written.push({ path, mode: PLAIN, type: 'blob', ...held });
+        text = more;
+        end += 1;
+    }
+    const body = base === undefined ? { tree: written } : { base_tree: base, tree: written };
+    return [end, sealed(repository, 'POST', '/git/trees', body)];
+}
+
+/**
+ * Where a tree of files alone is made: the blob of the file of an index made, or the tree of every
+ * file before an index.
+ */
+type Climbing = Making;
+
+/**
+ * Where a tree replaced stands: the repository read for its node id, a part of the tree made, the
+ * commit made, the branch moved on to a commit, or that move not said to be made and the branch
+ * read for what became of it.
  */
 type Stage =
     | { readonly at: 'read' }
-    | { readonly at: 'tree' | 'commit'; readonly id: string }
-    | {
-          readonly at: 'blob';
-          readonly id: string;
-          readonly index: number;
-          readonly path: string;
-      }
+    | Climbing
+    | { readonly at: 'commit' }
     | { readonly at: 'move'; readonly commit: string }
     | { readonly at: 'unsaid'; readonly commit: string; readonly unsaid: ForgeError };
 
 /**
  * The flow that replaces the whole tree of a GitHub branch in one commit made on the head the
  * caller names: the repository read for its node id, a blob made of each file that is no text, the
- * tree of every file, those that are text written in it, the commit on the head, and the branch
- * moved on to it from that head alone.
+ * tree of every file, those that are text written in it, each {@link MOST_TREE_TEXT} of them a
+ * request of their own on the tree before, the commit on the head, and the branch moved on to it
+ * from that head alone.
  *
  * GitHub does not say by what error it refuses a move from a head the branch is not at, and an
  * answer that is no refusal may come after the branch moved. So any answer that does not say the
@@ -247,10 +330,12 @@ export class Replacing implements Flow<Committed> {
     readonly #repository: Repository;
     readonly #branch: string;
     readonly #head: string;
-    readonly #message: string;
+    readonly #files: Files;
     readonly #entries: readonly Entry[];
-    /** The tree's entries as far as they are known, in the order of the files. */
-    #tree: SentMembers[] = [];
+    /** The blob of each file that is no text, once it is made. */
+    #blobs: (string | undefined)[] = [];
+    /** The repository's node id, which the branch is moved by. */
+    #id = '';
     #stage: Stage = { at: 'read' };
 
     /** @internal */
@@ -258,13 +343,13 @@ export class Replacing implements Flow<Committed> {
         this.#repository = repository;
         this.#branch = branch;
         this.#head = head;
-        this.#message = files.message();
+        this.#files = files;
         this.#entries = entriesOf(files);
     }
 
     start(): HttpRequest {
         this.#stage = { at: 'read' };
-        this.#tree = [];
+        this.#blobs = [];
         return readStanding(this.#repository, this.#branch);
     }
 
@@ -288,14 +373,22 @@ export class Replacing implements Flow<Committed> {
         this.#stage = { at: 'read' };
         switch (stage.at) {
             case 'read':
-                return this.#making(standing(response).id, 0);
+                this.#id = standing(response).id;
+                return this.#making(0);
             case 'blob':
-                this.#tree.push(entry(stage.path, { sha: madeIn(response) }));
-                return this.#making(stage.id, stage.index + 1);
+                this.#blobs[stage.index] = madeIn(response);
+                return this.#making(stage.index + 1);
             case 'tree': {
-                this.#stage = { at: 'commit', id: stage.id };
-                const tree = madeIn(response);
-                const body = { message: this.#message, tree, parents: [this.#head] };
+                const made = madeIn(response);
+                if (stage.end < this.#entries.length) {
+                    return this.#tree(stage.end, made);
+                }
+                this.#stage = { at: 'commit' };
+                const body = signedOnto(this.#files.signed(), 'github', {
+                    message: this.#files.message(),
+                    tree: made,
+                    parents: [this.#head],
+                });
                 return { act: 'send', request: post(this.#repository, '/git/commits', body) };
             }
             case 'commit': {
@@ -303,7 +396,7 @@ export class Replacing implements Flow<Committed> {
                 this.#stage = { at: 'move', commit };
                 const request = moveFrom(
                     this.#repository,
-                    stage.id,
+                    this.#id,
                     this.#branch,
                     this.#head,
                     commit,
@@ -331,30 +424,37 @@ export class Replacing implements Flow<Committed> {
         return run(this, send);
     }
 
-    /**
-     * The blob of the first file from `from` on that is no text, or the tree where none is left,
-     * each text passed over an entry of it. `id` is the repository's node id, kept for the move.
-     */
-    #making(id: string, from: number): Step<Committed> {
-        const { request, blob } = making(this.#repository, this.#entries, this.#tree, from);
-        this.#stage = blob === undefined ? { at: 'tree', id } : { at: 'blob', id, ...blob };
+    /** The blob of the first file from `from` on that is no text, or the tree where none is left. */
+    #making(from: number): Step<Committed> {
+        const [next, request] = making(this.#repository, this.#entries, this.#blobs, from);
+        this.#stage = next;
+        return { act: 'send', request };
+    }
+
+    /** The part of the tree from `from` on, made on the part `base` before it. */
+    #tree(from: number, base: string): Step<Committed> {
+        const [end, request] = tree(this.#repository, this.#entries, this.#blobs, from, base);
+        this.#stage = { at: 'tree', end };
         return { act: 'send', request };
     }
 }
 
 /**
- * Where a branch made from its files stands: the blob of the file of an index made, the tree made,
- * the commit made, or the branch made at a commit.
+ * Where a branch made from its files stands: GitLab's or Forgejo's repository read, to know it holds
+ * no commit, and the one request of the first commit; on GitHub a part of the tree made, the commit
+ * made, or the branch made at a commit.
  */
 type Founded =
-    | { readonly at: 'blob'; readonly index: number; readonly path: string }
-    | { readonly at: 'tree' | 'commit' }
+    | { readonly at: 'read' | 'whole' | 'commit' }
+    | Climbing
     | { readonly at: 'reference'; readonly commit: string };
 
 /**
- * The flow that makes a GitHub branch with no history, its first commit {@link Files} alone: a blob
- * of each file that is no text, the tree of every file, those that are text written in it, a commit
- * with no parent, and the branch made at it.
+ * The flow that makes a branch with no history, its first commit {@link Files} alone. On GitHub: a
+ * blob of each file that is no text, the tree of every file, those that are text written in it, a
+ * commit with no parent, and the branch made at it. On GitLab and Forgejo, in a repository that
+ * holds no commit: the repository read to know it, and the one request of the first commit, which
+ * makes the branch.
  *
  * Of two flows that make one branch, one alone makes it. Its requests are not said to be repeatable:
  * sent twice, the branch is there the second time.
@@ -362,39 +462,70 @@ type Founded =
 export class Founding implements Flow<Committed> {
     readonly #repository: Repository;
     readonly #branch: string;
-    readonly #message: string;
+    readonly #files: Files;
     readonly #entries: readonly Entry[];
-    /** The tree's entries as far as they are known, in the order of the files. */
-    #tree: SentMembers[] = [];
-    #stage: Founded = { at: 'tree' };
+    /** The blob of each file that is no text, once it is made. */
+    #blobs: (string | undefined)[] = [];
+    #stage: Founded = { at: 'read' };
 
     /** @internal */
     constructor(repository: Repository, branch: string, files: Files) {
         this.#repository = repository;
         this.#branch = branch;
-        this.#message = files.message();
+        this.#files = files;
         this.#entries = entriesOf(files);
     }
 
     start(): HttpRequest {
-        this.#tree = [];
+        if (this.#repository.forge() !== 'github') {
+            this.#stage = { at: 'read' };
+            return get(this.#repository, '');
+        }
+        this.#blobs = [];
         return this.#making(0);
     }
 
     /**
-     * @throws {ForgeError} `conflict` where the branch is there; and as the forge refuses a request,
-     *   or answers what is not what it made. The branch is made by the last request, so no error
+     * @throws {ForgeError} `conflict` where the branch is there on GitHub; `unsupported` where
+     *   GitLab's or Forgejo's repository holds a commit, as neither makes a branch with no history
+     *   there; `missing` where the repository is not there; and as the forge refuses a request, or
+     *   answers what is not what it made. The branch is made by the last request, so no error
      *   before it made the branch. GitHub makes nothing through its Git data API in a repository
      *   that holds no commit, and refuses it there as the status it answers says
      */
     answer(response: HttpResponse): Step<Committed> {
+        const forge = this.#repository.forge();
         const stage = this.#stage;
         switch (stage.at) {
+            case 'read':
+                if (!emptied(forge, response)) {
+                    throw new ForgeError('unsupported');
+                }
+                this.#stage = { at: 'whole' };
+                return { act: 'send', request: this.#whole() };
+            case 'whole':
+                return { act: 'done', found: committed(forge, written(forge, response)) };
             case 'blob':
-                this.#tree.push(entry(stage.path, { sha: madeIn(response) }));
+                this.#blobs[stage.index] = madeIn(response);
                 return { act: 'send', request: this.#making(stage.index + 1) };
             case 'tree': {
-                const body = { message: this.#message, tree: madeIn(response), parents: [] };
+                const made = madeIn(response);
+                if (stage.end < this.#entries.length) {
+                    const [end, request] = tree(
+                        this.#repository,
+                        this.#entries,
+                        this.#blobs,
+                        stage.end,
+                        made,
+                    );
+                    this.#stage = { at: 'tree', end };
+                    return { act: 'send', request };
+                }
+                const body = signedOnto(this.#files.signed(), 'github', {
+                    message: this.#files.message(),
+                    tree: made,
+                    parents: [],
+                });
                 this.#stage = { at: 'commit' };
                 return { act: 'send', request: post(this.#repository, '/git/commits', body) };
             }
@@ -417,15 +548,55 @@ export class Founding implements Flow<Committed> {
 
     /** The request of the first file from `from` on that is no text, or of the tree. */
     #making(from: number): HttpRequest {
-        const { request, blob } = making(this.#repository, this.#entries, this.#tree, from);
-        this.#stage = blob === undefined ? { at: 'tree' } : { at: 'blob', ...blob };
+        const [next, request] = making(this.#repository, this.#entries, this.#blobs, from);
+        this.#stage = next;
         return request;
+    }
+
+    /**
+     * GitLab's or Forgejo's one request of the first commit, which makes the branch with every
+     * file.
+     */
+    #whole(): HttpRequest {
+        const [repository, branch, message] = [
+            this.#repository,
+            this.#branch,
+            this.#files.message(),
+        ];
+        const signed = this.#files.signed();
+        if (repository.forge() === 'gitlab') {
+            const actions = this.#entries.map(({ path, content }) => ({
+                action: 'create',
+                file_path: path,
+                content: base64(content),
+                encoding: 'base64',
+            }));
+            const body = signedOnto(signed, 'gitlab', { branch, commit_message: message, actions });
+            return sealed(repository, 'POST', '/repository/commits', body);
+        }
+        const files = this.#entries.map(({ path, content }) => ({
+            operation: 'create',
+            path,
+            content: base64(content),
+        }));
+        const body = signedOnto(signed, 'forgejo', { branch, message, files });
+        return sealed(repository, 'POST', '/contents', body);
     }
 }
 
-/** The entry of a tree at `path`, a plain file that holds what `held` says. */
-function entry(path: string, held: SentMembers): SentMembers {
-    return { path, mode: PLAIN, type: 'blob', ...held };
+/**
+ * Whether `response` says GitLab's or Forgejo's repository holds no commit, as `forge` describes
+ * one: GitLab's project by `empty_repo`, and Forgejo's repository by `empty`.
+ *
+ * @throws {ForgeError} `missing` where the repository is not there, and as the forge refuses, or
+ *   answers what is not a repository
+ */
+function emptied(forge: Forge, response: HttpResponse): boolean {
+    if (response.status === 404) {
+        throw new ForgeError('missing');
+    }
+    const named = forge === 'gitlab' ? 'empty_repo' : 'empty';
+    return needFlag(members(root(checked(forge, response))), named);
 }
 
 /** The sha of what `response` says GitHub's Git data API made. */
@@ -439,6 +610,16 @@ function madeIn(response: HttpResponse): string {
  * @throws {ForgeError} as {@link commitAt} says
  */
 function checkedFiles(repository: Repository, branch: string, files: Files, head?: string): void {
+    checkedKnown(branch, files, head);
+    githubAlone(repository.forge());
+}
+
+/**
+ * That `files` can be written on `branch` of any forge, from `head` where the write names one.
+ *
+ * @throws {ForgeError} as {@link commitAt} says, but on any forge
+ */
+function checkedKnown(branch: string, files: Files, head?: string): void {
     segment(branch);
     if (head !== undefined && !fullSha(head)) {
         throw new ForgeError('bad_name');
@@ -453,7 +634,6 @@ function checkedFiles(repository: Repository, branch: string, files: Files, head
         }
         paths.add(path);
     }
-    githubAlone(repository.forge());
 }
 
 /**
@@ -468,7 +648,8 @@ function checkedFiles(repository: Repository, branch: string, files: Files, head
  * @throws {ForgeError} `bad_name` where `branch` names nothing, or `head` is not a commit's full sha
  *   in lower case; `bad_path` where a path is not a file's; `empty` where the message is blank or no
  *   file is named; `too_many` where one is named twice; and `unsupported` on GitLab and Forgejo,
- *   neither of whose APIs compares a branch's head before it writes
+ *   neither of whose APIs compares a branch's head before it writes, and where the files name an
+ *   author or a committer, which GitHub's GraphQL API does not take
  */
 export function commitAt(
     repository: Repository,
@@ -477,6 +658,7 @@ export function commitAt(
     head: string,
 ): CommittingAt {
     checkedFiles(repository, branch, files, head);
+    unnamed(files.signed());
     return new CommittingAt(writes(repository, branch, files.message(), head, files.left()));
 }
 
@@ -490,8 +672,9 @@ export function commitAt(
  * since is a `conflict` and not written over. The commit is made where the tree is the one the head
  * holds too.
  *
- * @throws {ForgeError} as {@link commitAt} refuses, and `empty` where `files` holds none, as GitHub
- *   makes no empty tree
+ * @throws {ForgeError} as {@link commitAt} refuses, but for an author or a committer, which it
+ *   names, as `Change.by` is refused; and `empty` where `files` holds none, as GitHub makes no
+ *   empty tree
  */
 export function replaceTree(
     repository: Repository,
@@ -500,6 +683,7 @@ export function replaceTree(
     head: string,
 ): Replacing {
     checkedFiles(repository, branch, files, head);
+    checkedSigned(files.signed(), 'github');
     if (files.left().every(({ content }) => content === undefined)) {
         throw new ForgeError('empty');
     }
@@ -507,20 +691,27 @@ export function replaceTree(
 }
 
 /**
- * The flow that makes the GitHub branch `name` of `repository` with no history, its first commit
- * `files` and nothing else, however many they are.
+ * The flow that makes the branch `name` of `repository` with no history, its first commit `files`
+ * and nothing else, however many they are, so that the branch appears in one step: on GitHub at the
+ * commit of its whole tree, and on GitLab and Forgejo, in a repository that holds no commit, with
+ * the one commit of every file.
  *
- * What is published first, such as a site, is of any number of files: those that are text go in one
- * request together, and the branch is made at the commit once it is whole, so a first publication
- * that stops leaves no branch behind. GitLab and Forgejo make a branch with no history only as the
- * first commit of a repository that holds none.
+ * What is published first, such as a site or a dataset, is of any number of files, and a branch
+ * made of it part by part would stand half published between the parts. On GitHub the files that
+ * are text go in the tree's requests, one for each {@link MOST_TREE_TEXT} of them, each tree made
+ * on the one before, and each other file is a blob of its own; the branch is made at the commit of
+ * the whole tree, so a first publication that stops leaves no branch behind. GitLab and Forgejo
+ * make a branch with no history only as the first commit of a repository that holds none, and
+ * there every file goes in the one request of that commit, as a second would publish the first
+ * half alone: what one request takes is the operator's to say.
  *
  * @throws {ForgeError} `bad_name` where `name` is no name git gives a branch; `bad_path` where a path
  *   is not a file's; `empty` where the message is blank or `files` holds none; `too_many` where one
- *   is named twice; and `unsupported` on GitLab and Forgejo
+ *   is named twice; and as `Change.by` and `Change.committedBy` are refused
  */
 export function foundBranch(repository: Repository, name: string, files: Files): Founding {
-    checkedFiles(repository, name, files);
+    checkedKnown(name, files);
+    checkedSigned(files.signed(), repository.forge());
     branchNamed(name);
     if (files.left().every(({ content }) => content === undefined)) {
         throw new ForgeError('empty');

@@ -8,7 +8,7 @@ import type { Flow, Listed, Release, Repository } from '@nightworksio/lunarlight
 
 import { fields, list, number, optional, text } from '../../tools/vectors.ts';
 import type { Answer } from '../../tools/vectors.ts';
-import { answerWith, changing } from '../../forge/test/answer.ts';
+import { answerWith, authorOf, changing } from '../../forge/test/answer.ts';
 import { writing } from '../../forge/test/extra/core.ts';
 import { time } from '../../forge/test/item.ts';
 import { restWritten } from '../../forge/test/rest.ts';
@@ -154,8 +154,14 @@ function member(found: Found): unknown {
 
 /** The branch, the files and the head a write from a known head names. */
 function known(value: unknown): [string, Files, string] {
-    const read = fields(value, ['branch', 'head', 'message', 'files']);
+    const read = fields(value, ['branch', 'head', 'message', 'files', 'author', 'committer']);
     let files = Files.new(text(read['message']));
+    if (read['author'] !== undefined) {
+        files = files.by(authorOf(read['author']));
+    }
+    if (read['committer'] !== undefined) {
+        files = files.committedBy(authorOf(read['committer']));
+    }
     for (const one of list(read['files'])) {
         const file = fields(one, ['path', 'content', 'base64']);
         const path = text(file['path']);

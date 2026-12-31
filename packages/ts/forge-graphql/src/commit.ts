@@ -22,7 +22,7 @@ import {
 } from '@nightworksio/lunarlight-forge';
 import { declined } from '@nightworksio/lunarlight-forge/family/answer';
 import { type SentMembers } from '@nightworksio/lunarlight-forge/family/ask';
-import { checkedChange } from '@nightworksio/lunarlight-forge/family/files';
+import { checkedChange, unnamed } from '@nightworksio/lunarlight-forge/family/files';
 import {
     graphqlRequest,
     sealedGraphqlRequest,
@@ -236,7 +236,8 @@ function holds(revision: string | undefined, entry: Json | undefined): boolean {
  * it expects at the head the commit is written from.
  *
  * @throws {ForgeError} as `Repository.commitFiles` refuses a change, and `unsupported` on GitLab
- *   and Forgejo, whose commits APIs take a change whole
+ *   and Forgejo, whose commits APIs take a change whole, and where the change names an author or a
+ *   committer, which GitHub's GraphQL API does not take
  */
 export function commitFilesGraphed(
     repository: Repository,
@@ -247,5 +248,6 @@ export function commitFilesGraphed(
     if (repository.forge() !== 'github') {
         throw new ForgeError('unsupported');
     }
+    unnamed(change.signed());
     return new CommittingGraphed(repository, branch, change);
 }
