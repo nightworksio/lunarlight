@@ -19,12 +19,11 @@ struct Held {
 
 impl DynHostBody for Held {
     fn whole(self: Box<Self>, mut taken: Taken) -> Boxed<'static, Result<Vec<u8>, Unread>> {
-        let read = match self.unread {
-            Some(unread) => Err(unread),
-            None => {
-                taken.took(&self.bytes);
-                Ok(taken.into_body())
-            }
+        let read = if let Some(unread) = self.unread {
+            Err(unread)
+        } else {
+            taken.took(&self.bytes);
+            Ok(taken.into_body())
         };
         Box::pin(std::future::ready(read))
     }
@@ -284,7 +283,7 @@ fn its_jobs_of_a_moment_are_listed_and_asked_for_their_moment() {
     assert_eq!(app.moments(), ["post"]);
     assert_eq!(answered(app.moment("post")).unwrap(), Some(held));
     assert_eq!(answered(app.moment("poll")).unwrap(), None);
-    assert!(answered(app.moments_due(UNIX_EPOCH)).unwrap().is_empty());
+    assert_eq!(answered(app.moments_due(UNIX_EPOCH)).unwrap(), []);
     let due = answered(app.moments_due(held)).unwrap();
     assert_eq!(due, [("post".to_owned(), held)]);
     // The schedule's jobs alone are read ahead of time.

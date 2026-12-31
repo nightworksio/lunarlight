@@ -17,7 +17,7 @@ struct Built(usize);
 
 /// The build a host runs: `build`, whichever of the two it is, with `given`.
 fn built<M, B: Build<Given, Built, M>>(
-    build: B,
+    build: &B,
     given: &Given,
 ) -> Result<Result<Built, B::Error>, StillWaiting> {
     answered(build.build(given))
@@ -43,24 +43,27 @@ async fn after_asking(given: &Given) -> Result<Built, &'static str> {
 #[test]
 fn a_function_that_answers_at_once_builds() {
     let given = Given { name: "notes" };
-    assert_eq!(built(at_once, &given), Ok(Ok(Built(5))));
-    assert_eq!(built(at_once, &Given { name: "" }), Ok(Err("no name")));
+    assert_eq!(built(&at_once, &given), Ok(Ok(Built(5))));
+    assert_eq!(built(&at_once, &Given { name: "" }), Ok(Err("no name")));
 }
 
 #[test]
 fn an_async_function_builds_with_what_it_was_handed() {
     let given = Given { name: "notes" };
-    assert_eq!(built(after_asking, &given), Ok(Ok(Built(5))));
-    assert_eq!(built(after_asking, &Given { name: "" }), Ok(Err("no name")));
+    assert_eq!(built(&after_asking, &given), Ok(Ok(Built(5))));
+    assert_eq!(
+        built(&after_asking, &Given { name: "" }),
+        Ok(Err("no name"))
+    );
 }
 
 #[test]
 fn closures_of_either_kind_build() {
     let given = Given { name: "abc" };
     let now = |given: &Given| Ok::<_, ()>(Built(given.name.len()));
-    assert_eq!(built(now, &given), Ok(Ok(Built(3))));
+    assert_eq!(built(&now, &given), Ok(Ok(Built(3))));
     let waits = async |given: &Given| Ok::<_, ()>(Built(given.name.len()));
-    assert_eq!(built(waits, &given), Ok(Ok(Built(3))));
+    assert_eq!(built(&waits, &given), Ok(Ok(Built(3))));
 }
 
 #[test]
