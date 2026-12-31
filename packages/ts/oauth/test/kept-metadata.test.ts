@@ -87,4 +87,23 @@ describe('ProviderMetadata', () => {
         ]);
         expect(asked).toBe(1);
     });
+
+    test('answers who comes while it is fetched again with what it keeps', async () => {
+        const now = new StoppedClock(new Date('2026-01-01T00:00:00Z'));
+        const kept = of(ISSUER);
+        await kept.metadata(() => Promise.resolve(naming('one')), now);
+        now.advance(601_000);
+        let answer: (response: HttpResponse) => void = () => undefined;
+        const again = kept.metadata(
+            () =>
+                new Promise<HttpResponse>((settle) => {
+                    answer = settle;
+                }),
+            now,
+        );
+        const meanwhile = await kept.metadata(() => Promise.reject(new Error('sent twice')), now);
+        expect(meanwhile.tokenEndpoint()).toBe(`${ISSUER}/one`);
+        answer(naming('two'));
+        expect((await again).tokenEndpoint()).toBe(`${ISSUER}/two`);
+    });
 });
