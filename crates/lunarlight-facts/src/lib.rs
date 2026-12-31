@@ -34,7 +34,8 @@
 //!   innermost out.
 //! - [`Facts::directives`]: what each directive of a tool in the comments
 //!   covers, `// lint-ignore-next-line` or a region from a disable to its
-//!   enable, and the [`Fact`] it is on. One that covers nothing says so.
+//!   enable, and the [`Fact`] it is on. One that covers nothing says so. A
+//!   JSX comment in its braces alone on a line covers the next.
 //! - One module per parser, each behind a feature of the same name: [`php`],
 //!   [`rust`], [`script`] for TypeScript, JavaScript and Vue, and [`blade`]
 //!   for Laravel's templates, whose PHP the PHP parser reads. The HTML of a
