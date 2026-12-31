@@ -328,6 +328,39 @@ let refused = site.check("POST", Carried::One("cross-site"), Carried::One("https
 assert_eq!(refused.unwrap_err().kind(), "cross_origin");
 ```
 
+<!-- from: packages/ts/session/README.md -->
+
+```ts
+import {
+    CrossSite,
+    FormToken,
+    Limits,
+    SessionId,
+    SessionKey,
+} from '@nightworksio/lunarlight-session';
+
+// At sign-in: a new id for the cookie, the key the store keeps it by, and
+// the token its forms carry, kept beside it.
+const id = SessionId.draw();
+const formToken = FormToken.draw().expose();
+const kept = id.key().toString(); // 'sha256:…'; never the id
+
+// On each request: the cookie's id is looked up by its key alone.
+const key = SessionKey.of(cookie);
+const limits = Limits.of().idle(3_600);
+const standing = limits.standing(record.created, record.seen, nowInSeconds);
+// 'live', 'touch' (write `seen` again), 'idle' or 'expired' (end it)
+
+// And before anything is changed: the browser says where it was sent from.
+const site = CrossSite.of(['https://notes.example']);
+site.check(
+    request.method,
+    headers.get('sec-fetch-site'),
+    headers.get('origin'),
+    FormToken.kept(record.formToken).form(form.get('_csrf')),
+);
+```
+
 `lunarlight-signin`'s `Sessions` and `Csrf` keep and guard sessions
 through it.
 
