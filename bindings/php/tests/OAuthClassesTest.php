@@ -4,15 +4,19 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
+use ArgumentCountError;
 use DateTimeImmutable;
 use Lunarlight\Clock\StoppedClock;
 use Lunarlight\Crypto\Algorithm;
+use Lunarlight\Crypto\Failure;
+use Lunarlight\Crypto\Jwk;
 use Lunarlight\Crypto\Limits;
 use Lunarlight\Http\Headers;
 use Lunarlight\Http\Method;
 use Lunarlight\Http\Request;
 use Lunarlight\Http\Response;
 use Lunarlight\OAuth\AccessTokens;
+use Lunarlight\OAuth\Assertion;
 use Lunarlight\OAuth\Authorization;
 use Lunarlight\OAuth\BearerChallenge;
 use Lunarlight\OAuth\BearerFault;
@@ -26,6 +30,7 @@ use Lunarlight\OAuth\Introspector;
 use Lunarlight\OAuth\Metadata;
 use Lunarlight\OAuth\OAuthError;
 use Lunarlight\OAuth\Polling;
+use Lunarlight\OAuth\ProtectedResource;
 use Lunarlight\OAuth\ProviderKeys;
 use Lunarlight\OAuth\ProviderMetadata;
 use Lunarlight\OAuth\Reason;
@@ -34,7 +39,11 @@ use Lunarlight\OAuth\RefusedKind;
 use Lunarlight\OAuth\Revocation;
 use Lunarlight\OAuth\State;
 use Lunarlight\OAuth\Token;
+use Lunarlight\OAuth\TokenForm;
 use Lunarlight\OAuth\TokenType;
+use Lunarlight\OAuth\Vendors\Forge;
+use Lunarlight\OAuth\Vendors\Instance;
+use Lunarlight\OAuth\Vendors\Tenant;
 use Lunarlight\OAuth\Verifier;
 use Lunarlight\OAuth\WellKnown;
 use Lunarlight\Problem\Code;
@@ -338,6 +347,130 @@ final class OAuthClassesTest extends TestCase
         self::assertSame($refused->getMessage(), $refused->explain($code)->detail());
     }
 
+    /**
+     * A form says where a token's scopes are, and a token gives each of its claims that is text by
+     * name: RFC 9068's form reads them from `scope` unless it is told another claim.
+     */
+    public function testAFormSaysWhereTheScopesAreAndATokenGivesItsClaims(): void
+    {
+        $api = new AccessTokens(self::keys(), 'https://api.example', [self::eddsa()], TokenForm::rfc9068());
+        $token = $api->check(self::answering(600, 'one'), Secret::of(self::token()), self::at(0));
+        self::assertSame(['notes:read', 'notes:write'], $token->scopes);
+        self::assertSame(['app', 'u1', null, null], [
+            $token->claim('client_id'), $token->claim('sub'), $token->claim('exp'), $token->claim('nonce'),
+        ]);
+        $elsewhere = TokenForm::rfc9068()->scopesIn('scp');
+        $api = new AccessTokens(self::keys(), 'https://api.example', [self::eddsa()], $elsewhere);
+        self::assertSame([], $api->check(self::answering(600, 'one'), Secret::of(self::token()), self::at(0))->scopes);
+    }
+
+    /**
+     * Each issuer is named in the order it was given, written as its own form has it, and a form
+     * that cannot tell an access token from an ID token is refused for the issuer it is given for.
+     */
+    public function testEachIssuerIsWrittenAsItsFormHasIt(): void
+    {
+        $api = new AccessTokens(self::keys(), 'https://api.example', [self::eddsa()]);
+        $other = self::keysOf('https://other.example');
+        $both = $api->withIssuer($other, TokenForm::rfc9068()->scopesIn('scp'));
+        self::assertSame([self::ISSUER, 'https://other.example'], $both->issuers);
+        self::assertSame([self::ISSUER], $api->issuers);
+        $refused = Printing::thrown(static fn(): mixed => $api->withIssuer($other, TokenForm::plain('azp')));
+        self::assertInstanceOf(OAuthError::class, $refused);
+        self::assertSame(Reason::BadSetting, $refused->reason);
+    }
+
+    /** A key that does not sign under the algorithm asked for says why, as the signer said it. */
+    public function testAnAssertionItsKeyDoesNotSignSaysWhy(): void
+    {
+        $key = Vector::read(Files::repository('vectors/oauth/assertion/private-key-jwt-eddsa.json'))->input->any('key');
+        $signer = Jwk::read(json_encode($key, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES))->signing();
+        self::assertNotNull($signer);
+        $assertion = new Assertion('app', 'app', 'https://id.example/token', new DateTimeImmutable('@0'), 60);
+        $hmac = Algorithm::fromJws('HS256') ?? throw new RuntimeException('HS256 is a JWS algorithm');
+        $refused = Printing::thrown(static fn(): mixed => $assertion->sign($hmac, $signer));
+        self::assertInstanceOf(OAuthError::class, $refused);
+        self::assertSame(
+            [Reason::Unsigned, Reason::Unsigned, Failure::WrongKey],
+            [$refused->reason, $refused->reason(), $refused->failure],
+        );
+    }
+
+    /** A token held until an instant is sent until then and not at it, and is let go when forgotten. */
+    public function testAHeldTokenIsSentUntilItsInstantAndUntilItIsForgotten(): void
+    {
+        $held = new Held();
+        $held->keepUntil(Secret::of('at-1'), new DateTimeImmutable('@100'));
+        self::assertSame('at-1', $held->currentAt(new DateTimeImmutable('@99'))?->expose());
+        self::assertNull($held->currentAt(new DateTimeImmutable('@100')));
+        $held->forget();
+        self::assertNull($held->currentAt(new DateTimeImmutable('@99')));
+    }
+
+    /** A device's grant presents its code, and its polling starts at the interval it was given. */
+    public function testADeviceGivesItsGrantAndItsPolling(): void
+    {
+        $device = Device::read(new Response(200, null, (string) json_encode([
+            'device_code' => 'dc-1', 'user_code' => 'UC-1', 'verification_uri' => 'https://id.example/device',
+            'expires_in' => 600, 'interval' => 7,
+        ], JSON_UNESCAPED_SLASHES)));
+        $form = $device->grant()->request('https://id.example/token', Client::public('tv'))->payload()->expose();
+        self::assertStringContainsString('&device_code=dc-1&', $form);
+        self::assertSame(7, $device->polling()->interval);
+    }
+
+    /** What each object was made of is given back as it was given. */
+    public function testWhatAnObjectIsOfIsGivenBack(): void
+    {
+        self::assertSame(['app', null], [Client::public('app')->id, Client::unnamed()->id]);
+        self::assertSame(self::ISSUER, self::keys()->issuer);
+        self::assertSame('common', new Tenant('common')->text);
+        self::assertSame(Forge::GitLab, Instance::public(Forge::GitLab)->forge);
+        $metadata = Metadata::read(new Response(200, null, (string) json_encode([
+            'issuer' => self::ISSUER, 'authorization_endpoint' => self::ISSUER . '/authorize', 'jwks_uri' => self::KEYS,
+        ], JSON_UNESCAPED_SLASHES)), self::ISSUER);
+        self::assertSame(
+            [self::ISSUER . '/authorize', self::KEYS],
+            [$metadata->authorizationEndpoint, $metadata->jwksUri],
+        );
+    }
+
+    /** An API's metadata is asked for where RFC 9728 places it, and plain `http` only where it is allowed. */
+    public function testAnApisMetadataIsAskedForWhereItIsPublished(): void
+    {
+        self::assertSame(
+            'https://api.example/.well-known/oauth-protected-resource',
+            ProtectedResource::request('https://api.example')->url()->expose(),
+        );
+        self::assertSame(
+            'http://api.example/.well-known/oauth-protected-resource/notes',
+            ProtectedResource::requestAllowingHttp('http://api.example/notes')->url()->expose(),
+        );
+        foreach ([
+            static fn(): mixed => ProtectedResource::request('http://api.example'),
+            static fn(): mixed => ProtectedResource::requestAllowingHttp('api.example'),
+        ] as $call) {
+            $refused = Printing::thrown($call);
+            self::assertInstanceOf(OAuthError::class, $refused);
+            self::assertSame(Reason::BadUrl, $refused->reason);
+        }
+    }
+
+    /**
+     * A request whose client's secret may not be sent where it goes is not handed to the sender: the
+     * token is not checked, as nothing answered.
+     */
+    public function testARequestThatCannotBeSentIsNotHandedToTheSender(): void
+    {
+        $bound = Client::basic('notes-api', Secret::of('s3cr3t')->onlyTo(['other.example']));
+        $client = self::introspecting('{"active":true}');
+        $api = new Introspector(self::INTROSPECTED, $bound);
+        $refused = Printing::thrown(static fn(): mixed => $api->check($client, Secret::of('opaque'), self::at(0)));
+        self::assertInstanceOf(Refused::class, $refused);
+        self::assertSame([RefusedKind::Unchecked, Reason::Unanswered], [$refused->kind, $refused->unchecked?->reason]);
+        self::assertFalse($client->asked());
+    }
+
     /** A verifier and a state are drawn from the randomizer they are handed, or refused for its throw. */
     public function testAVerifierAndAStateAreDrawnFromTheirRandomizer(): void
     {
@@ -395,6 +528,15 @@ final class OAuthClassesTest extends TestCase
             [Method::Get, 'http://id.example/.well-known/oauth-authorization-server/tenant'],
             [$request->method, $request->url()->expose()],
         );
+        $secured = WellKnown::OpenIdConfiguration->request(self::ISSUER);
+        self::assertSame(
+            [Method::Get, self::ISSUER . '/.well-known/openid-configuration', Grant::MOST_ANSWER_BYTES],
+            [$secured->method, $secured->url()->expose(), $secured->most],
+        );
+        // Handed through reflection, as no call written out may leave the issuer out.
+        $url = new ReflectionMethod(WellKnown::OpenIdConfiguration, 'url');
+        $none = Printing::thrown(static fn(): mixed => $url->invoke(WellKnown::OpenIdConfiguration));
+        self::assertInstanceOf(ArgumentCountError::class, $none);
         $refused = Printing::thrown(static fn(): mixed => WellKnown::OpenIdConfiguration->url('http://id.example'));
         self::assertInstanceOf(OAuthError::class, $refused);
         self::assertSame(Reason::BadUrl, $refused->reason);
@@ -446,9 +588,15 @@ final class OAuthClassesTest extends TestCase
     /** The keys of {@see self::ISSUER}, at {@see self::KEYS}. */
     private static function keys(): ProviderKeys
     {
-        $document = json_encode(['issuer' => self::ISSUER, 'jwks_uri' => self::KEYS], JSON_UNESCAPED_SLASHES);
+        return self::keysOf(self::ISSUER);
+    }
 
-        return new ProviderKeys(Metadata::read(new Response(200, null, (string) $document), self::ISSUER));
+    /** The keys of `issuer`, at `/keys` below it. */
+    private static function keysOf(string $issuer): ProviderKeys
+    {
+        $document = json_encode(['issuer' => $issuer, 'jwks_uri' => "{$issuer}/keys"], JSON_UNESCAPED_SLASHES);
+
+        return new ProviderKeys(Metadata::read(new Response(200, null, (string) $document), $issuer));
     }
 
     private static function eddsa(): Algorithm

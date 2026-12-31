@@ -326,15 +326,15 @@ impl AccessTokens {
 
 /// The `Refused` a check answered, with what the sender threw before it;
 /// or the failure of a check that did not end at once, which no port of
-/// the extension's makes.
+/// the extension's makes. That failure is made before it is known to be
+/// needed, as `OAuthError::after` makes its own, since a branch for it
+/// would be code no check runs.
 pub(super) fn refused(
     refused: Option<lunarlight_oauth::Refused>,
     previous: Option<Zval>,
 ) -> PhpException {
-    match refused {
-        Some(refused) => Refused::thrown(refused, previous),
-        None => OAuthError::after(None, previous),
-    }
+    let waited = OAuthError::after(None, None);
+    refused.map_or(waited, |refused| Refused::thrown(refused, previous))
 }
 
 /// What an access token that was taken says: who it is of and for, what

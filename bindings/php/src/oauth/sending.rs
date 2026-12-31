@@ -65,6 +65,14 @@ fn sent(request: lunarlight_http::Request) -> Result<lunarlight_http::Response, 
         &request.url,
         "the sender answered nothing",
     );
+    answered(request).ok_or(unanswered)
+}
+
+/// The response the callable answers `request` with, or none where it
+/// threw, answered no `Response`, or there is none to call: a send on
+/// another thread than the call's, or after a sender answered no response
+/// before.
+fn answered(request: lunarlight_http::Request) -> Option<lunarlight_http::Response> {
     // A clone of the callable, so that nothing is borrowed while PHP runs
     // it: what it runs may check a token of its own.
     let send = HANDED.with_borrow(|handed| {
@@ -75,31 +83,25 @@ fn sent(request: lunarlight_http::Request) -> Result<lunarlight_http::Response, 
             .filter(|_| !failed)
             .map(Zval::shallow_clone)
     });
-    let Some(callable) = send.as_ref().and_then(|send| ZendCallable::new(send).ok()) else {
-        return Err(unanswered);
-    };
+    let callable = ZendCallable::new(send.as_ref()?).ok()?;
     let reads = request.reads();
-    let Ok(handed) = Request(Some(request)).into_zval(false) else {
-        return Err(unanswered);
-    };
+    let handed = Request(Some(request)).into_zval(false).ok()?;
     let answered = callable.try_call(vec![&handed]);
     if let Some(thrown) = ExecutorGlobals::take_exception() {
         HANDED.with_borrow_mut(|handed| {
             handed.thrown.get_or_insert(thrown);
         });
-        return Err(unanswered);
+        return None;
     }
-    let Ok(answered) = answered else {
-        return Err(unanswered);
-    };
+    let answered = answered.ok()?;
     let wanted = "a sender answers an Http\\Response";
     match held_by::<Response, _>(&answered, wanted, |response| response.0.as_ref()) {
-        Ok(response) => Ok(response.within(reads)),
+        Ok(response) => Some(response.within(reads)),
         Err(failed) => {
             HANDED.with_borrow_mut(|handed| {
                 handed.failed.get_or_insert(failed);
             });
-            Err(unanswered)
+            None
         }
     }
 }

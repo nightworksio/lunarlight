@@ -200,17 +200,17 @@ pub struct Google;
 #[php_impl]
 impl Google {
     /// Its token endpoint.
-    const TOKEN_URL: &'static str = google::TOKEN_URL;
+    const TOKEN_URL: &str = google::TOKEN_URL;
 
     /// The issuer of its tokens, as its metadata names it.
-    const ISSUER: &'static str = google::ISSUER;
+    const ISSUER: &str = google::ISSUER;
 
     /// The most seconds an assertion of a service account lasts.
     const LIFETIME: u64 = google::LIFETIME.as_secs();
 
     /// The token endpoint of its security token service, where a token
     /// another party issued is exchanged.
-    const STS_TOKEN_URL: &'static str = google::STS_TOKEN_URL;
+    const STS_TOKEN_URL: &str = google::STS_TOKEN_URL;
 
     /// The issuers its ID tokens name: `ISSUER`, and the same without its
     /// scheme, as older tokens write it.

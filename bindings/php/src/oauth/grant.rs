@@ -57,27 +57,27 @@ pub struct TokenType;
 #[php_impl]
 impl TokenType {
     /// An OAuth 2.0 access token.
-    const ACCESS_TOKEN: &'static str = lunarlight_oauth::token_type::ACCESS_TOKEN;
+    const ACCESS_TOKEN: &str = lunarlight_oauth::token_type::ACCESS_TOKEN;
 
     /// An OAuth 2.0 refresh token.
-    const REFRESH_TOKEN: &'static str = lunarlight_oauth::token_type::REFRESH_TOKEN;
+    const REFRESH_TOKEN: &str = lunarlight_oauth::token_type::REFRESH_TOKEN;
 
     /// An `OpenID` Connect ID token.
-    const ID_TOKEN: &'static str = lunarlight_oauth::token_type::ID_TOKEN;
+    const ID_TOKEN: &str = lunarlight_oauth::token_type::ID_TOKEN;
 
     /// A SAML 1.1 assertion, in base64url. Named as it is, since
     /// ext-php-rs would part the `L` from the `1`.
     #[php(name = "SAML1")]
-    const SAML1: &'static str = lunarlight_oauth::token_type::SAML1;
+    const SAML1: &str = lunarlight_oauth::token_type::SAML1;
 
     /// A SAML 2.0 assertion, in base64url. Named as it is, since
     /// ext-php-rs would part the `L` from the `2`.
     #[php(name = "SAML2")]
-    const SAML2: &'static str = lunarlight_oauth::token_type::SAML2;
+    const SAML2: &str = lunarlight_oauth::token_type::SAML2;
 
     /// A JWT, such as the token a CI job is given for a federated
     /// credential.
-    const JWT: &'static str = lunarlight_oauth::token_type::JWT;
+    const JWT: &str = lunarlight_oauth::token_type::JWT;
 }
 
 /// What a token exchange presents and asks for (RFC 8693, section 2.1): a
@@ -128,15 +128,15 @@ pub struct Grant(pub(super) lunarlight_oauth::Grant);
 #[php_impl]
 impl Grant {
     /// The grant a JWT is presented as (RFC 7523, section 2.1).
-    const JWT_BEARER: &'static str = lunarlight_oauth::JWT_BEARER;
+    const JWT_BEARER: &str = lunarlight_oauth::JWT_BEARER;
 
     /// The grant a device is given a token by once its user approved it
     /// (RFC 8628, section 3.4).
-    const DEVICE_CODE: &'static str = lunarlight_oauth::DEVICE_CODE;
+    const DEVICE_CODE: &str = lunarlight_oauth::DEVICE_CODE;
 
     /// The grant one token is exchanged for another by (RFC 8693, section
     /// 2.1).
-    const TOKEN_EXCHANGE: &'static str = lunarlight_oauth::TOKEN_EXCHANGE;
+    const TOKEN_EXCHANGE: &str = lunarlight_oauth::TOKEN_EXCHANGE;
 
     /// The most bytes of a token endpoint's or a provider's answer that are
     /// read.

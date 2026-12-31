@@ -21,7 +21,7 @@ pub struct Client(pub(super) lunarlight_oauth::Client);
 impl Client {
     /// What a client assertion is, to the token endpoint (RFC 7523,
     /// section 2.2).
-    const CLIENT_ASSERTION_TYPE: &'static str = lunarlight_oauth::CLIENT_ASSERTION_TYPE;
+    const CLIENT_ASSERTION_TYPE: &str = lunarlight_oauth::CLIENT_ASSERTION_TYPE;
 
     /// Refuses to make one: only its factories do (see `never_made`).
     ///
