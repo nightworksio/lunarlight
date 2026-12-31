@@ -373,3 +373,169 @@ fn an_id_that_was_said_or_retired_before_is_listed_for_good() {
     let renamed = version("shop", &["a", "b", "c"], &["d", "e"]);
     assert_eq!(said(&before, &renamed).len(), 5);
 }
+
+/// A message of English that says its most, with the arguments it declares.
+fn limited(message: &str, most: u64, arguments: &str) -> String {
+    format!("[a]\nnote = \"n\"\nmessage = '''{message}'''\nmost = {most}\n{arguments}\n")
+}
+
+const LASTS: &str = "arguments.lasts = { kind = \"lasting\", shown = \"public\", most = 12 }";
+
+#[test]
+fn a_message_within_its_most_in_every_language_has_nothing_to_look_at() {
+    let snooze = "Snooze {$lasts}";
+    let said = found(
+        "",
+        &limited(snooze, 20, LASTS),
+        Some(&dutch("Sluimer {$lasts}", snooze)),
+    );
+    assert_eq!(said, Vec::<String>::new());
+}
+
+#[test]
+fn a_message_longer_than_its_most_is_found_in_its_language() {
+    let snooze = "Snooze {$lasts}";
+    assert_eq!(
+        found("", &limited(snooze, 18, LASTS), None),
+        ["too_long en.toml: acme.a: it is 19 characters at its longest, and at most 18"]
+    );
+    let said = found(
+        "",
+        &limited(snooze, 19, LASTS),
+        Some(&dutch("Sluimer voor {$lasts}", snooze)),
+    );
+    assert_eq!(
+        said,
+        ["too_long nl.toml: acme.a: it is 25 characters at its longest, and at most 19"]
+    );
+}
+
+#[test]
+fn its_longest_variant_is_held_to_it() {
+    let hours = ".input {$n :integer}\n.match $n\none {{an hour}}\n* {{{$n} hours}}";
+    let count = "arguments.n = { kind = \"whole\", shown = \"public\", most = 3 }";
+    assert_eq!(
+        found("", &limited(hours, 9, count), None),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        found("", &limited(hours, 8, count), None),
+        ["too_long en.toml: acme.a: it is 9 characters at its longest, and at most 8"]
+    );
+}
+
+#[test]
+fn an_argument_with_no_most_of_its_own_is_found_and_nothing_is_guessed() {
+    let said = found(
+        "",
+        &limited(
+            "Snooze {$lasts}",
+            75,
+            "arguments.lasts = { kind = \"lasting\", shown = \"public\" }",
+        ),
+        None,
+    );
+    assert_eq!(
+        said,
+        [
+            "unmeasured en.toml: acme.a: it is at most 75 characters, and $lasts says no most of its own"
+        ]
+    );
+    // A translation is measured by the English's arguments, and found nothing more of.
+    let snooze = "Snooze {$lasts}";
+    let unsaid = "arguments.lasts = { kind = \"lasting\", shown = \"public\" }";
+    let said = found(
+        "",
+        &limited(snooze, 1, unsaid),
+        Some(&dutch("Sluimer {$lasts}", snooze)),
+    );
+    assert_eq!(said.len(), 1, "{said:?}");
+}
+
+#[test]
+fn a_value_of_no_known_length_is_found() {
+    assert_eq!(
+        found("", &limited("a{:string}", 5, ""), None),
+        [
+            "unmeasured en.toml: acme.a: it is at most 5 characters, and writes a value of no known length"
+        ]
+    );
+}
+
+#[test]
+fn a_message_with_no_most_is_not_measured() {
+    let unsaid = "arguments.lasts = { kind = \"lasting\", shown = \"public\" }";
+    assert_eq!(
+        found("", &english("Snooze {$lasts}", unsaid), None),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn a_private_argument_is_as_long_as_what_stands_in_its_place_at_least() {
+    let name =
+        "arguments.who = { kind = \"text\", shown = \"private\", holds = \"name\", most = 3 }";
+    assert_eq!(
+        found("", &limited("hi {$who}", 13, name), None),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        found("", &limited("hi {$who}", 12, name), None),
+        ["too_long en.toml: acme.a: it is 13 characters at its longest, and at most 12"]
+    );
+    let public =
+        "arguments.who = { kind = \"text\", shown = \"public\", holds = \"name\", most = 3 }";
+    assert_eq!(
+        found("", &limited("hi {$who}", 6, public), None),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn a_language_read_from_the_right_counts_the_marks_around_each_value() {
+    let snooze = "Snooze {$lasts}";
+    let arabic = format!(
+        "[a]\nmessage = '''غفوة {{$lasts}}'''\nstate = \"reviewed\"\nsource = \"{}\"\n",
+        source_of(snooze)
+    );
+    let settings = "prefix = \"acme\"\n";
+    let english = limited(snooze, 19, LASTS);
+    let files = [
+        (SETTINGS, settings),
+        (SOURCE, english.as_str()),
+        ("ar.toml", arabic.as_str()),
+    ];
+    let catalog = Catalog::read(files, Limits::new()).unwrap();
+    let said: Vec<String> = check(&catalog).iter().map(ToString::to_string).collect();
+    assert_eq!(said, Vec::<String>::new());
+    let tight = limited(snooze, 18, LASTS);
+    let files = [
+        (SETTINGS, settings),
+        (SOURCE, tight.as_str()),
+        ("ar.toml", arabic.as_str()),
+    ];
+    let catalog = Catalog::read(files, Limits::new()).unwrap();
+    let said: Vec<String> = check(&catalog).iter().map(ToString::to_string).collect();
+    assert_eq!(
+        said,
+        [
+            "en.toml: acme.a: it is 19 characters at its longest, and at most 18",
+            "ar.toml: acme.a: it is 19 characters at its longest, and at most 18",
+        ]
+    );
+}
+
+#[test]
+fn a_translation_that_writes_another_value_is_found_once_as_having_other_arguments() {
+    let snooze = "Snooze {$lasts}";
+    let said = found(
+        "",
+        &limited(snooze, 20, LASTS),
+        Some(&dutch("Sluimer {$lang}", snooze)),
+    );
+    let kinds: Vec<&str> = said
+        .iter()
+        .map(|one| one.split(' ').next().unwrap_or_default())
+        .collect();
+    assert_eq!(kinds, ["other_arguments", "other_arguments"], "{said:?}");
+}

@@ -65,6 +65,27 @@ A text a stranger sent is quoted by `{$subtag :lunarlight:quoted}`,
 `QUOTED`, a function of our own: in double quotes, with what hides in
 it escaped.
 
+## A length
+
+A message shown where a longer text is cut, such as a chat's button,
+says the most characters it is: `most = 75` beside its `message`. A
+character is a Unicode scalar value, so `é` and `😀` are one each.
+
+`check` measures the text as it is sent: its longest variant, each
+argument as long as the `most` it declares, and in a language read
+from the right two marks more around each value. Every language is
+held to the English's most, and a message longer is a fault.
+
+An argument of such a message declares a `most` of its own, or the
+message is a fault: its length is told, never guessed. It counts what
+the message writes of it, quotes and separators included, and a private
+one counts as no fewer than `[withheld]`.
+
+A length of time says its `most` in characters too, the longest words
+any language writes for the times the caller gives. Worked out from the
+longest time instead, it would hold no bound: a day less a second is
+written in seconds.
+
 ## An id
 
 A message that is reworded keeps its id, and its translations are stale

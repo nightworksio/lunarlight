@@ -41,11 +41,15 @@ is not what its messages are written as.
 3. Give a sentence of our own as a message, of the kind `message`. As a text
    it would stay in English in every language, so an argument that says
    neither is refused.
-4. Run `cargo run -p lunarlight-check -- messages --write`.
-5. Give the error a method `message(&self) -> Message<'_>` that calls the
+4. Where a place cuts a longer text, such as a chat's button, give the
+   message `most`, its most characters, and give each of its arguments a
+   `most` of its own. `lunarlight-check messages` fails where a language
+   is longer, or an argument says no most.
+5. Run `cargo run -p lunarlight-check -- messages --write`.
+6. Give the error a method `message(&self) -> Message<'_>` that calls the
    functions, and `lunarlight_said::says!(TheError);`, which writes its
    `Display` and its `Says`.
-6. Explain it with `Problem::saying`, and give the error itself to
+7. Explain it with `Problem::saying`, and give the error itself to
    `detailed`.
 
 A line of a log and a span carry what an error said beside its words: each

@@ -93,6 +93,7 @@ pub struct Declared {
     kind: ArgumentKind,
     marking: Marking,
     holds: Option<Holds>,
+    most: Option<u64>,
 }
 
 impl Declared {
@@ -120,6 +121,16 @@ impl Declared {
     pub const fn holds(&self) -> Option<Holds> {
         self.holds
     }
+
+    /// The most characters the message writes of it, where it says: what a
+    /// message that has a [most](Entry::most) of its own is measured by.
+    /// It counts what the message writes, its function's work included,
+    /// such as the quotes of a quoted text, a number's separators or the
+    /// words of a length of time in each language.
+    #[must_use]
+    pub const fn most(&self) -> Option<u64> {
+        self.most
+    }
 }
 
 /// A message in English, as `en.toml` has it:
@@ -130,11 +141,23 @@ impl Declared {
 /// message = "the language tag is longer than {$most :integer useGrouping=never} bytes"
 /// arguments.most = { kind = "whole", shown = "public" }
 /// ```
+///
+/// One shown where a text longer than some length is cut says that most,
+/// and the most of each of its arguments:
+///
+/// ```toml
+/// [snooze]
+/// note = "A button that puts a reminder off, for as long as it says."
+/// message = "Snooze {$lasts}"
+/// most = 75
+/// arguments.lasts = { kind = "lasting", shown = "public", most = 20 }
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entry {
     id: String,
     note: String,
     message: String,
+    most: Option<u64>,
     arguments: Vec<Declared>,
 }
 
@@ -155,6 +178,16 @@ impl Entry {
     #[must_use]
     pub fn message(&self) -> &str {
         &self.message
+    }
+
+    /// The most characters it is in any language, where it says: each
+    /// Unicode scalar value one, counted on the text as it is sent, its
+    /// longest variant with each argument as long as its own
+    /// [most](Declared::most) says. A place that cuts what is longer, such
+    /// as a chat's button, is where a message says one.
+    #[must_use]
+    pub const fn most(&self) -> Option<u64> {
+        self.most
     }
 
     /// The arguments it declares, in the order they are given in.
@@ -198,12 +231,13 @@ pub(crate) fn read(file: File<'_>, limits: Limits) -> Result<Vec<Entry>, Error> 
 }
 
 fn entry(table: &Table<'_>) -> Result<Entry, Error> {
-    table.only(&["note", "message", "arguments"])?;
+    table.only(&["note", "message", "most", "arguments"])?;
     let arguments = table.tables("arguments")?;
     Ok(Entry {
         id: table.path().join("."),
         note: table.needed("note")?.to_owned(),
         message: table.needed("message")?.to_owned(),
+        most: table.count("most")?,
         arguments: arguments
             .iter()
             .map(|(name, table)| declared(name, table))
@@ -212,7 +246,7 @@ fn entry(table: &Table<'_>) -> Result<Entry, Error> {
 }
 
 fn declared(name: &str, table: &Table<'_>) -> Result<Declared, Error> {
-    table.only(&["kind", "shown", "holds"])?;
+    table.only(&["kind", "shown", "holds", "most"])?;
     if !named(name) {
         return Err(table.refused(ErrorKind::BadName));
     }
@@ -233,6 +267,7 @@ fn declared(name: &str, table: &Table<'_>) -> Result<Declared, Error> {
         kind: kind.ok_or_else(|| table.error(ErrorKind::UnknownWord, "kind"))?,
         marking,
         holds,
+        most: table.count("most")?,
     })
 }
 

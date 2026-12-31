@@ -114,6 +114,20 @@ impl<'t> Table<'t> {
             .transpose()
     }
 
+    /// The whole number of one or more at `key`, or nothing where there is
+    /// none: a count, which a number of none or fewer is not.
+    pub(crate) fn count(&self, key: &str) -> Result<Option<u64>, Error> {
+        self.get(key)
+            .map(|value| match value {
+                Value::Integer(count) => u64::try_from(*count)
+                    .ok()
+                    .filter(|count| *count > 0)
+                    .ok_or_else(|| self.error(ErrorKind::WrongType, key)),
+                _ => Err(self.error(ErrorKind::WrongType, key)),
+            })
+            .transpose()
+    }
+
     /// The text at `key`, which is needed.
     pub(crate) fn needed(&self, key: &str) -> Result<&'t str, Error> {
         self.text(key)?

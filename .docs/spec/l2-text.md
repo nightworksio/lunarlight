@@ -151,6 +151,14 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   message in MessageFormat 2. Each argument is declared with its kind,
   one of `said`'s, and with `shown`, `public` or `private`; a file that
   leaves either out is refused.
+- A message may say `most`, the most characters it is in any language,
+  a character a Unicode scalar value. `check` counts the text as it is
+  sent: the longest variant, each argument as long as its own `most`, and
+  two isolating marks around each value in a language read from the
+  right. A longer message is `too_long`; an argument of a message that
+  has a most and declares none, or a value of no known length, is
+  `unmeasured`. A private argument counts as no fewer than `[withheld]`,
+  and a length of time's `most` is in characters as written.
 - A translation has its message, a `state`, `draft` or `reviewed`, and a
   `source`, the first 16 digits of the SHA-256 of the English it was made
   from.

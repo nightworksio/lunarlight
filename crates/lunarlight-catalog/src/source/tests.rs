@@ -132,3 +132,47 @@ fn an_id_is_held_to_its_length() {
     let error = read_text(&text(&format!("{half}.{half}"))).unwrap_err();
     assert_eq!(error.reason(), ErrorKind::BadName);
 }
+
+#[test]
+fn a_message_and_each_argument_may_say_the_most_characters_they_are() {
+    let entries = read_text(
+        "[snooze]\nnote = \"n\"\nmessage = \"Snooze {$lasts}\"\nmost = 75\n\
+         arguments.lasts = { kind = \"lasting\", shown = \"public\", most = 20 }\n\
+         [plain]\nnote = \"n\"\nmessage = \"{$n}\"\n\
+         arguments.n = { kind = \"whole\", shown = \"public\" }\n\
+         [runtime.most]\nnote = \"n\"\nmessage = \"m\"\n",
+    )
+    .unwrap();
+    assert_eq!(entries[0].most(), Some(75));
+    assert_eq!(entries[0].arguments()[0].most(), Some(20));
+    assert_eq!(entries[1].most(), None);
+    assert_eq!(entries[1].arguments()[0].most(), None);
+    // A message may still be named `most`, as a part of its id.
+    assert_eq!(entries[2].id(), "runtime.most");
+}
+
+#[test]
+fn a_most_is_a_whole_number_of_one_or_more() {
+    for most in ["0", "-1", "\"75\"", "1.5", "true"] {
+        assert_eq!(
+            refused(&format!(
+                "[a]\nnote = \"n\"\nmessage = \"m\"\nmost = {most}"
+            )),
+            "en.toml:4: a.most: the value is of another type than its key takes",
+            "{most}"
+        );
+        assert!(
+            refused(&format!(
+                "[a]\nnote = \"n\"\nmessage = \"{{$n}}\"\n\
+                 arguments.n = {{ kind = \"whole\", shown = \"public\", most = {most} }}"
+            ))
+            .contains("the value is of another type than its key takes"),
+            "{most}"
+        );
+    }
+    let largest =
+        read_text("[a]\nnote = \"n\"\nmessage = \"m\"\nmost = 9223372036854775807").unwrap();
+    assert_eq!(largest[0].most(), Some(9_223_372_036_854_775_807));
+    let one = read_text("[a]\nnote = \"n\"\nmessage = \"m\"\nmost = 1").unwrap();
+    assert_eq!(one[0].most(), Some(1));
+}

@@ -4,11 +4,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use lunarlight_locale::Tag;
+use lunarlight_locale::{Direction, Tag};
 use lunarlight_messageformat::{FindingKind as Compared, Message, Syntax};
 use lunarlight_said::Marking;
 
 use crate::fit::{fits, introduced, uses};
+use crate::length::{Measure, longest, withheld};
 use crate::settings::within;
 use crate::{
     ArgumentKind, Catalog, Declared, Entry, Holds, SETTINGS, SOURCE, State, Translated, Translation,
@@ -41,6 +42,13 @@ pub enum FindingKind {
     /// The message is one a stranger reads in English, and declares an
     /// argument that is private.
     PrivateInSentence,
+    /// The message says the most characters it is, and writes a value
+    /// whose length nobody says: an argument that declares no most of its
+    /// own, or an expression of no value.
+    Unmeasured,
+    /// The message is longer at its longest than the most it says, in the
+    /// English or in a translation.
+    TooLong,
     /// The translation has other arguments or other markup than the English.
     OtherArguments,
     /// The settings name a group, and no message is in it.
@@ -77,6 +85,8 @@ impl FindingKind {
             Self::UnsaidText => "unsaid_text",
             Self::BareWords => "bare_words",
             Self::PrivateInSentence => "private_in_sentence",
+            Self::Unmeasured => "unmeasured",
+            Self::TooLong => "too_long",
             Self::OtherArguments => "other_arguments",
             Self::UnknownGroup => "unknown_group",
             Self::RetiredId => "retired_id",
@@ -302,6 +312,9 @@ impl<'c> Checked<'c> {
         }
         self.misused(SOURCE, entry, &message);
         self.bare(SOURCE, entry, &message);
+        if let Some(english) = &english {
+            self.measured(SOURCE, entry, &message, english);
+        }
         self.english.insert(id, message);
     }
 
@@ -338,6 +351,68 @@ impl<'c> Checked<'c> {
                 );
                 self.find(FindingKind::BareWords, file, entry.id(), what);
             }
+        }
+    }
+
+    /// Finds where `message`, of `entry` in `language`, is longer at its
+    /// longest than the most the entry says. What the English leaves
+    /// unmeasured is found in the English alone: a translation is measured
+    /// by the English's arguments, and one that writes a value the English
+    /// does not is found as having other arguments.
+    fn measured(&mut self, file: &str, entry: &Entry, message: &Message, language: &Tag) {
+        let Some(most) = entry.most() else {
+            return;
+        };
+        let english = file == SOURCE;
+        let unmeasured = entry
+            .arguments()
+            .iter()
+            .filter(|declared| declared.most().is_none());
+        let mut whole = true;
+        for declared in unmeasured {
+            whole = false;
+            if english {
+                let what = format!(
+                    "it is at most {most} characters, and ${} says no most of its own",
+                    declared.name()
+                );
+                self.find(FindingKind::Unmeasured, file, entry.id(), what);
+            }
+        }
+        if !whole {
+            return;
+        }
+        // A private argument is written as what stands in its place for a
+        // reader who may not see it.
+        let of = |name: &str| {
+            let declared = entry
+                .arguments()
+                .iter()
+                .find(|declared| declared.name() == name)?;
+            let most = declared.most()?;
+            Some(match declared.marking() {
+                Marking::Private => most.max(withheld()),
+                Marking::Public => most,
+            })
+        };
+        let measure = Measure {
+            most: &of,
+            isolated: language.direction() == Direction::Rtl,
+        };
+        match longest(message, &measure) {
+            Some(longest) if longest > most => {
+                let what = format!("it is {longest} characters at its longest, and at most {most}");
+                self.find(FindingKind::TooLong, file, entry.id(), what);
+            }
+            None if english => {
+                let what = format!(
+                    "it is at most {most} characters, and writes a value of no known length"
+                );
+                self.find(FindingKind::Unmeasured, file, entry.id(), what);
+            }
+            // Within its most, or a translation the English already
+            // found as other than it.
+            Some(_) | None => {}
         }
     }
 
@@ -410,6 +485,7 @@ impl<'c> Checked<'c> {
             }
             self.misused(file, entry, &message);
             self.bare(file, entry, &message);
+            self.measured(file, entry, &message, language);
         }
         let source = entry.source();
         if translated.source() != source {
