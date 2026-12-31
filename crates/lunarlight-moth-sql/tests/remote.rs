@@ -44,7 +44,7 @@ mod remote {
     impl Http for Through<'_> {
         async fn send(&self, request: Request) -> Result<Response, HttpError> {
             let asked = request.expose_http().unwrap();
-            Ok(Response::from(self.0.answer(asked).await))
+            Ok(Response::from(Box::pin(self.0.answer(asked)).await))
         }
     }
 
@@ -60,7 +60,7 @@ mod remote {
             let mut asked = request.expose_http().unwrap();
             let takes = http::HeaderValue::from_static("gzip");
             asked.headers_mut().insert(ACCEPT_ENCODING, takes);
-            let answer = self.host.answer(asked).await;
+            let answer = Box::pin(self.host.answer(asked)).await;
             self.answered.lock().unwrap().push(answer.headers().clone());
             Ok(Response::from(answer))
         }
@@ -82,7 +82,7 @@ mod remote {
 
     fn clock() -> FakeClock {
         let clock = FakeClock::default();
-        clock.advance(Duration::from_secs(1_800_000_000));
+        clock.advance(Duration::from_hours(500_000));
         clock
     }
 
@@ -99,12 +99,12 @@ mod remote {
         let client = Client::new(url, terms(), through, verifier, random, clock.clone()).unwrap();
         let note = vec![Value::Integer(7), Value::Text("hi".to_owned())];
         let added = client.transaction(vec![Statement::change(ADD, note.clone())]);
-        assert_eq!(added.await.unwrap(), [Answer::changed(1)]);
+        assert_eq!(Box::pin(added).await.unwrap(), [Answer::changed(1)]);
         let all = client.transaction(vec![Statement::query(ALL, vec![])]);
-        assert_eq!(all.await.unwrap()[0].rows, [note]);
+        assert_eq!(Box::pin(all).await.unwrap()[0].rows, [note]);
         // What the application's catalog does not hold is never sent.
         let other = client.transaction(vec![Statement::query("SELECT 1", vec![])]);
-        assert!(other.await.is_err());
+        assert!(Box::pin(other).await.is_err());
     }
 
     #[tokio::test]
@@ -125,7 +125,7 @@ mod remote {
         laid.await.unwrap();
         let host = host(&sqlite, &clock).await;
         let page = http::Request::get("/page").header(ACCEPT_ENCODING, "gzip");
-        let packed = host.answer(page.body(Vec::new()).unwrap()).await;
+        let packed = Box::pin(host.answer(page.body(Vec::new()).unwrap())).await;
         assert_eq!(packed.headers()[CONTENT_ENCODING], "gzip");
         let packing = Packing {
             host: &host,
@@ -136,9 +136,9 @@ mod remote {
         let client = Client::new(url, terms(), &packing, verifier, random, clock.clone()).unwrap();
         let note = vec![Value::Integer(7), Value::Text("a".repeat(4096))];
         let added = client.transaction(vec![Statement::change(ADD, note.clone())]);
-        assert_eq!(added.await.unwrap(), [Answer::changed(1)]);
+        assert_eq!(Box::pin(added).await.unwrap(), [Answer::changed(1)]);
         let all = client.transaction(vec![Statement::query(ALL, vec![])]);
-        assert_eq!(all.await.unwrap()[0].rows, [note]);
+        assert_eq!(Box::pin(all).await.unwrap()[0].rows, [note]);
         let answered = packing.answered.lock().unwrap().clone();
         assert_eq!(answered.len(), 2);
         for headers in answered {
