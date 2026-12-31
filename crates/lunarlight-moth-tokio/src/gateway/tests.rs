@@ -11,6 +11,7 @@ use lunarlight_testkit::{
 };
 
 use super::*;
+use lunarlight_testkit::gateway::slack::{ADDRESS, OPEN, opening};
 
 const HELLO: &str = r#"{"op":10,"d":{"heartbeat_interval":40000}}"#;
 const IDENTIFY: &str = r#"{"op":2,"d":{"token":"bot-token","intents":512,"properties":{"os":"linux","browser":"my-bot","device":"my-bot"}}}"#;
@@ -95,8 +96,6 @@ fn a_discord_session_that_stops_is_told_and_nothing_is_kept() {
     );
 }
 
-const OPEN: &str = "https://slack.com/api/apps.connections.open";
-const ADDRESS: &str = "wss://wss-primary.slack.com/link/?ticket=t-1&app_id=A1";
 const HELLO_SLACK: &str = r#"{"type":"hello","num_connections":1}"#;
 const ENVELOPE: &str = r#"{"envelope_id":"e-1","type":"events_api","payload":{"event":{}}}"#;
 
@@ -123,12 +122,6 @@ fn slack_over<'a>(
     let token = Secret::new("app-level-token".to_owned());
     let session = slack::Session::new(token, slack::Settings::new(), FakeRandom::of([]));
     slack::Driven::new(session.unwrap(), sockets, http, clock, timer)
-}
-
-fn opening() -> ScriptedHttp {
-    let body = format!(r#"{{"ok": true, "url": "{ADDRESS}"}}"#);
-    let answer = Response::new(200, Headers::new(), body);
-    ScriptedHttp::default().answering(Method::Post, OPEN, answer)
 }
 
 #[test]

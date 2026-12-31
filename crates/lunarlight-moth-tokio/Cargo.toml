@@ -154,7 +154,7 @@ lunarlight-sse.workspace = true
 # sockets and random bytes, a queue that keeps what it is sent, who
 # is sent webhooks, a directory of a test's own, and the suite every
 # implementation of the files port passes.
-lunarlight-testkit = { workspace = true, features = ["clock", "files", "http", "queue", "rand", "schedule", "socket", "webhook-sender"] }
+lunarlight-testkit = { workspace = true, features = ["clock", "files", "gateway", "http", "queue", "rand", "schedule", "socket", "webhook-sender"] }
 # The webhooks the host's client sends, kept in its database.
 lunarlight-webhook-sender.workspace = true
 # The types the starter project reads a body into and answers with, and
