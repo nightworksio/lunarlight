@@ -153,6 +153,7 @@ fn each_forge_is_sent_the_token_as_it_takes_one() {
         let request = api.asking(Method::Get, "/version").unwrap();
         answered(renewing.send(request)).unwrap().unwrap();
         assert_eq!(authorization(&http.sent()[0]), [written]);
+        http.finish().unwrap();
     }
 }
 
@@ -167,6 +168,7 @@ fn a_request_to_another_origin_carries_no_token() {
     answered(renewing.send(request)).unwrap().unwrap();
     assert_eq!(authorization(&http.sent()[0]), Vec::<String>::new());
     assert_eq!(tokens.lent(), 0);
+    http.finish().unwrap();
 }
 
 #[test]
@@ -185,6 +187,7 @@ fn a_request_is_not_sent_where_no_token_was_lent() {
     let request = api.asking(Method::Get, "/rate_limit").unwrap();
     refused(answered(renewing.send(request)).unwrap().unwrap_err());
     assert_eq!(http.sent(), []);
+    http.finish().unwrap();
 }
 
 #[test]
@@ -226,5 +229,6 @@ fn a_request_with_a_credential_of_its_own_is_sent_with_it() {
         answered(renewing.send(request.unwrap())).unwrap().unwrap();
         assert_eq!(authorization(&http.sent()[0]), [own]);
         assert_eq!(tokens.lent(), 0);
+        http.finish().unwrap();
     }
 }

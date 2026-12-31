@@ -27,6 +27,9 @@ lunarlight-gitconfig.workspace = true
 # release was made, changed and closed.
 jiff.workspace = true
 lunarlight-http.workspace = true
+# The source of the tokens a renewing client writes, declared as every
+# port of the kit is.
+lunarlight-port.workspace = true
 # Every answer read through serde, each struct from an object alone, as the
 # TypeScript package reads one.
 lunarlight-json = { workspace = true, features = ["serde"] }

@@ -11,6 +11,7 @@
 //!
 //! A [`Fixed`] token is the simple case: lent once, ending never.
 
+use std::fmt;
 use std::future::Future;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -36,11 +37,21 @@ const CREDENTIALS: [&str; 2] = ["Authorization", "JOB-TOKEN"];
 /// A token a [`Tokens`] source lent: the token, and when it ends where it
 /// does.
 ///
-/// It holds the token as a [`Token`] does, so its `Debug` shows none.
-#[derive(Debug, Clone)]
+/// It holds the token as a [`Token`] does, and its `Debug` is written
+/// through the token's own, so it shows none.
+#[derive(Clone)]
 pub struct Lent {
     token: Token,
     ends: Option<Timestamp>,
+}
+
+impl fmt::Debug for Lent {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Lent")
+            .field("token", &self.token)
+            .field("ends", &self.ends)
+            .finish()
+    }
 }
 
 impl Lent {
@@ -82,23 +93,21 @@ impl From<InstallationToken> for Lent {
     }
 }
 
-/// Where the token an API's requests carry comes from: a source a
-/// [`Renewing`] client asks again before the token it lent ends, such as
-/// one that asks GitHub for a new installation token.
-pub trait Tokens: Sync {
-    /// A token, and when it ends.
-    ///
-    /// # Errors
-    ///
-    /// Where no token was had: the request it was asked for is then not
-    /// sent.
-    fn token(&self) -> impl Future<Output = Result<Lent, Error>> + Send;
-}
-
-impl<T: Tokens> Tokens for &T {
-    fn token(&self) -> impl Future<Output = Result<Lent, Error>> + Send {
-        (**self).token()
+lunarlight_port::port! {
+    /// Where the token an API's requests carry comes from: a source a
+    /// [`Renewing`] client asks again before the token it lent ends, such as
+    /// one that asks GitHub for a new installation token.
+    pub trait Tokens: Sync {
+        /// A token, and when it ends.
+        ///
+        /// # Errors
+        ///
+        /// Where no token was had: the request it was asked for is then not
+        /// sent.
+        fn token(&self) -> impl Future<Output = Result<Lent, Error>> + Send => token_boxed;
     }
+    /// [`Tokens`] as a trait object: every `Tokens` is one.
+    pub trait DynTokens;
 }
 
 /// One token, lent as it is and ending never: what an API holds where it

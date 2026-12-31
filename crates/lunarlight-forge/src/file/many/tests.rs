@@ -9,7 +9,7 @@ fn github() -> Repository {
 
 /// GitHub's answer that holds the file `f0`, a plain one of `one`, changed
 /// as `change` changes it.
-fn answering(change: impl Fn(&mut Value)) -> String {
+fn holding(change: impl Fn(&mut Value)) -> String {
     let mut entry = json!({ "type": "blob", "mode": 0o100_644, "object": {
         "oid": "s", "text": "one", "isBinary": false, "isTruncated": false, "byteSize": 3,
     } });
@@ -30,7 +30,7 @@ fn after(body: &str) -> Result<Vec<FileRead>, String> {
 
 #[test]
 fn a_plain_file_the_query_holds_whole_is_taken_and_any_other_is_read_by_itself() {
-    let found = after(&answering(|_| {})).unwrap();
+    let found = after(&holding(|_| {})).unwrap();
     let [read] = found.as_slice() else {
         panic!("one file is found: {found:?}");
     };
@@ -49,7 +49,7 @@ fn a_plain_file_the_query_holds_whole_is_taken_and_any_other_is_read_by_itself()
         |entry| entry["object"] = Value::Null,
     ];
     for change in changes {
-        let body = answering(change);
+        let body = holding(change);
         assert_eq!(
             after(&body).unwrap_err(),
             "https://api.github.com/repos/a/b/contents/a?ref=main",
@@ -92,7 +92,7 @@ fn a_flow_started_again_reads_every_file_again() {
 
 #[test]
 fn what_was_read_is_named_and_shows_no_content() {
-    let file = after(&answering(|_| {})).unwrap().remove(0);
+    let file = after(&holding(|_| {})).unwrap().remove(0);
     let shown = format!("{file:?}");
     assert!(shown.contains("3 bytes"), "{shown}");
     assert!(!shown.contains("\"one\""), "{shown}");

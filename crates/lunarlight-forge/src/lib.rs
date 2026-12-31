@@ -470,6 +470,6 @@ pub use single::{Acting, Create, Get};
 pub use state::{State, Which};
 pub use tag::{ObjectKind, Tag, TagTarget, Tagging};
 pub use team::{Membership, Team, Teaming};
-pub use tokens::{Fixed, Lent, RENEWED_BEFORE, Renewing, Tokens};
+pub use tokens::{DynTokens, Fixed, Lent, RENEWED_BEFORE, Renewing, Tokens};
 pub use tree::{Confirming, Entry, EntryKind};
 pub use variable::{GITHUB_VARIABLES_PAGE, Making, Variable, VariableOptions};
