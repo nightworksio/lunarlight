@@ -7,6 +7,7 @@ import {
     Credential,
     type HttpRequest,
     type Plain,
+    type Send,
     httpRequest,
     isSegmentValue,
 } from '@nightworksio/lunarlight-http';
@@ -34,6 +35,7 @@ import {
 } from './forge.ts';
 import type { Create } from './flow.ts';
 import { apiAt } from './hosts.ts';
+import { type Now, Renewing, type Tokens } from './tokens.ts';
 import { MOST_GITLAB_NAMES, MOST_NUMBER, MOST_PATH, escaped } from './names.ts';
 import { type Owner, organization, user } from './owner.ts';
 import { Repository } from './repository.ts';
@@ -179,6 +181,16 @@ export class Api {
     /** Where it answers, with no `/` at the end: every request goes below it. */
     base(): string {
         return this.#base;
+    }
+
+    /**
+     * A sender that sends each request through `send` with a token of `tokens` written on it where
+     * it goes to this API's origin, a new one asked for `RENEWED_BEFORE` the one it holds ends
+     * by `clock`. The API it is made from is best made with no token of its own: its requests carry
+     * the one written here in its place.
+     */
+    renewing(send: Send, tokens: Tokens, clock: Now): Renewing {
+        return Renewing.of(this, send, tokens, clock);
     }
 
     /**

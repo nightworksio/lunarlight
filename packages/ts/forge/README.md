@@ -73,6 +73,12 @@ const made = await repository.openIssue(new NewIssue('It broke').body('Here is h
   and a request says it is sent by `lunarlight-forge` unless the caller
   names another. A repository is named by its path, each name one segment of
   the URL, and a GitLab project by its number too, with `project`.
+- `Api.instance` reads an instance by the root its web pages are below, as
+  `apiAt` finds its API, so a GitLab or a Forgejo below a path of its host
+  keeps the path on every request. `api.renewing` sends through the
+  caller's `Send` with a token of its `Tokens` on each request to the API,
+  asking for a new one `RENEWED_BEFORE` the one it holds ends, as a GitHub
+  App's installation token, `Lent.installed`, does within the hour.
 - A listing reads page after page by the `Link` each page names its next
   by, and by the page's number where a forge sends none, up to its `Limits`;
   `Listed.whole()` says whether it read every item. A next page outside the
@@ -116,13 +122,16 @@ const made = await repository.openIssue(new NewIssue('It broke').body('Here is h
   branch on from that head alone, as `Committing` says. A blob sha is the hash of what
   a file holds, so a file written back as it was has the sha it had: a
   caller that must tell each write from every other writes something new
-  into each. `commitFilesFrom` writes a change on the commit a caller
+  into each. A `Change` names an `Author` by `by`, and a committer by
+  `committedBy`, in place of the token's account: GitHub's REST API and
+  Forgejo's take both, GitLab the author alone. `commitFilesFrom` writes a change on the commit a caller
   read the branch at: GitHub may answer a branch read with the head it had
   before a write it has just taken, so its commit of several files reads
   the commit named for its tree in place of the branch. `branch` reads a
   `Branch`, `createBranch` makes one from a
   commit's full sha, `deleteBranch` removes one, `moveBranch` moves one
-  on GitHub to a commit, forced or only forward, and `tree` lists a
+  on GitHub to a commit, forced or only forward, `moveBranchFrom` moves one
+  to any commit only from the commit its caller names, and `tree` lists a
   tree's `Entry`s however deep. `lastCommit` reads the last commit of a
   reference that changed a path, whose time is when the path last
   changed. A file's content is sent as a `Secret` body, and no JSON of a
