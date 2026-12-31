@@ -54,6 +54,23 @@ fn identity() -> Value {
     })
 }
 
+/// What a check is written within, and the names it is written by, apart
+/// for the same reason as the rest.
+fn report() -> Value {
+    json!({
+        "ANNOTATION_LEVELS": names(&AnnotationLevel::ALL, AnnotationLevel::name),
+        "CONCLUSIONS": names(&Conclusion::ALL, Conclusion::name),
+        "GITLAB_MOST_STATUS_TEXT": GITLAB_MOST_STATUS_TEXT,
+        "MOST_ANNOTATIONS": MOST_ANNOTATIONS,
+        "MOST_ANNOTATION_DETAILS": MOST_ANNOTATION_DETAILS,
+        "MOST_ANNOTATION_MESSAGE": MOST_ANNOTATION_MESSAGE,
+        "MOST_ANNOTATION_TITLE": MOST_ANNOTATION_TITLE,
+        "MOST_CHECK_SUMMARY": MOST_CHECK_SUMMARY,
+        "MOST_CHECK_TEXT": MOST_CHECK_TEXT,
+        "STATUS_STATES": names(&StatusState::ALL, StatusState::name),
+    })
+}
+
 /// What files are read and written within, and how long before a token
 /// ends a new one is asked for, in whole seconds.
 fn files() -> Value {
@@ -140,20 +157,6 @@ fn the_tables_are_the_constants() {
         "UPDATES": names(&Update::ALL, Update::name),
         "VISIBILITIES": names(&Visibility::ALL, Visibility::name),
     });
-    // What a check is written within, and the names it is written by,
-    // apart for the same reason.
-    let report = json!({
-        "ANNOTATION_LEVELS": names(&AnnotationLevel::ALL, AnnotationLevel::name),
-        "CONCLUSIONS": names(&Conclusion::ALL, Conclusion::name),
-        "GITLAB_MOST_STATUS_TEXT": GITLAB_MOST_STATUS_TEXT,
-        "MOST_ANNOTATIONS": MOST_ANNOTATIONS,
-        "MOST_ANNOTATION_DETAILS": MOST_ANNOTATION_DETAILS,
-        "MOST_ANNOTATION_MESSAGE": MOST_ANNOTATION_MESSAGE,
-        "MOST_ANNOTATION_TITLE": MOST_ANNOTATION_TITLE,
-        "MOST_CHECK_SUMMARY": MOST_CHECK_SUMMARY,
-        "MOST_CHECK_TEXT": MOST_CHECK_TEXT,
-        "STATUS_STATES": names(&StatusState::ALL, StatusState::name),
-    });
     if let (
         Some(table),
         Value::Object(sets),
@@ -167,7 +170,7 @@ fn the_tables_are_the_constants() {
         events(),
         identity(),
         files(),
-        report,
+        report(),
     ) {
         table.extend(sets);
         table.extend(events);

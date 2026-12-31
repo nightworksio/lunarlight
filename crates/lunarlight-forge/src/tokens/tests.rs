@@ -53,7 +53,7 @@ struct Refusing;
 
 impl Tokens for Refusing {
     fn token(&self) -> impl Future<Output = Result<Lent, Error>> + Send {
-        async { Err(Error::new(Kind::Unauthorized)) }
+        std::future::ready(Err(Error::new(Kind::Unauthorized)))
     }
 }
 
@@ -184,7 +184,7 @@ fn a_request_is_not_sent_where_no_token_was_lent() {
     let renewing = api.renewing(&http, unwritable, At::new());
     let request = api.asking(Method::Get, "/rate_limit").unwrap();
     refused(answered(renewing.send(request)).unwrap().unwrap_err());
-    assert!(http.sent().is_empty());
+    assert_eq!(http.sent(), []);
 }
 
 #[test]

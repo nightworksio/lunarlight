@@ -223,7 +223,7 @@ mod tests {
             assert_eq!(body["author"], named);
             assert_eq!(body["committer"], named);
             let orphan = first(repository.create_orphan_branch("o", &change).unwrap());
-            assert!(!format!("{orphan:?}").is_empty());
+            assert_ne!(format!("{orphan:?}"), "");
         }
         let gitlab = Api::gitlab().repository("a/b").unwrap();
         let authored = Change::new("m").create("a", "1").by(ada());

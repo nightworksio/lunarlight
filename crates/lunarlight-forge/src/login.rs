@@ -27,7 +27,7 @@ use crate::identity::{ForgejoSelf, HubSelf, MOST_DISPLAY_NAME, MOST_LOGIN};
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Login {
     id: u64,
-    login: String,
+    handle: String,
     name: Option<String>,
 }
 
@@ -43,7 +43,7 @@ impl Login {
     /// GitLab's `username`.
     #[must_use]
     pub fn login(&self) -> &str {
-        &self.login
+        &self.handle
     }
 
     /// The name it shows, where it gave one: GitHub's and GitLab's `name`,
@@ -126,7 +126,7 @@ impl Flow for ReadingLogin {
         if login.len() > MOST_LOGIN || named_long {
             return Err(Error::new(Kind::TooLong));
         }
-        Ok(Step::Done(Login { id, login, name }))
+        Ok(Step::Done(Login { id, handle: login, name }))
     }
 }
 

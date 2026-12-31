@@ -27,7 +27,7 @@ use crate::error::Error;
 /// How long before a token ends a [`Renewing`] client asks for a new one,
 /// where the caller sets no other: a request sent with a token about to end
 /// may reach the forge after it ended.
-pub const RENEWED_BEFORE: Duration = Duration::from_secs(5 * 60);
+pub const RENEWED_BEFORE: Duration = Duration::from_mins(5);
 
 /// A token a [`Tokens`] source lent: the token, and when it ends where it
 /// does.
@@ -214,20 +214,19 @@ impl<H: Http, T: Tokens, C: Clock> Renewing<H, T, C> {
     /// [`UnansweredKind::Unconnected`] where the source had no token, or
     /// lent one no header carries as it is: nothing of the request left.
     async fn authorized(&self, request: Request) -> Result<Request, HttpError> {
-        let held = match self.fresh(self.clock.now()) {
-            Some(held) => held,
-            None => {
-                let refused = |error: &Error| {
-                    let said = format!("no token was lent for it: {error}");
-                    HttpError::new(UnansweredKind::Unconnected, &request.url, said)
-                };
-                let lent = self.tokens.token().await.map_err(|error| refused(&error))?;
-                let ends = lent.ends;
-                let access = Access::of(lent.token).map_err(|error| refused(&error))?;
-                let held = Held { access, ends };
-                *self.slot() = Some(held.clone());
-                held
-            }
+        let held = if let Some(held) = self.fresh(self.clock.now()) {
+            held
+        } else {
+            let refused = |error: &Error| {
+                let said = format!("no token was lent for it: {error}");
+                HttpError::new(UnansweredKind::Unconnected, &request.url, said)
+            };
+            let lent = self.tokens.token().await.map_err(|error| refused(&error))?;
+            let ends = lent.ends;
+            let access = Access::of(lent.token).map_err(|error| refused(&error))?;
+            let held = Held { access, ends };
+            *self.slot() = Some(held.clone());
+            held
         };
         Ok(held.access.written(self.forge, request))
     }

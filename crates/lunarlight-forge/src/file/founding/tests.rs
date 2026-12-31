@@ -97,7 +97,7 @@ fn a_tree_past_what_one_request_takes_is_made_on_the_one_before() {
     let blob = shown(&flow.start());
     assert!(blob.0.ends_with("/git/blobs"));
     assert_eq!(blob.1["content"], encode_base64(long.as_bytes()));
-    let answer = |body: &str| response(201, &[], body.to_owned());
+    let answer = |body: &str| response(201, &[], body);
     let Ok(Step::Send(first)) = flow.answer(answer(r#"{"sha":"b1"}"#)) else {
         panic!("the tree is asked for");
     };
@@ -170,7 +170,7 @@ fn gitlab_and_forgejo_make_it_in_one_commit_of_an_empty_repository() {
         );
         let mut flow = repository.found_branch("pages", &files).unwrap();
         flow.start();
-        let Ok(Step::Send(whole)) = flow.answer(response(200, &[], read.to_owned())) else {
+        let Ok(Step::Send(whole)) = flow.answer(response(200, &[], read)) else {
             panic!("the commit is asked for");
         };
         let (_, body) = shown(&whole);
