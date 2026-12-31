@@ -41,6 +41,10 @@ PACKAGES = ROOT / "packages/ts"
 OLDEST = (11, 5, 1)
 # How often, and how many seconds apart, a publish npm refused for its rate
 # is tried; NPM_WAIT names another wait, for the tests.
+# A package's name as npm takes a new one, with its scope or none, and a
+# version as semver writes one.
+NAME = re.compile(r"(?:@[a-z0-9~][a-z0-9._~-]*/)?[a-z0-9~][a-z0-9._~-]*")
+VERSION = re.compile(r"\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?")
 TRIES, APART = 5, float(os.environ.get("NPM_WAIT", "60"))
 
 
@@ -88,7 +92,14 @@ def described(tarball: pathlib.Path) -> tuple[str, str]:
         if manifest is None:
             raise Stop(f"{tarball.name} holds no package/package.json")
         said = json.load(manifest)
-    return said["name"], said["version"]
+    name, version = said.get("name"), said.get("version")
+    # Both are given to npm as one argument, so a tarball that says what no
+    # package is named, or no version, could have npm read an option.
+    if not isinstance(name, str) or not NAME.fullmatch(name):
+        raise Stop(f"{tarball.name} names no package npm would take: {name!r}")
+    if not isinstance(version, str) or not VERSION.fullmatch(version):
+        raise Stop(f"{tarball.name} says no version npm would take: {version!r}")
+    return name, version
 
 
 def held(name: str, version: str) -> bool:

@@ -137,13 +137,29 @@ class Npm(unittest.TestCase):
     def test_a_tarball_says_its_name_and_version(self):
         sys.path.insert(0, str(HERE))
         import npm
+        self.assertEqual(npm.described(self.tarball({"name": "a", "version": "1.2.3"})), ("a", "1.2.3"))
+        scoped = {"name": "@nightworksio/lunarlight-redact", "version": "0.1.0-rc.1+b2"}
+        self.assertEqual(npm.described(self.tarball(scoped)), (scoped["name"], scoped["version"]))
+
+    def test_a_tarball_that_says_no_name_or_version_npm_takes_stops_the_run(self):
+        sys.path.insert(0, str(HERE))
+        import npm
+        for said in ({"name": "--registry=x", "version": "1.2.3"}, {"name": "A", "version": "1.2.3"},
+                     {"version": "1.2.3"}, {"name": "a", "version": "--tag=x"}, {"name": "a", "version": 1},
+                     {"name": "a", "version": "1.2"}):
+            with self.subTest(said=said):
+                tarball = self.tarball(said)
+                with self.assertRaises(npm.Stop):
+                    npm.described(tarball)
+
+    def tarball(self, said: dict) -> pathlib.Path:
         tarball = self.top / "a.tgz"
         with tarfile.open(tarball, "w:gz") as packed:
-            text = json.dumps({"name": "a", "version": "1.2.3"}).encode()
+            text = json.dumps(said).encode()
             entry = tarfile.TarInfo("package/package.json")
             entry.size = len(text)
             packed.addfile(entry, io.BytesIO(text))
-        self.assertEqual(npm.described(tarball), ("a", "1.2.3"))
+        return tarball
 
 
 class Packages(unittest.TestCase):
