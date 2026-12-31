@@ -31,3 +31,7 @@ lunarlight-testkit.workspace = true
 
 [lints]
 workspace = true
+
+[package.metadata.lunarlight]
+# What the site says the crate does, in a sentence for someone new to it.
+plain = "Tells your app the time and lets it wait, in a way its tests can control."
