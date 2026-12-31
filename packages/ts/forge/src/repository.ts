@@ -5,6 +5,7 @@ import { type HttpRequest, percentForm } from '@nightworksio/lunarlight-http';
 import { type Alert, type AlertTool, githubAlerts } from './alert.ts';
 import type { Api, NewIssue, NewPull, NewRelease, PullEdit } from './api.ts';
 import { type Sent, bodyOf } from './body.ts';
+import { checkedSigned } from './author.ts';
 import { Branch, HEADS, fullSha } from './branch.ts';
 import { Check, Checking, Requiring } from './check.ts';
 import {
@@ -433,13 +434,16 @@ export class Repository {
      * writes each file as a plain file; Forgejo takes one through its contents API and several
      * through its own API of changed files; GitLab takes any through its commits API.
      *
-     * @throws {ForgeError} `bad_name` where `branch` names nothing or a revision is empty or longer
-     *   than is read; `bad_path` where a path is not a file's; `empty` where the message is blank
-     *   or the change writes no file; and `too_many` where it writes more than
-     *   {@link MOST_CHANGED} files or one twice
+     * @throws {ForgeError} `bad_name` where `branch` names nothing, a revision is empty or longer
+     *   than is read, or an author is not as git writes one; `bad_path` where a path is not a
+     *   file's; `empty` where the message is blank, the change writes no file or an author is
+     *   blank; `too_many` where it writes more than {@link MOST_CHANGED} files or one twice; and
+     *   `unsupported` where it names a committer on GitLab
      */
     commitFiles(branch: string, change: Change): Committing {
-        return new Committing(this, branch, checkedChange(branch, change));
+        const checked = checkedChange(branch, change);
+        checkedSigned(change.signed(), this.forge());
+        return new Committing(this, branch, checked);
     }
 
     /**

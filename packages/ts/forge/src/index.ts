@@ -130,6 +130,7 @@ export {
     Revision,
 } from './files.ts';
 export { MovingFrom } from './swap.ts';
+export { Author } from './author.ts';
 export { ENTRY_KINDS, Entry, type EntryKind } from './tree.ts';
 export { type Context, ForgeError, KINDS, type Kind } from './error.ts';
 export type { Properties, RepositoryInfo } from './info.ts';

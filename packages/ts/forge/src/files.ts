@@ -23,6 +23,7 @@ import type { Repository } from './repository.ts';
 import { checked, checkedBody, written } from './answer.ts';
 import { get as getOf, send as posted } from './below.ts';
 import { type Members, type Sent, bodyOf } from './body.ts';
+import { type Author, type Signed, signedOnto } from './author.ts';
 import { HEADS } from './branch.ts';
 import { ForgeError } from './error.ts';
 import type { Forge } from './forge.ts';
@@ -178,15 +179,52 @@ export interface Changed {
 export class Change {
     readonly #message: string;
     readonly #files: readonly Changed[];
+    readonly #signed: Signed;
 
-    private constructor(message: string, files: readonly Changed[]) {
+    private constructor(message: string, files: readonly Changed[], signed: Signed) {
         this.#message = message;
         this.#files = files;
+        this.#signed = signed;
     }
 
     /** A change of no files yet, to be committed with `message`. */
     static new(message: string): Change {
-        return new Change(message, []);
+        return new Change(message, [], {});
+    }
+
+    /**
+     * The same change, its commit saying `author` wrote it, in place of the token's account: on
+     * GitHub's REST API, GitLab's and Forgejo's.
+     */
+    by(author: Author): Change {
+        return new Change(this.#message, this.#files, { ...this.#signed, author });
+    }
+
+    /**
+     * The same change, its commit saying `committer` committed it, in place of the token's account:
+     * on GitHub's REST API and Forgejo's.
+     */
+    committedBy(committer: Author): Change {
+        return new Change(this.#message, this.#files, { ...this.#signed, committer });
+    }
+
+    /** Who its commit says wrote it, where it names anyone. */
+    author(): Author | undefined {
+        return this.#signed.author;
+    }
+
+    /** Who its commit says committed it, where it names anyone. */
+    committer(): Author | undefined {
+        return this.#signed.committer;
+    }
+
+    /**
+     * Whom its commit names.
+     *
+     * @internal
+     */
+    signed(): Signed {
+        return this.#signed;
     }
 
     /** The same change, making a file at `path` that holds `content`, where no file is. */
@@ -242,7 +280,7 @@ export class Change {
     }
 
     #with(file: Changed): Change {
-        return new Change(this.#message, [...this.#files, file]);
+        return new Change(this.#message, [...this.#files, file], this.#signed);
     }
 }
 
@@ -857,11 +895,15 @@ export class Ladder {
                 );
             }
             case 'commit':
-                return posted(repository, '/git/commits', {
-                    message: this.#change.message(),
-                    tree: this.#tree,
-                    parents: head === undefined ? [] : [head.commit],
-                });
+                return posted(
+                    repository,
+                    '/git/commits',
+                    signedOnto(this.#change.signed(), 'github', {
+                        message: this.#change.message(),
+                        tree: this.#tree,
+                        parents: head === undefined ? [] : [head.commit],
+                    }),
+                );
             default:
                 return head === undefined
                     ? posted(repository, '/git/refs', {
@@ -935,7 +977,11 @@ export function whole(repository: Repository, branch: string, change: Change): H
             }
             return action;
         });
-        const body = { branch, commit_message: message, actions };
+        const body = signedOnto(change.signed(), forge, {
+            branch,
+            commit_message: message,
+            actions,
+        });
         return sealed(repository, 'POST', '/repository/commits', body);
     }
     if (files.length > 1) {
@@ -949,7 +995,8 @@ export function whole(repository: Repository, branch: string, change: Change): H
             }
             return written;
         });
-        return sealed(repository, 'POST', '/contents', { branch, message, files: changed });
+        const body = signedOnto(change.signed(), forge, { branch, message, files: changed });
+        return sealed(repository, 'POST', '/contents', body);
     }
     // A change writes a file, which `commitFiles` has made sure of.
     const [{ word, path, content, revision }] = files as [(typeof files)[number]];
@@ -966,7 +1013,12 @@ export function whole(repository: Repository, branch: string, change: Change): H
     if (revision !== undefined) {
         body['sha'] = revision.asStr();
     }
-    return sealed(repository, method, `/contents/${pathSegments(path)}`, body);
+    return sealed(
+        repository,
+        method,
+        `/contents/${pathSegments(path)}`,
+        signedOnto(change.signed(), forge, body),
+    );
 }
 
 /**

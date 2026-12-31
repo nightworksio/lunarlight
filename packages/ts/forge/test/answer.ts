@@ -22,6 +22,7 @@ import {
 } from '../../tools/vectors.ts';
 import {
     Api,
+    Author,
     App,
     Branch,
     Change,
@@ -775,8 +776,20 @@ function keepComment(asked: Repository, value: unknown): Flow<unknown> {
 
 /** The branch `value` names, and the change it names. */
 export function changing(value: unknown): [string, Change] {
-    const { branch, message, files } = fields(value, ['branch', 'message', 'files']);
+    const { branch, message, files, author, committer } = fields(value, [
+        'branch',
+        'message',
+        'files',
+        'author',
+        'committer',
+    ]);
     let change = Change.new(text(message));
+    if (author !== undefined) {
+        change = change.by(authorOf(author));
+    }
+    if (committer !== undefined) {
+        change = change.committedBy(authorOf(committer));
+    }
     for (const file of list(files)) {
         const held = fields(file, ['create', 'update', 'delete', 'content', 'base64', 'revision']);
         const written = optional(held['base64']);
@@ -801,6 +814,12 @@ export function changing(value: unknown): [string, Change] {
         }
     }
     return [text(branch), change];
+}
+
+/** A person a commit names, as a vector writes one. */
+export function authorOf(value: unknown): Author {
+    const { name, email } = fields(value, ['name', 'email']);
+    return Author.new(text(name), text(email));
 }
 
 /** What a flow found, as a vector writes it, an item of the calls `known` as they write it. */

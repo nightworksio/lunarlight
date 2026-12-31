@@ -17,6 +17,7 @@
 export { same, utf8 } from '@nightworksio/lunarlight-bytes';
 export { percentForm } from '@nightworksio/lunarlight-http';
 
+export { type Signed, checkedSigned, signedOnto, unnamed } from '../author.ts';
 export { HEADS } from '../branch.ts';
 export { branchNamed } from '../names.ts';
 export {
