@@ -260,8 +260,9 @@ expect(cleaned(only, { pin: 1, token: 2 })).toEqual({ pin: '<gone>', token: 2 })
 ```
 
 A known value is a `Secret`, as in Rust, or its value and name written out
-as `{ value, name? }`. Anything else is refused as a `RuleError` of kind
-`known`, never looked for as nothing:
+as `{ value, name? }`. A value handed and the `markerKey` are a `Secret` or a
+text. Anything else is refused as a `RuleError`, of kind `known` or
+`marker_key`, never looked for as nothing:
 
 <!-- from: packages/ts/redact/test/redactor.test.ts -->
 
