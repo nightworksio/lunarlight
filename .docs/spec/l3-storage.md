@@ -232,6 +232,10 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   write the store took and did not answer knows its own. A value that is
   none of these is refused and never replaced. `sweep` removes the keys past
   their end, a page at a time.
+- A sweep of any kind answers the one `Swept`: how many keys it removed,
+  how many hold what it did not write and were left alone (`foreign`),
+  and the cursor of the next page. `Once`, `remote::KvSeen`, `cache` and
+  `signin` each answer it, so a job that sweeps several reads each alike.
 - `SqlKv` is a `Kv` kept in one table, `lunarlight_kv`, of any `Sql`: the
   name of the store a row belongs to, the name of its key, its value, and
   its versionstamp as an epoch and a version. Stores share the table by
@@ -577,7 +581,8 @@ A value kept for a time over any `Kv`, worked out once however many ask.
 - `Kv` has no expiry, and nothing sweeps by itself. `sweep` removes a
   page of the entries, marks and leases past their time, each on the
   condition that it is as it was read, and leaves alone what no cache
-  wrote. The application schedules it.
+  wrote, counted as foreign in the store's `Swept`. The application
+  schedules it.
 - What a refusal says is a message of the crate's catalog.
 
 ## L3 `lunarlight-files` (+ `lunarlight-files-std`, `lunarlight-files-s3`, `lunarlight-files-r2`, `lunarlight-files-forge`) (Rust only)

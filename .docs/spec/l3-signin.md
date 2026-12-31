@@ -467,7 +467,8 @@ nothing prints one.
   prefix and removes what is past its time: sessions, links and flows an hour
   past it, access keys thirty days, and a limit's count once it holds nothing.
   A record is removed only where it is still what was read. A second factor,
-  an epoch and what `signin` did not write are never removed.
+  an epoch and what `signin` did not write are never removed; a record of
+  no kind it keeps is counted as foreign in the store's `Swept`.
 - `testkit`'s `FakeAccounts`, `FakeAddresses`, `FakeContacts` and
   `FakeNotices` stand in for an application's, and its
   `accounts_conformance` is the suite an application holds its own
