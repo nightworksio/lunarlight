@@ -343,7 +343,11 @@ final class OAuthClassesTest extends TestCase
         self::assertInstanceOf(ValueError::class, $short);
     }
 
-    /** A refusal names what the service named it by, and is explained as the crate explains it. */
+    /**
+     * A refusal names what the service named it by, and is explained as the crate explains it: in
+     * the sentences of its reason alone, with no detail, as the crate explains every refusal of a
+     * token that could not be had.
+     */
     public function testARefusalNamesItsCodeAndItsWait(): void
     {
         $busy = new Response(429, Headers::received([['Retry-After', '2']]), '{"error":"slow_down"}');
@@ -353,8 +357,13 @@ final class OAuthClassesTest extends TestCase
             [Reason::Busy, 'busy', 429, 2000, null],
             [$refused->reason, $refused->kind(), $refused->status, $refused->retryAfter, $refused->fault],
         );
+        self::assertSame('the service asked to be asked again later, status 429, for 2s', $refused->getMessage());
         $code = Code::declare('ACME-2', 503, 'Busy', 'Ask again later.', 'https://acme.example/errors');
-        self::assertSame($refused->getMessage(), $refused->explain($code)->detail());
+        $problem = $refused->explain($code);
+        self::assertSame(
+            ['The OAuth service asked to be asked again later.', 'No token was given this time.', null],
+            [$problem->what, $problem->means, $problem->detail()],
+        );
     }
 
     /** Where a service's metadata is, as each specification places it. */
