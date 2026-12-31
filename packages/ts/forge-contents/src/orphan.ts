@@ -36,6 +36,7 @@ import {
     Ladder,
     branchNamed,
     checkedChange,
+    checkedSigned,
     committed,
     whole,
 } from '@nightworksio/lunarlight-forge/family/files';
@@ -78,6 +79,7 @@ export class Orphaning implements Flow<Committed> {
      */
     constructor(repository: Repository, branch: string, change: Change) {
         checkedChange(branch, change);
+        checkedSigned(change.signed(), repository.forge());
         branchNamed(branch);
         if (change.files().some(({ word }) => word !== 'create')) {
             throw new ForgeError('conflict');
