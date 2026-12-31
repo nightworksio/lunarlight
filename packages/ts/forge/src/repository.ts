@@ -16,6 +16,7 @@ import {
     movedReference,
     pathSegments,
 } from './files.ts';
+import { MovingFrom } from './swap.ts';
 import { Entry } from './tree.ts';
 import { ForgeError } from './error.ts';
 import { type Forge, type Which, githubAlone, sizedBy, stateOf } from './forge.ts';
@@ -531,7 +532,9 @@ export class Repository {
     /**
      * The flow that moves the branch `name` to the commit `to`, its full sha, and reads it as it
      * was moved: only to a commit that follows on from where it is, unless `force` says to move it
-     * wherever it is, as a caller that keeps a branch of its own sets it back.
+     * wherever it is, as a caller that keeps a branch of its own sets it back. `force` writes over
+     * whatever the branch is at, so a caller that read it first moves it by
+     * {@link Repository.moveBranchFrom}, from the commit it read alone.
      *
      * GitHub alone moves a branch. GitLab and Forgejo only remove one and make it again, between
      * which another may write to it.
@@ -550,6 +553,28 @@ export class Repository {
         }
         const request = movedReference(this, name, to, force);
         return new Create('github', request, (on, body) => Branch.made(on, body), true);
+    }
+
+    /**
+     * The flow that moves the GitHub branch `name` to the commit `to`, any commit, and only where it
+     * is still at the commit `from`: the compare-and-swap that sets a branch a caller keeps back, or
+     * on, without writing over a commit another writer moved it to since the caller read it at
+     * `from`. Both are full shas. It answers the commit the branch was moved to.
+     *
+     * GitHub compares the branch as it moves it, so no write in between is lost. GitLab and Forgejo
+     * move no branch, as {@link Repository.moveBranch} says.
+     *
+     * @throws {ForgeError} `unsupported` on GitLab and Forgejo; `bad_name` where `name` is no name
+     *   git gives a branch, as `git check-ref-format --branch` holds one, or is longer than is read,
+     *   or `from` or `to` is not a full sha in lower case
+     */
+    moveBranchFrom(name: string, from: string, to: string): MovingFrom {
+        githubAlone(this.forge());
+        branchNamed(name);
+        if (!fullSha(from) || !fullSha(to)) {
+            throw new ForgeError('bad_name');
+        }
+        return new MovingFrom(this, name, from, to);
     }
 
     /**

@@ -82,7 +82,9 @@ export function standing(response: HttpResponse): Standing {
 }
 
 /**
- * The move of `branch` of `repository`, whose node id is `id`, from `head` alone to `commit`.
+ * The move of `branch` of `repository`, whose node id is `id`, from `head` alone to `commit`, which
+ * follows on from it unless `force` says it may be any commit: `beforeOid` keeps the move to a
+ * branch still at `head` either way.
  *
  * @internal
  */
@@ -92,8 +94,9 @@ export function moveFrom(
     branch: string,
     head: string,
     commit: string,
+    force = false,
 ): HttpRequest {
-    const update = { name: HEADS + branch, beforeOid: head, afterOid: commit, force: false };
+    const update = { name: HEADS + branch, beforeOid: head, afterOid: commit, force };
     const input = { repositoryId: id, refUpdates: [update] };
     return graphqlRequest(repository.api(), MOVE, { input });
 }
