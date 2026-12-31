@@ -9,7 +9,7 @@
   "properties": {
     "case": {
       "description": "The case's path begins with the directory of its kind.",
-      "pattern": "^(?:request/|preview/|token/|refusal/|held/|keys/|assertion/|pkce/|authorization/|callback/|device/request/|device/preview/|device/read/|device/poll/|revocation/request/|revocation/preview/|revocation/read/|discovery/url/|discovery/read/|access/|introspection/request/|introspection/check/|resource/write/|resource/read/|challenge/|vendors/microsoft/endpoints/|vendors/microsoft/tenant/|vendors/microsoft/scope/|vendors/google/table/|vendors/google/audience/|vendors/forge/endpoints/|vendors/forge/info/request/|vendors/forge/info/read/|vendors/access/)"
+      "pattern": "^(?:request/|preview/|token/|refusal/|held/|keys/|assertion/|pkce/|authorization/|callback/|device/request/|device/preview/|device/read/|device/poll/|revocation/request/|revocation/preview/|revocation/read/|discovery/url/|discovery/read/|discovery/kept/|access/|introspection/request/|introspection/check/|resource/write/|resource/read/|challenge/|vendors/microsoft/endpoints/|vendors/microsoft/tenant/|vendors/microsoft/scope/|vendors/google/table/|vendors/google/audience/|vendors/forge/endpoints/|vendors/forge/info/request/|vendors/forge/info/read/|vendors/access/)"
     },
     "component": {
       "const": "oauth"
