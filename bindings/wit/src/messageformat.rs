@@ -27,6 +27,7 @@ impl From<Failed> for Failure {
             } else {
                 Refusal::Unreadable(failure.kind.to_owned())
             },
+            said: crate::said::of(&failure),
             message: failure.message,
             faults,
         }

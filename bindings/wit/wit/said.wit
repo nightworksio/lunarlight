@@ -1,0 +1,43 @@
+/// What an engine's error said in no language, for a caller that says it in
+/// a language of its own: the id of a message of its engine's catalog and
+/// what it is given.
+///
+/// A message may be given another, which a type of WIT cannot hold of its
+/// own kind, so every message said is in one list, the first being the one
+/// said, and a message given to another is named by its place in it.
+interface said {
+  /// A length of time.
+  record lasting { seconds: u64, nanoseconds: u32 }
+
+  /// What a message is given, as its catalog says what kind it is.
+  variant value {
+    /// A text, written as it is.
+    text(string),
+    /// A whole number.
+    whole(s64),
+    /// A whole number past what `whole` holds, or a decimal, as it is
+    /// written.
+    digits(string),
+    /// An instant, as RFC 3339 writes it.
+    instant(string),
+    lasting(lasting),
+    /// A size in bytes.
+    bytes(u64),
+    /// Several texts, all of which are meant.
+    texts(list<string>),
+    /// A name of a closed set, which no language translates.
+    name(string),
+    /// Another message, by its place among those said.
+    message(u32),
+  }
+
+  /// One argument of a message: its name, and its value where it is public.
+  /// A private one is withheld, as is what is not shown to whoever reads it.
+  record given { name: string, value: option<value> }
+
+  /// A message: its id in its catalog, and its arguments.
+  record message { id: string, arguments: list<given> }
+
+  /// What was said: the message, and each it is given after it.
+  record said { messages: list<message> }
+}

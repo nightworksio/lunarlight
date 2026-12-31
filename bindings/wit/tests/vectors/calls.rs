@@ -5,8 +5,8 @@
 use serde_json::json;
 
 use crate::caller::nightworksio::lunarlight::{
-    carried, cassette, doctor, egress, hls, http, messageformat, problem, redact, schedule, secret,
-    statement, trace, webhook,
+    carried, cassette, doctor, egress, hls, http, locale, messageformat, problem, redact, said,
+    schedule, secret, statement, trace, webhook,
 };
 use crate::surface;
 
@@ -894,4 +894,38 @@ fn a_zone_is_read_from_its_file() {
     let zone = schedule::Zone::tzif(&utc).unwrap();
     let fires = zone.fires("0 12 * * *", "2026-03-01T00:00:00Z", 1).unwrap();
     assert_eq!(fires, ["2026-03-01T12:00:00Z"]);
+}
+
+#[test]
+fn a_failure_says_its_message_by_id_and_withholds_what_is_private() {
+    let refused = locale::Tag::parse(b"en-$").unwrap_err();
+    let said = refused.said.unwrap();
+    assert_eq!(said.messages.len(), 1);
+    let malformed = &said.messages[0];
+    assert_eq!(malformed.id, "locale.tag.malformed");
+    assert_eq!(malformed.arguments.len(), 1);
+    assert_eq!(malformed.arguments[0].name, "subtag");
+    assert!(
+        malformed.arguments[0].value.is_none(),
+        "the subtag is private"
+    );
+}
+
+#[test]
+fn a_message_given_another_names_it_by_its_place_among_those_said() {
+    let refused =
+        messageformat::Message::parse("Hello {$name", messageformat::Syntax::Mf2).unwrap_err();
+    let told = refused.said.unwrap();
+    let at = &told.messages[0];
+    assert_eq!(at.id, "messageformat.at");
+    let argument = |name: &str| {
+        let given = at.arguments.iter().find(|given| given.name == name);
+        given.and_then(|given| given.value.clone())
+    };
+    assert!(matches!(argument("at"), Some(said::Value::Whole(12))));
+    let Some(said::Value::Message(place)) = argument("what") else {
+        panic!("what is wrong is a message of its own");
+    };
+    let place = usize::try_from(place).unwrap();
+    assert_eq!(told.messages[place].id, "messageformat.kind.syntax_error");
 }

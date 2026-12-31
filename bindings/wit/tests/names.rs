@@ -148,8 +148,10 @@ mod held {
             .filter_map(|line| declared(line, "export ", &[';']))
             .collect();
         let mut expected: BTreeSet<String> = bridge().into_keys().collect();
-        // Which engines a component holds is the bridge's `versions`.
+        // Which engines a component holds is the bridge's `versions`, and
+        // what an engine's error said is a type of every failure.
         expected.insert("carried".to_owned());
+        expected.insert("said".to_owned());
         let expected: BTreeSet<&str> = expected.iter().map(String::as_str).collect();
         assert_eq!(exported, expected);
     }

@@ -42,6 +42,7 @@ mod caller {
             world caller {
                 import nightworksio:lunarlight/carried@0.1.0;
                 import nightworksio:lunarlight/secret@0.1.0;
+                import nightworksio:lunarlight/said@0.1.0;
                 import nightworksio:lunarlight/cassette@0.1.0;
                 import nightworksio:lunarlight/cloudevents@0.1.0;
                 import nightworksio:lunarlight/doctor@0.1.0;

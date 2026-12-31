@@ -1,6 +1,7 @@
 /// Translated messages read, checked and written, in ICU MessageFormat 1 and
 /// 2, the plural rules, and gettext's `Plural-Forms`.
 interface messageformat {
+  use said.{said};
   enum syntax { mf1, mf2 }
 
   /// An error of a message, at the bytes of its UTF-8 from `start` to `end`.
@@ -22,6 +23,8 @@ interface messageformat {
     message: string,
     /// Every error of a message that cannot be read.
     faults: list<fault>,
+    /// What its engine's error said in no language.
+    said: option<said>,
   }
 
   enum argument-kind { text, number, date-time }

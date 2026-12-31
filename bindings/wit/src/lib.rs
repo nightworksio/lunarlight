@@ -80,6 +80,8 @@ mod quiet;
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
 mod redact;
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
+mod said;
+#[cfg(all(target_os = "wasi", target_env = "p2"))]
 mod schedule;
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
 mod secret;

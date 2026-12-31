@@ -35,6 +35,7 @@ package nightworksio:lunarlight@0.1.0;
 world lunarlight {
   export carried;
   export secret;
+  export said;
   export cassette;
   export cloudevents;
   export doctor;

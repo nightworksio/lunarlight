@@ -4944,6 +4944,7 @@ dependencies = [
  "jiff",
  "lunarlight-bridge",
  "lunarlight-encoding",
+ "lunarlight-said",
  "lunarlight-testkit",
  "lunarlight-token",
  "serde",

@@ -81,6 +81,8 @@ lunarlight-encoding.workspace = true
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json = { workspace = true, features = ["float_roundtrip", "unbounded_depth"] }
 wit-bindgen.workspace = true
+# What an engine's error said, crossed as the world's `said`.
+lunarlight-said.workspace = true
 # What writes 0 over the random bytes and the answers that hold a credential.
 zeroize.workspace = true
 

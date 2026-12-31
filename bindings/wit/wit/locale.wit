@@ -1,6 +1,7 @@
 /// Language tags, the ranges someone asks for, `Accept-Language`, and how
 /// systems spell a language.
 interface locale {
+  use said.{said};
   /// The parts of a tag.
   record parts {
     /// The whole, in its own case.
@@ -57,7 +58,7 @@ interface locale {
     other(string),
   }
 
-  record failure { kind: refusal, message: string }
+  record failure { kind: refusal, message: string, said: option<said> }
 
   /// A well-formed language tag (RFC 5646), such as `nl-BE`.
   resource tag {

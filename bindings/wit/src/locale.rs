@@ -15,6 +15,7 @@ impl From<Failed> for Failure {
         let subtag = failure.detail.get("subtag").cloned();
         Self {
             kind: kind(&failure, subtag, Refusal::Other),
+            said: crate::said::of(&failure),
             message: failure.message,
         }
     }
