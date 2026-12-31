@@ -425,7 +425,9 @@ final class OAuthClassesTest extends TestCase
         self::assertSame(['app', null], [Client::public('app')->id, Client::unnamed()->id]);
         self::assertSame(self::ISSUER, self::keys()->issuer);
         self::assertSame('common', new Tenant('common')->text);
-        self::assertSame(Forge::GitLab, Instance::public(Forge::GitLab)->forge);
+        foreach (Forge::cases() as $forge) {
+            self::assertSame($forge, Instance::public($forge)->forge);
+        }
         $metadata = Metadata::read(new Response(200, null, (string) json_encode([
             'issuer' => self::ISSUER, 'authorization_endpoint' => self::ISSUER . '/authorize', 'jwks_uri' => self::KEYS,
         ], JSON_UNESCAPED_SLASHES)), self::ISSUER);
