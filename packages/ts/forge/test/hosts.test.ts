@@ -1,6 +1,18 @@
 import { describe, expect, test } from 'vitest';
 
-import { type Forge, apiOf, containerRegistryOf, forgeOf, isServer } from '../src/index.ts';
+import {
+    Api,
+    CODEBERG_API,
+    type Forge,
+    ForgeError,
+    GITHUB_API,
+    GITLAB_API,
+    apiAt,
+    apiOf,
+    containerRegistryOf,
+    forgeOf,
+    isServer,
+} from '../src/index.ts';
 import { kindOf } from './thrown.ts';
 
 describe("a forge's host", () => {
@@ -32,5 +44,42 @@ describe("a forge's host", () => {
         expect(apiOf('github', 'ghe.example')).toBe('https://ghe.example/api/v3');
         expect(apiOf('forgejo', 'git.example:3000')).toBe('https://git.example:3000/api/v1');
         expect(kindOf(() => apiOf('gitlab', 'git.example/acme'))).toBe('bad_url');
+    });
+});
+
+describe('an instance below a path', () => {
+    test('keeps the path on its API', () => {
+        const cases: readonly (readonly [Forge, string, string])[] = [
+            ['gitlab', 'https://example.com/gitlab', 'https://example.com/gitlab/api/v4'],
+            ['gitlab', 'https://example.com/gitlab/', 'https://example.com/gitlab/api/v4'],
+            ['forgejo', 'https://Example.com:8443/git', 'https://Example.com:8443/git/api/v1'],
+            ['gitlab', 'https://gitlab.com', GITLAB_API],
+            ['github', 'https://github.com/', GITHUB_API],
+            ['github', 'https://acme.ghe.com', 'https://api.acme.ghe.com'],
+            ['github', 'https://ghe.example', 'https://ghe.example/api/v3'],
+            ['forgejo', 'https://codeberg.org', CODEBERG_API],
+        ];
+        for (const [forge, root, api] of cases) {
+            expect(apiAt(forge, root)).toBe(api);
+            expect(Api.instance(forge, root).base()).toBe(api);
+        }
+    });
+
+    test('is refused where a token could go elsewhere', () => {
+        const cases: readonly (readonly [Forge, string])[] = [
+            ['github', 'https://ghe.example/github'],
+            ['gitlab', 'http://example.com/gitlab'],
+            ['gitlab', 'http://example.com'],
+            ['gitlab', 'https://user@example.com/gitlab'],
+            ['gitlab', 'https://example.com/gitlab?x'],
+            ['gitlab', 'https://example.com/gitlab#x'],
+            ['gitlab', 'https://example.com/a/../gitlab'],
+            ['gitlab', 'example.com/gitlab'],
+            ['forgejo', 'ftp://example.com/git'],
+        ];
+        for (const [forge, root] of cases) {
+            expect(() => apiAt(forge, root)).toThrow(ForgeError);
+            expect(() => Api.instance(forge, root)).toThrow(ForgeError);
+        }
     });
 });

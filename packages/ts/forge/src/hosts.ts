@@ -96,6 +96,44 @@ export function apiOf(forge: Forge, host: string): string {
 }
 
 /**
+ * The API `forge` answers at for the instance whose web pages are below `root`, written as an
+ * instance a sign-in is asked at: `https://git.example`, or `https://example.com/gitlab` for a
+ * GitLab or a Forgejo installed below a path of its host. A root that is an origin alone is read as
+ * its host is by {@link apiOf}; one with a path keeps it as it is written, but for a `/` at its end,
+ * and its API is below it, at `/api/v4` on GitLab and `/api/v1` on Forgejo. So every URL of that
+ * API keeps the path.
+ *
+ * @throws {ForgeError} `bad_url` where `root` is no `https` URL a token may be sent below: any
+ *   other scheme, a login, a query or a fragment; where its path is one a client would send as
+ *   another, as one with `..` in it; and where it has a path and the forge is GitHub, whose servers
+ *   each have a host of their own
+ */
+export function apiAt(forge: Forge, root: string): string {
+    let read: Base;
+    try {
+        read = Base.new(root, 'refused');
+    } catch {
+        throw new ForgeError('bad_url');
+    }
+    if (read.isOrigin()) {
+        const origin = read.origin();
+        if (!origin.startsWith('https://')) {
+            throw new ForgeError('bad_url');
+        }
+        return apiOf(forge, origin.slice('https://'.length));
+    }
+    if (forge === 'github') {
+        throw new ForgeError('bad_url');
+    }
+    const below = forge === 'gitlab' ? '/api/v4' : '/api/v1';
+    const api = `${read.toString().replace(/\/+$/u, '')}${below}`;
+    if (!read.holds(api)) {
+        throw new ForgeError('bad_url');
+    }
+    return api;
+}
+
+/**
  * The forge whose web pages are at `host`, where it is known by its host alone: a public
  * instance's, and GitHub for a GHE.com tenant's. Nothing for any other host, whose forge only its
  * owner can say, nor for what is no host.

@@ -24,6 +24,7 @@ import {
     type Repository,
     type Tag,
     Validators,
+    apiAt,
     apiOf,
     containerRegistryOf,
     forgeNamed,
@@ -243,7 +244,10 @@ export const core: Calls = {
  */
 export function host(input: Fields): unknown {
     const forge = input['forge'] === undefined ? undefined : forgeNamed(text(input['forge']));
-    const [named, api] = [input['host'], input['api']];
+    const [named, api, root] = [input['host'], input['api'], input['root']];
+    if (forge !== undefined && root !== undefined && named === undefined && api === undefined) {
+        return { forge: null, api: apiAt(forge, text(root)), server: null, registry: null };
+    }
     if (forge === undefined && named !== undefined && api === undefined) {
         return { forge: forgeOf(text(named)) ?? null, api: null, server: null, registry: null };
     }
@@ -258,7 +262,9 @@ export function host(input: Fields): unknown {
             registry: containerRegistryOf(forge, text(api)) ?? null,
         };
     }
-    throw new TypeError('a host case names a host, a forge and a host, or a forge and an API');
+    throw new TypeError(
+        'a host case names a host, a forge and a host, a forge and a root, or a forge and an API',
+    );
 }
 
 /**

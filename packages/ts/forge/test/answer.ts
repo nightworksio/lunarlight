@@ -186,6 +186,7 @@ const INPUTS = [
     'key',
     'host',
     'headed',
+    'root',
 ];
 
 /** What a call may be named. */
