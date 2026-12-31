@@ -6,9 +6,11 @@ import type { Calls } from '../../forge/test/calls.ts';
 import { number, text } from '../../tools/vectors.ts';
 import {
     type Identity,
+    type Login,
     type Permission,
     type TokenInfo,
     identity,
+    login,
     memberAccess,
     ownAccess,
     permission,
@@ -49,6 +51,11 @@ function identityWritten(found: Identity): unknown {
     };
 }
 
+/** An account a token is by its login, as a vector writes one. */
+function loginWritten(found: Login): unknown {
+    return { id: found.id(), login: found.login(), name: found.name() ?? null };
+}
+
 /** The flow the call `name` makes of `value` on `asked`. */
 function flow(asked: Repository, name: string, value: unknown): Flow<unknown> {
     switch (name) {
@@ -62,6 +69,8 @@ function flow(asked: Repository, name: string, value: unknown): Flow<unknown> {
             return got(userId(asked.api(), text(value)), (id) => id);
         case 'identity':
             return shown(identity(asked.api()), identityWritten);
+        case 'login':
+            return shown(login(asked.api()), loginWritten);
         default:
             return got(tokenSelf(asked.api()), token);
     }
@@ -69,7 +78,15 @@ function flow(asked: Repository, name: string, value: unknown): Flow<unknown> {
 
 /** The calls of access levels, an account's id, a token's scopes and whose account a token is. */
 export const access: Calls = {
-    calls: ['own_access', 'permission', 'member_access', 'user_id', 'token_self', 'identity'],
+    calls: [
+        'own_access',
+        'permission',
+        'member_access',
+        'user_id',
+        'token_self',
+        'identity',
+        'login',
+    ],
     flow,
     written,
 };

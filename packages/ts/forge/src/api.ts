@@ -33,6 +33,7 @@ import {
     publicApi,
 } from './forge.ts';
 import type { Create } from './flow.ts';
+import { apiAt } from './hosts.ts';
 import { MOST_GITLAB_NAMES, MOST_NUMBER, MOST_PATH, escaped } from './names.ts';
 import { type Owner, organization, user } from './owner.ts';
 import { Repository } from './repository.ts';
@@ -108,6 +109,16 @@ export class Api {
     }
 
     /**
+     * The API of the instance of `forge` whose web pages are below `root`, as {@link apiAt} finds
+     * it: the same instance address a sign-in to it is asked at, its path kept on every request.
+     *
+     * @throws {ForgeError} as {@link apiAt} refuses
+     */
+    static instance(forge: Forge, root: string): Api {
+        return Api.at(forge, apiAt(forge, root));
+    }
+
+    /**
      * The API of `forge` at `base`, which may be plain `http` to any host: for a forge reached
      * over a network the caller trusts that serves no TLS, such as one a test starts or one on a
      * private network beside it. Its token crosses that network as it was given, to be read by
@@ -168,6 +179,15 @@ export class Api {
     /** Where it answers, with no `/` at the end: every request goes below it. */
     base(): string {
         return this.#base;
+    }
+
+    /**
+     * Whether the token its requests carry is a CI job's.
+     *
+     * @internal
+     */
+    jobToken(): boolean {
+        return this.#token?.job === true;
     }
 
     /**

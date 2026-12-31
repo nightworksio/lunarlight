@@ -1,0 +1,98 @@
+// Whose account a token is by its login, read as the Rust crate reads it: these hold each rule here,
+// where the shared vectors hold the two to one answer.
+import { describe, expect, test } from 'vitest';
+
+import { Api, type HttpRequest, type HttpResponse, Token } from '../../forge/src/index.ts';
+import { kindOf } from '../../forge/test/thrown.ts';
+import { headerIn } from '../../http/src/index.ts';
+import { Secret } from '../../secret/src/index.ts';
+import { driven } from '../../tools/flows.ts';
+import { type Login, MOST_DISPLAY_NAME, MOST_LOGIN, login } from '../src/index.ts';
+
+/** An account, as GitHub and Forgejo answer the token's own. */
+const HUB =
+    '{"id": 583231, "login": "octocat", "name": "The Octocat", "full_name": "Mona Lisa",' +
+    ' "email": "public@example.com"}';
+
+/** An account, as GitLab answers the token's own, its address confirmed. */
+const LAB =
+    '{"id": 7, "username": "ana", "name": "Ana Vidal", "email": "ana@example.com",' +
+    ' "confirmed_at": "2024-01-02T03:04:05Z"}';
+
+/** A job, as GitLab answers a job token's own. */
+const JOB =
+    '{"id": 8, "status": "running", "user": {"id": 7, "username": "ana", "name": "Ana Vidal"}}';
+
+/** The API of GitLab, asked with a job's token. */
+function job(): Api {
+    return Api.gitlab().token(Token.job(Secret.of('not-a-real-token')));
+}
+
+/** What `api` finds in the one answer `body` of `status`, and the request it asked; what it refuses it with is thrown. */
+function asked(api: Api, status: number, body: string): [Login, HttpRequest[]] {
+    const answer: HttpResponse = { status, headers: [], body };
+    const { sent, came } = driven(login(api), [answer].values());
+    if (came !== undefined && 'found' in came) {
+        return [came.found, sent];
+    }
+    throw came?.failed instanceof Error ? came.failed : new Error('the flow asks for more');
+}
+
+/** A login, as the Rust tests compare one. */
+function read(found: Login): [number, string, string | undefined] {
+    return [found.id(), found.login(), found.name()];
+}
+
+/** Each request, by its method and its URL. */
+function lines(sent: HttpRequest[]): string[] {
+    return sent.map((request) => `${request.method} ${request.url.expose()}`);
+}
+
+describe("a token's login", () => {
+    test('is read in one request with no addresses', () => {
+        for (const [api, name] of [
+            [Api.github(), 'The Octocat'],
+            [Api.codeberg(), 'Mona Lisa'],
+        ] as const) {
+            const [found, sent] = asked(api, 200, HUB);
+            expect(lines(sent)).toEqual([`GET ${api.base()}/user`]);
+            expect(read(found)).toEqual([583_231, 'octocat', name]);
+        }
+        const [found, sent] = asked(Api.gitlab(), 200, LAB);
+        expect(lines(sent)).toEqual(['GET https://gitlab.com/api/v4/user']);
+        expect(read(found)).toEqual([7, 'ana', 'Ana Vidal']);
+    });
+
+    test("of a GitLab job's token is asked for its job", () => {
+        const [found, sent] = asked(job(), 200, JOB);
+        expect(lines(sent)).toEqual(['GET https://gitlab.com/api/v4/job']);
+        expect(read(found)).toEqual([7, 'ana', 'Ana Vidal']);
+        expect(headerIn(login(job()).start(), 'JOB-TOKEN')).toBeDefined();
+        const hub = Api.github().token(Token.job(Secret.of('not-a-real-token')));
+        expect(lines(asked(hub, 200, HUB)[1])).toEqual(['GET https://api.github.com/user']);
+    });
+
+    test('is refused where it is none', () => {
+        const long = 'a'.repeat(MOST_LOGIN + 1);
+        const named = 'a'.repeat(MOST_DISPLAY_NAME + 1);
+        for (const [api, status, body, refused] of [
+            [Api.github(), 403, '{}', 'forbidden'],
+            [Api.github(), 200, `{"id": 1, "login": "${long}"}`, 'too_long'],
+            [Api.github(), 200, `{"id": 1, "login": "a", "name": "${named}"}`, 'too_long'],
+            [Api.github(), 200, '{"id": -1, "login": "a"}', 'malformed'],
+            [job(), 200, '{"id": 8}', 'malformed'],
+            [job(), 200, `{"user": {"id": 1, "username": "${long}"}}`, 'too_long'],
+            [job(), 200, `{"user": {"id": 1, "username": "a", "name": "${named}"}}`, 'too_long'],
+        ] as const) {
+            expect(
+                kindOf(() => asked(api, status, body)),
+                body.slice(0, 40),
+            ).toBe(refused);
+        }
+        expect(read(asked(job(), 200, '{"user": {"id": 1, "username": "a"}}')[0])).toEqual([
+            1,
+            'a',
+            undefined,
+        ]);
+    });
+});

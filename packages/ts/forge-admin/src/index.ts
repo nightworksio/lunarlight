@@ -11,6 +11,7 @@ export * from './admin.ts';
 export * from './apps.ts';
 export * from './hook.ts';
 export * from './identity.ts';
+export * from './login.ts';
 export * from './namespace.ts';
 export * from './owned.ts';
 export * from './permission.ts';
