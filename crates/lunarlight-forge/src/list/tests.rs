@@ -5,17 +5,7 @@ use crate::api::{Api, Limits};
 use crate::issue::Issue;
 use crate::release::Release;
 use crate::state::Which;
-use crate::testing::github;
-
-fn released(tags: &[&str]) -> String {
-    let releases: Vec<String> = tags
-        .iter()
-        .map(|tag| {
-            format!(r#"{{"tag_name":"{tag}","html_url":"https://github.com/a/b/releases/{tag}"}}"#)
-        })
-        .collect();
-    format!("[{}]", releases.join(","))
-}
+use crate::testing::{github, released};
 
 fn url(request: &Request) -> String {
     request.url.expose().to_string()

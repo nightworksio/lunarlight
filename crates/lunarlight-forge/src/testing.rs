@@ -15,6 +15,17 @@ pub(crate) fn github(limits: Limits) -> Repository {
 }
 
 /// The id and the time, written, that an item listed is weighed by.
+/// A page of releases as GitHub writes it, one for each tag.
+pub(crate) fn released(tags: &[&str]) -> String {
+    let releases: Vec<String> = tags
+        .iter()
+        .map(|tag| {
+            format!(r#"{{"tag_name":"{tag}","html_url":"https://github.com/a/b/releases/{tag}"}}"#)
+        })
+        .collect();
+    format!("[{}]", releases.join(","))
+}
+
 pub(crate) type Stamp = (String, Option<String>);
 
 /// The items a page asks for, of those `weighed`, and how many it lists,

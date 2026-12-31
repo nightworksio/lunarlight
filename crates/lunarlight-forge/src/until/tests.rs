@@ -6,17 +6,7 @@ use super::*;
 use crate::api::{Api, Limits};
 use crate::package::Package;
 use crate::release::Release;
-use crate::testing::github;
-
-fn released(tags: &[&str]) -> String {
-    let releases: Vec<String> = tags
-        .iter()
-        .map(|tag| {
-            format!(r#"{{"tag_name":"{tag}","html_url":"https://github.com/a/b/releases/{tag}"}}"#)
-        })
-        .collect();
-    format!("[{}]", releases.join(","))
-}
+use crate::testing::{github, released};
 
 /// A page of releases, linked to the page numbered `next` where there is
 /// one.
@@ -29,7 +19,7 @@ fn page(tags: &[&str], next: Option<u8>) -> (u16, Option<String>, String) {
 
 /// What a read found: the tags, whether they are whole, whether the rule
 /// stopped it, and whether it was cut.
-type Found = Option<(Vec<String>, bool, bool, bool)>;
+type Found = Option<(String, bool, bool, bool)>;
 
 /// What `flow` finds over `pages`, and the URL of each page it asked for.
 fn read<F>(
@@ -57,15 +47,12 @@ where
         let tags = sought
             .into_items()
             .iter()
-            .map(|r| r.tag().to_owned())
-            .collect();
+            .map(Release::tag)
+            .collect::<Vec<_>>()
+            .join(" ");
         (tags, whole, stopped, cut)
     });
     (found, asked)
-}
-
-fn tags(tags: &[&str]) -> Vec<String> {
-    tags.iter().map(|tag| (*tag).to_owned()).collect()
 }
 
 #[test]
@@ -74,9 +61,9 @@ fn the_rule_is_handed_each_page_s_items_in_turn_and_stops_the_read() {
     let flow = github(Limits::default())
         .releases()
         .until(5, |items: &[Release]| {
-            let page: Vec<String> = items.iter().map(|r| r.tag().to_owned()).collect();
-            let stop = page.contains(&"v2".to_owned());
-            handed.borrow_mut().push(page);
+            let stop = items.iter().any(|r| r.tag() == "v2");
+            let page: Vec<&str> = items.iter().map(Release::tag).collect();
+            handed.borrow_mut().push(page.join(" "));
             if stop { Go::Stop } else { Go::On }
         });
     let (found, asked) = read(
@@ -87,10 +74,10 @@ fn the_rule_is_handed_each_page_s_items_in_turn_and_stops_the_read() {
             page(&["v1"], None),
         ],
     );
-    assert_eq!(found, Some((tags(&["v4", "v3", "v2"]), false, true, false)));
+    assert_eq!(found, Some(("v4 v3 v2".to_owned(), false, true, false)));
     assert_eq!(
         handed.into_inner(),
-        vec![tags(&["v4", "v3"]), tags(&["v2"])]
+        vec!["v4 v3".to_owned(), "v2".to_owned()]
     );
     assert_eq!(
         asked,
@@ -107,7 +94,7 @@ fn a_rule_that_goes_on_reads_the_listing_whole() {
         .releases()
         .until(5, |_: &[Release]| Go::On);
     let (found, asked) = read(flow, &[page(&["v2"], Some(2)), page(&["v1"], None)]);
-    assert_eq!(found, Some((tags(&["v2", "v1"]), true, false, false)));
+    assert_eq!(found, Some(("v2 v1".to_owned(), true, false, false)));
     assert_eq!(asked.len(), 2);
 }
 
@@ -117,7 +104,7 @@ fn a_rule_that_stops_at_the_last_page_has_read_it_whole() {
         .releases()
         .until(5, |_: &[Release]| Go::Stop);
     let (found, _) = read(flow, &[page(&["v1"], None)]);
-    assert_eq!(found, Some((tags(&["v1"]), true, true, false)));
+    assert_eq!(found, Some(("v1".to_owned(), true, true, false)));
 }
 
 #[test]
@@ -126,7 +113,7 @@ fn the_read_is_cut_at_the_most_pages_before_the_rule_stops_it() {
         .releases()
         .until(2, |_: &[Release]| Go::On);
     let (found, asked) = read(flow, &[page(&["v3"], Some(2)), page(&["v2"], Some(3))]);
-    assert_eq!(found, Some((tags(&["v3", "v2"]), false, false, true)));
+    assert_eq!(found, Some(("v3 v2".to_owned(), false, false, true)));
     assert_eq!(asked.len(), 2);
 }
 
@@ -136,7 +123,7 @@ fn a_rule_that_stops_at_the_most_pages_is_not_cut() {
         .releases()
         .until(1, |_: &[Release]| Go::Stop);
     let (found, _) = read(flow, &[page(&["v3"], Some(2))]);
-    assert_eq!(found, Some((tags(&["v3"]), false, true, false)));
+    assert_eq!(found, Some(("v3".to_owned(), false, true, false)));
 }
 
 #[test]
@@ -145,7 +132,7 @@ fn none_of_most_pages_reads_the_first() {
         .releases()
         .until(0, |_: &[Release]| Go::On);
     let (found, asked) = read(flow, &[page(&["v3"], Some(2))]);
-    assert_eq!(found, Some((tags(&["v3"]), false, false, true)));
+    assert_eq!(found, Some(("v3".to_owned(), false, false, true)));
     assert_eq!(asked.len(), 1);
 }
 
@@ -154,7 +141,7 @@ fn the_api_s_most_items_and_pages_do_not_bound_it() {
     let limits = Limits::default().items(1).pages(1);
     let flow = github(limits).releases().until(3, |_: &[Release]| Go::On);
     let (found, _) = read(flow, &[page(&["v3", "v2"], Some(2)), page(&["v1"], None)]);
-    assert_eq!(found, Some((tags(&["v3", "v2", "v1"]), true, false, false)));
+    assert_eq!(found, Some(("v3 v2 v1".to_owned(), true, false, false)));
 }
 
 #[test]
@@ -163,10 +150,10 @@ fn a_next_page_outside_the_api_where_the_limits_stop_there_cuts_it() {
     let limits = Limits::default().stop_outside();
     let flow = github(limits).releases().until(5, |_: &[Release]| Go::On);
     let (found, _) = read(flow, &[(200, Some(outside.clone()), released(&["v2"]))]);
-    assert_eq!(found, Some((tags(&["v2"]), false, false, true)));
+    assert_eq!(found, Some(("v2".to_owned(), false, false, true)));
     let flow = github(limits).releases().until(5, |_: &[Release]| Go::Stop);
     let (found, _) = read(flow, &[(200, Some(outside), released(&["v2"]))]);
-    assert_eq!(found, Some((tags(&["v2"]), false, true, false)));
+    assert_eq!(found, Some(("v2".to_owned(), false, true, false)));
 }
 
 #[test]
