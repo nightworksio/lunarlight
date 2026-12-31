@@ -773,19 +773,21 @@ fn the_arguments_of_a_directive_blade_does_not_know_reach_a_kilobyte() {
 #[test]
 fn a_template_full_of_what_is_never_closed_is_read_in_one_pass() {
     // A directive Blade does not know is searched a kilobyte further each
-    // time, so it is repeated less often.
-    for (opening, often) in [
-        ("@{{ ", 200_000),
-        ("@{!! ", 200_000),
-        ("<x-a b=\"{{ ", 200_000),
-        ("<p b=\"{{ ", 200_000),
-        ("<p b=\"@{{ ", 200_000),
-        ("<p b=\"@verbatim ", 200_000),
-        ("@a( ", 10_000),
+    // time, so it is repeated less often. The `@verbatim` that is never
+    // closed runs to the end, and the HTML in it is one more element, whose
+    // tag is never closed either.
+    for (opening, often, most) in [
+        ("@{{ ", 200_000, 1),
+        ("@{!! ", 200_000, 1),
+        ("<x-a b=\"{{ ", 200_000, 1),
+        ("<p b=\"{{ ", 200_000, 1),
+        ("<p b=\"@{{ ", 200_000, 1),
+        ("<p b=\"@verbatim ", 200_000, 2),
+        ("@a( ", 10_000, 1),
     ] {
         let source = opening.repeat(often);
         let facts = read(&source);
-        assert!(facts.calls.len() <= 1, "{opening}");
+        assert!(facts.calls.len() <= most, "{opening}");
     }
 }
 
