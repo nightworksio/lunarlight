@@ -70,6 +70,7 @@ from datetime import UTC, datetime
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SCRIPTS = pathlib.Path(__file__).resolve().parent
+LICENCES = SCRIPTS / "licences.py"
 # crates.io answers no request that says nothing of who sends it.
 AGENT = {"User-Agent": "lunarlight-release (https://github.com/nightworksio/lunarlight)"}
 REGISTRY = "crates-io"
@@ -98,27 +99,36 @@ class Crate:
         return self.target / "package" / f"{self.name}-{self.version}.crate"
 
 
+def publishable(metadata: dict) -> list[dict]:
+    """The packages of a workspace's own members that cargo would publish to crates.io."""
+    members = set(metadata["workspace_members"])
+    return [package for package in metadata["packages"] if package["id"] in members
+            and (package.get("publish") is None or REGISTRY in package["publish"])]
+
+
 def published(*metadatas: dict) -> dict[str, Crate]:
     """The crates of the workspaces that cargo would publish to crates.io,
     each with the others of them it depends on and is tested with, of its
     own workspace or another."""
     crates = {}
     for metadata in metadatas:
-        members = set(metadata["workspace_members"])
-        for package in metadata["packages"]:
-            allowed = package.get("publish")
-            if package["id"] in members and (allowed is None or REGISTRY in allowed):
-                if package["name"] in crates:
-                    raise Stop(f"two workspaces publish a crate {package['name']}")
-                crates[package["name"]] = (package, Crate(
-                    package["name"], package["version"], pathlib.Path(package["manifest_path"]),
-                    pathlib.Path(metadata["workspace_root"]), pathlib.Path(metadata["target_directory"])))
+        for package in publishable(metadata):
+            if package["name"] in crates:
+                raise Stop(f"two workspaces publish a crate {package['name']}")
+            crates[package["name"]] = (package, Crate(
+                package["name"], package["version"], pathlib.Path(package["manifest_path"]),
+                pathlib.Path(metadata["workspace_root"]), pathlib.Path(metadata["target_directory"])))
     for package, crate in crates.values():
-        for dependency in package["dependencies"]:
-            name = dependency["name"]
-            if name in crates and name != crate.name:
-                (crate.tested_with if dependency["kind"] == "dev" else crate.needs).add(name)
+        linked(crate, package, crates)
     return {name: crate for name, (_, crate) in crates.items()}
+
+
+def linked(crate: Crate, package: dict, crates: dict) -> None:
+    """What a crate depends on and is tested with, of the crates published."""
+    for dependency in package["dependencies"]:
+        name = dependency["name"]
+        if name in crates and name != crate.name:
+            (crate.tested_with if dependency["kind"] == "dev" else crate.needs).add(name)
 
 
 def ordered(crates: dict[str, Crate]) -> list[tuple[Crate, list[str]]]:
@@ -298,6 +308,11 @@ def taken_back(token: str) -> None:
         print(f"::warning::crates: the trusted publishing token was not taken back: {error}")
 
 
+def licences(command: str, *paths: pathlib.Path) -> None:
+    """licences.py's `put` beside a manifest, or its `check` of packed crates."""
+    subprocess.run([sys.executable, str(LICENCES), command, *map(str, paths)], check=True)
+
+
 def plan() -> int:
     for crate, left in everything():
         print(f"{crate.name} {crate.version}" + (f" without {', '.join(left)}" if left else ""))
@@ -311,7 +326,7 @@ def verify() -> int:
     packed before it from their packages."""
     order = everything()
     for crate, _ in order:
-        subprocess.run([sys.executable, str(SCRIPTS / "licences.py"), "put", str(crate.manifest.parent)], check=True)
+        licences("put", crate.manifest.parent)
     packed: list[Crate] = []
     for workspace, crates in packs(order):
         names = [argument for crate in crates for argument in ("-p", crate.name)]
@@ -319,7 +334,7 @@ def verify() -> int:
             raise Stop("a crate cannot be packed or built from its package")
         packed.extend(crates)
     archives = [crate.archive() for crate, _ in order]
-    subprocess.run([sys.executable, str(SCRIPTS / "licences.py"), "check", *map(str, archives)], check=True)
+    licences("check", *archives)
     print(f"crates: all {len(order)} crates are built from their packages")
     return 0
 
@@ -329,7 +344,7 @@ def publish_one(crate: Crate, left: list[str], token: str, deadline: float) -> N
     if held is not None and crate.version in held:
         print(f"crates: crates.io holds {crate.name} {crate.version} already")
         return
-    subprocess.run([sys.executable, str(SCRIPTS / "licences.py"), "put", str(crate.manifest.parent)], check=True)
+    licences("put", crate.manifest.parent)
     original = crate.manifest.read_text()
     # A dev-dependency crates.io holds is kept: it is the name it checks.
     absent = [name for name in left if versions(name) is None]
@@ -340,7 +355,7 @@ def publish_one(crate: Crate, left: list[str], token: str, deadline: float) -> N
         packed = cargo("package", "-p", crate.name, "--allow-dirty", "--no-verify", cwd=crate.workspace)
         if packed.returncode != 0:
             raise Stop(f"{crate.name} cannot be packed")
-        subprocess.run([sys.executable, str(SCRIPTS / "licences.py"), "check", str(crate.archive())], check=True)
+        licences("check", crate.archive())
         while True:
             done = cargo("publish", "-p", crate.name, "--allow-dirty", "--no-verify", token=token,
                          cwd=crate.workspace)

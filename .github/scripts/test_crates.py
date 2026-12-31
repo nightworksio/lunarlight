@@ -86,9 +86,9 @@ class Order(unittest.TestCase):
         ])
 
     def test_a_circle_of_crates_that_need_each_other_is_refused(self):
-        circle = [package("a", needs=["b"]), package("b", needs=["a"])]
+        circle = crates.published(workspace([package("a", needs=["b"]), package("b", needs=["a"])]))
         with self.assertRaisesRegex(crates.Stop, "a, b depend on each other"):
-            crates.ordered(crates.published(workspace(circle)))
+            crates.ordered(circle)
 
     def test_a_package_of_another_workspace_is_not_published(self):
         found = crates.published(workspace(WORKSPACE, members=[]))
@@ -115,12 +115,14 @@ class Order(unittest.TestCase):
             "--config", 'patch.crates-io.lunarlight-secret.path="/r/target/package/lunarlight-secret-0.1.0"'])
 
     def test_a_crate_two_workspaces_publish_or_workspaces_that_take_each_other_are_refused(self):
+        twice = (workspace(WORKSPACE), workspace(WORKSPACE[:1], "/r/standalone/a"))
         with self.assertRaisesRegex(crates.Stop, "two workspaces publish a crate lunarlight-secret"):
-            crates.published(workspace(WORKSPACE), workspace(WORKSPACE[:1], "/r/standalone/a"))
+            crates.published(*twice)
         a = workspace([package("a"), package("c", needs=["b"])], "/r/standalone/a")
         b = workspace([package("b", needs=["a"])], "/r/standalone/b")
+        order = crates.ordered(crates.published(a, b))
         with self.assertRaisesRegex(crates.Stop, "/r/standalone/a, /r/standalone/b take each other's crates"):
-            crates.packs(crates.ordered(crates.published(a, b)))
+            crates.packs(order)
 
     def test_the_index_keeps_a_crate_where_cargo_looks(self):
         self.assertEqual([crates.index_path(name) for name in ("a", "ab", "abc", "Lunarlight-x")],
