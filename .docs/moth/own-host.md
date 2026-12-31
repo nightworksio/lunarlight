@@ -142,13 +142,11 @@ struct Given<T> {
 impl<T: Timer + Send + 'static> HostBody for Given<T> {
     type Pieces = Box<dyn BodySource>;
 
-    fn whole(self, taken: Taken) -> impl Future<Output = Result<Vec<u8>, Unread>> + Send {
-        async move {
-            let late = self.timer.sleep(self.within);
-            match first(read(self.body, taken), late).await {
-                Raced::One(body) => body,
-                Raced::Other(()) => Err(Unread::Late),
-            }
+    async fn whole(self, taken: Taken) -> Result<Vec<u8>, Unread> {
+        let late = self.timer.sleep(self.within);
+        match first(read(self.body, taken), late).await {
+            Raced::One(body) => body,
+            Raced::Other(()) => Err(Unread::Late),
         }
     }
 
