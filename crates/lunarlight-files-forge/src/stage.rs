@@ -123,7 +123,6 @@ impl<'a, H> Stage<'a, H> {
     /// The same stage, its commit saying `author` wrote it, in place of the
     /// one its files name, or of the token's account, as
     /// [`BranchFiles::by`] says.
-    #[must_use]
     pub fn by(mut self, author: Author) -> Self {
         self.author = Some(author);
         self
@@ -131,7 +130,6 @@ impl<'a, H> Stage<'a, H> {
 
     /// The same stage, its commit saying `committer` committed it, in place
     /// of the one its files name, as [`BranchFiles::committed_by`] says.
-    #[must_use]
     pub fn committed_by(mut self, committer: Author) -> Self {
         self.committer = Some(committer);
         self

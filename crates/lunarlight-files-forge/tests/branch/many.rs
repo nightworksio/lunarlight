@@ -44,10 +44,10 @@ fn the_head_and_the_tree_are_asked_once_and_a_blob_read_once() {
             .iter()
             .map(|held| held.as_ref().map(Held::contents))
             .collect();
-        let (hello, hallo) = (&br#"{"hello":"Hello"}"#[..], &br#"{"hello":"Hallo"}"#[..]);
+        let (english, dutch) = (&br#"{"hello":"Hello"}"#[..], &br#"{"hello":"Hallo"}"#[..]);
         assert_eq!(
             contents,
-            [Some(hello), Some(hallo), Some(hello), None, None],
+            [Some(english), Some(dutch), Some(english), None, None],
             "{forge:?}"
         );
         for (held, path) in held.iter().zip(named).take(3) {
