@@ -390,6 +390,13 @@ over `hyper` on `tokio`.
   application's own lines go where the application names.
 - **A panic.** The application answers it `500`, and its connection goes
   on. A build with `panic = "abort"` ends the process instead.
+- **A bot's session beside it.** Behind the `gateway` feature, off by
+  default, `gateway::serve_discord` and `gateway::serve_slack` serve a
+  driven session of `gateway`'s to its handler until a stop the process
+  hands them is done, or the handler stops it. Discord's is then
+  suspended, and the place another session takes it up from answered;
+  Slack's is ended, every socket closed. A stop while the session waits
+  loses nothing; one while the handler works cuts that work short.
 
 Its tests serve it on a listener of the machine and ask it with clients
 of HTTP/1.1 and HTTP/2. CI runs its queues against a Postgres server of
@@ -613,6 +620,23 @@ runtime and the kit's Workers adapters.
   time, six times at most; one that names its wait sets the alarm anew; and
   one that will never pass ends it. After the last retry no alarm is left,
   which a line on the console says.
+- **A bot's session in an object.** Behind the `gateway` feature, off by
+  default, `DiscordGateway` is an `Alarm` that holds a Discord bot's
+  session in the object. Each time it fires it sets the next for
+  `GATEWAY_EVERY` from then, a minute unless told, before anything else.
+  Where the object holds a serving that runs, that is all; where it holds
+  none, as one let go of and made again holds none, it begins one beside
+  the object's other work, from the place kept in the object's storage
+  or afresh. So it holds whether or not an object with only an outbound
+  socket stays in memory.
+- **What a serving keeps.** Each place a handled dispatch moves the
+  session on to is kept under `lunarlight-gateway/discord`, a line for
+  its version, its sequence number, its address and its id. A serving
+  whose driver asked for no wait that ends within a minute of now is
+  taken as cut off, and one begun since stops at its next event and keeps
+  nothing. A session the handler stopped is suspended and kept; one that
+  stopped, as where Discord refused the token, forgets its place and is
+  said on the console.
 - **What it gives.** `store-d1`'s D1 and `store-durable-object`'s
   database of an object, `files-r2`'s files in an R2 bucket, a sender of
   Workers Queues, the instances of a Workflow, `egress-fetch`'s

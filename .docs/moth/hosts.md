@@ -195,6 +195,22 @@ Browsers speak HTTP/2 once `Connections::protocols` names it.
 name, and a handler takes it as a `ClientCertificate`. Set `per_client` as
 well, as nothing in front limits a client.
 
+### A bot's session beside it
+
+With the `gateway` feature, `gateway::serve_discord` serves a bot's
+session beside the application, and stops it on the same signal:
+
+```text
+let stop = lunarlight_stop_tokio::signalled()?;
+let driven = discord::Driven::new(session, host.sockets(), SystemClock, TokioTimer);
+let (served, kept) = tokio::join!(host.serve(app), serve_discord(driven, &bot, stop));
+```
+
+Discord's session is suspended as the process stops, and `kept` is the
+place the next process takes it up from with `Session::resume_from`.
+Keep it as you keep the token. `serve_slack` does the same for a Slack
+app, whose session is ended instead.
+
 ### Behind a proxy
 
 Behind a proxy, every request arrives from the proxy's address, and a rate
@@ -355,6 +371,25 @@ call each other. So deploy what reads a new call or a new reply first, and
 what writes it next. A reply the Worker cannot read is `Uncalled::Unread`: the
 object did the work, so asking again may do it twice. A failure the Worker does
 not know is `Uncalled::Unknown`: the object did not do the work.
+
+### A bot's session in an object
+
+With the `gateway` feature, `DiscordGateway` holds a Discord bot's session
+in a Durable Object as the work of its alarm:
+
+```text
+let sockets = lunarlight_moth_workers::sockets(policy)?;
+let token = env.secret("DISCORD_TOKEN")?;
+let gateway = DiscordGateway::new(token, Identify::new(intents), sockets, Bot);
+Worker::new(app).alarm(gateway)
+```
+
+The alarm comes round each minute, and is set again first each time. It
+finds the session served where the object stayed in memory, and takes it
+up from the place it kept where the object was let go of. Discord
+replays what it dispatched in between. Set the first alarm with
+`Object::wake_after` from a call or a request, and clear it with
+`wake_never` to stop it coming round.
 
 ## Any host of `wasi:http`
 
