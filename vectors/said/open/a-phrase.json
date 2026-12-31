@@ -1,0 +1,20 @@
+{
+  "component": "said",
+  "case": "open/a-phrase",
+  "input": {
+    "said": {
+      "id": "acme.will",
+      "arguments": [
+        {
+          "name": "what",
+          "marking": "public",
+          "kind": "phrase",
+          "value": "wait"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": true
+  }
+}

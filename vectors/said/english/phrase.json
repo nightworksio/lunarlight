@@ -1,0 +1,22 @@
+{
+  "component": "said",
+  "case": "english/phrase",
+  "input": {
+    "arguments": [
+      {
+        "kind": "phrase",
+        "value": "wait for an operator"
+      },
+      {
+        "kind": "phrase",
+        "value": ""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      "wait for an operator",
+      ""
+    ]
+  }
+}

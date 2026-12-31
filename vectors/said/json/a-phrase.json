@@ -1,0 +1,26 @@
+{
+  "component": "said",
+  "case": "json/a-phrase",
+  "input": {
+    "said": {
+      "id": "acme.will",
+      "arguments": [
+        {
+          "name": "what",
+          "marking": "public",
+          "kind": "phrase",
+          "value": "wacht op \"een\" operator"
+        },
+        {
+          "name": "why",
+          "marking": "private",
+          "kind": "phrase",
+          "value": "token=hunter2"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": "{\"id\":\"acme.will\",\"arguments\":{\"what\":\"wacht op \\\"een\\\" operator\",\"why\":null}}"
+  }
+}
