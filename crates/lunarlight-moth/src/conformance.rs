@@ -298,9 +298,9 @@ async fn left(leave: Leave) -> Result<&'static str, Refusal> {
 /// Asks for two places at once, which its bound has not.
 async fn twice(leave: Leave) -> Result<&'static str, Refusal> {
     let first = leave.place()?;
-    let second = leave.place()?;
-    drop((first, second));
-    Ok("two places")
+    let second = leave.place();
+    drop(first);
+    Ok(second.map(|_| "two places")?)
 }
 
 /// How many bytes its body has, none of them kept.

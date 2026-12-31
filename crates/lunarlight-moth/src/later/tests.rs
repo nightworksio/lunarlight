@@ -5,7 +5,7 @@ use std::task::Poll;
 use http::Request;
 use lunarlight_clock::Timer;
 use lunarlight_port::poll_once;
-use lunarlight_testkit::answered;
+use lunarlight_testkit::{Counted, answered, poll_with};
 
 use super::*;
 use crate::{App, StartError, TestHost, Then};
@@ -181,6 +181,33 @@ fn what_waits_for_work_is_woken_once_work_is_left() {
 }
 
 #[test]
+fn what_waits_for_work_is_woken_once_however_often_it_was_polled() {
+    let (store, leave) = leave(places(1), Never);
+    let (count, waker) = Counted::waker();
+    let mut waiting = store.left();
+    assert!(poll_with(waiting.as_mut(), &waker).is_pending());
+    assert!(poll_with(waiting.as_mut(), &waker).is_pending());
+    left(&leave, "announce", async {}, &Told::default());
+    assert_eq!(count.woken(), 1);
+}
+
+#[test]
+fn a_store_a_place_and_what_is_unfinished_say_what_they_hold() {
+    let (store, leave) = leave(places(1), Never);
+    assert_eq!(
+        format!("{leave:?}"),
+        format!("Leave {{ later: {:?}, .. }}", places(1))
+    );
+    let place = leave.place().unwrap();
+    assert_eq!(format!("{place:?}"), "Place { filled: false, .. }");
+    place.leave("announce", async {}, |_| async {});
+    assert_eq!(
+        format!("{:?}", store.undone()),
+        r#"Unfinished { names: ["announce"], .. }"#
+    );
+}
+
+#[test]
 fn each_undone_names_itself() {
     assert_eq!(Undone::Late.kind(), "late");
     assert_eq!(Undone::Stopped.kind(), "stopped");
@@ -239,6 +266,32 @@ fn an_application_does_the_work_its_handler_left_once_it_has_answered() {
     assert!(host.app().afterwards(Then::Runs).is_none());
     assert_eq!(host.app().undone().names(), [] as [String; 0]);
     assert!(App::new(()).undone().telling().is_none());
+}
+
+/// An after that writes `after` into what the work left wrote.
+struct Noted(Done);
+
+impl crate::After for Noted {
+    fn after(&self, _: Then) -> Option<Boxed<'static, ()>> {
+        let done = Arc::clone(&self.0);
+        Some(Box::pin(async move { done.lock().unwrap().push("after") }))
+    }
+}
+
+#[test]
+fn the_work_a_handler_left_is_done_beside_each_after_s() {
+    let done = Done::default();
+    let app = App::new(Arc::clone(&done))
+        .later(places(1))
+        .after(Noted(Arc::clone(&done)));
+    let app = app.post("/deliveries", deliveries).unwrap();
+    let host = answered(TestHost::start(app)).unwrap().unwrap();
+    let request = Request::post("/deliveries")
+        .header("host", "localhost")
+        .body(Vec::new())
+        .unwrap();
+    assert_eq!(answered(host.answer(request)).unwrap().status(), 200);
+    assert_eq!(*done.lock().unwrap(), ["done", "after"]);
 }
 
 #[test]

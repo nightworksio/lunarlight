@@ -63,9 +63,11 @@ impl After for Ran {
 /// that every runtime of JavaScript writes `Date.now()` in.
 async fn wake(query: Query) -> Result<Response, Refusal> {
     let at: u64 = query.parse("at")?;
+    // An instant past what the platform's clock holds, as one that counts in
+    // hundreds of nanoseconds holds fewer, is unreadable.
     let at = UNIX_EPOCH
         .checked_add(Duration::from_millis(at))
-        .ok_or_else(|| Refusal::Unreadable {
+        .ok_or(Refusal::Unreadable {
             name: "at".to_owned(),
         })?;
     let mut answer = Response::new(b"woken".to_vec());
