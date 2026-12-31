@@ -1,7 +1,8 @@
 //! The boundary's own rules: a panic is told as a fault and never crosses
 //! it, and what is lent is refused where it cannot be read.
 
-use std::{ptr, slice, str};
+use std::cell::Cell;
+use std::{panic, ptr, slice, str};
 
 use super::*;
 

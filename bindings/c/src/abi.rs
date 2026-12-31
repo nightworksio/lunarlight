@@ -9,11 +9,9 @@
 //! [`LunarlightStatus`], and writes why it failed into a
 //! [`LunarlightFailure`] where it is handed one.
 
-use std::cell::Cell;
 use std::mem::{MaybeUninit, offset_of};
-use std::panic::{self, AssertUnwindSafe, catch_unwind};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::ptr;
-use std::sync::Once;
 
 use lunarlight_bridge::Failure;
 #[cfg(any(
@@ -163,57 +161,10 @@ impl LunarlightFailure {
 /// host reports it as one.
 pub const FAULT: &str = Failure::FAULT;
 
-thread_local! {
-    /// How many calls of the library this thread is inside of.
-    static INSIDE: Cell<usize> = const { Cell::new(0) };
-}
-
-/// Whether the library's panic hook is in place.
-static HOOKED: Once = Once::new();
-
-/// Whether this thread is inside a call of the library, where a panic is
-/// caught and told as a [`FAULT`] that quotes nothing of it.
-fn inside() -> bool {
-    INSIDE.with(Cell::get) > 0
-}
-
-/// Puts the library's panic hook in place, once: it writes nothing of a
-/// panic inside a call, whose payload may quote a value it was lent, where
-/// Rust's own hook writes it to standard error, and hands every other panic
-/// of the process to the hook that was there before it, so code beside the
-/// library is told of its panics as it would be without it.
-fn hooked() {
-    HOOKED.call_once(|| panic::set_hook(quiet(panic::take_hook())));
-}
-
-/// A hook that hands `before` every panic but one inside a call of the
-/// library on the thread it panicked on.
-fn quiet(before: Hook) -> Hook {
-    Box::new(move |info| {
-        if !inside() {
-            before(info);
-        }
-    })
-}
-
-/// A panic hook, as the standard library takes and hands one.
-type Hook = Box<dyn Fn(&panic::PanicHookInfo<'_>) + Send + Sync + 'static>;
-
-/// This thread inside a call, for as long as it is held.
-struct Inside;
-
-impl Inside {
-    fn entered() -> Self {
-        INSIDE.with(|depth| depth.set(depth.get().saturating_add(1)));
-        Self
-    }
-}
-
-impl Drop for Inside {
-    fn drop(&mut self) {
-        INSIDE.with(|depth| depth.set(depth.get().saturating_sub(1)));
-    }
-}
+mod hook;
+use hook::{Inside, hooked};
+#[cfg(test)]
+use hook::{inside, quiet};
 
 /// What `work` comes to, as the host is told it: its status, or a failure
 /// written into `failure`, where the host hands one. A panic is caught here,
