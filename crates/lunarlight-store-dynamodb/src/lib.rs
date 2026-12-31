@@ -20,6 +20,11 @@
 //! of [`DynamoDb::one_region_or_mrsc`]. A global table of any other kind, reached
 //! in several regions, lets a writer through in each, so it keeps neither a lease
 //! nor a sign-in.
+//!
+//! A store writes keys together, up to 100 in one `TransactWriteItems`, once
+//! [`DynamoDb::in_one_region`] says the table is in one region. A global table with
+//! multi-Region strong consistency refuses every transaction, so a store not told
+//! so writes nothing together.
 
 #![forbid(unsafe_code)]
 
