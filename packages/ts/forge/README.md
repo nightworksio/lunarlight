@@ -107,6 +107,11 @@ const made = await repository.openIssue(new NewIssue('It broke').body('Here is h
   often as they listed it, a `Judged` with whether the cursor holds it
   fresh, for a caller that sorts them by a record of its own. Any other
   listing refuses to be polled as `unsupported`.
+- A listing the caller stops by a rule of its own is read with
+  `until(mostPages, rule)`: each page's items are handed to the rule, which
+  answers `'on'` or `'stop'`, and it finds a `Sought` with the items of
+  every page read, whether they are whole, whether the rule stopped the
+  read, and whether it was cut before either at `mostPages`.
 - What is made is asked as each forge takes it: a GitLab merge request's
   `source_branch`, a Forgejo issue's labels by their ids, a draft marked in
   the title where the forge has no drafts of its own. What a forge cannot do

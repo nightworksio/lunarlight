@@ -33,6 +33,7 @@ import type { Package } from './package.ts';
 import { Poll } from './poll.ts';
 import { maybeNumber, members, root } from './read.ts';
 import { Relisting } from './relisted.ts';
+import { type Go, Until } from './until.ts';
 
 /**
  * What a listing found: its items, whether they are all the forge lists, and how many it lists,
@@ -356,6 +357,22 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
         const before =
             graph === undefined ? cursor : new Cursor(undefined, cursor.mark, cursor.seen);
         return new Poll(held, before, mostPages, whole, !byMade, remembered);
+    }
+
+    /**
+     * The same listing, read page by page until `rule`, handed each page's items in turn, answers
+     * `stop`, reading at most `mostPages`, the first among them, and one where it is none: in place
+     * of the most items and pages of the API's limits, as {@link Listing.readBack} reads, since the
+     * caller says how far to read.
+     *
+     * What it found says whether the rule stopped it, whether it read every item the forge lists,
+     * and whether it was cut before either, as {@link Sought} has them.
+     *
+     * @throws {RangeError} where `mostPages` is no whole number of none or more
+     */
+    until(mostPages: number, rule: (items: readonly T[]) => Go): Until<T> {
+        // A copy, which the read pages through as the caller's listing may at once.
+        return new Until(this.#with(this.#first), mostPages, rule);
     }
 
     /**

@@ -57,6 +57,7 @@ import {
     Release,
     type Repository,
     Required,
+    type Sought,
     Revision,
     Token,
     Validators,
@@ -139,6 +140,8 @@ function answerOf(input: Fields, known: Known): unknown {
             return pages(read, known);
         case 'poll':
             return polled(read, known);
+        case 'until':
+            return until(read, known);
         case 'flow':
             return flowed(read, known);
         case 'host':
@@ -178,6 +181,7 @@ const INPUTS = [
     'cursor',
     'most_pages',
     'every',
+    'rule',
     'bytes',
     'commits',
     'github_pushed',
@@ -553,6 +557,40 @@ function polled(input: Fields, known: Known): unknown {
                   },
         asked: requests.map((request) => request.url.expose()),
         conditional,
+    };
+}
+
+/** What a read of a listing until a rule stops it finds in the pages the input holds. */
+function until(input: Fields, known: Known): unknown {
+    const asked = repository(input, 'repository');
+    const listing = flow(asked, input['call'], known);
+    if (!(listing instanceof Listing)) {
+        throw new TypeError('a rule reads a listing');
+    }
+    // The rule answers each page as the case says, and `on` past what it says.
+    const rule = list(input['rule'] ?? []).map((said) => {
+        if (said !== 'on' && said !== 'stop') {
+            throw new TypeError('a rule answers on or stop');
+        }
+        return said;
+    });
+    const handed: number[] = [];
+    const reading = (listing as Listing<unknown>).until(number(input['most_pages']), (items) => {
+        handed.push(items.length);
+        return rule[handed.length - 1] ?? 'on';
+    });
+    const { found, requests } = came<Sought<unknown> | undefined>(reading, pagesOf(input));
+    const keyed =
+        found === undefined
+            ? null
+            : (written(new Listed(found.items(), true), known) as Fields)['found'];
+    return {
+        found: keyed,
+        handed,
+        whole: found?.whole() ?? null,
+        stopped: found?.stopped() ?? null,
+        cut: found?.cut() ?? null,
+        asked: requests.map((request) => request.url.expose()),
     };
 }
 
