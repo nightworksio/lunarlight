@@ -84,6 +84,36 @@ The `<script type="application/ld+json">` blocks of a page, found where
 a browser finds them; a broken block is skipped and said, and the rest
 are kept:
 
+<!-- from: crates/lunarlight-jsonld/src/lib.rs -->
+
+```rust
+use std::time::Duration;
+
+use lunarlight_json::{Limits, Step};
+use lunarlight_jsonld::{Options, read, read_duration, script};
+
+// A page fetched from a stranger's site, with one block it broke.
+let html = r#"<html><head>
+<script type="application/ld+json">{"@type": "Recipe", "name": "Pancakes", "totalTime": "PT25M"}</script>
+<script type="application/ld+json">{"@type": "Organization",</script>
+</head></html>"#;
+
+let page = read(html, &Options::new());
+let data = page.data();
+// The broken block is skipped and named, and the recipe is still read.
+assert_eq!(data.skipped().count(), 1);
+for recipe in data.nodes().into_iter().filter(|node| node.is("Recipe")) {
+    let field = |name| recipe.json().get(Step::Key(name)).and_then(|value| value.as_str());
+    assert_eq!(field("name"), Some("Pancakes"));
+    let time = field("totalTime").map(read_duration).transpose()?;
+    assert_eq!(time, Some(Duration::from_secs(25 * 60)));
+}
+
+// A product of the shop's own, written so that no value can end the element.
+let block = script(r#"{"@type":"Product","name":"</script><b>"}"#, Limits::new())?;
+assert!(!block.contains("</script><b>"));
+```
+
 <!-- from: bindings/php/tests/JsonLdClassesTest.php -->
 
 ```php
