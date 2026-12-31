@@ -13,7 +13,7 @@ use lunarlight_http::{isomorphic, isomorphic_bytes};
 use lunarlight_moth::handover::Unreceived;
 use lunarlight_moth::{Accepted, Events, Hold, Level, Log as _, Response as Answer, Then, Wake};
 use lunarlight_moth_fetch_handler::{
-    Admits, Answered, Build, Carried, Console, Over, fetched, instant, respond, woke,
+    Admits, Answered, Build, Carried, Console, Erased, Over, fetched, instant, respond, woke,
 };
 use lunarlight_queue::Polled;
 use lunarlight_rand::SystemRandom;
@@ -37,7 +37,7 @@ use crate::called::refused;
 use crate::connections::{Object, Opened, Said};
 use crate::console::{VOICE, said, thrown};
 use crate::env::Env;
-use crate::host::{Host, Starts, Worker, erased, started};
+use crate::host::{Host, Starts, Worker, started};
 use crate::incoming::{trusted, upgrades};
 use crate::jobs::{Firing, fire};
 use crate::sender::sent;
@@ -63,7 +63,7 @@ where
     F: Build<Env, Worker<C, K>, M>,
 {
     let env = Env::new(env);
-    let Some(host) = started(&env, &*erased(build)).await else {
+    let Some(host) = started(&env, &Erased::<F, Worker<C, K>, M>::new(build)).await else {
         return unserved(None, &Unserved::Unstarted);
     };
     let head = match head_of(request) {
@@ -133,7 +133,7 @@ where
     F: Build<Env, Worker<C, K>, M>,
 {
     let env = Env::new(env);
-    let host = started(&env, &*erased(build))
+    let host = started(&env, &Erased::<F, Worker<C, K>, M>::new(build))
         .await
         .ok_or_else(|| thrown(&Unserved::Unstarted))?;
     let cron = event.cron()?;
@@ -195,7 +195,7 @@ where
     F: Build<Env, Worker<C, K>, M>,
 {
     let env = Env::new(env);
-    let host = started(&env, &*erased(build))
+    let host = started(&env, &Erased::<F, Worker<C, K>, M>::new(build))
         .await
         .ok_or_else(|| thrown(&Unserved::Unstarted))?;
     let queue = String::from(batch.queue()?);
@@ -270,7 +270,7 @@ where
     F: Build<Env, Worker<C, K>, M>,
 {
     let env = Env::new(env);
-    let host = started(&env, &*erased(build))
+    let host = started(&env, &Erased::<F, Worker<C, K>, M>::new(build))
         .await
         .ok_or_else(|| thrown(&Unserved::Unstarted))?;
     let app = host.app.as_ref();
@@ -583,7 +583,7 @@ impl Held {
         Self {
             env: Env::new(env),
             object: Rc::new(Object::new(state)),
-            build: erased(build),
+            build: Rc::new(Erased::<F, Worker<C, K>, M>::new(build)),
         }
     }
 

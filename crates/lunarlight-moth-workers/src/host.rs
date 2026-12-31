@@ -3,7 +3,6 @@
 
 use std::fmt;
 use std::future::Future;
-use std::marker::PhantomData;
 use std::pin::Pin;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -12,7 +11,7 @@ use std::time::Duration;
 use http::request::Parts;
 use lunarlight_clock::{Clock, SystemClock};
 use lunarlight_moth::{App, Hold, JobError, Log as _, StartError, Unheld, note_panics};
-use lunarlight_moth_fetch_handler::{Build, Console, Gate, told};
+use lunarlight_moth_fetch_handler::{Build, Console, Erased, Gate, told};
 use lunarlight_moth_queue::AppQueues as _;
 use lunarlight_queue::{Backlog, Once};
 use lunarlight_rand::SystemRandom;
@@ -260,12 +259,7 @@ pub(crate) trait Starts {
 }
 
 /// A build of `Worker<C, K>`, of the kind `M`, as [`Starts`].
-struct Erased<B, C, K, M> {
-    build: B,
-    kind: PhantomData<fn() -> (C, K, M)>,
-}
-
-impl<B, C, K, M> Starts for Erased<B, C, K, M>
+impl<B, C, K, M> Starts for Erased<B, Worker<C, K>, M>
 where
     B: Build<Env, Worker<C, K>, M>,
     C: Send + Sync + 'static,
@@ -275,27 +269,13 @@ where
     fn starting<'a>(&'a self, env: &'a Env) -> Starting<'a> {
         Box::pin(async move {
             let worker = self
-                .build
+                .build()
                 .build(env)
                 .await
                 .map_err(|failed| Unstarted::Unbuilt(told(&failed)))?;
             worker.start().await.map_err(Unstarted::Failed)
         })
     }
-}
-
-/// `build`, its context's type forgotten.
-pub(crate) fn erased<B, C, K, M>(build: B) -> Rc<dyn Starts>
-where
-    B: Build<Env, Worker<C, K>, M>,
-    C: Send + Sync + 'static,
-    K: Hold,
-    M: 'static,
-{
-    Rc::new(Erased {
-        build,
-        kind: PhantomData,
-    })
 }
 
 thread_local! {

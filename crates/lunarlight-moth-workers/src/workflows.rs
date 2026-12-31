@@ -125,6 +125,9 @@ impl Instances for WorkersWorkflows {
     }
 }
 
+/// What writes a line of the workflow's own to the Worker's log.
+type Say = Rc<dyn Fn(&str)>;
+
 /// The steps of one run, recorded as the platform's: each try of a step a
 /// `step.do` of its own, its value carried as text, and each wait a
 /// `step.sleep`.
@@ -146,13 +149,13 @@ pub(crate) struct Platform {
     step: SendWrapper<JsValue>,
     start: String,
     thrown: SendWrapper<Rc<RefCell<First<JsValue>>>>,
-    say: SendWrapper<Rc<dyn Fn(&str)>>,
+    say: SendWrapper<Say>,
 }
 
 impl Platform {
     /// The steps of the run that was handed `step`, of the instance's
     /// start `start`, `say` writing what it tells an operator.
-    pub(crate) fn new(step: JsValue, start: String, say: Rc<dyn Fn(&str)>) -> Self {
+    pub(crate) fn new(step: JsValue, start: String, say: Say) -> Self {
         Self {
             step: SendWrapper::new(step),
             start,

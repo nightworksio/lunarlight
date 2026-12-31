@@ -146,8 +146,8 @@ impl<H: discord::Handler + 'static> Alarm for DiscordGateway<H> {
             spawn_local(async move {
                 let served = served(driven, &*handler, &keep, &live, generation).await;
                 if let Err(stopped) = served {
-                    let line = "a bot's session stopped, and the next alarm begins one afresh";
-                    said(None, format_args!("{line}: {stopped}"));
+                    let told = "a bot's session stopped, and the next alarm begins one afresh";
+                    said(None, format_args!("{told}: {stopped}"));
                 }
             });
             Ok(())
