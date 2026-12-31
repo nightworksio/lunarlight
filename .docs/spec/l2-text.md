@@ -159,6 +159,9 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   has a most and declares none, or a value of no known length, is
   `unmeasured`. A private argument counts as no fewer than `[withheld]`,
   and a length of time's `most` is in characters as written.
+  A message given as an argument counts as its `most`: the most that
+  message writes at its longest variant, a number in it as long as its
+  own `most`.
 - A translation has its message, a `state`, `draft` or `reviewed`, and a
   `source`, the first 16 digits of the SHA-256 of the English it was made
   from.

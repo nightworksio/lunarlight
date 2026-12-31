@@ -88,6 +88,12 @@ message is a fault: its length is told, never guessed. It counts what
 the message writes of it, quotes and separators included, and a private
 one counts as no fewer than `[withheld]`.
 
+An argument of the kind `message` says the most the message it is given
+writes: its longest variant, each number in it as long as that
+message's own `most` says. Which message is given is the caller's to
+know, so the argument says it, the inner message's own `most` where it
+has one.
+
 A length of time says its `most` in characters too, the longest words
 any language writes for the times the caller gives. Worked out from the
 longest time instead, it would hold no bound: a day less a second is

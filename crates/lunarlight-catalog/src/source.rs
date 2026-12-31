@@ -132,7 +132,8 @@ impl Declared {
     /// message that has a [most](Entry::most) of its own is measured by.
     /// It counts what the message writes, its function's work included,
     /// such as the quotes of a quoted text, a number's separators or the
-    /// words of a length of time in each language.
+    /// words of a length of time in each language. Of a message it is the
+    /// most that message writes, at its longest variant.
     #[must_use]
     pub const fn most(&self) -> Option<u64> {
         self.most
