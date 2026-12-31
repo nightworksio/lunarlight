@@ -96,8 +96,9 @@ rcgen.workspace = true
 tokio-rustls.workspace = true
 # The errands the tests' queues carry.
 lunarlight-json.workspace = true
-# The health routes, which an example serves beside the application.
-lunarlight-moth = { workspace = true, features = ["health"] }
+# The health routes, which an example serves beside the application, and
+# the application every host is held to, whose streams a test serves.
+lunarlight-moth = { workspace = true, features = ["compression", "health", "idempotency", "limit"] }
 # The events the tests' streams are handed.
 lunarlight-sse.workspace = true
 # A database in memory, whose table the tests' queues are kept in.
