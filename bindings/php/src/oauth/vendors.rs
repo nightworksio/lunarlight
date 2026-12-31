@@ -104,11 +104,16 @@ impl Tenant {
         self.0.as_str().to_owned()
     }
 
-    /// What it names.
+    /// What it names, the case of the crate's kind matched whole.
     #[php(getter)]
-    pub fn get_kind(&self) -> Result<TenantKind, PhpException> {
-        let name = self.0.kind().name();
-        TenantKind::try_from(name).map_err(|_| crate::failure::uncased(name))
+    pub fn get_kind(&self) -> TenantKind {
+        match self.0.kind() {
+            microsoft::TenantKind::Id => TenantKind::Id,
+            microsoft::TenantKind::Domain => TenantKind::Domain,
+            microsoft::TenantKind::Common => TenantKind::Common,
+            microsoft::TenantKind::Organizations => TenantKind::Organizations,
+            microsoft::TenantKind::Consumers => TenantKind::Consumers,
+        }
     }
 
     /// Whether it is one tenant, by its id or a domain, and not one of the

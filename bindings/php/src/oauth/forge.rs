@@ -32,29 +32,23 @@ pub enum Forge {
 }
 
 impl Forge {
-    /// The forge of the same name the crate knows.
-    ///
-    /// # Errors
-    ///
-    /// An `Error` where the crate knows none of the name, which no build of
-    /// the extension's own crate makes.
-    fn read(self) -> Result<lunarlight_gitconfig::Forge, PhpException> {
-        let name: &'static str = self.into();
-        let known = lunarlight_gitconfig::Forge::ALL
-            .into_iter()
-            .find(|forge| forge.name() == name);
-        known.ok_or_else(|| crate::failure::uncased(name))
+    /// The forge of the crate's of the same case. Both are matched whole,
+    /// so a forge either adds is one the compiler names here.
+    const fn read(self) -> lunarlight_gitconfig::Forge {
+        match self {
+            Self::GitHub => lunarlight_gitconfig::Forge::GitHub,
+            Self::GitLab => lunarlight_gitconfig::Forge::GitLab,
+            Self::Forgejo => lunarlight_gitconfig::Forge::Forgejo,
+        }
     }
 
     /// The case of the crate's `forge`.
-    ///
-    /// # Errors
-    ///
-    /// An `Error` where PHP has no case of its name, which no build of the
-    /// extension's own crate makes.
-    fn of(forge: lunarlight_gitconfig::Forge) -> Result<Self, PhpException> {
-        let name = forge.name();
-        Self::try_from(name).map_err(|_| crate::failure::uncased(name))
+    const fn of(forge: lunarlight_gitconfig::Forge) -> Self {
+        match forge {
+            lunarlight_gitconfig::Forge::GitHub => Self::GitHub,
+            lunarlight_gitconfig::Forge::GitLab => Self::GitLab,
+            lunarlight_gitconfig::Forge::Forgejo => Self::Forgejo,
+        }
     }
 }
 
@@ -78,12 +72,9 @@ impl Instance {
     }
 
     /// The public instance of `forge`: github.com, GitLab.com or Codeberg.
-    ///
-    /// # Errors
-    ///
-    /// None a forge of the extension's makes.
-    pub fn public(forge: Forge) -> Result<Self, PhpException> {
-        Ok(Self(forge::Instance::public(forge.read()?)))
+    #[must_use]
+    pub fn public(forge: Forge) -> Self {
+        Self(forge::Instance::public(forge.read()))
     }
 
     /// The instance of `forge` whose web pages are below `base`, such as
@@ -99,17 +90,13 @@ impl Instance {
     /// one a client would send as another, or where it has a path and the
     /// forge is GitHub.
     pub fn at(forge: Forge, base: &str) -> Result<Self, PhpException> {
-        let made = forge::Instance::at(forge.read()?, base);
+        let made = forge::Instance::at(forge.read(), base);
         made.map(Self).map_err(OAuthError::thrown)
     }
 
     /// Which forge it is.
-    ///
-    /// # Errors
-    ///
-    /// None a forge of the crate's makes.
     #[php(getter)]
-    pub fn get_forge(&self) -> Result<Forge, PhpException> {
+    pub fn get_forge(&self) -> Forge {
         Forge::of(self.0.forge())
     }
 

@@ -371,9 +371,8 @@ impl Session {
     ) -> Result<Vec<DiscordEffect>, PhpException> {
         let (now, code) = (given(at)?, code.map(super::code).transpose()?);
         let session = &mut self.session;
-        DiscordEffect::all(drawing(self.random.as_ref(), || {
-            Ok(session.closed(now, code))
-        })?)
+        let effects = drawing(self.random.as_ref(), || Ok(session.closed(now, code)))?;
+        DiscordEffect::all(effects)
     }
 
     /// What to do now that the time is `at`: beat where a beat is due, or
