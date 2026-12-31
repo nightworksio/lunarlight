@@ -184,6 +184,17 @@ impl FilesError {
         Self::told(FilesErrorKind::TooLarge, place.as_str(), detail)
     }
 
+    /// `path` refused as a file for the directory that stands at its name:
+    /// the one refusal of every store that holds directories as names.
+    #[must_use]
+    pub fn directory_at(path: &Below) -> Self {
+        Self::new(
+            FilesErrorKind::Escaped,
+            path,
+            "a directory stands at its name",
+        )
+    }
+
     /// The directory `path` lies `depth` levels below the one listed, which
     /// is as deep as the listing goes, so its files would lie deeper.
     #[must_use]

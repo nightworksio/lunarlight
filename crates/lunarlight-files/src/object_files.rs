@@ -184,7 +184,7 @@ impl<O: Objects> ObjectFiles<O> {
     /// on the way to it: what a file that is not there is.
     pub(crate) async fn nothing_at(&self, path: &Below) -> Result<(), FilesError> {
         if self.holds(path, &marker(path.as_str())).await? {
-            return Err(directory_at(path));
+            return Err(FilesError::directory_at(path));
         }
         self.clear_way(path).await
     }
@@ -383,15 +383,6 @@ fn file_on_the_way(path: &Below, key: &str) -> FilesError {
         FilesErrorKind::Escaped,
         path,
         format_args!("`{key}` is a file, not a directory"),
-    )
-}
-
-/// `path` refused as a file for the directory that stands at its name.
-fn directory_at(path: &Below) -> FilesError {
-    FilesError::new(
-        FilesErrorKind::Escaped,
-        path,
-        "a directory stands at its name",
     )
 }
 
