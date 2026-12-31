@@ -46,9 +46,15 @@ tokio = { workspace = true, features = ["net", "rt", "sync"] }
 [dev-dependencies]
 # The lines the handler says, kept, and the errands of the tests' queue.
 lunarlight-moth-hyper = { workspace = true, features = ["testing"] }
+# The application every host is held to, which carries a request out once
+# for its `Idempotency-Key`.
+lunarlight-moth = { workspace = true, features = ["compression", "idempotency", "limit"] }
 # The instants a scheduled job of the tests is fired at.
 lunarlight-schedule.workspace = true
-# A future polled once, and an environment a test writes.
+# The rate limits' buckets and the keys of requests, kept in memory.
+lunarlight-store = { workspace = true, features = ["limit", "once"] }
+# A future polled once, an environment a test writes, and node run over the
+# shared suite.
 lunarlight-testkit.workspace = true
 # A client's connection, which a test writes its request to.
 tokio = { workspace = true, features = ["io-util", "macros", "rt"] }

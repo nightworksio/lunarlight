@@ -3343,6 +3343,7 @@ dependencies = [
  "lunarlight-schedule",
  "lunarlight-secret",
  "lunarlight-settings",
+ "lunarlight-store",
  "lunarlight-testkit",
  "tokio",
 ]

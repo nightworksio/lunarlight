@@ -58,7 +58,7 @@ def hosted(tests: str) -> set[str]:
 # platform of its own, or whose fixture a job makes again with the tools it
 # is made with, by the suite. test_affected.py holds each to the job.
 CRATES = {
-    "postgres": {"lunarlight-store-postgres", "lunarlight-moth-tokio"},
+    "postgres": {"lunarlight-store-postgres", "lunarlight-moth-tokio", "lunarlight-moth-azure"},
     "dynamodb": {"lunarlight-store-dynamodb", "lunarlight-moth-lambda"},
     "spin": hosted("spin"),
     # Beside those it is listed for, the bundler, whose module runs in Deno,

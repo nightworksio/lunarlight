@@ -332,10 +332,10 @@ mutants-count BASE='origin/main':
 # starts with docker.
 
 # The Postgres adapter, and the native host's queues over it, against a
-# real server; and the native host asked the shared suite of every host,
-# which needs node.
+# real server; and the native hosts, the process and the custom handler of
+# Azure Functions, asked the shared suite of every host, which needs node.
 postgres ADDRESS='postgres://postgres:lunarlight@localhost/postgres?sslmode=disable':
-    LUNARLIGHT_TEST_POSTGRES='{{ADDRESS}}' cargo nextest run --locked -p lunarlight-store-postgres -p lunarlight-moth-tokio --run-ignored only
+    LUNARLIGHT_TEST_POSTGRES='{{ADDRESS}}' cargo nextest run --locked -p lunarlight-store-postgres -p lunarlight-moth-tokio -p lunarlight-moth-azure --run-ignored only
 
 # workerd.sh finds the crates and names what the run needs. `just workerd
 # --install` builds the wasm-bindgen of the version in Cargo.lock.

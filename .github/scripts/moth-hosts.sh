@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds each of Moth's hosts for the target it runs on (SPEC 2.4), with
-# every warning an error: a native process and AWS Lambda on the machine's
-# own, Workers on wasm32-unknown-unknown, Spin on wasm32-wasip2 and Fastly
+# every warning an error: a native process, what every native host shares,
+# the custom handler of Azure Functions and AWS Lambda on the machine's own,
+# Workers on wasm32-unknown-unknown, Spin on wasm32-wasip2 and Fastly
 # Compute on wasm32-wasip1. A host reaches its runtime, so it is no core
 # crate and wasm.sh builds none of them. Each host and its target are asked
 # of lunarlight-arch, whose table says them, so a host added there is built
