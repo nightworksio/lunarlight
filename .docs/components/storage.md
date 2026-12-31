@@ -347,6 +347,45 @@ visit(&sql, "/").await?;
 assert_eq!(visit(&sql, "/").await?, Some(2));
 ```
 
+Over Postgres, with its address a secret:
+
+<!-- from: crates/lunarlight-store-postgres/src/lib.rs -->
+
+```rust
+use lunarlight_secret::Secret;
+use lunarlight_store::{Sql, Statement, StoreError, Value};
+use lunarlight_store_postgres::{Options, Postgres};
+
+/// Counts one more visit to `page`, and answers how many it has had.
+async fn visit(sql: &impl Sql, page: &str) -> Result<Option<i64>, StoreError> {
+    let at = sql.dialect().at(1);
+    let count = format!(
+        "INSERT INTO visits (page, seen) VALUES ({at}, 1) \
+         ON CONFLICT (page) DO UPDATE SET seen = visits.seen + 1"
+    );
+    let read = format!("SELECT seen FROM visits WHERE page = {at}");
+    let answers = sql
+        .transaction(vec![
+            Statement::change(count, vec![page.into()]),
+            Statement::query(read, vec![page.into()]),
+        ])
+        .await?;
+    let row = answers.last().and_then(|read| read.rows.first());
+    Ok(match row.map(Vec::as_slice) {
+        Some([Value::Integer(seen)]) => Some(*seen),
+        _ => None,
+    })
+}
+
+// The address holds a password, so it is a secret, and an error names it
+// by its name alone.
+let address = Secret::named("DATABASE_URL", std::env::var("DATABASE_URL")?);
+let sql = Postgres::connect(&address, &Options::default()).await?;
+let table = "CREATE TABLE IF NOT EXISTS visits (page TEXT PRIMARY KEY, seen BIGINT NOT NULL)";
+sql.transaction(vec![Statement::change(table, vec![])]).await?;
+println!("{:?} visits", visit(&sql, "/").await?);
+```
+
 On Spin, the key-value store is opened by its name:
 
 <!-- from: crates/lunarlight-store-spin/src/lib.rs -->

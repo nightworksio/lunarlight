@@ -32,6 +32,51 @@
 //! [`NoTimeout`], which `lunarlight-problem` explains with its `clock`
 //! feature: this crate has no error of its own to explain, and a store's
 //! are explained by `lunarlight-store`'s `problem`.
+//!
+//! # Filling the port
+//!
+//! A function that keeps something takes the port, and the application hands
+//! it a `Postgres`. This one needs a server, so its doctest is built and not
+//! run:
+//!
+//! ```no_run
+//! use lunarlight_secret::Secret;
+//! use lunarlight_store::{Sql, Statement, StoreError, Value};
+//! use lunarlight_store_postgres::{Options, Postgres};
+//!
+//! /// Counts one more visit to `page`, and answers how many it has had.
+//! async fn visit(sql: &impl Sql, page: &str) -> Result<Option<i64>, StoreError> {
+//!     let at = sql.dialect().at(1);
+//!     let count = format!(
+//!         "INSERT INTO visits (page, seen) VALUES ({at}, 1) \
+//!          ON CONFLICT (page) DO UPDATE SET seen = visits.seen + 1"
+//!     );
+//!     let read = format!("SELECT seen FROM visits WHERE page = {at}");
+//!     let answers = sql
+//!         .transaction(vec![
+//!             Statement::change(count, vec![page.into()]),
+//!             Statement::query(read, vec![page.into()]),
+//!         ])
+//!         .await?;
+//!     let row = answers.last().and_then(|read| read.rows.first());
+//!     Ok(match row.map(Vec::as_slice) {
+//!         Some([Value::Integer(seen)]) => Some(*seen),
+//!         _ => None,
+//!     })
+//! }
+//! # #[tokio::main(flavor = "current_thread")]
+//! # async fn main() -> Result<(), Box<dyn std::error::Error>> {
+//!
+//! // The address holds a password, so it is a secret, and an error names it
+//! // by its name alone.
+//! let address = Secret::named("DATABASE_URL", std::env::var("DATABASE_URL")?);
+//! let sql = Postgres::connect(&address, &Options::default()).await?;
+//! let table = "CREATE TABLE IF NOT EXISTS visits (page TEXT PRIMARY KEY, seen BIGINT NOT NULL)";
+//! sql.transaction(vec![Statement::change(table, vec![])]).await?;
+//! println!("{:?} visits", visit(&sql, "/").await?);
+//! # Ok(())
+//! # }
+//! ```
 
 #![forbid(unsafe_code)]
 
