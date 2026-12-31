@@ -128,13 +128,13 @@ describe('a branch founded of its files', () => {
             const refused = run([answeredJson(held)]).came;
             expect(
                 kindOf(() => {
-                    throw refused?.failed;
+                    throw refused !== undefined && 'failed' in refused ? refused.failed : refused;
                 }),
             ).toBe('unsupported');
             const missing = run([answeredJson({}, 404)]).came;
             expect(
                 kindOf(() => {
-                    throw missing?.failed;
+                    throw missing !== undefined && 'failed' in missing ? missing.failed : missing;
                 }),
             ).toBe('missing');
         }
