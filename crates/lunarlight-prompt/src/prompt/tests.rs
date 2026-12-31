@@ -110,12 +110,13 @@ fn a_secret_is_refused_where_no_terminal_hides_it_unless_it_may_be_piped() {
     assert_eq!(refused(answer), "no_terminal");
     assert_eq!(written, "");
     let mut written = Vec::new();
-    let mut prompt = Prompt::new(&b"hunter2\r\n"[..], &mut written).secrets_piped();
-    let token = prompt.secret("Token").unwrap();
+    let token = Prompt::new(&b"hunter2\r\n"[..], &mut written)
+        .secrets_piped()
+        .secret("Token")
+        .unwrap();
     assert_eq!(token.expose(), "hunter2");
     assert!(!format!("{token:?}").contains("hunter2"));
     assert!(!token.to_string().contains("hunter2"));
-    drop(prompt);
     assert_eq!(written, b"Token: \n");
 }
 

@@ -2,6 +2,7 @@
 //! input.
 
 use std::fmt;
+use std::fmt::Write as _;
 use std::io::{self, BufRead, IsTerminal, Read, Stderr, StdinLock, Write};
 
 use lunarlight_secret::Secret;
@@ -152,9 +153,10 @@ impl<I: BufRead, O: Write> Prompt<I, O> {
         }
         let mut asked = format!("{}\n", ShownLines(question));
         for (at, choice) in choices.iter().enumerate() {
-            asked.push_str(&format!("  {}) {}\n", at.saturating_add(1), Shown(choice)));
+            // Writing to a String does not fail.
+            let _ = writeln!(asked, "  {}) {}", at.saturating_add(1), Shown(choice));
         }
-        asked.push_str(&format!("[1-{}]: ", choices.len()));
+        let _ = write!(asked, "[1-{}]: ", choices.len());
         self.until(&asked, |answer| {
             let numbered = answer.parse::<usize>().ok().and_then(|number| {
                 let at = number.checked_sub(1)?;
