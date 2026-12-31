@@ -156,7 +156,7 @@ export class ProviderMetadata {
         while (this.#asking !== undefined) {
             const held = this.#held(clock.now().getTime());
             if (held !== undefined) {
-                return held;
+                return held.metadata;
             }
             // Whoever asked may have fetched it.
             await this.#asking;
@@ -168,17 +168,16 @@ export class ProviderMetadata {
         }
         this.#tried = { at: now, failed: undefined };
         this.#asking = this.#asked(send, clock);
+        // Metadata that was read is kept, so it answers either way: as what is held, or as what was
+        // read where it is past its last at once. A failure falls back on what was kept before.
         const read = await this.#asking;
-        if (read instanceof Metadata) {
-            return read;
-        }
-        return this.#held(clock.now().getTime()) ?? unfailed<Metadata>(read);
+        return this.#held(clock.now().getTime())?.metadata ?? unfailed<Metadata>(read);
     }
 
     /** The kept metadata, where it is not past its last at `now`, whether it is due or not. */
-    #held(now: number): Metadata | undefined {
+    #held(now: number): Kept | undefined {
         const kept = this.#kept;
-        return kept !== undefined && within(kept.at, now, this.#last) ? kept.metadata : undefined;
+        return kept !== undefined && within(kept.at, now, this.#last) ? kept : undefined;
     }
 
     /**
@@ -189,16 +188,15 @@ export class ProviderMetadata {
      * last request failed.
      */
     #answered(now: number): Metadata | Failure | undefined {
-        const kept = this.#kept;
         const held = this.#held(now);
-        if (held !== undefined && kept !== undefined && within(kept.at, now, kept.lasts)) {
-            return held;
+        if (held !== undefined && within(held.at, now, held.lasts)) {
+            return held.metadata;
         }
         const tried = this.#tried;
         if (tried === undefined || !within(tried.at, now, this.#between)) {
             return undefined;
         }
-        return held ?? tried.failed;
+        return held?.metadata ?? tried.failed;
     }
 
     /** What the issuer answers with `send`, kept, or why it gave none, as the last that was tried. */

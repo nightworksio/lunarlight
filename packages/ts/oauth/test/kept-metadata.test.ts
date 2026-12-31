@@ -41,7 +41,16 @@ describe('ProviderMetadata', () => {
         for (const refused of ['http://id.example', 'https://id.example?a=b']) {
             expect(thrown(() => of(refused))).toMatchObject({ kind: 'bad_url' });
         }
-        expect(thrown(() => of(ISSUER, { least: -1 }))).toBeInstanceOf(RangeError);
+        expect(thrown(() => of('https://id..example'))).toMatchObject({
+            kind: 'bad_url',
+            fault: 'host',
+            endpoint: 'metadata',
+        });
+        expect(thrown(() => of(ISSUER, { least: -1 }))).toStrictEqual(
+            new RangeError('the times metadata is kept by are not negative'),
+        );
+        const none = of(ISSUER, { least: 0, most: 0, last: 0, between: 0 });
+        expect(none.url).toBe(URL);
     });
 
     test('is asked for at the host of its issuer alone', async () => {
