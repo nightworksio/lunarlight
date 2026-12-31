@@ -296,7 +296,7 @@ final class MailClassesTest extends TestCase
         );
         $unasked = Printing::thrown(static fn(): mixed => $dialogue->secured());
         self::assertInstanceOf(MailError::class, $unasked);
-        self::assertSame(Reason::Unasked, $unasked->reason);
+        self::assertSame([Reason::Unasked, false], [$unasked->reason, $unasked->transient]);
     }
 
     public function testAProviderIsMadeAndSetAsItIsTold(): void
@@ -359,6 +359,17 @@ final class MailClassesTest extends TestCase
             ],
         );
         self::assertStringContainsString('Rate limit exceeded.', (string) $limited->answered());
+        // A recipient the provider refuses is refused by every other, and asked for again is refused again.
+        $rejected = Printing::thrown(static fn(): mixed => $postmark->read(new Response(
+            422,
+            $json,
+            '{"ErrorCode": 406, "Message": "Inactive recipient"}',
+        )));
+        self::assertInstanceOf(Vendors\VendorError::class, $rejected);
+        self::assertSame(
+            [Vendors\Reason::RejectedRecipient, false, false, false],
+            [$rejected->reason, $rejected->transient, $rejected->elsewhere, $rejected->readBack],
+        );
         $resend = Vendors\Api::resend(Secret::of('re_key'));
         self::assertSame('https://api.resend.com/emails/4ef9', $resend->messageIdRequest('4ef9')->url()->expose());
         $id = $resend->readMessageId(new Response(
@@ -367,6 +378,14 @@ final class MailClassesTest extends TestCase
             '{"object": "email", "id": "4ef9", "message_id": "<111@email.example.com>"}',
         ));
         self::assertSame('<111@email.example.com>', (string) $id);
+        // A message's id that is not found is about the message sent before, which went out all the same.
+        $unread = Printing::thrown(static fn(): mixed => $resend->readMessageId(new Response(
+            404,
+            Headers::received([['Content-Type', 'application/json']]),
+            '{"name": "not_found", "message": "Email not found"}',
+        )));
+        self::assertInstanceOf(Vendors\VendorError::class, $unread);
+        self::assertSame([true, false], [$unread->readBack, $unread->transient]);
     }
 
     public function testATurnAsksEachProviderUntilOneTakesTheMessage(): void

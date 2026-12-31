@@ -6,6 +6,7 @@
 use std::convert::identity;
 
 use ext_php_rs::convert::IntoZval as _;
+use ext_php_rs::enum_::{Discriminant, RegisteredEnum as _};
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::Zval;
@@ -121,92 +122,13 @@ pub enum Reason {
 }
 
 impl Reason {
-    /// Every case, in the order they are declared.
-    const ALL: [Self; 36] = [
-        Self::Empty,
-        Self::Control,
-        Self::Unaddressed,
-        Self::BadLocal,
-        Self::BadDomain,
-        Self::TooLong,
-        Self::BadName,
-        Self::BadMessageId,
-        Self::NoRecipient,
-        Self::TooManyRecipients,
-        Self::RepeatedRecipient,
-        Self::BadFieldName,
-        Self::ReservedField,
-        Self::BadFilename,
-        Self::BadMediaType,
-        Self::TooManyAttachments,
-        Self::BadContentId,
-        Self::RepeatedContentId,
-        Self::InlineWithoutHtml,
-        Self::TooLarge,
-        Self::BareLineEnd,
-        Self::LineTooLong,
-        Self::UnreadableReply,
-        Self::ReplyTooLong,
-        Self::BadHello,
-        Self::BadCredentials,
-        Self::Refused,
-        Self::Transient,
-        Self::NoStartTls,
-        Self::Injected,
-        Self::OutOfTurn,
-        Self::NoMechanism,
-        Self::Cleartext,
-        Self::NoSmtpUtf8,
-        Self::Unasked,
-        Self::Unanswered,
-    ];
-
-    /// The crate's kind this case is.
-    const fn read(self) -> Kind {
-        match self {
-            Self::Empty => Kind::Empty,
-            Self::Control => Kind::Control,
-            Self::Unaddressed => Kind::Unaddressed,
-            Self::BadLocal => Kind::BadLocal,
-            Self::BadDomain => Kind::BadDomain,
-            Self::TooLong => Kind::TooLong,
-            Self::BadName => Kind::BadName,
-            Self::BadMessageId => Kind::BadMessageId,
-            Self::NoRecipient => Kind::NoRecipient,
-            Self::TooManyRecipients => Kind::TooManyRecipients,
-            Self::RepeatedRecipient => Kind::RepeatedRecipient,
-            Self::BadFieldName => Kind::BadFieldName,
-            Self::ReservedField => Kind::ReservedField,
-            Self::BadFilename => Kind::BadFilename,
-            Self::BadMediaType => Kind::BadMediaType,
-            Self::TooManyAttachments => Kind::TooManyAttachments,
-            Self::BadContentId => Kind::BadContentId,
-            Self::RepeatedContentId => Kind::RepeatedContentId,
-            Self::InlineWithoutHtml => Kind::InlineWithoutHtml,
-            Self::TooLarge => Kind::TooLarge,
-            Self::BareLineEnd => Kind::BareLineEnd,
-            Self::LineTooLong => Kind::LineTooLong,
-            Self::UnreadableReply => Kind::UnreadableReply,
-            Self::ReplyTooLong => Kind::ReplyTooLong,
-            Self::BadHello => Kind::BadHello,
-            Self::BadCredentials => Kind::BadCredentials,
-            Self::Refused => Kind::Refused,
-            Self::Transient => Kind::Transient,
-            Self::NoStartTls => Kind::NoStartTls,
-            Self::Injected => Kind::Injected,
-            Self::OutOfTurn => Kind::OutOfTurn,
-            Self::NoMechanism => Kind::NoMechanism,
-            Self::Cleartext => Kind::Cleartext,
-            Self::NoSmtpUtf8 => Kind::NoSmtpUtf8,
-            Self::Unasked => Kind::Unasked,
-            Self::Unanswered => Kind::Unanswered,
-        }
-    }
-
-    /// The case of the crate's kind, or none where the crate refuses for a
+    /// The case of the crate's kind, by the name the crate gives it, which
+    /// is the value of its case here; or none where the crate refuses for a
     /// reason PHP has no case for yet: its kinds may grow.
     fn of(kind: Kind) -> Option<Self> {
-        enumeration::case_of(&Self::ALL, Self::read, &kind)
+        let value = Some(Discriminant::String(kind.name()));
+        let case = Self::CASES.iter().find(|case| case.discriminant == value)?;
+        Self::from_name(case.name).ok()
     }
 }
 

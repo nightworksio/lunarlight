@@ -37,10 +37,10 @@ impl Attachment {
     const MOST_BASE64_LINE: usize = lunarlight_mail::MOST_BASE64_LINE;
 
     /// The boundary between a message's text and its attachments.
-    const MIXED_BOUNDARY: &'static str = lunarlight_mail::MIXED_BOUNDARY;
+    const MIXED_BOUNDARY: &str = lunarlight_mail::MIXED_BOUNDARY;
 
     /// The boundary between a message's HTML and the inline parts it shows.
-    const RELATED_BOUNDARY: &'static str = lunarlight_mail::RELATED_BOUNDARY;
+    const RELATED_BOUNDARY: &str = lunarlight_mail::RELATED_BOUNDARY;
 
     /// `content`, named `filename`, of the media type `media_type`, such as
     /// `application/pdf`, which is written in lower case.

@@ -133,7 +133,7 @@ pub struct Message(pub(super) lunarlight_mail::Message);
 #[php_impl]
 impl Message {
     /// The boundary between a message's alternatives (RFC 2046 §5.1.1).
-    const BOUNDARY: &'static str = lunarlight_mail::BOUNDARY;
+    const BOUNDARY: &str = lunarlight_mail::BOUNDARY;
 
     /// A message from `from` to `recipients`, known by `id` and dated
     /// `date`, with no subject and an empty plain-text body.

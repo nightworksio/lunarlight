@@ -264,7 +264,7 @@ pub struct Dialogue(Option<lunarlight_mail::Dialogue>);
 impl Dialogue {
     /// What a client says to end a session, whatever came before: the bytes
     /// a caller writes as a dialogue quits.
-    const QUIT: &'static str = lunarlight_mail::QUIT;
+    const QUIT: &str = lunarlight_mail::QUIT;
 
     /// A session greeting as `hello`, over a connection opened as
     /// `opening`, sending `message`, as written, in `envelope`.

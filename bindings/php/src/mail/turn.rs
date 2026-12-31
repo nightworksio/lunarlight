@@ -46,16 +46,16 @@ impl Started {
     fn step(&self, came: Vec<Came>) -> Result<Zval, PhpException> {
         let turn = vendors::InTurn::new(&self.apis, &self.message, &self.extras);
         let turn = if self.once { turn.at_most_once() } else { turn };
-        let mut next = turn.first();
-        for answer in &came {
-            // Each answer was handed to a turn that waited, so the same turn
-            // started again waits at each of them.
-            if let vendors::Next::Send(_, waiting) = next {
-                next = match answer {
-                    Ok(response) => waiting.answered(response),
-                    Err(error) => waiting.unanswered(error.clone()),
-                };
-            }
+        let (mut next, mut answers) = (turn.first(), came.iter());
+        // Each answer was handed to a turn that waited, so the same turn
+        // started again waits at each of them.
+        while let Some(answer) = answers.next()
+            && let vendors::Next::Send(_, waiting) = next
+        {
+            next = match answer {
+                Ok(response) => waiting.answered(response),
+                Err(error) => waiting.unanswered(error.clone()),
+            };
         }
         match next {
             vendors::Next::Send(request, waiting) => {

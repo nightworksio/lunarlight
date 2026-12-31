@@ -28,26 +28,26 @@ pub struct Api(pub(super) Option<vendors::Api>);
 #[php_impl]
 impl Api {
     /// Postmark's API.
-    const POSTMARK_API: &'static str = vendors::POSTMARK_API;
+    const POSTMARK_API: &str = vendors::POSTMARK_API;
     /// Resend's API.
-    const RESEND_API: &'static str = vendors::RESEND_API;
+    const RESEND_API: &str = vendors::RESEND_API;
     /// Mailgun's API in its US region.
-    const MAILGUN_API: &'static str = vendors::MAILGUN_API;
+    const MAILGUN_API: &str = vendors::MAILGUN_API;
     /// Mailgun's API in its EU region.
-    const MAILGUN_EU_API: &'static str = vendors::MAILGUN_EU_API;
+    const MAILGUN_EU_API: &str = vendors::MAILGUN_EU_API;
     /// Mailgun's API in its AU region.
-    const MAILGUN_AU_API: &'static str = vendors::MAILGUN_AU_API;
+    const MAILGUN_AU_API: &str = vendors::MAILGUN_AU_API;
     /// Microsoft Graph's global service.
-    const GRAPH_API: &'static str = vendors::GRAPH_API;
+    const GRAPH_API: &str = vendors::GRAPH_API;
     /// Gmail's API.
-    const GMAIL_API: &'static str = vendors::GMAIL_API;
+    const GMAIL_API: &str = vendors::GMAIL_API;
     /// The name of Amazon SES's endpoint in a region.
-    const SES_ENDPOINT: &'static str = vendors::SES_ENDPOINT;
+    const SES_ENDPOINT: &str = vendors::SES_ENDPOINT;
     /// The service an Amazon SES request is signed for.
-    const SES_SERVICE: &'static str = vendors::SES_SERVICE;
+    const SES_SERVICE: &str = vendors::SES_SERVICE;
     /// The boundary of the form Mailgun takes a message in, and of Gmail's
     /// upload with a thread.
-    const FORM_BOUNDARY: &'static str = vendors::FORM_BOUNDARY;
+    const FORM_BOUNDARY: &str = vendors::FORM_BOUNDARY;
     /// The most bytes of a request Postmark takes.
     const MOST_POSTMARK_BYTES: usize = vendors::MOST_POSTMARK_BYTES;
     /// The most recipients Postmark takes.
