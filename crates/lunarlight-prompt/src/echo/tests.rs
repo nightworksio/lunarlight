@@ -67,3 +67,12 @@ fn what_is_no_terminal_has_no_echo_to_turn_off() {
     let file: &'static OwnedFd = Box::leak(Box::new(file));
     assert!(terminal(file.as_fd()).hide().is_err());
 }
+
+#[test]
+fn a_console_is_quieted_by_its_echo_alone() {
+    // Its echo, line and processed input, as a console starts.
+    assert_eq!(quiet(0x0007), 0x0003);
+    // One already quiet is left as it is.
+    assert_eq!(quiet(0x0003), 0x0003);
+    assert_eq!(quiet(0x0004), 0);
+}

@@ -49,7 +49,7 @@ impl Prompt<StdinLock<'static>, Stderr> {
     #[must_use]
     pub fn standard() -> Self {
         let input = io::stdin();
-        let terminal = input.is_terminal().then(Terminal::standard);
+        let terminal = input.is_terminal().then_some(Terminal::standard());
         Self {
             input: input.lock(),
             output: io::stderr(),

@@ -248,6 +248,20 @@ fn a_prompt_shows_whether_it_is_at_a_terminal_and_nothing_it_holds() {
     );
 }
 
+#[test]
+fn the_standard_prompt_is_at_a_terminal_where_its_input_is_one() {
+    use std::io::IsTerminal as _;
+    let prompt = Prompt::standard();
+    assert_eq!(prompt.is_terminal(), std::io::stdin().is_terminal());
+    assert_eq!(
+        format!("{prompt:?}"),
+        format!(
+            "Prompt {{ terminal: {}, secrets_piped: false, .. }}",
+            prompt.is_terminal()
+        )
+    );
+}
+
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod terminal {
     use std::io::BufReader;
