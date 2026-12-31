@@ -1,3 +1,7 @@
+---
+section: how
+---
+
 # Lunarlight in every language
 
 The Rust crate is the engine. Every other language reaches the same engine,

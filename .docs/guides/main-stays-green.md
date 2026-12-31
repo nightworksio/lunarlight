@@ -1,3 +1,7 @@
+---
+section: contribute
+---
+
 # How main stays green
 
 Work lands on `main` through a pull request whose checks passed, as the

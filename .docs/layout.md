@@ -1,3 +1,7 @@
+---
+section: contribute
+---
+
 # The repository's layout
 
 Part of [SPEC.md](../SPEC.md), as its section 3: where each crate,

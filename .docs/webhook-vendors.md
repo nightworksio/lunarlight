@@ -1,3 +1,7 @@
+---
+section: reference
+---
+
 # Webhook vendors
 
 How each vendor proves that a delivery is its own, as

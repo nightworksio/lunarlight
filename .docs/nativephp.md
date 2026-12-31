@@ -1,3 +1,7 @@
+---
+section: how
+---
+
 # NativePHP and `ext-lunarlight`
 
 **Status:** Findings for P4.3. NativePHP is not served (SPEC 1.4).

@@ -1,3 +1,7 @@
+---
+section: reference
+---
+
 # The components
 
 Each component is a crate of its own, in one of five layers. A component

@@ -1,3 +1,7 @@
+---
+section: contribute
+---
+
 # A crate's messages
 
 A crate that keeps a catalog has every text it says to a person there: the

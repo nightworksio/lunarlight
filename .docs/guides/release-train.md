@@ -1,3 +1,7 @@
+---
+section: contribute
+---
+
 # The release train
 
 The release train releases a whole repository at one version, from the
