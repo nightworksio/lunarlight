@@ -1,0 +1,14 @@
+{
+  "component": "catalog",
+  "case": "lasting/english-60-seconds",
+  "input": {
+    "seconds": 60,
+    "language": "en"
+  },
+  "expect": {
+    "ok": {
+      "text": "a minute",
+      "language": "en"
+    }
+  }
+}

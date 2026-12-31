@@ -1,0 +1,14 @@
+{
+  "component": "catalog",
+  "case": "lasting/dutch-2-seconds",
+  "input": {
+    "seconds": 2,
+    "language": "nl"
+  },
+  "expect": {
+    "ok": {
+      "text": "2 seconden",
+      "language": "nl"
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "catalog",
+  "case": "lasting/a-language-with-no-words-is-the-next",
+  "input": {
+    "seconds": 3600,
+    "language": "fr"
+  },
+  "expect": {
+    "ok": {
+      "text": "an hour",
+      "language": "en"
+    }
+  }
+}

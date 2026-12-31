@@ -1,0 +1,15 @@
+{
+  "component": "catalog",
+  "case": "lasting/english-0-seconds-1-nanoseconds",
+  "input": {
+    "seconds": 0,
+    "nanoseconds": 1,
+    "language": "en"
+  },
+  "expect": {
+    "ok": {
+      "text": "0.000000001 seconds",
+      "language": "en"
+    }
+  }
+}

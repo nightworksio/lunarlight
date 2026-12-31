@@ -1,0 +1,14 @@
+{
+  "component": "catalog",
+  "case": "lasting/english-1-bytes",
+  "input": {
+    "bytes": 1,
+    "language": "en"
+  },
+  "expect": {
+    "ok": {
+      "text": "1 byte",
+      "language": "en"
+    }
+  }
+}

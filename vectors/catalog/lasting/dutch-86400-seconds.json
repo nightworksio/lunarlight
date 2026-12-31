@@ -1,0 +1,14 @@
+{
+  "component": "catalog",
+  "case": "lasting/dutch-86400-seconds",
+  "input": {
+    "seconds": 86400,
+    "language": "nl"
+  },
+  "expect": {
+    "ok": {
+      "text": "een dag",
+      "language": "nl"
+    }
+  }
+}

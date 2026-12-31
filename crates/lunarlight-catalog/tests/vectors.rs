@@ -7,14 +7,57 @@
 //!   …] }`, everything the check finds, in its order; or `{ "error",
 //!   "file", "line" }` where a file is not read, `line` left out where the
 //!   refusal is about the whole file.
+//! - `lasting/…`: `input` is `{ "seconds", "nanoseconds", "language" }`, a
+//!   length of time, `nanoseconds` left out where there are none, or `{
+//!   "bytes", "language" }`, a size. Each is the one argument of a message
+//!   that says it alone, in English, Dutch and French. `expect` is `{ "ok":
+//!   { "text", "language" } }`, what it is in that language and which
+//!   language that is.
 //! - `source/…`: `input` is `{ "message" }`. `expect` is `{ "ok": <text> }`,
 //!   what a translation of it names it by.
 
 #[cfg(test)]
 mod runner {
-    use lunarlight_catalog::{Catalog, Error, Limits, check, source_of};
+    use std::time::Duration;
+
+    use lunarlight_catalog::{Catalog, Catalogs, Error, Limits, check, source_of};
+    use lunarlight_said::{Argument, ByteSize, Lasting, Said};
     use lunarlight_testkit::vectors::Vector;
     use serde_json::{Value as Json, json};
+
+    /// A catalog of one message that says its argument alone, of `kind`.
+    fn alone(kind: &str) -> Catalog {
+        let english = format!(
+            "[a]\nnote = \"n\"\nmessage = '{{$x}}'\n\
+             arguments.x = {{ kind = \"{kind}\", shown = \"public\" }}\n"
+        );
+        let source = source_of("{$x}");
+        let other =
+            format!("[a]\nmessage = '{{$x}}'\nstate = \"reviewed\"\nsource = \"{source}\"\n");
+        let files = [
+            ("catalog.toml", "prefix = \"acme\""),
+            ("en.toml", english.as_str()),
+            ("nl.toml", other.as_str()),
+            ("fr.toml", other.as_str()),
+        ];
+        Catalog::read(files, Limits::new()).unwrap()
+    }
+
+    fn lasting(input: &Json) -> Json {
+        let (kind, value) = if let Some(bytes) = input["bytes"].as_u64() {
+            ("bytes", Argument::from(ByteSize::of(bytes)))
+        } else {
+            let seconds = input["seconds"].as_u64().unwrap();
+            let nanoseconds = input["nanoseconds"].as_u64().unwrap_or(0);
+            let time = Duration::new(seconds, u32::try_from(nanoseconds).unwrap());
+            ("lasting", Argument::from(Lasting::of(time)))
+        };
+        let catalogs = Catalogs::new().with(&alone(kind)).unwrap();
+        let language = input["language"].as_str().unwrap().parse().unwrap();
+        let said = Said::new("acme.a").public("x", value);
+        let rendered = catalogs.render(&said, &language).unwrap();
+        json!({ "ok": { "text": rendered.text(), "language": rendered.language().as_str() } })
+    }
 
     fn checked(input: &Json) -> Json {
         let files = input["files"].as_object().unwrap();
@@ -46,6 +89,8 @@ mod runner {
     fn answer(case: &str, input: &Json) -> Json {
         if case.starts_with("check/") {
             checked(input)
+        } else if case.starts_with("lasting/") {
+            lasting(input)
         } else if case.starts_with("source/") {
             json!({ "ok": source_of(input["message"].as_str().unwrap()) })
         } else {

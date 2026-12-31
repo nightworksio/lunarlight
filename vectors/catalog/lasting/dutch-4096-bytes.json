@@ -1,0 +1,14 @@
+{
+  "component": "catalog",
+  "case": "lasting/dutch-4096-bytes",
+  "input": {
+    "bytes": 4096,
+    "language": "nl"
+  },
+  "expect": {
+    "ok": {
+      "text": "4096 bytes",
+      "language": "nl"
+    }
+  }
+}
