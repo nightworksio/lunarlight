@@ -425,12 +425,17 @@ public final class Frame {
             byte[] kind = copied(at);
             byte[] message = copied(at + FAILURE_MESSAGE);
             byte[] detail = copied(at + FAILURE_DETAIL);
+            byte[] written = copied(at + FAILURE_SAID);
             engine.release("lunarlight_failure_free", unsigned(at));
-            Map<String, Object> said =
+            Map<String, Object> told =
                     detail == null || detail.length == 0
                             ? Collections.emptyMap()
                             : present(Json.object(Json.read(utf8(detail))));
-            return new LunarlightException(utf8(kind), utf8(message), said);
+            @Nullable Map<String, @Nullable Object> said =
+                    written == null || written.length == 0
+                            ? null
+                            : Json.object(Json.read(utf8(written)));
+            return new LunarlightException(utf8(kind), utf8(message), told, said);
         }
 
         /** A copy of what the pointer and the length at {@code at} are of. */

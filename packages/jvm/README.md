@@ -116,9 +116,11 @@ what is held through the application's client.
 ## What holds everywhere
 
 - **Errors.** What a component refuses is a `LunarlightException`, unchecked,
-  whose `kind()` is the word every language has for it. `fault` is the
-  engine breaking off, which no input should make it do: the next call
-  starts another. A `Zone` is made again in it.
+  whose `kind()` is the word every language has for it, and whose `said()`
+  is what the engine's error said in no language: its message's `id` and
+  its `arguments`, each private one `null`, or `null` where it is said in
+  words alone. `fault` is the engine breaking off, which no input should
+  make it do: the next call starts another. A `Zone` is made again in it.
 - **Null.** Nothing is null where it is not said to be, in JSpecify's
   annotations, which Kotlin reads as its own types. Every public method
   refuses one that is not allowed with a `NullPointerException` that names
