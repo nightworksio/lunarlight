@@ -422,8 +422,8 @@ async fn a_job_of_a_moment_runs_at_it_and_again_a_minute_later_where_a_run_left_
         },
     );
     let app = Arc::new(app.unwrap());
-    let (notes, _) = redacted();
-    let looking = looked(&app, "post", &clock, &timer, stopped(told), &notes);
+    let (written, _) = redacted();
+    let looking = looked(&app, "post", &clock, &timer, stopped(told), &written);
     timer.run(looking).await;
     let due = at("2026-01-01T00:00:40Z");
     assert_eq!(
@@ -447,14 +447,14 @@ async fn a_job_of_a_moment_that_names_none_is_looked_at_once_a_minute() {
         |_, _| async { Ok::<(), io::Error>(()) },
     );
     let app = Arc::new(app.unwrap());
-    let (notes, kept) = redacted();
+    let (written, kept) = redacted();
     // Stopped two minutes and a half in.
     let stop = timer.sleep(Duration::from_secs(150));
     timer
-        .run(looked(&app, "post", &clock, &timer, stop, &notes))
+        .run(looked(&app, "post", &clock, &timer, stop, &written))
         .await;
     let asked = asked.lock().unwrap();
     assert!(asked.contains(&at("2026-01-01T00:01:00Z")), "{asked:?}");
     assert!(asked.contains(&at("2026-01-01T00:02:00Z")), "{asked:?}");
-    assert!(said(&kept).is_empty());
+    assert_eq!(said(&kept), Vec::<String>::new());
 }
