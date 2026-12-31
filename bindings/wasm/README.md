@@ -115,7 +115,9 @@ features turns on the bridge's feature of the same name.
 A failure is an `Error` whose `kind` is the name the kind has in every
 language, and whose `detail` is an object of the texts it says more, by
 name: a refused time of a delivery names which as `timing`, and a refusal
-about a header or a claim names it as `what`.
+about a header or a claim names it as `what`. Its `said` is what the
+engine's error said in no language, `{ "id", "arguments" }` with each
+private argument `null`, or `null` where it is said in words alone.
 
 - `versions()` answers, as JSON, the engines the build carries, each with
   its version: `{ "redact": "0.1.0" }`. A package hands its work only to a

@@ -69,6 +69,7 @@ async function unvectored() {
     String,
   );
   if (forgotten !== "") failures.push(`a release a store answered was refused: ${forgotten}`);
+  failures.push(...refusedBy(glue));
 
   const redacting = await loaded("redact");
   const version = /^version = "([^"]+)"/m.exec(readFileSync(join(root, "Cargo.toml"), "utf8"))?.[1];
@@ -89,6 +90,37 @@ async function unvectored() {
 
   failures.push(...(await signIn()));
   return failures;
+}
+
+/** What a refusal the build with webhook-id-token throws says in no language, a line for each that is wrong:
+ * the id of its message and its arguments, where an error said in words alone says nothing. */
+function refusedBy(glue) {
+  const failures = [];
+  const vector = JSON.parse(
+    readFileSync(join(root, "vectors/webhook/id-token/another-issuer.json"), "utf8").replaceAll("<>", ""),
+  );
+  const { token, ...rules } = vector.input.id_token;
+  const request = JSON.stringify({ ...rules, token: 0, now: vector.input.now });
+  const refused = thrownBy(() => glue.checkIdToken(request, [token]));
+  const said = JSON.stringify(refused?.said);
+  if (said !== JSON.stringify({ id: "webhook.refused.wrong_issuer", arguments: {} })) {
+    failures.push(`a token of another issuer says ${said}`);
+  }
+  const unread = thrownBy(() => glue.checkIdToken("{", [token]));
+  if (unread?.kind !== "request" || unread.said !== null) {
+    failures.push(`a request that cannot be read says ${JSON.stringify(unread?.said)}`);
+  }
+  return failures;
+}
+
+/** What `call` throws, or nothing where it answers. */
+function thrownBy(call) {
+  try {
+    call();
+  } catch (error) {
+    return error;
+  }
+  return undefined;
 }
 
 /** What the build with `auth` answers to sign-in's vectors that no TS package asks it: the token hash and

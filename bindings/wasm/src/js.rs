@@ -27,13 +27,15 @@ pub fn versions() -> String {
 /// `detail` that holds each text the failure says more by its name, as
 /// `timing` names which time of a delivery is refused. The detail is an
 /// object of its own, so no name of it stands in for one of the error's.
-/// What the engine's error said in no language is not handed to a host of
-/// the module, which has its words.
+/// Its `said` is what the engine's error said in no language, an object of
+/// the id of its message and its arguments, each private one `null`, or
+/// `null` where it is said in words alone.
 fn thrown(
     Failure {
         kind,
         message,
         detail,
+        said: told,
         ..
     }: Failure,
 ) -> JsValue {
@@ -48,6 +50,12 @@ fn thrown(
     }
     let _kept = Reflect::set(&error, &"kind".into(), &kind.into());
     let _kept = Reflect::set(&error, &"detail".into(), &said.into());
+    // What the bridge writes is JSON, which `JSON.parse` reads; one that
+    // were not would be said as nothing rather than in part.
+    let told = told
+        .and_then(|told| js_sys::JSON::parse(&told.json()).ok())
+        .unwrap_or(JsValue::NULL);
+    let _kept = Reflect::set(&error, &"said".into(), &told);
     error.into()
 }
 
