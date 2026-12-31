@@ -4,6 +4,7 @@
 use std::ops::Range;
 
 use super::*;
+use crate::pseudo::{kept_in, within};
 
 /// The ranges `text` has each of `kept` at, in their order.
 fn ranges(text: &str, kept: &[&str]) -> Vec<Range<usize>> {
@@ -236,4 +237,21 @@ fn what_a_message_says_at_once_is_where_its_brackets_go() {
     assert_eq!(said(""), placed(&[(0, 0)]));
     let unread = Message::said_in("{$a", Syntax::Two).unwrap_err();
     assert_eq!(unread, Message::parse("{$a", Syntax::Two).unwrap_err());
+}
+
+#[test]
+fn only_what_lies_in_a_part_is_kept_of_it_from_its_start() {
+    let keep = [0..2, 3..6, 7..9];
+    // A range that ends where the part starts, or starts where it ends,
+    // holds nothing of it.
+    assert_eq!(within(&keep, 1..7), [0..1, 2..5]);
+    assert_eq!(within(&keep, 4..8), [0..2, 3..4]);
+    assert_eq!(within(&keep, 9..12), Vec::<Range<usize>>::new());
+}
+
+#[test]
+fn a_character_the_source_does_not_write_ends_what_is_kept() {
+    // `\{` writes `{`; past what is written, nothing is kept.
+    let kept = kept_in("a{b", "a\\{", &[0..1, 2..3]);
+    assert_eq!(kept, [0..1, 1..2]);
 }
