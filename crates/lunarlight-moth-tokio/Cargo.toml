@@ -104,8 +104,6 @@ lunarlight-http.workspace = true
 lunarlight-native.workspace = true
 rcgen.workspace = true
 tokio-rustls.workspace = true
-# The bodies the tests write and read.
-lunarlight-json.workspace = true
 # The lines a host says, kept, and the errands the tests' queues carry,
 # which the tests of the serving below this crate share with its own.
 lunarlight-moth-hyper = { workspace = true, features = ["testing"] }

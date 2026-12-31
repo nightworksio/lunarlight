@@ -172,4 +172,5 @@ fn a_slack_session_slack_will_not_have_is_told() {
         timer.ran(served).unwrap().unwrap_err().reason(),
         Reason::Refused
     );
+    assert_eq!(http.finish(), Ok(()));
 }

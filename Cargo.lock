@@ -3699,7 +3699,6 @@ dependencies = [
  "lunarlight-files-std",
  "lunarlight-gateway",
  "lunarlight-http",
- "lunarlight-json",
  "lunarlight-mcp",
  "lunarlight-moth",
  "lunarlight-moth-auth",

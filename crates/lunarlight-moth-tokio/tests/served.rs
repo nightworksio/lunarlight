@@ -21,7 +21,6 @@ mod served {
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_http::proxy::Forwarding;
     use lunarlight_http::{HostName, Listening};
-    use lunarlight_json::{New, Node, Step};
     use lunarlight_moth::doctor::{Check, Finding};
     use lunarlight_moth::{
         App, Body, Fails, Feature, Health, Limits, Line, Peer, RateLimits, TrustedProxies,
@@ -31,8 +30,7 @@ mod served {
     use lunarlight_moth_queue::AppQueues as _;
     use lunarlight_moth_tokio::{Backend, Config, DATABASE_URL, Host, HostError, Protocols};
     use lunarlight_queue::{
-        Consumer, Envelope, Failure, Message, MessageId, Outbox, Queue, QueueName, Received,
-        Sender as _, Unfit,
+        Consumer, Envelope, Failure, MessageId, Outbox, Queue, QueueName, Received, Sender as _,
     };
     use lunarlight_rand::{SystemRandom, Undrawn};
     use lunarlight_redact::Redactor;
@@ -404,23 +402,7 @@ mod served {
         assert_eq!(third.headers["retry-after"], "60");
     }
 
-    /// An errand of a number, written as an array of it.
-    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    struct Errand(u64);
-
-    impl Message for Errand {
-        fn json<R>(&self, write: impl FnOnce(&New<'_>) -> R) -> R {
-            let n = self.0.to_string();
-            write(&New::Array(vec![New::Number(&n)]))
-        }
-
-        fn read(node: Node<'_>) -> Result<Self, Unfit> {
-            let n = node.get(Step::Index(0));
-            n.and_then(|n| n.raw().parse().ok())
-                .map(Self)
-                .ok_or_else(|| Unfit::new("it is no errand"))
-        }
-    }
+    use lunarlight_moth_hyper::testing::Errand;
 
     fn errands() -> QueueName {
         QueueName::new("errands").unwrap()
