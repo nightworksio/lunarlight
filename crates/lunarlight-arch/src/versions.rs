@@ -556,6 +556,7 @@ mod tests {
             "[target.x.y]\nk = { path = \"k\", version = \"9\" }\n",
             "[dependencies.l]\npath = \"l\"\n",
             "[dependencies]\nm = { pathless = \"m\", version = \"9\" }\nn = { version = \"9\" , x = { path = \"n\" } }\n",
+            "q = { path = \"q\", x = { a = \"b\" }, version = \"1.3.0\" }\n",
             "o = { path = \"o\" }, version = \"9\" }\np = { path = \"p\", version = \"9\"\n",
         );
         assert_eq!(
@@ -572,6 +573,7 @@ mod tests {
                     "1.2.8"
                 ),
                 (16, "target.wasm32-wasip2.dependencies", "1.2.9"),
+                (26, "dependencies", "1.3.0"),
             ]
         );
         assert_eq!(of_workspace("[package]\nversion = \"1\"\n"), None);

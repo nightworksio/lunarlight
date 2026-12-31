@@ -387,6 +387,7 @@ fn a_port_declared_in_the_macro_breaks_nothing() {
         lunarlight_port::port! {\n    pub trait Timer: Sync {\n        fn sleep(&self) -> impl Future<Output = ()> + Send => sleep_boxed;\n    }\n    pub trait DynTimer;\n}\n\
         pub trait Named {\n    fn name(&self) -> &str;\n    fn wait(&self) { let _ = async {}; }\n}\n\
         trait Inner {\n    fn wait(&self) -> impl Future<Output = ()>;\n}\n\
+        pub trait Hook {\n    type Waits: Into<Boxed<'static, ()>>;\n    fn name(&self) -> &str { \"a\" }\n    fn run(self) -> impl Future<Output = ()> + Send;\n}\n\
         pub type Running<'a> = Pin<Box<dyn Future<Output = ()> + 'a>>;\n\
         pub type Waiting = Boxed<'static, ()>;\n";
     assert_eq!(ports_in(text, false), Vec::<String>::new());
@@ -401,7 +402,8 @@ fn a_port_written_by_hand_is_named_at_its_trait() {
         pub trait DynStore {\n    fn get_boxed(&self) -> Pin<Box<dyn std::future::Future<Output = u8> + Send + '_>>;\n}\n\
         pub trait Shown {\n    fn show(&self) -> impl Display;\n    fn each(&self) -> Box<dyn Iterator<Item = u8>>;\n}\n\
         pub trait Body {\n    type Pieces;\n    fn whole(self, most: usize) -> impl Future<Output = u8> + Send;\n    fn pieces(mut self) -> impl Future<Output = u8> + Send;\n}\n\
-        pub trait Mixed {\n    fn whole(self) -> impl Future<Output = u8> + Send;\n    fn peek(&self) -> impl Future<Output = u8> + Send;\n}\n";
+        pub trait Mixed {\n    fn whole(self) -> impl Future<Output = u8> + Send;\n    fn peek(&self) -> impl Future<Output = u8> + Send;\n}\n\
+        pub trait Bare {\n    fn send(&self) -> impl Future;\n}\n";
     let found = ports_in(text, false);
     let lines: Vec<&str> = found
         .iter()
@@ -415,7 +417,8 @@ fn a_port_written_by_hand_is_named_at_its_trait() {
             "src/port.rs:7:",
             "src/port.rs:10:",
             "src/port.rs:13:",
-            "src/port.rs:25:"
+            "src/port.rs:25:",
+            "src/port.rs:29:"
         ],
         "{found:#?}"
     );

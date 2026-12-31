@@ -570,10 +570,13 @@ fn waits_borrowed(body: &[TokenTree]) -> bool {
         if !matches!(tree, TokenTree::Ident(word) if *word == "fn") {
             continue;
         }
-        let start = match at.checked_sub(2).and_then(|before| body.get(before)) {
-            Some(TokenTree::Ident(word)) if *word == "async" => at - 2,
-            _ => at - 1,
-        };
+        // The method is read from the token before its `fn`, so that an
+        // `async` one is seen to wait. Any other token there is a word
+        // such as `unsafe`, or the end of what came before, which neither
+        // waits nor is the method's inputs.
+        let start = at.saturating_sub(2);
+        // It ends before the `;` or the body that ends it, which the next
+        // turn steps over.
         let end = body
             .iter()
             .skip(at)
@@ -582,7 +585,7 @@ fn waits_borrowed(body: &[TokenTree]) -> bool {
                 TokenTree::Group(group) => group.delimiter() == Delimiter::Brace,
                 _ => false,
             })
-            .map_or(body.len(), |found| at + found + 1);
+            .map_or(body.len(), |found| at + found);
         let method = body.get(start..end).unwrap_or_default();
         let by_value = method
             .iter()
