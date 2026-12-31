@@ -4,10 +4,40 @@
 //! A process that serves an application over HTTP and holds a bot's
 //! session runs the two side by side, and stops both on the one signal:
 //!
-//! ```text
+//! ```no_run
+//! # use lunarlight_clock::SystemClock;
+//! # use lunarlight_gateway::Flow;
+//! # use lunarlight_gateway::discord::{self, Dispatch, Identify, Session, Settings};
+//! # use lunarlight_moth::App;
+//! # use lunarlight_moth_tokio::gateway::serve_discord;
+//! # #[cfg(feature = "host")]
+//! # use lunarlight_moth_tokio::{Config, Host, TokioTimer};
+//! # use lunarlight_rand::SystemRandom;
+//! # use lunarlight_secret::{EnvSecrets, Secret};
+//! # struct Bot;
+//! # impl discord::Handler for Bot {
+//! #     async fn dispatched(&self, _dispatch: Dispatch) -> Flow {
+//! #         Flow::On
+//! #     }
+//! # }
+//! # #[cfg(not(feature = "host"))]
+//! # fn main() {}
+//! # #[cfg(feature = "host")]
+//! # #[tokio::main(flavor = "current_thread")]
+//! # async fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! # let config = Config::from_secrets(&EnvSecrets::from_env()).await?;
+//! # let host = Host::open(config).await?;
+//! # let app = App::new(());
+//! # let token = Secret::new(std::env::var("DISCORD_TOKEN")?);
+//! # let identify = Identify::new(1 << 9);
+//! # let session = Session::new(token, identify, Settings::new(), SystemRandom);
 //! let stop = lunarlight_stop_tokio::signalled()?;
 //! let driven = discord::Driven::new(session, host.sockets(), SystemClock, TokioTimer);
-//! let (served, kept) = tokio::join!(host.serve(app), serve_discord(driven, &bot, stop));
+//! let (served, kept) = tokio::join!(host.serve(app), serve_discord(driven, &Bot, stop));
+//! # served?;
+//! # let _next = kept?;
+//! # Ok(())
+//! # }
 //! ```
 //!
 //! The application's own stop is `Host::serve`'s, which listens for the
