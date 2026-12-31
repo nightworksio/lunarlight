@@ -54,6 +54,8 @@ lunarlight-store.workspace = true
 lunarlight-webhook = { workspace = true, optional = true }
 
 [dev-dependencies]
+# The packing of answers, which the remote route is held to be left out of.
+lunarlight-moth = { workspace = true, features = ["compression"] }
 # The HMAC a remote request and its answer are signed and checked with.
 lunarlight-crypto-rustcrypto.workspace = true
 # The key a remote request is signed under.

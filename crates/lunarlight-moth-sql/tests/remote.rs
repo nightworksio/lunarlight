@@ -6,8 +6,11 @@
 
 #[cfg(test)]
 mod remote {
-    use std::sync::Arc;
+    use std::sync::{Arc, Mutex};
     use std::time::Duration;
+
+    use http::HeaderMap;
+    use http::header::{ACCEPT_ENCODING, CACHE_CONTROL, CONTENT_ENCODING};
 
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_http::{Http, HttpError, Request, Response};
@@ -45,6 +48,24 @@ mod remote {
         }
     }
 
+    /// An `Http` that asks the application `host` runs as a client that
+    /// takes gzip does, and keeps the headers of each answer.
+    struct Packing<'h> {
+        host: &'h TestHost<()>,
+        answered: Mutex<Vec<HeaderMap>>,
+    }
+
+    impl Http for Packing<'_> {
+        async fn send(&self, request: Request) -> Result<Response, HttpError> {
+            let mut asked = request.expose_http().unwrap();
+            let takes = http::HeaderValue::from_static("gzip");
+            asked.headers_mut().insert(ACCEPT_ENCODING, takes);
+            let answer = self.host.answer(asked).await;
+            self.answered.lock().unwrap().push(answer.headers().clone());
+            Ok(Response::from(answer))
+        }
+    }
+
     /// The application that answers its database at `/sql`, over `sqlite`,
     /// at the time `clock` tells.
     async fn host(sqlite: &Arc<Sqlite>, clock: &FakeClock) -> TestHost<()> {
@@ -53,6 +74,9 @@ mod remote {
         let (sql, verifier) = (Arc::clone(sqlite), RustCrypto::verifying());
         let server = Server::new(sql, terms(), verifier, clock.clone(), seen).unwrap();
         let app = App::new(()).answer_remote_sql("/sql", server).unwrap();
+        // A page long enough that the application packs it, beside the
+        // route.
+        let app = app.get("/page", || async { "a".repeat(4096) }).unwrap();
         TestHost::start(app).await.unwrap()
     }
 
@@ -91,5 +115,35 @@ mod remote {
         let body = r#"{"statements":[{"name":"notes.all","values":[]}]}"#;
         let unsigned = host.post("/sql").body("application/json", body);
         unsigned.answer().unwrap().status(401).unwrap();
+    }
+
+    #[tokio::test]
+    async fn an_answer_of_the_route_is_never_packed_where_the_application_packs_the_rest() {
+        let (sqlite, clock) = (Arc::new(Sqlite::in_memory().unwrap()), clock());
+        let table = "CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT)";
+        let laid = sqlite.transaction(vec![Statement::change(table, vec![])]);
+        laid.await.unwrap();
+        let host = host(&sqlite, &clock).await;
+        let page = http::Request::get("/page").header(ACCEPT_ENCODING, "gzip");
+        let packed = host.answer(page.body(Vec::new()).unwrap()).await;
+        assert_eq!(packed.headers()[CONTENT_ENCODING], "gzip");
+        let packing = Packing {
+            host: &host,
+            answered: Mutex::new(Vec::new()),
+        };
+        let (verifier, random) = (RustCrypto::verifying(), FakeRandom::seeded(1));
+        let url = "https://db.example/sql";
+        let client = Client::new(url, terms(), &packing, verifier, random, clock.clone()).unwrap();
+        let note = vec![Value::Integer(7), Value::Text("a".repeat(4096))];
+        let added = client.transaction(vec![Statement::change(ADD, note.clone())]);
+        assert_eq!(added.await.unwrap(), [Answer::changed(1)]);
+        let all = client.transaction(vec![Statement::query(ALL, vec![])]);
+        assert_eq!(all.await.unwrap()[0].rows, [note]);
+        let answered = packing.answered.lock().unwrap().clone();
+        assert_eq!(answered.len(), 2);
+        for headers in answered {
+            assert!(!headers.contains_key(CONTENT_ENCODING), "{headers:?}");
+            assert_eq!(headers[CACHE_CONTROL], "no-store, no-transform");
+        }
     }
 }

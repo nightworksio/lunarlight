@@ -3,7 +3,8 @@
 
 use std::sync::Arc;
 
-use http::StatusCode;
+use http::header::CACHE_CONTROL;
+use http::{HeaderValue, StatusCode};
 use lunarlight_clock::Clock;
 use lunarlight_crypto::Verifier;
 use lunarlight_http::{Headers, Method};
@@ -26,8 +27,10 @@ use lunarlight_webhook::Seen;
 /// is the first a request is held to, before the server's
 /// `Bounds::request_bytes`. An answer goes out with the headers the
 /// application adds to every answer beside the server's, which sign
-/// nothing; one compressed on its way out is read by no client, so the
-/// route is never one an application compresses.
+/// nothing. One compressed on its way out is read by no client, so each
+/// says `Cache-Control: no-store, no-transform`: Moth packs no answer that
+/// is not to be stored, and a platform that packs on its own, as
+/// Cloudflare's does, transforms none that says `no-transform`.
 ///
 /// ```text
 /// let terms = Terms::new(catalog, Shared::new(key)?);
@@ -74,6 +77,10 @@ impl<A: Send + Sync + 'static, Holding: Hold> AppRemoteSql for App<A, Holding> {
     }
 }
 
+/// What every answer of the route says of its caching: nothing keeps it,
+/// and nothing between transforms it, packing included.
+const UNPACKED: &str = "no-store, no-transform";
+
 /// What `server` answers the request of `headers` and `body` with, as the
 /// application sends an answer.
 async fn answered<S, V, C, N>(
@@ -91,7 +98,11 @@ where
     // method `405` before it is here.
     let answer = server.answer(Method::Post, headers, body).await;
     match answer.expose_http() {
-        Ok(answer) => answer.answer(),
+        Ok(mut answer) => {
+            let kept = HeaderValue::from_static(UNPACKED);
+            answer.headers_mut().insert(CACHE_CONTROL, kept);
+            answer.answer()
+        }
         // The server writes a status of its own, headers of its own and a
         // whole body, so this is no answer it gave: an answer that cannot
         // be sent is the host's fault, and the client takes it as one it
