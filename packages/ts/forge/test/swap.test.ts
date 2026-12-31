@@ -112,6 +112,19 @@ describe('a branch moved from the commit named', () => {
         expect(stood).not.toBe(TO);
     });
 
+    test('is found by any HTTP client, as every flow is run', async () => {
+        const answers: HttpResponse[] = [at(FROM), MOVED].map((body) => ({
+            status: 200,
+            headers: [],
+            body,
+        }));
+        const found = await moving().run(() =>
+            Promise.resolve(answers.shift() ?? { status: 500, headers: [], body: '' }),
+        );
+        expect(found.commit()).toBe(TO);
+        expect(answers).toEqual([]);
+    });
+
     test('starts again from its read', () => {
         const flow = moving();
         flow.start();
