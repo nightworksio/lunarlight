@@ -42,3 +42,7 @@ regex.workspace = true
 
 [lints]
 workspace = true
+
+[package.metadata.lunarlight]
+# What the site says the crate does, in a sentence for someone new to it.
+plain = "Records a real service's answers once, with the secrets removed, so your tests can replay them without calling it."
