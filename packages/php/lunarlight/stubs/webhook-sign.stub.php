@@ -56,6 +56,11 @@ namespace Lunarlight\Webhook {
     {
         public readonly ?string $id;
 
+        /**
+         * The key whose PEM is `pem`, read as it is made, with the id the signature covers.
+         *
+         * @throws Unsigned of `unusable_key` where `pem` is not the PEM of a private key that can be read
+         */
         public function __construct(#[SensitiveParameter] string $pem, #[SensitiveParameter] ?string $id = null)
         {
         }

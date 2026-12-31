@@ -19,8 +19,10 @@ use crate::lent::Lent;
 use crate::{bridged, failure, time};
 
 /// A private key, as the PEM of its PKCS#8, with the id the signature
-/// covers where the scheme signs one. Nothing shows it: it is held as the
-/// bridge's secret handle, which is lent to each signature.
+/// covers where the scheme signs one. It is read as it is made, as the
+/// crate reads it, so a key that cannot be read is refused there and not
+/// when a delivery is signed. Nothing shows it: it is held as the bridge's
+/// secret handle, which is lent to each signature.
 #[php_class]
 #[php(name = "Lunarlight\\Webhook\\PrivateKey")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -32,12 +34,16 @@ pub struct PrivateKey {
 #[php_impl]
 impl PrivateKey {
     /// The key whose PEM is `pem`, with the id the signature covers.
+    ///
+    /// # Errors
+    ///
+    /// An `Unsigned` of `unusable_key` where `pem` is not the PEM of a
+    /// private key that can be read, which names no part of it.
     #[php(sensitive(pem, id))]
-    pub fn __construct(pem: &str, id: Option<String>) -> Self {
-        Self {
-            pem: Secret::new(pem.as_bytes(), None),
-            id,
-        }
+    pub fn __construct(pem: &str, id: Option<String>) -> Result<Self, PhpException> {
+        let pem = Secret::new(pem.as_bytes(), None);
+        bridge::check_private_key(&pem).map_err(|failure| unsigned(&failure))?;
+        Ok(Self { pem, id })
     }
 
     /// The id the signature covers.

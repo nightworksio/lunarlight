@@ -25,6 +25,8 @@ use Lunarlight\Webhook\Refused;
 use Lunarlight\Webhook\Scheme;
 use Lunarlight\Webhook\Sent;
 use Lunarlight\Webhook\Signer;
+use Lunarlight\Webhook\Unsigned;
+use Lunarlight\Webhook\UnsignedReason;
 use Lunarlight\Webhook\Vendor;
 use Lunarlight\Webhook\Verifier;
 use PHPUnit\Framework\TestCase;
@@ -221,6 +223,13 @@ final class WebhookClassesTest extends TestCase
             self::fail('a number was taken as a key');
         } catch (TypeError $refused) {
             self::assertSame('a key is a Key, its text or a PrivateKey', $refused->getMessage());
+        }
+        // A key that cannot be read is refused as it is made, not first when it signs.
+        try {
+            new PrivateKey('-----BEGIN PRIVATE KEY-----', 'k1');
+            self::fail('a key that is no PEM was taken');
+        } catch (Unsigned $refused) {
+            self::assertSame(UnsignedReason::UnusableKey, $refused->reason);
         }
     }
 
