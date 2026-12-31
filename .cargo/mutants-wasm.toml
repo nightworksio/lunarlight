@@ -59,6 +59,7 @@ package = "lunarlight-dom"
 tests = "node"
 files = [
     "crates/lunarlight-dom/src/copying.rs",
+    "crates/lunarlight-dom/src/drawn.rs",
     "crates/lunarlight-dom/src/keeping.rs",
     "crates/lunarlight-dom/src/keys.rs",
     "crates/lunarlight-dom/src/listener.rs",
@@ -205,6 +206,7 @@ files = [
     "crates/lunarlight-moth-workers/src/dataset.rs",
     "crates/lunarlight-moth-workers/src/entry.rs",
     "crates/lunarlight-moth-workers/src/env.rs",
+    "crates/lunarlight-moth-workers/src/gateway/held.rs",
     "crates/lunarlight-moth-workers/src/host.rs",
     "crates/lunarlight-moth-workers/src/objects.rs",
     "crates/lunarlight-moth-workers/src/sender.rs",
@@ -305,6 +307,7 @@ files = [
     "bindings/wit/src/messageformat.rs",
     "bindings/wit/src/problem.rs",
     "bindings/wit/src/redact.rs",
+    "bindings/wit/src/said.rs",
     "bindings/wit/src/schedule.rs",
     "bindings/wit/src/secret.rs",
     "bindings/wit/src/session.rs",
