@@ -52,6 +52,12 @@ In PHP an exception of the extension answers `said()`, the array
 `Said::json()` writes: `id`, and `arguments` with each private one `null`.
 It answers `null` where its component says it in words alone.
 
+Every other carrier hands the same JSON on beside a failure's kind and
+detail. The C ABI's `LunarlightFailure` ends in a `said` buffer. Go's
+`*lunarlight.Error` answers `Said()`, the JVM's `LunarlightException`
+`said()` and Swift's `EngineError` `said`. A Python package's `Failed`
+holds it as `said`, and a module's thrown `Error` as `said`.
+
 A problem's document writes its three texts in English for whoever called,
 so their groups are listed under `sentences` in `catalog.toml`. A private
 argument in one is refused, and belongs in the error the detail is made of.
