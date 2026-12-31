@@ -54,6 +54,56 @@
 //! [`PushSealer`](lunarlight_crypto::PushSealer), and `lunarlight-clock`'s
 //! [`Clock`](lunarlight_clock::Clock), which the token's expiry is counted
 //! from.
+//!
+//! # A push, and what came of it
+//!
+//! ```
+//! # const PUBLIC: &str =
+//! #     "BH_Nzidw9sRdQYPL7m_bS3tYBzM1e-nvE7rPbjx70VRFx_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0";
+//! # const PRIVATE: &str = "jpsQnnGQmL-YBIffH1136cspYG6-0iY7X1fCE9-E9LI";
+//! # const SUBSCRIBED: &str = concat!(
+//! #     r#"{"endpoint":"https://push.example.net/push/JzLQ3raZJfFBR0aqvOMsLrt54w4rJUsV","#,
+//! #     r#""keys":{"p256dh":"BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4","#,
+//! #     r#""auth":"BTBZMqHH6r4Tts7J_aSIgg"}}"#,
+//! # );
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! # lunarlight_testkit::answered(async {
+//! use std::time::Duration;
+//!
+//! use lunarlight_clock::SystemClock;
+//! use lunarlight_crypto::vapid::{Subject, VapidKey};
+//! use lunarlight_crypto_rustcrypto::RustCrypto;
+//! use lunarlight_http::{Headers, Response};
+//! use lunarlight_secret::Secret;
+//! use lunarlight_testkit::FakeRandom;
+//! use lunarlight_webpush::{Answer, Message, Sender, Subscription, Topic};
+//!
+//! // The application server's key and contact, from its configuration.
+//! let private = Secret::named("VAPID_PRIVATE_KEY", PRIVATE.to_owned());
+//! let key = VapidKey::from_base64url(PUBLIC, &private)?;
+//! let subject = Subject::new("mailto:push@example.com")?;
+//! // RustCrypto signs and seals. An application hands it `SystemRandom`, and
+//! // this a fake, as only the application turns that source on.
+//! let signer = RustCrypto::new(FakeRandom::seeded(1));
+//! let sealer = RustCrypto::new(FakeRandom::seeded(2));
+//! let sender = Sender::new(signer, sealer, SystemClock, key, subject);
+//!
+//! // What the browser's `PushSubscription.toJSON()` wrote, kept with its user.
+//! let subscription = Subscription::from_json(SUBSCRIBED.as_bytes())?;
+//! let message = Message::new(b"Your order has shipped", Duration::from_hours(12))
+//!     .with_topic(Topic::new("order-7")?);
+//! let request = sender.request(&subscription, &message).await?;
+//! assert_eq!(request.url.expose().as_str(), subscription.endpoint().expose());
+//!
+//! // The application's own client sends it. A push service answers 410 for a
+//! // subscription the browser dropped, so the application drops it too.
+//! let response = Response::new(410, Headers::new(), Vec::new());
+//! assert!(Answer::read(&response).is_gone());
+//! # Ok::<(), Box<dyn std::error::Error>>(())
+//! # })
+//! # .map_err(|_| "the ports of RustCrypto answer at once")?
+//! # }
+//! ```
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so each

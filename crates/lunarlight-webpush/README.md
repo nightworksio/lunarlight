@@ -57,6 +57,42 @@ and every one is made through the ports the caller hands in:
 `Clock`, which the token's expiry is counted
 from.
 
+## A push, and what came of it
+
+```rust
+use std::time::Duration;
+
+use lunarlight_clock::SystemClock;
+use lunarlight_crypto::vapid::{Subject, VapidKey};
+use lunarlight_crypto_rustcrypto::RustCrypto;
+use lunarlight_http::{Headers, Response};
+use lunarlight_secret::Secret;
+use lunarlight_testkit::FakeRandom;
+use lunarlight_webpush::{Answer, Message, Sender, Subscription, Topic};
+
+// The application server's key and contact, from its configuration.
+let private = Secret::named("VAPID_PRIVATE_KEY", PRIVATE.to_owned());
+let key = VapidKey::from_base64url(PUBLIC, &private)?;
+let subject = Subject::new("mailto:push@example.com")?;
+// RustCrypto signs and seals. An application hands it `SystemRandom`, and
+// this a fake, as only the application turns that source on.
+let signer = RustCrypto::new(FakeRandom::seeded(1));
+let sealer = RustCrypto::new(FakeRandom::seeded(2));
+let sender = Sender::new(signer, sealer, SystemClock, key, subject);
+
+// What the browser's `PushSubscription.toJSON()` wrote, kept with its user.
+let subscription = Subscription::from_json(SUBSCRIBED.as_bytes())?;
+let message = Message::new(b"Your order has shipped", Duration::from_hours(12))
+    .with_topic(Topic::new("order-7")?);
+let request = sender.request(&subscription, &message).await?;
+assert_eq!(request.url.expose().as_str(), subscription.endpoint().expose());
+
+// The application's own client sends it. A push service answers 410 for a
+// subscription the browser dropped, so the application drops it too.
+let response = Response::new(410, Headers::new(), Vec::new());
+assert!(Answer::read(&response).is_gone());
+```
+
 ## Lunarlight
 
 One of [Lunarlight](../../README.md)'s independent components: take it alone,
