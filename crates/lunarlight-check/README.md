@@ -141,7 +141,9 @@ It fails where a message is not `MessageFormat` 2, lacks a plural of its
 language, or has other arguments than it declares or its English has,
 and where an id is retired and said again. It fails where a language is
 longer than the most characters a message says, or where such a message
-has an argument that says no most of its own. It fails too where the code
+has an argument that says no most of its own.
+
+It fails too where the code
 beside the catalog is not what its messages are written as, which
 `--write` writes. It writes no file outside the repository, none through
 a link, and none over a file that was not written from a catalog.
