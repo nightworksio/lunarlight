@@ -1,0 +1,132 @@
+{
+  "component": "facts",
+  "case": "blade/echo-named-elements",
+  "input": {
+    "language": "blade",
+    "source": "<{{ $level }} class=\"a\">{{ __('Hi') }}</{{ $level }}>\n<h{{ $n }}>T</h{{ $n }}>\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "name": "class",
+              "value": {
+                "at": [
+                  20,
+                  23,
+                  1,
+                  21
+                ],
+                "text": {
+                  "pieces": [
+                    "a"
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            0,
+            24,
+            1,
+            1
+          ],
+          "kind": "element"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  30,
+                  34,
+                  1,
+                  31
+                ],
+                "text": {
+                  "pieces": [
+                    "Hi"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            27,
+            35,
+            1,
+            28
+          ],
+          "kind": "function",
+          "name": "__"
+        },
+        {
+          "at": [
+            54,
+            65,
+            2,
+            1
+          ],
+          "kind": "element"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            20,
+            23,
+            1,
+            21
+          ],
+          "position": {
+            "call": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "a"
+            ],
+            "quote": "double"
+          }
+        },
+        {
+          "at": [
+            30,
+            34,
+            1,
+            31
+          ],
+          "position": {
+            "call": 1,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "Hi"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            65,
+            66,
+            2,
+            12
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "T"
+            ],
+            "quote": "bare"
+          }
+        }
+      ]
+    }
+  }
+}
