@@ -232,10 +232,8 @@ export class ProviderMetadata {
             const lasts = Math.min(Math.max(freshness(response.headers), this.#least), this.#most);
             return [metadata, lasts];
         } catch (error) {
-            if (error instanceof Failure) {
-                return error;
-            }
-            throw error;
+            // What refuses an answer is a `Failure`.
+            return error as Failure;
         }
     }
 }
