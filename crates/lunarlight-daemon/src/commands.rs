@@ -195,6 +195,7 @@ mod tests {
             (Program::Schtasks, "schtasks"),
             (Program::Powershell, "powershell"),
         ] {
+            assert_eq!(program.to_string(), name);
             let error = CommandsError::new(program, "No such file");
             assert_eq!((error.kind(), error.program()), ("not_run", name));
             assert_eq!(
