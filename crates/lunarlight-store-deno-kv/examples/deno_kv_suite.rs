@@ -124,7 +124,9 @@ mod suite {
 
     /// What is said of a value that is larger than Deno holds, and of one that is
     /// no bytes, at `["other"]`, as it is read, listed, and passed over by its key
-    /// alone.
+    /// alone; then of a batch that sets a value larger than Deno holds, and of
+    /// one that expects a versionstamp Deno could not have given, which Deno
+    /// throws for alike.
     #[wasm_bindgen]
     pub async fn refusals(opened: JsValue) -> Vec<String> {
         let kv = DenoKv::new(opened);
@@ -132,11 +134,22 @@ mod suite {
         let absent = ["large".to_owned()];
         let large = kv.set_if(&absent, vec![0; 100_000], None);
         let told = |error: Option<StoreError>| format!("{error:?}");
+        let batch = |value: Vec<u8>, expected: Option<Versionstamp>| {
+            let key = absent.to_vec();
+            vec![Write::Set {
+                key,
+                value,
+                expected,
+            }]
+        };
+        let ungiven = Some(Versionstamp("no versionstamp".to_owned()));
         vec![
             told(large.await.err()),
             told(kv.get(&key).await.err()),
             told(kv.list(&[]).await.err()),
             told(kv.keys(&[]).await.err()),
+            told(kv.write_together(batch(vec![0; 100_000], None)).await.err()),
+            format!("{:?}", kv.write_together(batch(vec![0], ungiven)).await),
         ]
     }
 }

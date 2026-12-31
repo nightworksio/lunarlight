@@ -126,7 +126,14 @@ try {
 
   using other = await Deno.openKv(":memory:");
   await other.set(["other"], "text");
-  const expected = [/Refused.*too large/, /Refused.*a value is no bytes/, /Refused.*a value is no bytes/, /^None$/];
+  const expected = [
+    /Refused.*too large/,
+    /Refused.*a value is no bytes/,
+    /Refused.*a value is no bytes/,
+    /^None$/,
+    /Refused.*too large/,
+    /^Ok\(Moved \{ place: 0, /,
+  ];
   const told = await refusals(other);
   if (!expected.every((pattern, at) => pattern.test(told[at]))) console.log(told);
   await other.delete(["other"]);
