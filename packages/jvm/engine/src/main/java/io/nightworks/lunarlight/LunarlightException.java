@@ -55,6 +55,12 @@ public final class LunarlightException extends RuntimeException {
             Given.itself(member.getKey(), DETAIL_NAME);
             Given.itself(member.getValue(), DETAIL_NAME);
         }
+        if (said != null) {
+            for (String key : said.keySet()) {
+                // A key of what was said names a part of it; its value may be null.
+                Given.itself(key, "said");
+            }
+        }
         this.kind = kind;
         this.detail = Collections.unmodifiableMap(new LinkedHashMap<>(detail));
         this.said = said == null ? null : held(said);
