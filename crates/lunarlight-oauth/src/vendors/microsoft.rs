@@ -180,8 +180,11 @@ impl Cloud {
 }
 
 /// What a [`Tenant`] names.
+///
+/// The set is the platform's own and closed, so it is not
+/// `non_exhaustive`: a binding matches it whole, and a kind added here is
+/// one the compiler names in each.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[non_exhaustive]
 pub enum TenantKind {
     /// One tenant, by its id: a GUID.
     Id,
