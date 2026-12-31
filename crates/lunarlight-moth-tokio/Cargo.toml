@@ -197,6 +197,11 @@ signal-hook.workspace = true
 [lints]
 workspace = true
 
+# A doc example names lunarlight-stop-tokio, and cargo-machete reads no
+# doc example.
+[package.metadata.cargo-machete]
+ignored = ["lunarlight-stop-tokio"]
+
 [package.metadata.lunarlight]
 # The page the site shows for this crate: no area page has a section of its name.
 docs = ".docs/moth/hosts.md#a-native-process"
