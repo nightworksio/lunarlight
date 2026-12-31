@@ -345,6 +345,75 @@ exit "$FIRST"
         self.assertEqual(self.ran("--finds", "bin/cargo")[0], 1)
 
 
+class Corpus(unittest.TestCase):
+    """fuzz.sh in a project of one target with a corpus, whose cargo says
+    how many inputs each corpus dir and the seed list it was given hold,
+    and finds one input, which it writes to the first dir."""
+
+    CARGO = """#!/usr/bin/env bash
+if [[ "$3" != run ]]; then exit 0; fi
+# +toolchain fuzz run --fuzz-dir fuzz --target <host> <target>, then the dirs.
+shift 8
+for argument in "$@"; do
+  if [[ "$argument" == -seed_inputs=@* ]]; then
+    echo "seeds $(tr ',' '\\n' < "${argument#-seed_inputs=@}" | sort -u | grep -c .)"
+  elif [[ "$argument" != -* ]]; then
+    echo "given $(find "$argument" -type f | wc -l | tr -d ' ')"
+  fi
+done
+first="$1"
+if [[ "$first" == -- ]]; then first=fuzz/corpus/a; fi
+echo found > "${first}/found-1"
+echo "Done 5 runs in 1 second(s)"
+"""
+
+    def ran(self, inputs: int, seconds: int = 5, broken: bool = False) -> tuple[int, str, int]:
+        """The exit status, what was said, and how many inputs the corpus
+        holds after; `broken` gives it a mkdir that fails, so no sample can be drawn."""
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            (root / "fuzz/corpus/a").mkdir(parents=True)
+            for k in range(inputs):
+                (root / f"fuzz/corpus/a/{k:040x}").write_text(str(k))
+            (root / "fuzz/Cargo.toml").write_text('[[bin]]\nname = "a"\n')
+            (root / "bin").mkdir()
+            tools = [("cargo", self.CARGO), ("rustc", "#!/usr/bin/env bash\necho 'host: here'\n")]
+            for name, text in tools + ([("mkdir", "#!/usr/bin/env bash\nexit 1\n")] if broken else []):
+                (root / "bin" / name).write_text(text)
+                (root / "bin" / name).chmod(0o755)
+            environment = {**os.environ, "FUZZ_ROOT": directory, "PATH": f"{root / 'bin'}:{os.environ['PATH']}"}
+            environment.pop("GITHUB_STEP_SUMMARY", None)
+            run = subprocess.run(["bash", str(SCRIPT), str(seconds)], capture_output=True, text=True, check=False,
+                                 env=environment)
+            return run.returncode, run.stdout + run.stderr, sum(1 for _ in (root / "fuzz/corpus/a").iterdir())
+
+    def test_a_run_is_given_what_it_reads_in_half_its_seconds(self):
+        self.assertEqual(int(asked("--seeds", "5").stdout), 250)
+        self.assertEqual(int(asked("--seeds", "120").stdout), 6000)
+        self.assertLess(int(asked("--seeds", "13").stdout) / 157, 13)
+
+    def test_a_corpus_no_larger_than_that_is_given_whole(self):
+        status, said, held = self.ran(250)
+        self.assertEqual(status, 0, said)
+        self.assertNotIn("given", said)
+        self.assertNotIn("seeds", said)
+        self.assertEqual(held, 251)
+
+    def test_a_larger_corpus_is_sampled_and_what_the_run_finds_is_kept(self):
+        status, said, held = self.ran(400)
+        self.assertEqual(status, 0, said)
+        self.assertIn("fuzz: a is given 250 of the inputs of its corpus\n", said)
+        self.assertIn("given 0\nseeds 250\n", said)
+        self.assertEqual(held, 401)
+
+    def test_a_corpus_that_cannot_be_sampled_is_given_whole(self):
+        status, said, held = self.ran(400, broken=True)
+        self.assertEqual(status, 0, said)
+        self.assertIn("::warning::fuzz: a's corpus could not be sampled, so it is given whole\n", said)
+        self.assertNotIn("seeds", said)
+        self.assertEqual(held, 401)
+
+
 class Night(unittest.TestCase):
     # What building a shard's targets is given: the slowest shard of run
     # 52295255721 took under eight minutes.

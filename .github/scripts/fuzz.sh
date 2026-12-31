@@ -57,6 +57,8 @@
 #     of <targets> targets runs for with <left> seconds to the deadline, or 0
 #     where it cannot start; `whole` plans it as --whole does
 #   fuzz.sh --most <seconds>        the most a run of <seconds> can take
+#   fuzz.sh --seeds <seconds>       the most inputs of its corpus a run of
+#     <seconds> is given
 #
 # It reads the repository it is in, or the project FUZZ_ROOT names, as
 # lunarlight-check fuzz names the project it checks, whose targets are in
@@ -71,9 +73,18 @@ slowest=30
 # than that is mostly the target starting.
 fewest=10
 # What a run takes beside its seconds of fuzzing: cargo and the target
-# starting, and reading its corpus. Its last input may run `slowest` more
-# before libFuzzer stops it, which is the most a run can take past them.
+# starting, and drawing and reading its corpus. Its last input may run
+# `slowest` more before libFuzzer stops it, which is the most a run can take
+# past them.
 startup=10
+# The fewest inputs a second a target is counted to read its corpus at.
+# libFuzzer runs every input of the corpus before it fuzzes, and that is not
+# held to -max_total_time, so a corpus the nights grew can take longer than
+# the whole run: markdown_parse read 8,622 inputs at 157 a second. A run is
+# given no more of its corpus than it reads in half its seconds at this
+# rate, drawn anew each run, so the other half fuzzes and each input is read
+# by some run; what it finds is kept in the corpus as ever.
+reads=100
 
 targets() {
   sed -n 's/^name = "\([a-z0-9_]*\)"$/\1/p' fuzz/Cargo.toml
@@ -131,6 +142,11 @@ changed() {
 # The most a run of `seconds` can take, which its outer limit holds it to.
 most() {
   echo $(($1 + startup + slowest))
+}
+
+# The most inputs of its corpus a run of `seconds` is given, by `reads`.
+seeds() {
+  echo $(($1 * reads / 2))
 }
 
 # The seconds the next of `count` targets runs for with `left` seconds to
@@ -204,6 +220,10 @@ case "${1:-}" in
     ;;
   --most)
     most "$2"
+    exit
+    ;;
+  --seeds)
+    seeds "$2"
     exit
     ;;
   *) ;;
@@ -349,8 +369,42 @@ limited() {
   fi
 }
 
+# Whether a run of `each` seconds is given a sample of its corpus: not
+# where the whole of it is no more than `seeds`, as cargo-fuzz then gives
+# it fuzz/corpus/<target>. Else libFuzzer is given an empty corpus dir,
+# which it writes what it finds to and kept() moves into the corpus, and
+# reads the sample from the file -seed_inputs names, a list of the inputs
+# split by commas, as an input is named for its own hash and holds none.
+sampled() {
+  local target="$1" each="$2" corpus most
+  corpus="${PWD}/fuzz/corpus/${target}"
+  most="$(seeds "$each")"
+  if [[ ! -d "$corpus" || "$(find "$corpus" -type f | wc -l)" -le "$most" ]]; then
+    return 1
+  fi
+  rm -rf "${scratch:?}/found" && mkdir "${scratch}/found" || return 2
+  # A sample of `most` drawn by awk alone, which reads every name, so no
+  # command ends the pipe early under pipefail.
+  find "$corpus" -type f | awk -v most="$most" 'BEGIN { srand() }
+    NR <= most { kept[NR] = $0; next }
+    { at = int(rand() * NR) + 1; if (at <= most) kept[at] = $0 }
+    END { for (k = 1; k <= most; k++) printf "%s%s", (k > 1 ? "," : ""), kept[k] }' > "${scratch}/sample" || return 2
+  echo "fuzz: ${target} is given ${most} of the inputs of its corpus"
+}
+
+# Moves what a run given a sample found into its corpus. An input is named
+# for its own hash, so one the corpus holds is the same input.
+kept() {
+  local target="$1"
+  if [[ -d "${scratch}/found" ]]; then
+    find "${scratch}/found" -type f -exec mv -f {} "fuzz/corpus/${target}/" \;
+    rm -rf "${scratch:?}/found" "${scratch:?}/sample"
+  fi
+}
+
 log="$(mktemp)"
-trap 'rm -f "$log"' EXIT
+scratch="$(mktemp -d)"
+trap 'rm -rf "$log" "$scratch"' EXIT
 failed=()
 unreached=()
 count="$(grep -c . <<<"$chosen")"
@@ -372,9 +426,22 @@ while IFS= read -r target; do
   fi
   before="$(found "$target")"
   had="$(inputs "$target")"
+  dirs=()
+  sample=0
+  sampled "$target" "$each" || sample="$?"
+  if [[ "$sample" -eq 0 ]]; then
+    dirs=("${scratch}/found")
+    options+=("-seed_inputs=@${scratch}/sample")
+  elif [[ "$sample" -ne 1 ]]; then
+    # Its outer limit still holds the run, which reads all of it.
+    echo "::warning::fuzz: ${target}'s corpus could not be sampled, so it is given whole"
+    rm -rf "${scratch:?}/found" "${scratch:?}/sample"
+  fi
   echo "fuzz: ${target} for ${each} s"
   status=0
-  limited "$each" cargo "+${toolchain}" fuzz run --fuzz-dir fuzz --target "$host" "$target" -- "${options[@]}" 2>&1 | tee "$log" || status="${PIPESTATUS[0]}"
+  limited "$each" cargo "+${toolchain}" fuzz run --fuzz-dir fuzz --target "$host" "$target" ${dirs[@]+"${dirs[@]}"} \
+    -- "${options[@]}" 2>&1 | tee "$log" || status="${PIPESTATUS[0]}"
+  kept "$target"
   after="$(found "$target")"
   answer="$(result "$status" "$((after - before))" < "$log")"
   runs="${answer%%$'\t'*}" said="${answer#*$'\t'}"
