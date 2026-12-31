@@ -93,3 +93,7 @@ lunarlight-testkit = { workspace = true, features = ["tables", "vectors"] }
 
 [lints]
 workspace = true
+
+[package.metadata.lunarlight]
+# What the site says the crate does, in a sentence for someone new to it.
+plain = "Turns your app's errors into answers people can read and act on."
