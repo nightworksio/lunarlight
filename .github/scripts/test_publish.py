@@ -391,7 +391,12 @@ class Pie(Scratch):
 
     def test_the_archives_come_from_this_run_never_from_a_release(self):
         jobs = dict(re.findall(r"(?m)^  ([a-z-]+):\n((?:    .*\n|\n)*)", RELEASE.split("\njobs:\n", 1)[1]))
-        self.assertNotIn("release download", RELEASE)
+        # The site's job reads back what the release holds, to list it; none
+        # that publishes takes an archive from a release.
+        for name, job in jobs.items():
+            if name != "site":
+                self.assertNotIn("release download", job, name)
+        self.assertIn("release download", jobs["site"])
         self.assertIn("name: ext-${{ matrix.php }}-${{ matrix.os }}-${{ matrix.ts }}", jobs["ext"])
         self.assertIn("pattern: ext-*", jobs["packagist-publish"])
         steps = jobs["packagist-publish"]
