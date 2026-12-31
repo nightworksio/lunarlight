@@ -93,7 +93,7 @@ mod suite {
         let made = ["respelled".to_owned(), "made".to_owned()];
         let batch = vec![
             Write::Set {
-                key: made.clone(),
+                key: made.to_vec(),
                 value: vec![0],
                 expected: None,
             },
