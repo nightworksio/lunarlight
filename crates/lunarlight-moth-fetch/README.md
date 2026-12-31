@@ -94,8 +94,8 @@ On a Worker the application is told who sent a request by
 ## A build that waits
 
 A build may have to ask before the application can be built, as one
-that signs in through OpenID Connect reads its provider's metadata
-first. Such a build is an `async fn`, and `serve!` takes it as it takes
+that reads its sign-in provider's metadata first. Such a build is an
+`async fn`, and `serve!` takes it as it takes
 one that answers at once:
 
 ```rust
