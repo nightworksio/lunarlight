@@ -231,3 +231,33 @@ fn the_work_a_handler_left_that_the_end_leaves_undone_is_named_once() {
     assert_eq!(lines[0].level(), Level::Warning);
     assert!(unfinished(&app).is_empty(), "each is named once");
 }
+
+/// Leaves work that waits for what never comes, and whose telling that it
+/// was not done waits as well.
+async fn deaf(leave: Leave) -> Result<&'static str, Refusal> {
+    leave
+        .place()?
+        .leave("deaf", std::future::pending(), |_| std::future::pending());
+    Ok("left")
+}
+
+#[test]
+fn telling_the_work_left_undone_that_waits_is_cut_and_said() {
+    let app = App::new(()).later(Later::new(NonZeroUsize::MIN));
+    let app = app.post("/", deaf).unwrap();
+    let request = http::Request::post("/").header("host", "localhost");
+    let (head, ()) = request.body(()).unwrap().into_parts();
+    let timer = PolledTimer(SystemClock);
+    let handed = run(app.answer_from(head, Nothing, timer, None)).unwrap();
+    assert_eq!(handed.response.status(), 200);
+    assert!(worked(&app).is_some(), "the work waits, and is cut");
+    let lines = unfinished(&app);
+    let texts: Vec<&str> = lines.iter().map(Line::text).collect();
+    assert_eq!(texts.len(), 2, "{texts:?}");
+    assert_eq!(texts[0], "the work `deaf` a handler left was not done");
+    assert!(
+        texts[1].starts_with("telling the work handlers left that it was not done was cut: "),
+        "{texts:?}"
+    );
+    assert_eq!(lines[1].level(), Level::Error);
+}
