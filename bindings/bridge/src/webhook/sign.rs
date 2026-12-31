@@ -94,11 +94,7 @@ pub fn sign(request: &str, body: &[u8], secrets: &[&Secret]) -> Result<String, F
             )
         }
         Sending::Private { pem, id } => {
-            // A key that cannot be read signs nothing, as the packages' own
-            // code says of it.
-            let pem = whole(secrets, pem)?;
-            let private =
-                PrivateKey::from_pem(&pem).map_err(|_| unsigned(Unsigned::UnusableKey))?;
+            let private = readable(&whole(secrets, pem)?)?;
             at_once(
                 signed(
                     &signer,
@@ -111,6 +107,24 @@ pub fn sign(request: &str, body: &[u8], secrets: &[&Secret]) -> Result<String, F
         }
     };
     headers.map(|headers| written(&headers.headers()))
+}
+
+/// Checks that `pem` is the PEM of a private key that can be read, for a
+/// host that refuses a key as it is made, and not first when it signs.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `unusable_key` where it cannot be read, and of
+/// kind `request` where it is not UTF-8.
+pub fn check_private_key(pem: &Secret) -> Result<(), Failure> {
+    readable(&pem.text()?).map(drop)
+}
+
+/// The private key `pem` writes. A key that cannot be read signs nothing,
+/// as the packages' own code says of it, and the refusal names no part of
+/// it.
+fn readable(pem: &lunarlight_secret::Secret<String>) -> Result<PrivateKey, Failure> {
+    PrivateKey::from_pem(pem).map_err(|_| unsigned(Unsigned::UnusableKey))
 }
 
 /// The refusal to sign of `kind`, as the engine tells it, for a host that

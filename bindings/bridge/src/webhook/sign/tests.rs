@@ -84,6 +84,20 @@ fn a_private_key_is_read_from_its_pem() {
 }
 
 #[test]
+fn a_private_key_is_checked_as_signing_reads_it() {
+    assert_eq!(
+        check_private_key(&Secret::new(PEM.as_bytes(), None)),
+        Ok(())
+    );
+    let unreadable = check_private_key(&Secret::new(b"-----BEGIN PRIVATE KEY-----", None));
+    let failure = unreadable.unwrap_err();
+    assert_eq!(failure.kind, "unusable_key");
+    assert!(!failure.message.contains("PRIVATE"));
+    let unwritten = check_private_key(&Secret::new(&[0xff], None)).unwrap_err();
+    assert_eq!(unwritten.kind, "request");
+}
+
+#[test]
 fn a_refusal_to_sign_has_the_kind_of_the_engine() {
     let kind = |fields: &Value| signed(fields, b"a").unwrap_err().kind;
     assert_eq!(kind(&json!({ "vendor": "gitlab_token" })), "presented");

@@ -98,7 +98,7 @@ pub use id_token::{
     is_token_algorithm, screen_id_token,
 };
 #[cfg(feature = "webhook-sign")]
-pub use sign::{refused_to_sign, sign};
+pub use sign::{check_private_key, refused_to_sign, sign};
 
 use std::cmp::Ordering;
 use std::future::Future;

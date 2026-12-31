@@ -59,6 +59,11 @@ mod held {
         ),
         (
             "webhook",
+            "check_private_key",
+            "a private key is a field of `signing`, which `sign` reads",
+        ),
+        (
+            "webhook",
             "refused",
             "a failure is a value, which a host builds itself",
         ),
