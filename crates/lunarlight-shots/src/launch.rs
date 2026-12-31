@@ -123,6 +123,21 @@ pub fn find(kind: Kind, path: &OsStr) -> Option<PathBuf> {
     })
 }
 
+/// The directories of applications a browser's app is looked for in: on
+/// macOS, which keeps the program of an app off the PATH and in the app,
+/// `/Applications` and the user's own under `home`, where that is known;
+/// on another system, none.
+#[must_use]
+pub fn applications(macos: bool, home: Option<&OsStr>) -> Vec<PathBuf> {
+    if !macos {
+        return Vec::new();
+    }
+    let own = home.map(|home| Path::new(home).join("Applications"));
+    std::iter::once(PathBuf::from("/Applications"))
+        .chain(own)
+        .collect()
+}
+
 /// The program of the app `kind` is installed as in the first of
 /// `applications` that holds it, each a directory of applications as macOS
 /// has them: `/Applications` and the user's own.
@@ -240,6 +255,20 @@ pub(crate) mod tests {
         let brave = home.path().join("brave");
         std::fs::write(&brave, "").unwrap();
         assert_eq!(find(Kind::Brave, &path), Some(brave));
+    }
+
+    #[test]
+    fn apps_are_looked_for_in_the_directories_of_applications_of_macos_alone() {
+        let home = Some(OsStr::new("/Users/someone"));
+        assert_eq!(
+            applications(true, home),
+            [
+                PathBuf::from("/Applications"),
+                PathBuf::from("/Users/someone/Applications")
+            ]
+        );
+        assert_eq!(applications(true, None), [PathBuf::from("/Applications")]);
+        assert_eq!(applications(false, home), [] as [PathBuf; 0]);
     }
 
     #[test]
