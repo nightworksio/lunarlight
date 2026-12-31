@@ -559,6 +559,46 @@ fn waits(body: &[TokenTree]) -> bool {
     })
 }
 
+/// Whether a trait's body has a method that waits and borrows its
+/// receiver. One that takes `self` by value hands the value over, which no
+/// reference can, so it has no forwards for `&` or `Arc` and no twin to
+/// box it for: it is a consumer's hook, not a port.
+fn waits_borrowed(body: &[TokenTree]) -> bool {
+    let mut at = 0;
+    while let Some(tree) = body.get(at) {
+        at += 1;
+        if !matches!(tree, TokenTree::Ident(word) if *word == "fn") {
+            continue;
+        }
+        let start = match at.checked_sub(2).and_then(|before| body.get(before)) {
+            Some(TokenTree::Ident(word)) if *word == "async" => at - 2,
+            _ => at - 1,
+        };
+        let end = body
+            .iter()
+            .skip(at)
+            .position(|tree| match tree {
+                TokenTree::Punct(punct) => punct.as_char() == ';',
+                TokenTree::Group(group) => group.delimiter() == Delimiter::Brace,
+                _ => false,
+            })
+            .map_or(body.len(), |found| at + found + 1);
+        let method = body.get(start..end).unwrap_or_default();
+        let by_value = method
+            .iter()
+            .find_map(|tree| group(Some(tree), Delimiter::Parenthesis))
+            .is_some_and(|inputs| {
+                matches!(written(&inputs).as_slice(), [first, ..] if first == "self")
+                    || matches!(written(&inputs).as_slice(), [first, second, ..] if first == "mut" && second == "self")
+            });
+        if !by_value && waits(method) {
+            return true;
+        }
+        at = end;
+    }
+    false
+}
+
 /// Whether a type alias boxes a future that can be sent, as
 /// `lunarlight_port::Boxed` does, under whatever name.
 fn boxes_a_future(item: &Item) -> bool {
@@ -575,7 +615,8 @@ fn boxes_a_future(item: &Item) -> bool {
 /// both.
 ///
 /// A port inside `port!` is the macro's input, which [`items`] does not
-/// read. Not seen: a trait that waits only in a method a macro of the
+/// read. A trait whose every waiting method takes `self` by value is no
+/// port, as [`waits_borrowed`] says. Not seen: a trait that waits only in a method a macro of the
 /// crate's own writes, and a boxed future written out in a method's return
 /// type without an alias.
 fn ports(items: &[Item], port_crate: bool) -> Vec<Finding> {
@@ -583,7 +624,7 @@ fn ports(items: &[Item], port_crate: bool) -> Vec<Finding> {
     for item in items {
         let name = &item.name;
         let body = group(item.tokens.last(), Delimiter::Brace).unwrap_or_default();
-        if item.keyword == "trait" && item.public && waits(&body) {
+        if item.keyword == "trait" && item.public && waits_borrowed(&body) {
             found.push(item.finding(Rule::Ports, format!(
                 "`{name}` is a port written by hand; declare it in `lunarlight_port::port!`, which writes its `Dyn…` twin and its forwards for `&`, `Box` and `Arc`"
             )));

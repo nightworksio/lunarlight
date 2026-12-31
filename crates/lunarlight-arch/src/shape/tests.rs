@@ -399,7 +399,9 @@ fn a_port_written_by_hand_is_named_at_its_trait() {
         pub trait Clock {\n    fn now(&self) -> impl core::future::Future<Output = u8> + Send;\n}\n\
         pub trait DynHttp {\n    fn send_boxed(&self) -> Boxed<'_, ()>;\n}\n\
         pub trait DynStore {\n    fn get_boxed(&self) -> Pin<Box<dyn std::future::Future<Output = u8> + Send + '_>>;\n}\n\
-        pub trait Shown {\n    fn show(&self) -> impl Display;\n    fn each(&self) -> Box<dyn Iterator<Item = u8>>;\n}\n";
+        pub trait Shown {\n    fn show(&self) -> impl Display;\n    fn each(&self) -> Box<dyn Iterator<Item = u8>>;\n}\n\
+        pub trait Body {\n    type Pieces;\n    fn whole(self, most: usize) -> impl Future<Output = u8> + Send;\n    fn pieces(mut self) -> impl Future<Output = u8> + Send;\n}\n\
+        pub trait Mixed {\n    fn whole(self) -> impl Future<Output = u8> + Send;\n    fn peek(&self) -> impl Future<Output = u8> + Send;\n}\n";
     let found = ports_in(text, false);
     let lines: Vec<&str> = found
         .iter()
@@ -412,7 +414,8 @@ fn a_port_written_by_hand_is_named_at_its_trait() {
             "src/port.rs:4:",
             "src/port.rs:7:",
             "src/port.rs:10:",
-            "src/port.rs:13:"
+            "src/port.rs:13:",
+            "src/port.rs:25:"
         ],
         "{found:#?}"
     );
