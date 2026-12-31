@@ -32,6 +32,7 @@ type Error struct {
 	kind    string
 	message string
 	detail  map[string]any
+	said    map[string]any
 }
 
 // NewError is the failure of kind, said with message, with what else it
@@ -39,6 +40,14 @@ type Error struct {
 // packages make one; a caller matches one with errors.Is or errors.As.
 func NewError(kind, message string, detail map[string]any) *Error {
 	return &Error{kind: kind, message: message, detail: maps.Clone(detail)}
+}
+
+// NewSaidError is [NewError], with what the engine's error said in no
+// language as said, which is nil where it is said in words alone.
+func NewSaidError(kind, message string, detail, said map[string]any) *Error {
+	failed := NewError(kind, message, detail)
+	failed.said = copied(said)
+	return failed
 }
 
 // The errors that a failure of each kind is, to errors.Is.
@@ -64,6 +73,43 @@ func (e *Error) Error() string {
 // Detail is what else the failure says, by name, or nil.
 func (e *Error) Detail() map[string]any {
 	return maps.Clone(e.detail)
+}
+
+// Said is what the engine's error said in no language, so that a caller
+// may say it in a language of its own: the id of its message and its
+// arguments, {"id", "arguments"}, each private argument nil. It is nil
+// where the error is said in words alone.
+func (e *Error) Said() map[string]any {
+	return copied(e.said)
+}
+
+// copied is a copy of said, to its every map and list, so that what a
+// caller does with one leaves the error's own as it was.
+func copied(said map[string]any) map[string]any {
+	if said == nil {
+		return nil
+	}
+	held := make(map[string]any, len(said))
+	for name, value := range said {
+		held[name] = copiedValue(value)
+	}
+	return held
+}
+
+// copiedValue is a copy of value, a map or a list among what was said.
+func copiedValue(value any) any {
+	switch value := value.(type) {
+	case map[string]any:
+		return copied(value)
+	case []any:
+		list := make([]any, len(value))
+		for at, item := range value {
+			list[at] = copiedValue(item)
+		}
+		return list
+	default:
+		return value
+	}
 }
 
 // Is answers whether target is the error of the same kind that stands for

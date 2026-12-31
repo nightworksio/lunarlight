@@ -62,6 +62,12 @@ is a `*lunarlight.Error` of kind `request`, `unanswered` or `fault`. A
 fault is the engine breaking off, which no input should make it do: the
 package answers it, and starts the engine afresh.
 
+A component's error read from the engine's failure unwraps to it, a
+`*lunarlight.Error`, whose `Said()` is what the engine's error said in no language: the id of
+its message and its arguments, each private one nil, for a caller that
+says it in a language of its own. It is nil where the error is said in
+words alone.
+
 ## Building it here
 
 The engine is built from source and never committed. In this repository,

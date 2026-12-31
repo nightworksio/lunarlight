@@ -130,28 +130,38 @@ func (f *Frame) Call(name string, args ...Arg) (Status, error) {
 }
 
 // failure is the failure the library wrote, read and then freed by
-// lunarlight_failure_free, which frees its message and its detail.
+// lunarlight_failure_free, which frees its message, its detail and what
+// was said.
 func (f *Frame) failure() error {
 	at := f.inst.scratch + slotFailure
 	kind, err := f.str(at)
-	var message, detail []byte
+	var message, detail, written []byte
 	if err == nil {
-		message, err = f.peek(at + 8)
+		message, err = f.peek(at + failureMessage)
 	}
 	if err == nil {
-		detail, err = f.peek(at + 16)
+		detail, err = f.peek(at + failureDetail)
+	}
+	if err == nil {
+		written, err = f.peek(at + failureSaid)
 	}
 	f.release("lunarlight_failure_free", uint64(at))
 	if err != nil {
 		return err
 	}
-	said := map[string]any{}
+	told := map[string]any{}
 	if len(detail) > 0 {
-		if err := Unmarshal(detail, &said); err != nil {
+		if err := Unmarshal(detail, &told); err != nil {
 			return err
 		}
 	}
-	return lunarlight.NewError(kind, string(message), said)
+	var said map[string]any
+	if len(written) > 0 {
+		if err := Unmarshal(written, &said); err != nil {
+			return err
+		}
+	}
+	return lunarlight.NewSaidError(kind, string(message), told, said)
 }
 
 // pastTheEnd is the fault of an answer that points past the end of the
