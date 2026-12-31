@@ -74,6 +74,9 @@ extend-ignore-re = [
 ]
 
 [default.extend-words]
+# Dutch for a second, which catalog's tests expect a length of time said
+# in.
+seconde = "seconde"
 # A word misspelled on purpose: a form a glob's slot may not name, which
 # glob reads strictly as refused, and a keyword JSON Schema does not have,
 # which schema refuses as one it does not take.
