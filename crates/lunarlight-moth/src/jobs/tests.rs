@@ -333,7 +333,7 @@ fn a_moment_that_could_not_be_read_is_none_and_keeps_its_fault_out_of_its_line()
     let (lines, sink) = kept();
     let app = held(None, true).log(move |line: &Line| sink.write(line));
     assert_eq!(now(app.moment("post")), None);
-    assert!(now(app.moments_due(at(9))).is_empty());
+    assert_eq!(now(app.moments_due(at(9))), []);
     let lines = lines.lock().unwrap();
     let line = lines.first().unwrap();
     assert_eq!(

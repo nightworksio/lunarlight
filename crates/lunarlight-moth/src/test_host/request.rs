@@ -191,7 +191,7 @@ impl<'h, C: Send + Sync + 'static, K: Hold> TestRequest<'h, C, K> {
     pub fn send(self) -> impl Future<Output = Result<TestAnswer, Unasked>> + Send + 'h {
         let host = self.host;
         let written = self.written();
-        async move { Ok(TestAnswer::new(host.answer(written?).await)) }
+        async move { Ok(TestAnswer::new(Box::pin(host.answer(written?)).await)) }
     }
 
     /// The answer to it, of an application that answers when it is first

@@ -205,7 +205,7 @@ fn an_application_does_the_work_its_handler_left_once_it_has_answered() {
     assert_eq!(answer.status(), 200);
     assert_eq!(*done.lock().unwrap(), ["done"]);
     assert!(host.app().afterwards(Then::Runs).is_none());
-    assert!(host.app().undone().names().is_empty());
+    assert_eq!(host.app().undone().names(), [] as [String; 0]);
     assert!(App::new(()).undone().telling().is_none());
 }
 

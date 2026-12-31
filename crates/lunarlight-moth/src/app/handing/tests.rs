@@ -37,12 +37,11 @@ impl HostBody for Held {
             .lock()
             .unwrap()
             .push(Asked::Whole(taken.wanted()));
-        let read = match self.unread {
-            Some(unread) => Err(unread),
-            None => {
-                taken.took(&self.bytes);
-                Ok(taken.into_body())
-            }
+        let read = if let Some(unread) = self.unread {
+            Err(unread)
+        } else {
+            taken.took(&self.bytes);
+            Ok(taken.into_body())
         };
         std::future::ready(read)
     }
