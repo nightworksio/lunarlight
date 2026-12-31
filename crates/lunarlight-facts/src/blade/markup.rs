@@ -112,24 +112,23 @@ impl Reader<'_> {
             let name = self.source.get(attribute.named.clone()).unwrap_or_default();
             let value = match attribute.value.clone() {
                 Some(written) => {
-                    let quoted = self.source.as_bytes().get(written.start).copied();
+                    let held = self.source.get(written.clone()).unwrap_or_default();
+                    let quoted = held
+                        .chars()
+                        .next()
+                        .filter(|mark| matches!(mark, '"' | '\''));
                     let quote = match quoted {
-                        Some(b'"') => Quote::Double,
-                        Some(b'\'') => Quote::Single,
-                        _ => Quote::Bare,
+                        Some('"') => Quote::Double,
+                        Some(_) => Quote::Single,
+                        None => Quote::Bare,
                     };
-                    let mut inner = written.clone();
-                    if quote != Quote::Bare {
-                        inner.start = inner.start.saturating_add(1);
-                        // A value whose quote is never closed runs to the end.
-                        if inner.end > inner.start
-                            && self.source.as_bytes().get(inner.end.saturating_sub(1))
-                                == quoted.as_ref()
-                        {
-                            inner.end = inner.end.saturating_sub(1);
-                        }
-                    }
-                    let text = Text::of(self.source.get(inner).unwrap_or_default(), quote);
+                    // A value whose quote is never closed runs to the end,
+                    // and one of the quote alone holds nothing.
+                    let inner = quoted.map_or(held, |mark| {
+                        let rest = held.strip_prefix(mark).unwrap_or(held);
+                        rest.strip_suffix(mark).unwrap_or(rest)
+                    });
+                    let text = Text::of(inner, quote);
                     let place = Place::of(Position::Argument { call, index });
                     let at = self.template.locate(written);
                     self.facts

@@ -542,8 +542,10 @@ impl<'template> Reader<'template> {
                 self.unclosed(at..end, Reason::UnclosedVerbatim),
             ),
         };
+        // Only the text up to `@endverbatim` is read for a tag.
+        let text = self.source.get(..stop).unwrap_or_default();
         let mut cursor = end;
-        while let Some(open) = self.find(cursor, "<").filter(|open| *open < stop) {
+        while let Some(open) = crate::location::next(text, cursor, "<") {
             // Past the `<` in any case, so the tags bound the steps.
             cursor = self.in_verbatim(open, stop).max(open.saturating_add(1));
         }

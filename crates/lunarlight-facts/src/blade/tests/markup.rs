@@ -257,3 +257,32 @@ fn the_echo_that_names_a_tag_is_read_as_an_echo_in_the_text_is() {
         .collect();
     assert_eq!(names, [None]);
 }
+
+#[test]
+fn verbatim_text_in_a_comment_and_a_lone_angle_bracket_are_no_element() {
+    let hidden = "<!-- @verbatim<b>x</b> @endverbatim -->";
+    assert_eq!(read(hidden).calls, []);
+    let lone = "@verbatim a < b @endverbatim";
+    assert_eq!(read(lone).calls, []);
+    assert_eq!(shown(lone), [" a < b "]);
+}
+
+#[test]
+fn a_verbatim_value_whose_quote_is_never_closed_runs_to_the_end() {
+    for (source, written) in [
+        ("@verbatim<p a=\"bc@endverbatim", "bc"),
+        ("@verbatim<p a='@endverbatim", ""),
+    ] {
+        let facts = read(source);
+        let values: Vec<_> = facts.calls[0]
+            .arguments
+            .iter()
+            .filter_map(|given| match &given.value.kind {
+                Kind::Text(text) => Some(text.value().unwrap()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(values, [written], "{source}");
+        assert_eq!(errors(source), [("syntax", "<p")], "{source}");
+    }
+}
