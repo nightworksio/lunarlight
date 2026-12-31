@@ -58,6 +58,29 @@
 //!
 //! The answers are in `vectors/ip/`, for every implementation that reads
 //! them.
+//!
+//! # An allow list, a rate limit and an outward call
+//!
+//! ```
+//! use lunarlight_ip::{Range, key, public, read};
+//!
+//! // The offices an admin page is open to, as its configuration lists them.
+//! let offices = ["192.0.2.0/24", "2001:db8:a::/48"]
+//!     .into_iter()
+//!     .map(Range::read)
+//!     .collect::<Result<Vec<_>, _>>()?;
+//!
+//! // The address a request came from, as the proxy in front of it wrote it.
+//! let client = read("2001:DB8:A::17")?;
+//! assert!(offices.iter().any(|office| office.contains(client)));
+//!
+//! // A rate limit counts the client by its `/64`, as a household has one.
+//! assert_eq!(key(client).to_string(), "2001:db8:a::/64");
+//!
+//! // A webhook a customer points at an address inside the network is not sent.
+//! assert!(!public(read("10.0.0.7")?));
+//! # Ok::<(), lunarlight_ip::Error>(())
+//! ```
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so each
