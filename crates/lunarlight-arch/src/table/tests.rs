@@ -718,9 +718,7 @@ fn moth_s_core_and_features_are_core_crates_and_its_hosts_are_hosts() {
 
 /// ADR-0012, decision 4: every crate of Moth keeps its own list of the
 /// outside crates it may name, in order and naming no crate of the table,
-/// and only a host's names a runtime. No core crate of the kit keeps one:
-/// it is held to its layer's. An adapter of the kit may, which holds it to
-/// that list where it would be held to none.
+/// and only a host's names a runtime.
 #[test]
 fn every_crate_of_moth_lists_its_outside_crates_and_only_a_host_a_runtime() {
     for row in moth() {
@@ -812,6 +810,12 @@ fn every_crate_of_moth_lists_its_outside_crates_and_only_a_host_a_runtime() {
             ),
         ]
     );
+}
+
+/// No core crate of the kit keeps a list of the outside crates it may name:
+/// it is held to its layer's. Two adapters of the kit keep one.
+#[test]
+fn only_the_kit_adapters_that_need_one_list_their_outside_crates() {
     assert!(
         COMPONENTS
             .iter()
