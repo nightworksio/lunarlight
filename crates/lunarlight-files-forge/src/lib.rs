@@ -49,6 +49,7 @@
 //! the port holds a marker, a file named [`MARKER`], and a removal or a
 //! move that takes a file out of a directory makes the marker in the same
 //! commit. So a directory outlives its files, as it does on a disk.
+//!
 //! A directory is taken away where it holds its marker alone, by the
 //! commit that deletes the marker, and makes the marker of the one above
 //! where that holds none.
