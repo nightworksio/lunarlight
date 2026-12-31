@@ -1,17 +1,24 @@
 #!/usr/bin/env python3
-"""Publishes the workspace's crates to crates.io, each once, in the order
-their dependencies ask (release.yml's crates-publish).
+"""Publishes the workspace's crates, and those of each workspace of its own
+under standalone/, to crates.io, each once, in the order their
+dependencies ask (release.yml's crates-publish).
 
     crates.py plan      each crate that is published, in that order, one
                         to a line, with the dev-dependencies a crate is
                         published without
     crates.py verify    every crate that is published packed and built from
-                        its package, all at once, by cargo package
+                        its package by cargo package, those of a
+                        workspace all at once
     crates.py publish   each crate the index does not hold at its version,
                         uploaded as it is packed, with nothing built
 
 A crate is published where cargo would publish it to crates.io: every one
-but those that say `publish = false`. A crate comes after each crate it
+but those that say `publish = false`. A workspace under standalone/ keeps
+a lockfile of its own, which Fastly's library cannot share with the root's,
+so its crates are packed and uploaded from inside it, and are built from
+their packages after the crates they take: cargo reads each of those from
+the package it packed (a patch of crates.io for each, given on the command
+line), as crates.io does not hold them yet. A crate comes after each crate it
 depends on, and after each it is tested with where that makes no circle.
 crates.io takes a dependency only on a crate it holds, whatever its kind,
 so a crate that is tested with one that depends on it is published, the
@@ -68,6 +75,8 @@ AGENT = {"User-Agent": "lunarlight-release (https://github.com/nightworksio/luna
 REGISTRY = "crates-io"
 AGAIN = re.compile(r"Please try again after ([A-Z][a-z]{2}, \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} GMT)")
 DEV_TABLE = re.compile(r"^\[(?:target\..+\.)?dev-dependencies\]$")
+# The workspaces of their own, each a directory with a manifest of its own.
+STANDALONE = "standalone"
 
 
 class Stop(Exception):
@@ -79,20 +88,31 @@ class Crate:
     name: str
     version: str
     manifest: pathlib.Path
+    # The workspace it is packed in, and the directory cargo packs it into.
+    workspace: pathlib.Path
+    target: pathlib.Path
     needs: set[str] = field(default_factory=set)
     tested_with: set[str] = field(default_factory=set)
 
+    def archive(self) -> pathlib.Path:
+        return self.target / "package" / f"{self.name}-{self.version}.crate"
 
-def published(metadata: dict) -> dict[str, Crate]:
-    """The workspace's crates that cargo would publish to crates.io, each
-    with the others of them it depends on and is tested with."""
-    members = set(metadata["workspace_members"])
+
+def published(*metadatas: dict) -> dict[str, Crate]:
+    """The crates of the workspaces that cargo would publish to crates.io,
+    each with the others of them it depends on and is tested with, of its
+    own workspace or another."""
     crates = {}
-    for package in metadata["packages"]:
-        allowed = package.get("publish")
-        if package["id"] in members and (allowed is None or REGISTRY in allowed):
-            crates[package["name"]] = (package, Crate(package["name"], package["version"],
-                                                      pathlib.Path(package["manifest_path"])))
+    for metadata in metadatas:
+        members = set(metadata["workspace_members"])
+        for package in metadata["packages"]:
+            allowed = package.get("publish")
+            if package["id"] in members and (allowed is None or REGISTRY in allowed):
+                if package["name"] in crates:
+                    raise Stop(f"two workspaces publish a crate {package['name']}")
+                crates[package["name"]] = (package, Crate(
+                    package["name"], package["version"], pathlib.Path(package["manifest_path"]),
+                    pathlib.Path(metadata["workspace_root"]), pathlib.Path(metadata["target_directory"])))
     for package, crate in crates.values():
         for dependency in package["dependencies"]:
             name = dependency["name"]
@@ -179,24 +199,62 @@ def again(output: str) -> datetime | None:
 WITHHELD = ("CARGO_REGISTRY_TOKEN", "ACTIONS_ID_TOKEN_REQUEST_URL", "ACTIONS_ID_TOKEN_REQUEST_TOKEN")
 
 
-def cargo(*arguments: str, token: str = "") -> subprocess.CompletedProcess:
+def cargo(*arguments: str, token: str = "", cwd: pathlib.Path = ROOT) -> subprocess.CompletedProcess:
     command = [os.environ.get("CARGO", "cargo"), *arguments]
-    print(f"crates: {' '.join(command)}", flush=True)
+    print(f"crates: {' '.join(command)}" + (f" (in {cwd.relative_to(ROOT)})" if cwd != ROOT else ""), flush=True)
     environment = {name: value for name, value in os.environ.items() if name not in WITHHELD}
     if token:
         environment["CARGO_REGISTRY_TOKEN"] = token
-    done = subprocess.run(command, cwd=ROOT, env=environment, capture_output=True, text=True, check=False)
+    done = subprocess.run(command, cwd=cwd, env=environment, capture_output=True, text=True, check=False)
     sys.stdout.write(done.stdout)
     sys.stderr.write(done.stderr)
     return done
 
 
-def metadata() -> dict:
+def workspaces() -> list[pathlib.Path]:
+    """The root workspace, and each of its own under standalone/."""
+    return [ROOT, *sorted(manifest.parent for manifest in (ROOT / STANDALONE).glob("*/Cargo.toml"))]
+
+
+def metadata(workspace: pathlib.Path = ROOT) -> dict:
     done = subprocess.run([os.environ.get("CARGO", "cargo"), "metadata", "--no-deps", "--format-version", "1",
-                           "--locked"], cwd=ROOT, capture_output=True, text=True, check=False)
+                           "--locked"], cwd=workspace, capture_output=True, text=True, check=False)
     if done.returncode != 0:
-        raise Stop(f"cargo metadata failed: {done.stderr.strip()}")
+        raise Stop(f"cargo metadata failed in {workspace}: {done.stderr.strip()}")
     return json.loads(done.stdout)
+
+
+def everything() -> list[tuple[Crate, list[str]]]:
+    """Every crate of every workspace that is published, in the order they
+    are published in."""
+    return ordered(published(*map(metadata, workspaces())))
+
+
+def packs(order: list[tuple[Crate, list[str]]]) -> list[tuple[pathlib.Path, list[Crate]]]:
+    """The crates of each workspace, in the order they are published, the
+    workspaces in an order where each comes after those whose crates its
+    crates depend on or are tested with; the root's first where it may."""
+    crates = {crate.name: crate for crate, _ in order}
+    groups: dict[pathlib.Path, list[Crate]] = {}
+    for crate, _ in order:
+        groups.setdefault(crate.workspace, []).append(crate)
+    after = {workspace: {crates[name].workspace for crate in group for name in crate.needs | crate.tested_with}
+             - {workspace} for workspace, group in groups.items()}
+    placed: list[pathlib.Path] = []
+    while len(placed) < len(groups):
+        ready = [workspace for workspace in groups if workspace not in placed and after[workspace] <= set(placed)]
+        if not ready:
+            circle = sorted(str(workspace) for workspace in groups if workspace not in placed)
+            raise Stop(f"the workspaces {', '.join(circle)} take each other's crates in a circle")
+        placed.append(min(ready, key=lambda workspace: (workspace != ROOT, str(workspace))))
+    return [(workspace, groups[workspace]) for workspace in placed]
+
+
+def patched(crates: list[Crate]) -> list[str]:
+    """cargo's arguments that read each of `crates` from the package it was
+    packed and built from, where crates.io holds none of them yet."""
+    return [argument for crate in crates for argument in (
+        "--config", f'patch.crates-io.{crate.name}.path="{crate.archive().with_suffix("")}"')]
 
 
 def registry() -> str:
@@ -241,22 +299,26 @@ def taken_back(token: str) -> None:
 
 
 def plan() -> int:
-    for crate, left in ordered(published(metadata())):
+    for crate, left in everything():
         print(f"{crate.name} {crate.version}" + (f" without {', '.join(left)}" if left else ""))
     return 0
 
 
 def verify() -> int:
-    """Every crate that is published, packed and built from its package in
-    one call, which reads the others from what it packs, before crates.io
-    holds any of them."""
-    order = ordered(published(metadata()))
+    """Every crate that is published, packed and built from its package
+    before crates.io holds any of them: those of a workspace in one call,
+    which reads the others from what it packs, and those of the workspaces
+    packed before it from their packages."""
+    order = everything()
     for crate, _ in order:
         subprocess.run([sys.executable, str(SCRIPTS / "licences.py"), "put", str(crate.manifest.parent)], check=True)
-    names = [argument for crate, _ in order for argument in ("-p", crate.name)]
-    if cargo("package", *names, "--allow-dirty").returncode != 0:
-        raise Stop("a crate cannot be packed or built from its package")
-    archives = [ROOT / "target/package" / f"{crate.name}-{crate.version}.crate" for crate, _ in order]
+    packed: list[Crate] = []
+    for workspace, crates in packs(order):
+        names = [argument for crate in crates for argument in ("-p", crate.name)]
+        if cargo("package", *names, "--allow-dirty", *patched(packed), cwd=workspace).returncode != 0:
+            raise Stop("a crate cannot be packed or built from its package")
+        packed.extend(crates)
+    archives = [crate.archive() for crate, _ in order]
     subprocess.run([sys.executable, str(SCRIPTS / "licences.py"), "check", *map(str, archives)], check=True)
     print(f"crates: all {len(order)} crates are built from their packages")
     return 0
@@ -275,13 +337,13 @@ def publish_one(crate: Crate, left: list[str], token: str, deadline: float) -> N
         if absent:
             print(f"crates: {crate.name} is published without its dev-dependencies {', '.join(absent)}")
             crate.manifest.write_text(without(original, absent))
-        packed = cargo("package", "-p", crate.name, "--allow-dirty", "--no-verify")
+        packed = cargo("package", "-p", crate.name, "--allow-dirty", "--no-verify", cwd=crate.workspace)
         if packed.returncode != 0:
             raise Stop(f"{crate.name} cannot be packed")
-        archive = ROOT / "target/package" / f"{crate.name}-{crate.version}.crate"
-        subprocess.run([sys.executable, str(SCRIPTS / "licences.py"), "check", str(archive)], check=True)
+        subprocess.run([sys.executable, str(SCRIPTS / "licences.py"), "check", str(crate.archive())], check=True)
         while True:
-            done = cargo("publish", "-p", crate.name, "--allow-dirty", "--no-verify", token=token)
+            done = cargo("publish", "-p", crate.name, "--allow-dirty", "--no-verify", token=token,
+                         cwd=crate.workspace)
             if done.returncode == 0:
                 return
             when = again(done.stdout + done.stderr)
@@ -299,7 +361,7 @@ def publish_one(crate: Crate, left: list[str], token: str, deadline: float) -> N
 
 def publish() -> int:
     deadline = time.monotonic() + float(os.environ.get("DEADLINE", "330")) * 60
-    order = ordered(published(metadata()))
+    order = everything()
     own = os.environ.get("CARGO_REGISTRY_TOKEN", "")
     token = own or trusted()
     try:

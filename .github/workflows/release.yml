@@ -215,7 +215,8 @@ jobs:
           ref: ${{ inputs.tag || github.event.release.tag_name || github.sha }}
           persist-credentials: false
       - run: .github/scripts/crates.py plan
-      # Every crate is built from its package, all in one target directory.
+      # Every crate of the root is built from its package in one target
+      # directory, and each workspace under standalone/ in its own.
       - uses: ./.github/actions/free-disk # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
       - run: .github/scripts/crates.py verify
 

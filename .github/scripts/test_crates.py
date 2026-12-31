@@ -17,24 +17,28 @@ import crates
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-# A cargo that says how it was called, answers `metadata` with METADATA, and
-# refuses a crate's first publish as crates.io refuses one over its rate
-# where REFUSE names it, once. A packed crate is LICENSED's text, a .crate
-# that holds the licences, or one that lacks them.
+# A cargo that says how it was called, and in which workspace where it is
+# not ROOT, answers `metadata` with METADATA in ROOT and with the
+# metadata.json of any other workspace, and refuses a crate's first publish
+# as crates.io refuses one over its rate where REFUSE names it, once. A
+# packed crate is LICENSED's text, a .crate that holds the licences, or one
+# that lacks them, in the workspace's target/package.
 CARGO = """#!/usr/bin/env python3
 import json, os, pathlib, sys
 arguments = sys.argv[1:]
+root, here = pathlib.Path(os.environ["ROOT"]), pathlib.Path.cwd()
 with open(os.environ["CALLS"], "a") as calls:
     calls.write(" ".join(arguments) + " token=" + os.environ.get("CARGO_REGISTRY_TOKEN", "")
-                + "".join(" " + name for name in os.environ if name.startswith("ACTIONS_ID_TOKEN")) + "\\n")
+                + "".join(" " + name for name in os.environ if name.startswith("ACTIONS_ID_TOKEN"))
+                + ("" if here == root else f" in={here.relative_to(root)}") + "\\n")
 if arguments[0] == "metadata":
-    print(open(os.environ["METADATA"]).read())
+    print(open(os.environ["METADATA"] if here == root else "metadata.json").read())
     sys.exit(0)
 names = [arguments[at + 1] for at, each in enumerate(arguments) if each == "-p"]
 name = names[0]
 if arguments[0] == "package":
     target = pathlib.Path(os.environ["LICENSED"])
-    out = pathlib.Path(os.environ["ROOT"]) / "target/package"
+    out = here / "target/package"
     out.mkdir(parents=True, exist_ok=True)
     for each in names:
         (out / f"{each}-0.1.0.crate").write_bytes(target.read_bytes())
@@ -57,6 +61,11 @@ def package(name: str, needs=(), tested_with=(), publish=None) -> dict:
             "manifest_path": f"crates/{name}/Cargo.toml", "dependencies": dependencies}
 
 
+def workspace(packages: list[dict], root: str = "/r", members=None) -> dict:
+    return {"workspace_members": [p["id"] for p in packages] if members is None else members,
+            "packages": packages, "workspace_root": root, "target_directory": f"{root}/target"}
+
+
 WORKSPACE = [
     package("lunarlight-secret", tested_with=["lunarlight-testkit"]),
     package("lunarlight-crypto", needs=["lunarlight-secret", "serde"], tested_with=["lunarlight-crypto-rustcrypto"]),
@@ -68,8 +77,7 @@ WORKSPACE = [
 
 class Order(unittest.TestCase):
     def test_a_crate_comes_after_what_it_needs_and_what_it_is_tested_with_where_it_can(self):
-        found = crates.ordered(crates.published({"workspace_members": [p["id"] for p in WORKSPACE],
-                                                 "packages": WORKSPACE}))
+        found = crates.ordered(crates.published(workspace(WORKSPACE)))
         self.assertEqual([(crate.name, left) for crate, left in found], [
             ("lunarlight-secret", []),
             ("lunarlight-crypto", ["lunarlight-crypto-rustcrypto"]),
@@ -80,12 +88,39 @@ class Order(unittest.TestCase):
     def test_a_circle_of_crates_that_need_each_other_is_refused(self):
         circle = [package("a", needs=["b"]), package("b", needs=["a"])]
         with self.assertRaisesRegex(crates.Stop, "a, b depend on each other"):
-            crates.ordered(crates.published({"workspace_members": ["path+file:///a#0.1.0", "path+file:///b#0.1.0"],
-                                             "packages": circle}))
+            crates.ordered(crates.published(workspace(circle)))
 
     def test_a_package_of_another_workspace_is_not_published(self):
-        found = crates.published({"workspace_members": [], "packages": WORKSPACE})
+        found = crates.published(workspace(WORKSPACE, members=[]))
         self.assertEqual(found, {})
+
+    def test_a_workspace_of_its_own_is_packed_after_the_workspaces_whose_crates_it_takes(self):
+        apart = [package("lunarlight-secret-fastly", needs=["lunarlight-secret"], tested_with=["lunarlight-redact"])]
+        later = [package("lunarlight-a-fastly", needs=["lunarlight-secret-fastly"])]
+        found = crates.ordered(crates.published(workspace(later, "/r/standalone/a"), workspace(WORKSPACE),
+                                                workspace(apart, "/r/standalone/b")))
+        names = [crate.name for crate, _ in found]
+        self.assertLess(names.index("lunarlight-redact"), names.index("lunarlight-secret-fastly"))
+        self.assertLess(names.index("lunarlight-secret-fastly"), names.index("lunarlight-a-fastly"))
+        crates.ROOT = pathlib.Path("/r")
+        self.addCleanup(setattr, crates, "ROOT", ROOT)
+        self.assertEqual([(str(at), [crate.name for crate in group]) for at, group in crates.packs(found)], [
+            ("/r", ["lunarlight-secret", "lunarlight-crypto", "lunarlight-crypto-rustcrypto", "lunarlight-redact"]),
+            ("/r/standalone/b", ["lunarlight-secret-fastly"]),
+            ("/r/standalone/a", ["lunarlight-a-fastly"]),
+        ])
+        secret = next(crate for crate, _ in found if crate.name == "lunarlight-secret")
+        self.assertEqual(secret.archive(), pathlib.Path("/r/target/package/lunarlight-secret-0.1.0.crate"))
+        self.assertEqual(crates.patched([secret]), [
+            "--config", 'patch.crates-io.lunarlight-secret.path="/r/target/package/lunarlight-secret-0.1.0"'])
+
+    def test_a_crate_two_workspaces_publish_or_workspaces_that_take_each_other_are_refused(self):
+        with self.assertRaisesRegex(crates.Stop, "two workspaces publish a crate lunarlight-secret"):
+            crates.published(workspace(WORKSPACE), workspace(WORKSPACE[:1], "/r/standalone/a"))
+        a = workspace([package("a"), package("c", needs=["b"])], "/r/standalone/a")
+        b = workspace([package("b", needs=["a"])], "/r/standalone/b")
+        with self.assertRaisesRegex(crates.Stop, "/r/standalone/a, /r/standalone/b take each other's crates"):
+            crates.packs(crates.ordered(crates.published(a, b)))
 
     def test_the_index_keeps_a_crate_where_cargo_looks(self):
         self.assertEqual([crates.index_path(name) for name in ("a", "ab", "abc", "Lunarlight-x")],
@@ -138,9 +173,19 @@ class Workspace(unittest.TestCase):
                                 for k in ("dependencies", "build-dependencies")]):
                     for key in table:
                         self.assertNotIn(key, out, f"{name} needs {key}, which is never published")
-        for key, value in declared.items():
+        asked = [(f"declared {key}", key, value) for key, value in declared.items()]
+        standalone = sorted((ROOT / crates.STANDALONE).glob("*/Cargo.toml"))
+        self.assertEqual(len(standalone), 3)
+        for path in standalone:
+            manifest = tomllib.loads(path.read_text())
+            self.assertEqual(manifest["workspace"]["package"], inherited)
+            for table in (manifest.get("dependencies", {}), manifest.get("dev-dependencies", {}),
+                          *[t.get(k, {}) for t in manifest.get("target", {}).values()
+                            for k in ("dependencies", "dev-dependencies")]):
+                asked += [(f"{path.parent.name} {key}", key, value) for key, value in table.items()]
+        for where, key, value in asked:
             if isinstance(value, dict) and "path" in value:
-                with self.subTest(declared=key):
+                with self.subTest(asked=where):
                     if key in out:
                         self.assertNotIn("version", value, "a crate never published is a dev-dependency cargo drops")
                     else:
@@ -169,8 +214,7 @@ class Publish(unittest.TestCase):
             pathlib.Path(each["manifest_path"]).parent.mkdir(parents=True)
             pathlib.Path(each["manifest_path"]).write_text(
                 f'[package]\nname = "{each["name"]}"\n\n[dev-dependencies]\nlunarlight-c.workspace = true\n')
-        (self.top / "metadata.json").write_text(json.dumps({"workspace_members": [p["id"] for p in packages],
-                                                            "packages": packages}))
+        (self.top / "metadata.json").write_text(json.dumps(workspace(packages, str(self.root))))
         import tarfile
         self.licensed = self.top / "licensed.crate"
         with tarfile.open(self.licensed, "w:gz") as archive:
@@ -304,6 +348,46 @@ class Publish(unittest.TestCase):
                           "publish -p lunarlight-b --allow-dirty --no-verify token=a-handed-token",
                           "publish -p lunarlight-c --allow-dirty --no-verify token=a-handed-token"])
         self.assertTrue(all(line.endswith(" token=") for line in self.called() if not line.startswith("publish")))
+
+    def apart(self) -> pathlib.Path:
+        """A workspace of its own under standalone/, whose crate needs
+        lunarlight-b of the root's and is tested with lunarlight-a."""
+        directory = self.root / "standalone/lunarlight-d"
+        directory.mkdir(parents=True)
+        (directory / "Cargo.toml").write_text('[package]\nname = "lunarlight-d"\n')
+        crate = package("lunarlight-d", needs=["lunarlight-b"], tested_with=["lunarlight-a"])
+        crate["manifest_path"] = str(directory / "Cargo.toml")
+        (directory / "metadata.json").write_text(json.dumps(workspace([crate], str(directory))))
+        return directory
+
+    def test_a_crate_of_a_workspace_of_its_own_is_published_from_it_after_what_it_takes(self):
+        directory = self.apart()
+        self.held("lunarlight-a", "0.1.0")
+        ran = self.published()
+        self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+        self.assertEqual(self.called()[-2:], [
+            "package -p lunarlight-d --allow-dirty --no-verify token= in=standalone/lunarlight-d",
+            "publish -p lunarlight-d --allow-dirty --no-verify token=a-token-of-its-own in=standalone/lunarlight-d",
+        ])
+        self.assertIn("crates.io holds all 4 crates", ran.stdout)
+        self.assertEqual((directory / "LICENSE-MIT").read_text(), "LICENSE-MIT\n")
+        plan = self.published_by("plan")
+        self.assertEqual(plan.stdout.splitlines(), ["lunarlight-a 0.1.0", "lunarlight-b 0.1.0 without lunarlight-c",
+                                                    "lunarlight-c 0.1.0", "lunarlight-d 0.1.0"])
+
+    def test_a_workspace_of_its_own_is_built_from_its_package_with_the_root_s_read_from_theirs(self):
+        directory = self.apart()
+        ran = self.published_by("verify")
+        self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+        packages = self.root / "target/package"
+        self.assertEqual(self.called(), [
+            "package -p lunarlight-a -p lunarlight-b -p lunarlight-c --allow-dirty token=",
+            "package -p lunarlight-d --allow-dirty " + " ".join(
+                f'--config patch.crates-io.{name}.path="{packages / f"{name}-0.1.0"}"'
+                for name in ("lunarlight-a", "lunarlight-b", "lunarlight-c")) + " token= in=standalone/lunarlight-d",
+        ])
+        self.assertTrue((directory / "target/package/lunarlight-d-0.1.0.crate").is_file())
+        self.assertIn("all 4 crates are built from their packages", ran.stdout)
 
     def test_every_crate_is_built_from_its_package_at_once_with_no_token(self):
         ran = self.published_by("verify", ACTIONS_ID_TOKEN_REQUEST_URL="http://nowhere",

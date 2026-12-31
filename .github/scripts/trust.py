@@ -44,7 +44,7 @@ def on_crates() -> list[str]:
     endpoint = f"{crates.registry()}/api/v1/trusted_publishing/github_configs"
     headers = {"Authorization": token}
     failed = []
-    for crate, _ in crates.ordered(crates.published(crates.metadata())):
+    for crate, _ in crates.everything():
         try:
             held = crates.asked(f"{endpoint}?crate={crate.name}", "GET", headers=headers)["github_configs"]
             if any(ours(config, "crates") for config in held):

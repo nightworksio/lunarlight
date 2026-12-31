@@ -14,10 +14,18 @@ import unittest
 HERE = pathlib.Path(__file__).resolve().parent
 OURS = {"repository_owner": "nightworksio", "repository_name": "lunarlight", "workflow_filename": "release.yml",
         "environment": "crates"}
-METADATA = {"workspace_members": ["a", "b"], "packages": [
+METADATA = {"workspace_members": ["a", "b"], "workspace_root": ".", "target_directory": "target", "packages": [
     {"id": name, "name": name, "version": "0.1.0", "publish": None, "manifest_path": f"crates/{name}/Cargo.toml",
      "dependencies": []} for name in ("a", "b")]}
-CARGO = "#!/usr/bin/env python3\nimport os\nprint(open(os.environ['METADATA']).read())\n"
+# A cargo that answers `metadata` with METADATA in the repository's root,
+# and with a workspace that publishes nothing in each of its own.
+CARGO = """#!/usr/bin/env python3
+import json, os, pathlib
+if pathlib.Path.cwd() == pathlib.Path(os.environ["ROOT"]):
+    print(open(os.environ["METADATA"]).read())
+else:
+    print(json.dumps({"workspace_members": [], "packages": [], "workspace_root": ".", "target_directory": "t"}))
+"""
 # An npm whose `trust list` answers by TRUSTED, and that says how it was called.
 NPM = """#!/usr/bin/env python3
 import json, os, sys
@@ -42,6 +50,7 @@ class Trust(unittest.TestCase):
     def trusted(self, command: str, **variables: str) -> subprocess.CompletedProcess:
         environment = {**os.environ, "PATH": f"{self.top / 'bin'}{os.pathsep}{os.environ['PATH']}",
                        "CARGO": str(self.top / "bin/cargo"), "METADATA": str(self.top / "metadata.json"),
+                       "ROOT": str(HERE.parents[1]),
                        "CALLS": str(self.calls), **variables}
         return subprocess.run([sys.executable, str(HERE / "trust.py"), command], env=environment,
                               capture_output=True, text=True, check=False)
