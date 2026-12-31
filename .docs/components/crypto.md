@@ -240,6 +240,51 @@ let signed_in = party.authenticate(&verifier, &ceremony, &response, &record, now
 let stored = signed_in.into_record().to_json();
 ```
 
+<!-- from: packages/ts/webauthn/README.md -->
+
+```ts
+import {
+    AuthenticationResponse,
+    Ceremony,
+    CredentialRecord,
+    RegistrationResponse,
+    RelyingParty,
+} from '@nightworksio/lunarlight-webauthn';
+
+const party = RelyingParty.of({
+    id: 'example.org',
+    name: 'Example',
+    origins: ['https://example.org'],
+});
+
+// Registering: hand the browser the options, keep the ceremony with the session.
+const begun = party.beginRegistration(new Date(), {
+    id: handle,
+    name: 'alice@example.org',
+    displayName: 'Alice',
+});
+session.ceremony = begun.ceremony().toJson();
+// ... the browser answers with what credential.toJSON() wrote:
+const registered = await party.register(
+    Ceremony.fromJson(session.ceremony),
+    RegistrationResponse.fromJson(body),
+    new Date(),
+);
+store(registered.record.toJson());
+
+// Signing in: any passkey of this relying party, the user looked up by its handle.
+const asked = party.beginAuthentication(new Date());
+const response = AuthenticationResponse.fromJson(body);
+const record = CredentialRecord.fromJson(lookUp(response.id));
+const signedIn = await party.authenticate(
+    Ceremony.fromJson(session.ceremony),
+    response,
+    record,
+    new Date(),
+);
+store(signedIn.record.toJson());
+```
+
 To take only certain models of authenticator, hand it `Models`: read from
 the FIDO Metadata Service by `MetadataService::fetch`, or made by hand. A
 model FIDO reported revoked or compromised is refused.
