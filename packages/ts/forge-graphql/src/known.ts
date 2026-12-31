@@ -60,6 +60,13 @@ import { answered } from './query.ts';
 /** The mode of a plain file, which a file GitHub's Git data API writes is. */
 const PLAIN = '100644';
 
+/** What a {@link Files} holds: the commit's message, each file it names and whom it names. */
+interface Held {
+    readonly message: string;
+    readonly files: readonly Left[];
+    readonly signed: Signed;
+}
+
 /**
  * Files as a commit is to leave them, whatever each held before, with the commit's message: what
  * {@link commitAt} and {@link replaceTree} write from a head the caller knows, and
@@ -68,32 +75,27 @@ const PLAIN = '100644';
  * Its JSON shows each file's content by its length alone.
  */
 export class Files {
-    readonly #message: string;
-    readonly #files: readonly Left[];
-    readonly #signed: Signed;
+    readonly #held: Held;
 
-    private constructor(message: string, files: readonly Left[], signed: Signed) {
-        this.#message = message;
-        this.#files = files;
-        this.#signed = signed;
+    private constructor(held: Held) {
+        this.#held = held;
     }
 
     /** No files yet, to be committed with `message`. */
     static new(message: string): Files {
-        return new Files(message, [], {});
+        return new Files({ message, files: [], signed: {} });
     }
 
     /** The same files, and one at `path` that holds `content`, a text as UTF-8. */
     hold(path: string, content: Uint8Array | string): Files {
         // Bytes of its own, so what a caller changes in those it handed over is not written.
         const held = typeof content === 'string' ? utf8(content) : content.slice();
-        return new Files(this.#message, [...this.#files, { path, content: held }], this.#signed);
+        return this.#with({ files: [...this.#held.files, { path, content: held }] });
     }
 
     /** The same files, and none at `path`. */
     remove(path: string): Files {
-        const removed = [...this.#files, { path, content: undefined }];
-        return new Files(this.#message, removed, this.#signed);
+        return this.#with({ files: [...this.#held.files, { path, content: undefined }] });
     }
 
     /**
@@ -101,7 +103,7 @@ export class Files {
      * the write takes one, as `Change.by` says.
      */
     by(author: Author): Files {
-        return new Files(this.#message, this.#files, { ...this.#signed, author });
+        return this.#with({ signed: { ...this.#held.signed, author } });
     }
 
     /**
@@ -109,7 +111,12 @@ export class Files {
      * `Change.committedBy` says.
      */
     committedBy(committer: Author): Files {
-        return new Files(this.#message, this.#files, { ...this.#signed, committer });
+        return this.#with({ signed: { ...this.#held.signed, committer } });
+    }
+
+    /** The same files, with what `changed` holds in place of their own. */
+    #with(changed: Partial<Held>): Files {
+        return new Files({ ...this.#held, ...changed });
     }
 
     /**
@@ -118,22 +125,22 @@ export class Files {
      * @internal
      */
     signed(): Signed {
-        return this.#signed;
+        return this.#held.signed;
     }
 
     /** The commit's message. */
     message(): string {
-        return this.#message;
+        return this.#held.message;
     }
 
     /** How many files it names. */
     len(): number {
-        return this.#files.length;
+        return this.#held.files.length;
     }
 
     /** Whether it names no file. */
     isEmpty(): boolean {
-        return this.#files.length === 0;
+        return this.#held.files.length === 0;
     }
 
     /**
@@ -142,14 +149,14 @@ export class Files {
      * @internal
      */
     left(): readonly Left[] {
-        return this.#files;
+        return this.#held.files;
     }
 
     /** Its message, and each file by its path and its length, or that it is removed. */
     toJSON(): { message: string; files: string[] } {
         return {
-            message: this.#message,
-            files: this.#files.map(({ path, content }) =>
+            message: this.#held.message,
+            files: this.#held.files.map(({ path, content }) =>
                 content === undefined
                     ? `remove ${path}`
                     : `hold ${path}, ${String(content.length)} bytes`,
