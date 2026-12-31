@@ -120,7 +120,7 @@ on:
         type: string
         default: '"${KIT}/.github/scripts/kit-mutants.sh" cargo mutants --workspace --list'
       mutants-minutes:
-        description: How long a shard's command may take, well within the job's 90 minutes, so what it found is kept either way
+        description: How long a shard's command may take, well within the job's 120 minutes, so what it found is kept either way
         type: number
         default: 75
       mutants-per-shard:
@@ -594,7 +594,7 @@ jobs:
     needs: [kit, bases]
     if: ${{ contains(format(' {0} ', inputs.tiers), ' mutants ') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     # A mutant changes one function, which an incremental build compiles
     # again alone; the rest of the kit builds whole, for what its caches keep.
     env:

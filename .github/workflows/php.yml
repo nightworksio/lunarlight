@@ -235,10 +235,11 @@ jobs:
   # and keeps what it proved for the next push. A mutant takes about
   # thirty-five seconds, the library built again incrementally and the
   # suite run, and a shard's baseline, a whole build, about six minutes, so
-  # a shard takes 60 of them and ends in about 41 of its 75 minutes, with
-  # room for those that run to their timeout. Sixteen shards, the most,
-  # take 960 a push. The
-  # skips are in bindings/php/.cargo/mutants.toml. Its jobs build the
+  # a shard takes 60 of them and ends in about 41 minutes, with room for
+  # those that run to their timeout. Sixteen shards, the most, take 960 a
+  # push. A pull request takes its change whole, so its shards take more:
+  # 112 of them end in about 80 minutes, inside the 105 a shard is given.
+  # The skips are in bindings/php/.cargo/mutants.toml. Its jobs build the
   # extension with what kit-setup's `php-ext` installs, and keep no cache,
   # since the kit's caches are those of the main workspace's lockfile.
   # `just php-ext coverage` runs the coverage tier.
@@ -259,3 +260,4 @@ jobs:
       coverage: ../../.github/scripts/php-ext.sh coverage
       mutants-setup: php-ext
       mutants-per-shard: 60
+      mutants-minutes: 105
