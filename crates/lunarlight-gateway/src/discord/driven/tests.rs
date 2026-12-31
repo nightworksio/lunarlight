@@ -9,11 +9,9 @@ use super::*;
 use crate::discord::{ENDING_CLOSE, GATEWAY, Identify, Settings};
 use crate::driven::testing::Held;
 use crate::error::Reason;
+use lunarlight_testkit::gateway::discord::{HELLO, IDENTIFY, READY, greeted};
 
 const SECOND: Duration = Duration::from_secs(1);
-const HELLO: &str = r#"{"op":10,"d":{"heartbeat_interval":40000}}"#;
-const IDENTIFY: &str = r#"{"op":2,"d":{"token":"bot-token","intents":512,"properties":{"os":"linux","browser":"my-bot","device":"my-bot"}}}"#;
-const READY: &str = r#"{"op":0,"s":1,"t":"READY","d":{"session_id":"abc","resume_gateway_url":"wss://resume.discord.gg"}}"#;
 const RESUME: &str = r#"{"op":6,"d":{"token":"bot-token","session_id":"abc","seq":1}}"#;
 const RESUMED: &str = "wss://resume.discord.gg/?v=10&encoding=json";
 const BEAT: &str = r#"{"op":1,"d":1}"#;
@@ -31,14 +29,6 @@ fn session() -> Session<FakeRandom> {
         Settings::new(),
         FakeRandom::of([]),
     )
-}
-
-/// A socket Discord greets and takes the session up on.
-fn greeted() -> ScriptedWebSocket {
-    ScriptedWebSocket::default()
-        .receives(text(HELLO))
-        .expects(IDENTIFY)
-        .receives(text(READY))
 }
 
 /// The session, carried over `sockets` on `held`'s time.

@@ -46,13 +46,15 @@ lunarlight-url.workspace = true
 # copied into the frame's secret.
 zeroize.workspace = true
 
-[dev-dependencies]
-# A driven session raced against a test's own deadline.
+# What a driven session hands a bot or an app, declared as every port of
+# the kit is; and a session raced against a test's own deadline.
 lunarlight-port.workspace = true
+
+[dev-dependencies]
 # Every vector answered, and every wrong answer named at once, random bytes
 # the tests chose, the tables the twins read, written, and the scripted
 # sockets, requests and fake time a driven session is held over.
-lunarlight-testkit = { workspace = true, features = ["http", "rand", "socket", "tables", "vectors"] }
+lunarlight-testkit = { workspace = true, features = ["gateway", "http", "rand", "socket", "tables", "vectors"] }
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
 

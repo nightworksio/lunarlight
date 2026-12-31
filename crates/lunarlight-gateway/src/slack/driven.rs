@@ -2,7 +2,7 @@
 //! caller's clock.
 
 use std::fmt;
-use std::future::{Future, ready};
+use std::future::ready;
 use std::time::Duration;
 
 use jiff::Timestamp;
@@ -47,81 +47,56 @@ pub enum Event {
     },
 }
 
-/// What an app does with what its driven session hands it, as
-/// [`Driven::serve`] hands each over, and whether the session is served on
-/// after it.
-///
-/// An app implements [`envelope`](Self::envelope), and the rest where it
-/// minds them: each is served on from unless it says otherwise.
-///
-/// Every future is `Send`, as a port's is, so the app runs on a threaded
-/// host and in a Durable Object alike. A reference to a handler is one.
-pub trait Handler: Sync {
-    /// What the app does with `envelope`, which Slack delivered, and what
-    /// its acknowledgement carries.
+lunarlight_port::port! {
+    /// What an app does with what its driven session hands it, as
+    /// [`Driven::serve`] hands each over, and whether the session is served on
+    /// after it.
     ///
-    /// The envelope is acknowledged once this answers, whatever the app did
-    /// with it, and Slack delivers it again where that is not within three
-    /// seconds: work that takes longer is the app's to hand on, and to
-    /// answer by the envelope's `response_url` where it has one.
-    fn envelope(&self, envelope: Envelope) -> impl Future<Output = Acknowledged> + Send;
+    /// An app implements [`envelope`](Self::envelope), and the rest where it
+    /// minds them: each is served on from unless it says otherwise.
+    ///
+    /// Every future is `Send`, as a port's is, so the app runs on a threaded
+    /// host and in a Durable Object alike. A reference to a handler is one.
+    pub trait Handler: Sync {
+        /// What the app does with `envelope`, which Slack delivered, and what
+        /// its acknowledgement carries.
+        ///
+        /// The envelope is acknowledged once this answers, whatever the app did
+        /// with it, and Slack delivers it again where that is not within three
+        /// seconds: work that takes longer is the app's to hand on, and to
+        /// answer by the envelope's `response_url` where it has one.
+        fn envelope(&self, envelope: Envelope) -> impl Future<Output = Acknowledged> + Send;
 
-    /// What the app does where Slack greeted a connection, with how many
-    /// the app holds where Slack said.
-    fn hello(&self, _connections: Option<u64>) -> impl Future<Output = Flow> + Send {
-        ready(Flow::On)
-    }
+        /// What the app does where Slack greeted a connection, with how many
+        /// the app holds where Slack said.
+        fn hello(&self, _connections: Option<u64>) -> impl Future<Output = Flow> + Send {
+            ready(Flow::On)
+        }
 
-    /// What the app does where the connection `link` was lost, or the one
-    /// asked for was not had where it is none, as `cause` says, and the
-    /// session asks again once `wait` is over.
-    fn lost(
-        &self,
-        _link: Option<Link>,
-        _cause: &Lost,
-        _wait: Duration,
-    ) -> impl Future<Output = Flow> + Send {
-        ready(Flow::On)
-    }
+        /// What the app does where the connection `link` was lost, or the one
+        /// asked for was not had where it is none, as `cause` says, and the
+        /// session asks again once `wait` is over.
+        fn lost(
+            &self,
+            _link: Option<Link>,
+            _cause: &Lost,
+            _wait: Duration,
+        ) -> impl Future<Output = Flow> + Send {
+            ready(Flow::On)
+        }
 
-    /// What the app does with a frame that was not read, as `error` says.
-    fn unreadable(&self, _error: &Error) -> impl Future<Output = Flow> + Send {
-        ready(Flow::On)
-    }
+        /// What the app does with a frame that was not read, as `error` says.
+        fn unreadable(&self, _error: &Error) -> impl Future<Output = Flow> + Send {
+            ready(Flow::On)
+        }
 
-    /// What the app does where an envelope's acknowledgement was not sent,
-    /// as `error` says: its socket broke off as it went, which the session
-    /// is told, or the payload was no JSON. Slack delivers the envelope
-    /// again.
-    fn unacknowledged(&self, _error: &Error) -> impl Future<Output = Flow> + Send {
-        ready(Flow::On)
-    }
-}
-
-impl<K: Handler + ?Sized> Handler for &K {
-    fn envelope(&self, envelope: Envelope) -> impl Future<Output = Acknowledged> + Send {
-        (**self).envelope(envelope)
-    }
-
-    fn hello(&self, connections: Option<u64>) -> impl Future<Output = Flow> + Send {
-        (**self).hello(connections)
-    }
-
-    fn lost(
-        &self,
-        link: Option<Link>,
-        cause: &Lost,
-        wait: Duration,
-    ) -> impl Future<Output = Flow> + Send {
-        (**self).lost(link, cause, wait)
-    }
-
-    fn unreadable(&self, error: &Error) -> impl Future<Output = Flow> + Send {
-        (**self).unreadable(error)
-    }
-
-    fn unacknowledged(&self, error: &Error) -> impl Future<Output = Flow> + Send {
-        (**self).unacknowledged(error)
+        /// What the app does where an envelope's acknowledgement was not sent,
+        /// as `error` says: its socket broke off as it went, which the session
+        /// is told, or the payload was no JSON. Slack delivers the envelope
+        /// again.
+        fn unacknowledged(&self, _error: &Error) -> impl Future<Output = Flow> + Send {
+            ready(Flow::On)
+        }
     }
 }
 

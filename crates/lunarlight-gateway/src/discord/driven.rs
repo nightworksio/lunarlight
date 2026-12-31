@@ -3,7 +3,7 @@
 
 use std::convert::Infallible;
 use std::fmt;
-use std::future::{Future, ready};
+use std::future::ready;
 use std::time::Duration;
 
 use jiff::Timestamp;
@@ -38,60 +38,44 @@ pub enum Event {
     Unreadable(Error),
 }
 
-/// What a bot does with what its driven session hands it, as
-/// [`Driven::serve`] hands each over, and whether the session is served on
-/// after it.
-///
-/// A bot implements [`dispatched`](Self::dispatched), and the rest where it
-/// minds them: a lost connection and a frame that was not read are served
-/// on from unless it says otherwise, and the session's place is kept
-/// nowhere unless [`resumable`](Self::resumable) keeps it.
-///
-/// Every future is `Send`, as a port's is, so the bot runs on a threaded
-/// host and in a Durable Object alike. A reference to a handler is one.
-pub trait Handler: Sync {
-    /// What the bot does with `dispatch`, which Discord dispatched.
-    fn dispatched(&self, dispatch: Dispatch) -> impl Future<Output = Flow> + Send;
-
-    /// What the bot does where the connection was lost as `cause` says, and
-    /// the session connects again once `wait` is over.
-    fn lost(&self, _cause: &Lost, _wait: Duration) -> impl Future<Output = Flow> + Send {
-        ready(Flow::On)
-    }
-
-    /// What the bot does with a frame that was not read, as `error` says.
-    fn unreadable(&self, _error: &Error) -> impl Future<Output = Flow> + Send {
-        ready(Flow::On)
-    }
-
-    /// Keeps `resumable`, what another session takes this one up from,
-    /// each time a dispatch that was handled moves it on: a bot that takes
-    /// its session up after a restart, or after its host put it away,
-    /// keeps the last one as it keeps the token.
+lunarlight_port::port! {
+    /// What a bot does with what its driven session hands it, as
+    /// [`Driven::serve`] hands each over, and whether the session is served on
+    /// after it.
     ///
-    /// It is told after [`dispatched`](Self::dispatched) answers, so a
-    /// session taken up from it is handed again what was dispatched while
-    /// the last one was handled, and nothing is missed.
-    fn resumable(&self, _resumable: &Resumable) -> impl Future<Output = ()> + Send {
-        ready(())
-    }
-}
+    /// A bot implements [`dispatched`](Self::dispatched), and the rest where it
+    /// minds them: a lost connection and a frame that was not read are served
+    /// on from unless it says otherwise, and the session's place is kept
+    /// nowhere unless [`resumable`](Self::resumable) keeps it.
+    ///
+    /// Every future is `Send`, as a port's is, so the bot runs on a threaded
+    /// host and in a Durable Object alike. A reference to a handler is one.
+    pub trait Handler: Sync {
+        /// What the bot does with `dispatch`, which Discord dispatched.
+        fn dispatched(&self, dispatch: Dispatch) -> impl Future<Output = Flow> + Send;
 
-impl<H: Handler + ?Sized> Handler for &H {
-    fn dispatched(&self, dispatch: Dispatch) -> impl Future<Output = Flow> + Send {
-        (**self).dispatched(dispatch)
-    }
+        /// What the bot does where the connection was lost as `cause` says, and
+        /// the session connects again once `wait` is over.
+        fn lost(&self, _cause: &Lost, _wait: Duration) -> impl Future<Output = Flow> + Send {
+            ready(Flow::On)
+        }
 
-    fn lost(&self, cause: &Lost, wait: Duration) -> impl Future<Output = Flow> + Send {
-        (**self).lost(cause, wait)
-    }
+        /// What the bot does with a frame that was not read, as `error` says.
+        fn unreadable(&self, _error: &Error) -> impl Future<Output = Flow> + Send {
+            ready(Flow::On)
+        }
 
-    fn unreadable(&self, error: &Error) -> impl Future<Output = Flow> + Send {
-        (**self).unreadable(error)
-    }
-
-    fn resumable(&self, resumable: &Resumable) -> impl Future<Output = ()> + Send {
-        (**self).resumable(resumable)
+        /// Keeps `resumable`, what another session takes this one up from,
+        /// each time a dispatch that was handled moves it on: a bot that takes
+        /// its session up after a restart, or after its host put it away,
+        /// keeps the last one as it keeps the token.
+        ///
+        /// It is told after [`dispatched`](Self::dispatched) answers, so a
+        /// session taken up from it is handed again what was dispatched while
+        /// the last one was handled, and nothing is missed.
+        fn resumable(&self, _resumable: &Resumable) -> impl Future<Output = ()> + Send {
+            ready(())
+        }
     }
 }
 

@@ -1,8 +1,6 @@
 //! A driven Slack session served to a handler, over scripted sockets and
 //! requests on fake time.
 
-use std::sync::Mutex;
-
 use lunarlight_http::{Headers, Method, Response, UnansweredKind};
 use lunarlight_secret::Secret;
 use lunarlight_socket::Received;
@@ -11,12 +9,11 @@ use lunarlight_testkit::{
 };
 
 use super::*;
-use crate::driven::testing::Held;
+use crate::driven::testing::{Held, Noted};
 use crate::error::Reason;
 use crate::slack::Settings;
+use lunarlight_testkit::gateway::slack::{ADDRESS, OPEN, opening};
 
-const OPEN: &str = "https://slack.com/api/apps.connections.open";
-const ADDRESS: &str = "wss://wss-primary.slack.com/link/?ticket=t-1&app_id=A1";
 const HELLO: &str = r#"{"type":"hello","num_connections":1}"#;
 const ENVELOPE: &str = r#"{"envelope_id":"e-1","type":"events_api","payload":{"event":{}}}"#;
 const COMMAND: &str =
@@ -24,12 +21,6 @@ const COMMAND: &str =
 
 fn text(frame: &str) -> Received {
     Received::Text(frame.to_owned())
-}
-
-fn opening() -> ScriptedHttp {
-    let body = format!(r#"{{"ok": true, "url": "{ADDRESS}"}}"#);
-    let answer = Response::new(200, Headers::new(), body);
-    ScriptedHttp::default().answering(Method::Post, OPEN, answer)
 }
 
 type Under<'a> =
@@ -43,31 +34,6 @@ fn carried<'a>(
     let token = Secret::new("app-level-token".to_owned());
     let session = Session::new(token, Settings::new(), FakeRandom::of([]));
     Driven::new(session.unwrap(), sockets, http, &held.clock, &held.timer)
-}
-
-/// An app that writes down what it is handed, answers a slash command with
-/// a reply, and stops on the envelope `stop`, or where an event's name is
-/// `stop`.
-struct Noted {
-    stop: &'static str,
-    seen: Mutex<Vec<String>>,
-}
-
-impl Noted {
-    fn stopping_on(stop: &'static str) -> Self {
-        let seen = Mutex::new(Vec::new());
-        Self { stop, seen }
-    }
-
-    fn note(&self, what: String) -> Flow {
-        let stop = what == self.stop;
-        self.seen.lock().unwrap().push(what);
-        if stop { Flow::Stop } else { Flow::On }
-    }
-
-    fn seen(&self) -> Vec<String> {
-        self.seen.lock().unwrap().clone()
-    }
 }
 
 impl Handler for Noted {
@@ -103,7 +69,7 @@ impl Handler for Noted {
     }
 
     fn unreadable(&self, error: &Error) -> impl Future<Output = Flow> + Send {
-        std::future::ready(self.note(format!("unreadable {:?}", error.reason())))
+        std::future::ready(self.unread(error))
     }
 
     fn unacknowledged(&self, error: &Error) -> impl Future<Output = Flow> + Send {

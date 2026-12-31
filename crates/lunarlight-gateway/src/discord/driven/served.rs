@@ -1,20 +1,16 @@
 //! A driven Discord session served to a handler, over scripted sockets on
 //! fake time.
 
-use std::sync::Mutex;
-
 use lunarlight_secret::Secret;
 use lunarlight_socket::Received;
-use lunarlight_testkit::{FakeClock, FakeRandom, FakeTimer, ScriptedWebSocket, ScriptedWebSockets};
+use lunarlight_testkit::{FakeClock, FakeRandom, FakeTimer, ScriptedWebSockets};
 
 use super::*;
 use crate::discord::{GATEWAY, Identify, Settings};
-use crate::driven::testing::Held;
+use crate::driven::testing::{Held, Noted};
 use crate::error::Reason;
+use lunarlight_testkit::gateway::discord::greeted;
 
-const HELLO: &str = r#"{"op":10,"d":{"heartbeat_interval":40000}}"#;
-const IDENTIFY: &str = r#"{"op":2,"d":{"token":"bot-token","intents":512,"properties":{"os":"linux","browser":"my-bot","device":"my-bot"}}}"#;
-const READY: &str = r#"{"op":0,"s":1,"t":"READY","d":{"session_id":"abc","resume_gateway_url":"wss://resume.discord.gg"}}"#;
 const CREATED: &str = r#"{"op":0,"s":2,"t":"MESSAGE_CREATE","d":{"content":"hi"}}"#;
 const TYPING: &str = r#"{"op":0,"t":"TYPING_START","d":{}}"#;
 
@@ -32,37 +28,6 @@ fn carried<'a>(
     Driven::new(session, sockets, &held.clock, &held.timer)
 }
 
-fn greeted() -> ScriptedWebSocket {
-    ScriptedWebSocket::default()
-        .receives(text(HELLO))
-        .expects(IDENTIFY)
-        .receives(text(READY))
-}
-
-/// A bot that writes down what it is handed, and stops on the dispatch of
-/// `stop`, or on a lost connection where `stop` is `LOST`.
-struct Noted {
-    stop: &'static str,
-    seen: Mutex<Vec<String>>,
-}
-
-impl Noted {
-    fn stopping_on(stop: &'static str) -> Self {
-        let seen = Mutex::new(Vec::new());
-        Self { stop, seen }
-    }
-
-    fn note(&self, what: String) -> Flow {
-        let stop = what == self.stop;
-        self.seen.lock().unwrap().push(what);
-        if stop { Flow::Stop } else { Flow::On }
-    }
-
-    fn seen(&self) -> Vec<String> {
-        self.seen.lock().unwrap().clone()
-    }
-}
-
 impl Handler for Noted {
     fn dispatched(&self, dispatch: Dispatch) -> impl Future<Output = Flow> + Send {
         std::future::ready(self.note(dispatch.name().to_owned()))
@@ -77,7 +42,7 @@ impl Handler for Noted {
     }
 
     fn unreadable(&self, error: &Error) -> impl Future<Output = Flow> + Send {
-        std::future::ready(self.note(format!("unreadable {:?}", error.reason())))
+        std::future::ready(self.unread(error))
     }
 
     async fn resumable(&self, resumable: &Resumable) {
