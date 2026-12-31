@@ -293,13 +293,21 @@ package final class Frame {
         let kind = Frame.text(failure.kind)
         let message = String(decoding: Frame.bytes(failure.message) ?? [], as: UTF8.self)
         let written = Frame.bytes(failure.detail) ?? []
+        let told = Frame.bytes(failure.said)
         lunarlight_failure_free(&failure)
         failure = LunarlightFailure()
-        guard !written.isEmpty else { return EngineError(kind: kind, message: message) }
+        var said: JSON?
+        if let told, !told.isEmpty {
+            guard let read = try? JSON(reading: told) else {
+                return .broken("the engine wrote what a failure said that is not JSON")
+            }
+            said = read
+        }
+        guard !written.isEmpty else { return EngineError(kind: kind, message: message, said: said) }
         guard let detail = try? JSON(reading: written) else {
             return .broken("the engine wrote the detail of a failure that is not JSON")
         }
-        return EngineError(kind: kind, message: message, detail: detail)
+        return EngineError(kind: kind, message: message, detail: detail, said: said)
     }
 
     // MARK: What a call answered

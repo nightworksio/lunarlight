@@ -1,3 +1,4 @@
+import CLunarlight
 import Foundation
 import LunarlightLocale
 import LunarlightRedact
@@ -16,6 +17,24 @@ final class CoreTests: XCTestCase {
         }
         XCTAssertEqual(try JSON(reading: Array(#""\ud83d\ude00\u00e9\/""#.utf8)), .text("😀é/"))
         XCTAssertEqual(try JSON(reading: Array(#""\ud83d!""#.utf8)), .text("\u{FFFD}!"))
+    }
+
+    func testAFailureSaysItsMessageByIdAndWithholdsWhatIsPrivate() throws {
+        let bytes = Array("en-$".utf8)
+        XCTAssertThrowsError(
+            try Component("locale").run { frame in
+                try frame.done(lunarlight_tag_parse(bytes, bytes.count, &frame.handle, &frame.failure))
+            }
+        ) {
+            XCTAssertEqual(
+                ($0 as? EngineError)?.said,
+                .object([
+                    JSON.Member("id", "locale.tag.malformed"),
+                    JSON.Member("arguments", .object([JSON.Member("subtag", .null)])),
+                ])
+            )
+        }
+        XCTAssertNil(EngineError(kind: "kind", message: "words").said)
     }
 
     func testWhatIsNoJSONIsRefused() {

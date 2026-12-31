@@ -47,7 +47,7 @@ let components: [Target] = [
 /// The tests: the vectors every language answers, and what they do not say.
 let tests = Target.testTarget(
     name: "LunarlightTests",
-    dependencies: ["Lunarlight"] + components.map { .byName(name: $0.name) },
+    dependencies: ["CLunarlight", "Lunarlight"] + components.map { .byName(name: $0.name) },
     path: "tests"
 )
 

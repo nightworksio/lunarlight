@@ -42,10 +42,17 @@ public struct EngineError: Refusal {
     /// What else the failure says, by name: an object, empty for most.
     public let detail: JSON
 
-    package init(kind: String, message: String, detail: JSON = .object([])) {
+    /// What the engine's error said in no language, for a caller that says
+    /// it in a language of its own: an object of its message's `id` and its
+    /// `arguments`, each private one `null`. It is `nil` where the error is
+    /// said in words alone.
+    public let said: JSON?
+
+    package init(kind: String, message: String, detail: JSON = .object([]), said: JSON? = nil) {
         self.kind = kind
         self.message = message
         self.detail = detail
+        self.said = said
     }
 
     /// A request that cannot be handed over.
