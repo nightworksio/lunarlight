@@ -3725,6 +3725,7 @@ dependencies = [
  "lunarlight-spa",
  "lunarlight-sql",
  "lunarlight-sse",
+ "lunarlight-stop-tokio",
  "lunarlight-store",
  "lunarlight-store-postgres",
  "lunarlight-store-sqlite",

@@ -113,6 +113,8 @@ lunarlight-port.workspace = true
 lunarlight-schedule.workspace = true
 # A WebSocket's frames, which a test writes and reads.
 lunarlight-socket.workspace = true
+# The signal a doc example of a bot beside the application waits for.
+lunarlight-stop-tokio.workspace = true
 # The guards an application declares, its rate limits among them, which the
 # host hands each client's address; the health routes, asked over HTTP; and
 # the application every host is held to, which carries a request out once
