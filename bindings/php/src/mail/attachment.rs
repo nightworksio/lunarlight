@@ -31,7 +31,9 @@ impl Attachment {
     /// them.
     const MOST_ATTACHMENTS: usize = lunarlight_mail::MOST_ATTACHMENTS;
 
-    /// The most characters of a line of base64 (RFC 2045 §6.8).
+    /// The most characters of a line of base64 (RFC 2045 §6.8). Named as
+    /// it is, since ext-php-rs would part the `E` from the `6`.
+    #[php(name = "MOST_BASE64_LINE")]
     const MOST_BASE64_LINE: usize = lunarlight_mail::MOST_BASE64_LINE;
 
     /// The boundary between a message's text and its attachments.
