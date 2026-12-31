@@ -13,6 +13,7 @@
 use std::ptr;
 
 use ext_php_rs::builders::{ClassBuilder, ClassProperty, FunctionBuilder};
+use ext_php_rs::class::RegisteredClass;
 use ext_php_rs::convert::IntoZval;
 use ext_php_rs::exception::PhpException;
 use ext_php_rs::flags::{DataType, MethodFlags, PropertyFlags};
@@ -20,6 +21,7 @@ use ext_php_rs::types::{ZendHashTable, ZendObject, Zval};
 use ext_php_rs::zend::ExecuteData;
 use lunarlight_said::{Argument, Field, Marking, Said};
 
+use super::Made;
 use crate::property;
 
 /// The property what was said is kept in.
@@ -105,4 +107,53 @@ fn value(argument: &Argument<'_>) -> Result<Zval, PhpException> {
         None => Zval::new(),
     };
     Ok(value)
+}
+
+/// The exceptions that say what a crate's error said, by its message's id.
+impl<T: RegisteredClass> Made<T> {
+    /// `fields`, saying what `error` says: a crate's refusal, in its own
+    /// words and by the id of its message.
+    #[cfg(any(
+        feature = "cbor",
+        feature = "codeowners",
+        feature = "config",
+        feature = "crawl",
+        feature = "crypto",
+        feature = "csv",
+        feature = "glob",
+        feature = "ical",
+        feature = "ident",
+        feature = "ip",
+        feature = "json",
+        feature = "jsonld",
+        feature = "merge",
+        feature = "schedule",
+        feature = "secret",
+        feature = "sse",
+        feature = "toml",
+        feature = "units",
+        feature = "yaml"
+    ))]
+    pub(crate) fn of(fields: T, error: &impl lunarlight_said::Says) -> Self {
+        Self {
+            said: Some(error.said().into_owned()),
+            ..Self::new(fields, error.to_string())
+        }
+    }
+
+    /// `error` held by the object `hold` makes of it, saying what `error`
+    /// says: a crate's refusal, in its own words and by the id of its
+    /// message.
+    #[cfg(feature = "http")]
+    pub(crate) fn told<E: lunarlight_said::Says>(
+        error: E,
+        hold: impl FnOnce(Option<E>) -> T,
+    ) -> Self {
+        let message = error.to_string();
+        let said = Some(error.said().into_owned());
+        Self {
+            said,
+            ..Self::new(hold(Some(error)), message)
+        }
+    }
 }

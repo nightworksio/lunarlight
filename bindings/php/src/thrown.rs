@@ -60,6 +60,27 @@ use crate::property;
 mod unmade;
 #[cfg(any(
     feature = "backoff",
+    feature = "codegen",
+    feature = "codeowners",
+    feature = "crawl",
+    feature = "crypto",
+    feature = "glob",
+    feature = "ical",
+    feature = "ident",
+    feature = "ip",
+    feature = "json",
+    feature = "jsonld",
+    feature = "problem",
+    feature = "redact",
+    feature = "schedule",
+    feature = "secret",
+    feature = "sse",
+    feature = "units",
+    feature = "yaml"
+))]
+pub(crate) use unmade::made_by_factories;
+#[cfg(any(
+    feature = "backoff",
     feature = "cbor",
     feature = "codegen",
     feature = "codeowners",
@@ -84,7 +105,7 @@ mod unmade;
     feature = "units",
     feature = "yaml"
 ))]
-pub(crate) use unmade::{made_by_factories, thrown_by_factories};
+pub(crate) use unmade::thrown_by_factories;
 // What reads an object only the extension makes: `schedule`, and `secret`
 // with every component that turns it on.
 #[cfg(any(
@@ -126,6 +147,20 @@ pub(crate) use unmade::unmade_object;
 
 mod saying;
 pub(crate) use saying::saying;
+#[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "webhook"
+))]
+mod constructed;
+#[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "webhook"
+))]
+pub(crate) use constructed::construct;
 
 /// An exception: its fields, its message, what it said in no language,
 /// and the throwable before it.
@@ -146,54 +181,6 @@ impl<T: RegisteredClass> Made<T> {
             message: message.into(),
             said: None,
             previous: None,
-        }
-    }
-
-    /// `fields`, saying what `error` says: a crate's refusal, in its own
-    /// words and by the id of its message.
-    #[cfg(any(
-        feature = "cbor",
-        feature = "codeowners",
-        feature = "config",
-        feature = "crawl",
-        feature = "crypto",
-        feature = "csv",
-        feature = "glob",
-        feature = "ical",
-        feature = "ident",
-        feature = "ip",
-        feature = "json",
-        feature = "jsonld",
-        feature = "merge",
-        feature = "schedule",
-        feature = "secret",
-        feature = "sse",
-        feature = "toml",
-        feature = "units",
-        feature = "yaml"
-    ))]
-    pub(crate) fn of(fields: T, error: &impl lunarlight_said::Says) -> Self {
-        Self {
-            fields,
-            message: error.to_string(),
-            said: Some(error.said().into_owned()),
-            previous: None,
-        }
-    }
-
-    /// `error` held by the object `hold` makes of it, saying what `error`
-    /// says: a crate's refusal, in its own words and by the id of its
-    /// message.
-    #[cfg(feature = "http")]
-    pub(crate) fn told<E: lunarlight_said::Says>(
-        error: E,
-        hold: impl FnOnce(Option<E>) -> T,
-    ) -> Self {
-        let message = error.to_string();
-        let said = Some(error.said().into_owned());
-        Self {
-            said,
-            ..Self::new(hold(Some(error)), message)
         }
     }
 }
@@ -253,44 +240,6 @@ impl<T: RegisteredClass> Made<T> {
             PhpException::new(String::new(), 0, ce::exception()).with_object(object)
         })
     }
-}
-
-#[cfg(any(
-    feature = "locale",
-    feature = "messageformat",
-    feature = "redact",
-    feature = "webhook"
-))]
-/// Makes the object the constructor `call` was called on into what `made`
-/// holds, or throws why it is not one.
-pub(crate) fn construct<T: RegisteredClass>(
-    call: &mut ext_php_rs::zend::ExecuteData,
-    made: Result<Made<T>, PhpException>,
-) {
-    let constructed = made.and_then(|made| {
-        let this = call.get_object::<T>().ok_or(no_object())?;
-        this.initialize(made.fields).map_err(PhpException::from)?;
-        let this = call.get_self().ok_or(no_object())?;
-        written(this, &made.message, made.said.as_ref(), made.previous)
-    });
-    if let Err(thrown) = constructed {
-        thrown.throw();
-    }
-}
-
-#[cfg(any(
-    feature = "locale",
-    feature = "messageformat",
-    feature = "redact",
-    feature = "webhook"
-))]
-/// That a constructor was called with no object of its class, which PHP
-/// never does: it calls a constructor on an object of its class. It is made
-/// before it is known to be needed, as a closure for it would be code no
-/// constructor runs.
-fn no_object() -> PhpException {
-    let message = "the constructor was called on no object of its class";
-    PhpException::new(message.to_owned(), 0, ce::error())
 }
 
 #[cfg(feature = "webhook")]
