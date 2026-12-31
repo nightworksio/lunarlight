@@ -494,38 +494,33 @@ function within(keep: readonly Tag[], start: number, end: number): Tag[] {
 /**
  * Where in `text`, a text a pattern holds, are the characters the source writes within the ranges
  * of `keep`, where `written` is what the source writes `text` as, with its escapes: each character
- * at the first byte of `written` from the one before that holds it. The ranges are in order, so
- * they are read beside the characters, once.
+ * at the first byte of `written` from the one before that holds it. An escape only adds characters,
+ * so each of `text` is found in `written` in turn. The ranges are in order, so they are read beside
+ * the characters, once.
  */
 function keptIn(text: string, written: string, keep: readonly Tag[]): Tag[] {
-    const source = written[Symbol.iterator]();
+    const characters = Array.from(text);
+    let next = 0;
     let place = 0;
     let ahead = 0;
     let at = 0;
     const kept: Tag[] = [];
-    for (const character of text) {
-        // The place of the character in what the source writes, as the bytes before it.
-        let found: number | undefined;
-        for (let next = source.next(); !next.done; next = source.next()) {
-            const here = place;
-            place += utf8(next.value).length;
-            if (next.value === character) {
-                found = here;
-                break;
+    for (const source of written) {
+        const character = characters[next];
+        if (source === character) {
+            // A range that ends before the character keeps none of what is after it.
+            while ((keep[ahead]?.[1] ?? Number.POSITIVE_INFINITY) <= place) {
+                ahead++;
             }
+            const range = keep[ahead];
+            if (range !== undefined && range[0] <= place && place < range[1]) {
+                kept.push([at, at + character.length]);
+            }
+            at += character.length;
+            next++;
         }
-        if (found === undefined) {
-            break;
-        }
-        // A range that ends before the character keeps none of what is after it.
-        while ((keep[ahead]?.[1] ?? Number.POSITIVE_INFINITY) <= found) {
-            ahead++;
-        }
-        const range = keep[ahead];
-        if (range !== undefined && range[0] <= found && found < range[1]) {
-            kept.push([at, at + character.length]);
-        }
-        at += character.length;
+        // The place of the next character in what the source writes, as the bytes before it.
+        place += utf8(source).length;
     }
     return kept;
 }
