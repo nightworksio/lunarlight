@@ -63,16 +63,17 @@ final class GatewayClassesTest extends TestCase
         );
         $discord = ['GATEWAY', 'DOMAIN', 'MOST_SENT', 'RATE_WINDOW', 'MOST_PAYLOAD_BYTES', 'RESUMING_CLOSE',
             'ENDING_CLOSE', 'HELLO_WITHIN'];
-        // Read as the extension registers them, where an analysis would read the stub's.
+        // Read as the extension registers them, where an analysis would read the stub's. The order
+        // they are registered in is no part of the class, so both sides are held by name.
         self::assertSame(
-            array_intersect_key($crate['discord'], array_flip($discord)),
-            array_intersect_key(new ReflectionClass(Discord\Session::class)->getConstants(), array_flip($discord)),
+            self::named($crate['discord'], $discord),
+            self::named(new ReflectionClass(Discord\Session::class)->getConstants(), $discord),
         );
         self::assertCount(\count($discord), new ReflectionClass(Discord\Session::class)->getConstants());
         $slack = ['API', 'DOMAIN', 'MOST_ANSWER_BYTES', 'CLOSE', 'HELLO_WITHIN', 'RENEW_BEFORE'];
         self::assertSame(
-            array_intersect_key($crate['slack'], array_flip($slack)),
-            array_intersect_key(new ReflectionClass(Slack\Session::class)->getConstants(), array_flip($slack)),
+            self::named($crate['slack'], $slack),
+            self::named(new ReflectionClass(Slack\Session::class)->getConstants(), $slack),
         );
         self::assertCount(\count($slack), new ReflectionClass(Slack\Session::class)->getConstants());
         self::assertSame(
@@ -591,6 +592,23 @@ final class GatewayClassesTest extends TestCase
     {
         $refused = Printing::thrown($call);
         self::assertSame([$class, $said], [$refused::class, $refused->getMessage()]);
+    }
+
+    /**
+     * The values of `constants` that `names` names, sorted by name, so that two sets compare
+     * whatever order each was written or registered in.
+     *
+     * @param array<mixed> $constants
+     * @param list<string> $names
+     *
+     * @return array<mixed>
+     */
+    private static function named(array $constants, array $names): array
+    {
+        $named = array_intersect_key($constants, array_flip($names));
+        ksort($named, SORT_STRING);
+
+        return $named;
     }
 
     /** A Discord session, made as each test says, otherwise of the bot's token and a randomizer of no draws. */
