@@ -65,10 +65,14 @@ impl TokenType {
     /// An `OpenID` Connect ID token.
     const ID_TOKEN: &'static str = lunarlight_oauth::token_type::ID_TOKEN;
 
-    /// A SAML 1.1 assertion, in base64url.
+    /// A SAML 1.1 assertion, in base64url. Named as it is, since
+    /// ext-php-rs would part the `L` from the `1`.
+    #[php(name = "SAML1")]
     const SAML1: &'static str = lunarlight_oauth::token_type::SAML1;
 
-    /// A SAML 2.0 assertion, in base64url.
+    /// A SAML 2.0 assertion, in base64url. Named as it is, since
+    /// ext-php-rs would part the `L` from the `2`.
+    #[php(name = "SAML2")]
     const SAML2: &'static str = lunarlight_oauth::token_type::SAML2;
 
     /// A JWT, such as the token a CI job is given for a federated

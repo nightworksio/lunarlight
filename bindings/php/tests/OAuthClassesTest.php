@@ -33,6 +33,7 @@ use Lunarlight\OAuth\RefusedKind;
 use Lunarlight\OAuth\Revocation;
 use Lunarlight\OAuth\State;
 use Lunarlight\OAuth\Token;
+use Lunarlight\OAuth\TokenType;
 use Lunarlight\OAuth\Verifier;
 use Lunarlight\OAuth\WellKnown;
 use Lunarlight\Problem\Code;
@@ -45,6 +46,7 @@ use Lunarlight\Tests\Support\Tables;
 use Lunarlight\Tests\Support\Vector;
 use PHPUnit\Framework\TestCase;
 use Random\Randomizer;
+use ReflectionClass;
 use ReflectionMethod;
 use RuntimeException;
 use stdClass;
@@ -97,6 +99,10 @@ final class OAuthClassesTest extends TestCase
                 Introspector::REFUSED, Introspector::MOST_REFUSED,
             ],
         );
+        // Read as the extension registers them, where an analysis would read the stub's.
+        $types = array_keys(new ReflectionClass(TokenType::class)->getConstants());
+        sort($types);
+        self::assertSame(['ACCESS_TOKEN', 'ID_TOKEN', 'JWT', 'REFRESH_TOKEN', 'SAML1', 'SAML2'], $types);
     }
 
     /** Each request a client writes is held to `https`, but where it is asked to allow plain `http`. */
