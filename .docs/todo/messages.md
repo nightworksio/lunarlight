@@ -48,9 +48,6 @@ A box is ticked once its batch passes.
     `moth-queue`, `redact`, `clock`, `lock`, `bytes` and
     `crypto-rustcrypto`, whose errors a builder alone reads.
 
-  Left too is the Dutch, which is a draft in every crate until somebody who
-  reads it approves it.
-
 ## Translating with Reef
 
 Lunarlight and Reef build on each other: Reef reads and writes
