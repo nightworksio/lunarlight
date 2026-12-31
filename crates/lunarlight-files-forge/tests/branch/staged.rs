@@ -292,6 +292,21 @@ fn each_commit_names_the_author_and_the_committer_its_files_name() {
             written.unwrap();
             assert_eq!(stand.committers(), ["Bea"], "{forge:?}");
         }
+        // A stage names a committer of its own, in place of the handle's.
+        let handle = super::files(&stand);
+        let stage = handle.stage().committed_by(ada.clone()).put(
+            &below("e"),
+            b"5".to_vec(),
+            Expect::Absent,
+        );
+        let staged = driven(stage.commit());
+        if forge == Forge::GitLab {
+            assert!(staged.is_err(), "{forge:?}");
+            assert_eq!(stand.file("e"), None);
+        } else {
+            staged.unwrap();
+            assert_eq!(stand.committers(), ["Bea", "Ada"], "{forge:?}");
+        }
         assert_eq!(stand.strays(), Vec::<String>::new(), "{forge:?}");
     }
 }

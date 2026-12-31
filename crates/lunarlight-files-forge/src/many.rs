@@ -23,6 +23,14 @@ use crate::branch::{BranchFiles, Standing, failed};
 use crate::port::{Held, other};
 use crate::walked::Tree;
 
+/// What a read of many comes to at one of the paths asked.
+enum Plan {
+    /// What is found with no read: nothing, or a blob the handle kept.
+    Found(Option<Held>),
+    /// What the read of the file at this place among those read finds.
+    Read(usize),
+}
+
 /// What the tree of the commit holds at a path a read of many asked for.
 enum Found {
     /// Nothing, or a directory on the way is not there.
@@ -63,22 +71,22 @@ impl<H: Http> BranchFiles<H> {
         for path in paths {
             self.open(path)?;
         }
-        let mut held: Vec<Option<Held>> = vec![None; paths.len()];
         if paths.is_empty() {
-            return Ok(held);
+            return Ok(Vec::new());
         }
         let Some(at) = self.at(Place::Root).await? else {
-            return Ok(held);
+            return Ok(vec![None; paths.len()]);
         };
         let found = self.found(&at, paths).await?;
         let keeps = self.repository.forge() != Forge::GitLab;
         // Each file to read, by its path of the repository and the sha
-        // the tree names, and for each path asked the file it is read as.
+        // the tree names, and for each path asked what it comes to.
         let mut asked: Vec<(String, String)> = Vec::new();
-        let mut wanted: Vec<(usize, usize)> = Vec::new();
+        let mut plans: Vec<Plan> = Vec::with_capacity(paths.len());
         let mut of_sha: HashMap<String, usize> = HashMap::new();
-        for (index, (path, found)) in paths.iter().zip(found).enumerate() {
+        for (path, found) in paths.iter().zip(found) {
             let Found::File { sha, size } = found else {
+                plans.push(Plan::Found(None));
                 continue;
             };
             // The tree says how much a file holds on GitHub and Forgejo,
@@ -90,9 +98,8 @@ impl<H: Http> BranchFiles<H> {
                 if !u64::try_from(blob.len()).is_ok_and(|bytes| bytes <= most) {
                     return Err(FilesError::too_large(path, most));
                 }
-                if let Some(slot) = held.get_mut(index) {
-                    *slot = Some(Held::new(blob.to_vec(), Revision::new(sha)));
-                }
+                let held = Held::new(blob.to_vec(), Revision::new(sha));
+                plans.push(Plan::Found(Some(held)));
                 continue;
             }
             let shared = if keeps {
@@ -105,18 +112,20 @@ impl<H: Http> BranchFiles<H> {
                 of_sha.insert(sha.clone(), read);
                 asked.push((self.full(path.segments()), sha));
             }
-            wanted.push((index, read));
+            plans.push(Plan::Read(read));
         }
         let read = self.read_together(&at, &asked).await?;
-        for (index, from) in wanted {
-            let (Some(path), Some(slot)) = (paths.get(index), held.get_mut(index)) else {
-                continue;
+        let mut held = Vec::with_capacity(paths.len());
+        for (path, plan) in paths.iter().zip(plans) {
+            let from = match plan {
+                Plan::Found(found) => {
+                    held.push(found);
+                    continue;
+                }
+                Plan::Read(from) => from,
             };
-            let Some((answer, (_, sha))) = read.get(from).zip(asked.get(from)) else {
-                continue;
-            };
-            *slot = match answer {
-                FileRead::File(file) => {
+            held.push(match read.get(from).zip(asked.get(from)) {
+                Some((FileRead::File(file), (_, sha))) => {
                     if !u64::try_from(file.content().len()).is_ok_and(|bytes| bytes <= most) {
                         return Err(FilesError::too_large(path, most));
                     }
@@ -125,8 +134,8 @@ impl<H: Http> BranchFiles<H> {
                     }
                     Some(Held::new(file.content().to_vec(), file.revision().clone()))
                 }
-                FileRead::NotAFile => return Err(other(path)),
-                FileRead::TooLong => {
+                Some((FileRead::NotAFile, _)) => return Err(other(path)),
+                Some((FileRead::TooLong, _)) => {
                     return Err(FilesError::new(
                         FilesErrorKind::Refused,
                         path,
@@ -137,7 +146,7 @@ impl<H: Http> BranchFiles<H> {
                 // A file the tree named and the forge then answers none of
                 // is not there, as a read of one finds it.
                 _ => None,
-            };
+            });
         }
         Ok(held)
     }

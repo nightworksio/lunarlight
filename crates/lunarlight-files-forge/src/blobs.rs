@@ -59,10 +59,11 @@ impl Blobs {
         if kept.by_sha.contains_key(sha) {
             return;
         }
-        while kept.bytes.saturating_add(contents.len()) > MOST_KEPT_BLOB_BYTES {
-            let Some(oldest) = kept.order.pop_front() else {
-                break;
-            };
+        // What is kept is never past the bound, and `contents` is within
+        // it, so the oldest run out only once it fits.
+        while kept.bytes.saturating_add(contents.len()) > MOST_KEPT_BLOB_BYTES
+            && let Some(oldest) = kept.order.pop_front()
+        {
             if let Some(gone) = kept.by_sha.remove(&oldest) {
                 kept.bytes = kept.bytes.saturating_sub(gone.len());
             }

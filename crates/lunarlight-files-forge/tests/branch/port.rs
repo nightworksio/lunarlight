@@ -291,6 +291,7 @@ fn where_the_branch_is_not_there_a_read_finds_nothing_and_a_write_is_absent() {
         assert_eq!(driven(files.held(&at, 8)).unwrap(), None);
         assert!(!driven(files.exists(&at)).unwrap());
         assert!(!driven(files.remove(&at)).unwrap());
+        assert!(!driven(files.remove_directory(&at)).unwrap());
         assert_eq!(driven(files.modified(&at)).unwrap(), None);
         assert_eq!(driven(files.list(Place::Root, 8)).unwrap(), None);
         assert_eq!(driven(files.list(Place::Below(&at), 8)).unwrap(), None);
@@ -302,8 +303,8 @@ fn where_the_branch_is_not_there_a_read_finds_nothing_and_a_write_is_absent() {
         ];
         assert_eq!(absent, [FilesErrorKind::Absent; 4], "{forge:?}");
         // One read of the branch a call, and nothing after it.
-        assert_eq!(stand.asked().len(), 11, "{forge:?}");
-        assert_eq!(stand.count("ranches/state"), 11, "{forge:?}");
+        assert_eq!(stand.asked().len(), 12, "{forge:?}");
+        assert_eq!(stand.count("ranches/state"), 12, "{forge:?}");
     }
 }
 

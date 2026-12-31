@@ -133,3 +133,136 @@ fn a_tree_cut_short_is_looked_through_path_by_path() {
     assert_eq!(stand.count("POST /graphql"), 1);
     assert_eq!(stand.strays(), Vec::<String>::new());
 }
+
+/// What a read of many finds at `path`, of at most `most` bytes, in
+/// `handle`, each path's contents where it holds a file.
+fn contents_of(
+    handle: &lunarlight_files_forge::BranchFiles<&Stand>,
+    paths: &[&str],
+    most: u64,
+) -> Result<Vec<Option<Vec<u8>>>, lunarlight_files::FilesError> {
+    let paths: Vec<_> = paths.iter().map(|path| below(path)).collect();
+    let held = driven(handle.held_many(&paths, most))?;
+    Ok(held
+        .into_iter()
+        .map(|held| held.map(|held| held.contents().to_vec()))
+        .collect())
+}
+
+#[test]
+fn a_file_as_long_as_the_bound_is_read() {
+    for forge in FORGES {
+        let stand = Stand::new(forge);
+        stand.put("a", b"Hello");
+        let handle = files(&stand);
+        let held = contents_of(&handle, &["a"], 5).unwrap();
+        assert_eq!(held, [Some(b"Hello".to_vec())], "{forge:?}");
+    }
+}
+
+#[test]
+fn what_the_forge_reads_at_a_file_the_tree_names_is_what_it_comes_to() {
+    for (status, body, refused) in [
+        (
+            200,
+            "[]",
+            Some((FilesErrorKind::Escaped, "a link or a submodule")),
+        ),
+        (
+            200,
+            r#"{"type":"file","sha":"s","size":1,"content":null}"#,
+            Some((FilesErrorKind::Refused, "raise the API's limits")),
+        ),
+        (404, r#"{"message":"Not Found"}"#, None),
+    ] {
+        let stand = Stand::new(Forge::Forgejo);
+        stand.put("a", b"1");
+        stand.answering(one_read_of(Forge::Forgejo), status, body);
+        let handle = files(&stand);
+        let found = contents_of(&handle, &["a"], 1024);
+        match refused {
+            Some((kind, said)) => {
+                let error = found.unwrap_err();
+                assert_eq!(error.reason(), kind, "{body}");
+                assert!(error.detail().contains(said), "{body}: {}", error.detail());
+            }
+            None => assert_eq!(found.unwrap(), [None], "{body}"),
+        }
+    }
+}
+
+#[test]
+fn a_file_answered_as_another_blob_than_the_tree_names_is_not_kept() {
+    let stand = Stand::new(Forge::Forgejo);
+    stand.put("a", b"one");
+    stand.answering(
+        one_read_of(Forge::Forgejo),
+        200,
+        r#"{"type":"file","encoding":"base64","path":"a","size":3,"content":"b25l","sha":"0000000000000000000000000000000000000000"}"#,
+    );
+    let handle = files(&stand);
+    for _ in 0..2 {
+        let held = contents_of(&handle, &["a"], 1024).unwrap();
+        assert_eq!(held, [Some(b"one".to_vec())]);
+    }
+    assert_eq!(stand.count(one_read_of(Forge::Forgejo)), 2);
+}
+
+#[test]
+fn a_kept_blob_past_the_bound_is_refused_where_the_tree_says_no_size() {
+    let stand = Stand::new(Forge::GitHub);
+    stand.put("a", b"Hello");
+    let handle = files(&stand);
+    assert_eq!(
+        contents_of(&handle, &["a"], 1024).unwrap(),
+        [Some(b"Hello".to_vec())]
+    );
+    stand.put("b", b"moves the head on");
+    let sha = stand.revision("a").unwrap();
+    let tree = format!(
+        r#"{{"sha":"t","truncated":false,"tree":[{{"path":"a","mode":"100644","type":"blob","sha":"{sha}"}}]}}"#
+    );
+    stand.answering(
+        tree_of(Forge::GitHub),
+        200,
+        Box::leak(tree.into_boxed_str()),
+    );
+    let refused = contents_of(&handle, &["a"], 4).unwrap_err();
+    assert_eq!(refused.reason(), FilesErrorKind::TooLarge);
+    assert_eq!(stand.count("POST /graphql"), 1);
+}
+
+#[test]
+fn a_tree_that_is_not_there_holds_nothing_at_any_path() {
+    let stand = Stand::new(Forge::GitHub);
+    stand.answering(tree_of(Forge::GitHub), 404, r#"{"message":"Not Found"}"#);
+    let handle = files(&stand);
+    assert_eq!(
+        contents_of(&handle, &["README.md", "a/b"], 1024).unwrap(),
+        [None, None]
+    );
+    assert_eq!(stand.count("POST /graphql"), 0);
+}
+
+#[test]
+fn a_directory_and_a_link_are_told_apart_in_a_whole_tree_and_in_one_cut_short() {
+    for cut in [false, true] {
+        let stand = Stand::new(Forge::GitHub);
+        for at in 0..5 {
+            stand.put(&format!("deep/{at}"), format!("{at}").as_bytes());
+        }
+        stand.planted("deep/link", b"../README.md", "120000");
+        if cut {
+            stand.cutting(2);
+        }
+        let handle = files(&stand);
+        for (path, said) in [
+            ("deep", "a directory stands at its name"),
+            ("deep/link", "a link or a submodule stands at its name"),
+        ] {
+            let refused = contents_of(&handle, &[path], 1024).unwrap_err();
+            assert_eq!(refused.reason(), FilesErrorKind::Escaped, "{cut} {path}");
+            assert_eq!(refused.detail(), said, "{cut} {path}");
+        }
+    }
+}
