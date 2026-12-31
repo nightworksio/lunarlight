@@ -452,7 +452,7 @@ fn written_at(
     adapter: &'static str,
     root: &str,
     directory: Place<'_>,
-    walk: Walk,
+    walk: Walk<'_>,
     count: usize,
     place: &str,
 ) -> String {

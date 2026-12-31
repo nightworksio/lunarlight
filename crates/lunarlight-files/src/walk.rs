@@ -141,7 +141,7 @@ impl<'a> Walk<'a> {
 
     /// Whether it passes over a directory named `name`.
     fn passes_over(self, name: &str) -> bool {
-        self.passed.iter().any(|passed| *passed == name)
+        self.passed.contains(&name)
     }
 
     /// Whether it goes below the directories it meets.

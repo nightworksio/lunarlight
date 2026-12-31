@@ -173,7 +173,7 @@ mod listing {
     fn page<O: Objects>(
         files: &ObjectFiles<O>,
         at: &str,
-        walk: Walk,
+        walk: Walk<'_>,
         after: &Cursor,
     ) -> Result<Option<Walked>, FilesError> {
         let directory = Below::or_root(at, lunarlight_files::Names::Any).unwrap();
