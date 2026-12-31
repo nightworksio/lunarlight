@@ -8,12 +8,15 @@
 //! [`listed`], [`got`], [`made`] and [`acted`], and [`polled`] for a
 //! listing a poll reads back.
 
+use std::cell::RefCell;
+use std::rc::Rc;
+
 use jiff::Timestamp;
 use lunarlight_encoding::decode_base64;
 use lunarlight_forge::{
-    Author, Change, Comment, Commit, Cursor, Error, FileAt, Files, Flow, Issue, Judged, Keeping,
-    List, Listed, NewIssue, NewPull, NewRelease, On, Pollable, Polled, PullEdit, PullRequest,
-    Release, Repository, Revision, Step, Wanted, Which, WriteError,
+    Author, Change, Comment, Commit, Cursor, Error, FileAt, Files, Flow, Go, Issue, Judged,
+    Keeping, List, Listed, NewIssue, NewPull, NewRelease, On, Pollable, Polled, PullEdit,
+    PullRequest, Release, Repository, Revision, Sought, Step, Wanted, Which, WriteError,
 };
 use lunarlight_http::{Request, Response};
 use lunarlight_testkit::exchange;
@@ -452,6 +455,12 @@ pub(crate) trait ReadBackable: Driven {
     /// where `every`, each item listed as `[item, fresh]`, written as the
     /// `found`, `cut`, `changed` and `cursor` of a `poll/…` case.
     fn read_back(self: Box<Self>, cursor: Cursor, most: usize, every: bool) -> Box<dyn Driven>;
+
+    /// The listing read until a rule that answers each page in turn as
+    /// `rule` says, and [`Go::On`] past its end, stops it, up to `most`
+    /// pages, written as the `found`, `handed`, `whole`, `stopped` and
+    /// `cut` of an `until/…` case.
+    fn until(self: Box<Self>, most: usize, rule: Vec<Go>) -> Box<dyn Driven>;
 }
 
 impl Flow for Box<dyn Driven> {
@@ -584,6 +593,23 @@ where
         Box::new(Writing {
             flow: poll,
             write: move |found: Option<Polled<T>>| crate::poll::written(found.as_ref(), &key),
+        })
+    }
+
+    fn until(self: Box<Self>, most: usize, rule: Vec<Go>) -> Box<dyn Driven> {
+        let Self { list, key } = *self;
+        let handed = Rc::new(RefCell::new(Vec::new()));
+        let counted = Rc::clone(&handed);
+        let mut answers = rule.into_iter();
+        let flow = list.until(most, move |items: &[T]| {
+            counted.borrow_mut().push(items.len());
+            answers.next().unwrap_or(Go::On)
+        });
+        Box::new(Writing {
+            flow,
+            write: move |found: Option<Sought<T>>| {
+                crate::until::written(found.as_ref(), &handed.borrow(), &key)
+            },
         })
     }
 }

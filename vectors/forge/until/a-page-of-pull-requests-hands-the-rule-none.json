@@ -1,0 +1,46 @@
+{
+  "component": "forge",
+  "case": "until/a-page-of-pull-requests-hands-the-rule-none",
+  "input": {
+    "forge": "github",
+    "page": 1,
+    "call": {
+      "issues": {
+        "which": "open"
+      }
+    },
+    "most_pages": 5,
+    "rule": [
+      "on",
+      "stop"
+    ],
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"number\": 2, \"title\": \"t\", \"html_url\": \"https://github.com/acme/app/issues/2\", \"state\": \"open\", \"created_at\": \"2026-01-01T00:00:00Z\", \"pull_request\": {\"url\": \"x\"}}]"
+      },
+      {
+        "status": 200,
+        "body": "[{\"number\": 1, \"title\": \"t\", \"html_url\": \"https://github.com/acme/app/issues/1\", \"state\": \"open\", \"created_at\": \"2026-01-01T00:00:00Z\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        1
+      ],
+      "handed": [
+        0,
+        1
+      ],
+      "whole": false,
+      "stopped": true,
+      "cut": false,
+      "asked": [
+        "https://api.github.com/repos/acme/app/issues?state=open&sort=updated&direction=desc&per_page=1",
+        "https://api.github.com/repos/acme/app/issues?state=open&sort=updated&direction=desc&per_page=1&page=2"
+      ]
+    }
+  }
+}

@@ -60,6 +60,17 @@
 //!   its GraphQL endpoint each time; and the headers the first page is
 //!   asked only for a change with, `[name, value]` pairs. An activity, an
 //!   alert and a package are found written whole, as in `pages/…`.
+//! - `until/…`: a listing read until the caller's rule stops it. `input`
+//!   adds `call`, a listing's, as `poll/…` has one, `most_pages`, the most
+//!   pages it reads, `rule`, what the rule answers of each page in turn,
+//!   `on` or `stop`, and `on` of each page past its end, `stop_outside` as
+//!   in `pages/…`, and `answers`, as in `pages/…`. `expect` is `{ "ok": {
+//!   "found", "handed", "whole", "stopped", "cut", "asked" } }`: the items
+//!   of every page read, written as in `pages/…`, how many each page handed
+//!   the rule, whether the items are all the forge lists, whether the rule
+//!   stopped the read, and whether it was cut before either, each but
+//!   `handed` and `asked` `null` where the repository is not there; and
+//!   the URL of every page asked for.
 //! - `flow/…`: `input` adds `call`, and `answers`, each `{ "status",
 //!   "headers", "body" }`, `headers` as in `answer/…`, handed to the call's
 //!   requests in turn, and may have the limits `pages/…` has. `expect` is
@@ -358,6 +369,10 @@ mod pulls;
 mod rest;
 
 #[cfg(test)]
+#[path = "vectors/until.rs"]
+mod until;
+
+#[cfg(test)]
 mod runner {
     use lunarlight_forge::{Api, Error, Forge, Limits, Repository, Token};
     use lunarlight_http::{Headers, Response};
@@ -400,6 +415,7 @@ mod runner {
         most_pages: Option<usize>,
         #[serde(default)]
         every: bool,
+        rule: Option<Vec<String>>,
         pub(crate) bytes: Option<usize>,
         pub(crate) commits: Option<usize>,
         pub(crate) github_pushed: Option<usize>,
@@ -597,6 +613,19 @@ mod runner {
                     every: input.every,
                 };
                 Ok(crate::poll::answer(&repository, call, &reading, answers)?)
+            }
+            Some("until") => {
+                let repository = repository(&input)?;
+                let answers = linked(input.answers.unwrap());
+                let most = input.most_pages.unwrap();
+                let answered = input.rule.unwrap_or_default();
+                Ok(crate::until::answer(
+                    &repository,
+                    input.call.unwrap(),
+                    most,
+                    &answered,
+                    answers,
+                )?)
             }
             Some("event") => Ok(event(input)?),
             Some("host") => Ok(crate::forge_core::host(&input)?),

@@ -1,0 +1,37 @@
+{
+  "component": "forge",
+  "case": "until/stopped-at-the-most-pages-is-not-cut",
+  "input": {
+    "forge": "github",
+    "call": {
+      "releases": {}
+    },
+    "most_pages": 1,
+    "rule": [
+      "stop"
+    ],
+    "answers": [
+      {
+        "status": 200,
+        "link": "<https://api.github.com/repos/acme/app/releases?page=2>; rel=\"next\"",
+        "body": "[{\"tag_name\": \"v3\", \"html_url\": \"https://example/v3\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        "v3"
+      ],
+      "handed": [
+        1
+      ],
+      "whole": false,
+      "stopped": true,
+      "cut": false,
+      "asked": [
+        "https://api.github.com/repos/acme/app/releases?per_page=100"
+      ]
+    }
+  }
+}

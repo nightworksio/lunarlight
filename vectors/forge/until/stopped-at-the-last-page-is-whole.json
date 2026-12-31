@@ -1,0 +1,36 @@
+{
+  "component": "forge",
+  "case": "until/stopped-at-the-last-page-is-whole",
+  "input": {
+    "forge": "github",
+    "call": {
+      "releases": {}
+    },
+    "most_pages": 5,
+    "rule": [
+      "stop"
+    ],
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"tag_name\": \"v1\", \"html_url\": \"https://example/v1\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        "v1"
+      ],
+      "handed": [
+        1
+      ],
+      "whole": true,
+      "stopped": true,
+      "cut": false,
+      "asked": [
+        "https://api.github.com/repos/acme/app/releases?per_page=100"
+      ]
+    }
+  }
+}

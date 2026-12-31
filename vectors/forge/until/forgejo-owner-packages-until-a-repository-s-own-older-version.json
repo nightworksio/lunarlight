@@ -1,0 +1,158 @@
+{
+  "component": "forge",
+  "case": "until/forgejo-owner-packages-until-a-repository-s-own-older-version",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "packages": {
+        "organization": "acme"
+      }
+    },
+    "most_pages": 4,
+    "rule": [
+      "on",
+      "stop"
+    ],
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "X-Total-Count",
+            "6"
+          ]
+        ],
+        "body": "[{\"id\": 9, \"type\": \"cargo\", \"name\": \"busy\", \"version\": \"0.9.0\", \"html_url\": \"https://codeberg.org/acme/-/packages/cargo/busy/0.9.0\", \"created_at\": \"2026-01-09T00:00:00Z\", \"repository\": {\"full_name\": \"acme/busy\"}, \"owner\": {\"login\": \"acme\"}, \"creator\": {\"login\": \"octo\"}}, {\"id\": 8, \"type\": \"cargo\", \"name\": \"busy\", \"version\": \"0.8.0\", \"html_url\": \"https://codeberg.org/acme/-/packages/cargo/busy/0.8.0\", \"created_at\": \"2026-01-08T00:00:00Z\", \"repository\": {\"full_name\": \"acme/busy\"}, \"owner\": {\"login\": \"acme\"}, \"creator\": {\"login\": \"octo\"}}]"
+      },
+      {
+        "status": 200,
+        "body": "[{\"id\": 7, \"type\": \"cargo\", \"name\": \"quiet\", \"version\": \"0.7.0\", \"html_url\": \"https://codeberg.org/acme/-/packages/cargo/quiet/0.7.0\", \"created_at\": \"2026-01-07T00:00:00Z\", \"repository\": {\"full_name\": \"acme/quiet\"}, \"owner\": {\"login\": \"acme\"}, \"creator\": {\"login\": \"octo\"}}, {\"id\": 6, \"type\": \"cargo\", \"name\": \"quiet\", \"version\": \"0.6.0\", \"html_url\": \"https://codeberg.org/acme/-/packages/cargo/quiet/0.6.0\", \"created_at\": \"2026-01-06T00:00:00Z\", \"repository\": {\"full_name\": \"acme/quiet\"}, \"owner\": {\"login\": \"acme\"}, \"creator\": {\"login\": \"octo\"}}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 9,
+          "name": "busy",
+          "kind": "cargo",
+          "version": "0.9.0",
+          "tags": [],
+          "repository": "acme/busy",
+          "repository_id": null,
+          "linked": {
+            "id": null,
+            "name": "busy",
+            "title": "busy",
+            "path": "acme/busy",
+            "url": null,
+            "visibility": null,
+            "topics": null,
+            "properties": null,
+            "archived": null,
+            "fork": null,
+            "template": null,
+            "language": null
+          },
+          "visibility": null,
+          "url": "https://codeberg.org/acme/-/packages/cargo/busy/0.9.0",
+          "created": "2026-01-09T00:00:00Z",
+          "updated": null
+        },
+        {
+          "id": 8,
+          "name": "busy",
+          "kind": "cargo",
+          "version": "0.8.0",
+          "tags": [],
+          "repository": "acme/busy",
+          "repository_id": null,
+          "linked": {
+            "id": null,
+            "name": "busy",
+            "title": "busy",
+            "path": "acme/busy",
+            "url": null,
+            "visibility": null,
+            "topics": null,
+            "properties": null,
+            "archived": null,
+            "fork": null,
+            "template": null,
+            "language": null
+          },
+          "visibility": null,
+          "url": "https://codeberg.org/acme/-/packages/cargo/busy/0.8.0",
+          "created": "2026-01-08T00:00:00Z",
+          "updated": null
+        },
+        {
+          "id": 7,
+          "name": "quiet",
+          "kind": "cargo",
+          "version": "0.7.0",
+          "tags": [],
+          "repository": "acme/quiet",
+          "repository_id": null,
+          "linked": {
+            "id": null,
+            "name": "quiet",
+            "title": "quiet",
+            "path": "acme/quiet",
+            "url": null,
+            "visibility": null,
+            "topics": null,
+            "properties": null,
+            "archived": null,
+            "fork": null,
+            "template": null,
+            "language": null
+          },
+          "visibility": null,
+          "url": "https://codeberg.org/acme/-/packages/cargo/quiet/0.7.0",
+          "created": "2026-01-07T00:00:00Z",
+          "updated": null
+        },
+        {
+          "id": 6,
+          "name": "quiet",
+          "kind": "cargo",
+          "version": "0.6.0",
+          "tags": [],
+          "repository": "acme/quiet",
+          "repository_id": null,
+          "linked": {
+            "id": null,
+            "name": "quiet",
+            "title": "quiet",
+            "path": "acme/quiet",
+            "url": null,
+            "visibility": null,
+            "topics": null,
+            "properties": null,
+            "archived": null,
+            "fork": null,
+            "template": null,
+            "language": null
+          },
+          "visibility": null,
+          "url": "https://codeberg.org/acme/-/packages/cargo/quiet/0.6.0",
+          "created": "2026-01-06T00:00:00Z",
+          "updated": null
+        }
+      ],
+      "handed": [
+        2,
+        2
+      ],
+      "whole": false,
+      "stopped": true,
+      "cut": false,
+      "asked": [
+        "https://codeberg.org/api/v1/packages/acme?limit=50",
+        "https://codeberg.org/api/v1/packages/acme?limit=50&page=2"
+      ]
+    }
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "component": "forge",
+  "case": "until/read-whole-where-the-rule-goes-on",
+  "input": {
+    "forge": "github",
+    "call": {
+      "releases": {}
+    },
+    "most_pages": 5,
+    "rule": [],
+    "answers": [
+      {
+        "status": 200,
+        "link": "<https://api.github.com/repos/acme/app/releases?page=2>; rel=\"next\"",
+        "body": "[{\"tag_name\": \"v2\", \"html_url\": \"https://example/v2\"}]"
+      },
+      {
+        "status": 200,
+        "body": "[{\"tag_name\": \"v1\", \"html_url\": \"https://example/v1\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        "v2",
+        "v1"
+      ],
+      "handed": [
+        1,
+        1
+      ],
+      "whole": true,
+      "stopped": false,
+      "cut": false,
+      "asked": [
+        "https://api.github.com/repos/acme/app/releases?per_page=100",
+        "https://api.github.com/repos/acme/app/releases?page=2"
+      ]
+    }
+  }
+}

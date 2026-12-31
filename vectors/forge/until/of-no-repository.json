@@ -1,0 +1,29 @@
+{
+  "component": "forge",
+  "case": "until/of-no-repository",
+  "input": {
+    "forge": "github",
+    "call": {
+      "releases": {}
+    },
+    "most_pages": 5,
+    "answers": [
+      {
+        "status": 404,
+        "body": "{\"message\": \"Not Found\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "handed": [],
+      "whole": null,
+      "stopped": null,
+      "cut": null,
+      "asked": [
+        "https://api.github.com/repos/acme/app/releases?per_page=100"
+      ]
+    }
+  }
+}
