@@ -1,3 +1,7 @@
+---
+goal: Read the web
+---
+
 # Reading the web
 
 What a crawler, a reader and a federated server read from strangers'

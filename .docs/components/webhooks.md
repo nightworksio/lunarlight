@@ -1,3 +1,7 @@
+---
+goal: Trust a message
+---
+
 # Webhooks and signed messages
 
 Proof that a delivery came from who it says, and the bytes a signature

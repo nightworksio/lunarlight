@@ -1,3 +1,7 @@
+---
+goal: Work in the background
+---
+
 # Work in the background
 
 Work that outlives the request that asked for it: done later, tried again

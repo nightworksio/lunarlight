@@ -1,3 +1,7 @@
+---
+goal: Wait, retry, schedule
+---
+
 # Time, chance and waiting
 
 The time, random bytes and waiting handed in through ports, so a

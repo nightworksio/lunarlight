@@ -1,3 +1,7 @@
+---
+goal: Keep secrets secret
+---
+
 # Secrets and redaction
 
 Credentials that cannot reach a log, and the scrubbing of text that may

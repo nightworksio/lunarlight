@@ -1,3 +1,7 @@
+---
+goal: Handle languages
+---
+
 # Languages, messages and text
 
 Language tags, translated messages, Markdown, what a text is, places in

@@ -1,3 +1,7 @@
+---
+goal: Sign people in
+---
+
 # Keys, tokens, passkeys and push
 
 Signatures, keys, sealed values and the formats around them, and the

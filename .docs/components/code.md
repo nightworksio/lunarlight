@@ -1,3 +1,7 @@
+---
+goal: Work with code
+---
+
 # Code and repositories
 
 What a tool that works in a repository needs: facts about the source,

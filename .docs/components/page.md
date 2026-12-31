@@ -1,3 +1,7 @@
+---
+goal: Make a page usable
+---
+
 # A page in a browser
 
 What an application that runs in a browser needs of its page, for a person

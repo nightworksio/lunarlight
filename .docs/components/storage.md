@@ -1,3 +1,7 @@
+---
+goal: Store things
+---
+
 # Keeping state
 
 The ports a program keeps its state behind, so the same code runs beside

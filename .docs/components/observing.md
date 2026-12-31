@@ -1,3 +1,7 @@
+---
+goal: See what goes wrong
+---
+
 # Errors, health and traces
 
 What an application says when something is wrong, whether its setup is

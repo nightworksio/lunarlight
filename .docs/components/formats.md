@@ -1,3 +1,7 @@
+---
+goal: Read and write files
+---
+
 # Formats
 
 Readers that know where each value sits in the text, so a file kept by

@@ -1,3 +1,7 @@
+---
+goal: Speak HTTP
+---
+
 # HTTP, URLs and addresses
 
 The values the web is made of, read and written one way, with every

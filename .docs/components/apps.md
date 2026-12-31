@@ -1,3 +1,7 @@
+---
+goal: Ship a browser app
+---
+
 # Apps in the browser
 
 An app that runs in a browser is one page and the files it loads. Here is

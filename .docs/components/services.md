@@ -1,3 +1,7 @@
+---
+goal: Talk to services
+---
+
 # Talking to services
 
 Each service as requests and answers, and nothing sent: an engine writes

@@ -1,3 +1,7 @@
+---
+goal: Test it all
+---
+
 # Testing with Lunarlight
 
 Every port has one fake, every port with a contract has a suite each

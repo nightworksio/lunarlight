@@ -1,3 +1,7 @@
+---
+goal: Call other servers
+---
+
 # Outbound requests
 
 Where a request may go, and how fast, how many and how often. Both

@@ -1,3 +1,7 @@
+---
+goal: Work with money
+---
+
 # Bank statements and identifiers
 
 The numbers a business is handed by banks, governments and shops, read
