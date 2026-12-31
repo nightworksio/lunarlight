@@ -250,6 +250,23 @@ class TheSchema(unittest.TestCase):
             site_json.validate({}, {"oneOf": []})
 
 
+class TheCommand(unittest.TestCase):
+    """Where `write` writes: where its callers do, and nowhere else."""
+
+    def test_the_file_is_written_inside_the_repository_or_a_temporary_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            self.assertIsNotNone(site_json.written_to(f"{directory}/site.json"))
+        self.assertIsNotNone(site_json.written_to(str(ROOT / "target/site.json")))
+        self.assertIsNotNone(site_json.written_to("/tmp/site.json"))
+
+    def test_a_file_anywhere_else_is_refused_before_anything_is_read(self):
+        for path in ("/etc/site.json", str(ROOT / "../site.json"), f"{tempfile.gettempdir()}/../site.json",
+                     str(ROOT)):
+            with self.subTest(path=path):
+                self.assertIsNone(site_json.written_to(path))
+        self.assertEqual(site_json.main(["write", "/etc/site.json"]), 2)
+
+
 class TheReferences(unittest.TestCase):
     """What the schema cannot say, each broken."""
 
