@@ -6,10 +6,9 @@ languages and the registries. The site keeps no list of its own, so a
 module added here reaches its map, its menus and its install commands with
 no change there.
 
-The shape is [`schemas/site.schema.json`](../../schemas/site.schema.json),
-and [`schemas/site.example.json`](../../schemas/site.example.json) is one
-written from the sources of a commit of the line. The generator that writes
-it for each release is described below, and is to be built.
+The shape is [`schemas/site.schema.json`](../../schemas/site.schema.json).
+The generator that writes the file for each release is described below,
+and is to be built.
 
 ## Versions
 

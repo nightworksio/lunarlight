@@ -221,7 +221,7 @@
         "name": {
           "type": "string",
           "minLength": 1,
-          "description": "The page's title. A friendlier name is the site's to write."
+          "description": "The page's `name` in its front matter, or else its title. A friendlier name is the site's to write."
         },
         "docs": {
           "$ref": "#/$defs/docsPath",
@@ -230,12 +230,12 @@
         "goal": {
           "type": "string",
           "minLength": 1,
-          "description": "What someone who opens the area wants to do, such as `Keep secrets secret`. Missing where nobody has written it, and the site shows `name`."
+          "description": "What someone who opens the area wants to do, such as `Keep secrets secret`: the page's `goal` in its front matter. Missing where nobody has written it, and the site shows `name`."
         },
         "order": {
           "type": "integer",
           "minimum": 0,
-          "description": "The area's place in the list of areas, 0 first."
+          "description": "The area's place in the list of areas, 0 first: its place in the index of `.docs/components/`, the areas it does not list after."
         }
       }
     },
@@ -731,7 +731,7 @@
     },
     "example": {
       "type": "object",
-      "required": ["from", "code"],
+      "required": ["from", "code", "test"],
       "additionalProperties": false,
       "properties": {
         "from": {
@@ -741,6 +741,10 @@
           "type": "string",
           "minLength": 1,
           "description": "The text of those lines at `release.commit`, each ended by a newline, as the file holds them: a doctest's `///` and its hidden lines included, which the site takes off as rustdoc does."
+        },
+        "test": {
+          "type": "boolean",
+          "description": "Whether the lines are cut from a test: a file under a `tests/` or `test/` directory, a `tests.rs`, a `*_test.go`, `*Test.php`, `*.test.ts`, `test_*.py`, `*_test.py`, `*Tests.swift` or `*Test.java` or `*Test.kt`, or a `#[cfg(test)]` module of a Rust file. Otherwise they are a doctest, an example or the source itself."
         }
       }
     },

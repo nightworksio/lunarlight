@@ -78,8 +78,7 @@ lunarlight/
   vectors/README.md run.sh  the vector format, each component's kinds, and a
                           runner's contract; the runner behind `just vectors`
   schemas/                cassette, doctor-report, problem-index, site,
-                          vector and vector-result JSON Schemas, the
-                          example of site.json, and
+                          vector and vector-result JSON Schemas, and
                           `schemas/vectors/<component>.schema.json`
   .docs/                  ADRs (adr/), each layer's components (spec/), the
                           parts of TODO.md (todo/), component guides
