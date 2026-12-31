@@ -4,6 +4,8 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
+use crate::document::Scalar;
+
 /// A value a TOML file holds, of a type every language reads the same way.
 ///
 /// A float has no one spelling in every language, and a date or a time is
@@ -78,29 +80,29 @@ impl fmt::Debug for Value {
 }
 
 impl Value {
-    /// The value as TOML writes it in one line: text in double quotes with
-    /// its escapes, or in single quotes where `literal` and nothing in it
-    /// needs one, an integer in decimal, an array's items parted by `, `,
-    /// and a table in braces, `{ key = value }`, or `{}` where it is empty.
+    /// The value as TOML writes it: text in the quotes `spelt` names
+    /// where it can be, and in double quotes on one line otherwise, an
+    /// integer in decimal, an array's items parted by `, `, and a table in
+    /// braces, `{ key = value }`, or `{}` where it is empty.
     ///
-    /// A text written over one in single quotes keeps them where it can,
-    /// as the author chose them, which is why `literal` is asked. An item
-    /// of a list is always in double quotes: a list is written whole, with
-    /// no item of it the author's.
-    pub(crate) fn written(&self, literal: bool) -> String {
+    /// A text written over one keeps its quotes where it can, as the author
+    /// chose them, which is why `spelt` is asked. Text in single quotes
+    /// stays in them where nothing in it needs an escape. Text in three
+    /// quotes stays in them where it has a line feed, each line on a line
+    /// of its own after one that opens it, so that a change to one line of
+    /// it changes one line of the file; text of one line is written on
+    /// one, in double quotes. An item of a list is always in
+    /// double quotes on one line: a list is written whole, with no item of
+    /// it the author's.
+    pub(crate) fn written(&self, spelt: Scalar) -> String {
         let mut out = String::new();
-        self.write(literal, &mut out);
+        self.write(spelt, &mut out);
         out
     }
 
-    fn write(&self, literal: bool, out: &mut String) {
+    fn write(&self, spelt: Scalar, out: &mut String) {
         match self {
-            Self::Text(text) if literal && literal_holds(text) => {
-                out.push('\'');
-                out.push_str(text);
-                out.push('\'');
-            }
-            Self::Text(text) => quote_into(out, text),
+            Self::Text(text) => text_into(out, text, spelt),
             Self::Integer(number) => out.push_str(&number.to_string()),
             Self::Bool(flag) => out.push_str(if *flag { "true" } else { "false" }),
             Self::List(items) => {
@@ -109,7 +111,7 @@ impl Value {
                     if index > 0 {
                         out.push_str(", ");
                     }
-                    item.write(false, out);
+                    item.write(Scalar::Basic, out);
                 }
                 out.push(']');
             }
@@ -124,7 +126,7 @@ impl Value {
                     }
                     out.push_str(&key(step));
                     out.push_str(" = ");
-                    item.write(false, out);
+                    item.write(Scalar::Basic, out);
                 }
                 out.push_str(" }");
             }
@@ -268,7 +270,7 @@ fn body(
     for (step, item) in entries.iter().filter(|(_, item)| !item.sectioned()) {
         out.push_str(&key(step));
         out.push_str(" = ");
-        item.write(false, out);
+        item.write(Scalar::Basic, out);
         out.push_str(end);
     }
     for (step, item) in entries.iter().filter(|(_, item)| item.sectioned()) {
@@ -325,29 +327,95 @@ pub fn quoted(text: &str) -> String {
 pub fn quote_into(out: &mut String, text: &str) {
     out.push('"');
     for character in text.chars() {
-        match character {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\u{8}' => out.push_str("\\b"),
-            '\t' => out.push_str("\\t"),
-            '\n' => out.push_str("\\n"),
-            '\u{c}' => out.push_str("\\f"),
-            '\r' => out.push_str("\\r"),
-            other if u8::try_from(other).is_ok_and(control) => {
-                // A control character is below 0x80, so two of its four
-                // digits are always `00`.
-                let code = u32::from(other);
-                out.push_str("\\u00");
-                for nibble in [code >> 4, code & 0xf] {
-                    out.extend(
-                        char::from_digit(nibble, 16).map(|digit| digit.to_ascii_uppercase()),
-                    );
-                }
-            }
-            other => out.push(other),
-        }
+        escape_into(out, character);
     }
     out.push('"');
+}
+
+/// `text` in the quotes `spelt` names where it can be in them, as
+/// [`Value::written`] says, onto the end of `out`.
+fn text_into(out: &mut String, text: &str, spelt: Scalar) {
+    let lines = text.contains('\n');
+    match spelt {
+        Scalar::Literal if literal_holds(text) => {
+            out.push('\'');
+            out.push_str(text);
+            out.push('\'');
+        }
+        Scalar::MultiLiteral if lines && literal_lines_hold(text) => {
+            out.push_str("'''\n");
+            out.push_str(text);
+            out.push_str("'''");
+        }
+        Scalar::MultiBasic | Scalar::MultiLiteral if lines => lines_into(out, text),
+        _ => quote_into(out, text),
+    }
+}
+
+/// Whether `text` can be written between three single quotes, which
+/// escape nothing: it holds no control character but a line feed and a
+/// tab, no three single quotes in a row, and does not end in one, which
+/// would be read as one of the three that close it.
+fn literal_lines_hold(text: &str) -> bool {
+    !text.contains("'''")
+        && !text.ends_with('\'')
+        && !text.bytes().any(|byte| byte != b'\n' && control(byte))
+}
+
+/// `text` between three double quotes, a line feed after those that open
+/// it, which TOML does not read as text, and each of its line feeds as it
+/// is. A double quote is written as it is but where it would be the third
+/// in a row, or the last of the text, where it would close the string.
+fn lines_into(out: &mut String, text: &str) {
+    out.push_str("\"\"\"\n");
+    let mut run = 0_usize;
+    let mut characters = text.chars().peekable();
+    while let Some(character) = characters.next() {
+        match character {
+            '"' => {
+                run = run.saturating_add(1);
+                if run == 3 || characters.peek().is_none() {
+                    out.push_str("\\\"");
+                    run = 0;
+                } else {
+                    out.push('"');
+                }
+            }
+            '\n' => {
+                run = 0;
+                out.push('\n');
+            }
+            other => {
+                run = 0;
+                escape_into(out, other);
+            }
+        }
+    }
+    out.push_str("\"\"\"");
+}
+
+/// `character` as a basic string holds it: by its escape where it needs
+/// one, as [`quoted`] says, and as it is otherwise.
+fn escape_into(out: &mut String, character: char) {
+    match character {
+        '"' => out.push_str("\\\""),
+        '\\' => out.push_str("\\\\"),
+        '\u{8}' => out.push_str("\\b"),
+        '\t' => out.push_str("\\t"),
+        '\n' => out.push_str("\\n"),
+        '\u{c}' => out.push_str("\\f"),
+        '\r' => out.push_str("\\r"),
+        other if u8::try_from(other).is_ok_and(control) => {
+            // A control character is below 0x80, so two of its four
+            // digits are always `00`.
+            let code = u32::from(other);
+            out.push_str("\\u00");
+            for nibble in [code >> 4, code & 0xf] {
+                out.extend(char::from_digit(nibble, 16).map(|digit| digit.to_ascii_uppercase()));
+            }
+        }
+        other => out.push(other),
+    }
 }
 
 /// Whether `byte` may be in a bare key: an ASCII letter or digit, `_` or

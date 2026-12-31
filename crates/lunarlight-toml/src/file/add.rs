@@ -3,7 +3,7 @@
 //! person would write it.
 
 use super::Toml;
-use crate::document::How;
+use crate::document::{How, Scalar};
 use crate::value::{Value, dotted};
 
 impl Toml {
@@ -12,7 +12,10 @@ impl Toml {
     /// tables as sections of its own where a header can open it.
     pub(super) fn added(&self, table: usize, rest: &[&str], value: &Value) -> Option<String> {
         let held = self.document.table(table)?;
-        let written = value.written(false);
+        // A line of its own can hold a text over lines; an entry of an
+        // inline table is kept on its one line.
+        let written = value.written(Scalar::Basic);
+        let lined = value.written(self.spelt(Scalar::MultiBasic));
         match held.how {
             How::Inline => self.entry_added(table, &dotted(rest), &written),
             How::Dotted => {
@@ -25,7 +28,7 @@ impl Toml {
                 if inline {
                     self.entry_added(held.owner, &dotted(&keys), &written)
                 } else {
-                    self.line_added(table, &dotted(&keys), &written)
+                    self.line_added(table, &dotted(&keys), &lined)
                 }
             }
             // Every other table is one a header can open, and so can one
@@ -37,9 +40,9 @@ impl Toml {
                 Some(self.sections_added(at, &mut keys, value))
             }
             How::Root | How::Header | How::Item if rest.len() == 1 => {
-                self.line_added(table, &dotted(rest), &written)
+                self.line_added(table, &dotted(rest), &lined)
             }
-            _ => self.header_added(table, rest, &written),
+            _ => self.header_added(table, rest, &lined),
         }
     }
 

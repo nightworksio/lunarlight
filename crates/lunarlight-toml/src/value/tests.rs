@@ -8,18 +8,18 @@ fn a_value_is_written_as_toml_writes_it() {
         Value::Text("a".to_owned()),
         Value::List(Vec::new()),
     ]);
-    assert_eq!(list.written(false), "[-3, true, \"a\", []]");
-    assert_eq!(Value::Bool(false).written(false), "false");
+    assert_eq!(list.written(Scalar::Basic), "[-3, true, \"a\", []]");
+    assert_eq!(Value::Bool(false).written(Scalar::Basic), "false");
     assert_eq!(
-        Value::Integer(i64::MIN).written(true),
+        Value::Integer(i64::MIN).written(Scalar::Literal),
         "-9223372036854775808"
     );
-    assert_eq!(Value::List(Vec::new()).written(true), "[]");
+    assert_eq!(Value::List(Vec::new()).written(Scalar::Literal), "[]");
 }
 
 #[test]
 fn a_text_is_escaped_where_it_must_be() {
-    let written = |text: &str| Value::Text(text.to_owned()).written(false);
+    let written = |text: &str| Value::Text(text.to_owned()).written(Scalar::Basic);
     assert_eq!(written(""), "\"\"");
     assert_eq!(written("say \"hi\" \\ é😀"), r#""say \"hi\" \\ é😀""#);
     assert_eq!(
@@ -29,8 +29,45 @@ fn a_text_is_escaped_where_it_must_be() {
 }
 
 #[test]
+fn a_text_of_several_lines_keeps_its_three_quotes() {
+    let basic = |text: &str| Value::Text(text.to_owned()).written(Scalar::MultiBasic);
+    let literal = |text: &str| Value::Text(text.to_owned()).written(Scalar::MultiLiteral);
+    assert_eq!(basic("a\nb"), "\"\"\"\na\nb\"\"\"");
+    assert_eq!(literal("a\nb"), "'''\na\nb'''");
+    // A line feed first is kept: the one after the quotes is not read.
+    assert_eq!(basic("\na"), "\"\"\"\n\na\"\"\"");
+    // A quote is escaped only where it would close the string: the third
+    // in a row, and the last.
+    assert_eq!(
+        basic("\"a\"\n\"\"\"\""),
+        "\"\"\"\n\"a\"\n\"\"\\\"\\\"\"\"\""
+    );
+    assert_eq!(
+        basic("a\\\n\t\r\u{1}"),
+        "\"\"\"\na\\\\\n\\t\\r\\u0001\"\"\""
+    );
+    // Each run of quotes is counted from its first: a quote after another
+    // character, or the fourth of six, starts a run again.
+    assert_eq!(basic("\"a\"b\"\nx"), "\"\"\"\n\"a\"b\"\nx\"\"\"");
+    assert_eq!(
+        basic("\"\"\"\"\"\"\nx"),
+        "\"\"\"\n\"\"\\\"\"\"\\\"\nx\"\"\""
+    );
+    // What three single quotes cannot hold is written in three double.
+    assert_eq!(literal("it'''s\nx"), "\"\"\"\nit'''s\nx\"\"\"");
+    assert_eq!(literal("x\nit'"), "\"\"\"\nx\nit'\"\"\"");
+    assert_eq!(literal("x\n\r"), "\"\"\"\nx\n\\r\"\"\"");
+    assert_eq!(literal("x\n\ty"), "'''\nx\n\ty'''");
+    // A text of one line is written on one, whatever held it.
+    assert_eq!(basic("a"), "\"a\"");
+    assert_eq!(literal("a"), "\"a\"");
+    let list = Value::List(vec![Value::Text("x\ny".to_owned())]);
+    assert_eq!(list.written(Scalar::MultiBasic), "[\"x\\ny\"]");
+}
+
+#[test]
 fn a_text_keeps_single_quotes_only_where_they_hold_it() {
-    let literal = |text: &str| Value::Text(text.to_owned()).written(true);
+    let literal = |text: &str| Value::Text(text.to_owned()).written(Scalar::Literal);
     assert_eq!(literal(r"C:\path"), r"'C:\path'");
     assert_eq!(literal("a\tb"), "'a\tb'");
     assert_eq!(literal(""), "''");
@@ -40,7 +77,7 @@ fn a_text_keeps_single_quotes_only_where_they_hold_it() {
     assert_eq!(literal("a\u{7f}"), "\"a\\u007F\"");
     // An item of a list is always in double quotes.
     let list = Value::List(vec![Value::Text("x".to_owned())]);
-    assert_eq!(list.written(true), "[\"x\"]");
+    assert_eq!(list.written(Scalar::Literal), "[\"x\"]");
 }
 
 #[test]
@@ -162,7 +199,7 @@ pub(crate) fn inline(entries: &[(&str, Value)]) -> Value {
 
 #[test]
 fn a_table_is_written_in_braces_in_one_line() {
-    assert_eq!(table(&[]).written(false), "{}");
+    assert_eq!(table(&[]).written(Scalar::Basic), "{}");
     let nested = table(&[
         ("a b", Value::Integer(1)),
         ("t", table(&[("x", Value::List(vec![table(&[])]))])),
@@ -170,7 +207,7 @@ fn a_table_is_written_in_braces_in_one_line() {
         ("p", Value::Text("plain".to_owned())),
     ]);
     assert_eq!(
-        nested.written(true),
+        nested.written(Scalar::Literal),
         "{ \"a b\" = 1, t = { x = [{}] }, s = \"it's\", p = \"plain\" }"
     );
 }
@@ -265,9 +302,9 @@ fn a_key_held_twice_is_named_by_its_path_within_the_value() {
 #[test]
 fn an_inline_table_is_written_in_braces_wherever_it_goes() {
     let one = Value::Integer(1);
-    assert_eq!(inline(&[]).written(false), "{}");
+    assert_eq!(inline(&[]).written(Scalar::Basic), "{}");
     assert_eq!(
-        inline(&[("secret", Value::Text("NAME".to_owned()))]).written(true),
+        inline(&[("secret", Value::Text("NAME".to_owned()))]).written(Scalar::Literal),
         "{ secret = \"NAME\" }"
     );
     // It is never a section, and nor is a list of them.

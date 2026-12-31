@@ -253,6 +253,55 @@ fn a_value_is_written_over_in_place() {
 }
 
 #[test]
+fn a_text_of_lines_over_three_quotes_changes_only_the_lines_that_change() {
+    let file = "many = \"\"\"\n.input {$n}\n* {{many}}\n\"\"\"\nafter = 1\n";
+    assert_eq!(
+        put(file, &["many"], &text(".input {$n}\n* {{veel}}\n")),
+        "many = \"\"\"\n.input {$n}\n* {{veel}}\n\"\"\"\nafter = 1\n"
+    );
+    assert_eq!(
+        put("a = '''\nx\ny'''\n", &["a"], &text("x\nz")),
+        "a = '''\nx\nz'''\n"
+    );
+    assert_eq!(
+        put("a = '''\nx\ny'''\n", &["a"], &text("say \"x\"\nit'''s")),
+        "a = \"\"\"\nsay \"x\"\nit'''s\"\"\"\n"
+    );
+    // A file whose lines end in a carriage return and a line feed is
+    // given no line of another end.
+    assert_eq!(
+        put("a = \"\"\"\r\nx\r\ny\"\"\"\r\n", &["a"], &text("x\nz")),
+        "a = \"x\\nz\"\r\n"
+    );
+}
+
+#[test]
+fn a_new_text_of_lines_is_written_over_lines_where_it_has_one_of_its_own() {
+    assert_eq!(
+        put("a = 1\n", &["b"], &text("x\ny")),
+        "a = 1\nb = \"\"\"\nx\ny\"\"\"\n"
+    );
+    assert_eq!(
+        put("[t]\na = 1\n", &["t", "u", "b"], &text("x\ny")),
+        "[t]\na = 1\n\n[t.u]\nb = \"\"\"\nx\ny\"\"\"\n"
+    );
+    // An entry of an inline table stays on its one line.
+    assert_eq!(
+        put("t = { a = 1 }\n", &["t", "b"], &text("x\ny")),
+        "t = { a = 1, b = \"x\\ny\" }\n"
+    );
+    let mut file = read("[t]\na = 1\n");
+    file.insert(&["t"], "b", &text("x\ny")).unwrap();
+    assert_eq!(file.text(), "[t]\na = 1\nb = \"\"\"\nx\ny\"\"\"\n");
+    let mut file = read("[t]\na = 1\nc = 2\n");
+    file.insert_at(&["t"], 1, "b", &text("x\ny")).unwrap();
+    assert_eq!(file.text(), "[t]\na = 1\nb = \"\"\"\nx\ny\"\"\"\nc = 2\n");
+    let mut file = read("t = { a = 1, c = 2 }\n");
+    file.insert_at(&["t"], 1, "b", &text("x\ny")).unwrap();
+    assert_eq!(file.text(), "t = { a = 1, b = \"x\\ny\", c = 2 }\n");
+}
+
+#[test]
 fn a_text_over_single_quotes_keeps_them_where_they_hold_it() {
     assert_eq!(
         put("path = 'C:\\old'\n", &["path"], &text("D:\\new")),

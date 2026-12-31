@@ -140,6 +140,17 @@ impl Toml {
 
     /// The line end a line added to the file is written with: that of its
     /// first line, and `\n` for a file of one line.
+    /// `spelt`, where this file can hold it: a text in three quotes is
+    /// written with line feeds, so in a file whose lines end in a carriage
+    /// return and a line feed it is written on one line, which leaves each
+    /// of the file's lines ending as the rest do.
+    pub(super) fn spelt(&self, spelt: Scalar) -> Scalar {
+        match spelt {
+            Scalar::MultiBasic | Scalar::MultiLiteral if self.line_end() != "\n" => Scalar::Basic,
+            spelt => spelt,
+        }
+    }
+
     fn line_end(&self) -> &'static str {
         first_end(&self.text, Ends::Newline)
             .unwrap_or_default()
@@ -324,7 +335,10 @@ impl Toml {
     /// The text with `key` set to `value` in the table `table`, written
     /// before its member `member`.
     fn before(&self, table: usize, member: usize, key: &str, value: &Value) -> Option<String> {
-        let written = value.written(false);
+        // A line of its own can hold a text over lines; an entry of an
+        // inline table is kept on its one line.
+        let written = value.written(Scalar::Basic);
+        let lined = value.written(self.spelt(Scalar::MultiBasic));
         let at = self.document.nodes.get(member).map_or(0, |held| held.at);
         let headed = match self.document.nodes.get(member).map(|held| &held.shape) {
             Some(Shape::Tables(_)) => true,
@@ -344,17 +358,17 @@ impl Toml {
                 if inline {
                     self.entry_before(held.owner, at, &dotted(&keys), &written)
                 } else {
-                    self.line_before(at, &format!("{} = {written}", dotted(&keys)))
+                    self.line_before(at, &format!("{} = {lined}", dotted(&keys)))
                 }
             }
             How::Implicit => {
                 let end = self.line_end();
                 let opened = dotted(&self.document.header_path(table));
                 let line = dotted(&[key]);
-                self.line_before(at, &format!("[{opened}]{end}{line} = {written}{end}"))
+                self.line_before(at, &format!("[{opened}]{end}{line} = {lined}{end}"))
             }
             _ if headed => return self.added(table, &[key], value),
-            _ => self.line_before(at, &format!("{} = {written}", dotted(&[key]))),
+            _ => self.line_before(at, &format!("{} = {lined}", dotted(&[key]))),
         };
         Some(text)
     }
@@ -522,7 +536,7 @@ impl Toml {
                 self.sections_added(at, &mut keys, &Value::List(vec![value.clone()]))
             }
             (Some(held), _) if matches!(held.shape, Shape::Array(_)) => {
-                self.item_added(held, &value.written(false))
+                self.item_added(held, &value.written(Scalar::Basic))
             }
             _ => return Err(self.refusal(Kind::Mismatch, node, &steps)),
         };
@@ -777,8 +791,11 @@ impl Toml {
             }
             (Shape::Tables(_), _) => self.replaced(node, steps, value),
             (shape, _) => {
-                let literal = matches!(shape, Shape::Scalar(Scalar::Literal));
-                let text = self.spliced(held.value.clone(), &value.written(literal));
+                let spelt = match shape {
+                    Shape::Scalar(spelt) => self.spelt(*spelt),
+                    _ => Scalar::Basic,
+                };
+                let text = self.spliced(held.value.clone(), &value.written(spelt));
                 self.made(&text)
             }
         }
