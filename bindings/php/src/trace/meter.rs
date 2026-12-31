@@ -4,11 +4,10 @@ use ext_php_rs::boxed::ZBox;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
-use lunarlight_bridge::Failure;
 use lunarlight_bridge::trace as bridge;
 use serde_json::{Value, json};
 
-use super::export::{Answer, Endpoint, Export, Settles, sent, settle};
+use super::export::{Answer, Endpoint, Export, sent, settle, settles_through_engine};
 use super::{Limits, Scope, attributes, called, counts, described, now};
 use crate::failure;
 use crate::redact::Redactor;
@@ -211,11 +210,7 @@ impl Meter {
     }
 }
 
-impl Settles for Meter {
-    fn settled(&self, records: usize, answer: &str, body: &[u8]) -> Result<usize, Box<Failure>> {
-        self.engine.settle(records, answer, body).map_err(Box::new)
-    }
-}
+settles_through_engine!(Meter);
 
 /// A sum that only ever grows, told by its attributes.
 #[php_class]

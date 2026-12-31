@@ -337,6 +337,25 @@ pub(super) trait Settles {
     ) -> Result<usize, Box<lunarlight_bridge::Failure>>;
 }
 
+/// Settles the answers of `$class` through the engine it holds, as a
+/// tracer, a meter and a logger each do.
+macro_rules! settles_through_engine {
+    ($class:ty) => {
+        impl $crate::trace::export::Settles for $class {
+            fn settled(
+                &self,
+                records: usize,
+                answer: &str,
+                body: &[u8],
+            ) -> Result<usize, Box<lunarlight_bridge::Failure>> {
+                self.engine.settle(records, answer, body).map_err(Box::new)
+            }
+        }
+    };
+}
+
+pub(super) use settles_through_engine;
+
 /// Counts what `answer` says came of `export`, and answers how many records
 /// the collector took.
 ///
