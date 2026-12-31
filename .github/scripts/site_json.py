@@ -584,6 +584,12 @@ def modules(src: dict, problems: Problems) -> list[dict]:
         found.append(entry)
     for name in only_tests:
         problems.notes.append(f"module {name}: every example of it is cut from a test")
+    # A page shows Rust or Go code first; a module with neither has a page
+    # with no code on it, so the list says which to write an example for.
+    codeless = [entry["name"] for entry in found
+                if not (entry["examples"].get("rust") or entry["examples"].get("go"))]
+    if codeless:
+        problems.notes.append(f"{len(codeless)} modules have no example in Rust or Go: {' '.join(codeless)}")
     return found
 
 

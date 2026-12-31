@@ -59,6 +59,9 @@ class TheLine(unittest.TestCase):
         self.assertTrue(any("layer engines has no `says`" in n for n in problems.notes))
         self.assertTrue(any("area secrets has no `goal`" in n for n in problems.notes))
         self.assertTrue(any("module ip has no `plain`" in n for n in problems.notes))
+        codeless = next(n for n in problems.notes if "no example in Rust or Go" in n)
+        self.assertIn(" ip ", f"{codeless} ")
+        self.assertNotIn(" secret ", f"{codeless} ")
         self.assertNotIn("says", next(layer for layer in site["layers"] if layer["id"] == "engines"))
 
 
