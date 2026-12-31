@@ -445,6 +445,9 @@ pub use csrf::{CSRF_FIELD, CSRF_HEADER, Csrf};
 #[cfg(feature = "oauth")]
 pub use device::{DEVICE_COOKIE, DeviceBegun, Polled};
 pub use flow::FLOW_LASTS;
+/// What a page of [`Sessions::sweep`] came to: the store's, as every sweep
+/// of a store answers. A record of no kind this crate keeps is foreign.
+pub use lunarlight_store::Swept;
 pub use magic::{
     Addresses, DynAddresses, FEWEST_MAGIC_LASTS, Followed, LINK_MARK, Letter, LinkMail, LinkPorts,
     MAGIC_LASTS, MAGIC_PARAMETER, MAGIC_PURPOSE, MOST_MAGIC_LASTS, MagicLinks, Unusable,
@@ -476,7 +479,7 @@ pub use session::{
     ABSOLUTE, FRESH, IDLE, IRREVOCABLE_LASTS, IrrevocableSessions, MOST_IRREVOCABLE_LASTS,
     SESSION_COOKIE, Session, Sessions, Started,
 };
-pub use sweep::{KEY_SWEPT_AFTER, SWEPT_AFTER, Swept};
+pub use sweep::{KEY_SWEPT_AFTER, SWEPT_AFTER};
 
 /// The first part of the key of every record this crate keeps in the
 /// store, unless the application names another.

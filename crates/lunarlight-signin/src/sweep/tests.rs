@@ -80,6 +80,9 @@ fn a_second_factor_and_the_number_sessions_are_ended_by_are_never_removed() {
     planted(&held, &["alone"], r#"{"expires":1}"#);
     held.later(10 * 366 * 86_400);
     assert_eq!(swept(&held), 1, "the session");
+    // What no kind of this crate's names is foreign; the rest is kept.
+    let all = run(Sessions::new().sweep(&*held.kv, &held.clock, None, size(1000))).unwrap();
+    assert_eq!((all.removed, all.foreign), (0, 2));
     let left = ["alone", "notes", kind::FACTOR, kind::EPOCH];
     assert_eq!(kinds(&held), BTreeSet::from(left.map(str::to_owned)));
 }
@@ -219,6 +222,7 @@ fn a_sweep_goes_on_where_its_last_page_ended_and_below_its_own_prefix_alone() {
     let elsewhere = sweep(Sessions::new().prefix("notes"), None);
     let nothing = Swept {
         removed: 0,
+        foreign: 0,
         next: None,
     };
     assert_eq!(elsewhere, nothing);
