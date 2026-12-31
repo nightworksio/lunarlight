@@ -3,6 +3,7 @@
 //! the application's.
 
 use http::{Method, Request, Response};
+use lunarlight_moth::Limits;
 
 use super::*;
 use crate::ahead::Ahead;
@@ -63,8 +64,21 @@ async fn a_platform_s_own_call_is_taken_before_the_application_and_the_rest_are_
 async fn a_call_whose_body_is_past_the_application_s_limit_is_refused_as_it_refuses_one() {
     let fired = b"POST /fired HTTP/1.1\r\nHost: notes.example\r\nContent-Length: 1073741824\r\nConnection: close\r\n\r\n";
     let answered = ahead_of(hello(), fired).await;
+    // The application's refusal, and nothing of what takes the call.
     assert!(answered.starts_with("HTTP/1.1 413 "), "{answered}");
-    assert!(!answered.contains("bytes"), "{answered}");
+    assert!(answered.contains(r#""kind":"too_large""#), "{answered}");
+    assert!(!answered.ends_with(" bytes"), "{answered}");
+    // So is one that announces no length, and is longer all the same.
+    let small = || hello().limits(Limits::new().body(4));
+    let sent = |body: &str| {
+        let head = "POST /fired HTTP/1.1\r\nHost: notes.example\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n";
+        format!("{head}{:x}\r\n{body}\r\n0\r\n\r\n", body.len())
+    };
+    let over = ahead_of(small(), sent("abcde").as_bytes()).await;
+    assert!(over.starts_with("HTTP/1.1 413 "), "{over}");
+    assert!(!over.ends_with(" bytes"), "{over}");
+    let within = ahead_of(small(), sent("abcd").as_bytes()).await;
+    assert!(within.ends_with("\r\n\r\n4 bytes"), "{within}");
 }
 
 #[tokio::test]

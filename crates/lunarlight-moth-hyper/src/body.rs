@@ -18,7 +18,8 @@ use hyper::body::{Body, Bytes, Frame, SizeHint};
 use hyper::upgrade::OnUpgrade;
 use lunarlight_moth::handover::HostBody;
 use lunarlight_moth::{
-    App, BodyFault, BodySource, Connection, Hold, PiecesWriting, Taken, Unread, Unserved, Writing,
+    App, BodyFault, BodySource, Connection, Hold, PiecesWriting, Refusal, Taken, Unread, Unserved,
+    Writing,
 };
 use lunarlight_places::Seat;
 use lunarlight_port::{Boxed, Raced, first};
@@ -154,7 +155,8 @@ where
 /// The answer `ahead` gives `request`, which it takes, its body read as
 /// [`respond`] reads one for `app`: within the application's limit and the
 /// time `carrying` gives it, and refused as the application refuses one
-/// that cannot be read.
+/// that cannot be read, or one longer than its limit or announced so.
+/// What `ahead` is handed is never past the limit, as no handler's body is.
 pub(crate) async fn taken<C, K, B>(
     app: &App<C, K>,
     ahead: &dyn Ahead,
@@ -168,8 +170,15 @@ where
 {
     let (parts, body) = request.into_parts();
     let taken = app.taken(&parts.headers);
+    let announced_over = taken.announced_over();
     let response = match arrived(body, taken, carrying.body).await {
-        Ok(bytes) => ahead.answer(Request::from_parts(parts, bytes)).await,
+        Ok(bytes) => match app
+            .most_body()
+            .filter(|most| announced_over || bytes.len() > *most)
+        {
+            Some(most) => app.refuse(&parts, Refusal::TooLarge { most }),
+            None => ahead.answer(Request::from_parts(parts, bytes)).await,
+        },
         Err(unread) => refused(app, parts, unread).await,
     };
     response.map(Sent::whole)
