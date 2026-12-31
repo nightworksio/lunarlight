@@ -36,7 +36,11 @@ What is here:
   stands around a signature, a sealed value or a push message.
   `FakeScrub` takes a credential out of a trace's attributes as the
   rules a redactor ships with do. `FakeLinks` makes a link to a file
-  that says what was asked of it.
+  that says what was asked of it. `FakeTokens` lends a forge's API
+  the tokens a test gives it, in turn, and `FakeLog` keeps each line a
+  program writes. `FakeDiscordBot` and `FakeSlackApp` keep what a
+  session of `lunarlight-gateway` hands them, and stop it where a test
+  says.
   `ScriptedHttp`,
   `ScriptedSql` and `ScriptedInfer` stand in for what cannot be done
   there: each is told what it will be asked and what to answer, and its

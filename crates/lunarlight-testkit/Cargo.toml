@@ -28,11 +28,13 @@ default = [
     "described",
     "egress",
     "files",
+    "forge",
     "gateway",
     "http",
     "lease",
     "limit",
     "llm",
+    "log",
     "mailer",
     "pace",
     "promql",
@@ -85,6 +87,8 @@ described = ["dep:serde_json"]
 egress = ["clock", "dep:lunarlight-egress"]
 # A link to a file is a secret.
 files = ["dep:lunarlight-files", "dep:lunarlight-secret"]
+# The tokens a forge's API is lent, in turn as a test says.
+forge = ["dep:lunarlight-forge"]
 http = ["clock", "dep:lunarlight-http", "dep:lunarlight-secret"]
 # The suite a lease is held to over each store, on the fake clock.
 lease = ["clock", "store", "lunarlight-store/lease"]
@@ -94,6 +98,8 @@ limit = ["clock", "store", "lunarlight-store/limit"]
 # A host that runs models beside its caller, its binding's replies read as
 # a real host's are.
 llm = ["dep:lunarlight-llm"]
+# The lines a program writes, kept.
+log = ["dep:lunarlight-log"]
 # What a mail leaves through; its tests hand a mailer the time and the bytes
 # of an id.
 mailer = ["clock", "dep:lunarlight-mailer", "rand"]
@@ -115,8 +121,10 @@ signin = ["dep:lunarlight-secret", "dep:lunarlight-signin"]
 # connection fails as a request goes unanswered.
 socket = ["clock", "http", "dep:lunarlight-socket"]
 # The sessions of the platforms `lunarlight-gateway` holds, Discord's and
-# Slack's, scripted over the fake sockets and requests.
-gateway = ["socket"]
+# Slack's, scripted over the fake sockets and requests, and a bot and an app
+# that keep what their sessions hand them, which a test's session draws its
+# randomness for from the fake.
+gateway = ["dep:lunarlight-gateway", "rand", "socket"]
 store = ["dep:lunarlight-secret", "dep:lunarlight-store"]
 # A store over the fake bucket draws its versionstamps, so its test needs randomness.
 store-spin = ["dep:lunarlight-store-spin", "rand", "store"]
@@ -150,10 +158,13 @@ lunarlight-egress = { workspace = true, optional = true }
 # component reads and writes them.
 lunarlight-encoding.workspace = true
 lunarlight-files = { workspace = true, optional = true }
+lunarlight-forge = { workspace = true, optional = true }
+lunarlight-gateway = { workspace = true, optional = true }
 lunarlight-http = { workspace = true, optional = true }
 # The messages of the suite a queue is held to.
 lunarlight-json = { workspace = true, optional = true }
 lunarlight-llm = { workspace = true, optional = true }
+lunarlight-log = { workspace = true, optional = true }
 lunarlight-mailer = { workspace = true, optional = true }
 lunarlight-pace = { workspace = true, optional = true }
 # How a test polls a future once, which every fake answers within.
@@ -178,6 +189,8 @@ serde_json = { workspace = true, optional = true }
 wasip2 = { workspace = true, optional = true }
 
 [dev-dependencies]
+# The instant a token a test lends ends at.
+jiff.workspace = true
 # What a metric counts, which a store of metrics tells.
 lunarlight-exposition.workspace = true
 # The host's generator, which a store over the fake bucket draws its
@@ -186,6 +199,8 @@ lunarlight-rand = { workspace = true, features = ["system"] }
 # The SQL suite is proved on a real database, which no fake of one can stand in
 # for.
 lunarlight-store-sqlite.workspace = true
+# The tokens of the sessions and the forges the fakes are tested with.
+lunarlight-secret.workspace = true
 # The schema a scripted host's answer is held to is written as JSON.
 serde_json.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

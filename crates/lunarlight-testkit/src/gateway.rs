@@ -1,47 +1,70 @@
 //! The platforms `lunarlight-gateway` holds sessions with, scripted: a
 //! socket Discord greets and takes a session up on, and the request Slack
 //! opens a connection with, which the gateway's tests and those of each
-//! host that serves one run over.
+//! host that serves one run over; and a bot and an app that keep what
+//! their session hands them, each platform's [`Handler`] faked.
+//!
+//! [`Handler`]: lunarlight_gateway::discord::Handler
 
-/// Discord's side of a session, scripted.
-pub mod discord {
-    use crate::ScriptedWebSocket;
-    use lunarlight_socket::Received;
+pub mod discord;
+pub mod slack;
 
-    /// Discord's greeting, which asks for a heartbeat every forty seconds.
-    pub const HELLO: &str = r#"{"op":10,"d":{"heartbeat_interval":40000}}"#;
-    /// The identify a bot of the token `bot-token` sends, with the intents
-    /// of messages alone.
-    pub const IDENTIFY: &str = r#"{"op":2,"d":{"token":"bot-token","intents":512,"properties":{"os":"linux","browser":"my-bot","device":"my-bot"}}}"#;
-    /// Discord's ready, the session `abc` at the place 1.
-    pub const READY: &str = r#"{"op":0,"s":1,"t":"READY","d":{"session_id":"abc","resume_gateway_url":"wss://resume.discord.gg"}}"#;
+use std::future::{Ready, ready};
+use std::sync::Arc;
 
-    /// A socket Discord greets and takes the session up on.
-    #[must_use]
-    pub fn greeted() -> ScriptedWebSocket {
-        ScriptedWebSocket::default()
-            .receives(Received::Text(HELLO.to_owned()))
-            .expects(IDENTIFY)
-            .receives(Received::Text(READY.to_owned()))
+use lunarlight_gateway::Flow;
+
+use crate::held::Held;
+
+/// Whether a fake handler stops its session on an event.
+type Stop<E> = dyn Fn(&E) -> bool + Send + Sync;
+
+/// The events a fake handler of either platform keeps, in order, and the
+/// first it stops its session on. Its clones keep into one list.
+struct Keeping<E> {
+    stop: Arc<Stop<E>>,
+    seen: Arc<Held<Vec<E>>>,
+}
+
+impl<E: Clone> Keeping<E> {
+    /// Nothing kept yet, stopping on the first event `stop` answers yes of.
+    fn new(stop: impl Fn(&E) -> bool + Send + Sync + 'static) -> Self {
+        Self {
+            stop: Arc::new(stop),
+            seen: Arc::default(),
+        }
+    }
+
+    /// Keeps `event`, and says whether the session is served on after it.
+    fn keep(&self, event: E) -> Flow {
+        let stops = (self.stop)(&event);
+        self.seen.lock().push(event);
+        if stops { Flow::Stop } else { Flow::On }
+    }
+
+    /// Keeps `event`, and is ready at once with whether the session is
+    /// served on after it, as a handler answers.
+    fn handed(&self, event: E) -> Ready<Flow> {
+        ready(self.keep(event))
+    }
+
+    /// Each event kept, in the order it was.
+    fn seen(&self) -> Vec<E> {
+        self.seen.lock().clone()
+    }
+
+    /// How many events were kept, which is all a fake's `Debug` shows: an
+    /// event may carry what a person wrote.
+    fn count(&self) -> usize {
+        self.seen.lock().len()
     }
 }
 
-/// Slack's side of a session, scripted.
-pub mod slack {
-    use crate::ScriptedHttp;
-    use lunarlight_http::{Headers, Method, Response};
-
-    /// Where an app asks Slack for a connection.
-    pub const OPEN: &str = "https://slack.com/api/apps.connections.open";
-    /// The connection Slack hands out.
-    pub const ADDRESS: &str = "wss://wss-primary.slack.com/link/?ticket=t-1&app_id=A1";
-
-    /// Slack, answering the one request for a connection with
-    /// [`ADDRESS`].
-    #[must_use]
-    pub fn opening() -> ScriptedHttp {
-        let body = format!(r#"{{"ok": true, "url": "{ADDRESS}"}}"#);
-        let answer = Response::new(200, Headers::new(), body);
-        ScriptedHttp::default().answering(Method::Post, OPEN, answer)
+impl<E> Clone for Keeping<E> {
+    fn clone(&self) -> Self {
+        Self {
+            stop: Arc::clone(&self.stop),
+            seen: Arc::clone(&self.seen),
+        }
     }
 }

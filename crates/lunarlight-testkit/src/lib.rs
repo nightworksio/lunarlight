@@ -34,7 +34,11 @@
 //!   stands around a signature, a sealed value or a push message.
 //!   [`FakeScrub`] takes a credential out of a trace's attributes as the
 //!   rules a redactor ships with do. [`FakeLinks`] makes a link to a file
-//!   that says what was asked of it.
+//!   that says what was asked of it. [`FakeTokens`] lends a forge's API
+//!   the tokens a test gives it, in turn, and [`FakeLog`] keeps each line a
+//!   program writes. [`FakeDiscordBot`] and [`FakeSlackApp`] keep what a
+//!   session of `lunarlight-gateway` hands them, and stop it where a test
+//!   says.
 //!   [`ScriptedHttp`],
 //!   [`ScriptedSql`] and [`ScriptedInfer`] stand in for what cannot be done
 //!   there: each is told what it will be asked and what to answer, and its
@@ -141,6 +145,7 @@
     feature = "daemon",
     feature = "egress",
     feature = "files",
+    feature = "forge",
     feature = "http",
     feature = "mailer",
     feature = "pace",
@@ -180,8 +185,11 @@ pub mod golden;
     feature = "daemon",
     feature = "egress",
     feature = "files",
+    feature = "forge",
+    feature = "gateway",
     feature = "http",
     feature = "llm",
+    feature = "log",
     feature = "mailer",
     feature = "pace",
     feature = "promql",
@@ -209,6 +217,8 @@ mod lambda;
 #[cfg(feature = "files")]
 mod links;
 pub mod live;
+#[cfg(feature = "log")]
+mod log;
 #[cfg(feature = "mailer")]
 mod mailer;
 mod mix;
@@ -259,6 +269,8 @@ mod talk;
 mod texts;
 #[cfg(feature = "clock")]
 mod time;
+#[cfg(feature = "forge")]
+mod tokens;
 pub mod vectors;
 #[cfg(feature = "socket")]
 mod websocket;
@@ -281,6 +293,8 @@ pub use crypto::FakeCrypto;
 pub use dialer::{ScriptedDialer, ScriptedStream};
 #[cfg(feature = "files")]
 pub use files::{Fails, FakeFiles};
+#[cfg(feature = "gateway")]
+pub use gateway::{discord::FakeDiscordBot, slack::FakeSlackApp};
 #[cfg(feature = "http")]
 pub use http::{ScriptedHttp, received};
 #[cfg(feature = "llm")]
@@ -294,6 +308,8 @@ pub use kv::{FakeKv, FalselyCurrent, LaggingKv};
 pub use lambda::{FakeFunction, FakeServe};
 #[cfg(feature = "files")]
 pub use links::FakeLinks;
+#[cfg(feature = "log")]
+pub use log::FakeLog;
 #[cfg(feature = "mailer")]
 pub use mailer::FakeTransport;
 pub use mix::Seeded;
@@ -337,6 +353,8 @@ pub use subscribers::FakeSubscribers;
 pub use texts::every_text;
 #[cfg(feature = "clock")]
 pub use time::{FakeClock, FakeTimer};
+#[cfg(feature = "forge")]
+pub use tokens::FakeTokens;
 #[cfg(feature = "socket")]
 pub use websocket::{ScriptedWebSocket, ScriptedWebSockets};
 #[cfg(feature = "workflow")]
