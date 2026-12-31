@@ -70,11 +70,14 @@ is used from any thread.
 Its names are the bridge's: a function of a component is named
 `<component>_<function>`, and a class by the bridge's type.
 
-A call that fails raises `Failure`, whose one argument is the failure as
+A call that fails raises `Failure`, whose first argument is the failure as
 JSON, `{ "kind", "message", "detail" }`: its kind, the name the vectors
 expect and every language shares; its message, which names no secret it
 was given; and its detail, what else it says, from which a package
-builds its own error.
+builds its own error. Its second is what the engine's error said in no
+language, `{ "id", "arguments" }` with each private argument `null`, or
+`None` where it is said in words alone; `failed()` reads both, the second
+as `said`.
 
 The bridge's kinds `request`, of what was handed in wrong, and
 `unanswered` are joined by `fault`, of a call that broke off where the

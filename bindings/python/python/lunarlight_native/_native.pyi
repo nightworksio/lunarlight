@@ -7,7 +7,8 @@ from collections.abc import Callable
 from typing import Final, final
 
 class Failure(Exception):
-    """Why an engine did not answer: one argument, the failure as JSON."""
+    """Why an engine did not answer: the failure as JSON, and what its
+    engine's error said in no language as JSON, or ``None``."""
 
 def versions() -> str: ...
 

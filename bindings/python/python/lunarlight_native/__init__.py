@@ -4,7 +4,9 @@ This is the native half of Lunarlight's Python packages, which each build
 their own typed values over it: install the package of a component, such as
 ``lunarlight-redact``, and use that. What crosses here is text, bytes and the
 objects the bridge hands out; a call that fails raises :class:`Failure`,
-whose one argument is the failure as JSON, ``{"kind", "message", "detail"}``.
+whose arguments are the failure as JSON, ``{"kind", "message", "detail"}``,
+and what the engine's error said in no language, ``{"id", "arguments"}`` as
+JSON, or ``None``.
 """
 
 from __future__ import annotations
@@ -26,18 +28,24 @@ VERSION: Final = "0.0.0"
 
 class Failed(NamedTuple):
     """A :class:`Failure` read: its kind, the name every language shares;
-    its message, which names no secret it was given; and what else it says,
-    by name."""
+    its message, which names no secret it was given; what else it says, by
+    name; and what the engine's error said in no language, for a caller that
+    says it in a language of its own: its message's ``id`` and its
+    ``arguments``, each private one ``None``, or ``None`` where it is said in
+    words alone."""
 
     kind: str
     message: str
     detail: dict[str, Any]
+    said: dict[str, Any] | None = None
 
 
 def failed(failure: Failure) -> Failed:
     """What ``failure`` says, read from the JSON it carries."""
-    said = json.loads(failure.args[0])
-    return Failed(said["kind"], said["message"], said["detail"])
+    told = json.loads(failure.args[0])
+    written = failure.args[1] if len(failure.args) > 1 else None
+    said = json.loads(written) if isinstance(written, str) else None
+    return Failed(told["kind"], told["message"], told["detail"], said)
 
 
 class Fault(RuntimeError):
