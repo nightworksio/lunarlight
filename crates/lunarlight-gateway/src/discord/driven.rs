@@ -160,12 +160,13 @@ impl<R: Random, W: WebSockets, C: Clock, T: Timer> Driven<R, W, C, T> {
             let flow = match self.next().await? {
                 Event::Dispatch(dispatch) => {
                     let flow = handler.dispatched(dispatch).await;
-                    let moved = self.driver.session.resumable();
-                    if moved != kept {
-                        if let Some(resumable) = &moved {
-                            handler.resumable(resumable).await;
-                        }
-                        kept = moved;
+                    // `kept` is what the bot was told last: a session that
+                    // has no place to keep tells it nothing.
+                    if let Some(moved) = self.driver.session.resumable()
+                        && kept.as_ref() != Some(&moved)
+                    {
+                        handler.resumable(&moved).await;
+                        kept = Some(moved);
                     }
                     flow
                 }

@@ -1,11 +1,13 @@
 //! A driven Discord session served to a handler, over scripted sockets on
 //! fake time.
 
+use std::time::Duration;
+
 use lunarlight_secret::Secret;
 use lunarlight_socket::Received;
 use lunarlight_testkit::{FakeClock, FakeRandom, FakeTimer, ScriptedWebSockets};
 
-use super::*;
+use super::{Dispatch, Driven, Error, Flow, Handler, Lost, Resumable, Session};
 use crate::discord::{GATEWAY, Identify, Settings};
 use crate::driven::testing::{Held, Noted};
 use crate::error::Reason;
@@ -125,4 +127,32 @@ fn a_frame_not_read_is_handed_over_and_a_session_that_stops_ends_the_serving() {
     // Served again, it answers the stop at once.
     let again = held.ran(driven.serve(&bot)).unwrap_err();
     assert_eq!(again.code(), Some(4004));
+}
+
+/// A bot that minds what is dispatched alone, and leaves the rest to what a
+/// handler does unless it says otherwise.
+struct Minding(Noted);
+
+impl Handler for Minding {
+    fn dispatched(&self, dispatch: Dispatch) -> impl Future<Output = Flow> + Send {
+        std::future::ready(self.0.note(dispatch.name().to_owned()))
+    }
+}
+
+#[test]
+fn a_bot_that_minds_dispatches_alone_is_served_on_past_a_loss_and_a_frame_not_read() {
+    let held = Held::new();
+    let socket = greeted()
+        .receives(Received::Binary(vec![1]))
+        .receives(Received::Closed(Some(4004)));
+    let sockets = ScriptedWebSockets::default()
+        .unreached(GATEWAY)
+        .opening(GATEWAY, socket);
+    let mut driven = carried(&held, &sockets);
+    let bot = Minding(Noted::stopping_on("nothing"));
+    let stopped = held.ran(driven.serve(&bot)).unwrap_err();
+    assert_eq!(stopped.code(), Some(4004));
+    assert_eq!(bot.0.seen(), ["READY"]);
+    assert_eq!(held.seconds(), 1);
+    assert_eq!(sockets.finish(), Ok(()));
 }

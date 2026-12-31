@@ -1,6 +1,8 @@
 //! A driven Slack session served to a handler, over scripted sockets and
 //! requests on fake time.
 
+use std::time::Duration;
+
 use lunarlight_http::{Headers, Method, Response, UnansweredKind};
 use lunarlight_secret::Secret;
 use lunarlight_socket::Received;
@@ -8,7 +10,7 @@ use lunarlight_testkit::{
     FakeClock, FakeRandom, FakeTimer, ScriptedHttp, ScriptedWebSocket, ScriptedWebSockets,
 };
 
-use super::*;
+use super::{Acknowledged, Driven, Envelope, Error, Flow, Handler, Link, Lost, Session};
 use crate::driven::testing::{Held, Noted};
 use crate::error::Reason;
 use crate::slack::Settings;
@@ -149,4 +151,50 @@ fn a_session_that_stops_ends_the_serving() {
     // Served again, it answers the stop at once.
     assert_eq!(held.ran(driven.serve(&app)), Err(stopped));
     assert_eq!(http.finish(), Ok(()));
+}
+
+/// An app that minds its envelopes alone, and leaves the rest to what a
+/// handler does unless it says otherwise.
+struct Minding(Noted);
+
+impl Handler for Minding {
+    fn envelope(&self, envelope: Envelope) -> impl Future<Output = Acknowledged> + Send {
+        self.0.note(envelope.id().to_owned());
+        std::future::ready(Acknowledged::default())
+    }
+}
+
+#[test]
+fn an_app_that_minds_envelopes_alone_is_served_on_past_all_else() {
+    let held = Held::new();
+    let address = format!(r#"{{"ok": true, "url": "{ADDRESS}"}}"#);
+    let refused = r#"{"ok": false, "error": "invalid_auth"}"#;
+    let http = ScriptedHttp::default()
+        .unreached(Method::Post, OPEN)
+        .answering(
+            Method::Post,
+            OPEN,
+            Response::new(200, Headers::new(), address),
+        )
+        .answering(
+            Method::Post,
+            OPEN,
+            Response::new(200, Headers::new(), refused),
+        );
+    let socket = ScriptedWebSocket::default()
+        .receives(text(HELLO))
+        .receives(Received::Binary(vec![1]))
+        .receives(text(ENVELOPE))
+        .breaks(UnansweredKind::Broken);
+    let sockets = ScriptedWebSockets::default().opening(ADDRESS, socket);
+    let mut driven = carried(&held, &sockets, &http);
+    let app = Minding(Noted::stopping_on("nothing"));
+    // Past an address not had, a greeting, a frame not read, an
+    // acknowledgement not sent and the socket lost with it, the app is
+    // served until Slack refuses the session.
+    let stopped = held.ran(driven.serve(&app)).unwrap_err();
+    assert_eq!(stopped.reason(), Reason::Refused);
+    assert_eq!(app.0.seen(), ["e-1"]);
+    assert_eq!(http.finish(), Ok(()));
+    assert_eq!(sockets.finish(), Ok(()));
 }
