@@ -21,7 +21,7 @@ use lunarlight_moth_fetch_handler::{
 use wasm_bindgen::JsValue;
 use web_sys::Request;
 
-use crate::host::{Fetch, Host};
+use crate::host::{Fetch, Host, Noted};
 
 /// Who speaks for this host.
 const VOICE: Voice = Voice::of("lunarlight-moth-fetch");
@@ -95,8 +95,11 @@ where
                 .build(ports)
                 .await
                 .map_err(|failed| Unstarted::Unbuilt(told(&failed)))?;
+            // Each panic of the process is written through the
+            // application's redactor once it started.
+            let noted: Box<Noted> = Box::new(|line| Console.write(line));
             fetch
-                .start_noting(ports.packs(), |line| Console.write(line))
+                .started(ports.packs(), Some(noted))
                 .await
                 .map_err(Unstarted::Failed)
         })

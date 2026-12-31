@@ -40,6 +40,8 @@ wasm-bindgen-futures.workspace = true
 web-sys = { workspace = true, features = ["Request", "Response"] }
 
 [dev-dependencies]
+# The policy the example's `/ports` asks the sockets for.
+lunarlight-egress.workspace = true
 # The headers the tests trust.
 http.workspace = true
 # The example's application, the one every host is held to, with its rate

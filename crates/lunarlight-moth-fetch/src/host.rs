@@ -142,21 +142,13 @@ impl<C: Send + Sync + 'static, K: Hold> Fetch<C, K> {
         self.started(false, None).await
     }
 
-    /// The same, started, packing nothing where the runtime `packs`, each
-    /// panic of the process written by `noted` through the application's
-    /// redactor once it started.
-    #[cfg(all(target_family = "wasm", target_os = "unknown"))]
-    pub(crate) async fn start_noting(
-        self,
-        packs: bool,
-        noted: impl Fn(&Line) + Send + Sync + 'static,
-    ) -> Result<Host, StartError> {
-        self.started(packs, Some(Box::new(noted))).await
-    }
-
     /// The same, started, packing nothing where the runtime `packs`, its
     /// panics noted by `noted` where there is one.
-    async fn started(self, packs: bool, noted: Option<Box<Noted>>) -> Result<Host, StartError> {
+    pub(crate) async fn started(
+        self,
+        packs: bool,
+        noted: Option<Box<Noted>>,
+    ) -> Result<Host, StartError> {
         let limits = self.limits();
         let app = self.app.start(runs(packs)).await?;
         if let Some(noted) = noted {
@@ -171,7 +163,7 @@ impl<C: Send + Sync + 'static, K: Hold> Fetch<C, K> {
 }
 
 /// What writes a line of the host's own.
-type Noted = dyn Fn(&Line) + Send + Sync;
+pub(crate) type Noted = dyn Fn(&Line) + Send + Sync;
 
 /// A started application, as a host over Fetch keeps it.
 pub struct Host {

@@ -39,6 +39,11 @@ const ports = {
   vars: { REGION: "eu-west" },
   secret: (name) => (name === "TOKEN" ? "hunter2" : undefined),
   fetch: (request) => fetch(request),
+  // What the application makes ports of its own from: a model, a stream handed in as
+  // `null`, which is none, and a database of one kind alone.
+  ai: "a model",
+  streams: null,
+  sql: (kind) => (kind === "d1" ? "a database" : undefined),
 };
 
 const out = mkdtempSync(join(tmpdir(), "lunarlight-"));
@@ -70,6 +75,9 @@ try {
     check(`the variable handed in: ${region.status} ${region.body}`, region.status === 200 && region.body === "eu-west");
     const token = await get("/token");
     check(`the secret handed in: ${token.status} ${token.body}`, token.status === 200 && token.body === "7");
+    const probed = await get("/ports");
+    const told = "Ports { .. }\npacks false\na model\nunbound streams unbound: no port `streams` was handed in\na database\nunbound sql(pg) unbound: no port `sql(pg)` was handed in\nunported unbound true: no port `connect` was handed in";
+    check(`each other port: ${probed.status} ${JSON.stringify(probed.body)}`, probed.status === 200 && probed.body === told);
 
     // The limits the host keeps to.
     const limits = await served.limits();

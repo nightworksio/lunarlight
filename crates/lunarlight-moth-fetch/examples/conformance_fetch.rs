@@ -6,7 +6,9 @@
 //! is one in each test.
 //!
 //! Beside it are what this host adds: `/region` answers the variable
-//! `REGION` handed in, and `/token` how long the secret `TOKEN` is; and the
+//! `REGION` handed in, `/token` how long the secret `TOKEN` is, and `/ports`
+//! what each other port answers, a line each, so that one handed in, one
+//! handed in as `null` and one never handed in are told apart; and the
 //! job an answer wakes and the work after it, as `conformance::waking` adds
 //! them. It reads a body within five seconds rather than the minute the
 //! shared application gives one, so that the test of a body that trickles in
@@ -26,8 +28,10 @@ mod module {
     use std::error::Error;
     use std::time::Duration;
 
+    use lunarlight_egress::Policy;
+
     use lunarlight_moth::conformance;
-    use lunarlight_moth_fetch::{Console, Fetch, Ports, SystemClock, SystemRandom, serve};
+    use lunarlight_moth_fetch::{Console, Fetch, Ports, SystemClock, SystemRandom, Unbound, serve};
     use lunarlight_store::{Limiter, MemoryKv, Once};
     use lunarlight_testkit::a_turn;
 
@@ -38,6 +42,36 @@ mod module {
     mod js_sys {}
     mod web_sys {}
 
+    /// What `answer` says: its text, or the port it was handed none of, by
+    /// its name, its kind and its words.
+    fn told<T>(answer: Result<T, Unbound>, text: impl FnOnce(T) -> Option<String>) -> String {
+        match answer {
+            Ok(value) => text(value).unwrap_or_else(|| "no text".to_owned()),
+            Err(unbound) => format!("unbound {} {}: {unbound}", unbound.name(), unbound.kind()),
+        }
+    }
+
+    /// What each port answers, a line each, as `/ports` sends it.
+    fn probed(ports: &Ports) -> String {
+        let sockets = match ports.sockets(Policy::STANDARD) {
+            Ok(_) => "made".to_owned(),
+            Err(unported) => {
+                let source = unported.source().is_some();
+                format!("unported {} {source}: {unported}", unported.kind())
+            }
+        };
+        [
+            format!("{ports:?}"),
+            format!("packs {}", ports.packs()),
+            told(ports.ai(), |ai| ai.as_string()),
+            told(ports.streams(), |streams| streams.as_string()),
+            told(ports.sql("d1"), |sql| sql.as_string()),
+            told(ports.sql("pg"), |sql| sql.as_string()),
+            sockets,
+        ]
+        .join("\n")
+    }
+
     async fn build(ports: &Ports) -> Result<Fetch<()>, Box<dyn Error>> {
         a_turn().await;
         let limits = vec!["limits".to_owned()];
@@ -47,6 +81,7 @@ mod module {
         let region = ports.var("REGION")?;
         let token = ports.secret("TOKEN")?;
         let length = token.expose().len().to_string();
+        let probe = probed(ports);
         let app = conformance::reading_within(limiter, once, Duration::from_secs(5))?;
         let app = conformance::later(app)?;
         let app = conformance::streaming(app)?
@@ -57,6 +92,10 @@ mod module {
             .get("/token", move || {
                 let length = length.clone();
                 async move { length }
+            })?
+            .get("/ports", move || {
+                let probe = probe.clone();
+                async move { probe }
             })?;
         let app = conformance::waking(app)?.log(Console);
         Ok(Fetch::new(app).held(Duration::from_secs(60)))

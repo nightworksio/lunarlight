@@ -3426,6 +3426,7 @@ dependencies = [
  "http",
  "js-sys",
  "lunarlight-clock",
+ "lunarlight-egress",
  "lunarlight-egress-fetch",
  "lunarlight-moth",
  "lunarlight-moth-fetch-handler",
