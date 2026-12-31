@@ -97,16 +97,13 @@ where
     // The route is a `POST`'s alone: the application answers any other
     // method `405` before it is here.
     let answer = server.answer(Method::Post, headers, body).await;
-    match answer.expose_http() {
-        Ok(mut answer) => {
-            let kept = HeaderValue::from_static(UNPACKED);
-            answer.headers_mut().insert(CACHE_CONTROL, kept);
-            answer.answer()
-        }
-        // The server writes a status of its own, headers of its own and a
-        // whole body, so this is no answer it gave: an answer that cannot
-        // be sent is the host's fault, and the client takes it as one it
-        // cannot read.
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.answer(),
-    }
+    // The server writes a status of its own, headers of its own and a whole
+    // body, so an answer that cannot be sent is none it gave: it is the
+    // host's fault, and the client takes it as one it cannot read.
+    let unsent = StatusCode::INTERNAL_SERVER_ERROR.answer();
+    answer.expose_http().map_or(unsent, |mut answer| {
+        let kept = HeaderValue::from_static(UNPACKED);
+        answer.headers_mut().insert(CACHE_CONTROL, kept);
+        answer.answer()
+    })
 }
