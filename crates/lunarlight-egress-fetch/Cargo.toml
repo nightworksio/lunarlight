@@ -19,6 +19,11 @@ crate-type = ["cdylib"]
 name = "asked_page"
 crate-type = ["cdylib"]
 
+# What a Worker asks of another service through the port: the site shows it.
+[[example]]
+name = "fetch_health"
+crate-type = ["cdylib"]
+
 [dependencies]
 lunarlight-egress.workspace = true
 lunarlight-http.workspace = true
