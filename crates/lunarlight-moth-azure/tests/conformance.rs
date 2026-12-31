@@ -1,6 +1,8 @@
 //! The shared suite every host is held to, asked of its application served
 //! as a Function app's custom handler.
 
+#![cfg(test)]
+
 #[test]
 #[ignore = "it needs node"]
 #[expect(

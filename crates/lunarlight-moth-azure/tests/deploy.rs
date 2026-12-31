@@ -5,6 +5,8 @@
 //! Each function's directory is the name of the job or the queue it is
 //! for, which is the path the Functions host invokes it at.
 
+#![cfg(test)]
+
 use lunarlight_json::{Document, Node, Options, Step, Value, parse};
 use lunarlight_moth_azure::{ASIDE, MESSAGE};
 use lunarlight_queue::Tries;

@@ -1,6 +1,8 @@
 //! The handler as the Functions host reaches it: a client's request and a
 //! timer's invocation sent to it over HTTP, and the port it is told.
 
+#![cfg(test)]
+
 use std::io;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
