@@ -3,11 +3,12 @@
 Recording HTTP exchanges to a file with the secrets scrubbed, and replaying
 them. A test against a real service is slow and needs a credential; a
 recording of one is neither, provided the credential never reaches the file.
+
 It reads and writes the format of the Rust crate `lunarlight-cassette`, and the
 shared vectors in `vectors/cassette` hold both to the same answers. It runs in
-Node, in a browser and in a Cloudflare Worker.
-A browser hides `Set-Cookie` on every `Response` it makes, so a replay
-in a page answers without the cookies its cassette holds.
+Node, in a browser and in a Cloudflare Worker. A browser hides `Set-Cookie` on
+every `Response` it makes, so a replay in a page answers without the cookies
+its cassette holds.
 
 The format is version 1, described in `schemas/cassette.schema.json`. A file
 of any other version is refused with a `ReadError` of kind `version`.
