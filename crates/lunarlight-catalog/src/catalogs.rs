@@ -125,15 +125,13 @@ impl Catalogs {
             own: BTreeMap::new(),
             drafts: false,
         };
-        // A test holds this crate's own catalog to read and to hold.
-        let own = Catalog::read(MESSAGES, Limits::new()).ok();
-        let Some(read) = own.and_then(|catalog| empty.clone().with(&catalog).ok()) else {
-            return empty;
-        };
-        Self {
-            own: read.messages,
-            ..empty
-        }
+        // A test holds this crate's own catalog to read and to hold, so
+        // none of it is left out but where that test fails.
+        let own = Catalog::read(MESSAGES, Limits::new())
+            .ok()
+            .and_then(|catalog| empty.clone().with(&catalog).ok())
+            .map_or_else(BTreeMap::new, |read| read.messages);
+        Self { own, ..empty }
     }
 
     /// The same, showing a translation that is stale or a draft of every

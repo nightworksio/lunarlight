@@ -232,6 +232,8 @@ fn the_english_of_a_length_of_time_is_said_s_own() {
         let size = ByteSize::of(bytes);
         let english = unit(Argument::from(size), "bytes", "en").unwrap().0;
         assert_eq!(english, size.to_string());
+        let written = crate::messages::size_bytes(bytes);
+        assert_eq!(written.english(), size.to_string(), "{bytes}");
     }
 }
 
