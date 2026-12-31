@@ -10,6 +10,8 @@ past what `@nightworksio/lunarlight-forge` reads:
 - whose account a user's token is, after a sign-in that named no subject:
   its number, login, name, and its primary address where the forge marks it
   verified;
+- the same by its login alone, `login`, in one request without the
+  account's addresses, a GitLab job's token by the job it is;
 - GitHub's workflow and Actions permissions;
 - an owner's teams and their members, and an owner's repositories in an
   order and their custom properties;
