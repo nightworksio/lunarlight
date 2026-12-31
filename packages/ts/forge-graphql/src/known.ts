@@ -244,55 +244,69 @@ function entriesOf(files: Files): readonly Entry[] {
 }
 
 /**
+ * A file of a tree as a flow makes it: its blob, once that is made, where it is no text. Every blob
+ * is made before the first part of the tree, which names it.
+ */
+interface Made {
+    readonly entry: Entry;
+    blob: string | null;
+}
+
+/** Each of `entries` with no blob made yet, as a flow that starts makes them. */
+function unmade(entries: readonly Entry[]): Made[] {
+    return entries.map((entry) => ({ entry, blob: null }));
+}
+
+/**
  * What is made next of a tree of files alone: the blob of the file of an index, which is no text, or
  * the tree of every file before an index, on the tree made before it where there is one.
  */
 type Making =
-    { readonly at: 'blob'; readonly index: number } | { readonly at: 'tree'; readonly end: number };
+    | { readonly at: 'blob'; readonly index: number; readonly made: Made }
+    | { readonly at: 'tree'; readonly end: number };
 
 /**
- * The request in `repository` that makes the blob of the first of `entries`, from `from` on, that is
- * no text, or the first part of their tree where none is left, with each blob of `blobs`: a file
- * that is text is written in the tree itself, so that text alone is one request, or one for each
+ * The request in `repository` that makes the blob of the first of `files`, from `from` on, that is
+ * no text, or the first part of their tree where none is left, with each blob made: a file that is
+ * text is written in the tree itself, so that text alone is one request, or one for each
  * {@link MOST_TREE_TEXT} of it.
  */
 function making(
     repository: Repository,
-    entries: readonly Entry[],
-    blobs: readonly (string | undefined)[],
+    files: readonly Made[],
     from: number,
 ): [Making, HttpRequest] {
-    const index = entries.findIndex((held, at) => at >= from && held.inline === undefined);
-    const found = entries[index];
-    if (found !== undefined) {
-        const blob = { content: base64(found.content), encoding: 'base64' };
-        return [{ at: 'blob', index }, sealed(repository, 'POST', '/git/blobs', blob)];
+    const index = files.findIndex(({ entry }, at) => at >= from && entry.inline === undefined);
+    const made = files[index];
+    if (made !== undefined) {
+        const blob = { content: base64(made.entry.content), encoding: 'base64' };
+        return [{ at: 'blob', index, made }, sealed(repository, 'POST', '/git/blobs', blob)];
     }
-    const [end, request] = tree(repository, entries, blobs, 0, undefined);
+    const [end, request] = tree(repository, files, 0, undefined);
     return [{ at: 'tree', end }, request];
 }
 
 /**
- * The request that makes the tree of `entries` from `from` on, as many as one request takes, on the
- * tree `base` where it names one, with each blob of `blobs`; and the index of the first entry it
- * leaves for the next.
+ * The request that makes the tree of `files` from `from` on, as many as one request takes, on the
+ * tree `base` where it names one, with each blob made; and the index of the first file it leaves
+ * for the next.
  */
 function tree(
     repository: Repository,
-    entries: readonly Entry[],
-    blobs: readonly (string | undefined)[],
+    files: readonly Made[],
     from: number,
     base: string | undefined,
 ): [number, HttpRequest] {
     const written: SentMembers[] = [];
     let text = 0;
     let end = from;
-    for (const { path, content, inline } of entries.slice(from)) {
+    for (const { entry, blob } of files.slice(from)) {
+        const { path, content, inline } = entry;
         const more = text + (inline === undefined ? 0 : content.length);
         if (written.length > 0 && (more > MOST_TREE_TEXT || written.length >= MOST_TREE_ENTRIES)) {
             break;
         }
-        const held = inline === undefined ? { sha: blobs[end] ?? null } : { content: inline };
+        const held = inline === undefined ? { sha: blob } : { content: inline };
         written.push({ path, mode: PLAIN, type: 'blob', ...held });
         text = more;
         end += 1;
@@ -339,8 +353,8 @@ export class Replacing implements Flow<Committed> {
     readonly #head: string;
     readonly #files: Files;
     readonly #entries: readonly Entry[];
-    /** The blob of each file that is no text, once it is made. */
-    #blobs: (string | undefined)[] = [];
+    /** Each file, with its blob once it is made where it is no text. */
+    #made: readonly Made[] = [];
     /** The repository's node id, which the branch is moved by. */
     #id = '';
     #stage: Stage = { at: 'read' };
@@ -356,7 +370,7 @@ export class Replacing implements Flow<Committed> {
 
     start(): HttpRequest {
         this.#stage = { at: 'read' };
-        this.#blobs = [];
+        this.#made = unmade(this.#entries);
         return readStanding(this.#repository, this.#branch);
     }
 
@@ -383,11 +397,11 @@ export class Replacing implements Flow<Committed> {
                 this.#id = standing(response).id;
                 return this.#making(0);
             case 'blob':
-                this.#blobs[stage.index] = madeIn(response);
+                stage.made.blob = madeIn(response);
                 return this.#making(stage.index + 1);
             case 'tree': {
                 const made = madeIn(response);
-                if (stage.end < this.#entries.length) {
+                if (stage.end < this.#made.length) {
                     return this.#tree(stage.end, made);
                 }
                 this.#stage = { at: 'commit' };
@@ -433,14 +447,14 @@ export class Replacing implements Flow<Committed> {
 
     /** The blob of the first file from `from` on that is no text, or the tree where none is left. */
     #making(from: number): Step<Committed> {
-        const [next, request] = making(this.#repository, this.#entries, this.#blobs, from);
+        const [next, request] = making(this.#repository, this.#made, from);
         this.#stage = next;
         return { act: 'send', request };
     }
 
     /** The part of the tree from `from` on, made on the part `base` before it. */
     #tree(from: number, base: string): Step<Committed> {
-        const [end, request] = tree(this.#repository, this.#entries, this.#blobs, from, base);
+        const [end, request] = tree(this.#repository, this.#made, from, base);
         this.#stage = { at: 'tree', end };
         return { act: 'send', request };
     }
@@ -471,8 +485,8 @@ export class Founding implements Flow<Committed> {
     readonly #branch: string;
     readonly #files: Files;
     readonly #entries: readonly Entry[];
-    /** The blob of each file that is no text, once it is made. */
-    #blobs: (string | undefined)[] = [];
+    /** Each file, with its blob once it is made where it is no text. */
+    #made: readonly Made[] = [];
     #stage: Founded = { at: 'read' };
 
     /** @internal */
@@ -488,7 +502,7 @@ export class Founding implements Flow<Committed> {
             this.#stage = { at: 'read' };
             return get(this.#repository, '');
         }
-        this.#blobs = [];
+        this.#made = unmade(this.#entries);
         return this.#making(0);
     }
 
@@ -513,18 +527,12 @@ export class Founding implements Flow<Committed> {
             case 'whole':
                 return { act: 'done', found: committed(forge, written(forge, response)) };
             case 'blob':
-                this.#blobs[stage.index] = madeIn(response);
+                stage.made.blob = madeIn(response);
                 return { act: 'send', request: this.#making(stage.index + 1) };
             case 'tree': {
                 const made = madeIn(response);
-                if (stage.end < this.#entries.length) {
-                    const [end, request] = tree(
-                        this.#repository,
-                        this.#entries,
-                        this.#blobs,
-                        stage.end,
-                        made,
-                    );
+                if (stage.end < this.#made.length) {
+                    const [end, request] = tree(this.#repository, this.#made, stage.end, made);
                     this.#stage = { at: 'tree', end };
                     return { act: 'send', request };
                 }
@@ -555,7 +563,7 @@ export class Founding implements Flow<Committed> {
 
     /** The request of the first file from `from` on that is no text, or of the tree. */
     #making(from: number): HttpRequest {
-        const [next, request] = making(this.#repository, this.#entries, this.#blobs, from);
+        const [next, request] = making(this.#repository, this.#made, from);
         this.#stage = next;
         return request;
     }
