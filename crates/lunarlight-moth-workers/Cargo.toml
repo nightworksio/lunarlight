@@ -18,6 +18,12 @@ crate-type = ["cdylib"]
 name = "conformance_worker"
 crate-type = ["cdylib"]
 
+# A Durable Object that holds a bot's session, which the guide quotes.
+[[example]]
+name = "gateway_worker"
+crate-type = ["cdylib"]
+required-features = ["gateway"]
+
 [features]
 # `DiscordGateway`, a Discord bot's session held by a Durable Object and
 # taken up again by its alarm. Off by default, so that a Worker that holds

@@ -35,6 +35,13 @@ const built = execFileSync(
   { cwd: crate, encoding: "utf8", maxBuffer: 2 ** 30, stdio: ["ignore", "pipe", "inherit"] },
 );
 const wasm = built.match(/"[^"]*moth_worker\.wasm"/)[0];
+// The Worker whose objects hold a bot's session, which the guide quotes, is
+// built for the target it runs on; no test asks it, as it reaches Discord.
+execFileSync(
+  "cargo",
+  ["build", "--example", "gateway_worker", "--features", "gateway", "--target", "wasm32-unknown-unknown"],
+  { cwd: crate, stdio: ["ignore", "inherit", "inherit"] },
+);
 
 // What failed, each in a line of its own.
 const failed = [];
