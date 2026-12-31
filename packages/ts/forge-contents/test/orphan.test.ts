@@ -2,6 +2,7 @@ import { inspect } from 'node:util';
 
 import {
     Api,
+    Author,
     Change,
     Committed,
     type HttpResponse,
@@ -100,6 +101,13 @@ describe('a branch made with no history', () => {
                 name,
             ).toBe('bad_name');
         }
+        // Whom it names is held as a commit of the files holds it, as the flow is made.
+        const blank = one.by(Author.new('', 'a@example.com'));
+        expect(kindOf(() => createOrphanBranch(repository, 'state', blank))).toBe('empty');
+        const committed = one.committedBy(Author.new('Bot', 'bot@example.com'));
+        expect(kindOf(() => createOrphanBranch(ab(Api.gitlab()), 'state', committed))).toBe(
+            'unsupported',
+        );
     });
 });
 
