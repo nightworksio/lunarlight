@@ -37,3 +37,12 @@ fn a_message_with_a_private_argument_is_no_sentence() {
     let withheld = Message::plain("acme.c", "c").public("path", Argument::Withheld);
     assert_eq!(Sentence::of(withheld), None);
 }
+
+#[test]
+fn a_phrase_is_said_in_a_sentence() {
+    let phrase = Phrase::of("wait for an operator");
+    let what = Sentence::new("acme.will", format!("The bot will {phrase}."))
+        .public("what", phrase.clone());
+    assert_eq!(what.to_string(), "The bot will wait for an operator.");
+    assert_eq!(what.said(), Said::new("acme.will").public("what", phrase));
+}

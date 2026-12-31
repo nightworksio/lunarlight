@@ -11,10 +11,10 @@ language last.
 
 - `Said` is a message's id with its arguments, each by its name. It
   says nothing in any language.
-- `Argument` is a value of a closed set: a text, a whole number, a
-  decimal as it is written, an instant, a length of time, a size in
-  bytes, a list of texts, a name that is never translated, and another
-  message.
+- `Argument` is a value of a closed set: a text, a `Phrase` the
+  application wrote itself, a whole number, a decimal as it is written,
+  an instant, a length of time, a size in bytes, a list of texts, a name
+  that is never translated, and another message.
 - `Marking` says of each argument whether it is public. A private one
   leaves neither in `Said::json` nor in a `Debug`: a null stands in its
   place, or `[withheld]`.
@@ -41,6 +41,13 @@ assert_eq!(
     r#"{"id":"acme.name.too_long","arguments":{"most":128,"name":null}}"#
 );
 ```
+
+## Words of the application's own
+
+A phrase an application words itself, from its own settings say, is a
+`Phrase` and no `Message`. No catalog has it, and a message within a
+sentence that no catalog has in the reader's language sends the whole
+sentence to English. A phrase is written as it is in every language.
 
 ## A credential is no argument
 

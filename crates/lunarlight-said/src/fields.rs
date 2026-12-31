@@ -18,7 +18,7 @@ const ROOT: &str = "message.";
 /// none.
 #[derive(Clone, PartialEq, Eq)]
 pub enum Field {
-    /// A text, a name, a decimal or an instant as it was written, a length
+    /// A text, a phrase, a name, a decimal or an instant as it was written, a length
     /// of time as ISO 8601 writes it in seconds, `PT1.5S`, and a whole
     /// number past 2^53 − 1 as its digits.
     Text(String),
@@ -39,6 +39,7 @@ impl Field {
         let text = |written: &str| Some(Self::Text(written.to_owned()));
         match argument {
             Argument::Text(written) => text(written),
+            Argument::Phrase(phrase) => text(phrase.as_str()),
             Argument::Decimal(decimal) => text(decimal.as_str()),
             Argument::Instant(instant) => text(instant.as_str()),
             Argument::Name(name) => text(name.as_str()),
@@ -126,7 +127,7 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
-    use crate::{ByteSize, Decimal, Instant, Lasting, List, Name};
+    use crate::{ByteSize, Decimal, Instant, Lasting, List, Name, Phrase};
 
     fn text(text: &str) -> Field {
         Field::Text(text.to_owned())
@@ -137,6 +138,7 @@ mod tests {
         let listed = ["a", "b"];
         let said = Said::new("acme.every")
             .public("text", "a letter")
+            .public("phrase", Phrase::of("wait"))
             .public("name", Name::of("stripe"))
             .public("whole", Whole::from(-7_i8))
             .public("decimal", Decimal::written("1.10").unwrap())
@@ -153,6 +155,7 @@ mod tests {
             [
                 ("message.id".to_owned(), text("acme.every")),
                 (key("text"), text("a letter")),
+                (key("phrase"), text("wait")),
                 (key("name"), text("stripe")),
                 (key("whole"), Field::Whole(-7)),
                 (key("decimal"), text("1.10")),

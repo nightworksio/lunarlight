@@ -266,6 +266,8 @@ impl Catalogs {
     fn value(&self, argument: &Argument<'_>, language: &Tag) -> Option<Shown> {
         let value = match argument {
             Argument::Text(text) => Value::from(&**text),
+            // The application's own words are the same in every language.
+            Argument::Phrase(phrase) => Value::from(phrase.as_str()),
             Argument::Name(name) => Value::from(name.as_str()),
             Argument::Decimal(decimal) => Value::from(decimal.as_str()),
             Argument::Instant(instant) => Value::from(instant.as_str()),

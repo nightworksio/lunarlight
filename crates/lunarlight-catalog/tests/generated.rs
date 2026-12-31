@@ -122,6 +122,7 @@ mod renderer {
         for given in said.arguments() {
             let value = match given.argument() {
                 Argument::Text(text) => Value::from(&**text),
+                Argument::Phrase(phrase) => Value::from(phrase.as_str()),
                 Argument::Whole(number) => Value::from(i64::try_from(number.get()).unwrap()),
                 Argument::Decimal(decimal) => Value::from(decimal.as_str()),
                 Argument::Instant(instant) => Value::from(instant.as_str()),

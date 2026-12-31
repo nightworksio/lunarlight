@@ -20,6 +20,9 @@ use crate::Said;
 pub enum Argument<'a> {
     /// A text, which is written as it is.
     Text(Cow<'a, str>),
+    /// Words the application wrote itself, which every language writes as
+    /// they are.
+    Phrase(Phrase<'a>),
     /// A whole number.
     Whole(Whole),
     /// A decimal, as it is written.
@@ -44,6 +47,7 @@ impl fmt::Debug for Argument<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Text(_) => f.write_str("Text([withheld])"),
+            Self::Phrase(phrase) => fmt::Debug::fmt(phrase, f),
             Self::Whole(number) => fmt::Debug::fmt(number, f),
             Self::Decimal(decimal) => fmt::Debug::fmt(decimal, f),
             Self::Instant(instant) => fmt::Debug::fmt(instant, f),
@@ -62,6 +66,7 @@ impl Argument<'_> {
     pub(crate) fn with_texts(self, held: &mut dyn FnMut(&str) -> String) -> Self {
         match self {
             Self::Text(text) => Self::Text(Cow::Owned(held(&text))),
+            Self::Phrase(phrase) => Self::Phrase(Phrase(Cow::Owned(held(&phrase.0)))),
             Self::List(list) => {
                 let texts = list.texts().map(|text| Cow::Owned(held(text)));
                 Self::List(List(texts.collect()))
@@ -76,6 +81,7 @@ impl Argument<'_> {
     pub fn into_owned(self) -> Argument<'static> {
         match self {
             Self::Text(text) => Argument::Text(owned(text)),
+            Self::Phrase(phrase) => Argument::Phrase(Phrase(owned(phrase.0))),
             Self::Whole(number) => Argument::Whole(number),
             Self::Decimal(decimal) => Argument::Decimal(Decimal(owned(decimal.0))),
             Self::Instant(instant) => Argument::Instant(Instant(owned(instant.0))),
@@ -103,6 +109,12 @@ impl<'a> From<&'a str> for Argument<'a> {
 impl From<String> for Argument<'_> {
     fn from(text: String) -> Self {
         Self::Text(Cow::Owned(text))
+    }
+}
+
+impl<'a> From<Phrase<'a>> for Argument<'a> {
+    fn from(phrase: Phrase<'a>) -> Self {
+        Self::Phrase(phrase)
     }
 }
 
@@ -151,6 +163,46 @@ impl From<Name> for Argument<'_> {
 impl<'a> From<Said<'a>> for Argument<'a> {
     fn from(said: Said<'a>) -> Self {
         Self::Said(said)
+    }
+}
+
+/// Words the application wrote itself for whoever reads it, such as a
+/// phrase of its own settings, said within a sentence of its catalog: "the
+/// bot will {$what}".
+///
+/// No catalog has them, so none translates them, and every language writes
+/// them as they are. A sentence they are said in stays in its reader's
+/// language, where another message the catalogs lack would send it whole
+/// to English.
+///
+/// Its `Debug` shows none of the words, as a text's shows none: a setting
+/// may hold what was never meant for a log.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Phrase<'a>(Cow<'a, str>);
+
+impl<'a> Phrase<'a> {
+    /// These words.
+    #[must_use]
+    pub fn of(words: impl Into<Cow<'a, str>>) -> Self {
+        Self(words.into())
+    }
+
+    /// The words.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Debug for Phrase<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Phrase([withheld])")
+    }
+}
+
+impl fmt::Display for Phrase<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
     }
 }
 
@@ -345,7 +397,13 @@ pub enum TimeUnit {
 impl TimeUnit {
     /// Every unit, the largest first: the first a length is a whole
     /// number of is the one it is said in.
-    const ALL: [Self; 5] = [Self::Week, Self::Day, Self::Hour, Self::Minute, Self::Second];
+    const ALL: [Self; 5] = [
+        Self::Week,
+        Self::Day,
+        Self::Hour,
+        Self::Minute,
+        Self::Second,
+    ];
 
     /// How many seconds it is.
     #[must_use]

@@ -51,7 +51,10 @@ fn held(said: &Engine<'_>, messages: &mut Vec<Message>) -> u32 {
 /// The value of a public argument, or none for one that is withheld.
 fn value(argument: &Argument<'_>, messages: &mut Vec<Message>) -> Option<Value> {
     Some(match argument {
+        // A phrase is written as it is, as a text is; the catalog says
+        // which of the two an argument is.
         Argument::Text(text) => Value::Text(text.to_string()),
+        Argument::Phrase(phrase) => Value::Text(phrase.as_str().to_owned()),
         Argument::Whole(whole) => i64::try_from(whole.get())
             .map_or_else(|_| Value::Digits(whole.to_string()), Value::Whole),
         Argument::Decimal(decimal) => Value::Digits(decimal.as_str().to_owned()),

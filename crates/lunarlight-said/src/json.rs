@@ -19,7 +19,7 @@ impl Said<'_> {
     ///
     /// | Argument | Written as |
     /// |----------|------------|
-    /// | a text, a name | a string |
+    /// | a text, a phrase, a name | a string |
     /// | a whole number, a size in bytes | a number, or a string of its digits past 2^53 − 1 |
     /// | a decimal, an instant | a string, as it was written |
     /// | a length of time | a string, as ISO 8601 writes it in seconds, `PT1.5S` |
@@ -55,6 +55,7 @@ impl Said<'_> {
 fn value(argument: &Argument<'_>, into: &mut String) {
     match argument {
         Argument::Text(text) => quote(text, into),
+        Argument::Phrase(phrase) => quote(phrase.as_str(), into),
         Argument::Whole(number) => whole(*number, into),
         Argument::Bytes(size) => whole(size.get().into(), into),
         Argument::Decimal(decimal) => quote(decimal.as_str(), into),

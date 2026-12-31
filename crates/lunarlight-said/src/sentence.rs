@@ -3,7 +3,7 @@
 use std::fmt;
 
 use crate::{
-    Argument, ByteSize, Decimal, Instant, Lasting, List, Message, Name, Said, Says, Whole,
+    Argument, ByteSize, Decimal, Instant, Lasting, List, Message, Name, Phrase, Said, Says, Whole,
 };
 
 mod sealed {
@@ -32,6 +32,7 @@ macro_rules! open {
 open!(
     &str,
     String,
+    Phrase<'_>,
     Whole,
     Decimal<'_>,
     Instant<'_>,

@@ -168,8 +168,13 @@ fn each_value_becomes_the_argument_of_its_kind() {
     let decimal = Decimal::written("1.5").unwrap();
     let instant = Instant::written("2026-01-02T15:04:06Z").unwrap();
     let lasting = Lasting::of(Duration::from_secs(3));
-    let every: [(Argument<'_>, Argument<'_>); 10] = [
+    let every: [(Argument<'_>, Argument<'_>); 12] = [
         ("a".into(), Argument::Text("a".into())),
+        (Phrase::of("a").into(), Argument::Phrase(Phrase("a".into()))),
+        (
+            Phrase::of("a".to_owned()).into(),
+            Argument::Phrase(Phrase("a".into())),
+        ),
         ("a".to_owned().into(), Argument::Text("a".into())),
         (Whole::from(1_u8).into(), Argument::Whole(Whole(1))),
         (decimal.clone().into(), Argument::Decimal(decimal)),
@@ -198,6 +203,7 @@ fn a_debug_shows_each_kind_and_no_text() {
     let instant = Instant::written("2026-01-02T15:04:06Z").unwrap();
     let shown = [
         (Argument::from("token=hunter2"), "Text([withheld])"),
+        (Phrase::of("token=hunter2").into(), "Phrase([withheld])"),
         (List::of(&texts).into(), "List([withheld])"),
         (Whole::from(3_u8).into(), "Whole(3)"),
         (decimal.into(), "Decimal(\"1.50\")"),
@@ -214,4 +220,12 @@ fn a_debug_shows_each_kind_and_no_text() {
     for (argument, expected) in shown {
         assert_eq!(format!("{argument:?}"), expected);
     }
+}
+
+#[test]
+fn a_phrase_is_its_words_as_they_are() {
+    let phrase = Phrase::of("wait for an operator");
+    assert_eq!(phrase.as_str(), "wait for an operator");
+    assert_eq!(phrase.to_string(), "wait for an operator");
+    assert_eq!(Phrase::of(String::new()).to_string(), "");
 }

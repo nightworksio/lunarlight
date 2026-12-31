@@ -1,5 +1,5 @@
 use super::*;
-use crate::{List, Name, Whole};
+use crate::{List, Name, Phrase, Whole};
 
 /// A message with a public and a private argument, and one within it with
 /// one of each.
@@ -49,9 +49,13 @@ fn what_is_shown_holds_no_private_argument_however_deep() {
     assert_eq!(shown, expected);
 }
 
-/// A message with an argument of a text, of a list and of each other kind.
+/// A message with an argument of a text, of a list, of a phrase and of each
+/// other kind.
 fn every() -> Said<'static> {
-    sent().public("texts", List::of(&["a", "b"])).into_owned()
+    sent()
+        .public("texts", List::of(&["a", "b"]))
+        .public("phrase", Phrase::of("wait"))
+        .into_owned()
 }
 
 #[test]
@@ -61,7 +65,7 @@ fn each_text_is_held_wherever_it_is_and_whoever_may_see_it() {
         seen.push(text.to_owned());
         text.to_uppercase()
     });
-    assert_eq!(seen, ["Robert", "/home/robert", "a", "b"]);
+    assert_eq!(seen, ["Robert", "/home/robert", "a", "b", "wait"]);
     let inner = Said::new("acme.inner")
         .public("kind", Name::of("plain"))
         .private("path", "/HOME/ROBERT");
@@ -69,7 +73,8 @@ fn each_text_is_held_wherever_it_is_and_whoever_may_see_it() {
         .public("most", Whole::from(3_u8))
         .private("name", "ROBERT")
         .public("because", inner)
-        .public("texts", List::of(&["A", "B"]));
+        .public("texts", List::of(&["A", "B"]))
+        .public("phrase", Phrase::of("WAIT"));
     assert_eq!(held, expected);
 }
 
@@ -82,7 +87,8 @@ fn a_message_without_its_values_keeps_its_names() {
         .public("most", Argument::Withheld)
         .private("name", Argument::Withheld)
         .public("because", inner)
-        .public("texts", Argument::Withheld);
+        .public("texts", Argument::Withheld)
+        .public("phrase", Argument::Withheld);
     assert_eq!(every().without_values(), expected);
 }
 

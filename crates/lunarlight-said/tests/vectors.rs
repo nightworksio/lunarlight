@@ -2,10 +2,11 @@
 //!
 //! # The shape
 //!
-//! An argument is `{ "kind", "value" }`: a `text`, a `name`, a `decimal`
-//! and an `instant` a string, a `whole` and a size in `bytes` a string of
-//! its digits, which JSON's numbers do not all hold, a `lasting` a count
-//! of milliseconds, a `list` a list of strings, and a `said` a message.
+//! An argument is `{ "kind", "value" }`: a `text`, a `phrase`, a `name`, a
+//! `decimal` and an `instant` a string, a `whole` and a size in `bytes` a
+//! string of its digits, which JSON's numbers do not all hold, a `lasting`
+//! a count of milliseconds, a `list` a list of strings, and a `said` a
+//! message.
 //!
 //! A message is `{ "id", "arguments" }`, its arguments a list in their
 //! order, each with its `name` and its `marking`, `public` or `private`,
@@ -33,7 +34,7 @@ mod runner {
     use std::time::Duration;
 
     use lunarlight_said::{
-        Argument, ByteSize, Decimal, Field, Instant, Lasting, List, Name, Said, Whole,
+        Argument, ByteSize, Decimal, Field, Instant, Lasting, List, Name, Phrase, Said, Whole,
     };
     use lunarlight_testkit::vectors::Vector;
     use serde_json::{Value as Json, json};
@@ -61,6 +62,7 @@ mod runner {
         let value = &given["value"];
         let argument: Argument<'_> = match text(&given["kind"]) {
             "text" => text(value).into(),
+            "phrase" => Phrase::of(text(value)).into(),
             "name" => Name::of(kept(value)).into(),
             "whole" => whole(value).into(),
             "decimal" => Decimal::written(text(value)).unwrap().into(),
@@ -101,6 +103,7 @@ mod runner {
         let value = &given["value"];
         match text(&given["kind"]) {
             "text" => value.clone(),
+            "phrase" => json!(Phrase::of(text(value)).to_string()),
             "name" => json!(Name::of(kept(value)).to_string()),
             "whole" => json!([whole(value).to_string(), whole(value).grouped()]),
             "decimal" => json!(Decimal::written(text(value)).map(|written| written.to_string())),
