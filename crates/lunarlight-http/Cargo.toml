@@ -56,3 +56,7 @@ serde_json.workspace = true
 
 [lints]
 workspace = true
+
+[package.metadata.lunarlight]
+# What the site says the crate does, in a sentence for someone new to it.
+plain = "Describes the requests your app sends and the answers it gets, whatever sends them."
