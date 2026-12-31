@@ -17,8 +17,10 @@ import {
     type HttpResponse,
     type Send,
     type Sending,
+    headerIn,
     originOf,
     replacing,
+    unsendable,
 } from '@nightworksio/lunarlight-http';
 
 import type { Api } from './api.ts';
@@ -32,6 +34,9 @@ import type { Moment } from './moment.ts';
  * ended.
  */
 export const RENEWED_BEFORE: number = 5 * 60;
+
+/** The headers a forge takes a token in: a request that carries one has a credential of its own. */
+const CREDENTIALS = ['Authorization', 'JOB-TOKEN'] as const;
 
 /** A token a {@link Tokens} source lent: the token, and when it ends where it does. */
 export class Lent {
@@ -116,8 +121,11 @@ function secondsOf(moment: Moment): number {
  * A sender that writes a token of its {@link Tokens} on each request to an API and sends it through
  * another, asking for a new token before the one it holds ends: `Api.renewing` makes one.
  *
- * The token goes only on a request to the API's origin, its GraphQL API among it; any other is sent
- * as it is. Two requests sent together as a token nears its end may each ask for a new one; the one
+ * The token goes only on a request to the API's origin, its GraphQL API among it, that carries no
+ * credential of its own; any other is sent as it is. So a request made with a token of its own, as
+ * the revocation of an installation token is made with the token it revokes, keeps it, and no
+ * request carries two. A request with the token written on it is checked as `run` checks one before
+ * it is handed on, so a token bound to other hosts is sent nowhere. Two requests sent together as a token nears its end may each ask for a new one; the one
  * asked last is kept. Its JSON shows no token.
  */
 export class Renewing {
@@ -180,10 +188,18 @@ export class Renewing {
      * goes to the API's origin.
      *
      * @throws {HttpError} `unconnected` where the source had no token, or lent one no header
-     *   carries as it is: nothing of the request left
+     *   carries as it is, and as `unsendable` refuses the request the token is written on, as one
+     *   bound to other hosts than the API's: nothing of the request left
      */
     readonly send = async (request: HttpRequest, sending?: Sending): Promise<HttpResponse> => {
-        const sent = this.#reaches(request) ? await this.#authorized(request) : request;
+        if (!this.#reaches(request)) {
+            return this.#send(request, sending);
+        }
+        const sent = await this.#authorized(request);
+        const fault = unsendable(sent);
+        if (fault !== undefined) {
+            throw fault;
+        }
         return this.#send(sent, sending);
     };
 
@@ -202,9 +218,13 @@ export class Renewing {
         return secondsOf(held.ends) - now > this.#before ? held : undefined;
     }
 
-    /** Whether `request` goes to the API's origin, where its token may go. */
+    /**
+     * Whether `request` goes to the API's origin, where its token may go, and carries no credential
+     * of its own, which it is sent with.
+     */
     #reaches(request: HttpRequest): boolean {
-        return this.#origin !== '' && originOf(request.url.expose()) === this.#origin;
+        const own = CREDENTIALS.some((name) => headerIn(request, name) !== undefined);
+        return !own && this.#origin !== '' && originOf(request.url.expose()) === this.#origin;
     }
 
     /** `request` with the token written on it: the one held, or a new one where that is near its end. */

@@ -129,11 +129,36 @@ describe('a token renewed', () => {
             await renewing.send(api.request('GET', `${api.base()}/version`));
             expect(sent.map(carried)).toEqual([[written]]);
         }
+    });
+
+    test('leaves a request with a credential of its own as it is', async () => {
+        for (const [api, token, own] of [
+            [Api.github(), Token.access(Secret.of('ghs_old')), 'Authorization: Bearer ghs_old'],
+            [Api.gitlab(), Token.job(Secret.of('j0b')), 'JOB-TOKEN: j0b'],
+        ] as const) {
+            const clock = new At();
+            const tokens = new Hourly(clock);
+            const [sent, send] = kept();
+            const renewing = api.renewing(send, tokens, clock);
+            const given = api.token(token);
+            await renewing.send(given.request('DELETE', `${api.base()}/installation/token`));
+            expect(sent.map(carried)).toEqual([[own]]);
+            expect(tokens.lent).toBe(0);
+        }
+    });
+
+    test('is sent to no host it is not bound to', async () => {
+        const api = Api.github();
         const [sent, send] = kept();
-        const given = Api.github().token(Token.access(Secret.of('old')));
-        const renewing = given.renewing(send, new Fixed(Token.access(Secret.of('new'))), new At());
-        await renewing.send(given.request('GET', `${given.base()}/user`));
-        expect(sent.map(carried)).toEqual([['Authorization: Bearer new']]);
+        const bound = Secret.of('t0ken').onlyTo(['objects.example']);
+        const renewing = api.renewing(send, new Fixed(Token.access(bound)), new At());
+        const failed = await renewing.send(api.request('GET', `${api.base()}/user`)).then(
+            () => undefined,
+            (error: unknown) => error,
+        );
+        expect(failed).toBeInstanceOf(HttpError);
+        expect((failed as HttpError).kind).toBe('refused');
+        expect(sent).toEqual([]);
     });
 
     test('is carried by no request to another origin', async () => {
