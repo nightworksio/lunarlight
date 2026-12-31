@@ -362,8 +362,10 @@ impl Kv for Flawed {
     fn together(&self) -> usize {
         match self.1 {
             Flaw::FakesTogether | Flaw::KeepsARefusedBatch => 0,
-            Flaw::HoldsFewer | Flaw::TakesAKeyTwice | Flaw::WritesTwoBlindly => 2,
-            Flaw::WritesThreeInTurn => 3,
+            Flaw::HoldsFewer | Flaw::WritesTwoBlindly => 2,
+            // More than two, so the case is held to a store past the least
+            // it asks for and not only to one at it.
+            Flaw::WritesThreeInTurn | Flaw::TakesAKeyTwice => 3,
             // The most a case gives one more write than, which a store that
             // says so is held to.
             Flaw::TakesMore => 1000,
