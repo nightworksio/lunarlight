@@ -257,7 +257,7 @@ async fn a_store_that_may_be_over_several_regions_writes_nothing_together() {
     let kv = kv.in_one_region();
     let refused = kv.write_together(most.collect()).await.unwrap_err();
     assert_eq!(refused.failed(), FailedKind::Refused);
-    assert!(sent(&kv).is_empty());
+    assert_eq!(sent(&kv), []);
 }
 
 #[tokio::test]
