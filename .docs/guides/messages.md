@@ -55,8 +55,9 @@ It answers `null` where its component says it in words alone.
 Every other carrier hands the same JSON on beside a failure's kind and
 detail. The C ABI's `LunarlightFailure` ends in a `said` buffer. Go's
 `*lunarlight.Error` answers `Said()`, the JVM's `LunarlightException`
-`said()` and Swift's `EngineError` `said`. A Python package's `Failed`
-holds it as `said`, and a module's thrown `Error` as `said`.
+`said()` and every Swift `Refusal` `said`. Python's `Failure`, its
+`Failed` and every package's `Refusal` have `said`, and a module's thrown
+`Error` holds it as `said`.
 
 Each failure record of the WIT world has `said`, of the interface of that
 name: every message in one list, as WIT holds no type within itself.
