@@ -318,10 +318,70 @@ fn shaped(text: &str, shape: &str) -> bool {
 
 /// A length of time.
 ///
-/// Its `Display` is English in seconds, `1 second` and `0.25 seconds`: a
-/// message that says a wait in another unit takes the number of them.
+/// Its `Display` is English in words, in the largest unit it is a whole
+/// number of: `an hour`, `3 days`, `90 seconds`. A length that is no whole
+/// number of seconds, or none at all, is said in seconds with their
+/// fraction: `1.5 seconds`, `0 seconds`. A reader is told the length as a
+/// person says it, and is told it exactly.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Lasting(Duration);
+
+/// A unit a length of time is said in, the largest first. A month and a
+/// year are none: they are of no one length.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum TimeUnit {
+    /// Seven days.
+    Week,
+    /// A day of 24 hours, as a length and not as a date counts one.
+    Day,
+    /// An hour.
+    Hour,
+    /// A minute.
+    Minute,
+    /// A second.
+    Second,
+}
+
+impl TimeUnit {
+    /// Every unit, the largest first: the first a length is a whole
+    /// number of is the one it is said in.
+    const ALL: [Self; 5] = [Self::Week, Self::Day, Self::Hour, Self::Minute, Self::Second];
+
+    /// How many seconds it is.
+    #[must_use]
+    pub const fn seconds(self) -> u64 {
+        match self {
+            Self::Week => 604_800,
+            Self::Day => 86_400,
+            Self::Hour => 3_600,
+            Self::Minute => 60,
+            Self::Second => 1,
+        }
+    }
+
+    /// Its name, in `snake_case`: the same in every language.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Week => "week",
+            Self::Day => "day",
+            Self::Hour => "hour",
+            Self::Minute => "minute",
+            Self::Second => "second",
+        }
+    }
+
+    /// English's words for one of it, and for several.
+    const fn english(self) -> (&'static str, &'static str) {
+        match self {
+            Self::Week => ("a week", "weeks"),
+            Self::Day => ("a day", "days"),
+            Self::Hour => ("an hour", "hours"),
+            Self::Minute => ("a minute", "minutes"),
+            Self::Second => ("a second", "seconds"),
+        }
+    }
+}
 
 impl Lasting {
     /// This length of time.
@@ -336,8 +396,26 @@ impl Lasting {
         self.0
     }
 
+    /// How many it is of the largest unit it is a whole number of, and
+    /// that unit: what a language says it in. Nothing where it is no whole
+    /// number of seconds, or none at all, which is said in
+    /// [`seconds`](Self::seconds).
+    #[must_use]
+    pub fn whole(self) -> Option<(u64, TimeUnit)> {
+        let seconds = self.0.as_secs();
+        if self.0.subsec_nanos() != 0 || seconds == 0 {
+            return None;
+        }
+        TimeUnit::ALL.into_iter().find_map(|unit| {
+            let size = unit.seconds();
+            let count = seconds.checked_div(size)?;
+            (seconds.checked_rem(size) == Some(0)).then_some((count, unit))
+        })
+    }
+
     /// Its seconds as a decimal with no zero at its end, `1.5`.
-    pub(crate) fn seconds(self) -> String {
+    #[must_use]
+    pub fn seconds(self) -> String {
         let nanoseconds = format!("{:09}", self.0.subsec_nanos());
         let fraction = nanoseconds.trim_end_matches('0');
         let point = if fraction.is_empty() { "" } else { "." };
@@ -347,12 +425,11 @@ impl Lasting {
 
 impl fmt::Display for Lasting {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let unit = if self.0 == Duration::from_secs(1) {
-            "second"
-        } else {
-            "seconds"
-        };
-        write!(f, "{} {unit}", self.seconds())
+        match self.whole() {
+            Some((1, unit)) => f.write_str(unit.english().0),
+            Some((count, unit)) => write!(f, "{count} {}", unit.english().1),
+            None => write!(f, "{} seconds", self.seconds()),
+        }
     }
 }
 

@@ -90,18 +90,60 @@ fn an_instant_is_in_the_form_of_rfc_3339() {
 }
 
 #[test]
-fn a_length_of_time_is_said_in_seconds() {
+fn a_length_of_time_is_said_in_the_largest_unit_it_is_a_whole_number_of() {
     let said = [
         (Duration::ZERO, "0 seconds"),
-        (Duration::from_secs(1), "1 second"),
+        (Duration::from_secs(1), "a second"),
+        (Duration::from_secs(2), "2 seconds"),
         (Duration::from_millis(1_500), "1.5 seconds"),
         (Duration::from_nanos(1), "0.000000001 seconds"),
+        (Duration::from_secs(59), "59 seconds"),
+        (Duration::from_secs(60), "a minute"),
         (Duration::from_secs(90), "90 seconds"),
+        (Duration::from_secs(120), "2 minutes"),
+        (Duration::from_secs(3_600), "an hour"),
+        (Duration::from_mins(90), "90 minutes"),
+        (Duration::from_secs(7_200), "2 hours"),
+        (Duration::from_secs(86_399), "86399 seconds"),
+        (Duration::from_hours(24), "a day"),
+        (Duration::from_hours(72), "3 days"),
+        (Duration::from_hours(168), "a week"),
+        (Duration::from_hours(336), "2 weeks"),
+        (Duration::from_hours(360), "15 days"),
+        (Duration::new(3_600, 250_000_000), "3600.25 seconds"),
+        (Duration::MAX, "18446744073709551615.999999999 seconds"),
     ];
     for (time, words) in said {
-        assert_eq!(Lasting::of(time).to_string(), words);
+        assert_eq!(Lasting::of(time).to_string(), words, "{time:?}");
         assert_eq!(Lasting::of(time).get(), time);
     }
+}
+
+#[test]
+fn a_length_of_time_tells_the_unit_a_language_says_it_in() {
+    let whole = |seconds| Lasting::of(Duration::from_secs(seconds)).whole();
+    assert_eq!(whole(0), None);
+    assert_eq!(whole(1), Some((1, TimeUnit::Second)));
+    assert_eq!(whole(180), Some((3, TimeUnit::Minute)));
+    assert_eq!(whole(10_800), Some((3, TimeUnit::Hour)));
+    assert_eq!(whole(172_800), Some((2, TimeUnit::Day)));
+    assert_eq!(whole(1_814_400), Some((3, TimeUnit::Week)));
+    assert_eq!(Lasting::of(Duration::from_millis(1_001)).whole(), None);
+    assert_eq!(Lasting::of(Duration::from_millis(1_250)).seconds(), "1.25");
+    let units: Vec<(&str, u64)> = TimeUnit::ALL
+        .iter()
+        .map(|unit| (unit.name(), unit.seconds()))
+        .collect();
+    assert_eq!(
+        units,
+        [
+            ("week", 604_800),
+            ("day", 86_400),
+            ("hour", 3_600),
+            ("minute", 60),
+            ("second", 1)
+        ]
+    );
 }
 
 #[test]

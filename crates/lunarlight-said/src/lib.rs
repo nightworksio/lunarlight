@@ -70,7 +70,7 @@ mod message;
 mod said;
 mod sentence;
 
-pub use argument::{Argument, ByteSize, Decimal, Instant, Lasting, List, Name, Whole};
+pub use argument::{Argument, ByteSize, Decimal, Instant, Lasting, List, Name, TimeUnit, Whole};
 pub use fields::Field;
 pub use message::{Message, Says};
 pub use said::{Given, Marking, Said};
