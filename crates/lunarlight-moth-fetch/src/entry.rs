@@ -5,7 +5,6 @@
 //! and tests/workerd.mjs inside workerd.
 
 use std::future::Future;
-use std::marker::PhantomData;
 use std::pin::Pin;
 use std::rc::Rc;
 use std::time::SystemTime;
@@ -15,8 +14,8 @@ use lunarlight_clock::{Clock as _, SystemClock};
 use lunarlight_egress_fetch::FetchTimer;
 use lunarlight_moth::{Hold, Log as _, StartError, Then, Wake, next_look, note_panics};
 use lunarlight_moth_fetch_handler::{
-    Answered, Answering, Build, Carried, Console, Gate, Given, Over, Ports, Unserved, Voice,
-    answered, head_of, instant, millis, respond, span_millis, told, woke,
+    Answered, Answering, Build, Carried, Console, Erased, Gate, Given, Over, Ports, Unserved,
+    Voice, answered, head_of, instant, millis, respond, span_millis, told, woke,
 };
 use wasm_bindgen::JsValue;
 use web_sys::Request;
@@ -76,12 +75,7 @@ trait Starts {
 }
 
 /// A build of `Fetch<C, K>`, of the kind `M`, as [`Starts`].
-struct Erased<B, C, K, M> {
-    build: B,
-    kind: PhantomData<fn() -> (C, K, M)>,
-}
-
-impl<B, C, K, M> Starts for Erased<B, C, K, M>
+impl<B, C, K, M> Starts for Erased<B, Fetch<C, K>, M>
 where
     B: Build<Ports, Fetch<C, K>, M>,
     C: Send + Sync + 'static,
@@ -91,7 +85,7 @@ where
     fn starting<'a>(&'a self, ports: &'a Ports) -> Starting<'a> {
         Box::pin(async move {
             let fetch = self
-                .build
+                .build()
                 .build(ports)
                 .await
                 .map_err(|failed| Unstarted::Unbuilt(told(&failed)))?;
@@ -104,20 +98,6 @@ where
                 .map_err(Unstarted::Failed)
         })
     }
-}
-
-/// `build`, its context's type forgotten.
-fn erased<B, C, K, M>(build: B) -> Rc<dyn Starts>
-where
-    B: Build<Ports, Fetch<C, K>, M>,
-    C: Send + Sync + 'static,
-    K: Hold,
-    M: 'static,
-{
-    Rc::new(Erased {
-        build,
-        kind: PhantomData,
-    })
 }
 
 thread_local! {
@@ -186,7 +166,7 @@ where
     F: Build<Ports, Fetch<C, K>, M>,
 {
     let ports = Ports::new(ports);
-    started(&ports, &*erased(build))
+    started(&ports, &Erased::<F, Fetch<C, K>, M>::new(build))
         .await
         .ok_or_else(|| VOICE.thrown(&Unserved::Unstarted))
 }
@@ -213,7 +193,7 @@ where
 {
     let given = Given::new(given);
     let ports = Ports::new(ports);
-    let Some(host) = started(&ports, &*erased(build)).await else {
+    let Some(host) = started(&ports, &Erased::<F, Fetch<C, K>, M>::new(build)).await else {
         return unserved(None, &Unserved::Unstarted);
     };
     let app = host.app.as_ref();
