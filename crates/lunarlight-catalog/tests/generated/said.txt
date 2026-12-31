@@ -6,6 +6,7 @@
 {"id":"acme.value.alone","arguments":{"said":"$&"}}
 {"id":"acme.value.digits","arguments":{"count":1000}}
 {"id":"acme.value.because","arguments":{"because":{"id":"acme.plain.closed","arguments":{}}}}
+{"id":"acme.value.phrase","arguments":{"what":"wait for an operator"}}
 {"id":"acme.value.joined","arguments":{"count":1000}}
 {"id":"acme.choice.files","arguments":{"count":0}}
 {"id":"acme.choice.files","arguments":{"count":1}}

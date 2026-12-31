@@ -54,6 +54,13 @@
 //! of our own is neither: handed over as a text it would stay in English, so
 //! it is an argument of the kind `message`.
 //!
+//! Words an application wrote itself, such as a phrase of its own settings,
+//! are an argument of the kind `phrase`: "the bot will {$what}". No catalog
+//! has them, so every language writes them as they are and the sentence
+//! stays in its reader's language, where a message no catalog has would
+//! send it whole to English. A phrase needs no `holds`: it is neither a
+//! name nor a stranger's words.
+//!
 //! A message that a stranger reads in English, as a problem's document has
 //! it, is in a group `catalog.toml` lists under `sentences`. A private
 //! argument in one is a fault, and its function answers a

@@ -40,7 +40,9 @@ is not what its messages are written as.
    colon or in quotes.
 3. Give a sentence of our own as a message, of the kind `message`. As a text
    it would stay in English in every language, so an argument that says
-   neither is refused.
+   neither is refused. Words the application wrote itself, such as a phrase
+   of its settings, are of the kind `phrase`: every language writes them as
+   they are, and the sentence stays in its reader's language.
 4. Where a place cuts a longer text, such as a chat's button, give the
    message `most`, its most characters, and give each of its arguments a
    `most` of its own. `lunarlight-check messages` fails where a language

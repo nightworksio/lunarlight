@@ -64,7 +64,11 @@ pub(super) fn refused(one: &Told<'_>) -> Option<String> {
 const fn is_plain(kind: ArgumentKind) -> bool {
     matches!(
         kind,
-        ArgumentKind::Text | ArgumentKind::Whole | ArgumentKind::Name | ArgumentKind::Message
+        ArgumentKind::Text
+            | ArgumentKind::Phrase
+            | ArgumentKind::Whole
+            | ArgumentKind::Name
+            | ArgumentKind::Message
     )
 }
 

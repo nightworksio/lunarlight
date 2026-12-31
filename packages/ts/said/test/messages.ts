@@ -70,6 +70,13 @@ export function valueBecause(because: said.Message): said.Message {
     ]);
 }
 
+/** Words of the application's own, said within a sentence. */
+export function valuePhrase(what: string): said.Message {
+    return new said.Message('acme.value.phrase', `the bot will ${what}`, [
+        said.publicly('what', said.phrase(what)),
+    ]);
+}
+
 /** Words written apart that open a value of a template where they meet, and a number declared to have no comma. */
 export function valueJoined(count: number | bigint): said.Message {
     return new said.Message('acme.value.joined', `costs \${${count}}`, [

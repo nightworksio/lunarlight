@@ -6,6 +6,7 @@ t, "\"q\"\n", a, b, and c, acme and it's {closed}: "until" `eight` ${soon} \
 $&
 1000
 it's {closed}: "until" `eight` ${soon} \
+the bot will wait for an operator
 costs ${1000}
 no files
 1 file

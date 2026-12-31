@@ -18,6 +18,7 @@ const said = [
     messages.valueAlone('$&'),
     messages.valueDigits(1000),
     messages.valueBecause(because),
+    messages.valuePhrase('wait for an operator'),
     messages.valueJoined(1000),
     messages.choiceFiles(0),
     messages.choiceFiles(1n),

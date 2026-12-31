@@ -48,6 +48,11 @@ note = "A message alone."
 message = "{$because}"
 arguments.because = { kind = "message", shown = "public" }
 
+[value.phrase]
+note = "Words of the application's own, said within a sentence."
+message = "the bot will {$what}"
+arguments.what = { kind = "phrase", shown = "public" }
+
 [value.joined]
 note = "Words written apart that open a value of a template where they meet, and a number declared to have no comma."
 message = """

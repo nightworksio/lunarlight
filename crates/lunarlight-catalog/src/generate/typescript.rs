@@ -106,6 +106,7 @@ fn given(writer: &mut Writer, entry: &Entry) {
         let name = variable(argument.name());
         let value = match argument.kind() {
             ArgumentKind::Text => format!("said.text({name})"),
+            ArgumentKind::Phrase => format!("said.phrase({name})"),
             ArgumentKind::Whole => format!("said.whole({name})"),
             ArgumentKind::Lasting => format!("said.lasting({name})"),
             ArgumentKind::Bytes => format!("said.bytes({name})"),
@@ -125,7 +126,7 @@ fn given(writer: &mut Writer, entry: &Entry) {
 /// open too.
 const fn ty(kind: ArgumentKind, open: bool) -> &'static str {
     match kind {
-        ArgumentKind::Text | ArgumentKind::Name => "string",
+        ArgumentKind::Text | ArgumentKind::Phrase | ArgumentKind::Name => "string",
         ArgumentKind::Whole => "number | bigint",
         ArgumentKind::Lasting | ArgumentKind::Bytes => "number",
         ArgumentKind::List => "readonly string[]",

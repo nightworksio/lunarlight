@@ -200,6 +200,10 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   or somebody else's `words`, which a colon or a quote introduces wherever
   they are shown. `check` finds one that says neither, and words that are
   bare. A sentence of our own is an argument of the kind `message`.
+- Words an application wrote itself, such as a phrase of its settings, are
+  an argument of the kind `phrase`, `said`'s `Phrase`. `render` writes one
+  as it is in every language, so the sentence it is in stays in its
+  reader's language. It needs no `holds`.
 - `Catalogs` holds the messages of several catalogs, a later one's in the
   place of an earlier one's of the same id, and refuses one with a fault.
   `render` puts a `Said` into a language: that one, what is left of it as

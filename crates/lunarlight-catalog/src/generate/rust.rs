@@ -110,6 +110,7 @@ fn every(features: &[&str]) -> Option<String> {
 const fn held(kind: ArgumentKind, open: bool) -> Option<&'static str> {
     match kind {
         ArgumentKind::Text => None,
+        ArgumentKind::Phrase => Some("Phrase"),
         ArgumentKind::Whole => Some("Whole"),
         ArgumentKind::Decimal => Some("Decimal"),
         ArgumentKind::Instant => Some("Instant"),
@@ -137,6 +138,7 @@ const fn borrows(kind: ArgumentKind) -> bool {
     matches!(
         kind,
         ArgumentKind::Text
+            | ArgumentKind::Phrase
             | ArgumentKind::Decimal
             | ArgumentKind::Instant
             | ArgumentKind::List
@@ -245,7 +247,7 @@ fn condition(when: &When) -> String {
         When::Many(name) => format!("{}.is_many()", variable(name)),
         When::Is(name, kind, text) => {
             let read = match kind {
-                ArgumentKind::Name => ".as_str()",
+                ArgumentKind::Phrase | ArgumentKind::Name => ".as_str()",
                 _ => "",
             };
             if text.is_empty() {

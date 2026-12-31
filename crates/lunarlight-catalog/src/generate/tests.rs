@@ -626,6 +626,36 @@ fn what_only_said_writes_is_refused_where_there_is_none() {
     assert!(catalog(&plain, &english).code().is_ok());
 }
 
+/// The application's own words are a text to every language, and to
+/// `lunarlight-said` a phrase.
+#[test]
+fn a_phrase_is_written_in_every_language() {
+    let english = "[a]\nnote = \"n\"\nmessage = \"the bot will {$x}\"\n\
+                   arguments.x = { kind = \"phrase\", shown = \"public\" }\n";
+    let rust = catalog(RUST, english).code().unwrap();
+    assert!(
+        rust[0].text().contains("fn a(x: Phrase<'_>)"),
+        "{}",
+        rust[0].text()
+    );
+    for (language, file, said) in [
+        ("python", "a.py", "x: str"),
+        ("go", "shop/a.go", "x string"),
+        ("swift", "A.swift", "_ x: String"),
+        ("java", "src/main/java/shop/A.java", "String x"),
+        ("typescript", "a.ts", "said.phrase(x)"),
+    ] {
+        let code = catalog(&written_in(language, file), english)
+            .code()
+            .unwrap();
+        assert!(
+            code[0].text().contains(said),
+            "{language}: {}",
+            code[0].text()
+        );
+    }
+}
+
 #[test]
 fn a_file_of_go_is_in_a_directory_named_as_a_package_is() {
     for file in ["a.go", "go/type/a.go", "go/web-hook/a.go", "../a.go"] {

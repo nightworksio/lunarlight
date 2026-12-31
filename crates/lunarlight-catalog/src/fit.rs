@@ -14,7 +14,7 @@ pub const QUOTED: &str = "lunarlight:quoted";
 const fn functions(kind: ArgumentKind) -> &'static [&'static str] {
     match kind {
         ArgumentKind::Text => &["string", QUOTED],
-        ArgumentKind::Name => &["string"],
+        ArgumentKind::Phrase | ArgumentKind::Name => &["string"],
         ArgumentKind::Whole => &["integer", "number", "offset"],
         ArgumentKind::Decimal => &["currency", "integer", "number", "percent"],
         ArgumentKind::Instant => &["date", "datetime", "time"],

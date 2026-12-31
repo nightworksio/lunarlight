@@ -279,7 +279,7 @@ impl<'c> Checked<'c> {
             let text = matches!(declared.kind(), ArgumentKind::Text | ArgumentKind::List);
             if text && declared.holds().is_none() {
                 let what = format!(
-                    "${} is a text, and says neither that it holds a name nor somebody else's words; a sentence of our own is a message",
+                    "${} is a text, and says neither that it holds a name nor somebody else's words; a sentence of our own is a message, and the application's own words a phrase",
                     declared.name()
                 );
                 self.find(FindingKind::UnsaidText, SOURCE, id, what);

@@ -98,7 +98,8 @@ fn every_kind_of_argument_is_found_by_its_word() {
     assert_eq!(
         words,
         [
-            "text", "whole", "decimal", "instant", "lasting", "bytes", "list", "name", "message"
+            "text", "phrase", "whole", "decimal", "instant", "lasting", "bytes", "list", "name",
+            "message"
         ]
     );
     assert_eq!(words.map(ArgumentKind::named), ArgumentKind::ALL.map(Some));

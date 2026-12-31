@@ -105,6 +105,7 @@ fn a_function_is_held_to_the_kind_it_writes() {
     for (kind, function) in [
         ("decimal", "date"),
         ("message", "string"),
+        ("phrase", "lunarlight:quoted"),
         ("bytes", "integer"),
     ] {
         let text = english(&format!("{{$n :{function}}}"), &of(kind));
@@ -265,8 +266,14 @@ fn a_text_says_whose_it_is() {
     assert_eq!(
         found("", &nobody, None),
         [
-            "unsaid_text en.toml: acme.a: $n is a text, and says neither that it holds a name nor somebody else's words; a sentence of our own is a message"
+            "unsaid_text en.toml: acme.a: $n is a text, and says neither that it holds a name nor somebody else's words; a sentence of our own is a message, and the application's own words a phrase"
         ]
+    );
+    // The application's own words are neither, and no stranger's.
+    let phrase = "arguments.n = { kind = \"phrase\", shown = \"public\" }";
+    assert_eq!(
+        found("", &english("the bot will {$n :string}", phrase), None),
+        Vec::<String>::new()
     );
     let words = "arguments.n = { kind = \"text\", shown = \"public\", holds = \"words\" }";
     assert_eq!(

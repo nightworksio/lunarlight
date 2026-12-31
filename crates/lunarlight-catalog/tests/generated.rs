@@ -14,7 +14,7 @@
 mod messages;
 
 use lunarlight_catalog::{Catalog, Code, Limits};
-use lunarlight_said::{ByteSize, Decimal, Instant, Lasting, List, Name, Says};
+use lunarlight_said::{ByteSize, Decimal, Instant, Lasting, List, Name, Phrase, Says};
 use std::time::Duration;
 
 const FILES: [(&str, &str); 2] = [
@@ -79,6 +79,7 @@ fn each_message_says_its_english() {
         messages::value_alone("$&"),
         messages::value_digits(1_000_i32),
         messages::value_because(&because),
+        messages::value_phrase(Phrase::of("wait for an operator")),
         messages::value_joined(1_000_i32),
         messages::choice_files(0_i32),
         messages::choice_files(1_i32),

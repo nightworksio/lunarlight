@@ -110,7 +110,7 @@ impl Writer<'_> {
             };
             let name = name.to_owned();
             when.push(match self.kind(&name)? {
-                kind @ (ArgumentKind::Text | ArgumentKind::Name) => {
+                kind @ (ArgumentKind::Text | ArgumentKind::Phrase | ArgumentKind::Name) => {
                     if self.how(&name, None)? != How::Plain {
                         return Err(format!("it chooses by ${name}, which is quoted"));
                     }
@@ -223,7 +223,9 @@ impl Writer<'_> {
     fn written(&self, name: &str, function: &Function) -> Result<How, String> {
         let options = function.options.as_slice();
         match (self.kind(name)?, function.name.as_str(), options) {
-            (ArgumentKind::Text | ArgumentKind::Name, "string", []) => Ok(How::Plain),
+            (ArgumentKind::Text | ArgumentKind::Phrase | ArgumentKind::Name, "string", []) => {
+                Ok(How::Plain)
+            }
             (ArgumentKind::Text, QUOTED, []) => Ok(How::Quoted),
             (ArgumentKind::Whole, "integer" | "number", []) => Ok(How::Grouped),
             (ArgumentKind::Whole, "integer" | "number", [only]) if ungrouped(only) => {

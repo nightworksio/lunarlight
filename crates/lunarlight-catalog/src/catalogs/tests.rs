@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use lunarlight_said::{ByteSize, Decimal, Instant, Lasting, List, Name, Whole};
+use lunarlight_said::{ByteSize, Decimal, Instant, Lasting, List, Name, Phrase, Whole};
 
 use super::*;
 use crate::{FindingKind, Limits, source_of};
@@ -302,6 +302,29 @@ fn a_length_of_time_withheld_is_withheld() {
     assert_eq!(
         shown(&catalogs, &said, "en"),
         Some(is("after [withheld]", "en"))
+    );
+}
+
+#[test]
+fn a_phrase_is_written_as_it_is_and_the_sentence_stays_in_its_language() {
+    let what = "arguments.what = { kind = \"phrase\", shown = \"public\" }";
+    let others = [("nl", "reviewed", "de bot gaat {$what}")];
+    let catalogs = Catalogs::new()
+        .with(&catalog("acme", "the bot will {$what}", what, &others))
+        .unwrap();
+    let said = Said::new("acme.a").public("what", Phrase::of("wacht op een operator"));
+    assert_eq!(
+        shown(&catalogs, &said, "nl"),
+        Some(is("de bot gaat wacht op een operator", "nl"))
+    );
+    assert_eq!(
+        shown(&catalogs, &said.shown(), "en"),
+        Some(is("the bot will wacht op een operator", "en"))
+    );
+    let private = Said::new("acme.a").private("what", Phrase::of("wacht"));
+    assert_eq!(
+        shown(&catalogs, &private.shown(), "nl"),
+        Some(is("de bot gaat [withheld]", "nl"))
     );
 }
 

@@ -14,6 +14,9 @@ use crate::{Error, ErrorKind, Limits};
 pub enum ArgumentKind {
     /// A text, which is written as it is.
     Text,
+    /// Words the application wrote itself, such as a phrase of its own
+    /// settings, which every language writes as they are.
+    Phrase,
     /// A whole number.
     Whole,
     /// A decimal, as it is written.
@@ -37,8 +40,9 @@ lunarlight_named::named!(ArgumentKind);
 
 impl ArgumentKind {
     /// Every kind.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::Text,
+        Self::Phrase,
         Self::Whole,
         Self::Decimal,
         Self::Instant,
@@ -54,6 +58,7 @@ impl ArgumentKind {
     pub const fn name(self) -> &'static str {
         match self {
             Self::Text => "text",
+            Self::Phrase => "phrase",
             Self::Whole => "whole",
             Self::Decimal => "decimal",
             Self::Instant => "instant",
@@ -71,8 +76,9 @@ impl ArgumentKind {
 ///
 /// A sentence that is handed over as a text stays in English inside a
 /// message in any other language. One of our own is a message itself, an
-/// argument of the kind [`Message`](ArgumentKind::Message). What is left is
-/// one of these two, and a catalog says which.
+/// argument of the kind [`Message`](ArgumentKind::Message), and words the
+/// application wrote itself are a [`Phrase`](ArgumentKind::Phrase). What is
+/// left is one of these two, and a catalog says which.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Holds {

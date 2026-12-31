@@ -3,7 +3,7 @@
 //! Written from `messages/en.toml` by `lunarlight-check messages --write`, and never by hand: a test
 //! fails where the two differ.
 
-use lunarlight_said::{ByteSize, Decimal, Instant, Lasting, List, Message, Name, Says, Sentence, Whole};
+use lunarlight_said::{ByteSize, Decimal, Instant, Lasting, List, Message, Name, Phrase, Says, Sentence, Whole};
 
 /// Said on the door.
 pub(crate) const fn plain_closed() -> Message<'static> {
@@ -69,6 +69,13 @@ pub(crate) fn value_because(because: &dyn Says) -> Message<'_> {
     let english = format!("{because}");
     Message::new("acme.value.because", english)
         .public("because", because.said())
+}
+
+/// Words of the application's own, said within a sentence.
+pub(crate) fn value_phrase(what: Phrase<'_>) -> Message<'_> {
+    let english = format!("the bot will {what}");
+    Message::new("acme.value.phrase", english)
+        .public("what", what)
 }
 
 /// Words written apart that open a value of a template where they meet, and a number declared to have no comma.
