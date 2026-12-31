@@ -13,6 +13,10 @@
 /// is asked for: the signed address of a playlist, or a playlist written
 /// again with one.
 ///
+/// Every failure carries what its engine's error said in no language as a
+/// `said` of the interface of that name, for a caller that says it in a
+/// language of its own.
+///
 /// # Versions
 ///
 /// The package has a version of its own, which says what a component built
