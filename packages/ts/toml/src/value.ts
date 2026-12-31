@@ -351,7 +351,9 @@ function textWritten(text: string, spelt: Scalar): string {
  * in one, which would be read as one of the three that close it.
  */
 function literalLinesHold(text: string): boolean {
-    return !text.includes("'''") && !text.endsWith("'") && !/[\0-\b\v-\u001F\u007F]/u.test(text);
+    return (
+        !text.includes("'''") && !text.endsWith("'") && !/[\0-\b\u000B-\u001F\u007F]/u.test(text)
+    );
 }
 
 /**
