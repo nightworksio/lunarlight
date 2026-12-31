@@ -95,6 +95,27 @@ describe('a branch founded of its files', () => {
         expect(shown(foundBranch(github, 'pages', nul).start())[0]).toMatch(/\/git\/blobs$/u);
     });
 
+    test('is cut by no blob, which is no text of its tree', () => {
+        // A blob's bytes are no text of the tree's request: beside four pieces that fill it, it
+        // goes in the same one.
+        let files = Files.new('Publish').hold('long', 'y'.repeat(MOST_INLINE_TEXT + 1));
+        for (let at = 0; at < MOST_TREE_TEXT / MOST_INLINE_TEXT; at += 1) {
+            files = files.hold(`p/${String(at)}`, 'z'.repeat(MOST_INLINE_TEXT));
+        }
+        const flow = foundBranch(github, 'pages', files);
+        expect(shown(flow.start())[0]).toMatch(/\/git\/blobs$/u);
+        const [, tree] = shown(sending(flow.answer(made('b1'))));
+        expect(tree['tree']).toHaveLength(MOST_TREE_TEXT / MOST_INLINE_TEXT + 1);
+    });
+
+    test('is refused before anything is asked where its files are no commit', () => {
+        const kind = (files: Files) => kindOf(() => foundBranch(github, 'pages', files));
+        const one = Files.new('m').hold('a', '1');
+        expect(kind(Files.new(' ').hold('a', '1'))).toBe('empty');
+        expect(kind(one.hold('../b', '1'))).toBe('bad_path');
+        expect(kind(one.remove('a'))).toBe('too_many');
+    });
+
     test('is one commit of an empty repository on GitLab and Forgejo', () => {
         let files = Files.new('Publish');
         for (let at = 0; at < 150; at += 1) {

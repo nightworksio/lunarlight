@@ -303,7 +303,9 @@ function tree(
     for (const { entry, blob } of files.slice(from)) {
         const { path, content, inline } = entry;
         const more = text + (inline === undefined ? 0 : content.length);
-        if (written.length > 0 && (more > MOST_TREE_TEXT || written.length >= MOST_TREE_ENTRIES)) {
+        // A file written in the tree holds at most MOST_INLINE_TEXT, which is less than
+        // MOST_TREE_TEXT, so the first file of a part always goes in it.
+        if (more > MOST_TREE_TEXT || written.length >= MOST_TREE_ENTRIES) {
             break;
         }
         const held = inline === undefined ? { sha: blob } : { content: inline };
@@ -316,19 +318,13 @@ function tree(
 }
 
 /**
- * Where a tree of files alone is made: the blob of the file of an index made, or the tree of every
- * file before an index.
- */
-type Climbing = Making;
-
-/**
  * Where a tree replaced stands: the repository read for its node id, a part of the tree made, the
  * commit made, the branch moved on to a commit, or that move not said to be made and the branch
  * read for what became of it.
  */
 type Stage =
     | { readonly at: 'read' }
-    | Climbing
+    | Making
     | { readonly at: 'commit' }
     | { readonly at: 'move'; readonly commit: string }
     | { readonly at: 'unsaid'; readonly commit: string; readonly unsaid: ForgeError };
@@ -355,8 +351,8 @@ export class Replacing implements Flow<Committed> {
     readonly #entries: readonly Entry[];
     /** Each file, with its blob once it is made where it is no text. */
     #made: readonly Made[] = [];
-    /** The repository's node id, which the branch is moved by. */
-    #id = '';
+    /** The repository's node id, which the branch is moved by, read by the first request. */
+    #id!: string;
     #stage: Stage = { at: 'read' };
 
     /** @internal */
@@ -467,7 +463,7 @@ export class Replacing implements Flow<Committed> {
  */
 type Founded =
     | { readonly at: 'read' | 'whole' | 'commit' }
-    | Climbing
+    | Making
     | { readonly at: 'reference'; readonly commit: string };
 
 /**
