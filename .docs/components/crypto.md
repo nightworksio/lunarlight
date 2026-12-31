@@ -412,6 +412,35 @@ let response = Response::new(410, Headers::new(), Vec::new());
 assert!(Answer::read(&response).is_gone());
 ```
 
+<!-- from: packages/ts/webpush/README.md -->
+
+```ts
+import { systemClock } from '@nightworksio/lunarlight-clock';
+import { Subject, VapidKey } from '@nightworksio/lunarlight-crypto';
+import { exposedBody } from '@nightworksio/lunarlight-http';
+import { Secret } from '@nightworksio/lunarlight-secret';
+import { Answer, Message, Sender, Subscription } from '@nightworksio/lunarlight-webpush';
+
+const key = VapidKey.fromBase64url(publicKey, Secret.named('VAPID_PRIVATE_KEY', privateKey));
+const sender = new Sender(systemClock, key, Subject.of('mailto:push@example.com'));
+
+const to = Subscription.fromJson(stored); // what the browser's PushSubscription.toJSON() wrote
+const push = await sender.request(to, Message.of(payload, 3600).withUrgency('high'));
+const response = await fetch(push.url.expose(), {
+    method: push.method,
+    headers: push.headers.map(([name, value]): [string, string] => [name, value.expose()]),
+    body: exposedBody(push) ?? null,
+});
+const answer = Answer.read({
+    status: response.status,
+    headers: [...response.headers],
+    body: null,
+});
+if (answer.isGone()) {
+    // drop the subscription: the push service will never take another push for it
+}
+```
+
 In PHP the extension writes it under `Lunarlight\WebPush\`, as
 `http`'s `Request`, for your own client to send:
 
