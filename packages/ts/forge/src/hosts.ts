@@ -116,11 +116,8 @@ export function apiAt(forge: Forge, root: string): string {
         throw new ForgeError('bad_url');
     }
     if (read.isOrigin()) {
-        const origin = read.origin();
-        if (!origin.startsWith('https://')) {
-            throw new ForgeError('bad_url');
-        }
-        return apiOf(forge, origin.slice('https://'.length));
+        // A base read with plain HTTP refused is `https`, so its host follows the scheme.
+        return apiOf(forge, read.origin().slice('https://'.length));
     }
     if (forge === 'github') {
         throw new ForgeError('bad_url');
