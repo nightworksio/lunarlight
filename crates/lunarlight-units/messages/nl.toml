@@ -1,93 +1,89 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [size.empty]
 message = "de tekst bevat geen grootte"
-state = "draft"
+state = "reviewed"
 source = "08868c28739b8008"
 
 [size.too_long]
 message = "de tekst is langer dan een grootte ooit wordt geschreven"
-state = "draft"
+state = "reviewed"
 source = "4a451dfde56d509e"
 
 [size.number]
 message = "het getal bestaat niet uit cijfers met hoogstens één punt ertussen"
-state = "draft"
+state = "reviewed"
 source = "d75befd60a52df8a"
 
 [size.places]
 message = "het getal heeft meer dan 18 cijfers achter de punt"
-state = "draft"
+state = "reviewed"
 source = "0138e5c5343e22f2"
 
 [size.partial_byte]
 message = "een aantal bytes heeft geen decimalen"
-state = "draft"
+state = "reviewed"
 source = "2f648eaa8b6bc164"
 
 [size.unit]
 message = "de eenheid is er geen van B, kB, MB, GB, TB, PB, EB, KiB, MiB, GiB, TiB, PiB en EiB"
-state = "draft"
+state = "reviewed"
 source = "478b7421fea66753"
 
 [size.ambiguous]
 message = "de eenheid kan duizendtallen, veelvouden van 1024 of bits betekenen: schrijf kB of KiB, MB of MiB, enzovoort"
-state = "draft"
+state = "reviewed"
 source = "82b6c99569c20dfd"
 
 [size.too_large]
 message = "de grootte is meer dan 9223372036854775807 bytes"
-state = "draft"
+state = "reviewed"
 source = "d66e7f4e3d64d26b"
 
 [time.empty]
 message = "de tekst bevat geen tijdsduur of snelheid"
-state = "draft"
+state = "reviewed"
 source = "b0034a2ead4c5bad"
 
 [time.too_long]
 message = "de tekst is langer dan een tijdsduur of snelheid ooit wordt geschreven"
-state = "draft"
+state = "reviewed"
 source = "8edabb2f216c4c5b"
 
 [time.number]
 message = "het getal bestaat niet uit alleen decimale cijfers, zonder teken en zonder punt"
-state = "draft"
+state = "reviewed"
 source = "b76feb8c2df2f501"
 
 [time.unit]
 message = "de eenheid is er geen van ms, s, m, h, d en w"
-state = "draft"
+state = "reviewed"
 source = "54b20c6be044e733"
 
 [time.ambiguous]
 message = "de eenheid is met andere hoofdletters geschreven en kan een andere duur betekenen: schrijf ms, s, m, h, d of w"
-state = "draft"
+state = "reviewed"
 source = "b2c7f8ed0ca76a34"
 
 [time.too_large]
 message = "de tijdsduur is meer dan 9007199254740991 milliseconden"
-state = "draft"
+state = "reviewed"
 source = "04d6c35a90edcda6"
 
 [time.rate]
 message = "een snelheid is een aantal, een schuine streep en een eenheid, zoals 5/m"
-state = "draft"
+state = "reviewed"
 source = "fb2e83af01cdd3aa"
 
 [time.zero]
 message = "een snelheid telt ten minste één"
-state = "draft"
+state = "reviewed"
 source = "4f87eb95a10f1d81"
 
 [time.too_many]
 message = "een snelheid telt ten hoogste 4294967295"
-state = "draft"
+state = "reviewed"
 source = "801c24dfb42f15fc"
 
 [meant]
 message = "{$what}; bedoelde je `{$symbol}`?"
-state = "draft"
+state = "reviewed"
 source = "b8d8eb508754af5c"

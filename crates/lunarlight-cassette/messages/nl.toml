@@ -1,95 +1,91 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [wanted.object]
 message = "een object"
-state = "draft"
+state = "reviewed"
 source = "c44b27339f507e2e"
 
 [wanted.list]
 message = "een lijst"
-state = "draft"
+state = "reviewed"
 source = "34d4e6513a0aa377"
 
 [wanted.time]
 message = "een tijdstip in UTC en hele seconden"
-state = "draft"
+state = "reviewed"
 source = "8f58bea17e428754"
 
 [wanted.failure]
 message = "een soort mislukking"
-state = "draft"
+state = "reviewed"
 source = "158e0df7ed6aa3e4"
 
 [wanted.answer]
 message = "een verzoek met óf een antwoord óf een mislukking"
-state = "draft"
+state = "reviewed"
 source = "4c534e19de064de7"
 
 [wanted.method]
 message = "een methode"
-state = "draft"
+state = "reviewed"
 source = "11b7511499e7b1b2"
 
 [wanted.url]
 message = "een absolute URL zonder login of fragment"
-state = "draft"
+state = "reviewed"
 source = "59e914c693c213c1"
 
 [wanted.milliseconds]
 message = "een aantal milliseconden"
-state = "draft"
+state = "reviewed"
 source = "8635f14590646114"
 
 [wanted.status]
 message = "een statuscode"
-state = "draft"
+state = "reviewed"
 source = "717724b4f8cc901e"
 
 [wanted.final_status]
 message = "een definitieve statuscode"
-state = "draft"
+state = "reviewed"
 source = "800fe514df7fbfb4"
 
 [wanted.header]
 message = "een header, als `Name: value`"
-state = "draft"
+state = "reviewed"
 source = "eec5f783ad648bdc"
 
 [wanted.no_length]
 message = "zonder `Content-Length`, die alleen een lege body heeft,"
-state = "draft"
+state = "reviewed"
 source = "d4dae6148ab45db6"
 
 [wanted.no_encoding]
 message = "zonder `Content-Encoding`, die een tekst niet heeft,"
-state = "draft"
+state = "reviewed"
 source = "677db255633ededc"
 
 [wanted.true]
 message = "`true`"
-state = "draft"
+state = "reviewed"
 source = "60404b5f6f687a2b"
 
 [wanted.piece]
 message = "een stuk tekst"
-state = "draft"
+state = "reviewed"
 source = "ee16ec39a1dc5fb8"
 
 [wanted.base64]
 message = "bytes in base64"
-state = "draft"
+state = "reviewed"
 source = "d0e78adb8223dd9e"
 
 [wanted.omitted]
 message = "een reden om een body weg te laten"
-state = "draft"
+state = "reviewed"
 source = "f1c3b45c65252e10"
 
 [wanted.body]
 message = "een body in een van zijn vormen: `text`, `base64` of `omitted`"
-state = "draft"
+state = "reviewed"
 source = "fc9192ee67120fdd"
 
 [read.too_long]
@@ -99,130 +95,130 @@ message = """
 1 {{de cassette is langer dan 1 byte}}
 * {{de cassette is langer dan {$limit} bytes}}
 """
-state = "draft"
+state = "reviewed"
 source = "0d842827365a7c59"
 
 [read.not_json]
 message = "de cassette is geen JSON"
-state = "draft"
+state = "reviewed"
 source = "a5d0a11245981d92"
 
 [read.version]
 message = "de cassette is van versie {$found :integer useGrouping=never}, en alleen versie {$version :integer useGrouping=never} wordt hier gelezen"
-state = "draft"
+state = "reviewed"
 source = "f820b42c41f3fec4"
 
 [read.no_version]
 message = "de cassette noemt geen versie die een geheel getal is, en alleen versie {$version :integer useGrouping=never} wordt hier gelezen"
-state = "draft"
+state = "reviewed"
 source = "b4bb7e60308d0690"
 
 [read.invalid]
 message = "{$place} in de cassette hoort {$wanted} te zijn"
-state = "draft"
+state = "reviewed"
 source = "1b8d8cb073692d4e"
 
 [read.meant]
 message = "{$what}; bedoelde je `{$meant}`?"
-state = "draft"
+state = "reviewed"
 source = "de3734b078c6dc9b"
 
 [refused.leak]
 message = "de cassette zou een credential bevatten:{$places}"
-state = "draft"
+state = "reviewed"
 source = "0d7513a6bb3da7f7"
 
 [places]
 message = "{$places}"
-state = "draft"
+state = "reviewed"
 source = "5d8cf5b6febc408a"
 
 [refused.rules]
 message = "{$why}"
-state = "draft"
+state = "reviewed"
 source = "f53fbc0e65bd60f7"
 
 [strayed.differs]
 message = "wat werd gevraagd, is niet wat de cassette bevat{$lines}"
-state = "draft"
+state = "reviewed"
 source = "0f9e4711c38bab61"
 
 [explained.read.what]
 message = "De cassette kon niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "680dab7d950fc8ed"
 
 [explained.read.means]
 message = "Er wordt niets uit afgespeeld."
-state = "draft"
+state = "reviewed"
 source = "55edd3b4350c1a63"
 
 [explained.read.shorter]
 message = "Neem minder uitwisselingen in één cassette op."
-state = "draft"
+state = "reviewed"
 source = "b9dcb4e1c253b1a5"
 
 [explained.read.cut_off]
 message = "Neem de cassette opnieuw op: ze is afgekapt, of met de hand gewijzigd."
-state = "draft"
+state = "reviewed"
 source = "b1204e075e0f72d9"
 
 [explained.read.other_version]
 message = "Neem de cassette opnieuw op, of lees haar met de versie die haar schreef."
-state = "draft"
+state = "reviewed"
 source = "f5977379d69aae2a"
 
 [explained.read.correct]
 message = "Neem de cassette opnieuw op, of verbeter dat deel ervan."
-state = "draft"
+state = "reviewed"
 source = "79d603259045b184"
 
 [explained.refused.means]
 message = "De opname is niet afgegeven, dus staat ze in geen enkel bestand."
-state = "draft"
+state = "reviewed"
 source = "5f98b497b9a5f20b"
 
 [explained.refused.leak.what]
 message = "De opname zou nog een credential bevatten."
-state = "draft"
+state = "reviewed"
 source = "5087d6d2ace0dce8"
 
 [explained.refused.leak.todo]
 message = "Geef de schrobber het geheim zoals het daar staat, of laat die uitwisseling weg."
-state = "draft"
+state = "reviewed"
 source = "38cafe01059fe681"
 
 [explained.refused.rules.what]
 message = "De regels waarmee de opname wordt geschoond, zijn niet te gebruiken."
-state = "draft"
+state = "reviewed"
 source = "1ed8ca02c2e7fbc6"
 
 [explained.refused.rules.todo]
 message = "Wijzig de regel die het detail noemt, en neem dan opnieuw op."
-state = "draft"
+state = "reviewed"
 source = "a10b9a0a37c89ce2"
 
 [explained.refused.format.what]
 message = "De opname is geen cassette die een lezer aanneemt."
-state = "draft"
+state = "reviewed"
 source = "5b6ba4db12c00733"
 
 [explained.refused.format.todo]
 message = "Neem opnieuw op, en meld dit als het weer gebeurt: een recorder schrijft wat een lezer aanneemt."
-state = "draft"
+state = "reviewed"
 source = "3e72e02657b8a03d"
 
 [explained.strayed.what]
 message = "Wat de test vroeg, is niet wat de cassette bevat."
-state = "draft"
+state = "reviewed"
 source = "cf94b1826e43e0eb"
 
 [explained.strayed.means]
 message = "De test liep niet tegen de uitwisselingen die zijn opgenomen."
-state = "draft"
+state = "reviewed"
 source = "d0cdf6f1b2c4b38c"
 
 [explained.strayed.todo]
 message = "Neem de cassette opnieuw op waar de code iets nieuws vraagt, of verbeter de code waar dat niet hoort."
-state = "draft"
+state = "reviewed"
 source = "02d6dddfdff72ab2"

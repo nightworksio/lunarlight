@@ -1,25 +1,21 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [kind.not_a_feed]
 message = "de tekst is geen RSS, Atom of JSON Feed"
-state = "draft"
+state = "reviewed"
 source = "f4dd71ad4d58d19c"
 
 [kind.encoding]
 message = "de tekst is geen UTF-8"
-state = "draft"
+state = "reviewed"
 source = "ca9d567d1a1af2ea"
 
 [kind.xml]
 message = "de XML is niet heel: {$fault}"
-state = "draft"
+state = "reviewed"
 source = "4ea9c72410a771f3"
 
 [kind.json]
 message = "de JSON is niet heel: {$fault}"
-state = "draft"
+state = "reviewed"
 source = "0dd43ccc26887bea"
 
 [kind.too_large]
@@ -29,80 +25,80 @@ message = """
 1 {{de tekst is langer dan {$limit :integer useGrouping=never} byte}}
 * {{de tekst is langer dan {$limit :integer useGrouping=never} bytes}}
 """
-state = "draft"
+state = "reviewed"
 source = "6a94150915c2220a"
 
 [kind.too_deep]
 message = "de tekst is dieper genest dan {$limit :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "01d405580c80a477"
 
 [kind.too_many]
 message = "de feed bevat meer dan {$limit :integer useGrouping=never} berichten"
-state = "draft"
+state = "reviewed"
 source = "030e0214b8bc7d17"
 
 [poll.unread]
 message = "een pagina van de feed is niet gelezen: {$fault}"
-state = "draft"
+state = "reviewed"
 source = "f579ec30f607220e"
 
 [poll.refused]
 message = "een pagina van de feed is geweigerd met {$status :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "7e9ef69234bca6b0"
 
 [poll.unanswered]
 message = "er kwam geen antwoord op een pagina van de feed: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "7ea49a5118eb4af5"
 
 [explained.what.not_a_feed]
 message = "Het adres antwoordt niet met een feed."
-state = "draft"
+state = "reviewed"
 source = "04e1d3294dd462f6"
 
 [explained.what.unread]
 message = "De feed kan niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "6ffa1dd9f6fb428e"
 
 [explained.what.refused]
 message = "Het adres van de feed weigerde een pagina ervan."
-state = "draft"
+state = "reviewed"
 source = "87965f221d5d88ee"
 
 [explained.what.unanswered]
 message = "Het adres van de feed gaf geen antwoord."
-state = "draft"
+state = "reviewed"
 source = "697b7746e199dbee"
 
 [explained.means.unpolled]
 message = "Er is niets van de feed overgenomen, en de leespositie is zoals die was."
-state = "draft"
+state = "reviewed"
 source = "4d6b106afc643679"
 
 [explained.todo.not_a_feed]
 message = "Controleer of het adres dat van de feed is, in RSS, Atom of JSON Feed, en niet dat van de site."
-state = "draft"
+state = "reviewed"
 source = "26c609c54de12c0a"
 
 [explained.todo.encoding]
 message = "Vraag de eigenaar van de feed om die in UTF-8 te schrijven."
-state = "draft"
+state = "reviewed"
 source = "d69cc7b0f1400175"
 
 [explained.todo.larger]
 message = "Controleer of het adres dat van de feed is die je bedoelde, of verhoog de limiet als dat zo is."
-state = "draft"
+state = "reviewed"
 source = "1355eef7a5bf1721"
 
 [explained.todo.refused]
 message = "Controleer of het adres nog dat van de feed is, en of die zo mag worden gelezen; een feed die voorgoed weg is, wordt niet meer opgevraagd."
-state = "draft"
+state = "reviewed"
 source = "b4874798279a72d1"
 
 [explained.todo.unanswered]
 message = "Controleer of het vanaf hier te bereiken is, en vraag de feed dan opnieuw op."
-state = "draft"
+state = "reviewed"
 source = "8ef7cce5e966cd94"

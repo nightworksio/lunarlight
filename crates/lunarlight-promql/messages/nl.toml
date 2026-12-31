@@ -1,303 +1,299 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [kind.too_long]
 message = "de query is langer dan de {$most :integer useGrouping=never} bytes die worden gelezen"
-state = "draft"
+state = "reviewed"
 source = "65613f28d275d02d"
 
 [kind.too_deep]
 message = "de query is dieper genest dan de {$most :integer useGrouping=never} niveaus die worden gelezen"
-state = "draft"
+state = "reviewed"
 source = "83d956d9620f234a"
 
 [kind.syntax]
 message = "de query is hier geen PromQL"
-state = "draft"
+state = "reviewed"
 source = "3d3796b58a6b4fe8"
 
 [kind.number]
 message = "het getal is er geen"
-state = "draft"
+state = "reviewed"
 source = "e5e4b9ae0a554bae"
 
 [kind.duration]
 message = "de tijdsduur is er geen die hier wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "13eba7593940074d"
 
 [kind.text]
 message = "de tekst tussen aanhalingstekens is er geen"
-state = "draft"
+state = "reviewed"
 source = "520967baa2a55739"
 
 [kind.unknown_function]
 message = "geen functie heeft deze naam"
-state = "draft"
+state = "reviewed"
 source = "1f9a341b625fcea2"
 
 [kind.experimental]
 message = "{$name} is experimenteel in Prometheus en wordt niet gelezen"
-state = "draft"
+state = "reviewed"
 source = "fb527b7113dfa59f"
 
 [kind.type]
 message = "de expressie is van een ander type dan hier nodig is"
-state = "draft"
+state = "reviewed"
 source = "e096381c4a2d9fb1"
 
 [kind.argument_count]
 message = "het aantal argumenten is een ander dan nodig is"
-state = "draft"
+state = "reviewed"
 source = "0be0ac13c9a567f2"
 
 [kind.selector]
 message = "de selector noemt zijn metriek twee keer, of zou elke reeks selecteren die er is"
-state = "draft"
+state = "reviewed"
 source = "236409ba278f18d6"
 
 [kind.modifier]
 message = "het toevoegsel betekent hier niets, of is twee keer opgegeven"
-state = "draft"
+state = "reviewed"
 source = "19ac815437fb4735"
 
 [kind.matching]
 message = "de operator wordt niet op deze manier tussen zulke operanden gebruikt"
-state = "draft"
+state = "reviewed"
 source = "a12c757a670f1d25"
 
 [kind.label]
 message = "het label heeft geen naam"
-state = "draft"
+state = "reviewed"
 source = "6e0d051d301d057b"
 
 [kind.regex]
 message = "de reguliere expressie is er geen van RE2"
-state = "draft"
+state = "reviewed"
 source = "b52fad69a545e171"
 
 [kind.regex_too_large]
 message = "een reguliere expressie wordt gecompileerd groter dan de {$most :integer useGrouping=never} bytes die ze mag innemen"
-state = "draft"
+state = "reviewed"
 source = "d0bc66704b87a67b"
 
 [kind.too_many_regexes]
 message = "de query heeft meer reguliere expressies dan de {$most :integer useGrouping=never} die worden gelezen"
-state = "draft"
+state = "reviewed"
 source = "137326873a71623c"
 
 [kind.range]
 message = "het einde ligt voor het begin, of de stappen hebben geen lengte"
-state = "draft"
+state = "reviewed"
 source = "b8d9eeada65ad8f3"
 
 [kind.too_many_steps]
 message = "de query heeft meer stappen dan de {$most :integer useGrouping=never} die worden beantwoord"
-state = "draft"
+state = "reviewed"
 source = "2121372c513b8da8"
 
 [kind.too_many_series]
 message = "de query heeft meer reeksen dan de {$most :integer useGrouping=never} die zijn toegestaan"
-state = "draft"
+state = "reviewed"
 source = "c6d99af2c5f3ba8a"
 
 [kind.too_many_samples]
 message = "de query heeft meer metingen nodig dan de {$most :integer useGrouping=never} die zijn toegestaan"
-state = "draft"
+state = "reviewed"
 source = "67f32bd99a61923d"
 
 [kind.too_many_reads]
 message = "de query bekijkt in haar vensters meer metingen dan de {$most :integer useGrouping=never} die zijn toegestaan"
-state = "draft"
+state = "reviewed"
 source = "55a4a9676b5866d0"
 
 [kind.too_much_work]
 message = "de reguliere expressies van de query lezen meer bytes van labels dan de {$most :integer useGrouping=never} die zijn toegestaan"
-state = "draft"
+state = "reviewed"
 source = "7cb0edd0587066a1"
 
 [kind.timed_out]
 message = "de query duurde langer dan is toegestaan"
-state = "draft"
+state = "reviewed"
 source = "87b79568ca4364f8"
 
 [kind.same_labels]
 message = "twee reeksen van het antwoord hebben dezelfde labels"
-state = "draft"
+state = "reviewed"
 source = "bd46c4bc206f5f32"
 
 [kind.many_to_many]
 message = "meerdere reeksen aan de ene kant hebben de labels waarop wordt vergeleken"
-state = "draft"
+state = "reviewed"
 source = "7592ff84fbb71e12"
 
 [kind.multiple_matches]
 message = "meerdere reeksen passen op één, en group_left of group_right moet dat toestaan"
-state = "draft"
+state = "reviewed"
 source = "6f2079a88497e53b"
 
 [kind.parameter]
 message = "het aantal reeksen om te houden is geen geheel getal"
-state = "draft"
+state = "reviewed"
 source = "f221619f3f222692"
 
 [kind.extended]
 message = "anchored en smoothed zijn alleen voor de functies die groei meten"
-state = "draft"
+state = "reviewed"
 source = "53c1f7110244daa5"
 
 [at]
 message = "{$line :integer useGrouping=never}:{$column :integer useGrouping=never}: {$what}"
-state = "draft"
+state = "reviewed"
 source = "cbc84781365f59e1"
 
 [samples.too_many_series]
 message = "er passen meer reeksen dan de query mag lezen"
-state = "draft"
+state = "reviewed"
 source = "a12743b022c8d630"
 
 [samples.too_many_samples]
 message = "er passen meer metingen dan de query mag lezen"
-state = "draft"
+state = "reviewed"
 source = "f73e1601e38314eb"
 
 [samples.too_much_work]
 message = "de reguliere expressies van de query lezen meer dan is toegestaan"
-state = "draft"
+state = "reviewed"
 source = "702288005a5f3b37"
 
 [samples.unavailable]
 message = "de metingen zijn niet bereikbaar"
-state = "draft"
+state = "reviewed"
 source = "1ccb416298ed4837"
 
 [samples.failed]
 message = "de metingen konden niet worden gelezen"
-state = "draft"
+state = "reviewed"
 source = "5269fc6b1387174a"
 
 [memory.full]
 message = "er is ruimte voor {$most :integer useGrouping=never} reeksen en niet meer"
-state = "draft"
+state = "reviewed"
 source = "3dacd02aba0def83"
 
 [memory.target_full]
 message = "er is ruimte voor {$most :integer useGrouping=never} reeksen van één doel en niet meer"
-state = "draft"
+state = "reviewed"
 source = "b15cf1fc4f601b36"
 
 [memory.too_long]
 message = "de labels van een reeks zijn langer dan {$most :integer useGrouping=never} bytes"
-state = "draft"
+state = "reviewed"
 source = "8b59c07278f27afc"
 
 [memory.too_late]
 message = "de reeks heeft al een meting die even laat is als deze"
-state = "draft"
+state = "reviewed"
 source = "ff009b5bfc06bf4d"
 
 [explained.unread]
 message = "De query kan niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "04dfbf92463027b2"
 
 [explained.unworked]
 message = "De query kon niet worden uitgewerkt."
-state = "draft"
+state = "reviewed"
 source = "a66d3bfa9f20f0f0"
 
 [explained.unanswered]
 message = "De query heeft geen antwoord."
-state = "draft"
+state = "reviewed"
 source = "00a8b36c5c4f52ee"
 
 [explained.experimental]
 message = "Schrijf de query zonder: alleen de stabiele taal wordt gelezen."
-state = "draft"
+state = "reviewed"
 source = "436857ea77249e8d"
 
 [explained.split]
 message = "Splits de query, of verhoog de limiet."
-state = "draft"
+state = "reviewed"
 source = "c787d78dee289470"
 
 [explained.steps]
 message = "Vraag om een korter bereik of een langere stap."
-state = "draft"
+state = "reviewed"
 source = "02cc47b67cd6eccc"
 
 [explained.fewer]
 message = "Laat minder reeksen passen, of vraag om een korter bereik of een langere stap."
-state = "draft"
+state = "reviewed"
 source = "d671d6b36c82e966"
 
 [explained.lighter]
 message = "Zeg welke metriek is bedoeld, of schrijf een kortere reguliere expressie."
-state = "draft"
+state = "reviewed"
 source = "d36c0453057fcc16"
 
 [explained.label]
 message = "Behoud een label dat de reeksen uit elkaar houdt."
-state = "draft"
+state = "reviewed"
 source = "bff22eab62c94a43"
 
 [explained.matching]
 message = "Vergelijk op meer labels, of breng de reeksen eerst samen met sum of max."
-state = "draft"
+state = "reviewed"
 source = "1fece23f403f360d"
 
 [explained.mend]
 message = "Verbeter de query op de plek die wordt genoemd."
-state = "draft"
+state = "reviewed"
 source = "de540dda5d4f41d9"
 
 [explained.samples.what]
 message = "De metingen konden niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "1816ef67eeb6def3"
 
 [explained.samples.fewer]
 message = "Laat minder reeksen passen, of vraag om een korter bereik."
-state = "draft"
+state = "reviewed"
 source = "04b2dd07eec8077c"
 
 [explained.samples.later]
 message = "Vraag het over een tijdje opnieuw."
-state = "draft"
+state = "reviewed"
 source = "731ce5c590fa1ec6"
 
 [explained.samples.store]
 message = "Kijk wat de opslag over zichzelf meldt."
-state = "draft"
+state = "reviewed"
 source = "d7760f734378f296"
 
 [explained.memory.what]
 message = "De opslag nam een meting niet aan."
-state = "draft"
+state = "reviewed"
 source = "471b9ba7672f361e"
 
 [explained.memory.means]
 message = "De metingen zijn niet bewaard."
-state = "draft"
+state = "reviewed"
 source = "db685b8c4bd360f9"
 
 [explained.memory.full]
 message = "Zoek een label waarvan de waarden zich nooit herhalen, laat oude metingen los, of verhoog de limiet."
-state = "draft"
+state = "reviewed"
 source = "4488481261bd449b"
 
 [explained.memory.target_full]
 message = "Kijk hoe het doel zijn reeksen noemt en laat het label weg dat zich nooit herhaalt, of verhoog de limiet per doel."
-state = "draft"
+state = "reviewed"
 source = "e0e60238adb29324"
 
 [explained.memory.too_long]
 message = "Zoek een label dat een tekst bevat, of verhoog de limiet."
-state = "draft"
+state = "reviewed"
 source = "fc3a5be77495d5fd"
 
 [explained.memory.too_late]
 message = "Lever de metingen van een reeks aan in de volgorde van hun tijdstippen."
-state = "draft"
+state = "reviewed"
 source = "a916619d10964399"

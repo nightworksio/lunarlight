@@ -1,7 +1,3 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [kind.too_large]
 message = """
 .input {$limit :integer useGrouping=never}
@@ -9,7 +5,7 @@ message = """
 1 {{het bestand is groter dan {$limit :integer useGrouping=never} byte}}
 * {{het bestand is groter dan {$limit :integer useGrouping=never} bytes}}
 """
-state = "draft"
+state = "reviewed"
 source = "5639c16cb06207bf"
 
 [kind.line_too_long]
@@ -19,7 +15,7 @@ message = """
 1 {{regel {$line :integer useGrouping=never} is langer dan {$limit :integer useGrouping=never} byte}}
 * {{regel {$line :integer useGrouping=never} is langer dan {$limit :integer useGrouping=never} bytes}}
 """
-state = "draft"
+state = "reviewed"
 source = "26d424dfaece7975"
 
 [kind.too_many_lines]
@@ -29,7 +25,7 @@ message = """
 1 {{het bestand heeft meer dan {$limit :integer useGrouping=never} regel}}
 * {{het bestand heeft meer dan {$limit :integer useGrouping=never} regels}}
 """
-state = "draft"
+state = "reviewed"
 source = "3d3d43369a59dc99"
 
 [kind.field_too_long]
@@ -39,7 +35,7 @@ message = """
 1 {{het veld dat eindigt op regel {$line :integer useGrouping=never} is langer dan {$limit :integer useGrouping=never} byte}}
 * {{het veld dat eindigt op regel {$line :integer useGrouping=never} is langer dan {$limit :integer useGrouping=never} bytes}}
 """
-state = "draft"
+state = "reviewed"
 source = "18ec3a80dd08e351"
 
 [kind.too_many_cells]
@@ -49,7 +45,7 @@ message = """
 1 {{de rij op regel {$line :integer useGrouping=never} heeft meer dan {$limit :integer useGrouping=never} cel}}
 * {{de rij op regel {$line :integer useGrouping=never} heeft meer dan {$limit :integer useGrouping=never} cellen}}
 """
-state = "draft"
+state = "reviewed"
 source = "dae8c49cb7a824aa"
 
 [kind.too_many_file_cells]
@@ -59,7 +55,7 @@ message = """
 1 {{het bestand heeft meer dan {$limit :integer useGrouping=never} cel}}
 * {{het bestand heeft meer dan {$limit :integer useGrouping=never} cellen}}
 """
-state = "draft"
+state = "reviewed"
 source = "be8e87aba5cdbc08"
 
 [kind.too_many_entries]
@@ -69,7 +65,7 @@ message = """
 1 {{het bestand bevat meer dan {$limit :integer useGrouping=never} boeking}}
 * {{het bestand bevat meer dan {$limit :integer useGrouping=never} boekingen}}
 """
-state = "draft"
+state = "reviewed"
 source = "b786a0d3a51cf847"
 
 [kind.too_deep]
@@ -79,240 +75,240 @@ message = """
 1 {{de XML is dieper genest dan {$limit :integer useGrouping=never} element}}
 * {{de XML is dieper genest dan {$limit :integer useGrouping=never} elementen}}
 """
-state = "draft"
+state = "reviewed"
 source = "0e16eb80e1e29cda"
 
 [kind.unreadable]
 message = "het bestand kon niet worden gelezen ({$reason})"
-state = "draft"
+state = "reviewed"
 source = "c0ad78302720a0ac"
 
 [kind.not_text]
 message = "het bestand is geen tekst in de codering die zijn formaat gebruikt"
-state = "draft"
+state = "reviewed"
 source = "5f2b9062779f3f14"
 
 [kind.dtd]
 message = "regel {$line :integer useGrouping=never} beschrijft een documenttype"
-state = "draft"
+state = "reviewed"
 source = "3158f1b11eb0037d"
 
 [kind.entity]
 message = "regel {$line :integer useGrouping=never} verwijst naar een entiteit die XML niet vastlegt"
-state = "draft"
+state = "reviewed"
 source = "2c6a21d6dc65e19b"
 
 [kind.not_this_format]
 message = "het bestand heeft niet het formaat waarin het is gelezen"
-state = "draft"
+state = "reviewed"
 source = "2a8abb8b7b21649d"
 
 [kind.malformed]
 message = "regel {$line :integer useGrouping=never} heeft niet de vorm die het formaat voorschrijft"
-state = "draft"
+state = "reviewed"
 source = "e87645c9ef37baf6"
 
 [kind.bad_total]
 message = "de totalen op regel {$line :integer useGrouping=never} zijn niet die van de regels ervoor"
-state = "draft"
+state = "reviewed"
 source = "8978e965d8f80b14"
 
 [kind.bad_amount]
 message = "het bedrag op regel {$line :integer useGrouping=never} is geen getal"
-state = "draft"
+state = "reviewed"
 source = "0d486b5062c44434"
 
 [kind.amount_out_of_range]
 message = "het bedrag op regel {$line :integer useGrouping=never} is te groot"
-state = "draft"
+state = "reviewed"
 source = "6eb3123aa0cd2f3f"
 
 [kind.bad_date]
 message = "de datum op regel {$line :integer useGrouping=never} is geen dag"
-state = "draft"
+state = "reviewed"
 source = "66744c76e5df9d1c"
 
 [kind.bad_currency]
 message = "de valuta op regel {$line :integer useGrouping=never} bestaat niet uit drie letters"
-state = "draft"
+state = "reviewed"
 source = "51bb7880e2cd1e76"
 
 [kind.bad_direction]
 message = "regel {$line :integer useGrouping=never} zegt niet of het geld binnenkwam of eruit ging"
-state = "draft"
+state = "reviewed"
 source = "ef36f967381aa2cc"
 
 [kind.no_account]
 message = "de boeking op regel {$line :integer useGrouping=never} staat er voordat er een rekening is genoemd"
-state = "draft"
+state = "reviewed"
 source = "71ad9ea5eeeb4693"
 
 [kind.no_currency]
 message = "de boeking op regel {$line :integer useGrouping=never} staat er voordat er een valuta is genoemd"
-state = "draft"
+state = "reviewed"
 source = "c312f544cb55563e"
 
 [kind.no_date]
 message = "de boeking op regel {$line :integer useGrouping=never} noemt geen dag"
-state = "draft"
+state = "reviewed"
 source = "c7986814392dbe4d"
 
 [kind.missing_column]
 message = "de kop heeft geen kolom `{$name}`"
-state = "draft"
+state = "reviewed"
 source = "9d7c3721f36e8615"
 
 [kind.duplicate_column]
 message = "de kop noemt een kolom twee keer"
-state = "draft"
+state = "reviewed"
 source = "d83ea1ad7490188c"
 
 [kind.ragged_row]
 message = "de rij op regel {$line :integer useGrouping=never} is niet zo breed als de kop"
-state = "draft"
+state = "reviewed"
 source = "1023c80078ffbe8f"
 
 [kind.unknown_event]
 message = "de rij op regel {$line :integer useGrouping=never} is van een gebeurtenis die het profiel niet kent"
-state = "draft"
+state = "reviewed"
 source = "282707573aae0c54"
 
 [kind.unsupported_language]
 message = "de kop past bij geen taal waarvoor de lezer een profiel heeft"
-state = "draft"
+state = "reviewed"
 source = "7c695c9c3068b7cb"
 
 [unbalanced]
 message = "het afschrift sluit {$difference :integer useGrouping=never} kleinste eenheden van {$currency} naast zijn beginsaldo en boekingen"
-state = "draft"
+state = "reviewed"
 source = "b4da3ab86dfdd868"
 
 [unmade.no_such_format]
 message = "er is geen formaat {$name :lunarlight:quoted}"
-state = "draft"
+state = "reviewed"
 source = "b2f8eccfcd3b8ab3"
 
 [unmade.no_such_format_meant]
 message = "er is geen formaat {$name :lunarlight:quoted}; bedoelde je {$meant :lunarlight:quoted}?"
-state = "draft"
+state = "reviewed"
 source = "077c41eb89152e89"
 
 [unmade.no_such_limit]
 message = "er is geen limiet {$name :lunarlight:quoted}"
-state = "draft"
+state = "reviewed"
 source = "e988a4bfdad1a577"
 
 [unmade.not_a_limit]
 message = "een limiet is een geheel getal van nul of meer"
-state = "draft"
+state = "reviewed"
 source = "058bf302dd658a4c"
 
 [unmade.year_out_of_reach]
 message = "het jaar valt buiten wat een lezer leest"
-state = "draft"
+state = "reviewed"
 source = "b4d2e557683ef897"
 
 [explained.unread.what]
 message = "Het afschriftbestand kon niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "41559e0d90682d0a"
 
 [explained.unread.means]
 message = "Er is niets van gelezen, dus er is niets van geboekt."
-state = "draft"
+state = "reviewed"
 source = "f8f9b615fd7357f9"
 
 [explained.unread.shorter]
 message = "Exporteer een kortere periode, of verhoog de limiet als een bestand van deze grootte te verwachten is."
-state = "draft"
+state = "reviewed"
 source = "48c449ee4942b9e9"
 
 [explained.unread.which]
 message = "Controleer welke export van de bank dit bestand is, en lees het als die export."
-state = "draft"
+state = "reviewed"
 source = "c1314e013e4eae0e"
 
 [explained.unread.again]
 message = "Exporteer het bestand opnieuw bij de bank, en meld de regel als het weer wordt geweigerd."
-state = "draft"
+state = "reviewed"
 source = "4d12bd2e68265818"
 
 [explained.unread.retry]
 message = "Probeer het opnieuw, en controleer waar het bestand wordt bewaard als het weer mislukt."
-state = "draft"
+state = "reviewed"
 source = "da90178200c036be"
 
 [explained.unread.as_written]
 message = "Lever het bestand aan zoals de bank het heeft geschreven, zonder het te openen en op te slaan."
-state = "draft"
+state = "reviewed"
 source = "33c92f644ca69132"
 
 [explained.unread.undeclared]
 message = "Exporteer het bestand opnieuw bij de bank. Een afschrift beschrijft geen documenttype en geen eigen entiteit."
-state = "draft"
+state = "reviewed"
 source = "4a5e45cb3edd6fe9"
 
 [explained.unread.changed]
 message = "Download het bestand opnieuw bij de bank. Er is onderweg een deel van verloren gegaan of veranderd."
-state = "draft"
+state = "reviewed"
 source = "c1bed94296b9b0b3"
 
 [explained.unbalanced.what]
 message = "Een afschrift klopt niet."
-state = "draft"
+state = "reviewed"
 source = "49858790b19d41e9"
 
 [explained.unbalanced.means]
 message = "Het beginsaldo en de boekingen geven samen niet het eindsaldo, dus er ontbreekt een boeking of er staat er een dubbel in."
-state = "draft"
+state = "reviewed"
 source = "9b3f45a00e75ee22"
 
 [explained.unbalanced.todo]
 message = "Download het afschrift opnieuw, en vergelijk het met dat van de bank voordat het wordt geboekt."
-state = "draft"
+state = "reviewed"
 source = "b99487dc15ece17f"
 
 [explained.unmade.means]
 message = "Er wordt geen lezer mee gemaakt, dus er wordt geen bestand gelezen."
-state = "draft"
+state = "reviewed"
 source = "bcf58d4690b2a2b1"
 
 [explained.unmade.format.what]
 message = "Er is geen lezer voor het genoemde afschriftformaat."
-state = "draft"
+state = "reviewed"
 source = "b69c420e1060d2d1"
 
 [explained.unmade.format.todo]
 message = "Noem een van de formaten die deze toepassing leest."
-state = "draft"
+state = "reviewed"
 source = "879d97798ff7ae3a"
 
 [explained.unmade.limit.what]
 message = "Een afschriftlezer heeft geen limiet met de gegeven naam."
-state = "draft"
+state = "reviewed"
 source = "f50ae144346f34bd"
 
 [explained.unmade.limit.todo]
 message = "Noem een van de limieten: bytes, line, lines, field, entries of depth."
-state = "draft"
+state = "reviewed"
 source = "4ef5ba4cf185d02c"
 
 [explained.unmade.number.what]
 message = "Een limiet van een afschriftlezer is geen geheel getal."
-state = "draft"
+state = "reviewed"
 source = "ae820efaf5194e88"
 
 [explained.unmade.number.todo]
 message = "Geef die als een geheel getal van nul of meer."
-state = "draft"
+state = "reviewed"
 source = "93e61f85f16e5c45"
 
 [explained.unmade.year.what]
 message = "Het jaar waarin een afschrift wordt gelezen valt buiten bereik."
-state = "draft"
+state = "reviewed"
 source = "26d04fb3cba78e8e"
 
 [explained.unmade.year.todo]
 message = "Geef een jaar van -32768 tot en met 32767."
-state = "draft"
+state = "reviewed"
 source = "309f255baa41fc45"

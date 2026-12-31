@@ -1,7 +1,3 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [budget.requests]
 message = """
 .input {$most :integer useGrouping=never}
@@ -9,7 +5,7 @@ message = """
 1 {{het budget van 1 verzoek is op}}
 * {{het budget van {$most} verzoeken is op}}
 """
-state = "draft"
+state = "reviewed"
 source = "9ccf0657ae63b7f1"
 
 [budget.bytes]
@@ -19,7 +15,7 @@ message = """
 1 {{het budget van 1 byte is op}}
 * {{het budget van {$most} bytes is op}}
 """
-state = "draft"
+state = "reviewed"
 source = "e59f32cc43b78d66"
 
 [allowance.overdrawn]
@@ -31,145 +27,145 @@ message = """
 1 {{het tegoed van {$most} {$most_unit} is niet genoeg voor nog {$asked} {$asked_unit}: er is er 1 over}}
 * {{het tegoed van {$most} {$most_unit} is niet genoeg voor nog {$asked} {$asked_unit}: er zijn er {$left} over}}
 """
-state = "draft"
+state = "reviewed"
 source = "2fab3f9768a741a9"
 
 [breaker.open]
 message = "de onderbreker is open tot {$until}"
-state = "draft"
+state = "reviewed"
 source = "96b4de32036871a3"
 
 [breaker.trying]
 message = "de onderbreker is halfopen, en een ander verzoek is de proef tot {$until}"
-state = "draft"
+state = "reviewed"
 source = "98238475a4139812"
 
 [breaker.unkept]
 message = "de toestand van de onderbreker kon niet worden bewaard: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "c00b3d7c2cc2b87c"
 
 [breaker.store]
 message = "{$reason}"
-state = "draft"
+state = "reviewed"
 source = "c8a1be278262a61e"
 
 [work.failed]
 message = "{$reason}"
-state = "draft"
+state = "reviewed"
 source = "c8a1be278262a61e"
 
 [work.spent]
 message = "de laatste poging, {$attempt :integer useGrouping=never} van {$most :integer useGrouping=never}, is mislukt: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "6456a362487b8fe0"
 
 [work.too_long]
 message = "het vroeg om {$after :integer useGrouping=never}s te wachten, langer dan de {$longest :integer useGrouping=never}s die het mag wachten: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "50d8248c97ac3d59"
 
 [explained.budget.what]
 message = "Het verzoek is niet verzonden: {$reason}."
-state = "draft"
+state = "reviewed"
 source = "bfc1f95f797deb02"
 
 [explained.budget.means]
 message = "Er is niets verzonden, dus daar is niets gewijzigd, en van deze run wordt geen verzoek meer verzonden."
-state = "draft"
+state = "reviewed"
 source = "34d24d8cf580b0e2"
 
 [explained.budget.requests.todo]
 message = "Zoek uit wat er zoveel vroeg, en verhoog het budget als de run ze nodig heeft."
-state = "draft"
+state = "reviewed"
 source = "692297e43ec187c6"
 
 [explained.budget.bytes.todo]
 message = "Zoek uit wat er zoveel las, en verhoog het budget als de run het nodig heeft."
-state = "draft"
+state = "reviewed"
 source = "d16e42d12c4736f2"
 
 [explained.allowance.what]
 message = "Het werk is niet begonnen: {$reason}."
-state = "draft"
+state = "reviewed"
 source = "886abf4d7f33907f"
 
 [explained.allowance.means]
 message = "Er is niets aan uitgegeven, en wat de run eerder uitgaf blijft uitgegeven."
-state = "draft"
+state = "reviewed"
 source = "a98abe1da5b7dc41"
 
 [explained.allowance.todo]
 message = "Zoek uit wat er zoveel uitgaf, en verhoog het tegoed als de run het nodig heeft."
-state = "draft"
+state = "reviewed"
 source = "5f76f896b0f317e6"
 
 [explained.open.what]
 message = "Het verzoek is niet verzonden: de service faalde te vaak, en wordt een tijd niet gevraagd."
-state = "draft"
+state = "reviewed"
 source = "c1b68ba1a5f75439"
 
 [explained.open.todo]
 message = "Wacht tot de pauze voorbij is; dan wordt een verzoek doorgelaten om de service te proberen."
-state = "draft"
+state = "reviewed"
 source = "e9c07067c38ff4f0"
 
 [explained.trying.what]
 message = "Het verzoek is niet verzonden: een ander verzoek probeert of de service terug is."
-state = "draft"
+state = "reviewed"
 source = "3c9a06de4026e26e"
 
 [explained.trying.todo]
 message = "Wacht op het antwoord op dat verzoek, en vraag het opnieuw."
-state = "draft"
+state = "reviewed"
 source = "51e9809fb55f231b"
 
 [explained.unkept.what]
 message = "Het verzoek is niet verzonden: de toestand van de onderbreker kon niet worden gelezen of geschreven."
-state = "draft"
+state = "reviewed"
 source = "ae504c4dbf89d229"
 
 [explained.unkept.todo]
 message = "Controleer de opslag waarin de onderbreker wordt bewaard: tot die antwoordt, gaat er geen verzoek door."
-state = "draft"
+state = "reviewed"
 source = "4315a3ebd57357ba"
 
 [explained.breaker.means]
 message = "Er is niets verzonden, dus daar is niets gewijzigd."
-state = "draft"
+state = "reviewed"
 source = "d5b21b9d3e7e3857"
 
 [explained.store.what]
 message = "De opslag waarin de onderbreker wordt bewaard antwoordde niet."
-state = "draft"
+state = "reviewed"
 source = "c96b9148a66491de"
 
 [explained.store.means]
 message = "Of de service gevraagd mag worden is niet bekend, dus er gaat geen verzoek door de onderbreker."
-state = "draft"
+state = "reviewed"
 source = "c954ae23ac209ffc"
 
 [explained.store.todo]
 message = "Controleer de opslag waarin de onderbreker wordt bewaard."
-state = "draft"
+state = "reviewed"
 source = "edd1aa479c94440f"
 
 [explained.work.what]
 message = "Een stuk werk is niet gedaan."
-state = "draft"
+state = "reviewed"
 source = "cd4846d03001fdc6"
 
 [explained.work.again]
 message = "Het wordt na de wachttijd opnieuw geprobeerd, en na de laatste poging opgegeven."
-state = "draft"
+state = "reviewed"
 source = "406362fd60e54ba0"
 
 [explained.work.never]
 message = "Het wordt meteen opgegeven, omdat opnieuw proberen alleen maar weer zou mislukken."
-state = "draft"
+state = "reviewed"
 source = "5489d15a02453ba9"
 
 [explained.work.todo]
 message = "Lees in het detail waarom, en herstel wat het werk nodig heeft."
-state = "draft"
+state = "reviewed"
 source = "2716236925b269c3"

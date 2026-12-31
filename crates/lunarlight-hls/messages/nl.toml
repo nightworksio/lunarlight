@@ -1,7 +1,3 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [kind.too_large]
 message = """
 .input {$limit :integer useGrouping=never}
@@ -9,7 +5,7 @@ message = """
 1 {{de afspeellijst is langer dan {$limit :integer useGrouping=never} byte}}
 * {{de afspeellijst is langer dan {$limit :integer useGrouping=never} bytes}}
 """
-state = "draft"
+state = "reviewed"
 source = "cbd307e600713bd0"
 
 [kind.too_many_lines]
@@ -19,7 +15,7 @@ message = """
 1 {{de afspeellijst heeft meer dan {$limit :integer useGrouping=never} regel}}
 * {{de afspeellijst heeft meer dan {$limit :integer useGrouping=never} regels}}
 """
-state = "draft"
+state = "reviewed"
 source = "4dffd85ff207e3c7"
 
 [kind.too_expanded]
@@ -29,160 +25,160 @@ message = """
 1 {{de variabelen van de afspeellijst voegen er meer dan {$limit :integer useGrouping=never} byte aan toe}}
 * {{de variabelen van de afspeellijst voegen er meer dan {$limit :integer useGrouping=never} bytes aan toe}}
 """
-state = "draft"
+state = "reviewed"
 source = "a71c66e3ae7b3505"
 
 [kind.encoding]
 message = "de afspeellijst is geen UTF-8"
-state = "draft"
+state = "reviewed"
 source = "4c21b50a4b6ebbe2"
 
 [kind.byte_order_mark]
 message = "de afspeellijst begint met een byte order mark"
-state = "draft"
+state = "reviewed"
 source = "36bd13c21e3a36e7"
 
 [kind.control_character]
 message = "de afspeellijst bevat een stuurteken"
-state = "draft"
+state = "reviewed"
 source = "b077e012305fe556"
 
 [kind.not_a_playlist]
 message = "de tekst begint niet met #EXTM3U"
-state = "draft"
+state = "reviewed"
 source = "89a77cd97a6f74a9"
 
 [kind.bad_tag]
 message = "de waarde van de tag heeft niet de juiste vorm"
-state = "draft"
+state = "reviewed"
 source = "37206e214544e5fe"
 
 [kind.bad_attributes]
 message = "de lijst met attributen van de tag is niet goed gevormd"
-state = "draft"
+state = "reviewed"
 source = "333e9648d0e57e00"
 
 [kind.repeated_attribute]
 message = "de tag noemt een attribuut twee keer"
-state = "draft"
+state = "reviewed"
 source = "4fe6db4b5662ab45"
 
 [kind.repeated_tag]
 message = "de tag mag maar één keer voorkomen"
-state = "draft"
+state = "reviewed"
 source = "ac8a4177f1037bc6"
 
 [kind.mixed_kinds]
 message = "de afspeellijst mengt tags van een multivariant- en een mediaplaylist"
-state = "draft"
+state = "reviewed"
 source = "db5d47e7c253fdbd"
 
 [kind.variant_without_address]
 message = "de variant wordt niet gevolgd door zijn adres"
-state = "draft"
+state = "reviewed"
 source = "a5c5341206bc4dbd"
 
 [kind.unquoted_address]
 message = "het adres staat niet tussen aanhalingstekens"
-state = "draft"
+state = "reviewed"
 source = "62d2789edb5c124f"
 
 [kind.empty_address]
 message = "het adres is leeg"
-state = "draft"
+state = "reviewed"
 source = "93168c6b21e3f13a"
 
 [kind.bad_define]
 message = "de variabele is niet gedefinieerd zoals RFC 8216 vraagt"
-state = "draft"
+state = "reviewed"
 source = "2a768cbcb0af5dc5"
 
 [kind.repeated_variable]
 message = "de variabele is twee keer gedefinieerd"
-state = "draft"
+state = "reviewed"
 source = "c007608b2521527f"
 
 [kind.undefined_variable]
 message = "de variabele is er niet voor gedefinieerd"
-state = "draft"
+state = "reviewed"
 source = "492ec202d658eda4"
 
 [kind.unimported_variable]
 message = "de variabele staat niet in de multivariantplaylist"
-state = "draft"
+state = "reviewed"
 source = "b1d07844ccb599e1"
 
 [kind.missing_query_parameter]
 message = "het adres van de afspeellijst heeft geen waarde voor de parameter"
-state = "draft"
+state = "reviewed"
 source = "4e7b45fb01522b0e"
 
 [kind.bad_query_parameter]
 message = "de waarde van de parameter kan niet die van een variabele zijn"
-state = "draft"
+state = "reviewed"
 source = "3543b54e8655d0a2"
 
 [kind.relative_base]
 message = "het adres van de afspeellijst heeft geen schema"
-state = "draft"
+state = "reviewed"
 source = "a869559b44eab875"
 
 [kind.bad_replacement]
 message = "het nieuwe adres zou niet als zichzelf worden teruggelezen"
-state = "draft"
+state = "reviewed"
 source = "0664112579b02a95"
 
 [explained.what.unread]
 message = "De afspeellijst kan niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "933144075dd3207c"
 
 [explained.what.not_a_playlist]
 message = "Het adres antwoordt niet met een HLS-afspeellijst."
-state = "draft"
+state = "reviewed"
 source = "13ca28c1fef09f6d"
 
 [explained.what.media]
 message = "De mediaplaylist kan niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "f4ed40cdb0f1cd3c"
 
 [explained.what.unwritten]
 message = "De afspeellijst kan niet worden herschreven."
-state = "draft"
+state = "reviewed"
 source = "acd7a56df0955fba"
 
 [explained.means.unwritten]
 message = "De afspeellijst is niet herschreven, en er is niets van uitgeleverd."
-state = "draft"
+state = "reviewed"
 source = "415cd0ff52ce02f7"
 
 [explained.todo.larger]
 message = "Controleer of het adres dat van de afspeellijst is die je bedoelde, of verhoog de limiet als dat zo is."
-state = "draft"
+state = "reviewed"
 source = "3edeb59b87834071"
 
 [explained.todo.not_a_playlist]
 message = "Controleer of het adres dat van de afspeellijst van de stream is, en niet een pagina of een fout."
-state = "draft"
+state = "reviewed"
 source = "ce8dfb682c1948e6"
 
 [explained.todo.unimported_variable]
 message = "Lees hem met de variabelen van de multivariantplaylist van waaruit hij is bereikt."
-state = "draft"
+state = "reviewed"
 source = "b4f756a3f7e8c4de"
 
 [explained.todo.query_parameter]
 message = "Lees hem met het adres waarvan hij is opgehaald, met de parameters die hij noemt."
-state = "draft"
+state = "reviewed"
 source = "235f837bb1677fff"
 
 [explained.todo.relative_base]
 message = "Geef het hele adres waarvan de afspeellijst is opgehaald, met het schema."
-state = "draft"
+state = "reviewed"
 source = "be44fe29873ec370"
 
 [explained.todo.bad_replacement]
 message = "Geef elk adres een vervanging die één regel tekst is, zonder aanhalingsteken, stuurteken of variabele erin."
-state = "draft"
+state = "reviewed"
 source = "432b969f2f569def"

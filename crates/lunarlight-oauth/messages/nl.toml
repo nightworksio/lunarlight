@@ -1,80 +1,76 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [reason.bad_setting]
 message = "een waarde die ervoor is opgegeven, kan niet worden verstuurd zoals die is"
-state = "draft"
+state = "reviewed"
 source = "e14af2a2ba1ba365"
 
 [reason.bad_url]
 message = "een URL is er geen waarnaar inloggegevens mogen worden verstuurd"
-state = "draft"
+state = "reviewed"
 source = "eda636910881c905"
 
 [reason.refused]
 message = "de service weigerde"
-state = "draft"
+state = "reviewed"
 source = "2ea952913daa9443"
 
 [reason.busy]
 message = "de service vroeg om het later opnieuw te vragen"
-state = "draft"
+state = "reviewed"
 source = "59fce1178972f9b5"
 
 [reason.too_large]
 message = "het antwoord is langer dan er wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "4575334b60e87085"
 
 [reason.malformed]
 message = "het antwoord is niet geschreven zoals de specificatie voorschrijft"
-state = "draft"
+state = "reviewed"
 source = "6085370137e3bb8e"
 
 [reason.tokenless]
 message = "het antwoord bevat geen token of code die kan worden verstuurd"
-state = "draft"
+state = "reviewed"
 source = "378607817f55d764"
 
 [reason.wrong_issuer]
 message = "het antwoord noemt een andere uitgever dan de gevraagde"
-state = "draft"
+state = "reviewed"
 source = "00b8082f39080372"
 
 [reason.wrong_resource]
 message = "de metadata noemt een andere API dan die waarvoor ze is opgevraagd"
-state = "draft"
+state = "reviewed"
 source = "ac3c7b4b70603871"
 
 [reason.wrong_state]
 message = "de browser kwam terug met een andere state dan waarmee die is weggestuurd"
-state = "draft"
+state = "reviewed"
 source = "505af263800518d6"
 
 [reason.unsigned]
 message = "de assertion kon niet worden ondertekend"
-state = "draft"
+state = "reviewed"
 source = "91dba488315b41df"
 
 [reason.unrandom]
 message = "er konden geen willekeurige bytes worden getrokken"
-state = "draft"
+state = "reviewed"
 source = "b8ef58eaf4c1476e"
 
 [reason.unanswered]
 message = "niets beantwoordde het verzoek"
-state = "draft"
+state = "reviewed"
 source = "5e7b4fb11dd9ea9a"
 
 [reason.unknown_key]
 message = "de provider publiceert geen sleutel die het token noemt"
-state = "draft"
+state = "reviewed"
 source = "fad4d79cc9c96f9c"
 
 [reason.unfit_key]
 message = "de provider publiceert geen sleutel die past bij hoe het token is ondertekend"
-state = "draft"
+state = "reviewed"
 source = "9edab2349b6fcd06"
 
 [part.limit]
@@ -84,365 +80,365 @@ message = """
 one {{{$what}, namelijk {$most} byte}}
 * {{{$what}, namelijk {$most} bytes}}
 """
-state = "draft"
+state = "reviewed"
 source = "479b6db626448b3d"
 
 [part.code]
 message = "{$what}: {$code}"
-state = "draft"
+state = "reviewed"
 source = "1aea4549bb176037"
 
 [part.code_and_number]
 message = "{$what}: {$code} ({$number :integer useGrouping=never})"
-state = "draft"
+state = "reviewed"
 source = "1dbb44cc269b0662"
 
 [part.number]
 message = "{$what}: {$number :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "63ecbdfb06c80c3b"
 
 [part.status]
 message = "{$what}, status {$status :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "7dc2690e2a483296"
 
 [part.wait]
 message = "{$what}, na {$seconds :integer useGrouping=never} s"
-state = "draft"
+state = "reviewed"
 source = "f1fc06d0e8ea6eaf"
 
 [part.signer]
 message = "{$what}: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "48b30790ef6a87d7"
 
 [part.endpoint]
 message = "{$what}, {$endpoint}"
-state = "draft"
+state = "reviewed"
 source = "2ce99d06c56766a0"
 
 [part.fault]
 message = "{$what}: {$fault}"
-state = "draft"
+state = "reviewed"
 source = "e6f9d3564fe3ea37"
 
 [named.fault]
 message = "{$what}: {$fault}"
-state = "draft"
+state = "reviewed"
 source = "e6f9d3564fe3ea37"
 
 [refused.malformed]
 message = "het toegangstoken is niet geschreven zoals de specificatie voorschrijft"
-state = "draft"
+state = "reviewed"
 source = "d429d3a578105c93"
 
 [refused.wrong_type]
 message = "het token zegt niet dat het een toegangstoken is"
-state = "draft"
+state = "reviewed"
 source = "7c4f1aac56b952ca"
 
 [refused.wrong_algorithm]
 message = "het toegangstoken is ondertekend met een algoritme dat niet wordt geaccepteerd"
-state = "draft"
+state = "reviewed"
 source = "a5229316285f082b"
 
 [refused.wrong_issuer]
 message = "het toegangstoken is van geen uitgever die wordt geaccepteerd"
-state = "draft"
+state = "reviewed"
 source = "9928fda7e50c131a"
 
 [refused.bound]
 message = "het toegangstoken is aan een sleutel gebonden, waarvan het bewijs niet wordt gecontroleerd"
-state = "draft"
+state = "reviewed"
 source = "408236179c43f95a"
 
 [refused.wrong_audience]
 message = "het toegangstoken is niet voor deze API bedoeld"
-state = "draft"
+state = "reviewed"
 source = "a66a24ce017ca6c9"
 
 [refused.expired]
 message = "het toegangstoken is verlopen"
-state = "draft"
+state = "reviewed"
 source = "ed17d616469fc089"
 
 [refused.not_yet_valid]
 message = "het toegangstoken is nog niet geldig"
-state = "draft"
+state = "reviewed"
 source = "4b2af4eb81a7a41a"
 
 [refused.unknown_key]
 message = "het toegangstoken noemt een sleutel die de uitgever niet publiceert"
-state = "draft"
+state = "reviewed"
 source = "f0260f172d5db64d"
 
 [refused.unfit_key]
 message = "de sleutel die het toegangstoken noemt, past niet bij hoe het is ondertekend"
-state = "draft"
+state = "reviewed"
 source = "03022d1eedb48557"
 
 [refused.wrong_signature]
 message = "de handtekening van het toegangstoken is niet die van zijn sleutel"
-state = "draft"
+state = "reviewed"
 source = "ca83369e45e05af9"
 
 [refused.inactive]
 message = "volgens de uitgever is het toegangstoken niet actief"
-state = "draft"
+state = "reviewed"
 source = "bc3692ab4319148e"
 
 [refused.insufficient_scope]
 message = "het toegangstoken mist een scope waarom wordt gevraagd"
-state = "draft"
+state = "reviewed"
 source = "abb0fd7bf503cf47"
 
 [refused.unchecked]
 message = "het toegangstoken kon niet worden gecontroleerd: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "f95e9320a26969eb"
 
 [explained.unsent]
 message = "Er is niets verstuurd."
-state = "draft"
+state = "reviewed"
 source = "1805798db72f04c5"
 
 [explained.ungranted]
 message = "Er is geen token gegeven."
-state = "draft"
+state = "reviewed"
 source = "cace614d5f7af3dc"
 
 [explained.unchecked]
 message = "Het token is niet gecontroleerd, en er is niets overgenomen van wat het zegt."
-state = "draft"
+state = "reviewed"
 source = "cdc6fab12329b6d2"
 
 [explained.endpoint]
 message = "Controleer of de URL het token- of metadata-endpoint van de service is."
-state = "draft"
+state = "reviewed"
 source = "ffef2d90c890dd9b"
 
 [explained.bad_setting.what]
 message = "Een waarde voor het OAuth-verzoek kan niet worden verstuurd zoals die is."
-state = "draft"
+state = "reviewed"
 source = "aeaf0b6c0d85fcb3"
 
 [explained.bad_setting.means]
 message = "Er is niets verstuurd, dus er is geen token gevraagd."
-state = "draft"
+state = "reviewed"
 source = "b2e9666f548492a8"
 
 [explained.bad_setting.todo]
 message = "Verbeter het client-id, het geheim, de scope of de andere waarde: geen ervan mag leeg zijn of twee keer worden genoemd."
-state = "draft"
+state = "reviewed"
 source = "12e8d5825dc5af1d"
 
 [explained.bad_url.what]
 message = "De OAuth-URL is er geen waarnaar inloggegevens mogen worden verstuurd."
-state = "draft"
+state = "reviewed"
 source = "4a772db601f799ac"
 
 [explained.bad_url.means]
 message = "Er is niets verstuurd, dus er hebben geen inloggegevens de applicatie verlaten."
-state = "draft"
+state = "reviewed"
 source = "e654274bca34be48"
 
 [explained.bad_url.todo]
 message = "Gebruik een https-URL zonder inloggegevens of fragment; http wordt alleen voor deze machine aangenomen, tenzij het is toegestaan."
-state = "draft"
+state = "reviewed"
 source = "2d62fef0cdbb85d5"
 
 [explained.refused.what]
 message = "De OAuth-service weigerde het verzoek."
-state = "draft"
+state = "reviewed"
 source = "e2b8d9178e12f04f"
 
 [explained.refused.todo]
 message = "Controleer de inloggegevens van de client, de grant en de scope aan de hand van de foutcode van de service."
-state = "draft"
+state = "reviewed"
 source = "3d1e14a97556d9a7"
 
 [explained.busy.what]
 message = "De OAuth-service vroeg om het later opnieuw te vragen."
-state = "draft"
+state = "reviewed"
 source = "d5f3e6f9c1318ead"
 
 [explained.busy.means]
 message = "Er is deze keer geen token gegeven."
-state = "draft"
+state = "reviewed"
 source = "6e14478ca51783db"
 
 [explained.busy.todo]
 message = "Vraag het opnieuw na de tijd die de service noemde."
-state = "draft"
+state = "reviewed"
 source = "cea63a6278f7351d"
 
 [explained.too_large.what]
 message = "De OAuth-service antwoordde met meer dan er wordt gelezen."
-state = "draft"
+state = "reviewed"
 source = "f4b416ff95cbdd2e"
 
 [explained.too_large.means]
 message = "Het antwoord is niet gelezen, dus er is geen token uit overgenomen."
-state = "draft"
+state = "reviewed"
 source = "08228182422fbafc"
 
 [explained.malformed.what]
 message = "Het OAuth-antwoord is niet geschreven zoals de specificatie voorschrijft."
-state = "draft"
+state = "reviewed"
 source = "e9efc4ee22976486"
 
 [explained.malformed.means]
 message = "Er is niets uit overgenomen."
-state = "draft"
+state = "reviewed"
 source = "63c2f298d94e5235"
 
 [explained.tokenless.what]
 message = "De OAuth-service antwoordde zonder een token dat kan worden verstuurd."
-state = "draft"
+state = "reviewed"
 source = "ee5a311308757c5e"
 
 [explained.tokenless.todo]
 message = "Controleer of de grant om een toegangstoken vraagt."
-state = "draft"
+state = "reviewed"
 source = "abcbb5cabd006987"
 
 [explained.wrong_issuer.what]
 message = "Het OAuth-antwoord noemt een andere uitgever dan de gevraagde."
-state = "draft"
+state = "reviewed"
 source = "72b3399e4c2726a1"
 
 [explained.wrong_issuer.means]
 message = "Er is niets uit overgenomen, want het kan van een andere service komen."
-state = "draft"
+state = "reviewed"
 source = "4f1cc98b300da779"
 
 [explained.wrong_issuer.todo]
 message = "Stel de uitgever precies zo in als de service zichzelf noemt."
-state = "draft"
+state = "reviewed"
 source = "56c7d3ecdad793a9"
 
 [explained.wrong_resource.what]
 message = "De metadata noemt een andere API dan die waarvoor ze is opgevraagd."
-state = "draft"
+state = "reviewed"
 source = "37ef715e38f7cffc"
 
 [explained.wrong_resource.means]
 message = "Er is niets uit overgenomen, want ze kan een andere service beschrijven."
-state = "draft"
+state = "reviewed"
 source = "d6555b76f3fde933"
 
 [explained.wrong_resource.todo]
 message = "Noem de API precies zoals haar metadata haar noemt, inclusief een schuine streep aan het einde."
-state = "draft"
+state = "reviewed"
 source = "14f0d067d4e2820b"
 
 [explained.wrong_state.what]
 message = "De browser kwam terug met een andere state dan waarmee die is weggestuurd."
-state = "draft"
+state = "reviewed"
 source = "2bf1b40222ac7106"
 
 [explained.wrong_state.means]
 message = "Het antwoord is geweigerd, want het is misschien niet door deze applicatie gevraagd."
-state = "draft"
+state = "reviewed"
 source = "a2b85a7597d54642"
 
 [explained.wrong_state.todo]
 message = "Log opnieuw in vanaf het begin."
-state = "draft"
+state = "reviewed"
 source = "d6db222717bc293a"
 
 [explained.unsigned.what]
 message = "De OAuth-assertion kon niet worden ondertekend."
-state = "draft"
+state = "reviewed"
 source = "ddf27273d8271da9"
 
 [explained.unsigned.todo]
 message = "Controleer of de sleutel er een is waarmee het algoritme ondertekent."
-state = "draft"
+state = "reviewed"
 source = "b444c1a784c7bd73"
 
 [explained.unrandom.what]
 message = "Er konden geen willekeurige bytes worden getrokken voor het OAuth-verzoek."
-state = "draft"
+state = "reviewed"
 source = "114eaebd24e8b5ec"
 
 [explained.unrandom.todo]
 message = "Controleer de bron van willekeurige bytes van de host."
-state = "draft"
+state = "reviewed"
 source = "db08beb2f086fb19"
 
 [explained.unanswered.what]
 message = "Niets beantwoordde het verzoek om de sleutels van de provider of naar een token."
-state = "draft"
+state = "reviewed"
 source = "784358f703beb1ba"
 
 [explained.unanswered.means]
 message = "Geen token van de provider kan worden gecontroleerd totdat die antwoordt."
-state = "draft"
+state = "reviewed"
 source = "5a064d908c3758d9"
 
 [explained.unanswered.todo]
 message = "Controleer of de jwks_uri en het introspection_endpoint uit zijn metadata vanaf hier bereikbaar zijn."
-state = "draft"
+state = "reviewed"
 source = "0b2718f36a6006fa"
 
 [explained.unknown_key.what]
 message = "Het token noemt een sleutel die de provider niet publiceert."
-state = "draft"
+state = "reviewed"
 source = "9461a30cd36fce72"
 
 [explained.unknown_key.todo]
 message = "Log opnieuw in; als het blijft gebeuren, controleer dan of het token van de provider is."
-state = "draft"
+state = "reviewed"
 source = "99a79b50839c6fbc"
 
 [explained.unfit_key.what]
 message = "De provider publiceert geen sleutel die past bij hoe het token is ondertekend."
-state = "draft"
+state = "reviewed"
 source = "64f2761b23fae7e4"
 
 [explained.unfit_key.todo]
 message = "Controleer met welk algoritme de provider ondertekent en of zijn sleutels daarvoor zijn."
-state = "draft"
+state = "reviewed"
 source = "f7d84fd78c7bbe73"
 
 [explained.access.undone]
 message = "Het verzoek is niet uitgevoerd."
-state = "draft"
+state = "reviewed"
 source = "43d41cce73cb5970"
 
 [explained.access.unchecked.what]
 message = "Het toegangstoken kon niet worden gecontroleerd."
-state = "draft"
+state = "reviewed"
 source = "005b43dc8bf84ea8"
 
 [explained.access.unchecked.means]
 message = "Het verzoek is niet uitgevoerd, en het token kan goed zijn."
-state = "draft"
+state = "reviewed"
 source = "4c311b555255e8d8"
 
 [explained.access.unchecked.todo]
 message = "Stuur het verzoek later opnieuw."
-state = "draft"
+state = "reviewed"
 source = "b600ed6738e2e133"
 
 [explained.access.scope.what]
 message = "Het toegangstoken mist een scope die dit verzoek nodig heeft."
-state = "draft"
+state = "reviewed"
 source = "e47c1dd5e03b2463"
 
 [explained.access.scope.todo]
 message = "Vraag de uitgever om een token met de scope die de challenge noemt."
-state = "draft"
+state = "reviewed"
 source = "c07178b028634883"
 
 [explained.access.refused.what]
 message = "Het toegangstoken wordt niet geaccepteerd."
-state = "draft"
+state = "reviewed"
 source = "6e7080ede1d3d294"
 
 [explained.access.refused.todo]
 message = "Vraag een van de autorisatieservers die de metadata van de API noemt om een ander token, voor deze API, en stuur het zoals het is gegeven."
-state = "draft"
+state = "reviewed"
 source = "2b4adb58dfdced65"

@@ -1,103 +1,99 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [kind.too_many_entries]
 message = "het archief bevat meer onderdelen dan {$most :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "b99ed7c277846153"
 
 [kind.entry_too_large]
 message = "een onderdeel bevat meer bytes dan {$most :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "0474da9c42561b79"
 
 [kind.too_large]
 message = "de onderdelen bevatten samen meer bytes dan {$most :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "08b637f8ae09cebd"
 
 [kind.path_too_long]
 message = "een pad is langer in bytes dan {$most :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "91b2783c51f2c1d0"
 
 [kind.too_deep]
 message = "een pad heeft meer segmenten dan {$most :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "93b7ff19f5108350"
 
 [kind.absolute]
 message = "een pad begint bij de hoofdmap van een bestandssysteem"
-state = "draft"
+state = "reviewed"
 source = "f44d31d20bf6b9aa"
 
 [kind.parent]
 message = "een pad klimt omhoog met `..`"
-state = "draft"
+state = "reviewed"
 source = "29b222c281d1eecc"
 
 [kind.backslash]
 message = "een pad bevat een backslash"
-state = "draft"
+state = "reviewed"
 source = "bc488716312ef784"
 
 [kind.nul]
 message = "een pad bevat een NUL"
-state = "draft"
+state = "reviewed"
 source = "91644251de2f4e5d"
 
 [kind.empty_path]
 message = "een pad noemt niets"
-state = "draft"
+state = "reviewed"
 source = "8d6fd466bb43b6bb"
 
 [kind.not_text]
 message = "een pad is geen UTF-8"
-state = "draft"
+state = "reviewed"
 source = "acc5b8858b1a259c"
 
 [kind.checksum]
 message = "de controlesom van een header is niet de som van zijn bytes"
-state = "draft"
+state = "reviewed"
 source = "fe9390fe7f8a5121"
 
 [kind.header]
 message = "een header is niet geschreven zoals tar er een schrijft"
-state = "draft"
+state = "reviewed"
 source = "7f29591e6be185d8"
 
 [kind.truncated]
 message = "het archief houdt op voordat het einde is gemarkeerd"
-state = "draft"
+state = "reviewed"
 source = "34314ec7d7e89185"
 
 [kind.unsupported]
 message = "een onderdeel is van een type dat niet wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "1a222ad36a38e83d"
 
 [at_header]
 message = "header {$header :integer useGrouping=never}: {$fault}"
-state = "draft"
+state = "reviewed"
 source = "f0b22527073543d7"
 
 [explained.what]
 message = "Het tar-archief kan niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "9b12ee3631cb4392"
 
 [explained.todo.whole]
 message = "Vraag om een exemplaar van het archief dat heel is."
-state = "draft"
+state = "reviewed"
 source = "3fe3fcaf6c55b4f4"
 
 [explained.todo.distrust]
 message = "Pak het niet op een andere manier uit: het noemt een bestand buiten de map waarin het wordt uitgepakt."
-state = "draft"
+state = "reviewed"
 source = "0c8605850d214697"
 
 [explained.todo.repack]
 message = "Pak het opnieuw in, zonder sparse bestanden en zonder een eigen formaat van het programma."
-state = "draft"
+state = "reviewed"
 source = "737763ba7e29e6b3"

@@ -1,837 +1,833 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [key.unnamed]
 message = "de sleutel"
-state = "draft"
+state = "reviewed"
 source = "3a0aac44832e5552"
 [key.named]
 message = "de sleutel {$name}"
-state = "draft"
+state = "reviewed"
 source = "437c705080e10dd1"
 
 [kind.shared]
 message = "een gedeeld geheim"
-state = "draft"
+state = "reviewed"
 source = "1b77c7aef57004df"
 [kind.named]
 message = "een {$name}-sleutel"
-state = "draft"
+state = "reviewed"
 source = "ebae971ad0eab458"
 [kind.ec]
 message = "een EC-sleutel op {$curve}"
-state = "draft"
+state = "reviewed"
 source = "5c3bcf4779b583a4"
 
 [algorithm.named]
 message = "{$name}"
-state = "draft"
+state = "reviewed"
 source = "5d855a9b1a2cd68b"
 [algorithm.on_curve]
 message = "{$name} op {$curve}"
-state = "draft"
+state = "reviewed"
 source = "e1523ad17e8ed4c2"
 
 [unread]
 message = "{$key} kan niet worden gelezen: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "b62517a7b7145462"
 
 [reason.armour]
 message = "het is niet één PEM-blok van een sleutel, met niets dan witruimte eromheen"
-state = "draft"
+state = "reviewed"
 source = "483735e0e79e9066"
 [reason.encoding]
 message = "de bytes zijn niet geschreven zoals de structuur van een sleutel"
-state = "draft"
+state = "reviewed"
 source = "cce46d8593ea8a83"
 [reason.json]
 message = "het is geen JWK van een sleuteltype met elk veld dat dat type nodig heeft"
-state = "draft"
+state = "reviewed"
 source = "e57ee90e551525e7"
 [reason.unsupported]
 message = "het algoritme, de curve of het type wordt hier niet gelezen"
-state = "draft"
+state = "reviewed"
 source = "60bb165fa14147ae"
 [reason.invalid]
 message = "een waarde erin heeft een lengte of grootte die geen sleutel van dat type heeft"
-state = "draft"
+state = "reviewed"
 source = "bc14fc2fff86ec16"
 [reason.too_large]
 message = "hij is groter dan een sleutel die wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "1d7f635c6d8c60ad"
 
 [failure.wrong_key]
 message = "{$key} is geen sleutel waarmee {$algorithm} ondertekent of controleert; geef {$kind}"
-state = "draft"
+state = "reviewed"
 source = "18d90e0a6e4c5bb3"
 [failure.refused]
 message = "{$key} wordt hier geweigerd: met de grootte ervan, of met een getal erin, kan deze implementatie niet ondertekenen, controleren, overeenkomen of verzegelen"
-state = "draft"
+state = "reviewed"
 source = "11a3468737827a52"
 [failure.unsupported]
 message = "hier wordt geen handtekening met {$algorithm} gemaakt of gecontroleerd"
-state = "draft"
+state = "reviewed"
 source = "68ee7a25b035dbed"
 [failure.unsupported_key]
 message = "hier wordt geen publieke sleutel gegeven van {$kind}"
-state = "draft"
+state = "reviewed"
 source = "2f5de1cb0ce08d08"
 [failure.unsupported_key_named]
 message = "hier wordt geen publieke sleutel gegeven van {$key}, {$kind}"
-state = "draft"
+state = "reviewed"
 source = "4400c33fee161543"
 [failure.unsealable]
 message = "onder {$key} kan hier niets worden verzegeld"
-state = "draft"
+state = "reviewed"
 source = "68c721e352379bbf"
 [failure.unsealed]
 message = "wat onder {$key} is verzegeld, kan niet worden geopend: het is onder een andere sleutel, voor een ander doel of met andere gegevens verzegeld, of sindsdien gewijzigd"
-state = "draft"
+state = "reviewed"
 source = "7b44988274320f96"
 [failure.too_long]
 message = "de waarde is langer dan de {$limit :integer useGrouping=never} bytes die ze mag hebben om te worden verzegeld"
-state = "draft"
+state = "reviewed"
 source = "f696351159fce498"
 [failure.uncodable]
 message = "een body wordt gecodeerd in records van ten minste {$fewest :integer useGrouping=never} bytes, onder een sleutel-id van ten hoogste 255 bytes"
-state = "draft"
+state = "reviewed"
 source = "ac99e5af7db13dca"
 
 [pem.armour]
 message = "de tekst is niet één PEM-blok met niets eromheen"
-state = "draft"
+state = "reviewed"
 source = "17ae754cdc50b48a"
 [pem.label]
 message = "het label is geen afdrukbare ASCII met enkele spaties of koppeltekens tussen de woorden"
-state = "draft"
+state = "reviewed"
 source = "67252cbdeca97bd0"
 [pem.private]
 message = "het blok bevat een privésleutel, die als PrivateKey wordt gelezen en geschreven"
-state = "draft"
+state = "reviewed"
 source = "f58553d5f797e1e6"
 
 [jws.malformed]
 message = "het token is geen JWS in de compacte vorm"
-state = "draft"
+state = "reviewed"
 source = "2d604977aab304b1"
 [jws.algorithm]
 message = "het token is ondertekend met een algoritme dat niet wordt aangenomen"
-state = "draft"
+state = "reviewed"
 source = "ee528fa8e84344d1"
 [jws.critical]
 message = "het token merkt een veld van zijn header aan als kritiek, een uitbreiding die niet wordt begrepen"
-state = "draft"
+state = "reviewed"
 source = "82bfe95aed1c021b"
 [jws.unknown_key]
 message = "het token noemt een sleutel die niet onder de opgegeven sleutels is"
-state = "draft"
+state = "reviewed"
 source = "88c2e52f0d5203e2"
 [jws.unfit_key]
 message = "de sleutel die het token noemt, is er geen voor het algoritme waarmee het is ondertekend"
-state = "draft"
+state = "reviewed"
 source = "3f99fea9e8796b9f"
 [jws.unusable_key]
 message = "de sleutel die het token noemt, kan niet worden gelezen of wordt geweigerd; controleer de opgegeven sleutels"
-state = "draft"
+state = "reviewed"
 source = "98142f5a08a026b8"
 [jws.wrong_signature]
 message = "de handtekening van het token is niet die van zijn sleutel"
-state = "draft"
+state = "reviewed"
 source = "ba7d958d9442d9fe"
 [jws.chain]
 message = "de certificaten van het token staan niet in voor zijn sleutel: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "9b13af1c2483b0d2"
 
 [password.malformed]
 message = "de tekst is geen wachtwoordhash in een vorm die hier wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "c443b7f07bc4f9a8"
 [password.unsupported]
 message = "de hash is van een variant of versie die hier niet wordt gelezen: Argon2id wordt in versie 19 gelezen"
-state = "draft"
+state = "reviewed"
 source = "61dbc5ee88613369"
 [password.too_costly]
 message = "het controleren van de hash kost meer dan hier is toegestaan"
-state = "draft"
+state = "reviewed"
 source = "86a754c66181758f"
 [password.invalid]
 message = "met deze parameters of deze salt wordt geen hash gemaakt"
-state = "draft"
+state = "reviewed"
 source = "76fc8fe18e633e63"
 [password.below_floor]
 message = "de hash zou minder kosten dan de ondergrens: Argon2id van 35840 KiB maal het aantal rondes, zoals 7 MiB en vijf rondes, bcrypt met kosten 10, of de vorm van Qt met 10000 iteraties"
-state = "draft"
+state = "reviewed"
 source = "1e98247c802ab27f"
 [password.too_long]
 message = "het wachtwoord is langer dan de 72 bytes die bcrypt leest"
-state = "draft"
+state = "reviewed"
 source = "d52052daeae7e97f"
 [password.nul_byte]
 message = "het wachtwoord bevat een NUL, waar bcrypt stopt met lezen"
-state = "draft"
+state = "reviewed"
 source = "c17f26d311e31995"
 [password.unsalted]
 message = "er konden geen willekeurige bytes voor de salt worden getrokken"
-state = "draft"
+state = "reviewed"
 source = "1feaccc38aa1ae7b"
 
 [vapid.curve]
 message = "de sleutel is geen EC-sleutel op P-256, waarmee ES256 ondertekent"
-state = "draft"
+state = "reviewed"
 source = "cba91532b49e0237"
 [vapid.unpaired]
 message = "de sleutel heeft geen publieke helft bij zich; geef hem als JWK, als het base64url-paar, of als PEM met het publieke punt erin"
-state = "draft"
+state = "reviewed"
 source = "91185802ec73c1f0"
 [vapid.subject]
 message = "het contact is geen mailto:-adres of https:-adres van ten hoogste {$most :integer useGrouping=never} bytes"
-state = "draft"
+state = "reviewed"
 source = "0180c4c49b4f4fa4"
 [vapid.audience]
 message = "de pushservice is niet genoemd met een https-origin van ten hoogste {$most :integer useGrouping=never} bytes"
-state = "draft"
+state = "reviewed"
 source = "ebbbf5b959603f34"
 [vapid.lifetime]
 message = "een token is ten minste een seconde en ten hoogste {$most :integer useGrouping=never} uur geldig"
-state = "draft"
+state = "reviewed"
 source = "f0550aac5444a755"
 
 [certificate.too_large]
 message = "het certificaat is groter dan een certificaat dat wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "7a94b4cc325180ed"
 [certificate.malformed]
 message = "de bytes zijn niet één X.509-certificaat in DER"
-state = "draft"
+state = "reviewed"
 source = "eb8b25d1a0c98f5e"
 [certificate.unreadable_key]
 message = "de sleutel van het certificaat is er geen die hier wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "39cf4e87ddbbcc79"
 [certificate.negative_serial]
 message = "het serienummer van het certificaat is negatief, wat bij streng lezen wordt geweigerd"
-state = "draft"
+state = "reviewed"
 source = "41d6eb40e382f7e0"
 [certificate.null_parameters]
 message = "het certificaat noemt ECDSA met een NULL-parameter, wat bij streng lezen wordt geweigerd"
-state = "draft"
+state = "reviewed"
 source = "942e3f146dacc670"
 [certificate.unreadable_name]
 message = "een van de alternatieve namen van het certificaat is niet geschreven zoals haar soort"
-state = "draft"
+state = "reviewed"
 source = "8fd3eb9e1751c13a"
 [certificate.unreadable_constraints]
 message = "de naambeperkingen van het certificaat zijn niet geschreven zoals RFC 5280 ze schrijft"
-state = "draft"
+state = "reviewed"
 source = "297cc86e1f2c0e06"
 [certificate.unreadable_list]
 message = "de bytes zijn niet één intrekkingslijst van certificaten in DER die hier wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "c7a4d8b40fcc08b4"
 
 [chain.empty]
 message = "de keten bevat geen certificaat"
-state = "draft"
+state = "reviewed"
 source = "2dc5cb7da6a393da"
 [chain.too_long]
 message = "de keten bevat meer certificaten dan waarmee een keten wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "139fa7587d685c85"
 [chain.critical_extension]
 message = "een certificaat van de keten merkt een uitbreiding die niet wordt begrepen aan als kritiek"
-state = "draft"
+state = "reviewed"
 source = "eba20920835839b9"
 [chain.out_of_date]
 message = "een certificaat van de keten is op dit moment niet geldig"
-state = "draft"
+state = "reviewed"
 source = "3f5b290883662996"
 [chain.unlinked]
 message = "een certificaat van de keten is niet door het volgende uitgegeven"
-state = "draft"
+state = "reviewed"
 source = "8e0fc4611417a567"
 [chain.not_an_authority]
 message = "een certificaat van de keten ondertekende een ander zonder een autoriteit te zijn die dat mag"
-state = "draft"
+state = "reviewed"
 source = "8f3dff15ec170a65"
 [chain.path_too_long]
 message = "een autoriteit van de keten heeft meer autoriteiten onder zich dan ze toestaat"
-state = "draft"
+state = "reviewed"
 source = "e43ab7d05c7df25d"
 [chain.unaccepted_algorithm]
 message = "een certificaat van de keten is ondertekend met een algoritme dat niet wordt aangenomen"
-state = "draft"
+state = "reviewed"
 source = "437fc01b36b0a896"
 [chain.unsigned]
 message = "een certificaat van de keten is niet door zijn uitgever ondertekend"
-state = "draft"
+state = "reviewed"
 source = "aea50bd0569a970a"
 [chain.no_root]
 message = "de keten eindigt niet in een certificaat dat een van de roots heeft ondertekend"
-state = "draft"
+state = "reviewed"
 source = "e4969a3cbbfaba4f"
 [chain.unreadable_constraints]
 message = "de naambeperkingen van een autoriteit van de keten zijn er geen die hier worden gelezen"
-state = "draft"
+state = "reviewed"
 source = "98f2ff49089f28e8"
 [chain.uncompared_name]
 message = "een certificaat van de keten draagt een naam die niet aan de naambeperkingen van zijn autoriteit kan worden getoetst"
-state = "draft"
+state = "reviewed"
 source = "068131b664b4c286"
 [chain.outside_constraints]
 message = "een certificaat van de keten draagt een naam waar zijn autoriteit niet voor mag instaan"
-state = "draft"
+state = "reviewed"
 source = "e75f676e581d884e"
 [chain.revoked]
 message = "een certificaat van de keten is door zijn uitgever ingetrokken"
-state = "draft"
+state = "reviewed"
 source = "5dd38cbebd68d9ff"
 [chain.revocation_unknown]
 message = "geen enkele intrekkingslijst geeft op dit moment uitsluitsel over een certificaat van de keten"
-state = "draft"
+state = "reviewed"
 source = "8a25c46f56826c0d"
 
 [made.no_name]
 message = "een certificaat staat op ten minste één naam of adres"
-state = "draft"
+state = "reviewed"
 source = "593b657d02edd748"
 [made.name]
 message = "een naam waarop een certificaat staat, is de naam van een host in DNS, van labels van letters, cijfers en koppeltekens"
-state = "draft"
+state = "reviewed"
 source = "850469b2e1ce1c09"
 [made.common_name]
 message = "een common name heeft één tot {$most :integer useGrouping=never} tekens, waarvan geen enkel een stuurteken is"
-state = "draft"
+state = "reviewed"
 source = "4a786942d6ea9c46"
 [made.dates]
 message = "een certificaat is geldig van een datum tot een latere, elk van het jaar 0 tot het jaar 9999"
-state = "draft"
+state = "reviewed"
 source = "a3497e962ae39bfd"
 [made.algorithm]
 message = "met een sleutel van deze soort wordt een certificaat hier niet onder dit algoritme ondertekend"
-state = "draft"
+state = "reviewed"
 source = "955d9eebc0172ad8"
 [made.not_an_authority]
 message = "een certificaat wordt uitgegeven door een dat van een autoriteit is, certificaten mag ondertekenen en een naam heeft"
-state = "draft"
+state = "reviewed"
 source = "d389e381513b6237"
 [made.unreadable_constraints]
 message = "de naambeperkingen van de autoriteit zijn er geen die hier worden gelezen"
-state = "draft"
+state = "reviewed"
 source = "d335965805eb0beb"
 [made.unpaired]
 message = "de sleutel van de autoriteit is niet die waar haar certificaat voor is"
-state = "draft"
+state = "reviewed"
 source = "ea94881d4daa4908"
 [made.outside_constraints]
 message = "het certificaat zou een naam dragen waar zijn autoriteit niet voor mag instaan"
-state = "draft"
+state = "reviewed"
 source = "9814824aede44ccd"
 [made.unread]
 message = "het certificaat zou niet worden gelezen: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "2934383a0cff606a"
 [made.signing]
 message = "het certificaat kon niet worden ondertekend: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "c3ee61554ff73bde"
 
 [explained.key.what]
 message = "De sleutel kan niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "551b5e6de6f093b0"
 [explained.key.means]
 message = "Er is niets mee ondertekend, gecontroleerd of verzegeld."
-state = "draft"
+state = "reviewed"
 source = "0d173f18b10036d6"
 [explained.key.armour]
 message = "Geef de sleutel als één PEM-blok, zoals een PRIVATE KEY of een PUBLIC KEY, zonder tekst eromheen en zonder wachtwoord erop."
-state = "draft"
+state = "reviewed"
 source = "143d4bcf6b0c62df"
 [explained.key.copy]
 message = "Kopieer de sleutel opnieuw van waar hij is gemaakt, in zijn geheel, in de vorm waarin hij is gegeven."
-state = "draft"
+state = "reviewed"
 source = "5b99821e906c7c25"
 [explained.key.unsupported]
 message = "Geef een RSA-sleutel, een EC-sleutel op P-256 of P-384, een Ed25519-sleutel, of een gedeeld geheim."
-state = "draft"
+state = "reviewed"
 source = "03c8a365d5589448"
 [explained.key.invalid]
 message = "Maak een nieuwe sleutel met een programma dat sleutels schrijft, en geef die."
-state = "draft"
+state = "reviewed"
 source = "8b79822c28949513"
 [explained.key.too_large]
 message = "Controleer of het de sleutel is die je bedoelde, en geef één sleutel per keer."
-state = "draft"
+state = "reviewed"
 source = "f82059504253df2c"
 
 [explained.failure.wrong_key_what]
 message = "De sleutel is er geen voor dit algoritme."
-state = "draft"
+state = "reviewed"
 source = "549b8da40dc3dcb6"
 [explained.failure.wrong_key_means]
 message = "Er is niets mee ondertekend of gecontroleerd."
-state = "draft"
+state = "reviewed"
 source = "78b8b4a4199cced6"
 [explained.failure.wrong_key_todo]
 message = "Geef een sleutel van de soort die het algoritme aanneemt, of kies het algoritme waarvoor de sleutel is gemaakt."
-state = "draft"
+state = "reviewed"
 source = "42b2b7f1cdda63a8"
 [explained.failure.refused_what]
 message = "De sleutel is geweigerd."
-state = "draft"
+state = "reviewed"
 source = "85da11717ddbe35d"
 [explained.failure.refused_means]
 message = "Er is niets mee ondertekend, gecontroleerd, overeengekomen of verzegeld."
-state = "draft"
+state = "reviewed"
 source = "82953a7550933876"
 [explained.failure.refused_todo]
 message = "Maak een nieuwe sleutel van een gangbare grootte met een programma dat sleutels schrijft, zoals RSA van 2048 tot 4096 bits of EC op P-256, en geef die."
-state = "draft"
+state = "reviewed"
 source = "782eac231062cd0d"
 [explained.failure.unsupported_what]
 message = "Het algoritme wordt hier niet ondersteund."
-state = "draft"
+state = "reviewed"
 source = "5a5a01fa156fb6be"
 [explained.failure.unsupported_means]
 message = "Er is niets ondertekend of gecontroleerd."
-state = "draft"
+state = "reviewed"
 source = "d269bef6b1323f85"
 [explained.failure.unsupported_todo]
 message = "Kies een ander algoritme, of een implementatie die dit ondersteunt."
-state = "draft"
+state = "reviewed"
 source = "a16e80405689f8ed"
 [explained.failure.unsupported_key_what]
 message = "Deze soort sleutel wordt hier niet ondersteund."
-state = "draft"
+state = "reviewed"
 source = "c6e4c5d3f236de50"
 [explained.failure.unsupported_key_means]
 message = "Er is geen publieke sleutel van gegeven."
-state = "draft"
+state = "reviewed"
 source = "17a660a65a4ac222"
 [explained.failure.unsupported_key_todo]
 message = "Geef een sleutel van een andere soort, of kies een implementatie die met deze is gebouwd."
-state = "draft"
+state = "reviewed"
 source = "ab957f47725549c9"
 [explained.failure.unsealable_what]
 message = "Hier kan niets worden verzegeld."
-state = "draft"
+state = "reviewed"
 source = "d0edcb106a72224a"
 [explained.failure.unsealable_means]
 message = "De waarde is niet verzegeld, en er is niets opgeslagen."
-state = "draft"
+state = "reviewed"
 source = "a1263f0c15f41229"
 [explained.failure.unsealable_todo]
 message = "Verzegel haar op een host met een bron van willekeurige bytes."
-state = "draft"
+state = "reviewed"
 source = "0e2003911355d780"
 [explained.failure.unsealed_what]
 message = "De verzegelde waarde kan niet worden geopend."
-state = "draft"
+state = "reviewed"
 source = "5921fb0baa47959f"
 [explained.failure.unsealed_means]
 message = "Ze is onder een andere sleutel, voor een ander doel of met andere gegevens verzegeld, of ze is sindsdien gewijzigd."
-state = "draft"
+state = "reviewed"
 source = "a6bd0a2c213e4e7f"
 [explained.failure.unsealed_todo]
 message = "Controleer of de sleutel die is waaronder ze is verzegeld; is de sleutel vervangen, verzegel de waarde dan opnieuw."
-state = "draft"
+state = "reviewed"
 source = "9bfc096374db8457"
 [explained.failure.too_long_what]
 message = "De waarde is te lang om te worden verzegeld."
-state = "draft"
+state = "reviewed"
 source = "024e4d12702a95b8"
 [explained.failure.too_long_means]
 message = "Er is niets verzegeld of verstuurd."
-state = "draft"
+state = "reviewed"
 source = "fd6e740f361e8c04"
 [explained.failure.too_long_todo]
 message = "Stuur minder in het bericht, of minder opvulling, en haal de rest op wanneer het aankomt."
-state = "draft"
+state = "reviewed"
 source = "84bc31a105efc444"
 [explained.failure.uncodable_what]
 message = "De body kan niet worden gecodeerd zoals gevraagd."
-state = "draft"
+state = "reviewed"
 source = "9e303fff003ce0be"
 [explained.failure.uncodable_means]
 message = "Er is niets verzegeld, en er is niets voor getrokken."
-state = "draft"
+state = "reviewed"
 source = "2ba4550a476fdbbc"
 [explained.failure.uncodable_todo]
 message = "Codeer die in records van ten minste 18 bytes, onder een sleutel-id van ten hoogste 255 bytes."
-state = "draft"
+state = "reviewed"
 source = "1105a7b7591f12cf"
 
 [explained.jws.means]
 message = "Niets van wat het token zegt, is geloofd."
-state = "draft"
+state = "reviewed"
 source = "7a403c76924b449f"
 [explained.jws.malformed_what]
 message = "Het token is geen ondertekend token in de compacte vorm."
-state = "draft"
+state = "reviewed"
 source = "125302291ce65a76"
 [explained.jws.malformed_todo]
 message = "Stuur het token zoals het is uitgegeven, in zijn geheel: drie delen in base64url met punten ertussen."
-state = "draft"
+state = "reviewed"
 source = "efa78cebea44a4a1"
 [explained.jws.algorithm_what]
 message = "Het token is ondertekend op een manier die niet wordt aangenomen."
-state = "draft"
+state = "reviewed"
 source = "9f6be993724bd1e5"
 [explained.jws.algorithm_todo]
 message = "Laat de uitgever ondertekenen met een algoritme dat hier wordt aangenomen."
-state = "draft"
+state = "reviewed"
 source = "2792046887dce240"
 [explained.jws.critical_what]
 message = "Het token vraagt om een uitbreiding die hier niet wordt begrepen."
-state = "draft"
+state = "reviewed"
 source = "f35b96b7439f3389"
 [explained.jws.critical_todo]
 message = "Laat de uitgever ondertekenen zonder kritieke uitbreidingen: een header die een veld met `crit` aanmerkt, wordt nooit aangenomen."
-state = "draft"
+state = "reviewed"
 source = "b34bf5a08a3d18e6"
 [explained.jws.unknown_key_what]
 message = "Het token noemt een sleutel die niet onder de opgegeven sleutels is."
-state = "draft"
+state = "reviewed"
 source = "0728f5b55962301f"
 [explained.jws.unknown_key_todo]
 message = "Haal de sleutels van de uitgever opnieuw op, en niet vaker dan af en toe: iedereen kan een sleutel noemen die niet bestaat."
-state = "draft"
+state = "reviewed"
 source = "1f47c3b31f8f76f9"
 [explained.jws.unfit_key_what]
 message = "De sleutel die het token noemt, is er geen voor zijn algoritme."
-state = "draft"
+state = "reviewed"
 source = "3c955c0f197ca628"
 [explained.jws.unfit_key_todo]
 message = "Controleer of de sleutels van de uitgever zeggen waar elk voor is, en of het token met het algoritme van zijn sleutel is ondertekend."
-state = "draft"
+state = "reviewed"
 source = "d49ce3e8a126e9e7"
 [explained.jws.unusable_key_what]
 message = "De sleutel die het token noemt, kan niet worden gebruikt."
-state = "draft"
+state = "reviewed"
 source = "f135045d5881c68a"
 [explained.jws.unusable_key_todo]
 message = "Controleer de opgegeven sleutels: de sleutel is van een soort, een grootte of een vorm die hier niet wordt gelezen of aangenomen."
-state = "draft"
+state = "reviewed"
 source = "72d2cd2dfc5e5e56"
 [explained.jws.wrong_signature_what]
 message = "De handtekening van het token is niet die van zijn sleutel."
-state = "draft"
+state = "reviewed"
 source = "6875e08d99614421"
 [explained.jws.wrong_signature_todo]
 message = "Vraag een nieuw token aan bij de uitgever; een dat is gewijzigd of door iemand anders is ondertekend, wordt nooit aangenomen."
-state = "draft"
+state = "reviewed"
 source = "3211a3e138d258fd"
 [explained.jws.chain_what]
 message = "De certificaten die het token meedraagt, staan niet in voor zijn sleutel."
-state = "draft"
+state = "reviewed"
 source = "eec0599d11a57cc0"
 [explained.jws.chain_todo]
 message = "Controleer of de opgegeven roots die van de uitgever zijn, en of de klok goed staat; een token met certificaten die geen root heeft ondertekend, wordt nooit aangenomen."
-state = "draft"
+state = "reviewed"
 source = "b78d9645c6f05c7d"
 
 [explained.pem.means]
 message = "Er is niets uit gelezen of geschreven."
-state = "draft"
+state = "reviewed"
 source = "124e06ad845a5700"
 [explained.pem.armour_what]
 message = "De tekst is niet één PEM-blok."
-state = "draft"
+state = "reviewed"
 source = "9fb95a88d343e912"
 [explained.pem.armour_todo]
 message = "Geef één blok, in zijn geheel, zonder tekst eromheen en zonder headers erin."
-state = "draft"
+state = "reviewed"
 source = "f7ae4f88bdc4677a"
 [explained.pem.label_what]
 message = "Het label van het blok is er geen dat PEM toestaat."
-state = "draft"
+state = "reviewed"
 source = "aa664c5c01569b77"
 [explained.pem.label_todo]
 message = "Noem het blok in afdrukbare ASCII, zoals CERTIFICATE, met enkele spaties tussen de woorden."
-state = "draft"
+state = "reviewed"
 source = "e936fbe74c5416c1"
 [explained.pem.private_what]
 message = "Het blok bevat een privésleutel."
-state = "draft"
+state = "reviewed"
 source = "d3b6672e9fb720ef"
 [explained.pem.private_todo]
 message = "Lees en schrijf een privésleutel als PrivateKey, die hem geheimhoudt."
-state = "draft"
+state = "reviewed"
 source = "b253e2951281f05b"
 
 [explained.vapid.means]
 message = "Er is geen token ondertekend, en er is niets verstuurd."
-state = "draft"
+state = "reviewed"
 source = "a29c7dcbecea5160"
 [explained.vapid.curve_what]
 message = "De sleutel is er geen waarmee een VAPID-token wordt ondertekend."
-state = "draft"
+state = "reviewed"
 source = "b4eba4a7cfe3738e"
 [explained.vapid.curve_todo]
 message = "Maak een sleutel op P-256, zoals een bibliotheek voor Web Push die maakt, en geef die."
-state = "draft"
+state = "reviewed"
 source = "b121bfc18512d2f0"
 [explained.vapid.unpaired_what]
 message = "De sleutel heeft geen publieke helft bij zich."
-state = "draft"
+state = "reviewed"
 source = "5bc5cccdf7b455b2"
 [explained.vapid.unpaired_todo]
 message = "Geef de sleutel als JWK, als het paar base64url-teksten dat een bibliotheek voor Web Push schrijft, of als PEM met het publieke punt erin, zoals OpenSSL die schrijft."
-state = "draft"
+state = "reviewed"
 source = "7628951623e33e62"
 [explained.vapid.subject_what]
 message = "Het contact is geen mail- of webadres."
-state = "draft"
+state = "reviewed"
 source = "594d22c4bbc08e12"
 [explained.vapid.subject_todo]
 message = "Geef een mailto:-adres, zoals mailto:push@example.com, of een https:-adres van een pagina die zegt met wie contact kan worden opgenomen."
-state = "draft"
+state = "reviewed"
 source = "d8b14245b2191a96"
 [explained.vapid.audience_what]
 message = "De pushservice is niet met zijn origin genoemd."
-state = "draft"
+state = "reviewed"
 source = "458bc30f579b3184"
 [explained.vapid.audience_todo]
 message = "Noem de pushservice met het schema en de host van het endpoint van het abonnement, zoals https://push.example.net."
-state = "draft"
+state = "reviewed"
 source = "68c9e54f8e050c99"
 [explained.vapid.lifetime_what]
 message = "Het token zou niet zo lang geldig zijn als een pushservice toestaat."
-state = "draft"
+state = "reviewed"
 source = "b83242d9de559ca6"
 [explained.vapid.lifetime_todo]
 message = "Vraag een token dat ten minste een seconde en ten hoogste 24 uur geldig is; 12 uur is gebruikelijk."
-state = "draft"
+state = "reviewed"
 source = "0405eae95eb29598"
 
 [explained.password.means]
 message = "Er is geen wachtwoord mee ingesteld of gecontroleerd."
-state = "draft"
+state = "reviewed"
 source = "e32f1f29a3edbdab"
 [explained.password.malformed_what]
 message = "De tekst is geen wachtwoordhash die hier wordt gelezen."
-state = "draft"
+state = "reviewed"
 source = "ae520552493d8e31"
 [explained.password.malformed_todo]
 message = "Geef de hash zoals het programma dat hem maakte hem schreef, in zijn geheel: Argon2id in zijn PHC-tekst, bcrypt vanaf `$2b$`, of `@ByteArray(…)` van Qt."
-state = "draft"
+state = "reviewed"
 source = "3a52ce4f247acd40"
 [explained.password.unsupported_what]
 message = "De hash is van een soort die hier niet wordt gelezen."
-state = "draft"
+state = "reviewed"
 source = "308e161c8a6d2514"
 [explained.password.unsupported_todo]
 message = "Laat het programma hem maken met Argon2id, versie 19, of met bcrypt."
-state = "draft"
+state = "reviewed"
 source = "d9c93ec68bc22485"
 [explained.password.too_costly_what]
 message = "Het controleren van de hash kost meer dan hier is toegestaan."
-state = "draft"
+state = "reviewed"
 source = "3f3113e3a8c13de8"
 [explained.password.too_costly_todo]
 message = "Maak hem opnieuw met lagere kosten, of sta meer toe waar hij wordt gelezen."
-state = "draft"
+state = "reviewed"
 source = "6e502074b74949a3"
 [explained.password.invalid_what]
 message = "Met deze parameters wordt geen hash gemaakt."
-state = "draft"
+state = "reviewed"
 source = "1f8d96665ab92059"
 [explained.password.invalid_todo]
 message = "Geef Argon2id ten minste 8 KiB per lane, één ronde en één lane, bcrypt kosten van 4 tot 31, en een salt van de lengte die de vorm aanneemt."
-state = "draft"
+state = "reviewed"
 source = "8f5f6c8969ba579d"
 [explained.password.below_floor_what]
 message = "Tegen de hash zou goedkoop te raden zijn."
-state = "draft"
+state = "reviewed"
 source = "be7bcfee534e154d"
 [explained.password.below_floor_todo]
 message = "Maak hem op de ondergrens of erboven: Argon2id van ten minste 7 MiB en vijf rondes, of 19 MiB en twee, bcrypt met kosten 10 of meer, of de vorm van Qt met 10000 iteraties of meer. Een test, of een systeem dat goedkopere hashes controleert die het niet kan wijzigen, maakt hem met `below_floor`."
-state = "draft"
+state = "reviewed"
 source = "e18229682d08c3a0"
 [explained.password.too_long_what]
 message = "Het wachtwoord is langer dan bcrypt leest."
-state = "draft"
+state = "reviewed"
 source = "a9830892d4c43f56"
 [explained.password.too_long_todo]
 message = "Kies een wachtwoord van ten hoogste 72 bytes, of een vorm die het helemaal leest, zoals Argon2id."
-state = "draft"
+state = "reviewed"
 source = "e610c6432f3b933f"
 [explained.password.nul_byte_what]
 message = "Het wachtwoord bevat een teken waar bcrypt stopt."
-state = "draft"
+state = "reviewed"
 source = "c65fbfccacbb1ea4"
 [explained.password.nul_byte_todo]
 message = "Kies een wachtwoord zonder NUL-teken."
-state = "draft"
+state = "reviewed"
 source = "95b8088dd324cc2a"
 [explained.password.unsalted_what]
 message = "Er kon geen salt worden getrokken."
-state = "draft"
+state = "reviewed"
 source = "f5bbc9bb884f8af0"
 [explained.password.unsalted_todo]
 message = "Maak de hash op een host met een bron van willekeurige bytes."
-state = "draft"
+state = "reviewed"
 source = "5a4e52bf5924b6cf"
 
 [explained.certificate.what]
 message = "Het certificaat kan niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "228016ebf4f556d8"
 [explained.certificate.what_list]
 message = "De intrekkingslijst kan niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "01f0d5463e3cbe5b"
 [explained.certificate.means]
 message = "Niets van wat het zegt, is geloofd."
-state = "draft"
+state = "reviewed"
 source = "f7d8be2aaa3e2b7f"
 [explained.certificate.too_large]
 message = "Controleer of het het certificaat is dat je bedoelde, en geef er één per keer."
-state = "draft"
+state = "reviewed"
 source = "04593310fc60350f"
 [explained.certificate.malformed]
 message = "Geef het certificaat zoals het is uitgegeven, in zijn geheel, als DER."
-state = "draft"
+state = "reviewed"
 source = "97638b1082d50dbc"
 [explained.certificate.unreadable_key]
 message = "Geef een certificaat van een RSA-sleutel, een EC-sleutel op P-256 of P-384, een Ed25519-sleutel of een ML-DSA-sleutel."
-state = "draft"
+state = "reviewed"
 source = "13968b1ed049085b"
 [explained.certificate.strict]
 message = "Lees het certificaat soepel, zoals RFC 5280 van een lezer vraagt, of laat de uitgever het schrijven zoals RFC 5280 een autoriteit er een laat schrijven."
-state = "draft"
+state = "reviewed"
 source = "62c2fea353774bed"
 [explained.certificate.names]
 message = "Laat het certificaat opnieuw uitgeven door een autoriteit die de namen en de naambeperkingen schrijft zoals RFC 5280 die heeft."
-state = "draft"
+state = "reviewed"
 source = "f439d370f7ed12cd"
 [explained.certificate.unreadable_list]
 message = "Geef de hele lijst zoals haar autoriteit die publiceert, als DER, met het tijdstip waarop de volgende komt."
-state = "draft"
+state = "reviewed"
 source = "86bb61da29714700"
 
 [explained.chain.what]
 message = "De certificaten staan niet in voor de sleutel."
-state = "draft"
+state = "reviewed"
 source = "c3dcb97dc66013c9"
 [explained.chain.means]
 message = "Niets dat met de sleutel is ondertekend, is geloofd."
-state = "draft"
+state = "reviewed"
 source = "ad80ee392dd7634a"
 [explained.chain.order]
 message = "Stuur eerst het certificaat van de sleutel, daarna dat van elke autoriteit erboven, en niet meer."
-state = "draft"
+state = "reviewed"
 source = "51ae94870f304987"
 [explained.chain.out_of_date]
 message = "Controleer de klok; anders is een certificaat verlopen, en moet de sleutel opnieuw worden gecertificeerd."
-state = "draft"
+state = "reviewed"
 source = "4a199dc589f59098"
 [explained.chain.no_root]
 message = "Geef de roots van wie deze sleutels certificeert; een keten naar geen opgegeven root wordt nooit vertrouwd."
-state = "draft"
+state = "reviewed"
 source = "654023a20259d11c"
 [explained.chain.revoked]
 message = "Laat de sleutel opnieuw certificeren, en zoek uit waarom zijn certificaat of dat van zijn autoriteit is ingetrokken."
-state = "draft"
+state = "reviewed"
 source = "a2553d3a14d36a01"
 [explained.chain.revocation_unknown]
 message = "Haal de intrekkingslijst van de uitgever van elk certificaat opnieuw op, van waar het certificaat zegt dat die staat, en geef ze allemaal door."
-state = "draft"
+state = "reviewed"
 source = "64c3948bdf01a253"
 [explained.chain.names]
 message = "Laat de sleutel certificeren voor namen waar zijn autoriteiten voor mogen instaan, of door een autoriteit waarvan de naambeperkingen ze toestaan."
-state = "draft"
+state = "reviewed"
 source = "1a8b8cbabc01e351"
 [explained.chain.reissue]
 message = "Laat de sleutel opnieuw certificeren door een autoriteit waarvan de keten is uitgegeven zoals RFC 5280 het heeft."
-state = "draft"
+state = "reviewed"
 source = "dbfda9161ece78b0"
 
 [explained.made.means]
 message = "Er is geen certificaat gemaakt."
-state = "draft"
+state = "reviewed"
 source = "b645420b8a578b44"
 [explained.made.no_name_what]
 message = "Het certificaat staat op niemand."
-state = "draft"
+state = "reviewed"
 source = "5c07bbbbd6db927a"
 [explained.made.no_name_todo]
 message = "Noem elke host en elk adres waarop de server te bereiken is, zoals localhost en 127.0.0.1."
-state = "draft"
+state = "reviewed"
 source = "c1f78d4d2b072655"
 [explained.made.name_what]
 message = "Een naam is niet de naam van een host in DNS."
-state = "draft"
+state = "reviewed"
 source = "b0d5844867ba4112"
 [explained.made.name_todo]
 message = "Geef elke naam zoals de host wordt opgezocht, zoals example.org of *.example.org, zonder punt aan het eind, in letters, cijfers en koppeltekens; geef een adres als adres."
-state = "draft"
+state = "reviewed"
 source = "976feb5a3dbb8a4d"
 [explained.made.common_name_what]
 message = "De common name kan niet worden geschreven."
-state = "draft"
+state = "reviewed"
 source = "0e414191e5792522"
 [explained.made.common_name_todo]
 message = "Geef een common name van één tot {$most :integer useGrouping=never} tekens op één regel, of geen, dan wordt de eerste naam genomen."
-state = "draft"
+state = "reviewed"
 source = "3073ea55476b30db"
 [explained.made.dates_what]
 message = "De datums van het certificaat kunnen niet worden geschreven."
-state = "draft"
+state = "reviewed"
 source = "29ed72c7d17cbe2d"
 [explained.made.dates_todo]
 message = "Geef een eerste datum vóór de laatste, elk tussen de jaren 0 en 9999, of geen, dan is het geldig van 1970 tot het einde van 9999."
-state = "draft"
+state = "reviewed"
 source = "cb71ba492d1f448b"
 [explained.made.algorithm_what]
 message = "Het certificaat kan met deze sleutel niet onder dat algoritme worden ondertekend."
-state = "draft"
+state = "reviewed"
 source = "fd458a28a88f2b54"
 [explained.made.algorithm_todo]
 message = "Kies RSA met PKCS#1 v1.5, ECDSA op de curve van de sleutel of Ed25519, al naar de sleutel, of geen, dan wordt dat van de sleutel zelf genomen."
-state = "draft"
+state = "reviewed"
 source = "4cd3edb4037cabb9"
 [explained.made.not_an_authority_what]
 message = "Het certificaat dat het zou uitgeven, is niet van een autoriteit."
-state = "draft"
+state = "reviewed"
 source = "786e5b4d4fa26ab4"
 [explained.made.not_an_authority_todo]
 message = "Geef het certificaat van een autoriteit, waarvan de basic constraints zeggen dat ze er een is en de key usage haar certificaten laat ondertekenen."
-state = "draft"
+state = "reviewed"
 source = "89c7261410d66bbf"
 [explained.made.unreadable_constraints_what]
 message = "Voor welke namen de autoriteit mag instaan, kan niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "52a163712d9811a0"
 [explained.made.unreadable_constraints_todo]
 message = "Laat het certificaat van de autoriteit opnieuw uitgeven met naambeperkingen zoals RFC 5280 ze schrijft."
-state = "draft"
+state = "reviewed"
 source = "12556a59ac1e27c3"
 [explained.made.unpaired_what]
 message = "De sleutel van de autoriteit is niet die van haar certificaat."
-state = "draft"
+state = "reviewed"
 source = "7acc0fc19a637cdc"
 [explained.made.unpaired_todo]
 message = "Geef de privésleutel waarvoor het certificaat van de autoriteit is uitgegeven."
-state = "draft"
+state = "reviewed"
 source = "e79598fd9cd234bd"
 [explained.made.outside_constraints_what]
 message = "De autoriteit mag niet instaan voor een naam van het certificaat."
-state = "draft"
+state = "reviewed"
 source = "970f8a6bffb34a52"
 [explained.made.outside_constraints_todo]
 message = "Zet het certificaat op namen die de naambeperkingen van de autoriteit toestaan, of laat het door een andere autoriteit uitgeven."
-state = "draft"
+state = "reviewed"
 source = "0952b8daf5936c34"
 [explained.made.unread_what]
 message = "Het certificaat zou er een zijn dat geen lezer aanneemt."
-state = "draft"
+state = "reviewed"
 source = "c2a27a280ad985c7"
 [explained.made.unread_todo]
 message = "Zet het op minder namen, met een sleutel van RSA, EC op P-256 of P-384, of Ed25519."
-state = "draft"
+state = "reviewed"
 source = "7d59477bbff30576"

@@ -1,98 +1,94 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [refused.cross_origin]
 message = "het verzoek is door de pagina van een andere site verstuurd"
-state = "draft"
+state = "reviewed"
 source = "3ee26bc990b87330"
 
 [refused.form_token]
 message = "het verzoek bevat niet het formuliertoken van zijn sessie"
-state = "draft"
+state = "reviewed"
 source = "fb3c326f9a3dc4de"
 
 [unmade.bad_key]
 message = "een bewaarde sleutel is niet `sha256:` en 64 hexadecimale cijfers in kleine letters"
-state = "draft"
+state = "reviewed"
 source = "a8788b77076683da"
 
 [unmade.bad_origin]
 message = "een origin is geen URL van https of http met een host"
-state = "draft"
+state = "reviewed"
 source = "a4590e70e5dcaf79"
 
 [unmade.unrandom]
 message = "er konden geen willekeurige bytes worden getrokken"
-state = "draft"
+state = "reviewed"
 source = "b8ef58eaf4c1476e"
 
 [because.unrandom]
 message = "er konden geen willekeurige bytes worden getrokken: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "cc7e016934844df5"
 
 [thrown.unrandom]
 message = "er konden geen willekeurige bytes worden getrokken: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "cc7e016934844df5"
 
 [explained.refused]
 message = "Er is niets gedaan van wat het verzoek vroeg."
-state = "draft"
+state = "reviewed"
 source = "5c7b7653a437c0a9"
 
 [explained.unmade]
 message = "Er is geen sessie begonnen, gevonden of gecontroleerd."
-state = "draft"
+state = "reviewed"
 source = "2a8ee95b4a81e9c7"
 
 [explained.cross_origin.what]
 message = "De pagina van een andere site heeft het verzoek verstuurd."
-state = "draft"
+state = "reviewed"
 source = "72fcac7f81d844a9"
 
 [explained.cross_origin.todo]
 message = "Stuur het opnieuw vanaf een pagina van de applicatie zelf."
-state = "draft"
+state = "reviewed"
 source = "fbec7d5cbcf7bd60"
 
 [explained.form_token.what]
 message = "Het verzoek bevat het token van zijn formulier niet."
-state = "draft"
+state = "reviewed"
 source = "5fddd77b765fe246"
 
 [explained.form_token.todo]
 message = "Laad de pagina opnieuw en verstuur het formulier nog een keer."
-state = "draft"
+state = "reviewed"
 source = "70b07cb00a36b845"
 
 [explained.bad_key.what]
 message = "De bewaarde sleutel van een sessie is niet als zodanig geschreven."
-state = "draft"
+state = "reviewed"
 source = "464850badb232d7b"
 
 [explained.bad_key.todo]
 message = "Bewaar hem als `sha256:` en de 64 hexadecimale cijfers, in kleine letters, van de SHA-256 van het id."
-state = "draft"
+state = "reviewed"
 source = "6eec5ee93a9c729f"
 
 [explained.bad_origin.what]
 message = "Een origin die de applicatie als haar eigen noemt, is er geen."
-state = "draft"
+state = "reviewed"
 source = "8489d95bc3134581"
 
 [explained.bad_origin.todo]
 message = "Noem elke origin zoals een browser dat doet, zoals `https://notes.example`."
-state = "draft"
+state = "reviewed"
 source = "c2780271784e2e81"
 
 [explained.unrandom.what]
 message = "Er konden geen willekeurige bytes worden getrokken."
-state = "draft"
+state = "reviewed"
 source = "309841df84b30683"
 
 [explained.unrandom.todo]
 message = "Controleer of de host een bron van willekeurige bytes heeft; van een zwakkere wordt geen id gemaakt."
-state = "draft"
+state = "reviewed"
 source = "38193b8a4eb3fd99"

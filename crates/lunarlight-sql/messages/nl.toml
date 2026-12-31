@@ -1,463 +1,459 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [sql.unbound]
 message = "het statement noemt de parameter ${$number :integer useGrouping=never}, en er is geen waarde voor opgegeven"
-state = "draft"
+state = "reviewed"
 source = "b91b5443acabe8e1"
 
 [sql.unused]
 message = "waarde {$number :integer useGrouping=never} is opgegeven, en het statement noemt geen parameter ${$number :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "9251b7510821de25"
 
 [sql.width]
 message = "een rij van {$found :integer useGrouping=never} kolommen is gelezen als een van {$wanted :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "6c95af0c2af856ce"
 
 [sql.unfit]
 message = "kolom {$column :integer useGrouping=never} van een rij bevat geen {$wanted}"
-state = "draft"
+state = "reviewed"
 source = "70944b81dabdca9c"
 
 [sql.unnamed]
 message = "de database noemde geen kolom van de rijen waarmee hij antwoordde"
-state = "draft"
+state = "reviewed"
 source = "1c770d26dae549bc"
 
 [sql.twice]
 message = "een rij heeft twee kolommen `{$column}`"
-state = "draft"
+state = "reviewed"
 source = "2ccd6b8698a0beb3"
 
 [sql.missing]
 message = "een rij heeft geen kolom `{$column}`"
-state = "draft"
+state = "reviewed"
 source = "7ab8ef0ac7dec85f"
 
 [sql.taken]
 message = "de kolom `{$column}` van een rij is twee keer gelezen"
-state = "draft"
+state = "reviewed"
 source = "d7a5c9ddb052e954"
 
 [sql.null]
 message = "de kolom `{$column}` van een rij bevat NULL, en wordt als waarde gelezen"
-state = "draft"
+state = "reviewed"
 source = "2d4071e86492df04"
 
 [sql.mistyped]
 message = "de kolom `{$column}` van een rij bevat geen {$wanted}"
-state = "draft"
+state = "reviewed"
 source = "b3481ae7db9cee61"
 
 [sql.no_row]
 message = "het statement antwoordde zonder rij, en er werd er een gevraagd"
-state = "draft"
+state = "reviewed"
 source = "1d9fe72ba4b5a5f5"
 
 [sql.rows]
 message = "het statement antwoordde met {$found :integer useGrouping=never} rijen, en er werd er hoogstens één gevraagd"
-state = "draft"
+state = "reviewed"
 source = "7dc97a6b107c93ce"
 
 [sql.store]
 message = "de database heeft het statement niet uitgevoerd: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "4eee7b9e5c6d2a09"
 
 [wanted.value]
 message = "waarde"
-state = "draft"
+state = "reviewed"
 source = "aa62dea5c98c96bd"
 
 [wanted.integer]
 message = "geheel getal"
-state = "draft"
+state = "reviewed"
 source = "91fe33982ce7a394"
 
 [wanted.fits_a]
 message = "geheel getal dat in een {$type} past"
-state = "draft"
+state = "reviewed"
 source = "6a5cbfa053bade3e"
 
 [wanted.fits_an]
 message = "geheel getal dat in een {$type} past"
-state = "draft"
+state = "reviewed"
 source = "d7bd5dc6ccf877da"
 
 [wanted.truth]
 message = "1 of 0"
-state = "draft"
+state = "reviewed"
 source = "b2206c45c60a60d4"
 
 [wanted.text]
 message = "tekst"
-state = "draft"
+state = "reviewed"
 source = "982d9e3eb996f559"
 
 [wanted.bytes]
 message = "bytes"
-state = "draft"
+state = "reviewed"
 source = "277089d91c0bdf4f"
 
 [cursor.long]
 message = "de cursor is langer dan een cursor is"
-state = "draft"
+state = "reviewed"
 source = "a809a9cb5358211f"
 
 [cursor.unreadable]
 message = "de cursor is er geen die is uitgegeven"
-state = "draft"
+state = "reviewed"
 source = "29be1f3980f171ea"
 
 [cursor.forged]
 message = "de cursor is gewijzigd, of is voor een andere query gemaakt"
-state = "draft"
+state = "reviewed"
 source = "4659d78d2dbdabc5"
 
 [cursor.unfit]
 message = "de waarden van de cursor zijn niet die waarop de query is geordend"
-state = "draft"
+state = "reviewed"
 source = "f2b14946c61d77b4"
 
 [seed.twice]
 message = "de factory heeft twee kolommen `{$column}` gekregen"
-state = "draft"
+state = "reviewed"
 source = "299db10595170dcd"
 
 [seed.unknown]
 message = "er is een waarde ingesteld voor `{$column}`, en de factory heeft die kolom niet"
-state = "draft"
+state = "reviewed"
 source = "1db4106ccba5d610"
 
 [seed.random]
 message = "de rijen zijn niet gemaakt: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "1ea7b50d9217a237"
 
 [seed.sql]
 message = "de rijen zijn niet bewaard: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "a5b9f157b4f9a85f"
 
 [set.version]
 message = "de versie van een migratie ligt van 1 tot en met {$most :integer useGrouping=never}, en {$version :integer useGrouping=never} niet"
-state = "draft"
+state = "reviewed"
 source = "72317950fa80e4f5"
 
 [set.twice]
 message = "twee migraties hebben versie {$version :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "0a447b9ba97c431e"
 
 [set.file]
 message = "het bestand {$file} is niet naar een versie en een naam genoemd, zoals 0001_notes.sql"
-state = "draft"
+state = "reviewed"
 source = "2bfd6d07986701d7"
 
 [set.history]
 message = "de toepassing heeft al een lijst migraties van de geschiedenis {$history}"
-state = "draft"
+state = "reviewed"
 source = "0da11c0a74e60a16"
 
 [migration.layout]
 message = "de tabel lunarlight_sql_migrations kon niet worden gemaakt: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "db7f6afce51af331"
 
 [migration.unreached]
 message = "de registratie van de migraties, of hun lease, kon niet worden gelezen of geschreven: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "307632691aeff77d"
 
 [migration.foreign]
 message = "de tabel lunarlight_sql_migrations bevat een rij die geen migratie registreert"
-state = "draft"
+state = "reviewed"
 source = "3a1ab101f574f701"
 
 [migration.busy]
 message = "de lease op deze migraties is in handen van {$holder}, en is niet vrijgegeven binnen de tijd die er was om te wachten"
-state = "draft"
+state = "reviewed"
 source = "7f3e11f89821041a"
 
 [migration.busy_unnamed]
 message = "de lease op deze migraties was elke keer dat erom werd gevraagd al door een ander genomen, binnen de tijd die er was om te wachten"
-state = "draft"
+state = "reviewed"
 source = "3df6e2123878a0d5"
 
 [migration.lease_foreign]
 message = "onder de sleutel van de lease staat iets anders dan een lease"
-state = "draft"
+state = "reviewed"
 source = "85b6da09cd0b1438"
 
 [migration.lease_lost]
 message = "de lease op deze migraties is overgenomen terwijl ze liepen; de migraties die zijn uitgevoerd, zijn geregistreerd"
-state = "draft"
+state = "reviewed"
 source = "6d57c4e290bebf98"
 
 [migration.changed]
 message = "migratie {$version :integer useGrouping=never}, \"{$name}\", is gewijzigd nadat hij was uitgevoerd; voeg een migratie toe in plaats van er een te wijzigen die al is uitgevoerd"
-state = "draft"
+state = "reviewed"
 source = "a2f5364f10bd5727"
 
 [migration.unlisted]
 message = "migratie {$version :integer useGrouping=never}, \"{$name}\", is uitgevoerd, en staat niet in de lijst van dit programma; gebruik het programma waarin hij wel staat"
-state = "draft"
+state = "reviewed"
 source = "dcc42bdf429a8b3c"
 
 [migration.out_of_order]
 message = "migratie {$version :integer useGrouping=never}, \"{$name}\", is niet uitgevoerd, en een latere wel; geef hem een versie na de laatste die is uitgevoerd, of laat migraties buiten de volgorde uitvoeren"
-state = "draft"
+state = "reviewed"
 source = "25b85c76ce3a176d"
 
 [migration.unfinished]
 message = "migratie {$version :integer useGrouping=never}, \"{$name}\", is begonnen en niet afgemaakt; bekijk wat hij heeft achtergelaten, en herstel hem als ongedaan of gedaan"
-state = "draft"
+state = "reviewed"
 source = "f4e93ea4c580f146"
 
 [migration.control]
 message = "migratie {$version :integer useGrouping=never}, \"{$name}\", begint of beëindigt een transactie; elke migratie loopt in de transactie die ze krijgt"
-state = "draft"
+state = "reviewed"
 source = "d83a543e15dc4374"
 
 [migration.failed_undone]
 message = "migratie {$version :integer useGrouping=never}, \"{$name}\", is mislukt, en er is niets van bewaard: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "32c3b9892138eecf"
 
 [migration.failed_begun]
 message = "migratie {$version :integer useGrouping=never}, \"{$name}\", is mislukt, en wat hij ervoor wijzigde, is misschien bewaard; hij is geregistreerd als begonnen: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "9cc6e51539c73d9b"
 
 [migration.missing]
 message = "de lijst heeft geen migratie {$version :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "823a82db8137f365"
 
 [explained.unagreed]
 message = "Er is niets gedaan: de toepassing en haar database komen niet overeen."
-state = "draft"
+state = "reviewed"
 source = "b117a3bb223aad4b"
 
 [explained.unseeded]
 message = "Er is geen rij gemaakt, en er is er geen bewaard."
-state = "draft"
+state = "reviewed"
 source = "d738bdcc5f7e1b9d"
 
 [explained.unpaged]
 message = "Er is geen pagina gelezen."
-state = "draft"
+state = "reviewed"
 source = "027227e7661a23c7"
 
 [explained.unmigrated]
 message = "De toepassing start niet, dus ze bedient niemand."
-state = "draft"
+state = "reviewed"
 source = "cab2f952b1b43a5d"
 
 [explained.values.what]
 message = "Een statement en de waarden die ervoor zijn opgegeven, komen niet overeen."
-state = "draft"
+state = "reviewed"
 source = "74dc8e1e6bea896b"
 
 [explained.values.todo]
 message = "Geef één waarde voor elke parameter die het statement noemt, in de volgorde ervan."
-state = "draft"
+state = "reviewed"
 source = "dbf86efb6e13c3ef"
 
 [explained.row.what]
 message = "Een rij is niet wat de toepassing erin leest."
-state = "draft"
+state = "reviewed"
 source = "e7b77fbcc639114b"
 
 [explained.row.todo]
 message = "Lees elke rij als de kolommen die het statement selecteert, elk als het type dat erin staat."
-state = "draft"
+state = "reviewed"
 source = "d6bef1fe963e8494"
 
 [explained.unnamed.what]
 message = "De database noemde geen kolom van de rijen waarmee hij antwoordde."
-state = "draft"
+state = "reviewed"
 source = "792c6028745eaeb1"
 
 [explained.unnamed.todo]
 message = "Lees de rijen op de volgorde van hun kolommen, of laat het antwoord ze noemen."
-state = "draft"
+state = "reviewed"
 source = "5131aea5c21670af"
 
 [explained.twice.what]
 message = "Een statement antwoordt met twee kolommen met dezelfde naam, en een rij wordt op die naam gelezen."
-state = "draft"
+state = "reviewed"
 source = "2d43bcf14e3ab27c"
 
 [explained.twice.todo]
 message = "Geef een van de twee kolommen een andere naam met `AS`."
-state = "draft"
+state = "reviewed"
 source = "5dfd12feaf592be5"
 
 [explained.rows.what]
 message = "Een statement antwoordde met een ander aantal rijen dan de toepassing vroeg."
-state = "draft"
+state = "reviewed"
 source = "57a0d4da273dfa4a"
 
 [explained.rows.todo]
 message = "Vraag zoveel rijen als waarmee het statement kan antwoorden, zoals het detail zegt."
-state = "draft"
+state = "reviewed"
 source = "2781549636c17ea2"
 
 [explained.cursor.foreign]
 message = "De cursor waarmee een pagina werd gevraagd, is er geen die de toepassing heeft uitgegeven."
-state = "draft"
+state = "reviewed"
 source = "bb34ef1b06f5c48a"
 
 [explained.cursor.unfit]
 message = "De cursor waarmee een pagina werd gevraagd, hoort bij een andere volgorde van de rijen."
-state = "draft"
+state = "reviewed"
 source = "59f28706b8afb5d0"
 
 [explained.cursor.todo]
 message = "Vraag de eerste pagina, en blader verder met de cursor in elk antwoord."
-state = "draft"
+state = "reviewed"
 source = "eda73a535841039d"
 
 [explained.factory.what]
 message = "De kolommen van een factory zijn niet die waaruit haar rijen bestaan."
-state = "draft"
+state = "reviewed"
 source = "d6ae1fc5eda5006a"
 
 [explained.factory.todo]
 message = "Geef de factory elke kolom één keer, en stel waarden in voor kolommen die ze heeft."
-state = "draft"
+state = "reviewed"
 source = "4a089f34194d9744"
 
 [explained.random.what]
 message = "De bron van willekeurige bytes gaf er geen voor de rijen van een factory."
-state = "draft"
+state = "reviewed"
 source = "e45aaee4e4dfb430"
 
 [explained.random.todo]
 message = "Geef de factory een bron die bytes heeft: in een test een met een vaste beginwaarde."
-state = "draft"
+state = "reviewed"
 source = "d71586bdebb89115"
 
 [explained.list.what]
 message = "De lijst met migraties van het programma is er geen."
-state = "draft"
+state = "reviewed"
 source = "7b314f86506df395"
 
 [explained.list.version]
 message = "Geef elke migratie een versie vanaf 1."
-state = "draft"
+state = "reviewed"
 source = "1d4607b749b37b5c"
 
 [explained.list.twice]
 message = "Geef elke migratie een eigen versie."
-state = "draft"
+state = "reviewed"
 source = "c88c8d093c393dfd"
 
 [explained.list.file]
 message = "Noem het bestand van elke migratie naar haar versie en haar naam, zoals `0001_notes.sql`."
-state = "draft"
+state = "reviewed"
 source = "c639bb5e6c22f395"
 
 [explained.history.what]
 message = "Het programma geeft de toepassing twee lijsten migraties van één geschiedenis."
-state = "draft"
+state = "reviewed"
 source = "90cc1a676b6f519f"
 
 [explained.history.todo]
 message = "Geef elke lijst migraties een eigen geschiedenis."
-state = "draft"
+state = "reviewed"
 source = "f4f187ec225b0ad6"
 
 [explained.busy.what]
 message = "Een ander proces hield de lease van de migraties langer vast dan dit proces wacht."
-state = "draft"
+state = "reviewed"
 source = "2e5e33b4c4b21a3b"
 
 [explained.busy.todo]
 message = "Start het opnieuw zodra het andere klaar is, of geef het meer geduld."
-state = "draft"
+state = "reviewed"
 source = "ad22c6b1ccd83424"
 
 [explained.lease_foreign.what]
 message = "De lease van de migraties wordt bewaard waar al iets anders staat."
-state = "draft"
+state = "reviewed"
 source = "41ea5677386db514"
 
 [explained.lease_foreign.todo]
 message = "Bewaar de leases onder een eigen sleutel."
-state = "draft"
+state = "reviewed"
 source = "297f180e88d109e4"
 
 [explained.lease_lost.what]
 message = "De lease van de migraties is overgenomen terwijl ze liepen."
-state = "draft"
+state = "reviewed"
 source = "029a0c077fb21f30"
 
 [explained.lease_lost.todo]
 message = "Start het opnieuw, met leases die langer gelden dan de langste migratie duurt."
-state = "draft"
+state = "reviewed"
 source = "684302479839583b"
 
 [explained.failed.what]
 message = "Een migratie is mislukt."
-state = "draft"
+state = "reviewed"
 source = "a7b85a723111a94e"
 
 [explained.failed.todo]
 message = "Verbeter hem zoals het detail zegt, herstel hem waar hij is begonnen, en start opnieuw."
-state = "draft"
+state = "reviewed"
 source = "2cebb15ff2fa9d8d"
 
 [explained.unfinished.what]
 message = "Een migratie is begonnen en niet afgemaakt."
-state = "draft"
+state = "reviewed"
 source = "66cc8db58f39a5aa"
 
 [explained.unfinished.todo]
 message = "Bekijk wat hij heeft achtergelaten, en herstel hem als ongedaan of gedaan."
-state = "draft"
+state = "reviewed"
 source = "d83194c50b39fffb"
 
 [explained.foreign.what]
 message = "De registratie van uitgevoerde migraties bevat een rij die er geen is."
-state = "draft"
+state = "reviewed"
 source = "65119ed7d55326b1"
 
 [explained.foreign.todo]
 message = "Controleer of dit de juiste database is, en geef het programma een eigen database."
-state = "draft"
+state = "reviewed"
 source = "c171aeca469a56d4"
 
 [explained.others.what]
 message = "De uitgevoerde migraties zijn niet die van het programma."
-state = "draft"
+state = "reviewed"
 source = "2bf8788ae9aa3647"
 
 [explained.others.todo]
 message = "Gebruik het programma waarvan de migraties zijn uitgevoerd, of verbeter de lijst zoals het detail zegt."
-state = "draft"
+state = "reviewed"
 source = "6e95546fb50cf9f3"
 
 [explained.control.what]
 message = "Een migratie begint of beëindigt een eigen transactie."
-state = "draft"
+state = "reviewed"
 source = "779bd56a7f856a3f"
 
 [explained.control.todo]
 message = "Haal de statements van de eigen transactie eruit: de migratie loopt al in een transactie."
-state = "draft"
+state = "reviewed"
 source = "99dc5d6424538661"
 
 [explained.missing.what]
 message = "Een herstel noemt een migratie die niet in de lijst van het programma staat."
-state = "draft"
+state = "reviewed"
 source = "7147b2bcc54ace4e"
 
 [explained.missing.todo]
 message = "Noem de versie van een migratie die in de lijst van het programma staat."
-state = "draft"
+state = "reviewed"
 source = "39c665d6a5b9254c"

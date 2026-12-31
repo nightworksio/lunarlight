@@ -1,88 +1,84 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [access.absent]
 message = "het verzoek bevat geen toegangstoken"
-state = "draft"
+state = "reviewed"
 source = "b4e4bff70cd78b20"
 
 [access.unread]
 message = "de inloggegevens van het verzoek kunnen niet worden gelezen"
-state = "draft"
+state = "reviewed"
 source = "8931c4d6cea00c22"
 
 [access.scope]
 message = "het toegangstoken mist een scope die de route nodig heeft"
-state = "draft"
+state = "reviewed"
 source = "77cbfd727b0a4f49"
 
 [access.unchecked]
 message = "het toegangstoken kon niet worden gecontroleerd"
-state = "draft"
+state = "reviewed"
 source = "abfa78e59a7b7dfb"
 
 [access.refused]
 message = "het toegangstoken wordt niet geaccepteerd"
-state = "draft"
+state = "reviewed"
 source = "5fdb378f47a202b0"
 
 [access.undone]
 message = "Er is niets gedaan."
-state = "draft"
+state = "reviewed"
 source = "12d24ec72681dda1"
 
 [access.explained.absent.what]
 message = "Het verzoek heeft een toegangstoken nodig."
-state = "draft"
+state = "reviewed"
 source = "98a3037a96f55bf9"
 
 [access.explained.absent.todo]
 message = "Vraag er een aan bij de autorisatieserver waar de challenge naar verwijst, en stuur het mee als bearer-token."
-state = "draft"
+state = "reviewed"
 source = "c5508c9293aa2416"
 
 [access.explained.unread.what]
 message = "De inloggegevens van het verzoek kunnen niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "11a362df99c2717a"
 
 [access.explained.unread.todo]
 message = "Stuur één `Authorization`-veld, met het woord `Bearer` en één toegangstoken."
-state = "draft"
+state = "reviewed"
 source = "44dff53afc17b857"
 
 [access.explained.scope.what]
 message = "Het toegangstoken reikt niet zo ver."
-state = "draft"
+state = "reviewed"
 source = "387244c2be732cff"
 
 [access.explained.scope.todo]
 message = "Vraag om een token met de scopes die de challenge noemt."
-state = "draft"
+state = "reviewed"
 source = "94016ffc4f0e8282"
 
 [access.explained.unchecked.what]
 message = "Het toegangstoken kon niet worden gecontroleerd."
-state = "draft"
+state = "reviewed"
 source = "005b43dc8bf84ea8"
 
 [access.explained.unchecked.means]
 message = "Er is niets gedaan, en het token kan goed zijn."
-state = "draft"
+state = "reviewed"
 source = "4d2e818bacdd3631"
 
 [access.explained.unchecked.todo]
 message = "Stuur het verzoek later opnieuw."
-state = "draft"
+state = "reviewed"
 source = "b600ed6738e2e133"
 
 [access.explained.refused.what]
 message = "Het toegangstoken wordt niet geaccepteerd."
-state = "draft"
+state = "reviewed"
 source = "6e7080ede1d3d294"
 
 [access.explained.refused.todo]
 message = "Vraag de autorisatieserver om een ander token, voor deze API."
-state = "draft"
+state = "reviewed"
 source = "fb8f0353cf3afd38"

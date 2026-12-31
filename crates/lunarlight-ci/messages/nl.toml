@@ -1,45 +1,41 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [output.name]
 message = "de naam is leeg, of bevat een regeleinde, `=` of `<`"
-state = "draft"
+state = "reviewed"
 source = "77f5611d4479d354"
 
 [output.delimiter]
 message = "het scheidingsteken is leeg, bevat een regeleinde, of staat in de naam"
-state = "draft"
+state = "reviewed"
 source = "19856e331dafab66"
 
 [output.delimiter_in_value]
 message = "het scheidingsteken staat in de waarde"
-state = "draft"
+state = "reviewed"
 source = "cc7d186e3c5a8340"
 
 [unset]
 message = "{$name} is niet ingesteld"
-state = "draft"
+state = "reviewed"
 source = "0daf17e0245d95f9"
 
 [part.status]
 message = "{$what} met {$status :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "0a5d68359d65dea8"
 
 [part.said]
 message = "{$what}: {$answer}"
-state = "draft"
+state = "reviewed"
 source = "e8d8db50aac3ff51"
 
 [part.fault]
 message = "{$what}: {$fault}"
-state = "draft"
+state = "reviewed"
 source = "e6f9d3564fe3ea37"
 
 [part.unanswered]
 message = "{$what}: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "48b30790ef6a87d7"
 
 [part.limit]
@@ -49,305 +45,305 @@ message = """
 1 {{{$what}, namelijk 1 byte}}
 * {{{$what}, namelijk {$most} bytes}}
 """
-state = "draft"
+state = "reviewed"
 source = "2286c2f69dd5f2b4"
 
 [id_token.no_ci]
 message = "geen CI die hier bekend is, voert deze taak uit, dus heeft ze geen ID-token"
-state = "draft"
+state = "reviewed"
 source = "ad4d0b8e53eda239"
 
 [id_token.unsupported]
 message = "{$ci} geeft een taak geen ID-token op een manier die hier wordt gelezen; noem de variabele die er een bevat"
-state = "draft"
+state = "reviewed"
 source = "9b0d7a7999fb6c7b"
 
 [id_token.unnamed_connection]
 message = "{$ci} maakt een ID-token voor een serviceverbinding; noem die, of voer de stap uit in een taak die {$variable} instelt"
-state = "draft"
+state = "reviewed"
 source = "89b2a69fb600af5a"
 
 [id_token.unnamed]
 message = "{$ci} bewaart een ID-token in de variabele die id_tokens van de taak noemt; noem die variabele"
-state = "draft"
+state = "reviewed"
 source = "6a244a5861c57138"
 
 [id_token.not_set]
 message = "{$ci} heeft geen variabele ingesteld die het ID-token bevat"
-state = "draft"
+state = "reviewed"
 source = "8f3d9e4829eb1af4"
 
 [id_token.not_mapped]
 message = "{$ci} geeft deze stap geen {$url} en {$token}; neem System.AccessToken op in de omgeving van de stap"
-state = "draft"
+state = "reviewed"
 source = "92b5815884381d0c"
 
 [id_token.not_granted]
 message = "{$ci} geeft deze taak geen {$url} en {$token}; geef de taak in haar rechten schrijftoegang tot id-token"
-state = "draft"
+state = "reviewed"
 source = "fc7a2a51bc13822a"
 
 [id_token.bad_token]
 message = "{$refusal}, dus wordt {$ci} geen ID-token gevraagd"
-state = "draft"
+state = "reviewed"
 source = "5f04c4d39ef91463"
 
 [id_token.address]
 message = "{$ci} noemt een adres voor ID-tokens dat wordt geweigerd"
-state = "draft"
+state = "reviewed"
 source = "5282497f5ca5c2a1"
 
 [id_token.refused]
 message = "{$ci} weigerde het verzoek om een ID-token"
-state = "draft"
+state = "reviewed"
 source = "d22c667b41216aa8"
 
 [id_token.too_long]
 message = "{$ci} beantwoordde het verzoek om een ID-token met meer dan wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "4bdfbceef77f52e3"
 
 [id_token.unanswered]
 message = "{$ci} beantwoordde het verzoek om een ID-token zonder token"
-state = "draft"
+state = "reviewed"
 source = "8be5c032dce6a208"
 
 [id_token.unreadable]
 message = "het ID-token van {$ci} is geen JWT van hoogstens {$most :integer useGrouping=never} bytes"
-state = "draft"
+state = "reviewed"
 source = "d75e6f83bc96d222"
 
 [id_token.audience]
 message = "het ID-token van {$ci} is niet bedoeld voor de gevraagde ontvanger"
-state = "draft"
+state = "reviewed"
 source = "165fcefae83de9d3"
 
 [id_token.unreachable]
 message = "het verzoek om een ID-token bleef onbeantwoord"
-state = "draft"
+state = "reviewed"
 source = "4fe9974f0c326ed5"
 
 [results.not_set]
 message = "{$url} of {$token} is niet ingesteld; de runner geeft ze aan een action, en een stap geeft ze door"
-state = "draft"
+state = "reviewed"
 source = "103375c9876101dc"
 
 [results.address]
 message = "het adres van de resultatendienst wordt geweigerd"
-state = "draft"
+state = "reviewed"
 source = "3a0fe4f061834326"
 
 [results.address_at]
 message = "het adres dat de resultatendienst antwoordde als {$field}, wordt geweigerd"
-state = "draft"
+state = "reviewed"
 source = "dd82a7b3c11f055b"
 
 [results.no_run]
 message = "het runtime-token noemt geen run en taak waar een artefact bij hoort"
-state = "draft"
+state = "reviewed"
 source = "6d64a82a6b4e8ee0"
 
 [results.refused]
 message = "de resultatendienst weigerde het verzoek"
-state = "draft"
+state = "reviewed"
 source = "aa47de66087615f3"
 
 [results.too_long]
 message = "de resultatendienst antwoordde met meer dan wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "1b7e7400a8c7fd7f"
 
 [results.unanswered]
 message = "de resultatendienst antwoordde met iets wat zijn methode niet antwoordt"
-state = "draft"
+state = "reviewed"
 source = "5d1125acec1b4b04"
 
 [results.unanswered_at]
 message = "de resultatendienst antwoordde met iets wat zijn methode niet antwoordt, bij {$field}"
-state = "draft"
+state = "reviewed"
 source = "722afad1bb1d5ea7"
 
 [results.unsaid]
 message = "het antwoord van de resultatendienst zegt niet of ze deed wat werd gevraagd: het bevat geen leesbare ok"
-state = "draft"
+state = "reviewed"
 source = "317c30cfe5e06781"
 
 [results.not_kept]
 message = "de resultatendienst bewaarde niet wat werd gevraagd"
-state = "draft"
+state = "reviewed"
 source = "3cdcc22b7a5a9541"
 
 [results.unreachable]
 message = "de resultatendienst antwoordde niet"
-state = "draft"
+state = "reviewed"
 source = "12c787f5d091a6df"
 
 [uses.empty]
 message = "uses noemt niets"
-state = "draft"
+state = "reviewed"
 source = "63983ad84cdd7198"
 
 [uses.expression]
 message = "uses bevat een expressie, die een runner daar niet uitwerkt"
-state = "draft"
+state = "reviewed"
 source = "360400cf35e6477d"
 
 [uses.no_reference]
 message = "uses noemt een action zonder ref na een @"
-state = "draft"
+state = "reviewed"
 source = "ebebfb423a0b95f2"
 
 [uses.malformed]
 message = "uses is geen owner/repository[/path]@ref, https://host/owner/repository[/path]@ref, ./path of docker://image"
-state = "draft"
+state = "reviewed"
 source = "3906a695b8f83652"
 
 [workflow.line]
 message = "regel {$line :integer useGrouping=never}: {$what}"
-state = "draft"
+state = "reviewed"
 source = "29c5c7910c09c550"
 
 [workflow.shape]
 message = "een waarde heeft niet de vorm waarin een runner een workflow leest"
-state = "draft"
+state = "reviewed"
 source = "4a5c10ded17f4785"
 
 [explained.output.what]
 message = "De uitvoer van een stap kon niet worden geschreven."
-state = "draft"
+state = "reviewed"
 source = "c9542ee20a91e4b2"
 
 [explained.output.means]
 message = "Er is niets geschreven, dus leest geen latere stap het."
-state = "draft"
+state = "reviewed"
 source = "f1827cfc956782da"
 
 [explained.output.name]
 message = "Geef de uitvoer een naam zonder regeleinde, `=` of `<` erin."
-state = "draft"
+state = "reviewed"
 source = "8ff6200f907e1fef"
 
 [explained.output.delimiter]
 message = "Trek een nieuw willekeurig scheidingsteken van één regel, zoals de toolkit van de runner doet."
-state = "draft"
+state = "reviewed"
 source = "b6fd97438bb8725a"
 
 [explained.unset.what]
 message = "Een variabele die de taak nodig heeft, is niet ingesteld."
-state = "draft"
+state = "reviewed"
 source = "99e12848df99b4a4"
 
 [explained.unset.means]
 message = "Niets wat haar nodig heeft, wordt gedaan."
-state = "draft"
+state = "reviewed"
 source = "91803c29045efdf7"
 
 [explained.unset.todo]
 message = "Stel de variabele in voor de taak, zoals de documentatie van de CI zegt, of voer de taak uit waar de CI haar instelt."
-state = "draft"
+state = "reviewed"
 source = "1624346359866f5b"
 
 [explained.id_token.what]
 message = "Het ID-token van de run was niet te krijgen."
-state = "draft"
+state = "reviewed"
 source = "0b33ea3000b0e0d6"
 
 [explained.id_token.means]
 message = "Niets wat het token aanneemt, is zonder te bereiken."
-state = "draft"
+state = "reviewed"
 source = "09c14e1713439056"
 
 [explained.id_token.other_ci]
 message = "Voer de taak uit op een CI die ID-tokens uitgeeft, of noem de variabele die er een bevat."
-state = "draft"
+state = "reviewed"
 source = "5193be0ec84e1a41"
 
 [explained.id_token.give]
 message = "Geef de taak haar ID-token zoals de documentatie van de CI zegt, en noem wat de CI aan de taak overlaat."
-state = "draft"
+state = "reviewed"
 source = "df02a105d2723137"
 
 [explained.id_token.address]
 message = "Voer de taak uit waar het adres van de CI voor ID-tokens https is, zonder login erin."
-state = "draft"
+state = "reviewed"
 source = "10d8afb6de5ec512"
 
 [explained.id_token.audience]
 message = "Vraag om de ontvanger waarvoor het token is gemaakt, of laat de CI het maken voor de gevraagde."
-state = "draft"
+state = "reviewed"
 source = "9777720324b16556"
 
 [explained.id_token.again]
 message = "Vraag het opnieuw; antwoordt de CI hetzelfde, lees dan wat ze zei."
-state = "draft"
+state = "reviewed"
 source = "70a35b9838ba4413"
 
 [explained.uses.what]
 message = "Een uses: noemt niets wat een runner uitvoert."
-state = "draft"
+state = "reviewed"
 source = "6f1cad9b966fcac8"
 
 [explained.uses.means]
 message = "De runner weigert de workflow voordat een van de taken begint."
-state = "draft"
+state = "reviewed"
 source = "0878b73203a3385f"
 
 [explained.uses.todo]
 message = "Schrijf het als owner/repository[/path]@ref, https://host/owner/repository[/path]@ref op Forgejo, ./path of docker://image, zonder expressie."
-state = "draft"
+state = "reviewed"
 source = "27621fa8a2942e7e"
 
 [explained.workflow.what]
 message = "Een workflow kon niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "4d38e6a9907332a7"
 
 [explained.workflow.means]
 message = "Er is niets in gecontroleerd."
-state = "draft"
+state = "reviewed"
 source = "ab2f0a11654621e9"
 
 [explained.workflow.shape]
 message = "Schrijf de waarde op die regel in de vorm die de runner leest."
-state = "draft"
+state = "reviewed"
 source = "d7778128c477800f"
 
 [explained.workflow.yaml]
 message = "Schrijf het bestand als YAML binnen de grenzen waarin het wordt gelezen, elke sleutel één keer."
-state = "draft"
+state = "reviewed"
 source = "3350ff6688e51da1"
 
 [explained.results.what]
 message = "De resultatendienst kon niet worden gevraagd."
-state = "draft"
+state = "reviewed"
 source = "ff073b4b68941c50"
 
 [explained.results.unknown]
 message = "Of de dienst deed wat werd gevraagd, of heeft wat werd gevraagd, is niet bekend."
-state = "draft"
+state = "reviewed"
 source = "f998365e52e5263f"
 
 [explained.results.nothing]
 message = "Er is niets in de cache bewaard of eruit teruggehaald, en er is geen artefact bewaard."
-state = "draft"
+state = "reviewed"
 source = "38017cb2bfd998bb"
 
 [explained.results.pass_on]
 message = "Geef de ACTIONS_RESULTS_URL en ACTIONS_RUNTIME_TOKEN door die de runner een action geeft."
-state = "draft"
+state = "reviewed"
 source = "8b48f67018f1f176"
 
 [explained.results.address]
 message = "Bereik de resultatendienst en haar opslag op een https-adres zonder login erin."
-state = "draft"
+state = "reviewed"
 source = "8ebabc39576ff434"
 
 [explained.results.look_up]
 message = "Zoek op wat de dienst heeft voordat je het opnieuw doet; bekijk haar toolkit als ze hetzelfde antwoordt."
-state = "draft"
+state = "reviewed"
 source = "e1e5a3f2ce4b5927"
 
 [explained.results.again]
 message = "Vraag het opnieuw; GitHub wijzigt de dienst zoals haar toolkit wijzigt, dus bekijk de toolkit als ze hetzelfde antwoordt."
-state = "draft"
+state = "reviewed"
 source = "cd916995914b7b94"

@@ -1,200 +1,196 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [form.too_long]
 message = "het formulier is langer dan wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "f90f14019522c06a"
 
 [form.too_many]
 message = "het formulier bevat meer velden dan worden gelezen"
-state = "draft"
+state = "reviewed"
 source = "be2e40c2d287108f"
 
 [form.repeated]
 message = "meer dan een veld heeft de gevraagde naam, dus welke is bedoeld is niet te zeggen"
-state = "draft"
+state = "reviewed"
 source = "44c1de37238dab8d"
 
 [multipart.fault.too_long]
 message = "de body is langer dan wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "33b431249847fd00"
 
 [multipart.fault.unopened]
 message = "geen regel van de body is de grens ervan"
-state = "draft"
+state = "reviewed"
 source = "8244f81662386c6d"
 
 [multipart.fault.delimiter]
 message = "een regel met de grens begint geen deel en eindigt de body niet"
-state = "draft"
+state = "reviewed"
 source = "3b4520376037f2ce"
 
 [multipart.fault.after_close]
 message = "een regel met de grens volgt op die de body eindigt"
-state = "draft"
+state = "reviewed"
 source = "0162ce9881c84220"
 
 [multipart.fault.too_many]
 message = "de body bevat meer delen dan worden gelezen"
-state = "draft"
+state = "reviewed"
 source = "e4ad59d54ba75519"
 
 [multipart.fault.header_too_long]
 message = "de headers van een deel zijn langer dan worden gelezen"
-state = "draft"
+state = "reviewed"
 source = "d1373c0e175dd466"
 
 [multipart.fault.header]
 message = "een regel van de headers van een deel is geen header"
-state = "draft"
+state = "reviewed"
 source = "ebe064eec8a8118e"
 
 [multipart.fault.disposition]
 message = "een deel heeft niet precies één Content-Disposition van form-data die het één keer noemt"
-state = "draft"
+state = "reviewed"
 source = "37ea39147159dcac"
 
 [multipart.fault.name_too_long]
 message = "de naam van een deel is langer dan wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "ee8280768186981b"
 
 [multipart.fault.part_too_long]
 message = "de inhoud van een deel is langer dan wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "43d4650d28721c36"
 
 [multipart.fault.unclosed]
 message = "de body eindigt voor de grens die het laatste deel eindigt"
-state = "draft"
+state = "reviewed"
 source = "ec6248702ffbdb29"
 
 [multipart.fault.repeated]
 message = "meer dan een deel heeft de gevraagde naam, dus welke is bedoeld is niet te zeggen"
-state = "draft"
+state = "reviewed"
 source = "3630df12ea1358c3"
 
 [multipart.at]
 message = "{$fault}, op byte {$at :integer useGrouping=never} van de body"
-state = "draft"
+state = "reviewed"
 source = "7315f00bda3506a7"
 
 [multipart.in_part]
 message = "{$fault}, op byte {$at :integer useGrouping=never} van de body, in deel {$part :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "bc0905e4ea490530"
 
 [cache_control.empty]
 message = "een Cache-Control bevat een richtlijn"
-state = "draft"
+state = "reviewed"
 source = "3e7dbe3ee2cefc04"
 
 [cache_control.repeated]
 message = "een Cache-Control zegt `{$name}` twee keer"
-state = "draft"
+state = "reviewed"
 source = "e77cc860854b8c9c"
 
 [cache_control.contradiction]
 message = "`{$one}` van een Cache-Control spreekt `{$other}` ervan tegen"
-state = "draft"
+state = "reviewed"
 source = "81fa0cc65ee82202"
 
 [base.character]
 message = "de URL bevat een teken dat een URL gecodeerd schrijft"
-state = "draft"
+state = "reviewed"
 source = "b3133243759be920"
 
 [base.host_not_ascii]
 message = "de URL heeft een host buiten ASCII: schrijf die in zijn ASCII-vorm (xn--), die lunarlight-idna geeft"
-state = "draft"
+state = "reviewed"
 source = "05692cd45c42b3b0"
 
 [base.scheme]
 message = "de URL is geen https en geen http"
-state = "draft"
+state = "reviewed"
 source = "cb7120efadf50da4"
 
 [base.plain]
 message = "de URL is onversleuteld http naar een host waar dat niet mag"
-state = "draft"
+state = "reviewed"
 source = "5811e31baf70d574"
 
 [base.login]
 message = "de URL bevat inloggegevens"
-state = "draft"
+state = "reviewed"
 source = "b0d5427d98966084"
 
 [base.host]
 message = "de URL heeft geen host die elke lezer vindt, of een poort die geen getal tot en met 65535 is"
-state = "draft"
+state = "reviewed"
 source = "bfdf2bb025d67a04"
 
 [base.query]
 message = "de URL heeft een query"
-state = "draft"
+state = "reviewed"
 source = "3f946c34c4fe2960"
 
 [base.fragment]
 message = "de URL heeft een fragment"
-state = "draft"
+state = "reviewed"
 source = "48adf9e8b8750f30"
 
 [host.at_byte]
 message = "{$fault}, bij byte {$at :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "3f5ee63487c81bfc"
 
 [credential.refused]
 message = "de credential is leeg, of bevat een teken dat de header niet kan meenemen zoals het er staat"
-state = "draft"
+state = "reviewed"
 source = "cc0ef40281fcf4a0"
 
 [explained.credential.what]
 message = "Een credential kon niet ongewijzigd in een header worden meegenomen."
-state = "draft"
+state = "reviewed"
 source = "ce1e6022e588b7f2"
 
 [explained.credential.means]
 message = "Geen enkel verzoek neemt hem mee, dus hij wordt nergens naartoe gestuurd."
-state = "draft"
+state = "reviewed"
 source = "6b69f56a831f94f2"
 
 [explained.credential.todo]
 message = "Geef hem zoals hij is uitgegeven, van afdrukbare ASCII en spaties, zonder spatie of regeleinde aan een van beide kanten, zoals het detail zegt."
-state = "draft"
+state = "reviewed"
 source = "e4660e2826a2445a"
 
 [unanswered.unsendable]
 message = "{$url} kan niet worden verstuurd zoals het is geschreven: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "a8d2a87f3f8795bc"
 
 [unanswered.refused]
 message = "{$url} mag niet worden bereikt: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "1b43a2756f384fb6"
 
 [unanswered.unconnected]
 message = "{$url} kon niet worden bereikt: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "5872d896f5654d2c"
 
 [unanswered.broken]
 message = "{$url} brak af voordat er een antwoord kwam: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "f782ae192a9fa814"
 
 [unanswered.timed_out]
 message = "{$url} antwoordde niet op tijd: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "075cfef52ebc79cb"
 
 [answer.unanswered]
 message = "{$fault}: {$unanswered}"
-state = "draft"
+state = "reviewed"
 source = "f927f526ed550a68"
 
 [answer.limit]
@@ -204,10 +200,10 @@ message = """
 1 {{{$fault}, en dat is {$most :integer useGrouping=never} byte}}
 * {{{$fault}, en dat is {$most :integer useGrouping=never} bytes}}
 """
-state = "draft"
+state = "reviewed"
 source = "3546ae42425fe8b7"
 
 [answer.status]
 message = "{$fault} ({$status :integer useGrouping=never})"
-state = "draft"
+state = "reviewed"
 source = "bcf58cfe9e5159ef"

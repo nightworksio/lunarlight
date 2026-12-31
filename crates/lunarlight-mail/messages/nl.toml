@@ -1,673 +1,669 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [kind.empty]
 message = "het is leeg"
-state = "draft"
+state = "reviewed"
 source = "3079e7f3eb756033"
 
 [kind.control]
 message = "het bevat een stuurteken, zoals een regeleinde"
-state = "draft"
+state = "reviewed"
 source = "a759312b9d37abb7"
 
 [kind.unaddressed]
 message = "het is geen adres: schrijf het als local@domain of als Naam <local@domain>"
-state = "draft"
+state = "reviewed"
 source = "4c17613bc9c6f7b2"
 
 [kind.bad_local]
 message = "het deel voor de @ bestaat niet uit letters, cijfers en !#$%&'*+-/=?^_`\\{|\\}~ in stukken met één punt ertussen, van samen hoogstens {$most :integer useGrouping=never} bytes"
-state = "draft"
+state = "reviewed"
 source = "609c11a7323c1ca0"
 
 [kind.bad_domain]
 message = "het domein bestaat niet uit labels van ASCII-letters, cijfers en koppeltekens met één punt ertussen, elk van hoogstens {$most :integer useGrouping=never} bytes en met een letter of cijfer aan het begin en het eind, het laatste geen getal; schrijf een internationaal domein in de xn---vorm en een adres tussen haken"
-state = "draft"
+state = "reviewed"
 source = "7c84022d76b8e9f8"
 
 [kind.too_long]
 message = "het is langer dan de {$most :integer useGrouping=never} bytes die een adres bevat"
-state = "draft"
+state = "reviewed"
 source = "453bad1311bbeb2d"
 
 [kind.bad_name]
 message = "de weergavenaam is langer dan {$most :integer useGrouping=never} bytes, of bevat een stuurteken, een regelscheiding, een aanhalingsteken, een backslash, < of >"
-state = "draft"
+state = "reviewed"
 source = "6f254a9e85c58109"
 
 [kind.bad_message_id]
 message = "de message-id is geen dot-atom, @ en een domein"
-state = "draft"
+state = "reviewed"
 source = "6944426704768582"
 
 [kind.no_recipient]
 message = "het bericht noemt geen ontvanger"
-state = "draft"
+state = "reviewed"
 source = "89ca541822749056"
 
 [kind.too_many_recipients]
 message = "het bericht noemt meer dan de {$most :integer useGrouping=never} ontvangers die elke mailserver in één bericht aanneemt"
-state = "draft"
+state = "reviewed"
 source = "5bd6562d69eeb9a5"
 
 [kind.repeated_recipient]
 message = "het bericht noemt één adres twee keer"
-state = "draft"
+state = "reviewed"
 source = "3a686a1d5e9977f8"
 
 [kind.bad_field_name]
 message = "de naam van het headerveld is geen afdrukbare ASCII zonder dubbele punt, van een lengte die op een regel past"
-state = "draft"
+state = "reviewed"
 source = "f3b454919aed6f64"
 
 [kind.reserved_field]
 message = "het headerveld is er een dat het bericht zelf schrijft uit zijn eigen delen"
-state = "draft"
+state = "reviewed"
 source = "1973e7e193b2480d"
 
 [kind.bad_filename]
 message = "de naam van de bijlage is leeg, . of .., langer dan {$most :integer useGrouping=never} bytes, of bevat een stuurteken, een regelscheiding, een aanhalingsteken, een slash, een backslash of een teken dat tekst verbergt of van volgorde verandert"
-state = "draft"
+state = "reviewed"
 source = "6db248f2a3a32d8e"
 
 [kind.bad_media_type]
 message = "het mediatype van de bijlage is geen type en subtype van letters, cijfers en !#$&-^_.+ van hoogstens {$most :integer useGrouping=never} bytes, of is een multipart- of message-type"
-state = "draft"
+state = "reviewed"
 source = "074485eb3c3de215"
 
 [kind.too_many_attachments]
 message = "het bericht heeft meer dan de {$most :integer useGrouping=never} bijlagen die het mag hebben"
-state = "draft"
+state = "reviewed"
 source = "ac9e8df883af99a4"
 
 [kind.bad_content_id]
 message = "de content-id van het inline-deel is geen dot-atom, @ en een domein van hoogstens {$most :integer useGrouping=never} bytes"
-state = "draft"
+state = "reviewed"
 source = "7bd7c595767f0578"
 
 [kind.repeated_content_id]
 message = "het bericht heeft twee inline-delen met één content-id"
-state = "draft"
+state = "reviewed"
 source = "75b25bb36bb62690"
 
 [kind.inline_without_html]
 message = "het bericht heeft een inline-deel en geen HTML om het te tonen"
-state = "draft"
+state = "reviewed"
 source = "6c9549fc33cd0695"
 
 [kind.too_large]
 message = "het bericht is groter dan is toegestaan"
-state = "draft"
+state = "reviewed"
 source = "c3898322e667ae1d"
 
 [kind.bare_line_end]
 message = "het bericht bevat een carriage return of een line feed buiten een CRLF-paar"
-state = "draft"
+state = "reviewed"
 source = "7219f4b803abaee0"
 
 [kind.line_too_long]
 message = "het bericht bevat een regel die langer is dan de 998 bytes die een regel bevat"
-state = "draft"
+state = "reviewed"
 source = "14a91dbf257dacee"
 
 [kind.unreadable_reply]
 message = "de SMTP-server antwoordde met iets wat geen SMTP-antwoord is"
-state = "draft"
+state = "reviewed"
 source = "6d1be4a8423048ae"
 
 [kind.reply_too_long]
 message = "de SMTP-server antwoordde met een langer antwoord dan er wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "4b5927524e369091"
 
 [kind.bad_hello]
 message = "de naam waarmee de client groet, is geen hostnaam en geen adres tussen haken"
-state = "draft"
+state = "reviewed"
 source = "200bef8622349445"
 
 [kind.bad_credentials]
 message = "de gebruikersnaam of het wachtwoord bevat een teken dat het mechanisme niet kan meenemen"
-state = "draft"
+state = "reviewed"
 source = "17180f914fa5db43"
 
 [kind.refused]
 message = "de SMTP-server weigerde"
-state = "draft"
+state = "reviewed"
 source = "abd831e8e8cc420a"
 
 [kind.transient]
 message = "de SMTP-server vroeg om het later opnieuw te proberen"
-state = "draft"
+state = "reviewed"
 source = "2f94551813ccc46d"
 
 [kind.no_starttls]
 message = "de SMTP-server biedt geen STARTTLS aan, en de dialoog vereist dat; iemand ertussen kan het hebben weggehaald, of de server neemt TLS op een andere poort aan"
-state = "draft"
+state = "reviewed"
 source = "bcaf1e1b2fd2e8ce"
 
 [kind.injected]
 message = "de SMTP-server stuurde meer na het antwoord op STARTTLS, voordat TLS begon, en iemand ertussen kan dat hebben toegevoegd"
-state = "draft"
+state = "reviewed"
 source = "d562e287a70c24eb"
 
 [kind.out_of_turn]
 message = "de SMTP-server stuurde een antwoord waar niets om vroeg"
-state = "draft"
+state = "reviewed"
 source = "0c0da83f8999a52a"
 
 [kind.no_mechanism]
 message = "de SMTP-server biedt het mechanisme niet aan waarmee de dialoog inlogt"
-state = "draft"
+state = "reviewed"
 source = "4c9e8870a5b1876c"
 
 [kind.cleartext]
 message = "de verbinding is niet beveiligd, en een credential wordt er niet over gestuurd"
-state = "draft"
+state = "reviewed"
 source = "5e513815b5b7f5db"
 
 [kind.no_smtputf8]
 message = "de SMTP-server biedt geen SMTPUTF8 aan, en een adres buiten ASCII heeft dat nodig (RFC 6531)"
-state = "draft"
+state = "reviewed"
 source = "bc921af57257b54c"
 
 [kind.unasked]
 message = "de dialoog kreeg iets waar hij niet om vroeg"
-state = "draft"
+state = "reviewed"
 source = "4f6e234d9b9f1bf1"
 
 [kind.unanswered]
 message = "de verbinding met de SMTP-server kon niet worden gemaakt of brak af, of de server zei niets op tijd"
-state = "draft"
+state = "reviewed"
 source = "66d0db3a54cf525a"
 
 [during.greeting]
 message = "{$fault} in de begroeting"
-state = "draft"
+state = "reviewed"
 source = "9b9b409251e82496"
 
 [during.hello]
 message = "{$fault} in het antwoord op EHLO"
-state = "draft"
+state = "reviewed"
 source = "fbf1bc95999dae7a"
 
 [during.starttls]
 message = "{$fault} in het antwoord op STARTTLS"
-state = "draft"
+state = "reviewed"
 source = "e510bbd63c8eb131"
 
 [during.auth]
 message = "{$fault} in het antwoord op AUTH"
-state = "draft"
+state = "reviewed"
 source = "830361acd89df847"
 
 [during.mail]
 message = "{$fault} in het antwoord op MAIL FROM"
-state = "draft"
+state = "reviewed"
 source = "2997364db6d6133d"
 
 [during.recipient]
 message = "{$fault} in het antwoord op RCPT TO"
-state = "draft"
+state = "reviewed"
 source = "b6e54a5f7fbdcfd8"
 
 [during.data]
 message = "{$fault} in het antwoord op DATA"
-state = "draft"
+state = "reviewed"
 source = "bedd089cd9eb1754"
 
 [during.content]
 message = "{$fault} in het antwoord op het bericht"
-state = "draft"
+state = "reviewed"
 source = "f34bc1906a7fc854"
 
 [waiting.greeting]
 message = "{$fault}, bij het wachten op de begroeting"
-state = "draft"
+state = "reviewed"
 source = "ba56bf37228b2405"
 
 [waiting.hello]
 message = "{$fault}, bij het wachten op het antwoord op EHLO"
-state = "draft"
+state = "reviewed"
 source = "e413c2a691e0030b"
 
 [waiting.starttls]
 message = "{$fault}, bij het wachten op het antwoord op STARTTLS, of TLS"
-state = "draft"
+state = "reviewed"
 source = "624d275205141a28"
 
 [waiting.auth]
 message = "{$fault}, bij het wachten op het antwoord op AUTH"
-state = "draft"
+state = "reviewed"
 source = "b283824b73857699"
 
 [waiting.mail]
 message = "{$fault}, bij het wachten op het antwoord op MAIL FROM"
-state = "draft"
+state = "reviewed"
 source = "be25410db65a02c2"
 
 [waiting.recipient]
 message = "{$fault}, bij het wachten op het antwoord op RCPT TO"
-state = "draft"
+state = "reviewed"
 source = "96d9da36b345e9db"
 
 [waiting.data]
 message = "{$fault}, bij het wachten op het antwoord op DATA"
-state = "draft"
+state = "reviewed"
 source = "96c08415373f3e20"
 
 [waiting.content]
 message = "{$fault}, bij het wachten op het schrijven van het bericht, of het antwoord erop"
-state = "draft"
+state = "reviewed"
 source = "8e4acf6c16e66ae2"
 
 [more.recipient]
 message = "{$fault}, voor ontvanger {$at :integer useGrouping=never} van de envelop, geteld vanaf 0, dus het bericht ging naar niemand"
-state = "draft"
+state = "reviewed"
 source = "a97a39b040a1210d"
 
 [more.code]
 message = "{$fault} ({$code :integer useGrouping=never})"
-state = "draft"
+state = "reviewed"
 source = "c5214c379bb55c09"
 
 [more.codes]
 message = "{$fault} ({$code :integer useGrouping=never} {$enhanced})"
-state = "draft"
+state = "reviewed"
 source = "5a36c3bce967247a"
 
 [more.sizes]
 message = "{$fault}: het is {$bytes :integer useGrouping=never} bytes, en mag er {$most :integer useGrouping=never} zijn"
-state = "draft"
+state = "reviewed"
 source = "d7e5e6af8ce1577b"
 
 [more.written]
 message = "{$fault}, nadat het hele bericht was geschreven, dus het kan zijn afgeleverd"
-state = "draft"
+state = "reviewed"
 source = "f4319766082830f8"
 
 [more.connection]
 message = "{$fault}: {$connection}"
-state = "draft"
+state = "reviewed"
 source = "488e4d2cd0fb5919"
 
 [vendors.of]
 message = "{$provider}: {$fault}"
-state = "draft"
+state = "reviewed"
 source = "cac9610657375adc"
 
 [vendors.answered]
 message = "{$fault} ({$status :integer useGrouping=never} {$code})"
-state = "draft"
+state = "reviewed"
 source = "5e152b9e72537304"
 
 [vendors.unanswered]
 message = "{$fault} ({$how})"
-state = "draft"
+state = "reviewed"
 source = "078b13e2bbfe8755"
 
 [vendors.wait]
 message = "{$fault}, en vroeg om {$wait} s te wachten"
-state = "draft"
+state = "reviewed"
 source = "6e3d1fc1536c4f21"
 
 [vendors.recipients]
 message = "{$fault}: het zijn {$count :integer useGrouping=never} ontvangers, en het mogen er {$most :integer useGrouping=never} zijn"
-state = "draft"
+state = "reviewed"
 source = "95c7a3832313ac87"
 
 [vendors.kind.bad_url]
 message = "de basis-URL is geen https, of gewone http naar deze machine"
-state = "draft"
+state = "reviewed"
 source = "9741a7139a0be7ab"
 
 [vendors.kind.bad_domain]
 message = "het domein dat verstuurt, bestaat niet uit labels van ASCII-letters, cijfers en koppeltekens met één punt ertussen"
-state = "draft"
+state = "reviewed"
 source = "b3ec4ba2767ff50f"
 
 [vendors.kind.bad_user]
 message = "de gebruiker die verstuurt, is leeg, . of .."
-state = "draft"
+state = "reviewed"
 source = "a9ea1e6c1242c4c3"
 
 [vendors.kind.ascii_only]
 message = "de provider neemt alleen adressen van ASCII aan"
-state = "draft"
+state = "reviewed"
 source = "8952cfb02c8b7722"
 
 [vendors.kind.blind_unwritten]
 message = "de provider leest de ontvangers alleen uit de velden van het bericht, en het bericht heeft blinde kopieën en geen Bcc-veld: schrijf het met het Bcc-veld, of stuur elke blinde kopie een eigen bericht"
-state = "draft"
+state = "reviewed"
 source = "09a4c52a454751bb"
 
 [vendors.kind.too_many_recipients]
 message = "het bericht noemt meer ontvangers dan de provider aanneemt"
-state = "draft"
+state = "reviewed"
 source = "386ad4f018a61a03"
 
 [vendors.kind.too_large]
 message = "het bericht is groter dan de provider aanneemt"
-state = "draft"
+state = "reviewed"
 source = "ecf22d86493dd9c3"
 
 [vendors.kind.bad_tag]
 message = "een tag of metadata bevat tekens die de provider niet aanneemt, is langer dan hij aanneemt of noemt een sleutel twee keer, of er zijn er meer dan hij aanneemt"
-state = "draft"
+state = "reviewed"
 source = "2780b901eb6fc7ac"
 
 [vendors.kind.bad_thread]
 message = "de thread is geen id die de provider geeft"
-state = "draft"
+state = "reviewed"
 source = "1156fd300c213141"
 
 [vendors.kind.bad_id]
 message = "de id van het bericht is er geen die de provider geeft"
-state = "draft"
+state = "reviewed"
 source = "6608044f81e3e1bd"
 
 [vendors.kind.holds_boundary]
 message = "het bericht bevat de scheidingsregel van het formulier waarin het wordt verstuurd"
-state = "draft"
+state = "reviewed"
 source = "78c4247ac0eaef18"
 
 [vendors.kind.unsupported]
 message = "de provider neemt niets aan van wat wordt gevraagd"
-state = "draft"
+state = "reviewed"
 source = "537f9db31211d90d"
 
 [vendors.kind.rejected_recipient]
 message = "de provider weigerde een ontvanger"
-state = "draft"
+state = "reviewed"
 source = "9c0cfc48dfd2a57c"
 
 [vendors.kind.rate_limited]
 message = "de provider weigerde vanwege zijn limiet of zijn quotum"
-state = "draft"
+state = "reviewed"
 source = "d680483bfda9d00a"
 
 [vendors.kind.auth_failed]
 message = "de provider nam de credential niet aan, of die mag niet versturen"
-state = "draft"
+state = "reviewed"
 source = "fc43f0c99989c9d9"
 
 [vendors.kind.provider_down]
 message = "er ging iets mis aan de kant van de provider"
-state = "draft"
+state = "reviewed"
 source = "efd411eff112ae3a"
 
 [vendors.kind.transient]
 message = "de provider vroeg om het later opnieuw te vragen"
-state = "draft"
+state = "reviewed"
 source = "328414e980edced0"
 
 [vendors.kind.refused]
 message = "de provider weigerde het verzoek"
-state = "draft"
+state = "reviewed"
 source = "61d7489c7425c9b4"
 
 [vendors.kind.bad_answer]
 message = "de provider antwoordde met iets wat niet in zijn documentatie staat"
-state = "draft"
+state = "reviewed"
 source = "9021d46ab070d6e2"
 
 [vendors.kind.unanswered]
 message = "het verzoek kreeg geen antwoord"
-state = "draft"
+state = "reviewed"
 source = "21d5f88dcf6d1c44"
 
 [explained.unsent]
 message = "Er is niets verstuurd."
-state = "draft"
+state = "reviewed"
 source = "1805798db72f04c5"
 
 [explained.undelivered]
 message = "Het bericht heeft niemand bereikt."
-state = "draft"
+state = "reviewed"
 source = "bb85a005472d8380"
 
 [explained.unwritten.what]
 message = "Een adres, een naam of een deel van het bericht kan zo niet worden geschreven."
-state = "draft"
+state = "reviewed"
 source = "d676a7d5cbe0720d"
 
 [explained.unwritten.todo]
 message = "Schrijf elk adres als local@domain of Naam <local@domain>, en noem elke ontvanger één keer."
-state = "draft"
+state = "reviewed"
 source = "5c23f6fe7bd0f0a1"
 
 [explained.too_large.what]
 message = "Het bericht is groter dan is toegestaan."
-state = "draft"
+state = "reviewed"
 source = "692619bba6ce145d"
 
 [explained.too_large.todo]
 message = "Stuur een kleiner bericht, of verhoog de grens als het een eigen grens is."
-state = "draft"
+state = "reviewed"
 source = "a32a89e452f719f3"
 
 [explained.transient.what]
 message = "De mailserver vroeg om het later opnieuw te proberen."
-state = "draft"
+state = "reviewed"
 source = "b6364433e74e26b3"
 
 [explained.transient.todo]
 message = "Stuur het bericht later opnieuw."
-state = "draft"
+state = "reviewed"
 source = "bf6b64749ff921e0"
 
 [explained.refused.what]
 message = "De mailserver weigerde het bericht of de inlog."
-state = "draft"
+state = "reviewed"
 source = "cb3e5c421efa8e05"
 
 [explained.refused.todo]
 message = "Controleer de credentials en het adres van elke ontvanger, aan de hand van het moment en de codes die de fout noemt."
-state = "draft"
+state = "reviewed"
 source = "8db4d3b882accbdc"
 
 [explained.unsecured.what]
 message = "De verbinding met de mailserver kon niet worden beveiligd."
-state = "draft"
+state = "reviewed"
 source = "4f4a086a658aa4e2"
 
 [explained.unsecured.todo]
 message = "Bereik de server op de TLS-poort, of controleer wat er tussen deze host en de server staat."
-state = "draft"
+state = "reviewed"
 source = "86fc2248a6339235"
 
 [explained.perhaps.what]
 message = "De mailserver zei niets nadat het hele bericht was geschreven."
-state = "draft"
+state = "reviewed"
 source = "deea4cd567126658"
 
 [explained.perhaps.means]
 message = "Het bericht kan de ontvangers hebben bereikt."
-state = "draft"
+state = "reviewed"
 source = "5b0ad7f695451d03"
 
 [explained.perhaps.todo]
 message = "Controleer of het is aangekomen voordat je het opnieuw stuurt, zodat niemand het twee keer krijgt."
-state = "draft"
+state = "reviewed"
 source = "c2dab73411bdf8ae"
 
 [explained.unanswered.what]
 message = "De mailserver kon niet worden bereikt, of gaf geen antwoord meer."
-state = "draft"
+state = "reviewed"
 source = "d3d956af2f93a72d"
 
 [explained.unanswered.todo]
 message = "Controleer of de host en de poort van een mailserver zijn en van hieraf bereikbaar zijn, en probeer het opnieuw."
-state = "draft"
+state = "reviewed"
 source = "e0b6aab5ca34998b"
 
 [explained.unoffered.what]
 message = "De mailserver biedt niet aan wat het bericht nodig heeft."
-state = "draft"
+state = "reviewed"
 source = "ea31470f0794006c"
 
 [explained.unoffered.todo]
 message = "Log in met een mechanisme dat de server aanbiedt, of verstuur via een server die SMTPUTF8 aanbiedt."
-state = "draft"
+state = "reviewed"
 source = "5ad2b9ddcb622ff1"
 
 [explained.undialogued.what]
 message = "De mailserver antwoordde iets wat geen SMTP-dialoog is."
-state = "draft"
+state = "reviewed"
 source = "5b952b69796a924f"
 
 [explained.undialogued.todo]
 message = "Controleer of de host en de poort van een mailserver zijn, en probeer het opnieuw."
-state = "draft"
+state = "reviewed"
 source = "23f45969f3eff0f5"
 
 [explained.vendors.unasked]
 message = "Er is niets naar de provider gestuurd."
-state = "draft"
+state = "reviewed"
 source = "0e680e2c1a11deae"
 
 [explained.vendors.untaken]
 message = "De provider nam het bericht niet aan, en het heeft niemand bereikt."
-state = "draft"
+state = "reviewed"
 source = "97dd17b105ba507b"
 
 [explained.vendors.read_back]
 message = "Het bericht is wel verstuurd; alleen de Message-ID waarmee het is verstuurd, is onbekend."
-state = "draft"
+state = "reviewed"
 source = "438b9b012870b5aa"
 
 [explained.vendors.unsaid.what]
 message = "De provider zegt niet welke Message-ID hij in een verstuurd bericht heeft geschreven."
-state = "draft"
+state = "reviewed"
 source = "665b885dc389b2ea"
 
 [explained.vendors.unsaid.todo]
 message = "Laat het volgende bericht aansluiten op de id waarmee dit is geschreven, of verstuur via een provider die het zegt."
-state = "draft"
+state = "reviewed"
 source = "b44066bcb07c0e3d"
 
 [explained.vendors.bad_id.what]
 message = "De id van het bericht is er geen die de provider geeft."
-state = "draft"
+state = "reviewed"
 source = "01ca1fd5c957938d"
 
 [explained.vendors.bad_id.todo]
 message = "Vraag het met de id die de provider gaf toen hij het bericht aannam."
-state = "draft"
+state = "reviewed"
 source = "29fdc8658955b4c1"
 
 [explained.vendors.bad_answer.what]
 message = "Het antwoord van de provider noemt geen Message-ID die kan worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "bb1a9dd1fed8812a"
 
 [explained.vendors.bad_answer.todo]
 message = "Laat het volgende bericht zonder die id aansluiten, of vraag het later opnieuw."
-state = "draft"
+state = "reviewed"
 source = "352453aab6b8221e"
 
 [explained.vendors.not_read_back.what]
 message = "De provider zei niet welke Message-ID hij in een verstuurd bericht heeft geschreven."
-state = "draft"
+state = "reviewed"
 source = "0f74c3d11ba0ebe6"
 
 [explained.vendors.not_read_back.todo]
 message = "Lees de code van de provider voor de weigering: vraag het opnieuw zodra een gevraagde wachttijd voorbij is, en met een sleutel die mag lezen wat is verstuurd als hij de sleutel weigerde."
-state = "draft"
+state = "reviewed"
 source = "69dff6084cd99dd7"
 
 [explained.vendors.unaddressed.what]
 message = "Het adres van de provider, het domein of de gebruiker die verstuurt, is er geen waar een verzoek naartoe gaat."
-state = "draft"
+state = "reviewed"
 source = "9f4c80c4228a474b"
 
 [explained.vendors.unaddressed.todo]
 message = "Noem de provider met zijn HTTPS-URL, het domein van Mailgun met zijn hostnaam, de gebruiker van Graph met zijn id of user principal name, en die van Gmail met zijn adres."
-state = "draft"
+state = "reviewed"
 source = "3b7e75c1a23e91d5"
 
 [explained.vendors.beyond.what]
 message = "Het bericht, of wat ernaast wordt gestuurd, neemt de provider niet aan."
-state = "draft"
+state = "reviewed"
 source = "0035ec9b9841f7c0"
 
 [explained.vendors.beyond.todo]
 message = "Verstuur het via een provider die het aanneemt, of houd het binnen wat deze aanneemt, aan de hand van de soort die de fout noemt."
-state = "draft"
+state = "reviewed"
 source = "ca77f9430f39da46"
 
 [explained.vendors.too_large.what]
 message = "De provider antwoordde dat het bericht groter is dan hij aanneemt."
-state = "draft"
+state = "reviewed"
 source = "a6075195770e49b9"
 
 [explained.vendors.too_large.todo]
 message = "Stuur een kleiner bericht, met minder of kleinere bijlagen."
-state = "draft"
+state = "reviewed"
 source = "3d514cf8037a438e"
 
 [explained.vendors.rejected.what]
 message = "De provider weigerde een ontvanger van het bericht."
-state = "draft"
+state = "reviewed"
 source = "f06cdb0d18db6b56"
 
 [explained.vendors.rejected.todo]
 message = "Controleer de adressen van de ontvangers, en of de provider er een als inactief ziet."
-state = "draft"
+state = "reviewed"
 source = "0473b429f05f4a64"
 
 [explained.vendors.later.what]
 message = "De provider vraagt om het later opnieuw te vragen."
-state = "draft"
+state = "reviewed"
 source = "57d6c7f5ac33d3da"
 
 [explained.vendors.later.todo]
 message = "Stuur het bericht opnieuw zodra de gevraagde wachttijd voorbij is."
-state = "draft"
+state = "reviewed"
 source = "70ffb4b6bed86299"
 
 [explained.vendors.perhaps.what]
 message = "De provider nam het verzoek aan en gaf geen antwoord."
-state = "draft"
+state = "reviewed"
 source = "6e3201312901a5c2"
 
 [explained.vendors.perhaps.means]
 message = "Het bericht kan zijn aangenomen, en kan de ontvangers bereiken."
-state = "draft"
+state = "reviewed"
 source = "d5635f7f78df722a"
 
 [explained.vendors.perhaps.todo]
 message = "Controleer of het is aangekomen voordat het opnieuw wordt verstuurd, via deze provider of een andere."
-state = "draft"
+state = "reviewed"
 source = "7f31e97639952aa4"
 
 [explained.vendors.unreached.what]
 message = "De provider kon niet worden bereikt."
-state = "draft"
+state = "reviewed"
 source = "188e13cb3e2d4543"
 
 [explained.vendors.unreached.todo]
 message = "Verstuur het opnieuw zodra de provider bereikbaar is, of via een andere provider."
-state = "draft"
+state = "reviewed"
 source = "1b63ae010148c446"
 
 [explained.vendors.auth_failed.what]
 message = "De provider nam de credential niet aan, of die mag niet versturen."
-state = "draft"
+state = "reviewed"
 source = "30ac2484b829ff65"
 
 [explained.vendors.auth_failed.todo]
 message = "Geef een credential die de provider heeft uitgegeven, en die vanaf dit adres mag versturen."
-state = "draft"
+state = "reviewed"
 source = "7dbfe3830e995776"
 
 [explained.vendors.refused.what]
 message = "De provider weigerde het verzoek."
-state = "draft"
+state = "reviewed"
 source = "d5c6691408223b63"
 
 [explained.vendors.refused.todo]
 message = "Lees de code van de provider voor de weigering, zoals een afzender die niet is bevestigd, en pas het verzoek aan."
-state = "draft"
+state = "reviewed"
 source = "874bb5f7caaa0eef"

@@ -1,138 +1,134 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [kind.ended]
 message = "de sessie is beëindigd"
-state = "draft"
+state = "reviewed"
 source = "d1a4019a3df05ced"
 
 [kind.refused]
 message = "de service heeft het verzoek geweigerd"
-state = "draft"
+state = "reviewed"
 source = "4e67d459c7934876"
 
 [kind.offline]
 message = "de service is niet bereikbaar"
-state = "draft"
+state = "reviewed"
 source = "392a8cdfbcc53dc7"
 
 [kind.unanswered]
 message = "de service antwoordde niet"
-state = "draft"
+state = "reviewed"
 source = "2b2f8b76edc40c7d"
 
 [kind.unreadable]
 message = "het antwoord is niet van het juiste type"
-state = "draft"
+state = "reviewed"
 source = "6d64cad6b2212169"
 
 [kind.unsendable]
 message = "het verzoek kan niet worden verstuurd"
-state = "draft"
+state = "reviewed"
 source = "8b51e50d5b6f10eb"
 
 [part.status]
 message = "{$what}, met {$status :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "a6e34cf3457dbb43"
 
 [part.code]
 message = "{$what}: {$code :lunarlight:quoted}"
-state = "draft"
+state = "reviewed"
 source = "848618a86341f428"
 
 [part.because]
 message = "{$what}: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "48b30790ef6a87d7"
 
 [part.place]
 message = "{$what}: regel {$line :integer useGrouping=never}, kolom {$column :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "23df21905755ed22"
 
 [why.body]
 message = "de body ervan kan niet als JSON worden geschreven"
-state = "draft"
+state = "reviewed"
 source = "ef9d367ac94d0038"
 
 [why.path]
 message = "het pad ervan ligt niet onder het adres"
-state = "draft"
+state = "reviewed"
 source = "0db3633271234328"
 
 [why.too_long]
 message = "het is langer dan wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "27fba79e70b29f3c"
 
 [explained.what]
 message = "Een vraag van de pagina heeft geen antwoord."
-state = "draft"
+state = "reviewed"
 source = "35160d4508fef51c"
 
 [explained.ended.means]
 message = "De gebruiker is niet ingelogd, en er is niets gedaan."
-state = "draft"
+state = "reviewed"
 source = "576388139b6d161d"
 
 [explained.ended.todo]
 message = "Laat de gebruiker inloggen, en stel de vraag opnieuw met wat die heeft ingevuld."
-state = "draft"
+state = "reviewed"
 source = "eeaff89ee677c3b5"
 
 [explained.failed.means]
 message = "Er ging iets mis bij de service, en wat is gevraagd kan wel of niet zijn gedaan."
-state = "draft"
+state = "reviewed"
 source = "9d256b9530f41503"
 
 [explained.unsure.todo]
 message = "Lees wat er staat voordat opnieuw om een wijziging wordt gevraagd."
-state = "draft"
+state = "reviewed"
 source = "48f079ac6a6d8bcb"
 
 [explained.refused.means]
 message = "Wat is gevraagd, is niet gedaan."
-state = "draft"
+state = "reviewed"
 source = "8253a21f6f966751"
 
 [explained.refused.todo]
 message = "Lees wat de service erover zei, en stel de vraag opnieuw zodra dat is verholpen."
-state = "draft"
+state = "reviewed"
 source = "bdc342414335f6e5"
 
 [explained.offline.means]
 message = "Het verzoek is niet verstuurd, en er is niets gedaan."
-state = "draft"
+state = "reviewed"
 source = "40c5b05da04e4dc3"
 
 [explained.offline.todo]
 message = "Stel de vraag opnieuw zodra er een netwerk is."
-state = "draft"
+state = "reviewed"
 source = "598966ba0a1f910e"
 
 [explained.unanswered.means]
 message = "Wat is gevraagd, kan wel of niet zijn gedaan."
-state = "draft"
+state = "reviewed"
 source = "d85134b5990ddc4d"
 
 [explained.unreadable.means]
 message = "Wat is gevraagd, kan zijn gedaan, en het antwoord erop is niet bekend."
-state = "draft"
+state = "reviewed"
 source = "4d7fd9d02a66f663"
 
 [explained.unreadable.todo]
 message = "Zorg dat de pagina en de service hetzelfde type gebruiken: een van de twee is ouder dan de andere."
-state = "draft"
+state = "reviewed"
 source = "fab8b49d429658ce"
 
 [explained.unsendable.means]
 message = "Het verzoek is niet verstuurd, en wordt niet verstuurd zoals het is geschreven."
-state = "draft"
+state = "reviewed"
 source = "327c93a769992c8b"
 
 [explained.unsendable.todo]
 message = "Verbeter de vraag waar de pagina die schrijft."
-state = "draft"
+state = "reviewed"
 source = "dbda7b9a4c2487ac"

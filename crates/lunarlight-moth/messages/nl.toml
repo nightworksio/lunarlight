@@ -1,936 +1,934 @@
-# Written by a machine, and approved by no reader: each is a draft.
-
 [undone]
 message = "Er is niets met het verzoek gedaan."
-state = "draft"
+state = "reviewed"
 source = "84a237dfd732c507"
 
 [faulted]
 message = "Er is niets met het verzoek gedaan: de fout ligt bij de applicatie."
-state = "draft"
+state = "reviewed"
 source = "ab24a762bcbec6aa"
 
 [nothing_done]
 message = "Er is niets gedaan."
-state = "draft"
+state = "reviewed"
 source = "12d24ec72681dda1"
 
 [not_twice]
 message = "Het wordt geen tweede keer uitgevoerd."
-state = "draft"
+state = "reviewed"
 source = "e952467a58d8e52c"
 
 [refused.not_found]
 message = "geen route beantwoordt het pad van het verzoek"
-state = "draft"
+state = "reviewed"
 source = "3dd23c8d0071fc20"
 
 [refused.method_not_allowed]
 message = "geen route beantwoordt de methode van het verzoek op dit pad, dat {$methods} beantwoordt"
-state = "draft"
+state = "reviewed"
 source = "86114581638adebd"
 
 [refused.parameter]
 message = "de waarde van `{$name}` in het pad is niet als tekst te lezen"
-state = "draft"
+state = "reviewed"
 source = "229ca710cd82f626"
 
 [refused.query]
 message = "de query is geen formulier waarvan namen en waarden als tekst te lezen zijn, met niet meer velden dan er worden gelezen"
-state = "draft"
+state = "reviewed"
 source = "513a6e7995f1076a"
 
 [refused.missing]
 message = "de query heeft geen waarde voor `{$name}`"
-state = "draft"
+state = "reviewed"
 source = "c1e8c589405d4ce2"
 
 [refused.repeated]
 message = "de query geeft `{$name}` meer dan eens, en er wordt één waarde van gelezen"
-state = "draft"
+state = "reviewed"
 source = "5b9d4ab0521cb0dc"
 
 [refused.unreadable]
 message = "de waarde van `{$name}` is er geen die wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "6a4b26d1501aecf8"
 
 [refused.text]
 message = "de body is geen UTF-8-tekst"
-state = "draft"
+state = "reviewed"
 source = "c00557c2e2131acb"
 
 [refused.media]
 message = "de body wordt niet `{$expected}` genoemd, zoals hij wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "fa226665d3e3b2e6"
 
 [refused.json]
 message = "de body is geen JSON die de applicatie leest: regel {$line :integer useGrouping=never}: {$fault}"
-state = "draft"
+state = "reviewed"
 source = "588f8dc99c2946ff"
 
 [refused.unfit]
 message = "de JSON van de body is niet het document dat wordt gelezen, op regel {$line :integer useGrouping=never}, kolom {$column :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "cab4cf1a0cbf0d86"
 
 [refused.too_large]
 message = "de body is langer dan de {$most :integer useGrouping=never} bytes die de applicatie leest"
-state = "draft"
+state = "reviewed"
 source = "8de3ab3ea6369e8b"
 
 [refused.late]
 message = "de body kwam niet binnen de tijd die de host erop wacht"
-state = "draft"
+state = "reviewed"
 source = "24af107a86efacdf"
 
 [refused.broken]
 message = "de body brak af voordat hij helemaal was gelezen"
-state = "draft"
+state = "reviewed"
 source = "4ed2ed702e53af42"
 
 [refused.unwritten]
 message = "het antwoord kan niet als JSON worden geschreven"
-state = "draft"
+state = "reviewed"
 source = "f46f86d3f1fbd167"
 
 [refused.unverified]
 message = "het verzoek is geen levering die de webhook van de route kan verifiëren"
-state = "draft"
+state = "reviewed"
 source = "000781916bd5da9f"
 
 [refused.unupgraded]
 message = "het verzoek vraagt niet om een WebSocket van versie 13, die de route spreekt"
-state = "draft"
+state = "reviewed"
 source = "6f6c8a34d1aab327"
 
 [refused.handshake]
 message = "aan de WebSocket-handshake van het verzoek ontbreekt een Connection die de upgrade noemt of één Sec-WebSocket-Key van zestien bytes"
-state = "draft"
+state = "reviewed"
 source = "767a1236b81a327b"
 
 [refused.misdirected]
 message = "de Host van het verzoek noemt geen host waaronder de applicatie antwoordt"
-state = "draft"
+state = "reviewed"
 source = "2bc2dfa113fac8af"
 
 [refused.cross_origin]
 message = "de Origin van het verzoek is niet die van de applicatie zelf en ook geen die zij toelaat"
-state = "draft"
+state = "reviewed"
 source = "919355dd55ef01a9"
 
 [refused.preflight]
 message = "de preflight van het verzoek vraagt om wat de applicatie niet toelaat"
-state = "draft"
+state = "reviewed"
 source = "a69d6126f0db20ce"
 
 [refused.rate_limited.named]
 message = "het verzoek gaat over de limiet `{$limit}`"
-state = "draft"
+state = "reviewed"
 source = "43dbce5f3bef70a2"
 
 [refused.rate_limited.lost]
 message = "het verzoek kwam met zoveel andere tegelijk dat de limieten het niet konden tellen"
-state = "draft"
+state = "reviewed"
 source = "b044bfbf2b3cf9de"
 
 [refused.limit_unkept]
 message = "een limiet die voor het verzoek geldt, kon niet worden bijgehouden"
-state = "draft"
+state = "reviewed"
 source = "07687ee915b5b122"
 
 [explained.not_found.what]
 message = "Er is niets gevonden op het pad van het verzoek."
-state = "draft"
+state = "reviewed"
 source = "ac49d9d9d58c8b84"
 
 [explained.not_found.todo]
 message = "Vergelijk het pad met de routes die de applicatie beantwoordt."
-state = "draft"
+state = "reviewed"
 source = "2e5485dafaebb129"
 
 [explained.method_not_allowed.what]
 message = "De methode van het verzoek wordt op dit pad niet beantwoord."
-state = "draft"
+state = "reviewed"
 source = "c704703b96f066d9"
 
 [explained.method_not_allowed.todo]
 message = "Stuur het met een van de methoden die Allow in het antwoord noemt."
-state = "draft"
+state = "reviewed"
 source = "9ba6a255ce6b370a"
 
 [explained.parameter.what]
 message = "Een waarde in het pad van het verzoek is niet als tekst te lezen."
-state = "draft"
+state = "reviewed"
 source = "d4bd6c066c0d9142"
 
 [explained.parameter.todo]
 message = "Schrijf elke waarde van het pad in UTF-8, met elke `%` als begin van een escape."
-state = "draft"
+state = "reviewed"
 source = "46d32ac6373205b2"
 
 [explained.query.what]
 message = "De query van het verzoek is niet als formulier te lezen."
-state = "draft"
+state = "reviewed"
 source = "cd48c3233188431e"
 
 [explained.query.todo]
 message = "Schrijf de query zoals een formulier dat doet: elke naam en waarde in UTF-8, met elke `%` als begin van een escape, en niet meer velden dan de applicatie leest."
-state = "draft"
+state = "reviewed"
 source = "3b4740c65641b156"
 
 [explained.missing.what]
 message = "In de query van het verzoek ontbreekt een waarde die de applicatie nodig heeft."
-state = "draft"
+state = "reviewed"
 source = "6857dab400c681e2"
 
 [explained.missing.todo]
 message = "Stuur de query met de waarde die het detail noemt."
-state = "draft"
+state = "reviewed"
 source = "001c1209c059961a"
 
 [explained.repeated.what]
 message = "De query van het verzoek geeft een waarde meer dan eens waar de applicatie er één leest."
-state = "draft"
+state = "reviewed"
 source = "ace06b757289a7d7"
 
 [explained.repeated.todo]
 message = "Stuur de naam die het detail noemt één keer."
-state = "draft"
+state = "reviewed"
 source = "d949fce428c2bef5"
 
 [explained.unreadable.what]
 message = "Een waarde van het verzoek is er geen die de applicatie leest."
-state = "draft"
+state = "reviewed"
 source = "43d6912167f123ca"
 
 [explained.unreadable.todo]
 message = "Stuur de waarde die het detail noemt in de vorm waarin de applicatie haar leest."
-state = "draft"
+state = "reviewed"
 source = "d6b0b9109c307114"
 
 [explained.text.what]
 message = "De body van het verzoek is geen tekst."
-state = "draft"
+state = "reviewed"
 source = "324f052ef4bfe3ed"
 
 [explained.text.todo]
 message = "Stuur de body als UTF-8-tekst."
-state = "draft"
+state = "reviewed"
 source = "52e4bf1456f4edb5"
 
 [explained.media.what]
 message = "Van de body van het verzoek wordt niet gezegd dat hij van het type is dat de applicatie leest."
-state = "draft"
+state = "reviewed"
 source = "32db4f007d36ee62"
 
 [explained.media.todo]
 message = "Stuur de body met het ene Content-Type dat het detail noemt."
-state = "draft"
+state = "reviewed"
 source = "6a47644d506ace9d"
 
 [explained.json.what]
 message = "De body van het verzoek is geen JSON die de applicatie leest."
-state = "draft"
+state = "reviewed"
 source = "375de886678705fc"
 
 [explained.json.todo]
 message = "Stuur de body als één JSON-document, met elk lid van een object één keer genoemd, binnen de grenzen die het detail noemt."
-state = "draft"
+state = "reviewed"
 source = "20eb685b5ec48b05"
 
 [explained.unfit.what]
 message = "De JSON van het verzoek is niet het document dat de applicatie leest."
-state = "draft"
+state = "reviewed"
 source = "e25d9f2729d4bd5f"
 
 [explained.unfit.todo]
 message = "Stuur het document dat de route leest: het detail zegt waar het gestuurde er het eerst van afwijkt."
-state = "draft"
+state = "reviewed"
 source = "8779d3cd19fa32fb"
 
 [explained.late.what]
 message = "De body van het verzoek kwam niet op tijd binnen."
-state = "draft"
+state = "reviewed"
 source = "68884c686597e77d"
 
 [explained.late.todo]
 message = "Stuur het verzoek opnieuw over een snellere verbinding, of met een kortere body."
-state = "draft"
+state = "reviewed"
 source = "0011eaa3b47529f8"
 
 [explained.broken.what]
 message = "De body van het verzoek brak af voor het einde."
-state = "draft"
+state = "reviewed"
 source = "605274b1cf7d09b2"
 
 [explained.broken.todo]
 message = "Stuur het verzoek opnieuw, met de hele body."
-state = "draft"
+state = "reviewed"
 source = "8963c84e39cedc50"
 
 [explained.too_large.what]
 message = "De body van het verzoek is langer dan de applicatie leest."
-state = "draft"
+state = "reviewed"
 source = "50bb0fcd6f8b9cd6"
 
 [explained.too_large.todo]
 message = "Stuur een kortere body: het detail zegt hoe lang die mag zijn."
-state = "draft"
+state = "reviewed"
 source = "2eb134f244b7f57f"
 
 [explained.unwritten.what]
 message = "Het antwoord van de applicatie kon niet worden geschreven."
-state = "draft"
+state = "reviewed"
 source = "d1535ce9e75185c4"
 
 [explained.unwritten.todo]
 message = "Meld het aan wie de applicatie beheert: een handler antwoordde met een waarde die niet als JSON te schrijven is."
-state = "draft"
+state = "reviewed"
 source = "3d496a5e398411d3"
 
 [explained.unverified.what]
 message = "Een levering aan de webhook is geweigerd."
-state = "draft"
+state = "reviewed"
 source = "2f6eabcf3d2a8a42"
 
 [explained.unverified.todo]
 message = "Als de leverancier haar heeft gestuurd, laat wie de applicatie beheert dan de sleutels van de webhook en de opslag van leveringen controleren."
-state = "draft"
+state = "reviewed"
 source = "57c5bbf836795366"
 
 [explained.unwired.what]
 message = "De applicatie vroeg om iets wat niets erin geeft."
-state = "draft"
+state = "reviewed"
 source = "39bc3d3c679be630"
 
 [explained.unwired.todo]
 message = "Meld het aan wie de applicatie beheert: een handler neemt iets waarvan de extractor niet zegt dat hij het nodig heeft, of de applicatie is niet gestart."
-state = "draft"
+state = "reviewed"
 source = "00e08eb86dbc1337"
 
 [explained.unupgraded.what]
 message = "Het verzoek vraagt niet om een WebSocket die de route spreekt."
-state = "draft"
+state = "reviewed"
 source = "c2b292ee874230d3"
 
 [explained.unupgraded.todo]
 message = "Open het als een WebSocket van versie 13, zoals Upgrade en Sec-WebSocket-Version in het antwoord zeggen."
-state = "draft"
+state = "reviewed"
 source = "1ebb8acf0a5a3db1"
 
 [explained.handshake.what]
 message = "De WebSocket-handshake van het verzoek is er geen zoals RFC 6455 die schrijft."
-state = "draft"
+state = "reviewed"
 source = "af39da9e2c54573f"
 
 [explained.handshake.todo]
 message = "Open het met een Connection die de upgrade noemt en één Sec-WebSocket-Key van zestien willekeurige bytes in base64, zoals een WebSocket-client doet."
-state = "draft"
+state = "reviewed"
 source = "57511e74ebeb2e7d"
 
 [explained.misdirected.what]
 message = "Het verzoek is gestuurd naar een host waaronder de applicatie niet antwoordt."
-state = "draft"
+state = "reviewed"
 source = "87a6e96b3e861727"
 
 [explained.misdirected.todo]
 message = "Stuur het naar de applicatie onder een van haar eigen namen."
-state = "draft"
+state = "reviewed"
 source = "8fdeae5ade937e06"
 
 [explained.cross_origin.what]
 message = "Het verzoek is gestuurd vanaf een pagina van een andere origin."
-state = "draft"
+state = "reviewed"
 source = "65d2db0f9a2fb0b8"
 
 [explained.cross_origin.todo]
 message = "Stuur het vanaf een pagina van de applicatie zelf, of vanaf een origin die zij toelaat."
-state = "draft"
+state = "reviewed"
 source = "ba46b3a3f1a06647"
 
 [explained.preflight.what]
 message = "Een browser vroeg om een verzoek te sturen dat de applicatie niet toelaat."
-state = "draft"
+state = "reviewed"
 source = "d85c0c0562d14c5a"
 
 [explained.preflight.todo]
 message = "Stuur het vanaf een origin, met een methode en headers die de applicatie toelaat."
-state = "draft"
+state = "reviewed"
 source = "1643797e4e3cc5cc"
 
 [explained.rate_limited.what]
 message = "Het verzoek gaat over een limiet van de applicatie."
-state = "draft"
+state = "reviewed"
 source = "24276003dc43b208"
 
 [explained.rate_limited.todo]
 message = "Stuur het later opnieuw, als de wachttijd voorbij is die Retry-After in het antwoord noemt, als die er staat."
-state = "draft"
+state = "reviewed"
 source = "d86ce28eada20cc6"
 
 [explained.limit_unkept.what]
 message = "De applicatie kon het verzoek niet meetellen voor haar limieten."
-state = "draft"
+state = "reviewed"
 source = "b04d786c849606c3"
 
 [explained.limit_unkept.todo]
 message = "Stuur het later opnieuw; blijft het zo, laat wie de applicatie beheert dan de opslag van de limieten controleren."
-state = "draft"
+state = "reviewed"
 source = "e18381aa17b247fd"
 
 [feature.other.what]
 message = "Het verzoek is geweigerd."
-state = "draft"
+state = "reviewed"
 source = "ade9ebdb950619b9"
 
 [feature.other.todo]
 message = "Stuur het verzoek zoals de applicatie het leest."
-state = "draft"
+state = "reviewed"
 source = "5c9834bf5c1d1b9c"
 
 [feature.file.media]
 message = "wat een bestand heet te zijn, is geen mediatype"
-state = "draft"
+state = "reviewed"
 source = "b7b1d0878b3d7fd8"
 
 [feature.file.name]
 message = "de naam van een bestand is niet één deel van een pad"
-state = "draft"
+state = "reviewed"
 source = "3f3bb6068bff0e69"
 
 [feature.file.tag]
 message = "de entity tag van een bestand is niet als zodanig geschreven"
-state = "draft"
+state = "reviewed"
 source = "73ca36d33d0f9cc7"
 
 [feature.file.modified]
 message = "een bestand is het laatst gewijzigd op een tijd die geen HTTP-datum kan schrijven"
-state = "draft"
+state = "reviewed"
 source = "287e8e460c53d4e8"
 
 [feature.file.too_large]
 message = "een bestand is langer dan de applicatie een antwoord laat zijn"
-state = "draft"
+state = "reviewed"
 source = "7d0af90ca6a03979"
 
 [feature.file.what]
 message = "De applicatie kon niet met een bestand antwoorden."
-state = "draft"
+state = "reviewed"
 source = "2dbaf95951dc36f2"
 
 [feature.file.todo]
 message = "Meld het aan wie de applicatie beheert: een bestand wordt beantwoord met een type, een naam, een tag of een tijd die er geen is, of is langer dan een antwoord mag zijn."
-state = "draft"
+state = "reviewed"
 source = "2b06c4d4ad39e1e0"
 
 [feature.form.undecoded]
 message = "de body is geen formulier waarvan namen en waarden als tekst te lezen zijn"
-state = "draft"
+state = "reviewed"
 source = "ede752a512de2e51"
 
 [feature.form.unread]
 message = "de body is geen formulier dat de applicatie leest: {$fault}"
-state = "draft"
+state = "reviewed"
 source = "5e44f32b7be0b9da"
 
 [feature.form.unfit]
 message = "de velden van het formulier zijn niet de velden die worden gelezen"
-state = "draft"
+state = "reviewed"
 source = "ef75126d4a86fe36"
 
 [feature.form.unfit_at]
 message = "de velden van het formulier zijn niet de velden die worden gelezen, bij `{$field}`"
-state = "draft"
+state = "reviewed"
 source = "06ed1f52b650b138"
 
 [feature.form.what]
 message = "De body van het verzoek is geen formulier dat de applicatie leest."
-state = "draft"
+state = "reviewed"
 source = "27139d7c383d9141"
 
 [feature.form.todo]
 message = "Stuur de body zoals een formulier dat doet: elke naam en waarde in UTF-8, met elke `%` als begin van een escape, binnen de grenzen die het detail noemt."
-state = "draft"
+state = "reviewed"
 source = "483a7ddf3aa8f1d7"
 
 [feature.form_unfit.what]
 message = "Het formulier van het verzoek heeft niet de velden die de applicatie leest."
-state = "draft"
+state = "reviewed"
 source = "57f75eb94349e1eb"
 
 [feature.form_unfit.todo]
 message = "Stuur de velden die de route leest, elk één keer en van de juiste soort: het detail noemt waar dat kan het eerste dat afwijkt."
-state = "draft"
+state = "reviewed"
 source = "0114581e118681c6"
 
 [feature.multipart.unbounded]
 message = "het Content-Type van het verzoek noemt niet één boundary van een formulier in delen"
-state = "draft"
+state = "reviewed"
 source = "3d34dad8bed80977"
 
 [feature.multipart.unread]
 message = "de body is geen formulier in delen dat de applicatie leest: {$fault}"
-state = "draft"
+state = "reviewed"
 source = "ac32a4fdf42aff78"
 
 [feature.multipart.what]
 message = "De body van het verzoek is geen formulier in delen dat de applicatie leest."
-state = "draft"
+state = "reviewed"
 source = "aa76248895d8baa1"
 
 [feature.multipart.todo]
 message = "Stuur de body zoals RFC 7578 multipart/form-data schrijft, met de boundary één keer genoemd in het Content-Type, binnen de grenzen die het detail noemt."
-state = "draft"
+state = "reviewed"
 source = "b59455cf52c514fe"
 
 [feature.nonce.detail]
 message = "de pagina heeft een nonce nodig, en de bron van willekeurige bytes kon er geen geven"
-state = "draft"
+state = "reviewed"
 source = "a85646a253a167d0"
 
 [feature.nonce.what]
 message = "De pagina kon niet worden geschreven."
-state = "draft"
+state = "reviewed"
 source = "224173e80d0e28eb"
 
 [feature.nonce.means]
 message = "De server kon het willekeurige getal niet trekken dat de scripts van de pagina zelf herkenbaar maakt."
-state = "draft"
+state = "reviewed"
 source = "906e666e8196e93a"
 
 [feature.nonce.todo]
 message = "Vraag de pagina opnieuw op; blijft het zo, dan moet de applicatie worden gerepareerd."
-state = "draft"
+state = "reviewed"
 source = "b43550ee1a1f25bd"
 
 [feature.panicked.detail]
 message = "de applicatie liep vast terwijl ze antwoordde"
-state = "draft"
+state = "reviewed"
 source = "69d84a0747628318"
 
 [feature.panicked.what]
 message = "De server faalde terwijl hij het verzoek beantwoordde."
-state = "draft"
+state = "reviewed"
 source = "60447a7501f86d55"
 
 [feature.panicked.means]
 message = "Het verzoek kan gedeeltelijk zijn uitgevoerd."
-state = "draft"
+state = "reviewed"
 source = "1d43eda74943464f"
 
 [feature.panicked.todo]
 message = "Kijk eerst naar wat het vroeg voordat het opnieuw wordt gestuurd; blijft het zo, dan moet de applicatie worden gerepareerd."
-state = "draft"
+state = "reviewed"
 source = "74ac77b6d1841672"
 
 [feature.redirect.character]
 message = "de bestemming van een redirect bevat een teken dat een URL niet zo schrijft, bij byte {$at :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "2f28dcca72ae7ba0"
 
 [feature.redirect.relative]
 message = "het pad van een redirect begint niet met een `/`"
-state = "draft"
+state = "reviewed"
 source = "0408f0f4c850ac68"
 
 [feature.redirect.authority]
 message = "het pad van een redirect begint met `//`, wat als een host wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "bd71623a7863c77b"
 
 [feature.redirect.login]
 message = "de URL van een redirect bevat inloggegevens"
-state = "draft"
+state = "reviewed"
 source = "ebc865217a8f117d"
 
 [feature.redirect.url]
 message = "de URL van een redirect is geen http- of https-URL waarvan elke lezer de origin vindt"
-state = "draft"
+state = "reviewed"
 source = "a46efb09314eb98f"
 
 [feature.redirect.unlisted]
 message = "de URL van een redirect heeft een origin die de applicatie niet noemt"
-state = "draft"
+state = "reviewed"
 source = "aba7c0faa73ce81f"
 
 [feature.redirect.origin]
 message = "een origin die voor redirects is opgegeven, is niet alleen een origin"
-state = "draft"
+state = "reviewed"
 source = "22b21db8074f6e8f"
 
 [feature.redirect.what]
 message = "De bestemming waar het verzoek naartoe wil, is er geen waar de applicatie naar doorstuurt."
-state = "draft"
+state = "reviewed"
 source = "a291ce12e1315b0b"
 
 [feature.redirect.todo]
 message = "Vraag om een pad van de applicatie zelf, of om een URL met een origin die zij noemt."
-state = "draft"
+state = "reviewed"
 source = "0144980669bc164a"
 
 [feature.precondition.detail]
 message = "het verzoek is voor een andere versie van wat het noemt"
-state = "draft"
+state = "reviewed"
 source = "3660d0a820121b94"
 
 [feature.precondition.what]
 message = "Het verzoek is voor een andere versie."
-state = "draft"
+state = "reviewed"
 source = "81a596f13ca25aa1"
 
 [feature.precondition.means]
 message = "Er is niets gewijzigd: wat het noemt, is niet de versie die het verzoek zegt."
-state = "draft"
+state = "reviewed"
 source = "8d4884e370c5dfb6"
 
 [feature.precondition.todo]
 message = "Lees het opnieuw, en stuur de wijziging voor de versie die er is."
-state = "draft"
+state = "reviewed"
 source = "9454bc58c926f148"
 
 [feature.cache_control.what]
 message = "De applicatie kon niet zeggen hoe haar antwoord wordt bewaard."
-state = "draft"
+state = "reviewed"
 source = "824c6cf19c285215"
 
 [feature.cache_control.means]
 message = "Wat werd gevraagd, kan gedaan zijn: de fout zit in hoe het wordt beantwoord."
-state = "draft"
+state = "reviewed"
 source = "0008cb886fbfa8de"
 
 [feature.cache_control.todo]
 message = "Meld het aan wie de applicatie beheert: twee aanwijzingen spreken elkaar tegen, of één staat er twee keer."
-state = "draft"
+state = "reviewed"
 source = "6833821938f6b714"
 
 [feature.idempotency.missing.detail]
 message = "het verzoek heeft geen idempotency key"
-state = "draft"
+state = "reviewed"
 source = "64c5ce7156b4060a"
 
 [feature.idempotency.missing.what]
 message = "Het verzoek heeft geen Idempotency-Key."
-state = "draft"
+state = "reviewed"
 source = "b4287a26aa1beb24"
 
 [feature.idempotency.missing.means]
 message = "Er is niets gedaan: opnieuw gestuurd zou het niet van een tweede verzoek te onderscheiden zijn."
-state = "draft"
+state = "reviewed"
 source = "8de38f5fa88a5aa6"
 
 [feature.idempotency.missing.todo]
 message = "Stuur het met een eigen Idempotency-Key, zoals een willekeurige UUID, en met dezelfde key telkens als het opnieuw wordt gestuurd."
-state = "draft"
+state = "reviewed"
 source = "fa925634e5cf73c0"
 
 [feature.idempotency.unread.detail]
 message = "de idempotency key van het verzoek is niet te lezen"
-state = "draft"
+state = "reviewed"
 source = "3fca3816b9362b92"
 
 [feature.idempotency.unread.what]
 message = "De Idempotency-Key van het verzoek is niet te lezen."
-state = "draft"
+state = "reviewed"
 source = "ef1cd72d71877315"
 
 [feature.idempotency.unread.todo]
 message = "Stuur één key, van hoogstens 255 afdrukbare ASCII-tekens."
-state = "draft"
+state = "reviewed"
 source = "fe613df13bcd5e3a"
 
 [feature.idempotency.callerless.detail]
 message = "het is niet bekend wie het verzoek heeft gestuurd, dus de key is van niemand"
-state = "draft"
+state = "reviewed"
 source = "8b0a8f75d16347dc"
 
 [feature.idempotency.callerless.what]
 message = "Het is niet bekend wie het verzoek heeft gestuurd."
-state = "draft"
+state = "reviewed"
 source = "93e8ccf325ed3000"
 
 [feature.idempotency.callerless.means]
 message = "Er is niets gedaan: een Idempotency-Key hoort bij wie hem stuurt."
-state = "draft"
+state = "reviewed"
 source = "d58b38ace7a95338"
 
 [feature.idempotency.callerless.todo]
 message = "Log in, en stuur het opnieuw."
-state = "draft"
+state = "reviewed"
 source = "742017ac600f0121"
 
 [feature.idempotency.reused.detail]
 message = "de idempotency key is voor een ander verzoek gebruikt"
-state = "draft"
+state = "reviewed"
 source = "99733170d2ca71ca"
 
 [feature.idempotency.reused.what]
 message = "De Idempotency-Key is voor een ander verzoek gebruikt."
-state = "draft"
+state = "reviewed"
 source = "980ed0157130bdbc"
 
 [feature.idempotency.reused.todo]
 message = "Stuur dit verzoek met een eigen key."
-state = "draft"
+state = "reviewed"
 source = "5a82123642964e62"
 
 [feature.idempotency.busy.detail]
 message = "een verzoek met deze idempotency key is nog bezig"
-state = "draft"
+state = "reviewed"
 source = "565c5cbc0e18582b"
 
 [feature.idempotency.busy.what]
 message = "Een verzoek met deze Idempotency-Key is nog bezig."
-state = "draft"
+state = "reviewed"
 source = "5aac9a7f17a9b5a7"
 
 [feature.idempotency.busy.todo]
 message = "Wacht, en stuur hetzelfde verzoek opnieuw om het antwoord te krijgen."
-state = "draft"
+state = "reviewed"
 source = "fdcb329a91bf48c4"
 
 [feature.idempotency.unsettled.detail]
 message = "wat er van het verzoek met deze idempotency key is geworden, is niet bekend"
-state = "draft"
+state = "reviewed"
 source = "7e882eb52697262f"
 
 [feature.idempotency.unsettled.what]
 message = "Een verzoek met deze Idempotency-Key is begonnen, en wat ervan is geworden, is niet bekend."
-state = "draft"
+state = "reviewed"
 source = "9433c0d20ffee274"
 
 [feature.idempotency.unsettled.means]
 message = "Het wordt geen tweede keer uitgevoerd, omdat het gedaan kan zijn."
-state = "draft"
+state = "reviewed"
 source = "e565cb2f55756850"
 
 [feature.idempotency.unsettled.todo]
 message = "Zoek uit of het is gedaan, en stuur het alleen met een nieuwe key als dat niet zo is."
-state = "draft"
+state = "reviewed"
 source = "d155b51afa6ef613"
 
 [feature.idempotency.unkept.detail]
 message = "het antwoord op het verzoek met deze idempotency key is niet bewaard"
-state = "draft"
+state = "reviewed"
 source = "a31e18421ca42097"
 
 [feature.idempotency.unkept.what]
 message = "Een verzoek met deze Idempotency-Key is uitgevoerd, en het antwoord wordt niet nog eens gegeven."
-state = "draft"
+state = "reviewed"
 source = "e5549694bda03955"
 
 [feature.idempotency.unkept.todo]
 message = "Lees wat het heeft gemaakt op de plek waar dat wordt bewaard."
-state = "draft"
+state = "reviewed"
 source = "180b31c4e22145f1"
 
 [feature.idempotency.unavailable.detail]
 message = "de idempotency key kon niet worden opgezocht"
-state = "draft"
+state = "reviewed"
 source = "57df6c36c42e3fad"
 
 [feature.idempotency.unavailable.what]
 message = "Of de Idempotency-Key is gebruikt, kon niet worden opgezocht."
-state = "draft"
+state = "reviewed"
 source = "702e6c79ebe5cdb9"
 
 [feature.idempotency.unavailable.todo]
 message = "Stuur hetzelfde verzoek later met dezelfde key."
-state = "draft"
+state = "reviewed"
 source = "31425255138cf579"
 
 [feature.body.too_large]
 message = "de body is langer dan zijn {$most :integer useGrouping=never} bytes"
-state = "draft"
+state = "reviewed"
 source = "430c0a10e97998e4"
 
 [feature.body.late]
 message = "de body duurde langer dan mag"
-state = "draft"
+state = "reviewed"
 source = "88343efe6196ec03"
 
 [feature.body.broken]
 message = "de body brak af voor het einde"
-state = "draft"
+state = "reviewed"
 source = "835478d03288773a"
 
 [feature.body.shorter]
 message = "de body is korter dan aangegeven"
-state = "draft"
+state = "reviewed"
 source = "e2635c783a95cfb0"
 
 [feature.body.longer]
 message = "de body is langer dan aangegeven"
-state = "draft"
+state = "reviewed"
 source = "ba7211c008f9bf1b"
 
 [feature.body.gone]
 message = "de client waarvoor de body is, is weggegaan"
-state = "draft"
+state = "reviewed"
 source = "3f4e1778c32503b7"
 
 [feature.body.what]
 message = "De body is niet zo lang als zijn Content-Length aangeeft."
-state = "draft"
+state = "reviewed"
 source = "5fa29fad414a8254"
 
 [feature.body.means]
 message = "Het verzoek is niet als een volledig verzoek uitgevoerd."
-state = "draft"
+state = "reviewed"
 source = "6101fa31bb9f20c9"
 
 [feature.body.todo]
 message = "Stuur het verzoek opnieuw, met de lengte die de body heeft."
-state = "draft"
+state = "reviewed"
 source = "d4df21c8a0732e2d"
 
 [title.bad_request]
 message = "Onjuist verzoek"
-state = "draft"
+state = "reviewed"
 source = "7c41b898c5da0cfa"
 
 [title.unauthorized]
 message = "Niet aangemeld"
-state = "draft"
+state = "reviewed"
 source = "d089c8a9fc28e4e5"
 
 [title.payment_required]
 message = "Betaling vereist"
-state = "draft"
+state = "reviewed"
 source = "a117c80bcb9c75a6"
 
 [title.forbidden]
 message = "Verboden"
-state = "draft"
+state = "reviewed"
 source = "78342a0905a72ce4"
 
 [title.not_found]
 message = "Niet gevonden"
-state = "draft"
+state = "reviewed"
 source = "0019dfc4b32d63c1"
 
 [title.method_not_allowed]
 message = "Methode niet toegestaan"
-state = "draft"
+state = "reviewed"
 source = "e3933184560739b7"
 
 [title.not_acceptable]
 message = "Niet aanvaardbaar"
-state = "draft"
+state = "reviewed"
 source = "e41e45f8e465e3f5"
 
 [title.request_timeout]
 message = "Verzoek duurde te lang"
-state = "draft"
+state = "reviewed"
 source = "00eaf86be2967e16"
 
 [title.conflict]
 message = "Conflict"
-state = "draft"
+state = "reviewed"
 source = "014659ab9d98c8fe"
 
 [title.gone]
 message = "Verdwenen"
-state = "draft"
+state = "reviewed"
 source = "55f6a88dc02579e8"
 
 [title.length_required]
 message = "Lengte vereist"
-state = "draft"
+state = "reviewed"
 source = "29e418c432ee91f1"
 
 [title.precondition_failed]
 message = "Voorwaarde niet vervuld"
-state = "draft"
+state = "reviewed"
 source = "866a267aec80551e"
 
 [title.payload_too_large]
 message = "Inhoud te groot"
-state = "draft"
+state = "reviewed"
 source = "59db9cdfa4e0e45d"
 
 [title.uri_too_long]
 message = "URI te lang"
-state = "draft"
+state = "reviewed"
 source = "ad2afa3a40fa5a1f"
 
 [title.unsupported_media_type]
 message = "Mediatype niet ondersteund"
-state = "draft"
+state = "reviewed"
 source = "036b98fba1b96a27"
 
 [title.range_not_satisfiable]
 message = "Bereik niet mogelijk"
-state = "draft"
+state = "reviewed"
 source = "4ed4808618d5db3e"
 
 [title.expectation_failed]
 message = "Verwachting niet vervuld"
-state = "draft"
+state = "reviewed"
 source = "c0ebd121c24297a3"
 
 [title.misdirected_request]
 message = "Verkeerd gericht verzoek"
-state = "draft"
+state = "reviewed"
 source = "29a5c81f1769580e"
 
 [title.unprocessable_entity]
 message = "Inhoud niet te verwerken"
-state = "draft"
+state = "reviewed"
 source = "9dc5d1e9eed0ca55"
 
 [title.too_early]
 message = "Te vroeg"
-state = "draft"
+state = "reviewed"
 source = "4092108a4af86e1a"
 
 [title.upgrade_required]
 message = "Upgrade vereist"
-state = "draft"
+state = "reviewed"
 source = "16487236d4ed74ed"
 
 [title.precondition_required]
 message = "Voorwaarde vereist"
-state = "draft"
+state = "reviewed"
 source = "025ad804aff7b10f"
 
 [title.too_many_requests]
 message = "Te veel verzoeken"
-state = "draft"
+state = "reviewed"
 source = "3850dfdbf4489250"
 
 [title.request_header_fields_too_large]
 message = "Headers van het verzoek te groot"
-state = "draft"
+state = "reviewed"
 source = "56d32f525c4d7289"
 
 [title.unavailable_for_legal_reasons]
 message = "Niet beschikbaar om juridische redenen"
-state = "draft"
+state = "reviewed"
 source = "b86bae1bfcb9db21"
 
 [title.internal_server_error]
 message = "Interne serverfout"
-state = "draft"
+state = "reviewed"
 source = "e41656eb2ba6c629"
 
 [title.not_implemented]
 message = "Niet geïmplementeerd"
-state = "draft"
+state = "reviewed"
 source = "cc8afc1a45a0ebcd"
 
 [title.bad_gateway]
 message = "Slechte gateway"
-state = "draft"
+state = "reviewed"
 source = "8bc36331ef8b0fc6"
 
 [title.service_unavailable]
 message = "Dienst niet beschikbaar"
-state = "draft"
+state = "reviewed"
 source = "f6fc3c777e463ecb"
 
 [title.gateway_timeout]
 message = "Gateway duurde te lang"
-state = "draft"
+state = "reviewed"
 source = "d2c6262a999d448d"

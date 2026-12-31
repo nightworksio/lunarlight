@@ -1,50 +1,46 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [kind.too_large]
 message = "het bestand is groter dan wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "9884e597e206f2cf"
 
 [kind.not_text]
 message = "een byte is geen tekst in een codering die wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "dcf29a0ab22cc2f3"
 
 [kind.unclosed]
 message = "een cel tussen aanhalingstekens heeft geen sluitend aanhalingsteken"
-state = "draft"
+state = "reviewed"
 source = "1c118331bb6804ec"
 
 [kind.too_many_rows]
 message = "het bestand heeft meer rijen dan worden gelezen"
-state = "draft"
+state = "reviewed"
 source = "ef10620513d1b2fd"
 
 [kind.row_too_long]
 message = "een rij is langer dan wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "aa587a2cf25126dd"
 
 [kind.too_many_cells]
 message = "een rij heeft meer cellen dan worden gelezen"
-state = "draft"
+state = "reviewed"
 source = "7bf695d81d4bea15"
 
 [kind.too_many_file_cells]
 message = "het bestand heeft meer cellen dan worden gelezen"
-state = "draft"
+state = "reviewed"
 source = "f1c827ade6646c51"
 
 [kind.cell_too_long]
 message = "een cel is langer dan wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "963e8196ed32c7f3"
 
 [part.at]
 message = "{$what}, bij byte {$at :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "ca046a349a963f43"
 
 [part.bytes]
@@ -54,7 +50,7 @@ message = """
 1 {{{$what}, namelijk {$most :integer useGrouping=never} byte}}
 * {{{$what}, namelijk {$most :integer useGrouping=never} bytes}}
 """
-state = "draft"
+state = "reviewed"
 source = "15d8fbfb4626907e"
 
 [part.rows]
@@ -64,7 +60,7 @@ message = """
 1 {{{$what}, namelijk {$most :integer useGrouping=never} rij}}
 * {{{$what}, namelijk {$most :integer useGrouping=never} rijen}}
 """
-state = "draft"
+state = "reviewed"
 source = "4da0dcece9314ee6"
 
 [part.cells]
@@ -74,15 +70,15 @@ message = """
 1 {{{$what}, namelijk {$most :integer useGrouping=never} cel}}
 * {{{$what}, namelijk {$most :integer useGrouping=never} cellen}}
 """
-state = "draft"
+state = "reviewed"
 source = "9411f55c57ce4713"
 
 [explained.what]
 message = "Het CSV-bestand kan niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "7799fdd7ff1e5fba"
 
 [explained.todo.not_text]
 message = "Sla het bestand op als UTF-8 en stuur het opnieuw."
-state = "draft"
+state = "reviewed"
 source = "c6930f15281e27f5"

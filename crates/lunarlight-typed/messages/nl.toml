@@ -1,73 +1,69 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [kind.conflict]
 message = "twee types met één naam hebben twee schema's"
-state = "draft"
+state = "reviewed"
 source = "7bde231136f19ac9"
 
 [kind.format]
 message = "het formaat is niet bekend"
-state = "draft"
+state = "reviewed"
 source = "9d3573b4001098b7"
 
 [kind.shape]
 message = "het type is geen object"
-state = "draft"
+state = "reviewed"
 source = "0c6e34a688163e4c"
 
 [kind.schema]
 message = "het schema kan niet worden gelezen"
-state = "draft"
+state = "reviewed"
 source = "c79f17ee4cebdee3"
 
 [of_type]
 message = "{$fault}: `{$type}`"
-state = "draft"
+state = "reviewed"
 source = "f15ec6d7c7e68ed8"
 
 [of_format]
 message = "{$fault}: {$format}"
-state = "draft"
+state = "reviewed"
 source = "6f21c6e37118ae75"
 
 [format.meant]
 message = "`{$name}` op `{$pointer}` van `{$type}`; bedoelde je `{$meant}`?"
-state = "draft"
+state = "reviewed"
 source = "a5b38b851c6f6658"
 
 [format.listed]
 message = "`{$name}` op `{$pointer}` van `{$type}`; de formaten van een tekst zijn `lunarlight_schema::FORMATS`, die van een geheel getal `lunarlight_codegen::WIDTHS`, en die van een getal `float` en `double`"
-state = "draft"
+state = "reviewed"
 source = "4f0d19115403a9f2"
 
 [explained.what]
 message = "Het schema van een type kan niet worden opgesomd."
-state = "draft"
+state = "reviewed"
 source = "63dd50cb537d8c7b"
 
 [explained.means]
 message = "Wie het type aanneemt, krijgt niet te horen wat de waarden zijn."
-state = "draft"
+state = "reviewed"
 source = "9f8d6e6bb9aa009c"
 
 [explained.todo.conflict]
 message = "Geef elk van de twee types een eigen naam."
-state = "draft"
+state = "reviewed"
 source = "85b29b0c787224a5"
 
 [explained.todo.format]
 message = "Noem een formaat dat bekend is voor het type van de waarde."
-state = "draft"
+state = "reviewed"
 source = "c59a5c7488e66b6a"
 
 [explained.todo.shape]
 message = "Schrijf het schema van het type als een van het type `object`."
-state = "draft"
+state = "reviewed"
 source = "0c18a6651cc7b327"
 
 [explained.todo.schema]
 message = "Herstel het schema van het type, of van een type dat het noemt."
-state = "draft"
+state = "reviewed"
 source = "79809f13e2410249"

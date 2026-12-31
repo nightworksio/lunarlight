@@ -1,7 +1,3 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [kind.too_long]
 message = """
 .input {$length :integer useGrouping=never}
@@ -12,47 +8,47 @@ message = """
 * 1 {{de glob is {$length} bytes lang, en er wordt er hoogstens {$most} gelezen}}
 * * {{de glob is {$length} bytes lang, en er worden er hoogstens {$most} gelezen}}
 """
-state = "draft"
+state = "reviewed"
 source = "8c2866415bcedaea"
 
 [kind.absolute]
 message = "het begint bij de hoofdmap van een bestandssysteem, en niet eronder"
-state = "draft"
+state = "reviewed"
 source = "241b2b6c039da3af"
 
 [kind.parent]
 message = "een segment ervan is `..`, en dat klimt uit de hoofdmap"
-state = "draft"
+state = "reviewed"
 source = "2ce477eafe2eb994"
 
 [kind.backslash]
 message = "het bevat een `\\\\`, en dat leest het ene bestandssysteem als scheidingsteken en het andere niet"
-state = "draft"
+state = "reviewed"
 source = "3a08facdf8f3977c"
 
 [kind.unclosed]
 message = "een klasse ervan begint met `[` en wordt nergens gesloten"
-state = "draft"
+state = "reviewed"
 source = "cd779fbc49382e11"
 
 [kind.backward]
 message = "een bereik in een klasse ervan eindigt voor het begint, en bevat niets"
-state = "draft"
+state = "reviewed"
 source = "604c67e47a21daa3"
 
 [kind.unknown_form]
 message = "een slot ervan bij byte {$at :integer useGrouping=never} is geschreven met een andere vorm dan `word`"
-state = "draft"
+state = "reviewed"
 source = "42097b5d7ef918bd"
 
 [kind.unfilled]
 message = "een `?`, een klasse of een woord van de glob heeft geen tekst om mee terug te worden geschreven"
-state = "draft"
+state = "reviewed"
 source = "4757fc7eb1689dfd"
 
 [kind.slash]
 message = "een tekst voor een jokerteken binnen een segment bevat een `/`"
-state = "draft"
+state = "reviewed"
 source = "6e0e2c9cd7d618f4"
 
 [kind.slot_too_long]
@@ -62,10 +58,10 @@ message = """
 1 {{een tekst voor een slot is {$length :integer useGrouping=never} byte lang, en een slot neemt er hoogstens {$most :integer useGrouping=never}}}
 * {{een tekst voor een slot is {$length :integer useGrouping=never} bytes lang, en een slot neemt er hoogstens {$most :integer useGrouping=never}}}
 """
-state = "draft"
+state = "reviewed"
 source = "c3587a45cf6dd1d0"
 
 [kind.untaken]
 message = "een tekst voor een jokerteken van de glob is er geen die het aanneemt"
-state = "draft"
+state = "reviewed"
 source = "c7c6ffc0c58d95a4"

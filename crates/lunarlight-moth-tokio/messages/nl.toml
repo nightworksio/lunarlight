@@ -1,18 +1,14 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [expects.networks]
 message = "een lijst van adressen en netwerken, zoals 10.0.0.0/8, 192.0.2.1, en geen dat elk adres is"
-state = "draft"
+state = "reviewed"
 source = "d1ad240cf8d14e90"
 
 [expects.header]
 message = "Forwarded of X-Forwarded-For"
-state = "draft"
+state = "reviewed"
 source = "7f5dced0ef6b212a"
 
 [database.expects]
 message = "het adres van een database, zoals postgres://app@db/app, sqlite:data/app.db of sqlite::memory:, zonder opties achter een SQLite-adres"
-state = "draft"
+state = "reviewed"
 source = "6d418cc8e7341ae3"

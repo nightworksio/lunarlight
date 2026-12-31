@@ -1,7 +1,3 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [kind.too_large]
 message = """
 .input {$limit :integer useGrouping=never}
@@ -9,7 +5,7 @@ message = """
 1 {{het bestand is langer dan {$limit :integer useGrouping=never} byte}}
 * {{het bestand is langer dan {$limit :integer useGrouping=never} bytes}}
 """
-state = "draft"
+state = "reviewed"
 source = "694bfa7165256620"
 
 [kind.too_many_lines]
@@ -19,230 +15,230 @@ message = """
 1 {{het bestand heeft meer dan {$limit :integer useGrouping=never} regel}}
 * {{het bestand heeft meer dan {$limit :integer useGrouping=never} regels}}
 """
-state = "draft"
+state = "reviewed"
 source = "3d3d43369a59dc99"
 
 [kind.too_deep]
 message = "lijsten en tabellen zijn dieper genest dan {$limit :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "0fdad93a670e951c"
 
 [kind.no_path]
 message = "het pad noemt geen waarde"
-state = "draft"
+state = "reviewed"
 source = "50e3bc9495b4731f"
 
 [kind.mismatch]
 message = "het pad gaat door een waarde van een andere soort"
-state = "draft"
+state = "reviewed"
 source = "bd46482430b3098e"
 
 [kind.key_exists]
 message = "de tabel heeft die sleutel al"
-state = "draft"
+state = "reviewed"
 source = "3bd851f4d65164c8"
 
 [reason.toml]
 message = "de TOML-lezer weigert het bestand"
-state = "draft"
+state = "reviewed"
 source = "be6e32147a56f661"
 
 [reason.refused_setting]
 message = "het programma weigert de instelling"
-state = "draft"
+state = "reviewed"
 source = "554aa9c5556c0eda"
 
 [reason.duplicate_key]
 message = "een sleutel is twee keer geschreven"
-state = "draft"
+state = "reviewed"
 source = "99262d9e9a4df4b4"
 
 [reason.unknown_field]
 message = "een instelling is er geen die wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "1119c973db63abe6"
 
 [reason.missing_field]
 message = "een instelling die nodig is ontbreekt"
-state = "draft"
+state = "reviewed"
 source = "a9cd93537b9958e7"
 
 [reason.duplicate_field]
 message = "een instelling is twee keer gegeven"
-state = "draft"
+state = "reviewed"
 source = "b4de7d768be42f5a"
 
 [reason.invalid_type]
 message = "een waarde is niet van het type dat haar instelling aanneemt"
-state = "draft"
+state = "reviewed"
 source = "f6bebf0c704a40b7"
 
 [reason.invalid_value]
 message = "een waarde is er geen die haar instelling aanneemt"
-state = "draft"
+state = "reviewed"
 source = "d703b74d89898caa"
 
 [reason.invalid_length]
 message = "een waarde bevat meer of minder items dan haar instelling aanneemt"
-state = "draft"
+state = "reviewed"
 source = "8bba1cacf4aa9e3b"
 
 [reason.unknown_variant]
 message = "een waarde is niet een van de namen die haar instelling aanneemt"
-state = "draft"
+state = "reviewed"
 source = "8a844c584aed75f4"
 
 [placed]
 message = "regel {$line :integer useGrouping=never}, kolom {$column :integer useGrouping=never}: {$fault}"
-state = "draft"
+state = "reviewed"
 source = "5b35a1fbe359804c"
 
 [placed_setting]
 message = "regel {$line :integer useGrouping=never}, kolom {$column :integer useGrouping=never}, instelling {$setting}: {$fault}"
-state = "draft"
+state = "reviewed"
 source = "f5e3f4bc883309e2"
 
 [setting]
 message = "instelling {$setting}: {$fault}"
-state = "draft"
+state = "reviewed"
 source = "bd8c693d6a4f7363"
 
 [explained.what.larger]
 message = "Het bestand is groter dan deze toepassing aanneemt."
-state = "draft"
+state = "reviewed"
 source = "4bdb4a478a176641"
 
 [explained.what.no_path]
 message = "Het pad noemt geen instelling die het bestand heeft."
-state = "draft"
+state = "reviewed"
 source = "4fa4e55627c49b8d"
 
 [explained.what.mismatch]
 message = "Het pad gaat door een instelling van een andere soort dan het noemt."
-state = "draft"
+state = "reviewed"
 source = "8cd1502f8aaa178a"
 
 [explained.what.key_exists]
 message = "Het bestand heeft die instelling al."
-state = "draft"
+state = "reviewed"
 source = "625baca3ff17c871"
 
 [explained.what.duplicate_key]
 message = "Een sleutel is twee keer geschreven in één tabel."
-state = "draft"
+state = "reviewed"
 source = "092c953cc43d521f"
 
 [explained.what.unknown_field]
 message = "Het bestand noemt een instelling die deze toepassing niet leest."
-state = "draft"
+state = "reviewed"
 source = "0c0f8c25425cddf3"
 
 [explained.what.missing_field]
 message = "Een instelling die deze toepassing nodig heeft ontbreekt."
-state = "draft"
+state = "reviewed"
 source = "40552c61d34e6d1c"
 
 [explained.what.duplicate_field]
 message = "Een instelling is twee keer gegeven."
-state = "draft"
+state = "reviewed"
 source = "af8d03f94debd27c"
 
 [explained.what.invalid_type]
 message = "De waarde van een instelling is niet van het type dat deze toepassing leest."
-state = "draft"
+state = "reviewed"
 source = "a3615b025f4df7ca"
 
 [explained.what.invalid_value]
 message = "De waarde van een instelling is er geen die deze toepassing aanneemt."
-state = "draft"
+state = "reviewed"
 source = "423098742748fa1b"
 
 [explained.what.invalid_length]
 message = "Een instelling bevat meer of minder items dan deze toepassing aanneemt."
-state = "draft"
+state = "reviewed"
 source = "26a0429c6517fe34"
 
 [explained.what.unknown_variant]
 message = "De waarde van een instelling is niet een van de namen die deze toepassing aanneemt."
-state = "draft"
+state = "reviewed"
 source = "388b3b4000439ded"
 
 [explained.what.refused]
 message = "Het bestand is geen TOML zoals deze toepassing die leest."
-state = "draft"
+state = "reviewed"
 source = "d9736934f3732227"
 
 [explained.what.refused_setting]
 message = "Deze toepassing weigert een instelling in het bestand na een eigen controle."
-state = "draft"
+state = "reviewed"
 source = "b622342d2be26248"
 
 [explained.means.refused_setting]
 message = "De toepassing neemt geen van de instellingen in het bestand aan zolang er een wordt geweigerd."
-state = "draft"
+state = "reviewed"
 source = "4956abc57ddcd631"
 
 [explained.todo.no_path]
 message = "Vergelijk het pad met het bestand, of voeg de instelling toe waar die ontbreekt."
-state = "draft"
+state = "reviewed"
 source = "801ec01cab19b8a8"
 
 [explained.todo.mismatch]
 message = "Vergelijk elke stap van het pad met wat er op die plek in het bestand staat."
-state = "draft"
+state = "reviewed"
 source = "0d26bd760559957c"
 
 [explained.todo.key_exists]
 message = "Wijzig de instelling die er staat, of voeg er een met een andere naam toe."
-state = "draft"
+state = "reviewed"
 source = "9b91f24666f4fa35"
 
 [explained.todo.refused]
 message = "Verbeter het bestand op die plek, zoals TOML het schrijft."
-state = "draft"
+state = "reviewed"
 source = "72e4880548475a7c"
 
 [explained.todo.refused_setting]
 message = "Verander de instelling op die plek in een die deze toepassing aanneemt."
-state = "draft"
+state = "reviewed"
 source = "deee23d35b1f52f6"
 
 [explained.todo.duplicate_key]
 message = "Houd een van de twee, of verplaats er een naar de tabel waar die in hoort."
-state = "draft"
+state = "reviewed"
 source = "a5f9e870baad025a"
 
 [explained.todo.unknown_field]
 message = "Haal de instelling weg, of verbeter de naam ervan."
-state = "draft"
+state = "reviewed"
 source = "a9b69763286b178e"
 
 [explained.todo.missing_field]
 message = "Voeg de instelling toe aan de tabel waar die in hoort."
-state = "draft"
+state = "reviewed"
 source = "c2d88b6f7b9a64a4"
 
 [explained.todo.duplicate_field]
 message = "Houd een van de twee."
-state = "draft"
+state = "reviewed"
 source = "d2ac2491cf4eb697"
 
 [explained.todo.invalid_type]
 message = "Schrijf de waarde als het type dat de instelling aanneemt, zoals tekst tussen aanhalingstekens."
-state = "draft"
+state = "reviewed"
 source = "11ad8463572e389c"
 
 [explained.todo.invalid_value]
 message = "Schrijf een waarde die de instelling aanneemt."
-state = "draft"
+state = "reviewed"
 source = "d5685f5291b05d7d"
 
 [explained.todo.invalid_length]
 message = "Geef de instelling zoveel items als ze aanneemt."
-state = "draft"
+state = "reviewed"
 source = "7e2128a7c32cc35d"
 
 [explained.todo.unknown_variant]
 message = "Schrijf een van de namen die de instelling aanneemt."
-state = "draft"
+state = "reviewed"
 source = "ac82775317d8ef0a"

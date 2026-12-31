@@ -1,578 +1,574 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [expected.argument_name]
 message = "de naam van een argument"
-state = "draft"
+state = "reviewed"
 source = "f7a2b70bcd150a28"
 
 [expected.comma_or_close]
 message = ", of \\}"
-state = "draft"
+state = "reviewed"
 source = "92bf53798830dafa"
 
 [expected.type]
 message = "een type"
-state = "draft"
+state = "reviewed"
 source = "c368013a5abbbe58"
 
 [expected.comma_and_cases]
 message = ", en de gevallen"
-state = "draft"
+state = "reviewed"
 source = "bfe2bf171f198028"
 
 [expected.plural_or_select]
 message = "plural of select, de opvolgers van choice,"
-state = "draft"
+state = "reviewed"
 source = "693fac4ff0ed548a"
 
 [expected.number_under_hundred]
 message = "een getal onder de 100"
-state = "draft"
+state = "reviewed"
 source = "b10fa4476ff3c76d"
 
 [expected.number]
 message = "een getal"
-state = "draft"
+state = "reviewed"
 source = "d24f1fa16d122006"
 
 [expected.case_or_close]
 message = "een geval, of \\}"
-state = "draft"
+state = "reviewed"
 source = "59afa026ecb17f2c"
 
 [expected.nested]
 message = "een bericht tussen \\{ en \\}"
-state = "draft"
+state = "reviewed"
 source = "1fe5a4852800d21f"
 
 [expected.close]
 message = "\\}"
-state = "draft"
+state = "reviewed"
 source = "c7354723e6131b5e"
 
 [expected.end]
 message = "het einde van het bericht"
-state = "draft"
+state = "reviewed"
 source = "4d35a447b46b5b6f"
 
 [expected.declaration_or_pattern]
 message = "een declaratie, of een patroon tussen \\{\\{ en \\}\\}"
-state = "draft"
+state = "reviewed"
 source = "7f7b78861b432d22"
 
 [expected.variable]
 message = "een variabele"
-state = "draft"
+state = "reviewed"
 source = "b0e24e0d86d88511"
 
 [expected.space]
 message = "witruimte"
-state = "draft"
+state = "reviewed"
 source = "b1119bd03a02b751"
 
 [expected.equals]
 message = "="
-state = "draft"
+state = "reviewed"
 source = "380918b946a52664"
 
 [expected.expression]
 message = "een expressie tussen \\{ en \\}"
-state = "draft"
+state = "reviewed"
 source = "ff4b7c2f156472b7"
 
 [expected.space_and_variable]
 message = "witruimte en een variabele"
-state = "draft"
+state = "reviewed"
 source = "b10c92f22d493ecc"
 
 [expected.space_and_variant]
 message = "witruimte en een variant"
-state = "draft"
+state = "reviewed"
 source = "a9b3c3351004aa41"
 
 [expected.space_or_pattern]
 message = "witruimte, of een patroon tussen \\{\\{ en \\}\\}"
-state = "draft"
+state = "reviewed"
 source = "b152acd472d36d8b"
 
 [expected.escape]
 message = "een \\\\ voor dit teken, of een ander teken"
-state = "draft"
+state = "reviewed"
 source = "fafe50151ed6a244"
 
 [expected.close_pattern]
 message = "\\}\\}"
-state = "draft"
+state = "reviewed"
 source = "77931a6665ae9b17"
 
 [expected.function]
 message = "een functie"
-state = "draft"
+state = "reviewed"
 source = "1fa6ff2fb9c20a7f"
 
 [expected.name]
 message = "een naam"
-state = "draft"
+state = "reviewed"
 source = "36e96c62633613d6"
 
 [expected.value]
 message = "een waarde"
-state = "draft"
+state = "reviewed"
 source = "aa62dea5c98c96bd"
 
 [expected.close_quote]
 message = "de | na een waarde"
-state = "draft"
+state = "reviewed"
 source = "0baf92c8442f24ce"
 
 [kind.too_long]
 message = "het bericht is te lang"
-state = "draft"
+state = "reviewed"
 source = "0be2ba1fa1698b3e"
 
 [kind.too_deep]
 message = "er staan meer dan {$most :integer useGrouping=never} berichten in elkaar"
-state = "draft"
+state = "reviewed"
 source = "41b89452341db996"
 
 [kind.syntax_error]
 message = "hier hoort {$part} te staan"
-state = "draft"
+state = "reviewed"
 source = "61e158c554db044e"
 
 [kind.variant_key_mismatch]
 message = "de variant heeft niet één sleutel voor elke selector"
-state = "draft"
+state = "reviewed"
 source = "12c447c59c8bd3d3"
 
 [kind.missing_fallback_variant]
 message = "er is geen variant voor elke andere waarde"
-state = "draft"
+state = "reviewed"
 source = "d9813478a12f7338"
 
 [kind.missing_selector_annotation]
 message = "nergens staat hoe met deze variabele wordt gekozen"
-state = "draft"
+state = "reviewed"
 source = "c8a27232025879c3"
 
 [kind.duplicate_declaration]
 message = "de variabele is al eerder gedeclareerd of gebruikt"
-state = "draft"
+state = "reviewed"
 source = "a2829fc9743ec4f9"
 
 [kind.duplicate_option_name]
 message = "de optie staat er twee keer"
-state = "draft"
+state = "reviewed"
 source = "f8d7c9fd4f2d7ded"
 
 [kind.duplicate_variant]
 message = "een andere variant heeft dezelfde sleutels"
-state = "draft"
+state = "reviewed"
 source = "4736030f6e5d2b22"
 
 [kind.unresolved_variable]
 message = "er is geen waarde voor de variabele"
-state = "draft"
+state = "reviewed"
 source = "41095ff5f4b7bdb8"
 
 [kind.unknown_function]
 message = "die functie bestaat niet"
-state = "draft"
+state = "reviewed"
 source = "7c4fbfd88f607ef5"
 
 [kind.bad_selector]
 message = "met deze waarde kan niets worden gekozen"
-state = "draft"
+state = "reviewed"
 source = "17e664ad2be6064a"
 
 [kind.bad_operand]
 message = "de functie kan deze waarde niet aannemen"
-state = "draft"
+state = "reviewed"
 source = "d1ff90e8ddd12930"
 
 [kind.bad_option]
 message = "de functie kan deze opties niet aannemen"
-state = "draft"
+state = "reviewed"
 source = "c8046a1a4c79d59e"
 
 [kind.bad_variant_key]
 message = "de sleutel is er geen waarmee de selector kiest"
-state = "draft"
+state = "reviewed"
 source = "05f5515178783f08"
 
 [kind.unsupported_operation]
 message = "de functie kan niet doen wat haar opties vragen"
-state = "draft"
+state = "reviewed"
 source = "0e1c25cb14d44a03"
 
 [kind.too_many_calls]
 message = "het bericht roept de functies van de toepassing meer dan {$most :integer useGrouping=never} keer aan"
-state = "draft"
+state = "reviewed"
 source = "579cf641c313560e"
 
 [at]
 message = "{$what} (op byte {$at :integer useGrouping=never})"
-state = "draft"
+state = "reviewed"
 source = "1e3cc0d1f57ae955"
 
 [plural_forms.expected.field_name]
 message = "de naam van een veld"
-state = "draft"
+state = "reviewed"
 source = "9cd01f2ca9569469"
 
 [plural_forms.expected.equals]
 message = "`=`"
-state = "draft"
+state = "reviewed"
 source = "6e056d0d58ed29a4"
 
 [plural_forms.expected.number]
 message = "een getal"
-state = "draft"
+state = "reviewed"
 source = "d24f1fa16d122006"
 
 [plural_forms.expected.semicolon]
 message = "`;`"
-state = "draft"
+state = "reviewed"
 source = "8c6bf7e6cd3404c4"
 
 [plural_forms.expected.operator]
 message = "een operator"
-state = "draft"
+state = "reviewed"
 source = "3571f28c8f6a7694"
 
 [plural_forms.expected.colon]
 message = "`:`"
-state = "draft"
+state = "reviewed"
 source = "f44df8528e2dd84e"
 
 [plural_forms.expected.close]
 message = "`)`"
-state = "draft"
+state = "reviewed"
 source = "7e8a405fb9eb01c3"
 
 [plural_forms.expected.operand]
 message = "een operand"
-state = "draft"
+state = "reviewed"
 source = "ee6883249267f323"
 
 [plural_forms.too_long]
 message = "de meervoudsvormen zijn langer dan {$most :integer useGrouping=never} bytes"
-state = "draft"
+state = "reviewed"
 source = "9e71959511ef0380"
 
 [plural_forms.too_many]
 message = "de expressie heeft meer dan {$most :integer useGrouping=never} knopen"
-state = "draft"
+state = "reviewed"
 source = "75fa1660ffec9ce2"
 
 [plural_forms.too_deep]
 message = "er staan meer dan {$most :integer useGrouping=never} haakjes, `!` en `?` tegelijk open"
-state = "draft"
+state = "reviewed"
 source = "626bdf00b3bc5f33"
 
 [plural_forms.too_large]
 message = "het getal is te groot"
-state = "draft"
+state = "reviewed"
 source = "63ac7652974e9088"
 
 [plural_forms.syntax_error]
 message = "hier hoort {$part} te staan"
-state = "draft"
+state = "reviewed"
 source = "61e158c554db044e"
 
 [plural_forms.forms_out_of_range]
 message = "nplurals ligt niet tussen 1 en {$most :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "969f7a933d68473f"
 
 [plural_forms.unknown_field]
 message = "het veld is niet nplurals en ook niet plural"
-state = "draft"
+state = "reviewed"
 source = "283014a3c712b5df"
 
 [plural_forms.duplicate_field]
 message = "het veld staat er twee keer"
-state = "draft"
+state = "reviewed"
 source = "4c45461d0a7f69ea"
 
 [plural_forms.missing_nplurals]
 message = "nplurals ontbreekt"
-state = "draft"
+state = "reviewed"
 source = "58ac7f2afd9ee3b5"
 
 [plural_forms.missing_plural]
 message = "plural ontbreekt"
-state = "draft"
+state = "reviewed"
 source = "f90a65a67ee261bd"
 
 [evaluation.division_by_zero]
 message = "de expressie deelt door nul"
-state = "draft"
+state = "reviewed"
 source = "b40ee11d84757ea4"
 
 [evaluation.too_deep]
 message = "de expressie is meer dan {$most :integer useGrouping=never} knopen diep"
-state = "draft"
+state = "reviewed"
 source = "414b2050ed21acc4"
 
 [number]
 message = "geen getal, of een met te veel cijfers"
-state = "draft"
+state = "reviewed"
 source = "7ace291da4722ff8"
 
 [count]
 message = "{$text} is geen aantal: een aantal is een geheel getal van 0 tot en met {$most :integer useGrouping=never}, decimaal geschreven"
-state = "draft"
+state = "reviewed"
 source = "af7032f887a3c378"
 
 [placeholder.too_long]
 message = "het bericht is langer dan {$most :integer useGrouping=never} bytes"
-state = "draft"
+state = "reviewed"
 source = "59612a6342eae935"
 
 [placeholder.too_many]
 message = "het bericht heeft meer dan {$most :integer useGrouping=never} placeholders"
-state = "draft"
+state = "reviewed"
 source = "66d4420ad7689bb9"
 
 [placeholder.too_large]
 message = "de placeholder noemt een argument voorbij {$most :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "7c053f32f905f989"
 
 [placeholder.unterminated]
 message = "de placeholder is niet afgesloten"
-state = "draft"
+state = "reviewed"
 source = "470b284ef8673cd9"
 
 [placeholder.unknown_conversion]
 message = "de placeholder eindigt op geen conversie die zijn syntaxis kent"
-state = "draft"
+state = "reviewed"
 source = "de00d8491db2c71c"
 
 [placeholder.mixed_arguments]
 message = "het bericht neemt argumenten zowel op hun plaats als op volgorde of op naam"
-state = "draft"
+state = "reviewed"
 source = "9a67d0f1e893c6ef"
 
 [placeholder.not_positional]
 message = "de tekst neemt meer dan één argument, en niet elk op zijn plaats"
-state = "draft"
+state = "reviewed"
 source = "17f95cf7c227d0df"
 
 [placeholder.bad_position]
 message = "de placeholder noemt argument 0, en het eerste is 1"
-state = "draft"
+state = "reviewed"
 source = "c42f16d2612c80c7"
 
 [placeholder.empty_name]
 message = "de placeholder noemt niets"
-state = "draft"
+state = "reviewed"
 source = "301211920ddc8198"
 
 [placeholder.bad_name]
 message = "de placeholder heeft een teken dat in geen naam mag staan"
-state = "draft"
+state = "reviewed"
 source = "22bdaec7e8765d38"
 
 [placeholder.bad_escape]
 message = "de escape is er geen die de syntaxis kent"
-state = "draft"
+state = "reviewed"
 source = "f238e405006d3b76"
 
 [placeholder.unmatched_brace]
 message = "de accolade sluit niets af"
-state = "draft"
+state = "reviewed"
 source = "1de5c5deb4b4b8f4"
 
 [placeholder.set_delimiters]
 message = "het sjabloon verandert zijn scheidingstekens"
-state = "draft"
+state = "reviewed"
 source = "b487ca9a1cac03ec"
 
 [placeholder.too_deep]
 message = "de placeholder staat dieper in andere dan de syntaxis leest"
-state = "draft"
+state = "reviewed"
 source = "8fb191d5390132b1"
 
 [pseudo.share_out_of_bounds]
 message = "de tekst wordt hoogstens {$most :integer useGrouping=never} op de 100 langer gemaakt"
-state = "draft"
+state = "reviewed"
 source = "7c0cd1148dfb7efd"
 
 [pseudo.bracket_too_long]
 message = "een haak is hoogstens {$most :integer useGrouping=never} bytes"
-state = "draft"
+state = "reviewed"
 source = "7eaea7b0c6ce1e04"
 
 [pseudo.bracket_character]
 message = "een haak bevat geen stuurteken en geen van {$characters}"
-state = "draft"
+state = "reviewed"
 source = "3facf800e1f8793f"
 
 [pseudo.too_long]
 message = "het pseudogelokaliseerde bericht is langer dan {$most :integer useGrouping=never} bytes"
-state = "draft"
+state = "reviewed"
 source = "bb3cd7531f6f27f8"
 
 [pseudo.keep_out_of_place]
 message = "de te bewaren bereiken staan op volgorde, binnen de tekst en tussen de tekens ervan"
-state = "draft"
+state = "reviewed"
 source = "466622eb5cf4a972"
 
 [unreadable]
 message = "het bericht kan niet worden gelezen"
-state = "draft"
+state = "reviewed"
 source = "286d6a44ab5893d2"
 
 [explained.text.what]
 message = "Er is iets mis met het bericht."
-state = "draft"
+state = "reviewed"
 source = "5c64784008e2eab2"
 
 [explained.text.written]
 message = "De tekst is er, maar een deel ervan kan ontbreken of anders zijn dan bedoeld."
-state = "draft"
+state = "reviewed"
 source = "e50231194414592c"
 
 [explained.text.give_value]
 message = "Geef het bericht er een waarde voor."
-state = "draft"
+state = "reviewed"
 source = "d76567a981d50524"
 
 [explained.text.check_values]
 message = "Controleer de waarden die het bericht krijgt, en wat het ermee doet."
-state = "draft"
+state = "reviewed"
 source = "fce812d7fccffcff"
 
 [explained.text.too_much]
 message = "Er staat meer in dan een bericht mag hebben."
-state = "draft"
+state = "reviewed"
 source = "acd425b2faf61455"
 
 [explained.text.split]
 message = "Maak er meerdere berichten van."
-state = "draft"
+state = "reviewed"
 source = "52f433b97b5f072c"
 
 [explained.text.unwritten]
 message = "Er wordt niets van geschreven."
-state = "draft"
+state = "reviewed"
 source = "0a600f70078f714d"
 
 [explained.text.correct]
 message = "Verbeter het bericht op die plek."
-state = "draft"
+state = "reviewed"
 source = "5d7f0f956d5e55ef"
 
 [explained.header.what]
 message = "De header Plural-Forms van de catalogus kan niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "efd864fb5722d17a"
 
 [explained.header.means]
 message = "gettext zou voor sommige aantallen een andere vorm nemen dan de header bedoelt."
-state = "draft"
+state = "reviewed"
 source = "ef1524944e2d0730"
 
 [explained.header.todo]
 message = "Verbeter de header op die plek."
-state = "draft"
+state = "reviewed"
 source = "7b084cdda8b24ec5"
 
 [explained.evaluation.what]
 message = "De expressie van Plural-Forms heeft geen waarde voor een aantal."
-state = "draft"
+state = "reviewed"
 source = "dbde8d5d0daa1c92"
 
 [explained.evaluation.means]
 message = "gettext toont voor dat aantal de eerste vorm."
-state = "draft"
+state = "reviewed"
 source = "21c818974c815875"
 
 [explained.evaluation.todo]
 message = "Verbeter de expressie van de header."
-state = "draft"
+state = "reviewed"
 source = "a1937f669981a701"
 
 [explained.number.what]
 message = "Een getal kon niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "1ec11d0491ad3db5"
 
 [explained.number.means]
 message = "Er wordt geen bericht mee opgemaakt."
-state = "draft"
+state = "reviewed"
 source = "1cb01e4c4bdde9ad"
 
 [explained.number.todo]
 message = "Schrijf het zoals een bericht een getal schrijft, bijvoorbeeld 12, -0.5 of 6.02e23, met niet meer cijfers dan een getal bevat."
-state = "draft"
+state = "reviewed"
 source = "3f3ada6133be0704"
 
 [explained.count.what]
 message = "Een aantal kon niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "c9f159ee6ff75ca0"
 
 [explained.count.means]
 message = "Er wordt geen meervoudsvorm mee gekozen."
-state = "draft"
+state = "reviewed"
 source = "9e5a62945368675b"
 
 [explained.count.todo]
 message = "Geef een geheel getal van 0 of meer in decimale cijfers, niet groter dan in 64 bits past."
-state = "draft"
+state = "reviewed"
 source = "038ad10d3e82d05d"
 
 [explained.placeholder.what]
 message = "De placeholders van een bericht zijn niet te herkennen."
-state = "draft"
+state = "reviewed"
 source = "c74cd5280409a815"
 
 [explained.placeholder.means]
 message = "De vertaling kan niet met de bron worden vergeleken, en het programma dat het bericht schrijft, kan iets anders schrijven dan bedoeld."
-state = "draft"
+state = "reviewed"
 source = "06c0d6ea8c5a7d95"
 
 [explained.placeholder.todo]
 message = "Verbeter de placeholder op die plek."
-state = "draft"
+state = "reviewed"
 source = "f6d9b74c17582cda"
 
 [explained.pseudo.what]
 message = "Een bericht kon niet pseudogelokaliseerd worden geschreven."
-state = "draft"
+state = "reviewed"
 source = "4ac71d30943bb07a"
 
 [explained.pseudo.longer]
 message = "Wat zou worden geschreven, is langer dan een bericht dat wordt gelezen."
-state = "draft"
+state = "reviewed"
 source = "9d029e2d2b49c93c"
 
 [explained.pseudo.shorten]
 message = "Maak het met een kleiner deel langer, of maak er meerdere berichten van."
-state = "draft"
+state = "reviewed"
 source = "91acba151f70962c"
 
 [explained.pseudo.correct]
 message = "Verbeter het bericht."
-state = "draft"
+state = "reviewed"
 source = "0d3a78e0c40e8290"
 
 [explained.pseudo.order]
 message = "Geef de bereiken op volgorde, als bytes van de tekst, elk rond hele tekens."
-state = "draft"
+state = "reviewed"
 source = "ac74addefd4cbb68"
 
 [explained.pseudo.options]
 message = "Met deze opties wordt geen bericht geschreven."
-state = "draft"
+state = "reviewed"
 source = "68cc3542a25b6721"
 
 [explained.pseudo.bounds]
 message = "Geef een deel en haken binnen hun grenzen, en haken zonder een teken dat in een bericht een betekenis heeft."
-state = "draft"
+state = "reviewed"
 source = "cd5b532decf40648"

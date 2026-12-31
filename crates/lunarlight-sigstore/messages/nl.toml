@@ -1,273 +1,269 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [kind.trusted_root]
 message = "de vertrouwde root is geen JSON waaruit een vertrouwde root wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "8acf44fdf06691ce"
 
 [kind.rule]
 message = "de regel is te lang, of laat alles toe"
-state = "draft"
+state = "reviewed"
 source = "f8757d6e98d8dd6c"
 
 [kind.bundle]
 message = "de bundle is geen JSON met de vorm van een bundle, of bevat meer dan wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "08dac7365825ce23"
 
 [kind.media_type]
 message = "de bundle is van een mediatype dat niet wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "e690da6f41a9d64d"
 
 [kind.no_certificate]
 message = "de bundle noemt een sleutel en bevat geen certificaat"
-state = "draft"
+state = "reviewed"
 source = "5325df1aad5a74f6"
 
 [kind.certificate]
 message = "het ondertekeningscertificaat kan niet worden gelezen"
-state = "draft"
+state = "reviewed"
 source = "bc59dcd60f649820"
 
 [kind.content]
 message = "de bundle ondertekent een andere vorm van inhoud dan is gevraagd"
-state = "draft"
+state = "reviewed"
 source = "0dc4ae71e34a7aba"
 
 [kind.no_entry]
 message = "de handtekening staat in geen enkel transparantielogboek"
-state = "draft"
+state = "reviewed"
 source = "084d7cb30e08be8a"
 
 [kind.timestamp]
 message = "een tijdstempel is er geen van een vertrouwde autoriteit voor deze handtekening"
-state = "draft"
+state = "reviewed"
 source = "80644a4d901941c5"
 
 [kind.log]
 message = "het transparantielogboek werd niet vertrouwd toen de handtekening werd gemaakt"
-state = "draft"
+state = "reviewed"
 source = "152e40eff81609b5"
 
 [kind.promise]
 message = "de belofte van het logboek om de vermelding op te nemen is niet door dat logboek ondertekend"
-state = "draft"
+state = "reviewed"
 source = "3d79eefb825a2548"
 
 [kind.no_proof]
 message = "de vermelding bevat geen bewijs dat het logboek haar bevat"
-state = "draft"
+state = "reviewed"
 source = "5df4fe49cd4c0d4b"
 
 [kind.checkpoint]
 message = "het checkpoint is er geen dat het logboek heeft ondertekend"
-state = "draft"
+state = "reviewed"
 source = "fa43ad076a549899"
 
 [kind.proof]
 message = "het bewijs leidt niet van de vermelding naar het checkpoint"
-state = "draft"
+state = "reviewed"
 source = "e1651be27c2ded49"
 
 [kind.no_time]
 message = "niets wat wordt vertrouwd zegt wanneer de handtekening is gemaakt"
-state = "draft"
+state = "reviewed"
 source = "15a806c6d907df06"
 
 [kind.ahead]
 message = "de handtekening is later gemaakt dan ze wordt gecontroleerd"
-state = "draft"
+state = "reviewed"
 source = "7f9293109fa3605a"
 
 [kind.chain]
 message = "het ondertekeningscertificaat is niet van een vertrouwde autoriteit"
-state = "draft"
+state = "reviewed"
 source = "a72a9c3c40f5d130"
 
 [kind.unlisted]
 message = "geen vertrouwd logboek zegt dat het het ondertekeningscertificaat heeft gekregen"
-state = "draft"
+state = "reviewed"
 source = "1b5f9018b7cc4df2"
 
 [kind.identity]
 message = "het ondertekeningscertificaat noemt niet precies één identiteit"
-state = "draft"
+state = "reviewed"
 source = "f5495dd8e7761377"
 
 [kind.issuer]
 message = "voor de identiteit stond een andere uitgever in dan verwacht"
-state = "draft"
+state = "reviewed"
 source = "7e3ff2d9f5dca03b"
 
 [kind.subject]
 message = "de identiteit is een andere dan verwacht"
-state = "draft"
+state = "reviewed"
 source = "160d207549f04da4"
 
 [kind.claim]
 message = "het certificaat zegt iets anders over de identiteit dan verwacht"
-state = "draft"
+state = "reviewed"
 source = "bd95ae90c79f7a36"
 
 [kind.entry]
 message = "de vermelding in het logboek is niet van deze handtekening"
-state = "draft"
+state = "reviewed"
 source = "aff10429f8a8508e"
 
 [kind.signature]
 message = "de handtekening klopt niet"
-state = "draft"
+state = "reviewed"
 source = "d8ad696c346b1add"
 
 [kind.digest]
 message = "de digest die de bundle noemt, is niet die van het bericht"
-state = "draft"
+state = "reviewed"
 source = "d4c753eb8f417dda"
 
 [kind.payload_type]
 message = "de envelop bevat geen in-toto-verklaring"
-state = "draft"
+state = "reviewed"
 source = "a94c08484f8c3345"
 
 [kind.statement]
 message = "wat is ondertekend, is geen verklaring die wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "5481db34f6527ea2"
 
 [kind.artifact]
 message = "wat is ondertekend, hoort bij een ander artefact"
-state = "draft"
+state = "reviewed"
 source = "73f394f158df5cae"
 
 [kind.unverifiable]
 message = "de handtekening kon niet worden gecontroleerd"
-state = "draft"
+state = "reviewed"
 source = "39958bd8b4a2dcf6"
 
 [because]
 message = "{$what}: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "48b30790ef6a87d7"
 
 [explained.untrusted]
 message = "Wat is ondertekend, is niet te vertrouwen."
-state = "draft"
+state = "reviewed"
 source = "80ef2eada8c91bb1"
 
 [explained.unchecked]
 message = "Er is niets gecontroleerd."
-state = "draft"
+state = "reviewed"
 source = "be8a5a5103b27228"
 
 [explained.trusted_root.what]
 message = "De vertrouwde root kan niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "bda7ea35e928dc54"
 
 [explained.trusted_root.todo]
 message = "Haal hem opnieuw op met een TUF-client, zoals `cosign trusted-root create`."
-state = "draft"
+state = "reviewed"
 source = "2c9123ce19a23b04"
 
 [explained.rule.what]
 message = "De regel waaraan de ondertekenaar wordt getoetst, sluit niemand uit, of is te lang."
-state = "draft"
+state = "reviewed"
 source = "af5c66412440c021"
 
 [explained.rule.todo]
 message = "Schrijf de uitgever of de identiteit uit, met hoogstens een `*` voor één deel ervan."
-state = "draft"
+state = "reviewed"
 source = "01716e8c57359a9f"
 
 [explained.unread.what]
 message = "De handtekening kan niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "d444e471178081e3"
 
 [explained.unread.todo]
 message = "Haal haar opnieuw op, en laat haar opnieuw maken in het bundle-formaat, versie 0.3, als ze nog steeds niet kan worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "5f1f9f77d30e3b98"
 
 [explained.keyed.what]
 message = "Het is met een sleutel ondertekend en niet door een identiteit."
-state = "draft"
+state = "reviewed"
 source = "9856a4686c03e498"
 
 [explained.keyed.todo]
 message = "Controleer het met die sleutel, of laat het zonder sleutel (keyless) ondertekenen."
-state = "draft"
+state = "reviewed"
 source = "6c00cfb21bcc2d8a"
 
 [explained.signer.what]
 message = "Het is door iemand anders ondertekend dan verwacht."
-state = "draft"
+state = "reviewed"
 source = "e22271608ebf56c7"
 
 [explained.signer.todo]
 message = "Zoek uit wie het heeft gepubliceerd. Wijzig de verwachte identiteit alleen als de eigenaar zegt dat die is veranderd."
-state = "draft"
+state = "reviewed"
 source = "9e832b5b28234a3f"
 
 [explained.unproved.what]
 message = "Bij de handtekening ontbreekt het bewijs van wanneer ze is gemaakt, of dat ze openbaar is."
-state = "draft"
+state = "reviewed"
 source = "17b4c7c201b00083"
 
 [explained.unproved.todo]
 message = "Laat het opnieuw ondertekenen met een logboek en een tijdstempel, of geef aan dat een eigen instantie die niet bijhoudt."
-state = "draft"
+state = "reviewed"
 source = "7b3f9be758bdea78"
 
 [explained.unvouched.what]
 message = "De vertrouwde root staat niet in voor de handtekening."
-state = "draft"
+state = "reviewed"
 source = "e9ce4bd9ea4f84a5"
 
 [explained.unvouched.todo]
 message = "Vernieuw de vertrouwde root, en controleer of hij hoort bij de instantie waarmee is ondertekend."
-state = "draft"
+state = "reviewed"
 source = "4d444e049bdcc590"
 
 [explained.ahead.what]
 message = "Het is later ondertekend dan het wordt gecontroleerd."
-state = "draft"
+state = "reviewed"
 source = "95c18fd1fb54e543"
 
 [explained.ahead.todo]
 message = "Zet de klok goed van de machine die het controleert."
-state = "draft"
+state = "reviewed"
 source = "9d14f92c45d35de2"
 
 [explained.content.what]
 message = "Er is iets anders ondertekend dan waarnaar is gevraagd."
-state = "draft"
+state = "reviewed"
 source = "ef403c0211e957fd"
 
 [explained.content.todo]
 message = "Vraag om de handtekening van het bestand of om de attestatie, naargelang wat het is."
-state = "draft"
+state = "reviewed"
 source = "426e55b5773f2982"
 
 [explained.unverifiable.what]
 message = "De handtekening kon niet worden gecontroleerd."
-state = "draft"
+state = "reviewed"
 source = "cdbc652b813a3769"
 
 [explained.unverifiable.todo]
 message = "Controleer haar met een implementatie die het algoritme van de sleutel aankan."
-state = "draft"
+state = "reviewed"
 source = "0ece6a46f5184122"
 
 [explained.other.what]
 message = "De handtekening hoort niet bij waar ze bij zit."
-state = "draft"
+state = "reviewed"
 source = "9732ba9eeabd4666"
 
 [explained.other.todo]
 message = "Haal beide opnieuw op van waar ze zijn gepubliceerd, en gebruik ze niet als dat niets verandert."
-state = "draft"
+state = "reviewed"
 source = "b33822f0d49f6c8a"

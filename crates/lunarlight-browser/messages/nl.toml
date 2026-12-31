@@ -1,348 +1,344 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [reason.unreadable]
 message = "het frame is geen JSON"
-state = "draft"
+state = "reviewed"
 source = "61d791c6d4ac2c25"
 
 [reason.too_large]
 message = "het frame is langer dan de run leest"
-state = "draft"
+state = "reviewed"
 source = "0bd9d19904534a19"
 
 [reason.too_deep]
 message = "het frame is dieper genest dan de run leest"
-state = "draft"
+state = "reviewed"
 source = "4e30a87ba8b0a1b9"
 
 [reason.repeated]
 message = "het frame noemt een veld twee keer"
-state = "draft"
+state = "reviewed"
 source = "c95d6d3c04c293c5"
 
 [reason.malformed]
 message = "het frame is niet geschreven zoals het protocol er een schrijft"
-state = "draft"
+state = "reviewed"
 source = "4bbdefdc7a653af1"
 
 [reason.no_pages]
 message = "het plan noemt geen pagina"
-state = "draft"
+state = "reviewed"
 source = "a6de09d0ebc824a3"
 
 [reason.too_many_pages]
 message = "het plan noemt meer pagina's dan een run aanneemt"
-state = "draft"
+state = "reviewed"
 source = "8d0b2cedf5d31a85"
 
 [reason.bad_url]
 message = "het adres van de pagina is geen http- of https-URL die een run aanneemt"
-state = "draft"
+state = "reviewed"
 source = "b62d62acc542412e"
 
 [reason.bad_marker]
 message = "de markering is geen attribuutnaam die een run aanneemt"
-state = "draft"
+state = "reviewed"
 source = "68b0f4f66cde3a89"
 
 [reason.bad_viewport]
 message = "de viewport heeft een zijde die een run niet aanneemt"
-state = "draft"
+state = "reviewed"
 source = "954c5c4b946eca6f"
 
 [reason.bad_scale]
 message = "de schaal van het apparaat valt buiten wat een run aanneemt"
-state = "draft"
+state = "reviewed"
 source = "7f2404645081f3be"
 
 [reason.timed_out]
 message = "van de pagina is niet binnen haar tijd een opname gemaakt"
-state = "draft"
+state = "reviewed"
 source = "9314b8de7b44cce2"
 
 [reason.navigation]
 message = "de browser kon niet naar de pagina gaan"
-state = "draft"
+state = "reviewed"
 source = "f0192e91b2036680"
 
 [reason.crashed]
 message = "het tabblad van de pagina is gecrasht of gesloten"
-state = "draft"
+state = "reviewed"
 source = "8e85e7d72ff014b0"
 
 [reason.refused]
 message = "de browser antwoordde met een fout op een opdracht"
-state = "draft"
+state = "reviewed"
 source = "9c68369a18852bbe"
 
 [reason.bad_measure]
 message = "de pagina beantwoordde het meetscript niet zoals dat schrijft"
-state = "draft"
+state = "reviewed"
 source = "516baa66e837e73c"
 
 [reason.bad_name]
 message = "de naam van een gemarkeerd element is er geen die een run aanneemt"
-state = "draft"
+state = "reviewed"
 source = "1f5f5937c3497b9c"
 
 [reason.duplicate_name]
 message = "twee gemarkeerde elementen hebben dezelfde naam"
-state = "draft"
+state = "reviewed"
 source = "44beeeae81af2aba"
 
 [reason.too_many]
 message = "de pagina markeert meer elementen of teksten dan een run opneemt"
-state = "draft"
+state = "reviewed"
 source = "c0a19b14eb1c31bf"
 
 [reason.bad_rect]
 message = "een rechthoek ligt verder weg dan enige pagina reikt"
-state = "draft"
+state = "reviewed"
 source = "a364dff2925a7c56"
 
 [reason.bad_image]
 message = "de opname van de browser is geen PNG in base64"
-state = "draft"
+state = "reviewed"
 source = "92fc7741fbd11655"
 
 [reason.closed]
 message = "de verbinding met de browser is verbroken"
-state = "draft"
+state = "reviewed"
 source = "d398a56f3e980ad7"
 
 [reason.bad_selector]
 message = "de selector van een stap is er geen die een run aanneemt"
-state = "draft"
+state = "reviewed"
 source = "4bba5499da6ed79d"
 
 [reason.bad_steps]
 message = "de stappen beginnen niet met ergens heen gaan of eindigen niet met wachten"
-state = "draft"
+state = "reviewed"
 source = "2b224f25ceb97f29"
 
 [reason.misdirected]
 message = "een stap vult een waarde in op een host waaraan die niet is gebonden"
-state = "draft"
+state = "reviewed"
 source = "1d17a7f6c089082f"
 
 [reason.bad_margin]
 message = "de marge om een tekst is breder dan een run aanneemt"
-state = "draft"
+state = "reviewed"
 source = "c4ac058b924856d8"
 
 [reason.elsewhere]
 message = "de pagina is niet van de origin waar een waarde ingevuld zou worden"
-state = "draft"
+state = "reviewed"
 source = "387a07b4870ab375"
 
 [reason.unfit]
 message = "de pagina heeft niets waarop de stap gedaan kan worden"
-state = "draft"
+state = "reviewed"
 source = "296b7e697715b1d0"
 
 [reason.not_prepared]
 message = "een stap vóór de pagina's is niet uitgevoerd"
-state = "draft"
+state = "reviewed"
 source = "5613b9b1610c8f36"
 
 [at.byte]
 message = "{$reason}, bij byte {$at :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "43bdb52d6004104a"
 
 [at.page]
 message = "{$reason}, bij pagina {$at :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "52b7cdfca280219a"
 
 [explained.unread]
 message = "Er is niets met het frame gedaan."
-state = "draft"
+state = "reviewed"
 source = "062770ac56cfb06a"
 
 [explained.unplanned]
 message = "Er is geen plan gemaakt, dus geen browser heeft iets te horen gekregen."
-state = "draft"
+state = "reviewed"
 source = "a6961938e081c2a7"
 
 [explained.unshot]
 message = "De pagina heeft geen opnamen, en de run ging verder met de volgende pagina."
-state = "draft"
+state = "reviewed"
 source = "b277fef88ea179fe"
 
 [explained.unprepared]
 message = "De run stopte daar, en van geen pagina is een opname gemaakt."
-state = "draft"
+state = "reviewed"
 source = "963b412df17fedc8"
 
 [explained.frame.what]
 message = "Een frame dat de browser stuurde kon niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "17a302d16ba4d37e"
 
 [explained.frame.todo]
 message = "Controleer of het endpoint van een browser is, en of het protocol is wat die spreekt."
-state = "draft"
+state = "reviewed"
 source = "4dfe9f8ba97a08a1"
 
 [explained.larger.what]
 message = "Een frame dat de browser stuurde is groter dan de run leest."
-state = "draft"
+state = "reviewed"
 source = "2e42240dca91f7a4"
 
 [explained.larger.todo]
 message = "Verhoog de limieten van het plan als de opname van een pagina zo groot is."
-state = "draft"
+state = "reviewed"
 source = "193c1a1c9777575d"
 
 [explained.pages.what]
 message = "Het plan noemt geen pagina, of meer dan een run aanneemt."
-state = "draft"
+state = "reviewed"
 source = "4313bf52f4ebfa84"
 
 [explained.pages.todo]
 message = "Noem ten minste één pagina, en verdeel een langere lijst over meerdere runs."
-state = "draft"
+state = "reviewed"
 source = "3cc9564eb1e7ca2a"
 
 [explained.url.what]
 message = "Het adres van een pagina is er geen die een run aanneemt."
-state = "draft"
+state = "reviewed"
 source = "281ae402e76cdd99"
 
 [explained.url.todo]
 message = "Geef een http- of https-URL met een host en zonder aanmeldnaam."
-state = "draft"
+state = "reviewed"
 source = "864cacd7290d94e1"
 
 [explained.marker.what]
 message = "De markering is geen attribuutnaam die een run aanneemt."
-state = "draft"
+state = "reviewed"
 source = "e2bff3459a16938d"
 
 [explained.marker.todo]
 message = "Noem een attribuut van kleine letters, cijfers en koppeltekens, zoals data-shot."
-state = "draft"
+state = "reviewed"
 source = "3dc466dfa50c88e7"
 
 [explained.size.what]
 message = "De viewport of de schaal van het apparaat valt buiten wat een run aanneemt."
-state = "draft"
+state = "reviewed"
 source = "68c6d9b2ce802ce0"
 
 [explained.size.todo]
 message = "Geef een viewport en een schaal waarop een browser een pagina kan opmaken."
-state = "draft"
+state = "reviewed"
 source = "9ec04a0c94e75625"
 
 [explained.timed_out.what]
 message = "Van een pagina is niet binnen haar tijd een opname gemaakt."
-state = "draft"
+state = "reviewed"
 source = "2372857e9c822da5"
 
 [explained.timed_out.todo]
 message = "Controleer of de pagina laadt, of geef het plan meer tijd voor elke pagina."
-state = "draft"
+state = "reviewed"
 source = "6904f90f7b22035f"
 
 [explained.navigation.what]
 message = "De browser kon niet naar een pagina gaan."
-state = "draft"
+state = "reviewed"
 source = "0a326e62d0ab56ba"
 
 [explained.navigation.todo]
 message = "Controleer of het adres bereikbaar is vanaf waar de browser draait."
-state = "draft"
+state = "reviewed"
 source = "f9d639038d8e9dae"
 
 [explained.lost.what]
 message = "Het tabblad van de pagina of de verbinding met de browser is weggevallen."
-state = "draft"
+state = "reviewed"
 source = "1969333280efe667"
 
 [explained.lost.todo]
 message = "Controleer of de browser nog draait, en voer de pagina opnieuw uit."
-state = "draft"
+state = "reviewed"
 source = "4eb80f56d061255c"
 
 [explained.refused.what]
 message = "De browser antwoordde met een fout op een opdracht."
-state = "draft"
+state = "reviewed"
 source = "f69ce84e877e9efb"
 
 [explained.refused.todo]
 message = "Controleer of de browser van een versie is die de opdrachten van het protocol spreekt."
-state = "draft"
+state = "reviewed"
 source = "f0222b85177b3e50"
 
 [explained.answer.what]
 message = "Wat de pagina of de browser antwoordde is niet wat een run leest."
-state = "draft"
+state = "reviewed"
 source = "207e177b2ebf18e6"
 
 [explained.answer.todo]
 message = "Controleer of het endpoint van een browser is, en of de pagina er een is die hij kan opmaken."
-state = "draft"
+state = "reviewed"
 source = "ba8b75e435d5c85e"
 
 [explained.name.what]
 message = "De naam van een gemarkeerd element kan niet worden aangenomen."
-state = "draft"
+state = "reviewed"
 source = "e331ca10020826cc"
 
 [explained.name.todo]
 message = "Noem elk gemarkeerd element één keer, in letters, cijfers, punten, underscores en koppeltekens."
-state = "draft"
+state = "reviewed"
 source = "2414dfa9d846c1d7"
 
 [explained.many.what]
 message = "De pagina markeert meer elementen of teksten dan een run opneemt."
-state = "draft"
+state = "reviewed"
 source = "6b7e36e6b9d6e760"
 
 [explained.many.todo]
 message = "Markeer er minder, of verhoog de grens die het plan eraan stelt."
-state = "draft"
+state = "reviewed"
 source = "ae92f7993cd61f66"
 
 [explained.steps.what]
 message = "De stappen of de marge van het plan zijn er geen die een run aanneemt."
-state = "draft"
+state = "reviewed"
 source = "2d29c5397fc6b354"
 
 [explained.steps.todo]
 message = "Begin de stappen met ergens heen gaan, eindig ze met wachten, en noem elk element."
-state = "draft"
+state = "reviewed"
 source = "aca781c50c519eb1"
 
 [explained.misdirected.what]
 message = "Een stap vult een waarde in op een host waaraan die niet is gebonden."
-state = "draft"
+state = "reviewed"
 source = "3a2265bee2d4ec03"
 
 [explained.misdirected.todo]
 message = "Ga naar een host waar de waarde naartoe mag, of wacht daar, vóór de stap die haar invult."
-state = "draft"
+state = "reviewed"
 source = "859312d18dd6a30f"
 
 [explained.elsewhere.what]
 message = "De pagina leidde ergens anders heen voordat een waarde werd ingevuld."
-state = "draft"
+state = "reviewed"
 source = "3295ae25d30a98bf"
 
 [explained.elsewhere.todo]
 message = "Wacht in een eigen stap op het adres waar de pagina heen leidt, als de waarde daarvoor is."
-state = "draft"
+state = "reviewed"
 source = "0e0e6bd55db74077"
 
 [explained.unfit.what]
 message = "Wat er vóór de pagina's gebeurt is niet gedaan."
-state = "draft"
+state = "reviewed"
 source = "c1c9e018348b5250"
 
 [explained.unfit.todo]
 message = "Vergelijk de selector van de stap met de pagina waar de vorige stap heen leidt."
-state = "draft"
+state = "reviewed"
 source = "9fc61d172f5a9d5c"

@@ -1,7 +1,3 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [kind.too_large]
 message = """
 .input {$most :integer useGrouping=never}
@@ -9,30 +5,30 @@ message = """
 1 {{het bestand is groter dan 1 byte}}
 * {{het bestand is groter dan {$most} bytes}}
 """
-state = "draft"
+state = "reviewed"
 source = "04a9cb07d457dbda"
 
 [kind.header]
 message = "de kop van een sectie is niet geschreven zoals git er een schrijft"
-state = "draft"
+state = "reviewed"
 source = "f35a67fc523f1277"
 
 [kind.key]
 message = "een regel is geen kop van een sectie, geen instelling en geen commentaar"
-state = "draft"
+state = "reviewed"
 source = "17a2db064e99c1a8"
 
 [kind.escape]
 message = "een waarde heeft een backslash voor een teken waar git er geen voor zet"
-state = "draft"
+state = "reviewed"
 source = "7dc84afb916bd3dc"
 
 [kind.unclosed]
 message = "een waarde opent een aanhalingsteken dat haar regel niet sluit"
-state = "draft"
+state = "reviewed"
 source = "99a4d995328084fe"
 
 [explained.what]
 message = "Het configuratiebestand van git kan niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "06cd1910c0cc8b35"

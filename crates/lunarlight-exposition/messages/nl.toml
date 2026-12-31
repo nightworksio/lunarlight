@@ -1,143 +1,139 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [kind.too_large]
 message = "de tekst is groter dan de {$most :integer useGrouping=never} bytes die worden gelezen"
-state = "draft"
+state = "reviewed"
 source = "69ac2722cc7fa46f"
 
 [kind.too_many_families]
 message = "de tekst heeft meer families dan de {$most :integer useGrouping=never} die worden gelezen"
-state = "draft"
+state = "reviewed"
 source = "aa483356c0d56ec0"
 
 [kind.too_many_samples]
 message = "de tekst heeft meer samples dan de {$most :integer useGrouping=never} die worden gelezen"
-state = "draft"
+state = "reviewed"
 source = "6a8e89004355a449"
 
 [kind.too_many_labels]
 message = "er zijn meer labels dan de {$most :integer useGrouping=never} die worden gelezen"
-state = "draft"
+state = "reviewed"
 source = "8ce025bfdd12a3bc"
 
 [kind.text_too_long]
 message = "een naam, een waarde van een label of een helptekst is langer dan de {$most :integer useGrouping=never} bytes die worden gelezen"
-state = "draft"
+state = "reviewed"
 source = "0af9d1b86280b17a"
 
 [kind.not_text]
 message = "de tekst is geen UTF-8"
-state = "draft"
+state = "reviewed"
 source = "ca9d567d1a1af2ea"
 
 [kind.syntax]
 message = "de regel is niet geschreven zoals het formaat er een schrijft"
-state = "draft"
+state = "reviewed"
 source = "993000536bebcf1b"
 
 [kind.unknown_type]
 message = "het formaat heeft geen metriek van dit type"
-state = "draft"
+state = "reviewed"
 source = "3a6dc050dbf7990f"
 
 [kind.unit]
 message = "de naam van de metriek eindigt niet op zijn eenheid"
-state = "draft"
+state = "reviewed"
 source = "4930d7648cead6d8"
 
 [kind.no_name]
 message = "de sample noemt geen metriek"
-state = "draft"
+state = "reviewed"
 source = "e0748f326bf5b26e"
 
 [kind.name_twice]
 message = "de sample noemt zijn metriek twee keer"
-state = "draft"
+state = "reviewed"
 source = "8ef582ea36df38cb"
 
 [kind.repeated_label]
 message = "een label is twee keer opgegeven"
-state = "draft"
+state = "reviewed"
 source = "29376158fbb1d1f8"
 
 [kind.number]
 message = "de waarde is geen getal"
-state = "draft"
+state = "reviewed"
 source = "cb8bfae601e6b541"
 
 [kind.timestamp]
 message = "het tijdstip is er geen"
-state = "draft"
+state = "reviewed"
 source = "40d2f3c094fc786c"
 
 [kind.no_end]
 message = "de tekst eindigt niet met # EOF"
-state = "draft"
+state = "reviewed"
 source = "bd9035246c4cf36e"
 
 [kind.after_end]
 message = "er volgt iets na # EOF"
-state = "draft"
+state = "reviewed"
 source = "a7a33b0db326137c"
 
 [media.unnamed]
 message = "de metrieken hebben geen mediatype"
-state = "draft"
+state = "reviewed"
 source = "8ab5eb60bf920b04"
 
 [media.protobuf]
 message = "de metrieken staan in protocol buffers, die niet worden gelezen"
-state = "draft"
+state = "reviewed"
 source = "01e8ff13f3ae1e31"
 
 [media.experimental]
 message = "de metrieken staan in OpenMetrics 2.0, dat experimenteel is en niet wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "02331873b126167a"
 
 [media.other]
 message = "het mediatype is geen formaat voor metrieken"
-state = "draft"
+state = "reviewed"
 source = "1cec3e9557cb044a"
 
 [explained.what]
 message = "De metrieken kunnen niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "a8562f3a9fcbf593"
 
 [explained.means]
 message = "Er is geen metriek uit het antwoord overgenomen."
-state = "draft"
+state = "reviewed"
 source = "c80545bab381ec94"
 
 [explained.todo.larger]
 message = "Zoek een label waarvan de waarden zich nooit herhalen, of verhoog de limiet als dat er niet is."
-state = "draft"
+state = "reviewed"
 source = "5358f3778117e019"
 
 [explained.todo.no_end]
 message = "Vraag het opnieuw: het antwoord is mogelijk afgekapt."
-state = "draft"
+state = "reviewed"
 source = "680b9427e619b3c3"
 
 [explained.todo.other]
 message = "Herstel de regel in het programma dat hem schrijft."
-state = "draft"
+state = "reviewed"
 source = "585223209ac9aa3f"
 
 [explained.todo.unnamed]
 message = "Laat het programma het mediatype van zijn formaat sturen, of geef aan welk het is."
-state = "draft"
+state = "reviewed"
 source = "94c95b4e06bc52ed"
 
 [explained.todo.unread]
 message = "Vraag in de Accept-header om OpenMetrics 1.0 of het tekstformaat."
-state = "draft"
+state = "reviewed"
 source = "cbaecccde6a6c534"
 
 [explained.todo.elsewhere]
 message = "Controleer of het adres dat is waarop de metrieken worden aangeboden."
-state = "draft"
+state = "reviewed"
 source = "cbdb0a1f29049e6a"

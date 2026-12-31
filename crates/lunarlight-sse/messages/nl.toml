@@ -1,7 +1,3 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [stream.line_too_long]
 message = """
 .input {$limit :integer useGrouping=never}
@@ -9,7 +5,7 @@ message = """
 1 {{de stream heeft een regel die langer is dan 1 byte}}
 * {{de stream heeft een regel die langer is dan {$limit} bytes}}
 """
-state = "draft"
+state = "reviewed"
 source = "5a23a2cb2bf6c6ad"
 
 [stream.event_too_large]
@@ -19,7 +15,7 @@ message = """
 1 {{de stream heeft een event dat groter is dan 1 byte}}
 * {{de stream heeft een event dat groter is dan {$limit} bytes}}
 """
-state = "draft"
+state = "reviewed"
 source = "84d2690abee1d71c"
 
 [stream.held_too_much]
@@ -29,85 +25,85 @@ message = """
 1 {{de stream vraagt om meer dan 1 byte vast te houden}}
 * {{de stream vraagt om meer dan {$limit} bytes vast te houden}}
 """
-state = "draft"
+state = "reviewed"
 source = "59aa4ada1813b738"
 
 [frame.id_breaks_line]
 message = "het id bevat een regeleinde"
-state = "draft"
+state = "reviewed"
 source = "45add8020474d21a"
 
 [frame.id_holds_null]
 message = "het id bevat NUL"
-state = "draft"
+state = "reviewed"
 source = "c0f82f6de997ef8b"
 
 [frame.id_unsendable]
 message = "het id kan niet in een header worden teruggestuurd"
-state = "draft"
+state = "reviewed"
 source = "aa16f8cf92fa4d9e"
 
 [frame.name_breaks_line]
 message = "de naam van het event bevat een regeleinde"
-state = "draft"
+state = "reviewed"
 source = "471f4a6f8e8bdade"
 
 [frame.retry_too_long]
 message = "de retry is langer dan een lezer aanneemt"
-state = "draft"
+state = "reviewed"
 source = "6aaf96457f342336"
 
 [explained.larger.what]
 message = "De eventstream is op één plek groter dan deze applicatie leest."
-state = "draft"
+state = "reviewed"
 source = "79610b1ae9528202"
 
 [explained.stopped]
 message = "De events vóór die plek zijn gelezen, en niets erna."
-state = "draft"
+state = "reviewed"
 source = "758db4ac4bddfc21"
 
 [explained.larger.todo]
 message = "Controleer of het adres de bedoelde stream levert, of verhoog de limiet."
-state = "draft"
+state = "reviewed"
 source = "fa57a7c6d712bbbe"
 
 [explained.unwritten.what]
 message = "Het event kan niet worden geschreven."
-state = "draft"
+state = "reviewed"
 source = "7870a1ff8589fda5"
 
 [explained.unsent]
 message = "Er is niets van het event geschreven."
-state = "draft"
+state = "reviewed"
 source = "e91b158c44e34524"
 
 [explained.id.todo]
 message = "Geef het event een id zonder regeleinde of NUL."
-state = "draft"
+state = "reviewed"
 source = "040a9764f600978c"
 
 [explained.resume.what]
 message = "De stream kan niet worden hervat vanaf het bewaarde id."
-state = "draft"
+state = "reviewed"
 source = "d4dd85757842c9db"
 
 [explained.resume.means]
 message = "Er is niets aan de server gevraagd."
-state = "draft"
+state = "reviewed"
 source = "e25b174b20e0f2ac"
 
 [explained.resume.todo]
 message = "Hervat vanaf een id van afdrukbare ASCII, zonder spatie aan het begin of einde."
-state = "draft"
+state = "reviewed"
 source = "dc93a02b9e9c61ed"
 
 [explained.name.todo]
 message = "Geef het event een naam zonder regeleinde."
-state = "draft"
+state = "reviewed"
 source = "8532f5b77bd4ddd9"
 
 [explained.retry.todo]
 message = "Vraag om een kortere wachttijd voordat de client opnieuw verbinding maakt."
-state = "draft"
+state = "reviewed"
 source = "5e60a41ce29ee58d"

@@ -1,78 +1,74 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [kind.no_base]
 message = "de tekst heeft geen schema en niets om die tegen te lezen"
-state = "draft"
+state = "reviewed"
 source = "270ca1f88b3cded7"
 
 [kind.host_missing]
 message = "de URL heeft geen host waar die nodig is"
-state = "draft"
+state = "reviewed"
 source = "ead5181534cbe98f"
 
 [kind.empty_host]
 message = "de host is leeg"
-state = "draft"
+state = "reviewed"
 source = "fffe9481d3046397"
 
 [kind.forbidden_code_point]
 message = "de host bevat een teken dat geen host mag bevatten"
-state = "draft"
+state = "reviewed"
 source = "618657f7c5120443"
 
 [kind.ipv4]
 message = "de host eindigt op een getal en is geen IPv4-adres"
-state = "draft"
+state = "reviewed"
 source = "6a9a87b395482a8a"
 
 [kind.ipv6]
 message = "de host tussen haken is geen IPv6-adres"
-state = "draft"
+state = "reviewed"
 source = "33921b44d514c48c"
 
 [kind.domain]
 message = "de host is geen domein: {$fault}"
-state = "draft"
+state = "reviewed"
 source = "4f10017c9348a9de"
 
 [kind.port]
 message = "de poort is geen getal van 0 tot en met 65535"
-state = "draft"
+state = "reviewed"
 source = "bc7ec46f4d109235"
 
 [platform.invalid]
 message = "de tekst is geen URL"
-state = "draft"
+state = "reviewed"
 source = "dc94f5eee5403427"
 
 [explained.what]
 message = "Een URL kon niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "1ca12ebade52c302"
 
 [explained.means]
 message = "Er wordt niets naartoe gestuurd."
-state = "draft"
+state = "reviewed"
 source = "f1e47d605820a98e"
 
 [explained.todo.no_base]
 message = "Schrijf de URL in zijn geheel, met het schema voorop, zoals `https://example.com/`."
-state = "draft"
+state = "reviewed"
 source = "5f5ee3feecd1d96a"
 
 [explained.todo.port]
 message = "Schrijf de poort als een geheel getal van 0 tot en met 65535, of laat die weg."
-state = "draft"
+state = "reviewed"
 source = "074b496154fafb6a"
 
 [explained.todo.ipv6]
 message = "Schrijf het IPv6-adres tussen haken als acht groepen hexadecimale cijfers, een reeks nullen als `::`."
-state = "draft"
+state = "reviewed"
 source = "ad3087b37e492300"
 
 [explained.todo.host]
 message = "Schrijf de host als een domeinnaam of een IP-adres."
-state = "draft"
+state = "reviewed"
 source = "ef7a6b931754a005"

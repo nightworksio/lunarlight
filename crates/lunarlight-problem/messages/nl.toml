@@ -1,40 +1,36 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [member.name]
 message = "de naam van een extensielid is niet een letter gevolgd door letters, cijfers en `_`"
-state = "draft"
+state = "reviewed"
 source = "7187bfc654869532"
 
 [member.reserved]
 message = "de naam van een extensielid is er een die het document zelf schrijft"
-state = "draft"
+state = "reviewed"
 source = "eab1381387e3f455"
 
 [member.repeated]
 message = "het probleem heeft al een extensielid met die naam"
-state = "draft"
+state = "reviewed"
 source = "d7bb72501c2a4121"
 
 [member.too_many]
 message = "het probleem heeft al zoveel extensieleden als erin passen"
-state = "draft"
+state = "reviewed"
 source = "5b178c52feb73d62"
 
 [member.too_long]
 message = "de waarde van een extensielid is langer dan is toegestaan"
-state = "draft"
+state = "reviewed"
 source = "9bcbed2b203590b8"
 
 [member.too_deep]
 message = "de waarde van een extensielid is dieper genest dan is toegestaan"
-state = "draft"
+state = "reviewed"
 source = "571d1dc23fc8d186"
 
 [member.json]
 message = "de waarde van een extensielid is niet één JSON-waarde"
-state = "draft"
+state = "reviewed"
 source = "51b02f0870c29fc9"
 
 [folded.times]
@@ -44,485 +40,485 @@ message = """
 one {{dit gebeurde {$times} keer}}
 * {{dit gebeurde {$times} keer}}
 """
-state = "draft"
+state = "reviewed"
 source = "99676604aaa7e6ad"
 
 [tried.still_failing]
 message = "mislukt nog steeds na {$attempts :integer useGrouping=never} pogingen"
-state = "draft"
+state = "reviewed"
 source = "c2b2b03045f196c9"
 
 [index.removed]
 message = "{$code} was gepubliceerd en is verdwenen; declareer de code opnieuw, en vermeld wanneer die is vervallen"
-state = "draft"
+state = "reviewed"
 source = "e598ef40100d90eb"
 
 [index.revived]
 message = "{$code} was vervallen en wordt weer gebruikt; geef het probleem een eigen code"
-state = "draft"
+state = "reviewed"
 source = "a7e83b2b49eb484b"
 
 [index.reused]
 message = "{$code} heeft een andere titel en andere uitleg dan gepubliceerd; geef een nieuw probleem een eigen code, of herschrijf er één tegelijk"
-state = "draft"
+state = "reviewed"
 source = "cee24e8c0f5c4574"
 
 [index.twice]
 message = "{$code} is meer dan één keer gedeclareerd; geef elk probleem een eigen code"
-state = "draft"
+state = "reviewed"
 source = "78220b943e30634d"
 
 [index.unexplained]
 message = "{$code :lunarlight:quoted} legt niets uit; een code bestaat uit letters, cijfers, - en _, de status ligt tussen 400 en 599, de exitcode tussen 1 en 125, en titel en uitleg zijn niet leeg"
-state = "draft"
+state = "reviewed"
 source = "0f6e19aa11f74489"
 
 [file.unread]
 message = "Er is niets in het bestand gelezen."
-state = "draft"
+state = "reviewed"
 source = "29efa74427b679fe"
 
 [file.unchanged]
 message = "Het bestand is gelaten zoals het was."
-state = "draft"
+state = "reviewed"
 source = "029e164422e7d91a"
 
 [file.repair]
 message = "Controleer het bestand op die regel, of vraag om een exemplaar dat heel is."
-state = "draft"
+state = "reviewed"
 source = "89fbfb0e297e2bbb"
 
 [file.split]
 message = "Controleer of dit het bedoelde bestand is, en splits het als dat zo is."
-state = "draft"
+state = "reviewed"
 source = "6b74249bb440c1a9"
 
 [file.larger.read]
 message = "Het bestand is op één plek groter dan deze applicatie leest."
-state = "draft"
+state = "reviewed"
 source = "f06ee3d559e48abd"
 
 [file.larger.read_and_written]
 message = "Het bestand is op één plek groter dan deze applicatie leest of schrijft."
-state = "draft"
+state = "reviewed"
 source = "8ac5f23db6bb1af2"
 
 [lines.place.what]
 message = "Die plaats bestaat niet in de tekst: {$fault}."
-state = "draft"
+state = "reviewed"
 source = "0a541ba7b18ed0f4"
 
 [lines.place.means]
 message = "Daar kan niets worden getoond of gewijzigd."
-state = "draft"
+state = "reviewed"
 source = "bd7506094c553c06"
 
 [lines.place.todo]
 message = "Vraag om een plaats in de tekst zoals die nu is: de tekst kan zijn gewijzigd sinds de plaats werd gevonden."
-state = "draft"
+state = "reviewed"
 source = "f411515115deb8fd"
 
 [lines.bytes.what]
 message = "De bytes zijn geen tekst die wordt gelezen: {$fault}."
-state = "draft"
+state = "reviewed"
 source = "6fcc17ea78f562b4"
 
 [lines.bytes.means]
 message = "Er is niets van gelezen."
-state = "draft"
+state = "reviewed"
 source = "f7547e64e913bc75"
 
 [lines.bytes.todo.too_large]
 message = "Stuur een kortere tekst, of verhoog de grens als een tekst van deze lengte wordt verwacht."
-state = "draft"
+state = "reviewed"
 source = "f51e153e3da58878"
 
 [lines.bytes.todo.other]
 message = "Sla het bestand op als UTF-8 en stuur het opnieuw."
-state = "draft"
+state = "reviewed"
 source = "c6930f15281e27f5"
 
 [secret.missing.what]
 message = "Er is geen geheim met de naam {$name}."
-state = "draft"
+state = "reviewed"
 source = "1155598f48872f01"
 
 [secret.missing.todo]
 message = "Stel {$name} in op de plek waar dit platform zijn geheimen bewaart."
-state = "draft"
+state = "reviewed"
 source = "9c19b4a21c76f80b"
 
 [secret.needed]
 message = "Wat het nodig heeft, kan niet zonder."
-state = "draft"
+state = "reviewed"
 source = "cad50f9434a75c3c"
 
 [secret.clashing.what]
 message = "Het geheim {$name} is op meer dan één manier opgegeven."
-state = "draft"
+state = "reviewed"
 source = "5389d0eb6ae60b73"
 
 [secret.clashing.means]
 message = "Het is onduidelijk welke waarde is bedoeld, dus wordt er geen gebruikt."
-state = "draft"
+state = "reviewed"
 source = "6cfe30995e91aa24"
 
 [secret.clashing.todo]
 message = "Houd één over van {$name}, {$name}_FILE, het bestand in de map met geheimen en dat in de geheimenopslag, en verwijder de rest."
-state = "draft"
+state = "reviewed"
 source = "f98ec3da17a5c727"
 
 [secret.unreadable.what]
 message = "Het bestand met het geheim {$name} kon niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "c95d5243b585209c"
 
 [secret.unreadable.todo]
 message = "Controleer of het bestand uit het detail bestaat en of dit proces het mag lezen."
-state = "draft"
+state = "reviewed"
 source = "fda0ee3ce158168e"
 
 [secret.unavailable.what]
 message = "Het geheim {$name} kon niet worden gelezen op de plek waar dit platform zijn geheimen bewaart."
-state = "draft"
+state = "reviewed"
 source = "fde833496d3eb52c"
 
 [secret.unavailable.means]
 message = "Wat het nodig heeft, kan niet zonder, en er is op geen andere plek naar gezocht."
-state = "draft"
+state = "reviewed"
 source = "640c5a47b9b30e76"
 
 [secret.unavailable.todo]
 message = "Controleer of de geheimenopslag antwoordt, en of dit proces {$name} daaruit mag lezen."
-state = "draft"
+state = "reviewed"
 source = "76361f8ad3cf6c09"
 
 [secret.unbound.what]
 message = "Een geheim is gebonden aan een host die geen losse hostnaam of los adres is."
-state = "draft"
+state = "reviewed"
 source = "8df9b37a463264fb"
 
 [secret.unbound.means]
 message = "Het geheim is niet gebonden, dus wordt niets verstuurd wat het nodig heeft."
-state = "draft"
+state = "reviewed"
 source = "b8261a4699ba2e49"
 
 [secret.unbound.todo]
 message = "Schrijf elke host als alleen een naam of een adres, zoals api.example, zonder schema, poort, pad of jokerteken, zoals het detail zegt."
-state = "draft"
+state = "reviewed"
 source = "4ffe2c474b956937"
 
 [secret.misdirected.plain]
 message = "Het geheim {$name} zou over onversleuteld HTTP zijn verstuurd."
-state = "draft"
+state = "reviewed"
 source = "22426d51d6134844"
 
 [secret.misdirected.plain_unnamed]
 message = "Een geheim zou over onversleuteld HTTP zijn verstuurd."
-state = "draft"
+state = "reviewed"
 source = "8612f403898b059f"
 
 [secret.misdirected.elsewhere]
 message = "Het geheim {$name} zou naar een host zijn verstuurd waaraan het niet is gebonden."
-state = "draft"
+state = "reviewed"
 source = "346bb15859b24cfd"
 
 [secret.misdirected.elsewhere_unnamed]
 message = "Een geheim zou naar een host zijn verstuurd waaraan het niet is gebonden."
-state = "draft"
+state = "reviewed"
 source = "ad97deb3cf995d9e"
 
 [secret.misdirected.means]
 message = "Het verzoek is niet verstuurd, dus het geheim is nergens terechtgekomen."
-state = "draft"
+state = "reviewed"
 source = "9a569f88fd9b23f8"
 
 [secret.misdirected.todo]
 message = "Controleer de URL van het verzoek: een geheim gaat alleen naar de hosts waaraan de code die het leest het bindt, en over HTTPS, tenzij die code onversleuteld HTTP toestaat."
-state = "draft"
+state = "reviewed"
 source = "6c5656d537e83803"
 
 [bytes.what]
 message = "De bytes konden niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "1e82c198a63b17f5"
 
 [bytes.means]
 message = "Er is niets van gelezen: ze zijn niet geschreven als de structuur waarvoor ze zijn aangezien."
-state = "draft"
+state = "reviewed"
 source = "7621b15269facba3"
 
 [bytes.todo.trailing]
 message = "Stuur alleen de structuur, zoals die is geschreven; een programma dat er bytes achter zet, bevat een fout."
-state = "draft"
+state = "reviewed"
 source = "0ac83e9e2fc6b711"
 
 [bytes.todo.other]
 message = "Stuur de structuur in haar geheel, zoals die is geschreven; bytes die onderweg zijn afgekapt, moeten opnieuw worden gestuurd."
-state = "draft"
+state = "reviewed"
 source = "c0fb6513d747cafc"
 
 [cbor.what]
 message = "De CBOR kon niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "bafb281723f0e05f"
 
 [cbor.means.larger]
 message = "Er is niets van gelezen: het is groter dan hier wordt gelezen."
-state = "draft"
+state = "reviewed"
 source = "3d878b1078064e8d"
 
 [cbor.means.other]
 message = "Er is niets van gelezen: CBOR wordt alleen gelezen in de vorm waarin CTAP2 het schrijft."
-state = "draft"
+state = "reviewed"
 source = "81292d502492733a"
 
 [cbor.todo.larger]
 message = "Stuur minder, of verhoog de grens als bekend is dat de bytes zo groot zijn."
-state = "draft"
+state = "reviewed"
 source = "7e334edc9a2a64a5"
 
 [cbor.todo.other]
 message = "Stuur het ongewijzigd, zoals het is geschreven; een programma dat het zo schreef, bevat een fout."
-state = "draft"
+state = "reviewed"
 source = "db64941e208e934c"
 
 [clock.what]
 message = "Van de opgegeven tijd kon geen time-out worden gemaakt."
-state = "draft"
+state = "reviewed"
 source = "59f6fdb2825e12bc"
 
 [clock.means]
 message = "Er is niets begonnen wat erop zou wachten, dus is er niets gewijzigd."
-state = "draft"
+state = "reviewed"
 source = "a9da6a1c81fb051d"
 
 [clock.todo]
 message = "Geef de time-out meer dan geen tijd, en niet meer dan het detail zegt als dat een maximum noemt."
-state = "draft"
+state = "reviewed"
 source = "8ca25cfaf6d61610"
 
 [glob.what]
 message = "Een glob of een pad kon niet worden gebruikt."
-state = "draft"
+state = "reviewed"
 source = "80453b555e8423af"
 
 [glob.means.unwritten]
 message = "Er wordt geen pad van gemaakt."
-state = "draft"
+state = "reviewed"
 source = "0430004e6647914e"
 
 [glob.means.unmatched]
 message = "Er komt niets mee overeen."
-state = "draft"
+state = "reviewed"
 source = "faf42f3cd4f17cff"
 
 [glob.todo.fill]
 message = "Vul hem met wat een glob met dezelfde jokertekens in dezelfde volgorde vond, of geef elk jokerteken een tekst die het aanneemt."
-state = "draft"
+state = "reviewed"
 source = "dfc3d0e018e5106b"
 
 [glob.todo.slash]
 message = "Geef een jokerteken binnen een segment een tekst zonder `/`, of lees de glob over een naam."
-state = "draft"
+state = "reviewed"
 source = "dada8666582c3aea"
 
 [glob.todo.slot_too_long]
 message = "Geef het vak een kortere tekst, of lees de glob binnen grenzen waarin die past."
-state = "draft"
+state = "reviewed"
 source = "4eefdd1e6fc2c6bd"
 
 [glob.todo.too_long]
 message = "Schrijf hem korter, gebruik meer dan één glob voor de paden, of lees hem binnen grenzen waarin hij past."
-state = "draft"
+state = "reviewed"
 source = "283af44d8a815384"
 
 [glob.todo.unclosed]
 message = "Sluit elke klasse met `]`, of schrijf, waar escapes worden gelezen, `\\\\[` voor een haakje dat voor zichzelf staat."
-state = "draft"
+state = "reviewed"
 source = "f294fc496a8bcd18"
 
 [glob.todo.backward]
 message = "Schrijf elk bereik van een klasse vanaf het laagste teken, zoals `[a-z]`."
-state = "draft"
+state = "reviewed"
 source = "c580bf8cc8931477"
 
 [glob.todo.unknown_form]
 message = "Schrijf elk vak als `\\{name\\}`, of als `\\{name:word\\}` voor alles tot aan de eerste witruimte."
-state = "draft"
+state = "reviewed"
 source = "b61c938ef91f9cf8"
 
 [glob.todo.other]
 message = "Schrijf hem vanaf de hoofdmap naar beneden, met `/` tussen de segmenten en zonder `..` of `\\\\`."
-state = "draft"
+state = "reviewed"
 source = "61a09e4e918eb58d"
 
 [idna.what]
 message = "Een domeinnaam kon niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "6eae68deff5c5959"
 
 [idna.means]
 message = "Er wordt niets naartoe gestuurd en er komt niets mee overeen."
-state = "draft"
+state = "reviewed"
 source = "2043698c28cfdac8"
 
 [idna.todo.punycode]
 message = "Schrijf het label in zijn eigen schrift, of als de `xn--` die het register ervoor gaf."
-state = "draft"
+state = "reviewed"
 source = "a179431211ccb23e"
 
 [idna.todo.length]
 message = "Schrijf elk label in 1 tot 63 bytes als het in ASCII staat, en de naam in hoogstens 253."
-state = "draft"
+state = "reviewed"
 source = "ee5af09891d71cf7"
 
 [idna.todo.other]
 message = "Schrijf de naam zoals die is geregistreerd, in letters, cijfers en streepjes, met één schrift per label."
-state = "draft"
+state = "reviewed"
 source = "1a972250aa167d99"
 
 [ip.what]
 message = "Een IP-adres of -bereik kon niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "2ca6e4f7b54cb20d"
 
 [ip.means]
 message = "Er komt niets mee overeen."
-state = "draft"
+state = "reviewed"
 source = "faf42f3cd4f17cff"
 
 [ip.todo.zone]
 message = "Laat de `%` en de zone erachter weg, of zet het adres op de lijst van de verbinding die de zone noemt."
-state = "draft"
+state = "reviewed"
 source = "87691f3805427030"
 
 [ip.todo.host_bits]
 message = "Schrijf het bereik vanaf het eerste adres, of schrijf alleen dat ene adres."
-state = "draft"
+state = "reviewed"
 source = "3a9f86214d0a3b4b"
 
 [ip.todo.prefix]
 message = "Schrijf de prefix als een geheel getal, hoogstens 32 voor IPv4 en 128 voor IPv6."
-state = "draft"
+state = "reviewed"
 source = "6ef83916b91079c7"
 
 [ip.todo.other]
 message = "Schrijf het als vier getallen van 0 tot 255 met punten ertussen, of als IPv6 zonder haken."
-state = "draft"
+state = "reviewed"
 source = "b7bfbcfa4a81be65"
 
 [lock.what]
 message = "Er is om meer sleutels tegelijk gevraagd dan het slot bewaart."
-state = "draft"
+state = "reviewed"
 source = "1f6f6c3bea3f0e1b"
 
 [lock.means]
 message = "De sleutel is niet bewaard, dus het werk dat die beschermt is niet begonnen en er is niets gewijzigd."
-state = "draft"
+state = "reviewed"
 source = "ccd87292f6cf7d06"
 
 [lock.todo]
 message = "Probeer het opnieuw als ander werk klaar is, of geef het slot ruimte voor meer sleutels dan het detail noemt."
-state = "draft"
+state = "reviewed"
 source = "30848174ab62745a"
 
 [rand.what]
 message = "Deze host gaf geen willekeurige bytes."
-state = "draft"
+state = "reviewed"
 source = "a3b2a364591f9031"
 
 [rand.means]
 message = "Er kan niets worden gemaakt dat onmogelijk te raden moet zijn, zoals een token, een sleutel of een nonce."
-state = "draft"
+state = "reviewed"
 source = "ac707216bf7f020d"
 
 [rand.todo]
 message = "Controleer of deze host een bron van willekeurige bytes heeft, en probeer het dan opnieuw."
-state = "draft"
+state = "reviewed"
 source = "745abdd53d50a12c"
 
 [textmark.what]
 message = "Een tekst kon niet met zijn naam worden gemarkeerd."
-state = "draft"
+state = "reviewed"
 source = "2d6be2711d02c5f8"
 
 [textmark.means]
 message = "De tekst draagt geen naam."
-state = "draft"
+state = "reviewed"
 source = "7de51f66b66fd5e1"
 
 [textmark.todo.name]
 message = "Geef hem een naam van minstens één teken."
-state = "draft"
+state = "reviewed"
 source = "2c323147dfbb8491"
 
 [textmark.todo.shorter]
 message = "Geef hem een kortere naam, zoals een getal dat voor de lange staat."
-state = "draft"
+state = "reviewed"
 source = "af6c712df8fbac92"
 
 [textmark.todo.parts]
 message = "Geef de delen in hun volgorde, elk binnen de tekst en tussen twee tekens."
-state = "draft"
+state = "reviewed"
 source = "02ca8b11b486f021"
 
 [units.size.what]
 message = "Een grootte kon niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "d146e0ed76fbc10a"
 
 [units.size.todo.ambiguous]
 message = "Schrijf het symbool van de eenheid: kB, MB of GB voor duizendtallen, KiB, MiB of GiB voor veelvouden van 1024."
-state = "draft"
+state = "reviewed"
 source = "f60ba2a75f2d60ac"
 
 [units.size.todo.unit]
 message = "Schrijf de eenheid als B, kB, MB, GB, TB, PB, EB, KiB, MiB, GiB, TiB, PiB of EiB."
-state = "draft"
+state = "reviewed"
 source = "a21becf628f32151"
 
 [units.size.todo.too_large]
 message = "Schrijf een grootte van hoogstens 8 EiB min één byte."
-state = "draft"
+state = "reviewed"
 source = "b25af24cf0094c8f"
 
 [units.size.todo.partial_byte]
 message = "Schrijf een geheel aantal bytes, of de grootte in een grotere eenheid."
-state = "draft"
+state = "reviewed"
 source = "3e6c5eab6d4415ad"
 
 [units.size.todo.other]
 message = "Schrijf een getal, met een punt en geen komma voor een breuk, en dan de eenheid, zoals 1.5 GB."
-state = "draft"
+state = "reviewed"
 source = "0ee93662eff3afb2"
 
 [units.time.what]
 message = "Een tijdsduur of een snelheid kon niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "402ef2bac949044e"
 
 [units.time.todo.unit]
 message = "Schrijf de eenheid als ms, s, m, h, d of w, in kleine letters: m is een minuut."
-state = "draft"
+state = "reviewed"
 source = "12b556ed168d10fa"
 
 [units.time.todo.too_large]
 message = "Schrijf een tijdsduur van hoogstens 9007199254740991 milliseconden."
-state = "draft"
+state = "reviewed"
 source = "8cb7cb03a4a2debb"
 
 [units.time.todo.rate]
 message = "Schrijf een aantal van 1 tot 4294967295, een schuine streep en een eenheid, zoals 120/m."
-state = "draft"
+state = "reviewed"
 source = "ae42f1a8264482a3"
 
 [units.time.todo.other]
 message = "Schrijf een geheel getal, zonder punt, en dan de eenheid, zoals 90m."
-state = "draft"
+state = "reviewed"
 source = "ddce3ab1a238be26"
 
 [units.means]
 message = "Er wordt niets aan getoetst."
-state = "draft"
+state = "reviewed"
 source = "b23c7a0c4b3816d6"

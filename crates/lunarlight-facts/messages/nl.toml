@@ -1,83 +1,79 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [unclosed.comment]
 message = "niets sluit dit commentaar af"
-state = "draft"
+state = "reviewed"
 source = "5bb42b1fc39026f9"
 
 [unclosed.echo]
 message = "niets sluit deze echo af"
-state = "draft"
+state = "reviewed"
 source = "0e377de8ab38b647"
 
 [unclosed.directive]
 message = "niets sluit deze directive af"
-state = "draft"
+state = "reviewed"
 source = "b06db3cb2e67a6cd"
 
 [unclosed.verbatim]
 message = "niets sluit deze `@verbatim` af"
-state = "draft"
+state = "reviewed"
 source = "9a108119454388c5"
 
 [unclosed.php]
 message = "niets sluit deze `@php` af"
-state = "draft"
+state = "reviewed"
 source = "3d2461f728c0c183"
 
 [unclosed.tag]
 message = "niets sluit deze tag af"
-state = "draft"
+state = "reviewed"
 source = "463280dfcbcaba5b"
 
 [unclosed.other]
 message = "niets sluit dit af"
-state = "draft"
+state = "reviewed"
 source = "ff1a0bb89ac54941"
 
 [too_deep]
 message = "de code is te diep genest om te worden gelezen"
-state = "draft"
+state = "reviewed"
 source = "eecac7d6af6aec4b"
 
 [too_deep_from_here]
 message = "de code is te diep genest, en wordt vanaf hier niet gelezen"
-state = "draft"
+state = "reviewed"
 source = "d9e603075e5e372a"
 
 [language]
 message = "het blok is in een taal die niet wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "5ddfd0773118415a"
 
 [expression]
 message = "de expressie kan niet worden gelezen"
-state = "draft"
+state = "reviewed"
 source = "43b44261912e0594"
 
 [parser]
 message = "{$words}"
-state = "draft"
+state = "reviewed"
 source = "8216257c5121e8b4"
 
 [detail]
 message = "{$code}: {$what}"
-state = "draft"
+state = "reviewed"
 source = "46df88548e1cc57b"
 
 [explained.what]
 message = "De broncode kon niet worden gelezen op regel {$line :integer useGrouping=never}, kolom {$column :integer useGrouping=never}."
-state = "draft"
+state = "reviewed"
 source = "f0a3efb123d10b97"
 
 [explained.means]
 message = "Wat er vanaf daar in staat, kan ontbreken in wat ervan is gelezen."
-state = "draft"
+state = "reviewed"
 source = "f12a55e6030fc8f4"
 
 [explained.todo]
 message = "Verbeter de broncode op die plek, of laat het bestand buiten wat wordt gelezen."
-state = "draft"
+state = "reviewed"
 source = "96930651696dbdf0"

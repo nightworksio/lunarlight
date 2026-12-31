@@ -1,7 +1,3 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [too_long]
 message = """
 .input {$bytes :integer useGrouping=never}
@@ -12,7 +8,7 @@ message = """
 * 1 {{het bestand is {$bytes} bytes lang, en er wordt er hoogstens 1 gelezen}}
 * * {{het bestand is {$bytes} bytes lang, en er worden er hoogstens {$most} gelezen}}
 """
-state = "draft"
+state = "reviewed"
 source = "1bd3c21ad1a27769"
 
 [too_many_lines]
@@ -25,7 +21,7 @@ message = """
 * 1 {{het bestand heeft {$lines} regels, en er wordt er hoogstens 1 gelezen}}
 * * {{het bestand heeft {$lines} regels, en er worden er hoogstens {$most} gelezen}}
 """
-state = "draft"
+state = "reviewed"
 source = "1468776413ba7117"
 
 [compiled]
@@ -35,7 +31,7 @@ message = """
 1 {{de expressies van het bestand worden samen meer dan 1 byte groot}}
 * {{de expressies van het bestand worden samen meer dan {$most} bytes groot}}
 """
-state = "draft"
+state = "reviewed"
 source = "f5878bda6f2bff93"
 
 [path_too_long]
@@ -48,12 +44,12 @@ message = """
 * 1 {{het pad is {$bytes} bytes lang, en er wordt er hoogstens 1 gelezen}}
 * * {{het pad is {$bytes} bytes lang, en er worden er hoogstens {$most} gelezen}}
 """
-state = "draft"
+state = "reviewed"
 source = "1a7c968ed32df158"
 
 [skipped]
 message = "regel {$line :integer useGrouping=never} is overgeslagen: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "22ae16ff558cd9c7"
 
 [reason.too_long]
@@ -63,7 +59,7 @@ message = """
 1 {{hij is 1 byte lang, meer dan er wordt gelezen}}
 * {{hij is {$bytes} bytes lang, meer dan er wordt gelezen}}
 """
-state = "draft"
+state = "reviewed"
 source = "6fee186dc7a20044"
 
 [reason.too_many_owners]
@@ -73,57 +69,57 @@ message = """
 1 {{hij noemt 1 eigenaar, meer dan er worden gelezen}}
 * {{hij noemt {$owners} eigenaren, meer dan er worden gelezen}}
 """
-state = "draft"
+state = "reviewed"
 source = "984d734bebe0eecc"
 
 [reason.negated]
 message = "GitHub leest geen patroon dat met `!` begint"
-state = "draft"
+state = "reviewed"
 source = "beb37bb4ba774171"
 
 [reason.escaped_comment]
 message = "GitHub leest geen patroon dat met `\\\\#` begint"
-state = "draft"
+state = "reviewed"
 source = "97a3fd9988922f17"
 
 [reason.class]
 message = "GitHub leest geen `[ ]` in een patroon"
-state = "draft"
+state = "reviewed"
 source = "1d17c96591bfa53a"
 
 [reason.escape]
 message = "GitHub leest geen `\\\\` in een patroon"
-state = "draft"
+state = "reviewed"
 source = "c128a8acbf916603"
 
 [reason.no_path]
 message = "het patroon noemt geen pad, of bevat `//`"
-state = "draft"
+state = "reviewed"
 source = "24cf48671c7e3c45"
 
 [reason.not_an_owner]
 message = "`{$word}` is geen eigenaar die GitHub leest: schrijf @login, @org/team of een e-mailadres"
-state = "draft"
+state = "reviewed"
 source = "3de320a6d4194494"
 
 [reason.no_owner]
 message = "hij noemt geen eigenaar die Forgejo leest"
-state = "draft"
+state = "reviewed"
 source = "fda9985b0323428a"
 
 [reason.unclosed_heading]
 message = "de kop van zijn sectie wordt nergens met `]` gesloten"
-state = "draft"
+state = "reviewed"
 source = "e31f98f19f297f53"
 
 [reason.replaced]
 message = "regel {$by :integer useGrouping=never} schrijft hetzelfde patroon in dezelfde sectie, en GitLab houdt alleen de laatste"
-state = "draft"
+state = "reviewed"
 source = "bb83bb6cf1139008"
 
 [reason.regex]
 message = "zijn patroon is geen reguliere expressie die wordt gelezen: {$why}"
-state = "draft"
+state = "reviewed"
 source = "9c30d8f2d0bcd401"
 
 [reason.compiled]
@@ -133,45 +129,45 @@ message = """
 1 {{zijn patroon wordt meer dan 1 byte groot}}
 * {{zijn patroon wordt meer dan {$most} bytes groot}}
 """
-state = "draft"
+state = "reviewed"
 source = "832919c49679797b"
 
 [reason.pattern_too_long]
 message = "zijn patroon is langer dan er wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "cef034c19a338e6b"
 
 [reason.ends_reading]
 message = "hij is 64 KiB of langer, en Forgejo leest hem niet en geen regel erna"
-state = "draft"
+state = "reviewed"
 source = "e4052bed251eb37f"
 
 [explained.what.unread]
 message = "Het CODEOWNERS-bestand kan niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "779f083b5f1866b2"
 
 [explained.what.compiled]
 message = "De patronen van het CODEOWNERS-bestand kunnen niet samen worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "10c21028bac37a88"
 
 [explained.what.path]
 message = "Het pad is langer dan waarvoor eigenaren worden opgezocht."
-state = "draft"
+state = "reviewed"
 source = "5ea484d23a73d3b7"
 
 [explained.means.unasked]
 message = "Er zijn geen eigenaren opgezocht, dus er zijn er geen genoemd."
-state = "draft"
+state = "reviewed"
 source = "70af71588d9ea537"
 
 [explained.todo.simpler]
 message = "Schrijf minder of eenvoudigere patronen, of verhoog de grens als dit het bedoelde bestand is."
-state = "draft"
+state = "reviewed"
 source = "359f12c41f1d78b0"
 
 [explained.todo.path]
 message = "Controleer of het pad er een in de repository is, en verhoog de grens als dat zo is."
-state = "draft"
+state = "reviewed"
 source = "b74489f01d6cf59d"

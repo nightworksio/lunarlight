@@ -1,135 +1,131 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [kind.too_large]
 message = "het document is langer dan wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "50c6a767945fbd7e"
 
 [kind.too_deep]
 message = "het document is dieper genest dan wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "68edaf2c6d31eead"
 
 [kind.not_json]
 message = "het document is geen JSON"
-state = "draft"
+state = "reviewed"
 source = "9ed8d17753887ad6"
 
 [kind.repeated]
 message = "het document heeft een object waarin een sleutel vaker dan één keer staat"
-state = "draft"
+state = "reviewed"
 source = "64623a5149a09cb5"
 
 [kind.not_object]
 message = "het document is geen JSON-object"
-state = "draft"
+state = "reviewed"
 source = "2ca3e57e98f30c99"
 
 [kind.context]
 message = "het document noemt de context van Activity Streams niet"
-state = "draft"
+state = "reviewed"
 source = "8ec7ed032429d68c"
 
 [kind.missing]
 message = "het document mist een veld dat wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "20a7118ba02ac735"
 
 [kind.shape]
 message = "het document heeft een veld dat niet van het vereiste type is"
-state = "draft"
+state = "reviewed"
 source = "dc6c03dd3ea4628e"
 
 [kind.bad_id]
 message = "het id is geen HTTPS-URL die een host noemt, geschreven zoals een URL-parser die schrijft"
-state = "draft"
+state = "reviewed"
 source = "faf2d94462c1fad4"
 
 [kind.misnamed]
 message = "het document is niet het document waarom is gevraagd, of noemt een andere actor als eigenaar van de sleutel"
-state = "draft"
+state = "reviewed"
 source = "a3432c6ab323c700"
 
 [kind.not_actor]
 message = "het document is niet dat van een actor"
-state = "draft"
+state = "reviewed"
 source = "9fa5073a04ded62a"
 
 [kind.no_key]
 message = "het document bevat geen sleutel onder het gevraagde id"
-state = "draft"
+state = "reviewed"
 source = "93b3c92bb9c37ce7"
 
 [kind.bad_key]
 message = "de PEM van de sleutel is geen publieke sleutel die wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "5f0e0110ef74e318"
 
 [kind.unconfirmed]
 message = "de actor die de sleutel als eigenaar noemt, vermeldt de sleutel niet"
-state = "draft"
+state = "reviewed"
 source = "b6a042e1f5d797b8"
 
 [kind.no_inbox]
 message = "de actor noemt geen inbox op zijn eigen origin"
-state = "draft"
+state = "reviewed"
 source = "69cede3757401b42"
 
 [kind.not_activity_json]
 message = "de server antwoordde niet met het document als ActivityPub-JSON"
-state = "draft"
+state = "reviewed"
 source = "d47f09f2141bd338"
 
 [kind.status]
 message = "de server antwoordde niet dat het verzoek is gelukt"
-state = "draft"
+state = "reviewed"
 source = "358c8cc99cf0ab01"
 
 [kind.misdirected]
 message = "de levering is voor een andere host ondertekend"
-state = "draft"
+state = "reviewed"
 source = "347096ccba74650b"
 
 [kind.algorithm]
 message = "de handtekening noemt een algoritme waarmee geen sleutel van een actor wordt gebruikt, of de sleutel is van een soort waarmee geen levering wordt ondertekend"
-state = "draft"
+state = "reviewed"
 source = "7356ca86cccdf2ba"
 
 [kind.digest]
 message = "de digest van de levering hoort niet bij de body: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "912ba060a0100def"
 
 [kind.forged]
 message = "de handtekening van de levering is niet die van de sleutel"
-state = "draft"
+state = "reviewed"
 source = "b6926ec3da20166e"
 
 [kind.impersonated]
 message = "de activiteit noemt een andere actor dan de eigenaar van de sleutel waarmee ze is ondertekend, of haar id ligt op een andere origin"
-state = "draft"
+state = "reviewed"
 source = "94130a601d22ecab"
 
 [kind.signature]
 message = "de handtekening van de levering is geweigerd"
-state = "draft"
+state = "reviewed"
 source = "60b26374da11b083"
 
 [kind.bad_resource]
 message = "de resource is geen account en ook geen URL die wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "0ecc2ae189e5cbe4"
 
 [kind.no_actor]
 message = "het WebFinger-antwoord noemt geen ActivityPub-actor"
-state = "draft"
+state = "reviewed"
 source = "4057d6dbd472d768"
 
 [kind.no_schema]
 message = "de NodeInfo-discovery noemt geen schema dat wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "e13a40b7ffade356"
 
 [part.limit]
@@ -139,85 +135,85 @@ message = """
 1 {{{$what}, en dat is 1 byte}}
 * {{{$what}, en dat is {$most} bytes}}
 """
-state = "draft"
+state = "reviewed"
 source = "2286c2f69dd5f2b4"
 
 [part.status]
 message = "{$what} ({$status :integer useGrouping=never})"
-state = "draft"
+state = "reviewed"
 source = "75a70cf555337a5e"
 
 [part.signature]
 message = "{$what}: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "48b30790ef6a87d7"
 
 [signature.crypto]
 message = "de implementatie heeft de sleutel geweigerd"
-state = "draft"
+state = "reviewed"
 source = "378af5cc88d05bdb"
 
 [signature.kind]
 message = "de sleutel is van een soort waarmee geen levering wordt ondertekend"
-state = "draft"
+state = "reviewed"
 source = "69ba7f46d427fecf"
 
 [signature.algorithm]
 message = "het algoritme van de handtekening is niet het algoritme waarmee haar sleutel wordt gebruikt"
-state = "draft"
+state = "reviewed"
 source = "61084a306be7d927"
 
 [explained.undelivered]
 message = "De activiteit is niet aangenomen, en er is niets uit gelezen."
-state = "draft"
+state = "reviewed"
 source = "460c85a050720619"
 
 [explained.unread]
 message = "Er is niets gebruikt van wat het document zegt."
-state = "draft"
+state = "reviewed"
 source = "cce61c1cd6987b0f"
 
 [explained.unsigned.what]
 message = "De levering is niet ondertekend als die van haar afzender."
-state = "draft"
+state = "reviewed"
 source = "006479704a057128"
 
 [explained.unsigned.todo]
 message = "Vraag de verzendende server om zijn leveringen te ondertekenen over doel, host, datum en digest met de sleutel die zijn actor publiceert, en om zijn klok met NTP gelijk te houden."
-state = "draft"
+state = "reviewed"
 source = "77d8e5b8c81c02af"
 
 [explained.unaddressed.what]
 message = "Een adres is er geen dat wordt gelezen."
-state = "draft"
+state = "reviewed"
 source = "9dd6849bcd0f2129"
 
 [explained.unaddressed.means]
 message = "Er is aan geen enkele server iets gevraagd."
-state = "draft"
+state = "reviewed"
 source = "dbcee85632b002b7"
 
 [explained.unaddressed.todo]
 message = "Schrijf een account als `user@host` en een id als een HTTPS-URL die een host noemt."
-state = "draft"
+state = "reviewed"
 source = "64b763bbac7fa758"
 
 [explained.unanswered.what]
 message = "De server antwoordde niet met het document."
-state = "draft"
+state = "reviewed"
 source = "6f678752eaff4917"
 
 [explained.unanswered.todo]
 message = "Controleer of het adres een document noemt dat de server aanbiedt, en probeer het dan opnieuw."
-state = "draft"
+state = "reviewed"
 source = "c54204cb499dbc9a"
 
 [explained.unreadable.what]
 message = "Het document kan niet als ActivityPub worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "57207d2f10b5f702"
 
 [explained.unreadable.todo]
 message = "Meld het aan wie de server beheert die het heeft geschreven."
-state = "draft"
+state = "reviewed"
 source = "6b22473f7315a165"

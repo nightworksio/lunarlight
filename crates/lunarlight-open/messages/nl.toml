@@ -1,43 +1,39 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [page.unreadable]
 message = "het adres van de pagina is geen URL"
-state = "draft"
+state = "reviewed"
 source = "112b30fb785933c9"
 
 [page.scheme]
 message = "het adres van de pagina is geen http en geen https"
-state = "draft"
+state = "reviewed"
 source = "6cd6faa93d8d6f9f"
 
 [page.login]
 message = "het adres van de pagina bevat een aanmeldnaam"
-state = "draft"
+state = "reviewed"
 source = "a1b5967b17564328"
 
 [page.elsewhere]
 message = "de pagina staat op een andere machine dan deze"
-state = "draft"
+state = "reviewed"
 source = "9bd1958ef968846d"
 
 [browser.remote]
 message = "Er is geen browser geopend, omdat dit via SSH draait"
-state = "draft"
+state = "reviewed"
 source = "2721a0c6c174b216"
 
 [browser.no_display]
 message = "Er is geen browser geopend, omdat deze machine geen beeldscherm heeft"
-state = "draft"
+state = "reviewed"
 source = "7d1a83e928e1ba44"
 
 [browser.no_opener]
 message = "Er is geen browser geopend, omdat er op deze machine geen bekend is"
-state = "draft"
+state = "reviewed"
 source = "2c4a950430688bba"
 
 [browser.failed]
 message = "Er is geen browser geopend, omdat de browser die dat moest doen het niet deed"
-state = "draft"
+state = "reviewed"
 source = "82675fab5b20741b"

@@ -1,40 +1,36 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [base.missing]
 message = "het bericht heeft geen {$component}, terwijl de handtekening die dekt"
-state = "draft"
+state = "reviewed"
 source = "7aab6c14872e1ab8"
 
 [base.broken]
 message = "{$component} van het bericht bevat een regeleinde, dus kan niet worden ondertekend"
-state = "draft"
+state = "reviewed"
 source = "8fb8f4347ffc0911"
 
 [base.not_a_dictionary]
 message = "{$component} van het bericht is geen dictionary"
-state = "draft"
+state = "reviewed"
 source = "981d5ad3b2cee086"
 
 [base.repeated]
 message = "de handtekening dekt {$component} twee keer"
-state = "draft"
+state = "reviewed"
 source = "5044a6d2443d2d87"
 
 [base.unwritable]
 message = "een parameter kan niet in een gestructureerd veld worden geschreven"
-state = "draft"
+state = "reviewed"
 source = "49e3e2e27da9b7ac"
 
 [target]
 message = "het doel van het verzoek is geen absolute URI met een host en zonder gebruikersgegevens"
-state = "draft"
+state = "reviewed"
 source = "e90ae56dfbceb081"
 
 [shown.unsigned]
 message = "het bericht draagt zo'n handtekening niet"
-state = "draft"
+state = "reviewed"
 source = "8f1af20d0064c786"
 
 [shown.too_long]
@@ -44,72 +40,72 @@ message = """
 1 {{het veld {$field} bevat meer dan de 1 byte die wordt gelezen}}
 * {{het veld {$field} bevat meer dan de {$most} bytes die worden gelezen}}
 """
-state = "draft"
+state = "reviewed"
 source = "55a0dc2ee823f4dd"
 
 [shown.malformed]
 message = "het veld {$field} is geen dictionary"
-state = "draft"
+state = "reviewed"
 source = "ec6f0aae75edda0a"
 
 [shown.component]
 message = "de handtekening dekt een onderdeel dat niet wordt afgeleid"
-state = "draft"
+state = "reviewed"
 source = "f3597075cea9c5c4"
 
 [shown.parameter]
 message = "een parameter van de handtekening is niet van het juiste type"
-state = "draft"
+state = "reviewed"
 source = "13347218210d3471"
 
 [shown.no_signature]
 message = "onder het label wordt geen handtekening meegestuurd"
-state = "draft"
+state = "reviewed"
 source = "ea0ed1763da490cb"
 
 [shown.algorithm]
 message = "de handtekening noemt een ander algoritme dan dat van de sleutel"
-state = "draft"
+state = "reviewed"
 source = "c9e81ad789d5376d"
 
 [shown.unnonced]
 message = "de handtekening bevat geen nonce"
-state = "draft"
+state = "reviewed"
 source = "5b7a7d999040f699"
 
 [shown.undated]
 message = "de handtekening zegt niet wanneer ze is gemaakt"
-state = "draft"
+state = "reviewed"
 source = "a1e9e7f4bb7b4aad"
 
 [shown.unexpiring]
 message = "de handtekening zegt niet wanneer ze verloopt"
-state = "draft"
+state = "reviewed"
 source = "6a338d88e82543d3"
 
 [shown.lasting]
 message = "de handtekening is langer geldig dan is toegestaan"
-state = "draft"
+state = "reviewed"
 source = "7e80323c3a6f5f4c"
 
 [refused.uncovered]
 message = "de handtekening dekt {$component} niet"
-state = "draft"
+state = "reviewed"
 source = "d7b5a08e11693fb9"
 
 [refused.early]
 message = "de handtekening is later gemaakt dan nu"
-state = "draft"
+state = "reviewed"
 source = "6a6a3578cba623a8"
 
 [refused.expired]
 message = "de handtekening is verlopen"
-state = "draft"
+state = "reviewed"
 source = "7cd1f09803575917"
 
 [draft.unsigned]
 message = "het verzoek heeft geen Signature-header"
-state = "draft"
+state = "reviewed"
 source = "6ecdff490d44fb03"
 
 [draft.too_long]
@@ -119,17 +115,17 @@ message = """
 1 {{de Signature-header bevat meer dan de 1 byte die wordt gelezen}}
 * {{de Signature-header bevat meer dan de {$most} bytes die worden gelezen}}
 """
-state = "draft"
+state = "reviewed"
 source = "410a7119d2215038"
 
 [draft.malformed]
 message = "de header {$field} heeft niet de juiste vorm"
-state = "draft"
+state = "reviewed"
 source = "901530d95ef9be07"
 
 [draft.algorithm]
 message = "de handtekening noemt een algoritme dat niet wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "8a40cd15757408c0"
 
 [draft.too_many]
@@ -139,57 +135,57 @@ message = """
 1 {{de handtekening dekt meer dan de 1 naam die wordt gelezen}}
 * {{de handtekening dekt meer dan de {$most} namen die worden gelezen}}
 """
-state = "draft"
+state = "reviewed"
 source = "5ba56f2de2330140"
 
 [draft.component]
 message = "de handtekening dekt een naam tussen haakjes die niet bekend is"
-state = "draft"
+state = "reviewed"
 source = "0ed957a4d506ee45"
 
 [draft.nothing]
 message = "de handtekening dekt niets"
-state = "draft"
+state = "reviewed"
 source = "b1624e7b786cadd3"
 
 [draft.key_id]
 message = "het id van de sleutel kan niet in een header worden geschreven"
-state = "draft"
+state = "reviewed"
 source = "fef217c36a216a90"
 
 [draft.missing]
 message = "het verzoek heeft geen {$name}, terwijl de handtekening die dekt"
-state = "draft"
+state = "reviewed"
 source = "20cbb904f84155ba"
 
 [draft.broken]
 message = "{$name} van het verzoek bevat een regeleinde, dus kan niet worden ondertekend"
-state = "draft"
+state = "reviewed"
 source = "dcfb8f08af5559c1"
 
 [draft.legacy]
 message = "de handtekening dekt haar eigen tijden onder een algoritmenaam die ouder is dan die tijden"
-state = "draft"
+state = "reviewed"
 source = "ca1fc50a91a84348"
 
 [draft.undated]
 message = "de handtekening dekt geen tijd waarop ze is gemaakt"
-state = "draft"
+state = "reviewed"
 source = "4d2dee037c87c067"
 
 [draft.stale]
 message = "de handtekening is te lang geleden gemaakt, dus geldt het verzoek als een herhaling; controleer of de klok van de afzender en die van de ontvanger goed staan"
-state = "draft"
+state = "reviewed"
 source = "e3b773024ce0003e"
 
 [algorithm.parameter]
 message = "de parameter alg van de handtekening noemt niet {$used}, het algoritme waarmee haar sleutel wordt gebruikt"
-state = "draft"
+state = "reviewed"
 source = "4ef3c05632c9f17c"
 
 [algorithm.draft]
 message = "het algoritme van de handtekening is niet {$used}, het algoritme waarmee haar sleutel wordt gebruikt"
-state = "draft"
+state = "reviewed"
 source = "1692ee0f6513a0da"
 
 [digest.too_long]
@@ -199,205 +195,205 @@ message = """
 1 {{het digestveld is langer dan 1 byte}}
 * {{het digestveld is langer dan {$most} bytes}}
 """
-state = "draft"
+state = "reviewed"
 source = "ee902f87d9660b4e"
 
 [digest.malformed]
 message = "het digestveld is geen dictionary van digests"
-state = "draft"
+state = "reviewed"
 source = "a9514b872b146a95"
 
 [digest.unknown]
 message = "het digestveld noemt geen algoritme dat wordt gecontroleerd"
-state = "draft"
+state = "reviewed"
 source = "7d00243e662b74ee"
 
 [digest.mismatch]
 message = "de {$hash}-digest is niet die van de body"
-state = "draft"
+state = "reviewed"
 source = "9c6dc91e50bd728b"
 
 [proof.unreadable]
 message = "het document kan niet worden gelezen: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "a4a53a109dfd3c0e"
 
 [proof.not_an_object]
 message = "alleen een JSON-object kan een bewijs bevatten"
-state = "draft"
+state = "reviewed"
 source = "8694db8bf219bb44"
 
 [proof.unproved]
 message = "het document bevat geen bewijs"
-state = "draft"
+state = "reviewed"
 source = "4f350aad1d644dc3"
 
 [proof.shape]
 message = "het bewijs is geen {$suite}-bewijs: {$fault}"
-state = "draft"
+state = "reviewed"
 source = "e6f5be0f9ccc3490"
 
 [proof.context]
 message = "de @context van het bewijs is niet het begin van die van het document"
-state = "draft"
+state = "reviewed"
 source = "9157e31dea32dc89"
 
 [proof.uncanonical]
 message = "het document heeft geen canonieke vorm: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "58ec09fd2813a525"
 
 [proof.reserved]
 message = "het bewijs schrijft {$name} zelf, dus mag geen optie dat veld noemen"
-state = "draft"
+state = "reviewed"
 source = "cde895e18b2116d2"
 
 [proof.purpose]
 message = "het bewijs is voor een ander doel"
-state = "draft"
+state = "reviewed"
 source = "acb00df990a4869f"
 
 [proof.undated]
 message = "het bewijs zegt niet wanneer het is gemaakt"
-state = "draft"
+state = "reviewed"
 source = "837c77c8eeff5e6a"
 
 [proof.early]
 message = "het bewijs is later gemaakt dan nu"
-state = "draft"
+state = "reviewed"
 source = "733afd010175ede9"
 
 [proof.expired]
 message = "het bewijs is verlopen"
-state = "draft"
+state = "reviewed"
 source = "7e96e662fc9dd4e8"
 
 [shape.not_one_object]
 message = "het is niet één object"
-state = "draft"
+state = "reviewed"
 source = "9d9cd89224db882b"
 
 [shape.proof_type]
 message = "het type is niet DataIntegrityProof"
-state = "draft"
+state = "reviewed"
 source = "eda61804fb6bb586"
 
 [shape.cryptosuite]
 message = "het noemt een andere cryptosuite"
-state = "draft"
+state = "reviewed"
 source = "3dd9de1fc98400a8"
 
 [shape.proof_value]
 message = "de proofValue is geen Ed25519-handtekening in base58btc"
-state = "draft"
+state = "reviewed"
 source = "4fde42407d2d4fe8"
 
 [shape.no_method]
 message = "het noemt geen verificatiemethode"
-state = "draft"
+state = "reviewed"
 source = "400e1dc6966f5f58"
 
 [shape.no_purpose]
 message = "het noemt geen doel"
-state = "draft"
+state = "reviewed"
 source = "9a8467dc6154c5c0"
 
 [shape.time]
 message = "created of expires is geen string"
-state = "draft"
+state = "reviewed"
 source = "cf333cb4e59c4da1"
 
 [explained.unacted]
 message = "Er is niets mee gedaan."
-state = "draft"
+state = "reviewed"
 source = "a647869b26f62546"
 
 [explained.unsigned]
 message = "Er is niets ondertekend of gecontroleerd."
-state = "draft"
+state = "reviewed"
 source = "d269bef6b1323f85"
 
 [explained.sender]
 message = "Als de afzender het wel heeft ondertekend, controleer dan of die ondertekent met de sleutel en het algoritme die deze ontvanger verwacht."
-state = "draft"
+state = "reviewed"
 source = "df412b5a9c418c22"
 
 [explained.demanded]
 message = "Vraag de afzender om te ondertekenen zoals deze ontvanger verlangt: het detail zegt wat ontbreekt."
-state = "draft"
+state = "reviewed"
 source = "bbb62a3760db8ed1"
 
 [explained.clocks]
 message = "Controleer of de klokken van de afzender en van deze machine goed staan."
-state = "draft"
+state = "reviewed"
 source = "397d9f8662d45cc0"
 
 [explained.refused_what]
 message = "De handtekening van een bericht is geweigerd."
-state = "draft"
+state = "reviewed"
 source = "9342b055bb32de93"
 
 [explained.base_what]
 message = "Van het bericht kon geen basis voor een handtekening worden gemaakt."
-state = "draft"
+state = "reviewed"
 source = "e28d87f1f851a13d"
 
 [explained.base_todo]
 message = "Dek alleen wat het bericht bevat, elk deel één keer en zonder regeleinde, zoals het detail zegt."
-state = "draft"
+state = "reviewed"
 source = "86d0525c4b3468dd"
 
 [explained.key_id_todo]
 message = "Geef de sleutel een id van afdrukbare ASCII zonder aanhalingsteken."
-state = "draft"
+state = "reviewed"
 source = "dd85f368693a94c1"
 
 [explained.algorithm_what]
 message = "De handtekening van een bericht noemt een ander algoritme dan dat van haar sleutel."
-state = "draft"
+state = "reviewed"
 source = "05801f7f6646cac0"
 
 [explained.algorithm_todo]
 message = "Noem het algoritme waarmee de sleutel wordt gebruikt, of laat de naam weg."
-state = "draft"
+state = "reviewed"
 source = "51eeb387e92ff3ce"
 
 [explained.digest_what]
 message = "De digest van een body is geweigerd."
-state = "draft"
+state = "reviewed"
 source = "4c183d96e2651c57"
 
 [explained.digest_mismatch_todo]
 message = "Als de afzender het wel heeft gestuurd, controleer dan of niets de body onderweg heeft gewijzigd."
-state = "draft"
+state = "reviewed"
 source = "768708727a7f38b6"
 
 [explained.digest_todo]
 message = "Vraag de afzender om een digest met SHA-256 of SHA-512, geschreven zoals RFC 9530 voorschrijft."
-state = "draft"
+state = "reviewed"
 source = "e6fe2a2232d36176"
 
 [explained.unproved_what]
 message = "Voor een document kon geen bewijs worden gemaakt."
-state = "draft"
+state = "reviewed"
 source = "e2c68ba32447f420"
 
 [explained.unproved_todo]
 message = "Laat de velden die een bewijs zelf schrijft weg uit de opties."
-state = "draft"
+state = "reviewed"
 source = "a9597721de3dd83b"
 
 [explained.proof_what]
 message = "Het bewijs van een document is geweigerd."
-state = "draft"
+state = "reviewed"
 source = "5ef50bfdc5728678"
 
 [explained.document_todo]
 message = "Controleer of het document het JSON-object is dat de afzender heeft gestuurd, en of het compleet is."
-state = "draft"
+state = "reviewed"
 source = "271e2871291a8433"
 
 [explained.proof_todo]
 message = "Als de afzender er wel een bewijs bij heeft gemaakt, controleer dan of dat van de cryptosuite en het doel is die deze ontvanger verlangt."
-state = "draft"
+state = "reviewed"
 source = "0f8651ff3bb9fd5b"

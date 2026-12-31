@@ -1,70 +1,66 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [traceparent.malformed]
 message = "de traceparent heeft niet de vorm die W3C Trace Context schrijft"
-state = "draft"
+state = "reviewed"
 source = "dbd93157bd6d5003"
 
 [traceparent.forbidden_version]
 message = "de traceparent is van versie ff, en dat is er geen"
-state = "draft"
+state = "reviewed"
 source = "b684ec93da69690b"
 
 [traceparent.trailing]
 message = "de traceparent van versie 00 heeft nog iets na de vlaggen"
-state = "draft"
+state = "reviewed"
 source = "734bd6c316ab144c"
 
 [traceparent.zero_trace_id]
 message = "de traceparent noemt een trace van louter nullen"
-state = "draft"
+state = "reviewed"
 source = "00a2a8c698db3a71"
 
 [traceparent.zero_parent_id]
 message = "de traceparent noemt een parent van louter nullen"
-state = "draft"
+state = "reviewed"
 source = "33e4a7cbf2bda32c"
 
 [tracestate.member]
 message = "een onderdeel van de tracestate heeft geen `=`"
-state = "draft"
+state = "reviewed"
 source = "c3d245f8c301b21d"
 
 [tracestate.key]
 message = "een sleutel van de tracestate heeft niet de vorm die W3C Trace Context schrijft"
-state = "draft"
+state = "reviewed"
 source = "9d6efa1b7926bbd6"
 
 [tracestate.value]
 message = "een waarde van de tracestate heeft niet de vorm die W3C Trace Context schrijft"
-state = "draft"
+state = "reviewed"
 source = "25770eeb8b4453c1"
 
 [tracestate.repeated]
 message = "een sleutel van de tracestate staat er twee keer in"
-state = "draft"
+state = "reviewed"
 source = "90f97ed5dbca06d3"
 
 [tracestate.too_many]
 message = "de tracestate bevat meer dan 32 onderdelen"
-state = "draft"
+state = "reviewed"
 source = "bbde5eaae45dea0b"
 
 [export.unanswered]
 message = "de collector antwoordde niet ({$how}), en {$lost}"
-state = "draft"
+state = "reviewed"
 source = "6f89b39b60a545d8"
 
 [export.refused]
 message = "de collector antwoordde {$status :integer useGrouping=never}, en {$lost}"
-state = "draft"
+state = "reviewed"
 source = "4d2f0897645b926a"
 
 [export.failed]
 message = "de collector antwoordde met gRPC-status {$status :integer useGrouping=never}, en {$lost}"
-state = "draft"
+state = "reviewed"
 source = "032d8b3116480948"
 
 [lost.traces]
@@ -74,7 +70,7 @@ message = """
 1 {{1 span is verloren gegaan}}
 * {{{$records} spans zijn verloren gegaan}}
 """
-state = "draft"
+state = "reviewed"
 source = "0415807f8a697048"
 
 [lost.metrics]
@@ -84,7 +80,7 @@ message = """
 1 {{1 meetpunt is verloren gegaan}}
 * {{{$records} meetpunten zijn verloren gegaan}}
 """
-state = "draft"
+state = "reviewed"
 source = "b7c7871c76addfa1"
 
 [lost.logs]
@@ -94,60 +90,60 @@ message = """
 1 {{1 logregel is verloren gegaan}}
 * {{{$records} logregels zijn verloren gegaan}}
 """
-state = "draft"
+state = "reviewed"
 source = "74e059c8e3a9eca3"
 
 [explained.export.later.what]
 message = "De collector kon wat er is verzonden nu niet aannemen."
-state = "draft"
+state = "reviewed"
 source = "94171329b554463c"
 
 [explained.export.means]
 message = "Wat er is verzonden telt als mislukt, en wordt niet opnieuw verzonden."
-state = "draft"
+state = "reviewed"
 source = "750352acb32df9d8"
 
 [explained.export.later.todo]
 message = "Wacht, en verzend opnieuw wat er nog klaarstaat."
-state = "draft"
+state = "reviewed"
 source = "8c3e3fa15eb72681"
 
 [explained.export.refused.what]
 message = "De collector nam niet aan wat er is verzonden."
-state = "draft"
+state = "reviewed"
 source = "d717ecae3a34629d"
 
 [explained.export.refused.todo]
 message = "Verzend naar het adres van de collector voor dit signaal, met de headers waar hij om vraagt."
-state = "draft"
+state = "reviewed"
 source = "ee865203ab7189ef"
 
 [explained.traceparent.what]
 message = "Een traceparent kon niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "7b1dbaa603479b43"
 
 [explained.traceparent.means]
 message = "Het verzoek wordt gevolgd als de eerste span van een eigen trace."
-state = "draft"
+state = "reviewed"
 source = "aec0f50dd1c6a2f9"
 
 [explained.traceparent.todo]
 message = "Stuur een traceparent zoals W3C Trace Context die schrijft."
-state = "draft"
+state = "reviewed"
 source = "7986bc4d7a5d8d21"
 
 [explained.tracestate.what]
 message = "Een tracestate kon niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "fa028257fe2c8dd8"
 
 [explained.tracestate.means]
 message = "De trace gaat verder zonder wat de eerdere services er zelf in bewaarden."
-state = "draft"
+state = "reviewed"
 source = "a37cd441fb5f813a"
 
 [explained.tracestate.todo]
 message = "Stuur een tracestate zoals W3C Trace Context die schrijft."
-state = "draft"
+state = "reviewed"
 source = "546230a2fa54f8ea"

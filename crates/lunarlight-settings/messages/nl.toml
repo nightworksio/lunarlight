@@ -1,75 +1,71 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [fault.missing]
 message = "{$name} ontbreekt"
-state = "draft"
+state = "reviewed"
 source = "6a08a215b95ed29f"
 
 [fault.missing_near]
 message = "{$name} ontbreekt, terwijl {$near} wel is ingesteld"
-state = "draft"
+state = "reviewed"
 source = "73c799e1bd54f043"
 
 [fault.wrong]
 message = "{$name} is niet {$expects}"
-state = "draft"
+state = "reviewed"
 source = "bb904eff26187551"
 
 [fault.unread]
 message = "{$reason}"
-state = "draft"
+state = "reviewed"
 source = "c8a1be278262a61e"
 
 [expects.secret]
 message = "een geheim"
-state = "draft"
+state = "reviewed"
 source = "984ca5162200734c"
 
 [expects.text]
 message = "een tekst"
-state = "draft"
+state = "reviewed"
 source = "734194ede5b063e6"
 
 [expects.path]
 message = "een pad"
-state = "draft"
+state = "reviewed"
 source = "992ec658c74507cf"
 
 [expects.truth]
 message = "true of false"
-state = "draft"
+state = "reviewed"
 source = "ed50d4017aafc9d8"
 
 [expects.within]
 message = "een geheel getal van {$least :integer useGrouping=never} tot en met {$most :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "26562d56e75f7820"
 
 [expects.positive]
 message = "een geheel getal dat niet negatief is"
-state = "draft"
+state = "reviewed"
 source = "5bf0539736acd179"
 
 [expects.ip]
 message = "een IP-adres"
-state = "draft"
+state = "reviewed"
 source = "879f1be6b55db0ed"
 
 [expects.ipv4]
 message = "een IPv4-adres"
-state = "draft"
+state = "reviewed"
 source = "747fd794e9ad8db0"
 
 [expects.ipv6]
 message = "een IPv6-adres"
-state = "draft"
+state = "reviewed"
 source = "36949b6d09a25c83"
 
 [expects.address]
 message = "een adres en een poort, zoals 127.0.0.1:8080"
-state = "draft"
+state = "reviewed"
 source = "d950dbd747d50d36"
 
 [unusable]
@@ -79,30 +75,30 @@ message = """
 1 {{{$count :integer useGrouping=never} instelling kan niet worden gebruikt}}
 * {{{$count :integer useGrouping=never} instellingen kunnen niet worden gebruikt}}
 """
-state = "draft"
+state = "reviewed"
 source = "9270e9f1b690e39f"
 
 [first]
 message = "{$said}: {$fault}"
-state = "draft"
+state = "reviewed"
 source = "71f1760caf4c40a9"
 
 [next]
 message = "{$said}; {$fault}"
-state = "draft"
+state = "reviewed"
 source = "604e972e09c7ceac"
 
 [explained.what]
 message = "De instellingen van de toepassing kunnen niet worden gebruikt."
-state = "draft"
+state = "reviewed"
 source = "087c3b12ceebf3ad"
 
 [explained.means]
 message = "Ze is niet gestart, dus er is niets gedaan met de instellingen die wel goed zijn."
-state = "draft"
+state = "reviewed"
 source = "0363e310e056a1e9"
 
 [explained.todo]
 message = "Stel elke genoemde instelling in zoals erbij staat, en start de toepassing opnieuw."
-state = "draft"
+state = "reviewed"
 source = "b0981a5c54871f70"

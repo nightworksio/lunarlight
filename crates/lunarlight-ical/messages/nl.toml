@@ -1,105 +1,101 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [kind.too_large]
 message = "het bestand is groter dan wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "9884e597e206f2cf"
 
 [kind.line_too_long]
 message = "een regel is langer dan wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "d4473f1c71cc7f2e"
 
 [kind.too_many_components]
 message = "het bestand heeft meer onderdelen dan worden gelezen"
-state = "draft"
+state = "reviewed"
 source = "d4a70bee3a0237f0"
 
 [kind.too_many_properties]
 message = "het bestand heeft meer eigenschappen dan worden gelezen"
-state = "draft"
+state = "reviewed"
 source = "255aae72eb1c5a6a"
 
 [kind.too_many_params]
 message = "het bestand heeft meer parameterwaarden dan worden gelezen"
-state = "draft"
+state = "reviewed"
 source = "325e1039f3af375b"
 
 [kind.too_deep]
 message = "onderdelen zijn dieper genest dan wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "4fd68db03d1cc97a"
 
 [kind.not_text]
 message = "een regel is geen UTF-8"
-state = "draft"
+state = "reviewed"
 source = "cc67021a5928ed29"
 
 [kind.syntax]
 message = "een regel is geen inhoudsregel"
-state = "draft"
+state = "reviewed"
 source = "98203bcf1defe105"
 
 [kind.unclosed]
 message = "een onderdeel is niet afgesloten"
-state = "draft"
+state = "reviewed"
 source = "8c05d0ead9d3b25e"
 
 [kind.mismatched]
 message = "een END sluit geen onderdeel af dat is begonnen"
-state = "draft"
+state = "reviewed"
 source = "25529424881d591d"
 
 [kind.outside]
 message = "een eigenschap staat buiten elk onderdeel"
-state = "draft"
+state = "reviewed"
 source = "f55488a79c060c2e"
 
 [kind.empty]
 message = "het bestand bevat geen agenda"
-state = "draft"
+state = "reviewed"
 source = "af15bbfb1b25d685"
 
 [kind.not_calendar]
 message = "een onderdeel dat buiten alle andere staat, is geen VCALENDAR"
-state = "draft"
+state = "reviewed"
 source = "17eb15c9e5de64a1"
 
 [kind.several]
 message = "het bestand bevat meer dan één agenda"
-state = "draft"
+state = "reviewed"
 source = "a779330e314887b1"
 
 [kind.value]
 message = "een waarde kan niet als haar type worden gelezen of geschreven"
-state = "draft"
+state = "reviewed"
 source = "4d17e5173251968a"
 
 [kind.end_and_duration]
 message = "een afspraak heeft zowel een einde als een duur"
-state = "draft"
+state = "reviewed"
 source = "c0fa0b24c77a6974"
 
 [kind.zone]
 message = "een tijdzone is niet beschreven en niet bekend"
-state = "draft"
+state = "reviewed"
 source = "4ba15eb88246fc0e"
 
 [kind.year]
 message = "een tijd valt buiten de jaren 0 tot en met 9999"
-state = "draft"
+state = "reviewed"
 source = "35f3f65478035a5c"
 
 [kind.name]
 message = "een naam bestaat niet uit letters, cijfers en -"
-state = "draft"
+state = "reviewed"
 source = "8e08d3ff5ddb2242"
 
 [kind.control]
 message = "een waarde bevat een besturingsteken"
-state = "draft"
+state = "reviewed"
 source = "30c0352603894ea4"
 
 [part.bytes]
@@ -109,7 +105,7 @@ message = """
 1 {{{$what}, namelijk {$most :integer useGrouping=never} byte}}
 * {{{$what}, namelijk {$most :integer useGrouping=never} bytes}}
 """
-state = "draft"
+state = "reviewed"
 source = "15d8fbfb4626907e"
 
 [part.components]
@@ -119,7 +115,7 @@ message = """
 1 {{{$what}, namelijk {$most :integer useGrouping=never} onderdeel}}
 * {{{$what}, namelijk {$most :integer useGrouping=never} onderdelen}}
 """
-state = "draft"
+state = "reviewed"
 source = "4749897127b8dfbf"
 
 [part.properties]
@@ -129,7 +125,7 @@ message = """
 1 {{{$what}, namelijk {$most :integer useGrouping=never} eigenschap}}
 * {{{$what}, namelijk {$most :integer useGrouping=never} eigenschappen}}
 """
-state = "draft"
+state = "reviewed"
 source = "79a17a12173f5612"
 
 [part.values]
@@ -139,7 +135,7 @@ message = """
 1 {{{$what}, namelijk {$most :integer useGrouping=never} waarde}}
 * {{{$what}, namelijk {$most :integer useGrouping=never} waarden}}
 """
-state = "draft"
+state = "reviewed"
 source = "dcda727bda045968"
 
 [part.levels]
@@ -149,50 +145,50 @@ message = """
 1 {{{$what}, namelijk {$most :integer useGrouping=never} niveau}}
 * {{{$what}, namelijk {$most :integer useGrouping=never} niveaus}}
 """
-state = "draft"
+state = "reviewed"
 source = "a2a956e1ab340984"
 
 [explained.read]
 message = "Het agendabestand kan niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "39554f23cfcbc72c"
 
 [explained.write]
 message = "De agenda kan niet worden geschreven."
-state = "draft"
+state = "reviewed"
 source = "730b1b3bdd4e2a81"
 
 [explained.unwritten]
 message = "Er is geen agendabestand geschreven."
-state = "draft"
+state = "reviewed"
 source = "1b9c646ce6098e69"
 
 [explained.todo.not_text]
 message = "Sla de agenda op als UTF-8 en stuur die opnieuw."
-state = "draft"
+state = "reviewed"
 source = "d2d96d44b9881472"
 
 [explained.todo.calendar]
 message = "Controleer of het het agendabestand is dat je bedoelde, met één agenda erin."
-state = "draft"
+state = "reviewed"
 source = "838c4145f89640d8"
 
 [explained.todo.name]
 message = "Geef elk onderdeel, elke eigenschap en elke parameter een naam van letters, cijfers en -."
-state = "draft"
+state = "reviewed"
 source = "4a9d5fd06157b179"
 
 [explained.todo.zone]
 message = "Beschrijf de tijdzone in het bestand met een VTIMEZONE, of noem er een die in de tijdzonedatabase staat."
-state = "draft"
+state = "reviewed"
 source = "74d43ede164eb3f2"
 
 [explained.todo.year]
 message = "Geef een tijd tussen de jaren 0 en 9999."
-state = "draft"
+state = "reviewed"
 source = "ded8312cb1491b5d"
 
 [explained.todo.control]
 message = "Haal de besturingstekens uit de waarde, of schrijf die als tekst, waarin ze worden geëscapet."
-state = "draft"
+state = "reviewed"
 source = "61dbc39250247668"

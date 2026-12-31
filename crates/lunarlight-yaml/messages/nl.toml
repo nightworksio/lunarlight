@@ -1,50 +1,46 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [kind.syntax]
 message = "de tekst is geen YAML"
-state = "draft"
+state = "reviewed"
 source = "36014aabcd71a345"
 
 [kind.empty]
 message = "de tekst bevat geen document"
-state = "draft"
+state = "reviewed"
 source = "069bb33551e67589"
 
 [kind.documents]
 message = "de tekst bevat meer dan één document"
-state = "draft"
+state = "reviewed"
 source = "52a6c1644b34800c"
 
 [kind.tag]
 message = "een waarde is geschreven met een tag"
-state = "draft"
+state = "reviewed"
 source = "eadf0f0a8986e63f"
 
 [kind.merge_key]
 message = "een mapping heeft een samenvoegsleutel"
-state = "draft"
+state = "reviewed"
 source = "7967a483ef25d2de"
 
 [kind.key]
 message = "een sleutel is geen losse waarde"
-state = "draft"
+state = "reviewed"
 source = "0c78fd3ffc2ed644"
 
 [kind.duplicate_key]
 message = "een mapping heeft een sleutel twee keer"
-state = "draft"
+state = "reviewed"
 source = "01f8aca2ad5cde7c"
 
 [kind.alias]
 message = "een alias noemt de waarde waar hij zelf in staat"
-state = "draft"
+state = "reviewed"
 source = "7d2d73a13ce8d72f"
 
 [kind.overflow]
 message = "een geheel getal is groter dan in 64 bits past"
-state = "draft"
+state = "reviewed"
 source = "d0580844a1fd5274"
 
 [kind.too_large]
@@ -54,12 +50,12 @@ message = """
 1 {{de tekst is langer dan {$limit :integer useGrouping=never} byte}}
 * {{de tekst is langer dan {$limit :integer useGrouping=never} bytes}}
 """
-state = "draft"
+state = "reviewed"
 source = "6a94150915c2220a"
 
 [kind.too_deep]
 message = "de tekst is dieper genest dan {$limit :integer useGrouping=never} zodra de aliassen zijn uitgeschreven"
-state = "draft"
+state = "reviewed"
 source = "63c392e1fef9b8bd"
 
 [kind.too_many]
@@ -69,7 +65,7 @@ message = """
 1 {{de tekst bevat meer dan {$limit :integer useGrouping=never} waarde zodra de aliassen zijn uitgeschreven}}
 * {{de tekst bevat meer dan {$limit :integer useGrouping=never} waarden zodra de aliassen zijn uitgeschreven}}
 """
-state = "draft"
+state = "reviewed"
 source = "d2e5b1d3c9ed2fec"
 
 [kind.too_long]
@@ -79,135 +75,135 @@ message = """
 1 {{de waarden beslaan meer dan {$limit :integer useGrouping=never} byte zodra de aliassen zijn uitgeschreven}}
 * {{de waarden beslaan meer dan {$limit :integer useGrouping=never} bytes zodra de aliassen zijn uitgeschreven}}
 """
-state = "draft"
+state = "reviewed"
 source = "74e6ce6242d7327d"
 
 [kind.no_path]
 message = "het pad noemt geen waarde"
-state = "draft"
+state = "reviewed"
 source = "50e3bc9495b4731f"
 
 [kind.mismatch]
 message = "het pad gaat door een waarde van een andere soort"
-state = "draft"
+state = "reviewed"
 source = "bd46482430b3098e"
 
 [kind.not_scalar]
 message = "het pad noemt een lijst of een mapping"
-state = "draft"
+state = "reviewed"
 source = "cbc2f60b9358d969"
 
 [kind.shared]
 message = "het pad bereikt zijn waarde via een alias of een anker"
-state = "draft"
+state = "reviewed"
 source = "10c48a86326162e3"
 
 [kind.flow]
 message = "er zou een sleutel worden toegevoegd aan een mapping tussen accolades"
-state = "draft"
+state = "reviewed"
 source = "0540d72c34f232cf"
 
 [kind.layout]
 message = "het item kan niet worden toegevoegd of weggehaald terwijl de rest blijft zoals die is"
-state = "draft"
+state = "reviewed"
 source = "2b109f547103cde8"
 
 [explained.what.syntax]
 message = "De YAML kan niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "5149ce5b51f176d2"
 
 [explained.what.empty]
 message = "De YAML bevat geen document."
-state = "draft"
+state = "reviewed"
 source = "be2758e3cdbf7753"
 
 [explained.what.beyond]
 message = "De YAML zegt meer dan deze toepassing leest."
-state = "draft"
+state = "reviewed"
 source = "c02f39bec872348e"
 
 [explained.what.larger]
 message = "De YAML is groter dan deze toepassing aanneemt."
-state = "draft"
+state = "reviewed"
 source = "ea128575b2501454"
 
 [explained.what.no_setting]
 message = "De YAML bevat geen instelling op de plek waar deze toepassing er een schrijft."
-state = "draft"
+state = "reviewed"
 source = "cd6b02f9aa9617f7"
 
 [explained.what.shared]
 message = "De instelling wordt via een anker met andere gedeeld."
-state = "draft"
+state = "reviewed"
 source = "4b2472d7b7293fc1"
 
 [explained.what.flow]
 message = "De instelling zou binnen accolades worden toegevoegd."
-state = "draft"
+state = "reviewed"
 source = "c1226049bdf39e5c"
 
 [explained.what.layout]
 message = "De lijst kan niet worden gewijzigd terwijl de opmerkingen blijven zoals ze zijn."
-state = "draft"
+state = "reviewed"
 source = "a6564a01897403ea"
 
 [explained.todo.empty]
 message = "Controleer of het het bestand is dat je bedoelde: het is leeg, of bevat alleen opmerkingen."
-state = "draft"
+state = "reviewed"
 source = "722d6a30ec396c7b"
 
 [explained.todo.documents]
 message = "Houd één document in het bestand: haal elke `---` na de eerste weg."
-state = "draft"
+state = "reviewed"
 source = "8aa5f2d03e3c75d7"
 
 [explained.todo.tag]
 message = "Haal de tag weg, en zet een waarde die tekst moet zijn tussen aanhalingstekens."
-state = "draft"
+state = "reviewed"
 source = "8e2ab32da0a00c69"
 
 [explained.todo.merge_key]
 message = "Schrijf de sleutels uit op de plek waar `<<` ze samenvoegt."
-state = "draft"
+state = "reviewed"
 source = "b37ff456a446f4df"
 
 [explained.todo.key]
 message = "Schrijf de sleutel als tekst: een lijst, een mapping of een alias kan er geen zijn."
-state = "draft"
+state = "reviewed"
 source = "fc42d82c3f25fffc"
 
 [explained.todo.duplicate_key]
 message = "Geef elke sleutel van een mapping één keer."
-state = "draft"
+state = "reviewed"
 source = "a18c8628e626ba2a"
 
 [explained.todo.alias]
 message = "Haal de alias weg die de waarde noemt waar hij zelf in staat."
-state = "draft"
+state = "reviewed"
 source = "6ccdccf30eba9e87"
 
 [explained.todo.overflow]
 message = "Zet het getal tussen aanhalingstekens, zodat het tekst blijft."
-state = "draft"
+state = "reviewed"
 source = "c188bf3bf94184fe"
 
 [explained.todo.no_setting]
 message = "Controleer of het bestand het bestand is dat de toepassing verwacht, en stel de waarde met de hand in."
-state = "draft"
+state = "reviewed"
 source = "644899613234dbe3"
 
 [explained.todo.shared]
 message = "Schrijf de waarde uit op de plek waar de alias haar noemt, of stel haar met de hand in."
-state = "draft"
+state = "reviewed"
 source = "371846730cb16a24"
 
 [explained.todo.flow]
 message = "Schrijf de mapping als een blok, met een sleutel op elke regel, of voeg de instelling met de hand toe."
-state = "draft"
+state = "reviewed"
 source = "1dc2c4ac7403a9e6"
 
 [explained.todo.layout]
 message = "Zet de opmerking naast het item op een eigen regel, of wijzig de lijst met de hand."
-state = "draft"
+state = "reviewed"
 source = "3f82e8cd98322c81"

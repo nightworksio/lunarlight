@@ -1,218 +1,214 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [dial.host]
 message = "de host is geen adres en geen hostnaam: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "a9805c6dd09d410d"
 
 [dial.port]
 message = "poort 0 is geen poort waarmee verbinding wordt gemaakt"
-state = "draft"
+state = "reviewed"
 source = "8dfaad16b7038d42"
 
 [url.scheme]
 message = "het is geen ws:- of wss:-URL"
-state = "draft"
+state = "reviewed"
 source = "5708ff1c16849c96"
 
 [url.user]
 message = "het noemt een gebruiker, en inloggegevens horen in een header"
-state = "draft"
+state = "reviewed"
 source = "369765a7090e7028"
 
 [url.host]
 message = "de host ervan kan niet worden gelezen"
-state = "draft"
+state = "reviewed"
 source = "b10df0e33d3599b0"
 
 [url.port]
 message = "de poort ervan kan niet worden gelezen"
-state = "draft"
+state = "reviewed"
 source = "f765d924f6987e9f"
 
 [url.target]
 message = "het pad of de query ervan kan niet worden verzonden zoals het er staat"
-state = "draft"
+state = "reviewed"
 source = "8401def000d4b8df"
 
 [fault.protocol]
 message = "de andere kant hield zich niet aan het WebSocket-protocol: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "962ae43e3c2d0389"
 
 [fault.not_text]
 message = "de andere kant stuurde tekst die geen UTF-8 is"
-state = "draft"
+state = "reviewed"
 source = "b5f4b301a982b8eb"
 
 [fault.too_long]
 message = "de andere kant stuurde een bericht dat langer is dan wordt aangenomen"
-state = "draft"
+state = "reviewed"
 source = "8ba7a3246700b1cb"
 
 [broken.extended]
 message = "een frame heeft een bit dat bij geen afgesproken uitbreiding hoort"
-state = "draft"
+state = "reviewed"
 source = "f20098fc989e811e"
 
 [broken.unmasked]
 message = "een frame van de client is niet gemaskeerd"
-state = "draft"
+state = "reviewed"
 source = "231c4505cc85fad7"
 
 [broken.masked]
 message = "een frame van de server is gemaskeerd"
-state = "draft"
+state = "reviewed"
 source = "23aa5c1f3d46b177"
 
 [broken.unbegun]
 message = "een frame gaat verder met een bericht dat nooit is begonnen"
-state = "draft"
+state = "reviewed"
 source = "a90f21141736717b"
 
 [broken.opcode]
 message = "de opcode van een frame is er een die voor later is bewaard"
-state = "draft"
+state = "reviewed"
 source = "0286d5659c165cda"
 
 [broken.fragmented]
 message = "een controleframe is in stukken geknipt"
-state = "draft"
+state = "reviewed"
 source = "77a0d848450ea48e"
 
 [broken.long_control]
 message = "een controleframe is langer dan 125 bytes"
-state = "draft"
+state = "reviewed"
 source = "8e440c5c3625949a"
 
 [broken.unfinished]
 message = "er begint een bericht voordat het lopende is afgelopen"
-state = "draft"
+state = "reviewed"
 source = "dc44d6f8db43f407"
 
 [broken.long_length]
 message = "de lengte van een frame is langer geschreven dan nodig is"
-state = "draft"
+state = "reviewed"
 source = "82a74fd962fec1cd"
 
 [broken.high_bit]
 message = "de lengte van een frame heeft het hoogste bit gezet"
-state = "draft"
+state = "reviewed"
 source = "a18d9394b86d9435"
 
 [broken.cut_code]
 message = "de code van een afsluiting is afgekapt"
-state = "draft"
+state = "reviewed"
 source = "ca136974cda8226e"
 
 [broken.unsent_code]
 message = "een afsluiting draagt een code die nooit wordt verzonden"
-state = "draft"
+state = "reviewed"
 source = "61618039c5514ff6"
 
 [explained.unconnected]
 message = "Er is geen verbinding gemaakt, dus er is niets verzonden."
-state = "draft"
+state = "reviewed"
 source = "05d8b29b0e2b7e72"
 
 [explained.dial.host.what]
 message = "De host om verbinding mee te maken is geen adres en geen hostnaam."
-state = "draft"
+state = "reviewed"
 source = "fd2dddc298fe0dbe"
 
 [explained.dial.host.todo]
 message = "Controleer de host in de instellingen: een naam in een ander schrift wordt geschreven als A-labels."
-state = "draft"
+state = "reviewed"
 source = "7789fc6eb77364a3"
 
 [explained.dial.port.what]
 message = "De poort om verbinding mee te maken is 0."
-state = "draft"
+state = "reviewed"
 source = "5ffaffa4672c09f7"
 
 [explained.dial.port.todo]
 message = "Controleer de poort in de instellingen."
-state = "draft"
+state = "reviewed"
 source = "7de924492d206415"
 
 [explained.url.scheme.what]
 message = "Het adres van de WebSocket is geen ws:- of wss:-URL."
-state = "draft"
+state = "reviewed"
 source = "a983acf026778b20"
 
 [explained.url.scheme.todo]
 message = "Controleer het adres in de instellingen: het begint met wss:// of ws://."
-state = "draft"
+state = "reviewed"
 source = "38a4670080c1f101"
 
 [explained.url.user.what]
 message = "Het adres van de WebSocket noemt een gebruiker."
-state = "draft"
+state = "reviewed"
 source = "74b9ec980c08df5f"
 
 [explained.url.user.todo]
 message = "Haal de gebruiker uit het adres, en stuur de credential in een header."
-state = "draft"
+state = "reviewed"
 source = "ce421aeec16e1213"
 
 [explained.url.host.what]
 message = "Het adres van de WebSocket noemt geen host die gelezen kan worden."
-state = "draft"
+state = "reviewed"
 source = "f493f11065949e88"
 
 [explained.url.host.todo]
 message = "Controleer de host in het adres: een IPv6-adres wordt tussen blokhaken geschreven."
-state = "draft"
+state = "reviewed"
 source = "4facf0c7e02ecbbf"
 
 [explained.url.port.what]
 message = "De poort in het adres van de WebSocket kan niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "4a2fbacfe0834ef8"
 
 [explained.url.port.todo]
 message = "Controleer de poort in het adres: het is een getal van ten hoogste 65535."
-state = "draft"
+state = "reviewed"
 source = "7224754881c4f160"
 
 [explained.url.target.what]
 message = "Het pad of de query van het adres van de WebSocket kan niet worden verzonden zoals het er staat."
-state = "draft"
+state = "reviewed"
 source = "52afdc29cfeea1fc"
 
 [explained.url.target.todo]
 message = "Schrijf spaties en tekens die geen ASCII zijn in het adres met procentcodering."
-state = "draft"
+state = "reviewed"
 source = "7a0e3034159bb0c1"
 
 [explained.fault.protocol.what]
 message = "De service stuurde een WebSocket-frame dat het protocol niet toestaat."
-state = "draft"
+state = "reviewed"
 source = "3199d6caa1b7389c"
 
 [explained.fault.not_text.what]
 message = "De service stuurde tekst die geen UTF-8 is over een WebSocket."
-state = "draft"
+state = "reviewed"
 source = "b564aaa077390a05"
 
 [explained.fault.too_long.what]
 message = "De service stuurde een WebSocket-bericht dat langer is dan wordt aangenomen."
-state = "draft"
+state = "reviewed"
 source = "93f4be7b2668c9ea"
 
 [explained.fault.too_long.todo]
 message = "Sta langere berichten toe in de handshake als de service die stuurt, of vraag om minder."
-state = "draft"
+state = "reviewed"
 source = "e58baecf613f571c"
 
 [explained.fault.todo]
 message = "Controleer of het adres de WebSocket van de service is, en laat het de eigenaar weten als dat zo is."
-state = "draft"
+state = "reviewed"
 source = "7f848e42b911b616"
 
 [explained.fault.means]
 message = "De verbinding is gesloten, en wat er werd verzonden is verloren gegaan."
-state = "draft"
+state = "reviewed"
 source = "9c36e69f8f9dd144"

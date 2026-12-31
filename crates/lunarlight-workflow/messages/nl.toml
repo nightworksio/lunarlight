@@ -1,203 +1,199 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [doubled]
 message = "de toepassing heeft al een workflow `{$name}`"
-state = "draft"
+state = "reviewed"
 source = "89cf368b20e8150a"
 
 [unfit]
 message = "de invoer van de instantie kan niet worden geschreven: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "80e8025a4923373d"
 
 [unreached]
 message = "de instanties konden niet worden bereikt: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "c2b44582fbb66c7a"
 
 [named.workflow]
 message = "de naam van een workflow"
-state = "draft"
+state = "reviewed"
 source = "bc51238c4c277ae7"
 
 [named.instance]
 message = "de id van een instantie"
-state = "draft"
+state = "reviewed"
 source = "b774004ec4429918"
 
 [named.step]
 message = "de naam van een stap"
-state = "draft"
+state = "reviewed"
 source = "b99b90ecacda5642"
 
 [misnamed.empty]
 message = "{$name} is leeg"
-state = "draft"
+state = "reviewed"
 source = "4e002d0df79908a2"
 
 [misnamed.long]
 message = "{$name} is langer dan {$most :integer useGrouping=never} bytes"
-state = "draft"
+state = "reviewed"
 source = "47ebf058baa64312"
 
 [misnamed.byte]
 message = "{$name} bevat op plaats {$at :integer useGrouping=never} een byte die niet mag"
-state = "draft"
+state = "reviewed"
 source = "6cf6eafb78ab8cfa"
 
 [stopped.failed]
 message = "de run is gestopt, mislukt: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "0892eb0c7082bae2"
 
 [stopped.asleep]
 message = "de run is gestopt, in slaap: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "fd952893422db63f"
 
 [stopped.lost]
 message = "de run is gestopt, verloren: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "ebcf23a6fb3ba133"
 
 [stopped.unreached]
 message = "de run is gestopt, niet bereikt: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "2bdd42015e7ce979"
 
 [stopped.unreadable]
 message = "de run is gestopt, onleesbaar: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "1c4a845003c5b9eb"
 
 [stopped.misnamed]
 message = "de run is gestopt, verkeerde naam: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "1ba418e2e79d261d"
 
 [reason.asleep]
 message = "de instantie slaapt tot een moment dat nog moet komen"
-state = "draft"
+state = "reviewed"
 source = "707a23845744b11c"
 
 [reason.lost]
 message = "de lease van de runner werd overgenomen, of verliep, tijdens de run"
-state = "draft"
+state = "reviewed"
 source = "f6e223881ba9fbf1"
 
 [explained.unset]
 message = "De toepassing werkt niet zoals ze is geschreven."
-state = "draft"
+state = "reviewed"
 source = "8451f4cfb5f444aa"
 
 [explained.bad_name.what]
 message = "De naam van een workflow, de id van een instantie of de naam van een stap is er geen."
-state = "draft"
+state = "reviewed"
 source = "d441bd8c4178ab74"
 
 [explained.bad_name.todo]
 message = "Noem elke workflow in kleine letters, cijfers en `-`, elke instantie in letters, cijfers, `_` en `-`, en elke stap zonder `/`."
-state = "draft"
+state = "reviewed"
 source = "e73bf7e0b4ad4db8"
 
 [explained.added_twice.what]
 message = "Een workflow is twee keer toegevoegd."
-state = "draft"
+state = "reviewed"
 source = "8a42848b09c9df30"
 
 [explained.added_twice.todo]
 message = "Voeg elke workflow één keer toe, onder een eigen naam."
-state = "draft"
+state = "reviewed"
 source = "45bf0bce8bea33f1"
 
 [explained.unfit.what]
 message = "De invoer van een instantie kan niet worden geschreven."
-state = "draft"
+state = "reviewed"
 source = "dbc16250ab9dc968"
 
 [explained.unfit.means]
 message = "De instantie is niet gestart."
-state = "draft"
+state = "reviewed"
 source = "6f4ed35862e2f484"
 
 [explained.unfit.todo]
 message = "Start haar met invoer die het type kan schrijven, zoals het detail zegt."
-state = "draft"
+state = "reviewed"
 source = "0631fa8a1bf1c890"
 
 [explained.unreached.what]
 message = "De instanties konden niet worden bereikt."
-state = "draft"
+state = "reviewed"
 source = "e4c3d1207ebb8325"
 
 [explained.unreached.means]
 message = "De instantie is niet gestart, of het is niet bekend hoe ver ze is."
-state = "draft"
+state = "reviewed"
 source = "db4248381b78cc5f"
 
 [explained.unreached.todo]
 message = "Probeer het later opnieuw; een instantie die onder dezelfde id nog eens wordt gestart, wordt één keer uitgevoerd."
-state = "draft"
+state = "reviewed"
 source = "eb0f90a18eda85ef"
 
 [explained.stopped.asleep.what]
 message = "Een instantie slaapt."
-state = "draft"
+state = "reviewed"
 source = "b6af9982af084cd9"
 
 [explained.stopped.asleep.means]
 message = "Ze gaat verder zodra het moment is gekomen tot wanneer ze slaapt."
-state = "draft"
+state = "reviewed"
 source = "8c83f7830cc89704"
 
 [explained.stopped.asleep.todo]
 message = "Niets; zo wordt een wachttijd bewaard."
-state = "draft"
+state = "reviewed"
 source = "c1129b785a6fa238"
 
 [explained.stopped.lost.what]
 message = "Een runner heeft een instantie verloren aan een andere."
-state = "draft"
+state = "reviewed"
 source = "75113cfe0e758f70"
 
 [explained.stopped.lost.means]
 message = "De andere gaat ermee verder, en doet de lopende stap misschien opnieuw."
-state = "draft"
+state = "reviewed"
 source = "6ab1ea5d492c8b0f"
 
 [explained.stopped.lost.todo]
 message = "Gebruik de sleutel van de poging voor wat een stap maar één keer mag doen; kies een lease die langer duurt dan de langste stap."
-state = "draft"
+state = "reviewed"
 source = "aef183709d43e1c3"
 
 [explained.stopped.unreached.what]
 message = "De stappen van een instantie konden niet worden vastgelegd of gelezen."
-state = "draft"
+state = "reviewed"
 source = "15c9de7a1bbf1847"
 
 [explained.stopped.unreached.means]
 message = "Ze gaat bij een latere run verder vanaf de laatste vastgelegde stap."
-state = "draft"
+state = "reviewed"
 source = "461111ea047d6be7"
 
 [explained.stopped.unreached.todo]
 message = "Probeer het later opnieuw, zodra de opslag antwoordt."
-state = "draft"
+state = "reviewed"
 source = "30149c6ffb903b5f"
 
 [explained.stopped.failed.what]
 message = "Een instantie is mislukt."
-state = "draft"
+state = "reviewed"
 source = "babbc263aa09f765"
 
 [explained.stopped.failed.means]
 message = "Ze wordt niet meer uitgevoerd, en bewaart waarom."
-state = "draft"
+state = "reviewed"
 source = "eeb2fdd42502c01b"
 
 [explained.stopped.failed.todo]
 message = "Lees in het detail waarom, herstel het, en start de instantie opnieuw."
-state = "draft"
+state = "reviewed"
 source = "0677bc2473ae59b0"

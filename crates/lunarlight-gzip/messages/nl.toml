@@ -1,123 +1,119 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [kind.too_large]
 message = "er komen meer bytes uit dan {$most :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "bf2a618f342decba"
 
 [kind.ratio]
 message = "er komen meer dan {$most :integer useGrouping=never} bytes uit voor elke byte die erin ging"
-state = "draft"
+state = "reviewed"
 source = "761df35d3496693f"
 
 [kind.too_many_members]
 message = "er zijn meer leden dan {$most :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "62492c35d48b1f2f"
 
 [kind.too_many_empty_blocks]
 message = "er zijn meer lege blokken dan {$most :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "46f9adcb5a4d2aec"
 
 [kind.name_too_long]
 message = "een naam is langer in bytes dan {$most :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "1523e124ded40337"
 
 [kind.comment_too_long]
 message = "een opmerking is langer in bytes dan {$most :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "09f95275b7f5d1aa"
 
 [kind.extra_too_long]
 message = "een extra veld is langer in bytes dan {$most :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "2ee2dcfa6d7f3057"
 
 [kind.magic]
 message = "een lid begint niet zoals gzip"
-state = "draft"
+state = "reviewed"
 source = "0fb89ebd90a2f81f"
 
 [kind.method]
 message = "een lid is niet ingepakt met deflate"
-state = "draft"
+state = "reviewed"
 source = "e2e1a48d369c0183"
 
 [kind.flags]
 message = "in een header staat een vlag aan die niets betekent"
-state = "draft"
+state = "reviewed"
 source = "b10338bebbd51e5d"
 
 [kind.header_checksum]
 message = "de controlesom van een header is niet die van hemzelf"
-state = "draft"
+state = "reviewed"
 source = "18f5c9c9511fc78c"
 
 [kind.block_type]
 message = "een blok is van geen type dat deflate heeft"
-state = "draft"
+state = "reviewed"
 source = "27d499e046750a15"
 
 [kind.stored_length]
 message = "de lengte van een opgeslagen blok en het complement ervan komen niet overeen"
-state = "draft"
+state = "reviewed"
 source = "891c8a548fefedb7"
 
 [kind.lengths]
 message = "de codelengten van een blok zijn niet geschreven zoals die van deflate"
-state = "draft"
+state = "reviewed"
 source = "1552b9289b9c3375"
 
 [kind.over_subscribed]
 message = "de codelengten van een blok geven meer codes dan hun bits kunnen bevatten"
-state = "draft"
+state = "reviewed"
 source = "2237649c0cfd5010"
 
 [kind.incomplete]
 message = "de codelengten van een blok laten codes zonder symbool over"
-state = "draft"
+state = "reviewed"
 source = "d3f2f839482a8f74"
 
 [kind.symbol]
 message = "de bits zijn de code van geen enkel symbool"
-state = "draft"
+state = "reviewed"
 source = "d5ed34b48e27438a"
 
 [kind.distance]
 message = "een verwijzing begint vóór het begin van haar lid"
-state = "draft"
+state = "reviewed"
 source = "a4842bdf51fa99d0"
 
 [kind.checksum]
 message = "de bytes zijn niet die waarvan de CRC-32 is"
-state = "draft"
+state = "reviewed"
 source = "0082b317a1343837"
 
 [kind.size]
 message = "het zijn niet zoveel bytes als het lid zegt"
-state = "draft"
+state = "reviewed"
 source = "289ff1eb56644d96"
 
 [kind.truncated]
 message = "de bytes houden op voordat het lid dat doet"
-state = "draft"
+state = "reviewed"
 source = "3d9256210f82bd1a"
 
 [at_byte]
 message = "byte {$at :integer useGrouping=never}: {$fault}"
-state = "draft"
+state = "reviewed"
 source = "c69836a52618fab8"
 
 [explained.what]
 message = "Het gzip-bestand kan niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "e6966292d6cac301"
 
 [explained.todo.whole]
 message = "Vraag om een exemplaar van het bestand dat heel is."
-state = "draft"
+state = "reviewed"
 source = "7b801cc8200bf43b"

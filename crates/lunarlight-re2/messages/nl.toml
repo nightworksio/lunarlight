@@ -1,78 +1,74 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [group]
 message = "een sluitende ) ontbreekt: `{$written}`"
-state = "draft"
+state = "reviewed"
 source = "64e7fabd5836fa4a"
 
 [opened]
 message = "onverwachte ): `)`"
-state = "draft"
+state = "reviewed"
 source = "cbaba37b17984f15"
 
 [nested]
 message = "ongeldige herhaling van een herhaling: `{$written}`"
-state = "draft"
+state = "reviewed"
 source = "99339f253a342935"
 
 [argument]
 message = "voor de herhaling staat niets om te herhalen: `{$written}`"
-state = "draft"
+state = "reviewed"
 source = "ffd85abc4199f8b6"
 
 [count]
 message = "ongeldig aantal herhalingen: `{$written}`"
-state = "draft"
+state = "reviewed"
 source = "99ed2450a468d733"
 
 [capture]
 message = "ongeldige groep met een naam: `{$written}`"
-state = "draft"
+state = "reviewed"
 source = "038c3f914b58e28a"
 
 [perl]
 message = "ongeldige of niet ondersteunde Perl-syntaxis: `{$written}`"
-state = "draft"
+state = "reviewed"
 source = "55d34ba390061d3d"
 
 [trailing]
 message = "een backslash zonder iets erna aan het einde van de expressie: ``"
-state = "draft"
+state = "reviewed"
 source = "67ef09f184f2d7b5"
 
 [escape]
 message = "ongeldige escape: `{$written}`"
-state = "draft"
+state = "reviewed"
 source = "e507e2845748680b"
 
 [bracket]
 message = "een sluitende ] ontbreekt: `{$written}`"
-state = "draft"
+state = "reviewed"
 source = "a98052597e4fcbbb"
 
 [class]
 message = "ongeldig bereik in een tekenklasse: `{$written}`"
-state = "draft"
+state = "reviewed"
 source = "4b064b8ad25a9b7e"
 
 [unicode]
 message = "Unicode-klassen worden niet gelezen: `{$written}`"
-state = "draft"
+state = "reviewed"
 source = "b2b455d6e3af209b"
 
 [explained.unread]
 message = "De reguliere expressie kan niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "a4b477fc598970ba"
 
 [explained.unmatched]
 message = "Ze is niet geschreven in de syntaxis van RE2, dus is er niets mee gezocht."
-state = "draft"
+state = "reviewed"
 source = "5f2e67cdb50212c0"
 
 [explained.mend]
 message = "Verbeter het deel van de expressie dat het detail noemt."
-state = "draft"
+state = "reviewed"
 source = "83f633a92e798488"

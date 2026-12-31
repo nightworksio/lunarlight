@@ -1,288 +1,284 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [refused.malformed]
 message = "het token is niet geschreven zoals een token"
-state = "draft"
+state = "reviewed"
 source = "b59c66e8d8e82cb5"
 
 [refused.unknown_key]
 message = "het token noemt een sleutel die hier niet bekend is"
-state = "draft"
+state = "reviewed"
 source = "948c41e9a7c7326e"
 
 [refused.wrong_algorithm]
 message = "het token vraagt om een andere controle dan die bij zijn sleutel hoort"
-state = "draft"
+state = "reviewed"
 source = "75b5527094be9114"
 
 [refused.bad_signature]
 message = "de handtekening van het token klopt niet"
-state = "draft"
+state = "reviewed"
 source = "ce6de221d57fc88d"
 
 [refused.wrong_purpose]
 message = "het token is voor een ander doel gemaakt"
-state = "draft"
+state = "reviewed"
 source = "16800a887997105c"
 
 [refused.wrong_issuer]
 message = "het token is door een andere uitgever gemaakt"
-state = "draft"
+state = "reviewed"
 source = "fb2e6555f2a7f81d"
 
 [refused.wrong_audience]
 message = "het token is voor een andere ontvanger bedoeld"
-state = "draft"
+state = "reviewed"
 source = "d25479db6d25e032"
 
 [refused.not_yet_valid]
 message = "het token is nog niet geldig"
-state = "draft"
+state = "reviewed"
 source = "2b722e6222d9ce6e"
 
 [refused.expired]
 message = "het token is verlopen"
-state = "draft"
+state = "reviewed"
 source = "cd530a9730fa2a33"
 
 [refused.already_used]
 message = "het token is al eerder gebruikt"
-state = "draft"
+state = "reviewed"
 source = "0666ffd55d9dec36"
 
 [unmade.bad_key_id]
 message = "een sleutel-id bestaat niet uit 1 tot {$most :integer useGrouping=never} ASCII-letters, cijfers, `-` en `_`, of is van twee sleutels"
-state = "draft"
+state = "reviewed"
 source = "6b6b75659f0fa123"
 
 [unmade.weak_key]
 message = "een gedeelde sleutel is korter dan de {$fewest :integer useGrouping=never} bytes waarmee een token wordt ondertekend"
-state = "draft"
+state = "reviewed"
 source = "8a909a662b0ba9ee"
 
 [unmade.wrong_key]
 message = "de sleutel is geen Ed25519-sleutel"
-state = "draft"
+state = "reviewed"
 source = "5060fd882e6435eb"
 
 [unmade.bad_purpose]
 message = "het doel bestaat niet uit 1 tot {$most :integer useGrouping=never} ASCII-letters, cijfers, `-` en `_`, of is een standaardtype van JWT"
-state = "draft"
+state = "reviewed"
 source = "87ed0473e5d9ce82"
 
 [unmade.bad_lasts]
 message = "een token is één seconde tot {$most :integer useGrouping=never} seconden geldig"
-state = "draft"
+state = "reviewed"
 source = "35c9d23a6d95e4af"
 
 [unmade.bad_subject]
 message = "het onderwerp is leeg, of langer dan {$most :integer useGrouping=never} bytes"
-state = "draft"
+state = "reviewed"
 source = "b6db7d757fc8f001"
 
 [unmade.bad_issuer]
 message = "de uitgever is leeg, of langer dan {$most :integer useGrouping=never} bytes"
-state = "draft"
+state = "reviewed"
 source = "1eccef2f0f6cc9b9"
 
 [unmade.bad_audience]
 message = "de ontvanger is leeg, of langer dan {$most :integer useGrouping=never} bytes"
-state = "draft"
+state = "reviewed"
 source = "8fc3caf43a492056"
 
 [unmade.bad_time]
 message = "de klok geeft een tijd waarop geen token wordt geschreven"
-state = "draft"
+state = "reviewed"
 source = "43d761993230fa5e"
 
 [unmade.bad_hash]
 message = "een bewaarde hash is niet `sha256:` en 64 hexadecimale cijfers in kleine letters"
-state = "draft"
+state = "reviewed"
 source = "4f2d80b9e66004b2"
 
 [unmade.bad_digits]
 message = "een code heeft {$fewest :integer useGrouping=never} tot {$most :integer useGrouping=never} cijfers, en een TOTP-code {$totp_fewest :integer useGrouping=never} tot {$totp_most :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "7d6eff8de566105c"
 
 [unmade.bad_code]
 message = "de code bestaat niet uit zoveel ASCII-cijfers als de codes hebben"
-state = "draft"
+state = "reviewed"
 source = "56ea35c9f63e35af"
 
 [unmade.bad_kept]
 message = "een bewaarde code is niet `hmac-sha256:` en 64 hexadecimale cijfers in kleine letters"
-state = "draft"
+state = "reviewed"
 source = "c90eede57256a32b"
 
 [unmade.bad_secret]
 message = "een TOTP-geheim is geen base32 van {$fewest :integer useGrouping=never} tot {$most :integer useGrouping=never} bytes"
-state = "draft"
+state = "reviewed"
 source = "681d666d204cf3b9"
 
 [unmade.bad_step]
 message = "een TOTP-stap is geen geheel getal van 0 tot en met {$most :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "4374e5846c191b21"
 
 [unmade.bad_label]
 message = "de uitgever of het account voor een authenticator-app is leeg, langer dan {$most :integer useGrouping=never} bytes, of bevat een `:`"
-state = "draft"
+state = "reviewed"
 source = "615e4c7c5ce32412"
 
 [unmade.crypto]
 message = "de sleutel kon het token niet ondertekenen of controleren"
-state = "draft"
+state = "reviewed"
 source = "4609977aa3cdeb59"
 
 [unmade.unrandom]
 message = "er konden geen willekeurige bytes worden getrokken"
-state = "draft"
+state = "reviewed"
 source = "b8ef58eaf4c1476e"
 
 [because.crypto]
 message = "de sleutel kon het token niet ondertekenen of controleren: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "80825c39d75b0fe8"
 
 [because.unrandom]
 message = "er konden geen willekeurige bytes worden getrokken: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "cc7e016934844df5"
 
 [thrown.crypto]
 message = "de sleutel kon het token niet ondertekenen of controleren: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "80825c39d75b0fe8"
 
 [thrown.crypto_named]
 message = "de sleutel kon het token niet ondertekenen of controleren: {$error}: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "a183c3d4c69fa030"
 
 [thrown.unrandom]
 message = "er konden geen willekeurige bytes worden getrokken: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "cc7e016934844df5"
 
 [explained.refused.what]
 message = "Het token wordt niet geaccepteerd."
-state = "draft"
+state = "reviewed"
 source = "b4c11d4bddd6abe0"
 
 [explained.refused.means]
 message = "Wie het aanbood, wordt niet toegelaten, en er is niets gedaan van wat het opent."
-state = "draft"
+state = "reviewed"
 source = "3ae0609886f6dd05"
 
 [explained.refused.todo]
 message = "Vraag een nieuwe link of een nieuw token aan, en gebruik die één keer, zoals verstuurd en voordat die verloopt."
-state = "draft"
+state = "reviewed"
 source = "75bd40b60a95cf03"
 
 [explained.unmade]
 message = "Er is geen token gemaakt of gelezen."
-state = "draft"
+state = "reviewed"
 source = "2b194fe40a41e44a"
 
 [explained.key.what]
 message = "Een sleutel is er geen waarmee tokens worden ondertekend of gelezen."
-state = "draft"
+state = "reviewed"
 source = "0f0a446e528f4af2"
 
 [explained.key.todo]
 message = "Geef elke sleutel een eigen naam van 1 tot 64 letters, cijfers, `-` en `_`, en geef een gedeelde sleutel van 32 willekeurige bytes of meer, of een Ed25519-sleutel."
-state = "draft"
+state = "reviewed"
 source = "1251799439b91837"
 
 [explained.carried.what]
 message = "Wat een token moest bevatten, valt buiten wat een token bevat."
-state = "draft"
+state = "reviewed"
 source = "53c19438291381ef"
 
 [explained.carried.todo]
 message = "Geef het doel een naam van 1 tot 64 letters, cijfers, `-` en `_`, en niet die van een standaardtype van JWT zoals `at`, maak het één seconde tot 400 dagen geldig, en houd een onderwerp, een uitgever en een ontvanger op 1 tot 128 bytes."
-state = "draft"
+state = "reviewed"
 source = "24658ec1872bee1c"
 
 [explained.time.what]
 message = "De klok geeft een tijd waarop geen token wordt geschreven."
-state = "draft"
+state = "reviewed"
 source = "a8ff19bf9057a58a"
 
 [explained.time.todo]
 message = "Controleer de klok van de host."
-state = "draft"
+state = "reviewed"
 source = "1c372b0f1b5fb44b"
 
 [explained.hash.what]
 message = "Een bewaarde hash van een token is niet als zodanig geschreven."
-state = "draft"
+state = "reviewed"
 source = "2d378d76c4dbb8f5"
 
 [explained.hash.todo]
 message = "Bewaar hem als `sha256:` en de 64 hexadecimale cijfers, in kleine letters, van de SHA-256 van het token."
-state = "draft"
+state = "reviewed"
 source = "4f909e197bd15b69"
 
 [explained.code.what]
 message = "Een eenmalige code is niet als zodanig geschreven."
-state = "draft"
+state = "reviewed"
 source = "401270a52bd3f825"
 
 [explained.code.todo]
 message = "Geef codes 6 tot 10 cijfers, en TOTP-codes 6 tot 8, en bewaar een code als `hmac-sha256:` en de 64 hexadecimale cijfers, in kleine letters, die bij het bewaren zijn geschreven."
-state = "draft"
+state = "reviewed"
 source = "36f94e228e4e75ea"
 
 [explained.secret.what]
 message = "Een TOTP-geheim is niet als zodanig geschreven."
-state = "draft"
+state = "reviewed"
 source = "0552981791fc3547"
 
 [explained.secret.todo]
 message = "Geef het geheim als de base32 die een authenticator-app toont, van 16 tot 64 bytes; maak een nieuw geheim van 20 willekeurige bytes."
-state = "draft"
+state = "reviewed"
 source = "b469daef36767fcc"
 
 [explained.step.what]
 message = "Een TOTP-stap is er geen waarvoor een code wordt berekend."
-state = "draft"
+state = "reviewed"
 source = "47b248da37c74a47"
 
 [explained.step.todo]
 message = "Geef een stap als een geheel getal van 0 tot en met 2^53 - 1: de stap die een controle teruggaf, bewaard zoals die werd teruggegeven."
-state = "draft"
+state = "reviewed"
 source = "d72b3755274f5838"
 
 [explained.label.what]
 message = "Een authenticator-app kan een code niet tonen onder de naam die ervoor is opgegeven."
-state = "draft"
+state = "reviewed"
 source = "36f2e4b20439dfdf"
 
 [explained.label.todo]
 message = "Geef de applicatie en het account elk een naam van 1 tot 128 bytes, zonder `:` in een van beide."
-state = "draft"
+state = "reviewed"
 source = "bb52a3d29ff2be50"
 
 [explained.crypto.what]
 message = "De sleutel kon hier geen token ondertekenen of controleren."
-state = "draft"
+state = "reviewed"
 source = "ec3c18c14983c471"
 
 [explained.crypto.todo]
 message = "Geef een ondertekenaar en een controleur die HMAC-SHA-256 en Ed25519 aannemen, en een sleutel die zij aannemen."
-state = "draft"
+state = "reviewed"
 source = "4ec2821e24010a2c"
 
 [explained.unrandom.what]
 message = "Er konden geen willekeurige bytes worden getrokken."
-state = "draft"
+state = "reviewed"
 source = "309841df84b30683"
 
 [explained.unrandom.todo]
 message = "Controleer of de host een bron van willekeurige bytes heeft; van een zwakkere wordt geen token gemaakt."
-state = "draft"
+state = "reviewed"
 source = "32863fed82cc755a"

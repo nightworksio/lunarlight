@@ -1,7 +1,3 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [place.past_end]
 message = """
 .input {$length :integer useGrouping=never}
@@ -9,22 +5,22 @@ message = """
 1 {{byte {$offset :integer useGrouping=never} ligt voorbij het einde van een tekst van 1 byte}}
 * {{byte {$offset :integer useGrouping=never} ligt voorbij het einde van een tekst van {$length} bytes}}
 """
-state = "draft"
+state = "reviewed"
 source = "5d902780fda4fefa"
 
 [place.inside_character]
 message = "de plaats ligt binnen het teken op byte {$start :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "3eba458f3605efad"
 
 [place.no_line]
 message = "de tekst heeft geen regel {$line :integer useGrouping=never}, slechts {$lines :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "a4cc36f6af88a9da"
 
 [place.no_column]
 message = "regel {$line :integer useGrouping=never} heeft geen kolom {$column :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "bf0dd00a46ccb8dd"
 
 [decode.too_large]
@@ -34,30 +30,30 @@ message = """
 1 {{er is meer dan 1 byte, en dat is meer dan wordt gelezen}}
 * {{er zijn meer dan {$most} bytes, en dat is meer dan wordt gelezen}}
 """
-state = "draft"
+state = "reviewed"
 source = "c269c810f341f743"
 
 [decode.not_utf8]
 message = "byte {$at :integer useGrouping=never} is geen UTF-8"
-state = "draft"
+state = "reviewed"
 source = "49887c896b61f8c8"
 
 [decode.lone_surrogate]
 message = "de UTF-16-code-eenheid op byte {$at :integer useGrouping=never} is de helft van een surrogaatpaar zonder de andere helft"
-state = "draft"
+state = "reviewed"
 source = "3411cb4924b2aa2c"
 
 [decode.odd_length]
 message = "byte {$at :integer useGrouping=never} is de laatste, en de helft van een UTF-16-code-eenheid"
-state = "draft"
+state = "reviewed"
 source = "17ab8bb41c48b236"
 
 [placed]
 message = "regel {$line :integer useGrouping=never}: {$fault}"
-state = "draft"
+state = "reviewed"
 source = "f9abf518216ab2da"
 
 [on_line]
 message = "regel {$line :integer useGrouping=never}: {$fault}"
-state = "draft"
+state = "reviewed"
 source = "f9abf518216ab2da"

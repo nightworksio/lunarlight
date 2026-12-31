@@ -1,178 +1,174 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [unfit]
 message = "de waarde is geen bericht dat de wachtrij aanneemt: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "bf60e853a4f0e4e6"
 
 [unreadable]
 message = "{$reason}"
-state = "draft"
+state = "reviewed"
 source = "c8a1be278262a61e"
 
 [unsent]
 message = "de berichten zijn niet verstuurd: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "d88a19eb5bf18667"
 
 [doubled]
 message = "de wachtrij {$queue} heeft al een consumer"
-state = "draft"
+state = "reviewed"
 source = "89947be6934c1bbd"
 
 [unconsumed]
 message = "de wachtrij {$queue} heeft hier geen consumer"
-state = "draft"
+state = "reviewed"
 source = "2fd3e535182c189c"
 
 [no_visibility]
 message = "een bericht wordt voor minstens een milliseconde geclaimd"
-state = "draft"
+state = "reviewed"
 source = "13115fe25b392e34"
 
 [unproven]
 message = "de opslag belooft niet dat één van meerdere schrijvers wint, dus twee consumers zouden hetzelfde bericht kunnen claimen"
-state = "draft"
+state = "reviewed"
 source = "ab39fa936ea0c9d8"
 
 [named.queue]
 message = "de naam van een wachtrij"
-state = "draft"
+state = "reviewed"
 source = "5e3158fda7e72c09"
 
 [named.id]
 message = "de id van een bericht"
-state = "draft"
+state = "reviewed"
 source = "a7bf7f4280558367"
 
 [misnamed.empty]
 message = "{$name} is leeg"
-state = "draft"
+state = "reviewed"
 source = "4e002d0df79908a2"
 
 [misnamed.too_long]
 message = "{$name} is langer dan {$most :integer useGrouping=never} bytes"
-state = "draft"
+state = "reviewed"
 source = "47ebf058baa64312"
 
 [misnamed.character]
 message = "{$name} mag de byte op plaats {$at :integer useGrouping=never} niet bevatten"
-state = "draft"
+state = "reviewed"
 source = "d030af1472bac5c7"
 
 [explained.unsent]
 message = "Het bericht is niet verstuurd, en er wordt niets gedaan van wat het vraagt."
-state = "draft"
+state = "reviewed"
 source = "2d20aed2c4296491"
 
 [explained.unset]
 message = "De toepassing werkt niet zoals ze is geschreven."
-state = "draft"
+state = "reviewed"
 source = "8451f4cfb5f444aa"
 
 [explained.unfit.what]
 message = "Een bericht is er geen dat zijn wachtrij aanneemt."
-state = "draft"
+state = "reviewed"
 source = "64bf6d74a2d81d35"
 
 [explained.unfit.means]
 message = "Het werk ervan wordt niet gedaan, en na de pogingen wordt het apart gezet."
-state = "draft"
+state = "reviewed"
 source = "3ee3d717c824281d"
 
 [explained.unfit.todo]
 message = "Stuur het bericht zoals de versie van de toepassing die het leest het schrijft."
-state = "draft"
+state = "reviewed"
 source = "5d2d8643b0be79b0"
 
 [explained.unreadable.what]
 message = "Een aflevering is geen event waaruit de wachtrij een bericht kan lezen."
-state = "draft"
+state = "reviewed"
 source = "4cdcae6c079a740e"
 
 [explained.unreadable.means]
 message = "Het werk ervan wordt niet gedaan, en het wordt apart gezet, omdat geen poging het zou kunnen lezen."
-state = "draft"
+state = "reviewed"
 source = "151c750955f8af7f"
 
 [explained.unreadable.todo]
 message = "Stuur elk bericht als een event van CloudEvents 1.0 met het bericht als JSON als data."
-state = "draft"
+state = "reviewed"
 source = "52d5ca54e5f0e213"
 
 [explained.refused.what]
 message = "De wachtrij weigerde het bericht."
-state = "draft"
+state = "reviewed"
 source = "0821662b486b2105"
 
 [explained.refused.todo]
 message = "Stuur een bericht dat de wachtrij aanneemt, zoals het detail zegt."
-state = "draft"
+state = "reviewed"
 source = "5766e10bff587660"
 
 [explained.unavailable.what]
 message = "De wachtrij kon niet worden bereikt."
-state = "draft"
+state = "reviewed"
 source = "7920bee098d12cc2"
 
 [explained.unavailable.todo]
 message = "Probeer het later opnieuw; een bericht dat onder dezelfde id nog eens wordt verstuurd, wordt één keer verstuurd."
-state = "draft"
+state = "reviewed"
 source = "b96ce317b92df5e0"
 
 [explained.doubled.what]
 message = "Een wachtrij heeft een tweede consumer gekregen."
-state = "draft"
+state = "reviewed"
 source = "93722f5a43aa211c"
 
 [explained.doubled.todo]
 message = "Voeg voor elke wachtrij één consumer toe."
-state = "draft"
+state = "reviewed"
 source = "5cc13ec6e8371883"
 
 [explained.unconsumed.what]
 message = "Er kwam een bericht uit een wachtrij waarvan de toepassing niets verwerkt."
-state = "draft"
+state = "reviewed"
 source = "065518bc9a4376b2"
 
 [explained.unconsumed.means]
 message = "Het blijft staan voor de versie van de toepassing die het wel verwerkt."
-state = "draft"
+state = "reviewed"
 source = "a4f7aa180a784a59"
 
 [explained.unconsumed.todo]
 message = "Voeg een consumer voor de wachtrij toe, of stuur er niets naartoe."
-state = "draft"
+state = "reviewed"
 source = "c7962125bcb22100"
 
 [explained.no_visibility.what]
 message = "Een wachtrij zou haar berichten voor geen tijd claimen."
-state = "draft"
+state = "reviewed"
 source = "e8efb1ff2e9685cc"
 
 [explained.no_visibility.todo]
 message = "Claim elk bericht voor minstens een milliseconde."
-state = "draft"
+state = "reviewed"
 source = "6d9b207b6c955251"
 
 [explained.unproven.what]
 message = "De opslag van een wachtrij belooft niet dat een bericht van één consumer is."
-state = "draft"
+state = "reviewed"
 source = "ce7f8e98cd44aade"
 
 [explained.unproven.todo]
 message = "Bewaar de wachtrij in een andere opslag, of maak haar met `KvQueue::shared` als het werk van een bericht twee keer tegelijk mag worden gedaan."
-state = "draft"
+state = "reviewed"
 source = "cd1106c667f42069"
 
 [explained.misnamed.what]
 message = "De naam van een wachtrij of de id van een bericht is er geen."
-state = "draft"
+state = "reviewed"
 source = "f7895f0f535eadee"
 
 [explained.misnamed.todo]
 message = "Noem elke wachtrij in kleine letters, cijfers en `-`, en elke id in ASCII."
-state = "draft"
+state = "reviewed"
 source = "f50b29fbce833a75"

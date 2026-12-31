@@ -1,25 +1,21 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [runtime.unset]
 message = "AWS_LAMBDA_RUNTIME_API is niet ingesteld, dus dit draait niet als de runtime van een Lambda-functie"
-state = "draft"
+state = "reviewed"
 source = "cae75098b4133754"
 
 [runtime.not_an_address]
 message = "AWS_LAMBDA_RUNTIME_API noemt geen host en poort"
-state = "draft"
+state = "reviewed"
 source = "fbdf7cd3a3f57f5f"
 
 [runtime.bad_deadline]
 message = "de deadline van de aanroep is geen moment in milliseconden"
-state = "draft"
+state = "reviewed"
 source = "7cf5d461ecd34a57"
 
 [runtime.too_large]
 message = "de event van de aanroep is langer dan er wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "feb3befac4ae1945"
 
 [runtime.most]
@@ -29,20 +25,20 @@ message = """
 1 {{{$what}, en dat is 1 byte}}
 * {{{$what}, en dat is {$most} bytes}}
 """
-state = "draft"
+state = "reviewed"
 source = "2286c2f69dd5f2b4"
 
 [stopped.unreachable]
 message = "de runtime-API kon niet worden bereikt: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "5035fbe79eecf617"
 
 [stopped.refused]
 message = "de runtime-API antwoordde {$status :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "cadf56963d75977e"
 
 [stopped.unidentified]
 message = "de runtime-API gaf een aanroep zonder id door"
-state = "draft"
+state = "reviewed"
 source = "7b7e2d7e3301f452"

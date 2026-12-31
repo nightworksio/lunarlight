@@ -1,228 +1,224 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [kind.syntax]
 message = "de MDX is niet heel"
-state = "draft"
+state = "reviewed"
 source = "052441a0b1c6718b"
 
 [kind.crossing]
 message = "een JSX-element en het haakje van een link kunnen elkaar kruisen"
-state = "draft"
+state = "reviewed"
 source = "e44eda17dd9248aa"
 
 [kind.open_block]
 message = "een lijstitem begint waar een blok van een item uit een andere lijst nog openstaat"
-state = "draft"
+state = "reviewed"
 source = "0b30a57eeeb151ae"
 
 [kind.loose_underline]
 message = "een regel die niets onderstreept staat voor tekst met een eigen onderstreping"
-state = "draft"
+state = "reviewed"
 source = "359827aea2eb0802"
 
 [kind.unended_table]
 message = "een regel die direct na een tabel een ander blok opent, kan als rij ervan worden gelezen"
-state = "draft"
+state = "reviewed"
 source = "d187b820be0b2c13"
 
 [kind.front_matter]
 message = "de front matter is niet in de eigen taal ervan geschreven"
-state = "draft"
+state = "reviewed"
 source = "792d25ba90aea0b3"
 
 [kind.no_field]
 message = "de front matter heeft geen veld met dat pad"
-state = "draft"
+state = "reviewed"
 source = "01759e32ea76967a"
 
 [kind.unwritable]
 message = "de waarde kan niet zo worden geschreven dat ze als zichzelf wordt teruggelezen"
-state = "draft"
+state = "reviewed"
 source = "74d89274c02acb67"
 
 [kind.too_large]
 message = "de tekst is langer dan {$limit :integer useGrouping=never} bytes"
-state = "draft"
+state = "reviewed"
 source = "6603eaa91f651aed"
 
 [kind.too_deep]
 message = "de tekst is dieper genest dan {$limit :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "01d405580c80a477"
 
 [kind.too_narrow]
 message = "een stuk dat niet kan worden geknipt is langer dan {$limit :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "588c7cca16a80448"
 
 [kind.too_narrow_unfit]
 message = "een stuk dat niet kan worden geknipt past niet in één deel"
-state = "draft"
+state = "reviewed"
 source = "839d36600b64044b"
 
 [part.rule]
 message = "{$what} ({$rule})"
-state = "draft"
+state = "reviewed"
 source = "4c8da81ecfa5c5a4"
 
 [fault.escape]
 message = "het profiel escapet tekst anders"
-state = "draft"
+state = "reviewed"
 source = "9f1106a6147c686a"
 
 [fault.links]
 message = "het profiel schrijft links anders"
-state = "draft"
+state = "reviewed"
 source = "5a1ca0ac310d5d1a"
 
 [fault.targets_as_written]
 message = "het profiel toont het doel van een link anders"
-state = "draft"
+state = "reviewed"
 source = "d098118dd8995461"
 
 [fault.html]
 message = "het profiel schrijft HTML anders"
-state = "draft"
+state = "reviewed"
 source = "cc32093798d0a8de"
 
 [fault.sigils]
 message = "het profiel laat een teken heel dat moet worden onderbroken"
-state = "draft"
+state = "reviewed"
 source = "e8c8e1f6f9cf1064"
 
 [fault.mentions]
 message = "het profiel houdt de link van een vermelding als link"
-state = "draft"
+state = "reviewed"
 source = "7c12315d10a46f97"
 
 [fault.fences]
 message = "het profiel zet code tussen hekken die moet worden geëscapet"
-state = "draft"
+state = "reviewed"
 source = "eb22e5770e225a1a"
 
 [fault.heading]
 message = "het kopteken van het profiel is er geen dat is toegestaan"
-state = "draft"
+state = "reviewed"
 source = "29df5515502c81d5"
 
 [fault.emphasis]
 message = "het cursiefteken van het profiel is er geen dat is toegestaan"
-state = "draft"
+state = "reviewed"
 source = "16cf16cafdedd152"
 
 [fault.strong]
 message = "het vetteken van het profiel is er geen dat is toegestaan"
-state = "draft"
+state = "reviewed"
 source = "82f6e1867c8a0b22"
 
 [fault.strike]
 message = "het doorhaalteken van het profiel is er geen dat is toegestaan"
-state = "draft"
+state = "reviewed"
 source = "5f48bc9e2d0401df"
 
 [fault.bullet]
 message = "het opsommingsteken van het profiel is er geen dat is toegestaan"
-state = "draft"
+state = "reviewed"
 source = "850f532b8bf6d85a"
 
 [fault.tasks]
 message = "het taakteken van het profiel is er geen dat is toegestaan"
-state = "draft"
+state = "reviewed"
 source = "700eea5341b32adf"
 
 [fault.rule]
 message = "de scheidingslijn van het profiel is er geen dat is toegestaan"
-state = "draft"
+state = "reviewed"
 source = "5e03c156b68975fd"
 
 [explained.what.mdx]
 message = "De MDX kan niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "75bc5d360fe28cff"
 
 [explained.what.document]
 message = "Het document kan niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "05bf0c9da6355318"
 
 [explained.what.front_matter]
 message = "De front matter kan niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "0fb607fc9a1258e1"
 
 [explained.what.field]
 message = "Het veld kan niet worden gewijzigd."
-state = "draft"
+state = "reviewed"
 source = "e53234d9d4989638"
 
 [explained.what.uncut]
 message = "De tekst kan niet in delen worden geknipt die elk passen."
-state = "draft"
+state = "reviewed"
 source = "668e7dfb636bf0cb"
 
 [explained.means.uncut]
 message = "Een stuk ervan dat nooit wordt geknipt, zoals een link, is langer dan één deel mag zijn."
-state = "draft"
+state = "reviewed"
 source = "19ad203d280a0f56"
 
 [explained.todo.syntax]
 message = "Sluit de JSX-tag, de expressie of de import op die regel, of escape de `<` of `\\{` waarmee die begint."
-state = "draft"
+state = "reviewed"
 source = "3c13c37b42ae79c0"
 
 [explained.todo.crossing]
 message = "Sluit het JSX-element aan dezelfde kant van het haakje van de link als waar het begint, of haal een haakje, backtick of accolade uit de attribuutwaarden ervan."
-state = "draft"
+state = "reviewed"
 source = "c18763d293bd107a"
 
 [explained.todo.open_block]
 message = "Sluit het codeblok of het HTML-blok vóór het lijstitem op die regel, of laat het item inspringen zodat het binnen het blok valt."
-state = "draft"
+state = "reviewed"
 source = "ad88d52e9771bd10"
 
 [explained.todo.loose_underline]
 message = "Zet een lege regel na de regel met `=` of `-` op die plek, of haal de regel weg."
-state = "draft"
+state = "reviewed"
 source = "61ce09c3d69c59f5"
 
 [explained.todo.unended_table]
 message = "Zet een lege regel tussen de tabel en het citaat, het lijstitem of de voetnoot op die regel."
-state = "draft"
+state = "reviewed"
 source = "72233f0ff8abdd0c"
 
 [explained.todo.front_matter]
 message = "Controleer de front matter op die regel, of vraag om een exemplaar dat heel is."
-state = "draft"
+state = "reviewed"
 source = "e7eae53a8c70e824"
 
 [explained.todo.no_field]
 message = "Noem een veld dat de front matter heeft, met elke sleutel die ernaartoe leidt."
-state = "draft"
+state = "reviewed"
 source = "7f7d6be54ec533ac"
 
 [explained.todo.unwritable]
 message = "Wijzig de waarde met de hand, of schrijf de front matter in een andere stijl."
-state = "draft"
+state = "reviewed"
 source = "8ddb8e40376777f0"
 
 [explained.todo.uncut]
 message = "Maak de link, de taal van het codeblok of het teken op die regel korter, of sta langere delen toe."
-state = "draft"
+state = "reviewed"
 source = "f1d23875eb27ea90"
 
 [explained.profile.what]
 message = "Het profiel kan niet voor dat doel schrijven."
-state = "draft"
+state = "reviewed"
 source = "631d741b8a3cbb25"
 
 [explained.profile.means]
 message = "Het schrijft de opmaak van het doel anders dan het eigen profiel van het doel, dus een bericht kan opmaak bevatten die niet bedoeld was."
-state = "draft"
+state = "reviewed"
 source = "df0bd6c7e8521a05"
 
 [explained.profile.todo]
 message = "Begin met het eigen profiel van het doel, en wijzig alleen wat het gelijk houdt."
-state = "draft"
+state = "reviewed"
 source = "8919827f2e01c264"

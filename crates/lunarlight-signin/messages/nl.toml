@@ -1,608 +1,604 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [undone]
 message = "Er is niets met het verzoek gedaan."
-state = "draft"
+state = "reviewed"
 source = "84a237dfd732c507"
 
 [signed_out]
 message = "De persoon is niet ingelogd."
-state = "draft"
+state = "reviewed"
 source = "142a24327da19bbb"
 
 [faulted]
 message = "Er is niets met het verzoek gedaan: de fout ligt bij de applicatie."
-state = "draft"
+state = "reviewed"
 source = "ab24a762bcbec6aa"
 
 [refused.no_bearer]
 message = "het verzoek bevat geen bearertoken"
-state = "draft"
+state = "reviewed"
 source = "0e729267cf296bb7"
 
 [refused.unread_authorization]
 message = "de inloggegevens van het verzoek zijn niet te lezen"
-state = "draft"
+state = "reviewed"
 source = "8931c4d6cea00c22"
 
 [refused.bearer]
 message = "het bearertoken van het verzoek wordt door de applicatie niet geaccepteerd"
-state = "draft"
+state = "reviewed"
 source = "7713d3f62acd396e"
 
 [refused.bearer_ended]
 message = "het bearertoken van het verzoek is van voordat de sessies van de houder werden beëindigd"
-state = "draft"
+state = "reviewed"
 source = "a034b7a892e0f7a8"
 
 [refused.no_session]
 message = "het verzoek bevat geen sessie die de applicatie kent"
-state = "draft"
+state = "reviewed"
 source = "ed21ea12fb780973"
 
 [refused.session_idle]
 message = "de sessie is langer niet gebruikt dan ze wordt bewaard"
-state = "draft"
+state = "reviewed"
 source = "d120a12e5d22968f"
 
 [refused.session_expired]
 message = "de sessie is ouder dan ze wordt bewaard"
-state = "draft"
+state = "reviewed"
 source = "e4d0e28a11c8dc62"
 
 [refused.cross_origin]
 message = "het verzoek is vanaf een andere site verstuurd"
-state = "draft"
+state = "reviewed"
 source = "d79818b8b9c50ec4"
 
 [refused.csrf_token]
 message = "het verzoek bevat geen token van het formulier van zijn sessie"
-state = "draft"
+state = "reviewed"
 source = "cb8f1c759c1bc503"
 
 [refused.no_flow]
 message = "in deze browser is geen inlogpoging begonnen waar dit een antwoord op is"
-state = "draft"
+state = "reviewed"
 source = "242151f6547611d3"
 
 [refused.flow_expired]
 message = "de inlogpoging waar dit een antwoord op is, is te lang geleden begonnen"
-state = "draft"
+state = "reviewed"
 source = "9c65a8c8d0de1dfc"
 
 [refused.other_state]
 message = "de browser kwam terug met een andere state dan waarmee die was weggestuurd"
-state = "draft"
+state = "reviewed"
 source = "505af263800518d6"
 
 [refused.denied]
 message = "de provider wilde de persoon niet inloggen"
-state = "draft"
+state = "reviewed"
 source = "128105f1759324b4"
 
 [refused.unreachable]
 message = "er kwam geen antwoord van de provider"
-state = "draft"
+state = "reviewed"
 source = "2a10bb3abe8ccbc5"
 
 [refused.no_id_token]
 message = "de provider antwoordde zonder ID-token"
-state = "draft"
+state = "reviewed"
 source = "a0fe73769743b9ba"
 
 [refused.credentials]
 message = "met het adres en het wachtwoord wordt niemand ingelogd"
-state = "draft"
+state = "reviewed"
 source = "a76c31cc375eab43"
 
 [refused.second_factor]
 message = "de opgegeven code klopt niet voor het account"
-state = "draft"
+state = "reviewed"
 source = "9f71e7aab92dab7c"
 
 [refused.no_second_factor]
 message = "het account heeft geen tweede factor waar dit over gaat"
-state = "draft"
+state = "reviewed"
 source = "f2f48b6e7c3a9aa2"
 
 [refused.not_fresh]
 message = "de persoon is te lang geleden ingelogd voor wat het verzoek wijzigt"
-state = "draft"
+state = "reviewed"
 source = "b442eb097da91cd0"
 
 [refused.throttled]
 message = "er is meer gevraagd voor één adres of account dan de limiet toelaat"
-state = "draft"
+state = "reviewed"
 source = "e893dfd915f1a5be"
 
 [refused.unverified]
 message = "het adres van het account is niet geverifieerd"
-state = "draft"
+state = "reviewed"
 source = "58daa9c155c6372b"
 
 [refused.password_short]
 message = "het gekozen wachtwoord is korter dan een wachtwoord hier moet zijn"
-state = "draft"
+state = "reviewed"
 source = "09d9e07b050cbe1d"
 
 [refused.password_long]
 message = "het gekozen wachtwoord is langer dan een wachtwoord hier mag zijn"
-state = "draft"
+state = "reviewed"
 source = "78ef71233aeab0eb"
 
 [refused.address]
 message = "het adres is leeg of langer dan een adres kan zijn"
-state = "draft"
+state = "reviewed"
 source = "5a14a0156fed1e40"
 
 [refused.no_token]
 message = "het token van de link verwijst naar niets dat wordt bewaard"
-state = "draft"
+state = "reviewed"
 source = "8dfbefa274eb88b1"
 
 [refused.token_expired]
 message = "het token van de link is langer geleden gemaakt dan het geldig is"
-state = "draft"
+state = "reviewed"
 source = "8ad9a63560c90a3e"
 
 [refused.link]
 message = "de link kan niet meer worden gebruikt"
-state = "draft"
+state = "reviewed"
 source = "2c6500141b4867e3"
 
 [refused.accounts]
 message = "de accounts van de applicatie gaven geen antwoord"
-state = "draft"
+state = "reviewed"
 source = "f4619725a5478e62"
 
 [refused.forbidden]
 message = "het verzoek vraagt om iets wat de afzender niet mag"
-state = "draft"
+state = "reviewed"
 source = "b558c29254a5928f"
 
 [refused.not_found]
 message = "waar het verzoek om vraagt, is er niet"
-state = "draft"
+state = "reviewed"
 source = "508524bcdb632842"
 
 [refused.store]
 message = "de opslag waarin de applicatie inlogpogingen bewaart, gaf geen antwoord"
-state = "draft"
+state = "reviewed"
 source = "0205c8ab97015055"
 
 [refused.unrandom]
 message = "de host gaf geen willekeurige bytes"
-state = "draft"
+state = "reviewed"
 source = "c74664ab82ad7885"
 
 [refused.overfull]
 message = "wat een cookie moet bevatten is langer dan een browser bewaart"
-state = "draft"
+state = "reviewed"
 source = "ad99f4aa046329ee"
 
 [refused.access_key]
 message = "de toegangssleutel van het verzoek wordt door de applicatie niet geaccepteerd"
-state = "draft"
+state = "reviewed"
 source = "e0ac20e3b26c3a0a"
 
 [refused.access_key_unmade]
 message = "de toegangssleutel wordt niet gemaakt zoals erom is gevraagd"
-state = "draft"
+state = "reviewed"
 source = "2f159c652f613a1d"
 
 [refused.insufficient_scope]
 message = "de credential van het verzoek mist een scope die wordt gevraagd"
-state = "draft"
+state = "reviewed"
 source = "16c015e93d890f07"
 
 [refused.callback]
 message = "de browser kwam terug zonder een leesbaar antwoord"
-state = "draft"
+state = "reviewed"
 source = "13eb7315a2831c8a"
 
 [refused.exchange]
 message = "de provider antwoordde zonder token"
-state = "draft"
+state = "reviewed"
 source = "e4a6c116f342e103"
 
 [refused.provider_keys]
 message = "de sleutels van de provider waren niet te lezen"
-state = "draft"
+state = "reviewed"
 source = "ecaeebb584d49f14"
 
 [refused.user_info]
 message = "de gebruikersgegevens van de provider waren niet te lezen"
-state = "draft"
+state = "reviewed"
 source = "3e66c14ec6b19734"
 
 [refused.user_info_subject]
 message = "de gebruikersgegevens van de provider gaan over iemand anders"
-state = "draft"
+state = "reviewed"
 source = "af48ee771514e42a"
 
 [refused.id_token]
 message = "het ID-token van de provider wordt door de applicatie niet geaccepteerd"
-state = "draft"
+state = "reviewed"
 source = "79d0f664ed70523a"
 
 [refused.passkey]
 message = "het antwoord van de passkey klopt niet"
-state = "draft"
+state = "reviewed"
 source = "344ec9777b34d1fa"
 
 [explained.no_bearer.what]
 message = "Het verzoek bevat geen bearertoken."
-state = "draft"
+state = "reviewed"
 source = "232f91a39de182ef"
 
 [explained.no_bearer.todo]
 message = "Stuur het verzoek met een bearertoken in de Authorization."
-state = "draft"
+state = "reviewed"
 source = "89342d4b297cf8a7"
 
 [explained.unread_authorization.what]
 message = "De inloggegevens van het verzoek zijn niet te lezen."
-state = "draft"
+state = "reviewed"
 source = "11a362df99c2717a"
 
 [explained.unread_authorization.todo]
 message = "Stuur één Authorization, met het woord Bearer en één credential."
-state = "draft"
+state = "reviewed"
 source = "a891fecbfe77d6d8"
 
 [explained.bearer.what]
 message = "Het bearertoken van het verzoek is geweigerd."
-state = "draft"
+state = "reviewed"
 source = "0008992cd173202d"
 
 [explained.bearer.todo]
 message = "Stuur het verzoek met een niet-verlopen token dat de applicatie ervoor heeft uitgegeven."
-state = "draft"
+state = "reviewed"
 source = "658f53124abd85da"
 
 [explained.no_session.what]
 message = "Het verzoek bevat geen sessie."
-state = "draft"
+state = "reviewed"
 source = "a8f41d25c8be0fc1"
 
 [explained.no_session.todo]
 message = "Log in en stuur het verzoek opnieuw."
-state = "draft"
+state = "reviewed"
 source = "b116eb079f894733"
 
 [explained.session_idle.what]
 message = "De sessie is te lang niet gebruikt."
-state = "draft"
+state = "reviewed"
 source = "944d19204b6879a3"
 
 [explained.session_idle.todo]
 message = "Log opnieuw in en stuur het verzoek opnieuw."
-state = "draft"
+state = "reviewed"
 source = "d07bc10ca26ccf25"
 
 [explained.session_expired.what]
 message = "De sessie is ouder dan ze wordt bewaard."
-state = "draft"
+state = "reviewed"
 source = "f35f2c1151779f92"
 
 [explained.cross_origin.what]
 message = "Het verzoek is vanaf een andere site verstuurd."
-state = "draft"
+state = "reviewed"
 source = "5aabf0a1469173dc"
 
 [explained.cross_origin.todo]
 message = "Stuur het verzoek vanaf de eigen pagina's van de applicatie."
-state = "draft"
+state = "reviewed"
 source = "8b21bbcb57f65da6"
 
 [explained.csrf_token.what]
 message = "In het verzoek ontbreekt het token van het formulier."
-state = "draft"
+state = "reviewed"
 source = "67204dfb028e4099"
 
 [explained.csrf_token.todo]
 message = "Laad het formulier opnieuw en verstuur het van daaruit."
-state = "draft"
+state = "reviewed"
 source = "eea4df10565ec2e9"
 
 [explained.no_flow.what]
 message = "In deze browser is geen inlogpoging begonnen waar dit een antwoord op is."
-state = "draft"
+state = "reviewed"
 source = "eef308735c2341d2"
 
 [explained.no_flow.todo]
 message = "Begin opnieuw met inloggen, in de browser waarin je het afmaakt."
-state = "draft"
+state = "reviewed"
 source = "344592d4726d9dd5"
 
 [explained.flow_expired.what]
 message = "De inlogpoging is te lang geleden begonnen."
-state = "draft"
+state = "reviewed"
 source = "feee246a269bc6f8"
 
 [explained.flow_expired.todo]
 message = "Begin opnieuw met inloggen en rond het sneller af."
-state = "draft"
+state = "reviewed"
 source = "459a1bed75203061"
 
 [explained.other_state.what]
 message = "Het antwoord waarmee de browser terugkwam, is niet te gebruiken."
-state = "draft"
+state = "reviewed"
 source = "2768edc61f395193"
 
 [explained.other_state.todo]
 message = "Begin opnieuw met inloggen."
-state = "draft"
+state = "reviewed"
 source = "567aa4d9be29fa0b"
 
 [explained.denied.what]
 message = "De provider heeft de persoon niet ingelogd."
-state = "draft"
+state = "reviewed"
 source = "69ee5f4fc01e0021"
 
 [explained.denied.todo]
 message = "Begin opnieuw met inloggen en sta het toe bij de provider."
-state = "draft"
+state = "reviewed"
 source = "1bc3679432d1759b"
 
 [explained.unreachable.what]
 message = "De provider gaf geen antwoord waarmee de persoon wordt ingelogd."
-state = "draft"
+state = "reviewed"
 source = "96ace9b3dc6a569e"
 
 [explained.unreachable.todo]
 message = "Probeer het later opnieuw; blijft het gebeuren, meld het dan aan de beheerder van de applicatie."
-state = "draft"
+state = "reviewed"
 source = "663e1364d17a4465"
 
 [explained.credentials.what]
 message = "Met het adres en het wachtwoord wordt niemand ingelogd."
-state = "draft"
+state = "reviewed"
 source = "cf1fa196975473e2"
 
 [explained.credentials.todo]
 message = "Controleer het adres en het wachtwoord en log opnieuw in."
-state = "draft"
+state = "reviewed"
 source = "8f0c647d2b60acac"
 
 [explained.second_factor.what]
 message = "De code is geweigerd."
-state = "draft"
+state = "reviewed"
 source = "3c48060ead0f2f00"
 
 [explained.second_factor.todo]
 message = "Wacht op de volgende code van de app en geef die op: elke code werkt één keer."
-state = "draft"
+state = "reviewed"
 source = "9f990ba790c221af"
 
 [explained.no_second_factor.what]
 message = "Het account heeft geen tweede factor, of er wacht er geen op een eerste code."
-state = "draft"
+state = "reviewed"
 source = "d657594154d74f44"
 
 [explained.no_second_factor.todo]
 message = "Koppel een authenticator-app en geef de eerste code binnen enkele minuten op."
-state = "draft"
+state = "reviewed"
 source = "fde407d571f2e095"
 
 [explained.not_fresh.what]
 message = "Dit wijzigt hoe er op het account wordt ingelogd, en er is niet zojuist ingelogd."
-state = "draft"
+state = "reviewed"
 source = "cc503ef26968fbf6"
 
 [explained.throttled.what]
 message = "Er is te veel gevraagd voor één adres of account."
-state = "draft"
+state = "reviewed"
 source = "b497871c62394f3f"
 
 [explained.throttled.todo]
 message = "Wacht even en probeer het opnieuw."
-state = "draft"
+state = "reviewed"
 source = "f0dd1efb0623d831"
 
 [explained.unverified.what]
 message = "Het adres van het account is niet geverifieerd."
-state = "draft"
+state = "reviewed"
 source = "2c374ae37052282e"
 
 [explained.unverified.todo]
 message = "Volg de link die naar het adres is gestuurd en log opnieuw in."
-state = "draft"
+state = "reviewed"
 source = "ed581448c7b374e1"
 
 [explained.password_short.what]
 message = "Het gekozen wachtwoord is te kort."
-state = "draft"
+state = "reviewed"
 source = "fc00903840117e2c"
 
 [explained.password_short.todo]
 message = "Kies een langer wachtwoord."
-state = "draft"
+state = "reviewed"
 source = "1a50e253a23b1f19"
 
 [explained.password_long.what]
 message = "Het gekozen wachtwoord is te lang."
-state = "draft"
+state = "reviewed"
 source = "9fe28e8668252fda"
 
 [explained.password_long.todo]
 message = "Kies een korter wachtwoord."
-state = "draft"
+state = "reviewed"
 source = "3dab51aa85a1e878"
 
 [explained.address.what]
 message = "Het adres is leeg of te lang."
-state = "draft"
+state = "reviewed"
 source = "e52b45074db85235"
 
 [explained.address.todo]
 message = "Stuur het verzoek met een adres."
-state = "draft"
+state = "reviewed"
 source = "7c21d4965c803fca"
 
 [explained.no_token.what]
 message = "Het token van de link opent niets."
-state = "draft"
+state = "reviewed"
 source = "f4d0e2129ce917c3"
 
 [explained.no_token.todo]
 message = "Vraag een nieuwe link aan en volg die."
-state = "draft"
+state = "reviewed"
 source = "7845f66f505c269f"
 
 [explained.token_expired.what]
 message = "De link is te lang geleden gemaakt."
-state = "draft"
+state = "reviewed"
 source = "ca4b642f16b44e9f"
 
 [explained.token_expired.todo]
 message = "Vraag een nieuwe link aan en volg die sneller."
-state = "draft"
+state = "reviewed"
 source = "0b650838182e2c45"
 
 [explained.link.what]
 message = "De link kan niet meer worden gebruikt."
-state = "draft"
+state = "reviewed"
 source = "2cc9c011461cfaff"
 
 [explained.link.todo]
 message = "Vraag een nieuwe link aan."
-state = "draft"
+state = "reviewed"
 source = "22edad2e7a340cf6"
 
 [explained.accounts.what]
 message = "De applicatie kon haar accounts niet bereiken."
-state = "draft"
+state = "reviewed"
 source = "e122a9c67e2ee698"
 
 [explained.accounts.todo]
 message = "Probeer het later opnieuw."
-state = "draft"
+state = "reviewed"
 source = "ef7fbdb092422e65"
 
 [explained.forbidden.what]
 message = "Het verzoek vraagt om iets wat de afzender niet mag."
-state = "draft"
+state = "reviewed"
 source = "23b5cb489f648f23"
 
 [explained.forbidden.todo]
 message = "Vraag de beheerder van de applicatie om het recht om dit te doen."
-state = "draft"
+state = "reviewed"
 source = "0c8911e27b6784b9"
 
 [explained.not_found.what]
 message = "Waar het verzoek om vraagt, is er niet."
-state = "draft"
+state = "reviewed"
 source = "8f60322c1250d31f"
 
 [explained.not_found.todo]
 message = "Controleer het adres en stuur het verzoek opnieuw."
-state = "draft"
+state = "reviewed"
 source = "c4891c7c9214de6e"
 
 [explained.store.what]
 message = "De applicatie kon de opslag waarin ze inlogpogingen bewaart niet bereiken."
-state = "draft"
+state = "reviewed"
 source = "e50c75fca9d12426"
 
 [explained.unrandom.what]
 message = "De applicatie kon geen willekeurige waarde trekken."
-state = "draft"
+state = "reviewed"
 source = "1667a058041c3291"
 
 [explained.overfull.what]
 message = "De aanmelding is te lang om door de browser te worden bewaard."
-state = "draft"
+state = "reviewed"
 source = "6cad4a98867ec779"
 
 [explained.setting.what]
 message = "De applicatie is niet ingesteld om dit te beantwoorden."
-state = "draft"
+state = "reviewed"
 source = "22947b3faec8695c"
 
 [explained.setting.todo]
 message = "Meld het aan de beheerder van de applicatie."
-state = "draft"
+state = "reviewed"
 source = "023e8966befa3694"
 
 [explained.access_key.what]
 message = "De toegangssleutel van het verzoek is geweigerd."
-state = "draft"
+state = "reviewed"
 source = "7736ac0fcbbddeb9"
 
 [explained.access_key.todo]
 message = "Stuur het verzoek met een sleutel die in de lijst van de houder staat en niet verlopen is."
-state = "draft"
+state = "reviewed"
 source = "7db2f355e2ce2e70"
 
 [explained.access_key_unmade.what]
 message = "De toegangssleutel is niet gemaakt."
-state = "draft"
+state = "reviewed"
 source = "936d032f41dba949"
 
 [explained.access_key_unmade.todo]
 message = "Controleer de naam, de geldigheidsduur, of je elk van de scopes hebt en hoeveel sleutels je hebt."
-state = "draft"
+state = "reviewed"
 source = "ab5e5b3d884d2137"
 
 [explained.insufficient_scope.what]
 message = "De sleutel of het token van het verzoek heeft een scope niet die hiervoor nodig is."
-state = "draft"
+state = "reviewed"
 source = "cf6b3b119f420267"
 
 [explained.insufficient_scope.todo]
 message = "Stuur het verzoek met een sleutel of token met de scopes die de challenge noemt."
-state = "draft"
+state = "reviewed"
 source = "51c9077bf774084f"
 
 [explained.id_token.what]
 message = "Het antwoord van de provider is geweigerd."
-state = "draft"
+state = "reviewed"
 source = "a4965da03a00287f"
 
 [explained.id_token.todo]
 message = "Begin opnieuw met inloggen; blijft het gebeuren, meld het dan aan de beheerder van de applicatie."
-state = "draft"
+state = "reviewed"
 source = "2e04e1db4a4a7215"
 
 [explained.passkey.what]
 message = "Het antwoord van de passkey is geweigerd."
-state = "draft"
+state = "reviewed"
 source = "43eff81a95b7a28c"
 
 [explained.passkey.todo]
 message = "Probeer het opnieuw met een passkey die voor deze applicatie is geregistreerd."
-state = "draft"
+state = "reviewed"
 source = "26fd9be282346ff8"
 
 [explained.unkept.what]
 message = "De accounts van de applicatie gaven geen antwoord."
-state = "draft"
+state = "reviewed"
 source = "c23e0080307a18d4"
 
 [explained.unkept.means]
 message = "Er is niemand ingelogd en er is geen account gemaakt of gewijzigd."
-state = "draft"
+state = "reviewed"
 source = "7c0ce7d8bd21a86b"
 
 [explained.unkept.todo]
 message = "Herstel de plek waar de accounts worden bewaard en stuur het verzoek opnieuw."
-state = "draft"
+state = "reviewed"
 source = "d541aa22835a193f"
 
 [explained.unsent.what]
 message = "Een bericht is niet naar zijn adres verstuurd."
-state = "draft"
+state = "reviewed"
 source = "0015705fe8e89462"
 
 [explained.unsent.means]
 message = "Degene voor wie het was, heeft geen link om te volgen, en het antwoord was hetzelfde als wanneer het wel was verstuurd."
-state = "draft"
+state = "reviewed"
 source = "6f7dd8e8b7a50e2b"
 
 [explained.unsent.todo]
 message = "Herstel waarmee de applicatie verstuurt en laat de persoon er opnieuw om vragen."
-state = "draft"
+state = "reviewed"
 source = "82652751dcbb2b69"

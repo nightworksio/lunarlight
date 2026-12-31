@@ -1,103 +1,99 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [kind.toml]
 message = "het wordt niet gelezen als TOML ({$reason})"
-state = "draft"
+state = "reviewed"
 source = "f9ade98b6ef1fc50"
 
 [kind.no_file]
 message = "de catalogus heeft niet zo'n bestand"
-state = "draft"
+state = "reviewed"
 source = "d9b06074ffbe238d"
 
 [kind.bad_language]
 message = "het is naar geen taal genoemd zoals haar tag wordt geschreven"
-state = "draft"
+state = "reviewed"
 source = "27eea6e6b2b80001"
 
 [kind.unknown_key]
 message = "niets leest deze sleutel hier"
-state = "draft"
+state = "reviewed"
 source = "2dc6fad405546407"
 
 [kind.missing_key]
 message = "deze sleutel is nodig en ontbreekt"
-state = "draft"
+state = "reviewed"
 source = "ba3c6e66168ff18d"
 
 [kind.wrong_type]
 message = "de waarde is van een ander type dan haar sleutel aanneemt"
-state = "draft"
+state = "reviewed"
 source = "68ecb73791f6f605"
 
 [kind.bad_name]
 message = "dit is geen naam van een deel van een id of van een argument"
-state = "draft"
+state = "reviewed"
 source = "eab68b7a8e2e5fb2"
 
 [kind.unknown_word]
 message = "het woord is geen van de woorden die zijn sleutel aanneemt"
-state = "draft"
+state = "reviewed"
 source = "ce1d4f58df884f4a"
 
 [kind.repeated_file]
 message = "de code van een ander onderdeel wordt naar dit bestand geschreven"
-state = "draft"
+state = "reviewed"
 source = "9016ecd6b2b1a114"
 
 [kind.too_many_messages]
 message = "het bevat meer dan {$limit :integer useGrouping=never} berichten"
-state = "draft"
+state = "reviewed"
 source = "8b233e79cc3879f0"
 
 [placed.file]
 message = "{$file}: {$what}"
-state = "draft"
+state = "reviewed"
 source = "bc1705b36818269c"
 
 [placed.line]
 message = "{$file}:{$line :integer useGrouping=never}: {$what}"
-state = "draft"
+state = "reviewed"
 source = "b59fb9ffbd500998"
 
 [placed.path]
 message = "{$path}: {$what}"
-state = "draft"
+state = "reviewed"
 source = "6a572dde31eb598c"
 
 [explained.no_file.what]
 message = "Een bestand van de berichtencatalogus ontbreekt."
-state = "draft"
+state = "reviewed"
 source = "51baf60c9537ad8e"
 
 [explained.no_file.means]
 message = "Er is geen bericht gelezen."
-state = "draft"
+state = "reviewed"
 source = "23b7e935e8c36aa1"
 
 [explained.no_file.todo]
 message = "Schrijf catalog.toml, dat zegt waarvan de catalogus is, en en.toml, dat haar berichten in het Engels bevat."
-state = "draft"
+state = "reviewed"
 source = "9b40d2a05ed60c22"
 
 [explained.bad_language.what]
 message = "Een bestand van de berichtencatalogus is naar geen taal genoemd."
-state = "draft"
+state = "reviewed"
 source = "a9c4a396c428104f"
 
 [explained.bad_language.todo]
 message = "Noem het naar de tag van de taal, zoals nl.toml of pt-BR.toml."
-state = "draft"
+state = "reviewed"
 source = "bf471e1f1bffffb9"
 
 [explained.too_many.what]
 message = "Een bestand van de berichtencatalogus bevat meer berichten dan er worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "4670ac042a1f2fb9"
 
 [explained.unwritten.what]
 message = "Een bestand van de berichtencatalogus is niet geschreven zoals dat hoort."
-state = "draft"
+state = "reviewed"
 source = "c11478ae6ec45d6d"

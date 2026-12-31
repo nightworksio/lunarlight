@@ -1,213 +1,209 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [kind.json]
 message = "de tekst is geen JSON binnen de grenzen"
-state = "draft"
+state = "reviewed"
 source = "e975e15d2ea4f1e1"
 
 [kind.untaken]
 message = "het sleutelwoord wordt hier niet aangenomen"
-state = "draft"
+state = "reviewed"
 source = "ec3e993a6619796b"
 
 [kind.dialect]
 message = "het schema is van een ander dialect dan 2020-12"
-state = "draft"
+state = "reviewed"
 source = "fe09d8a334eb5b3d"
 
 [kind.invalid]
 message = "het sleutelwoord bevat wat het niet aanneemt"
-state = "draft"
+state = "reviewed"
 source = "18cc3b79a9d1865a"
 
 [kind.pattern]
 message = "het patroon wordt hier niet aangenomen"
-state = "draft"
+state = "reviewed"
 source = "9155450bc9327bcd"
 
 [kind.remote]
 message = "de verwijzing noemt een document dat niet is meegegeven"
-state = "draft"
+state = "reviewed"
 source = "f7ca74030c1ec952"
 
 [kind.unresolved]
 message = "de verwijzing noemt geen schema in haar document"
-state = "draft"
+state = "reviewed"
 source = "900488c0b5ad5998"
 
 [kind.duplicate]
 message = "de naam is twee keer gegeven"
-state = "draft"
+state = "reviewed"
 source = "c1659a3b129879a8"
 
 [kind.cycle]
 message = "het schema komt bij zichzelf uit zonder verder in de waarde te lezen"
-state = "draft"
+state = "reviewed"
 source = "5a863623a47514ba"
 
 [kind.too_large]
 message = "het schema is groter dan de grenzen toelaten"
-state = "draft"
+state = "reviewed"
 source = "fff5c099677f4235"
 
 [kind.too_deep]
 message = "de controle is dieper genest dan de grenzen toelaten"
-state = "draft"
+state = "reviewed"
 source = "e1c4e710960d3bd6"
 
 [kind.too_much]
 message = "de controle doet meer werk dan de grenzen toelaten"
-state = "draft"
+state = "reviewed"
 source = "4b0308bb9f317901"
 
 [kind.unmodelled]
 message = "het schema heeft geen plaats in een model van typen"
-state = "draft"
+state = "reviewed"
 source = "ed08a995a9497814"
 
 [place.schema]
 message = "{$what}, in {$document :lunarlight:quoted} op {$at :lunarlight:quoted}"
-state = "draft"
+state = "reviewed"
 source = "99072c43895dc3a2"
 
 [place.keyword]
 message = "{$what}: `{$keyword}`, in {$document :lunarlight:quoted} op {$at :lunarlight:quoted}"
-state = "draft"
+state = "reviewed"
 source = "3592df582a48ef09"
 
 [place.schema_byte]
 message = "{$what}, in {$document :lunarlight:quoted} bij byte {$byte :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "0d204408737c9bc8"
 
 [place.value_byte]
 message = "{$what}, in de gecontroleerde waarde bij byte {$byte :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "5720dfa0a7486f2c"
 
 [place.value]
 message = "{$what}, in de gecontroleerde waarde"
-state = "draft"
+state = "reviewed"
 source = "8d8c925ac44c61dd"
 
 [explained.unchecked]
 message = "Er is niets aan het schema getoetst."
-state = "draft"
+state = "reviewed"
 source = "a8d77f811f32d821"
 
 [explained.unfinished]
 message = "De waarde is niet aangenomen en niet geweigerd."
-state = "draft"
+state = "reviewed"
 source = "3aedc4fafa8b20e3"
 
 [explained.untyped]
 message = "Er zijn geen typen uit het schema gelezen."
-state = "draft"
+state = "reviewed"
 source = "fe44224a60165a62"
 
 [explained.json.value]
 message = "De JSON kan niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "d2fb94581d531714"
 
 [explained.json.schema]
 message = "Het schema kan niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "8ed7af48819025ab"
 
 [explained.untaken.what]
 message = "Het schema gebruikt een sleutelwoord dat niet wordt aangenomen."
-state = "draft"
+state = "reviewed"
 source = "e62251ab4695a2ec"
 
 [explained.untaken.todo]
 message = "Spel het sleutelwoord zoals JSON Schema 2020-12 dat doet, of schrijf het schema zonder."
-state = "draft"
+state = "reviewed"
 source = "6b72ae70be9c57fd"
 
 [explained.dialect.what]
 message = "Het schema is van een ander dialect."
-state = "draft"
+state = "reviewed"
 source = "c9960b860b73131e"
 
 [explained.dialect.todo]
 message = "Schrijf het schema in JSON Schema 2020-12, en vermeld dat in `$schema` of laat het weg."
-state = "draft"
+state = "reviewed"
 source = "3eb01b1fea8e15b3"
 
 [explained.invalid.what]
 message = "Het schema bevat een sleutelwoord dat zo niet kan."
-state = "draft"
+state = "reviewed"
 source = "fafca85b0e172580"
 
 [explained.invalid.todo]
 message = "Verbeter het sleutelwoord op die plaats."
-state = "draft"
+state = "reviewed"
 source = "d356f0a5ac7a49e1"
 
 [explained.remote.what]
 message = "Het schema verwijst naar een document dat niet is meegegeven."
-state = "draft"
+state = "reviewed"
 source = "eabf78ba9f5174de"
 
 [explained.remote.todo]
 message = "Geef elk document mee waarnaar het schema verwijst; er wordt niets opgehaald."
-state = "draft"
+state = "reviewed"
 source = "b454d6a87eb4a647"
 
 [explained.unresolved.what]
 message = "Het schema verwijst naar een plaats waar geen schema staat."
-state = "draft"
+state = "reviewed"
 source = "98b1067a42538052"
 
 [explained.unresolved.todo]
 message = "Laat de verwijzing naar een schema in haar document wijzen."
-state = "draft"
+state = "reviewed"
 source = "d6ce02b6fb8e0a4a"
 
 [explained.duplicate.what]
 message = "Het schema geeft één naam twee keer."
-state = "draft"
+state = "reviewed"
 source = "bcc52b2c7b1042f7"
 
 [explained.duplicate.todo]
 message = "Geef elk document, elke `$id`, elk `$anchor`, elke sleutel en elk type een eigen naam."
-state = "draft"
+state = "reviewed"
 source = "bb6bd90e7bfa5783"
 
 [explained.cycle.what]
 message = "Het schema komt bij zichzelf uit."
-state = "draft"
+state = "reviewed"
 source = "deea075aaf5c2279"
 
 [explained.cycle.todo]
 message = "Lees verder in de waarde voordat een schema naar zichzelf terugverwijst."
-state = "draft"
+state = "reviewed"
 source = "3800640d9ed7835e"
 
 [explained.too_large.what]
 message = "Het schema is groter dan deze applicatie aanneemt."
-state = "draft"
+state = "reviewed"
 source = "7fc6faa1a895afc9"
 
 [explained.too_much.what]
 message = "De waarde is groter dan deze applicatie controleert."
-state = "draft"
+state = "reviewed"
 source = "db8cf3f929f72cd1"
 
 [explained.too_much.todo]
 message = "Controleer een kleinere waarde, of verhoog de grenzen."
-state = "draft"
+state = "reviewed"
 source = "5659cc8432b11cae"
 
 [explained.unmodelled.what]
 message = "Het schema heeft geen model van typen."
-state = "draft"
+state = "reviewed"
 source = "e727cd848e17bdc4"
 
 [explained.unmodelled.todo]
 message = "Schrijf het type op die plaats als een struct, een union, een lijst, een map of een gesloten verzameling."
-state = "draft"
+state = "reviewed"
 source = "231b50f441997363"

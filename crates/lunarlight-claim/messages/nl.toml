@@ -1,123 +1,119 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [refused.lifetime]
 message = "een claim geldt minstens één milliseconde, en niet langer dan erin te schrijven is"
-state = "draft"
+state = "reviewed"
 source = "04b9051494c97125"
 
 [refused.holder]
 message = "de naam van een houder is één regel van 1 tot {$most :integer useGrouping=never} bytes"
-state = "draft"
+state = "reviewed"
 source = "119fa173dc8f54d3"
 
 [refused.late]
 message = "de claim is niet binnen haar geldigheidsduur vernieuwd"
-state = "draft"
+state = "reviewed"
 source = "87e9318d362762c4"
 
 [refused.foreign]
 message = "{$path}: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "32f4abda2083ea95"
 
 [presence]
 message = "de host heeft geen aanwezigheid gemaakt: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "8fa4460af86e5788"
 
 [record.too_long]
 message = "een claim bevat ten hoogste {$most :integer useGrouping=never} bytes"
-state = "draft"
+state = "reviewed"
 source = "6510e0e133da635f"
 
 [record.not_a_claim]
 message = "het bestand is geen claim"
-state = "draft"
+state = "reviewed"
 source = "f2abc1f8a48907d7"
 
 [record.malformed]
 message = "de `{$value}` van de claim is niet zoals een claim die heeft"
-state = "draft"
+state = "reviewed"
 source = "691b66b632ce45d5"
 
 [explained.not_asked]
 message = "De claim is niet aangevraagd."
-state = "draft"
+state = "reviewed"
 source = "e7f8c9e0d39ca3af"
 
 [explained.foreign.what]
 message = "Er staat een bestand dat geen claim is op de plek van een claim."
-state = "draft"
+state = "reviewed"
 source = "bfce6030b38d0a50"
 
 [explained.foreign.means]
 message = "Het bestand is gelaten zoals het is, en niemand heeft de claim gekregen."
-state = "draft"
+state = "reviewed"
 source = "7ad82576175a4eea"
 
 [explained.foreign.todo]
 message = "Kijk wat het bestand is, en bewaar de claim in een eigen map."
-state = "draft"
+state = "reviewed"
 source = "2055812f8d9bc2c8"
 
 [explained.lifetime.what]
 message = "De geldigheidsduur van de claim is er geen die een claim kan hebben."
-state = "draft"
+state = "reviewed"
 source = "5b943cd1783ac8d4"
 
 [explained.lifetime.todo]
 message = "Kies een geldigheidsduur die ruim langer is dan een schrijfactie duurt, zoals 30 seconden."
-state = "draft"
+state = "reviewed"
 source = "bc1cf76671e1684d"
 
 [explained.holder.what]
 message = "De naam van de houder is er geen die een claim kan bevatten."
-state = "draft"
+state = "reviewed"
 source = "8311b218021f2760"
 
 [explained.holder.todo]
 message = "Gebruik een korte naam van één regel die zegt wat de houder doet."
-state = "draft"
+state = "reviewed"
 source = "e573af5a420c9643"
 
 [explained.late.what]
 message = "Het programma kon niet op tijd laten zien dat het de claim nog heeft."
-state = "draft"
+state = "reviewed"
 source = "7f4fd9f886fc0772"
 
 [explained.late.means]
 message = "Het werk is gestopt, omdat een ander de claim kan hebben."
-state = "draft"
+state = "reviewed"
 source = "45b4be68c81cd5fb"
 
 [explained.late.todo]
 message = "Kijk wat de schijf ophoudt waarop de claim staat, of kies een langere geldigheidsduur."
-state = "draft"
+state = "reviewed"
 source = "d3793e20ccb1a1dc"
 
 [explained.presence.what]
 message = "De machine kon niet laten zien dat het programma de claim heeft."
-state = "draft"
+state = "reviewed"
 source = "c2397da04a97896b"
 
 [explained.presence.todo]
 message = "Lees hieronder waarom, en geef het programma een map op de eigen schijf van deze machine om in te schrijven."
-state = "draft"
+state = "reviewed"
 source = "3eae96ca8c8cefeb"
 
 [explained.record.what]
 message = "Het bestand is geen claim die dit programma kan lezen."
-state = "draft"
+state = "reviewed"
 source = "4e797df6d51ab94c"
 
 [explained.record.means]
 message = "Wie de claim heeft is niet bekend, dus niemand heeft haar gekregen."
-state = "draft"
+state = "reviewed"
 source = "3c98e928929c6683"
 
 [explained.record.todo]
 message = "Kijk wat het bestand heeft geschreven: een ander programma, of een nieuwere versie van dit programma."
-state = "draft"
+state = "reviewed"
 source = "addee332dce9680a"

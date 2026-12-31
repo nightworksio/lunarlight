@@ -1,20 +1,16 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [duration.syntax]
 message = "de tekst is niet geschreven zoals ISO 8601 een tijdsduur schrijft"
-state = "draft"
+state = "reviewed"
 source = "1b7246e7ed3bc15d"
 
 [duration.calendar]
 message = "de tijdsduur telt jaren of maanden, die niet één lengte hebben"
-state = "draft"
+state = "reviewed"
 source = "5e5bc63b47bc353f"
 
 [duration.too_long]
 message = "de tijdsduur is langer dan wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "23b21674442c73d7"
 
 [stop.too_large]
@@ -24,75 +20,75 @@ message = """
 1 {{de pagina is groter dan {$limit :integer useGrouping=never} byte}}
 * {{de pagina is groter dan {$limit :integer useGrouping=never} bytes}}
 """
-state = "draft"
+state = "reviewed"
 source = "ccc6a2e7bb6c00f9"
 
 [stop.too_deep]
 message = "de pagina nest haar elementen dieper dan {$limit :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "385bab3dba7e094d"
 
 [stop.syntax]
 message = "de pagina eindigt midden in een tag"
-state = "draft"
+state = "reviewed"
 source = "5917391837aa2bcf"
 
 [at.byte]
 message = "{$what}, bij byte {$byte :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "85d46567efb831a5"
 
 [explained.duration.what]
 message = "De tijdsduur is niet geldig."
-state = "draft"
+state = "reviewed"
 source = "cf515c37e66790ba"
 
 [explained.duration.means]
 message = "Er is geen tijdsduur uit overgenomen."
-state = "draft"
+state = "reviewed"
 source = "0564f1cfdb5c476d"
 
 [explained.duration.syntax]
 message = "Schrijf die zoals ISO 8601 een tijdsduur schrijft, zoals PT1H30M of P1DT2H."
-state = "draft"
+state = "reviewed"
 source = "1d0d69d647e13f13"
 
 [explained.duration.calendar]
 message = "Geef die in weken, dagen, uren, minuten en seconden, die elk één lengte hebben."
-state = "draft"
+state = "reviewed"
 source = "bd3ada2b7fe2c84e"
 
 [explained.duration.too_long]
 message = "Geef een tijdsduur korter dan 292 miljard jaar."
-state = "draft"
+state = "reviewed"
 source = "9e67a5f132a83e99"
 
 [explained.stop.what]
 message = "De pagina is niet tot het einde gelezen."
-state = "draft"
+state = "reviewed"
 source = "ab6c2d1ef4733049"
 
 [explained.stop.unread]
 message = "Er is niets van de pagina gelezen."
-state = "draft"
+state = "reviewed"
 source = "0d3a442186acccd4"
 
 [explained.stop.cut]
 message = "De gegevens die de pagina vóór dat punt bevat zijn gelezen, en geen daarna."
-state = "draft"
+state = "reviewed"
 source = "4d36272e74719ae2"
 
 [explained.stop.too_large]
 message = "Controleer of het adres dat van de pagina is die je bedoelde, of verhoog de limiet van haar bytes als dat zo is."
-state = "draft"
+state = "reviewed"
 source = "7821365487da27b7"
 
 [explained.stop.too_deep]
 message = "Controleer of het adres dat van de pagina is die je bedoelde, of verhoog de limiet van haar diepte als dat zo is."
-state = "draft"
+state = "reviewed"
 source = "2f9ffad5a3010c28"
 
 [explained.stop.syntax]
 message = "Haal de pagina opnieuw op, in haar geheel: ze eindigt midden in een tag."
-state = "draft"
+state = "reviewed"
 source = "97c6b8c784b01e03"

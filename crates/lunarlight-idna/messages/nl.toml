@@ -1,88 +1,84 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [host.empty]
 message = "de hostnaam is leeg"
-state = "draft"
+state = "reviewed"
 source = "9e175111b9d7aa3d"
 
 [host.too_long]
 message = "de hostnaam is langer dan een naam is"
-state = "draft"
+state = "reviewed"
 source = "3a5c3b06f4220919"
 
 [host.empty_label]
 message = "de hostnaam heeft een leeg label"
-state = "draft"
+state = "reviewed"
 source = "3b75270697b3ea17"
 
 [host.label_too_long]
 message = "de hostnaam heeft een label dat langer is dan een label is"
-state = "draft"
+state = "reviewed"
 source = "f3fe01b77d661530"
 
 [host.character]
 message = "de hostnaam bevat een ander teken dan een letter, cijfer, koppelteken of punt"
-state = "draft"
+state = "reviewed"
 source = "f7f17a97adf1cd41"
 
 [host.hyphen]
 message = "de hostnaam heeft een label dat met een koppelteken begint of eindigt"
-state = "draft"
+state = "reviewed"
 source = "db11a0c125af206c"
 
 [host.numeric]
 message = "de hostnaam eindigt op een getal, wat als een adres wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "43e211391b18bcd5"
 
 [name.disallowed]
 message = "een label bevat een teken dat geen label mag bevatten"
-state = "draft"
+state = "reviewed"
 source = "0db76f12abbd581c"
 
 [name.punycode]
 message = "een label dat met xn-- begint, schrijft geen label in Punycode"
-state = "draft"
+state = "reviewed"
 source = "7f2a4f7c0b9fbc71"
 
 [name.hyphen]
 message = "de koppeltekens van een label staan waar geen label ze heeft"
-state = "draft"
+state = "reviewed"
 source = "8e295c5d6967acf9"
 
 [name.mark]
 message = "een label begint met een combinerend teken"
-state = "draft"
+state = "reviewed"
 source = "c3946e165fd61559"
 
 [name.normalization]
 message = "een label staat niet in Normalization Form C"
-state = "draft"
+state = "reviewed"
 source = "4761aea13b91e6f7"
 
 [name.joiner]
 message = "een joiner staat waar zijn regel dat niet toestaat"
-state = "draft"
+state = "reviewed"
 source = "d6e8498af654346b"
 
 [name.bidi]
 message = "een label van een naam die van rechts naar links wordt geschreven, houdt zich niet aan de Bidi-regel"
-state = "draft"
+state = "reviewed"
 source = "2da923d670324075"
 
 [name.std3]
 message = "een label bevat ASCII die STD3 niet toestaat"
-state = "draft"
+state = "reviewed"
 source = "b233011337a67a6a"
 
 [name.length]
 message = "de naam of een label is langer of korter dan DNS toestaat"
-state = "draft"
+state = "reviewed"
 source = "8ba0b265cc7d93d0"
 
 [name.too_long]
 message = "een label bevat meer tekens dan er worden gelezen"
-state = "draft"
+state = "reviewed"
 source = "5db4e18482734276"

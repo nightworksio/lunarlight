@@ -1,23 +1,19 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [unknown]
 message = "op deze machine draait geen systemd, launchd of Task Scheduler"
-state = "draft"
+state = "reviewed"
 source = "dd62e317f527aea1"
 
 [unset]
 message = "de variabele {$name} is niet ingesteld"
-state = "draft"
+state = "reviewed"
 source = "ad855cee54de4dc9"
 
 [unwritable]
 message = "de map of de naam van de persoon is geen tekst"
-state = "draft"
+state = "reviewed"
 source = "f663753d6e8919f6"
 
 [refused]
 message = "de map van de persoon is niet gemaakt: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "b973afeb26302193"

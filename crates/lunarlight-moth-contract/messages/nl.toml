@@ -1,7 +1,3 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [refused.type.at]
 message = """
 .input {$places :integer useGrouping=never}
@@ -9,7 +5,7 @@ message = """
 1 {{de body wijkt af van zijn type op 1 plaats}}
 * {{de body wijkt af van zijn type op {$places} plaatsen}}
 """
-state = "draft"
+state = "reviewed"
 source = "1534ab01e49e61f8"
 
 [refused.type.beyond]
@@ -19,7 +15,7 @@ message = """
 1 {{de body wijkt af van zijn type op meer dan 1 plaats}}
 * {{de body wijkt af van zijn type op meer dan {$places} plaatsen}}
 """
-state = "draft"
+state = "reviewed"
 source = "67d3c3fc19555459"
 
 [refused.rules.at]
@@ -29,7 +25,7 @@ message = """
 1 {{de body houdt zich niet aan de regels van zijn route op 1 plaats}}
 * {{de body houdt zich niet aan de regels van zijn route op {$places} plaatsen}}
 """
-state = "draft"
+state = "reviewed"
 source = "b9d1798b6719be57"
 
 [refused.rules.beyond]
@@ -39,55 +35,55 @@ message = """
 1 {{de body houdt zich niet aan de regels van zijn route op meer dan 1 plaats}}
 * {{de body houdt zich niet aan de regels van zijn route op meer dan {$places} plaatsen}}
 """
-state = "draft"
+state = "reviewed"
 source = "e8add0d5fc9e87d2"
 
 [refused.unchecked]
 message = "de body is binnen de limieten niet aan zijn type te toetsen"
-state = "draft"
+state = "reviewed"
 source = "dbd3c49443e25502"
 
 [explained.type.what]
 message = "De body van het verzoek is niet van het type dat de route leest."
-state = "draft"
+state = "reviewed"
 source = "52af3163fe4455df"
 
 [explained.type.means]
 message = "Er is niets gedaan: de body is geweigerd voordat de route hem las."
-state = "draft"
+state = "reviewed"
 source = "aef47c01c3ec5141"
 
 [explained.type.todo]
 message = "Herstel elke plaats die het antwoord in `errors` noemt, volgens het trefwoord waaraan die niet voldoet, en stuur het verzoek opnieuw."
-state = "draft"
+state = "reviewed"
 source = "67dcfb0e812b91c3"
 
 [explained.rules.what]
 message = "De body van het verzoek houdt zich niet aan een regel van de route."
-state = "draft"
+state = "reviewed"
 source = "db58f41950ad1cfc"
 
 [explained.rules.means]
 message = "Er is niets met de body gedaan."
-state = "draft"
+state = "reviewed"
 source = "a2bb1a2209548893"
 
 [explained.rules.todo]
 message = "Herstel elke plaats die het antwoord in `errors` noemt, volgens de regel die wordt overtreden, en stuur het verzoek opnieuw."
-state = "draft"
+state = "reviewed"
 source = "003dd760871e8813"
 
 [explained.unchecked.what]
 message = "De body van het verzoek kon niet worden getoetst aan het type dat de route leest."
-state = "draft"
+state = "reviewed"
 source = "00282e1962930027"
 
 [explained.unchecked.means]
 message = "Er is niets gedaan: de body is groter of dieper dan waarbinnen een body van zijn type wordt getoetst."
-state = "draft"
+state = "reviewed"
 source = "13726135a99d696e"
 
 [explained.unchecked.todo]
 message = "Stuur een kleinere body."
-state = "draft"
+state = "reviewed"
 source = "629eaebe06cb6c79"

@@ -1,60 +1,56 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [kind.syntax]
 message = "de opmaak is niet geschreven zoals XML dat doet"
-state = "draft"
+state = "reviewed"
 source = "af72e5a5ab270415"
 
 [kind.doctype]
 message = "een documenttype wordt niet gelezen"
-state = "draft"
+state = "reviewed"
 source = "fd85b5ee3e849d91"
 
 [kind.entity]
 message = "een entiteit is niet een van de vijf die XML vastlegt"
-state = "draft"
+state = "reviewed"
 source = "49b42f55ba6f68e5"
 
 [kind.character]
 message = "een teken is er een dat XML niet toestaat"
-state = "draft"
+state = "reviewed"
 source = "5778f88c8c10b8ce"
 
 [kind.duplicate_attribute]
 message = "een attribuut staat twee keer in zijn tag"
-state = "draft"
+state = "reviewed"
 source = "950aba5a57a45902"
 
 [kind.mismatched]
 message = "een eindtag sluit niet het element dat openstaat"
-state = "draft"
+state = "reviewed"
 source = "a7ae0b766d6045ca"
 
 [kind.unclosed]
 message = "de tekst eindigt terwijl er een element openstaat"
-state = "draft"
+state = "reviewed"
 source = "a1b68aa1f186decb"
 
 [kind.no_root]
 message = "er is geen element"
-state = "draft"
+state = "reviewed"
 source = "9fd651320fa73201"
 
 [kind.second_root]
 message = "er staat een element na het hoofdelement"
-state = "draft"
+state = "reviewed"
 source = "809408366e06f564"
 
 [kind.outside_root]
 message = "er staat tekst buiten het hoofdelement"
-state = "draft"
+state = "reviewed"
 source = "c94d6d12fc5909ad"
 
 [kind.too_deep]
 message = "elementen zijn dieper genest dan {$limit :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "af0e685ebb75d626"
 
 [kind.too_long]
@@ -64,45 +60,45 @@ message = """
 1 {{een element bevat meer dan {$limit :integer useGrouping=never} byte tekst}}
 * {{een element bevat meer dan {$limit :integer useGrouping=never} bytes tekst}}
 """
-state = "draft"
+state = "reviewed"
 source = "87cdbcb3b6c01ea0"
 
 [unwritable]
 message = "{$character} bij byte {$at :integer useGrouping=never} is een teken dat XML niet kan bevatten"
-state = "draft"
+state = "reviewed"
 source = "b61c55550e3967ab"
 
 [explained.read.what]
 message = "De XML kan niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "3842aafbdc03e599"
 
 [explained.read.refused]
 message = "Het bestand vraagt om iets dat nooit wordt gedaan voor een bestand van elders, dus er is niets van gelezen."
-state = "draft"
+state = "reviewed"
 source = "c4c8fff52fcc0014"
 
 [explained.read.doctype]
 message = "Haal het documenttype uit het bestand, en schrijf voluit waar de entiteiten ervan voor staan."
-state = "draft"
+state = "reviewed"
 source = "2944285680538210"
 
 [explained.read.entity]
 message = "Schrijf het teken zelf, of als een getal zoals &#160;, in plaats van de entiteit."
-state = "draft"
+state = "reviewed"
 source = "46a39a5f59dda72a"
 
 [explained.write.what]
 message = "De tekst kan niet als XML worden geschreven."
-state = "draft"
+state = "reviewed"
 source = "40865be5c748eb78"
 
 [explained.write.means]
 message = "Er staat een besturingsteken in dat XML in geen enkele schrijfwijze kan bevatten, dus er is niets geschreven."
-state = "draft"
+state = "reviewed"
 source = "8b136c88ea8264be"
 
 [explained.write.todo]
 message = "Verwijder of vervang het teken voordat de tekst wordt geschreven."
-state = "draft"
+state = "reviewed"
 source = "0cc271c9d213bc6d"

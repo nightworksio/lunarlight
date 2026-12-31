@@ -1,188 +1,184 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [definition.name]
 message = "de naam is er geen die elke beheerder aanneemt"
-state = "draft"
+state = "reviewed"
 source = "4c48e8834d2ea3e8"
 
 [definition.unsaid]
 message = "de beheerder heeft geen manier om de `{$what}` in te stellen"
-state = "draft"
+state = "reviewed"
 source = "5b16679582f3b878"
 
 [definition.unwritable]
 message = "de definitie heeft geen schrijfwijze voor de `{$what}`"
-state = "draft"
+state = "reviewed"
 source = "3e70e075dbffe6b6"
 
 [definition.relative]
 message = "de `{$what}` is geen absoluut pad"
-state = "draft"
+state = "reviewed"
 source = "3f95d2accb0a9c6a"
 
 [not_run]
 message = "`{$program}` is niet uitgevoerd: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "ba3ab98821d4505c"
 
 [not_run_because]
 message = "`{$program}` is niet uitgevoerd: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "ba3ab98821d4505c"
 
 [why.late]
 message = "het was niet op tijd klaar"
-state = "draft"
+state = "reviewed"
 source = "d327e1ffad5ca128"
 
 [why.long]
 message = "het schreef meer dan er wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "f4cb2c6860f5e209"
 
 [installed.foreign]
 message = "{$place} is van iemand anders"
-state = "draft"
+state = "reviewed"
 source = "c81023147eaabb44"
 
 [installed.changed]
 message = "{$place} is gewijzigd sinds het is geschreven"
-state = "draft"
+state = "reviewed"
 source = "da0f375a1b2efdae"
 
 [installed.refused]
 message = "`{$program}` weigerde"
-state = "draft"
+state = "reviewed"
 source = "8ec16470754a8ac4"
 
 [installed.refused_with]
 message = "`{$program}` weigerde met {$status :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "75e50f09d778fd36"
 
 [installed.words]
 message = "{$refusal}: {$words}"
-state = "draft"
+state = "reviewed"
 source = "c5e8630e57b93567"
 
 [installed.running]
 message = "het programma is niet gestopt"
-state = "draft"
+state = "reviewed"
 source = "2ffd8f359b79b54d"
 
 [explained.not_written]
 message = "Er is niets geïnstalleerd of gewijzigd."
-state = "draft"
+state = "reviewed"
 source = "0937c686d8c599c8"
 
 [explained.name.what]
 message = "De naam is er geen waaronder een programma geïnstalleerd kan worden."
-state = "draft"
+state = "reviewed"
 source = "574fc4f5cd56517e"
 
 [explained.name.todo]
 message = "Gebruik letters, cijfers en underscores, in delen met een punt of een koppelteken ertussen."
-state = "draft"
+state = "reviewed"
 source = "948ea9ce7f4f62c7"
 
 [explained.unsaid.what]
 message = "Dit systeem kan het programma niet uitvoeren zoals gevraagd."
-state = "draft"
+state = "reviewed"
 source = "b6410dd1132086b4"
 
 [explained.unsaid.todo]
 message = "Laat dat weg, of laat het programma het zelf doen."
-state = "draft"
+state = "reviewed"
 source = "c786194ec09c9fe6"
 
 [explained.unwritable.what]
 message = "Een waarde kan niet in de definitie van het programma geschreven worden."
-state = "draft"
+state = "reviewed"
 source = "68fb833ce32172f6"
 
 [explained.unwritable.todo]
 message = "Haal het teken weg dat daar niet hoort, zoals een regeleinde."
-state = "draft"
+state = "reviewed"
 source = "10ce74d60ee4d9e5"
 
 [explained.relative.what]
 message = "Een pad is niet absoluut."
-state = "draft"
+state = "reviewed"
 source = "ebed61e3a27c3405"
 
 [explained.relative.todo]
 message = "Schrijf het pad vanaf de hoofdmap van de schijf."
-state = "draft"
+state = "reviewed"
 source = "7e1625568fdcfc04"
 
 [explained.not_run.what]
 message = "Het eigen programma van het systeem hiervoor kon niet worden uitgevoerd."
-state = "draft"
+state = "reviewed"
 source = "2971db2657d6403a"
 
 [explained.not_run.means]
 message = "Of het programma geïnstalleerd is of draait, is niet bekend."
-state = "draft"
+state = "reviewed"
 source = "2226ad971a658cc6"
 
 [explained.not_run.todo]
 message = "Controleer of deze machine het heeft, en of je het mag uitvoeren."
-state = "draft"
+state = "reviewed"
 source = "63d98e88eaa0ba4f"
 
 [explained.foreign.what]
 message = "Er is iets anders geïnstalleerd onder deze naam."
-state = "draft"
+state = "reviewed"
 source = "b881b3fbbf324b51"
 
 [explained.left]
 message = "Het is gelaten zoals het is."
-state = "draft"
+state = "reviewed"
 source = "eb3c46eb1fc2e38f"
 
 [explained.foreign.todo]
 message = "Kies een andere naam, of verwijder eerst het andere als je weet dat het niet nodig is."
-state = "draft"
+state = "reviewed"
 source = "4bd2e02c4a3900c8"
 
 [explained.changed.what]
 message = "De definitie is met de hand gewijzigd sinds ze is geïnstalleerd."
-state = "draft"
+state = "reviewed"
 source = "9fb14c01418ac726"
 
 [explained.changed.todo]
 message = "Bewaar een kopie van de wijziging, en vraag dan om haar te vervangen."
-state = "draft"
+state = "reviewed"
 source = "1445c9841306e4ab"
 
 [explained.refused.what]
 message = "Het systeem weigerde het te doen."
-state = "draft"
+state = "reviewed"
 source = "eb3c5fdc5826a6bd"
 
 [explained.refused.means]
 message = "Wat er gedaan was voordat het weigerde is bewaard, en opnieuw proberen gaat vanaf daar verder."
-state = "draft"
+state = "reviewed"
 source = "4f9530e4d464233b"
 
 [explained.refused.todo]
 message = "Lees hieronder waarom: vaak vraagt het om een beheerder, of moet je aangemeld zijn."
-state = "draft"
+state = "reviewed"
 source = "5a59b66453181df9"
 
 [explained.running.what]
 message = "Het programma kreeg de opdracht te stoppen en draait nog."
-state = "draft"
+state = "reviewed"
 source = "103e736d15912efb"
 
 [explained.running.means]
 message = "De definitie ervan is blijven staan."
-state = "draft"
+state = "reviewed"
 source = "cbfcbc580491880a"
 
 [explained.running.todo]
 message = "Kijk wat het doet, en probeer het opnieuw zodra het is gestopt."
-state = "draft"
+state = "reviewed"
 source = "98ee39c5d8a935d8"

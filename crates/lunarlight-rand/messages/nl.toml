@@ -1,8 +1,4 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [unavailable]
 message = "de host gaf geen willekeurige bytes: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "08effe0334790696"

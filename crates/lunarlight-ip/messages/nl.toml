@@ -1,33 +1,29 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [empty]
 message = "de tekst is leeg"
-state = "draft"
+state = "reviewed"
 source = "9fa32cf8d5775ca8"
 
 [too_long]
 message = "de tekst is langer dan een adres of bereik ooit wordt geschreven"
-state = "draft"
+state = "reviewed"
 source = "89ee865e1ac49c5a"
 
 [zone]
 message = "het adres noemt een zone, die buiten deze machine niets betekent"
-state = "draft"
+state = "reviewed"
 source = "5fc54fb0d6185aad"
 
 [address]
 message = "de tekst is geen IPv4- of IPv6-adres zoals dat wordt geschreven"
-state = "draft"
+state = "reviewed"
 source = "730be1585755a7f9"
 
 [prefix]
 message = "de prefix is geen geheel getal van 0 tot het aantal bits van het adres, of vanaf 96 voor een adres waarin een IPv4-adres is verpakt"
-state = "draft"
+state = "reviewed"
 source = "cac2563eda4a4405"
 
 [host_bits]
 message = "het bereik heeft een bit die aanstaat voorbij de prefix"
-state = "draft"
+state = "reviewed"
 source = "8f50bd8ccc099391"

@@ -1,75 +1,71 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [path.leaves]
 message = "het pad verlaat zijn map: {$fault}"
-state = "draft"
+state = "reviewed"
 source = "44f7a7f30cda26f2"
 
 [path.empty]
 message = "het pad noemt de map zelf, en geen bestand eronder"
-state = "draft"
+state = "reviewed"
 source = "8214c7f89c2b8ee1"
 
 [path.nul]
 message = "segment {$at :integer useGrouping=never} van het pad bevat een NUL"
-state = "draft"
+state = "reviewed"
 source = "c0a85e262f0331fd"
 
 [path.unportable]
 message = "segment {$at :integer useGrouping=never} van het pad is geen naam die elk bestandssysteem aanneemt"
-state = "draft"
+state = "reviewed"
 source = "d39ab6deb398ab8e"
 
 [refused.escaped]
 message = "er staat een link of iets anders dan een gewoon bestand in de weg"
-state = "draft"
+state = "reviewed"
 source = "2bbd53a937f7efc7"
 
 [refused.too_large]
 message = "het bevat meer dan er wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "68c82c5248c790a3"
 
 [refused.too_deep]
 message = "het ligt dieper dan de lijst gaat"
-state = "draft"
+state = "reviewed"
 source = "d946a9bf6dfa1e3e"
 
 [refused.bad_cursor]
 message = "de cursor is er geen die deze lijst heeft gegeven"
-state = "draft"
+state = "reviewed"
 source = "79b80ed4fa311d1c"
 
 [refused.expired]
 message = "waar de lijst aan vastzit, is verdwenen"
-state = "draft"
+state = "reviewed"
 source = "bf1d8dbdf412ae45"
 
 [refused.not_owned]
 message = "een map onderweg is van iemand anders"
-state = "draft"
+state = "reviewed"
 source = "4a1c91e5eab46f46"
 
 [refused.absent]
 message = "een map onderweg bestaat niet"
-state = "draft"
+state = "reviewed"
 source = "a87d20a8a7bc852c"
 
 [refused.refused]
 message = "het platform weigerde"
-state = "draft"
+state = "reviewed"
 source = "89ae2b276f564659"
 
 [refused.unsupported]
 message = "het kan hier niet in één stap"
-state = "draft"
+state = "reviewed"
 source = "da5bbd0a0e6fdb68"
 
 [refused.changed]
 message = "het is niet meer het bestand dat werd geopend"
-state = "draft"
+state = "reviewed"
 source = "a0a72d05bdf13ecd"
 
 [detail.names]
@@ -79,7 +75,7 @@ message = """
 1 {{de lijst neemt hoogstens {$most :integer useGrouping=never} naam}}
 * {{de lijst neemt hoogstens {$most :integer useGrouping=never} namen}}
 """
-state = "draft"
+state = "reviewed"
 source = "53c554c34aa6a907"
 
 [detail.levels]
@@ -89,7 +85,7 @@ message = """
 1 {{de lijst gaat {$depth :integer useGrouping=never} niveau diep}}
 * {{de lijst gaat {$depth :integer useGrouping=never} niveaus diep}}
 """
-state = "draft"
+state = "reviewed"
 source = "e0c8a66e5c275ca1"
 
 [detail.bytes]
@@ -99,385 +95,385 @@ message = """
 1 {{er wordt hoogstens {$most :integer useGrouping=never} byte gelezen}}
 * {{er worden hoogstens {$most :integer useGrouping=never} bytes gelezen}}
 """
-state = "draft"
+state = "reviewed"
 source = "80064a2be3269566"
 
 [detail.again]
 message = "begin de lijst opnieuw"
-state = "draft"
+state = "reviewed"
 source = "b94167f7e5ca2e24"
 
 [at]
 message = "{$path}: {$refusal}"
-state = "draft"
+state = "reviewed"
 source = "5c657f7d62743ba1"
 
 [with]
 message = "{$refusal}: {$detail}"
-state = "draft"
+state = "reviewed"
 source = "fda606db2700c1e0"
 
 [with_words]
 message = "{$refusal}: {$words}"
-state = "draft"
+state = "reviewed"
 source = "c5e8630e57b93567"
 
 [link.bad_lifetime]
 message = "een link geldt minstens een seconde en hoogstens zeven dagen"
-state = "draft"
+state = "reviewed"
 source = "7ebc4ebeedfda038"
 
 [link.bad_path]
 message = "het pad is geen naam die de opslag in een link aanneemt"
-state = "draft"
+state = "reviewed"
 source = "49bf3f5d5f6212c7"
 
 [link.bad_media_type]
 message = "het mediatype van de upload is er geen, zoals `image/png`, in afdrukbare ASCII"
-state = "draft"
+state = "reviewed"
 source = "5533f617e4c4de95"
 
 [link.refused]
 message = "de link kan niet worden ondertekend"
-state = "draft"
+state = "reviewed"
 source = "ea9e96c7fa0f0b91"
 
 [grant.bad_key]
 message = "een sleutel die toestemmingen ondertekent, heeft minstens 32 bytes"
-state = "draft"
+state = "reviewed"
 source = "654868586a7de2eb"
 
 [grant.malformed]
 message = "de tekst is geen toestemming"
-state = "draft"
+state = "reviewed"
 source = "22a106b2d7e51c58"
 
 [grant.forged]
 message = "de toestemming is niet met deze sleutel ondertekend"
-state = "draft"
+state = "reviewed"
 source = "c159bc525a091287"
 
 [grant.other_route]
 message = "de toestemming is voor een andere route"
-state = "draft"
+state = "reviewed"
 source = "426fc858a79b0adf"
 
 [grant.expired]
 message = "de toestemming is verlopen"
-state = "draft"
+state = "reviewed"
 source = "0dd51e340367fc7b"
 
 [grant.other_method]
 message = "de toestemming is voor een andere methode"
-state = "draft"
+state = "reviewed"
 source = "16c09d3af72762af"
 
 [grant.other_path]
 message = "de toestemming is voor een ander bestand"
-state = "draft"
+state = "reviewed"
 source = "136b1a68430bf6f4"
 
 [upload.too_large]
 message = "de upload is groter dan is toegestaan"
-state = "draft"
+state = "reviewed"
 source = "bb57ce7867da3608"
 
 [upload.other_media_type]
 message = "de upload is niet verstuurd als het mediatype dat is afgesproken"
-state = "draft"
+state = "reviewed"
 source = "f1df976dcb23e581"
 
 [upload.checksum]
 message = "de upload bestaat niet uit de bytes waarvan de controlesom is"
-state = "draft"
+state = "reviewed"
 source = "2cf64a4c8f433f74"
 
 [explained.escaped.what]
 message = "Een link, of iets wat geen gewoon bestand is, staat waar een bestand werd verwacht."
-state = "draft"
+state = "reviewed"
 source = "3c04a5e8daa579a5"
 
 [explained.escaped.means]
 message = "Er is niets doorheen gelezen of geschreven."
-state = "draft"
+state = "reviewed"
 source = "5eac3f09b661a48b"
 
 [explained.escaped.todo]
 message = "Kijk wie het daar heeft gezet, haal het weg, en probeer het opnieuw."
-state = "draft"
+state = "reviewed"
 source = "30ca5171636b57c9"
 
 [explained.unused]
 message = "Er is niets van gebruikt."
-state = "draft"
+state = "reviewed"
 source = "a79b782670180a41"
 
 [explained.too_large.what]
 message = "Het bestand is groter dan het programma leest."
-state = "draft"
+state = "reviewed"
 source = "94f5ba3145a09ec8"
 
 [explained.too_large.todo]
 message = "Controleer of het het bestand is dat het programma verwacht, of maak het kleiner."
-state = "draft"
+state = "reviewed"
 source = "502c250a5f8d7d93"
 
 [explained.too_deep.what]
 message = "Een map ligt dieper dan de lijst gaat."
-state = "draft"
+state = "reviewed"
 source = "809bc4a8a5fc5828"
 
 [explained.too_deep.means]
 message = "Er is niets eronder opgesomd."
-state = "draft"
+state = "reviewed"
 source = "9bec978392e3f63d"
 
 [explained.too_deep.todo]
 message = "Controleer of het de map is die het programma verwacht, of laat de lijst dieper gaan."
-state = "draft"
+state = "reviewed"
 source = "973863589b73a5d7"
 
 [explained.bad_cursor.what]
 message = "De cursor is er geen die deze lijst heeft gegeven."
-state = "draft"
+state = "reviewed"
 source = "82a460a8b5c9e22e"
 
 [explained.bad_cursor.means]
 message = "Er is niets mee opgesomd."
-state = "draft"
+state = "reviewed"
 source = "62e4bf3768e578d7"
 
 [explained.bad_cursor.todo]
 message = "Ga verder met een cursor zoals die is gegeven, of begin de lijst opnieuw."
-state = "draft"
+state = "reviewed"
 source = "1cedcc01347112de"
 
 [explained.expired.what]
 message = "Waar de lijst op was gelezen, is verdwenen."
-state = "draft"
+state = "reviewed"
 source = "1f9e4fc25f6154cc"
 
 [explained.expired.means]
 message = "Er is niets opgesomd met de cursor."
-state = "draft"
+state = "reviewed"
 source = "a1a9fcc2edbb8e2e"
 
 [explained.expired.todo]
 message = "Begin de lijst opnieuw."
-state = "draft"
+state = "reviewed"
 source = "beeaae9dfc7d89be"
 
 [explained.not_owned.what]
 message = "Een map onderweg is van een andere gebruiker."
-state = "draft"
+state = "reviewed"
 source = "f96236e654112db2"
 
 [explained.not_owned.means]
 message = "Er is daar niets geschreven."
-state = "draft"
+state = "reviewed"
 source = "8b159ca3bd9373bf"
 
 [explained.not_owned.todo]
 message = "Geef de map aan de gebruiker waaronder het programma draait, of bewaar de bestanden ergens anders."
-state = "draft"
+state = "reviewed"
 source = "4e1521e1fe046357"
 
 [explained.absent.what]
 message = "Een map waar het bestand in hoort, bestaat niet."
-state = "draft"
+state = "reviewed"
 source = "31242866fbed2127"
 
 [explained.absent.means]
 message = "Er is niets geschreven."
-state = "draft"
+state = "reviewed"
 source = "44f2b52755a44eff"
 
 [explained.absent.todo]
 message = "Maak de map, of wijs het programma op de map die het hoort te gebruiken."
-state = "draft"
+state = "reviewed"
 source = "92b3185218d77ea2"
 
 [explained.refused.what]
 message = "Het systeem weigerde het bestand te lezen of te schrijven."
-state = "draft"
+state = "reviewed"
 source = "0d701b515a701fb4"
 
 [explained.refused.means]
 message = "Het bestand is zoals het was."
-state = "draft"
+state = "reviewed"
 source = "33316372c9ec17f2"
 
 [explained.refused.todo]
 message = "Lees hieronder waarom: een recht, een volle schijf of een map die in de weg staat."
-state = "draft"
+state = "reviewed"
 source = "4b7ccf7c04058308"
 
 [explained.unsupported.what]
 message = "De plek waar de bestanden worden bewaard, kan dit niet in één stap."
-state = "draft"
+state = "reviewed"
 source = "770a81d3bc9ad537"
 
 [explained.unchanged]
 message = "Er is niets gewijzigd."
-state = "draft"
+state = "reviewed"
 source = "54ca5460e9428a6b"
 
 [explained.unsupported.todo]
 message = "Bewaar deze bestanden waar het wel kan, zoals in een map op een schijf."
-state = "draft"
+state = "reviewed"
 source = "76790c7f2320e14a"
 
 [explained.changed.what]
 message = "Het bestand is gewijzigd of vervangen terwijl het werd gelezen."
-state = "draft"
+state = "reviewed"
 source = "2a1f2f7f3abc4927"
 
 [explained.changed.means]
 message = "Wat is gelezen, is het begin van het oude bestand, en er is niets van het nieuwe gelezen."
-state = "draft"
+state = "reviewed"
 source = "18ff35be29152447"
 
 [explained.changed.todo]
 message = "Lees het opnieuw vanaf het begin."
-state = "draft"
+state = "reviewed"
 source = "4550f85532d4d4dd"
 
 [explained.object.too_large.what]
 message = "Het object is groter dan het programma leest."
-state = "draft"
+state = "reviewed"
 source = "a5c0396f097e8cad"
 
 [explained.object.too_large.todo]
 message = "Controleer of het het object is dat het programma verwacht, of maak het kleiner."
-state = "draft"
+state = "reviewed"
 source = "3c4c3c1c6ee18559"
 
 [explained.object.unsupported.what]
 message = "De opslag kan dit niet in één stap."
-state = "draft"
+state = "reviewed"
 source = "7370c86e563e4be8"
 
 [explained.object.unsupported.todo]
 message = "Bewaar deze objecten in een opslag die het wel kan."
-state = "draft"
+state = "reviewed"
 source = "afa6c300409f514b"
 
 [explained.object.changed.what]
 message = "Het object is vervangen of weggehaald terwijl het werd gelezen."
-state = "draft"
+state = "reviewed"
 source = "d034e2c169929097"
 
 [explained.object.changed.means]
 message = "Wat is gelezen, is het begin van het oude object, en er is niets van het nieuwe gelezen."
-state = "draft"
+state = "reviewed"
 source = "73decdfef6f3a889"
 
 [explained.object.refused.what]
 message = "De opslag weigerde het object te lezen of te schrijven."
-state = "draft"
+state = "reviewed"
 source = "066a99cbd575ecb5"
 
 [explained.object.refused.means]
 message = "Het object is zoals het was."
-state = "draft"
+state = "reviewed"
 source = "60f3bf2691ab12d9"
 
 [explained.object.refused.todo]
 message = "Lees hieronder waarom: een recht, een bucket die niet bestaat of een opslag die niet kon worden bereikt."
-state = "draft"
+state = "reviewed"
 source = "ca98b133177b7c46"
 
 [explained.link.means]
 message = "Er is geen link gemaakt."
-state = "draft"
+state = "reviewed"
 source = "9b5d4abfca025000"
 
 [explained.link.lifetime.what]
 message = "Er wordt een link gevraagd die langer of korter geldt dan een link kan."
-state = "draft"
+state = "reviewed"
 source = "7eb007afe635b99e"
 
 [explained.link.lifetime.todo]
 message = "Vraag er een die minstens een seconde en hoogstens zeven dagen geldt."
-state = "draft"
+state = "reviewed"
 source = "bbea1eae65198469"
 
 [explained.link.path.what]
 message = "De naam van het bestand past niet in een link."
-state = "draft"
+state = "reviewed"
 source = "6411cd156e68959d"
 
 [explained.link.path.todo]
 message = "Geef het bestand een korter pad, zonder `$\\{` erin."
-state = "draft"
+state = "reviewed"
 source = "c91c8d9d3a04738f"
 
 [explained.link.media_type.what]
 message = "Het mediatype waaraan een upload wordt gehouden, is er geen."
-state = "draft"
+state = "reviewed"
 source = "be8584071c5568cb"
 
 [explained.link.media_type.todo]
 message = "Noem er een zoals een Content-Type het schrijft, zoals image/png."
-state = "draft"
+state = "reviewed"
 source = "c6f1482f7f21d15f"
 
 [explained.link.refused.what]
 message = "De link naar het bestand kan niet worden ondertekend."
-state = "draft"
+state = "reviewed"
 source = "ca5203b029b9430d"
 
 [explained.link.refused.todo]
 message = "Lees hieronder waarom: het adres van de opslag, of de hosts waaraan de sleutel is gebonden."
-state = "draft"
+state = "reviewed"
 source = "d506b404261c733a"
 
 [explained.grant.key.what]
 message = "De sleutel die de links naar bestanden ondertekent, is te kort."
-state = "draft"
+state = "reviewed"
 source = "79b0a021133806ef"
 
 [explained.grant.key.means]
 message = "Er wordt geen link gemaakt of aangenomen."
-state = "draft"
+state = "reviewed"
 source = "df3f26a49a7a9a45"
 
 [explained.grant.key.todo]
 message = "Stel een sleutel in van minstens 32 willekeurige bytes."
-state = "draft"
+state = "reviewed"
 source = "718ff6675f83213b"
 
 [explained.grant.other.what]
 message = "De link opent dit bestand niet."
-state = "draft"
+state = "reviewed"
 source = "8abf5ffd82fdf844"
 
 [explained.untouched]
 message = "Er is niets gelezen of geschreven."
-state = "draft"
+state = "reviewed"
 source = "e3397689e5ee3ea5"
 
 [explained.grant.other.todo]
 message = "Vraag een nieuwe link, en gebruik die ongewijzigd voordat hij verloopt."
-state = "draft"
+state = "reviewed"
 source = "49d7bb3900341fa2"
 
 [explained.upload.what]
 message = "De upload is niet waar de link voor is gemaakt."
-state = "draft"
+state = "reviewed"
 source = "fa12cff7f4cd9ef4"
 
 [explained.upload.todo]
 message = "Stuur het bestand waarvoor de link is gevraagd, als het mediatype waarvoor hij is gevraagd."
-state = "draft"
+state = "reviewed"
 source = "8ebd04a8009e9a11"
 
 [explained.path.what]
 message = "Een pad noemt geen bestand onder zijn map."
-state = "draft"
+state = "reviewed"
 source = "97178df716c1c1b5"
 
 [explained.path.todo]
 message = "Noem het bestand met een relatief pad, gescheiden door `/`, zonder `..` erin."
-state = "draft"
+state = "reviewed"
 source = "204f11a6d0455420"

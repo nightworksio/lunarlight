@@ -1,188 +1,184 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [kind.bad_domain]
 message = "het domein waarop de id van een bericht wordt geschreven, is geen hostnaam"
-state = "draft"
+state = "reviewed"
 source = "14c5d579d759b449"
 
 [kind.bad_server]
 message = "de host van de SMTP-server, de poort of de naam waarmee hij wordt gegroet, is er geen"
-state = "draft"
+state = "reviewed"
 source = "6458540ca665df84"
 
 [kind.no_provider]
 message = "de mail wordt via geen enkele provider verstuurd"
-state = "draft"
+state = "reviewed"
 source = "9d135e1336a8f770"
 
 [kind.unsigned]
 message = "een verzoek aan Amazon SES wordt ondertekend door wie het doet, en dat doet een mailer niet"
-state = "draft"
+state = "reviewed"
 source = "fed5d5e69514e522"
 
 [kind.bad_callback]
 message = "het adres waarop een link wordt geschreven is geen https, of http naar deze machine, of bevat een inlog of een fragment"
-state = "draft"
+state = "reviewed"
 source = "b6d3eadb80b8d887"
 
 [kind.unmarked]
 message = "een tekst met een link heeft een deel zonder plek ervoor"
-state = "draft"
+state = "reviewed"
 source = "75dcc95e15de791c"
 
 [kind.marked]
 message = "een tekst zonder link heeft een deel met een plek voor een link"
-state = "draft"
+state = "reviewed"
 source = "fc847b62d7d1da34"
 
 [kind.unworded]
 message = "een melding heeft geen tekst"
-state = "draft"
+state = "reviewed"
 source = "e404ac27f9121154"
 
 [kind.bad_mail]
 message = "de mail kan zo niet worden geschreven"
-state = "draft"
+state = "reviewed"
 source = "27b793bcee2b0482"
 
 [kind.unrandom]
 message = "er konden geen willekeurige bytes worden getrokken voor de id van het bericht"
-state = "draft"
+state = "reviewed"
 source = "938d1d36529b2ef1"
 
 [kind.undelivered]
 message = "de mail is niet verstuurd"
-state = "draft"
+state = "reviewed"
 source = "2d8ec777bcf20659"
 
 [of_notice]
 message = "{$fault} ({$notice})"
-state = "draft"
+state = "reviewed"
 source = "b52ea3e156691efd"
 
 [because]
 message = "{$fault}: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "4c34397d0bb62dcd"
 
 [and_provider]
 message = "{$fault}; {$refused}"
-state = "draft"
+state = "reviewed"
 source = "60d43f29c6f435a4"
 
 [explained.unset]
 message = "De toepassing verstuurt geen mail zoals ze is ingesteld."
-state = "draft"
+state = "reviewed"
 source = "a613d171eb5ef6a0"
 
 [explained.unsent]
 message = "De mail is niet verstuurd, en wie hem zou krijgen, heeft hem niet gekregen."
-state = "draft"
+state = "reviewed"
 source = "a8237235466148c9"
 
 [explained.bad_mail.what]
 message = "Een mail kan zo niet worden geschreven."
-state = "draft"
+state = "reviewed"
 source = "e2ed5de83fc98632"
 
 [explained.bad_mail.todo]
 message = "Stuur hem naar een echt adres, naar minder ontvangers, of met minder erin."
-state = "draft"
+state = "reviewed"
 source = "6a017459d500c325"
 
 [explained.unrandom.what]
 message = "De host gaf geen willekeurige bytes voor de id van een bericht."
-state = "draft"
+state = "reviewed"
 source = "d3c1c9ffcfb23043"
 
 [explained.unrandom.todo]
 message = "Probeer het later opnieuw; herstel de bron van willekeurige bytes op de host als het aanhoudt."
-state = "draft"
+state = "reviewed"
 source = "834261da873a113c"
 
 [explained.transient.what]
 message = "De maildienst nam een mail niet aan, en neemt hem later misschien wel aan."
-state = "draft"
+state = "reviewed"
 source = "f03683747be3b3b1"
 
 [explained.transient.todo]
 message = "Stuur hem later opnieuw."
-state = "draft"
+state = "reviewed"
 source = "eb60ca07febd8250"
 
 [explained.undelivered.what]
 message = "De maildienst weigerde een mail."
-state = "draft"
+state = "reviewed"
 source = "40e2d2dd45915491"
 
 [explained.undelivered.todo]
 message = "Herstel wat het detail noemt: de credential, de afzender of de ontvanger."
-state = "draft"
+state = "reviewed"
 source = "153c886466785d5f"
 
 [explained.unset_up.what]
 message = "De mail van de toepassing is niet ingesteld zoals het hoort."
-state = "draft"
+state = "reviewed"
 source = "62d173b853996488"
 
 [explained.unset_up.todo]
 message = "Herstel wat het detail noemt op de plek waar de mailer wordt gemaakt."
-state = "draft"
+state = "reviewed"
 source = "b317b675c042e330"
 
 [expects.mailbox]
 message = "één adres, met of zonder naam, zoals Notes <hello@notes.example>"
-state = "draft"
+state = "reviewed"
 source = "98f3f58c4764d137"
 
 [expects.host]
 message = "een hostnaam, zoals notes.example"
-state = "draft"
+state = "reviewed"
 source = "93beea8b5ba65fbd"
 
 [expects.port]
 message = "een poort, van 1 tot en met 65535"
-state = "draft"
+state = "reviewed"
 source = "56ba859b8a9e45b0"
 
 [expects.through.smtp]
 message = "smtp, de enige manier waarop dit programma mail verstuurt"
-state = "draft"
+state = "reviewed"
 source = "812d97fcffe37d08"
 
 [expects.through.services]
 message = "postmark, resend of mailgun, de manieren waarop dit programma mail verstuurt"
-state = "draft"
+state = "reviewed"
 source = "70534a789a84f257"
 
 [expects.through.any]
 message = "smtp, postmark, resend of mailgun, de manieren waarop dit programma mail verstuurt"
-state = "draft"
+state = "reviewed"
 source = "12f5b7b2fd6211b0"
 
 [expects.security]
 message = "tls, starttls of none"
-state = "draft"
+state = "reviewed"
 source = "8e97b11370ca540c"
 
 [expects.secured]
 message = "tls of starttls, en over niets anders wordt een wachtwoord verstuurd"
-state = "draft"
+state = "reviewed"
 source = "bcfe246a5dc3593f"
 
 [expects.nul_free]
 message = "tekst zonder NUL"
-state = "draft"
+state = "reviewed"
 source = "4d803b337aa8eb4f"
 
 [expects.key]
 message = "een sleutel zoals de provider er een schrijft, zonder spatie of regeleinde"
-state = "draft"
+state = "reviewed"
 source = "0438c139d3a8b50a"
 
 [expects.base]
 message = "een https-adres, zoals https://api.eu.mailgun.net"
-state = "draft"
+state = "reviewed"
 source = "c666d24009b742eb"

@@ -1,173 +1,169 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [kind.json]
 message = "het document is geen JSON"
-state = "draft"
+state = "reviewed"
 source = "9ed8d17753887ad6"
 
 [kind.repeated]
 message = "een naam staat er twee keer"
-state = "draft"
+state = "reviewed"
 source = "b6c3107e6b6314e7"
 
 [kind.too_large]
 message = "de gebeurtenis is langer dan wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "5e8f0bc8477e1747"
 
 [kind.too_deep]
 message = "het document is dieper genest dan wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "68edaf2c6d31eead"
 
 [kind.too_many_extensions]
 message = "de gebeurtenis heeft meer extensies dan worden gelezen"
-state = "draft"
+state = "reviewed"
 source = "08c74f1f87c76ec7"
 
 [kind.too_many_events]
 message = "de batch heeft meer gebeurtenissen dan worden gelezen"
-state = "draft"
+state = "reviewed"
 source = "b99a4d1e78784b0e"
 
 [kind.not_an_event]
 message = "het document is geen JSON-object"
-state = "draft"
+state = "reviewed"
 source = "4380ea9af7a9b52d"
 
 [kind.not_a_batch]
 message = "het document is geen JSON-array"
-state = "draft"
+state = "reviewed"
 source = "6e4e6941aabe9d79"
 
 [kind.mode]
 message = "het bericht heeft een modus of een formaat dat niet wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "00d95170a3da34b6"
 
 [kind.missing]
 message = "een verplicht attribuut ontbreekt"
-state = "draft"
+state = "reviewed"
 source = "8505c590622bc31a"
 
 [kind.empty]
 message = "het attribuut is leeg"
-state = "draft"
+state = "reviewed"
 source = "1fab9b2439ee9396"
 
 [kind.spec_version]
 message = "de gebeurtenis is van een andere versie dan 1.0"
-state = "draft"
+state = "reviewed"
 source = "0f0d4ad9ff254ca2"
 
 [kind.name]
 message = "de naam van een attribuut is er geen die CloudEvents toestaat"
-state = "draft"
+state = "reviewed"
 source = "bbb847f7e4ea140f"
 
 [kind.type]
 message = "het attribuut is van een type dat het niet heeft"
-state = "draft"
+state = "reviewed"
 source = "62b2ca0b91022e19"
 
 [kind.characters]
 message = "het attribuut bevat een teken dat in geen enkel attribuut mag staan"
-state = "draft"
+state = "reviewed"
 source = "3de462c1f0b92833"
 
 [kind.escape]
 message = "de waarde van de header bevat niet de escapes van een attribuut"
-state = "draft"
+state = "reviewed"
 source = "dc70ca1392e8e98a"
 
 [kind.uri]
 message = "het attribuut is geen URI zoals RFC 3986 die schrijft"
-state = "draft"
+state = "reviewed"
 source = "a4ae80bb98a4da10"
 
 [kind.media_type]
 message = "het attribuut is geen mediatype"
-state = "draft"
+state = "reviewed"
 source = "81909920c2b1702b"
 
 [kind.time]
 message = "het attribuut is geen tijdstip zoals RFC 3339 dat schrijft"
-state = "draft"
+state = "reviewed"
 source = "06f8e77816e7ed3c"
 
 [kind.data]
 message = "de data is niet van haar mediatype"
-state = "draft"
+state = "reviewed"
 source = "a1602ebc4f46c139"
 
 [kind.both_data]
 message = "de gebeurtenis bevat haar data twee keer"
-state = "draft"
+state = "reviewed"
 source = "11bc4a4a9ff309af"
 
 [kind.base64]
 message = "de data is geen base64"
-state = "draft"
+state = "reviewed"
 source = "6fad24697230670e"
 
 [kind.charset]
 message = "de data heeft een tekencodering die niet wordt geschreven"
-state = "draft"
+state = "reviewed"
 source = "104cd4e361f73c99"
 
 [part.attribute]
 message = "{$attribute}: {$what}"
-state = "draft"
+state = "reviewed"
 source = "35fd462e919d887c"
 
 [part.event]
 message = "gebeurtenis {$event :integer useGrouping=never}: {$what}"
-state = "draft"
+state = "reviewed"
 source = "5f8945a6e769fda4"
 
 [explained.what]
 message = "De gebeurtenis kan niet worden aangenomen."
-state = "draft"
+state = "reviewed"
 source = "e7becb209642b708"
 
 [explained.unread.means]
 message = "Wat is gestuurd, is geen gebeurtenis zoals CloudEvents 1.0 die schrijft."
-state = "draft"
+state = "reviewed"
 source = "c81577dd1756e48c"
 
 [explained.unread.todo]
 message = "Stuur één gebeurtenis als JSON, een batch waar om batches wordt gevraagd, of de attributen van een gebeurtenis als headers."
-state = "draft"
+state = "reviewed"
 source = "7d048979772bb6d8"
 
 [explained.larger.means]
 message = "De gebeurtenis is groter dan deze applicatie leest."
-state = "draft"
+state = "reviewed"
 source = "c810f5bb54add0b5"
 
 [explained.larger.todo]
 message = "Stuur minder in één gebeurtenis of minder gebeurtenissen in één batch, of verhoog de limiet."
-state = "draft"
+state = "reviewed"
 source = "b7dce8618c63add1"
 
 [explained.attribute.means]
 message = "Een attribuut van de gebeurtenis is niet zoals CloudEvents 1.0 vraagt."
-state = "draft"
+state = "reviewed"
 source = "b115e84c23183ea7"
 
 [explained.attribute.todo]
 message = "Verbeter het attribuut dat het detail noemt en stuur de gebeurtenis opnieuw."
-state = "draft"
+state = "reviewed"
 source = "c9e98696ee0fcaaf"
 
 [explained.data.means]
 message = "De data van de gebeurtenis is niet wat haar mediatype zegt dat ze is."
-state = "draft"
+state = "reviewed"
 source = "c1bbccda668ee9b6"
 
 [explained.data.todo]
 message = "Verbeter de data of `datacontenttype` en stuur de gebeurtenis opnieuw."
-state = "draft"
+state = "reviewed"
 source = "4e497a3686dfd9be"

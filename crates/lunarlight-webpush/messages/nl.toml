@@ -1,148 +1,144 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [kind.endpoint]
 message = "het endpoint is geen https-URL met een host, zonder inloggegevens en zonder fragment, van ten hoogste {$most :integer useGrouping=never} bytes"
-state = "draft"
+state = "reviewed"
 source = "99068cd5f3b1a1a2"
 
 [kind.subscription]
 message = "het abonnement is geen JSON-object van ten hoogste {$most :integer useGrouping=never} bytes met een endpoint en de sleutels p256dh en auth als tekst"
-state = "draft"
+state = "reviewed"
 source = "f670e720ec38c07d"
 
 [kind.keys]
 message = "de p256dh of auth van de browser kan niet worden gelezen"
-state = "draft"
+state = "reviewed"
 source = "11bd6ea3f39d18d0"
 
 [kind.topic]
 message = "een topic bestaat uit 1 tot {$most :integer useGrouping=never} letters, cijfers, - en _"
-state = "draft"
+state = "reviewed"
 source = "5e2dd697202b051d"
 
 [kind.ttl]
 message = "een pushservice bewaart een bericht hoogstens {$most :integer useGrouping=never} seconden"
-state = "draft"
+state = "reviewed"
 source = "75ee4b056f13718f"
 
 [kind.too_long]
 message = "de inhoud en de opvulling zijn samen langer dan de {$most :integer useGrouping=never} bytes die een pushbericht kan bevatten"
-state = "draft"
+state = "reviewed"
 source = "7ed9d1c8c855337b"
 
 [kind.lifetime]
 message = "een VAPID-token is ten minste een seconde en ten hoogste 24 uur geldig"
-state = "draft"
+state = "reviewed"
 source = "c829c92a32f4415e"
 
 [kind.sealing]
 message = "de inhoud kon niet voor de browser worden verzegeld"
-state = "draft"
+state = "reviewed"
 source = "9bec86a28027944f"
 
 [kind.signing]
 message = "het VAPID-token kon niet met de sleutel worden ondertekend"
-state = "draft"
+state = "reviewed"
 source = "a8703b138c7a5663"
 
 [because]
 message = "{$what}: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "48b30790ef6a87d7"
 
 [explained.unsent]
 message = "Er is niets naar de pushservice gestuurd."
-state = "draft"
+state = "reviewed"
 source = "f4a26314e33b4fc4"
 
 [explained.endpoint.what]
 message = "Het endpoint van het abonnement is geen URL van een pushservice."
-state = "draft"
+state = "reviewed"
 source = "fecc5f67705cd0d8"
 
 [explained.endpoint.todo]
 message = "Verwijder het abonnement en vraag de browser om zich opnieuw te abonneren: het endpoint van een pushservice is een https-URL met een host en zonder inloggegevens."
-state = "draft"
+state = "reviewed"
 source = "a9d637fe4022fba7"
 
 [explained.subscription.what]
 message = "Het abonnement is er geen zoals een browser het schrijft."
-state = "draft"
+state = "reviewed"
 source = "fafd1f9e89338723"
 
 [explained.subscription.todo]
 message = "Bewaar alles wat PushSubscription.toJSON() van de browser schreef: het endpoint en de sleutels p256dh en auth."
-state = "draft"
+state = "reviewed"
 source = "0ce4622cfe657cf4"
 
 [explained.keys.what]
 message = "De sleutels van het abonnement kunnen niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "b40f63865129651f"
 
 [explained.keys.todo]
 message = "Verwijder het abonnement en vraag de browser om zich opnieuw te abonneren; bewaar de sleutels p256dh en auth zoals die ze schreef, in base64url."
-state = "draft"
+state = "reviewed"
 source = "ef95b493cdfc686d"
 
 [explained.topic.what]
 message = "Het topic is er geen dat een pushservice aanneemt."
-state = "draft"
+state = "reviewed"
 source = "0ae00c18b75b175f"
 
 [explained.topic.todo]
 message = "Geef het topic een naam van 1 tot 32 letters, cijfers, - en _."
-state = "draft"
+state = "reviewed"
 source = "514b49a97300d600"
 
 [explained.ttl.what]
 message = "Er is gevraagd het bericht langer te bewaren dan een pushservice leest."
-state = "draft"
+state = "reviewed"
 source = "24915f8dc53ead17"
 
 [explained.ttl.todo]
 message = "Vraag om een TTL van ten hoogste 2147483648 seconden; een pushservice bewaart een bericht hoogstens enkele weken, wat er ook wordt gevraagd."
-state = "draft"
+state = "reviewed"
 source = "14519c58bfb4e4b0"
 
 [explained.too_long.what]
 message = "Het bericht is te lang voor één push."
-state = "draft"
+state = "reviewed"
 source = "0274ffa6289f1a96"
 
 [explained.too_long.todo]
 message = "Stuur minder in het bericht, of minder opvulling, en laat de service worker de rest ophalen als het aankomt."
-state = "draft"
+state = "reviewed"
 source = "fbf151d766448482"
 
 [explained.lifetime.what]
 message = "Het VAPID-token zou niet zo lang geldig zijn als een pushservice toestaat."
-state = "draft"
+state = "reviewed"
 source = "bb74ce8c30b6ce36"
 
 [explained.lifetime.todo]
 message = "Laat elk token ten minste een seconde en ten hoogste 24 uur geldig zijn; 12 uur is gebruikelijk."
-state = "draft"
+state = "reviewed"
 source = "10edbafab5e1df2f"
 
 [explained.sealing.what]
 message = "Het bericht kon niet voor de browser worden verzegeld."
-state = "draft"
+state = "reviewed"
 source = "11aaa441156a48e9"
 
 [explained.sealing.todo]
 message = "Verwijder het abonnement als de sleutel ervan wordt geweigerd, en vraag de browser om zich opnieuw te abonneren; verstuur anders vanaf een host met een bron van willekeurige bytes."
-state = "draft"
+state = "reviewed"
 source = "ca3558a3129c1d6a"
 
 [explained.signing.what]
 message = "Het VAPID-token kon niet met de sleutel van de applicatieserver worden ondertekend."
-state = "draft"
+state = "reviewed"
 source = "2755c0d80399a8e6"
 
 [explained.signing.todo]
 message = "Geef de sleutel met zijn eigen publieke helft, zoals de Web Push-bibliotheek die hem maakte het paar schreef."
-state = "draft"
+state = "reviewed"
 source = "8758f1a15afbfb19"

@@ -1,348 +1,344 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [reason.bad_name]
 message = "een naam of URI is leeg, te lang, of bevat een stuurteken"
-state = "draft"
+state = "reviewed"
 source = "d3a4512fa20d847b"
 
 [reason.duplicate]
 message = "een naam of URI is twee keer opgegeven"
-state = "draft"
+state = "reviewed"
 source = "1c969fa95f239c74"
 
 [reason.too_many]
 message = "er zijn meer items dan de limieten toestaan"
-state = "draft"
+state = "reviewed"
 source = "1b83f7db09fe8959"
 
 [reason.bad_schema]
 message = "het schema is geen JSON Schema-object dat deze server leest"
-state = "draft"
+state = "reviewed"
 source = "932bd1a678ce1525"
 
 [reason.unasked]
 message = "het ticket hoort bij geen verzoek dat de sessie heeft"
-state = "draft"
+state = "reviewed"
 source = "0e56fd1e2d112d91"
 
 [reason.mismatched]
 message = "de uitkomst is van een andere soort dan wat is gevraagd"
-state = "draft"
+state = "reviewed"
 source = "92de68638202a52a"
 
 [reason.bad_structured]
 message = "wat de tool gaf, is geen JSON-object binnen de limieten"
-state = "draft"
+state = "reviewed"
 source = "40a5e13a07056179"
 
 [reason.off_schema]
 message = "wat de tool gaf, voldoet niet aan zijn uitvoerschema"
-state = "draft"
+state = "reviewed"
 source = "23bb8d3b5245111d"
 
 [reason.unsupported]
 message = "de uitkomst bevat iets waarvoor de revisie van de sessie geen vorm heeft"
-state = "draft"
+state = "reviewed"
 source = "0ac661612da4f664"
 
 [reason.bad_progress]
 message = "de voortgang is geen eindig getal boven het vorige"
-state = "draft"
+state = "reviewed"
 source = "1eab7da67fe8bff0"
 
 [reason.too_large]
 message = "het bericht is langer dan de limieten toestaan"
-state = "draft"
+state = "reviewed"
 source = "e19ea696f828319d"
 
 [reason.not_utf8]
 message = "de regel is geen UTF-8"
-state = "draft"
+state = "reviewed"
 source = "ede2b1be6788e145"
 
 [reason.embedded_newline]
 message = "het bericht bevat een regeleinde"
-state = "draft"
+state = "reviewed"
 source = "da78aea410bdd140"
 
 [reason.origin]
 message = "de Origin van het verzoek is er geen die wordt toegelaten"
-state = "draft"
+state = "reviewed"
 source = "14d84516d4a2d15a"
 
 [reason.method]
 message = "het endpoint neemt de methode van het verzoek niet aan"
-state = "draft"
+state = "reviewed"
 source = "4f63dbc445119cd5"
 
 [reason.not_acceptable]
 message = "het verzoek accepteert niet waarmee het endpoint antwoordt"
-state = "draft"
+state = "reviewed"
 source = "4753494a925be575"
 
 [reason.bad_version]
 message = "het verzoek noemt een revisie van het protocol die niet wordt gesproken"
-state = "draft"
+state = "reviewed"
 source = "4f1514c9a9f40fdf"
 
 [reason.bad_session]
 message = "het sessie-id van het verzoek is niet geschreven zoals een sessie-id"
-state = "draft"
+state = "reviewed"
 source = "7ac4bd13996773ea"
 
 [reason.no_session]
 message = "het verzoek noemt geen sessie"
-state = "draft"
+state = "reviewed"
 source = "847e24eca9796917"
 
 [reason.unknown_session]
 message = "het verzoek noemt een sessie die er niet is"
-state = "draft"
+state = "reviewed"
 source = "78a69b9f961a5943"
 
 [reason.bad_event_id]
 message = "het event-id is er geen van de stream"
-state = "draft"
+state = "reviewed"
 source = "2a900e19d8622199"
 
 [reason.forgotten]
 message = "de events na het event-id worden niet meer bewaard"
-state = "draft"
+state = "reviewed"
 source = "ce8adb2261d22b65"
 
 [reason.bad_state]
 message = "de status is niet wat een stream schrijft"
-state = "draft"
+state = "reviewed"
 source = "efaccf84477fb24e"
 
 [reason.bad_retry]
 message = "de wachttijd is langer dan een stream kan aangeven"
-state = "draft"
+state = "reviewed"
 source = "9ada1f3683db5822"
 
 [reason.unrandom]
 message = "de host gaf geen willekeurige bytes"
-state = "draft"
+state = "reviewed"
 source = "c74664ab82ad7885"
 
 [part.detail]
 message = "{$what}: {$detail}"
-state = "draft"
+state = "reviewed"
 source = "5256903eebd2effc"
 
 [typed.name]
 message = "de tool `{$tool}` is niet opgenomen: de naam is er geen die een tool kan hebben"
-state = "draft"
+state = "reviewed"
 source = "eb45a86c161266ce"
 
 [typed.schema]
 message = "de tool `{$tool}` is niet opgenomen: een type ervan heeft geen schema van een object"
-state = "draft"
+state = "reviewed"
 source = "7e557d32edbed246"
 
 [typed.unlisted]
 message = "de tool `{$tool}` is niet opgenomen: de server neemt hem niet aan"
-state = "draft"
+state = "reviewed"
 source = "3ca94235095badf9"
 
 [typed.because]
 message = "{$what}: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "48b30790ef6a87d7"
 
 [explained.unbuilt]
 message = "De server is niet opgebouwd, dus antwoordt hij niets."
-state = "draft"
+state = "reviewed"
 source = "bb76fb75303afd04"
 
 [explained.untaken]
 message = "De sessie is zoals ze was, en het verzoek moet nog worden beantwoord."
-state = "draft"
+state = "reviewed"
 source = "7040ca25cd8b2b28"
 
 [explained.unread]
 message = "Van de regel is niets doorgegeven, en de regels erna worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "5121014bc734130c"
 
 [explained.refused]
 message = "Het verzoek heeft geen sessie bereikt en wordt met alleen de status beantwoord."
-state = "draft"
+state = "reviewed"
 source = "335ecbdb93e873c5"
 
 [explained.unstreamed]
 message = "De stream is zoals hij was, en er is niets voor geschreven."
-state = "draft"
+state = "reviewed"
 source = "148e5d7ea6ee0e9a"
 
 [explained.entry.what]
 message = "Een tool, een resource of een prompt kan niet worden opgenomen onder de naam die hij heeft."
-state = "draft"
+state = "reviewed"
 source = "9de469883f760ded"
 
 [explained.entry.todo]
 message = "Geef elk een eigen naam binnen de limieten van de server."
-state = "draft"
+state = "reviewed"
 source = "d0dd243acc12cedb"
 
 [explained.schema.what]
 message = "Het schema van een tool is er geen dat de server leest."
-state = "draft"
+state = "reviewed"
 source = "5bd3ca5dc169ad84"
 
 [explained.schema.todo]
 message = "Geef een JSON Schema-object van draft 2020-12 met de sleutelwoorden die `schema` aanneemt."
-state = "draft"
+state = "reviewed"
 source = "314cf09de462d065"
 
 [explained.answer.what]
 message = "Een antwoord past niet bij wat de sessie vroeg."
-state = "draft"
+state = "reviewed"
 source = "ae09c8e42c14c2f8"
 
 [explained.answer.todo]
 message = "Beantwoord elke vraag één keer, met de soort uitkomst waar ze om vraagt."
-state = "draft"
+state = "reviewed"
 source = "bd8d2076828c3ff7"
 
 [explained.given.what]
 message = "Wat een tool gaf, is niet wat zijn uitvoerschema belooft."
-state = "draft"
+state = "reviewed"
 source = "d6452ac0246acd15"
 
 [explained.given.todo]
 message = "Geef een JSON-object dat aan het schema voldoet, of zeg dat de tool is mislukt."
-state = "draft"
+state = "reviewed"
 source = "9e7258cb2ef4da51"
 
 [explained.progress.what]
 message = "Een voortgang ligt niet boven de vorige."
-state = "draft"
+state = "reviewed"
 source = "689e9b4651041265"
 
 [explained.progress.todo]
 message = "Meld een eindig getal dat bij elke melding groter wordt."
-state = "draft"
+state = "reviewed"
 source = "5172c24e2fd211f2"
 
 [explained.line.what]
 message = "Een regel die een client schreef, kon niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "846c0cab18a8dfa5"
 
 [explained.line.todo]
 message = "Verhoog de limiet als de berichten van de client zo lang zijn."
-state = "draft"
+state = "reviewed"
 source = "71aea905611a8e01"
 
 [explained.newline.what]
 message = "Een te schrijven bericht bevat een regeleinde."
-state = "draft"
+state = "reviewed"
 source = "89a5a1b14e15a6a2"
 
 [explained.newline.todo]
 message = "Schrijf elk bericht als één regel compacte JSON."
-state = "draft"
+state = "reviewed"
 source = "577aee52225f02ed"
 
 [explained.origin.what]
 message = "Een verzoek kwam van een pagina die het endpoint niet bedient."
-state = "draft"
+state = "reviewed"
 source = "218c2a1261e74047"
 
 [explained.origin.todo]
 message = "Voeg de origin van de pagina toe aan de toegelaten origins als het een pagina van de applicatie zelf is."
-state = "draft"
+state = "reviewed"
 source = "409dded30fcd576e"
 
 [explained.request.what]
 message = "Een verzoek is er geen dat het endpoint aanneemt."
-state = "draft"
+state = "reviewed"
 source = "b1f3ed69c558c14e"
 
 [explained.request.todo]
 message = "Stuur een POST, een GET of een DELETE zoals het transport van het protocol die schrijft."
-state = "draft"
+state = "reviewed"
 source = "04b27b217cf2fa91"
 
 [explained.session.what]
 message = "Een verzoek noemt geen sessie die de applicatie heeft."
-state = "draft"
+state = "reviewed"
 source = "12085142a08803bf"
 
 [explained.session.todo]
 message = "Begin een sessie met een initialize-verzoek zonder sessie-id."
-state = "draft"
+state = "reviewed"
 source = "36b838a25d8de74a"
 
 [explained.stream.what]
 message = "Een stream kan niet worden hervat zoals gevraagd."
-state = "draft"
+state = "reviewed"
 source = "5bae152b1aca4f02"
 
 [explained.stream.todo]
 message = "Hervat vanaf een event-id dat de stream heeft gegeven en nog bewaart."
-state = "draft"
+state = "reviewed"
 source = "e6a26f6ae9f77adc"
 
 [explained.unrandom.what]
 message = "De host had geen willekeurige bytes voor het id van een sessie."
-state = "draft"
+state = "reviewed"
 source = "8fbc13996d279eb0"
 
 [explained.unrandom.means]
 message = "Er is geen sessie begonnen, en er is geen raadbaar id voor in de plaats gemaakt."
-state = "draft"
+state = "reviewed"
 source = "10f9b98b4f9c70b7"
 
 [explained.unrandom.todo]
 message = "Controleer de bron van willekeurige bytes van de host."
-state = "draft"
+state = "reviewed"
 source = "23d771ed24dd8d21"
 
 [explained.typed.unlisted.what]
 message = "Een tool van de applicatie is niet opgenomen."
-state = "draft"
+state = "reviewed"
 source = "d336e09d638a5570"
 
 [explained.typed.unlisted.means]
 message = "De applicatie start niet."
-state = "draft"
+state = "reviewed"
 source = "80fdf2f04c8cc768"
 
 [explained.typed.unlisted.name]
 message = "Geef hem een naam van ASCII-letters, cijfers, `_`, `-` en `.`, hoogstens 128 tekens lang."
-state = "draft"
+state = "reviewed"
 source = "5e18c268ec2ecf41"
 
 [explained.typed.unlisted.schema]
 message = "Herstel het schema dat het detail noemt."
-state = "draft"
+state = "reviewed"
 source = "95d7a2f0144e8d12"
 
 [explained.typed.unlisted.once]
 message = "Noem elke tool één keer, of verhoog de limieten van de server."
-state = "draft"
+state = "reviewed"
 source = "b1b9e4c2c2932820"
 
 [explained.typed.failed.what]
 message = "Een tool van de applicatie is mislukt."
-state = "draft"
+state = "reviewed"
 source = "515d8a7481adc90c"
 
 [explained.typed.failed.means]
 message = "Waarvoor hij is aangeroepen, is niet gedaan."
-state = "draft"
+state = "reviewed"
 source = "756ea552012be359"
 
 [explained.typed.failed.shown]
 message = "Roep hem opnieuw aan zoals het detail zegt."
-state = "draft"
+state = "reviewed"
 source = "7f7459e8fb243709"
 
 [explained.typed.failed.hidden]
 message = "Herstel wat het detail noemt; de aanroeper is alleen verteld dat het is mislukt."
-state = "draft"
+state = "reviewed"
 source = "6c42581bf9aa6361"

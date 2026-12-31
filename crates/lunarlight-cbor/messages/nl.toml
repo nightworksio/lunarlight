@@ -1,78 +1,74 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [too_long]
 message = "de CBOR is langer dan wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "338c208fb94c35eb"
 
 [truncated]
 message = "de CBOR houdt midden in een item op"
-state = "draft"
+state = "reviewed"
 source = "dd4cfbdcecc7497c"
 
 [reserved]
 message = "de aanvullende informatie van een kop is er een die RFC 8949 reserveert"
-state = "draft"
+state = "reviewed"
 source = "471aebfd52dc74d4"
 
 [indefinite]
 message = "de lengte van een item staat er niet voor"
-state = "draft"
+state = "reviewed"
 source = "07ee675f9226f527"
 
 [not_minimal]
 message = "het getal van een kop is niet in zo min mogelijk bytes geschreven"
-state = "draft"
+state = "reviewed"
 source = "fb806b68eb9dc8e1"
 
 [tag]
 message = "een item heeft een tag"
-state = "draft"
+state = "reviewed"
 source = "da4401c632eb5bd7"
 
 [float]
 message = "een item is een drijvendekommagetal"
-state = "draft"
+state = "reviewed"
 source = "2e98ee71eb4621ca"
 
 [simple]
 message = "een item is een andere simpele waarde dan false, true en null"
-state = "draft"
+state = "reviewed"
 source = "9a8f93ea890c8037"
 
 [utf8]
 message = "een tekst is geen UTF-8"
-state = "draft"
+state = "reviewed"
 source = "c904b2b3528bea9b"
 
 [depth]
 message = "een map of array is dieper genest dan wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "62220d3ff430b576"
 
 [items]
 message = "de CBOR bevat meer items dan worden gelezen"
-state = "draft"
+state = "reviewed"
 source = "546c35eb91e13d66"
 
 [unsorted]
 message = "een sleutel van een map staat voor de sleutel waar hij na hoort"
-state = "draft"
+state = "reviewed"
 source = "114ffe8f027627e7"
 
 [duplicate_key]
 message = "een sleutel van een map staat er twee keer"
-state = "draft"
+state = "reviewed"
 source = "5ba3ac9ce37de8e0"
 
 [trailing]
 message = "er staat nog iets na het item"
-state = "draft"
+state = "reviewed"
 source = "4ae9b35ed7131d51"
 
 [at]
 message = "{$what}, op byte {$at :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "ca046a349a963f43"

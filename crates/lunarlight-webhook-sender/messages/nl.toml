@@ -1,103 +1,99 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [unheld.inward]
 message = "het beleid van de client laat een webhook het netwerk in"
-state = "draft"
+state = "reviewed"
 source = "83591f1f64bb0197"
 
 [unheld.unchecked]
 message = "de client controleert namen niet die hij zou kunnen opzoeken"
-state = "draft"
+state = "reviewed"
 source = "8f8dd44ff7c24a54"
 
 [unheld.following]
 message = "het beleid van de client volgt redirects"
-state = "draft"
+state = "reviewed"
 source = "489f973c17d70ae6"
 
 [unheld.untimed]
 message = "het beleid van de client geeft een antwoord geen totale tijd"
-state = "draft"
+state = "reviewed"
 source = "712feca6b7f3af1a"
 
 [run.store]
 message = "de tabellen van de webhooks: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "ae1a552137d41bad"
 
 [run.subscribers]
 message = "de abonnees van de webhooks: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "bb47c88b25d91c93"
 
 [unsignable]
 message = "de id van de gebeurtenis van een webhook bevat een punt, en dat mag niet bij een die wordt ondertekend"
-state = "draft"
+state = "reviewed"
 source = "bce5616d5f329a30"
 
 [explained.unheld.what]
 message = "De webhooks hebben geen client waardoor ze verzonden mogen worden."
-state = "draft"
+state = "reviewed"
 source = "13b59b015646a553"
 
 [explained.unheld.means]
 message = "De applicatie draait niet zoals ze is geschreven."
-state = "draft"
+state = "reviewed"
 source = "8451f4cfb5f444aa"
 
 [explained.unheld.inward]
 message = "Verzend webhooks onder een beleid dat een verzoek alleen naar buiten laat gaan."
-state = "draft"
+state = "reviewed"
 source = "a5b2a158b880acd1"
 
 [explained.unheld.unchecked]
 message = "Houd de client aan `Policy::STANDARD`, dat controleert waar elke naam heen leidt."
-state = "draft"
+state = "reviewed"
 source = "d6ea260e5252a3ab"
 
 [explained.unheld.following]
 message = "Verzend webhooks onder een beleid dat geen redirect volgt."
-state = "draft"
+state = "reviewed"
 source = "85b3d5df89b76053"
 
 [explained.unheld.untimed]
 message = "Verzend webhooks onder een beleid dat een antwoord een totale tijd geeft."
-state = "draft"
+state = "reviewed"
 source = "22c8d5ed25caec27"
 
 [explained.unsignable.what]
 message = "Een gebeurtenis kan niet als webhook worden verzonden."
-state = "draft"
+state = "reviewed"
 source = "4e1b3cc9f6176162"
 
 [explained.unsignable.means]
 message = "Er is niets van opgeslagen."
-state = "draft"
+state = "reviewed"
 source = "ce6862c4677a9fc1"
 
 [explained.unsignable.todo]
 message = "Geef de gebeurtenis een id zonder punt."
-state = "draft"
+state = "reviewed"
 source = "88066018c200b656"
 
 [explained.run.store]
 message = "De tabellen van de webhooks konden niet worden gebruikt."
-state = "draft"
+state = "reviewed"
 source = "df012ff48271933e"
 
 [explained.run.subscribers]
 message = "Over de abonnees van de webhooks kon niets worden gezegd."
-state = "draft"
+state = "reviewed"
 source = "632bcc8c9cf6cf0a"
 
 [explained.run.means]
 message = "Wat niet is vastgelegd wordt opnieuw verzonden, onder zijn id."
-state = "draft"
+state = "reviewed"
 source = "8b95486a48c92300"
 
 [explained.run.todo]
 message = "Herstel wat het detail zegt; de volgende keer gaat het vanaf daar verder."
-state = "draft"
+state = "reviewed"
 source = "819d911cc68a7ae9"

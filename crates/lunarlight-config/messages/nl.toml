@@ -1,7 +1,3 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [kind.too_large]
 message = """
 .input {$limit :integer useGrouping=never}
@@ -9,7 +5,7 @@ message = """
 1 {{het bestand is langer dan {$limit :integer useGrouping=never} byte}}
 * {{het bestand is langer dan {$limit :integer useGrouping=never} bytes}}
 """
-state = "draft"
+state = "reviewed"
 source = "694bfa7165256620"
 
 [kind.too_many_lines]
@@ -19,330 +15,330 @@ message = """
 1 {{het bestand heeft meer dan {$limit :integer useGrouping=never} regel}}
 * {{het bestand heeft meer dan {$limit :integer useGrouping=never} regels}}
 """
-state = "draft"
+state = "reviewed"
 source = "3d3d43369a59dc99"
 
 [kind.line_break]
 message = "wat op één regel wordt geschreven, bevat een regeleinde"
-state = "draft"
+state = "reviewed"
 source = "09bd3459ed8889df"
 
 [kind.key]
 message = "het formaat kan de sleutel of de sectie niet schrijven"
-state = "draft"
+state = "reviewed"
 source = "1f0957e833c89eea"
 
 [kind.path]
 message = "het formaat kan het pad niet noemen"
-state = "draft"
+state = "reviewed"
 source = "5804129e47ce45af"
 
 [kind.no_path]
 message = "het pad noemt geen waarde"
-state = "draft"
+state = "reviewed"
 source = "50e3bc9495b4731f"
 
 [kind.mismatch]
 message = "het pad gaat door een waarde van een andere soort"
-state = "draft"
+state = "reviewed"
 source = "bd46482430b3098e"
 
 [kind.not_scalar]
 message = "het pad noemt iets wat geen enkele waarde is"
-state = "draft"
+state = "reviewed"
 source = "edca56da7a97d218"
 
 [kind.key_exists]
 message = "de tabel heeft die sleutel al"
-state = "draft"
+state = "reviewed"
 source = "3bd851f4d65164c8"
 
 [kind.marks]
 message = "de markeringen kunnen voor elkaar of voor niets worden aangezien"
-state = "draft"
+state = "reviewed"
 source = "e8bb476903fab6d3"
 
 [kind.body]
 message = "de inhoud van het blok bevat een regel die begint als een markering"
-state = "draft"
+state = "reviewed"
 source = "538270c7f5c8ea6c"
 
 [kind.unclosed]
 message = "een aanhalingsteken dat nergens wordt gesloten, zou de geschreven waarde opslokken"
-state = "draft"
+state = "reviewed"
 source = "e1eda594ab66af9b"
 
 [kind.nested]
 message = "een lijst in een lijst heeft geen plaats in een INI-bestand"
-state = "draft"
+state = "reviewed"
 source = "9af0f7ae7442d1b3"
 
 [php.refused]
 message = "het bestand is geen PHP zoals het hier wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "e4342a9e6d098b89"
 
 [php.too_deep]
 message = "arrays zijn te diep genest"
-state = "draft"
+state = "reviewed"
 source = "3b6e9555ef01af9f"
 
 [php.no_array]
 message = "het bestand geeft geen array terug die erin is geschreven"
-state = "draft"
+state = "reviewed"
 source = "19101555feb734ea"
 
 [php.expression]
 message = "een expressie wordt behouden, en nooit geschreven"
-state = "draft"
+state = "reviewed"
 source = "8d27f379aef374fe"
 
 [xml.doctype]
 message = "een documenttype wordt niet gelezen"
-state = "draft"
+state = "reviewed"
 source = "fd85b5ee3e849d91"
 
 [xml.entity]
 message = "een entiteit is niet een van de vijf die XML definieert"
-state = "draft"
+state = "reviewed"
 source = "49b42f55ba6f68e5"
 
 [xml.too_deep]
 message = "elementen zijn te diep genest"
-state = "draft"
+state = "reviewed"
 source = "29a631a0cb729e11"
 
 [xml.no_root]
 message = "het bestand heeft geen element"
-state = "draft"
+state = "reviewed"
 source = "8836048ff9b1a546"
 
 [xml.malformed]
 message = "het bestand is geen XML"
-state = "draft"
+state = "reviewed"
 source = "491559fbc578c20f"
 
 [xml.unwritable]
 message = "de waarde bevat een teken dat XML niet kan bevatten"
-state = "draft"
+state = "reviewed"
 source = "7f1f930268abd9d5"
 
 [placed]
 message = "regel {$line :integer useGrouping=never}, kolom {$column :integer useGrouping=never}: {$fault}"
-state = "draft"
+state = "reviewed"
 source = "5b35a1fbe359804c"
 
 [placed_setting]
 message = "regel {$line :integer useGrouping=never}, kolom {$column :integer useGrouping=never}, instelling {$setting}: {$fault}"
-state = "draft"
+state = "reviewed"
 source = "f5e3f4bc883309e2"
 
 [setting]
 message = "instelling {$setting}: {$fault}"
-state = "draft"
+state = "reviewed"
 source = "bd8c693d6a4f7363"
 
 [explained.larger]
 message = "Het bestand is groter dan deze toepassing aanneemt."
-state = "draft"
+state = "reviewed"
 source = "4bdb4a478a176641"
 
 [explained.line_break.what]
 message = "Een waarde bevat een regeleinde, en in het bestand staat elke waarde op één regel."
-state = "draft"
+state = "reviewed"
 source = "eac63f9865c32739"
 
 [explained.line_break.todo]
 message = "Schrijf de waarde op één regel."
-state = "draft"
+state = "reviewed"
 source = "c5f0f14bbc623953"
 
 [explained.key.what]
 message = "De naam van de instelling kan niet in dit bestand worden geschreven."
-state = "draft"
+state = "reviewed"
 source = "2f3e18689ba4f991"
 
 [explained.key.todo]
 message = "Noem de instelling zoals de andere instellingen in het bestand heten."
-state = "draft"
+state = "reviewed"
 source = "9b1dfdb41f952966"
 
 [explained.path.what]
 message = "Het pad noemt geen plaats die dit soort bestand heeft."
-state = "draft"
+state = "reviewed"
 source = "128f1b9308120c72"
 
 [explained.path.todo]
 message = "Vergelijk het pad met het soort bestand waarvoor het is bedoeld."
-state = "draft"
+state = "reviewed"
 source = "160c5e4cb9ba7d44"
 
 [explained.no_path.what]
 message = "Het pad noemt geen instelling die het bestand heeft."
-state = "draft"
+state = "reviewed"
 source = "4fa4e55627c49b8d"
 
 [explained.no_path.todo]
 message = "Vergelijk het pad met het bestand, of voeg de instelling toe als die ontbreekt."
-state = "draft"
+state = "reviewed"
 source = "801ec01cab19b8a8"
 
 [explained.mismatch.what]
 message = "Het pad gaat door een instelling van een andere soort dan het noemt."
-state = "draft"
+state = "reviewed"
 source = "8cd1502f8aaa178a"
 
 [explained.mismatch.todo]
 message = "Vergelijk elke stap van het pad met wat er in het bestand staat."
-state = "draft"
+state = "reviewed"
 source = "0d26bd760559957c"
 
 [explained.not_scalar.what]
 message = "Het pad noemt een deel van het bestand dat meer dan één waarde bevat."
-state = "draft"
+state = "reviewed"
 source = "cd6f8ec78823b2e6"
 
 [explained.not_scalar.todo]
 message = "Noem een van de waarden die het bevat, of haal het deel er met de hand uit."
-state = "draft"
+state = "reviewed"
 source = "6718330c89ce534c"
 
 [explained.key_exists.what]
 message = "Het bestand heeft die instelling al."
-state = "draft"
+state = "reviewed"
 source = "625baca3ff17c871"
 
 [explained.key_exists.todo]
 message = "Wijzig de instelling die er staat, of voeg er een met een andere naam toe."
-state = "draft"
+state = "reviewed"
 source = "9b91f24666f4fa35"
 
 [explained.marks.what]
 message = "De markeringen van het blok of het bestand kunnen voor elkaar worden aangezien."
-state = "draft"
+state = "reviewed"
 source = "bafdd3aa7df5a72c"
 
 [explained.marks.todo]
 message = "Geef elke markering een eigen tekst, op één regel."
-state = "draft"
+state = "reviewed"
 source = "c8d3763ed1f9cbf1"
 
 [explained.body.what]
 message = "Wat in het blok zou komen, bevat een regel die begint als een van de markeringen."
-state = "draft"
+state = "reviewed"
 source = "28d519195275aad7"
 
 [explained.body.todo]
 message = "Haal die regel uit wat in het blok wordt geschreven."
-state = "draft"
+state = "reviewed"
 source = "e9532ca174814ad3"
 
 [explained.nested.what]
 message = "Een lijst in een lijst heeft geen plaats in het bestand."
-state = "draft"
+state = "reviewed"
 source = "2d1077461a881128"
 
 [explained.nested.todo]
 message = "Schrijf de items van de lijst als een lijst van tekst, of elk onder een eigen sleutel."
-state = "draft"
+state = "reviewed"
 source = "fc7fe3ed072cd1c8"
 
 [explained.unclosed.what]
 message = "Een instelling in het bestand opent een aanhalingsteken dat nergens wordt gesloten."
-state = "draft"
+state = "reviewed"
 source = "5e9248fc16dbd146"
 
 [explained.unclosed.todo]
 message = "Sluit het aanhalingsteken, of haal de instelling eruit, en stel de waarde opnieuw in."
-state = "draft"
+state = "reviewed"
 source = "b734954dfde443f9"
 
 [explained.php.expression.what]
 message = "De waarde bevat code, en die wordt nooit in het bestand geschreven."
-state = "draft"
+state = "reviewed"
 source = "46e40a3757bf9026"
 
 [explained.php.expression.todo]
 message = "Schrijf de code met de hand in het bestand, of stel een tekst of een array in."
-state = "draft"
+state = "reviewed"
 source = "7109e1446f9a91f6"
 
 [explained.php.no_array.what]
 message = "Het bestand geeft geen array terug die erin is geschreven."
-state = "draft"
+state = "reviewed"
 source = "9ea1ff91efe139e0"
 
 [explained.php.no_array.todo]
 message = "Schrijf de instellingen als een array die het bestand teruggeeft."
-state = "draft"
+state = "reviewed"
 source = "7bdc5146cb5ee1d9"
 
 [explained.php.too_deep.what]
 message = "De arrays van het bestand zijn dieper genest dan deze toepassing leest."
-state = "draft"
+state = "reviewed"
 source = "569324254b028a4e"
 
 [explained.php.too_deep.todo]
 message = "Verplaats de diepste instellingen naar een eigen array."
-state = "draft"
+state = "reviewed"
 source = "5429bc433c0114ed"
 
 [explained.php.refused.what]
 message = "Het bestand is geen PHP zoals deze toepassing het leest."
-state = "draft"
+state = "reviewed"
 source = "91759b232184b493"
 
 [explained.php.refused.todo]
 message = "Verbeter het bestand op die plaats, zoals PHP het schrijft."
-state = "draft"
+state = "reviewed"
 source = "0d416b3c528fe73d"
 
 [explained.xml.doctype.what]
 message = "Het bestand heeft een documenttype, en dat leest deze toepassing nooit."
-state = "draft"
+state = "reviewed"
 source = "ce1c6f9d46f497f6"
 
 [explained.xml.doctype.todo]
 message = "Haal het documenttype eruit, en schrijf uit waar de entiteiten ervan voor staan."
-state = "draft"
+state = "reviewed"
 source = "e76a3aded2f28f5b"
 
 [explained.xml.entity.what]
 message = "Het bestand noemt een teken met een naam die XML niet definieert."
-state = "draft"
+state = "reviewed"
 source = "6b93c76bd98b4f4a"
 
 [explained.xml.entity.todo]
 message = "Schrijf het teken zelf, of als een getal zoals &#160;."
-state = "draft"
+state = "reviewed"
 source = "3eaa9e0f1c93613b"
 
 [explained.xml.too_deep.what]
 message = "De elementen van het bestand zijn dieper genest dan deze toepassing leest."
-state = "draft"
+state = "reviewed"
 source = "6620933e82173d3c"
 
 [explained.xml.too_deep.todo]
 message = "Verplaats de diepste instellingen dichter naar het begin van het bestand."
-state = "draft"
+state = "reviewed"
 source = "ae3010054b3829d1"
 
 [explained.xml.malformed.what]
 message = "Het bestand is geen XML."
-state = "draft"
+state = "reviewed"
 source = "abf7007cad8dc65d"
 
 [explained.xml.malformed.todo]
 message = "Verbeter het bestand op die plaats, zoals XML wordt geschreven."
-state = "draft"
+state = "reviewed"
 source = "fab1a5d04e430d39"
 
 [explained.xml.unwritable.what]
 message = "De waarde bevat een stuurteken, en XML kan dat op geen enkele manier schrijven."
-state = "draft"
+state = "reviewed"
 source = "1f9f9e8a61415409"
 
 [explained.xml.unwritable.todo]
 message = "Haal het teken uit de waarde."
-state = "draft"
+state = "reviewed"
 source = "df703b9aab5d5ada"

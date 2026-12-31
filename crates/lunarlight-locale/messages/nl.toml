@@ -1,98 +1,94 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [tag.too_long]
 message = "de taaltag is langer dan {$most :integer useGrouping=never} bytes"
-state = "draft"
+state = "reviewed"
 source = "4fb427c1eff17538"
 
 [tag.not_utf8]
 message = "de taaltag is geen UTF-8"
-state = "draft"
+state = "reviewed"
 source = "5bfd2be501e11b4a"
 
 [tag.malformed]
 message = "{$subtag :lunarlight:quoted} kan niet staan waar het in een taaltag staat"
-state = "draft"
+state = "reviewed"
 source = "cdc1fd9c65055aa7"
 
 [tag.repeated]
 message = "{$subtag :lunarlight:quoted} staat twee keer in de taaltag"
-state = "draft"
+state = "reviewed"
 source = "174eccf947b1a1d2"
 
 [tag.unregistered]
 message = "{$subtag :lunarlight:quoted} staat niet in het register van taalsubtags"
-state = "draft"
+state = "reviewed"
 source = "19a311730ec4e095"
 
 [tag.unspellable]
 message = "{$part :lunarlight:quoted} is niet zowel in een taaltag als in die schrijfwijze te zeggen"
-state = "draft"
+state = "reviewed"
 source = "1d86d985f9cec289"
 
 [tag.no_likely_subtags]
 message = "voor {$language :lunarlight:quoted} is geen waarschijnlijk schrift of gebied bekend"
-state = "draft"
+state = "reviewed"
 source = "f3298a475b266718"
 
 [explained.what]
 message = "De taaltag kan niet worden gebruikt."
-state = "draft"
+state = "reviewed"
 source = "4d79cc4d1a33c047"
 
 [explained.means.unread]
 message = "Er is geen taal uit te lezen."
-state = "draft"
+state = "reviewed"
 source = "da3c3b54120c2b40"
 
 [explained.means.unregistered]
 message = "De tag is geschreven zoals het hoort, en noemt iets wat niet bestaat."
-state = "draft"
+state = "reviewed"
 source = "16aaa698849837f1"
 
 [explained.means.unspellable]
 message = "De taaltag en het andere systeem kunnen niet hetzelfde zeggen."
-state = "draft"
+state = "reviewed"
 source = "58f003ca588b5cad"
 
 [explained.means.no_likely_subtags]
 message = "Er is niets bekend over hoe of waar de taal wordt geschreven."
-state = "draft"
+state = "reviewed"
 source = "55c04140dbc808b4"
 
 [explained.todo.too_long]
 message = "Gebruik een kortere tag, zoals nl of nl-BE."
-state = "draft"
+state = "reviewed"
 source = "dfd4b9abcec1070f"
 
 [explained.todo.not_utf8]
 message = "Stuur de tag als UTF-8-tekst, zoals nl of nl-BE."
-state = "draft"
+state = "reviewed"
 source = "aab5bd89abc9e88b"
 
 [explained.todo.malformed]
 message = "Schrijf de tag met streepjes tussen de delen, zoals nl of nl-BE."
-state = "draft"
+state = "reviewed"
 source = "6cf7416458b5e182"
 
 [explained.todo.repeated]
 message = "Laat een van de twee weg."
-state = "draft"
+state = "reviewed"
 source = "810ef552112bdbe9"
 
 [explained.todo.unregistered]
 message = "Controleer de spelling van dat deel van de tag."
-state = "draft"
+state = "reviewed"
 source = "4832867fd0870345"
 
 [explained.todo.unspellable]
 message = "Laat dat deel weg, of bewaar de taal als tag."
-state = "draft"
+state = "reviewed"
 source = "b59b3e4887966563"
 
 [explained.todo.no_likely_subtags]
 message = "Schrijf de tag met zijn schrift en gebied, zoals sr-Latn-RS."
-state = "draft"
+state = "reviewed"
 source = "8925fd3a5a4d7e0c"

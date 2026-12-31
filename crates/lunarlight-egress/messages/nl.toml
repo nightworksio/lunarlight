@@ -1,593 +1,589 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [entry.name]
 message = "{$fault}"
-state = "draft"
+state = "reviewed"
 source = "18110e7d5112fab7"
 
 [entry.address]
 message = "de host is niet geschreven zoals een adres"
-state = "draft"
+state = "reviewed"
 source = "eec53870808d1da0"
 
 [entry.unreached]
 message = "de host heeft een A-label dat geen client bereikt"
-state = "draft"
+state = "reviewed"
 source = "45d49929c5b3fb74"
 
 [entry.labels]
 message = "de host is geen naam van één label"
-state = "draft"
+state = "reviewed"
 source = "f587804e2a076aee"
 
 [entry.origin]
 message = "de vermelding is niet alleen een schema en een host, met eventueel een poort"
-state = "draft"
+state = "reviewed"
 source = "b2333ffea68bdd7b"
 
 [entry.at_byte]
 message = "{$fault}, bij byte {$at :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "3f5ee63487c81bfc"
 
 [listed.labels]
 message = "host nummer {$place :integer useGrouping=never} op de lijst: {$fault}"
-state = "draft"
+state = "reviewed"
 source = "f39babdb841d870e"
 
 [listed.host]
 message = "host nummer {$place :integer useGrouping=never} op de lijst is niet alleen een naam of een adres: {$fault}"
-state = "draft"
+state = "reviewed"
 source = "093b2fb8340d6378"
 
 [listed.origin]
 message = "origin nummer {$place :integer useGrouping=never} op de lijst is niet alleen een schema en een host, met eventueel een poort"
-state = "draft"
+state = "reviewed"
 source = "85d7f536c7c1d817"
 
 [listed.origin_host]
 message = "origin nummer {$place :integer useGrouping=never} op de lijst is niet alleen een schema en een host, met eventueel een poort: {$fault}"
-state = "draft"
+state = "reviewed"
 source = "1cef4e42b36701ba"
 
 [inward.nameless]
 message = "het is geen webadres met een host"
-state = "draft"
+state = "reviewed"
 source = "36822830bae4d04a"
 
 [inward.addressed]
 message = "het noemt een gebruiker, en inloggegevens horen in een header"
-state = "draft"
+state = "reviewed"
 source = "369765a7090e7028"
 
 [inward.unresolved]
 message = "de naam ervan kon niet worden opgezocht: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "d09d5ff899521e49"
 
 [inward.nowhere]
 message = "de host ervan staat voor geen adres dat mag worden bereikt"
-state = "draft"
+state = "reviewed"
 source = "7d68b3ad5766c146"
 
 [inward.internal]
 message = "de host ervan staat voor een adres dat niet op het internet is"
-state = "draft"
+state = "reviewed"
 source = "43248ef82b31602c"
 
 [inward.special_use]
 message = "de host ervan is een naam voor speciaal gebruik, die nergens op het internet heen leidt"
-state = "draft"
+state = "reviewed"
 source = "7f3f26eb4f9df419"
 
 [inward.one_label]
 message = "de host ervan is een naam van één label, die geen host op het internet heeft"
-state = "draft"
+state = "reviewed"
 source = "7d1deacba28bad29"
 
 [inward.unlisted]
 message = "de host ervan staat niet in het beleid"
-state = "draft"
+state = "reviewed"
 source = "2e11dc51862538a8"
 
 [inward.cleartext]
 message = "het is niet beveiligd, dus er wordt geen geheim in de handshake verstuurd"
-state = "draft"
+state = "reviewed"
 source = "91fa19fab79b2e6a"
 
 [inward.own]
 message = "de host ervan staat voor een adres van deze host zelf"
-state = "draft"
+state = "reviewed"
 source = "5557bd09658a6bd0"
 
 [inward.misdirected]
 message = "{$refusal}"
-state = "draft"
+state = "reviewed"
 source = "84ca70dc20fe9078"
 
 [unkept.names]
 message = "deze host zoekt namen zelf op, dus een beleid moet ze ongecontroleerd laten of interne adressen toestaan"
-state = "draft"
+state = "reviewed"
 source = "589597a9b327db69"
 
 [unkept.special_use]
 message = "namen worden hier niet gecontroleerd, dus een naam voor speciaal gebruik kan niet worden opgezocht en beoordeeld op waar hij heen leidt"
-state = "draft"
+state = "reviewed"
 source = "8fc474351a7ba29b"
 
 [unkept.pins]
 message = "deze host kiest zelf welke certificaten hij aanneemt, dus er kan er geen worden vastgezet"
-state = "draft"
+state = "reviewed"
 source = "bd9c71721440168c"
 
 [unkept.roots]
 message = "deze host kiest zelf welke autoriteiten hij vertrouwt, dus er kan er geen worden toegevoegd"
-state = "draft"
+state = "reviewed"
 source = "6b020d84f61c3fc2"
 
 [unkept.identity]
 message = "deze host maakt de verbinding zelf, dus hij toont geen certificaat van de client"
-state = "draft"
+state = "reviewed"
 source = "1fd352a5b89d422b"
 
 [unkept.proxy]
 message = "deze host verbindt zelf, dus hij gaat door geen proxy"
-state = "draft"
+state = "reviewed"
 source = "ca7394dd5c9c397b"
 
 [unkept.deadline]
 message = "deze host biedt geen manier om een verzoek op te geven, dus geen enkel kan aan een deadline worden gehouden"
-state = "draft"
+state = "reviewed"
 source = "6c175f2a6f3bcbcd"
 
 [proxy.unreadable]
 message = "de URL ervan kan niet worden gelezen"
-state = "draft"
+state = "reviewed"
 source = "bb0e7c4f8391f2c8"
 
 [proxy.scheme]
 message = "een tunnel wordt alleen aan een http- of https-proxy gevraagd"
-state = "draft"
+state = "reviewed"
 source = "33fb5f8c9246b0c8"
 
 [proxy.in_the_clear]
 message = "de gebruiker ervan zou onversleuteld worden verstuurd, dus hij wordt over https bereikt of krijgt geen gebruiker te horen"
-state = "draft"
+state = "reviewed"
 source = "5f5e140ef0c66359"
 
 [proxy.user]
 message = "de gebruiker ervan kan niet worden verstuurd"
-state = "draft"
+state = "reviewed"
 source = "3043b8068c0fa613"
 
 [login.no_user]
 message = "de gebruiker ervan is leeg"
-state = "draft"
+state = "reviewed"
 source = "9886fcd9ca39c99c"
 
 [login.no_password]
 message = "het wachtwoord ervan is leeg"
-state = "draft"
+state = "reviewed"
 source = "3d8f052e24e3dcbc"
 
 [login.colon]
 message = "de gebruiker ervan bevat een dubbele punt, en daarmee eindigt een gebruiker"
-state = "draft"
+state = "reviewed"
 source = "6f365544d8324b77"
 
 [login.control]
 message = "de gebruiker of het wachtwoord ervan bevat een stuurteken"
-state = "draft"
+state = "reviewed"
 source = "9ed316b10ecac9c2"
 
 [pins.too_large]
 message = "de lijst met pins is langer dan {$limit :integer useGrouping=never} bytes"
-state = "draft"
+state = "reviewed"
 source = "cad1617da034f3f3"
 
 [pins.not_a_pin]
 message = "de regel is niet 64 hexadecimale cijfers in kleine letters"
-state = "draft"
+state = "reviewed"
 source = "99945c4f0798bbf9"
 
 [pins.duplicate]
 message = "de pin staat al op een eerdere regel"
-state = "draft"
+state = "reviewed"
 source = "e6bd8193614ca9af"
 
 [pins.too_many]
 message = "de lijst bevat meer dan {$limit :integer useGrouping=never} pins"
-state = "draft"
+state = "reviewed"
 source = "f6e1564a1ec5ad58"
 
 [pins.empty]
 message = "de lijst bevat geen pin"
-state = "draft"
+state = "reviewed"
 source = "007cfb8d3ed6cb4d"
 
 [tunnel.head]
 message = "de head van het verzoek is er geen van HTTP/1"
-state = "draft"
+state = "reviewed"
 source = "f52be3602ec67164"
 
 [tunnel.cut]
 message = "de verbinding eindigde voordat de head van het verzoek dat deed"
-state = "draft"
+state = "reviewed"
 source = "b62716ce295bdedd"
 
 [tunnel.late]
 message = "de head van het verzoek kwam niet op tijd aan"
-state = "draft"
+state = "reviewed"
 source = "c2436ac963a0c47c"
 
 [tunnel.too_long]
 message = "de head van het verzoek is te lang"
-state = "draft"
+state = "reviewed"
 source = "1aba717d547b0dac"
 
 [tunnel.version]
 message = "alleen met HTTP/1 wordt hier om een tunnel gevraagd"
-state = "draft"
+state = "reviewed"
 source = "4b37763240b133fb"
 
 [tunnel.method]
 message = "alleen CONNECT wordt hier beantwoord"
-state = "draft"
+state = "reviewed"
 source = "71c3575ec45f5a46"
 
 [tunnel.login]
 message = "het verzoek draagt geen login die hier wordt toegelaten"
-state = "draft"
+state = "reviewed"
 source = "51079248fd7e603a"
 
 [tunnel.target]
 message = "het doel is niet alleen een host en een poort"
-state = "draft"
+state = "reviewed"
 source = "23349bdad46d323a"
 
 [tunnel.port]
 message = "het doel noemt geen poort waarmee verbinding wordt gemaakt"
-state = "draft"
+state = "reviewed"
 source = "16efdaea8f9351cf"
 
 [tunnel.host]
 message = "de host van het doel is geen adres en geen hostnaam: {$fault}"
-state = "draft"
+state = "reviewed"
 source = "17742e80ab02eef2"
 
 [tunnel.host_header]
 message = "het verzoek heeft niet precies één Host die een host noemt"
-state = "draft"
+state = "reviewed"
 source = "91d6a6cbfadf7145"
 
 [tunnel.content]
 message = "een CONNECT draagt geen inhoud"
-state = "draft"
+state = "reviewed"
 source = "5a951d44ba647b25"
 
 [tunnel.unlisted_port]
 message = "naar die poort wordt geen tunnel geopend"
-state = "draft"
+state = "reviewed"
 source = "6e0bdcb7dde6dd84"
 
 [tunnel.unresolved]
 message = "de host van de tunnel kon niet worden opgezocht"
-state = "draft"
+state = "reviewed"
 source = "6369bb9e8688dc2f"
 
 [tunnel.inward]
 message = "de tunnel mag niet worden geopend: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "126e5ade3697c4d6"
 
 [tunnel.unreached]
 message = "de host van de tunnel kon niet worden bereikt"
-state = "draft"
+state = "reviewed"
 source = "84ba5c57f47ecfdc"
 
 [tunnel.timed_out]
 message = "de host van de tunnel antwoordde niet op tijd"
-state = "draft"
+state = "reviewed"
 source = "08d0279c2127625f"
 
 [explained.inward.what]
 message = "Het adres mag niet worden bereikt: {$reason}."
-state = "draft"
+state = "reviewed"
 source = "7229c557e7c5e1ff"
 
 [explained.inward.unresolved_what]
 message = "Het adres mag niet worden bereikt: de naam ervan kon niet worden opgezocht: {$reason}."
-state = "draft"
+state = "reviewed"
 source = "67305a59d5a47009"
 
 [explained.inward.means]
 message = "Er is niets verstuurd, dus daar is niets gewijzigd."
-state = "draft"
+state = "reviewed"
 source = "d5b21b9d3e7e3857"
 
 [explained.inward.nameless]
 message = "Geef een adres dat met https:// begint en een host noemt."
-state = "draft"
+state = "reviewed"
 source = "b425ac16991498ec"
 
 [explained.inward.addressed]
 message = "Haal de gebruiker uit het adres, en stuur die in een header."
-state = "draft"
+state = "reviewed"
 source = "6ed91dce12f80cb7"
 
 [explained.inward.unresolved]
 message = "Controleer de naam, en of namen vanaf hier kunnen worden opgezocht."
-state = "draft"
+state = "reviewed"
 source = "f0a7605440a55e7a"
 
 [explained.inward.nowhere]
 message = "Controleer de naam, en waar die heen hoort te leiden."
-state = "draft"
+state = "reviewed"
 source = "e2bdacd6c6cbb744"
 
 [explained.inward.internal]
 message = "Geef een adres op het internet, of sta interne adressen toe als dit je eigen dienst is."
-state = "draft"
+state = "reviewed"
 source = "1eeb5825103498e9"
 
 [explained.inward.special_use]
 message = "Geef een adres op het internet, of sta interne adressen toe als deze naam die van je eigen dienst is."
-state = "draft"
+state = "reviewed"
 source = "7c005f2e52217802"
 
 [explained.inward.one_label]
 message = "Geef een adres op het internet, of noem deze host in het beleid als het je eigen dienst is."
-state = "draft"
+state = "reviewed"
 source = "c91c5e72d18ea5b9"
 
 [explained.inward.unlisted]
 message = "Geef een adres op een host die in het beleid staat, of zet de host erin als die bereikt hoort te worden."
-state = "draft"
+state = "reviewed"
 source = "c889c43eecaf2e92"
 
 [explained.inward.cleartext]
 message = "Geef een wss://-adres, of sta onversleuteld verkeer toe als er niemand anders op het netwerk is."
-state = "draft"
+state = "reviewed"
 source = "631d20edde1ab121"
 
 [explained.inward.own]
 message = "Geef het adres van een andere host: wat naar het eigen adres van deze wordt gestuurd, komt bij hem terug."
-state = "draft"
+state = "reviewed"
 source = "28c7c4e1746008b0"
 
 [explained.unkept.what]
 message = "Het beleid kan niet worden nageleefd: {$reason}."
-state = "draft"
+state = "reviewed"
 source = "6d20e9dd4fdc49af"
 
 [explained.unkept.means]
 message = "Er kan niets worden verstuurd tot het beleid is gewijzigd."
-state = "draft"
+state = "reviewed"
 source = "717212f128555fcc"
 
 [explained.unkept.names]
 message = "Laat namen ongecontroleerd als het netwerk zelf interne adressen weigert, of sta die toe als dit alleen je eigen diensten aanroept."
-state = "draft"
+state = "reviewed"
 source = "2f8f5b9cff64f941"
 
 [explained.unkept.special_use]
 message = "Laat namen voor speciaal gebruik weigeren, of sta interne adressen toe als dit alleen je eigen diensten aanroept."
-state = "draft"
+state = "reviewed"
 source = "4e2fabc43fcac7b8"
 
 [explained.unkept.pins]
 message = "Haal de pins eruit, of verstuur dit vanaf een host die ze kan naleven."
-state = "draft"
+state = "reviewed"
 source = "84240821c659bfb5"
 
 [explained.unkept.roots]
 message = "Haal de autoriteiten eruit, of verstuur dit vanaf een host die ze kan toevoegen."
-state = "draft"
+state = "reviewed"
 source = "d8d9f29fc8263de9"
 
 [explained.unkept.identity]
 message = "Haal het certificaat van de client eruit, of verstuur dit vanaf een host die het kan tonen."
-state = "draft"
+state = "reviewed"
 source = "670960efce208fdc"
 
 [explained.unkept.proxy]
 message = "Haal de proxy eruit, of verstuur dit vanaf een host die er een kan gebruiken."
-state = "draft"
+state = "reviewed"
 source = "701198b161056fd9"
 
 [explained.unkept.deadline]
 message = "Haal de deadline eruit en houd per verzoek een totaal aan, of verstuur dit vanaf een host die een timer heeft."
-state = "draft"
+state = "reviewed"
 source = "5f0615cbd13f59a5"
 
 [explained.unresolved.what]
 message = "De naam van de host kon niet worden opgezocht."
-state = "draft"
+state = "reviewed"
 source = "be8cc82caa309ce8"
 
 [explained.unresolved.todo]
 message = "Controleer de naam, en of namen vanaf hier kunnen worden opgezocht, en probeer het dan opnieuw."
-state = "draft"
+state = "reviewed"
 source = "93b6cb2c699a476e"
 
 [explained.listed.labels_what]
 message = "Host nummer {$place :integer useGrouping=never} op de lijst is geen naam van één label."
-state = "draft"
+state = "reviewed"
 source = "fda40c8484bd364e"
 
 [explained.listed.labels_todo]
 message = "Schrijf hem als één label, zoals db, en laat een langere naam of een adres weg, dat wordt beoordeeld op waar het heen leidt."
-state = "draft"
+state = "reviewed"
 source = "494df7f855910a64"
 
 [explained.listed.host_what]
 message = "Host nummer {$place :integer useGrouping=never} op de lijst is niet alleen een naam of een adres."
-state = "draft"
+state = "reviewed"
 source = "cd55c56e9a193a38"
 
 [explained.listed.host_todo]
 message = "Schrijf hem als hostnaam van letters, cijfers en koppeltekens, zoals api.example, of als adres, zonder schema, poort, pad of wildcard; een naam in een ander schrift in de ASCII-vorm (xn--)."
-state = "draft"
+state = "reviewed"
 source = "1366679a2fcb17c1"
 
 [explained.listed.origin_what]
 message = "Origin nummer {$place :integer useGrouping=never} op de lijst is niet alleen een schema en een host."
-state = "draft"
+state = "reviewed"
 source = "82d14461d15a1bcb"
 
 [explained.listed.origin_todo]
 message = "Schrijf hem zoals een URL begint, zoals https://cdn.example of https://cdn.example:8443, zonder gebruiker, pad of wildcard; een naam in een ander schrift in de ASCII-vorm (xn--)."
-state = "draft"
+state = "reviewed"
 source = "044442e676a1e5a0"
 
 [explained.listed.means]
 message = "De lijst is niet overgenomen, dus er wordt niets door toegestaan."
-state = "draft"
+state = "reviewed"
 source = "7e961e172ea9b787"
 
 [explained.proxy.what]
 message = "De proxy wordt niet bereikt: {$reason}."
-state = "draft"
+state = "reviewed"
 source = "d61f570a8fa5b7a1"
 
 [explained.proxy.means]
 message = "Er gaat geen verbinding door de proxy, dus er is niets doorheen gestuurd of aan verteld."
-state = "draft"
+state = "reviewed"
 source = "3b86b0822b6fb736"
 
 [explained.proxy.unreadable]
 message = "Schrijf de proxy als een URL, zoals https://proxy.example:3128."
-state = "draft"
+state = "reviewed"
 source = "ffd3017a1c01cfb0"
 
 [explained.proxy.scheme]
 message = "Geef een proxy op een http- of een https-URL."
-state = "draft"
+state = "reviewed"
 source = "d5e2693ede17f2a0"
 
 [explained.proxy.in_the_clear]
 message = "Bereik de proxy op een https-URL, haal de gebruiker uit de URL ervan, of laat het beleid die onversleuteld sturen als wie meeleest op het netwerk naar de proxy hem mag lezen."
-state = "draft"
+state = "reviewed"
 source = "bf52dc7323018b3d"
 
 [explained.proxy.user]
 message = "Schrijf de gebruiker zonder dubbele punt, en de gebruiker en het wachtwoord zonder stuurtekens."
-state = "draft"
+state = "reviewed"
 source = "ae1e0ece95d3ddb9"
 
 [explained.login.what]
 message = "De login wordt niet aangenomen: {$reason}."
-state = "draft"
+state = "reviewed"
 source = "6fe4076840d4caaa"
 
 [explained.login.means]
 message = "Niemand wordt ermee toegelaten."
-state = "draft"
+state = "reviewed"
 source = "814415dc8c146a4c"
 
 [explained.login.filled]
 message = "Geef de login een gebruiker en een wachtwoord."
-state = "draft"
+state = "reviewed"
 source = "7691ca9ebc6e66c2"
 
 [explained.login.sendable]
 message = "Schrijf de gebruiker zonder dubbele punt, en de gebruiker en het wachtwoord zonder stuurtekens."
-state = "draft"
+state = "reviewed"
 source = "ae1e0ece95d3ddb9"
 
 [explained.pins.what]
 message = "De pins zijn niet gelezen: {$reason}."
-state = "draft"
+state = "reviewed"
 source = "fa777f6265eb2831"
 
 [explained.pins.means]
 message = "Er is geen pin van de lijst overgenomen, dus er wordt niets verstuurd tot die is gelezen."
-state = "draft"
+state = "reviewed"
 source = "25483bc13aa2b818"
 
 [explained.pins.larger]
 message = "Zet de pins die in gebruik zijn en de volgende op de lijst, en haal die van certificaten weg die geen dienst meer toont."
-state = "draft"
+state = "reviewed"
 source = "4f0cf5d22d0e4933"
 
 [explained.pins.not_a_pin]
 message = "Schrijf elke pin als de SHA-256 van de DER van een certificaat in 64 hexadecimale cijfers in kleine letters, één per regel, en begin een opmerking met #."
-state = "draft"
+state = "reviewed"
 source = "2b8136565ea2144e"
 
 [explained.pins.duplicate]
 message = "Haal de pin weg die er twee keer staat, of schrijf de pin die het had moeten zijn."
-state = "draft"
+state = "reviewed"
 source = "ade0f94b11d88664"
 
 [explained.pins.empty]
 message = "Zet de pin van het certificaat dat de dienst toont op de lijst, of haal de pins uit het beleid om de autoriteiten te vertrouwen."
-state = "draft"
+state = "reviewed"
 source = "1824fb8e58d47082"
 
 [explained.tunnel.what]
 message = "De tunnel is niet geopend: {$reason}."
-state = "draft"
+state = "reviewed"
 source = "f587f9e1e5105445"
 
 [explained.tunnel.means]
 message = "Er is geen tunnel geopend, dus er is niets doorheen gegaan."
-state = "draft"
+state = "reviewed"
 source = "cbd2e0ea010a6ea1"
 
 [explained.tunnel.ask]
 message = "Vraag erom met een CONNECT-verzoek van HTTP/1 waarvan het doel alleen een host en een poort is, zoals api.example:443."
-state = "draft"
+state = "reviewed"
 source = "112d4a2df75a3285"
 
 [explained.tunnel.login]
 message = "Stuur een Proxy-Authorization van HTTP Basic, met een gebruiker en een wachtwoord die de proxy toelaat."
-state = "draft"
+state = "reviewed"
 source = "40bbdd4789f4ec4a"
 
 [explained.tunnel.cut]
 message = "Stuur de hele head van het verzoek voordat je de verbinding sluit."
-state = "draft"
+state = "reviewed"
 source = "6ab77afef54301af"
 
 [explained.tunnel.late]
 message = "Stuur de head van het verzoek zodra de verbinding er is."
-state = "draft"
+state = "reviewed"
 source = "2ec285e4efd408ab"
 
 [explained.tunnel.too_long]
 message = "Stuur een kortere head, met minder of kortere velden."
-state = "draft"
+state = "reviewed"
 source = "b28a3b058fd03bdb"
 
 [explained.tunnel.host_header]
 message = "Stuur één Host-veld, dat de host noemt waar de tunnel heen gaat."
-state = "draft"
+state = "reviewed"
 source = "52fc82b93eac62ea"
 
 [explained.tunnel.content]
 message = "Stuur de CONNECT zonder inhoud, en zonder Content-Length of Transfer-Encoding."
-state = "draft"
+state = "reviewed"
 source = "435c5efc00db2028"
 
 [explained.tunnel.unlisted_port]
 message = "Vraag om een poort die in het beleid staat, of zet de poort erin als die bereikt hoort te worden."
-state = "draft"
+state = "reviewed"
 source = "3a9e206846d252e4"
 
 [explained.tunnel.misdirected]
 message = "Controleer de URL van het verzoek: een geheim gaat alleen naar de hosts waaraan de code die het leest het bindt, en over HTTPS, tenzij die code onversleuteld HTTP toestaat."
-state = "draft"
+state = "reviewed"
 source = "6c5656d537e83803"
 
 [explained.tunnel.unreached]
 message = "Controleer of de host draait en op die poort verbindingen aanneemt, en probeer het dan opnieuw."
-state = "draft"
+state = "reviewed"
 source = "be92b36aed181125"
 
 [explained.tunnel.timed_out]
 message = "Probeer het later opnieuw, en controleer of de host draait."
-state = "draft"
+state = "reviewed"
 source = "5d5d9498419a9267"

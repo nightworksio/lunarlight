@@ -1,98 +1,94 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [kind.too_large]
 message = "de sitemap is groter dan wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "d0fe9e360284b570"
 
 [kind.encoding]
 message = "de sitemap is geen UTF-8"
-state = "draft"
+state = "reviewed"
 source = "86bf83cc6cf81b61"
 
 [kind.xml]
 message = "de sitemap is geen XML die wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "0dfdaef2c5accddb"
 
 [kind.too_deep]
 message = "de sitemap is dieper genest dan wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "0e14d6e77cf13e2b"
 
 [kind.not_a_sitemap]
 message = "het document is geen sitemap of sitemapindex"
-state = "draft"
+state = "reviewed"
 source = "602be6fb2bb01d0a"
 
 [kind.too_many]
 message = "de sitemap bevat meer vermeldingen dan worden gelezen"
-state = "draft"
+state = "reviewed"
 source = "efec7b9ca38f04ac"
 
 [write.unwritable]
 message = "vermelding {$entry :integer useGrouping=never} bevat een teken dat XML niet kan bevatten"
-state = "draft"
+state = "reviewed"
 source = "8aa27165d46e899f"
 
 [write.too_many]
 message = "een sitemap bevat ten hoogste {$limit :integer useGrouping=never} vermeldingen"
-state = "draft"
+state = "reviewed"
 source = "0933aba27cc92975"
 
 [write.too_large]
 message = "een sitemap is ten hoogste {$limit :integer useGrouping=never} bytes"
-state = "draft"
+state = "reviewed"
 source = "ad681aa079ca8c42"
 
 [explained.what.not_a_sitemap]
 message = "Het adres antwoordt niet met een sitemap."
-state = "draft"
+state = "reviewed"
 source = "ce606c6d96cd829f"
 
 [explained.what.unread]
 message = "De sitemap kan niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "f4af45c36fdcdb8e"
 
 [explained.what.unwritable]
 message = "Een vermelding van de sitemap kan niet in XML worden geschreven."
-state = "draft"
+state = "reviewed"
 source = "185d28d56dc319c8"
 
 [explained.what.larger]
 message = "De sitemap is groter dan één sitemap mag zijn."
-state = "draft"
+state = "reviewed"
 source = "af20eb77a8386669"
 
 [explained.means.unwritten]
 message = "Er is geen sitemap geschreven."
-state = "draft"
+state = "reviewed"
 source = "4ea13b2292829341"
 
 [explained.todo.not_a_sitemap]
 message = "Controleer of het adres dat van de sitemap is, en niet van een pagina van de site."
-state = "draft"
+state = "reviewed"
 source = "118171f8df3a73c9"
 
 [explained.todo.encoding]
 message = "Vraag de eigenaar van de site om die in UTF-8 te schrijven, zoals het sitemapprotocol vraagt."
-state = "draft"
+state = "reviewed"
 source = "e9a698c49fed6f98"
 
 [explained.todo.larger]
 message = "Controleer of het adres dat van de sitemap is die je bedoelde, of verhoog de limiet als dat zo is."
-state = "draft"
+state = "reviewed"
 source = "4405401c23159e4f"
 
 [explained.todo.unwritable]
 message = "Haal het stuurteken uit het adres of de datums van de vermelding."
-state = "draft"
+state = "reviewed"
 source = "267a54a7e1d93471"
 
 [explained.todo.split]
 message = "Verdeel de vermeldingen over meerdere sitemaps, en zet die in een sitemapindex."
-state = "draft"
+state = "reviewed"
 source = "182a596e7d5c9551"

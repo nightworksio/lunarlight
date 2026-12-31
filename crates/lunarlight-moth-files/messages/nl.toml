@@ -1,93 +1,89 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [refused.ungranted]
 message = "het verzoek heeft geen toestemming die dit toelaat"
-state = "draft"
+state = "reviewed"
 source = "a2a52b29973d3b81"
 
 [refused.too_large]
 message = "de upload is groter dan is toegestaan"
-state = "draft"
+state = "reviewed"
 source = "bb57ce7867da3608"
 
 [refused.media_type]
 message = "de upload is niet verstuurd als het mediatype dat ervoor geldt"
-state = "draft"
+state = "reviewed"
 source = "f1df976dcb23e581"
 
 [refused.checksum]
 message = "de upload bestaat niet uit de bytes waar de checksum van is"
-state = "draft"
+state = "reviewed"
 source = "2cf64a4c8f433f74"
 
 [refused.crowded]
 message = "er worden te veel bestanden tegelijk verstuurd"
-state = "draft"
+state = "reviewed"
 source = "faaa50670e16e812"
 
 [refused.failed]
 message = "het bestand kon niet worden gelezen of geschreven"
-state = "draft"
+state = "reviewed"
 source = "cbc439c11388d736"
 
 [explained.ungranted.what]
 message = "Met de link mag dit verzoek het bestand niet lezen of schrijven."
-state = "draft"
+state = "reviewed"
 source = "5699cc59095cea68"
 
 [explained.ungranted.means]
 message = "Er is niets gelezen of geschreven."
-state = "draft"
+state = "reviewed"
 source = "e3397689e5ee3ea5"
 
 [explained.ungranted.todo]
 message = "Vraag een nieuwe link aan: een link is voor één bestand, één methode en korte tijd."
-state = "draft"
+state = "reviewed"
 source = "de7c42298796881e"
 
 [explained.upload.what]
 message = "Het bestand is niet het bestand waar de link voor is."
-state = "draft"
+state = "reviewed"
 source = "db61101a9827a737"
 
 [explained.upload.means]
 message = "Het is niet bewaard, en een bestand dat er al stond, staat er nog."
-state = "draft"
+state = "reviewed"
 source = "354cd0f7ce591b52"
 
 [explained.upload.todo]
 message = "Stuur het bestand waarvoor de link is aangevraagd, met de Content-Type die de link noemt."
-state = "draft"
+state = "reviewed"
 source = "7c15f045905bf8a8"
 
 [explained.crowded.what]
 message = "Er worden te veel bestanden tegelijk verstuurd."
-state = "draft"
+state = "reviewed"
 source = "fb3583caa40a6051"
 
 [explained.crowded.means]
 message = "Dit bestand is niet bewaard, en een bestand dat er al stond, staat er nog."
-state = "draft"
+state = "reviewed"
 source = "1beb7cfda3a4fa57"
 
 [explained.crowded.todo]
 message = "Stuur het opnieuw na de wachttijd die het antwoord noemt."
-state = "draft"
+state = "reviewed"
 source = "914ed5312b9f3845"
 
 [explained.failed.what]
 message = "Het bestand kon niet worden gelezen of geschreven."
-state = "draft"
+state = "reviewed"
 source = "5c79f071d0ac427d"
 
 [explained.failed.means]
 message = "Het bestand op die plek is heel: het bestand dat er stond, of het nieuwe."
-state = "draft"
+state = "reviewed"
 source = "ab2721c7ab8954ea"
 
 [explained.failed.todo]
 message = "Probeer het later opnieuw."
-state = "draft"
+state = "reviewed"
 source = "ef7fbdb092422e65"

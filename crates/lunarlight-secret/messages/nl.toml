@@ -1,58 +1,54 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [unread.missing]
 message = "er is geen geheim met de naam {$name}; stel het in op de plek waar dit platform geheimen bewaart"
-state = "draft"
+state = "reviewed"
 source = "6849cab3959acf4c"
 
 [unread.clashing]
 message = "{$name} is op meer dan één manier opgegeven, uit {$name}, {$name}_FILE, de map met geheimen en de geheimenopslag; houd er één"
-state = "draft"
+state = "reviewed"
 source = "cf9a1fff599fee86"
 
 [unread.unreadable]
 message = "{$name} verwijst naar {$path}, dat niet kon worden gelezen: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "a82fee16ee6b32e6"
 
 [unread.unavailable]
 message = "{$name} kon niet worden gelezen op de plek waar dit platform geheimen bewaart: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "d5b669237c3c17b9"
 
 [host.address]
 message = "de host is niet geschreven zoals een adres"
-state = "draft"
+state = "reviewed"
 source = "eec53870808d1da0"
 
 [host.unreached]
 message = "de host heeft een A-label dat geen enkele client bereikt"
-state = "draft"
+state = "reviewed"
 source = "45d49929c5b3fb74"
 
 [bound.not_a_host]
 message = "host nummer {$place :integer useGrouping=never}, waaraan een geheim is gebonden, is geen losse naam of los adres: {$fault}, bij byte {$at :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "d5e73197a34a13ac"
 
 [misdirected.hostless]
 message = "een geheim dat aan hosts is gebonden gaat niet naar een URL zonder host die elke lezer als naam of adres vindt"
-state = "draft"
+state = "reviewed"
 source = "d2de6d2b9f1f9fb8"
 
 [misdirected.unlisted]
 message = "een geheim dat aan hosts is gebonden gaat naar geen andere, en {$host} hoort daar niet bij"
-state = "draft"
+state = "reviewed"
 source = "31951892cfc1b3a1"
 
 [misdirected.plain]
 message = "een geheim dat aan hosts is gebonden gaat alleen over https, en het verzoek aan {$host} gebruikt gewoon http"
-state = "draft"
+state = "reviewed"
 source = "a776b8161c4f709a"
 
 [misdirected.named]
 message = "{$refusal}, bij het geheim {$name}"
-state = "draft"
+state = "reviewed"
 source = "6576c438fc3bc301"

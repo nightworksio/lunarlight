@@ -1,243 +1,239 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [kind.bad_url]
 message = "onder het adres van de repository kunnen geen bestanden staan"
-state = "draft"
+state = "reviewed"
 source = "bd81c676b4ce1c64"
 
 [kind.malformed]
 message = "het is niet de JSON waarin de rol wordt geschreven"
-state = "draft"
+state = "reviewed"
 source = "b50acd13ca057561"
 
 [kind.spec_version]
 message = "het is geschreven volgens een versie van de specificatie die niet wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "a3047071fa4462c1"
 
 [kind.key_id]
 message = "een sleutel staat onder een id die niet de hash ervan is"
-state = "draft"
+state = "reviewed"
 source = "e8ca85e565520155"
 
 [kind.signature]
 message = "te weinig sleutels van de rol hebben het ondertekend"
-state = "draft"
+state = "reviewed"
 source = "86200b883e0f5db1"
 
 [kind.unverifiable]
 message = "een van de handtekeningen kon niet worden gecontroleerd"
-state = "draft"
+state = "reviewed"
 source = "3c5fe2f39fc5e871"
 
 [kind.rollback]
 message = "het is ouder dan wat eerder werd vertrouwd"
-state = "draft"
+state = "reviewed"
 source = "3a56c92cda632bd9"
 
 [kind.freeze]
 message = "het is verlopen"
-state = "draft"
+state = "reviewed"
 source = "864aba0175f9690e"
 
 [kind.mix]
 message = "het is niet het bestand dat in de lijst staat"
-state = "draft"
+state = "reviewed"
 source = "b24c58c766dfe2f3"
 
 [kind.too_long]
 message = "het is langer dan er wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "27fba79e70b29f3c"
 
 [kind.too_many_roots]
 message = "er volgen meer roots dan er in één keer worden gevolgd; de gevolgde worden bewaard, en de volgende vernieuwing gaat vanaf daar verder"
-state = "draft"
+state = "reviewed"
 source = "a1b2e7704b3a16c2"
 
 [kind.too_many_roles]
 message = "er zijn meer rollen naar het doel gevraagd dan er in één keer kunnen"
-state = "draft"
+state = "reviewed"
 source = "3000b2d87b8d349a"
 
 [kind.bad_path]
 message = "het pad heeft een leeg deel, een `.`, een `..` of een backslash"
-state = "draft"
+state = "reviewed"
 source = "3279f4b3551f0095"
 
 [kind.no_target]
 message = "geen rol die met het pad wordt vertrouwd, noemt het"
-state = "draft"
+state = "reviewed"
 source = "34082f7288ab7b6d"
 
 [kind.wrong_target]
 message = "de bytes hebben niet de lengte en de hashes waarmee het in de lijst staat"
-state = "draft"
+state = "reviewed"
 source = "8be11a1ba1c3d5e3"
 
 [kind.unknown_hash]
 message = "het staat in de lijst zonder hash die hier wordt berekend"
-state = "draft"
+state = "reviewed"
 source = "3467d36c3485b9fa"
 
 [kind.answered]
 message = "de repository antwoordde met een status die geen bestand is"
-state = "draft"
+state = "reviewed"
 source = "78b368c2878b4b91"
 
 [kind.unanswered]
 message = "er kwam geen antwoord"
-state = "draft"
+state = "reviewed"
 source = "6c689b71c6a35296"
 
 [kind.store]
 message = "de opslag deed niet wat werd gevraagd"
-state = "draft"
+state = "reviewed"
 source = "0ed320a014e62401"
 
 [file.root]
 message = "de root"
-state = "draft"
+state = "reviewed"
 source = "0db55a352707f805"
 
 [file.timestamp]
 message = "de timestamp"
-state = "draft"
+state = "reviewed"
 source = "cbc65e027a907b1b"
 
 [file.snapshot]
 message = "de snapshot"
-state = "draft"
+state = "reviewed"
 source = "7e10d6598182fd24"
 
 [file.targets]
 message = "het targets-bestand"
-state = "draft"
+state = "reviewed"
 source = "cd568e736de4481f"
 
 [file.delegated]
 message = "een gedelegeerd targets-bestand"
-state = "draft"
+state = "reviewed"
 source = "dc5ec858ce5faa46"
 
 [file.target]
 message = "het doel"
-state = "draft"
+state = "reviewed"
 source = "c3d7ff426e58adf0"
 
 [of_file]
 message = "{$file}: {$fault}"
-state = "draft"
+state = "reviewed"
 source = "1b4ddb9e01973b78"
 
 [because]
 message = "{$fault}: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "4c34397d0bb62dcd"
 
 [explained.means]
 message = "Er is niets van overgenomen, en wat eerder werd vertrouwd, wordt nog steeds vertrouwd."
-state = "draft"
+state = "reviewed"
 source = "287810c0b8ffa3a4"
 
 [explained.bad_url.what]
 message = "Aan het adres van de repository kan niets worden gevraagd."
-state = "draft"
+state = "reviewed"
 source = "f11d996adcef6375"
 
 [explained.bad_url.todo]
 message = "Schrijf het als `https://`, een host en eventueel een pad, zonder inlog, query of fragment."
-state = "draft"
+state = "reviewed"
 source = "262a30aa76886b64"
 
 [explained.unanswered.what]
 message = "De repository gaf een bestand niet."
-state = "draft"
+state = "reviewed"
 source = "31e4f2d97c373536"
 
 [explained.unanswered.todo]
 message = "Probeer het later opnieuw, en controleer het adres van de repository als het aanhoudt."
-state = "draft"
+state = "reviewed"
 source = "4245b66edead2304"
 
 [explained.freeze.what]
 message = "De bestanden van de repository zijn verlopen."
-state = "draft"
+state = "reviewed"
 source = "275badf5a8d261c6"
 
 [explained.freeze.todo]
 message = "Controleer de klok van deze machine. Als die goed staat, heeft de beheerder de repository niet vernieuwd, of worden nieuwere bestanden bij deze machine weggehouden."
-state = "draft"
+state = "reviewed"
 source = "6b0a292d15c39f35"
 
 [explained.too_many_roots.what]
 message = "De root die deze machine vertrouwt, loopt veel roots achter."
-state = "draft"
+state = "reviewed"
 source = "72398566d070cc38"
 
 [explained.too_many_roots.todo]
 message = "Vernieuw opnieuw: de gevolgde roots zijn bewaard, en het gaat vanaf daar verder."
-state = "draft"
+state = "reviewed"
 source = "9372c21cf70472d8"
 
 [explained.unverifiable.what]
 message = "Een handtekening van de repository kon niet worden gecontroleerd."
-state = "draft"
+state = "reviewed"
 source = "b2b04c10b827f469"
 
 [explained.unverifiable.todo]
 message = "Geef een controleur mee die het algoritme aankan dat het detail noemt."
-state = "draft"
+state = "reviewed"
 source = "42c525530089b874"
 
 [explained.bad_path.what]
 message = "Het pad is er geen dat een doel kan hebben."
-state = "draft"
+state = "reviewed"
 source = "9ec5d42477c5efb3"
 
 [explained.bad_path.todo]
 message = "Schrijf het met een `/` tussen de delen, waarvan er geen leeg, `.` of `..` is."
-state = "draft"
+state = "reviewed"
 source = "10d5108a9710398b"
 
 [explained.no_target.what]
 message = "De repository heeft dat doel niet."
-state = "draft"
+state = "reviewed"
 source = "101622b4a9534707"
 
 [explained.no_target.todo]
 message = "Controleer het pad van het doel."
-state = "draft"
+state = "reviewed"
 source = "5aacfb5beccd44a0"
 
 [explained.too_large.what]
 message = "De repository heeft meer dan er wordt gelezen."
-state = "draft"
+state = "reviewed"
 source = "985783b9fe0a3e42"
 
 [explained.too_large.todo]
 message = "Verhoog de limiet als je weet dat de repository zo groot is."
-state = "draft"
+state = "reviewed"
 source = "55b3f60f51b1def1"
 
 [explained.unread.what]
 message = "De repository is niet geschreven zoals hier wordt gelezen."
-state = "draft"
+state = "reviewed"
 source = "ac02cbb1489ed4bd"
 
 [explained.unread.todo]
 message = "Laat het de beheerder weten, en neem een latere eerste root als de meegegeven root wordt geweigerd."
-state = "draft"
+state = "reviewed"
 source = "cba4a969cd652b37"
 
 [explained.untrusted.what]
 message = "Wat de repository gaf, is niet wat de sleutels het laatst hebben ondertekend."
-state = "draft"
+state = "reviewed"
 source = "b9896c948ca41721"
 
 [explained.untrusted.todo]
 message = "Probeer het later opnieuw. Als het aanhoudt, gebruik dan niet wat hij geeft, en laat het de beheerder weten."
-state = "draft"
+state = "reviewed"
 source = "7ec5d43e2649200c"

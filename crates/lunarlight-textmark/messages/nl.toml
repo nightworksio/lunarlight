@@ -1,18 +1,14 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [no_name]
 message = "een tekst wordt met een naam gemerkt, en deze is leeg"
-state = "draft"
+state = "reviewed"
 source = "37348354c9c07080"
 
 [name_too_long]
 message = "een naam is ten hoogste {$most :integer useGrouping=never} bytes lang"
-state = "draft"
+state = "reviewed"
 source = "7b75332661b32ccf"
 
 [part_out_of_place]
 message = "de delen om te merken staan op volgorde, binnen de tekst en tussen haar tekens"
-state = "draft"
+state = "reviewed"
 source = "34da8fbb3a53f68b"

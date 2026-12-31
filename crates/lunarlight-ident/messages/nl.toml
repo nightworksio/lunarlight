@@ -1,138 +1,134 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [scheme.gtin]
 message = "GTIN"
-state = "draft"
+state = "reviewed"
 source = "6c020088ef6a1586"
 
 [scheme.iban]
 message = "IBAN"
-state = "draft"
+state = "reviewed"
 source = "c2a6cde1f05f5e06"
 
 [scheme.vat]
 message = "Europees btw-nummer"
-state = "draft"
+state = "reviewed"
 source = "5f4226166b57bab2"
 
 [scheme.kvk]
 message = "KvK-nummer"
-state = "draft"
+state = "reviewed"
 source = "b983d77dcd0a30c1"
 
 [scheme.postcode]
 message = "Nederlandse postcode"
-state = "draft"
+state = "reviewed"
 source = "a1f002effaaa46ab"
 
 [scheme.phone]
 message = "telefoonnummer"
-state = "draft"
+state = "reviewed"
 source = "3e30b74d3d366e57"
 
 [kind.too_long]
 message = "de tekst is langer dan er een wordt geschreven"
-state = "draft"
+state = "reviewed"
 source = "a46fa9a7a86689cb"
 
 [kind.character]
 message = "er staat een teken in waarmee er geen wordt geschreven"
-state = "draft"
+state = "reviewed"
 source = "d1271b8c33bbb2cb"
 
 [kind.empty]
 message = "er staan alleen spaties en scheidingstekens in"
-state = "draft"
+state = "reviewed"
 source = "b2dbfbfe9ac1e896"
 
 [kind.country]
 message = "de landcode is er geen die ze heeft"
-state = "draft"
+state = "reviewed"
 source = "4e09a75b6cf505e7"
 
 [kind.length]
 message = "er staan meer of minder tekens in dan erin horen"
-state = "draft"
+state = "reviewed"
 source = "ba6731ef9ea470aa"
 
 [kind.form]
 message = "een teken is niet van de soort die op zijn plaats hoort"
-state = "draft"
+state = "reviewed"
 source = "b63ea2a5e31d61cb"
 
 [kind.unissued]
 message = "een deel ervan wordt nooit uitgegeven"
-state = "draft"
+state = "reviewed"
 source = "f9e48cb3869eff42"
 
 [kind.check]
 message = "de controlecijfers kloppen niet"
-state = "draft"
+state = "reviewed"
 source = "c5ed74232bf41764"
 
 [kind.national]
 message = "het is niet in internationale vorm geschreven, en is geen nationaal nummer waar het wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "af94c7e4adcaf7dc"
 
 [refused]
 message = "geen {$scheme}: {$fault}"
-state = "draft"
+state = "reviewed"
 source = "d13543228b18a097"
 
 [explained.what.gtin]
 message = "Het GTIN is niet geldig."
-state = "draft"
+state = "reviewed"
 source = "5321377ade90b34a"
 
 [explained.what.iban]
 message = "Het IBAN is niet geldig."
-state = "draft"
+state = "reviewed"
 source = "f17794e5f0f107e3"
 
 [explained.what.vat]
 message = "Het btw-nummer is niet geldig."
-state = "draft"
+state = "reviewed"
 source = "e1646449b985dd53"
 
 [explained.what.kvk]
 message = "Het KvK-nummer is niet geldig."
-state = "draft"
+state = "reviewed"
 source = "f11c9a8ef2bdbf3a"
 
 [explained.what.postcode]
 message = "De postcode is niet geldig."
-state = "draft"
+state = "reviewed"
 source = "fa52dfbac0a14643"
 
 [explained.what.phone]
 message = "Het telefoonnummer is niet geldig."
-state = "draft"
+state = "reviewed"
 source = "6d167f1deb57f6d4"
 
 [explained.means]
 message = "Het is niet aangenomen, en er is niets mee gedaan."
-state = "draft"
+state = "reviewed"
 source = "6099310814d7f371"
 
 [explained.todo.check]
 message = "Vergelijk het met waar het staat geschreven: waarschijnlijk is een teken verkeerd getypt, of zijn er twee verwisseld."
-state = "draft"
+state = "reviewed"
 source = "f8de2a2c099e8b7c"
 
 [explained.todo.country]
 message = "Controleer de letters van het land waarmee het begint."
-state = "draft"
+state = "reviewed"
 source = "737aa84d22298e0a"
 
 [explained.todo.national]
 message = "Schrijf het in internationale vorm, met + en het landnummer."
-state = "draft"
+state = "reviewed"
 source = "daa440d9b96f876b"
 
 [explained.todo.other]
 message = "Geef het zoals het staat geschreven waar het vandaan komt, de letters en cijfers en verder niets."
-state = "draft"
+state = "reviewed"
 source = "3c1e1eabca592433"

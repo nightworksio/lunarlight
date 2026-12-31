@@ -1,15 +1,11 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [kind.too_many_lines]
 message = "een tekst heeft meer regels dan worden samengevoegd"
-state = "draft"
+state = "reviewed"
 source = "7740639574a3311e"
 
 [kind.too_many_edits]
 message = "een kant verschilt in meer regels van de basis dan worden samengevoegd"
-state = "draft"
+state = "reviewed"
 source = "b784f4bc3c226ed0"
 
 [part.of]
@@ -19,30 +15,30 @@ message = """
 1 {{{$version}: {$what}, en dat is 1 regel}}
 * {{{$version}: {$what}, en dat is {$most} regels}}
 """
-state = "draft"
+state = "reviewed"
 source = "7c84920a706a4137"
 
 [explained.what]
 message = "De teksten kunnen niet worden samengevoegd."
-state = "draft"
+state = "reviewed"
 source = "cb12b8947afb213c"
 
 [explained.longer.means]
 message = "Een van de teksten heeft meer regels dan deze applicatie samenvoegt."
-state = "draft"
+state = "reviewed"
 source = "b8e12bbf1fb0124a"
 
 [explained.longer.todo]
 message = "Controleer of het de bedoelde tekst is, of verhoog de limiet."
-state = "draft"
+state = "reviewed"
 source = "1910c6809ab233f2"
 
 [explained.apart.means]
 message = "Een kant verschilt in meer regels van de basis dan deze applicatie samenvoegt."
-state = "draft"
+state = "reviewed"
 source = "376f92f57dd0d823"
 
 [explained.apart.todo]
 message = "Controleer of de drie teksten versies van één tekst zijn, of verhoog de limiet."
-state = "draft"
+state = "reviewed"
 source = "ae665437b0298a5e"

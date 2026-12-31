@@ -1,40 +1,36 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [kind.end]
 message = "de tekst eindigt voor de waarde"
-state = "draft"
+state = "reviewed"
 source = "4509b5d2df7843c5"
 
 [kind.unexpected]
 message = "er staat een teken waar JSON er geen toestaat"
-state = "draft"
+state = "reviewed"
 source = "793cc07b4f60046f"
 
 [kind.number]
 message = "een getal is niet geschreven zoals JSON er een schrijft"
-state = "draft"
+state = "reviewed"
 source = "1acef3c998234fc3"
 
 [kind.escape]
 message = "een string bevat een backslash die geen escape begint"
-state = "draft"
+state = "reviewed"
 source = "a0c5c71e45f4b133"
 
 [kind.surrogate]
 message = "een escape noemt de helft van een teken"
-state = "draft"
+state = "reviewed"
 source = "f38ed0c6247ba375"
 
 [kind.control]
 message = "een string bevat een stuurteken zonder escape"
-state = "draft"
+state = "reviewed"
 source = "cf4deb9d92c3cc45"
 
 [kind.trailing]
 message = "er volgt iets op de waarde"
-state = "draft"
+state = "reviewed"
 source = "e01aaa44b92bd6eb"
 
 [kind.too_large]
@@ -44,310 +40,310 @@ message = """
 1 {{de tekst is langer dan 1 byte}}
 * {{de tekst is langer dan {$limit} bytes}}
 """
-state = "draft"
+state = "reviewed"
 source = "30b673c346f8f182"
 
 [kind.too_deep]
 message = "de tekst is dieper genest dan {$limit :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "01d405580c80a477"
 
 [kind.no_path]
 message = "het pad noemt geen waarde"
-state = "draft"
+state = "reviewed"
 source = "50e3bc9495b4731f"
 
 [kind.mismatch]
 message = "het pad stapt in een waarde van een andere soort"
-state = "draft"
+state = "reviewed"
 source = "bd46482430b3098e"
 
 [kind.key_exists]
 message = "het object heeft die sleutel al"
-state = "draft"
+state = "reviewed"
 source = "edca4ae4b87b7fd5"
 
 [kind.duplicate_key]
 message = "het object heeft die sleutel meer dan eens"
-state = "draft"
+state = "reviewed"
 source = "700ae7cd71c5ec8e"
 
 [kind.spelling]
 message = "de nieuwe waarde is niet geschreven zoals JSON er een schrijft"
-state = "draft"
+state = "reviewed"
 source = "77aa34f50065bc42"
 
 [kind.range]
 message = "een vervanging past niet in de tekst"
-state = "draft"
+state = "reviewed"
 source = "71b703caf12b6395"
 
 [kind.repeated]
 message = "een object heeft een sleutel meer dan eens"
-state = "draft"
+state = "reviewed"
 source = "e75dc093cd3dbc07"
 
 [kind.overflow]
 message = "een getal is groter dan de grootste double"
-state = "draft"
+state = "reviewed"
 source = "cf74b0ae44b389c8"
 
 [kind.inexact]
 message = "een geheel getal wordt gelezen als een double die anders wordt geschreven"
-state = "draft"
+state = "reviewed"
 source = "33c0655d7e73cd33"
 
 [kind.not_an_object]
 message = "de waarde is geen object"
-state = "draft"
+state = "reviewed"
 source = "ece14e0da2fcf453"
 
 [pointer.too_long]
 message = "de pointer is langer dan er wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "ecd87cecb7dd125b"
 
 [pointer.too_deep]
 message = "de pointer is dieper dan er wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "72c10650b1bbe2b0"
 
 [pointer.rooted]
 message = "een pointer is leeg of begint met `/`"
-state = "draft"
+state = "reviewed"
 source = "dded76795d3da6fe"
 
 [pointer.escape]
 message = "een `~` in een pointer wordt geschreven als `~0`, en een `/` in een deel ervan als `~1`"
-state = "draft"
+state = "reviewed"
 source = "5c8672b34f36111c"
 
 [envelope.not_an_object]
 message = "ze is geen object"
-state = "draft"
+state = "reviewed"
 source = "28040bb58fb57b35"
 
 [envelope.repeated]
 message = "ze heeft een sleutel twee keer"
-state = "draft"
+state = "reviewed"
 source = "7367b141af95ab42"
 
 [envelope.version]
 message = "haar versie is niet 2.0"
-state = "draft"
+state = "reviewed"
 source = "69e10ed6f469c532"
 
 [envelope.method]
 message = "ze noemt geen methode"
-state = "draft"
+state = "reviewed"
 source = "2e6daab53d568ae3"
 
 [envelope.params]
 message = "haar parameters zijn geen lijst en geen object"
-state = "draft"
+state = "reviewed"
 source = "cc8dac7657eaf114"
 
 [envelope.id]
 message = "haar id is geen tekst tussen aanhalingstekens, geen getal en niet null"
-state = "draft"
+state = "reviewed"
 source = "f9a24a2fe8f3f26f"
 
 [envelope.outcome]
 message = "ze is niet alleen een resultaat of alleen een fout"
-state = "draft"
+state = "reviewed"
 source = "77a645e4320b90a2"
 
 [envelope.error]
 message = "haar fout is geen object met een code en een bericht"
-state = "draft"
+state = "reviewed"
 source = "690c803775fb92bc"
 
 [envelope.empty]
 message = "ze is een reeks van niets"
-state = "draft"
+state = "reviewed"
 source = "c33306aca3fa6e08"
 
 [placed.pointer]
 message = "{$fault}, op byte {$at :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "3f5ee63487c81bfc"
 
 [placed.envelope]
 message = "de envelop is er geen van JSON-RPC: {$flaw}, op byte {$at :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "9dc3d57f56456ca5"
 
 [placed.unfit]
 message = "regel {$line :integer useGrouping=never}, kolom {$column :integer useGrouping=never}: de JSON is niet wat er wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "2acc33394dab96ca"
 
 [explained.unread.what]
 message = "De JSON kan niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "d2fb94581d531714"
 
 [explained.larger.what]
 message = "De JSON is groter dan deze applicatie aanneemt."
-state = "draft"
+state = "reviewed"
 source = "c6881d945eba4086"
 
 [explained.unchanged.what]
 message = "De JSON kan niet worden gewijzigd."
-state = "draft"
+state = "reviewed"
 source = "804d680f7a290df9"
 
 [explained.unchanged.todo.path]
 message = "Noem een waarde die het bestand heeft, met elke sleutel en index die ernaartoe leidt."
-state = "draft"
+state = "reviewed"
 source = "c2befe340c2ff44d"
 
 [explained.unchanged.todo.key_exists]
 message = "Kies een sleutel die het object niet heeft, of wijzig de waarde die het heeft."
-state = "draft"
+state = "reviewed"
 source = "a2924b6e5880a032"
 
 [explained.unchanged.todo.duplicate_key]
 message = "Haal eerst de andere onderdelen met die sleutel weg."
-state = "draft"
+state = "reviewed"
 source = "fe35c6a18ed09b8e"
 
 [explained.unchanged.todo.spelling]
 message = "Schrijf het getal zoals JSON dat doet, zoals 12, -0.5 of 6.02e23, en geef een kale waarde als één JSON-waarde met niets eromheen."
-state = "draft"
+state = "reviewed"
 source = "694df3d66ff01194"
 
 [explained.unchanged.todo.range]
 message = "Pas de wijzigingen toe op de tekst waarvoor ze zijn gemaakt."
-state = "draft"
+state = "reviewed"
 source = "b784e4bdc8cb25ca"
 
 [explained.repeated.what]
 message = "Een object in de JSON heeft een sleutel meer dan eens."
-state = "draft"
+state = "reviewed"
 source = "6b3dd1619dd86f36"
 
 [explained.repeated.means]
 message = "Er is niets van gelezen, gehasht of ondertekend."
-state = "draft"
+state = "reviewed"
 source = "1bd97e28ffd330bf"
 
 [explained.repeated.todo]
 message = "Geef elk onderdeel van een object een eigen sleutel."
-state = "draft"
+state = "reviewed"
 source = "e6f4a03f850747a1"
 
 [explained.not_an_object.what]
 message = "De JSON is geen object."
-state = "draft"
+state = "reviewed"
 source = "713179ca2d47dd1f"
 
 [explained.not_an_object.todo]
 message = "Stuur één JSON-object, waarvan de onderdelen een naam hebben."
-state = "draft"
+state = "reviewed"
 source = "791ccd64f4c4832d"
 
 [explained.uncanonical.what]
 message = "De JSON heeft geen canonieke vorm."
-state = "draft"
+state = "reviewed"
 source = "5fdbe0cf69128908"
 
 [explained.uncanonical.means]
 message = "Er is niets gehasht of ondertekend."
-state = "draft"
+state = "reviewed"
 source = "6f4af7a0fe791777"
 
 [explained.uncanonical.todo]
 message = "Schrijf het getal als tekst tussen aanhalingstekens, die blijft zoals ze is geschreven."
-state = "draft"
+state = "reviewed"
 source = "c74342cecf112cf2"
 
 [explained.pointer.larger.what]
 message = "De JSON Pointer is groter dan deze applicatie aanneemt."
-state = "draft"
+state = "reviewed"
 source = "94b87c8d43b1aba5"
 
 [explained.pointer.larger.todo]
 message = "Noem een waarde dichter bij de wortel van het document, of verhoog de grenzen."
-state = "draft"
+state = "reviewed"
 source = "d398521d3ba77f1a"
 
 [explained.pointer.unread.what]
 message = "De JSON Pointer kon niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "1382846dc6974642"
 
 [explained.pointer.unread.todo]
 message = "Schrijf hem vanaf `/`, met een `~` in een sleutel als `~0` en een `/` als `~1`."
-state = "draft"
+state = "reviewed"
 source = "e0dd32294c20d646"
 
 [explained.pointer.means]
 message = "Er wordt niets mee gevonden, gelezen of gewijzigd."
-state = "draft"
+state = "reviewed"
 source = "055f31d7987e2fca"
 
 [explained.envelope.what]
 message = "De JSON-RPC-envelop kan niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "b161deb5daf42b9e"
 
 [explained.envelope.means]
 message = "Er is niets mee aangeroepen of beantwoord."
-state = "draft"
+state = "reviewed"
 source = "4825ab3d43420ac0"
 
 [explained.envelope.todo.not_an_object]
 message = "Stuur elk verzoek of antwoord als één JSON-object."
-state = "draft"
+state = "reviewed"
 source = "152d98d852327a2f"
 
 [explained.envelope.todo.repeated]
 message = "Geef elk onderdeel van de envelop een eigen sleutel."
-state = "draft"
+state = "reviewed"
 source = "8349913fc81b0d4a"
 
 [explained.envelope.todo.version]
 message = "Schrijf de versie als \"jsonrpc\": \"2.0\", of laat haar weg voor een envelop van 1.0."
-state = "draft"
+state = "reviewed"
 source = "364efe53d0245213"
 
 [explained.envelope.todo.method]
 message = "Noem de methode als tekst tussen aanhalingstekens."
-state = "draft"
+state = "reviewed"
 source = "b72bcfe960423e64"
 
 [explained.envelope.todo.params]
 message = "Geef de parameters als lijst, of in 2.0 als object; een verzoek van 1.0 geeft ze altijd."
-state = "draft"
+state = "reviewed"
 source = "0ed761eb99816ca8"
 
 [explained.envelope.todo.id]
 message = "Geef het id als tekst tussen aanhalingstekens, een getal of null."
-state = "draft"
+state = "reviewed"
 source = "35ef6193c653ed53"
 
 [explained.envelope.todo.outcome]
 message = "Antwoord met een resultaat of een fout, en nooit met beide."
-state = "draft"
+state = "reviewed"
 source = "f7e1a11c11c4b22a"
 
 [explained.envelope.todo.error]
 message = "Geef de fout als object met een geheel getal als code en een tekst als bericht."
-state = "draft"
+state = "reviewed"
 source = "d5b5502055a2fb6a"
 
 [explained.envelope.todo.empty]
 message = "Stuur een reeks van één envelop of meer."
-state = "draft"
+state = "reviewed"
 source = "b0a6665b013f12cd"
 
 [explained.unfit.what]
 message = "De JSON is niet wat deze applicatie leest."
-state = "draft"
+state = "reviewed"
 source = "2a0e40e6c28798e0"
 
 [explained.unfit.todo]
 message = "Stuur de onderdelen die de applicatie vraagt, elk van de soort die ze leest."
-state = "draft"
+state = "reviewed"
 source = "4110a1793daa9236"

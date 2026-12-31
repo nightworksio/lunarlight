@@ -1,45 +1,41 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [failed.unavailable]
 message = "de opslag kon niet worden bereikt: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "116c23213c6c3806"
 
 [failed.refused]
 message = "de opslag weigerde: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "8bb1291e8a395652"
 
 [failed.unaddressed]
 message = "het adres van de opslag kon niet worden gelezen: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "6a6c8110ccb61b1c"
 
 [failed.foreign]
 message = "wat daar wordt bewaard, is niet van de opslag: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "5e9176e38ac8c775"
 
 [failed.standby]
 message = "de server van de opslag is niet degene waarnaar wordt geschreven: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "959dc50abd1093ba"
 
 [record.unsettled]
 message = "het is niet bekend of het record is gewijzigd: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "ec30eef599019bb7"
 
 [record.unreadable]
 message = "wat de opslag bevat, is geen record van het gevraagde type: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "766e78e3b254dd22"
 
 [record.unwritable]
 message = "het record kan niet als bytes worden geschreven: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "c57f011885dbe923"
 
 [record.contended]
@@ -49,22 +45,22 @@ message = """
 1 {{het record bleef veranderen: de {$attempts :integer useGrouping=never} poging verloor van een andere schrijver}}
 * {{het record bleef veranderen: elk van de {$attempts :integer useGrouping=never} pogingen, na elkaar gedaan zonder te wachten, verloor van een andere schrijver}}
 """
-state = "draft"
+state = "reviewed"
 source = "2c7f4e0bd28a21af"
 
 [migrate.unread]
 message = "welke migraties zijn uitgevoerd, kon niet worden gelezen: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "8df061bb0647f380"
 
 [migrate.foreign]
 message = "de tabel lunarlight_migrations bevat geen lijst van uitgevoerde migraties"
-state = "draft"
+state = "reviewed"
 source = "c6be84dd074a0280"
 
 [migrate.replaced]
 message = "migratie {$number :integer useGrouping=never} is hier \"{$name}\", en in plaats daarvan is \"{$ran}\" uitgevoerd"
-state = "draft"
+state = "reviewed"
 source = "50a7269883aa825f"
 
 [migrate.newer]
@@ -74,220 +70,220 @@ message = """
 1 {{er is {$ran :integer useGrouping=never} migratie uitgevoerd en dit programma kent er {$known :integer useGrouping=never}; gebruik het nieuwere programma}}
 * {{er zijn {$ran :integer useGrouping=never} migraties uitgevoerd en dit programma kent er {$known :integer useGrouping=never}; gebruik het nieuwere programma}}
 """
-state = "draft"
+state = "reviewed"
 source = "170ebeaa67be63c2"
 
 [migrate.failed]
 message = "migratie {$number :integer useGrouping=never}, \"{$name}\", is mislukt: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "63f04437d3d90fff"
 
 [page]
 message = "een pagina bevat minstens één sleutel, en niet meer dan {$most :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "96b6baec4ee957f1"
 
 [lifetime]
 message = "een lease geldt langer dan geen tijd, en korter dan een levensduur die een klok kan tellen"
-state = "draft"
+state = "reviewed"
 source = "759269a478e65710"
 
 [room]
 message = "een stuk bevat minstens de {$least :integer useGrouping=never} bytes van een kop, en een waarde wordt in minstens één stuk bewaard"
-state = "draft"
+state = "reviewed"
 source = "c106651b7cca7560"
 
 [address.unknown]
 message = "noemt geen database die deze host opent: het begint met postgres://, postgresql:// of sqlite:"
-state = "draft"
+state = "reviewed"
 source = "61b880219f3dd47f"
 
 [address.no_path]
 message = "noemt geen SQLite-database: na sqlite: volgt het pad of het label ervan"
-state = "draft"
+state = "reviewed"
 source = "b034aeb3f5e381d8"
 
 [address.options]
 message = "noemt een SQLite-database met opties na een `?`, die niet worden gelezen"
-state = "draft"
+state = "reviewed"
 source = "ef6a551a84341cad"
 
 [address.memory]
 message = "noemt een database in het geheugen, en die houdt deze host niet bij"
-state = "draft"
+state = "reviewed"
 source = "29d88b11c3fd28d0"
 
 [explained.unavailable.what]
 message = "De opslag kon niet worden bereikt."
-state = "draft"
+state = "reviewed"
 source = "058977e7340ae5d1"
 
 [explained.unavailable.means]
 message = "Wat werd geschreven, is misschien wel en misschien niet bewaard."
-state = "draft"
+state = "reviewed"
 source = "9eefaf5b192a453f"
 
 [explained.unavailable.todo]
 message = "Controleer of de opslag draait en vanaf hier bereikbaar is, en lees dan wat erin staat."
-state = "draft"
+state = "reviewed"
 source = "55e244cd915d7830"
 
 [explained.refused.what]
 message = "De opslag weigerde wat werd gevraagd."
-state = "draft"
+state = "reviewed"
 source = "a0c0074b515230fb"
 
 [explained.refused.means]
 message = "Er is niets geschreven."
-state = "draft"
+state = "reviewed"
 source = "44f2b52755a44eff"
 
 [explained.refused.todo]
 message = "Controleer of het programma en de indeling van de opslag bij elkaar horen."
-state = "draft"
+state = "reviewed"
 source = "c56d7d6b2ec1d9a9"
 
 [explained.unaddressed.what]
 message = "Het adres van de opslag kon niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "8cdaa2b7e4d2be44"
 
 [explained.unaddressed.means]
 message = "Er is niets aan de opslag gevraagd, dus er is niets geschreven."
-state = "draft"
+state = "reviewed"
 source = "8944e870535f5121"
 
 [explained.unaddressed.todo]
 message = "Controleer het adres dat het programma voor zijn opslag krijgt."
-state = "draft"
+state = "reviewed"
 source = "38507128a7e28bf9"
 
 [explained.foreign.what]
 message = "Wat wordt bewaard waar de opslag keek, is niet van de opslag."
-state = "draft"
+state = "reviewed"
 source = "1b570ee5a9b0206c"
 
 [explained.foreign.means]
 message = "Het is niet als waarde gelezen, en is gelaten zoals het is."
-state = "draft"
+state = "reviewed"
 source = "d47b45b7324d583b"
 
 [explained.foreign.todo]
 message = "Bekijk wat een ander daar heeft geschreven, en verplaats dat of geef de opslag een eigen plek."
-state = "draft"
+state = "reviewed"
 source = "c3a3e2dc6b32d75e"
 
 [explained.standby.what]
 message = "De server van de opslag volgt een andere, en antwoordt mogelijk met wat er eerder stond."
-state = "draft"
+state = "reviewed"
 source = "0433ed1606bf2976"
 
 [explained.standby.means]
 message = "Er is niets aan gevraagd, dus er is niets geschreven."
-state = "draft"
+state = "reviewed"
 source = "9c395195d389c71c"
 
 [explained.standby.todo]
 message = "Geef het programma het adres van de server waarnaar kan worden geschreven."
-state = "draft"
+state = "reviewed"
 source = "3ff19bfbdf8b3e07"
 
 [explained.migrate.means]
 message = "Het programma start niet op een database die voor een ander programma is ingedeeld."
-state = "draft"
+state = "reviewed"
 source = "948adaba750e3950"
 
 [explained.migrate.unread.what]
 message = "Welke migraties zijn uitgevoerd, kon niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "d8e422c05493c41c"
 
 [explained.migrate.unread.todo]
 message = "Controleer of de database draait, en of deze login de tabellen mag lezen."
-state = "draft"
+state = "reviewed"
 source = "caf9ca1f83784ba8"
 
 [explained.migrate.foreign.what]
 message = "De lijst van uitgevoerde migraties is er geen."
-state = "draft"
+state = "reviewed"
 source = "0da45c95657c253d"
 
 [explained.migrate.foreign.todo]
 message = "Controleer of dit de juiste database is, en geef het programma een eigen database."
-state = "draft"
+state = "reviewed"
 source = "c171aeca469a56d4"
 
 [explained.migrate.replaced.what]
 message = "In plaats van een van deze migraties is een andere uitgevoerd."
-state = "draft"
+state = "reviewed"
 source = "97d0b2217d4880ee"
 
 [explained.migrate.replaced.todo]
 message = "Zet de uitgevoerde migraties terug in hun volgorde, en voeg nieuwe erachter toe."
-state = "draft"
+state = "reviewed"
 source = "3ce144be3a6b6f64"
 
 [explained.migrate.newer.what]
 message = "Een nieuwer programma heeft de database ingedeeld."
-state = "draft"
+state = "reviewed"
 source = "50894257f24f2729"
 
 [explained.migrate.newer.todo]
 message = "Gebruik dat programma, of een nieuwer."
-state = "draft"
+state = "reviewed"
 source = "2815384f534f27e9"
 
 [explained.migrate.failed.what]
 message = "Een migratie is mislukt."
-state = "draft"
+state = "reviewed"
 source = "a7b85a723111a94e"
 
 [explained.migrate.failed.todo]
 message = "Lees hieronder waarom, herstel het, en start het programma opnieuw."
-state = "draft"
+state = "reviewed"
 source = "6744974b2081ae31"
 
 [explained.page.what]
 message = "Een pagina met sleutels kon niet worden gevraagd met de opgegeven grootte."
-state = "draft"
+state = "reviewed"
 source = "8df24350e539223e"
 
 [explained.page.means]
 message = "Er is geen pagina gevraagd, dus er is niets gelezen."
-state = "draft"
+state = "reviewed"
 source = "a036e4309d1cbb43"
 
 [explained.page.todo]
 message = "Vraag een pagina van minstens één sleutel, en van niet meer dan een pagina bevat."
-state = "draft"
+state = "reviewed"
 source = "4ff489dcf46aa167"
 
 [explained.lifetime.what]
 message = "Er kon geen lease worden gemaakt voor de opgegeven levensduur."
-state = "draft"
+state = "reviewed"
 source = "eb29e7cb1ea98b98"
 
 [explained.lifetime.means]
 message = "Er is niets genomen, dus het werk dat ermee zou worden bewaakt, is niet begonnen."
-state = "draft"
+state = "reviewed"
 source = "45e0a8910e2d5398"
 
 [explained.lifetime.todo]
 message = "Geef de lease een levensduur die langer is dan geen, en korter dan een klok kan tellen."
-state = "draft"
+state = "reviewed"
 source = "af0b276f9cb51db3"
 
 [explained.room.what]
 message = "Er kon geen opslag in stukken worden gemaakt met de opgegeven groottes."
-state = "draft"
+state = "reviewed"
 source = "bafbe9cc69d27fac"
 
 [explained.room.means]
 message = "Er is geen opslag gemaakt, dus er is niets geschreven."
-state = "draft"
+state = "reviewed"
 source = "f757a9fe2a961a1b"
 
 [explained.room.todo]
 message = "Geef elk stuk ruimte voor een kop, en bewaar een waarde in minstens één stuk."
-state = "draft"
+state = "reviewed"
 source = "e49ea994ca5f3c8d"

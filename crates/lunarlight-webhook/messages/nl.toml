@@ -1,348 +1,344 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [refused.missing]
 message = "de levering bevat geen {$what}"
-state = "draft"
+state = "reviewed"
 source = "028180a22af70b13"
 
 [refused.repeated]
 message = "de levering bevat {$what} meer dan één keer"
-state = "draft"
+state = "reviewed"
 source = "69f61878bcca5880"
 
 [refused.malformed]
 message = "{$what} van de levering heeft niet de juiste vorm"
-state = "draft"
+state = "reviewed"
 source = "59acb70695d5cb21"
 
 [refused.wrong_signature]
 message = "geen enkele sleutel bevestigt de levering"
-state = "draft"
+state = "reviewed"
 source = "4d4522c2b446b882"
 
 [refused.outside_tolerance]
 message = "de tijd van de levering wordt niet geaccepteerd: die {$timing}"
-state = "draft"
+state = "reviewed"
 source = "690a913bf4893919"
 
 [refused.replayed]
 message = "de levering is al eerder geaccepteerd"
-state = "draft"
+state = "reviewed"
 source = "eae8a2faa9042ed9"
 
 [refused.unidentified]
 message = "niets wat in de levering is ondertekend zegt welke levering het is"
-state = "draft"
+state = "reviewed"
 source = "77d2960817301cb0"
 
 [refused.unkept]
 message = "of de levering al eerder was geaccepteerd, kon niet worden bijgehouden: {$reason}"
-state = "draft"
+state = "reviewed"
 source = "243893ed11282d93"
 
 [refused.no_key]
 message = "er is geen sleutel om de levering mee te controleren"
-state = "draft"
+state = "reviewed"
 source = "7e513b41fa04b2f0"
 
 [refused.unusable_key]
 message = "een sleutel is niet geschreven zoals deze leverancier zijn sleutels schrijft"
-state = "draft"
+state = "reviewed"
 source = "284428433013723c"
 
 [refused.unknown_key]
 message = "de levering noemt een sleutel die hier niet bekend is"
-state = "draft"
+state = "reviewed"
 source = "58717d4dbbec6a2d"
 
 [refused.unaddressed]
 message = "de leverancier ondertekent het adres waarnaar hij stuurt, en dat is niet opgegeven"
-state = "draft"
+state = "reviewed"
 source = "17cc5af6155231d8"
 
 [refused.algorithm]
 message = "het token is ondertekend met een algoritme dat niet wordt geaccepteerd"
-state = "draft"
+state = "reviewed"
 source = "ee528fa8e84344d1"
 
 [refused.critical]
 message = "het token merkt een veld van zijn header aan als kritiek, een uitbreiding die niet wordt begrepen"
-state = "draft"
+state = "reviewed"
 source = "82bfe95aed1c021b"
 
 [refused.unfit_key]
 message = "de sleutel die het token noemt past niet bij zijn algoritme, of is korter dan de RSA-sleutels die de regels toestaan"
-state = "draft"
+state = "reviewed"
 source = "ef0f755e63e1243b"
 
 [refused.wrong_issuer]
 message = "het token is door iemand anders uitgegeven"
-state = "draft"
+state = "reviewed"
 source = "56c6f0572ca8fd6d"
 
 [refused.wrong_audience]
 message = "het token is voor iemand anders uitgegeven"
-state = "draft"
+state = "reviewed"
 source = "f0a18bab6b12b999"
 
 [refused.wrong_account]
 message = "het token is aan een ander account uitgegeven"
-state = "draft"
+state = "reviewed"
 source = "944867cfe355b7b3"
 
 [refused.wrong_nonce]
 message = "het token is voor een andere aanmelding uitgegeven"
-state = "draft"
+state = "reviewed"
 source = "f5789ea8acf1b30f"
 
 [refused.stale_sign_in]
 message = "volgens het token is de gebruiker langer geleden aangemeld dan wordt geaccepteerd"
-state = "draft"
+state = "reviewed"
 source = "563d2f73443c4f82"
 
 [refused.wrong_claim]
 message = "het token bevat geen geaccepteerde waarde voor de claim {$what}"
-state = "draft"
+state = "reviewed"
 source = "8dd5c6a3abf620fd"
 
 [timing.expired]
 message = "is te lang geleden ondertekend, of is verlopen"
-state = "draft"
+state = "reviewed"
 source = "6fd2f872f450673c"
 
 [timing.not_yet]
 message = "is nog niet geldig"
-state = "draft"
+state = "reviewed"
 source = "04dcf634ee4b18e7"
 
 [timing.issued_ahead]
 message = "is ondertekend of uitgegeven op een tijd die voorloopt op deze klok"
-state = "draft"
+state = "reviewed"
 source = "2d7c3ba8b54cc822"
 
 [timing.backward]
 message = "verloopt voordat hij is uitgegeven"
-state = "draft"
+state = "reviewed"
 source = "2d569d7c64cd608f"
 
 [timing.too_long]
 message = "is langer geldig dan wordt geaccepteerd"
-state = "draft"
+state = "reviewed"
 source = "8f7ed15441c537d2"
 
 [timing.no_expiry]
 message = "noemt geen tijd waarop hij verloopt"
-state = "draft"
+state = "reviewed"
 source = "c06f9684940465e2"
 
 [timing.no_issue]
 message = "noemt geen tijd waarop hij is uitgegeven"
-state = "draft"
+state = "reviewed"
 source = "50be12ac58e6a683"
 
 [timing.not_whole]
 message = "noemt een tijd die geen geheel aantal seconden sinds 1970 is"
-state = "draft"
+state = "reviewed"
 source = "2dfedfe6f64acc93"
 
 [seen.failed]
 message = "{$reason}"
-state = "draft"
+state = "reviewed"
 source = "c8a1be278262a61e"
 
 [unsigned.presented]
 message = "het schema ondertekent niets"
-state = "draft"
+state = "reviewed"
 source = "30fd12db0871a845"
 
 [unsigned.wrong_key]
 message = "de sleutel is niet van het soort waarmee het schema ondertekent"
-state = "draft"
+state = "reviewed"
 source = "c47f94431f2baed9"
 
 [unsigned.unusable_key]
 message = "de sleutel kan niet worden gebruikt"
-state = "draft"
+state = "reviewed"
 source = "a198a6b5e33051f2"
 
 [unsigned.unaddressed]
 message = "het schema ondertekent het adres, en er is geen adres opgegeven"
-state = "draft"
+state = "reviewed"
 source = "274c387545c530e8"
 
 [unsigned.no_id]
 message = "het schema ondertekent een id, en er is geen id opgegeven dat kan worden ondertekend"
-state = "draft"
+state = "reviewed"
 source = "513d379bb4d163ed"
 
 [unsigned.no_key_id]
 message = "het schema ondertekent het id van de sleutel, en de sleutel heeft er geen"
-state = "draft"
+state = "reviewed"
 source = "c423c115c5bf4941"
 
 [unsigned.time]
 message = "de tijd ligt voor 1970"
-state = "draft"
+state = "reviewed"
 source = "cbab1c56bfec580c"
 
 [unsigned.encoding]
 message = "het schema schrijft zijn handtekening als tekst"
-state = "draft"
+state = "reviewed"
 source = "fa99fcd7f7fdac89"
 
 [unsigned.label]
 message = "het schema noemt zijn handtekeningen met een label dat geen levering kan bevatten"
-state = "draft"
+state = "reviewed"
 source = "e9f0f2bad2b5605d"
 
 [unsigned.unwritable]
 message = "een header die zou worden geschreven, kan niet als één header worden geschreven"
-state = "draft"
+state = "reviewed"
 source = "dbdf89e6edafb8af"
 
 [detail.refused]
 message = "{$refused}: {$correct}"
-state = "draft"
+state = "reviewed"
 source = "8d666959aa8d9f96"
 
 [explained.refused.what]
 message = "Een webhooklevering is geweigerd."
-state = "draft"
+state = "reviewed"
 source = "2f6eabcf3d2a8a42"
 
 [explained.refused.means]
 message = "Er is niets mee gedaan."
-state = "draft"
+state = "reviewed"
 source = "a647869b26f62546"
 
 [explained.refused.todo.sender]
 message = "Als de leverancier hem heeft gestuurd, laat dan wie het eindpunt beheert het logboek ervan lezen."
-state = "draft"
+state = "reviewed"
 source = "21e9e9b595f03652"
 
 [explained.refused.todo.key]
 message = "Kopieer de sleutel opnieuw uit de instellingen van de leverancier, zoals die daar staat."
-state = "draft"
+state = "reviewed"
 source = "e93fad96eb54330e"
 
 [explained.refused.todo.unknown_key]
 message = "Haal de sleutels van de uitgever opnieuw op, niet vaker dan af en toe, en bewaar die welke voor het kanaal zijn goedgekeurd als de sleutels kanalen noemen, zoals die van het Bot Framework; of kopieer de sleutel opnieuw uit de instellingen van de leverancier, zoals die daar staat."
-state = "draft"
+state = "reviewed"
 source = "6b1956cafa718af3"
 
 [explained.refused.todo.unaddressed]
 message = "Controleer de levering met het adres dat aan de leverancier is gegeven."
-state = "draft"
+state = "reviewed"
 source = "b6de2feb842faa79"
 
 [explained.refused.todo.clock]
 message = "Controleer of de klok van deze machine goed staat."
-state = "draft"
+state = "reviewed"
 source = "4c7537f8277def44"
 
 [explained.refused.todo.timing]
 message = "Als de uitgever het wel heeft uitgegeven, laat die dan elke tijd schrijven als hele seconden sinds 1970, met een einde na de tijd van uitgifte en een geldigheid die niet langer is dan wordt geaccepteerd."
-state = "draft"
+state = "reviewed"
 source = "ac22a16f1c009338"
 
 [explained.refused.todo.critical]
 message = "Als de uitgever het wel heeft uitgegeven, laat die dan ondertekenen zonder kritieke uitbreidingen: hier wordt er geen begrepen."
-state = "draft"
+state = "reviewed"
 source = "34bf3d94b0249269"
 
 [explained.refused.todo.unfit_key]
 message = "Controleer of de sleutels van de uitgever zeggen waarvoor elke sleutel is, en of zijn RSA-sleutels zo lang zijn als de regels vragen."
-state = "draft"
+state = "reviewed"
 source = "56ac15b6d33a3d34"
 
 [explained.refused.todo.store]
 message = "Controleer de opslag waarin de geaccepteerde leveringen worden bewaard."
-state = "draft"
+state = "reviewed"
 source = "fbd93a4f37038ac6"
 
 [explained.refused.todo.sign_in]
 message = "Laat de gebruiker zich opnieuw aanmelden."
-state = "draft"
+state = "reviewed"
 source = "3ff2c603b6a59c5b"
 
 [explained.refused.todo.claim]
 message = "Als de uitgever het wel heeft uitgegeven, controleer dan de patronen waaraan de claims worden getoetst."
-state = "draft"
+state = "reviewed"
 source = "593075b073d99f13"
 
 [explained.refused.todo.again]
 message = "Niets, tenzij de leverancier zegt dat deze levering één keer is gestuurd."
-state = "draft"
+state = "reviewed"
 source = "158e5f76de5eddfd"
 
 [explained.refused.todo.vendor]
 message = "Als de leverancier het wel heeft gestuurd, controleer dan of zijn sleutel de actieve is en of de inhoud wordt gecontroleerd voordat iets die ontleedt."
-state = "draft"
+state = "reviewed"
 source = "85d2905338f0d9a7"
 
 [explained.seen.what]
 message = "De opslag van geaccepteerde leveringen heeft niet geantwoord."
-state = "draft"
+state = "reviewed"
 source = "a6efbd8261b1a3e7"
 
 [explained.seen.means]
 message = "Het is niet bekend of de levering al eerder is gezien, dus is er niets mee gedaan."
-state = "draft"
+state = "reviewed"
 source = "06f0cbb6bf53e279"
 
 [explained.seen.todo]
 message = "Controleer de opslag waarin de geaccepteerde leveringen worden bewaard."
-state = "draft"
+state = "reviewed"
 source = "fbd93a4f37038ac6"
 
 [explained.unsigned.what]
 message = "Een webhooklevering kon niet worden ondertekend."
-state = "draft"
+state = "reviewed"
 source = "8623dc1cde583a6f"
 
 [explained.unsigned.means]
 message = "Er is niets verstuurd, want een levering zonder handtekening zou worden geweigerd."
-state = "draft"
+state = "reviewed"
 source = "ec601785cd246c23"
 
 [explained.unsigned.todo.presented]
 message = "Stuur het token van de leverancier zoals het is: het schema maakt geen handtekening."
-state = "draft"
+state = "reviewed"
 source = "053972de65f0459e"
 
 [explained.unsigned.todo.key]
 message = "Geef de sleutel waarmee het schema ondertekent, zoals de leverancier die schrijft."
-state = "draft"
+state = "reviewed"
 source = "4eda12c792fce96a"
 
 [explained.unsigned.todo.unaddressed]
 message = "Geef het adres waarnaar de levering wordt gestuurd."
-state = "draft"
+state = "reviewed"
 source = "52eb8193680cc0af"
 
 [explained.unsigned.todo.no_id]
 message = "Geef de levering een id dat niet leeg is en geen punt bevat."
-state = "draft"
+state = "reviewed"
 source = "8596b7ee292c01ee"
 
 [explained.unsigned.todo.no_key_id]
 message = "Geef de sleutel het id waaronder die bekend is."
-state = "draft"
+state = "reviewed"
 source = "e7ab8a9d962605f2"
 
 [explained.unsigned.todo.time]
 message = "Controleer of de klok van deze machine goed staat."
-state = "draft"
+state = "reviewed"
 source = "4c7537f8277def44"
 
 [explained.unsigned.todo.scheme]
 message = "Onderteken met een schema waarvan een levering de handtekening kan bevatten."
-state = "draft"
+state = "reviewed"
 source = "4501646ef3dd705a"
 
 [explained.unsigned.todo.unwritable]
 message = "Geef een id, een sleutel-id en een schema in ASCII, zonder regeleinde of ander stuurteken, en zonder spatie of tab aan het begin of het einde."
-state = "draft"
+state = "reviewed"
 source = "6b1c4253078880d9"

@@ -1,35 +1,31 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [field.minute]
 message = "het veld van de minuut"
-state = "draft"
+state = "reviewed"
 source = "128053dc81007bf8"
 
 [field.hour]
 message = "het veld van het uur"
-state = "draft"
+state = "reviewed"
 source = "f8a15b46dd8c2cbe"
 
 [field.day]
 message = "het veld van de dag"
-state = "draft"
+state = "reviewed"
 source = "1cf7e36f8a1a581c"
 
 [field.month]
 message = "het veld van de maand"
-state = "draft"
+state = "reviewed"
 source = "ebd18a886155f561"
 
 [field.weekday]
 message = "het veld van de weekdag"
-state = "draft"
+state = "reviewed"
 source = "16fd7f050e192afd"
 
 [kind.too_long]
 message = "de tekst is langer dan {$limit :integer useGrouping=never} bytes"
-state = "draft"
+state = "reviewed"
 source = "6603eaa91f651aed"
 
 [kind.fields]
@@ -39,155 +35,155 @@ message = """
 1 {{de expressie heeft {$found :integer useGrouping=never} veld en moet er vijf hebben}}
 * {{de expressie heeft {$found :integer useGrouping=never} velden en moet er vijf hebben}}
 """
-state = "draft"
+state = "reviewed"
 source = "51b9492d3fe1200f"
 
 [kind.shortcut]
 message = "de afkorting is niet @hourly, @daily, @weekly of @monthly"
-state = "draft"
+state = "reviewed"
 source = "66d6c82337f36756"
 
 [kind.name]
 message = "{$field} noemt een woord waar een getal moet staan"
-state = "draft"
+state = "reviewed"
 source = "d6db7286f2c470dc"
 
 [kind.special]
 message = "{$field} bevat L, W, # of ?, en die leest deze cron niet"
-state = "draft"
+state = "reviewed"
 source = "56c5c7438be5c417"
 
 [kind.value]
 message = "{$field} bevat een deel dat geen getal, bereik of stap is"
-state = "draft"
+state = "reviewed"
 source = "9b2cbe7b3f60bd7e"
 
 [kind.out_of_bounds]
 message = "{$field} bevat een getal buiten {$low :integer useGrouping=never} tot en met {$high :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "174db8b96ca3319f"
 
 [kind.backwards]
 message = "{$field} bevat een bereik dat begint na het einde"
-state = "draft"
+state = "reviewed"
 source = "30c3b3cada3a1c27"
 
 [kind.step]
 message = "{$field} bevat een stap die niet 1 tot en met {$high :integer useGrouping=never} is"
-state = "draft"
+state = "reviewed"
 source = "757426205cd4eb5c"
 
 [kind.never]
 message = "de expressie noemt alleen dagen die de maanden ervan nooit hebben"
-state = "draft"
+state = "reviewed"
 source = "21e503e3634fbcf8"
 
 [kind.window]
 message = "het venster bestaat niet uit twee tijden met een - ertussen"
-state = "draft"
+state = "reviewed"
 source = "bf454cabf4bada59"
 
 [kind.time]
 message = "het venster bevat een uur na 23 of een minuut na 59"
-state = "draft"
+state = "reviewed"
 source = "4e33e9fe16214c35"
 
 [kind.no_width]
 message = "het venster begint en eindigt op dezelfde minuut"
-state = "draft"
+state = "reviewed"
 source = "5b621befb9caebfe"
 
 [kind.days]
 message = "de dagen zijn geen namen van dagen met een , of - ertussen"
-state = "draft"
+state = "reviewed"
 source = "d6634cc791c4dea3"
 
 [kind.always]
 message = "het venster bevat elke minuut van de week"
-state = "draft"
+state = "reviewed"
 source = "cd238bd2dd195de6"
 
 [kind.interval]
 message = "het interval is niet 1 tot en met {$most :integer useGrouping=never} minuten"
-state = "draft"
+state = "reviewed"
 source = "e53c9f5476b390f3"
 
 [explained.unscheduled]
 message = "Er wordt niets uitgevoerd op de tijden die het had moeten noemen."
-state = "draft"
+state = "reviewed"
 source = "6b041ab6686ccef4"
 
 [explained.unquieted]
 message = "Er wordt niets tegengehouden voor stille uren."
-state = "draft"
+state = "reviewed"
 source = "97d3a77d57be9a09"
 
 [explained.window.what]
 message = "De stille uren kunnen niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "bbe682b8ca8d5857"
 
 [explained.window.todo]
 message = "Schrijf het venster als twee tijden met een - ertussen, zoals 22:00-07:00."
-state = "draft"
+state = "reviewed"
 source = "7944ba93ad44b8f1"
 
 [explained.days.what]
 message = "De dagen van de stille uren kunnen niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "574f554da5bec93f"
 
 [explained.days.todo]
 message = "Noem de dagen Mon tot en met Sun, los of als bereik met een , ertussen, zoals Mon-Fri of Sat,Sun, voor het venster."
-state = "draft"
+state = "reviewed"
 source = "84a13d1332afb38b"
 
 [explained.always.what]
 message = "De stille uren houden nooit op."
-state = "draft"
+state = "reviewed"
 source = "10468167b94e45ae"
 
 [explained.always.todo]
 message = "Laat een deel van de week erbuiten, of houd alles tegen zonder venster."
-state = "draft"
+state = "reviewed"
 source = "5f594241de152a8e"
 
 [explained.interval.what]
 message = "Het interval is er geen waarmee een taak wordt uitgevoerd."
-state = "draft"
+state = "reviewed"
 source = "1a1b5f95350527bf"
 
 [explained.interval.todo]
 message = "Noem een heel aantal minuten van 1 tot en met 525600, of een cron-expressie voor een tijd van de dag."
-state = "draft"
+state = "reviewed"
 source = "fc9a39cfe809b705"
 
 [explained.too_long.what]
 message = "Het schema is langer dan een schema ooit hoeft te zijn."
-state = "draft"
+state = "reviewed"
 source = "8fa8908c96979c17"
 
 [explained.too_long.todo]
 message = "Schrijf vijf velden, of een van @hourly, @daily, @weekly en @monthly."
-state = "draft"
+state = "reviewed"
 source = "71b98e2d5c411f25"
 
 [explained.never.what]
 message = "Het schema gaat nooit af."
-state = "draft"
+state = "reviewed"
 source = "63063512ae780d56"
 
 [explained.never.todo]
 message = "Noem een dag die de maanden ervan hebben."
-state = "draft"
+state = "reviewed"
 source = "b861ef48689815a9"
 
 [explained.unread.what]
 message = "Het schema kan niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "1937b7235de2a7cd"
 
 [explained.unread.todo]
 message = "Schrijf vijf velden met getallen, *, bereiken, stappen en lijsten, of een van @hourly, @daily, @weekly en @monthly."
-state = "draft"
+state = "reviewed"
 source = "229bd2c23f27e332"
