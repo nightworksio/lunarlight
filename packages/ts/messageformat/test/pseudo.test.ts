@@ -683,6 +683,13 @@ test('a message is written around what it keeps in its texts', () => {
             [50, 53],
         ]),
     ).toBe('.input {$n :number} .match $n one {{[á &x; ƀ~]}} * {{[&x; ç~]}}');
+    // Ranges side by side keep each its own, and what is after the last is written.
+    expect(
+        EXPANDED.writeKeeping('abcd', [
+            [0, 1],
+            [1, 2],
+        ]),
+    ).toBe('[abçð~]');
     refusedAs(() => EXPANDED.writeKeeping('ab', [[2, 1]]), 'keep_out_of_place');
     refusedAs(() => EXPANDED.writeKeeping('é', [[1, 2]]), 'keep_out_of_place');
     // A message is read before its ranges are looked at.

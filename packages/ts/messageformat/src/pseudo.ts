@@ -482,13 +482,15 @@ function placed(text: string, keep: readonly Tag[]): Tag[] {
 }
 
 /**
- * The ranges of `keep`, which are in order, that lie in the bytes from `start` to `end` of the
- * text, cut to them and from `start`.
+ * The ranges of `keep`, which are in order, cut to the bytes from `start` to `end` of the text and
+ * read from `start`. One that lies outside them is cut to nothing, which keeps nothing, so they
+ * stay in order.
  */
 function within(keep: readonly Tag[], start: number, end: number): Tag[] {
-    return keep
-        .filter(([from, to]) => to > start && from < end)
-        .map(([from, to]): Tag => [Math.max(from, start) - start, Math.min(to, end) - start]);
+    return keep.map(([from, to]): Tag => [
+        Math.max(from, start) - start,
+        Math.min(to, end) - start,
+    ]);
 }
 
 /**
@@ -512,8 +514,9 @@ function keptIn(text: string, written: string, keep: readonly Tag[]): Tag[] {
             while ((keep[ahead]?.[1] ?? Number.POSITIVE_INFINITY) <= place) {
                 ahead++;
             }
+            // What is left ends after the character, so the next range holds it where it starts by it.
             const range = keep[ahead];
-            if (range !== undefined && range[0] <= place && place < range[1]) {
+            if (range !== undefined && range[0] <= place) {
                 kept.push([at, at + character.length]);
             }
             at += character.length;
@@ -684,7 +687,7 @@ class Writer {
             if (part.type === 'text') {
                 const kept = within(this.#keep, part.start, part.end);
                 const source = lossy(this.#source.subarray(part.start, part.end));
-                const found = kept.length > 0 ? keptIn(part.text, source, kept) : [];
+                const found = keptIn(part.text, source, kept);
                 this.keep(part.start);
                 this.written += this.text(part.text, hash, [...(tags.get(at) ?? []), ...found]);
                 this.#at = part.end;
