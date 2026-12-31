@@ -40,7 +40,7 @@ const wasm = built.match(/"[^"]*moth_worker\.wasm"/)[0];
 execFileSync(
   "cargo",
   ["build", "--example", "gateway_worker", "--features", "gateway", "--target", "wasm32-unknown-unknown"],
-  { cwd: crate, stdio: ["ignore", "inherit", "inherit"] },
+  { cwd: crate, stdio: ["ignore", "pipe", "inherit"] },
 );
 
 // What failed, each in a line of its own.
