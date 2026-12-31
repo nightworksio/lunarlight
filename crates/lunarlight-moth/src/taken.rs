@@ -2,9 +2,12 @@
 //! over.
 
 use std::fmt;
+use std::future::{Ready, ready};
 
 use http::HeaderMap;
 use http::header::CONTENT_LENGTH;
+
+use crate::Unread;
 
 /// A request's body, read as far as the application reads one.
 ///
@@ -87,6 +90,14 @@ impl Taken {
             .extend_from_slice(part.get(..room).unwrap_or(part));
     }
 
+    /// `body`, which the host holds whole, read as the application reads
+    /// one: no more than one byte past the limit, and there at once. What a
+    /// host whose runtime hands it the body whole answers its `whole` with.
+    pub fn of_whole(mut self, body: &[u8]) -> Ready<Result<Vec<u8>, Unread>> {
+        self.took(body);
+        ready(Ok(self.body))
+    }
+
     /// The body as it was read, which the host hands the application.
     #[must_use]
     pub fn into_body(self) -> Vec<u8> {
@@ -147,6 +158,14 @@ pub(crate) mod tests {
         let mut taken = Taken::new(Some(4), &announcing("5"));
         taken.took(b"abc");
         assert_eq!(taken.into_body(), b"");
+    }
+
+    #[test]
+    fn a_body_held_whole_is_read_as_far_as_the_limit_and_a_byte() {
+        let taken = Taken::new(Some(2), &HeaderMap::new());
+        assert_eq!(taken.of_whole(b"abcd").into_inner(), Ok(b"abc".to_vec()));
+        let taken = Taken::new(None, &HeaderMap::new());
+        assert_eq!(taken.of_whole(b"abcd").into_inner(), Ok(b"abcd".to_vec()));
     }
 
     #[test]
