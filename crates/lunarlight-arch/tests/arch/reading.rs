@@ -588,6 +588,10 @@ fn every_version_written_by_hand_is_held_to_the_root_manifest_s() {
         "[workspace.package]\nversion = \"1.2.3\"\n\n[package]\nversion.workspace = true\n",
     );
     scratch.write(
+        "standalone/a/Cargo.toml",
+        "[workspace.package]\nversion = \"1.2.3\"\n\n[dependencies]\nkept = { path = \"../../crates/kept\", version = \"1.2.3\" }\nserde = { version = \"1.0.0\" }\n",
+    );
+    scratch.write(
         "packages/ts/a/package.json",
         "{\n  \"version\": \"1.2.3\"\n}\n",
     );
@@ -648,6 +652,8 @@ fn every_version_written_by_hand_is_held_to_the_root_manifest_s() {
             ("packages/swift/A/Version.swift".to_owned(), 2),
             ("packages/ts/a/package.json".to_owned(), 2),
             ("packages/ts/a/src/wasm.ts".to_owned(), 1),
+            ("standalone/a/Cargo.toml".to_owned(), 2),
+            ("standalone/a/Cargo.toml".to_owned(), 5),
         ]
     );
 
@@ -678,6 +684,8 @@ fn every_version_written_by_hand_is_held_to_the_root_manifest_s() {
             "packages/swift/A/Version.swift:2: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
             "packages/ts/a/package.json:2: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
             "packages/ts/a/src/wasm.ts:1: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
+            "standalone/a/Cargo.toml:2: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
+            "standalone/a/Cargo.toml:5: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
         ]
     );
 

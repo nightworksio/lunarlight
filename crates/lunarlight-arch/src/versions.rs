@@ -10,7 +10,11 @@
 //! against as its platform's, whose stubs describe that release of it, and the version of a Python package of
 //! ours another one requires. A release that misses one of them turns that package's
 //! hand-off off, or has the stubs describe another extension than the one
-//! loaded, and nothing fails.
+//! loaded, and nothing fails. Each manifest asks for a crate of ours by its
+//! path at a version too, which crates.io holds the dependency to, and cargo
+//! refuses a crate whose version is not the one it is asked for at: the root's
+//! `[workspace.dependencies]`, and each workspace of its own under
+//! `standalone/`, which cannot take them.
 //! [`stated`] finds every such place, and [`check`] names each that says
 //! another version than the root's.
 
@@ -41,8 +45,10 @@ pub fn of_workspace(manifest: &str) -> Option<&str> {
 }
 
 /// Every version a manifest writes for a package: the `version` of
-/// `[package]` and of `[workspace.package]`, each with its line and its
-/// table. `version.workspace = true` writes none.
+/// `[package]` and of `[workspace.package]`, and the one each dependency
+/// written by its path on a line of a dependency table asks for, each with
+/// its line and its table. `version.workspace = true` writes none, nor
+/// does a dependency on a registry's crate, which is not ours to hold.
 fn in_manifest(manifest: &str) -> Vec<(usize, &str, &str)> {
     let mut table = "";
     let mut found = Vec::new();
@@ -64,8 +70,68 @@ fn in_manifest(manifest: &str) -> Vec<(usize, &str, &str)> {
         {
             found.push((index + 1, table, version));
         }
+        let asked = line
+            .split_once('=')
+            .filter(|_| of_dependencies(table))
+            .and_then(|(_, value)| by_path(value));
+        found.extend(asked.map(|version| (index + 1, table, version)));
     }
     found
+}
+
+/// Whether a table of a manifest lists dependencies: those of a package,
+/// of its tests, of its build script, of a target or of its workspace.
+fn of_dependencies(table: &str) -> bool {
+    let kind = table
+        .strip_prefix("target.")
+        .and_then(|rest| rest.rsplit_once('.'))
+        .map_or(table, |(_, kind)| kind);
+    matches!(
+        kind,
+        "dependencies" | "dev-dependencies" | "build-dependencies"
+    ) || table == "workspace.dependencies"
+}
+
+/// The version an inline table such as `{ path = "a", version = "1.2.3" }`
+/// asks for a crate at, where it names the crate by its path too.
+fn by_path(value: &str) -> Option<&str> {
+    let inner = value.trim().strip_prefix('{')?;
+    let entries = top_level(inner);
+    let given = |wanted: &str| {
+        entries.iter().find_map(|entry| {
+            entry
+                .split_once('=')
+                .filter(|(key, _)| key.trim() == wanted)
+                .and_then(|(_, value)| quoted(value))
+        })
+    };
+    given("path").and(given("version"))
+}
+
+/// The entries of an inline table's text after its `{`, apart at each
+/// comma outside a string, an array or a table within it, up to its `}`.
+fn top_level(inner: &str) -> Vec<&str> {
+    let mut entries = Vec::new();
+    let mut depth = 0_usize;
+    let mut quote = None;
+    let mut start = 0;
+    for (at, symbol) in inner.char_indices() {
+        match (quote, symbol) {
+            (Some(open), _) if symbol == open => quote = None,
+            (None, '"' | '\'') => quote = Some(symbol),
+            (None, '[' | '{') => depth += 1,
+            (None, ',' | '}') if depth == 0 => {
+                entries.extend(inner.get(start..at));
+                start = at + 1;
+                if symbol == '}' {
+                    return entries;
+                }
+            }
+            (None, ']' | '}') => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+    }
+    entries
 }
 
 /// Every version a `pyproject.toml` writes by hand, in the order of its
@@ -476,6 +542,38 @@ mod tests {
         assert_eq!(of_workspace(manifest), Some("1.2.3"));
         let inherits = "[package]\nversion.workspace = true\n# version = \"3\"\nversion = 3\nversion = \"open\n";
         assert_eq!(in_manifest(inherits), []);
+        let dependencies = concat!(
+            "[workspace.dependencies]\n",
+            "a = { path = \"crates/a\", version = \"1.2.3\" }\n",
+            "b = { features = [\"x,y\", '{', \"}\"], version = '1.2.4', path = \"b\" } # Why.\n",
+            "c = { path = \"crates/c\" }\nserde = { version = \"1\" }\nd = { path = \"d\", version = 1 }\n",
+            "[dependencies]\ne = { path = \"e\", version = \"1.2.5\", optional = true }\n",
+            "[dev-dependencies]\nf = { path = \"f\", version = \"1.2.6\" }\n",
+            "[build-dependencies]\ng = { path = \"g\", version = \"1.2.7\" }\n",
+            "[target.'cfg(any(unix, feature = \"a.b\"))'.dev-dependencies]\nh = { path = \"h\", version = \"1.2.8\" }\n",
+            "[target.wasm32-wasip2.dependencies]\ni = { path = \"i\", version = \"1.2.9\" }\n",
+            "[a]\nj = { path = \"j\", version = \"9\" }\n",
+            "[target.x.y]\nk = { path = \"k\", version = \"9\" }\n",
+            "[dependencies.l]\npath = \"l\"\n",
+            "[dependencies]\nm = { pathless = \"m\", version = \"9\" }\nn = { version = \"9\" , x = { path = \"n\" } }\n",
+            "o = { path = \"o\" }, version = \"9\" }\np = { path = \"p\", version = \"9\"\n",
+        );
+        assert_eq!(
+            in_manifest(dependencies),
+            [
+                (2, "workspace.dependencies", "1.2.3"),
+                (3, "workspace.dependencies", "1.2.4"),
+                (8, "dependencies", "1.2.5"),
+                (10, "dev-dependencies", "1.2.6"),
+                (12, "build-dependencies", "1.2.7"),
+                (
+                    14,
+                    "target.'cfg(any(unix, feature = \"a.b\"))'.dev-dependencies",
+                    "1.2.8"
+                ),
+                (16, "target.wasm32-wasip2.dependencies", "1.2.9"),
+            ]
+        );
         assert_eq!(of_workspace("[package]\nversion = \"1\"\n"), None);
     }
 

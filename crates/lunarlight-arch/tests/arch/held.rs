@@ -314,6 +314,13 @@ fn every_version_written_by_hand_is_the_workspace_s() {
             "the version {file} states is not found"
         );
     }
+    // A workspace of its own asks for the crates of ours it takes at the
+    // version as well, beside the one it gives its own.
+    for name in lunarlight_arch::table::standalone() {
+        let file = format!("standalone/{name}/Cargo.toml");
+        let asked = stated.iter().filter(|stated| stated.file == file).count();
+        assert!(asked > 1, "{file} asks for no crate of ours at a version");
+    }
 }
 
 #[test]
