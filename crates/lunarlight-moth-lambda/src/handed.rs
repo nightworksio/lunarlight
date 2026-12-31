@@ -16,9 +16,8 @@ pub(crate) struct Whole(pub(crate) Vec<u8>);
 impl HostBody for Whole {
     type Pieces = Once;
 
-    fn whole(self, mut taken: Taken) -> impl Future<Output = Result<Vec<u8>, Unread>> + Send {
-        taken.took(&self.0);
-        std::future::ready(Ok(taken.into_body()))
+    fn whole(self, taken: Taken) -> impl Future<Output = Result<Vec<u8>, Unread>> + Send {
+        taken.of_whole(&self.0)
     }
 
     fn pieces(self) -> Once {
