@@ -75,6 +75,7 @@ fn it_lists_each_host_of_moth_with_the_target_it_runs_on() {
             "lunarlight-moth-spin wasm32-wasip2",
             "lunarlight-moth-fastly wasm32-wasip1",
             "lunarlight-moth-lambda host",
+            "lunarlight-moth-azure host",
         ]
     );
     assert_eq!(output.stderr, b"");

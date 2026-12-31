@@ -95,7 +95,7 @@ pub enum Layer {
     MothShared,
     /// Moth's host crates, the only crates of Moth that name a runtime:
     /// `moth-tokio`, `moth-fetch`, `moth-workers`, `moth-wasi`, `moth-spin`,
-    /// `moth-fastly`, `moth-lambda`. Each names `moth`, the feature crates
+    /// `moth-fastly`, `moth-lambda`, `moth-azure`. Each names `moth`, the feature crates
     /// whose ports it gives, the shared crate of its runtime where there is
     /// one, and the kit's adapters for its host, and none names another.
     /// Beside them stands `moth-cli`, a tool that drives an application,
@@ -209,6 +209,7 @@ pub const TARGETS: &[(&str, &str)] = &[
     ("lunarlight-moth-spin", "wasm32-wasip2"),
     ("lunarlight-moth-fastly", "wasm32-wasip1"),
     ("lunarlight-moth-lambda", "host"),
+    ("lunarlight-moth-azure", "host"),
 ];
 
 /// The Cargo workspaces below the root's, each by its directory. The rules

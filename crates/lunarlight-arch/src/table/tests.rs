@@ -227,6 +227,7 @@ fn the_tooling_and_only_the_tooling_is_outside_the_layers() {
             "lunarlight-moth-spin",
             "lunarlight-moth-fastly",
             "lunarlight-moth-lambda",
+            "lunarlight-moth-azure",
             "lunarlight-moth-derive",
             "lunarlight-php",
             "lunarlight-bridge",
@@ -693,6 +694,7 @@ fn moth_s_core_and_features_are_core_crates_and_its_hosts_are_hosts() {
             ("lunarlight-moth-spin", Layer::MothHosts, Role::Host),
             ("lunarlight-moth-fastly", Layer::MothHosts, Role::Host),
             ("lunarlight-moth-lambda", Layer::MothHosts, Role::Host),
+            ("lunarlight-moth-azure", Layer::MothHosts, Role::Host),
             ("lunarlight-moth-cli", Layer::MothHosts, Role::Core),
             ("lunarlight-moth-derive", Layer::MothDerive, Role::Host),
         ]
@@ -802,6 +804,7 @@ fn every_crate_of_moth_lists_its_outside_crates_and_only_a_host_a_runtime() {
             ),
             ("lunarlight-moth-fastly", &["fastly", "http"][..]),
             ("lunarlight-moth-lambda", &["http", "jiff", "tokio"][..]),
+            ("lunarlight-moth-azure", &["http", "jiff", "tokio"][..]),
             ("lunarlight-moth-cli", &["clap", "jiff"][..]),
             (
                 "lunarlight-moth-derive",

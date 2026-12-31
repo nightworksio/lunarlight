@@ -40,6 +40,7 @@ lunarlight/
     lunarlight-moth-locale/
     lunarlight-moth-wasi-http/ -moth-fetch-handler/ -moth-hyper/
     lunarlight-moth-tokio/ -moth-fetch/ -moth-workers/ -moth-wasi/ -moth-spin/ -moth-lambda/
+    lunarlight-moth-azure/
     lunarlight-moth-derive/
     lunarlight-arch/      architecture tests (2.1, manifests, vectors, versions,
                           READMEs), the table that places every crate, and a

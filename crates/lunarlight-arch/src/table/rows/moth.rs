@@ -187,6 +187,14 @@ pub(super) const MOTH: &[Component] = &[
         outside: Some(&["http", "jiff", "tokio"]),
         ..Row::new("lunarlight-moth-lambda", Layer::MothHosts, Role::Host)
     },
+    // The custom handler of an Azure Function app, a native process over
+    // `moth-hyper` that the Functions host forwards to: `http` the
+    // invocations it takes ahead of the application, `jiff` the instant a
+    // timer was invoked at, `tokio` its listener.
+    Component {
+        outside: Some(&["http", "jiff", "tokio"]),
+        ..Row::new("lunarlight-moth-azure", Layer::MothHosts, Role::Host)
+    },
     // Its commands: a tool that drives an application, so it stands on the
     // hosts' line, where it may name the feature crates whose commands it
     // runs, as a host names those whose ports it gives. It is a core crate

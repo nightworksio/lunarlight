@@ -1,0 +1,57 @@
+[package]
+name = "lunarlight-moth-azure"
+description = "A host of Moth for Azure Functions: the custom handler, its timers fired as jobs and its queues' messages handed to their consumers"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+# The invocations of the functions, as `hyper` hands them over, and their
+# answers.
+http.workspace = true
+# The instant the Functions host invoked a timer's function at, as RFC 3339
+# writes it.
+jiff.workspace = true
+# The time a job is due at, and the one each request is answered at.
+lunarlight-clock.workspace = true
+# The body of an invocation, read, and the body of its answer, written.
+lunarlight-json.workspace = true
+# The application served, and its scheduled jobs, which a timer fires.
+lunarlight-moth = { workspace = true, features = ["schedule"] }
+# What every native host does alike, which the handler is served by.
+lunarlight-moth-hyper.workspace = true
+# The consumers an application keeps, taken out of it for its queues'
+# triggers.
+lunarlight-moth-queue.workspace = true
+# The future an invocation's answer is.
+lunarlight-port.workspace = true
+# The deliveries a queue's trigger hands over, and the letters of those set
+# aside.
+lunarlight-queue.workspace = true
+# The machine's source of random bytes, which each request's id is drawn
+# from.
+lunarlight-rand = { workspace = true, features = ["system"] }
+# What every note of the handler's passes through before it is written.
+lunarlight-redact.workspace = true
+# The settings the port the handler listens on is read from.
+lunarlight-secret.workspace = true
+lunarlight-settings.workspace = true
+# The listener and the tasks beside it.
+tokio = { workspace = true, features = ["net", "rt", "sync"] }
+
+[dev-dependencies]
+# The lines the handler says, kept, and the errands of the tests' queue.
+lunarlight-moth-hyper = { workspace = true, features = ["testing"] }
+# The instants a scheduled job of the tests is fired at.
+lunarlight-schedule.workspace = true
+# A future polled once, and an environment a test writes.
+lunarlight-testkit.workspace = true
+# A client's connection, which a test writes its request to.
+tokio = { workspace = true, features = ["io-util", "macros", "rt"] }
+
+[lints]
+workspace = true

@@ -3326,6 +3326,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-moth-azure"
+version = "0.0.0"
+dependencies = [
+ "http",
+ "jiff",
+ "lunarlight-clock",
+ "lunarlight-json",
+ "lunarlight-moth",
+ "lunarlight-moth-hyper",
+ "lunarlight-moth-queue",
+ "lunarlight-port",
+ "lunarlight-queue",
+ "lunarlight-rand",
+ "lunarlight-redact",
+ "lunarlight-schedule",
+ "lunarlight-secret",
+ "lunarlight-settings",
+ "lunarlight-testkit",
+ "tokio",
+]
+
+[[package]]
 name = "lunarlight-moth-cli"
 version = "0.0.0"
 dependencies = [

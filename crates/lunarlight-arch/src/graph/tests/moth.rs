@@ -116,6 +116,15 @@ fn moth_names_the_components_and_nothing_above_them() {
             sideways("lunarlight-moth-tokio", "lunarlight-moth-workers"),
         ]
     );
+    // A native host stands on what every native host shares, and names no
+    // other native host.
+    let over = with_each(&[("lunarlight-moth-azure", "lunarlight-moth-hyper")]);
+    assert_eq!(violations(&TABLE, &over), []);
+    let other = with_each(&[("lunarlight-moth-azure", "lunarlight-moth-tokio")]);
+    assert_eq!(
+        violations(&TABLE, &other),
+        [sideways("lunarlight-moth-azure", "lunarlight-moth-tokio")]
+    );
 }
 
 /// SPEC 2.4: the tools have their types from the kit, as the contract does, so
@@ -204,6 +213,8 @@ fn a_crate_of_moth_names_only_the_outside_crates_its_row_lists() {
         ("lunarlight-moth-fastly", "fastly"),
         ("lunarlight-moth-lambda", "jiff"),
         ("lunarlight-moth-lambda", "tokio"),
+        ("lunarlight-moth-azure", "jiff"),
+        ("lunarlight-moth-azure", "tokio"),
     ]);
     assert_eq!(violations(&TABLE, &listed), []);
     for kind in [Kind::Normal, Kind::Build] {

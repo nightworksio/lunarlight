@@ -1,0 +1,115 @@
+//! The handler as the Functions host reaches it: a client's request and a
+//! timer's invocation sent to it over HTTP, and the port it is told.
+
+use std::io;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use jiff::tz::TimeZone;
+use lunarlight_moth::{App, Fired};
+use lunarlight_moth_azure::{Azure, PORT, handler_address};
+use lunarlight_moth_hyper::Connections;
+use lunarlight_moth_hyper::testing::{kept, said};
+use lunarlight_redact::Redactor;
+use lunarlight_schedule::{Cron, Schedule};
+use lunarlight_secret::EnvSecrets;
+use lunarlight_settings::Reader;
+use lunarlight_testkit::{answered, pairs};
+use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+use tokio::net::{TcpListener, TcpStream};
+use tokio::sync::oneshot;
+
+/// How many times the tests' job ran.
+type Count = Arc<Mutex<u32>>;
+
+/// A job that counts its runs.
+async fn tidy(runs: Arc<Count>, _: Fired) -> Result<(), io::Error> {
+    *runs.lock().unwrap() += 1;
+    Ok(())
+}
+
+/// What the handler on `port` answers to `method` of `path` with `body`,
+/// as its first line and its body.
+async fn sent(port: u16, method: &str, path: &str, body: &str) -> (String, String) {
+    let mut stream = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+    let request = format!(
+        "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    stream.write_all(request.as_bytes()).await.unwrap();
+    let mut answer = String::new();
+    stream.read_to_string(&mut answer).await.unwrap();
+    let (head, body) = answer.split_once("\r\n\r\n").unwrap();
+    let first = head.lines().next().unwrap().to_owned();
+    (first, body.to_owned())
+}
+
+/// Half past four in the morning, on UTC's wall clock.
+fn early() -> Schedule {
+    Schedule::new(Cron::parse("30 4 * * *").unwrap(), TimeZone::UTC)
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_client_s_request_is_the_application_s_and_a_timer_s_its_job_s() {
+    let runs = Arc::new(Mutex::new(0));
+    let app = App::new(Arc::clone(&runs))
+        .get("/api/tidy", || async { "the application's" })
+        .unwrap()
+        .schedule("tidy", early(), tidy)
+        .unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let (notes, lines) = kept(None);
+    let azure = Azure::new()
+        .connections(Connections::new())
+        .grace(Duration::from_secs(1))
+        .notes(move |line| (notes.sink)(line))
+        .redactor(Redactor::builder().build().unwrap());
+    assert!(format!("{azure:?}").starts_with("Azure { connections: "));
+    let (stop, stopped) = oneshot::channel::<()>();
+    let asked = async move {
+        let (status, body) = sent(port, "GET", "/api/tidy", "").await;
+        assert_eq!(status, "HTTP/1.1 200 OK");
+        assert_eq!(body, "the application's");
+        let invocation = r#"{"Data":{},"Metadata":{"sys":{"UtcNow":"2026-12-14T03:00:00Z"}}}"#;
+        let (status, body) = sent(port, "POST", "/tidy", invocation).await;
+        assert_eq!(status, "HTTP/1.1 200 OK");
+        assert_eq!(body, r#"{"Outputs":{},"Logs":[],"ReturnValue":null}"#);
+        // A client's request to the path of an invocation is the
+        // application's, under the route prefix.
+        let (status, _) = sent(port, "POST", "/api/tidy", invocation).await;
+        assert_eq!(status, "HTTP/1.1 405 Method Not Allowed");
+        stop.send(()).unwrap();
+    };
+    let stopping = async move {
+        stopped.await.ok();
+    };
+    let (served, ()) = tokio::join!(azure.serve_on(app, listener, stopping), asked);
+    served.unwrap();
+    assert_eq!(*runs.lock().unwrap(), 1);
+    let said = said(&lines);
+    assert!(
+        said.iter()
+            .any(|line| line.contains("listening on 127.0.0.1:")),
+        "{said:?}"
+    );
+}
+
+#[test]
+fn the_handler_listens_on_this_machine_at_the_port_it_is_told() {
+    assert_eq!(PORT, "FUNCTIONS_CUSTOMHANDLER_PORT");
+    let listening = |variables: &[(&str, &str)]| {
+        let secrets = EnvSecrets::from_vars(pairs(variables));
+        let mut from = Reader::new(&secrets);
+        let listen = answered(handler_address(&mut from)).unwrap();
+        from.finish(|| listen)
+            .map(|listen| listen.to_string())
+            .map_err(|refused| refused.to_string())
+    };
+    assert_eq!(
+        listening(&[(PORT, "7071")]),
+        Ok("127.0.0.1:7071".to_owned())
+    );
+    assert!(listening(&[]).is_err());
+    assert!(listening(&[(PORT, "a port")]).is_err());
+}

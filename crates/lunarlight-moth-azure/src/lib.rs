@@ -1,0 +1,43 @@
+//! A host of Moth for Azure Functions: the custom handler a Function app
+//! starts, a native process the Functions host forwards to on the port
+//! `FUNCTIONS_CUSTOMHANDLER_PORT` names.
+//!
+//! [`Azure`] serves the application there over `hyper` and `tokio`, as a
+//! native process does. Each HTTP trigger is forwarded as its client sent
+//! it, where `host.json` sets `enableForwardingHttpRequest`. A timer's
+//! trigger fires the application's job of the function's name, and a
+//! queue's trigger hands its message to the consumer of the queue of the
+//! function's name.
+//!
+//! An invocation is a `POST` to the path of the function's name, as
+//! `/nightly`. A client's request is forwarded under the route prefix,
+//! `/api` unless `host.json` says otherwise, so no client reaches the path
+//! of an invocation while the prefix is not empty.
+//!
+//! # What is here
+//!
+//! - [`Azure`], the handler, and [`handler_address`], where it listens, as
+//!   the setting [`PORT`] says.
+//! - [`MESSAGE`] and [`ASIDE`], the names of the bindings a queue's
+//!   function hands its message through and sets one aside through.
+//! - [`DUE_BEFORE`] and [`DUE_AFTER`], how far from its invocation the
+//!   instant a timer's job was due at is looked for.
+//!
+//! # Its place
+//!
+//! It is a host, on Moth's host line, built over `lunarlight-moth-hyper`,
+//! which every native host shares: its row in the architecture table lists
+//! `http`, `jiff` and `tokio`. It names `moth`, `moth-hyper`, `moth-queue`,
+//! whose consumers it takes out of the application, and `queue`, whose
+//! letters it sets aside. It names no other host.
+
+#![forbid(unsafe_code)]
+// An overflow panics in a debug build and wraps in a release one, so any
+// sum is checked or saturating.
+#![deny(clippy::arithmetic_side_effects)]
+
+mod azure;
+mod invocations;
+
+pub use azure::{Azure, PORT, handler_address};
+pub use invocations::{ASIDE, DUE_AFTER, DUE_BEFORE, MESSAGE};

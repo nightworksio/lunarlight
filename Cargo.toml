@@ -118,8 +118,8 @@ lunarlight-moth-contract = { path = "crates/lunarlight-moth-contract", version =
 lunarlight-moth-fetch = { path = "crates/lunarlight-moth-fetch", version = "0.0.0" }
 lunarlight-moth-fetch-handler = { path = "crates/lunarlight-moth-fetch-handler", version = "0.0.0" }
 lunarlight-moth-files = { path = "crates/lunarlight-moth-files", version = "0.0.0" }
-# What every native host does alike, which `lunarlight-moth-tokio` stands
-# on.
+# What every native host does alike, which `lunarlight-moth-tokio` and
+# `lunarlight-moth-azure` stand on.
 lunarlight-moth-hyper = { path = "crates/lunarlight-moth-hyper", version = "0.0.0" }
 lunarlight-moth-mcp = { path = "crates/lunarlight-moth-mcp", version = "0.0.0" }
 lunarlight-moth-locale = { path = "crates/lunarlight-moth-locale", version = "0.0.0" }
