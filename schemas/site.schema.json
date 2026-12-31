@@ -545,7 +545,7 @@
     },
     "platform": {
       "description": "A service or a part of a platform that gives an application something: a database (`postgres`, `sqlite`, `d1`, `spin-sqlite`, `dynamodb`), a store of keys (`spin-kv`, `fastly-kv`), an object of Cloudflare's (`durable-object`), the Worker's isolate (`isolate`), files (`directory`, `r2`, `s3`), a queue (`workers-queues`, `sqs`, `sql-table`, `kv-backlog`), Workers' workflows (`workers-workflows`), a trigger (`timer`, `cron-trigger`, `spin-cron`, `eventbridge`, `javascript-timer`), a request's lifetime (`wait-until`), what the JavaScript hands in (`javascript`), a header the edge writes (`edge-header`) or the address that connected (`peer-address`).",
-      "enum": ["postgres", "sqlite", "d1", "spin-sqlite", "dynamodb", "spin-kv", "fastly-kv", "durable-object", "isolate", "directory", "r2", "s3", "workers-queues", "sqs", "sql-table", "kv-backlog", "workers-workflows", "timer", "cron-trigger", "spin-cron", "eventbridge", "javascript-timer", "wait-until", "javascript", "edge-header", "peer-address"]
+      "enum": ["postgres", "sqlite", "d1", "spin-sqlite", "dynamodb", "spin-kv", "fastly-kv", "durable-object", "isolate", "directory", "r2", "s3", "workers-queues", "sqs", "sql-table", "kv-backlog", "workers-workflows", "timer", "cron-trigger", "spin-cron", "eventbridge", "azure-timer", "azure-queue", "javascript-timer", "wait-until", "javascript", "edge-header", "peer-address"]
     },
     "noteId": {
       "description": "A note an offer may carry.",

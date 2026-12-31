@@ -49,6 +49,8 @@
     {"id": "cron-trigger", "name": "a cron trigger"},
     {"id": "spin-cron", "name": "Spin's cron trigger"},
     {"id": "eventbridge", "name": "an EventBridge rule or schedule"},
+    {"id": "azure-timer", "name": "an Azure Functions timer trigger"},
+    {"id": "azure-queue", "name": "an Azure Storage queue"},
     {"id": "javascript-timer", "name": "the JavaScript's timer"},
     {"id": "wait-until", "name": "the request's waitUntil"},
     {"id": "javascript", "name": "what the JavaScript hands in"},
