@@ -42,6 +42,7 @@ public struct TraceparentError: Refusal, Equatable {
     /// `zero_parent_id`.
     public let kind: String
     public let message: String
+    public let said: JSON?
 }
 
 /// A tracestate that cannot be read.
@@ -51,6 +52,7 @@ public struct TraceStateError: Refusal, Equatable {
     /// `member`, `key`, `value`, `repeated` or `too_many`.
     public let kind: String
     public let message: String
+    public let said: JSON?
 }
 
 /// Records the collector did not take, which are counted as failed and not
@@ -65,6 +67,7 @@ public struct ExportError: Refusal, Equatable {
     public let mayPass: Bool
     /// The status the collector answered with, `nil` where it did not answer.
     public let status: Int?
+    public let said: JSON?
 
     /// The refusal `said` is, `nil` where it is about no records.
     init?(_ said: EngineError) throws {
@@ -74,6 +77,7 @@ public struct ExportError: Refusal, Equatable {
         self.records = records
         self.mayPass = try said.detail.needed("may_pass", \.asBool)
         self.status = try said.detail.omissible("status", \.asInt)
+        self.said = said.said
     }
 }
 
@@ -84,10 +88,10 @@ func refusing<Answer>(_ work: () throws -> Answer) throws -> Answer {
         return try work()
     } catch let said as EngineError {
         if TraceparentError.kinds.contains(said.kind) {
-            throw TraceparentError(kind: said.kind, message: said.message)
+            throw TraceparentError(kind: said.kind, message: said.message, said: said.said)
         }
         if TraceStateError.kinds.contains(said.kind) {
-            throw TraceStateError(kind: said.kind, message: said.message)
+            throw TraceStateError(kind: said.kind, message: said.message, said: said.said)
         }
         if let refusal = try ExportError(said) { throw refusal }
         throw said

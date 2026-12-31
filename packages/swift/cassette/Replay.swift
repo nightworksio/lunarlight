@@ -50,10 +50,12 @@ public struct Strayed: Refusal, Equatable {
     /// credentials.
     public let unmatched: [String]
     public let unused: [Unused]
+    public let said: JSON?
 
     init(_ said: EngineError) throws {
         self.kind = said.kind
         self.message = said.message
+        self.said = said.said
         self.unmatched = try said.detail.needed("unmatched", \.asTexts)
         self.unused = try said.detail.needed("unused", \.items).map { one in
             Unused(place: try one.needed("place", \.asInt), request: try one.member("request"))

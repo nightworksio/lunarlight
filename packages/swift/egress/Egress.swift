@@ -15,12 +15,17 @@ public struct EgressRefusal: Refusal, Redacting {
     /// The secret that may not go where the connection leads, where it is
     /// refused as `misdirected`.
     public let misdirected: Misdirected?
+    public let said: JSON?
 
-    init(kind: String, message: String, cause: (any Error)? = nil, misdirected: Misdirected? = nil) {
+    init(
+        kind: String, message: String, cause: (any Error)? = nil, misdirected: Misdirected? = nil,
+        said: JSON? = nil
+    ) {
         self.kind = kind
         self.message = message
         self.cause = cause
         self.misdirected = misdirected
+        self.said = said
     }
 }
 
@@ -282,7 +287,8 @@ public struct Egress: Sendable {
             }
         } catch let said as EngineError where !said.isEveryones {
             throw EgressRefusal(
-                kind: said.kind, message: said.message, cause: failed, misdirected: try Misdirected(said))
+                kind: said.kind, message: said.message, cause: failed, misdirected: try Misdirected(said),
+                said: said.said)
         }
     }
 }

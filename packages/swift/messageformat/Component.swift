@@ -37,6 +37,7 @@ public struct UnreadableMessage: Refusal, Equatable {
     public let message: String
     /// Every problem found, in their order.
     public let problems: [MessageProblem]
+    public let said: JSON?
 }
 
 /// A `Plural-Forms` expression that has no value for a count.
@@ -44,6 +45,7 @@ public struct UnevaluableForms: Refusal, Equatable {
     /// `division_by_zero` or `too_deep`.
     public let kind: String
     public let message: String
+    public let said: JSON?
 }
 
 /// Options of a ``Pseudo`` past their bounds, a message it would write too
@@ -57,6 +59,7 @@ public struct PseudoRefusal: Refusal, Equatable {
     /// `pseudo_too_long` or `keep_out_of_place`.
     public let kind: String
     public let message: String
+    public let said: JSON?
 }
 
 /// What `work` answers, a refusal to read as an ``UnreadableMessage`` or a
@@ -65,9 +68,11 @@ func reading<Answer>(_ work: () throws -> Answer) throws -> Answer {
     do {
         return try work()
     } catch let said as EngineError where !said.isEveryones {
-        if PseudoRefusal.kinds.contains(said.kind) { throw PseudoRefusal(kind: said.kind, message: said.message) }
+        if PseudoRefusal.kinds.contains(said.kind) {
+            throw PseudoRefusal(kind: said.kind, message: said.message, said: said.said)
+        }
         let problems = try said.detail.needed("errors", \.items).map { try MessageProblem($0) }
-        throw UnreadableMessage(kind: said.kind, message: said.message, problems: problems)
+        throw UnreadableMessage(kind: said.kind, message: said.message, problems: problems, said: said.said)
     }
 }
 
@@ -79,7 +84,8 @@ func evaluating<Answer>(_ work: () throws -> Answer) throws -> Answer {
         return try work()
     } catch let said as EngineError {
         switch said.kind {
-        case "division_by_zero", "too_deep": throw UnevaluableForms(kind: said.kind, message: said.message)
+        case "division_by_zero", "too_deep":
+            throw UnevaluableForms(kind: said.kind, message: said.message, said: said.said)
         case "not_a_number", "not_a_count":
             throw EngineError(kind: EngineError.request, message: said.message, detail: said.detail)
         default: throw said

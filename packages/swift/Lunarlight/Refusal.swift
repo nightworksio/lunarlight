@@ -11,6 +11,12 @@ public protocol Refusal: LocalizedError, Sendable, CustomStringConvertible {
 
     /// What went wrong, in words.
     var message: String { get }
+
+    /// What the error said in no language, for a caller that says it in a
+    /// language of its own: an object of its message's `id` and its
+    /// `arguments`, each private one `null`. It is `nil` where the error is
+    /// said in words alone.
+    var said: JSON? { get }
 }
 
 extension Refusal {
@@ -42,10 +48,6 @@ public struct EngineError: Refusal {
     /// What else the failure says, by name: an object, empty for most.
     public let detail: JSON
 
-    /// What the engine's error said in no language, for a caller that says
-    /// it in a language of its own: an object of its message's `id` and its
-    /// `arguments`, each private one `null`. It is `nil` where the error is
-    /// said in words alone.
     public let said: JSON?
 
     package init(kind: String, message: String, detail: JSON = .object([]), said: JSON? = nil) {
@@ -91,14 +93,18 @@ public struct Unanswered: Refusal, Equatable {
 
     public let way: Way
     public let message: String
+    /// What the engine said, where it is the engine that tells of the
+    /// request: a client of the caller's says it in words alone.
+    public let said: JSON?
 
     public var kind: String { way.rawValue }
 
     public init(_ way: Way) { self.init(way, "the request went unanswered: \(way.rawValue)") }
 
-    package init(_ way: Way, _ message: String) {
+    package init(_ way: Way, _ message: String, said: JSON? = nil) {
         self.way = way
         self.message = message
+        self.said = said
     }
 }
 

@@ -15,6 +15,7 @@ public struct CassetteError: Refusal, Equatable {
     public let message: String
     /// The name of the format it most likely meant, where one is misspelt.
     public let meant: String?
+    public let said: JSON?
 }
 
 /// What `work` answers, a refusal of the reader's as a ``CassetteError``.
@@ -22,7 +23,9 @@ private func reading<Answer>(_ work: () throws -> Answer) throws -> Answer {
     do {
         return try work()
     } catch let said as EngineError where !said.isEveryones {
-        throw CassetteError(kind: said.kind, message: said.message, meant: try said.detail.omissible("meant", \.asText))
+        throw CassetteError(
+            kind: said.kind, message: said.message, meant: try said.detail.omissible("meant", \.asText),
+            said: said.said)
     }
 }
 
@@ -39,7 +42,7 @@ func sending<Answer>(_ work: () throws -> Answer) throws -> Answer {
 /// `error` as ``Unanswered``, where it is a request that went so.
 func unanswered(_ error: any Error) -> any Error {
     guard let said = error as? EngineError, let way = Unanswered.Way(rawValue: said.kind) else { return error }
-    return Unanswered(way, said.message)
+    return Unanswered(way, said.message, said: said.said)
 }
 
 /// Recorded HTTP exchanges, read from a file or handed over by a recorder.

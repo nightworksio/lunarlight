@@ -39,6 +39,7 @@ public struct RedactError: Refusal, Equatable {
     public let name: String?
     /// Why the shape cannot be made, where one is refused.
     public let detail: String?
+    public let said: JSON?
 
     public var kind: String { reason.rawValue }
 
@@ -48,6 +49,7 @@ public struct RedactError: Refusal, Equatable {
         self.message = said.message
         self.name = try said.detail.omissible("name", \.asText)
         self.detail = try said.detail.omissible("reason", \.asText)
+        self.said = said.said
     }
 }
 

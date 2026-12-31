@@ -19,6 +19,7 @@ public struct ByteRangeError: Refusal, Equatable {
     public let message: String
     /// The byte of the field it is at, the first being 0.
     public let offset: Int
+    public let said: JSON?
 }
 
 /// An answer that is not what was asked for.
@@ -42,6 +43,7 @@ public struct PartError: Refusal, Equatable {
 
     public let reason: Reason
     public let message: String
+    public let said: JSON?
 
     public var kind: String { reason.rawValue }
 }
@@ -51,6 +53,8 @@ func reading<Answer>(_ work: () throws -> Answer) throws -> Answer {
     do {
         return try work()
     } catch let said as EngineError where !said.isEveryones {
-        throw ByteRangeError(kind: said.kind, message: said.message, offset: try said.detail.needed("at", \.asInt))
+        throw ByteRangeError(
+            kind: said.kind, message: said.message, offset: try said.detail.needed("at", \.asInt),
+            said: said.said)
     }
 }

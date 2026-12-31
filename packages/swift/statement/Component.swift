@@ -14,6 +14,7 @@ public struct StatementError: Refusal, Equatable {
     /// The reader's name for why, such as `malformed` or `bad_amount`.
     public let kind: String
     public let message: String
+    public let said: JSON?
 }
 
 /// What `work` answers, a reader's refusal as a ``StatementError``.
@@ -21,7 +22,7 @@ private func refusing<Answer>(_ work: () throws -> Answer) throws -> Answer {
     do {
         return try work()
     } catch let said as EngineError where !said.isEveryones {
-        throw StatementError(kind: said.kind, message: said.message)
+        throw StatementError(kind: said.kind, message: said.message, said: said.said)
     }
 }
 

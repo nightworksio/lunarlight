@@ -101,6 +101,7 @@ public struct WebhookRefusal: Refusal, Redacting {
     public let timing: Timing?
     /// What a store threw, where a delivery could not be kept.
     public let cause: (any Error)?
+    public let said: JSON?
 
     public var kind: String { reason.rawValue }
 
@@ -112,6 +113,7 @@ public struct WebhookRefusal: Refusal, Redacting {
         self.what = try said.detail.omissible("what", \.asText)
         self.timing = try said.detail.omissible("timing") { $0.asOne(of: Timing.self) }
         self.cause = cause
+        self.said = said.said
     }
 }
 

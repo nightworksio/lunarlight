@@ -20,6 +20,7 @@ public struct PlaylistError: Refusal, Equatable {
     public let line: Int
     /// The byte it is at, the first being 0.
     public let offset: Int
+    public let said: JSON?
 }
 
 /// What `work` answers, a refusal of the reader's as a ``PlaylistError``.
@@ -29,6 +30,6 @@ func refusing<Answer>(_ work: () throws -> Answer) throws -> Answer {
     } catch let said as EngineError where !said.isEveryones {
         throw PlaylistError(
             kind: said.kind, message: said.message, line: try said.detail.needed("line", \.asInt),
-            offset: try said.detail.needed("at", \.asInt))
+            offset: try said.detail.needed("at", \.asInt), said: said.said)
     }
 }

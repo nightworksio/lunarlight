@@ -135,7 +135,7 @@ public struct ContentRange: Sendable, Hashable, CustomStringConvertible {
             }
         } catch let said as EngineError {
             guard let reason = PartError.Reason(rawValue: said.kind) else { throw said }
-            throw PartError(reason: reason, message: said.message)
+            throw PartError(reason: reason, message: said.message, said: said.said)
         }
         return read.asText == "whole" ? nil : try ContentRange(read: read)
     }

@@ -15,6 +15,7 @@ public struct TagError: Refusal, Equatable {
     public let message: String
     /// The part of the tag it is refused for, where it names one.
     public let subtag: String?
+    public let said: JSON?
 }
 
 /// What `work` answers, a refusal of the engine's as a ``TagError``.
@@ -22,6 +23,8 @@ func refusing<Answer>(_ work: () throws -> Answer) throws -> Answer {
     do {
         return try work()
     } catch let said as EngineError where !said.isEveryones {
-        throw TagError(kind: said.kind, message: said.message, subtag: try said.detail.omissible("subtag", \.asText))
+        throw TagError(
+            kind: said.kind, message: said.message, subtag: try said.detail.omissible("subtag", \.asText),
+            said: said.said)
     }
 }

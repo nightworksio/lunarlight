@@ -20,6 +20,7 @@ public struct EventError: Refusal, Equatable {
     public let attribute: String?
     /// The place in its batch of the event it is about, the first being 0.
     public let event: Int?
+    public let said: JSON?
 }
 
 /// What `work` answers, a refusal of the engine's as an ``EventError``.
@@ -29,6 +30,6 @@ func refusing<Answer>(_ work: () throws -> Answer) throws -> Answer {
     } catch let said as EngineError where !said.isEveryones {
         throw EventError(
             kind: said.kind, message: said.message, attribute: try said.detail.omissible("attribute", \.asText),
-            event: try said.detail.omissible("event", \.asInt))
+            event: try said.detail.omissible("event", \.asInt), said: said.said)
     }
 }

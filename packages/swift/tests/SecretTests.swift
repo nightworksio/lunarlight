@@ -521,6 +521,20 @@ final class SecretTests: XCTestCase {
         }
     }
 
+    func testARequestHeldBackIsSaidByTheIdsOfTheCratesCatalog() throws {
+        let bound = try secret.only(to: "api.example")
+        XCTAssertThrowsError(try bound.check(host: "evil.example", secure: true)) {
+            XCTAssertEqual(
+                ($0 as? Misdirected)?.said?.written,
+                #"{"id":"secret.misdirected.named","arguments":{"refusal":"#
+                    + #"{"id":"secret.misdirected.unlisted","arguments":{"host":"evil.example"}},"name":"API_KEY"}}"#
+            )
+        }
+        XCTAssertThrowsError(try Secret(SecretTests.value).only(to: "api.example").check(host: nil, secure: true)) {
+            XCTAssertEqual(($0 as? Misdirected)?.said?.written, #"{"id":"secret.misdirected.hostless","arguments":{}}"#)
+        }
+    }
+
     func testATextIsHeldToWhatEverySecretInItLetsThrough() throws {
         let bound = try secret.only(to: "api.example")
         XCTAssertNoThrow(try bound.check(host: "api.example", secure: true))

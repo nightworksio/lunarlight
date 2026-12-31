@@ -9,6 +9,18 @@ final class LocaleTests: XCTestCase {
         answerEvery(try Vectors.read("locale")) { .ok(try LocaleTests.answer($0.input)) }
     }
 
+    func testATagErrorKeepsWhatItsEngineSaid() {
+        XCTAssertThrowsError(try LanguageTag("en-$")) {
+            XCTAssertEqual(
+                ($0 as? TagError)?.said,
+                .object([
+                    JSON.Member("id", "locale.tag.malformed"),
+                    JSON.Member("arguments", .object([JSON.Member("subtag", .null)])),
+                ])
+            )
+        }
+    }
+
     private static let sides: Set<String> = ["available", "spelling", "base64", "language"]
 
     private static func answer(_ input: JSON) throws -> JSON {

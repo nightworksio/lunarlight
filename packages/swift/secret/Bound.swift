@@ -43,6 +43,7 @@ public struct HostRefusal: Refusal, Equatable {
     public let reason: Reason
     /// The byte of the entry the fault is at.
     public let offset: Int
+    public let said: JSON?
 
     /// The refusal `error` is, `nil` where it is another failure.
     init?(_ error: any Error) {
@@ -55,6 +56,7 @@ public struct HostRefusal: Refusal, Equatable {
         self.place = place
         self.reason = reason
         self.offset = offset
+        self.said = said.said
     }
 }
 
@@ -166,6 +168,26 @@ public struct Misdirected: Refusal, Equatable {
             case .plain: Messages.misdirectedPlain(host ?? "")
             }
         return secret.map { Messages.misdirectedNamed(said, $0) } ?? said
+    }
+
+    /// The refusal by the ids of the crate's catalog, as ``message`` says it:
+    /// the host and the name of the secret are public, as neither is a
+    /// credential.
+    public var said: JSON? {
+        let refused: JSON =
+            switch reason {
+            case .hostless: Misdirected.told("hostless", [])
+            case .unlisted: Misdirected.told("unlisted", [JSON.Member("host", .text(host ?? ""))])
+            case .plain: Misdirected.told("plain", [JSON.Member("host", .text(host ?? ""))])
+            }
+        guard let secret else { return refused }
+        return Misdirected.told("named", [JSON.Member("refusal", refused), JSON.Member("name", .text(secret))])
+    }
+
+    /// The message of the catalog's group `misdirected` named `name`, given
+    /// `arguments`.
+    private static func told(_ name: String, _ arguments: [JSON.Member]) -> JSON {
+        .object([JSON.Member("id", .text("secret.misdirected.\(name)")), JSON.Member("arguments", .object(arguments))])
     }
 }
 

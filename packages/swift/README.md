@@ -68,9 +68,9 @@ every language shares. What no component names is an `EngineError` of kind
 answering what cannot be read, which no input should make it do. An answer
 that cannot be read is always thrown, and never taken for none.
 
-An `EngineError`'s `said` is what the engine's error said in no language:
-its message's `id` and its `arguments`, each private one `null`, or `nil`
-where it is said in words alone.
+Every `Refusal` has `said`, what its error said in no language: its
+message's `id` and its `arguments`, each private one `null`, or `nil` where
+it is said in words alone. A module's error keeps the engine's.
 
 What the engine names, such as the rules of a report, is a `ByName`: a
 dictionary that tells two names apart by their bytes, where Swift's holds two

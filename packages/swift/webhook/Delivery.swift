@@ -221,6 +221,7 @@ public struct SigningRefusal: Refusal, Equatable {
     /// given.
     public let kind: String
     public let message: String
+    public let said: JSON?
 }
 
 extension Delivery {
@@ -252,7 +253,7 @@ extension Delivery {
                     &frame.failure)
             }
         } catch let said as EngineError where !said.isEveryones {
-            throw SigningRefusal(kind: said.kind, message: said.message)
+            throw SigningRefusal(kind: said.kind, message: said.message, said: said.said)
         }
         return try read.needed(\.asHeaders)
     }

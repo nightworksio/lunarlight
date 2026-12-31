@@ -21,6 +21,7 @@ public struct ScheduleError: Refusal, Equatable {
     /// The field of the expression it is about: `minute`, `hour`, `day`,
     /// `month` or `weekday`.
     public let field: String?
+    public let said: JSON?
 }
 
 /// What `work` answers, a refusal of the engine's as a ``ScheduleError``.
@@ -28,6 +29,8 @@ func refusing<Answer>(_ work: () throws -> Answer) throws -> Answer {
     do {
         return try work()
     } catch let said as EngineError where !said.isEveryones {
-        throw ScheduleError(kind: said.kind, message: said.message, field: try said.detail.omissible("field", \.asText))
+        throw ScheduleError(
+            kind: said.kind, message: said.message, field: try said.detail.omissible("field", \.asText),
+            said: said.said)
     }
 }
