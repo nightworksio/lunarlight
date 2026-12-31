@@ -69,3 +69,7 @@ regex-automata.workspace = true
 
 [lints]
 workspace = true
+
+[package.metadata.lunarlight]
+# What the site says the crate does, in a sentence for someone new to it.
+plain = "Finds passwords and keys in text and logs, and blanks them out before anyone sees them."
