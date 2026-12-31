@@ -133,7 +133,7 @@ impl Repository {
 
 #[cfg(test)]
 mod tests {
-    use lunarlight_testkit::exchange::response;
+    use lunarlight_testkit::exchange::{self, response};
 
     use super::*;
     use crate::api::Api;
@@ -167,21 +167,24 @@ mod tests {
     #[test]
     fn a_branch_at_the_commit_named_is_moved_from_it_alone() {
         let mut flow = moving();
-        let read = flow.start();
+        let mut answers = [at(FROM), MOVED.to_owned()]
+            .into_iter()
+            .map(|body| response(200, &[], body));
+        let ran = exchange::driven(&mut flow, &mut answers);
+        assert_eq!(ran.sent.len(), 2, "the branch is read, then moved");
+        let (read, moved) = (&ran.sent[0], &ran.sent[1]);
         assert_eq!(read.url.expose().as_str(), "https://api.github.com/graphql");
-        let (_, body) = shown(&read);
+        let (_, body) = shown(read);
         assert_eq!(body["variables"]["ref"], "refs/heads/state");
-        let Ok(Step::Send(moved)) = flow.answer(response(200, &[], at(FROM))) else {
-            panic!("the branch is moved");
-        };
-        let (_, body) = shown(&moved);
+        let (_, body) = shown(moved);
         let update = &body["variables"]["input"]["refUpdates"][0];
         assert_eq!(body["variables"]["input"]["repositoryId"], "R_1");
         assert_eq!(update["beforeOid"], FROM);
         assert_eq!(update["afterOid"], TO);
         assert_eq!(update["force"], true);
-        let moved = [(200, at(FROM)), (200, MOVED.to_owned())];
-        assert_eq!(ran(&moved), (2, Ok(TO.to_owned())));
+        let found = ran.came.and_then(Result::ok);
+        let found = found.map(|found| found.commit().to_owned());
+        assert_eq!(found, Some(TO.to_owned()));
     }
 
     #[test]

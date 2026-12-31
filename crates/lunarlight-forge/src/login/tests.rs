@@ -94,3 +94,14 @@ fn what_is_no_login_is_refused() {
     );
     assert_eq!(read(&found.unwrap()), (1, "a", None));
 }
+
+#[test]
+fn a_login_and_a_name_as_long_as_may_be_are_read() {
+    let (login, name) = ("a".repeat(MOST_LOGIN), "n".repeat(MOST_DISPLAY_NAME));
+    let answer = format!(r#"{{"id": 1, "login": "{login}", "name": "{name}"}}"#);
+    let (_, found) = asked(Api::github().login(), &[(200, answer.as_str())]);
+    assert_eq!(
+        read(&found.unwrap()),
+        (1, login.as_str(), Some(name.as_str()))
+    );
+}

@@ -101,7 +101,9 @@ fn a_token_is_asked_for_again_before_it_ends() {
         ]
     );
     http.finish().unwrap();
-    assert!(!format!("{renewing:?}").contains("t2"));
+    let shown = format!("{renewing:?}");
+    assert!(shown.starts_with("Renewing { forge: GitHub,") && shown.contains("before: "));
+    assert!(!shown.contains("t2"));
 }
 
 #[test]
@@ -200,7 +202,9 @@ fn an_installation_token_is_lent_until_it_expires() {
         Lent::until(Token::Job(Secret::new("t".to_owned())), ends).ends(),
         Some(ends)
     );
-    assert!(!format!("{lent:?}").contains("\"t\""));
+    let shown = format!("{lent:?}");
+    assert!(shown.starts_with("Lent { token: Access(") && shown.contains("ends: None"));
+    assert!(!shown.contains("\"t\""));
 }
 
 #[test]

@@ -512,6 +512,17 @@ fn token_of(answer: &Value) -> Result<InstallationToken, Error> {
 }
 
 #[test]
+fn an_installation_token_is_lent_as_an_access_token_until_it_expires() {
+    let lent = crate::Lent::from(token_of(&minted()).unwrap());
+    assert_eq!(lent.ends(), Some(at("2016-07-11T22:14:10Z")));
+    let minted = ["ghs_", "16C7e42F292c6912E7710c838347Ae178B4a"].concat();
+    assert!(matches!(
+        lent.token(),
+        Token::Access(token) if *token.expose() == minted
+    ));
+}
+
+#[test]
 fn a_token_is_read_with_when_it_expires_and_what_it_reaches() {
     let token = token_of(&minted()).unwrap();
     assert_eq!(

@@ -199,6 +199,9 @@ mod tests {
         let checked =
             signed(None, Some(Author::new(&long, "a@example.com"))).checked(Forge::GitHub);
         assert_eq!(checked.unwrap_err().reason(), Kind::BadName);
+        let longest = "a".repeat(MOST_NAME);
+        let named = signed(Some(Author::new(&longest, "a@example.com")), None);
+        assert_eq!(named.checked(Forge::GitHub), Ok(()));
         assert_eq!(ada().name(), "Ada");
         assert_eq!(ada().email(), "ada@example.com");
     }

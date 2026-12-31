@@ -314,3 +314,28 @@ fn files_are_refused_before_anything_is_asked() {
         assert_eq!(kinds(&other, "main", &files(), H1), both(Kind::Unsupported));
     }
 }
+
+#[test]
+fn a_tree_of_more_files_than_one_request_names_is_made_on_the_one_before() {
+    let mut files = Files::new("m");
+    for index in 0..=MOST_TREE_ENTRIES {
+        files = files.hold(&format!("many/{index}"), "");
+    }
+    let flow = github().replace_tree("main", &files, H1).unwrap();
+    let done = json!({ "data": { "updateRefs": { "clientMutationId": null } } });
+    let answers = [(200, at(H1)), sha("t1"), sha("t2"), sha(C2), (200, done)];
+    let (sent, found) = driven(flow, &answers);
+    assert_eq!(found.unwrap().commit(), C2);
+    let bodies: Vec<(String, Value)> = sent.iter().map(shown).collect();
+    let (_, first) = &bodies[1];
+    assert_eq!(first["tree"].as_array().unwrap().len(), MOST_TREE_ENTRIES);
+    assert!(first.get("base_tree").is_none());
+    let (url, second) = &bodies[2];
+    assert!(url.ends_with("/git/trees"));
+    assert_eq!(second["base_tree"], "t1");
+    assert_eq!(
+        second["tree"],
+        json!([{ "path": "many/1000", "mode": "100644", "type": "blob", "content": "" }])
+    );
+    assert_eq!(bodies[3].1["tree"], "t2");
+}
