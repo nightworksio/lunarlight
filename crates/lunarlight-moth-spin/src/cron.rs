@@ -31,7 +31,7 @@
 use std::fmt;
 use std::time::{Duration, SystemTime};
 
-use lunarlight_clock::Clock;
+use lunarlight_clock::{Clock, Timestamp};
 use lunarlight_moth::{App, JobError};
 use lunarlight_moth_queue::AppQueues;
 use lunarlight_queue::{Polled, Queues, SqlQueue};
@@ -229,9 +229,7 @@ where
             Err(fault) => ticked.broke.push(Broke::Table(fault)),
         }
     }
-    if let Ok(looked_at) = SystemTime::try_from(now) {
-        run_moments(sql, looked_at, at, app, &known, ticked).await;
-    }
+    run_moments(sql, now, app, &known, ticked).await;
 }
 
 /// What the row of a job of a moment holds where it never ran: an instant
@@ -239,13 +237,13 @@ where
 const NEVER: i64 = i64::MIN;
 
 /// Runs each job of a moment of `app` whose moment has come by the tick's
-/// instant, `looked_at`, which is `at` in milliseconds since the Unix
-/// epoch, where the table, as `known` reads it, holds that no tick of that
-/// instant or after it ran it.
+/// instant, `now`, where the table, as `known` reads it, holds that no tick
+/// of that instant or after it ran it.
+///
+/// A moment past the last instant a tick can be has not come.
 async fn run_moments<S, X>(
     sql: &S,
-    looked_at: SystemTime,
-    at: i64,
+    now: Timestamp,
     app: &App<X>,
     known: &[(&str, i64)],
     ticked: &mut Ticked,
@@ -253,9 +251,12 @@ async fn run_moments<S, X>(
     S: Sql,
     X: Send + Sync + 'static,
 {
+    let at = now.as_millisecond();
     for name in app.moments() {
         let moment = app.moment(name).await;
-        let Some(due) = moment.filter(|moment| *moment <= looked_at) else {
+        let come =
+            |moment: &SystemTime| Timestamp::try_from(*moment).is_ok_and(|moment| moment <= now);
+        let Some(due) = moment.filter(come) else {
             continue;
         };
         let ran_to = if let Some(&(_, ran_to)) = known.iter().find(|(job, _)| *job == name) {

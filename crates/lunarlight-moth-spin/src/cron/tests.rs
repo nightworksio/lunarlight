@@ -593,3 +593,69 @@ async fn a_job_of_no_moment_runs_at_no_tick() {
     assert_eq!(ticked.said(), Ok(()));
     assert_eq!(app.context().runs(), Vec::<(String, SystemTime)>::new());
 }
+
+/// An application whose job `post`, at the moment 45 seconds in, fails.
+fn failing_post() -> App<Ran> {
+    App::new(Ran::default())
+        .schedule_at("post", |_| async { Ok::<_, Stuck>(Some(due(45))) }, stuck)
+        .unwrap()
+}
+
+#[tokio::test]
+async fn a_job_of_a_moment_that_fails_is_said_by_its_name() {
+    let (sqlite, clock) = (Sqlite::in_memory().unwrap(), FakeClock::at(at(50)));
+    let ticked = tick(&sqlite, &clock, &failing_post(), Polling::new()).await;
+    assert_eq!(ticked.said(), Err("the job `post` failed".to_owned()));
+}
+
+#[tokio::test]
+async fn a_job_of_a_moment_another_tick_claimed_first_is_not_run_again() {
+    let (sqlite, clock, app) = (
+        Sqlite::in_memory().unwrap(),
+        FakeClock::at(at(50)),
+        posting(Some(due(45))),
+    );
+    lay_out(&sqlite).await.unwrap();
+    let claimed =
+        "CREATE TRIGGER claimed BEFORE UPDATE ON lunarlight_cron BEGIN SELECT RAISE(IGNORE); END";
+    run_sql(&sqlite, claimed).await;
+    let ticked = tick(&sqlite, &clock, &app, Polling::new()).await;
+    assert!(ticked.broke.is_empty());
+    assert_eq!(app.context().runs(), Vec::<(String, SystemTime)>::new());
+}
+
+#[tokio::test]
+async fn a_job_of_a_moment_whose_row_cannot_be_written_is_said_and_does_not_run() {
+    let (sqlite, clock, app) = (
+        Sqlite::in_memory().unwrap(),
+        FakeClock::at(at(50)),
+        posting(Some(due(45))),
+    );
+    lay_out(&sqlite).await.unwrap();
+    for when in ["INSERT", "UPDATE"] {
+        let refused = format!(
+            "CREATE TRIGGER refused BEFORE {when} ON lunarlight_cron BEGIN SELECT RAISE(ABORT, 'refused'); END"
+        );
+        run_sql(&sqlite, &refused).await;
+        let ticked = tick(&sqlite, &clock, &app, Polling::new()).await;
+        assert!(
+            matches!(ticked.broke.as_slice(), [Broke::Table(_)]),
+            "{when}"
+        );
+        assert_eq!(app.context().runs(), Vec::<(String, SystemTime)>::new());
+        run_sql(&sqlite, "DROP TRIGGER refused").await;
+    }
+}
+
+#[tokio::test]
+async fn a_moment_past_the_last_instant_a_tick_can_be_has_not_come() {
+    let far = SystemTime::UNIX_EPOCH + Duration::from_secs(400_000_000_000);
+    let (sqlite, clock, app) = (
+        Sqlite::in_memory().unwrap(),
+        FakeClock::at(at(50)),
+        posting(Some(far)),
+    );
+    let ticked = tick(&sqlite, &clock, &app, Polling::new()).await;
+    assert_eq!(ticked.said(), Ok(()));
+    assert_eq!(app.context().runs(), Vec::<(String, SystemTime)>::new());
+}
