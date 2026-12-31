@@ -1,0 +1,24 @@
+{
+  "component": "catalog",
+  "case": "check/length-of-a-message",
+  "input": {
+    "files": {
+      "catalog.toml": "prefix = \"acme\"\n",
+      "en.toml": "[a]\nnote = \"A reply.\"\nmessage = 'not sent: {$why}'\nmost = 30\narguments.why = { kind = \"message\", shown = \"public\", most = 20 }\n\n[b]\nnote = \"A reply.\"\nmessage = 'not sent: {$why}'\nmost = 29\narguments.why = { kind = \"message\", shown = \"public\", most = 20 }\n\n[c]\nnote = \"A reply.\"\nmessage = 'not sent: {$why}'\nmost = 30\narguments.why = { kind = \"message\", shown = \"public\" }\n"
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "kind": "too_long",
+        "file": "en.toml",
+        "id": "acme.b"
+      },
+      {
+        "kind": "unmeasured",
+        "file": "en.toml",
+        "id": "acme.c"
+      }
+    ]
+  }
+}
