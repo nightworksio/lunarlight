@@ -104,7 +104,7 @@ try {
     const token = await get("/token");
     if (token.body !== "7") failures.push(`the secret a Worker hands in: ${token.status} ${token.body}`);
     const probed = await get("/ports");
-    const told = "Ports { .. }\npacks true\nunbound ai unbound: no port `ai` was handed in\nunbound streams unbound: no port `streams` was handed in\nunbound sql(d1) unbound: no port `sql(d1)` was handed in\nunbound sql(pg) unbound: no port `sql(pg)` was handed in\nunported unbound true: no port `connect` was handed in";
+    const told = "Ports { .. }\npacks true\nunbound ai unbound: no port `ai` was handed in\nunbound streams unbound: no port `streams` was handed in\nunbound sql(d1) unbound: no port `sql(d1)` was handed in\nunbound sql(pg) unbound: no port `sql(pg)` was handed in\nunbound kv(deno) unbound: no port `kv(deno)` was handed in\nunported unbound true: no port `connect` was handed in";
     if (probed.body !== told) failures.push(`each other port a Worker hands in: ${probed.status} ${JSON.stringify(probed.body)}`);
     said(failures);
   } finally {

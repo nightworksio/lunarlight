@@ -1,9 +1,10 @@
 // Builds the example `conformance_fetch`, the application every host is held to, into
 // one module, serves it in Node through this crate's fetch.js and node.js, and asks it
 // the shared suite of vectors/moth/hosts/ over HTTP; then what this host adds: the ports
-// handed in, the limits it reads, its jobs run by their names, and a job an answer wakes,
+// handed in, the limits it reads, its jobs run by their names, a job of a moment due
+// first and run once its moment came, and a job an answer wakes,
 // handed to the `wake` handed in and else run within `waitUntil`, and the work after
-// it; and a body that trickles in past its time, answered 408. Prints that it conforms,
+// it; and a body that trickles in past its time, answered 408 and said. Prints that it conforms,
 // or each answer that was not the one its case expects.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -44,6 +45,7 @@ const ports = {
   ai: "a model",
   streams: null,
   sql: (kind) => (kind === "d1" ? "a database" : undefined),
+  kv: (kind) => (kind === "deno" ? "a store" : undefined),
 };
 
 const out = mkdtempSync(join(tmpdir(), "lunarlight-"));
@@ -76,7 +78,7 @@ try {
     const token = await get("/token");
     check(`the secret handed in: ${token.status} ${token.body}`, token.status === 200 && token.body === "7");
     const probed = await get("/ports");
-    const told = "Ports { .. }\npacks false\na model\nunbound streams unbound: no port `streams` was handed in\na database\nunbound sql(pg) unbound: no port `sql(pg)` was handed in\nunported unbound true: no port `connect` was handed in";
+    const told = "Ports { .. }\npacks false\na model\nunbound streams unbound: no port `streams` was handed in\na database\nunbound sql(pg) unbound: no port `sql(pg)` was handed in\na store\nunported unbound true: no port `connect` was handed in";
     check(`each other port: ${probed.status} ${JSON.stringify(probed.body)}`, probed.status === 200 && probed.body === told);
 
     // The limits the host keeps to.
@@ -86,13 +88,24 @@ try {
 
     // The jobs, run by their names.
     const jobs = JSON.stringify(await served.jobs());
-    check(`the jobs: ${jobs}`, jobs === JSON.stringify([{ name: "tick", every: 3_600_000 }]));
+    check(`the jobs: ${jobs}`, jobs === JSON.stringify([{ name: "tick", every: 3_600_000 }, { name: "post" }]));
+    // The moment of `post`, which came long ago, is due before the next tick at a
+    // first look. After a run, it is looked at again a minute later, unless the
+    // tick comes sooner.
+    const moment = 1_700_000_000_000;
+    const first = await served.next();
+    check(`the job of a moment that came is due first: ${JSON.stringify(first)}`, first?.name === "post" && first.at === moment);
     const now = Date.now();
     const next = await served.next(now);
-    const hour = 3_600_000;
-    check(`the job due first: ${JSON.stringify(next)}`, next?.name === "tick" && next.at > now && next.at <= now + hour);
+    const minute = 60_000;
+    const looked = next?.name === "post" && next.at >= now + minute && next.at <= Date.now() + minute;
+    const ticks = next?.name === "tick" && next.at > now && next.at <= Date.now() + minute;
+    check(`the job due first after a run: ${JSON.stringify(next)}`, looked || ticks);
+    const posting = log.length;
+    await served.run("post", moment);
+    check("a job of a moment that came runs", log.slice(posting).includes("posted"));
     const before = log.length;
-    await served.run("tick", next?.at);
+    await served.run("tick", now);
     check("a job run by its name says it ran", log.slice(before).includes("ticked"));
     const unknown = await served.run("tock").then(
       () => "ran",
@@ -146,6 +159,7 @@ try {
     const refused = await served.fetch(slow, {});
     clearInterval(trickling);
     check(`a body that trickles in past its time: ${refused.status}`, refused.status === 408);
+    check("the host says the body did not arrive in time", log.includes("the request's body did not arrive in time"));
     check("the body that trickled in past its time is cancelled", cancelled);
 
     // The jobs run each at its instant until they are stopped.

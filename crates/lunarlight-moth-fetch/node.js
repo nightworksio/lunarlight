@@ -12,7 +12,7 @@ import { Readable } from "node:stream";
 
 // A `Host` that names a host alone, and a port where it names one: a name, an
 // IPv4 address or a bracketed IPv6 one, and no login, path or anything else.
-const HOST = /^(?:\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9.-]+)(?::[0-9]{1,5})?$/;
+const HOST = /^(?:\[[\dA-Fa-f:.]+\]|[A-Za-z\d.-]+)(?::\d{1,5})?$/;
 
 // The URL a request for `target` was sent to, or none where it names none.
 //

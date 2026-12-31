@@ -346,14 +346,14 @@ where
     };
     let after = ran.unwrap_or(now);
     let app = host.app.as_ref();
-    let mut next = app.next_due(after);
+    let mut due: Vec<_> = app.next_due(after).into_iter().collect();
     for name in app.moments() {
         let at = next_look(app.moment(&name).await, ran, now);
-        if next.as_ref().is_none_or(|(_, first)| at < *first) {
-            next = Some((name, at));
-        }
+        due.push((name, at));
     }
-    let Some((name, at)) = next else {
+    // The first of the soonest, so a job of a schedule comes before a job of
+    // a moment due at the same instant, and each before those after it.
+    let Some((name, at)) = due.into_iter().min_by_key(|(_, at)| *at) else {
         return Ok(JsValue::UNDEFINED);
     };
     Ok(object(&[("name", name.into()), ("at", millis(at).into())]))

@@ -79,3 +79,21 @@ fn what_it_is_served_with_is_shown_and_nothing_of_the_application() {
     assert!(shown.starts_with("Fetch {"), "{shown}");
     assert!(shown.contains("read: 2s"), "{shown}");
 }
+
+#[test]
+fn a_host_that_notes_panics_leaves_the_hook_of_an_application_that_keeps_its_own() {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    let noted = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&noted);
+    let writes: Box<Noted> = Box::new(move |_| {
+        counted.fetch_add(1, Ordering::SeqCst);
+    });
+    let fetch = Fetch::new(App::new(()).keeping_panic_hook());
+    let host = answered(fetch.started(false, Some(writes))).unwrap();
+    assert!(host.is_ok());
+    let caught = std::panic::catch_unwind(|| panic!("a panic the hook kept writes"));
+    assert!(caught.is_err());
+    assert_eq!(noted.load(Ordering::SeqCst), 0);
+}

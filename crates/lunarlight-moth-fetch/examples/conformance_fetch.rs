@@ -10,9 +10,11 @@
 //! what each other port answers, a line each, so that one handed in, one
 //! handed in as `null` and one never handed in are told apart; and the
 //! job an answer wakes and the work after it, as `conformance::waking` adds
-//! them. It reads a body within five seconds rather than the minute the
-//! shared application gives one, so that the test of a body that trickles in
-//! past that time ends soon.
+//! them; and `post`, a job of a moment that came long ago and that it
+//! leaves where it was, so that each look finds it due. It reads a body
+//! within five seconds rather than the minute the shared application gives
+//! one, so that the test of a body that trickles in past that time ends
+//! soon.
 //!
 //! Its build is `async`, and waits a turn before it answers, as one that asks
 //! a provider for its metadata first waits for the answer: so each test
@@ -26,11 +28,11 @@
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod module {
     use std::error::Error;
-    use std::time::Duration;
+    use std::time::{Duration, UNIX_EPOCH};
 
     use lunarlight_egress::Policy;
 
-    use lunarlight_moth::conformance;
+    use lunarlight_moth::{Fired, conformance};
     use lunarlight_moth_fetch::{Console, Fetch, Ports, SystemClock, SystemRandom, Unbound, serve};
     use lunarlight_store::{Limiter, MemoryKv, Once};
     use lunarlight_testkit::a_turn;
@@ -67,6 +69,7 @@ mod module {
             told(ports.streams(), |streams| streams.as_string()),
             told(ports.sql("d1"), |sql| sql.as_string()),
             told(ports.sql("pg"), |sql| sql.as_string()),
+            told(ports.kv("deno"), |kv| kv.as_string()),
             sockets,
         ]
         .join("\n")
@@ -97,7 +100,18 @@ mod module {
                 let probe = probe.clone();
                 async move { probe }
             })?;
-        let app = conformance::waking(app)?.log(Console);
+        // The moment of `post`: 14 November 2023, long before any test runs.
+        let moment = UNIX_EPOCH.checked_add(Duration::from_secs(1_700_000_000));
+        let app = conformance::waking(app)?
+            .schedule_at(
+                "post",
+                move |_| async move { Ok::<_, std::io::Error>(moment) },
+                |_, fired: Fired| async move {
+                    fired.logger().info("posted");
+                    Ok::<(), std::io::Error>(())
+                },
+            )?
+            .log(Console);
         Ok(Fetch::new(app).held(Duration::from_secs(60)))
     }
 
