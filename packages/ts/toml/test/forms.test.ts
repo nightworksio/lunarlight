@@ -80,8 +80,8 @@ describe('an inline TOML table', () => {
 
     test('is written in braces wherever it goes', () => {
         const one = int(1);
-        expect(inline().written(false)).toBe('{}');
-        expect(secret('NAME').written(true)).toBe('{ secret = "NAME" }');
+        expect(inline().written('basic')).toBe('{}');
+        expect(secret('NAME').written('literal')).toBe('{ secret = "NAME" }');
         for (const value of [inline(['k', one]), list(inline()), list(table(), inline())]) {
             expect(value.sectioned()).toBe(false);
             expect(value.sections(['a'], '\n')).toBe('');

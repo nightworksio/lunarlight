@@ -303,14 +303,14 @@ describe('a TOML table that holds a key twice', () => {
 
 describe('a TOML value', () => {
     test('a table is written in braces in one line', () => {
-        expect(table().written(false)).toBe('{}');
+        expect(table().written('basic')).toBe('{}');
         const nested = table(
             ['a b', int(1)],
             ['t', table(['x', list(table())])],
             ['s', txt("it's")],
             ['p', txt('plain')],
         );
-        expect(nested.written(true)).toBe(
+        expect(nested.written('literal')).toBe(
             '{ "a b" = 1, t = { x = [{}] }, s = "it\'s", p = "plain" }',
         );
     });

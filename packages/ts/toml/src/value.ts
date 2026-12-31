@@ -2,6 +2,7 @@
 // back exactly it, as the Rust crate's `toml::Value` is.
 
 import { LEAST_I64, MOST_I64, pairs, upperHex } from '@nightworksio/lunarlight-bytes';
+import type { Scalar } from './document.ts';
 
 /** The bytes a value written for no file may take: as many as it needs. */
 const UNBOUNDED = Number.POSITIVE_INFINITY;
@@ -244,28 +245,30 @@ export class TomlValue {
     }
 
     /**
-     * @internal The value as TOML writes it in one line: text in double quotes with its escapes, or
-     * in single quotes where `literal` and nothing in it needs one, an integer in decimal, an
-     * array's items parted by `, `, and a table in braces, `{ key = value }`, or `{}` where it is
-     * empty.
+     * @internal The value as TOML writes it: text in the quotes `spelt` names where it can be, and
+     * in double quotes on one line otherwise, an integer in decimal, an array's items parted by
+     * `, `, and a table in braces, `{ key = value }`, or `{}` where it is empty.
      *
-     * A text written over one in single quotes keeps them where it can, as the author chose them,
-     * which is why `literal` is asked. An item of a list is always in double quotes: a list is
-     * written whole, with no item of it the author's.
+     * A text written over one keeps its quotes where it can, as the author chose them, which is why
+     * `spelt` is asked. Text in single quotes stays in them where nothing in it needs an escape.
+     * Text in three quotes stays in them where it has a line feed, each line on a line of its own
+     * after one that opens it, so that a change to one line of it changes one line of the file;
+     * text of one line is written on one, in double quotes. An item of a list is always in double
+     * quotes on one line: a list is written whole, with no item of it the author's.
      */
-    written(literal: boolean): string {
+    written(spelt: Scalar): string {
         const held = this.#held;
         if (typeof held === 'string') {
-            return literal && !/['\0-\b\n-\u001F\u007F]/u.test(held) ? `'${held}'` : quoted(held);
+            return textWritten(held, spelt);
         }
         if (this.kind === 'table' || this.kind === 'inline') {
             const entries = this.#entries.map(
-                ([step, item]) => `${key(step)} = ${item.written(false)}`,
+                ([step, item]) => `${key(step)} = ${item.written('basic')}`,
             );
             return entries.length === 0 ? '{}' : `{ ${entries.join(', ')} }`;
         }
         if (typeof held === 'object') {
-            return `[${held.map((item) => item.written(false)).join(', ')}]`;
+            return `[${held.map((item) => item.written('basic')).join(', ')}]`;
         }
         return String(held);
     }
@@ -283,7 +286,7 @@ function body(
 ): string {
     let out = entries
         .filter(([, item]) => !item.sectioned())
-        .map(([step, item]) => `${key(step)} = ${item.written(false)}${end}`)
+        .map(([step, item]) => `${key(step)} = ${item.written('basic')}${end}`)
         .join('');
     for (const [step, item] of entries.filter(([, held]) => held.sectioned())) {
         if (out.length > most) {
@@ -316,12 +319,65 @@ const SHORT: Readonly<Record<string, string>> = {
  * where TOML 1.0 has one, and by its code otherwise, which every TOML reader reads.
  */
 export function quoted(text: string): string {
-    const escaped = text.replace(
-        /["\\\0-\u001F\u007F]/gu,
-        (character) =>
-            SHORT[character] ?? String.raw`\u00${upperHex(Number(character.codePointAt(0)), 2)}`,
-    );
-    return `"${escaped}"`;
+    return `"${text.replace(/["\\\0-\u001F\u007F]/gu, escaped)}"`;
+}
+
+/** `character` as a basic string holds it: by its escape where it needs one, as {@link quoted} says. */
+function escaped(character: string): string {
+    if (!/["\\\0-\u001F\u007F]/u.test(character)) {
+        return character;
+    }
+    return SHORT[character] ?? String.raw`\u00${upperHex(Number(character.codePointAt(0)), 2)}`;
+}
+
+/** `text` in the quotes `spelt` names where it can be in them, as {@link TomlValue.written} says. */
+function textWritten(text: string, spelt: Scalar): string {
+    const lines = text.includes('\n');
+    if (spelt === 'literal' && !/['\0-\b\n-\u001F\u007F]/u.test(text)) {
+        return `'${text}'`;
+    }
+    if (spelt === 'multi_literal' && lines && literalLinesHold(text)) {
+        return `'''\n${text}'''`;
+    }
+    if ((spelt === 'multi_basic' || spelt === 'multi_literal') && lines) {
+        return linesWritten(text);
+    }
+    return quoted(text);
+}
+
+/**
+ * Whether `text` can be written between three single quotes, which escape nothing: it holds no
+ * control character but a line feed and a tab, no three single quotes in a row, and does not end
+ * in one, which would be read as one of the three that close it.
+ */
+function literalLinesHold(text: string): boolean {
+    return !text.includes("'''") && !text.endsWith("'") && !/[\0-\b\v-\u001F\u007F]/u.test(text);
+}
+
+/**
+ * `text` between three double quotes, a line feed after those that open it, which TOML does not
+ * read as text, and each of its line feeds as it is. A double quote is written as it is but where
+ * it would be the third in a row, or the last of the text, where it would close the string.
+ */
+function linesWritten(text: string): string {
+    const characters = Array.from(text);
+    let out = '"""\n';
+    let run = 0;
+    for (const [at, character] of characters.entries()) {
+        if (character === '"') {
+            run += 1;
+            if (run === 3 || at === characters.length - 1) {
+                out += String.raw`\"`;
+                run = 0;
+            } else {
+                out += '"';
+            }
+        } else {
+            run = 0;
+            out += character === '\n' ? '\n' : escaped(character);
+        }
+    }
+    return `${out}"""`;
 }
 
 /** Whether `character` may be in a bare key: an ASCII letter or digit, `_` or `-`. */

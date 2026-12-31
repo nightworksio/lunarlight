@@ -16,7 +16,7 @@ import { TomlError } from './error.ts';
 import { type Bounds, Limits } from './limits.ts';
 import { lineOf, renamed } from './header.ts';
 import { bounded } from './lines.ts';
-import { MOST_DEPTH, read, Refusal, type Walk } from './document.ts';
+import { MOST_DEPTH, read, Refusal, type Scalar, type Walk } from './document.ts';
 import { spelt } from './spelt.ts';
 import { dottedKey, TomlValue } from './value.ts';
 import type { Document } from './walk.ts';
@@ -315,10 +315,23 @@ export class Toml {
         this.#become(made.#text);
     }
 
+    /**
+     * `spelt`, where this file can hold it: a text in three quotes is written with line feeds, so
+     * in a file whose lines end in a carriage return and a line feed it is written on one line,
+     * which leaves each of the file's lines ending as the rest do.
+     */
+    #spelt(spelt: Scalar): Scalar {
+        const lines = spelt === 'multi_basic' || spelt === 'multi_literal';
+        return lines && lineEnd(this.#text) !== '\n' ? 'basic' : spelt;
+    }
+
     /** The text with `key` set to `value` in the table `table`, before its member `member`. */
     #before(table: number, member: number, key: string, value: TomlValue): string {
         const document = this.#document;
-        const written = value.written(false);
+        // A line of its own can hold a text over lines; an entry of an inline table is kept on
+        // its one line.
+        const written = value.written('basic');
+        const lined = value.written(this.#spelt('multi_basic'));
         const node = document.node(member);
         const { at } = node;
         const how = node.table?.how;
@@ -331,16 +344,16 @@ export class Toml {
             const keys = dottedKey([...document.keysFrom(held.owner, table), key]);
             return document.table(held.owner)?.how === 'inline'
                 ? this.#entryBefore(held.owner, at, keys, written)
-                : this.#lineBefore(at, `${keys} = ${written}`);
+                : this.#lineBefore(at, `${keys} = ${lined}`);
         }
         if (held.how === 'implicit') {
             const end = lineEnd(this.#text);
             const opened = dottedKey(document.headerPath(table));
-            return this.#lineBefore(at, `[${opened}]${end}${dottedKey([key])} = ${written}${end}`);
+            return this.#lineBefore(at, `[${opened}]${end}${dottedKey([key])} = ${lined}${end}`);
         }
         return headed
             ? this.#added(table, [key], value)
-            : this.#lineBefore(at, `${dottedKey([key])} = ${written}`);
+            : this.#lineBefore(at, `${dottedKey([key])} = ${lined}`);
     }
 
     /**
@@ -471,7 +484,7 @@ export class Toml {
                 this.#sectionsAdded(document.regionEnd(index), keys, TomlValue.list([value])),
             );
         } else if (held.shape === 'array') {
-            this.#become(this.#itemAdded(index, value.written(false)));
+            this.#become(this.#itemAdded(index, value.written('basic')));
         } else {
             throw this.#refusal('mismatch', index, steps);
         }
@@ -817,7 +830,11 @@ export class Toml {
             taken.put(path, value);
             this.#become(taken.#text);
         } else {
-            this.#become(this.#spliced(held.value, value.written(held.shape === 'literal')));
+            const spelt =
+                held.shape === 'table' || held.shape === 'array'
+                    ? 'basic'
+                    : this.#spelt(held.shape);
+            this.#become(this.#spliced(held.value, value.written(spelt)));
         }
     }
 
@@ -848,7 +865,10 @@ export class Toml {
     #added(index: number, rest: readonly string[], value: TomlValue): string {
         const document = this.#document;
         const held = document.tableAt(index);
-        const written = value.written(false);
+        // A line of its own can hold a text over lines; an entry of an inline table is kept on
+        // its one line.
+        const written = value.written('basic');
+        const lined = value.written(this.#spelt('multi_basic'));
         if (held.how === 'inline') {
             return this.#entryAdded(index, dottedKey(rest), written);
         }
@@ -856,7 +876,7 @@ export class Toml {
             const keys = dottedKey([...document.keysFrom(held.owner, index), ...rest]);
             return document.table(held.owner)?.how === 'inline'
                 ? this.#entryAdded(held.owner, keys, written)
-                : this.#lineAdded(index, keys, written);
+                : this.#lineAdded(index, keys, lined);
         }
         if (value.sectioned()) {
             // Every other table is one a header can open, and so can one within it.
@@ -864,8 +884,8 @@ export class Toml {
             return this.#sectionsAdded(this.#headerAt(index), keys, value);
         }
         return held.how !== 'implicit' && rest.length === 1
-            ? this.#lineAdded(index, dottedKey(rest), written)
-            : this.#headerAdded(index, rest, written);
+            ? this.#lineAdded(index, dottedKey(rest), lined)
+            : this.#headerAdded(index, rest, lined);
     }
 
     /** The text with the line `key = written` after the last line that sets a key within `index`. */

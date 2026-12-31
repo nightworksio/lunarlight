@@ -38,7 +38,9 @@ try {
   where a value is written, in bytes of the file's UTF-8.
 - `set`, `put`, `insert`, `insertAt`, `remove`, `rename`, `push`, `clear`,
   `splice` and `comment` change the file where a person would, and leave
-  every other character, its comments and its layout as they were.
+  every other character, its comments and its layout as they were. A text
+  of several lines written over one in three quotes, or given a line of its
+  own, stays over lines in three quotes.
 - A `Value` is text, an integer within 64 bits as a `bigint`, a boolean, a
   list, or a table, written as a section of its own or in braces.
 - `quoted` writes any text as a basic string on one line. It escapes what

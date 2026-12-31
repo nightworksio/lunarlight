@@ -23,7 +23,7 @@ function canonical(value: TomlValue | undefined): string {
     if (value.kind === 'list') {
         return `[${value.items().map(canonical).join(',')}]`;
     }
-    return value.written(false);
+    return value.written('basic');
 }
 
 /** `text` with the table at `fromPath` of `from` spliced in at `path`, the table read back there. */
