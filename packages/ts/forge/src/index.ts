@@ -126,9 +126,9 @@ export {
     Committed,
     Committing,
     File,
-    ReadFile,
     Revision,
 } from './files.ts';
+export { ReadFile } from './reading.ts';
 export { MovingFrom } from './swap.ts';
 export { Author } from './author.ts';
 export { Fixed, Lent, type Now, RENEWED_BEFORE, Renewing, type Tokens } from './tokens.ts';

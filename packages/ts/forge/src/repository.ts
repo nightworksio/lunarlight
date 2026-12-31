@@ -11,12 +11,12 @@ import { Check, Checking, Requiring } from './check.ts';
 import {
     type Change,
     Committing,
-    ReadFile,
     checkedChange,
     checkedPath,
     movedReference,
     pathSegments,
 } from './files.ts';
+import { ReadFile } from './reading.ts';
 import { MovingFrom } from './swap.ts';
 import { Entry } from './tree.ts';
 import { ForgeError } from './error.ts';
