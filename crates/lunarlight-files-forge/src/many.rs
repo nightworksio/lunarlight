@@ -32,15 +32,6 @@ enum Found {
     File { sha: String, size: Option<u64> },
 }
 
-/// `path` refused, as a directory stands at its name.
-fn directory(path: &Below) -> FilesError {
-    FilesError::new(
-        FilesErrorKind::Escaped,
-        path,
-        "a directory stands at its name",
-    )
-}
-
 impl<H: Http> BranchFiles<H> {
     /// What each of `paths` holds at one commit of the branch, in the
     /// order asked, where it is a file of at most `most` bytes, each with
@@ -175,7 +166,7 @@ impl<H: Http> BranchFiles<H> {
                     found.push(match self.seen(at, path).await?.standing {
                         Standing::Nothing => Found::Nothing,
                         Standing::File { sha, size, .. } => Found::File { sha, size },
-                        Standing::Directory => return Err(directory(path)),
+                        Standing::Directory => return Err(FilesError::directory_at(path)),
                         Standing::Other => return Err(other(path)),
                     });
                 }
@@ -215,7 +206,7 @@ impl<H: Http> BranchFiles<H> {
                 sha: entry.sha().to_owned(),
                 size: entry.size(),
             }),
-            Git::Directory => Err(directory(path)),
+            Git::Directory => Err(FilesError::directory_at(path)),
             _ => Err(other(path)),
         }
     }
