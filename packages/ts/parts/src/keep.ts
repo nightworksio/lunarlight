@@ -22,8 +22,8 @@ export interface StoragePage {
 function asked<T>(done: () => T): { readonly done: T } | Refused {
     try {
         return { done: done() };
-    } catch (thrown) {
-        return { unkept: unkeptBy(nameOf(thrown)) };
+    } catch (error_) {
+        return { unkept: unkeptBy(nameOf(error_)) };
     }
 }
 
@@ -91,7 +91,9 @@ export function names(storage: KeptStorage, shelf: Shelf): string[] {
     const read = asked(() => {
         const found: string[] = [];
         for (let at = 0; at < storage.length; at += 1) {
-            const name = shelf.nameOf(storage.key(at) ?? '');
+            // A key another tab took away as they are read is null, and no name.
+            const key = storage.key(at);
+            const name = key === null ? undefined : shelf.nameOf(key);
             if (name !== undefined) {
                 found.push(name);
             }

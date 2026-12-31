@@ -71,7 +71,7 @@ test('a name of a credential is neither kept, read nor forgotten', () => {
     expect(keep(held, editor, 'api-token', 'x')).toEqual({ unkept: 'secret' });
     expect(kept(held, editor, 'password')).toEqual({ unkept: 'secret' });
     expect(forget(held, editor, 'a b')).toEqual({ unkept: 'name' });
-    expect(held.length).toBe(0);
+    expect(held).toHaveLength(0);
     expect(Shelf.of('session-token')).toEqual({ unkept: 'secret' });
 });
 
@@ -98,15 +98,16 @@ test('what the browser throws is said by why', () => {
     expect(kept(broken, editor, 'draft')).toEqual({ unkept: 'refused' });
     expect(forget(broken, editor, 'draft')).toEqual({ unkept: 'failed' });
     expect(names(broken, editor)).toEqual([]);
-    // A key taken away by another tab while the keys are read is no name.
-    const emptied: KeptStorage = {
-        length: 1,
-        key: () => null,
+    // A key taken away by another tab while the keys are read is no name, and one it adds past
+    // the length read is not read.
+    const changing: KeptStorage = {
+        length: 2,
+        key: (index) => (index === 0 ? null : `editor:${index === 1 ? 'draft' : 'added'}`),
         getItem: () => null,
         setItem: () => undefined,
         removeItem: () => undefined,
     };
-    expect(names(emptied, editor)).toEqual([]);
+    expect(names(changing, editor)).toEqual(['draft']);
 });
 
 test('a page answers its storage, or why it has none', () => {
