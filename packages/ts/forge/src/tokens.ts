@@ -157,12 +157,8 @@ export class Renewing {
      * @internal
      */
     static of(api: Api, send: Send, tokens: Tokens, clock: Now): Renewing {
-        let origin = '';
-        try {
-            origin = Base.new(api.base(), 'allowed').origin();
-        } catch {
-            // An API is made at a base, so it has an origin; a sender with none writes no token.
-        }
+        // An API is made at a base `Base.new` takes, so it has an origin.
+        const origin = Base.new(api.base(), 'allowed').origin();
         return new Renewing(api.forge(), origin, [send, tokens, clock], RENEWED_BEFORE);
     }
 
@@ -224,7 +220,7 @@ export class Renewing {
      */
     #reaches(request: HttpRequest): boolean {
         const own = CREDENTIALS.some((name) => headerIn(request, name) !== undefined);
-        return !own && this.#origin !== '' && originOf(request.url.expose()) === this.#origin;
+        return !own && originOf(request.url.expose()) === this.#origin;
     }
 
     /** `request` with the token written on it: the one held, or a new one where that is near its end. */

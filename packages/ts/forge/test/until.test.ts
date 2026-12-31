@@ -86,7 +86,9 @@ test('none of most pages reads the first, and a count that is none is refused', 
     const found = over(releases().until(0, on), page(['v3'], 2)) as unknown[];
     expect(found.slice(0, 4)).toEqual([['v3'], false, false, true]);
     for (const most of [-1, 1.5, Number.NaN, 2 ** 53]) {
-        expect(() => releases().until(most, on)).toThrow(RangeError);
+        expect(() => releases().until(most, on)).toThrow(
+            new RangeError('the most pages are a whole number of none or more'),
+        );
     }
 });
 

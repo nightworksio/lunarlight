@@ -202,10 +202,13 @@ export function containerRegistryOf(forge: Forge, api: string): string | undefin
     }
 }
 
-/** The URL without the slashes it ends in, cut by hand so no pattern reads the run of them again. */
+/**
+ * The URL without the slashes it ends in, cut by hand so no pattern reads the run of them again.
+ * Before its first character there is none, so a URL of slashes alone ends at its start.
+ */
 function withoutTrailingSlashes(url: string): string {
     let end = url.length;
-    while (end > 0 && url[end - 1] === '/') {
+    while (url[end - 1] === '/') {
         end -= 1;
     }
     return url.slice(0, end);

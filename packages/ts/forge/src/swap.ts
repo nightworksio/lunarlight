@@ -23,6 +23,12 @@ import { moveFrom, moveSettled, moveUnsaid, readStanding, standing } from './mov
 import type { Repository } from './repository.ts';
 
 /**
+ * The request a move is at: the read of the branch it moves from, or the move. A name, not a
+ * flag, so a stage is one of these two and none other.
+ */
+type Stage = 'read' | 'move';
+
+/**
  * The flow that moves a GitHub branch from the commit its caller names, to any commit, in two
  * requests of the GraphQL API: one that reads the repository's node id and where the branch is, and
  * one that moves it from that commit alone.
@@ -36,7 +42,7 @@ export class MovingFrom implements Flow<Committed> {
     readonly #to: string;
     /** The answer to the move that did not say it was made, once the branch is read after it. */
     #unsaid: ForgeError | undefined;
-    #moving = false;
+    #stage: Stage = 'read';
 
     /** @internal */
     constructor(repository: Repository, branch: string, from: string, to: string) {
@@ -47,7 +53,7 @@ export class MovingFrom implements Flow<Committed> {
     }
 
     start(): HttpRequest {
-        this.#moving = false;
+        this.#stage = 'read';
         this.#unsaid = undefined;
         return readStanding(this.#repository, this.#branch);
     }
@@ -72,8 +78,8 @@ export class MovingFrom implements Flow<Committed> {
                 found: new Committed(moveSettled(this.#from, this.#to, unsaid, response)),
             };
         }
-        if (this.#moving) {
-            this.#moving = false;
+        if (this.#stage === 'move') {
+            this.#stage = 'read';
             const said = moveUnsaid(response);
             if (said === undefined) {
                 return { act: 'done', found: new Committed(this.#to) };
@@ -88,7 +94,7 @@ export class MovingFrom implements Flow<Committed> {
         if (at !== this.#from) {
             throw new ForgeError('conflict');
         }
-        this.#moving = true;
+        this.#stage = 'move';
         const request = moveFrom(this.#repository, id, this.#branch, this.#from, this.#to, true);
         return { act: 'send', request };
     }
