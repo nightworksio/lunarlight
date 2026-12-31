@@ -221,7 +221,7 @@ fn a_crate_of_moth_names_only_the_outside_crates_its_row_lists() {
         for (from, to) in [
             ("lunarlight-moth", "regex"),
             ("lunarlight-moth", "tokio"),
-            ("lunarlight-moth-sql", "http"),
+            ("lunarlight-moth-sql", "tokio"),
             ("lunarlight-moth-cli", "tokio"),
             ("lunarlight-moth-tokio", "worker"),
             ("lunarlight-moth-fetch", "worker"),
