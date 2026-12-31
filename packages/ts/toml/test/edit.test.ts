@@ -105,6 +105,11 @@ describe('a TOML value', () => {
         expect(setIn("p = 'old'\n", ['p'], txt('a\tb'))).toBe("p = 'a\tb'\n");
         expect(setIn("p = 'old'\n", ['p'], txt('a\nb'))).toBe('p = "a\\nb"\n');
         expect(setIn("p = '''old'''\n", ['p'], txt('new'))).toBe('p = "new"\n');
+        // In a file whose lines end in a carriage return and a line feed, a text keeps its single
+        // quotes, and one over lines is written on one, as three quotes would hold a line feed alone.
+        expect(setIn("p = 'old'\r\n", ['p'], txt('new'))).toBe("p = 'new'\r\n");
+        expect(setIn("p = '''old'''\n", ['p'], txt('a\nb'))).toBe("p = '''\na\nb'''\n");
+        expect(setIn("p = '''old'''\r\n", ['p'], txt('a\nb'))).toBe('p = "a\\nb"\r\n');
         expect(setIn("p = ['a']\n", ['p'], TomlValue.list([txt('b')]))).toBe('p = ["b"]\n');
     });
 
