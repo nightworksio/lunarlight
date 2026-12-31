@@ -23,6 +23,19 @@
 //! - [`DUE_BEFORE`] and [`DUE_AFTER`], how far from its invocation the
 //!   instant a timer's job was due at is looked for.
 //!
+//! # Its deployment
+//!
+//! `deploy/` lays out a Function app of an application that answers under
+//! `/api`, runs the job `nightly` at three each morning and consumes the
+//! queue `errands`. Its `host.json` forwards each client's request, and
+//! each function's `function.json` is in a directory of the function's
+//! name. The handler is built as `handler` beside them.
+//!
+//! A queue's message is tried as often as its consumer tries it, by
+//! `maxDequeueCount`. One set aside is sent through the output [`ASIDE`]
+//! to `<queue>-poison`, where the Functions host also puts one it gave up
+//! on.
+//!
 //! # Its place
 //!
 //! It is a host, on Moth's host line, built over `lunarlight-moth-hyper`,
