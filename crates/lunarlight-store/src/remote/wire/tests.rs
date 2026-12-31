@@ -118,7 +118,7 @@ fn a_value_is_read_where_it_is_written_as_a_request_writes_one() {
         r#"{"text":1}"#,
         r#"{"real":"1.5"}"#,
         r#"{"text":"a","bytes":""}"#,
-        r#"{}"#,
+        "{}",
         "true",
         "1",
         r#""text""#,

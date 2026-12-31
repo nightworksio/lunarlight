@@ -346,7 +346,7 @@ fn value(node: &Node<'_>) -> Option<Value> {
 }
 
 /// The one member of `object`, where it has one alone.
-fn one<'a>(object: Object<'a>) -> Option<Node<'a>> {
+fn one(object: Object<'_>) -> Option<Node<'_>> {
     let mut members = object.members();
     let first = members.next()?;
     members.next().is_none().then_some(first)

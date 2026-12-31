@@ -119,8 +119,11 @@ mod remote {
     struct Answering<F>(F);
 
     impl<F: Fn(&Request) -> Response + Sync> Http for Answering<F> {
-        async fn send(&self, request: Request) -> Result<Response, HttpError> {
-            Ok((self.0)(&request))
+        fn send(
+            &self,
+            request: Request,
+        ) -> impl Future<Output = Result<Response, HttpError>> + Send {
+            std::future::ready(Ok((self.0)(&request)))
         }
     }
 
@@ -135,8 +138,8 @@ mod remote {
         // A shared key is signed with by the HMAC of the scheme's own crate,
         // and the signer is not asked.
         let signer = RustCrypto::new(FakeRandom::seeded(0));
-        let signed = done(sign(&signer, &STANDARD_WEBHOOKS, shared, &outgoing));
-        let headers = Headers::received(signed.unwrap().headers().iter().cloned());
+        let written = done(sign(&signer, &STANDARD_WEBHOOKS, shared, &outgoing));
+        let headers = Headers::received(written.unwrap().headers().iter().cloned());
         Response::new(status, headers, body)
     }
 
@@ -400,8 +403,8 @@ mod remote {
         for (id, status) in ids {
             let outgoing = Outgoing::new(body, at).id(id);
             let shared = SendingKey::Shared(&key);
-            let signed = done(sign(&signer, &STANDARD_WEBHOOKS, shared, &outgoing)).unwrap();
-            let headers = Headers::received(signed.headers().iter().cloned());
+            let written = done(sign(&signer, &STANDARD_WEBHOOKS, shared, &outgoing)).unwrap();
+            let headers = Headers::received(written.headers().iter().cloned());
             let answer = done(server.answer(Method::Post, &headers, body));
             assert_eq!(answer.status, status, "{id}");
         }

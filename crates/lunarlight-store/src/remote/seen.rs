@@ -143,11 +143,11 @@ impl<K: Kv, C: Clock> KvSeen<K, C> {
 
 impl<K: Kv, C: Clock> Seen for KvSeen<K, C> {
     async fn insert(&self, id: &str, until: Timestamp) -> Result<bool, SeenError> {
-        self.taken(id, until).await.map_err(unkept)
+        self.taken(id, until).await.map_err(|error| unkept(&error))
     }
 
     async fn release(&self, id: &str) -> Result<(), SeenError> {
-        self.forgotten(id).await.map_err(unkept)
+        self.forgotten(id).await.map_err(|error| unkept(&error))
     }
 }
 
@@ -164,7 +164,7 @@ fn ends(value: &[u8]) -> Option<Timestamp> {
 
 /// The store's failure, as the port says one. What it quotes is withheld
 /// where it reads as a credential, by [`SeenError::new`].
-fn unkept(error: StoreError) -> SeenError {
+fn unkept(error: &StoreError) -> SeenError {
     SeenError::new(error.to_string())
 }
 
