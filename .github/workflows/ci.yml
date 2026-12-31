@@ -938,10 +938,10 @@ jobs:
           BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || needs.bases.outputs.age }}
         run: .github/scripts/package-age.py "$BASE"
 
-  # The scripts' tests, the reading half of pins.py among them, and the flags
-  # the scripts pass to cargo-mutants and cargo-hack, asked of the pinned
-  # tools without building anything (flags.py). `just scripts` and `just
-  # flags` run the same.
+  # The scripts' tests, pins.py's reading among them, site.json written,
+  # checked and kept (site_json.py), and the flags the scripts pass to
+  # cargo-mutants and cargo-hack, asked of the pinned tools without building
+  # (flags.py). `just scripts`, `just site` and `just flags` run the same.
   scripts:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -954,6 +954,11 @@ jobs:
       # write CHANGELOGs with (test_kit_train.py).
       - run: .github/scripts/install-tool.sh git-cliff
       - run: python3 -m unittest discover .github/scripts
+      - run: python3 .github/scripts/site_json.py write "${RUNNER_TEMP}/site.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site-json
+          path: ${{ runner.temp }}/site.json
       # cargo-mutants reads the workspace's metadata, which names every
       # crate's manifest, so the registry the mutant shards keep is restored.
       # flags.py builds lunarlight-arch, which names the workspaces under

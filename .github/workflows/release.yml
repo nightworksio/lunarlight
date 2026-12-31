@@ -5,7 +5,9 @@
 # redact,webhook`, `just ext engines`, `just wasm redact`. Nothing is
 # cached: what a release ships is built from its tag alone. Each archive
 # carries an attestation of the run that built it, and the release an SBOM
-# of its dependencies, as GitHub's dependency graph reads them.
+# of its dependencies, as GitHub's dependency graph reads them. Last, it
+# attaches the archive of its docs and site.json, what it says of itself for
+# the site, which names every file attached with its SHA-256 (the job site).
 #
 # From 0.1.0 it publishes every package to its registry, each by a job of
 # its own: the crates to crates.io (crates-publish), the TypeScript packages
@@ -785,3 +787,58 @@ jobs:
         env:
           MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+
+  # What the release says of itself for the site, site.json, and the pages the
+  # site shows, `.docs/` at the tag as lunarlight-docs-<tag>.tar.gz. It runs
+  # once every job that attaches a file has, so site.json names each attached
+  # file with its SHA-256 (site_json.py write --files), and the docs archive
+  # among them; both are attached and attested. A dry run writes a preview,
+  # with no tag and no files, and attaches nothing.
+  site:
+    if: ${{ !cancelled() && !failure() && !startsWith(github.event.release.tag_name, 'check-v') && !startsWith(inputs.tag, 'check-v') }}
+    needs: [ref, ext, wasm, sbom, swift-publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag || github.event.release.tag_name || github.sha }}
+          # Every tag, for the release's breaking changes since the one before.
+          fetch-depth: 0
+          persist-credentials: false
+      - id: docs
+        run: |
+          set -euo pipefail
+          archive="${RUNNER_TEMP}/lunarlight-docs-${TAG}.tar.gz"
+          git archive --format=tar.gz --prefix="lunarlight-docs-${TAG}/" -o "$archive" HEAD .docs
+          echo "archive=${archive}" >> "$GITHUB_OUTPUT"
+      - if: env.DRY_RUN == '1'
+        run: python3 .github/scripts/site_json.py write "${RUNNER_TEMP}/site.json"
+      - if: env.DRY_RUN != '1'
+        run: .github/scripts/attach.sh "$ARCHIVE"
+        env:
+          ARCHIVE: ${{ steps.docs.outputs.archive }}
+          GH_TOKEN: ${{ github.token }}
+      - if: env.DRY_RUN != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download "$TAG" --dir "${RUNNER_TEMP}/attached"
+          python3 .github/scripts/site_json.py write "${RUNNER_TEMP}/site.json" --tag "$TAG" --files "${RUNNER_TEMP}/attached"
+          .github/scripts/attach.sh "${RUNNER_TEMP}/site.json"
+      - if: env.DRY_RUN != '1'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            ${{ steps.docs.outputs.archive }}
+            ${{ runner.temp }}/site.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site-json
+          path: ${{ runner.temp }}/site.json
+          retention-days: 30

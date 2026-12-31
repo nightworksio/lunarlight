@@ -34,7 +34,7 @@ ci: smoke clippy test coverage msrv wasm docs unused deny advisories links secre
 # What can be checked in seconds and without a build, before every push:
 # formatting, spelling, the Markdown, the line cap and the paragraph cap,
 # gitleaks over the commits after BASE, the workflows and the scripts, the
-# scripts' tests, the sign-offs, prettier and ESLint, php-cs-fixer and the
+# scripts' tests, site.json, the sign-offs, prettier and ESLint, php-cs-fixer and the
 # width of a line over the extension's PHP and its stubs, and the vectors
 # rule against BASE. It needs what `ts` needs and PHP 8.4 with Composer,
 # which installs the extension's PHP tools (bindings/php/tests/tools.sh),
@@ -51,6 +51,7 @@ smoke BASE='origin/main':
     LOG_OPTS='{{BASE}}..HEAD' .github/scripts/kit-secrets.sh
     just workflows
     just scripts
+    just site
     .github/scripts/signed-off.sh
     pnpm --dir packages/ts install --frozen-lockfile --prefer-offline
     pnpm --dir packages/ts run lint
@@ -286,6 +287,15 @@ workflows:
 # Unicode than its regenerate.py reads at. It runs weekly
 # in CI (pins.yml) and asks GitHub, the image registry and IANA, so only
 # its reading of the pins is tested here.
+
+# site.json is written from the sources, and holds to its schema and its
+# references. It builds nothing, and writes nothing unless given a file.
+
+# The site's file of this commit, checked: `just site /tmp/site.json` keeps it.
+site OUT='':
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [[ -n "{{OUT}}" ]]; then python3 .github/scripts/site_json.py write "{{OUT}}"; else python3 .github/scripts/site_json.py check; fi
 
 # The tests of the scripts that decide something.
 scripts:

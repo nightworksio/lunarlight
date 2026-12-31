@@ -86,8 +86,9 @@ lunarlight/
                           codeql, fuzz, kit, kit-php, kit-rust, kit-ts,
                           locale-sizes, php, pins, python, red, release, scorecard,
                           security, sonar, swift, trend, whole), the
-                          scripts they share with the justfile, and the
-                          tools' pins (tools.json)
+                          scripts they share with the justfile, the
+                          tools' pins (tools.json), and what site.json is
+                          written from beside the sources (site/)
   examples/ci/            the projects the kit is held to, and their twins
   .config/nextest.toml    the suite's profiles
   fuzz/                   own workspace (nightly): redact, statement, webhook,
