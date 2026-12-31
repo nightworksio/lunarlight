@@ -1,0 +1,25 @@
+{
+  "component": "catalog",
+  "case": "check/a-phrase",
+  "input": {
+    "files": {
+      "catalog.toml": "prefix = \"acme\"\n",
+      "en.toml": "[a]\nnote = \"Said once a rule of the operator's matched.\"\nmessage = 'the bot will {$what}'\narguments.what = { kind = \"phrase\", shown = \"public\" }\n\n[b]\nnote = \"The same, its words in quotes.\"\nmessage = 'the bot will {$what :lunarlight:quoted}'\narguments.what = { kind = \"phrase\", shown = \"public\" }\n",
+      "nl.toml": "[a]\nmessage = 'de bot gaat {$what}'\nstate = \"reviewed\"\nsource = \"a3afbebbe99a4e15\"\n"
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "kind": "misused_argument",
+        "file": "en.toml",
+        "id": "acme.b"
+      },
+      {
+        "kind": "missing",
+        "file": "nl.toml",
+        "id": "acme.b"
+      }
+    ]
+  }
+}
