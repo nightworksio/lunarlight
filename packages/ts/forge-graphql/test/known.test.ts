@@ -7,7 +7,7 @@ import { exposedBody } from '@nightworksio/lunarlight-http';
 
 import { kindOf } from '../../forge/test/thrown.ts';
 import { answeredJson as response, driven } from '../../tools/flows.ts';
-import { Files, commitAt, foundBranch, replaceTree } from '../src/index.ts';
+import { Files, MOST_TREE_ENTRIES, commitAt, foundBranch, replaceTree } from '../src/index.ts';
 
 const repository = Api.github().repository('acme/app');
 const H1 = '1'.repeat(40);
@@ -237,6 +237,42 @@ describe('a tree replaced', () => {
         flow.start();
         expect(flow.answer(response(at(H1))).act).toBe('send');
         expect(kindOf(() => flow.answer(response({ message: 'no' }, 422)))).toBe('answered');
+    });
+
+    test('is made of trees each on the one before, past what one request takes', () => {
+        let files = Files.new('m');
+        for (let at = 0; at <= MOST_TREE_ENTRIES; at += 1) {
+            files = files.hold(`p/${String(at)}`, 'x');
+        }
+        const answers = [at(H1), { sha: 't1' }, { sha: 't2' }, { sha: C2 }].map((body) =>
+            response(body),
+        );
+        const flow = replaceTree(repository, 'main', files, H1);
+        const { sent: requests, came } = driven(flow, answers[Symbol.iterator]());
+        const below = 'https://api.github.com/repos/acme/app/git';
+        expect(requests.map((request) => request.url.expose())).toEqual([
+            'https://api.github.com/graphql',
+            `${below}/trees`,
+            `${below}/trees`,
+            `${below}/commits`,
+            'https://api.github.com/graphql',
+        ]);
+        const first = sent(requests[1]);
+        expect(first['base_tree']).toBeUndefined();
+        expect(first['tree']).toHaveLength(MOST_TREE_ENTRIES);
+        expect(sent(requests[2])).toEqual({
+            base_tree: 't1',
+            tree: [
+                {
+                    path: `p/${String(MOST_TREE_ENTRIES)}`,
+                    mode: '100644',
+                    type: 'blob',
+                    content: 'x',
+                },
+            ],
+        });
+        expect(sent(requests[3])).toEqual({ message: 'm', tree: 't2', parents: [H1] });
+        expect(came).toBeUndefined();
     });
 
     test('begins again where it is started again', () => {
