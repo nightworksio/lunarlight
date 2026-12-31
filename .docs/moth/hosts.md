@@ -200,10 +200,12 @@ well, as nothing in front limits a client.
 With the `gateway` feature, `gateway::serve_discord` serves a bot's
 session beside the application, and stops it on the same signal:
 
-```text
+<!-- from: crates/lunarlight-moth-tokio/src/gateway.rs -->
+
+```rust
 let stop = lunarlight_stop_tokio::signalled()?;
 let driven = discord::Driven::new(session, host.sockets(), SystemClock, TokioTimer);
-let (served, kept) = tokio::join!(host.serve(app), serve_discord(driven, &bot, stop));
+let (served, kept) = tokio::join!(host.serve(app), serve_discord(driven, &Bot, stop));
 ```
 
 Discord's session is suspended as the process stops, and `kept` is the
@@ -377,11 +379,13 @@ not know is `Uncalled::Unknown`: the object did not do the work.
 With the `gateway` feature, `DiscordGateway` holds a Discord bot's session
 in a Durable Object as the work of its alarm:
 
-```text
+<!-- from: crates/lunarlight-moth-workers/examples/gateway_worker.rs -->
+
+```rust
 let sockets = lunarlight_moth_workers::sockets(policy)?;
 let token = env.secret("DISCORD_TOKEN")?;
 let gateway = DiscordGateway::new(token, Identify::new(intents), sockets, Bot);
-Worker::new(app).alarm(gateway)
+Ok(Worker::new(app).alarm(gateway))
 ```
 
 The alarm comes round each minute, and is set again first each time. It
