@@ -68,11 +68,12 @@
 //! Its names are the bridge's: a function of a component is named
 //! `<component>_<function>`, and a class by the bridge's type.
 //!
-//! A call that fails raises `Failure`, whose one argument is the failure as
-//! JSON, `{ "kind", "message", "detail" }`: its kind, the name the vectors
-//! expect and every language shares; its message, which names no secret it
-//! was given; and its detail, what else it says, from which a package
-//! builds its own error.
+//! A call that fails raises `Failure`, whose first argument is the failure
+//! as JSON, `{ "kind", "message", "detail" }`: its kind, the name the
+//! vectors expect and every language shares; its message, which names no
+//! secret it was given; and its detail, what else it says, from which a
+//! package builds its own error. Its second is what the engine's error said
+//! in no language, as JSON or `None`, which its property `said` reads.
 //!
 //! The bridge's kinds `request`, of what was handed in wrong, and
 //! `unanswered` are joined by `fault`, of a call that broke off where the
@@ -213,7 +214,9 @@ fn versions() -> String {
 /// packages of Python's own are a layer over.
 #[pymodule(name = "_native")]
 fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
-    module.add("Failure", module.py().get_type::<failure::Failure>())?;
+    let failure = module.py().get_type::<failure::Failure>();
+    failure::told(&failure)?;
+    module.add("Failure", failure)?;
     module.add_function(wrap_pyfunction!(versions, module)?)?;
     #[cfg(any(
         feature = "cassette",

@@ -4,11 +4,17 @@ are ``bytes``, and JSON is written as the bridge's module of each component
 writes it."""
 
 from collections.abc import Callable
-from typing import Final, final
+from typing import Any, Final, final
 
 class Failure(Exception):
     """Why an engine did not answer: the failure as JSON, and what its
     engine's error said in no language as JSON, or ``None``."""
+
+    @property
+    def said(self) -> dict[str, Any] | None:
+        """What the engine's error said in no language: its message's
+        ``id`` and its ``arguments``, each private one ``None``, or ``None``
+        where it is said in words alone."""
 
 def versions() -> str: ...
 

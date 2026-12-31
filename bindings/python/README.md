@@ -78,8 +78,8 @@ builds its own error.
 
 Its second argument is what the engine's error said in no language,
 `{ "id", "arguments" }` with each private argument `null`, or `None`
-where it is said in words alone. `failed()` reads both, the second as
-`said`.
+where it is said in words alone. The exception's `said` reads it, and
+`failed()` reads both.
 
 The bridge's kinds `request`, of what was handed in wrong, and
 `unanswered` are joined by `fault`, of a call that broke off where the

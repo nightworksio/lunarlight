@@ -6,7 +6,7 @@ their own typed values over it: install the package of a component, such as
 objects the bridge hands out; a call that fails raises :class:`Failure`,
 whose arguments are the failure as JSON, ``{"kind", "message", "detail"}``,
 and what the engine's error said in no language, ``{"id", "arguments"}`` as
-JSON, or ``None``.
+JSON, or ``None``, which its ``said`` reads.
 """
 
 from __future__ import annotations
@@ -43,9 +43,7 @@ class Failed(NamedTuple):
 def failed(failure: Failure) -> Failed:
     """What ``failure`` says, read from the JSON it carries."""
     told = json.loads(failure.args[0])
-    written = failure.args[1] if len(failure.args) > 1 else None
-    said = json.loads(written) if isinstance(written, str) else None
-    return Failed(told["kind"], told["message"], told["detail"], said)
+    return Failed(told["kind"], told["message"], told["detail"], failure.said)
 
 
 class Fault(RuntimeError):
