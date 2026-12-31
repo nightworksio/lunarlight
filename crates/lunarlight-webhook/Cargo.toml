@@ -61,3 +61,7 @@ lunarlight-testkit = { workspace = true, features = ["described", "rand", "table
 
 [lints]
 workspace = true
+
+[package.metadata.lunarlight]
+# What the site says the crate does, in a sentence for someone new to it.
+plain = "Checks that a webhook really came from the service it says it came from."
