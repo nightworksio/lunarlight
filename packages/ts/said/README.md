@@ -37,7 +37,7 @@ shown in any, and whoever shows it decides last.
   one implements.
 - `Sentence` is a `Message` with no private argument, a nested message's
   neither, for what leaves in English. It throws where it is given one.
-- `one` and `many` say how English counts a number, and `grouped`, `seconds`, `sized`, `listed` and `quoted` write a value in an
+- `one` and `many` say how English counts a number, and `grouped`, `lasted`, `sized`, `listed` and `quoted` write a value in an
   English sentence.
 
 The functions that make a package's messages are written by

@@ -245,7 +245,7 @@ fn value(name: &str, kind: ArgumentKind, how: How) -> String {
     match (how, kind) {
         (How::Quoted, _) => format!("said.quoted({read})"),
         (How::Grouped, _) => format!("said.grouped({read})"),
-        (How::Plain, ArgumentKind::Lasting) => format!("said.seconds({read})"),
+        (How::Plain, ArgumentKind::Lasting) => format!("said.lasted({read})"),
         (How::Plain, ArgumentKind::Bytes) => format!("said.sized({read})"),
         (How::Plain, ArgumentKind::List) => format!("said.listed({read})"),
         (How::Plain, ArgumentKind::Decimal | ArgumentKind::Instant) => format!("{read}.value"),

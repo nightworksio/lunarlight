@@ -141,9 +141,31 @@ export function grouped(value: number | bigint): string {
     return sign + [...first, ...groups].join(',');
 }
 
-/** A length of time in milliseconds as English says it in seconds: `1 second`, `0.25 seconds`. */
-export function seconds(milliseconds: number): string {
-    return `${milliseconds / 1000} ${milliseconds === 1000 ? 'second' : 'seconds'}`;
+/**
+ * Each unit a length of time is said in, the largest first: its milliseconds, and English's words
+ * for one of it and for several.
+ */
+const UNITS = [
+    [604_800_000, 'a week', 'weeks'],
+    [86_400_000, 'a day', 'days'],
+    [3_600_000, 'an hour', 'hours'],
+    [60_000, 'a minute', 'minutes'],
+    [1000, 'a second', 'seconds'],
+] as const;
+
+/**
+ * A length of time in milliseconds as English says it, in the largest unit it is a whole number
+ * of: `an hour`, `3 days`, `90 seconds`. One that is no whole number of seconds, or none at all, is
+ * said in seconds with their fraction: `1.5 seconds`, `0 seconds`.
+ */
+export function lasted(milliseconds: number): string {
+    const unit = UNITS.find(([size]) => milliseconds > 0 && milliseconds % size === 0);
+    if (unit === undefined) {
+        return `${String(milliseconds / 1000)} seconds`;
+    }
+    const [size, one, several] = unit;
+    const count = milliseconds / size;
+    return count === 1 ? one : `${String(count)} ${several}`;
 }
 
 /** A size as English says it: `1 byte`, `512 bytes`. */

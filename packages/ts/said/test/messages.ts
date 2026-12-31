@@ -31,7 +31,7 @@ export function valueWords(text: string, quoted: string, list: readonly string[]
 
 /** An argument of each kind that is a number or a time. */
 export function valueNumbers(whole: number | bigint, digits: number | bigint, decimal: said.Decimal, instant: said.Instant, lasting: number, bytes: number): said.Message {
-    return new said.Message('acme.value.numbers', `${said.grouped(whole)}, ${digits}, ${decimal.value}, ${instant.value}, ${said.seconds(lasting)} and ${said.sized(bytes)}`, [
+    return new said.Message('acme.value.numbers', `${said.grouped(whole)}, ${digits}, ${decimal.value}, ${instant.value}, ${said.lasted(lasting)} and ${said.sized(bytes)}`, [
         said.publicly('whole', said.whole(whole)),
         said.publicly('digits', said.whole(digits)),
         said.publicly('decimal', decimal),

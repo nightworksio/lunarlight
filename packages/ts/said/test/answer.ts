@@ -86,7 +86,7 @@ function english(given: unknown): unknown {
         case 'instant':
             return said.instant(text(value))?.value ?? null;
         case 'lasting':
-            return said.seconds(number(value));
+            return said.lasted(number(value));
         case 'bytes':
             return said.sized(Number(text(value)));
         case 'list':
