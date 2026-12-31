@@ -33,6 +33,11 @@ const TOO_LARGE: &str = "query result exceeds limit of";
 /// Postgres reads its parameter as, in its account of the error.
 const OF_ANOTHER_TYPE: &str = "kind: ToSql(";
 
+/// What the host's driver writes before the SQLSTATE of a server's error,
+/// in its account of the error where the host hands it over in words and
+/// not as a server's: `code: SqlState(E23505)`.
+const SQLSTATE: &str = "code: SqlState(E";
+
 /// A [`Sql`] over a Postgres server that Spin reaches for a component. The
 /// [crate's documentation](crate) says how.
 pub struct SpinPostgresSql<S> {
@@ -217,6 +222,10 @@ fn told(unserved: Unserved, place: Option<usize>, quoting: Quoting) -> StoreErro
             let why = "a value is not of its parameter's type; cast the parameter in the statement";
             StoreError::refused(why).with_said(Said::new(words))
         }
+        Unserved::Unrun(words) if sqlstate(&words).is_some() => {
+            let code = sqlstate(&words).unwrap_or_default();
+            postgres::told(code, postgres::named(code, None)).with_said(Said::new(words))
+        }
         Unserved::Unrun(words) => {
             let unavailable = StoreError::unavailable("the host could not run the statement");
             unavailable.with_said(Said::new(words))
@@ -230,6 +239,19 @@ fn told(unserved: Unserved, place: Option<usize>, quoting: Quoting) -> StoreErro
         Some(place) => told.at_statement(place),
         None => told,
     }
+}
+
+/// The SQLSTATE of the server's error the host's `words` give an account
+/// of, where they name one: its five characters after [`SQLSTATE`], each a
+/// digit or an upper-case letter, as Postgres writes every code.
+fn sqlstate(words: &str) -> Option<&str> {
+    let (_, after) = words.split_once(SQLSTATE)?;
+    let code = after.get(..5)?;
+    let closed = after.get(5..6) == Some(")");
+    let written = code
+        .bytes()
+        .all(|byte| byte.is_ascii_digit() || byte.is_ascii_uppercase());
+    (closed && written).then_some(code)
 }
 
 /// Why no connection was made, of the host's `words`: an address the

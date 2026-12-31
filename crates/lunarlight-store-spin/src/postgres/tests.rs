@@ -536,6 +536,50 @@ fn what_failed_as_a_statement_ran_is_told_at_it() {
             FailedKind::Refused,
             "statement 1: a value is not of its parameter's type; cast the parameter in the statement",
         ),
+        // The server's error in the driver's words is told by its SQLSTATE:
+        // a constraint will refuse it again, and a conflict may not.
+        (
+            Unserved::Unrun(
+                "Error { kind: Db, cause: Some(DbError { severity: \"ERROR\", \
+                 code: SqlState(E23505), message: \"duplicate key value\" }) }"
+                    .to_owned(),
+            ),
+            FailedKind::Refused,
+            "statement 1: error 23505",
+        ),
+        (
+            Unserved::Unrun(
+                "Error { kind: Db, cause: Some(DbError { code: SqlState(E40001) }) }".to_owned(),
+            ),
+            FailedKind::Unavailable,
+            "statement 1: error 40001",
+        ),
+        (
+            Unserved::Unrun("code: SqlState(E2BP01)".to_owned()),
+            FailedKind::Refused,
+            "statement 1: error 2BP01",
+        ),
+        // Words that name no code, or not one Postgres writes, are the host's.
+        (
+            Unserved::Unrun("code: SqlState(E235050)".to_owned()),
+            FailedKind::Unavailable,
+            "statement 1: the host could not run the statement",
+        ),
+        (
+            Unserved::Unrun("code: SqlState(E2350)".to_owned()),
+            FailedKind::Unavailable,
+            "statement 1: the host could not run the statement",
+        ),
+        (
+            Unserved::Unrun("code: SqlState(Ea3505)".to_owned()),
+            FailedKind::Unavailable,
+            "statement 1: the host could not run the statement",
+        ),
+        (
+            Unserved::Unrun("code: SqlState(E2350".to_owned()),
+            FailedKind::Unavailable,
+            "statement 1: the host could not run the statement",
+        ),
         (
             Unserved::Unrun("Error { kind: Closed, cause: None }".to_owned()),
             FailedKind::Unavailable,
