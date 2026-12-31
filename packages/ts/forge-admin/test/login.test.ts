@@ -91,4 +91,13 @@ describe("a token's login", () => {
             undefined,
         ]);
     });
+
+    test('is found by any HTTP client, as every flow is run', async () => {
+        const answers: HttpResponse[] = [{ status: 200, headers: [], body: HUB }];
+        const found = await login(Api.github()).run(() =>
+            Promise.resolve(answers.shift() ?? { status: 500, headers: [], body: '' }),
+        );
+        expect(read(found)).toEqual([583_231, 'octocat', 'The Octocat']);
+        expect(answers).toEqual([]);
+    });
 });
