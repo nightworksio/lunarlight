@@ -1,0 +1,132 @@
+{
+  "component": "facts",
+  "case": "blade/echo-named-element-calls",
+  "input": {
+    "language": "blade",
+    "source": "<{{ heading('a') }}>T</{{ heading('b') }}>\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "at": [
+            0,
+            20,
+            1,
+            1
+          ],
+          "kind": "element"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  12,
+                  15,
+                  1,
+                  13
+                ],
+                "text": {
+                  "pieces": [
+                    "a"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            4,
+            16,
+            1,
+            5
+          ],
+          "kind": "function",
+          "name": "heading"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  34,
+                  37,
+                  1,
+                  35
+                ],
+                "text": {
+                  "pieces": [
+                    "b"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            26,
+            38,
+            1,
+            27
+          ],
+          "kind": "function",
+          "name": "heading"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            12,
+            15,
+            1,
+            13
+          ],
+          "position": {
+            "call": 1,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "a"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            20,
+            21,
+            1,
+            21
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "T"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            34,
+            37,
+            1,
+            35
+          ],
+          "position": {
+            "call": 2,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "b"
+            ],
+            "quote": "single"
+          }
+        }
+      ]
+    }
+  }
+}
