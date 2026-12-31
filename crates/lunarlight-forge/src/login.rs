@@ -126,7 +126,11 @@ impl Flow for ReadingLogin {
         if login.len() > MOST_LOGIN || named_long {
             return Err(Error::new(Kind::TooLong));
         }
-        Ok(Step::Done(Login { id, handle: login, name }))
+        Ok(Step::Done(Login {
+            id,
+            handle: login,
+            name,
+        }))
     }
 }
 
