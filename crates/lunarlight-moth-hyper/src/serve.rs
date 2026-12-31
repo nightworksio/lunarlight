@@ -341,14 +341,16 @@ async fn leftovers<C: Send + Sync + 'static, K: Hold>(
             break;
         }
         while started.try_join_next().is_some() {}
-        if let Some(work) = app.leftover() {
+        // What waited is taken as it is started; where another took it
+        // first, nothing is started and the loop waits again.
+        started.extend(app.leftover().map(|work| {
             let notes = notes.clone();
-            started.spawn(async move {
+            async move {
                 if isolated(work).await.is_none() {
                     notes.write(Level::Error, "the work a handler left stopped with a panic");
                 }
-            });
-        }
+            }
+        }));
     }
     while started.join_next().await.is_some() {}
 }
