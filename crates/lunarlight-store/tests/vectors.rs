@@ -414,18 +414,8 @@ mod runner {
         }
 
         fn asked(name: &str) -> Answers {
-            match name {
-                "rows" => Answers::Rows,
-                "changes" => Answers::Changes,
-                other => panic!("{other} is nothing a statement answers with"),
-            }
-        }
-
-        const fn named(answers: Answers) -> &'static str {
-            match answers {
-                Answers::Rows => "rows",
-                Answers::Changes => "changes",
-            }
+            Answers::named(name)
+                .unwrap_or_else(|| panic!("{name} is nothing a statement answers with"))
         }
 
         fn catalog(given: &[Json]) -> Catalog {
@@ -508,7 +498,7 @@ mod runner {
                         .iter()
                         .map(|statement| {
                             let values: Vec<Json> = statement.params.iter().map(shown).collect();
-                            let answers = named(statement.answers);
+                            let answers = statement.answers.name();
                             json!({ "sql": statement.sql, "answers": answers, "values": values })
                         })
                         .collect();

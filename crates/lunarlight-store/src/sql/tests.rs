@@ -191,3 +191,15 @@ fn a_current_database_whose_type_is_forgotten_is_asked_as_it_answers() {
     assert_eq!(*noted.0.lock().unwrap(), [statement]);
     assert_eq!(format!("{sql:?}"), "CurrentSql { dialect: Postgres, .. }");
 }
+
+#[test]
+fn what_a_statement_answers_with_is_named_both_ways() {
+    for answers in [Answers::Rows, Answers::Changes] {
+        assert_eq!(Answers::named(answers.name()), Some(answers));
+    }
+    assert_eq!(Answers::Rows.name(), "rows");
+    assert_eq!(Answers::Changes.name(), "changes");
+    for name in ["", "Rows", "row", "count"] {
+        assert_eq!(Answers::named(name), None, "{name}");
+    }
+}

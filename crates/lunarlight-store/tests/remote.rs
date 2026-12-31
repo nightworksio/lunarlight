@@ -255,6 +255,7 @@ mod remote {
         );
         assert!(!said.message().expose().contains("held 1"));
         assert_eq!(http.statuses(), [422]);
+        sql.finish().unwrap();
     }
 
     #[test]
@@ -275,6 +276,7 @@ mod remote {
             let error = done(client(&http, terms(1), &clock).transaction(vec![all()]));
             assert_eq!(error.unwrap_err(), failed);
             assert_eq!(http.statuses(), [status]);
+            sql.finish().unwrap();
         }
     }
 
@@ -310,6 +312,7 @@ mod remote {
         assert!(done(client.transaction(vec![all()])).is_ok());
         assert!(done(client.transaction(vec![all()])).is_ok());
         assert_eq!(http.statuses(), [200, 200]);
+        sql.finish().unwrap();
     }
 
     #[test]
@@ -568,6 +571,8 @@ mod remote {
             &seen,
         );
         assert!(reason(&made.unwrap_err(), FailedKind::Refused).contains("dialect"));
+        http.finish().unwrap();
+        postgres.finish().unwrap();
     }
 
     #[test]
@@ -596,6 +601,8 @@ mod remote {
         let shown = format!("{:?}", server(&sql, &seen, terms(1), &clock));
         assert!(!shown.contains(&written), "{shown}");
         assert!(shown.starts_with("Server"), "{shown}");
+        http.finish().unwrap();
+        sql.finish().unwrap();
     }
 
     /// The ids a `KvSeen` keeps, at `seconds` past the clock's start.

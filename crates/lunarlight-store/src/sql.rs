@@ -85,6 +85,27 @@ pub enum Answers {
     Changes,
 }
 
+impl Answers {
+    /// Its name, as the vectors and anything a statement crosses name it:
+    /// the same in every language.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Rows => "rows",
+            Self::Changes => "changes",
+        }
+    }
+
+    /// What a statement answers with of the name `name`, or `None` where
+    /// it names neither.
+    #[must_use]
+    pub fn named(name: &str) -> Option<Self> {
+        [Self::Rows, Self::Changes]
+            .into_iter()
+            .find(|answers| answers.name() == name)
+    }
+}
+
 /// One statement, the values bound to its parameters in order, and what it
 /// answers with.
 ///

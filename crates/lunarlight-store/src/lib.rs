@@ -156,6 +156,7 @@ mod kv;
 mod lease;
 #[cfg(feature = "limit")]
 mod limit;
+pub mod marked;
 mod memory;
 // Written by the generator, and laid out as it lays a file out.
 #[rustfmt::skip]

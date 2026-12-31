@@ -10,6 +10,7 @@ use lunarlight_webhook::{Seen, SeenError};
 
 use crate::error::StoreError;
 use crate::kv::Kv;
+use crate::marked::{marked, unmarked};
 use crate::page::{Cursor, PageSize, Swept};
 
 /// The first line of every value kept here, which tells one from anything
@@ -153,13 +154,12 @@ impl<K: Kv, C: Clock> Seen for KvSeen<K, C> {
 
 /// The value an id is kept as: the mark and its end, a line each.
 fn kept(until: Timestamp) -> Vec<u8> {
-    format!("{MARK}\n{until}").into_bytes()
+    marked(MARK, until)
 }
 
 /// The end an id's value holds, or `None` where it is no id's.
 fn ends(value: &[u8]) -> Option<Timestamp> {
-    let text = std::str::from_utf8(value).ok()?;
-    text.strip_prefix(MARK)?.strip_prefix('\n')?.parse().ok()
+    unmarked(MARK, value)
 }
 
 /// The store's failure, as the port says one. What it quotes is withheld
