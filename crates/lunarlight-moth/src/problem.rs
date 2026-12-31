@@ -22,6 +22,7 @@ use crate::handover::Unreceived;
 use crate::idempotency::IdempotencyRefused;
 #[cfg(feature = "schedule")]
 use crate::jobs::JobError;
+use crate::later::{BUSY, Busy};
 use crate::messages;
 use crate::nonce::NonceUndrawn;
 use crate::panics::Panicked;
@@ -218,6 +219,15 @@ impl Explain for CorsError {
             todo,
         )
         .with_detail(&self.to_string())
+    }
+}
+
+/// No place left for a request's work says so as its refusal does, and how
+/// long to wait is the detail.
+impl Explain for Busy {
+    fn explain(&self, code: Code) -> Problem {
+        let [what, means, todo] = BUSY;
+        Problem::new(code, what, means, todo).with_detail(&self.to_string())
     }
 }
 

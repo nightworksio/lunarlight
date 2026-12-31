@@ -57,7 +57,7 @@ mod carrying;
 mod handing;
 #[cfg(feature = "schedule")]
 mod scheduled;
-mod streaming;
+pub(crate) mod streaming;
 
 use self::answering::Arrived;
 

@@ -148,6 +148,14 @@ impl fmt::Display for Undone {
     }
 }
 
+/// What a [`Busy`] refusal says, and its problem: what happened, what it
+/// means, and what to do.
+pub(crate) const BUSY: [&str; 3] = [
+    "The application has as much work waiting as it takes.",
+    "Nothing the request asks for was done.",
+    "Send it again once the wait its Retry-After names has passed.",
+];
+
 /// No place is left for the work a request would leave: it is answered
 /// `503`, with a `Retry-After` of [`Later::wait`] in whole seconds, as a
 /// [`Refusal`] of the kind `busy`.
@@ -157,6 +165,12 @@ pub struct Busy {
 }
 
 impl Busy {
+    /// Its kind in `snake_case`, the word its refusal is answered by.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        "busy"
+    }
+
     /// How long the request's sender is asked to wait.
     #[must_use]
     pub const fn wait(&self) -> Duration {
@@ -183,13 +197,10 @@ impl std::error::Error for Busy {}
 impl From<Busy> for Refusal {
     fn from(busy: Busy) -> Self {
         let seconds = HeaderValue::from(busy.retry_after());
-        let refused = FeatureRefusal::new(busy, "busy", StatusCode::SERVICE_UNAVAILABLE)
+        let [what, means, todo] = BUSY;
+        let refused = FeatureRefusal::new(busy, busy.kind(), StatusCode::SERVICE_UNAVAILABLE)
             .header(RETRY_AFTER, seconds)
-            .explained(
-                "The application has as much work waiting as it takes.",
-                "Nothing the request asks for was done.",
-                "Send it again once the wait its Retry-After names has passed.",
-            );
+            .explained(what, means, todo);
         Self::from(refused)
     }
 }

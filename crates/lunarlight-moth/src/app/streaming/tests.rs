@@ -21,8 +21,9 @@ impl BodySource for Asked {
     }
 }
 
-/// How many bytes its body has.
-async fn measured(mut body: BodyStream) -> Result<String, BodyFault> {
+/// How many bytes its body has: a handler the tests of a handed-over body
+/// read one by as well.
+pub(crate) async fn measured(mut body: BodyStream) -> Result<String, BodyFault> {
     while body.piece().await?.is_some() {}
     Ok(body.read().to_string())
 }

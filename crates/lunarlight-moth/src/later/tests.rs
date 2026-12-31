@@ -99,6 +99,38 @@ fn a_request_that_finds_no_place_is_answered_503_with_the_wait() {
 }
 
 #[test]
+fn a_request_that_finds_no_place_says_its_kind() {
+    assert_eq!(
+        Busy {
+            wait: Duration::ZERO
+        }
+        .kind(),
+        "busy"
+    );
+}
+
+#[cfg(feature = "problem")]
+#[test]
+fn no_place_left_is_explained_as_its_refusal_is() {
+    use lunarlight_problem::Explain as _;
+    lunarlight_problem::codes! {
+        index: "https://acme.example/errors",
+        BUSY = "ACME-1" { status: 503, title: "Busy", docs: "Wait." }
+    }
+    let busy = Busy {
+        wait: Duration::from_secs(3),
+    };
+    let problem = busy.explain(BUSY);
+    assert_eq!(
+        problem.what(),
+        "The application has as much work waiting as it takes."
+    );
+    assert_eq!(problem.means(), "Nothing the request asks for was done.");
+    assert!(problem.todo().starts_with("Send it again once the wait"));
+    assert_eq!(problem.detail(), Some(busy.to_string().as_str()));
+}
+
+#[test]
 fn work_that_runs_for_its_deadline_is_cut_and_told_so() {
     let (store, leave) = leave(places(1).deadline(Duration::from_secs(1)), Over);
     let told = Told::default();

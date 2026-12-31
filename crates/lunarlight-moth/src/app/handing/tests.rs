@@ -7,10 +7,9 @@ use http::{Request, StatusCode};
 use lunarlight_testkit::{FakeTimer, answered};
 
 use super::*;
+use crate::app::streaming::tests::measured;
 use crate::testing::kind;
-use crate::{
-    Body, BodyFault, BodySource, BodyStream, Limits, Refusal, StreamBounds, Taken, Unread,
-};
+use crate::{Body, BodySource, Limits, Refusal, StreamBounds, Taken, Unread};
 
 /// What the application asked of a body its host held.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -59,12 +58,6 @@ impl BodySource for Pieced {
     fn poll_piece(&mut self, _: &mut Context<'_>) -> Poll<Option<Result<Vec<u8>, Unread>>> {
         Poll::Ready(self.0.take().map(Ok))
     }
-}
-
-/// How many bytes its body has.
-async fn measured(mut body: BodyStream) -> Result<String, BodyFault> {
-    while body.piece().await?.is_some() {}
-    Ok(body.read().to_string())
 }
 
 /// An application that reads a body of at most two bytes piece by piece at

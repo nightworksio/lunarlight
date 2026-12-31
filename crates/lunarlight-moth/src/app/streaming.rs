@@ -83,4 +83,4 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
