@@ -97,3 +97,7 @@ required-features = ["ci"]
 
 [lints]
 workspace = true
+
+[package.metadata.lunarlight]
+# What the site says the crate does, in a sentence for someone new to it.
+plain = "Gathers the checks your app runs on its own setup into one report that says what to fix."
