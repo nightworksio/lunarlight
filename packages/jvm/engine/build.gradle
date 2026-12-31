@@ -4,3 +4,10 @@ dependencies {
     api libs.endive.runtime
     implementation libs.endive.wasm
 }
+
+def layout = rootProject.file('../../bindings/c/layout.json')
+
+tasks.withType(Test).configureEach {
+    systemProperty 'lunarlight.layout', layout.path
+    inputs.file(layout).withPathSensitivity(PathSensitivity.NONE)
+}

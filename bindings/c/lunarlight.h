@@ -159,9 +159,11 @@ typedef struct LunarlightStr {
 } LunarlightStr;
 
 // Why a call failed: its kind, the name every language shares; its
-// message, which names no secret it was given; and its detail, a JSON
-// object of what else it says by name, empty for most. The host frees
-// the message and the detail with [`lunarlight_failure_free`].
+// message, which names no secret it was given; its detail, a JSON object
+// of what else it says by name, empty for most; and what the engine's
+// error said in no language, where it is said by a message of its
+// catalog. The host frees the message, the detail and what was said with
+// [`lunarlight_failure_free`].
 //
 // A failure is written over without being read, as every out-parameter
 // is, so a host frees what one held before it hands it to another call.
@@ -172,6 +174,11 @@ typedef struct LunarlightFailure {
   struct LunarlightBuffer message;
   // What else it says, as a JSON object.
   struct LunarlightBuffer detail;
+  // What the engine's error said in no language, as a JSON object,
+  // `{"id", "arguments"}`, with each private argument `null`: a host
+  // says it in a language of its own. It holds nothing, its `ptr` null,
+  // where the error is said in words alone.
+  struct LunarlightBuffer said;
 } LunarlightFailure;
 
 // Secrets a call is lent, in the order its JSON names them by their
@@ -213,8 +220,8 @@ enum LunarlightStatus lunarlight_buffer_new(size_t len,
 // again, or `ptr` is null.
 void lunarlight_buffer_free(uint8_t *ptr, size_t len);
 
-// Frees the message and the detail of `failure`, and leaves it holding
-// nothing. A null `failure` is nothing to free.
+// Frees the message, the detail and what was said of `failure`, and
+// leaves it holding nothing. A null `failure` is nothing to free.
 //
 // # Safety
 //

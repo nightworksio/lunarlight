@@ -19,20 +19,30 @@ import run.endive.runtime.Memory;
  * are wiped and freed when it ends, whichever way it ends.
  */
 public final class Frame {
-    // Where in the page of its own a call writes each answer, as bindings/c/lunarlight.h lays each
-    // out for a machine of 32 bits.
+    // How the engine lays out what it hands over, for a machine of 32 bits, as
+    // bindings/c/layout.json writes it in words of a pointer's bytes: a test holds these to the
+    // table, and the engine's build to its own layout.
+    static final int POINTER_BYTES = 4;
+    static final int STR_BYTES = 2 * POINTER_BYTES;
+    static final int BUFFER_BYTES = 2 * POINTER_BYTES;
+    static final int FAILURE_MESSAGE = STR_BYTES;
+    static final int FAILURE_DETAIL = FAILURE_MESSAGE + BUFFER_BYTES;
+    static final int FAILURE_SAID = FAILURE_DETAIL + BUFFER_BYTES;
+    static final int FAILURE_BYTES = FAILURE_SAID + BUFFER_BYTES;
+
+    // Where in the page of its own a call writes each answer, each after the one before it, so
+    // that none grows into the next.
     private static final int BUFFER = 0;
-    private static final int FAILURE = 8;
-    private static final int HANDLE = 32;
-    private static final int TASK = 36;
-    private static final int FLAG = 40;
-    private static final int COUNT = 44;
-    private static final int WORD = 48;
-    private static final int LIMIT = 56;
+    static final int FAILURE = BUFFER + BUFFER_BYTES;
+    static final int HANDLE = FAILURE + FAILURE_BYTES;
+    private static final int TASK = HANDLE + POINTER_BYTES;
+    private static final int FLAG = TASK + POINTER_BYTES;
+    private static final int COUNT = FLAG + POINTER_BYTES;
+    private static final int WORD = COUNT + POINTER_BYTES;
+    private static final int LIMIT = WORD + STR_BYTES;
 
     private static final int FAILED = 1;
     private static final int ASKS = 2;
-    private static final int POINTER_BYTES = 4;
 
     private final Engine engine;
     private final Instance instance;
@@ -413,8 +423,8 @@ public final class Frame {
         private LunarlightException failure() {
             int at = scratch + FAILURE;
             byte[] kind = copied(at);
-            byte[] message = copied(at + 2 * POINTER_BYTES);
-            byte[] detail = copied(at + 4 * POINTER_BYTES);
+            byte[] message = copied(at + FAILURE_MESSAGE);
+            byte[] detail = copied(at + FAILURE_DETAIL);
             engine.release("lunarlight_failure_free", unsigned(at));
             Map<String, Object> said =
                     detail == null || detail.length == 0

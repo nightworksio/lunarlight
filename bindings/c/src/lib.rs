@@ -93,9 +93,11 @@
 //!
 //! A function that fails writes a `LunarlightFailure`, where it is handed
 //! one: its kind, the name the vectors expect and every language shares;
-//! its message, which names no secret it was given; and its detail, a JSON
-//! object of what else it says. The host frees it with
-//! `lunarlight_failure_free`.
+//! its message, which names no secret it was given; its detail, a JSON
+//! object of what else it says; and `said`, what the engine's error said
+//! in no language, `{"id", "arguments"}` with each private argument
+//! `null`, or a null `ptr` where it is said in words alone. The host frees
+//! it with `lunarlight_failure_free`.
 //!
 //! The bridge's kinds `request`, of what was handed in wrong, a null
 //! pointer and a text that is not UTF-8 among it, and `unanswered` are

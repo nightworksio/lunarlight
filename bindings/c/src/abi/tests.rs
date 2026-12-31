@@ -96,9 +96,26 @@ fn a_failure_hands_over_its_detail_as_a_json_object() {
     // SAFETY: the detail is a buffer the library handed over.
     let detail = unsafe { slice::from_raw_parts(failure.detail.ptr, failure.detail.len) };
     assert_eq!(detail, br#"{"what":"it"}"#);
+    assert!(failure.said.ptr.is_null() && failure.said.len == 0);
     let mut failure = failure;
     // SAFETY: the failure is the library's, and is freed once.
     unsafe { lunarlight_failure_free(Some(&mut failure)) };
+}
+
+#[cfg(feature = "locale")]
+#[test]
+fn a_failure_hands_over_what_its_error_said_and_withholds_what_is_private() {
+    let refused = lunarlight_bridge::locale::refused("malformed", r#"{ "subtag": "x$" }"#).unwrap();
+    let mut failure = LunarlightFailure::of(&refused);
+    // SAFETY: what was said is a buffer the library handed over.
+    let said = unsafe { slice::from_raw_parts(failure.said.ptr, failure.said.len) };
+    assert_eq!(
+        said,
+        br#"{"id":"locale.tag.malformed","arguments":{"subtag":null}}"#
+    );
+    // SAFETY: the failure is the library's, and is freed once.
+    unsafe { lunarlight_failure_free(Some(&mut failure)) };
+    assert!(failure.said.ptr.is_null() && failure.said.len == 0);
 }
 
 #[cfg(any(

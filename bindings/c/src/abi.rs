@@ -10,7 +10,7 @@
 //! [`LunarlightFailure`] where it is handed one.
 
 use std::cell::Cell;
-use std::mem::MaybeUninit;
+use std::mem::{MaybeUninit, offset_of};
 use std::panic::{self, AssertUnwindSafe, catch_unwind};
 use std::ptr;
 use std::sync::Once;
@@ -102,9 +102,11 @@ impl LunarlightStr {
 }
 
 /// Why a call failed: its kind, the name every language shares; its
-/// message, which names no secret it was given; and its detail, a JSON
-/// object of what else it says by name, empty for most. The host frees
-/// the message and the detail with [`lunarlight_failure_free`].
+/// message, which names no secret it was given; its detail, a JSON object
+/// of what else it says by name, empty for most; and what the engine's
+/// error said in no language, where it is said by a message of its
+/// catalog. The host frees the message, the detail and what was said with
+/// [`lunarlight_failure_free`].
 ///
 /// A failure is written over without being read, as every out-parameter
 /// is, so a host frees what one held before it hands it to another call.
@@ -116,16 +118,40 @@ pub struct LunarlightFailure {
     pub message: LunarlightBuffer,
     /// What else it says, as a JSON object.
     pub detail: LunarlightBuffer,
+    /// What the engine's error said in no language, as a JSON object,
+    /// `{"id", "arguments"}`, with each private argument `null`: a host
+    /// says it in a language of its own. It holds nothing, its `ptr` null,
+    /// where the error is said in words alone.
+    pub said: LunarlightBuffer,
 }
+
+// The layout a host that reads a failure out of the library's memory, as
+// Go and the JVM do of the module, holds it to, in words of a pointer's
+// bytes, as layout.json writes it: a change of it fails the build of every
+// target, wasm32 among them, until the table and the hosts change with it.
+const _: () = {
+    let word = size_of::<usize>();
+    assert!(size_of::<LunarlightStr>() == 2 * word);
+    assert!(size_of::<LunarlightBuffer>() == 2 * word);
+    assert!(offset_of!(LunarlightFailure, kind) == 0);
+    assert!(offset_of!(LunarlightFailure, message) == 2 * word);
+    assert!(offset_of!(LunarlightFailure, detail) == 4 * word);
+    assert!(offset_of!(LunarlightFailure, said) == 6 * word);
+    assert!(size_of::<LunarlightFailure>() == 8 * word);
+};
 
 impl LunarlightFailure {
     /// `failure`, handed over.
     pub(crate) fn of(failure: &Failure) -> Self {
         let detail = serde_json::Value::Object(failure.detail.clone()).to_string();
+        let said = failure.said.as_ref().map(|said| said.json());
         Self {
             kind: LunarlightStr::of(failure.kind),
             message: LunarlightBuffer::of(failure.message.clone().into_bytes()),
             detail: LunarlightBuffer::of(detail.into_bytes()),
+            said: said.map_or(LunarlightBuffer::NONE, |said| {
+                LunarlightBuffer::of(said.into_bytes())
+            }),
         }
     }
 }
@@ -588,8 +614,8 @@ pub unsafe extern "C" fn lunarlight_buffer_free(ptr: *mut u8, len: usize) {
     held.zeroize();
 }
 
-/// Frees the message and the detail of `failure`, and leaves it holding
-/// nothing. A null `failure` is nothing to free.
+/// Frees the message, the detail and what was said of `failure`, and
+/// leaves it holding nothing. A null `failure` is nothing to free.
 ///
 /// # Safety
 ///
@@ -599,7 +625,7 @@ pub unsafe extern "C" fn lunarlight_failure_free(failure: Option<&mut Lunarlight
     let Some(failure) = failure else {
         return;
     };
-    for buffer in [&mut failure.message, &mut failure.detail] {
+    for buffer in [&mut failure.message, &mut failure.detail, &mut failure.said] {
         let LunarlightBuffer { ptr, len } = std::mem::replace(buffer, LunarlightBuffer::NONE);
         // SAFETY: the caller hands back a failure the library wrote, whose
         // buffers it handed over and which are used no more.

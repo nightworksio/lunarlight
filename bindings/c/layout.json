@@ -1,0 +1,12 @@
+{
+  "word": 4,
+  "str": 2,
+  "buffer": 2,
+  "failure": {
+    "kind": 0,
+    "message": 2,
+    "detail": 4,
+    "said": 6,
+    "size": 8
+  }
+}

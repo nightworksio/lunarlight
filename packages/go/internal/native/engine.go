@@ -42,28 +42,49 @@ var binary []byte
 // page is the size of a page of WebAssembly memory.
 const page = 65536
 
+// How the library lays out what it hands over on wasm32, in bytes, as
+// bindings/c/layout.json writes it in words of a pointer's four: a test
+// holds these to the table, and the library's build to its own layout.
+const (
+	// word is a pointer, and a usize.
+	word = 4
+	// sizeStr is a LunarlightStr: a pointer and a length.
+	sizeStr = 2 * word
+	// sizeBuffer is a LunarlightBuffer: a pointer and a length.
+	sizeBuffer = 2 * word
+	// failureMessage, failureDetail and failureSaid are where in a
+	// LunarlightFailure its message, its detail and what was said are,
+	// each a LunarlightBuffer after its kind, a LunarlightStr at 0.
+	failureMessage = sizeStr
+	failureDetail  = failureMessage + sizeBuffer
+	failureSaid    = failureDetail + sizeBuffer
+	// sizeFailure is a LunarlightFailure.
+	sizeFailure = failureSaid + sizeBuffer
+)
+
 // Where in the page this package grows the memory by each out-parameter is
-// written: the library writes over what they hold without reading it.
+// written: the library writes over what they hold without reading it. Each
+// is after the one before it, so a slot grows into none.
 const (
 	// slotBuffer is a LunarlightBuffer: a pointer and a length.
 	slotBuffer = 0
 	// slotFailure is a LunarlightFailure: its kind, a LunarlightStr, then
-	// its message and its detail, each a LunarlightBuffer.
-	slotFailure = 8
+	// its message, its detail and what was said, each a LunarlightBuffer.
+	slotFailure = slotBuffer + sizeBuffer
 	// slotHandle is a pointer to a handle, or null.
-	slotHandle = 32
+	slotHandle = slotFailure + sizeFailure
 	// slotTask is a pointer to a task, or null.
-	slotTask = 36
-	// slotBool is a bool, one byte.
-	slotBool = 40
+	slotTask = slotHandle + word
+	// slotBool is a bool, one byte, in a word of its own.
+	slotBool = slotTask + word
 	// slotSize is a usize, four bytes on wasm32.
-	slotSize = 44
-	// slotF64 is a double.
-	slotF64 = 48
+	slotSize = slotBool + word
+	// slotF64 is a double, at a multiple of eight.
+	slotF64 = slotSize + word
 	// slotStr is a LunarlightStr, text the library keeps.
-	slotStr = 56
+	slotStr = slotF64 + 8
 	// slotNumber is a usize the host lends by its address.
-	slotNumber = 64
+	slotNumber = slotStr + sizeStr
 )
 
 // Status is what a call of the library comes to.

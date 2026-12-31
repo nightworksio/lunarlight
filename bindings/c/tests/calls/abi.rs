@@ -3,7 +3,9 @@
 use std::ptr;
 
 use lunarlight_c::abi::{lunarlight_buffer_free, lunarlight_buffer_new, lunarlight_failure_free};
-use lunarlight_c::{LunarlightBuffer, LunarlightStatus, lunarlight_versions};
+use lunarlight_c::{
+    LunarlightBuffer, LunarlightFailure, LunarlightStatus, LunarlightStr, lunarlight_versions,
+};
 use serde_json::{Value, json};
 
 use super::surface::{self, Out};
@@ -98,11 +100,45 @@ fn a_failure_freed_holds_nothing_after() {
     // SAFETY: the failure is the library's, and is freed once.
     unsafe { lunarlight_failure_free(Some(&mut failure)) };
     assert_eq!(surface::kept(failure.kind), "");
-    assert!(failure.message.ptr.is_null() && failure.detail.ptr.is_null());
-    assert_eq!((failure.message.len, failure.detail.len), (0, 0));
+    assert!(
+        failure.message.ptr.is_null() && failure.detail.ptr.is_null() && failure.said.ptr.is_null()
+    );
+    assert_eq!(
+        (failure.message.len, failure.detail.len, failure.said.len),
+        (0, 0, 0)
+    );
     // SAFETY: a failure freed holds nothing, so freeing it again frees
     // nothing.
     unsafe { lunarlight_failure_free(Some(&mut failure)) };
     // SAFETY: a null failure is nothing to free.
     unsafe { lunarlight_failure_free(None) };
+}
+
+/// The layout of a failure is the one layout.json writes, in words of a
+/// pointer's bytes, which Go and the JVM read it out of the module by.
+#[test]
+fn a_failure_is_laid_out_as_the_hosts_read_it() {
+    let layout: Value = serde_json::from_str(include_str!("../../layout.json")).unwrap();
+    let words = |at: &Value| usize::try_from(at.as_u64().unwrap()).unwrap() * size_of::<usize>();
+    let failure = &layout["failure"];
+    assert_eq!(layout["word"], 4, "a pointer of wasm32 is four bytes");
+    assert_eq!(size_of::<LunarlightStr>(), words(&layout["str"]));
+    assert_eq!(size_of::<LunarlightBuffer>(), words(&layout["buffer"]));
+    assert_eq!(
+        std::mem::offset_of!(LunarlightFailure, kind),
+        words(&failure["kind"])
+    );
+    assert_eq!(
+        std::mem::offset_of!(LunarlightFailure, message),
+        words(&failure["message"])
+    );
+    assert_eq!(
+        std::mem::offset_of!(LunarlightFailure, detail),
+        words(&failure["detail"])
+    );
+    assert_eq!(
+        std::mem::offset_of!(LunarlightFailure, said),
+        words(&failure["said"])
+    );
+    assert_eq!(size_of::<LunarlightFailure>(), words(&failure["size"]));
 }
