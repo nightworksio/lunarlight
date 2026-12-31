@@ -283,7 +283,7 @@ final class MessageFormatVectorsTest extends VectorsTestCase
     {
         $options = $group->object('options');
 
-        return self::each($group->any('messages'), static function (string $text, array $keep) use ($options, $syntax): mixed {
+        $kept = static function (string $text, array $keep) use ($options, $syntax): mixed {
             $ranges = [];
             foreach ($keep as $range) {
                 self::assertIsArray($range);
@@ -306,7 +306,9 @@ final class MessageFormatVectorsTest extends VectorsTestCase
             } catch (Unreadable $unread) {
                 return self::errors($unread->errors)[0] ?? [];
             }
-        });
+        };
+
+        return self::each($group->any('messages'), $kept);
     }
 
     /** What is asked of a message that is written: all that `expected` has. */

@@ -212,8 +212,8 @@ impl Meter {
 }
 
 impl Settles for Meter {
-    fn settled(&self, records: usize, answer: &str, body: &[u8]) -> Result<usize, Failure> {
-        self.engine.settle(records, answer, body)
+    fn settled(&self, records: usize, answer: &str, body: &[u8]) -> Result<usize, Box<Failure>> {
+        self.engine.settle(records, answer, body).map_err(Box::new)
     }
 }
 

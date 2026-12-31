@@ -327,13 +327,14 @@ pub(super) trait Settles {
     ///
     /// # Errors
     ///
-    /// The bridge's failure where they were not taken.
+    /// The bridge's failure where they were not taken, boxed: a failure
+    /// is as large as an error returned by value may be.
     fn settled(
         &self,
         records: usize,
         answer: &str,
         body: &[u8],
-    ) -> Result<usize, lunarlight_bridge::Failure>;
+    ) -> Result<usize, Box<lunarlight_bridge::Failure>>;
 }
 
 /// Counts what `answer` says came of `export`, and answers how many records
@@ -348,11 +349,12 @@ pub(super) fn settle(
     export: &Export,
     answer: &Answer,
 ) -> Result<usize, PhpException> {
-    called(held.settled(
+    let settled = held.settled(
         export.get_records(),
         &answer.written.to_string(),
         &answer.body,
-    ))
+    );
+    called(settled.map_err(|failure| *failure))
 }
 
 /// What holds records until they are taken, a batch at a time.
@@ -419,7 +421,8 @@ pub(super) fn sent(
                 failure::thrown()
             });
         };
-        taken_in_all += called(held.settled(records, &answer.written.to_string(), &answer.body))?;
+        let settled = held.settled(records, &answer.written.to_string(), &answer.body);
+        taken_in_all += called(settled.map_err(|failure| *failure))?;
     }
     Ok(taken_in_all)
 }
