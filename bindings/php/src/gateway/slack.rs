@@ -121,11 +121,11 @@ pub struct Session {
 impl Session {
     /// Where a session asks for a connection unless its settings say
     /// otherwise.
-    const API: &'static str = slack::API;
+    const API: &str = slack::API;
 
     /// The domain a session connects under unless its settings say
     /// otherwise.
-    const DOMAIN: &'static str = slack::DOMAIN;
+    const DOMAIN: &str = slack::DOMAIN;
 
     /// The most bytes of Slack's answer to the request for a connection
     /// that are read.

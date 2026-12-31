@@ -206,10 +206,10 @@ pub struct Session {
 #[php_impl]
 impl Session {
     /// Where a session connects unless its settings say otherwise.
-    const GATEWAY: &'static str = discord::GATEWAY;
+    const GATEWAY: &str = discord::GATEWAY;
 
     /// The domain a session resumes under unless its settings say otherwise.
-    const DOMAIN: &'static str = discord::DOMAIN;
+    const DOMAIN: &str = discord::DOMAIN;
 
     /// How many frames a connection may send in `RATE_WINDOW`.
     const MOST_SENT: usize = discord::MOST_SENT;

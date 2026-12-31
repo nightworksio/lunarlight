@@ -482,6 +482,10 @@ final class GatewayClassesTest extends TestCase
         }
         self::assertInstanceOf(GatewayError::class, $limited);
         self::assertSame([Reason::Limited, Discord\Session::RATE_WINDOW], [$limited->reason, $limited->retryAfter]);
+        // Half a second on, the wait is what is left of the window, a whole number of milliseconds.
+        $later = Printing::thrown(static fn(): mixed => $session->send(Millis::at(510), 3, '{}'));
+        self::assertInstanceOf(GatewayError::class, $later);
+        self::assertSame(Discord\Session::RATE_WINDOW - 500, $later->retryAfter);
     }
 
     /** @return array<string, array{Closure(): mixed, class-string, string}> */
