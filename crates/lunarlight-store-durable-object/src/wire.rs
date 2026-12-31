@@ -1,27 +1,13 @@
 //! The names what crosses between a Worker and the object it reaches is told
-//! by: what a statement answers with, which side an error failed on, and
-//! what a column the storage would not read held.
+//! by: which side an error failed on, and what a column the storage would
+//! not read held. What a statement answers with crosses by the name
+//! [`Answers::name`](lunarlight_store::Answers::name) gives it.
 //!
 //! A call to an object carries JavaScript's values, so an error crosses as
 //! its parts, and is made again on the Worker's side as the object made it.
 //! Each part is named as `store` names it.
 
-use lunarlight_store::{Answers, FailedKind, Unreadable};
-
-/// The name of what a statement answers with, as it crosses.
-pub(crate) const fn answers_name(answers: Answers) -> &'static str {
-    match answers {
-        Answers::Rows => "rows",
-        Answers::Changes => "changes",
-    }
-}
-
-/// What a statement answers with, of the name it crossed with.
-pub(crate) fn answers_named(name: &str) -> Option<Answers> {
-    [Answers::Rows, Answers::Changes]
-        .into_iter()
-        .find(|answers| answers_name(*answers) == name)
-}
+use lunarlight_store::{FailedKind, Unreadable};
 
 /// The side an error failed on, of the name it crossed with.
 ///
@@ -66,18 +52,6 @@ pub(crate) fn held_named(name: &str, typed: Option<String>) -> Option<Unreadable
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn what_a_statement_answers_with_crosses_by_its_name() {
-        for answers in [Answers::Rows, Answers::Changes] {
-            assert_eq!(answers_named(answers_name(answers)), Some(answers));
-        }
-        assert_eq!(answers_name(Answers::Rows), "rows");
-        assert_eq!(answers_name(Answers::Changes), "changes");
-        for name in ["", "Rows", "row", "count"] {
-            assert_eq!(answers_named(name), None, "{name}");
-        }
-    }
 
     #[test]
     fn the_side_an_error_failed_on_crosses_by_its_name() {

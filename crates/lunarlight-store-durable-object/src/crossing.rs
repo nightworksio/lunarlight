@@ -19,7 +19,7 @@ use lunarlight_store::{Answer, Answers, Column, Said, Statement, StoreError, Val
 use lunarlight_store_js::{bound, integer, member, number, read};
 use wasm_bindgen::JsValue;
 
-use crate::wire::{answers_name, answers_named, failed_named, held_named, typed};
+use crate::wire::{failed_named, held_named, typed};
 
 /// Why a Worker reads no answer of what the object sent back.
 const NO_ANSWER: &str = "the object answered what is no answer to the transaction";
@@ -45,7 +45,7 @@ pub(crate) fn asked(statements: &[Statement]) -> Result<Array, StoreError> {
         Ok(object(vec![
             ("sql", statement.sql.as_str().into()),
             ("params", params.into()),
-            ("answers", answers_name(statement.answers).into()),
+            ("answers", statement.answers.name().into()),
         ]))
     });
     asked.collect()
@@ -65,7 +65,7 @@ pub(crate) fn statements(asked: &JsValue) -> Result<Vec<Statement>, StoreError> 
     let statements = (1..).zip(Array::from(asked)).map(|(place, one)| {
         let sql = member(&one, "sql").as_string();
         let answers = member(&one, "answers").as_string();
-        let answers = answers.as_deref().and_then(answers_named);
+        let answers = answers.as_deref().and_then(Answers::named);
         let params = member(&one, "params");
         let (Some(sql), Some(answers), true) = (sql, answers, Array::is_array(&params)) else {
             let refused = StoreError::refused("the object was asked what is no statement");
