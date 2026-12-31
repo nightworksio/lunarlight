@@ -162,14 +162,16 @@ targetRules = ["generic-api-key"]
 paths = ['''^crates/lunarlight-aws/src/secrets/tests\.rs$''']
 regexes = ['''^FQoGZXIvYXdzEJr0123456789$''']
 
-# webpush's tests: RFC 8291's example of a subscription's authentication
-# secret (Appendix A), published with the RFC, which the tests encrypt to,
-# and which the extension's webpush tests hand a subscription.
+# webpush's tests and its crate doc: RFC 8291's example of a
+# subscription's authentication secret (Appendix A), published with the
+# RFC, which the tests encrypt to, which the extension's webpush tests hand
+# a subscription, and which the crate doc's example pushes to.
 [[allowlists]]
-description = "RFC 8291's example authentication secret in webpush's tests"
+description = "RFC 8291's example authentication secret in webpush's tests and crate doc"
 condition = "AND"
 targetRules = ["generic-api-key"]
 paths = [
+    '''^crates/lunarlight-webpush/src/lib\.rs$''',
     '''^packages/php/webpush/tests/[A-Za-z]+Test\.php$''',
     '''^packages/ts/webpush/test/[a-z]+\.test\.ts$''',
     '''^bindings/php/tests/WebPush[A-Za-z]+Test\.php$''',
