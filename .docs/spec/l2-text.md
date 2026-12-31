@@ -220,6 +220,10 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   attributes, the text between tags is output, and what a script or a
   style sheet holds is no text. An attribute that PHP or an echo is in
   joins its text with what the PHP gives.
+- An element of a Blade template whose name an echo writes,
+  `<{{ $level }}>`, has no name, as a call whose callee is worked out when
+  the code runs: the echo is read as one in the text is, in its closing tag
+  too.
 - A template is read as `BladeCompiler` of Laravel 9 to 13 compiles it. A
   directive in an element's attribute is one, a part of the joined value, and
   ends by its parentheses whichever quotes they hold. A component's attributes

@@ -2,7 +2,10 @@
 //! `<x-alert type="error" :message="$text" />`, `<p class="note">`.
 //!
 //! An opening tag is an element whose arguments are its attributes, in
-//! their order. Its name is written as the tag has it, `x-alert`.
+//! their order. Its name is written as the tag has it, `x-alert`. An echo
+//! in the name of an element that is no component writes it when the page
+//! is made, `<{{ $level }} class="a">`, so the element has no name: the
+//! echo is read as one in the text is, and so is one in a closing tag.
 //!
 //! | Attribute | Argument |
 //! |---|---|
@@ -57,15 +60,24 @@ impl Reader<'_> {
     /// `component` says so.
     pub(super) fn element(&mut self, at: usize, component: bool) -> usize {
         self.shown(at);
-        // The `<` ends no name, so the name is read from it.
-        let named = self.until(at, |byte| blank(byte) || matches!(byte, b'>' | b'/'));
+        // Blade finds a component by a name it writes out, and compiles an
+        // echo in another's.
+        let (named, echoed) = if component {
+            // The `<` ends no name, so the name is read from it.
+            let ends = |byte| blank(byte) || matches!(byte, b'>' | b'/');
+            (self.until(at, ends), false)
+        } else {
+            self.tag_name(at.saturating_add(1))
+        };
+        // A name an echo writes, or one that never closes, is known only
+        // when the page is made.
         let name = self
             .source
             .get(at.saturating_add(1)..named)
-            .unwrap_or_default();
+            .filter(|name| !echoed && !name.is_empty());
         self.facts.calls.push(Call {
             kind: CallKind::Element,
-            name: Some(name.to_owned()),
+            name: name.map(str::to_owned),
             on: None,
             arguments: Vec::new(),
             at: self.template.locate(at..named),
@@ -104,10 +116,41 @@ impl Reader<'_> {
         }
         self.resume(end);
         // HTML reads `/>` as `>` where the element is no empty one.
-        if !component {
+        if let Some(name) = name.filter(|_| !component) {
             self.raw(name, end);
         }
         end
+    }
+
+    /// Where the name of a tag that starts at `start` ends, and whether an
+    /// echo writes some of it. Blade compiles an echo there as it does
+    /// anywhere else, so each one's PHP is read as an echo's is; one that is
+    /// never closed ends the name, and is read where the tag goes on.
+    pub(super) fn tag_name(&mut self, start: usize) -> (usize, bool) {
+        let mut at = start;
+        let mut echoed = false;
+        loop {
+            at = self.until(at, |byte| blank(byte) || matches!(byte, b'>' | b'/' | b'{'));
+            let rest = self.source.get(at..).unwrap_or_default();
+            let marks = [("{{", "}}"), ("{!!", "!!}")].into_iter();
+            let mut marks = marks.filter(|(open, _)| rest.starts_with(open));
+            let Some((open, close)) = marks.next().filter(|_| !rest.starts_with("{{--")) else {
+                if rest.starts_with('{') {
+                    // A brace alone is a part of the name.
+                    at = at.saturating_add(1);
+                    continue;
+                }
+                return (at, echoed);
+            };
+            let inner = at.saturating_add(open.len());
+            let Some(end) = self.find(inner, close) else {
+                return (at, echoed);
+            };
+            let part = self.php(inner..end, "<?php echo ", "?>");
+            self.merge(part, None);
+            echoed = true;
+            at = end.saturating_add(close.len());
+        }
     }
 
     /// Reads what Blade compiles in a tag at `at`, where it is no attribute:

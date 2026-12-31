@@ -184,14 +184,76 @@ fn the_html_of_verbatim_text_is_read_and_blade_in_it_is_text() {
 }
 
 #[test]
-fn a_tag_whose_name_an_echo_writes_is_no_element() {
-    // Blade writes the name when the page is made, so the tag is not
-    // known: the echo is read, and what follows it is text.
+fn an_element_whose_name_an_echo_writes_has_no_name() {
+    // Blade writes the name when the page is made, so it is not known.
     let source = "<{{ $level }} class=\"a\">Hi</{{ $level }}>";
-    let names: Vec<_> = calls(source)
-        .into_iter()
-        .map(|(kind, name, _)| (kind, name))
+    let facts = read(source);
+    let [element] = facts.calls.as_slice() else {
+        panic!("{:?}", facts.calls);
+    };
+    assert_eq!(
+        (element.kind, element.name.as_deref()),
+        (CallKind::Element, None)
+    );
+    assert_eq!(element.at.text(source), Some("<{{ $level }} class=\"a\">"));
+    assert_eq!(given(source, element), [(Some("class"), "\"a\"", false)]);
+    assert_eq!(shown(source), ["Hi"]);
+    assert_eq!(facts.errors, []);
+    // So it is where an echo writes a part of the name.
+    let source = "<h{{ $n }}{!! $m !!}-x>Hi</h{{ $n }}>";
+    let facts = read(source);
+    let names: Vec<_> = facts
+        .calls
+        .iter()
+        .map(|call| call.name.as_deref())
         .collect();
-    assert_eq!(names, []);
-    assert_eq!(shown(source), ["<", " class=\"a\">Hi</", ">"]);
+    assert_eq!(names, [None]);
+    assert_eq!(
+        facts.calls.first().unwrap().at.text(source),
+        Some("<h{{ $n }}{!! $m !!}-x>")
+    );
+    assert_eq!(shown(source), ["Hi"]);
+}
+
+#[test]
+fn the_echo_that_names_a_tag_is_read_as_an_echo_in_the_text_is() {
+    let source = "<{{ heading('a') }}>T</{{ heading('b') }}><p{>U</p{>";
+    assert_eq!(
+        calls(source),
+        [
+            call(CallKind::Element, "", "<{{ heading('a') }}>"),
+            call(CallKind::Function, "heading", "heading('a')"),
+            call(CallKind::Function, "heading", "heading('b')"),
+            call(CallKind::Element, "p{", "<p{>"),
+        ]
+    );
+    let facts = read(source);
+    let literals: Vec<_> = facts
+        .strings
+        .iter()
+        .map(|literal| (literal.at.text(source).unwrap(), literal.position))
+        .collect();
+    assert_eq!(
+        literals,
+        [
+            ("'a'", Position::Argument { call: 1, index: 0 }),
+            ("T", Position::Output),
+            ("'b'", Position::Argument { call: 2, index: 0 }),
+            ("U", Position::Output),
+        ]
+    );
+    // A `>` in the echo ends neither tag.
+    let source = "<{{ $a > 1 ? $b : $c }}>Hi</{{ $a > 1 ? $b : $c }}>";
+    assert_eq!(read(source).calls.len(), 1);
+    assert_eq!(shown(source), ["Hi"]);
+    // A comment is no echo, and an echo that is never closed names nothing.
+    assert_eq!(calls("<{{-- a --}}>"), []);
+    assert_eq!(calls("<{{-- a"), []);
+    assert_eq!(errors("<{{ $a"), [("syntax", "{{"), ("syntax", "<")]);
+    let names: Vec<_> = read("<{{ $a")
+        .calls
+        .iter()
+        .map(|call| call.name.clone())
+        .collect();
+    assert_eq!(names, [None]);
 }

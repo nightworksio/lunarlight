@@ -233,9 +233,9 @@ impl<'template> Reader<'template> {
             self.markup_comment(at)
         } else if rest.starts_with("<!") {
             self.declaration(at)
-        } else if crate::markup::opens(rest, "</") {
+        } else if crate::markup::opens(rest, "</") || echo_named(rest, "</") {
             self.closing_tag(at, 2)
-        } else if crate::markup::opens(rest, "<") {
+        } else if crate::markup::opens(rest, "<") || echo_named(rest, "<") {
             self.element(at, false)
         } else {
             at.saturating_add(1)
@@ -675,4 +675,12 @@ impl<'template> Reader<'template> {
         facts.errors.append(&mut part.errors);
         given
     }
+}
+
+/// Whether `rest` starts with `prefix` and an echo: a tag whose name Blade
+/// writes when the page is made, `<{{ $level }}>`. A comment is no echo.
+fn echo_named(rest: &str, prefix: &str) -> bool {
+    rest.strip_prefix(prefix).is_some_and(|name| {
+        (name.starts_with("{{") && !name.starts_with("{{--")) || name.starts_with("{!!")
+    })
 }

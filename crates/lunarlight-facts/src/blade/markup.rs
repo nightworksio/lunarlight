@@ -1,6 +1,7 @@
 //! The HTML of a template, around and between Blade's own syntax.
 //!
-//! An element is read as a component is, and its closing tag is nothing. A
+//! An element is read as a component is, and its closing tag is nothing
+//! but for an echo in its name, `</{{ $level }}>`, which is read. A
 //! comment of HTML is a comment, and what a comment, a script or a style
 //! sheet holds is no text, though Blade's syntax in it is read: Blade
 //! compiles an echo wherever it stands. In the text of a `@verbatim` the
@@ -41,12 +42,13 @@ impl Reader<'_> {
         self.resume(end)
     }
 
-    /// Reads a closing tag at `at`, which is nothing, and whose first
-    /// `opening` bytes are those an error points at where it is never
-    /// closed.
+    /// Reads a closing tag at `at`, which is nothing but for an echo in its
+    /// name, and whose first `opening` bytes are those an error points at
+    /// where it is never closed.
     pub(super) fn closing_tag(&mut self, at: usize, opening: usize) -> usize {
         self.shown(at);
-        let end = match self.find(at, ">") {
+        let (named, _) = self.tag_name(at.saturating_add(opening));
+        let end = match self.find(named, ">") {
             Some(end) => end.saturating_add(1),
             None => self.unclosed(at..at.saturating_add(opening), Reason::UnclosedTag),
         };
