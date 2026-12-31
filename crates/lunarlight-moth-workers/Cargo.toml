@@ -129,7 +129,7 @@ lunarlight-schedule.workspace = true
 # The example's WebSocket, and the events its stream is handed.
 lunarlight-socket.workspace = true
 lunarlight-sse.workspace = true
-lunarlight-testkit = { workspace = true, features = ["clock", "files", "queue", "rand", "schedule", "socket", "store", "vectors"] }
+lunarlight-testkit = { workspace = true, features = ["clock", "files", "gateway", "queue", "rand", "schedule", "socket", "store", "vectors"] }
 # The metrics the tests write as data points, each attribute through a
 # redactor of the rules that ship.
 lunarlight-redact = { workspace = true, features = ["trace"] }

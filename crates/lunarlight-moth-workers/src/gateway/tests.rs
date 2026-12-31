@@ -3,18 +3,12 @@ use std::sync::Mutex;
 use lunarlight_gateway::Reason;
 use lunarlight_gateway::discord::{GATEWAY, Identify, RESUMING_CLOSE, Session, Settings};
 use lunarlight_socket::Received;
-use lunarlight_testkit::{FakeClock, FakeRandom, FakeTimer, ScriptedWebSocket, ScriptedWebSockets};
+use lunarlight_testkit::gateway::discord::greeted;
+use lunarlight_testkit::{FakeClock, FakeRandom, FakeTimer, ScriptedWebSockets};
 
 use super::*;
 
-const HELLO: &str = r#"{"op":10,"d":{"heartbeat_interval":40000}}"#;
-const IDENTIFY: &str = r#"{"op":2,"d":{"token":"bot-token","intents":512,"properties":{"os":"linux","browser":"my-bot","device":"my-bot"}}}"#;
-const READY: &str = r#"{"op":0,"s":1,"t":"READY","d":{"session_id":"abc","resume_gateway_url":"wss://resume.discord.gg"}}"#;
 const KEPT: &str = "lunarlight-gateway 1\n1\nwss://resume.discord.gg/\nabc";
-
-fn text(frame: &str) -> Received {
-    Received::Text(frame.to_owned())
-}
 
 fn place(id: &str, sequence: u64, url: Option<&str>) -> Resumable {
     Resumable::new(Secret::new(id.to_owned()), sequence, url).unwrap()
@@ -142,13 +136,6 @@ fn carried<'a>(
     let session = Session::new(token, identify, Settings::new(), FakeRandom::of([]));
     let stamped = Stamped::new(clock, timer, Arc::clone(live));
     discord::Driven::new(session, sockets, clock, stamped)
-}
-
-fn greeted() -> ScriptedWebSocket {
-    ScriptedWebSocket::default()
-        .receives(text(HELLO))
-        .expects(IDENTIFY)
-        .receives(text(READY))
 }
 
 #[test]
