@@ -70,17 +70,27 @@ class SetVersion(unittest.TestCase):
             "--working-dir=packages/php/a",
         ])
 
-    def test_each_crate_of_ours_a_path_names_is_asked_for_at_the_version(self):
+    def test_each_crate_of_ours_a_path_names_is_asked_for_at_the_version_the_listing_gives(self):
         manifest = ('[workspace.package]\nversion = "0.0.0"\n[workspace.dependencies]\n'
                     'lunarlight-a = { path = "crates/a", version = "0.0.0" }\n'
-                    'lunarlight-b = { path = "crates/b", version = "0.0.0", default-features = false }\n'
-                    'lunarlight-testkit = { path = "crates/testkit" }\nserde = { version = "1.0.0" }\n'
-                    '[a]\nb = { path = "c", version = "0.0.0" }\n')
-        (self.root / "Cargo.toml").write_text(manifest)
-        run = self.set("0.1.0")
+                    'lunarlight-testkit = { path = "crates/testkit" }\nserde = { version = "0.0.0" }\n')
+        standalone = ('[workspace.package]\nversion = "0.0.0"\n[dependencies]\n'
+                      'lunarlight-a = { path = "../../crates/a", version = "0.0.0", default-features = false }\n'
+                      'lunarlight-b = { path = "../lunarlight-b", version = "0.0.0" }\n')
+        for path, text in [("Cargo.toml", manifest), ("standalone/lunarlight-c/Cargo.toml", standalone),
+                           ("standalone/lunarlight-c/Cargo.lock", "lock\n")]:
+            (self.root / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / path).write_text(text)
+        subprocess.run(["git", "add", "--all"], cwd=self.root, check=True, env={**os.environ, **ISOLATED})
+        run = self.set("0.1.0", LISTING + "Cargo.toml\t4\t0.0.0\n" + "".join(
+            f"standalone/lunarlight-c/Cargo.toml\t{line}\t0.0.0\n" for line in (2, 4, 5)))
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
         self.assertEqual((self.root / "Cargo.toml").read_text(),
-                         manifest.replace('version = "0.0.0"', 'version = "0.1.0"', 3))
+                         manifest.replace('version = "0.0.0"', 'version = "0.1.0"', 2))
+        self.assertEqual((self.root / "standalone/lunarlight-c/Cargo.toml").read_text(),
+                         standalone.replace('version = "0.0.0"', 'version = "0.1.0"'))
+        self.assertIn("cargo metadata --format-version 1 --manifest-path standalone/lunarlight-c/Cargo.toml",
+                      self.calls.read_text().splitlines())
 
     def test_a_line_that_does_not_hold_the_version_as_often_as_listed_writes_nothing(self):
         run = self.set("0.1.0", LISTING + "packages/python/a/pyproject.toml\t2\t0.0.0\n")

@@ -13,10 +13,11 @@ workspace's uv.lock by `uv lock`, and a composer.lock whose composer.json
 changed by `composer update --lock`, none of which changes anything else
 it locks.
 
-The root manifest's `[workspace.dependencies]` give each crate of ours
-that is published the version it is asked for at, which crates.io holds
-a path dependency to; cargo refuses a crate whose version is not what it
-is asked for, and a release writes each as the new one.
+Among the places is each version a manifest asks for a crate of ours at
+by its path: the root's `[workspace.dependencies]`, and the manifest of
+each workspace of its own under standalone/. crates.io holds a path
+dependency to that version, and cargo refuses a crate whose version is not
+what it is asked for, so a release writes each as the new one.
 
 VERSIONS names the command that lists the places, for the tests. It exits
 0 when every place and lockfile is written, 1 saying why where one cannot
@@ -69,20 +70,6 @@ def written(text: str, lines: Counter, new: str, file: str) -> str:
     return "\n".join(held)
 
 
-def asked_for(manifest: str) -> list[tuple[int, str]]:
-    """Each line of `[workspace.dependencies]` that names a crate of ours by
-    its path and the version it is asked for at, and that version."""
-    table, found = "", []
-    for number, line in enumerate(manifest.split("\n"), start=1):
-        code = line.split("#", 1)[0].strip()
-        if code.startswith("["):
-            table = code
-        elif table == "[workspace.dependencies]" and re.search(r"\bpath\s*=", code):
-            if version := re.search(r"\bversion\s*=\s*\"([^\"]+)\"", code):
-                found.append((number, version.group(1)))
-    return found
-
-
 def run(command: list[str]) -> None:
     print(f"set-version: {shlex.join(command)}", flush=True)
     done = subprocess.run(command, cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
@@ -124,8 +111,6 @@ def main(arguments: list[str]) -> int:
         found = places(listing.stdout)
         if not found:
             raise Stop("no place a version is written was listed")
-        for line, version in asked_for((ROOT / "Cargo.toml").read_text()):
-            found.setdefault("Cargo.toml", Counter())[(line, version)] += 1
         texts = {file: written((ROOT / file).read_text(), lines, new, file) for file, lines in found.items()}
         for file, text in texts.items():
             (ROOT / file).write_text(text)
