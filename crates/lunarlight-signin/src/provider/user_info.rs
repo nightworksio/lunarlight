@@ -12,7 +12,7 @@
 use std::fmt;
 
 use lunarlight_http::{Base, Credential, Http, Method, Plain, Request, Response, media};
-use lunarlight_json::{Limits, Node, Options, Value, parse_object};
+use lunarlight_json::{Limits, Node, Options, Step, Value, parse_object};
 use lunarlight_oauth as oauth;
 use lunarlight_secret::{REDACTED, Secret, SecretText};
 use lunarlight_webhook::openid::IdToken;
@@ -131,18 +131,17 @@ pub(crate) fn read(response: &Response, subject: &str) -> Result<UserInfo, SignI
         .depth(MOST_DEPTH);
     let document = parse_object(body, &Options::new().limits(limits))
         .map_err(|_| unread(oauth::Reason::Malformed))?;
-    let Value::Object(object) = document.root().value() else {
-        return Err(unread(oauth::Reason::Malformed));
-    };
+    // A document `parse_object` answers holds an object, and nothing else.
+    let object = document.root();
     let said = object
-        .get("sub")
+        .get(Step::Key("sub"))
         .and_then(|sub| sub.as_str())
         .ok_or_else(|| unread(oauth::Reason::Malformed))?;
     if said != subject {
         return Err(SignInRefusal::UserInfoSubject);
     }
     let claims = object
-        .members()
+        .children()
         .filter_map(|member| Some((member.name().to_owned(), scalar(&member)?)))
         .collect();
     Ok(UserInfo { claims })
