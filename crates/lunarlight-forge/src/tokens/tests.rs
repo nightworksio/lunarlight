@@ -199,3 +199,32 @@ fn an_installation_token_is_lent_until_it_expires() {
     );
     assert!(!format!("{lent:?}").contains("\"t\""));
 }
+
+#[test]
+fn a_request_with_a_credential_of_its_own_is_sent_with_it() {
+    for (api, token, own) in [
+        (
+            Api::github(),
+            Token::Access(Secret::new("ghs_old".to_owned())),
+            "Authorization: Bearer ghs_old",
+        ),
+        (
+            Api::gitlab(),
+            Token::Job(Secret::new("j0b".to_owned())),
+            "JOB-TOKEN: j0b",
+        ),
+    ] {
+        let url = format!("{}/version", api.base());
+        let http = ScriptedHttp::default().answering(Method::Get, url, response(200, &[], "{}"));
+        let tokens = Hourly::default();
+        let renewing = api.renewing(&http, &tokens, At::new());
+        let request = api
+            .clone()
+            .token(token)
+            .unwrap()
+            .asking(Method::Get, "/version");
+        answered(renewing.send(request.unwrap())).unwrap().unwrap();
+        assert_eq!(authorization(&http.sent()[0]), [own]);
+        assert_eq!(tokens.lent(), 0);
+    }
+}

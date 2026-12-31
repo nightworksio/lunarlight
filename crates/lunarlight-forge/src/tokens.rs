@@ -29,6 +29,10 @@ use crate::error::Error;
 /// may reach the forge after it ended.
 pub const RENEWED_BEFORE: Duration = Duration::from_mins(5);
 
+/// The headers a forge takes a token in: a request that carries one has a
+/// credential of its own.
+const CREDENTIALS: [&str; 2] = ["Authorization", "JOB-TOKEN"];
+
 /// A token a [`Tokens`] source lent: the token, and when it ends where it
 /// does.
 ///
@@ -129,9 +133,11 @@ struct Held {
 /// it holds ends: [`Api::renewing`] makes one.
 ///
 /// The token goes only on a request to the API's origin, its GraphQL API
-/// among it; any other is sent as it is. The API it was made from is made
-/// with no token of its own, so its requests carry none but the one written
-/// here.
+/// among it, that carries no credential of its own; any other is sent as it
+/// is. So a request made with a token of its own, as the revocation of an
+/// installation token is made with the token it revokes, keeps it, and no
+/// request carries two. The API it was made from is made with no token of
+/// its own, so its requests carry none but the one written here.
 ///
 /// The token is held behind a lock of the standard library, held across no
 /// wait, so it needs no runtime. Two requests sent together as a token
@@ -198,9 +204,13 @@ impl<H, T, C> Renewing<H, T, C> {
         held.ends.is_none_or(lasts).then_some(held)
     }
 
-    /// Whether `request` goes to the API's origin, where its token may go.
+    /// Whether `request` goes to the API's origin, where its token may go,
+    /// and carries no credential of its own, which it is sent with.
     fn reaches(&self, request: &Request) -> bool {
-        !self.origin.is_empty()
+        let own = CREDENTIALS
+            .iter()
+            .any(|name| request.headers.get(name).is_some());
+        !own && !self.origin.is_empty()
             && origin_of(request.url.expose().as_str()).is_some_and(|origin| origin == self.origin)
     }
 }
