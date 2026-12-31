@@ -534,7 +534,9 @@ final class MailClassesTest extends TestCase
         $said = $vendors['KINDS'][$kind] ?? null;
         self::assertIsString($said);
         self::assertStringContainsString($said, $refused->getMessage());
-        self::assertSame('mail.vendors.of', $refused->said()['id'] ?? null);
+        // A message larger than its bound says its size and the most it may be around the rest.
+        $outer = $kind === 'too_large' ? 'mail.more.sizes' : 'mail.vendors.of';
+        self::assertSame($outer, $refused->said()['id'] ?? null);
         $code = Code::declare('ACME-2', 502, 'Not sent', 'Try another provider.', 'https://acme.example/errors');
         self::assertSame($refused->getMessage(), $refused->explain($code)->detail());
     }

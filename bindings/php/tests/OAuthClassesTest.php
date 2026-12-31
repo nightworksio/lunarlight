@@ -372,8 +372,7 @@ final class OAuthClassesTest extends TestCase
         );
         self::assertSame('the service asked to be asked again later, status 429, for 2s', $refused->getMessage());
         $said = $refused->said();
-        self::assertContains('oauth.reason.busy', Said::ids($said));
-        self::assertContains('oauth.part.code', Said::ids($said));
+        self::assertSame(['oauth.part.wait', 'oauth.part.status', 'oauth.reason.busy'], Said::ids($said));
         $written = json_encode($said, JSON_THROW_ON_ERROR);
         self::assertStringNotContainsString('slow_down', $written, 'the code the service named it by is private');
         $code = Code::declare('ACME-2', 503, 'Busy', 'Ask again later.', 'https://acme.example/errors');

@@ -84,8 +84,10 @@ final class Printing
         } finally {
             ini_set('zend.exception_ignore_args', (string) $previous);
         }
-        // The frame of the call it is handed to; the frames below it are PHPUnit's own.
-        $printed['a trace'] = $thrown->getTraceAsString() . print_r($thrown->getTrace()[0]['args'] ?? [], true);
+        // The frame of the call it is handed to alone: the frames below it are the test's and
+        // PHPUnit's own, and hand over the very texts the test holds.
+        $frame = explode("\n", $thrown->getTraceAsString(), 2)[0];
+        $printed['a trace'] = $frame . print_r($thrown->getTrace()[0]['args'] ?? [], true);
 
         return $printed;
     }
