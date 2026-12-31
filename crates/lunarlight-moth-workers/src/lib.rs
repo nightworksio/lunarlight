@@ -679,95 +679,114 @@ macro_rules! serve {
             $crate::__private::workflow($build, event, step, env).await
         }
 
-        /// The Durable Object that holds the application's connections,
-        /// which `worker.js` calls from its class `Held`.
+        /// The object `Held` is, of `state` in the Worker of `env`, made
+        /// here, where the application's build is named as the caller
+        /// names it.
         #[cfg(all(target_family = "wasm", target_os = "unknown"))]
-        #[$crate::__private::wasm_bindgen::prelude::wasm_bindgen(
-                                    js_name = Held,
-                                    wasm_bindgen = $crate::__private::wasm_bindgen
-                                )]
-        pub struct __LunarlightMothWorkersHeld {
-            held: $crate::__private::Held,
+        fn __lunarlight_moth_workers_held(
+            state: $crate::__private::worker_sys::DurableObjectState,
+            env: $crate::__private::wasm_bindgen::JsValue,
+        ) -> $crate::__private::Held {
+            $crate::__private::Held::new(state, env, $build)
         }
 
+        // wasm-bindgen's derive of an exported struct names `wasm_bindgen`
+        // as it is, whatever path it is given, so the object is in a module
+        // of its own that brings that name in, where no name of the caller's
+        // is in the way.
         #[cfg(all(target_family = "wasm", target_os = "unknown"))]
-        #[$crate::__private::wasm_bindgen::prelude::wasm_bindgen(
-                                    js_class = Held,
-                                    wasm_bindgen = $crate::__private::wasm_bindgen
-                                )]
-        impl __LunarlightMothWorkersHeld {
-            /// The object of `state`, in the Worker of `env`.
-            #[wasm_bindgen(constructor)]
-            pub fn new(
-                state: $crate::__private::worker_sys::DurableObjectState,
-                env: $crate::__private::wasm_bindgen::JsValue,
-            ) -> Self {
-                Self {
-                    held: $crate::__private::Held::new(state, env, $build),
+        #[doc(hidden)]
+        mod __lunarlight_moth_workers_held {
+            use $crate::__private::wasm_bindgen;
+
+            /// The Durable Object that holds the application's connections,
+            /// which `worker.js` calls from its class `Held`.
+            #[$crate::__private::wasm_bindgen::prelude::wasm_bindgen(
+                                        js_name = Held,
+                                        wasm_bindgen = $crate::__private::wasm_bindgen
+                                    )]
+            pub struct __LunarlightMothWorkersHeld {
+                held: $crate::__private::Held,
+            }
+
+            #[$crate::__private::wasm_bindgen::prelude::wasm_bindgen(
+                                        js_class = Held,
+                                        wasm_bindgen = $crate::__private::wasm_bindgen
+                                    )]
+            impl __LunarlightMothWorkersHeld {
+                /// The object of `state`, in the Worker of `env`.
+                #[wasm_bindgen(constructor)]
+                pub fn new(
+                    state: $crate::__private::worker_sys::DurableObjectState,
+                    env: $crate::__private::wasm_bindgen::JsValue,
+                ) -> Self {
+                    Self {
+                        held: super::__lunarlight_moth_workers_held(state, env),
+                    }
                 }
-            }
 
-            /// A request sent on to the object.
-            pub fn fetch(
-                &self,
-                request: $crate::__private::web_sys::Request,
-            ) -> $crate::__private::js_sys::Promise {
-                self.held.fetch(request)
-            }
+                /// A request sent on to the object.
+                pub fn fetch(
+                    &self,
+                    request: $crate::__private::web_sys::Request,
+                ) -> $crate::__private::js_sys::Promise {
+                    self.held.fetch(request)
+                }
 
-            /// A message a socket the object holds sent.
-            pub fn message(
-                &self,
-                socket: $crate::__private::web_sys::WebSocket,
-                said: $crate::__private::wasm_bindgen::JsValue,
-            ) -> $crate::__private::js_sys::Promise {
-                self.held.message(socket, said)
-            }
+                /// A message a socket the object holds sent.
+                pub fn message(
+                    &self,
+                    socket: $crate::__private::web_sys::WebSocket,
+                    said: $crate::__private::wasm_bindgen::JsValue,
+                ) -> $crate::__private::js_sys::Promise {
+                    self.held.message(socket, said)
+                }
 
-            /// A socket the object holds, closed by its client.
-            pub fn close(
-                &self,
-                socket: $crate::__private::web_sys::WebSocket,
-                code: u16,
-                reason: ::std::string::String,
-            ) -> $crate::__private::js_sys::Promise {
-                self.held.close(socket, code, reason)
-            }
+                /// A socket the object holds, closed by its client.
+                pub fn close(
+                    &self,
+                    socket: $crate::__private::web_sys::WebSocket,
+                    code: u16,
+                    reason: ::std::string::String,
+                ) -> $crate::__private::js_sys::Promise {
+                    self.held.close(socket, code, reason)
+                }
 
-            /// A socket the object holds, broken off.
-            pub fn error(
-                &self,
-                socket: $crate::__private::web_sys::WebSocket,
-                error: $crate::__private::wasm_bindgen::JsValue,
-            ) -> $crate::__private::js_sys::Promise {
-                self.held.error(socket, error)
-            }
+                /// A socket the object holds, broken off.
+                pub fn error(
+                    &self,
+                    socket: $crate::__private::web_sys::WebSocket,
+                    error: $crate::__private::wasm_bindgen::JsValue,
+                ) -> $crate::__private::js_sys::Promise {
+                    self.held.error(socket, error)
+                }
 
-            /// A call a Worker made to the object.
-            pub fn called(
-                &self,
-                asked: ::std::string::String,
-            ) -> $crate::__private::js_sys::Promise {
-                self.held.called(asked)
-            }
+                /// A call a Worker made to the object.
+                pub fn called(
+                    &self,
+                    asked: ::std::string::String,
+                ) -> $crate::__private::js_sys::Promise {
+                    self.held.called(asked)
+                }
 
-            /// The object's alarm, fired.
-            pub fn alarm(
-                &self,
-                info: $crate::__private::wasm_bindgen::JsValue,
-            ) -> $crate::__private::js_sys::Promise {
-                self.held.alarm(info)
-            }
+                /// The object's alarm, fired.
+                pub fn alarm(
+                    &self,
+                    info: $crate::__private::wasm_bindgen::JsValue,
+                ) -> $crate::__private::js_sys::Promise {
+                    self.held.alarm(info)
+                }
 
-            /// A transaction a Worker sent the object's database.
-            pub fn transaction(
-                &self,
-                asked: $crate::__private::wasm_bindgen::JsValue,
-            ) -> ::core::result::Result<
-                $crate::__private::wasm_bindgen::JsValue,
-                $crate::__private::wasm_bindgen::JsValue,
-            > {
-                self.held.transaction(&asked)
+                /// A transaction a Worker sent the object's database.
+                pub fn transaction(
+                    &self,
+                    asked: $crate::__private::wasm_bindgen::JsValue,
+                ) -> ::core::result::Result<
+                    $crate::__private::wasm_bindgen::JsValue,
+                    $crate::__private::wasm_bindgen::JsValue,
+                > {
+                    self.held.transaction(&asked)
+                }
             }
         }
     };

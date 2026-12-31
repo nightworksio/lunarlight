@@ -119,8 +119,8 @@ struct Bot {
 }
 
 impl discord::Handler for Bot {
-    async fn dispatched(&self, _: Dispatch) -> Flow {
-        if self.stops { Flow::Stop } else { Flow::On }
+    fn dispatched(&self, _: Dispatch) -> impl std::future::Future<Output = Flow> + Send {
+        std::future::ready(if self.stops { Flow::Stop } else { Flow::On })
     }
 }
 
