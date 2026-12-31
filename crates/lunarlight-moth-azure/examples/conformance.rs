@@ -23,7 +23,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let limiter = Limiter::new(MemoryKv::new(), SystemClock, vec!["limits".to_owned()]);
     let receipts = vec!["receipts".to_owned()];
     let once = Once::new(MemoryKv::new(), SystemClock, SystemRandom, receipts);
-    let app = conformance::application(limiter, once)?;
+    let app = conformance::later(conformance::application(limiter, once)?)?;
     let listener = TcpListener::bind("127.0.0.1:0").await?;
     Azure::new().serve_on(app, listener, pending()).await?;
     Ok(())
