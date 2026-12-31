@@ -5,7 +5,7 @@ use jiff::tz::TimeZone;
 use lunarlight_clock::SystemClock;
 use lunarlight_json::{Value, quoted};
 use lunarlight_moth::{Fired, Runs, Unheld};
-use lunarlight_moth_hyper::testing::{Errand, Kept, errand_queue, kept, said};
+use lunarlight_moth_hyper::testing::{Errand, Kept, errand_queue, kept, redacted, said};
 use lunarlight_moth_queue::{AppQueues as _, Consumers};
 use lunarlight_queue::{
     AsideKind, Consumer, DEAD_ASIDE, DEAD_ATTEMPTS, DEAD_QUEUE, Failure, Received, UNREAD,
@@ -70,7 +70,7 @@ fn invocations(fires: &Fires, notes: Notes) -> Invocations<Fires, Unheld> {
 /// The invocations of the tests' application, and the lines it says.
 fn functions() -> (Invocations<Fires, Unheld>, Fires, Kept) {
     let fires = Arc::new(Mutex::new(Vec::new()));
-    let (notes, lines) = kept(None);
+    let (notes, lines) = redacted();
     (invocations(&fires, notes), fires, lines)
 }
 
