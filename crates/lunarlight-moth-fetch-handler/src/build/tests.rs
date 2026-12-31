@@ -80,3 +80,10 @@ fn a_build_that_waits_is_built_once_its_wait_is_over() {
         Poll::Ready(Ok(Built(4)))
     );
 }
+
+#[test]
+fn a_build_held_with_its_types_builds_as_the_function_it_holds() {
+    let erased = Erased::<_, Built, Now<&'static str>>::new(at_once);
+    let given = Given { name: "notes" };
+    assert_eq!(built(erased.build(), &given), Ok(Ok(Built(5))));
+}

@@ -63,8 +63,9 @@ jiff.workspace = true
 # The application the tests answer with, its answer packed as a host over
 # Fetch has the application pack it.
 lunarlight-moth = { workspace = true, features = ["compression"] }
-# A future answered at once, a waker that counts its wakes.
-lunarlight-testkit.workspace = true
+# A future answered at once, a waker that counts its wakes, and a timer
+# whose waits end as the test says.
+lunarlight-testkit = { workspace = true, features = ["clock"] }
 
 [lints]
 workspace = true
