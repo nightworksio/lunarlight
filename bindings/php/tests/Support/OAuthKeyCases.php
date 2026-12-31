@@ -89,11 +89,23 @@ trait OAuthKeyCases
     /** @return Closure(): list<array<string, mixed>> */
     private static function discoveryKept(Input $input): Closure
     {
+        // Each setting the case names, in the order the crate's own runner sets them.
         $settings = [];
-        foreach (['least', 'most', 'last', 'between'] as $setting) {
-            if ($input->has($setting)) {
-                $settings[$setting] = $input->number($setting);
-            }
+        if ($input->has('least')) {
+            $least = $input->number('least');
+            $settings[] = static fn(ProviderMetadata $kept): ProviderMetadata => $kept->least($least);
+        }
+        if ($input->has('most')) {
+            $most = $input->number('most');
+            $settings[] = static fn(ProviderMetadata $kept): ProviderMetadata => $kept->most($most);
+        }
+        if ($input->has('last')) {
+            $last = $input->number('last');
+            $settings[] = static fn(ProviderMetadata $kept): ProviderMetadata => $kept->last($last);
+        }
+        if ($input->has('between')) {
+            $between = $input->number('between');
+            $settings[] = static fn(ProviderMetadata $kept): ProviderMetadata => $kept->between($between);
         }
         $steps = array_map(
             static fn(Input $step): array => [$step->text('at'), self::answering($step)],
@@ -102,8 +114,8 @@ trait OAuthKeyCases
 
         return static function () use ($settings, $steps): array {
             $kept = new ProviderMetadata(self::ISSUER);
-            foreach ($settings as $setting => $seconds) {
-                $kept = $kept->{$setting}($seconds);
+            foreach ($settings as $set) {
+                $kept = $set($kept);
             }
             $answers = [];
             foreach ($steps as [$at, $answer]) {
