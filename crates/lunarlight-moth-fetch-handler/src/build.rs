@@ -29,6 +29,29 @@ pub trait Build<I, T, M>: 'static {
     fn build<'a>(&'a self, given: &'a I) -> Building<'a, T, Self::Error>;
 }
 
+/// A build of what a host serves, `T`, of the kind `M`, with its types kept
+/// for the trait of the host's own that forgets them: each host writes its
+/// start for it, and none writes the holder again.
+pub struct Erased<B, T, M> {
+    build: B,
+    kind: PhantomData<fn() -> (T, M)>,
+}
+
+impl<B, T, M> Erased<B, T, M> {
+    /// `build`, held with its types.
+    pub const fn new(build: B) -> Self {
+        Self {
+            build,
+            kind: PhantomData,
+        }
+    }
+
+    /// The build it holds.
+    pub const fn build(&self) -> &B {
+        &self.build
+    }
+}
+
 /// A [`Build`] that answers at once, of the error `E`.
 ///
 /// It is a mark the compiler reads, and nothing makes one.

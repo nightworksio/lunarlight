@@ -128,7 +128,7 @@ mod written;
 pub use crate::answering::{Admits, Answering, DynHostBody, Job, runs};
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use crate::asked::Asked;
-pub use crate::build::{Build, Building, Now, Waits};
+pub use crate::build::{Build, Building, Erased, Now, Waits};
 pub use crate::gate::Gate;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use crate::given::Given;
