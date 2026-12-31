@@ -205,14 +205,19 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   `render` puts a `Said` into a language: that one, what is left of it as
   subtags are dropped (RFC 4647, 3.4), or English.
 - A translation that is stale or a draft is passed over unless `drafts`
-  asks for it, and so is a language that cannot write a value: a length of
-  time and a size have their units in English alone. A sentence is in one
-  language, a message within it too.
+  asks for it, and so is a language that cannot write a value. A sentence
+  is in one language, a message within it too.
+- A length of time is said in the largest unit it is a whole number of,
+  `an hour` or `3 days`, and a size in bytes. Their words are the messages
+  `catalog.lasting.*` and `catalog.size.bytes` of this crate's own catalog,
+  in English and Dutch; a catalog added with the same id words them as it
+  likes, and a language with no words for them is passed over.
 - A withheld argument is written `[withheld]`. A value is isolated by
   Unicode's marks in a language read from the right.
 - Features: `numbers`, `lists` and `dates`, as `messageformat` has them.
 - Vectors: `check/`, what is found in a catalog's files or why one is
-  refused, and `source/`.
+  refused, `lasting/`, a length of time and a size in each language, and
+  `source/`.
 
 ## L2 `lunarlight-facts` (Rust only)
 

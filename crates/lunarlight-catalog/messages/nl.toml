@@ -97,3 +97,69 @@ source = "4670ac042a1f2fb9"
 message = "Een bestand van de berichtencatalogus is niet geschreven zoals dat hoort."
 state = "reviewed"
 source = "c11478ae6ec45d6d"
+
+
+[lasting.weeks]
+message = """
+.input {$count :integer useGrouping=never}
+.match $count
+one {{een week}}
+* {{{$count} weken}}
+"""
+state = "reviewed"
+source = "bd85a592dbe8d589"
+
+[lasting.days]
+message = """
+.input {$count :integer useGrouping=never}
+.match $count
+one {{een dag}}
+* {{{$count} dagen}}
+"""
+state = "reviewed"
+source = "1290030f4e517ba9"
+
+[lasting.hours]
+message = """
+.input {$count :integer useGrouping=never}
+.match $count
+one {{een uur}}
+* {{{$count} uur}}
+"""
+state = "reviewed"
+source = "10a23d38cef3de7d"
+
+[lasting.minutes]
+message = """
+.input {$count :integer useGrouping=never}
+.match $count
+one {{een minuut}}
+* {{{$count} minuten}}
+"""
+state = "reviewed"
+source = "ba42c16ea33a4bb2"
+
+[lasting.seconds]
+message = """
+.input {$count :integer useGrouping=never}
+.match $count
+one {{een seconde}}
+* {{{$count} seconden}}
+"""
+state = "reviewed"
+source = "19e964a1c9e9a2a5"
+
+[lasting.fraction]
+message = '{$count :number maximumFractionDigits=9 useGrouping=never} seconden'
+state = "reviewed"
+source = "f5aead776a38114b"
+
+[size.bytes]
+message = """
+.input {$count :integer useGrouping=never}
+.match $count
+1 {{1 byte}}
+* {{{$count} bytes}}
+"""
+state = "reviewed"
+source = "86b7792345313bd7"

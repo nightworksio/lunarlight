@@ -9,9 +9,9 @@ use lunarlight_messageformat::{
     Arguments, Call, Formatted, FormattedPart, Formatter, FunctionErrorKind, Input, Message,
     MessageFunction, Number, Resolved, Syntax, Value,
 };
-use lunarlight_said::{Argument, Said};
+use lunarlight_said::{Argument, Decimal, Lasting, Said, TimeUnit};
 
-use crate::{Catalog, Finding, QUOTED, State, check};
+use crate::{Catalog, Finding, Limits, MESSAGES, QUOTED, State, check, messages};
 
 /// What stands in the place of a value its reader may not see, in every
 /// language.
@@ -54,16 +54,36 @@ const ENGLISH: &str = "en";
 /// would be told something nobody stands for; [`Catalogs::drafts`] shows
 /// them, for whoever reads them over in the application itself.
 ///
-/// So is a message that cannot be written whole in a language: one with a
-/// length of time or a size, whose units are written in English alone, or
-/// one that gives a function what it does not take.
-#[derive(Debug, Clone, Default)]
+/// So is a message that cannot be written whole in a language: one that
+/// gives a function what it does not take, or one with a length of time
+/// or a size in a language whose words for its units no catalog holds.
+///
+/// # A length of time and a size
+///
+/// A length of time is said in the largest unit it is a whole number of,
+/// `an hour` or `3 days`, as `lunarlight_said::Lasting` says it in English,
+/// and a size in bytes. The words are messages of this crate's own
+/// catalog, [`MESSAGES`](crate::MESSAGES), under `catalog.lasting` and
+/// `catalog.size`, in every language it is translated into: each set of
+/// catalogs holds them, and a catalog added with a message of the same id
+/// words it as it likes.
+#[derive(Debug, Clone)]
 pub struct Catalogs {
     /// Each language a message is shown in, in the order they were found.
     languages: Vec<Tag>,
     /// Each message by its whole id, in each language by its tag.
     messages: BTreeMap<String, BTreeMap<String, Message>>,
+    /// This crate's own messages, by their whole id and language, for the
+    /// words of the units of a length of time and of a size: no language
+    /// is shown in for them alone.
+    own: BTreeMap<String, BTreeMap<String, Message>>,
     drafts: bool,
+}
+
+impl Default for Catalogs {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 /// A message, written in a language.
@@ -95,10 +115,25 @@ impl Rendered<'_> {
 }
 
 impl Catalogs {
-    /// No catalog, and no language.
+    /// No catalog, and no language: the words of the units of a length of
+    /// time and of a size alone.
     #[must_use]
     pub fn new() -> Self {
-        Self::default()
+        let empty = Self {
+            languages: Vec::new(),
+            messages: BTreeMap::new(),
+            own: BTreeMap::new(),
+            drafts: false,
+        };
+        // A test holds this crate's own catalog to read and to hold.
+        let own = Catalog::read(MESSAGES, Limits::new()).ok();
+        let Some(read) = own.and_then(|catalog| empty.clone().with(&catalog).ok()) else {
+            return empty;
+        };
+        Self {
+            own: read.messages,
+            ..empty
+        }
     }
 
     /// The same, showing a translation that is stale or a draft of every
@@ -240,12 +275,16 @@ impl Catalogs {
             Argument::List(list) => {
                 Value::from(list.texts().map(str::to_owned).collect::<Vec<_>>())
             }
-            // The units of these are words, which are known in English.
-            Argument::Lasting(lasting) if language.as_str() == ENGLISH => {
-                Value::from(lasting.to_string())
+            // The units of these are words, which are messages of their own.
+            Argument::Lasting(lasting) => {
+                let seconds = lasting.seconds();
+                let said = Said::from(words(*lasting, &seconds)?);
+                Value::from(self.unit(&said, language)?)
             }
-            Argument::Bytes(size) if language.as_str() == ENGLISH => Value::from(size.to_string()),
-            Argument::Lasting(_) | Argument::Bytes(_) => return None,
+            Argument::Bytes(size) => {
+                let said = Said::from(messages::size_bytes(size.get()));
+                Value::from(self.unit(&said, language)?)
+            }
             // One sentence is in one language, so a message within it that
             // is not in this one sends the whole to the next.
             Argument::Said(said) => {
@@ -256,6 +295,31 @@ impl Catalogs {
         };
         Some(Shown::Value(value))
     }
+}
+
+impl Catalogs {
+    /// `said`, the words of a unit, in `language`: as a catalog added words
+    /// them, or as this crate's does.
+    fn unit(&self, said: &Said<'_>, language: &Tag) -> Option<String> {
+        let words = [&self.messages, &self.own].into_iter().find_map(|held| {
+            held.get(said.id())
+                .and_then(|languages| languages.get(language.as_str()))
+        })?;
+        self.written(words, said, language)
+    }
+}
+
+/// The message that says `lasting`, whose `seconds` are those it writes
+/// where it is a whole number of no unit.
+fn words(lasting: Lasting, seconds: &str) -> Option<lunarlight_said::Message<'_>> {
+    Some(match lasting.whole() {
+        Some((count, TimeUnit::Week)) => messages::lasting_weeks(count),
+        Some((count, TimeUnit::Day)) => messages::lasting_days(count),
+        Some((count, TimeUnit::Hour)) => messages::lasting_hours(count),
+        Some((count, TimeUnit::Minute)) => messages::lasting_minutes(count),
+        Some((count, TimeUnit::Second)) => messages::lasting_seconds(count),
+        None => messages::lasting_fraction(Decimal::written(seconds)?),
+    })
 }
 
 /// What a message is given for an argument.

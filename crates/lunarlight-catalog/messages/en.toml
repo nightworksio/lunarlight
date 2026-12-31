@@ -93,3 +93,75 @@ message = "A file of the message catalog holds more messages than are read."
 [explained.unwritten.what]
 note = "The message catalog is the files that hold what a program says to people."
 message = "A file of the message catalog is not written as one is."
+
+# A length of time, said in the largest unit it is a whole number of, as a
+# reader is told how long something lasts or how long to wait. Each is
+# written into another message, as in "Snooze for an hour".
+
+[lasting.weeks]
+note = "Seven days. One of them, or several: the count is a whole number."
+message = """
+.input {$count :integer useGrouping=never}
+.match $count
+one {{a week}}
+* {{{$count} weeks}}
+"""
+arguments.count = { kind = "whole", shown = "public" }
+
+[lasting.days]
+note = "A day of 24 hours. One of them, or several: the count is a whole number."
+message = """
+.input {$count :integer useGrouping=never}
+.match $count
+one {{a day}}
+* {{{$count} days}}
+"""
+arguments.count = { kind = "whole", shown = "public" }
+
+[lasting.hours]
+note = "An hour. One of them, or several: the count is a whole number."
+message = """
+.input {$count :integer useGrouping=never}
+.match $count
+one {{an hour}}
+* {{{$count} hours}}
+"""
+arguments.count = { kind = "whole", shown = "public" }
+
+[lasting.minutes]
+note = "A minute. One of them, or several: the count is a whole number."
+message = """
+.input {$count :integer useGrouping=never}
+.match $count
+one {{a minute}}
+* {{{$count} minutes}}
+"""
+arguments.count = { kind = "whole", shown = "public" }
+
+[lasting.seconds]
+note = "A second. One of them, or several: the count is a whole number."
+message = """
+.input {$count :integer useGrouping=never}
+.match $count
+one {{a second}}
+* {{{$count} seconds}}
+"""
+arguments.count = { kind = "whole", shown = "public" }
+
+[lasting.fraction]
+note = "A length of time that is no whole number of seconds, such as 1.5, or none at all. The count is a number with a fraction."
+message = '{$count} seconds'
+arguments.count = { kind = "decimal", shown = "public" }
+
+# A size, as a reader is told how large something is. It is written into
+# another message, as in "The file is 512 bytes long".
+
+[size.bytes]
+note = "A size in bytes, the smallest unit of a computer's memory: one, or several. The count is a whole number."
+message = """
+.input {$count :integer useGrouping=never}
+.match $count
+1 {{1 byte}}
+* {{{$count} bytes}}
+"""
+arguments.count = { kind = "whole", shown = "public" }

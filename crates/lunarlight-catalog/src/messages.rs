@@ -3,7 +3,7 @@
 //! Written from `messages/en.toml` by `lunarlight-check messages --write`, and never by hand: a test
 //! fails where the two differ.
 
-use lunarlight_said::{Message, Name, Says, Whole};
+use lunarlight_said::{Decimal, Message, Name, Says, Whole};
 #[cfg(feature = "problem")]
 use lunarlight_said::Sentence;
 
@@ -128,4 +128,83 @@ pub(crate) const fn explained_too_many_what() -> Sentence<'static> {
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_unwritten_what() -> Sentence<'static> {
     Sentence::plain("catalog.explained.unwritten.what", "A file of the message catalog is not written as one is.")
+}
+
+/// Seven days. One of them, or several: the count is a whole number.
+pub(crate) fn lasting_weeks(count: impl Into<Whole>) -> Message<'static> {
+    let count: Whole = count.into();
+    let english = if count.is_one() {
+        String::from("a week")
+    } else {
+        format!("{count} weeks")
+    };
+    Message::new("catalog.lasting.weeks", english)
+        .public("count", count)
+}
+
+/// A day of 24 hours. One of them, or several: the count is a whole number.
+pub(crate) fn lasting_days(count: impl Into<Whole>) -> Message<'static> {
+    let count: Whole = count.into();
+    let english = if count.is_one() {
+        String::from("a day")
+    } else {
+        format!("{count} days")
+    };
+    Message::new("catalog.lasting.days", english)
+        .public("count", count)
+}
+
+/// An hour. One of them, or several: the count is a whole number.
+pub(crate) fn lasting_hours(count: impl Into<Whole>) -> Message<'static> {
+    let count: Whole = count.into();
+    let english = if count.is_one() {
+        String::from("an hour")
+    } else {
+        format!("{count} hours")
+    };
+    Message::new("catalog.lasting.hours", english)
+        .public("count", count)
+}
+
+/// A minute. One of them, or several: the count is a whole number.
+pub(crate) fn lasting_minutes(count: impl Into<Whole>) -> Message<'static> {
+    let count: Whole = count.into();
+    let english = if count.is_one() {
+        String::from("a minute")
+    } else {
+        format!("{count} minutes")
+    };
+    Message::new("catalog.lasting.minutes", english)
+        .public("count", count)
+}
+
+/// A second. One of them, or several: the count is a whole number.
+pub(crate) fn lasting_seconds(count: impl Into<Whole>) -> Message<'static> {
+    let count: Whole = count.into();
+    let english = if count.is_one() {
+        String::from("a second")
+    } else {
+        format!("{count} seconds")
+    };
+    Message::new("catalog.lasting.seconds", english)
+        .public("count", count)
+}
+
+/// A length of time that is no whole number of seconds, such as 1.5, or none at all. The count is a number with a fraction.
+pub(crate) fn lasting_fraction(count: Decimal<'_>) -> Message<'_> {
+    let english = format!("{count} seconds");
+    Message::new("catalog.lasting.fraction", english)
+        .public("count", count)
+}
+
+/// A size in bytes, the smallest unit of a computer's memory: one, or several. The count is a whole number.
+pub(crate) fn size_bytes(count: impl Into<Whole>) -> Message<'static> {
+    let count: Whole = count.into();
+    let english = if count.get() == 1 {
+        String::from("1 byte")
+    } else {
+        format!("{count} bytes")
+    };
+    Message::new("catalog.size.bytes", english)
+        .public("count", count)
 }

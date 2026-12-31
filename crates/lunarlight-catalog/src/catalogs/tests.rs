@@ -172,25 +172,137 @@ fn a_name_a_decimal_and_an_instant_are_shown_as_they_are_written() {
     }
 }
 
-/// The units of a length of time and of a size are known in English alone.
-#[test]
-fn a_value_a_language_has_no_words_for_is_shown_in_english() {
-    let others = [("nl", "reviewed", "na {$x}")];
-    let lasting = Argument::from(Lasting::of(Duration::from_secs(2)));
-    let size = Argument::from(ByteSize::of(1));
-    for (kind, value, text) in [
-        ("lasting", lasting, "after 2 seconds"),
-        ("bytes", size, "after 1 byte"),
-    ] {
-        let one = catalog("acme", "after {$x}", &argument("x", kind), &others);
-        let catalogs = Catalogs::new().with(&one).unwrap();
-        let said = Said::new("acme.a").public("x", value);
-        assert_eq!(shown(&catalogs, &said, "nl"), Some(is(text, "en")));
-    }
-    let one = catalog("acme", "after {$x}", &argument("x", "list"), &others);
+/// What `value` is in `tag`, given to a message that says it alone, in
+/// English and in Dutch.
+fn unit(value: Argument<'_>, kind: &str, tag: &str) -> Option<(String, String)> {
+    let others = [("nl", "reviewed", "{$x}")];
+    let one = catalog("acme", "{$x}", &argument("x", kind), &others);
     let catalogs = Catalogs::new().with(&one).unwrap();
-    let said = Said::new("acme.a").public("x", List::of(&["a"]));
-    assert_eq!(shown(&catalogs, &said, "nl"), Some(is("na a", "nl")));
+    shown(&catalogs, &Said::new("acme.a").public("x", value), tag)
+}
+
+/// A length of time, in seconds and nanoseconds.
+fn lasting(seconds: u64, nanoseconds: u32) -> Argument<'static> {
+    Argument::from(Lasting::of(Duration::new(seconds, nanoseconds)))
+}
+
+#[test]
+fn a_length_of_time_is_said_in_its_largest_whole_unit_in_every_language() {
+    // The tests write numbers with each language's data, so Dutch's
+    // fraction follows a comma.
+    let said = [
+        ((0, 0), "0 seconds", "0 seconden"),
+        ((1, 0), "a second", "een seconde"),
+        ((2, 0), "2 seconds", "2 seconden"),
+        ((0, 1), "0.000000001 seconds", "0,000000001 seconden"),
+        ((1, 500_000_000), "1.5 seconds", "1,5 seconden"),
+        ((60, 0), "a minute", "een minuut"),
+        ((90, 0), "90 seconds", "90 seconden"),
+        ((120, 0), "2 minutes", "2 minuten"),
+        ((3_600, 0), "an hour", "een uur"),
+        ((10_800, 0), "3 hours", "3 uur"),
+        ((86_400, 0), "a day", "een dag"),
+        ((259_200, 0), "3 days", "3 dagen"),
+        ((604_800, 0), "a week", "een week"),
+        ((1_209_600, 0), "2 weeks", "2 weken"),
+        ((604_800_000, 0), "1000 weeks", "1000 weken"),
+    ];
+    for ((seconds, nanoseconds), english, dutch) in said {
+        let value = || lasting(seconds, nanoseconds);
+        assert_eq!(unit(value(), "lasting", "en"), Some(is(english, "en")));
+        assert_eq!(unit(value(), "lasting", "nl-BE"), Some(is(dutch, "nl")));
+    }
+}
+
+/// The English of a length of time is what `lunarlight_said` writes of
+/// it, which the code a catalog writes says.
+#[test]
+fn the_english_of_a_length_of_time_is_said_s_own() {
+    let seconds = [
+        0, 1, 7, 59, 60, 61, 3_599, 3_600, 7_200, 86_399, 86_400, 604_800, 1_814_400,
+    ];
+    for whole in seconds {
+        for nanoseconds in [0, 1, 250_000_000] {
+            let time = Lasting::of(Duration::new(whole, nanoseconds));
+            let english = unit(Argument::from(time), "lasting", "en").unwrap().0;
+            assert_eq!(english, time.to_string(), "{time:?}");
+        }
+    }
+    for bytes in [0, 1, 2, 4_096, u64::MAX] {
+        let size = ByteSize::of(bytes);
+        let english = unit(Argument::from(size), "bytes", "en").unwrap().0;
+        assert_eq!(english, size.to_string());
+    }
+}
+
+#[test]
+fn a_size_is_said_in_bytes_in_every_language() {
+    let one = || Argument::from(ByteSize::of(1));
+    assert_eq!(unit(one(), "bytes", "nl"), Some(is("1 byte", "nl")));
+    let many = || Argument::from(ByteSize::of(4_096));
+    assert_eq!(unit(many(), "bytes", "nl"), Some(is("4096 bytes", "nl")));
+}
+
+#[test]
+fn a_list_is_said_in_every_language() {
+    let list = || Argument::from(List::of(&["a"]));
+    assert_eq!(unit(list(), "list", "nl"), Some(is("a", "nl")));
+}
+
+#[test]
+fn a_message_with_a_length_of_time_in_a_language_with_no_words_for_it_is_in_the_next() {
+    let others = [("fr", "reviewed", "après {$x}")];
+    let one = catalog("acme", "after {$x}", &argument("x", "lasting"), &others);
+    let catalogs = Catalogs::new().with(&one).unwrap();
+    let hour = Lasting::of(Duration::from_secs(3_600));
+    let said = Said::new("acme.a").public("x", hour);
+    assert_eq!(
+        shown(&catalogs, &said, "fr"),
+        Some(is("after an hour", "en"))
+    );
+    // The words of the units add no language a reader is matched to.
+    let languages: Vec<&str> = catalogs.languages().iter().map(Tag::as_str).collect();
+    assert_eq!(languages, ["en", "fr"]);
+    assert_eq!(Catalogs::new().languages(), Vec::<Tag>::new());
+    assert_eq!(Catalogs::default().languages(), Vec::<Tag>::new());
+}
+
+#[test]
+fn a_catalog_added_words_a_unit_as_it_likes() {
+    let settings = "prefix = \"catalog\"";
+    let english = "[lasting.hours]\nnote = \"n\"\nmessage = '''\n.input {$count :integer}\n\
+                   .match $count\none {{one hour}}\n* {{{$count} hrs}}\n'''\n\
+                   arguments.count = { kind = \"whole\", shown = \"public\" }\n";
+    let files = [("catalog.toml", settings), ("en.toml", english)];
+    let own = Catalog::read(files, Limits::new()).unwrap();
+    let one = catalog("acme", "{$x}", &argument("x", "lasting"), &[]);
+    let catalogs = Catalogs::new().with(&own).unwrap().with(&one).unwrap();
+    let said = |seconds| Said::new("acme.a").public("x", Lasting::of(Duration::from_secs(seconds)));
+    assert_eq!(
+        shown(&catalogs, &said(3_600), "en"),
+        Some(is("one hour", "en"))
+    );
+    assert_eq!(
+        shown(&catalogs, &said(7_200), "en"),
+        Some(is("2 hrs", "en"))
+    );
+    // A unit it does not word is this crate's.
+    assert_eq!(
+        shown(&catalogs, &said(60), "en"),
+        Some(is("a minute", "en"))
+    );
+}
+
+#[test]
+fn a_length_of_time_withheld_is_withheld() {
+    let one = catalog("acme", "after {$x}", &argument("x", "lasting"), &[]);
+    let catalogs = Catalogs::new().with(&one).unwrap();
+    let minute = Lasting::of(Duration::from_secs(60));
+    let said = Said::new("acme.a").private("x", minute).shown();
+    assert_eq!(
+        shown(&catalogs, &said, "en"),
+        Some(is("after [withheld]", "en"))
+    );
 }
 
 #[test]
