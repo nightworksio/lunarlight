@@ -45,11 +45,13 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+# Each crate of ours is asked for at the version a release writes too, as
+# crates.io holds a path dependency to the version it names.
 [dependencies]
-lunarlight-egress = { path = "../../crates/lunarlight-egress" }
-lunarlight-http = { path = "../../crates/lunarlight-http" }
+lunarlight-egress = { path = "../../crates/lunarlight-egress", version = "0.0.0" }
+lunarlight-http = { path = "../../crates/lunarlight-http", version = "0.0.0" }
 # A request's URL read as the client that sends it reads it.
-lunarlight-url = { path = "../../crates/lunarlight-url" }
+lunarlight-url = { path = "../../crates/lunarlight-url", version = "0.0.0" }
 # The URL handed to Fastly as its own type: Fastly's library takes the `Url`
 # of this crate.
 url = { version = "2.5", default-features = false, features = ["std"] }
@@ -62,7 +64,7 @@ fastly = { version = "=0.13.3", default-features = false }
 # for the example, which runs the suite of every host that connects by itself
 # and polls what it says once.
 [dev-dependencies]
-lunarlight-secret = { path = "../../crates/lunarlight-secret" }
+lunarlight-secret = { path = "../../crates/lunarlight-secret", version = "0.0.0" }
 lunarlight-testkit = { path = "../../crates/lunarlight-testkit", default-features = false, features = ["egress", "http"] }
 
 # A status of the host, for the test of what an error of Fastly says.

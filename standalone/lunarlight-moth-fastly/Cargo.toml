@@ -45,30 +45,32 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+# Each crate of ours is asked for at the version a release writes too, as
+# crates.io holds a path dependency to the version it names.
 [dependencies]
 # The method, the target, the headers and the response, which the
 # application and Fastly's library both hold as this crate's types.
 http = "1"
 # The application a request is answered by.
-lunarlight-moth = { path = "../../crates/lunarlight-moth" }
+lunarlight-moth = { path = "../../crates/lunarlight-moth", version = "0.0.0" }
 # What the host hands the application: the time, its random bytes, which each
 # request's id is drawn from as well, its egress and its KV store. The two
 # adapters are workspaces of their own beside this one.
-lunarlight-clock = { path = "../../crates/lunarlight-clock" }
-lunarlight-egress-fastly = { path = "../lunarlight-egress-fastly" }
+lunarlight-clock = { path = "../../crates/lunarlight-clock", version = "0.0.0" }
+lunarlight-egress-fastly = { path = "../lunarlight-egress-fastly", version = "0.0.0" }
 # The files port in a bucket of S3's, reached through the egress client.
-lunarlight-files-s3 = { path = "../../crates/lunarlight-files-s3" }
-lunarlight-rand = { path = "../../crates/lunarlight-rand", features = ["system"] }
-lunarlight-store-fastly-kv = { path = "../lunarlight-store-fastly-kv" }
+lunarlight-files-s3 = { path = "../../crates/lunarlight-files-s3", version = "0.0.0" }
+lunarlight-rand = { path = "../../crates/lunarlight-rand", version = "0.0.0", features = ["system"] }
+lunarlight-store-fastly-kv = { path = "../lunarlight-store-fastly-kv", version = "0.0.0" }
 # The queue a service keeps in its KV store, and the consumers of the
 # application that its messages are handed to.
-lunarlight-moth-queue = { path = "../../crates/lunarlight-moth-queue" }
-lunarlight-queue = { path = "../../crates/lunarlight-queue" }
+lunarlight-moth-queue = { path = "../../crates/lunarlight-moth-queue", version = "0.0.0" }
+lunarlight-queue = { path = "../../crates/lunarlight-queue", version = "0.0.0" }
 # A setting kept in Fastly's stores, a secret as it is read.
-lunarlight-secret = { path = "../../crates/lunarlight-secret" }
+lunarlight-secret = { path = "../../crates/lunarlight-secret", version = "0.0.0" }
 # The rules that ship, which the host's own line passes through where no
 # application was started whose redactor it would.
-lunarlight-redact = { path = "../../crates/lunarlight-redact" }
+lunarlight-redact = { path = "../../crates/lunarlight-redact", version = "0.0.0" }
 
 # Exactly this one: what deny.toml skips is what it brings.
 [target.'cfg(all(target_arch = "wasm32", target_os = "wasi"))'.dependencies]
@@ -79,22 +81,22 @@ fastly = { version = "=0.13.3", default-features = false }
 # held to keeps there.
 [dev-dependencies]
 # A setting read and a request answered at once, in the example and the tests.
-lunarlight-port = { path = "../../crates/lunarlight-port" }
+lunarlight-port = { path = "../../crates/lunarlight-port", version = "0.0.0" }
 # The settings of the example and the tests, read through one reader.
-lunarlight-settings = { path = "../../crates/lunarlight-settings" }
+lunarlight-settings = { path = "../../crates/lunarlight-settings", version = "0.0.0" }
 # The messages the tests send.
-lunarlight-json = { path = "../../crates/lunarlight-json" }
-lunarlight-store = { path = "../../crates/lunarlight-store", features = ["limit", "once"] }
+lunarlight-json = { path = "../../crates/lunarlight-json", version = "0.0.0" }
+lunarlight-store = { path = "../../crates/lunarlight-store", version = "0.0.0", features = ["limit", "once"] }
 # Doctor's report behind an operator's bearer token, checked in HMAC.
-lunarlight-crypto = { path = "../../crates/lunarlight-crypto" }
-lunarlight-crypto-rustcrypto = { path = "../../crates/lunarlight-crypto-rustcrypto", default-features = false }
-lunarlight-moth-auth = { path = "../../crates/lunarlight-moth-auth" }
+lunarlight-crypto = { path = "../../crates/lunarlight-crypto", version = "0.0.0" }
+lunarlight-crypto-rustcrypto = { path = "../../crates/lunarlight-crypto-rustcrypto", version = "0.0.0", default-features = false }
+lunarlight-moth-auth = { path = "../../crates/lunarlight-moth-auth", version = "0.0.0" }
 # The files the application every host is held to serves, and the policy of the
 # client that reaches their bucket.
-lunarlight-egress = { path = "../../crates/lunarlight-egress" }
-lunarlight-moth-files = { path = "../../crates/lunarlight-moth-files" }
-lunarlight-signin = { path = "../../crates/lunarlight-signin", default-features = false }
-lunarlight-token = { path = "../../crates/lunarlight-token" }
+lunarlight-egress = { path = "../../crates/lunarlight-egress", version = "0.0.0" }
+lunarlight-moth-files = { path = "../../crates/lunarlight-moth-files", version = "0.0.0" }
+lunarlight-signin = { path = "../../crates/lunarlight-signin", version = "0.0.0", default-features = false }
+lunarlight-token = { path = "../../crates/lunarlight-token", version = "0.0.0" }
 
 [lints]
 workspace = true

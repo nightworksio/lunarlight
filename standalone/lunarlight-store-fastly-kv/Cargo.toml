@@ -45,11 +45,13 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+# Each crate of ours is asked for at the version a release writes too, as
+# crates.io holds a path dependency to the version it names.
 [dependencies]
 # The digits of a name's escapes and of a versionstamp that is drawn.
-lunarlight-encoding = { path = "../../crates/lunarlight-encoding" }
-lunarlight-rand = { path = "../../crates/lunarlight-rand" }
-lunarlight-store = { path = "../../crates/lunarlight-store" }
+lunarlight-encoding = { path = "../../crates/lunarlight-encoding", version = "0.0.0" }
+lunarlight-rand = { path = "../../crates/lunarlight-rand", version = "0.0.0" }
+lunarlight-store = { path = "../../crates/lunarlight-store", version = "0.0.0" }
 
 # Exactly this one: what deny.toml skips is what it brings.
 [target.'cfg(all(target_arch = "wasm32", target_os = "wasi"))'.dependencies]
@@ -58,7 +60,7 @@ fastly = { version = "=0.13.3", default-features = false }
 [dev-dependencies]
 # The host's generator, which the tests and the example draw versionstamps
 # from, as an application would.
-lunarlight-rand = { path = "../../crates/lunarlight-rand", features = ["system"] }
+lunarlight-rand = { path = "../../crates/lunarlight-rand", version = "0.0.0", features = ["system"] }
 lunarlight-testkit = { path = "../../crates/lunarlight-testkit", default-features = false, features = ["lease", "limit", "store"] }
 
 [lints]
