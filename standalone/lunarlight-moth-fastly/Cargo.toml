@@ -98,3 +98,7 @@ lunarlight-token = { path = "../../crates/lunarlight-token" }
 
 [lints]
 workspace = true
+
+[package.metadata.lunarlight]
+# The page the site shows for this crate: no area page has a section of its name.
+docs = ".docs/moth/hosts.md#fastly-compute"

@@ -40,3 +40,7 @@ lunarlight-testkit = { workspace = true, features = ["clock", "rand", "schedule"
 
 [lints]
 workspace = true
+
+[package.metadata.lunarlight]
+# The page the site shows for this crate: no area page has a section of its name.
+docs = ".docs/moth/workflows.md"

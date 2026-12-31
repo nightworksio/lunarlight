@@ -1,3 +1,8 @@
+---
+name: Moth
+goal: Build a whole application
+---
+
 <h1>
   <img alt="Moth" src="../brand/moth.svg" width="360">
 </h1>
