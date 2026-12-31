@@ -14,12 +14,11 @@ use std::ptr;
 
 use ext_php_rs::builders::{ClassBuilder, ClassProperty, FunctionBuilder};
 use ext_php_rs::class::RegisteredClass;
-use ext_php_rs::convert::IntoZval;
 use ext_php_rs::exception::PhpException;
 use ext_php_rs::flags::{DataType, MethodFlags, PropertyFlags};
-use ext_php_rs::types::{ZendHashTable, ZendObject, Zval};
+use ext_php_rs::types::{ZendCallable, ZendObject, Zval};
 use ext_php_rs::zend::ExecuteData;
-use lunarlight_said::{Argument, Field, Marking, Said};
+use lunarlight_said::Said;
 
 use super::Made;
 use crate::property;
@@ -80,35 +79,16 @@ extern "C" fn said(call: &mut ExecuteData, answered: &mut Zval) {
 }
 
 /// `said` as PHP holds it: `['id' => …, 'arguments' => [name => value]]`,
-/// each value as `Said::json()` writes it.
+/// read by PHP's own `json_decode()` from what `Said::json()` writes, so
+/// that each argument is the value that crate's tested form gives it, a
+/// private one `null`, and a message within it an array like this one.
+///
+/// # Errors
+///
+/// None in practice: `json_decode()` is PHP's own, and the JSON is valid.
 fn array(said: &Said<'_>) -> Result<Zval, PhpException> {
-    let mut arguments = ZendHashTable::new();
-    for given in said.arguments() {
-        let value = match given.marking() {
-            Marking::Public => value(given.argument())?,
-            Marking::Private => Zval::new(),
-        };
-        arguments.insert(given.name(), value)?;
-    }
-    let mut written = ZendHashTable::new();
-    written.insert("id", said.id())?;
-    written.insert("arguments", arguments)?;
-    Ok(written.into_zval(false)?)
-}
-
-/// A public argument: a message as an array like its own, a value withheld
-/// as `null`, and any other as the field it is.
-fn value(argument: &Argument<'_>) -> Result<Zval, PhpException> {
-    if let Argument::Said(said) = argument {
-        return array(said);
-    }
-    let value = match Field::of(argument) {
-        Some(Field::Text(text)) => text.into_zval(false)?,
-        Some(Field::Whole(number)) => number.into_zval(false)?,
-        Some(Field::Texts(texts)) => texts.into_zval(false)?,
-        None => Zval::new(),
-    };
-    Ok(value)
+    let decode = ZendCallable::try_from_name("json_decode")?;
+    Ok(decode.try_call(vec![&said.json(), &true])?)
 }
 
 /// The exceptions that say what a crate's error said, by its message's id.
