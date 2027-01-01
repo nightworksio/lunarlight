@@ -133,18 +133,18 @@ impl Signer {
         if let Some(sent) = sent {
             outgoing = outgoing.sent(sent.engine());
         }
-        let signer = RustCrypto::new(Unneeded);
+        let crypto = RustCrypto::new(Unneeded);
         let signed = match &self.key {
             Held::Shared(key) => {
                 let key = key.engine();
                 let signed =
-                    lunarlight_webhook::sign(&signer, &scheme, SendingKey::Shared(&key), &outgoing);
+                    lunarlight_webhook::sign(&crypto, &scheme, SendingKey::Shared(&key), &outgoing);
                 at_once(signed, unsigned)
             }
             Held::Private { key, id } => {
                 let key = SendingKey::Private(key, id.as_deref());
                 at_once(
-                    lunarlight_webhook::sign(&signer, &scheme, key, &outgoing),
+                    lunarlight_webhook::sign(&crypto, &scheme, key, &outgoing),
                     unsigned,
                 )
             }
@@ -189,8 +189,8 @@ struct Unneeded;
 
 impl Random for Unneeded {
     fn fill(&self, _: &mut [u8]) -> Result<(), RandomError> {
-        Err(RandomError::Unavailable {
-            detail: "an Ed25519 signature draws no random bytes".to_owned(),
-        })
+        Err(RandomError::unavailable(
+            "an Ed25519 signature draws no random bytes",
+        ))
     }
 }
