@@ -50,7 +50,8 @@ impl Schedule {
     /// by field rather than tried one at a time.
     #[must_use]
     pub fn next_after(&self, after: Timestamp) -> Option<Timestamp> {
-        let mut from = self.zone.to_datetime(after);
+        let began = self.zone.to_datetime(after);
+        let mut from = began;
         loop {
             let wall = self.cron.next_wall(from)?;
             let at = instant(&self.zone, wall, Gap::Jump)?;
