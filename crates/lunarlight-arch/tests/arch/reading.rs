@@ -350,7 +350,10 @@ fn every_source_of_a_workspace_on_disk_is_judged() {
 #[test]
 fn a_crate_of_the_kit_reads_json_past_json_only_where_it_is_listed() {
     let scratch = Scratch::new("strangers");
-    scratch.write("Cargo.toml", WORKSPACE);
+    scratch.write(
+        "Cargo.toml",
+        &format!("{WORKSPACE}\n[workspace.lints.rust]\nunsafe_code = \"forbid\"\n"),
+    );
     let reads = "pub fn a(b: &str) -> bool {\n    serde_json::from_str::<u8>(b).is_ok()\n}\n";
     for name in ["idle", "listed", "outside", "reader"] {
         scratch.member(name, LINTS);

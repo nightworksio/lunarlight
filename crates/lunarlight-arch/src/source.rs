@@ -180,10 +180,6 @@ pub const READ_PAST_JSON: &[ReadsPastJson] = &[
         why: "it stands below `json`, whose errors convert into a `Problem`; it reads the index of codes it writes itself, and holds an extension member's value as the text it was given, reading nothing out of it",
     },
     ReadsPastJson {
-        name: "lunarlight-redact",
-        why: "it compares a recorded body with one taken again, as `cassette` replays them, and acts on neither: a text it does not read as one document is compared as a text",
-    },
-    ReadsPastJson {
         name: "lunarlight-cassette",
         why: "it reads the cassettes a test recorded and compares and scrubs their bodies, which a test hands back and nothing acts on",
     },
