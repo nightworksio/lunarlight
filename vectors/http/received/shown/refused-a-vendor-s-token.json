@@ -1,0 +1,20 @@
+{
+  "component": "http",
+  "case": "received/shown/refused-a-vendor-s-token",
+  "input": {
+    "headers": [
+      [
+        "Accept",
+        "text/html"
+      ]
+    ],
+    "shown": {
+      "with": [
+        "X-Acme-Token"
+      ]
+    }
+  },
+  "expect": {
+    "error": "credential"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "component": "http",
+  "case": "received/shown/one-added-twice",
+  "input": {
+    "headers": [
+      [
+        "X-Served-By",
+        "edge-3"
+      ]
+    ],
+    "shown": {
+      "with": [
+        "X-Served-By",
+        "x-served-by"
+      ]
+    }
+  },
+  "expect": {
+    "ok": [
+      [
+        "X-Served-By",
+        "edge-3"
+      ]
+    ]
+  }
+}

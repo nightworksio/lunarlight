@@ -1,0 +1,20 @@
+{
+  "component": "http",
+  "case": "received/shown/refused-a-name-that-is-no-token",
+  "input": {
+    "headers": [
+      [
+        "Accept",
+        "text/html"
+      ]
+    ],
+    "shown": {
+      "with": [
+        "X Served By"
+      ]
+    }
+  },
+  "expect": {
+    "error": "name"
+  }
+}

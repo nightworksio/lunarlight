@@ -1,0 +1,36 @@
+{
+  "component": "http",
+  "case": "received/shown/a-key-among-the-words-of-a-value",
+  "input": {
+    "headers": [
+      [
+        "Accept",
+        "text/html, 0123456789abcdef0123456789abcdef"
+      ],
+      [
+        "Accept",
+        "text/0123456789abcdef0123456789abcdef;q=0.9"
+      ],
+      [
+        "Accept-Language",
+        "nl;q=\"0123456789abcdef0123456789abcdef\""
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "Accept",
+        "text/html, [REDACTED]"
+      ],
+      [
+        "Accept",
+        "text/[REDACTED];q=0.9"
+      ],
+      [
+        "Accept-Language",
+        "nl;q=\"[REDACTED]\""
+      ]
+    ]
+  }
+}

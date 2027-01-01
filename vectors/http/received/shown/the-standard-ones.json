@@ -1,0 +1,108 @@
+{
+  "component": "http",
+  "case": "received/shown/the-standard-ones",
+  "input": {
+    "headers": [
+      [
+        "Accept",
+        "text/html, application/json;q=0.9, */*;q=0.8"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip, br;q=0.5"
+      ],
+      [
+        "ACCEPT-LANGUAGE",
+        "nl-NL, en;q=0.8"
+      ],
+      [
+        "Allow",
+        "GET, HEAD"
+      ],
+      [
+        "Content-Encoding",
+        "gzip"
+      ],
+      [
+        "Content-Length",
+        "12"
+      ],
+      [
+        "content-type",
+        "application/json; charset=utf-8"
+      ],
+      [
+        "Date",
+        "Fri, 01 Jan 2027 00:00:00 GMT"
+      ],
+      [
+        "Deprecation",
+        "@1798761600"
+      ],
+      [
+        "Last-Modified",
+        "Thu, 31 Dec 2026 00:00:00 GMT"
+      ],
+      [
+        "Retry-After",
+        "7"
+      ],
+      [
+        "Sunset",
+        "Sat, 01 Jan 2028 00:00:00 GMT"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "Accept",
+        "text/html, application/json;q=0.9, */*;q=0.8"
+      ],
+      [
+        "Accept-Encoding",
+        "gzip, br;q=0.5"
+      ],
+      [
+        "ACCEPT-LANGUAGE",
+        "nl-NL, en;q=0.8"
+      ],
+      [
+        "Allow",
+        "GET, HEAD"
+      ],
+      [
+        "Content-Encoding",
+        "gzip"
+      ],
+      [
+        "Content-Length",
+        "12"
+      ],
+      [
+        "content-type",
+        "application/json; charset=utf-8"
+      ],
+      [
+        "Date",
+        "Fri, 01 Jan 2027 00:00:00 GMT"
+      ],
+      [
+        "Deprecation",
+        "@1798761600"
+      ],
+      [
+        "Last-Modified",
+        "Thu, 31 Dec 2026 00:00:00 GMT"
+      ],
+      [
+        "Retry-After",
+        "7"
+      ],
+      [
+        "Sunset",
+        "Sat, 01 Jan 2028 00:00:00 GMT"
+      ]
+    ]
+  }
+}

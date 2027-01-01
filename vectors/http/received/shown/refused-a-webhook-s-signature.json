@@ -1,0 +1,20 @@
+{
+  "component": "http",
+  "case": "received/shown/refused-a-webhook-s-signature",
+  "input": {
+    "headers": [
+      [
+        "Accept",
+        "text/html"
+      ]
+    ],
+    "shown": {
+      "with": [
+        "Acme-Signature"
+      ]
+    }
+  },
+  "expect": {
+    "error": "credential"
+  }
+}

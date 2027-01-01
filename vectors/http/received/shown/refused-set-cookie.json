@@ -1,0 +1,20 @@
+{
+  "component": "http",
+  "case": "received/shown/refused-set-cookie",
+  "input": {
+    "headers": [
+      [
+        "Accept",
+        "text/html"
+      ]
+    ],
+    "shown": {
+      "with": [
+        "SET-COOKIE"
+      ]
+    }
+  },
+  "expect": {
+    "error": "credential"
+  }
+}

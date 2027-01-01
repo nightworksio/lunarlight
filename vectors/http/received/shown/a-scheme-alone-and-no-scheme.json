@@ -1,0 +1,44 @@
+{
+  "component": "http",
+  "case": "received/shown/a-scheme-alone-and-no-scheme",
+  "input": {
+    "headers": [
+      [
+        "Accept",
+        "Bearer"
+      ],
+      [
+        "Accept",
+        "Bearer "
+      ],
+      [
+        "Accept",
+        "bearers given"
+      ],
+      [
+        "Accept",
+        ""
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "Accept",
+        "Bearer"
+      ],
+      [
+        "Accept",
+        "Bearer "
+      ],
+      [
+        "Accept",
+        "bearers given"
+      ],
+      [
+        "Accept",
+        ""
+      ]
+    ]
+  }
+}

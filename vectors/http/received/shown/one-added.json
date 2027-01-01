@@ -1,0 +1,41 @@
+{
+  "component": "http",
+  "case": "received/shown/one-added",
+  "input": {
+    "headers": [
+      [
+        "x-served-by",
+        "edge-3"
+      ],
+      [
+        "Server",
+        "nginx"
+      ],
+      [
+        "Date",
+        "Fri, 01 Jan 2027 00:00:00 GMT"
+      ]
+    ],
+    "shown": {
+      "with": [
+        "X-Served-By"
+      ]
+    }
+  },
+  "expect": {
+    "ok": [
+      [
+        "x-served-by",
+        "edge-3"
+      ],
+      [
+        "Server",
+        "[REDACTED]"
+      ],
+      [
+        "Date",
+        "Fri, 01 Jan 2027 00:00:00 GMT"
+      ]
+    ]
+  }
+}
