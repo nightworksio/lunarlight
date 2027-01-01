@@ -70,7 +70,7 @@ fn each_rule_is_taken_as_it_is_given() {
     }"#;
     let (vault, marlin) = (secret("swordfish", Some("VAULT")), secret("marlin", None));
     let knowing = Redactor::new(rules, &[&vault, &marlin]).unwrap();
-    let said = knowing.text("pin=1 zipcode=2 pass_word=3 acme_wxyz swordfish marlin password=4");
+    let said = knowing.text("pin=1 zipcode=2 pass_word=3\nacme_wxyz swordfish marlin password=4");
     let said: Value = serde_json::from_str(&said).unwrap();
     assert_eq!(
         said["text"],
