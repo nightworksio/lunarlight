@@ -1,5 +1,7 @@
 use std::sync::Mutex;
 
+use lunarlight_testkit::key;
+
 use super::*;
 use crate::kv::{Pair, Stamped, Versionstamp};
 use crate::memory::MemoryKv;
@@ -71,11 +73,6 @@ impl Kv for Told {
         }
         self.kv.page(prefix, after, size).await
     }
-}
-
-/// The key of `parts`.
-fn key(parts: &[&str]) -> Vec<String> {
-    parts.iter().map(|part| (*part).to_owned()).collect()
 }
 
 /// The entry of `one`, due at `at`.
