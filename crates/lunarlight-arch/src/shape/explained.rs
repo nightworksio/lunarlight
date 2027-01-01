@@ -17,7 +17,7 @@ use std::path::Path;
 use crate::source::{Finding, Rule, read};
 use crate::workspace::{Kind, Package, ReadError, Workspace};
 
-use super::{Crate, Implemented, Item, implemented, is_error};
+use super::{Implemented, Item, Surveyed, implemented, is_error};
 
 /// The crate of problems, by its name without the table's prefix: the crate
 /// that declares `Explain`, and the feature of a crate that converts its
@@ -74,7 +74,7 @@ pub(super) const UNEXPLAINED: &[(&str, &str)] = &[
 /// When a crate's source or manifest cannot be read.
 pub(super) fn findings(
     workspace: &Workspace,
-    crates: &[Crate<'_>],
+    crates: &[Surveyed<'_>],
     prefix: &str,
 ) -> Result<Vec<Finding>, ReadError> {
     let problem = format!("{prefix}{PROBLEM}");
@@ -83,7 +83,7 @@ pub(super) fn findings(
     };
     let (explainer, rank) = (explaining.package, explaining.row.rank);
     let mut found = Vec::new();
-    for Crate {
+    for Surveyed {
         package,
         row,
         items,

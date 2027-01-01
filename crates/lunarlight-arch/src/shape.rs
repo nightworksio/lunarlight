@@ -134,7 +134,7 @@ fn findings_by(table: &Facts, workspace: &Workspace) -> Result<Vec<Finding>, Rea
 
 /// A crate of the workspace, its shipped files read into items once for
 /// every rule of this module.
-struct Crate<'a> {
+struct Surveyed<'a> {
     package: &'a Package,
     row: &'a Fact,
     items: Vec<Item>,
@@ -142,13 +142,13 @@ struct Crate<'a> {
 
 /// Every crate of the workspace that the table places and that is no
 /// tooling, in its packages' order.
-fn crates<'a>(table: &'a Facts, workspace: &'a Workspace) -> Result<Vec<Crate<'a>>, ReadError> {
+fn crates<'a>(table: &'a Facts, workspace: &'a Workspace) -> Result<Vec<Surveyed<'a>>, ReadError> {
     let mut found = Vec::new();
     for package in &workspace.packages {
         if let Some(row) = table.row(&package.name)
             && row.role != Role::Tooling
         {
-            found.push(Crate {
+            found.push(Surveyed {
                 package,
                 row,
                 items: crate_items(workspace, &shipped(package)?),
@@ -161,8 +161,8 @@ fn crates<'a>(table: &'a Facts, workspace: &'a Workspace) -> Result<Vec<Crate<'a
 /// Every place one component breaks a rule that is read from its items
 /// alone. A crate the lists of this module name is one of the table's
 /// `prefix`.
-fn held(component: &Crate<'_>, prefix: &str) -> Vec<Finding> {
-    let Crate { package, items, .. } = component;
+fn held(component: &Surveyed<'_>, prefix: &str) -> Vec<Finding> {
+    let Surveyed { package, items, .. } = component;
     let short = package.name.strip_prefix(prefix).unwrap_or_default();
     let listed = |list: &[(&str, &'static str)]| -> Vec<&'static str> {
         list.iter()
