@@ -95,7 +95,7 @@ fn each_type_flag_is_the_kind_posix_gives_it_and_any_other_is_not_read() {
         assert_eq!(read(&block).map(|header| header.kind), Ok(other), "{flag}");
     }
     // Each says more of the entry after it.
-    for flag in [b'N', b'X'] {
+    for flag in *b"NX" {
         let block = header(USTAR_FORMAT, b"name", flag, 0);
         assert_eq!(read(&block), Err(Kind::Unsupported), "{flag}");
     }
