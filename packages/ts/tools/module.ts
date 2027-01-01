@@ -53,6 +53,10 @@ export function counted(module: Exports): Counted {
         ) {
             return value;
         }
+        // So is a list, whose own methods are no work of the module: what it holds is counted.
+        if (Array.isArray(value)) {
+            return value.map((held: unknown) => wrap(held));
+        }
         const known = wrapped.get(value);
         if (known !== undefined) {
             return known;
