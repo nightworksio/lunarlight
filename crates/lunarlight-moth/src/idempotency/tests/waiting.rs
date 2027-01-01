@@ -37,10 +37,10 @@ impl Bench {
     ) -> App<()> {
         let (done, timer) = (Arc::clone(&self.done), self.timer());
         let work = move || {
-            let (times, timer) = (done.fetch_add(1, Ordering::SeqCst), timer.clone());
+            let (before, timer) = (done.fetch_add(1, Ordering::SeqCst), timer.clone());
             async move {
                 timer.sleep(TAKES).await;
-                answer(times.saturating_add(1))
+                answer(before.saturating_add(1))
             }
         };
         let group = Group::new("/work").idempotent(idempotent);
@@ -378,7 +378,7 @@ fn work_that_goes_on_needs_an_application_with_a_place_for_it() {
         app.admitting(Accounts)
     };
     let lacking = unwired(app());
-    assert!(!lacking.is_empty());
+    assert_ne!(lacking.len(), 0);
     for route in &lacking {
         assert!(route.contains("which App::later gives"), "{route}");
     }
