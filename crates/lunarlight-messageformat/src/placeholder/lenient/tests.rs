@@ -136,7 +136,7 @@ fn tags_open_close_and_stand_alone() {
 fn what_is_no_tag_is_text() {
     for text in [
         "a < b", "a <b", "<", "</", "<>", "</>", "<-b>", "<1 x>", "<1 x/>", "<b/x/>", "<1/x/>",
-        "<1x>", "</1/>", "</b x>", "<b/x>", "<b=x>", "<é>", "<3 you",
+        "<1x>", "<1-a>", "<b\"x>", "<b~>", "</1/>", "</b x>", "<b/x>", "<b=x>", "<é>", "<3 you",
     ] {
         let found = lenient(text);
         assert!(
