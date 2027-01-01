@@ -18,7 +18,6 @@ from base64 import b32encode, urlsafe_b64encode
 from collections.abc import Callable, Iterator
 from dataclasses import replace
 from datetime import UTC, datetime
-from enum import Enum
 from types import FunctionType, ModuleType
 from typing import Any
 
@@ -47,7 +46,7 @@ from lunarlight.trace import Endpoint, Export, Logger, Meter, Sent, Tracer
 from lunarlight.webauthn import RelyingParty
 from lunarlight.webhook import Key, PrivateKey, sign, verify
 from lunarlight_native import Refusal
-from lunarlight_testing import held_in_frames
+from lunarlight_testing import held_in_frames, unmade
 
 PACKAGES = (
     "cassette",
@@ -365,20 +364,7 @@ def test_what_a_refused_call_was_making_says_that_it_is_not_made() -> None:
     assert repr(Secret.__new__(Secret)) == "Secret(not made)"
 
 
-def shows_itself(made: type) -> bool:
-    """Whether ``made`` writes a ``repr`` of its own: not one a dataclass or a
-    named tuple is given, nor an enum's, whose members are whole."""
-    if "__repr__" not in vars(made) or issubclass(made, tuple | Enum):
-        return False
-    written: Any = inspect.unwrap(vars(made)["__repr__"])
-    # What a dataclass is given is compiled from a text, of no file.
-    return bool(written.__code__.co_filename != "<string>")
-
-
 @pytest.mark.parametrize("name", PACKAGES)
 def test_no_class_raises_where_it_is_shown_before_it_is_made(name: str) -> None:
-    package = importlib.import_module(f"lunarlight.{name}")
-    for one in package.__all__:
-        found = getattr(package, one)
-        if inspect.isclass(found) and shows_itself(found):
-            assert repr(found.__new__(found)) == f"{one}(not made)"
+    for one, shown in unmade(importlib.import_module(f"lunarlight.{name}")).items():
+        assert shown == f"{one}(not made)"
