@@ -156,14 +156,11 @@ func unread(err error) error {
 	return &RangeError{said: said, at: place}
 }
 
-// called is the JSON text the engine's function name answers request, a
-// text lent as its bytes.
-func called(ctx context.Context, name, request string) ([]byte, error) {
-	return native.Run(ctx, component, func(f *native.Frame) ([]byte, error) {
-		if _, err := f.Call(name, f.Text(request), f.OutBuffer()); err != nil {
-			return nil, err
-		}
-		return f.TakeBuffer()
+// called is the JSON the engine's function name answers what lent lends,
+// read into a T.
+func called[T any](ctx context.Context, name string, lent func(f *native.Frame) native.Arg) (T, error) {
+	return native.Run(ctx, component, func(f *native.Frame) (T, error) {
+		return native.JSONOf[T](f, name, lent(f))
 	})
 }
 
@@ -188,12 +185,10 @@ func WriteRange(ctx context.Context, ranges []ByteRange) (string, error) {
 	for _, asked := range ranges {
 		written = append(written, asked.written())
 	}
-	given, err := native.Marshal(written)
-	if err != nil {
-		return "", err
-	}
-	answer, err := called(ctx, "lunarlight_http_write_range", string(given))
-	return string(answer), unread(err)
+	value, err := native.Run(ctx, component, func(f *native.Frame) (string, error) {
+		return f.TextOf("lunarlight_http_write_range", f.JSON(written))
+	})
+	return value, unread(err)
 }
 
 // RangeRead is the ranges a Range asks for, in order, and the value as
@@ -206,23 +201,11 @@ type RangeRead struct {
 // ReadRange is the ranges the value field of a Range asks for. It refuses a
 // field that cannot be read with a [*RangeError].
 func ReadRange(ctx context.Context, field string) (RangeRead, error) {
-	answer, err := called(ctx, "lunarlight_http_read_range", field)
+	read, err := called[rangesRead](ctx, "lunarlight_http_read_range", func(f *native.Frame) native.Arg { return f.Text(field) })
 	if err != nil {
 		return RangeRead{}, unread(err)
 	}
-	var read rangesRead
-	if err := native.Unmarshal(answer, &read); err != nil {
-		return RangeRead{}, err
-	}
-	ranges := make([]ByteRange, 0, len(read.Ranges))
-	for _, one := range read.Ranges {
-		made, err := ranged(one.First, one.Last, one.Suffix)
-		if err != nil {
-			return RangeRead{}, err
-		}
-		ranges = append(ranges, made)
-	}
-	return RangeRead{Ranges: ranges, Written: read.Written}, nil
+	return read.ranges()
 }
 
 // boundsRead is a range as the engine writes it, each byte its digits or
@@ -237,6 +220,19 @@ type boundsRead struct {
 type rangesRead struct {
 	Ranges  []boundsRead `json:"ranges"`
 	Written string       `json:"written"`
+}
+
+// ranges is the ranges the engine read.
+func (read rangesRead) ranges() (RangeRead, error) {
+	ranges := make([]ByteRange, 0, len(read.Ranges))
+	for _, one := range read.Ranges {
+		made, err := ranged(one.First, one.Last, one.Suffix)
+		if err != nil {
+			return RangeRead{}, err
+		}
+		ranges = append(ranges, made)
+	}
+	return RangeRead{Ranges: ranges, Written: read.Written}, nil
 }
 
 // ranged is the range the engine read as its three bytes, each null where
@@ -281,47 +277,36 @@ type ContentRange struct {
 	Written string
 }
 
-// contentRead is a Content-Range as the engine writes it.
+// contentRead is a Content-Range as the engine writes it, each byte its
+// digits or null.
 type contentRead struct {
-	First    *string `json:"first"`
-	Last     *string `json:"last"`
-	Complete *string `json:"complete"`
+	First    *uint64 `json:"first,string"`
+	Last     *uint64 `json:"last,string"`
+	Complete *uint64 `json:"complete,string"`
 	Written  string  `json:"written"`
 }
 
 // content is what the engine read.
 func content(read contentRead) (ContentRange, error) {
-	first, hasFirst, err := number(read.First)
-	if err != nil {
-		return ContentRange{}, err
-	}
-	last, hasLast, err := number(read.Last)
-	if err != nil {
-		return ContentRange{}, err
-	}
-	if hasFirst != hasLast {
+	if (read.First == nil) != (read.Last == nil) {
 		return ContentRange{}, native.Fault("the engine read a part with one end")
 	}
-	complete, hasComplete, err := number(read.Complete)
-	if err != nil {
-		return ContentRange{}, err
+	said := ContentRange{Written: read.Written}
+	if read.First != nil {
+		said.First, said.Last, said.HasPart = *read.First, *read.Last, true
 	}
-	return ContentRange{
-		First: first, Last: last, HasPart: hasFirst,
-		Complete: complete, HasComplete: hasComplete, Written: read.Written,
-	}, nil
+	if read.Complete != nil {
+		said.Complete, said.HasComplete = *read.Complete, true
+	}
+	return said, nil
 }
 
 // ReadContentRange is the value field of a Content-Range, read. It refuses
 // a field that cannot be read with a [*RangeError].
 func ReadContentRange(ctx context.Context, field string) (ContentRange, error) {
-	answer, err := called(ctx, "lunarlight_http_read_content_range", field)
+	read, err := called[contentRead](ctx, "lunarlight_http_read_content_range", func(f *native.Frame) native.Arg { return f.Text(field) })
 	if err != nil {
 		return ContentRange{}, unread(err)
-	}
-	var read contentRead
-	if err := native.Unmarshal(answer, &read); err != nil {
-		return ContentRange{}, err
 	}
 	return content(read)
 }
@@ -361,9 +346,9 @@ type RangeAnswer struct {
 
 // partRead is a part as the engine writes it, each byte its digits.
 type partRead struct {
-	First  string `json:"first"`
-	Last   string `json:"last"`
-	Length string `json:"length"`
+	First  uint64 `json:"first,string"`
+	Last   uint64 `json:"last,string"`
+	Length uint64 `json:"length,string"`
 }
 
 // answerRead is an answer as the engine writes it.
@@ -381,16 +366,8 @@ func AnswerRange(ctx context.Context, method string, headers []Header, length ui
 	request := map[string]any{
 		"method": method, "headers": named("range", headers), "length": strconv.FormatUint(length, 10),
 	}
-	given, err := native.Marshal(request)
+	read, err := called[answerRead](ctx, "lunarlight_http_answer_range", func(f *native.Frame) native.Arg { return f.JSON(request) })
 	if err != nil {
-		return RangeAnswer{}, err
-	}
-	answer, err := called(ctx, "lunarlight_http_answer_range", string(given))
-	if err != nil {
-		return RangeAnswer{}, err
-	}
-	var read answerRead
-	if err := native.Unmarshal(answer, &read); err != nil {
 		return RangeAnswer{}, err
 	}
 	answered := RangeAnswer{Status: read.Status}
@@ -398,19 +375,7 @@ func AnswerRange(ctx context.Context, method string, headers []Header, length ui
 		answered.ContentRange = *read.ContentRange
 	}
 	if read.Part != nil {
-		first, _, err := number(&read.Part.First)
-		if err != nil {
-			return RangeAnswer{}, err
-		}
-		last, _, err := number(&read.Part.Last)
-		if err != nil {
-			return RangeAnswer{}, err
-		}
-		length, _, err := number(&read.Part.Length)
-		if err != nil {
-			return RangeAnswer{}, err
-		}
-		answered.Part = &Part{First: first, Last: last, Length: length}
+		answered.Part = &Part{First: read.Part.First, Last: read.Part.Last, Length: read.Part.Length}
 	}
 	return answered, nil
 }
@@ -427,25 +392,27 @@ func ReceivedRange(ctx context.Context, asked *ByteRange, status uint16, headers
 		sent = "bytes=" + asked.String()
 	}
 	came := map[string]any{"asked": sent, "status": status, "headers": named("content-range", headers)}
-	given, err := native.Marshal(came)
+	answer, err := called[json.RawMessage](ctx, "lunarlight_http_received_range", func(f *native.Frame) native.Arg { return f.JSON(came) })
+	if said, ok := own(err); ok {
+		return nil, &PartError{said: said}
+	}
 	if err != nil {
 		return nil, err
 	}
-	answer, err := called(ctx, "lunarlight_http_received_range", string(given))
-	if err != nil {
-		if said, ok := own(err); ok {
-			return nil, &PartError{said: said}
-		}
-		return nil, err
-	}
+	return received(answer)
+}
+
+// received is the part answer says came back, or nil for the whole.
+func received(answer []byte) (*ContentRange, error) {
 	if string(answer) == `"whole"` {
 		return nil, nil
 	}
 	var read contentRead
-	if err := native.Unmarshal(answer, &read); err != nil {
-		return nil, err
+	err := native.Unmarshal(answer, &read)
+	var part ContentRange
+	if err == nil {
+		part, err = content(read)
 	}
-	part, err := content(read)
 	if err != nil {
 		return nil, err
 	}
