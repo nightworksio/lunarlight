@@ -11,13 +11,7 @@ import { read, writtenAt } from './escaped.ts';
 import { withoutJwts } from './jwt.ts';
 import { isACommit, isLongEnough, readsAsKey, withoutRuns } from './key.ts';
 import { Logins } from './logins.ts';
-import {
-    holdsACredentialWord,
-    isAKeyName,
-    isSecret,
-    namesACommit,
-    namesAKey,
-} from './names.ts';
+import { holdsACredentialWord, isAKeyName, isSecret, namesACommit, namesAKey } from './names.ts';
 import { REDACTED } from './secret.ts';
 
 import {
