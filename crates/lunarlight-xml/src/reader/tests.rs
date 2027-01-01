@@ -254,11 +254,100 @@ fn a_document_that_is_not_well_formed_is_refused_where_it_goes_wrong() {
         ("<a></a x>", Kind::Mismatched, 1),
         ("<a x='1/>", Kind::Syntax, 1),
         ("<a>\r\n<b x='<'/></a>", Kind::Syntax, 2),
+        ("<a/>\n<!-- x -- y -->", Kind::Syntax, 2),
+        ("<a/>\n<?xml version=\"1.0\"?>", Kind::Syntax, 2),
+        ("<a>\n<??></a>", Kind::Syntax, 2),
     ];
     for (text, kind, line) in cases {
         let (found, _, on) = refused(text, options);
         assert_eq!((found, on), (kind, line), "{text:?}");
     }
+}
+
+#[test]
+fn a_comment_holds_no_two_dashes() {
+    for (text, at) in [
+        ("<a><!-- x -- y --></a>", 10),
+        ("<a><!--x---></a>", 8),
+        ("<a><!-- -----></a>", 8),
+        ("\u{feff}<!----x--><a/>", 7),
+    ] {
+        assert_eq!(
+            refused(text, Options::new(8)),
+            (Kind::Syntax, at, 1),
+            "{text}"
+        );
+    }
+    for (text, said) in [
+        ("<!----><a/>", "!"),
+        ("<!-- - - --><a/>", "! - - "),
+        ("<!---x--><a/>", "!-x"),
+    ] {
+        assert_eq!(steps(text).unwrap()[0], said, "{text}");
+    }
+}
+
+#[test]
+fn a_declaration_is_at_the_start_and_an_instruction_has_a_name() {
+    for (text, at) in [
+        ("<a><?xml version=\"1.0\"?></a>", 3),
+        ("<!-- c --><?xml version=\"1.0\"?><a/>", 10),
+        (" <?xml version=\"1.0\"?><a/>", 1),
+        ("<?XML version=\"1.0\"?><a/>", 0),
+        ("<a><?xMl x?></a>", 3),
+        ("<a><??></a>", 3),
+        ("<a><? x?></a>", 3),
+        ("<a><?1 x?></a>", 3),
+    ] {
+        assert_eq!(
+            refused(text, Options::new(8)),
+            (Kind::Syntax, at, 1),
+            "{text}"
+        );
+    }
+    for (text, said) in [
+        ("<?xml version=\"1.0\"?><a/>", "?xml version=\"1.0\""),
+        (
+            "\u{feff}<?xml\nversion=\"1.0\"?><a/>",
+            "?xml\nversion=\"1.0\"",
+        ),
+        (
+            "<?xml-stylesheet href=\"a\"?><a/>",
+            "?xml-stylesheet href=\"a\"",
+        ),
+        ("<?p?><a/>", "?p"),
+    ] {
+        assert_eq!(steps(text).unwrap()[0], said, "{text}");
+    }
+    // A name that only starts with `xml` is its own, wherever it is.
+    assert_eq!(steps("<a><?xmlish?></a>").unwrap()[1], "?xmlish");
+}
+
+#[test]
+fn a_document_type_is_spelled_as_xml_spells_it() {
+    let named = Options::new(8).doctype(Doctype::Named);
+    for (text, at) in [
+        ("\n<!doctype a><a/>", 1),
+        ("\n<!DocType a><a/>", 1),
+        ("\n<!DOCTYPEa><a/>", 1),
+        ("\n<!DOCTYPE 1><a/>", 1),
+        ("\n<!DOCTYPE \"a\"><a/>", 1),
+        // Where a name is missing, the tokens say where it belongs.
+        ("\n<!DOCTYPE><a/>", 10),
+        ("\n<!DOCTYPE ><a/>", 11),
+    ] {
+        assert_eq!(refused(text, named), (Kind::Syntax, at, 2), "{text:?}");
+    }
+    // Where none may be, the refusal is of the document type, however it is
+    // spelled.
+    assert_eq!(
+        refused("<!doctype a><a/>", Options::new(8)).0,
+        Kind::Doctype
+    );
+    assert_eq!(
+        steps_within("<!DOCTYPE\ta\n><a/>", named),
+        ["da\n", "<<a/>", ">", "eof"]
+    );
 }
 
 #[test]
