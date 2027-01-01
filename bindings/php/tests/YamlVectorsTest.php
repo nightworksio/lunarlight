@@ -95,21 +95,18 @@ final class YamlVectorsTest extends VectorsTestCase
     {
         $op = explode('/', $case)[1];
         $path = $input->texts('path');
-        if (str_starts_with($case, 'edit/set/')) {
-            $file->set($path, self::written($input->any('value')));
-        } elseif (str_starts_with($case, 'edit/put/')) {
-            $file->put($path, self::written($input->any('value')));
-        } elseif (str_starts_with($case, 'edit/put_at/')) {
-            $file->putAt($path, $input->number('index'), self::written($input->any('value')));
-        } elseif (str_starts_with($case, 'edit/push/')) {
-            $file->push($path, self::written($input->any('value')));
-        } elseif (str_starts_with($case, 'edit/insert_at/')) {
-            $file->insertAt($path, $input->number('index'), self::written($input->any('value')));
-        } elseif (str_starts_with($case, 'edit/remove_at/')) {
-            $file->removeAt($path, $input->number('index'));
-        } else {
-            throw new RuntimeException("no kind of edit {$case}");
-        }
+        $index = \in_array($op, ['put_at', 'insert_at', 'remove_at'], true) ? $input->number('index') : 0;
+        $value = $op === 'remove_at' ? null : $input->any('value');
+        $file = $read();
+        match ($op) {
+            'set' => $file->set($path, self::written($value)),
+            'put' => $file->put($path, self::written($value)),
+            'put_at' => $file->putAt($path, $index, self::written($value)),
+            'push' => $file->push($path, self::written($value)),
+            'insert_at' => $file->insertAt($path, $index, self::written($value)),
+            'remove_at' => $file->removeAt($path, $index),
+            default => throw new RuntimeException("no kind of edit {$case}"),
+        };
 
         return $file->text();
     }
