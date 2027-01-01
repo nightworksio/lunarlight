@@ -54,19 +54,13 @@ func NewRecorder(ctx context.Context, recording Recording, client Client, clock 
 	var secrets []secret.Secret
 	written := map[string]any{"scrub": recording.Scrub.written(&secrets), "timing": recording.Timing, "naming": recording.Naming}
 	told, err := native.Run(ctx, component, func(f *native.Frame) (*native.Handle, error) {
-		if _, err := f.Call("lunarlight_told_new", f.OutHandle()); err != nil {
-			return nil, err
-		}
-		return f.TakeHandle("lunarlight_told_free")
+		return f.Made("lunarlight_told_new", "lunarlight_told_free")
 	})
 	if err != nil {
 		return nil, err
 	}
 	handle, err := native.Run(ctx, component, func(f *native.Frame) (*native.Handle, error) {
-		if _, err := f.Call("lunarlight_recorder_new", f.JSON(written), lend.Secrets(f, secrets), f.Handle(told), f.OutHandle()); err != nil {
-			return nil, err
-		}
-		return f.TakeHandle("lunarlight_recorder_free")
+		return f.Made("lunarlight_recorder_new", "lunarlight_recorder_free", f.JSON(written), lend.Secrets(f, secrets), f.Handle(told))
 	})
 	if err != nil {
 		told.Close()
@@ -82,10 +76,12 @@ func (r *Recorder) Close() {
 	r.told.Close()
 }
 
-// tell tells the recorder's clock the time, inside the frame f.
-func (r *Recorder) tell(f *native.Frame, now float64) error {
-	_, err := f.Call("lunarlight_told_set", f.Handle(r.told), f.F64(now))
-	return err
+// tell is the library's function that tells a recorder's clock the time.
+const tell = "lunarlight_told_set"
+
+// telling is what tell is lent, to tell the recorder's clock now.
+func (r *Recorder) telling(f *native.Frame, now float64) []native.Arg {
+	return []native.Arg{f.Handle(r.told), f.F64(now)}
 }
 
 // Send sends request through the caller's client in ctx, and records it
@@ -96,44 +92,23 @@ func (r *Recorder) Send(ctx context.Context, request Request) (Response, error) 
 	var secrets []secret.Secret
 	written := request.written(&secrets)
 	var gaveUp error
-	ask := func(question []byte) ([]byte, error) {
-		var asked struct {
-			Port string `json:"port"`
-			Call string `json:"call"`
-		}
-		if err := native.Unmarshal(question, &asked); err != nil {
-			return nil, err
-		}
-		if asked.Port != "http" || asked.Call != "send" {
-			return nil, native.Fault("the engine asked the client what it does not answer")
-		}
+	ask := native.AnsweringPort("http", "send", func(struct{}) (any, error) {
 		answer, err := r.answer(ctx, request)
 		if err != nil {
 			gaveUp = err
 			return nil, err
 		}
 		now := millis(r.clock)
-		if _, err := native.Run(ctx, component, func(f *native.Frame) (struct{}, error) {
-			return struct{}{}, r.tell(f, now)
-		}); err != nil {
-			return nil, err
-		}
-		return native.Marshal(answer)
-	}
+		_, err = native.Run(ctx, component, func(f *native.Frame) (struct{}, error) {
+			_, err := f.Call(tell, r.telling(f, now)...)
+			return struct{}{}, err
+		})
+		return answer, err
+	})
 	now := millis(r.clock)
 	answered, err := native.Run(ctx, component, func(f *native.Frame) (response, error) {
-		if err := r.tell(f, now); err != nil {
-			return response{}, err
-		}
-		status, err := f.Call("lunarlight_recorder_send", f.Handle(r.handle), f.JSON(written), lend.Secrets(f, secrets), f.OutBuffer(), f.OutTask())
-		if err != nil {
-			return response{}, err
-		}
-		if _, err := f.Asked(status, f.OutBuffer(), ask); err != nil {
-			return response{}, err
-		}
-		var answered response
-		return answered, f.TakeJSON(&answered)
+		f.Do(tell, r.telling(f, now)...)
+		return native.JSONAsking[response](f, ask, "lunarlight_recorder_send", f.Handle(r.handle), f.JSON(written), lend.Secrets(f, secrets))
 	})
 	if gaveUp != nil && errors.Is(err, gaveUp) {
 		return Response{}, gaveUp
@@ -167,13 +142,8 @@ func (r *Recorder) answer(ctx context.Context, request Request) (map[string]any,
 func (r *Recorder) Cassette(ctx context.Context) (*Cassette, error) {
 	now := millis(r.clock)
 	handle, err := native.Run(ctx, component, func(f *native.Frame) (*native.Handle, error) {
-		if err := r.tell(f, now); err != nil {
-			return nil, err
-		}
-		if _, err := f.Call("lunarlight_recorder_cassette", f.Handle(r.handle), f.OutHandle()); err != nil {
-			return nil, err
-		}
-		return f.TakeHandle("lunarlight_cassette_free")
+		f.Do(tell, r.telling(f, now)...)
+		return f.Made("lunarlight_recorder_cassette", "lunarlight_cassette_free", f.Handle(r.handle))
 	})
 	if err != nil {
 		return nil, leaked(err)

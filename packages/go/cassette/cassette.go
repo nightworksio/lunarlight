@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"slices"
 	"unicode/utf8"
 
 	lunarlight "github.com/nightworksio/lunarlight-go"
@@ -102,6 +103,22 @@ func said(err error) (*lunarlight.Error, bool) {
 	return held, errors.As(err, &held)
 }
 
+// unread is a reader's refusal as a [*ReadError], and any other failure, a
+// request or a fault or a call given up, as it is.
+func unread(err error) error {
+	held, ok := said(err)
+	if !ok {
+		return err
+	}
+	switch held.Kind() {
+	case lunarlight.Request, lunarlight.Unanswered, lunarlight.Fault:
+		return err
+	default:
+		meant, _ := held.Detail()["meant"].(string)
+		return &ReadError{said: held, Meant: meant}
+	}
+}
+
 // Cassette is recorded HTTP exchanges, read from a file or handed over by a
 // recorder.
 type Cassette struct {
@@ -111,17 +128,10 @@ type Cassette struct {
 // read is the cassette text holds, within the limits written.
 func read(ctx context.Context, text string, limits map[string]any) (*Cassette, error) {
 	handle, err := native.Run(ctx, component, func(f *native.Frame) (*native.Handle, error) {
-		if _, err := f.Call("lunarlight_cassette_read", f.Text(text), f.JSON(limits), f.OutHandle()); err != nil {
-			return nil, err
-		}
-		return f.TakeHandle("lunarlight_cassette_free")
+		return f.Made("lunarlight_cassette_read", "lunarlight_cassette_free", f.Text(text), f.JSON(limits))
 	})
-	if held, ok := said(err); ok && held.Kind() != lunarlight.Request && held.Kind() != lunarlight.Fault {
-		meant, _ := held.Detail()["meant"].(string)
-		return nil, &ReadError{said: held, Meant: meant}
-	}
 	if err != nil {
-		return nil, err
+		return nil, unread(err)
 	}
 	return &Cassette{handle: handle}, nil
 }
@@ -154,10 +164,7 @@ func (c *Cassette) Close() { c.handle.Close() }
 // is null.
 func (c *Cassette) Exchanges(ctx context.Context) (json.RawMessage, error) {
 	return native.Run(ctx, component, func(f *native.Frame) (json.RawMessage, error) {
-		if _, err := f.Call("lunarlight_cassette_exchanges", f.Handle(c.handle), f.OutBuffer()); err != nil {
-			return nil, err
-		}
-		written, err := f.TakeWhole()
+		written, err := f.BytesOf("lunarlight_cassette_exchanges", f.Handle(c.handle))
 		return json.RawMessage(written), err
 	})
 }
@@ -167,15 +174,9 @@ func (c *Cassette) Exchanges(ctx context.Context) (json.RawMessage, error) {
 // request no client sends.
 func (c *Cassette) Written(ctx context.Context) (string, error) {
 	text, err := native.Run(ctx, component, func(f *native.Frame) (string, error) {
-		if _, err := f.Call("lunarlight_cassette_written", f.Handle(c.handle), f.OutBuffer()); err != nil {
-			return "", err
-		}
-		return f.TakeText()
+		return f.TextOf("lunarlight_cassette_written", f.Handle(c.handle))
 	})
-	if held, ok := said(err); ok && held.Kind() != lunarlight.Request && held.Kind() != lunarlight.Fault {
-		return "", &ReadError{said: held}
-	}
-	return text, err
+	return text, unread(err)
 }
 
 // Replacement is a secret written as With wherever it stands: an account
@@ -252,10 +253,7 @@ func (c *Cassette) Scrubbed(ctx context.Context, scrub Scrub) (*Cassette, error)
 	var secrets []secret.Secret
 	written := scrub.written(&secrets)
 	handle, err := native.Run(ctx, component, func(f *native.Frame) (*native.Handle, error) {
-		if _, err := f.Call("lunarlight_cassette_scrubbed", f.Handle(c.handle), f.JSON(written), lend.Secrets(f, secrets), f.OutHandle()); err != nil {
-			return nil, err
-		}
-		return f.TakeHandle("lunarlight_cassette_free")
+		return f.Made("lunarlight_cassette_scrubbed", "lunarlight_cassette_free", f.Handle(c.handle), f.JSON(written), lend.Secrets(f, secrets))
 	})
 	if err != nil {
 		return nil, leaked(err)
@@ -335,9 +333,16 @@ type Response struct {
 
 // response is the response the engine writes.
 type response struct {
-	Status  int                `json:"status"`
-	Headers [][2]string        `json:"headers"`
-	Body    *map[string]string `json:"body"`
+	Status  int         `json:"status"`
+	Headers [][2]string `json:"headers"`
+	Body    *kept       `json:"body"`
+}
+
+// kept is a body as a cassette writes one: its text, or its bytes, which
+// are in Base64.
+type kept struct {
+	Text   *string `json:"text,omitempty"`
+	Base64 []byte  `json:"base64,omitempty"`
 }
 
 // read is the response as the caller is handed it.
@@ -347,16 +352,14 @@ func (r response) read() (Response, error) {
 		return made, nil
 	}
 	made.Kept = true
-	if text, ok := (*r.Body)["text"]; ok {
-		made.Body = []byte(text)
-		return made, nil
+	switch {
+	case r.Body.Text != nil:
+		made.Body = []byte(*r.Body.Text)
+	case r.Body.Base64 != nil:
+		made.Body = r.Body.Base64
+	default:
+		return Response{}, native.Fault("the engine wrote a body that is neither text nor bytes")
 	}
-	written, ok := (*r.Body)["base64"]
-	body, err := base64.StdEncoding.DecodeString(written)
-	if err != nil || !ok {
-		return Response{}, native.Fault("the engine wrote a body that is no base64")
-	}
-	made.Body = body
 	return made, nil
 }
 
@@ -377,13 +380,8 @@ func (r Response) written() map[string]any {
 // [*UnansweredError], and any other failure as it is.
 func unanswered(err error) error {
 	held, ok := said(err)
-	if !ok {
+	if !ok || !slices.Contains(unansweredKinds, held.Kind()) {
 		return err
 	}
-	for _, kind := range unansweredKinds {
-		if held.Kind() == kind {
-			return &UnansweredError{kind: kind, message: held.Error()}
-		}
-	}
-	return err
+	return &UnansweredError{kind: held.Kind(), message: held.Error()}
 }

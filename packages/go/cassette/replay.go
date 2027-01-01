@@ -58,10 +58,7 @@ type Replay struct {
 // place.
 func NewReplay(ctx context.Context, cassette *Cassette, rules Rules) (*Replay, error) {
 	handle, err := native.Run(ctx, component, func(f *native.Frame) (*native.Handle, error) {
-		if _, err := f.Call("lunarlight_replay_new", f.Handle(cassette.handle), f.JSON(rules.written()), f.OutHandle()); err != nil {
-			return nil, err
-		}
-		return f.TakeHandle("lunarlight_replay_free")
+		return f.Made("lunarlight_replay_new", "lunarlight_replay_free", f.Handle(cassette.handle), f.JSON(rules.written()))
 	})
 	if err != nil {
 		return nil, err
@@ -79,11 +76,7 @@ func (r *Replay) Send(ctx context.Context, request Request) (Response, error) {
 	var secrets []secret.Secret
 	written := request.written(&secrets)
 	answered, err := native.Run(ctx, component, func(f *native.Frame) (response, error) {
-		if _, err := f.Call("lunarlight_replay_send", f.Handle(r.handle), f.JSON(written), lend.Secrets(f, secrets), f.OutBuffer()); err != nil {
-			return response{}, err
-		}
-		var answered response
-		return answered, f.TakeJSON(&answered)
+		return native.JSONOf[response](f, "lunarlight_replay_send", f.Handle(r.handle), f.JSON(written), lend.Secrets(f, secrets))
 	})
 	if err != nil {
 		return Response{}, unanswered(err)
@@ -129,13 +122,18 @@ func (r *Replay) Finish(ctx context.Context) error {
 	if !ok || held.Kind() != "strayed" {
 		return err
 	}
-	strayed := &StrayedError{said: held, Unmatched: []string{}, Unused: []Unused{}}
-	written, marshalled := native.Marshal(held.Detail())
-	if marshalled != nil {
-		return marshalled
+	return strayed(held)
+}
+
+// strayed is a replay that strayed, as the detail of said tells it.
+func strayed(said *lunarlight.Error) error {
+	told := &StrayedError{said: said}
+	written, err := native.Marshal(said.Detail())
+	if err == nil {
+		err = native.Unmarshal(written, told)
 	}
-	if unmarshalled := native.Unmarshal(written, strayed); unmarshalled != nil {
-		return unmarshalled
+	if err != nil {
+		return err
 	}
-	return strayed
+	return told
 }
