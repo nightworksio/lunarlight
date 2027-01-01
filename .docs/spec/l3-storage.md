@@ -188,6 +188,11 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   `Write::Check`, so a decision to leave them all is held too. Nothing of
   it is tried over a store whose `together` is less than the records, or
   with two at one key: that is refused before any is read.
+- A list, a `Vec` or a slice, is `Several` too, of one shape and any length,
+  and nests with the pairs and triples. It is held to `together` by every
+  record of it, and its places are counted through as a tuple's are. A list
+  of changes of another length is refused as `Unmatched` and not tried again.
+  A list of none asks for the change once, and nothing of the store.
 - After a batch the store did not answer, the records are read back, and it
   is made again only where each is as it was and the batch replaces or
   removes one that was there, as then one of the two lands at most.
