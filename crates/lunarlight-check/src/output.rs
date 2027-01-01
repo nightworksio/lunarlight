@@ -311,7 +311,8 @@ mod tests {
         // Written in parts, so that no scanner of the repository takes the
         // test for a leak.
         let begin = ["-----BEGIN ", "PRIVATE KEY-----"].concat();
-        let body: String = (0..200).map(|line| format!("QUJD{line:060}\n")).collect();
+        let lines: Vec<String> = (0..200).map(|line| format!("QUJD{line:060}\n")).collect();
+        let body = lines.concat();
         let said = shown(&format!("{begin}\n{body}"), "");
         assert!(!said.contains("QUJD"), "{said}");
     }
