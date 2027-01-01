@@ -334,7 +334,7 @@ impl Rules {
             .into_iter()
             .flatten()
             .any(|found| known.contains(&found.pattern().as_usize()))
-            || !self.decoded(text, &[]).is_empty()
+            || !self.decoded(text).is_empty()
     }
 
     /// The same rules, leaving `handed` where each stands alone, and no
@@ -499,8 +499,7 @@ impl Rules {
             })
             .partition(|span| span.order == MARKER);
         // A known value may be escaped, as a URL, a form or JSON writes it.
-        let decoded = self.decoded(text, &spans);
-        spans.extend(decoded);
+        spans.extend(self.decoded(text));
         // A marker of one's own may share text with a named one. Where two
         // walls do, they are one. A known value that holds a marker whole
         // goes with it, or a secret with the marker in it would be shown;

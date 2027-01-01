@@ -560,7 +560,10 @@ fn without(
     }
     let first = walls.partition_point(|wall| wall.range.end <= line.start);
     let walls = walls.get(first..).unwrap_or_default();
-    for wall in walls.iter().take_while(|wall| (..line.end).contains(&wall.range.start)) {
+    for wall in walls
+        .iter()
+        .take_while(|wall| (..line.end).contains(&wall.range.start))
+    {
         take(&mut raw, &wall.range);
     }
     (view, raw)

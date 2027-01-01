@@ -7,7 +7,6 @@
 //! these escapes, and a value found in a reading is taken out of the bytes
 //! it was read from. One reading answers for every encoder of its kind.
 
-use std::collections::HashSet;
 use std::ops::Range;
 
 use lunarlight_encoding::hex_digit;
@@ -197,16 +196,13 @@ pub(crate) fn quiet(text: &[u8], at: usize) -> usize {
 
 impl Rules {
     /// The known values that the lines of `text` hold escaped, each where it
-    /// was read from, and none that is among `found` already.
-    pub(super) fn decoded(&self, text: &[u8], found: &[Span]) -> Vec<Span> {
+    /// was read from. One that is written as it is in a line that holds an
+    /// escape is among them, as it is among those found there.
+    pub(super) fn decoded(&self, text: &[u8]) -> Vec<Span> {
         let known = 1..=self.known();
         if known.is_empty() {
             return Vec::new();
         }
-        let mut seen: HashSet<(usize, usize, usize)> = found
-            .iter()
-            .map(|span| (span.range.start, span.range.end, span.order))
-            .collect();
         let mut spans = Vec::new();
         for line in lines(text) {
             for reading in readings(text.get(line.clone()).unwrap_or_default()) {
@@ -221,10 +217,7 @@ impl Rules {
                     };
                     let range =
                         line.start.saturating_add(first.start)..line.start.saturating_add(last.end);
-                    let order = self.order(pattern);
-                    if seen.insert((range.start, range.end, order)) {
-                        spans.push(Span::new(range, order));
-                    }
+                    spans.push(Span::new(range, self.order(pattern)));
                 }
             }
         }
