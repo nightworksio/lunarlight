@@ -180,7 +180,8 @@ reference.isReference('SERVER_TOKEN'); // true: a name a redactor leaves as a re
   `crowdedPast` (`Learned.MANY_VALUES`, 4 096) values, `crowded()` says how many once,
   and `many()` says that count, for a caller to warn as it nears it.
   A time past the last one the Rust crate's clock holds, the year 9999, is for
-  good. `timed`, `margin`, `retained`, `crowdedPast` and `spelled` say how the
+  good, and a clock that tells one lets nothing go. A margin or a time retained
+  below none is a `RangeError`. `timed`, `margin`, `retained`, `crowdedPast` and `spelled` say how the
   values are held before there are any: once one is learned, or anything but
   `many()` is asked, each is a `TypeError`, as it would change what the values
   already held are let go by.

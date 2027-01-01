@@ -345,6 +345,11 @@ function carried(given: unknown): Secret {
     return expires === undefined ? secret : secret.withExpires(new Date(text(expires)));
 }
 
+/** That values cannot be held for the length of time a vector names, by the kind the bridge gives it. */
+class Unheld extends Error {
+    readonly kind = 'request';
+}
+
 /** The answer of each step to values learned as `input` says. */
 function learning(input: Fields): unknown {
     fields(input, ['rules', 'learned', 'steps']);
@@ -370,11 +375,15 @@ function learning(input: Fields): unknown {
     if (given['many'] !== undefined) {
         learned.crowdedPast(given['many'] as number);
     }
-    if (given['margin'] !== undefined) {
-        learned.margin(given['margin'] as number);
-    }
-    if (given['retained'] !== undefined) {
-        learned.retained(given['retained'] as number);
+    try {
+        if (given['margin'] !== undefined) {
+            learned.margin(given['margin'] as number);
+        }
+        if (given['retained'] !== undefined) {
+            learned.retained(given['retained'] as number);
+        }
+    } catch (error) {
+        throw error instanceof RangeError ? new Unheld() : error;
     }
     if (given['spelled'] === true) {
         learned.spelled();
@@ -401,6 +410,11 @@ function learning(input: Fields): unknown {
             case 'at':
                 if (clock === undefined) {
                     throw new TypeError('a clock is set where there is none');
+                }
+                if (held === null) {
+                    // Past the last time a timestamp holds, and read once.
+                    clock.set(new Date(8_640_000_000_000_000));
+                    return learned.crowded() ?? null;
                 }
                 clock.set(new Date(text(held)));
                 return null;

@@ -1,6 +1,9 @@
 import { inspect } from 'node:util';
 
-import { LATEST_TIMESTAMP_MILLIS } from '@nightworksio/lunarlight-shared';
+import {
+    EARLIEST_TIMESTAMP_MILLIS,
+    LATEST_TIMESTAMP_MILLIS,
+} from '@nightworksio/lunarlight-shared';
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
@@ -113,12 +116,48 @@ test('a time past the last there is holds a value for as long as the process run
     expect(learned.redactor().text(`${SECRET} another value`)).toBe('[REDACTED] [REDACTED]');
 });
 
-test('a time that ends at the last there is holds a value to it, and a clock past it lets go', () => {
-    const clock = new StoppedClock(new Date(LATEST_TIMESTAMP_MILLIS - 1000));
-    const learned = new Learned(8).timed(clock).margin(1);
-    learned.keepUntil(new Secret(SECRET), new Date(LATEST_TIMESTAMP_MILLIS - 1000));
-    clock.set(new Date(LATEST_TIMESTAMP_MILLIS + 1));
-    expect(learned.redactor().text(SECRET)).toBe(SECRET);
+test('a value is let go at the last time there is, and by no clock past it or before the first', () => {
+    for (const [now, said] of [
+        [LATEST_TIMESTAMP_MILLIS, SECRET],
+        [LATEST_TIMESTAMP_MILLIS + 1, '[REDACTED]'],
+        [8_640_000_000_000_000, '[REDACTED]'],
+        [EARLIEST_TIMESTAMP_MILLIS - 1, '[REDACTED]'],
+        [Number.NaN, '[REDACTED]'],
+    ] as const) {
+        const learned = new Learned(8).margin(0).timed({ now: () => new Date(now) });
+        learned.keepUntil(new Secret(SECRET), new Date(LATEST_TIMESTAMP_MILLIS - 1));
+        expect(learned.redactor().text(SECRET), String(now)).toBe(said);
+        // What was made stays where nothing was let go.
+        expect(learned.redactor()).toBe(learned.redactor());
+    }
+});
+
+test('a value sent while the clock tells no time is held for as long as the process runs', () => {
+    for (const [now, said] of [
+        [EARLIEST_TIMESTAMP_MILLIS, '[REDACTED]'],
+        [EARLIEST_TIMESTAMP_MILLIS + 1, SECRET],
+        [LATEST_TIMESTAMP_MILLIS + 1, '[REDACTED]'],
+    ] as const) {
+        const clock = new StoppedClock(new Date(now));
+        const learned = new Learned(8).timed(clock);
+        learned.sent(SecretText.of('Bearer ').andSecret(new Secret(SECRET)));
+        clock.set(new Date(0));
+        expect(learned.redactor().text(SECRET), String(now)).toBe(said);
+    }
+});
+
+test('a length of time below none, or that is none, is refused', () => {
+    const learned = new Learned(8);
+    for (const seconds of [-1, -0.001, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 64]) {
+        for (const set of [() => learned.margin(seconds), () => learned.retained(seconds)]) {
+            expect(set, String(seconds)).toThrow(
+                new RangeError(
+                    'the seconds are no duration: not a number, below none, or past what one holds',
+                ),
+            );
+        }
+    }
+    expect(learned.margin(0).retained(2 ** 63)).toBe(learned);
 });
 
 test('a time before the first there is holds a value for as long as the process runs', () => {

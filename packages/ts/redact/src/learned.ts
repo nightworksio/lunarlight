@@ -111,6 +111,10 @@ export class Learned {
      * after its expiry where it has one, and {@link RETAINED} after it was last sent where it was
      * only sent.
      *
+     * A clock that tells an Invalid Date, or a time past the last a timestamp of the Rust crate
+     * holds, tells none: no value is let go by it, and one sent then is held for as long as the
+     * process runs, as nothing says when that was.
+     *
      * @throws TypeError where how the values are held is settled.
      */
     timed(clock: Clock): this {
@@ -133,22 +137,25 @@ export class Learned {
     /**
      * The same, holding a value `seconds` past its expiry.
      *
+     * @throws RangeError where `seconds` is no length of time: below none, no number, or past what
+     * the Rust crate's duration holds.
      * @throws TypeError where how the values are held is settled.
      */
     margin(seconds: number): this {
         this.#set();
-        this.#margin = seconds * 1000;
+        this.#margin = lasting(seconds);
         return this;
     }
 
     /**
      * The same, holding a value that was only sent for `seconds` after it was last sent.
      *
+     * @throws RangeError where `seconds` is no length of time, as {@link Learned.margin} has it.
      * @throws TypeError where how the values are held is settled.
      */
     retained(seconds: number): this {
         this.#set();
-        this.#retained = seconds * 1000;
+        this.#retained = lasting(seconds);
         return this;
     }
 
@@ -286,8 +293,17 @@ export class Learned {
         }
     }
 
+    /**
+     * The time in milliseconds, none where there is no clock, and `NaN` where the clock tells no time
+     * there is. The first there is stands for none too, as the crate's clock has no other way to say
+     * it.
+     */
     #now(): number | undefined {
-        return this.#clock?.now().getTime();
+        const now = this.#clock?.now().getTime();
+        return now === undefined ||
+            (now > EARLIEST_TIMESTAMP_MILLIS && now <= LATEST_TIMESTAMP_MILLIS)
+            ? now
+            : Number.NaN;
     }
 
     /**
@@ -347,7 +363,7 @@ export class Learned {
     #prune(): void {
         this.#settled = true;
         const now = this.#now();
-        if (now === undefined || this.#next >= now) {
+        if (now === undefined || Number.isNaN(now) || this.#next >= now) {
             return;
         }
         this.#built = undefined;
@@ -382,6 +398,20 @@ function counted(count: number, what: string): number {
         throw new RangeError(`${what} is a whole number above 0, and ${String(count)} is none`);
     }
     return count;
+}
+
+/**
+ * `seconds` in milliseconds, where they are a length of time: a margin below none would let a value go
+ * before it expires.
+ */
+function lasting(seconds: number): number {
+    // What a duration of the Rust crate holds: 64 bits of whole seconds.
+    if (!(seconds >= 0 && seconds < 2 ** 64)) {
+        throw new RangeError(
+            'the seconds are no duration: not a number, below none, or past what one holds',
+        );
+    }
+    return seconds * 1000;
 }
 
 /** The later of two times in milliseconds, where either is one. */
