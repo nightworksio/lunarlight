@@ -186,7 +186,7 @@ describe('a change written in one GraphQL commit', () => {
         );
         expect(failed).toBeInstanceOf(ForgeError);
         const declined = failed as ForgeError;
-        expect([declined.kind, declined.status, declined.said]).toEqual([
+        expect([declined.kind, declined.status, declined.answered]).toEqual([
             'declined',
             200,
             'Resource not accessible; and more',

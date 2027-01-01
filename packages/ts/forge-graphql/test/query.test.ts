@@ -75,14 +75,14 @@ describe("a caller's GraphQL query", () => {
         const unsaid = refused(() =>
             asked('{"data": null, "errors": [{"type": "X"}, {"message": "b"}]}'),
         );
-        expect(unsaid.said).toBe('b');
+        expect(unsaid.answered).toBe('b');
         expect(
             kindOf(() => asked('{"errors": [{"message": "slow"}]}', [['Retry-After', '30']])),
         ).toBe('rate_limited');
         const typed = refused(() =>
             asked('{"data": {"a": 1}, "errors": [{"type": "RATE_LIMITED", "message": "out"}]}'),
         );
-        expect([typed.kind, typed.said]).toEqual(['rate_limited', 'out']);
+        expect([typed.kind, typed.answered]).toEqual(['rate_limited', 'out']);
     });
 
     test('is malformed where the answer is no GraphQL answer', () => {
