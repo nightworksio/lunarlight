@@ -479,9 +479,9 @@ state = "reviewed"
 source = "8b375df28819684c"
 
 [explained.origins.todo]
-message = "Noem elke origin één keer, als https://host met alleen een poort als die niet 443 is, http://localhost tijdens het ontwikkelen, of de android:apk-key-hash:-origin van een Android-app."
-state = "reviewed"
-source = "330598e6bf9e6318"
+message = "Noem elke origin één keer, als https://host met alleen een poort als die niet 443 is, http://localhost tijdens het ontwikkelen, of de origin van een Android-app, met het schema android."
+state = "draft"
+source = "e2e751cdf9b3c4b0"
 
 [explained.top_origins.what]
 message = "Een top-origin is er geen die een browser schrijft."

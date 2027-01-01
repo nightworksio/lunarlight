@@ -205,7 +205,7 @@ mod tests {
         let cases = [
             (Kind::Configuration, UNBUILT, "JSON object"),
             (Kind::RpId, UNBUILT, "example.org"),
-            (Kind::Origins, UNBUILT, "apk-key-hash"),
+            (Kind::Origins, UNBUILT, "scheme is android."),
             (Kind::TopOrigins, UNBUILT, "framed"),
             (Kind::Algorithms, UNBUILT, "Ed448"),
             (Kind::Formats, UNBUILT, "none and packed"),

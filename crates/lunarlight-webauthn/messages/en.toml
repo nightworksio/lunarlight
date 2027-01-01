@@ -406,7 +406,7 @@ message = "An origin is one no browser writes."
 
 [explained.origins.todo]
 note = "An origin is the address of a site: its scheme, host and port. The names with a colon are how an origin begins and stay as they are."
-message = "List each origin once, as https://host with a port only where it is not 443, http://localhost while developing, or an Android app's android:apk-key-hash: origin."
+message = "List each origin once, as https://host with a port only where it is not 443, http://localhost while developing, or an Android app's origin, whose scheme is android."
 
 [explained.top_origins.what]
 note = "An origin is the address of a site: its scheme, host and port. The top origin is that of the page a frame is in."
