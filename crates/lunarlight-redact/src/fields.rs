@@ -275,8 +275,10 @@ impl Fields {
                     let behind = Behind {
                         here: last,
                         query: query < at,
-                        double: double < at,
-                        single: single < at,
+                        quotes: Quotes {
+                            double: double < at,
+                            single: single < at,
+                        },
                         apostrophe,
                     };
                     [self.separated(&mut flags, at, place, behind), None]
@@ -751,14 +753,21 @@ struct Behind {
     /// Where the last `<<` of the line is, as [`last_here`] has it.
     here: Option<usize>,
     query: bool,
-    double: bool,
-    single: bool,
+    quotes: Quotes,
     /// Whether an apostrophe before the key is open, which the next one may
     /// close.
     apostrophe: bool,
 }
 
-impl Behind {
+/// Which quotes are before a key on its line, each of which may begin the
+/// string it is written in.
+#[derive(Clone, Copy)]
+struct Quotes {
+    double: bool,
+    single: bool,
+}
+
+impl Quotes {
     /// Whether `byte` is a quote that ends the string the key may be in.
     fn ends(self, byte: u8) -> bool {
         (self.double && byte == b'"') || (self.single && byte == b'\'')
@@ -844,7 +853,7 @@ fn joined(rest: &[u8], behind: Behind, sure: bool) -> usize {
     {
         return queried(rest);
     }
-    let set = |byte: u8| !b" \t&;\\".contains(&byte) && !behind.ends(byte);
+    let set = |byte: u8| !b" \t&;\\".contains(&byte) && !behind.quotes.ends(byte);
     let mut end = scan::run(rest, set);
     loop {
         let more = rest.get(end..).unwrap_or_default();
