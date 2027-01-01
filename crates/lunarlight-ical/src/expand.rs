@@ -18,6 +18,8 @@ use crate::value::{Duration, When};
 use crate::walk::{Budget, Ends, walk};
 use crate::zone::{Zone, Zones};
 
+mod reach;
+
 /// The most occurrences one expansion answers; past them it is cut short.
 ///
 /// Those answered are the earliest: an expansion holds no more than one
@@ -373,14 +375,18 @@ pub(crate) fn expand_held(
         .unwrap_or_else(|| utc_day(window.from))
         .min(utc_day(window.from))
         .saturating_sub(2);
+    // The days a zone the file defines is read to: three past the last
+    // instant a time in the window ends at or is moved from, which is more
+    // than a wall clock is from its instant.
+    let latest = window
+        .until
+        .as_second()
+        .saturating_add(reach::past_window(held.events()))
+        .div_euclid(DAY)
+        .saturating_add(3);
     let mut expanding = Expanding {
         window,
-        zones: Zones::new(
-            calendar,
-            lookup,
-            earliest,
-            utc_day(window.until).saturating_add(3),
-        ),
+        zones: Zones::new(calendar, lookup, earliest, latest),
         floating: Zone::Database(window.floating.clone()),
         kept: BTreeMap::new(),
         found: 0,

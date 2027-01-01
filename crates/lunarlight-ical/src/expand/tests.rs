@@ -44,6 +44,75 @@ fn starts(calendar: &Calendar, from: &str, until: &str) -> Vec<String> {
         .collect()
 }
 
+/// Amsterdam's clocks as a file defines them, under the name `X`: forward
+/// on the last Sunday of March and back on that of October.
+const AMSTERDAM: [&str; 15] = [
+    "BEGIN:VTIMEZONE",
+    "TZID:X",
+    "BEGIN:DAYLIGHT",
+    "DTSTART:19810329T020000",
+    "RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU",
+    "TZOFFSETFROM:+0100",
+    "TZOFFSETTO:+0200",
+    "END:DAYLIGHT",
+    "BEGIN:STANDARD",
+    "DTSTART:19961027T030000",
+    "RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU",
+    "TZOFFSETFROM:+0200",
+    "TZOFFSETTO:+0100",
+    "END:STANDARD",
+    "END:VTIMEZONE",
+];
+
+#[test]
+fn a_time_ends_by_the_clocks_of_its_end_however_far_past_the_window() {
+    // Nine in the morning on 10 April, after the change of 29 March, of a
+    // time a window of two days in March holds the start of.
+    let start = "DTSTART;TZID=X:20260320T090000";
+    let old = "DTSTART;TZID=X:20260101T090000";
+    for lines in [
+        &[start, "DTEND;TZID=X:20260410T090000"],
+        &[start, "DTEND:20260410T070000Z"],
+        &[start, "DURATION:P21D"],
+        &[
+            old,
+            "RDATE;VALUE=PERIOD;TZID=X:20260320T090000/20260410T090000",
+        ],
+        &[old, "RDATE;VALUE=PERIOD;TZID=X:20260320T090000/P21D"],
+    ] {
+        let all = [&AMSTERDAM[..], &["BEGIN:VEVENT"], lines, &["END:VEVENT"]].concat();
+        let window = Window::new(at("2026-03-19T00:00:00Z"), at("2026-03-21T00:00:00Z"));
+        let expansion = calendar(&all)
+            .occurrences(&window, |_| None)
+            .strict()
+            .unwrap();
+        let ends: Vec<Timestamp> = expansion
+            .occurrences()
+            .iter()
+            .map(super::Occurrence::ends)
+            .collect();
+        assert_eq!(ends, [at("2026-04-10T07:00:00Z")], "{lines:?}");
+        assert!(!expansion.cut_short(), "{lines:?}");
+    }
+}
+
+#[test]
+fn an_event_to_the_end_of_the_calendar_does_not_cut_the_answer_short() {
+    let event = [
+        "BEGIN:VEVENT",
+        "DTSTART;TZID=X:20260320T090000",
+        "DTEND;TZID=X:99991201T000000",
+        "END:VEVENT",
+    ];
+    let window = Window::new(at("2026-07-01T00:00:00Z"), at("2026-07-02T00:00:00Z"));
+    let expansion = calendar(&[&AMSTERDAM[..], &event].concat())
+        .occurrences(&window, |_| None)
+        .strict()
+        .unwrap();
+    assert_eq!(expansion.occurrences().len(), 1);
+    assert!(!expansion.cut_short());
+}
+
 #[test]
 fn a_daily_rule_with_a_count_is_its_count_of_days() {
     let calendar = event(&[
