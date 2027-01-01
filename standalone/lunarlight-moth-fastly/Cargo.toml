@@ -95,7 +95,7 @@ lunarlight-settings = { path = "../../crates/lunarlight-settings", version = "0.
 lunarlight-json = { path = "../../crates/lunarlight-json", version = "0.0.0" }
 lunarlight-store = { path = "../../crates/lunarlight-store", version = "0.0.0", features = ["limit", "once"] }
 # The checks of doctor's report, the example's own among them.
-lunarlight-doctor = { path = "../../crates/lunarlight-doctor", default-features = false }
+lunarlight-doctor = { path = "../../crates/lunarlight-doctor", version = "0.0.0", default-features = false }
 # Doctor's report behind an operator's bearer token, checked in HMAC.
 lunarlight-crypto = { path = "../../crates/lunarlight-crypto", version = "0.0.0" }
 lunarlight-crypto-rustcrypto = { path = "../../crates/lunarlight-crypto-rustcrypto", version = "0.0.0", default-features = false }
