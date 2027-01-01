@@ -62,9 +62,8 @@ fn names(text: &str, options: Options) {
                 assert_eq!(to_unicode(&ascii, options), unicode);
             }
             if options.verify_dns_length() {
-                let name = ascii.strip_suffix('.').unwrap_or(&ascii);
-                assert!((1..=MOST_BYTES).contains(&name.len()), "{name:?}");
-                for label in name.split('.') {
+                assert!((1..=MOST_BYTES).contains(&ascii.len()), "{ascii:?}");
+                for label in ascii.split('.') {
                     assert!((1..=MOST_LABEL_BYTES).contains(&label.len()), "{label:?}");
                 }
             }
