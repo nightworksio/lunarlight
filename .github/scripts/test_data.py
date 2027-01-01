@@ -25,6 +25,7 @@ FIXTURES = {
     "crates/lunarlight-secret/fixtures": "made-up stores a test reads",
     "crates/lunarlight-shots/tests/fixtures": "notes a test reads",
     "crates/lunarlight-sigstore/tests/fixtures": "Sigstore's published bundles, named in its README",
+    "crates/lunarlight-testkit/fixtures": "four of crypto's example keys, held to them by test_crates.py",
     "crates/lunarlight-testkit/tests/fixtures": "files the test harness reads",
     "crates/lunarlight-tuf/tests/fixtures": "Sigstore's published TUF repository, named in its README",
     "crates/lunarlight-withheld/fixtures": "made-up paths with and without a key",

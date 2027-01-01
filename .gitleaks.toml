@@ -32,6 +32,7 @@ paths = [
     '''^crates/lunarlight-secret/fixtures/''',
     '''^crates/lunarlight-shots/tests/fixtures/''',
     '''^crates/lunarlight-sigstore/tests/fixtures/''',
+    '''^crates/lunarlight-testkit/fixtures/''',
     '''^crates/lunarlight-testkit/tests/fixtures/''',
     '''^crates/lunarlight-tuf/tests/fixtures/''',
     '''^crates/lunarlight-withheld/fixtures/''',
