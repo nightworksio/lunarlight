@@ -1,0 +1,16 @@
+{
+  "component": "schedule",
+  "case": "fires/utc/the-minute-the-first-instant-is-within",
+  "input": {
+    "cron": "* * * * *",
+    "zone": "UTC",
+    "after": "-009999-01-02T01:59:59Z",
+    "count": 2
+  },
+  "expect": {
+    "ok": [
+      "-009999-01-02T02:00:00Z",
+      "-009999-01-02T02:01:00Z"
+    ]
+  }
+}
