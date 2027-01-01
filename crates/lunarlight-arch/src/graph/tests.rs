@@ -248,15 +248,13 @@ fn host(from: &str, to: &str, kind: Kind) -> Violation {
 
 /// SPEC 2.2: the opener starts a process, so no core crate names it. No
 /// runtime rule sees it, since it reaches none, so the host rule alone
-/// holds it, and the crates of the kit that bind tokio with it.
+/// holds it, and with it the host crates of the kit that bind tokio.
 #[test]
 fn a_core_crate_names_a_host_crate_only_for_its_tests() {
     let hosts = [
         "lunarlight-open",
         "lunarlight-native",
         "lunarlight-stop-tokio",
-        "lunarlight-mcp-tokio",
-        "lunarlight-trace-grpc",
     ];
     for from in [
         "lunarlight-doctor",
@@ -285,6 +283,26 @@ fn a_core_crate_names_a_host_crate_only_for_its_tests() {
         [host("lunarlight-moth", "lunarlight-open", Kind::Normal)],
         "behind a feature it is still carried by whoever turns the feature on"
     );
+}
+
+/// An adapter of a component in a lower layer binds tokio as a host crate
+/// does, and is refused as the adapter it is.
+#[test]
+fn a_core_crate_names_an_adapter_of_a_lower_layer_s_crate_only_for_its_tests() {
+    for from in ["lunarlight-doctor", "lunarlight-moth"] {
+        for to in ["lunarlight-mcp-tokio", "lunarlight-trace-grpc"] {
+            let workspace = with(from, dependency(to, Kind::Dev));
+            assert_eq!(violations(&TABLE, &workspace), [], "{from} -> {to}");
+            for kind in [Kind::Normal, Kind::Build] {
+                let workspace = with(from, dependency(to, kind));
+                assert_eq!(
+                    violations(&TABLE, &workspace),
+                    [adapter(from, to, kind)],
+                    "{from} -> {to} as {kind}"
+                );
+            }
+        }
+    }
 }
 
 #[test]
