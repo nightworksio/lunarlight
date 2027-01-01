@@ -1,0 +1,837 @@
+# What the command says to whoever runs it: what each check is of, what it found,
+# what that means and what to do, and why the command could not run.
+
+# What a tool of a tier finds. A tier is one group of the checks. Each tool's name
+# is a program's, and stays as it is.
+
+[typos.title]
+note = "It is the title of what typos checks. typos is a program that looks for misspelt words."
+message = "Spelling"
+
+[typos.holds]
+note = "typos is a program that looks for misspelt words."
+message = "typos finds no misspelling"
+
+[typos.broken]
+note = "typos is a program that looks for misspelt words."
+message = "typos finds a misspelling"
+
+[typos.means]
+note = "It is what a finding of typos means. typos is a program that looks for misspelt words."
+message = "a word is misspelt, or typos was not taught a word it does not know"
+
+[typos.todo]
+note = "It is what to do about a finding of typos. typos is a program that looks for misspelt words."
+message = "correct the word, or teach it to typos in its configuration"
+
+[actionlint.title]
+note = "It is the title of what actionlint checks. actionlint is a program that reads the workflows of GitHub Actions."
+message = "Workflows"
+
+[actionlint.holds]
+note = "actionlint is a program that reads the workflows of GitHub Actions."
+message = "actionlint finds every workflow sound"
+
+[actionlint.broken]
+note = "actionlint is a program that reads the workflows of GitHub Actions."
+message = "actionlint finds a fault in a workflow"
+
+[actionlint.means]
+note = "It is what a finding of actionlint means. actionlint is a program that reads the workflows of GitHub Actions."
+message = "a workflow fails or misbehaves where actionlint says"
+
+[actionlint.todo]
+note = "It is what to do about a finding of actionlint. actionlint is a program that reads the workflows of GitHub Actions."
+message = "fix what actionlint names"
+
+[zizmor.title]
+note = "It is the title of what zizmor checks. zizmor is a program that looks for weaknesses in the workflows of GitHub Actions."
+message = "Workflow security"
+
+[zizmor.holds]
+note = "zizmor is a program that looks for weaknesses in the workflows of GitHub Actions."
+message = "zizmor finds no weakness in the workflows"
+
+[zizmor.broken]
+note = "zizmor is a program that looks for weaknesses in the workflows of GitHub Actions."
+message = "zizmor finds a weakness in a workflow"
+
+[zizmor.means]
+note = "It is what a finding of zizmor means. zizmor is a program that looks for weaknesses in the workflows of GitHub Actions."
+message = "a workflow can be turned against the repository where zizmor says"
+
+[zizmor.todo]
+note = "It is what to do about a finding of zizmor. zizmor is a program that looks for weaknesses in the workflows of GitHub Actions."
+message = "fix what zizmor names, or say beside it in the workflow why it is none"
+
+[shellcheck.title]
+note = "It is the title of what shellcheck checks. shellcheck is a program that reads shell scripts. git tracks the files of a project."
+message = "Scripts"
+
+[shellcheck.holds]
+note = "shellcheck is a program that reads shell scripts. git tracks the files of a project."
+message = "shellcheck finds every script git tracks sound"
+
+[shellcheck.broken]
+note = "shellcheck is a program that reads shell scripts. git tracks the files of a project."
+message = "shellcheck finds a fault in a script"
+
+[shellcheck.means]
+note = "It is what a finding of shellcheck means. shellcheck is a program that reads shell scripts. git tracks the files of a project."
+message = "a script misbehaves where shellcheck says"
+
+[shellcheck.todo]
+note = "It is what to do about a finding of shellcheck. shellcheck is a program that reads shell scripts. git tracks the files of a project."
+message = "fix what shellcheck names"
+
+[gitleaks.title]
+note = "It is the title of what gitleaks checks. gitleaks is a program that looks for secrets in the history of a repository."
+message = "Secrets"
+
+[gitleaks.holds]
+note = "gitleaks is a program that looks for secrets in the history of a repository."
+message = "gitleaks finds no secret in the commits read"
+
+[gitleaks.broken]
+note = "gitleaks is a program that looks for secrets in the history of a repository."
+message = "gitleaks finds a secret in a commit"
+
+[gitleaks.means]
+note = "It is what a finding of gitleaks means. gitleaks is a program that looks for secrets in the history of a repository."
+message = "a credential is in the history, where anyone who can read the repository can read it, however the commits after it changed the file"
+
+[gitleaks.todo]
+note = "It is what to do about a finding of gitleaks. gitleaks is a program that looks for secrets in the history of a repository."
+message = "revoke the credential and issue a new one, then take it out of the history, or teach gitleaks in .gitleaks.toml why it is none"
+
+[deny.title]
+note = "It is the title of what cargo deny checks. cargo deny is a program that checks what a project is built with against its own rules. A source is where a package comes from."
+message = "Bans, licences and sources"
+
+[deny.holds]
+note = "cargo deny is a program that checks what a project is built with against its own rules. A source is where a package comes from."
+message = "cargo deny finds every dependency allowed by its ban, licence and source"
+
+[deny.broken]
+note = "cargo deny is a program that checks what a project is built with against its own rules. A source is where a package comes from."
+message = "cargo deny finds a dependency its configuration does not allow"
+
+[deny.means]
+note = "It is what a finding of cargo deny means. cargo deny is a program that checks what a project is built with against its own rules. A source is where a package comes from."
+message = "a dependency is banned, under a licence not allowed, or from a source not trusted"
+
+[deny.todo]
+note = "It is what to do about a finding of cargo deny. cargo deny is a program that checks what a project is built with against its own rules. A source is where a package comes from."
+message = "replace the dependency, or allow it in deny.toml with the reason beside it"
+
+[advisories.title]
+note = "It is the title of what cargo audit checks. cargo audit is a program that looks up known weaknesses. A lockfile names each package a project is built with, and one that is yanked was withdrawn by its makers."
+message = "Advisories"
+
+[advisories.holds]
+note = "cargo audit is a program that looks up known weaknesses. A lockfile names each package a project is built with, and one that is yanked was withdrawn by its makers."
+message = "no lockfile git tracks names a dependency with an advisory, or one that is yanked"
+
+[advisories.broken]
+note = "cargo audit is a program that looks up known weaknesses. A lockfile names each package a project is built with, and one that is yanked was withdrawn by its makers."
+message = "a lockfile names a dependency with an advisory, or one that is yanked"
+
+[advisories.means]
+note = "It is what a finding of cargo audit means. cargo audit is a program that looks up known weaknesses. A lockfile names each package a project is built with, and one that is yanked was withdrawn by its makers."
+message = "a dependency the project is built with has a known weakness, or was withdrawn"
+
+[advisories.todo]
+note = "It is what to do about a finding of cargo audit. cargo audit is a program that looks up known weaknesses. A lockfile names each package a project is built with, and one that is yanked was withdrawn by its makers."
+message = "update the dependency, or ignore the advisory in deny.toml with the reason beside it"
+
+[suite.title]
+note = "It is the title of what cargo llvm-cov checks. cargo llvm-cov is a program that runs the tests of a project, its suite, and measures which lines they run."
+message = "Suite"
+
+[suite.holds]
+note = "cargo llvm-cov is a program that runs the tests of a project, its suite, and measures which lines they run."
+message = "cargo llvm-cov runs the suite and writes its report"
+
+[suite.broken]
+note = "cargo llvm-cov is a program that runs the tests of a project, its suite, and measures which lines they run."
+message = "cargo llvm-cov fails"
+
+[suite.means]
+note = "It is what a finding of cargo llvm-cov means. cargo llvm-cov is a program that runs the tests of a project, its suite, and measures which lines they run."
+message = "a test fails, or the suite cannot be measured, so its coverage is unknown"
+
+[suite.todo]
+note = "It is what to do about a finding of cargo llvm-cov. cargo llvm-cov is a program that runs the tests of a project, its suite, and measures which lines they run."
+message = "make the suite pass under cargo llvm-cov"
+
+[mutants.title]
+note = "It is the title of what cargo mutants checks. A mutant is a small change a program makes to the code, which the tests should notice."
+message = "Mutants"
+
+[mutants.holds]
+note = "A mutant is a small change a program makes to the code, which the tests should notice."
+message = "the tests catch every mutant taken"
+
+[mutants.broken]
+note = "A mutant is a small change a program makes to the code, which the tests should notice."
+message = "a mutant the tests do not catch survives"
+
+[mutants.means]
+note = "It is what a finding of cargo mutants means. A mutant is a small change a program makes to the code, which the tests should notice."
+message = "a change to the code that no test notices is code no test holds to what it should do, or the suite fails or times out unmutated"
+
+[mutants.todo]
+note = "It is what to do about a finding of cargo mutants. A mutant is a small change a program makes to the code, which the tests should notice."
+message = "write a test that catches each mutant named, or remove the code it mutates"
+
+[fuzz.title]
+note = "It is the title of what cargo fuzz checks. A fuzz target is code that is handed random input until something breaks."
+message = "Fuzzing"
+
+[fuzz.holds]
+note = "A fuzz target is code that is handed random input until something breaks."
+message = "every fuzz target ran its time and held"
+
+[fuzz.broken]
+note = "A fuzz target is code that is handed random input until something breaks."
+message = "a fuzz target found an input it does not hold, or ran none"
+
+[fuzz.means]
+note = "It is what a finding of cargo fuzz means. A fuzz target is code that is handed random input until something breaks."
+message = "an input a stranger can send panics, trips a sanitizer or takes too long, or a target tested nothing"
+
+[fuzz.todo]
+note = "It is what to do about a finding of cargo fuzz. A fuzz target is code that is handed random input until something breaks."
+message = "fix what the input in fuzz/artifacts shows, and keep the input as a test"
+
+# What is checked, where no tool of its own is named.
+
+[title.commands]
+note = "It is the title of a check. They are the commands a project runs itself."
+message = "The project's commands"
+
+[title.catalogs]
+note = "It is the title of a check. A catalog is a file of the messages a program says to people."
+message = "The catalogs"
+
+[title.together]
+note = "It is the title of a check. A catalog is a file of the messages a program says to people."
+message = "The catalogs together"
+
+[title.cassettes]
+note = "It is the title of a check. A cassette is a recording of requests and answers that a test replays."
+message = "The cassettes"
+
+[title.sought]
+note = "It is the title of a check. They are the secrets a job was handed, which are looked for."
+message = "The secrets"
+
+[title.vectors]
+note = "It is the title of a check. A vector is a case every implementation of a component answers alike."
+message = "Vectors"
+
+[title.installing]
+note = "It is the title of a check. It is the installing of the tools the checks run."
+message = "Installing"
+
+[title.coverage]
+note = "It is the title of a check. Coverage is the share of the lines of code that the tests run."
+message = "Coverage"
+
+# What is said of any tool or command.
+
+[missing.what]
+note = "The program is one a check runs. The PATH is the list of directories a program is looked for in, and stays as it is."
+message = "{$program} is on no directory of the PATH"
+arguments.program = { kind = "text", shown = "public", holds = "name" }
+
+[missing.means]
+note = "What is the title of a check, such as Spelling."
+message = "{$what} cannot be checked"
+arguments.what = { kind = "message", shown = "public" }
+
+[missing.todo]
+note = "The program is one a check runs."
+message = "install {$program}"
+arguments.program = { kind = "text", shown = "public", holds = "name" }
+
+[unpinned.what]
+note = "A manifest is the list of the tools and the version each is pinned at. The PATH is the list of directories a program is looked for in, and stays as it is."
+message = "the {$program} on the PATH says it is another version than the {$version} the manifest pins"
+arguments.program = { kind = "text", shown = "public", holds = "name" }
+arguments.version = { kind = "text", shown = "public", holds = "name" }
+
+[unpinned.means]
+note = "A checksum tells whether a download is the one that was meant."
+message = "the checksum was of another version's download: the version a tool says it is is what is compared"
+
+[unpinned.todo]
+note = "A manifest is the list of the tools and the version each is pinned at."
+message = "install the {$program} the manifest pins"
+arguments.program = { kind = "text", shown = "public", holds = "name" }
+
+[command.passes]
+note = "The command is one of the project's own."
+message = "`{$command}` passes"
+arguments.command = { kind = "text", shown = "public", holds = "name" }
+
+[command.fails]
+note = "The command is one of the project's own."
+message = "`{$command}` fails"
+arguments.command = { kind = "text", shown = "public", holds = "name" }
+
+[command.means]
+note = "It is what it means that a command of the project's own fails."
+message = "the project's own check of itself does not hold"
+
+[command.todo]
+note = "It is what to do about a command of the project's own that fails."
+message = "make it pass"
+
+[late.what]
+note = "It is said of a program that was given a time to end within. s is seconds, and stays as it is."
+message = "it had not ended after {$seconds :integer useGrouping=never} s, and was ended"
+arguments.seconds = { kind = "whole", shown = "public" }
+
+[late.means]
+note = "It is what it means that a program did not end in time."
+message = "what it checks is not known: it hangs, or takes longer than it was given"
+
+[late.todo]
+note = "It is what to do about a program that did not end in time. --timeout is an option of the command, and stays as it is."
+message = "read what it wrote last, and mend what hangs or hand --timeout more seconds"
+
+# What the smoke tier says of the repository's files.
+
+[workflows.none]
+note = ".github/workflows is a directory, and stays as it is. It names a program that reads what is in it."
+message = "the project has no .github/workflows for it to read"
+
+[scripts.none]
+note = "git tracks the files of a project."
+message = "git tracks no script"
+
+[scripts.unlisted.what]
+note = "git tracks the files of a project."
+message = "git cannot list the scripts it tracks"
+
+[scripts.unlisted.means]
+note = "It is what it means that git cannot list the scripts."
+message = "the scripts are not checked"
+
+[repository.todo]
+note = "It is what to do where git cannot list the files of a project."
+message = "run the check in a git repository"
+
+# What the coverage tier says. Coverage is the share of the lines of code that
+# the tests run, and the floor the least of it a project takes.
+
+[coverage.unread]
+note = "The suite is the tests of a project."
+message = "the suite failed, so its coverage is not read"
+
+[coverage.gone.what]
+note = "The suite is the tests of a project. The file is where its report should be."
+message = "the suite left no report at {$file}"
+arguments.file = { kind = "text", shown = "private", holds = "name" }
+
+[coverage.gone.means]
+note = "It is what it means that there is no report."
+message = "its coverage cannot be read"
+
+[coverage.gone.todo]
+note = "lcov is a format, and --report an option of the command. Both stay as they are."
+message = "write the lcov report where --report names it"
+
+[coverage.holds]
+note = "The suite is the tests of a project. The floor is a number from 0 to 100."
+message = "the suite runs at least {$floor}% of the lines"
+arguments.floor = { kind = "text", shown = "public", holds = "name" }
+
+[coverage.below.what]
+note = "The suite is the tests of a project. The floor is a number from 0 to 100."
+message = "the suite runs less than {$floor}% of the lines"
+arguments.floor = { kind = "text", shown = "public", holds = "name" }
+
+[coverage.below.means]
+note = "It is what it means that the tests run too few lines."
+message = "a line no test runs is a line no test holds to what it should do"
+
+[coverage.below.todo]
+note = "It is what to do where the tests run too few lines."
+message = "test each line named, or remove it"
+
+# What the vectors tier says. A vector is a case every implementation of a
+# component answers alike, and the runner is the project's own program that
+# answers them.
+
+[vectors.holds]
+note = "The component is the name of a part, such as redact."
+message = "the runner answers every vector of {$component}"
+arguments.component = { kind = "text", shown = "public", holds = "name" }
+
+[vectors.broken.what]
+note = "The component is the name of a part, such as redact."
+message = "the runner does not answer the vectors of {$component} as they say"
+arguments.component = { kind = "text", shown = "public", holds = "name" }
+
+[vectors.broken.means]
+note = "vectors/README.md is a file, and stays as it is."
+message = "the project gives another answer than every other implementation of the component, or reports what it ran otherwise than vectors/README.md says"
+
+[vectors.broken.todo]
+note = "A case is one vector."
+message = "make each case named pass, and report every case once"
+
+# What `install` says of each tool it installs. The pin is the version and the
+# checksum a tool is held to.
+
+[install.holds]
+note = "The tool is the name of a program."
+message = "{$tool} is installed at its pin"
+arguments.tool = { kind = "text", shown = "public", holds = "name" }
+
+[install.broken.what]
+note = "The tool is the name of a program."
+message = "{$tool} cannot be installed at its pin"
+arguments.tool = { kind = "text", shown = "public", holds = "name" }
+
+[install.broken.means]
+note = "jq, curl and tar are programs, and SHA-256 is a kind of checksum. The PATH is the list of directories a program is looked for in, and stays as it is."
+message = "jq, curl or tar is not on the PATH, the manifest names no such tool, the download failed, or what was downloaded is not what the pin's SHA-256 says"
+
+[install.broken.todo]
+note = "A release asset is the file a tool is downloaded as. The PATH is the list of directories a program is looked for in, and stays as it is."
+message = "put on the PATH what the output names, name a tool the manifest pins, or pin the release asset it names"
+
+# What the messages tier says of a project's catalogs. A catalog is the messages
+# a program says to people, in a file for each language.
+
+[catalogs.none]
+note = "git tracks the files of a project. messages/catalog.toml is a file, and stays as it is."
+message = "git knows no messages/catalog.toml in the project"
+
+[catalogs.agree]
+note = "It is said of the English texts that several catalogs share."
+message = "each English text is said one way in each language"
+
+[catalogs.differ.what]
+note = "It is said of texts that are the same in English, and not in another language."
+message = """
+.input {$count :integer useGrouping=never}
+.match $count
+1 {{{$count :integer useGrouping=never} place of one English said two ways}}
+* {{{$count :integer useGrouping=never} places of one English said two ways}}
+"""
+arguments.count = { kind = "whole", shown = "public" }
+
+[catalogs.differ.means]
+note = "It is what it means that one English text is translated in two ways."
+message = "a person reads another sentence for the same thing, by which part of the program said it"
+
+[catalogs.differ.todo]
+note = "catalog.toml is a file, and stays as it is."
+message = "translate each as the other catalog does, or keep the pair apart in catalog.toml and say why"
+
+[catalogs.unlisted.what]
+note = "git tracks the files of a project."
+message = "git cannot list the project's catalogs"
+
+[catalogs.unlisted.means]
+note = "It is what it means that git cannot list the catalogs."
+message = "no message is checked"
+
+[catalog.holds]
+note = "It is said of a whole catalog."
+message = "every message holds in every language"
+
+[catalog.faulty.what]
+note = "It is said of a whole catalog."
+message = """
+.input {$count :integer useGrouping=never}
+.match $count
+1 {{{$count :integer useGrouping=never} place of what the catalog says is wrong}}
+* {{{$count :integer useGrouping=never} places of what the catalog says is wrong}}
+"""
+arguments.count = { kind = "whole", shown = "public" }
+
+[catalog.faulty.means]
+note = "It is what it means that a message is wrong."
+message = "a person would be told something else than was meant, or nothing"
+
+[catalog.faulty.todo]
+note = "It is what to do about a message that is wrong."
+message = "correct each place named"
+
+[catalog.left.what]
+note = "It is said of messages that are not translated yet, or whose English changed."
+message = """
+.input {$count :integer useGrouping=never}
+.match $count
+1 {{{$count :integer useGrouping=never} place left to a translator}}
+* {{{$count :integer useGrouping=never} places left to a translator}}
+"""
+arguments.count = { kind = "whole", shown = "public" }
+
+[catalog.left.means]
+note = "It is what it means that a message is not translated yet."
+message = "each is shown in English until it is done"
+
+[catalog.left.todo]
+note = "A translation is stale where its English changed after it was made."
+message = "translate what is missing or stale, and have a reader of the language approve it"
+
+[catalog.unread.what]
+note = "It is said of a file that is not written as a catalog is."
+message = "the catalog cannot be read"
+
+[catalog.unread.means]
+note = "It is what it means that a catalog cannot be read."
+message = "none of its messages is checked"
+
+[catalog.unread.todo]
+note = "It is what to do about a catalog that cannot be read."
+message = "correct the file where it says"
+
+[catalog.dropped.what]
+note = "An id is the name of a message, which stays once it is given. Since is a commit or a tag."
+message = "an id the catalog had at {$since} is listed nowhere"
+arguments.since = { kind = "text", shown = "public", holds = "name" }
+
+[catalog.dropped.means]
+note = "An id is the name of a message, which stays once it is given."
+message = "a log or an older client may hold an id nothing explains"
+
+[catalog.dropped.todo]
+note = "catalog.toml is a file and `[retired]` a part of it, and both stay as they are. A successor is the message that took its place."
+message = "list each under [retired] in catalog.toml, with its successor"
+
+[catalog.before.what]
+note = "Since is a commit or a tag."
+message = "the catalog cannot be read as it was at {$since}"
+arguments.since = { kind = "text", shown = "public", holds = "name" }
+
+[catalog.before.means]
+note = "An id is the name of a message, which stays once it is given."
+message = "whether an id was dropped since is not known"
+
+[catalog.before.todo]
+note = "--since is an option of the command, and stays as it is."
+message = "name a later commit after --since"
+
+[catalog.unasked.what]
+note = "git keeps every earlier version of a file."
+message = "git cannot read the catalog as it was"
+
+[catalog.unasked.todo]
+note = "--since is an option of the command, and stays as it is."
+message = "fetch the commit named after --since, with its tag"
+
+[code.outside.what]
+note = "The catalog names the files its code is written to."
+message = "the catalog names a file of code that is not the project's"
+
+[code.outside.means]
+note = "It is what it means that a file is outside the project."
+message = "the file is neither read nor written"
+
+[code.outside.todo]
+note = "A link is a file that stands for another."
+message = "name a file of the repository that is no link, from the directory above the catalog"
+
+[code.theirs.what]
+note = "The code of the messages is written by the command from the catalog."
+message = "a file the code of the messages goes to was not written from a catalog"
+
+[code.theirs.means]
+note = "It is what it means that a file was written by somebody else."
+message = "it is left as it is, and the code is not written"
+
+[code.theirs.todo]
+note = "catalog.toml is a file, and stays as it is."
+message = "name another file in catalog.toml, or empty this one if nobody needs it"
+
+[code.unwritten.what]
+note = "The code of the messages is written by the command from the catalog."
+message = "the code of the messages cannot be written"
+
+[code.unwritten.means]
+note = "It is what it means that the code could not be written."
+message = "the code says something else than the catalog"
+
+[code.unwritten.todo]
+note = "The command is this program."
+message = "make the file one the command may write"
+
+[code.edited.what]
+note = "The code of the messages is written by the command from the catalog."
+message = "the code beside the catalog is not what its messages are written as"
+
+[code.edited.means]
+note = "It is what it means that the code was not written from the catalog."
+message = "the program says something else than the catalog"
+
+[code.edited.todo]
+note = "The command in backquotes stays as it is."
+message = "run `lunarlight-check messages --write`, and commit what it writes"
+
+# What the cassettes tier says. A cassette is a recording of requests and answers
+# that a test replays, and it is committed with the code.
+
+[cassettes.unsought.what]
+note = "The variables are names of settings of the job, split by commas."
+message = "{$variables} holds no secret that can be looked for"
+arguments.variables = { kind = "text", shown = "public", holds = "name" }
+
+[cassettes.unsought.means]
+note = "A fork is a copy of the project of somebody else, whose job is handed no secret."
+message = "no cassette is read for it: a job that is not handed the secret, as one of a fork, cannot prove the cassettes hold none"
+
+[cassettes.unsought.todo]
+note = "The job is the run of the checks."
+message = "hand the job the secret under that name"
+
+[cassettes.none]
+note = ".cassette and .json are the ends of a file's name, and stay as they are."
+message = "git knows no .cassette or .json file below {$directory}"
+arguments.directory = { kind = "text", shown = "private", holds = "name" }
+
+[cassettes.hold]
+note = "The count is of the cassettes read."
+message = "no cassette of the {$count :integer useGrouping=never} below {$directory} holds a secret"
+arguments.count = { kind = "whole", shown = "public" }
+arguments.directory = { kind = "text", shown = "private", holds = "name" }
+
+[cassettes.leak.what]
+note = "A place is a file, and where in it."
+message = """
+.input {$count :integer useGrouping=never}
+.match $count
+1 {{{$count :integer useGrouping=never} place in a cassette holds a secret, or cannot be read}}
+* {{{$count :integer useGrouping=never} places in the cassettes hold a secret, or cannot be read}}
+"""
+arguments.count = { kind = "whole", shown = "public" }
+
+[cassettes.leak.means]
+note = "It is what it means that a cassette holds a secret."
+message = "a cassette is committed, where anyone who can read the repository reads what it holds"
+
+[cassettes.leak.todo]
+note = "A scrubber takes the secrets out of a recording as it is made."
+message = "revoke each credential found and issue a new one, then record the cassette again with the secret handed to its scrubber, or take the value out by hand"
+
+[cassettes.unlisted.what]
+note = "git tracks the files of a project."
+message = "git cannot list the project's cassettes"
+
+[cassettes.unlisted.means]
+note = "It is what it means that git cannot list the cassettes."
+message = "no cassette is looked through"
+
+# Why the command line cannot be read. What is in backquotes, and a word that
+# begins with `-`, stays as it is.
+
+[options.no_tier]
+note = "A tier is one group of the checks, and the first word the command is given."
+message = "no tier is named"
+
+[options.unknown_tier]
+note = "A tier is one group of the checks. The name is the word that was typed."
+message = "`{$name}` is no tier this checks"
+arguments.name = { kind = "text", shown = "public", holds = "name" }
+
+[options.unknown_option]
+note = "A tier is one group of the checks. The option is the word that was typed."
+message = "`{$option}` is no option of `{$tier}`"
+arguments.option = { kind = "text", shown = "public", holds = "name" }
+arguments.tier = { kind = "text", shown = "public", holds = "name" }
+
+[options.meant]
+note = "The reason is what is wrong with a word, and meant is the word that was most likely meant."
+message = "{$reason}; did you mean `{$meant}`?"
+arguments.reason = { kind = "message", shown = "public" }
+arguments.meant = { kind = "text", shown = "public", holds = "name" }
+
+[options.no_value]
+note = "What is what the option should name, such as file."
+message = "{$option} names no {$what}"
+arguments.option = { kind = "text", shown = "public", holds = "name" }
+arguments.what = { kind = "message", shown = "public" }
+
+[options.not_a_commit]
+note = "The commit is the word that was typed."
+message = "`{$commit}` is no commit: a commit's name does not start with `-`"
+arguments.commit = { kind = "text", shown = "public", holds = "name" }
+
+[options.not_seconds]
+note = "The number is the word that was typed."
+message = "`{$number}` is no number of seconds: it is a whole number above nought"
+arguments.number = { kind = "text", shown = "public", holds = "name" }
+
+[options.not_a_floor]
+note = "The floor is the least share of the lines the tests run, and the word that was typed."
+message = "`{$floor}` is no floor: it is a share in percent from 0 to 100"
+arguments.floor = { kind = "text", shown = "public", holds = "name" }
+
+[options.not_a_language]
+note = "The language is the word that was typed, such as nl."
+message = "`{$language}` is no language this speaks: it speaks `en` and `nl`"
+arguments.language = { kind = "text", shown = "public", holds = "name" }
+
+[options.not_a_variable]
+note = "A variable is a setting of the job, by its name."
+message = "--secret-from names no variable: a name is a letter or `_`, then letters, digits and `_`; the secret is handed to the job, and its variable named here"
+
+[options.no_command]
+note = "A tier is one group of the checks."
+message = "`--` hands `{$tier}` no command"
+arguments.tier = { kind = "text", shown = "public", holds = "name" }
+
+[options.takes_no_command]
+note = "A tier is one group of the checks."
+message = "`{$tier}` takes no command"
+arguments.tier = { kind = "text", shown = "public", holds = "name" }
+
+[options.lacks]
+note = "A tier is one group of the checks. What is what it was not given, such as no --runner."
+message = "`{$tier}` is handed {$what}"
+arguments.tier = { kind = "text", shown = "public", holds = "name" }
+arguments.what = { kind = "message", shown = "public" }
+
+[names.command]
+note = "It is said in a sentence such as: --sarif names no file."
+message = "command"
+
+[names.commit]
+note = "It is said in a sentence such as: --sarif names no file."
+message = "commit"
+
+[names.commits]
+note = "It is said in a sentence such as: --sarif names no file."
+message = "commits"
+
+[names.file]
+note = "It is said in a sentence such as: --sarif names no file."
+message = "file"
+
+[names.language]
+note = "It is said in a sentence such as: --sarif names no file."
+message = "language"
+
+[names.number]
+note = "It is said in a sentence such as: --sarif names no file."
+message = "number"
+
+[names.share]
+note = "It is said in a sentence such as: --sarif names no file."
+message = "share"
+
+[names.variable]
+note = "It is said in a sentence such as: --sarif names no file."
+message = "variable"
+
+[needs.runner]
+note = "It is said in a sentence such as: `vectors` is handed no --runner. What begins with - stays as it is."
+message = "no --runner"
+
+[needs.component]
+note = "It is said in a sentence such as: `vectors` is handed no --runner. What begins with - stays as it is."
+message = "no component after `--`"
+
+[needs.directory]
+note = "It is said in a sentence such as: `vectors` is handed no --runner. What begins with - stays as it is."
+message = "no directory after `--`"
+
+[needs.tool]
+note = "It is said in a sentence such as: `vectors` is handed no --runner. What begins with - stays as it is."
+message = "no tool after `--`"
+
+# Why a manifest cannot be read. A manifest is the list of the tools, each with
+# its pin: the version and the checksum it is held to.
+
+[manifest.json]
+note = "JSON is a format. The reason is the words of the library that read it, in English."
+message = "the manifest is not JSON: {$reason}"
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+[manifest.no_tools]
+note = "`tools` is a name in the file, and stays as it is."
+message = "the manifest has no `tools` object"
+
+[manifest.incomplete]
+note = "The tool is the name of a program, and what is what its pin lacks."
+message = "the pin of {$tool} has no {$what}"
+arguments.tool = { kind = "text", shown = "public", holds = "name" }
+arguments.what = { kind = "message", shown = "public" }
+
+[manifest.build]
+note = "The tool is the name of a program, and the platform a system, such as linux-arm64."
+message = "the build of {$tool} for {$platform} has no {$what}"
+arguments.tool = { kind = "text", shown = "public", holds = "name" }
+arguments.platform = { kind = "text", shown = "public", holds = "name" }
+arguments.what = { kind = "message", shown = "public" }
+
+[lacks.version]
+note = "It is said in a sentence such as: the pin of typos has no version."
+message = "version"
+
+[lacks.digest]
+note = "It is said in a sentence such as: the pin of typos has no version. SHA-256 is a kind of checksum."
+message = "SHA-256 of 64 lower-case hexadecimal digits"
+
+[lacks.platforms]
+note = "It is said in a sentence such as: the pin of typos has no version. `platforms` is a name in the file, and stays as it is."
+message = "object of each other system's build as its `platforms`"
+
+# Why the command could not look, or could not write what it found. The reason is
+# the words of the system, in English.
+
+[run.unread]
+note = "The file is one the command was given."
+message = "{$file} cannot be read: {$reason}"
+arguments.file = { kind = "text", shown = "private", holds = "name" }
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+[run.unwritten]
+note = "The file is one the command was told to write."
+message = "{$file} cannot be written: {$reason}"
+arguments.file = { kind = "text", shown = "private", holds = "name" }
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+[run.unopened]
+note = "The file is one the job names for its summary."
+message = "{$file} cannot be opened: {$reason}"
+arguments.file = { kind = "text", shown = "private", holds = "name" }
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+[run.unsaid]
+note = "The standard output is where a command writes what it says."
+message = "the standard output cannot be written: {$reason}"
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+[run.manifest]
+note = "The file is the manifest, and the reason what is wrong with it."
+message = "{$file}: {$reason}"
+arguments.file = { kind = "text", shown = "private", holds = "name" }
+arguments.reason = { kind = "message", shown = "public" }
+
+[run.kit_manifest]
+note = "The kit is what the command carries, and the reason what is wrong with its manifest."
+message = "the kit's manifest: {$reason}"
+arguments.reason = { kind = "message", shown = "public" }
+
+[run.stopped]
+note = "It is said where the command broke off."
+message = "the checks stopped before they were done"
+
+[run.unpacked]
+note = "The kit is the scripts the command carries, which it writes to a directory for the run."
+message = "the kit's scripts cannot be unpacked under {$directory}: {$reason}"
+arguments.directory = { kind = "text", shown = "private", holds = "name" }
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+# How the command is written.
+
+[usage]
+note = "Translate the first word and the words in angle brackets alone. What is left is typed as it is, and every line stays a line."
+message = "usage: lunarlight-check <tier> [--manifest <file>] [--sarif <file>] [--code-quality <file>] [--timeout <seconds>] [--language <language>] [<option>...]\n  smoke [--no-typos] [--no-workflows] [-- <command>...]\n  test [-- <command>...]\n  coverage [--floor <percent>] [--report <file>] [-- <command>...]\n  mutants [--base <commit>] [-- <command> <argument>...]\n  fuzz [--seconds <seconds>] [--base <commit>]\n  supply-chain\n  secrets [--log-opts <options>]\n  vectors --runner <command> [--directory <directory>] -- <component>...\n  messages [--write] [--strict] [--since <commit>] [-- <directory>...]\n  cassettes [--secret-from <variable>...] -- <directory>...\n  install -- <tool>..."

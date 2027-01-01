@@ -28,11 +28,16 @@ lunarlight-ci.workspace = true
 lunarlight-doctor = { workspace = true, features = ["ci"] }
 # The headers that carry a credential, and how one is masked.
 lunarlight-http.workspace = true
+# The language the command is asked to speak, by its tag.
+lunarlight-locale.workspace = true
 # A tier or an option there is not is refused with the one it meant.
 lunarlight-named.workspace = true
 # What a tool wrote is shown with every credential in it withheld, by the
 # rules every crate withholds by, and a cassette read through the leak gate.
 lunarlight-redact.workspace = true
+# What the command says: each message its id with its arguments, which the
+# catalog puts in the language asked for.
+lunarlight-said.workspace = true
 # The marker shown where the rules cannot be made, and a secret the leak
 # gate looks for.
 lunarlight-secret.workspace = true

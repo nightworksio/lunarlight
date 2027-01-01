@@ -9,7 +9,7 @@ mod smoke {
     use std::path::{Path, PathBuf};
     use std::process::Command;
 
-    use lunarlight_check::{UNREAD, USAGE, run};
+    use lunarlight_check::{UNREAD, run, usage};
     use lunarlight_ci::Variables;
     use lunarlight_testkit::Program;
 
@@ -334,7 +334,10 @@ mod smoke {
         );
         assert_eq!(
             String::from_utf8(err).unwrap(),
-            format!("lunarlight-check: `lint` is no tier this checks\n{USAGE}\n")
+            format!(
+                "lunarlight-check: `lint` is no tier this checks\n{}\n",
+                usage()
+            )
         );
         assert_eq!(out, b"");
 
@@ -506,7 +509,7 @@ mod smoke {
         assert_eq!(ran.status.code(), Some(i32::from(UNREAD)));
         assert_eq!(
             String::from_utf8_lossy(&ran.stderr),
-            format!("lunarlight-check: no tier is named\n{USAGE}\n")
+            format!("lunarlight-check: no tier is named\n{}\n", usage())
         );
     }
 

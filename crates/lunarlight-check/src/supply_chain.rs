@@ -5,26 +5,26 @@ use lunarlight_doctor::Report;
 
 use crate::checks::{Tool, checked, unfit};
 use crate::kit::Kit;
-use crate::{Manifest, Tools};
+use crate::{Manifest, Tools, words};
 
 const CARGO_DENY: Tool = Tool {
     name: "cargo-deny",
     version: &["cargo", "deny", "--version"],
-    title: "Bans, licences and sources",
-    holds: "cargo deny finds every dependency allowed by its ban, licence and source",
-    broken: "cargo deny finds a dependency its configuration does not allow",
-    means: "a dependency is banned, under a licence not allowed, or from a source not trusted",
-    todo: "replace the dependency, or allow it in deny.toml with the reason beside it",
+    title: words::deny_title,
+    holds: words::deny_holds,
+    broken: words::deny_broken,
+    means: words::deny_means,
+    todo: words::deny_todo,
 };
 
 const ADVISORIES: Tool = Tool {
     name: "cargo-audit",
     version: &["cargo", "audit", "--version"],
-    title: "Advisories",
-    holds: "no lockfile git tracks names a dependency with an advisory, or one that is yanked",
-    broken: "a lockfile names a dependency with an advisory, or one that is yanked",
-    means: "a dependency the project is built with has a known weakness, or was withdrawn",
-    todo: "update the dependency, or ignore the advisory in deny.toml with the reason beside it",
+    title: words::advisories_title,
+    holds: words::advisories_holds,
+    broken: words::advisories_broken,
+    means: words::advisories_means,
+    todo: words::advisories_todo,
 };
 
 /// The supply-chain tier over the project `tools` run in, with the kit's
@@ -39,7 +39,7 @@ pub fn supply_chain(tools: &Tools, manifest: &Manifest, kit: &Kit) -> Report {
     let arguments = ["deny", "--locked", "check", "bans", "licenses", "sources"];
     report.push(
         CARGO_DENY.name,
-        CARGO_DENY.title,
+        (CARGO_DENY.title)(),
         checked(tools, manifest, &CARGO_DENY, ("cargo", &arguments), &[]),
     );
     let script = kit.script("advisories.sh");
@@ -52,6 +52,6 @@ pub fn supply_chain(tools: &Tools, manifest: &Manifest, kit: &Kit) -> Report {
             &[("ADVISORIES_ROOT", tools.directory().as_os_str())],
         )
     });
-    report.push("advisories", ADVISORIES.title, advisories);
+    report.push("advisories", (ADVISORIES.title)(), advisories);
     report
 }

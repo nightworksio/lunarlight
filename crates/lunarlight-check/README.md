@@ -5,7 +5,7 @@ as one command: `lunarlight-check <tier>`, each tier the one of the
 kit's reusable workflows by the same name, run as the kit runs it.
 
 ```text
-lunarlight-check <tier> [--manifest <file>] [--sarif <file>] [--code-quality <file>] [--timeout <seconds>] [<option>...]
+lunarlight-check <tier> [--manifest <file>] [--sarif <file>] [--code-quality <file>] [--timeout <seconds>] [--language <language>] [<option>...]
 ```
 
 ## smoke
@@ -271,6 +271,19 @@ and an attestation of the run that packed it. A project installs one
 from the release's address, or takes a file from the commit of
 Lunarlight it pins, as the presets' README shows.
 
+## What it speaks
+
+The command says what it found, how it is written and why it could not run
+in English or in Dutch. The language is asked for outright: by `--language`,
+`en` or `nl`, or else by the variable `LUNARLIGHT_CHECK_LANGUAGE`. Where
+neither names one it is English, whatever the machine is set to. One it does
+not speak is refused.
+
+What a program reads is the same in both: the id of a check, its status, a
+finding's fingerprint, the exit code, and every tier and option. So is what a
+check shows beside its finding, such as what a tool wrote and the places it
+names, which is in the words it was written in.
+
 ## What it found
 
 What a tier found is one `lunarlight-doctor` report:
@@ -317,7 +330,8 @@ could not look, or could not write what it found: an argument it cannot
 read, a manifest it cannot read, or a summary or log it cannot write.
 
 It is a program above every layer of components, and names `ci`,
-`doctor`, `catalog`, `cassette`, `http`, `redact` and `secret`. Reaching
+`doctor`, `catalog`, `cassette`, `http`, `locale`, `redact`, `said` and
+`secret`. Reaching
 the host is its purpose: it reads its arguments, its environment, the
 manifest and the cassettes, starts the tools, each with the PATH it was
 found on, and writes the summary and the log.
