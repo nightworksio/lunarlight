@@ -69,10 +69,18 @@ const MOST_CODE: usize = 64;
 /// Credentials, and the instant they expire at, where they do.
 ///
 /// Its `Debug` shows the instant and no credential.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Dated {
     credentials: Credentials,
     until: Option<Timestamp>,
+}
+
+impl fmt::Debug for Dated {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Dated")
+            .field("until", &self.until)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Dated {
