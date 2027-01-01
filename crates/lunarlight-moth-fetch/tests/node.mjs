@@ -119,32 +119,71 @@ try {
 
     // In an isolate of a Worker, a request that misses too many of its own beats is taken to
     // be cut, and let go of: a call of a Durable Object, whose timers wait while it reads its
-    // storage, may miss many more than another. A beat is a timer of 250 ms, which never goes
-    // off here for the first of two requests, and after 10 ms for the second: the first misses
-    // some forty of them while its work takes half a second.
-    const { setTimeout: timing } = globalThis;
+    // storage, may miss many more than another. Here no time passes: a beat, a timer of 250 ms,
+    // never goes off for the first of two requests, and goes off at once for the second, thirty
+    // times, more than an ordinary request may miss and fewer than an object's; and the work of
+    // both, half a second of waiting, is over once it is said to be. One that is let go of has
+    // the timer of its work cleared.
+    const { setTimeout: timing, clearTimeout: clearing } = globalThis;
+    const MISSED = 30;
+    // What `promise` comes to. The limit is for a failure alone, which would wait without end.
+    const inTime = async (promise, what) => {
+      const settled = new AbortController();
+      try {
+        return await Promise.race([promise, sleep(60_000, `${what} never came`, { signal: settled.signal })]);
+      } finally {
+        settled.abort();
+      }
+    };
     const unheard = async (given) => {
-      let beats = false;
+      const works = [];
+      const cleared = new Set();
+      let [beats, working, missed] = [-1, () => {}, () => {}];
+      const began = () => new Promise((done) => (working = done));
       globalThis.WebSocketPair = class {};
       globalThis.setTimeout = (then, after, ...rest) => {
+        const timer = {};
+        if (after === 500) {
+          works.push({ then, timer });
+          working();
+          return timer;
+        }
         if (after !== 250) return timing(then, after, ...rest);
-        return beats ? timing(then, 10) : undefined;
+        // None is counted until the second request is there.
+        if (beats < 0) return timer;
+        beats += 1;
+        if (beats <= MISSED) return timing(then, 0);
+        missed();
+        return timer;
       };
-      const waitUntil = (work) => void work.catch(() => {});
-      const slow = (given) => served.fetch(new Request("http://localhost/slow"), { ...given, waitUntil });
+      globalThis.clearTimeout = (timer) => {
+        cleared.add(timer);
+        clearing(timer);
+      };
+      const slow = (given) => {
+        const request = new Request("http://localhost/slow");
+        return served.fetch(request, { ...given, waitUntil: (work) => void work.catch(() => {}) }).then(({ status }) => status);
+      };
       try {
-        const first = slow(given).then(({ status }) => status);
-        await sleep(50);
-        beats = true;
-        await slow({ object: true });
-        return await Promise.race([first, sleep(1_000, "let go of")]);
+        const waits = began();
+        const first = slow(given);
+        await inTime(waits, "the work of the first");
+        beats = 0;
+        const all = new Promise((done) => (missed = done));
+        const second = slow({ object: true });
+        await inTime(all, "the beats of the second");
+        const gone = cleared.has(works[0]?.timer);
+        for (const { then } of works) then();
+        const other = await inTime(second, "the second's answer");
+        return `${gone ? "let go of" : await inTime(first, "the first's answer")} beside ${other}`;
       } finally {
         globalThis.setTimeout = timing;
+        globalThis.clearTimeout = clearing;
         delete globalThis.WebSocketPair;
       }
     };
     const heard = [await unheard({}), await unheard({ object: true })];
-    check(`a request whose beats stop, and a call of an object's: ${heard}`, `${heard}` === "let go of,200");
+    check(`a request whose beats stop, and a call of an object's: ${heard}`, `${heard}` === "let go of beside 200,200 beside 200");
 
     // The ports handed in.
     const get = (path) => send({ method: "GET", path, headers: [["host", "localhost"]], body: "" });
