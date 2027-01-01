@@ -67,7 +67,7 @@ mod beside {
             Err::<(), _>(std::io::Error::other("it is broken"))
         });
         let failed = Server::new().serve_on(failing, listener, std::future::pending());
-        assert!(failed.await.is_err());
+        assert_eq!(failed.await.unwrap_err().kind(), "start");
         let addresses: Vec<_> = servers.iter().map(|(address, ..)| *address).collect();
         for path in ["/panicking", "/calm"] {
             for address in &addresses {
