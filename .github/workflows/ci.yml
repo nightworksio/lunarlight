@@ -566,24 +566,25 @@ jobs:
 
   # The benchmarks that hold a bound, nightly and when started by hand: a time
   # measured on a shared runner is no gate of a change. lunarlight-facts'
-  # `full_pass` fails past its bound. `just bench` runs the same.
+  # `full_pass` fails past its bound, and `stack` past a wasm module's stack.
   bench:
     if: ${{ github.event.schedule == '17 2 * * *' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      # The registry alone: one crate's optimised build, once a night, is
-      # built anew in less time than a cache of it would cost every other
-      # job in room.
+      # The registry alone: one crate's optimised build once a night is not
+      # worth the room a cache of it would take of every other job's.
       - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
           kind: mutants
           target: ""
       - run: cargo bench --locked -p lunarlight-facts --all-features --bench full_pass
+      - if: ${{ !cancelled() }}
+        run: cargo test --release --locked -p lunarlight-facts --test stack
 
   # The oldest toolchain the workspace promises, `rust-version` in Cargo.toml.
   # RUSTUP_TOOLCHAIN takes precedence over rust-toolchain.toml, which would
