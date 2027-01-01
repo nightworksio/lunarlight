@@ -58,6 +58,7 @@ import lunarlight_native
 
 from ._bound import Bound, BoundError, Carried, HostFault, Misdirected, MisdirectedKind
 from ._headers import SecretHeader
+from ._jwt import JWT
 from ._lent import Lent
 from ._names import ACCOUNT_WORDS, CREDENTIAL_WORDS, SECRET_HEADERS, WHOLE_WORDS, is_secret, plain_name
 from ._secret import (
@@ -74,7 +75,6 @@ from ._secret import (
     without_secrets,
 )
 from ._withheld import (
-    JWT,
     KEY_LENGTH,
     Login,
     Withholder,
