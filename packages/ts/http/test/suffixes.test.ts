@@ -1,7 +1,10 @@
+import { posix } from 'node:path';
+
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { expect, test } from 'vitest';
 
-import { Jar, JarError, PUBLIC_SUFFIX_LIST, SetCookie, publicSuffixList } from '../src/index.ts';
+import { Jar, JarError, SetCookie } from '../src/index.ts';
+import { PUBLIC_SUFFIX_LIST, publicSuffixList } from '../src/psl.ts';
 import { Suffixes, asAscii, under } from '../src/suffixes.ts';
 import { source } from '../../tools/files.ts';
 
@@ -120,4 +123,26 @@ test('a jar that takes the list refuses its suffixes', () => {
         'public_suffix',
     );
     expect(refused(jar, 'https://evil.co.uk/', 'b=1; Domain=co.uk')).toBe('public_suffix');
+});
+
+/** Each module of the package that loading `from` loads, itself among them. */
+function reached(from: string): Set<string> {
+    const found = new Set([from]);
+    // What is added while the set is gone through is gone through too.
+    for (const module of found) {
+        const text = source(`packages/ts/http/src/${module}`);
+        for (const [, path = ''] of text.matchAll(/\b(?:from|import)\s*\(?\s*'(\.[^']+)'/gu)) {
+            found.add(posix.join(posix.dirname(module), path));
+        }
+    }
+    return found;
+}
+
+test("the package's own entry reaches no part of the list, which is an entry of its own", () => {
+    const own = reached('index.ts');
+    expect(own).toContain('jar.ts');
+    expect(own).toContain('suffixes.ts');
+    expect(own).not.toContain('psl.ts');
+    expect(own).not.toContain('suffix-list.ts');
+    expect(reached('psl.ts')).toEqual(new Set(['psl.ts', 'suffix-list.ts']));
 });

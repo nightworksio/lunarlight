@@ -15,8 +15,8 @@ import {
     SetCookie,
     cookieHeader,
     cookiesOf,
-    publicSuffixList,
 } from '../src/index.ts';
+import { publicSuffixList } from '../src/psl.ts';
 
 /** What each step of a case below `cookie/jar/` came to: what was kept, or the header sent. */
 function jar(input: Fields): unknown {

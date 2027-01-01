@@ -18,6 +18,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./psl": {
+      "types": "./dist/psl.d.ts",
+      "default": "./dist/psl.js"
     }
   },
   "files": [

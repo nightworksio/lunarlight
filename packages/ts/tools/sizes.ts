@@ -327,9 +327,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Raised near 1,900 for what each error says.
     // Raised for W3C Trace Context's `traceparent` and `tracestate`, with the ids of a trace and a
     // span.
-    // Raised near 38,200 for the Public Suffix List, whole, which is in a bundle only where
-    // `publicSuffixList` or the list is imported.
-    http: 77_700,
+    http: 39_500,
+    // The Public Suffix List, whole, and its lines: near all of it is the list, as the crate's `psl`
+    // feature is.
+    'http/psl': 39_000,
     // The reader of a calendar's content lines, its events and their times, the writer with its
     // escapes and folds, and what each refusal says; recurrence rules read and walked period by
     // period, the file's own zones, the expansion with its exceptions and overrides, and the

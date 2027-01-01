@@ -412,10 +412,8 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   3000), the one used longest ago going first.
 - `publicSuffixes` reads each rule as the Public Suffix List's file writes
   it: a name, a `*.` wildcard, a `!` exception, comments and blank lines
-  skipped, and a name in Unicode matched by its A-label. `publicSuffixList()`
-  is the list the Rust crate's `psl` feature carries, a module of its own
-  that a bundle leaves out unless it is imported; a jar that keeps cookies
-  by host takes it, `jar.publicSuffixes(publicSuffixList())`.
+  skipped, and a name in Unicode matched by its A-label. The list itself is
+  an entry of its own, below.
 - `MediaType.parse` reads a `Content-Type` as RFC 9110 writes one, or is
   nothing where it cannot, and `MediaType.read` with the `MediaReading`
   `lenient` also takes a parameter with no value or an unquoted value no
@@ -442,6 +440,20 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
 
 A URL to be read and written as a browser does is
 `@nightworksio/lunarlight-url`'s `Url`, which answers alike in every runtime.
+
+The entry `@nightworksio/lunarlight-http/psl` carries the Public Suffix
+List, as the crate's `psl` feature does: `publicSuffixList()` is its lines and
+`PUBLIC_SUFFIX_LIST` the whole file. It is as large as the rest of the
+package together, which loads none of it. A jar that keeps cookies by host takes it:
+without it, a `Domain` of `co.uk` goes to every site under `co.uk`.
+
+```ts
+import { systemClock } from '@nightworksio/lunarlight-clock';
+import { Jar } from '@nightworksio/lunarlight-http';
+import { publicSuffixList } from '@nightworksio/lunarlight-http/psl';
+
+const jar = new Jar(systemClock).scope('host').publicSuffixes(publicSuffixList());
+```
 
 The answers are those of `vectors/http/date/`, `date-write/`, `retry-after/`,
 `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`,
