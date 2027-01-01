@@ -13,6 +13,9 @@ import { thrown } from './thrown.ts';
 /** The serial number of section 16.1's root, as Google writes one. */
 const ROOT_SERIAL = 'ed7f905d8bd0b414d1784913170a90b6';
 
+/** The same serial number in decimal. */
+const ROOT_DECIMAL = '315689384780531747999792590852910125238';
+
 const PARTY = { id: 'example.org', name: 'Example', origins: ['https://example.org'] };
 
 function root(): x509.Certificate {
@@ -52,6 +55,22 @@ test('a certificate the list does not name is not, and a negative one is named w
     const signed = StatusList.read(listing(`"-12806fa2742f4beb2e87b6ece8f56f4a":{}`));
     expect(signed.revokes(negative())).toBe(true);
     expect(signed.revokes(root())).toBe(false);
+});
+
+test('an entry of digits alone is read in decimal too', () => {
+    for (const serial of [ROOT_DECIMAL, `000${ROOT_DECIMAL}`]) {
+        const list = StatusList.read(listing(`"${serial}":{"status":"REVOKED"}`));
+        expect(list.revokes(root()), serial).toBe(true);
+        expect(list.revokes(negative()), serial).toBe(false);
+        expect(list.size).toBe(1);
+    }
+    const signed = StatusList.read(listing('"-24592982140406715463582016578858086218":{}'));
+    expect(signed.revokes(negative())).toBe(true);
+    expect(signed.revokes(root())).toBe(false);
+    const others = StatusList.read(
+        listing(`"315689384780531747999792590852910125237":{},"${ROOT_DECIMAL}a":{}`),
+    );
+    expect(others.revokes(root())).toBe(false);
 });
 
 test('what the list holds beside its entries is passed over', () => {
