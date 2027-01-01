@@ -6,6 +6,8 @@
 // parts of the date, `T` and the parts of the time, which {@link iso8601Parts} does once; which
 // letters a reader takes, in which order, and what a fraction or a sign means stay its own.
 
+import { trimmedEnd } from '@nightworksio/lunarlight-shared';
+
 /** A part of a duration: a number and the letter after it. */
 export interface Iso8601Part {
     /** The digits of its number before any fraction, one at least. */
@@ -99,7 +101,7 @@ export function writeIso8601(nanoseconds: bigint): string {
     if (seconds !== 0n || part !== 0n || (hours === 0n && minutes === 0n)) {
         written += String(seconds);
         if (part !== 0n) {
-            written += `.${String(part).padStart(9, '0').replace(/0+$/u, '')}`;
+            written += `.${trimmedEnd(String(part).padStart(9, '0'), '0')}`;
         }
         written += 'S';
     }
