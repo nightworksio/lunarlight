@@ -103,8 +103,8 @@ pub struct Settings {
 }
 
 impl Settings {
-    /// Slack's own [`API`](lunarlight_slack::API), asked with no `User-Agent`, connecting only
-    /// under [`DOMAIN`], waiting as
+    /// Slack's own [`API`], asked with no `User-Agent`, connecting only under
+    /// [`DOMAIN`], waiting as
     /// [`Backoff::STANDARD`], greeted within [`HELLO_WITHIN`], renewing
     /// [`RENEW_BEFORE`] a connection ends, and reading within the default
     /// [`Limits`].
