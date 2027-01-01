@@ -51,9 +51,10 @@
 //! No run shows that a program starts with the machine or the sign-in, which
 //! takes one.
 //!
-//! The work is done on the thread that calls it, so a program on an async
-//! runtime calls it from a thread for blocking work: a manager may take a
-//! minute to stop a program.
+//! The manager's program is run, and waited for, on a thread of its own that
+//! starts when the future is first polled: a manager may take a minute to stop
+//! a program, and no thread of an async runtime sleeps through it. A future
+//! made and dropped runs nothing.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so any
