@@ -272,7 +272,7 @@ fn a_batch_with_nothing_set_aside_has_no_letters() {
     let letters = letters(&settled);
     assert_eq!(
         letters.batches,
-        Vec::<(Vec<usize>, Vec<crate::plan::Planned>)>::new()
+        Vec::<(Vec<usize>, Vec<crate::pure::plan::Planned>)>::new()
     );
     assert_eq!(
         letters.unsent,

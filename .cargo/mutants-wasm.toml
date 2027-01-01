@@ -204,17 +204,23 @@ files = [
 package = "lunarlight-moth-workers"
 tests = "workerd"
 files = [
-    "crates/lunarlight-moth-workers/src/connections.rs",
-    "crates/lunarlight-moth-workers/src/console.rs",
-    "crates/lunarlight-moth-workers/src/dataset.rs",
-    "crates/lunarlight-moth-workers/src/entry.rs",
-    "crates/lunarlight-moth-workers/src/env.rs",
-    "crates/lunarlight-moth-workers/src/gateway/held.rs",
-    "crates/lunarlight-moth-workers/src/host.rs",
-    "crates/lunarlight-moth-workers/src/objects.rs",
-    "crates/lunarlight-moth-workers/src/sender.rs",
-    "crates/lunarlight-moth-workers/src/timer.rs",
-    "crates/lunarlight-moth-workers/src/workflows.rs",
+    "crates/lunarlight-moth-workers/src/wasm.rs",
+    "crates/lunarlight-moth-workers/src/wasm/connections.rs",
+    "crates/lunarlight-moth-workers/src/wasm/console.rs",
+    "crates/lunarlight-moth-workers/src/wasm/dataset.rs",
+    "crates/lunarlight-moth-workers/src/wasm/entry.rs",
+    "crates/lunarlight-moth-workers/src/wasm/entry/fetch.rs",
+    "crates/lunarlight-moth-workers/src/wasm/entry/held.rs",
+    "crates/lunarlight-moth-workers/src/wasm/entry/queue.rs",
+    "crates/lunarlight-moth-workers/src/wasm/entry/scheduled.rs",
+    "crates/lunarlight-moth-workers/src/wasm/entry/workflow.rs",
+    "crates/lunarlight-moth-workers/src/wasm/env.rs",
+    "crates/lunarlight-moth-workers/src/wasm/gateway.rs",
+    "crates/lunarlight-moth-workers/src/wasm/host.rs",
+    "crates/lunarlight-moth-workers/src/wasm/objects.rs",
+    "crates/lunarlight-moth-workers/src/wasm/sender.rs",
+    "crates/lunarlight-moth-workers/src/wasm/timer.rs",
+    "crates/lunarlight-moth-workers/src/wasm/workflows.rs",
 ]
 
 # SQL in D1, through its binding. Its suites run in Node over a D1 made of

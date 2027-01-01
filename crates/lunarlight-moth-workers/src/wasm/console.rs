@@ -6,7 +6,7 @@ use std::fmt;
 use lunarlight_moth_fetch_handler::{Answering, Voice};
 use wasm_bindgen::JsValue;
 
-use crate::application::Application;
+use crate::pure::application::Application;
 
 /// Who speaks for this host: a reader of the Worker's log tells its lines
 /// from those of the application, and from those of any other host.

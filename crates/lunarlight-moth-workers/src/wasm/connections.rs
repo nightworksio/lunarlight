@@ -22,7 +22,7 @@ use wasm_bindgen_futures::JsFuture;
 use worker::web_sys::WebSocket;
 use worker::worker_sys::{DurableObjectState, DurableObjectStorage};
 
-use crate::alarm::{Unset, set_for};
+use crate::pure::alarm::{Unset, set_for};
 
 /// What a handler of a connection does, which the object waits for before
 /// it takes the connection's next event.
@@ -148,7 +148,7 @@ pub struct Object {
     /// The serving of a bot's session the object holds, which an object
     /// let go of and made again holds none of.
     #[cfg(feature = "gateway")]
-    live: std::sync::Arc<crate::gateway::Live>,
+    live: std::sync::Arc<crate::pure::gateway::Live>,
 }
 
 /// A stream of events the object holds open: the publisher it keeps of
@@ -179,7 +179,7 @@ impl Object {
 
     /// The serving of a bot's session the object holds.
     #[cfg(feature = "gateway")]
-    pub(crate) fn live(&self) -> std::sync::Arc<crate::gateway::Live> {
+    pub(crate) fn live(&self) -> std::sync::Arc<crate::pure::gateway::Live> {
         std::sync::Arc::clone(&self.live)
     }
 

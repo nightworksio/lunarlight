@@ -1,0 +1,15 @@
+//! What the host decides without the runtime, so that it is tested on any.
+
+pub mod alarm;
+pub mod application;
+pub mod called;
+#[cfg(feature = "gateway")]
+pub mod gateway;
+pub mod incoming;
+pub mod instance;
+pub mod jobs;
+pub mod passes;
+pub mod plan;
+pub mod polling;
+pub mod settle;
+pub mod unserved;

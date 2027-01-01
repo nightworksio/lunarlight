@@ -6,7 +6,7 @@ use std::time::{Duration, SystemTime};
 use lunarlight_moth::{JobError, Wake};
 use lunarlight_moth_fetch_handler::instant;
 
-use crate::application::Application;
+use crate::pure::application::Application;
 
 /// How often the cron trigger fires unless the Worker says otherwise: each
 /// minute, `* * * * *`, the finest a cron trigger fires.

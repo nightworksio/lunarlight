@@ -21,12 +21,12 @@ use wasm_bindgen::JsValue;
 use wasm_bindgen_futures::spawn_local;
 use worker::worker_sys::DurableObjectStorage;
 
-use super::{KEY, Keep, STALE, Stamped, Unkept, read, served};
-use crate::alarm::Woken;
-use crate::connections::{Object, answered};
-use crate::console::said;
-use crate::objects::{Alarm, Working};
-use crate::timer::WorkersTimer;
+use crate::pure::alarm::Woken;
+use crate::pure::gateway::{KEY, Keep, STALE, Stamped, Unkept, read, served};
+use crate::wasm::connections::{Object, answered};
+use crate::wasm::console::said;
+use crate::wasm::objects::{Alarm, Working};
+use crate::wasm::timer::WorkersTimer;
 
 /// How often the alarm comes round unless told otherwise: a minute, so a
 /// session the platform cut off is taken up again within a minute and the

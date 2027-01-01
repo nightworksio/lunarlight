@@ -22,11 +22,6 @@ use lunarlight_secret::Secret;
 use lunarlight_socket::WebSockets;
 use lunarlight_withheld::Quoted;
 
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-mod held;
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub use held::{DiscordGateway, GATEWAY_EVERY};
-
 /// How long past the end of the last wait its driver asked for a serving
 /// may go before an alarm takes it as gone. A driver that runs asks its
 /// timer for a wait each time it waits for a frame, to a deadline of a

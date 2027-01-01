@@ -11,7 +11,7 @@ use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::JsFuture;
 use worker::worker_sys::Queue;
 
-use crate::plan::{Planned, batches};
+use crate::pure::plan::{Planned, batches};
 
 /// The queues of Workers Queues an application sends to, each through the
 /// producer binding the Worker has to it: `lunarlight-queue`'s

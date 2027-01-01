@@ -16,9 +16,9 @@ use lunarlight_store_durable_object::Reached;
 use lunarlight_store_js::member;
 use wasm_bindgen::prelude::*;
 
-use crate::objects::{Calls, Objects};
-use crate::sender::WorkersQueues;
-use crate::workflows::WorkersWorkflows;
+use crate::wasm::objects::{Calls, Objects};
+use crate::wasm::sender::WorkersQueues;
+use crate::wasm::workflows::WorkersWorkflows;
 
 #[wasm_bindgen(module = "cloudflare:sockets")]
 extern "C" {
