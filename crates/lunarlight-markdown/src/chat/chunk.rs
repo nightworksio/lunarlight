@@ -786,7 +786,7 @@ fn units(piece: &Piece) -> usize {
 /// one message, with how many of `pieces` it holds whole and what is left
 /// of the one it ends within.
 fn first(profile: &Profile, pieces: &[Piece], count: usize) -> (Message, usize, Option<Piece>) {
-    let mut whole = 0;
+    let mut whole = 0_usize;
     let mut within = count;
     for piece in pieces {
         let size = units(piece);
