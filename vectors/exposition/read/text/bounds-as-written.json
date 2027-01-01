@@ -1,0 +1,65 @@
+{
+  "component": "exposition",
+  "case": "read/text/bounds-as-written",
+  "input": {
+    "format": "text",
+    "text": "# TYPE wait histogram\nwait_bucket{le=\"1\"} 1\nwait_bucket{le=\"1e1\"} 2\nwait_bucket{le=\"+Inf\"} 2\n# TYPE size summary\nsize{quantile=\"0.50\"} 1\n",
+    "as_written": true
+  },
+  "expect": {
+    "ok": [
+      {
+        "name": "wait",
+        "type": "histogram",
+        "samples": [
+          {
+            "part": "_bucket",
+            "labels": [
+              [
+                "le",
+                "1"
+              ]
+            ],
+            "value": "1"
+          },
+          {
+            "part": "_bucket",
+            "labels": [
+              [
+                "le",
+                "1e1"
+              ]
+            ],
+            "value": "2"
+          },
+          {
+            "part": "_bucket",
+            "labels": [
+              [
+                "le",
+                "+Inf"
+              ]
+            ],
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "name": "size",
+        "type": "summary",
+        "samples": [
+          {
+            "part": "",
+            "labels": [
+              [
+                "quantile",
+                "0.50"
+              ]
+            ],
+            "value": "1"
+          }
+        ]
+      }
+    ]
+  }
+}
