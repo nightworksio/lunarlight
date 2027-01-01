@@ -90,6 +90,37 @@ fn an_error_keeps_what_the_client_said_and_how_often_it_was_tried() {
 }
 
 #[test]
+fn a_connection_not_made_says_why_and_no_other_failure_does() {
+    let kinds = [
+        (UnconnectedKind::TimedOut, "timed_out"),
+        (UnconnectedKind::Untrusted, "untrusted"),
+        (UnconnectedKind::Other, "other"),
+    ];
+    for (why, name) in kinds {
+        let error = HttpError::unconnecting(&plain(), why, "said so").after(2);
+        assert_eq!(error.unconnected(), Some(why));
+        assert_eq!(error.unanswered(), UnansweredKind::Unconnected);
+        assert_eq!((error.reason(), error.attempts()), ("said so", 2));
+        assert_eq!(
+            error.to_string(),
+            "https://api.example/v1/items could not be reached: said so"
+        );
+        assert_eq!(why.name(), name);
+        assert_eq!(UnconnectedKind::named(name), Some(why));
+    }
+    assert_eq!(UnconnectedKind::ALL, kinds.map(|(why, _)| why));
+    assert_eq!(UnconnectedKind::named("TimedOut"), None);
+    // An error whose client does not tell why says so, and one that is not
+    // of connecting holds no reason for it.
+    for unanswered in UnansweredKind::ALL {
+        let error = HttpError::new(unanswered, &plain(), "said so");
+        let expected =
+            (unanswered == UnansweredKind::Unconnected).then_some(UnconnectedKind::Other);
+        assert_eq!(error.unconnected(), expected, "{}", unanswered.name());
+    }
+}
+
+#[test]
 fn a_secret_in_the_url_reaches_neither_the_url_nor_the_reason() {
     let url = SecretText::plain("https://api.example/bot")
         .and_secret(Secret::named("BOT_TOKEN", a_credential()))

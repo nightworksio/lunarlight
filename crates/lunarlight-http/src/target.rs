@@ -16,6 +16,11 @@
 //! stands between encoded slashes is held to the rules of a segment too.
 //! What a gate and a service read in it can then differ only by the
 //! reserved characters an encoding keeps.
+//!
+//! A query is held to what a URL's query is made of, as the path is, or,
+//! for a gate in front of services whose clients write `?x=a|b` or
+//! `?ids[]=1` as it stands, [left as it was written](QueryReading::AsWritten).
+//! The path is held to the same form either way.
 
 use std::fmt;
 
@@ -27,6 +32,46 @@ use crate::percent;
 /// other bound: what RFC 9112 asks every server to take (section 3).
 pub const MOST_BYTES: usize = 8000;
 
+/// How the query of a [`Target`] is read. Its path is read one way.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
+pub enum QueryReading {
+    /// As RFC 3986 writes a query: path characters, `/`, `?`, and a `%` only
+    /// before two hexadecimal digits.
+    #[default]
+    Strict,
+    /// As its client wrote it: every byte of ASCII that is seen, `!` to `~`
+    /// (21 to 7E in hexadecimal), but the `#` of a fragment. So `|`, `[`, `]`,
+    /// `{`, `}`, `"`, `<`, `>`, `\`, `^` and a backquote pass, and so does a
+    /// `%` whatever follows it in a value.
+    ///
+    /// A control byte, a blank and a byte past ASCII are refused as they are
+    /// in a strict query: no line can end in one and no request line be cut
+    /// by one, so a target handed on as it is starts no second header and no
+    /// second request. A parameter whose name holds a `%` is refused too, as
+    /// a gate would read one name in it and the service another.
+    AsWritten,
+}
+
+impl QueryReading {
+    /// The reading's name, in `snake_case`: the same in every language.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Strict => "strict",
+            Self::AsWritten => "as_written",
+        }
+    }
+
+    /// Whether `byte` may stand in a query so read.
+    const fn holds(self, byte: u8) -> bool {
+        match self {
+            Self::Strict => in_path(byte) || byte == b'?',
+            Self::AsWritten => byte.is_ascii_graphic() && byte != b'#',
+        }
+    }
+}
+
 /// A request's target in origin form (RFC 9112, section 3.2.1), held to
 /// the normal form, as its bytes arrived.
 #[derive(Clone, PartialEq, Eq, Hash)]
@@ -37,23 +82,47 @@ pub struct Target {
 }
 
 impl Target {
-    /// `raw` read as a request's target, within [`MOST_BYTES`].
+    /// `raw` read as a request's target, within [`MOST_BYTES`], its query
+    /// strictly.
     ///
     /// # Errors
     ///
-    /// As [`read_within`](Self::read_within) says.
+    /// As [`read_as`](Self::read_as) says.
     pub fn read(raw: &str) -> Result<Self, TargetError> {
         Self::read_within(raw, MOST_BYTES)
     }
 
-    /// `raw` read as a request's target, within `most` bytes.
+    /// `raw` read as a request's target, within `most` bytes, its query
+    /// strictly.
+    ///
+    /// # Errors
+    ///
+    /// As [`read_as`](Self::read_as) says.
+    pub fn read_within(raw: &str, most: usize) -> Result<Self, TargetError> {
+        Self::read_as(raw, most, QueryReading::Strict)
+    }
+
+    /// `raw` read as a request's target, within `most` bytes, its query as
+    /// `query` says.
+    ///
+    /// ```
+    /// use lunarlight_http::QueryReading;
+    /// use lunarlight_http::target::{MOST_BYTES, Target};
+    ///
+    /// let asked = "/items?ids[]=1&sort=name|asc";
+    /// assert!(Target::read(asked).is_err());
+    /// let target = Target::read_as(asked, MOST_BYTES, QueryReading::AsWritten)?;
+    /// assert_eq!(target.query(), Some("ids[]=1&sort=name|asc"));
+    /// assert_eq!(target.pairs()[0], ("ids[]", Some("1")));
+    /// # Ok::<(), lunarlight_http::TargetError>(())
+    /// ```
     ///
     /// # Errors
     ///
     /// [`TargetError`], naming the first rule of the normal form the target
     /// breaks, in the order [`TargetKind`] lists them, and the first byte
     /// that breaks it.
-    pub fn read_within(raw: &str, most: usize) -> Result<Self, TargetError> {
+    pub fn read_as(raw: &str, most: usize, query: QueryReading) -> Result<Self, TargetError> {
         let fault = |kind, at| Err(TargetError { kind, at });
         if raw.len() > most {
             return fault(TargetKind::TooLong, most);
@@ -69,17 +138,17 @@ impl Target {
         if let Some(at) = segment_fault(path) {
             return fault(TargetKind::Segment, at);
         }
-        let query = raw.get(path_end..).unwrap_or_default();
+        let asked = raw.get(path_end..).unwrap_or_default();
         let made_of = path.bytes().position(|byte| !in_path(byte)).or_else(|| {
-            query
+            asked
                 .bytes()
-                .position(|byte| !in_path(byte) && byte != b'?')
+                .position(|byte| !query.holds(byte))
                 .map(|at| at.saturating_add(path_end))
         });
         if let Some(at) = made_of {
             return fault(TargetKind::Character, at);
         }
-        if let Some((kind, at)) = escape_fault(raw, path_end) {
+        if let Some((kind, at)) = escape_fault(raw, path_end, query) {
             return fault(kind, at);
         }
         let target = Self {
@@ -243,9 +312,9 @@ fn pieces(decoded: &[u8]) -> Vec<&[u8]> {
 
 /// The first fault of an escape in `raw`: a `%` without two hexadecimal
 /// digits, a backslash or a control character in the path, or a byte that
-/// needs no escape. An escape after the path, in the query or the
-/// fragment, is held to its two digits alone.
-fn escape_fault(raw: &str, path_end: usize) -> Option<(TargetKind, usize)> {
+/// needs no escape. An escape of the query is held to its two digits alone,
+/// and to nothing where the query is read as it was written.
+fn escape_fault(raw: &str, path_end: usize, query: QueryReading) -> Option<(TargetKind, usize)> {
     let path = raw.get(..path_end).unwrap_or(raw);
     let in_path = path.match_indices('%').find_map(|(at, _)| {
         let named = match escaped(raw, at) {
@@ -262,6 +331,9 @@ fn escape_fault(raw: &str, path_end: usize) -> Option<(TargetKind, usize)> {
         needless.then_some((TargetKind::NeedlessEscape, at))
     });
     in_path.or_else(|| {
+        if query == QueryReading::AsWritten {
+            return None;
+        }
         let after = raw.get(path_end..).unwrap_or_default();
         after
             .match_indices('%')
@@ -320,7 +392,8 @@ pub enum TargetKind {
     Segment,
     /// A byte a URL's path or query is not made of.
     Character,
-    /// A `%` not followed by two hexadecimal digits.
+    /// A `%` not followed by two hexadecimal digits, in the path or in a
+    /// query read strictly.
     Escape,
     /// A percent-encoding in the path of a control character, `%00` to
     /// `%1F` or `%7F`, which a server may end a path at or split a line at.

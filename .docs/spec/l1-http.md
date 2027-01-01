@@ -111,7 +111,10 @@ request opens. The other values are in [L1 values](l1.md).
   `unconnected`; `broken`; `timed_out`), whether it was sent (`unsent`),
   whether it was refused before it left (`refused_before_sending`:
   `unsendable` or `refused`, which asking again does not mend) and
-  whether a connection was made (`connected`). `vectors/http/unanswered/`.
+  whether a connection was made (`connected`). Where none was,
+  `unconnected()` says why: `timed_out`, `untrusted` for a certificate
+  refused, or `other`, as where the client does not tell.
+  `vectors/http/unanswered/`.
 - Media-type constants: `JSON`, `PROBLEM`. `MediaType` reads a
   `Content-Type`; `essence` is its base value, and `is_json` and `is_xml`
   read the name or the `+json` and `+xml` suffix.
@@ -332,7 +335,11 @@ request opens. The other values are in [L1 values](l1.md).
   of ASCII's control characters, is refused, and the encoded pair is a
   secret shown by the password's name.
 - `Target` holds a request-target to the one normal form every reader
-  agrees on.
+  agrees on. `QueryReading::AsWritten` leaves the query as its client wrote
+  it, as `?x=a|b` and `?ids[]=1` are: each byte `!` to `~` but `#`, so no
+  control byte, no blank, no fragment and nothing past ASCII, and no name
+  that holds a `%`. The path is held to the same form either way.
+  `vectors/http/target/read/`.
 - `percent`: one encoder, a lenient and a strict decoder, in every
   language; it writes a form's value as the WHATWG URL standard does. A
   set that keeps `%` keeps an escape already in the text, a `%` and two

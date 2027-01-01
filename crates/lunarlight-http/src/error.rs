@@ -26,9 +26,10 @@ pub enum UnansweredKind {
     /// a policy refuses the host, or the request carries a secret bound to
     /// other hosts, as [`HttpError::misdirected`] then says.
     Refused,
-    /// No connection to the host was made, so nothing of the request left.
-    /// The one failure that may be a blip: a service still starting, or a
-    /// name that resolved a moment late.
+    /// No connection to the host was made, so nothing of the request left,
+    /// for the reason [`HttpError::unconnected`] tells. The one failure that
+    /// may be a blip: a service still starting, or a name that resolved a
+    /// moment late.
     Unconnected,
     /// The connection broke off before an answer was read.
     Broken,
@@ -91,6 +92,44 @@ impl UnansweredKind {
 
 lunarlight_named::named!(UnansweredKind);
 
+/// Why no connection to a host was made.
+///
+/// What tells them apart is who may mend it: a host that was not connected
+/// to in time may be up in a moment, and one whose certificate is refused
+/// stays refused until the certificate or what the client trusts is
+/// changed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum UnconnectedKind {
+    /// The time a connection may take to open passed first, the lookup of
+    /// the host's name included.
+    TimedOut,
+    /// The certificate the host showed, or the one a proxy on the way to it
+    /// showed, was refused: signed by nobody the client trusts, not pinned,
+    /// for another name, or outside its dates.
+    Untrusted,
+    /// Anything else: the host refused the connection, its name stands for
+    /// no address, TLS was not agreed, or the client does not tell why.
+    Other,
+}
+
+impl UnconnectedKind {
+    /// Every kind.
+    pub const ALL: [Self; 3] = [Self::TimedOut, Self::Untrusted, Self::Other];
+
+    /// The kind's name, in `snake_case`: the same in every language.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::TimedOut => "timed_out",
+            Self::Untrusted => "untrusted",
+            Self::Other => "other",
+        }
+    }
+}
+
+lunarlight_named::named!(UnconnectedKind);
+
 /// Nothing answered.
 ///
 /// This is never a status code. A service that answers `401` has answered,
@@ -105,6 +144,10 @@ lunarlight_named::named!(UnansweredKind);
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HttpError {
     unanswered: UnansweredKind,
+    /// Why no connection was made, kept as `Other` for every failure that
+    /// is not one of connecting, which [`HttpError::unconnected`] leaves
+    /// out.
+    unconnected: UnconnectedKind,
     /// A text that is never written to again, held without the room a
     /// `String` keeps to grow.
     url: Box<str>,
@@ -128,6 +171,7 @@ impl HttpError {
     pub fn new(unanswered: UnansweredKind, url: &SecretText, reason: impl fmt::Display) -> Self {
         Self {
             unanswered,
+            unconnected: UnconnectedKind::Other,
             url: url.without_credentials().into_boxed_str(),
             reason: Quoted::new(without_secrets(&reason.to_string(), url.secrets(), |_| {
                 REDACTED
@@ -135,6 +179,20 @@ impl HttpError {
             attempts: 1,
             misdirected: None,
         }
+    }
+
+    /// No connection to the host of `url` was made, as `why` tells the
+    /// caller and for the `reason` the client gives:
+    /// [`Unconnected`](UnansweredKind::Unconnected), with why kept for the
+    /// caller that asks [`unconnected`](Self::unconnected).
+    ///
+    /// For a client that can tell. One made by [`new`](Self::new) says
+    /// [`Other`](UnconnectedKind::Other).
+    #[must_use]
+    pub fn unconnecting(url: &SecretText, why: UnconnectedKind, reason: impl fmt::Display) -> Self {
+        let mut error = Self::new(UnansweredKind::Unconnected, url, reason);
+        error.unconnected = why;
+        error
     }
 
     /// The request to `url` was not sent, because it would have taken a
@@ -193,6 +251,16 @@ impl HttpError {
     #[must_use]
     pub const fn connected(&self) -> bool {
         self.unanswered.connected()
+    }
+
+    /// Why no connection was made, where that is how far the request got.
+    /// Nothing for every other failure.
+    #[must_use]
+    pub const fn unconnected(&self) -> Option<UnconnectedKind> {
+        match self.unanswered {
+            UnansweredKind::Unconnected => Some(self.unconnected),
+            _ => None,
+        }
     }
 
     /// The bound secret the request would have taken where it may not go,

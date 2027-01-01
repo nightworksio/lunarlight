@@ -118,7 +118,8 @@
 //!   message.
 //! - A request's [`Target`] held to the one normal form every reader of it
 //!   agrees on, so a gate that checks a path and the service that serves
-//!   it read the same one.
+//!   it read the same one, its query held to that form too or, by a
+//!   [`QueryReading`], left as its client wrote it.
 //! - [`Capped`], a body read a piece at a time and refused once it is
 //!   longer than a request reads, for the client that reads a stream, and
 //!   not read at all where the length a response announces
@@ -196,7 +197,8 @@
 //!   `Session::for_hosts` names, and no client sends it elsewhere.
 //! - [`Http`], the port a request is sent through, with [`DynHttp`] for the
 //!   caller that needs it as a trait object, and [`HttpError`] for why
-//!   nothing answered.
+//!   nothing answered, with an [`UnconnectedKind`] where no connection was
+//!   made.
 //!
 //! With the `http` feature, which is off by default, a server built on the
 //! `http` crate hands its requests and answers through as this crate's.
@@ -305,7 +307,7 @@ pub use cookie::{CookieError, CookieKind, SameSite, SetCookie, cookie_header, co
 pub use credential::{Credential, CredentialError, CredentialKind};
 pub use csp::{Csp, Nonce};
 pub use date::{http_date, mail_date, write_http_date};
-pub use error::{HttpError, UnansweredKind};
+pub use error::{HttpError, UnansweredKind, UnconnectedKind};
 pub use field::is_token;
 pub use flow::{Flow, Step, run};
 pub use form::{Form, FormError, FormKind};
@@ -329,7 +331,7 @@ pub use retirement::{Retirement, RetirementError};
 pub use security::{OpenerPolicy, Referrer, ResourcePolicy, SecurityHeaders, SecurityPart};
 pub use service_answer::ServiceAnswer;
 pub use session::{Session, SessionError, SessionKind, Signed};
-pub use target::{Target, TargetError, TargetKind};
+pub use target::{QueryReading, Target, TargetError, TargetKind};
 pub use template::{FillError, PathTemplate, TemplateError, encode_segment, is_segment_value};
 
 /// The files of this crate's catalog, each its name and its text, for

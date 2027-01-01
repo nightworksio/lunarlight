@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "target/read/refused/strict-bar-in-a-value",
+  "input": {
+    "target": "/items?sort=name|asc",
+    "query_reading": "strict"
+  },
+  "expect": {
+    "ok": {
+      "kind": "character",
+      "at": 16
+    }
+  }
+}

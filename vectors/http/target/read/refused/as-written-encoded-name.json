@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "target/read/refused/as-written-encoded-name",
+  "input": {
+    "target": "/items?ids%5B%5D=1",
+    "query_reading": "as_written"
+  },
+  "expect": {
+    "ok": {
+      "kind": "encoded_name",
+      "at": 7
+    }
+  }
+}

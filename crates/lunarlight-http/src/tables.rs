@@ -30,8 +30,9 @@ use crate::structured::{self, StructuredError};
 use crate::template::{self, FillError, TemplateError};
 use crate::{
     CallKind, CredentialKind, FormKind, HeaderKind, IdempotencyKeyKind, Method, NextPageError,
-    Refusal, Request, RetirementError, SessionKind, TargetKind, UnansweredKind, Untaken,
-    authorization, call, coding, form, idempotency, media, session, target,
+    QueryReading, Refusal, Request, RetirementError, SessionKind, TargetKind, UnansweredKind,
+    UnconnectedKind, Untaken, authorization, call, coding, form, idempotency, media, session,
+    target,
 };
 
 #[test]
@@ -45,6 +46,8 @@ fn the_tables_are_the_constants() {
     // `ALL` is public, so it is held to the list that names every kind.
     let unanswered = every!(UnansweredKind: Unsendable, Refused, Unconnected, Broken, TimedOut);
     assert_eq!(UnansweredKind::ALL, unanswered);
+    let unconnected = every!(UnconnectedKind: TimedOut, Untrusted, Other);
+    assert_eq!(UnconnectedKind::ALL, unconnected);
     let retirement = every!(RetirementError: Moment, Order, Target).map(RetirementError::kind);
     let methods = every!(Method: Get, Head, Post, Put, Patch, Delete).map(Method::as_str);
     let refusals = every!(
@@ -128,6 +131,7 @@ fn the_tables_are_the_constants() {
             "TARGET": target(),
             "TEMPLATE": template(),
             "UNANSWERED_KINDS": unanswered.map(UnansweredKind::name),
+            "UNCONNECTED_KINDS": unconnected.map(UnconnectedKind::name),
         }))
         .unwrap();
 }
@@ -459,7 +463,12 @@ fn target() -> Value {
         EncodedName,
     )
     .map(TargetKind::name);
-    json!({ "KINDS": kinds, "MOST_BYTES": target::MOST_BYTES })
+    let readings = every!(QueryReading: Strict, AsWritten).map(QueryReading::name);
+    json!({
+        "KINDS": kinds,
+        "MOST_BYTES": target::MOST_BYTES,
+        "QUERY_READINGS": readings,
+    })
 }
 
 /// A template's bound, why one is refused, and why it is not filled.

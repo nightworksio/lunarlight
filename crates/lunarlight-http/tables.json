@@ -457,7 +457,11 @@
       "trimmed",
       "encoded_name"
     ],
-    "MOST_BYTES": 8000
+    "MOST_BYTES": 8000,
+    "QUERY_READINGS": [
+      "strict",
+      "as_written"
+    ]
   },
   "TEMPLATE": {
     "FILL_KINDS": [
@@ -489,6 +493,11 @@
     "unconnected",
     "broken",
     "timed_out"
+  ],
+  "UNCONNECTED_KINDS": [
+    "timed_out",
+    "untrusted",
+    "other"
   ],
   "WITHHELD": {
     "ADDRESSES": [

@@ -1,0 +1,27 @@
+{
+  "component": "http",
+  "case": "target/read/as-written/the-form-a-strict-one-takes",
+  "input": {
+    "target": "/items?a=%2F&b",
+    "query_reading": "as_written"
+  },
+  "expect": {
+    "ok": {
+      "path": "/items",
+      "query": "a=%2F&b",
+      "segments": [
+        "items"
+      ],
+      "pairs": [
+        [
+          "a",
+          "%2F"
+        ],
+        [
+          "b",
+          null
+        ]
+      ]
+    }
+  }
+}

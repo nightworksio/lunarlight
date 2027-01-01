@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "target/read/refused/as-written-delete-byte",
+  "input": {
+    "target": "/items?q=a",
+    "query_reading": "as_written"
+  },
+  "expect": {
+    "ok": {
+      "kind": "character",
+      "at": 10
+    }
+  }
+}
