@@ -225,8 +225,15 @@ impl CredentialsError {
 
     /// Why.
     #[must_use]
-    pub const fn kind(&self) -> CredentialsKind {
+    pub const fn reason(&self) -> CredentialsKind {
         self.kind
+    }
+
+    /// Why, in `snake_case`: the [`name`](CredentialsKind::name) of the
+    /// [`reason`](Self::reason), the same in every language.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        self.kind.name()
     }
 
     /// What of it is known, in a sentence.

@@ -112,7 +112,8 @@ fn each_kind_has_its_name() {
         assert_eq!(kind.name(), name);
     }
     let error = CredentialsError::new(CredentialsKind::Refused, "no");
-    assert_eq!(error.kind(), CredentialsKind::Refused);
+    assert_eq!(error.reason(), CredentialsKind::Refused);
+    assert_eq!(error.kind(), "refused");
     assert_eq!(error.detail(), "no");
     assert_eq!(error.to_string(), "no");
 }
@@ -122,17 +123,17 @@ fn a_secret_that_cannot_be_read_is_told_by_why() {
     let missing = SecretError::Missing {
         name: "TOKEN".to_owned(),
     };
-    assert_eq!(unread(&missing).kind(), CredentialsKind::Unset);
+    assert_eq!(unread(&missing).reason(), CredentialsKind::Unset);
     assert_eq!(unread(&missing).detail(), missing.to_string());
     let away = SecretError::Unavailable {
         name: "TOKEN".to_owned(),
         reason: "the vault did not answer".to_owned(),
     };
-    assert_eq!(unread(&away).kind(), CredentialsKind::Unavailable);
+    assert_eq!(unread(&away).reason(), CredentialsKind::Unavailable);
     let twice = SecretError::Clashing {
         name: "TOKEN".to_owned(),
     };
-    assert_eq!(unread(&twice).kind(), CredentialsKind::Unreadable);
+    assert_eq!(unread(&twice).reason(), CredentialsKind::Unreadable);
 }
 
 #[test]
@@ -146,7 +147,7 @@ fn a_refusal_is_unavailable_where_asking_later_may_pass() {
         (400, Some("Later"), CredentialsKind::Unavailable),
         (400, Some("Never"), CredentialsKind::Refused),
     ] {
-        assert_eq!(refusal(status, code, &["Later"]).kind(), kind, "{status}");
+        assert_eq!(refusal(status, code, &["Later"]).reason(), kind, "{status}");
     }
     let coded_detail = refusal(400, Some("Never"), &[]);
     assert_eq!(coded_detail.detail(), "the source answered 400, Never");
@@ -175,7 +176,7 @@ fn a_request_nothing_answered_is_unavailable_and_one_refused_is_refused() {
         let http = ScriptedHttp::default().failing(Method::Get, URL, unanswered);
         let request = Request::new(Method::Get, URL.into());
         let error = answered(asked(&http, request)).unwrap().unwrap_err();
-        assert_eq!(error.kind(), kind, "{unanswered:?}");
+        assert_eq!(error.reason(), kind, "{unanswered:?}");
         http.finish().unwrap();
     }
 }
@@ -290,7 +291,7 @@ fn the_environment_s_keys_are_read_as_the_sdks_name_them() {
     assert_eq!(format!("{environment:?}"), "Environment { .. }");
     let none = Environment::new(FakeSecrets::default());
     let unset = answered(none.credentials()).unwrap().unwrap_err();
-    assert_eq!(unset.kind(), CredentialsKind::Unset);
+    assert_eq!(unset.reason(), CredentialsKind::Unset);
 }
 
 const ECS: &str = "http://169.254.170.2/v2/credentials/task";
@@ -325,7 +326,7 @@ fn a_container_s_endpoint_is_named_by_its_path_or_whole() {
     assert_eq!(full.url(), "http://169.254.170.23/v1/credentials");
     for unset in [vars(EMPTY), vars(&[])] {
         let error = ContainerEndpoint::configured(unset).unwrap_err();
-        assert_eq!(error.kind(), CredentialsKind::Unset);
+        assert_eq!(error.reason(), CredentialsKind::Unset);
         assert_eq!(
             error.detail(),
             "neither AWS_CONTAINER_CREDENTIALS_RELATIVE_URI nor AWS_CONTAINER_CREDENTIALS_FULL_URI is set"
@@ -368,7 +369,7 @@ fn a_container_s_endpoint_is_asked_in_the_clear_at_its_own_address_or_this_machi
         "",
     ] {
         let refused = ContainerEndpoint::new(url).unwrap_err();
-        assert_eq!(refused.kind(), CredentialsKind::NotAllowed, "{url}");
+        assert_eq!(refused.reason(), CredentialsKind::NotAllowed, "{url}");
     }
 }
 
@@ -378,7 +379,7 @@ fn a_path_that_leads_to_another_host_is_refused_as_that_host() {
     const LEADING: &[(&str, &str)] =
         &[("AWS_CONTAINER_CREDENTIALS_RELATIVE_URI", ".creds.example/x")];
     let led = ContainerEndpoint::configured(vars(LEADING)).unwrap_err();
-    assert_eq!(led.kind(), CredentialsKind::NotAllowed);
+    assert_eq!(led.reason(), CredentialsKind::NotAllowed);
 }
 
 #[test]
@@ -402,7 +403,7 @@ fn a_container_s_endpoint_is_asked_with_its_token_and_held_to_its_address() {
     assert_eq!(local.request(None).unwrap().addresses, None);
     let broken = Secret::new("the\r\ntoken");
     let refused = endpoint.request(Some(&broken)).unwrap_err();
-    assert_eq!(refused.kind(), CredentialsKind::Unreadable);
+    assert_eq!(refused.reason(), CredentialsKind::Unreadable);
 }
 
 #[test]
@@ -427,7 +428,7 @@ fn a_container_s_answer_is_read_into_dated_credentials() {
         (500, CredentialsKind::Unavailable),
     ] {
         let refused = container_answer(answer(status, ANSWERED)).unwrap_err();
-        assert_eq!(refused.kind(), kind, "{status}");
+        assert_eq!(refused.reason(), kind, "{status}");
     }
     for body in [
         "",
@@ -443,7 +444,7 @@ fn a_container_s_answer_is_read_into_dated_credentials() {
         r#"{"AccessKeyId":"the id","SecretAccessKey":"the secret","Expiration":"soon"}"#,
     ] {
         let refused = container_answer(answer(200, body)).unwrap_err();
-        assert_eq!(refused.kind(), CredentialsKind::Malformed, "{body}");
+        assert_eq!(refused.reason(), CredentialsKind::Malformed, "{body}");
         assert!(!refused.to_string().contains("the id"));
     }
     let dropped = Response {
@@ -451,7 +452,7 @@ fn a_container_s_answer_is_read_into_dated_credentials() {
         ..answer(200, "")
     };
     let refused = container_answer(dropped).unwrap_err();
-    assert_eq!(refused.kind(), CredentialsKind::Malformed);
+    assert_eq!(refused.reason(), CredentialsKind::Malformed);
 }
 
 #[test]
@@ -477,7 +478,7 @@ fn a_container_asks_with_the_token_where_there_is_one() {
     let unasked = ScriptedHttp::default();
     let container = Container::new(endpoint(), clashing, &unasked);
     let refused = answered(container.credentials()).unwrap().unwrap_err();
-    assert_eq!(refused.kind(), CredentialsKind::Unreadable);
+    assert_eq!(refused.reason(), CredentialsKind::Unreadable);
     unasked.finish().unwrap();
     let printed = format!("{container:?}");
     assert_eq!(printed, format!("Container {{ endpoint: {ECS:?}, .. }}"));
@@ -565,7 +566,11 @@ fn sts_s_answer_is_read_into_dated_credentials() {
         ),
     ] {
         let refused = web_identity_answer(answer(status, &body)).unwrap_err();
-        assert_eq!((refused.kind(), refused.detail()), (kind, detail), "{body}");
+        assert_eq!(
+            (refused.reason(), refused.detail()),
+            (kind, detail),
+            "{body}"
+        );
     }
     let without = |name: &str| {
         let (open, close) = (format!("<{name}>"), format!("</{name}>"));
@@ -593,19 +598,19 @@ fn sts_s_answer_is_read_into_dated_credentials() {
     ]);
     for body in malformed {
         let refused = web_identity_answer(answer(200, &body)).unwrap_err();
-        assert_eq!(refused.kind(), CredentialsKind::Malformed, "{body}");
+        assert_eq!(refused.reason(), CredentialsKind::Malformed, "{body}");
     }
     let mut bytes = STS_ANSWER.as_bytes().to_vec();
     bytes.push(0xff);
     let unreadable = Response::new(200, Headers::new(), bytes);
     let refused = web_identity_answer(unreadable).unwrap_err();
-    assert_eq!(refused.kind(), CredentialsKind::Malformed);
+    assert_eq!(refused.reason(), CredentialsKind::Malformed);
     let dropped = Response {
         body: None,
         ..answer(200, "")
     };
     let refused = web_identity_answer(dropped).unwrap_err();
-    assert_eq!(refused.kind(), CredentialsKind::Malformed);
+    assert_eq!(refused.reason(), CredentialsKind::Malformed);
 }
 
 #[test]
@@ -683,7 +688,7 @@ fn a_web_identity_without_its_variables_or_with_a_wrong_one_is_refused() {
         (UNNAMED, CredentialsKind::NotAllowed, name.as_str()),
     ] {
         let refused = configured(set).unwrap_err();
-        assert_eq!((refused.kind(), refused.detail()), (kind, detail));
+        assert_eq!((refused.reason(), refused.detail()), (kind, detail));
     }
 }
 
@@ -702,7 +707,7 @@ fn a_web_identity_reads_its_token_each_time_and_asks_sts() {
     let unasked = ScriptedHttp::default();
     let tokenless = WebIdentity::new(asked, endpoint, FakeSecrets::default(), &unasked);
     let refused = answered(tokenless.credentials()).unwrap().unwrap_err();
-    assert_eq!(refused.kind(), CredentialsKind::Unset);
+    assert_eq!(refused.reason(), CredentialsKind::Unset);
     unasked.finish().unwrap();
 }
 
@@ -785,10 +790,10 @@ fn the_provider_the_variables_name_is_chosen_as_the_sdks_choose() {
         (NO_ROLE, CredentialsKind::Unset),
         (ELSEWHERE, CredentialsKind::NotAllowed),
     ] {
-        assert_eq!(chosen(set).unwrap_err().kind(), kind);
+        assert_eq!(chosen(set).unwrap_err().reason(), kind);
     }
     let none = chosen(&[]).unwrap_err();
-    assert_eq!(none.kind(), CredentialsKind::Unset);
+    assert_eq!(none.reason(), CredentialsKind::Unset);
     assert_eq!(
         none.detail(),
         "none of AWS_ACCESS_KEY_ID, AWS_WEB_IDENTITY_TOKEN_FILE, AWS_CONTAINER_CREDENTIALS_RELATIVE_URI and AWS_CONTAINER_CREDENTIALS_FULL_URI is set"

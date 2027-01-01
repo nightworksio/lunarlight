@@ -18,6 +18,12 @@ message = "a presigned URL holds for at least a second and at most seven days"
 note = "A key is what signs a request. It may be bound to hosts, and to https alone. Plain http is the unencrypted way to send a request."
 message = "a key bound to hosts signs a request to no other host, and to none over plain http unless its binding takes it"
 
+[region.unset]
+note = "A region is a place AWS runs its services in, such as eu-west-1. The names are of two settings, and stay as they are."
+message = "neither {$region} nor {$fallback} is set"
+arguments.region = { kind = "text", shown = "public", holds = "name" }
+arguments.fallback = { kind = "text", shown = "public", holds = "name" }
+
 [payload.unreadable]
 note = "The event is what Lambda, AWS's service that runs a function, hands the function. Payload 2.0 is the format of an HTTP request it hands one."
 message = "the event is not JSON"
@@ -174,6 +180,66 @@ message = "An AWS key is bound to hosts, and the request is to another."
 [explained.misdirected.todo]
 note = "The endpoint is the address of AWS's service, and the key is read where the application is set up."
 message = "Set the endpoint to a host the key is bound to, over https, or bind the key to the endpoint's host where it is read."
+
+[explained.region.what]
+note = "A region is a place AWS runs its services in."
+message = "No AWS region is set."
+
+[explained.region.todo]
+note = "The names between backticks are of settings, and stay as they are."
+message = "Set `AWS_REGION` or `AWS_DEFAULT_REGION` to the region to reach, such as `eu-west-1`."
+
+[explained.credentials.means]
+note = "Credentials are the keys a program signs its requests to AWS with. Their source is a setting, a secret or a service that gives them out."
+message = "The request was not signed, so nothing was sent to the AWS service it was for."
+
+[explained.credentials.unset.what]
+note = "Credentials are the keys a program signs its requests to AWS with. Their source is a setting, a secret or a service that gives them out."
+message = "A setting the AWS credentials are found by is not there."
+
+[explained.credentials.unset.todo]
+note = "Credentials are the keys a program signs its requests to AWS with. Their source is a setting, a secret or a service that gives them out."
+message = "Set what the detail names, or run the program where its platform gives it the credentials of a role."
+
+[explained.credentials.unreadable.what]
+note = "Credentials are the keys a program signs its requests to AWS with. Their source is a setting, a secret or a service that gives them out."
+message = "A secret the AWS credentials are read from, or asked for with, cannot be used."
+
+[explained.credentials.unreadable.todo]
+note = "Credentials are the keys a program signs its requests to AWS with. Their source is a setting, a secret or a service that gives them out."
+message = "Write the secret again as it was issued, and let the program read the file it is in."
+
+[explained.credentials.not_allowed.what]
+note = "Credentials are the keys a program signs its requests to AWS with. Their source is a setting, a secret or a service that gives them out."
+message = "The address the AWS credentials are asked of is not one they may be asked of."
+
+[explained.credentials.not_allowed.todo]
+note = "Credentials are the keys a program signs its requests to AWS with. Their source is a setting, a secret or a service that gives them out."
+message = "Give the address as the platform set it: one over HTTPS, or over HTTP to this machine or a container's own endpoint."
+
+[explained.credentials.unavailable.what]
+note = "Credentials are the keys a program signs its requests to AWS with. Their source is a setting, a secret or a service that gives them out."
+message = "The source of the AWS credentials gives none at the moment."
+
+[explained.credentials.unavailable.todo]
+note = "Credentials are the keys a program signs its requests to AWS with. Their source is a setting, a secret or a service that gives them out."
+message = "Try again in a moment; if it stays so, check that the program can reach the source."
+
+[explained.credentials.refused.what]
+note = "Credentials are the keys a program signs its requests to AWS with. Their source is a setting, a secret or a service that gives them out."
+message = "The source of the AWS credentials did not give them to this program."
+
+[explained.credentials.refused.todo]
+note = "Credentials are the keys a program signs its requests to AWS with. Their source is a setting, a secret or a service that gives them out."
+message = "Check that the role is there and trusts this program, that the token it shows is still valid, and that the program is allowed to reach the source."
+
+[explained.credentials.malformed.what]
+note = "Credentials are the keys a program signs its requests to AWS with. Their source is a setting, a secret or a service that gives them out."
+message = "What the source answered is not AWS credentials."
+
+[explained.credentials.malformed.todo]
+note = "Credentials are the keys a program signs its requests to AWS with. Their source is a setting, a secret or a service that gives them out."
+message = "Check that the address is the one of the source itself: a proxy or another service may have answered in its place."
 
 [explained.secrets.asked.what]
 note = "Secrets Manager is AWS's service that keeps secrets, and its name stays as it is."

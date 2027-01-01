@@ -1,12 +1,11 @@
 //! Where a service is reached: in its region's partition, or at a URL the
 //! caller or the platform names.
 
-use std::fmt;
-
 use lunarlight_http::base::origin_of;
 use lunarlight_http::{Base, Plain};
 
 use crate::error::{self, Error, named};
+use crate::messages;
 
 /// The variable naming the region, as Lambda and the AWS SDKs read it.
 pub const REGION: &str = "AWS_REGION";
@@ -84,11 +83,7 @@ impl NoRegion {
     }
 }
 
-impl fmt::Display for NoRegion {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "neither {REGION} nor {DEFAULT_REGION} is set")
-    }
-}
+lunarlight_said::says!(NoRegion => messages::region_unset(REGION, DEFAULT_REGION));
 
 impl std::error::Error for NoRegion {}
 

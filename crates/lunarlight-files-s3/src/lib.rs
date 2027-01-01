@@ -361,7 +361,7 @@ impl<H, C, P> fmt::Debug for S3Objects<H, C, P> {
 /// Credentials that could not be had, as the store's error: unavailable
 /// where asking again later may pass, and refused otherwise.
 fn unprovided(error: CredentialsError) -> ObjectsError {
-    if error.kind() == CredentialsKind::Unavailable {
+    if error.reason() == CredentialsKind::Unavailable {
         ObjectsError::unavailable(error)
     } else {
         ObjectsError::refused(error)

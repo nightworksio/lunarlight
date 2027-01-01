@@ -389,7 +389,7 @@ impl<H, C, R, P> fmt::Debug for DynamoDb<H, C, R, P> {
 /// Credentials that could not be had, as the store's error: unavailable
 /// where asking again later may pass, and refused otherwise.
 fn unprovided(error: CredentialsError) -> StoreError {
-    if error.kind() == CredentialsKind::Unavailable {
+    if error.reason() == CredentialsKind::Unavailable {
         StoreError::unavailable(error)
     } else {
         StoreError::refused(error)
