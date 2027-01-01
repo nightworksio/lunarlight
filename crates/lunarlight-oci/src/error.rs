@@ -1,6 +1,6 @@
 //! Why a reference, a manifest or a registry's answer was refused.
 
-use lunarlight_http::{ServiceAnswer, UnansweredKind};
+use lunarlight_http::{Response, ServiceAnswer, UnansweredKind};
 use lunarlight_said::Message;
 
 use crate::messages;
@@ -202,9 +202,26 @@ impl Error {
     }
 
     /// An error of `kind`, the registry having answered `status`.
+    #[cfg(test)]
     pub(crate) fn answered(kind: Kind, status: u16) -> Self {
         Self {
             answered: ServiceAnswer::of(status),
+            ..Self::new(kind)
+        }
+    }
+
+    /// An error of `kind`, `response` being no answer to what was asked, with
+    /// how long it asks to be left alone: where the registry's rate limit was
+    /// reached, until it resets, and otherwise as its `Retry-After` says,
+    /// which a registry that is down for a while answers.
+    pub(crate) fn refused(kind: Kind, response: &Response) -> Self {
+        let wait = if response.rate_limited() {
+            response.rate_limit_wait()
+        } else {
+            response.retry_after()
+        };
+        Self {
+            answered: ServiceAnswer::of(response.status).waiting(wait),
             ..Self::new(kind)
         }
     }
@@ -247,15 +264,19 @@ impl Error {
 }
 
 impl Error {
-    /// The reason, then the most bytes read of a body too long, the status
-    /// and the origin where there are any.
+    /// The reason, then the most bytes read of a body too long, the status,
+    /// the origin and the wait where there are any.
     fn message(&self) -> Message<'static> {
         let said = self.answered.around(&self.kind);
         if self.answered.unanswered_by().is_some() {
             return said;
         }
-        match &self.origin {
+        let said = match &self.origin {
             Some(origin) => messages::part_origin(&said, origin).into_owned(),
+            None => said,
+        };
+        match self.answered.retry_after() {
+            Some(wait) => messages::part_wait(&said, wait.as_secs()).into_owned(),
             None => said,
         }
     }
@@ -266,6 +287,9 @@ lunarlight_said::says!(Error);
 lunarlight_http::answers!(Error.answered:
     /// The registry's, or its token service's.
     status,
+    /// By its `Retry-After`, or the reset of its rate limit where that was
+    /// reached and it said.
+    retry_after,
     /// The limit held as the client read the answer or as the registry's
     /// limits read the manifest.
     most,
@@ -284,7 +308,7 @@ impl std::error::Error for Error {}
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lunarlight_http::HttpError;
+    use lunarlight_http::{Headers, HttpError};
     use lunarlight_said::Says as _;
     use lunarlight_secret::SecretText;
 
@@ -358,6 +382,29 @@ mod tests {
         assert_eq!(error.said().id(), "oci.part.origin");
         assert!(!error.said().json().contains("auth.example"));
         assert_eq!(Error::new(Kind::Empty).to_string(), "it is empty");
+    }
+
+    #[test]
+    fn a_refusal_says_how_long_the_registry_asks_to_be_left_alone() {
+        let refused = |status: u16, headers: &[(&str, &str)]| {
+            let headers = Headers::received(headers.iter().copied());
+            let response = Response::new(status, headers, "");
+            Error::refused(Kind::Answered, &response)
+        };
+        let wait = |error: &Error| error.retry_after().map(|wait| wait.as_secs());
+        let limited = refused(429, &[("Retry-After", "30"), ("RateLimit-Reset", "60")]);
+        assert_eq!((limited.status(), wait(&limited)), (Some(429), Some(30)));
+        assert!(
+            limited
+                .to_string()
+                .ends_with(" (429); it asks to be left alone for 30s")
+        );
+        // A limit reached says when it resets, and a registry that is down
+        // has none that is.
+        assert_eq!(wait(&refused(429, &[("RateLimit-Reset", "60")])), Some(60));
+        assert_eq!(wait(&refused(503, &[("Retry-After", "5")])), Some(5));
+        assert_eq!(wait(&refused(503, &[("RateLimit-Reset", "60")])), None);
+        assert_eq!(wait(&refused(429, &[])), None);
     }
 
     #[test]

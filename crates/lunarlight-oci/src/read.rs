@@ -199,7 +199,7 @@ impl Flow for Tags<'_> {
 /// whole.
 pub(crate) fn read_body(response: &Response) -> Result<&[u8], Error> {
     if !response.succeeded() {
-        return Err(Error::answered(Kind::Answered, response.status));
+        return Err(Error::refused(Kind::Answered, response));
     }
     response
         .body
@@ -698,7 +698,7 @@ impl Flow for Exists<'_> {
             return Ok(Step::Done(None));
         }
         if !response.succeeded() {
-            return Err(Error::answered(Kind::Answered, response.status));
+            return Err(Error::refused(Kind::Answered, &response));
         }
         // The registry's word for the digest is only checked: a storage
         // service a blob is redirected to says none.

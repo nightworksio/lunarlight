@@ -198,6 +198,9 @@ registries images and packages are published to; the others are in
   repository of the registry, or uploaded where the registry begins an
   upload instead, as `Pushed` says; an artifact's manifest pushed under a
   tag.
+- A refusal says how long the registry asks to be left alone
+  (`Error::retry_after`): by its `Retry-After`, or by the reset of its rate
+  limit where that was reached.
 - A listing ends only where the registry says it does. The distribution
   specification lets a page hold fewer entries than were asked for only
   where there are no more or where it carries a `Link`. So under

@@ -3,7 +3,7 @@
 //! Written from `messages/en.toml` by `lunarlight-catalog`, and never by hand: a test fails
 //! where the two differ.
 
-use lunarlight_said::{Message, Says};
+use lunarlight_said::{Message, Says, Whole};
 #[cfg(feature = "problem")]
 use lunarlight_said::Sentence;
 
@@ -158,6 +158,15 @@ pub(crate) fn part_origin<'m>(what: &'m dyn Says, origin: &'m str) -> Message<'m
     Message::new("oci.part.origin", english)
         .public("what", what.said())
         .private("origin", origin)
+}
+
+/// What is one of the messages under `kind`, with the status and the origin after it. The seconds are how long the registry asked to be sent nothing.
+pub(crate) fn part_wait(what: &dyn Says, seconds: impl Into<Whole>) -> Message<'_> {
+    let seconds: Whole = seconds.into();
+    let english = format!("{what}; it asks to be left alone for {seconds}s");
+    Message::new("oci.part.wait", english)
+        .public("what", what.said())
+        .public("seconds", seconds)
 }
 
 /// A registry is where images are kept.
