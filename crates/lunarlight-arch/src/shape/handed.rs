@@ -52,7 +52,8 @@ use proc_macro2::{Delimiter, TokenStream, TokenTree};
 use super::{Item, crate_items, fields, implemented, items};
 use crate::layout::{Fact, Facts, Role, Table};
 use crate::source::{
-    Attribute, Finding, Rule, group, is_ident, is_punct, item_end, line, read, shipped, trees,
+    Attribute, Finding, Rule, flat, group, is_ident, is_punct, item_end, line, parts, read,
+    shipped, trees,
 };
 use crate::umbrella::Carriers;
 use crate::workspace::{ReadError, Workspace};
@@ -336,7 +337,7 @@ fn signatures(all: &[Item]) -> BTreeSet<String> {
         if item.keyword == "impl" {
             let implemented = implemented(item);
             if public.contains(implemented.self_name.as_str()) {
-                flatten(head(&item.tokens), &mut tokens);
+                tokens.extend(flat(head(&item.tokens)));
                 for inner in &implemented.body {
                     if implemented.trait_name.is_some() || inner.public {
                         signature(inner, &mut tokens);
@@ -346,7 +347,7 @@ fn signatures(all: &[Item]) -> BTreeSet<String> {
         } else if item.public {
             match item.keyword.as_str() {
                 "trait" => {
-                    flatten(head(&item.tokens), &mut tokens);
+                    tokens.extend(flat(head(&item.tokens)));
                     let body = group(item.tokens.last(), Delimiter::Brace).unwrap_or_default();
                     for inner in &items(&item.file, &body) {
                         signature(inner, &mut tokens);
@@ -362,7 +363,7 @@ fn signatures(all: &[Item]) -> BTreeSet<String> {
                         })
                         .cloned()
                         .collect();
-                    flatten(&header, &mut tokens);
+                    tokens.extend(flat(&header));
                     public_fields(&fields(item), &mut tokens);
                 }
                 _ => signature(item, &mut tokens),
@@ -377,8 +378,8 @@ fn signatures(all: &[Item]) -> BTreeSet<String> {
 /// or a type alias. Any other item adds nothing.
 fn signature(item: &Item, tokens: &mut Vec<TokenTree>) {
     match item.keyword.as_str() {
-        "fn" => flatten(head(&item.tokens), tokens),
-        "enum" | "type" => flatten(&item.tokens, tokens),
+        "fn" => tokens.extend(flat(head(&item.tokens))),
+        "enum" | "type" => tokens.extend(flat(&item.tokens)),
         "const" | "static" => {
             let typed: Vec<TokenTree> = item
                 .tokens
@@ -386,7 +387,7 @@ fn signature(item: &Item, tokens: &mut Vec<TokenTree>) {
                 .take_while(|tree| !is_punct(Some(tree), '='))
                 .cloned()
                 .collect();
-            flatten(&typed, tokens);
+            tokens.extend(flat(&typed));
         }
         _ => {}
     }
@@ -401,25 +402,9 @@ fn head(tokens: &[TokenTree]) -> &[TokenTree] {
 /// type and its attributes. A comma between `<` and `>` belongs to a
 /// field's type.
 fn public_fields(fields: &[TokenTree], tokens: &mut Vec<TokenTree>) {
-    let mut depth = 0_usize;
-    let mut field = Vec::new();
-    for (at, tree) in fields.iter().enumerate() {
-        let arrow = at
-            .checked_sub(1)
-            .is_some_and(|before| is_punct(fields.get(before), '-'));
-        if is_punct(Some(tree), '<') {
-            depth += 1;
-        } else if is_punct(Some(tree), '>') && !arrow {
-            depth = depth.saturating_sub(1);
-        }
-        if is_punct(Some(tree), ',') && depth == 0 {
-            public_field(&field, tokens);
-            field.clear();
-        } else {
-            field.push(tree.clone());
-        }
+    for field in parts(fields) {
+        public_field(field, tokens);
     }
-    public_field(&field, tokens);
 }
 
 /// Adds one field to `tokens`, when it is written `pub` and nothing
@@ -432,17 +417,7 @@ fn public_field(field: &[TokenTree], tokens: &mut Vec<TokenTree>) {
     if is_ident(field.get(at), "pub") && group(field.get(at + 1), Delimiter::Parenthesis).is_none()
     {
         // Its `pub` and its name name no type.
-        flatten(field.get(at..).unwrap_or_default(), tokens);
-    }
-}
-
-/// Adds `trees` to `out`, each group's tokens in its place.
-fn flatten(trees_of: &[TokenTree], out: &mut Vec<TokenTree>) {
-    for tree in trees_of {
-        match tree {
-            TokenTree::Group(inner) => flatten(&trees(inner.stream()), out),
-            other => out.push(other.clone()),
-        }
+        tokens.extend(flat(field.get(at..).unwrap_or_default()));
     }
 }
 

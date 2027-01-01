@@ -252,22 +252,66 @@ pub(super) fn declared_module(item: &[TokenTree]) -> Option<String> {
     }
 }
 
+/// A reading of tokens that knows whether it is within `<…>`, which are no
+/// group of their own. The `>` of a `->` closes nothing.
+#[derive(Debug, Default)]
+pub(crate) struct Angles {
+    depth: usize,
+    dash: bool,
+}
+
+impl Angles {
+    /// Takes the next token, and answers whether it is outside every `<…>`.
+    /// A bracket is a part of what it opens or closes.
+    pub(crate) fn outside(&mut self, tree: &TokenTree) -> bool {
+        let opens = is_punct(Some(tree), '<');
+        let closes = is_punct(Some(tree), '>') && !self.dash;
+        let outside = self.depth == 0 && !opens;
+        if opens {
+            self.depth = self.depth.saturating_add(1);
+        } else if closes {
+            self.depth = self.depth.saturating_sub(1);
+        }
+        self.dash = is_punct(Some(tree), '-');
+        outside
+    }
+}
+
 /// The index of the comma that ends the type starting at `from`, or the end
 /// of the tokens. A comma between `<` and `>` belongs to the type.
 pub(super) fn type_end(tokens: &[TokenTree], from: usize) -> usize {
-    let mut depth = 0_usize;
-    for (at, tree) in tokens.iter().enumerate().skip(from) {
-        let arrow = at
-            .checked_sub(1)
-            .and_then(|before| tokens.get(before))
-            .is_some_and(|before| is_punct(Some(before), '-'));
-        if is_punct(Some(tree), '<') {
-            depth += 1;
-        } else if is_punct(Some(tree), '>') && !arrow {
-            depth = depth.saturating_sub(1);
-        } else if is_punct(Some(tree), ',') && depth == 0 {
-            return at;
-        }
+    let mut angles = Angles::default();
+    tokens
+        .iter()
+        .enumerate()
+        .skip(from)
+        .find(|&(_, tree)| angles.outside(tree) && is_punct(Some(tree), ','))
+        .map_or_else(|| tokens.len().max(from), |(at, _)| at)
+}
+
+/// The parts of a list, as the inputs of a function or the fields of a
+/// struct are: what stands between the commas of its own level. None is
+/// empty, so a comma at the end opens no part.
+pub(crate) fn parts(tokens: &[TokenTree]) -> Vec<&[TokenTree]> {
+    let mut parts = Vec::new();
+    let mut from = 0;
+    while from < tokens.len() {
+        let end = type_end(tokens, from);
+        parts.extend(tokens.get(from..end).filter(|part| !part.is_empty()));
+        from = end + 1;
     }
-    tokens.len().max(from)
+    parts
+}
+
+/// The tokens with each group's own in its place, without its delimiters.
+pub(crate) fn flat(tokens: &[TokenTree]) -> Vec<TokenTree> {
+    tokens
+        .iter()
+        .flat_map(|tree| match tree {
+            TokenTree::Group(inner) => flat(&trees(inner.stream())),
+            TokenTree::Ident(_) | TokenTree::Punct(_) | TokenTree::Literal(_) => {
+                vec![tree.clone()]
+            }
+        })
+        .collect()
 }

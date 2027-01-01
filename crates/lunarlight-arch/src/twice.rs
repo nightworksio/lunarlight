@@ -74,7 +74,7 @@ use std::ops::Range;
 
 use proc_macro2::{Delimiter, Ident, Spacing, TokenStream, TokenTree};
 
-use crate::source::{Attribute, all, group, is_ident, is_punct, line, trees};
+use crate::source::{Angles, Attribute, all, group, is_ident, is_punct, line, trees};
 use crate::workspace::{ReadError, Workspace};
 pub use captures::FORMATS;
 use captures::{captures, format_string};
@@ -369,20 +369,9 @@ fn constant(tokens: &[TokenTree], from: usize) -> Option<(String, Vec<String>)> 
     }
     let end = rest.iter().position(|tree| is_punct(Some(tree), ';'))?;
     let mut item = rest.get(..end)?.iter();
-    let mut depth = 0_usize;
-    let mut previous = None;
-    while let Some(tree) = item.next() {
-        if depth == 0 && is_punct(Some(tree), '=') {
-            return Some((name.to_string(), item.map(ToString::to_string).collect()));
-        }
-        if is_punct(Some(tree), '<') {
-            depth += 1;
-        } else if is_punct(Some(tree), '>') && !is_punct(previous, '-') {
-            depth = depth.saturating_sub(1);
-        }
-        previous = Some(tree);
-    }
-    None
+    let mut angles = Angles::default();
+    item.find(|&tree| angles.outside(tree) && is_punct(Some(tree), '='))?;
+    Some((name.to_string(), item.map(ToString::to_string).collect()))
 }
 
 /// `name` after what encloses it.
@@ -426,11 +415,11 @@ fn signature(tokens: &[TokenTree], from: usize) -> (Vec<TokenTree>, Option<Vec<T
 /// Trait` in a type.
 pub(crate) fn owner_of(tokens: &[TokenTree], at: usize) -> Option<(String, Vec<TokenTree>, usize)> {
     let keyword = tokens.get(at)?;
-    let mut depth = 0_usize;
+    let mut angles = Angles::default();
     let mut bounds = false;
     let mut sides: Vec<Option<String>> = vec![None];
-    let mut previous: Option<&TokenTree> = None;
     for (offset, tree) in tokens.get(at + 1..)?.iter().enumerate() {
+        let outside = angles.outside(tree);
         match tree {
             TokenTree::Group(inner) if inner.delimiter() == Delimiter::Brace => {
                 let owner = match sides.as_slice() {
@@ -443,11 +432,7 @@ pub(crate) fn owner_of(tokens: &[TokenTree], at: usize) -> Option<(String, Vec<T
                 return Some((owner, trees(inner.stream()), at + 2 + offset));
             }
             TokenTree::Punct(punct) if punct.as_char() == ';' => return None,
-            TokenTree::Punct(punct) if punct.as_char() == '<' => depth += 1,
-            TokenTree::Punct(punct) if punct.as_char() == '>' && !is_punct(previous, '-') => {
-                depth = depth.saturating_sub(1);
-            }
-            TokenTree::Ident(ident) if depth == 0 && !bounds => {
+            TokenTree::Ident(ident) if outside && !bounds => {
                 let word = ident.to_string();
                 if word == "for" {
                     sides.push(None);
@@ -464,7 +449,6 @@ pub(crate) fn owner_of(tokens: &[TokenTree], at: usize) -> Option<(String, Vec<T
             }
             _ => {}
         }
-        previous = Some(tree);
     }
     None
 }
@@ -618,11 +602,12 @@ fn closure(tokens: &[TokenTree], at: usize) -> Option<Vec<Range<usize>>> {
     let mut patterns = Vec::new();
     let mut start = None;
     let mut typed = false;
-    let mut depth = 0_usize;
+    let mut angles = Angles::default();
     let mut previous = tokens.get(at);
     for (here, tree) in tokens.iter().enumerate().skip(at + 1) {
         let first = *start.get_or_insert(here);
-        if depth == 0 && (is_punct(Some(tree), '|') || is_punct(Some(tree), ',')) {
+        let outside = angles.outside(tree);
+        if outside && (is_punct(Some(tree), '|') || is_punct(Some(tree), ',')) {
             if !typed {
                 patterns.push(first..here);
             }
@@ -636,10 +621,6 @@ fn closure(tokens: &[TokenTree], at: usize) -> Option<Vec<Range<usize>>> {
                 patterns.push(first..here);
             }
             typed = true;
-        } else if is_punct(Some(tree), '<') {
-            depth += 1;
-        } else if is_punct(Some(tree), '>') && !is_punct(previous, '-') {
-            depth = depth.saturating_sub(1);
         }
         previous = Some(tree);
     }

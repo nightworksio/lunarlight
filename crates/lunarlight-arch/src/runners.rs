@@ -26,11 +26,11 @@
 
 use std::path::Path;
 
-use proc_macro2::{TokenStream, TokenTree};
+use proc_macro2::TokenTree;
 
 use crate::layout::Table;
-use crate::source::read_if_file;
-
+use crate::source::{flat, read_if_file, trees};
+use crate::walk;
 use crate::workspace::{ReadError, entries};
 
 /// The file that marks a directory of vectors the crate alone answers, as
@@ -50,18 +50,13 @@ pub const CARRIERS: [&str; 3] = ["BRIDGE", "PHP", "TS"];
 /// Every identifier and literal of a source, as it is written, wherever it
 /// is nested. `None` when the text is not Rust.
 fn words(text: &str) -> Option<Vec<String>> {
-    fn flatten(stream: TokenStream, into: &mut Vec<String>) {
-        for tree in stream {
-            match tree {
-                TokenTree::Group(inner) => flatten(inner.stream(), into),
-                TokenTree::Ident(_) | TokenTree::Literal(_) => into.push(tree.to_string()),
-                TokenTree::Punct(_) => {}
-            }
-        }
-    }
-    let mut found = Vec::new();
-    flatten(text.parse().ok()?, &mut found);
-    Some(found)
+    Some(
+        flat(&trees(text.parse().ok()?))
+            .iter()
+            .filter(|tree| !matches!(tree, TokenTree::Punct(_)))
+            .map(ToString::to_string)
+            .collect(),
+    )
 }
 
 /// Whether a runner answers the whole of `vectors/<component>/` when it
@@ -96,21 +91,6 @@ pub fn defines_vector(runner: &str) -> bool {
     })
 }
 
-/// Whether anything under `directory` is a vector.
-fn holds_vectors(directory: &Path) -> Result<bool, ReadError> {
-    for path in entries(directory)? {
-        let found = if path.is_dir() {
-            holds_vectors(&path)?
-        } else {
-            path.extension().is_some_and(|kind| kind == "json")
-        };
-        if found {
-            return Ok(true);
-        }
-    }
-    Ok(false)
-}
-
 /// A file that has a reader of the vectors pass over the directory it is
 /// in, and who it has pass over it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -139,10 +119,7 @@ fn markers(
     into: &mut Vec<(String, Marker)>,
 ) -> Result<(), ReadError> {
     for path in entries(directory)? {
-        let name = path
-            .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default();
+        let name = walk::name(&path);
         if path.is_dir() {
             let deeper = if below.is_empty() {
                 name
@@ -244,13 +221,10 @@ fn check_by(
 ) -> Result<Vec<String>, ReadError> {
     let mut found = check_markers(crate_only, passed_over, root)?;
     for directory in entries(&root.join("vectors"))? {
-        if !directory.is_dir() || !holds_vectors(&directory)? {
+        if !directory.is_dir() || walk::files(&directory, "json")?.is_empty() {
             continue;
         }
-        let component = directory
-            .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default();
+        let component = walk::name(&directory);
         let member = format!("crates/{prefix}{component}");
         let runner = read_if_file(&root.join(&member).join("tests/vectors.rs"))?;
         if !runner.as_ref().is_some_and(|text| reads(text, &component)) {

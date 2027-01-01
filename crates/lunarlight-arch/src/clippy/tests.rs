@@ -202,7 +202,8 @@ fn every_stale_file_is_named_and_written_again_with_its_reason_kept() {
             scratch.member("http", "lunarlight-http", Some(by_hand.as_str())),
         ],
     };
-    let clock = written(SHARED, WHY, TABLE.bans("lunarlight-clock")).expect("it lifts a ban");
+    let clock =
+        written(SHARED, WHY, TABLE.facts().bans("lunarlight-clock")).expect("it lifts a ban");
 
     let error = check(&TABLE, &workspace).expect_err("one file is stale");
     assert_eq!(

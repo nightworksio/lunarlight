@@ -99,20 +99,6 @@ fn what_is_no_public_constant_is_passed_over() {
 }
 
 #[test]
-fn a_path_is_written_from_the_root_with_slashes() {
-    let root = Path::new("/work");
-    assert_eq!(
-        written_from(root, &root.join("crates").join("a").join("lib.rs")),
-        "crates/a/lib.rs"
-    );
-    assert_eq!(
-        written_from(root, Path::new("elsewhere/lib.rs")),
-        "elsewhere/lib.rs",
-        "a path that is not below the root is written whole"
-    );
-}
-
-#[test]
 fn a_twin_whose_crate_writes_its_tables_breaks_nothing() {
     let scratch = Scratch::new("kept");
     scratch.twin("pace", "pub const TRIES: usize = 8;\n");

@@ -13,6 +13,7 @@ use proc_macro2::{TokenStream, TokenTree};
 
 use super::read;
 use super::tokens::{Attribute, declared_module, trees};
+use crate::walk;
 use crate::workspace::{Package, ReadError, entries};
 
 /// A source file of a package, read and parsed.
@@ -108,12 +109,10 @@ fn module_directory(file: &Path) -> PathBuf {
 /// script lie there too. A root within `src/` reads files `src/` holds,
 /// and each is kept once.
 pub(super) fn sources(package: &Package) -> Result<Vec<PathBuf>, ReadError> {
-    let src = package.directory.join("src");
-    let mut paths = Vec::new();
-    collect(&src, &mut paths)?;
+    let mut paths = collect(&package.directory.join("src"))?;
     for root in &package.roots {
         match root.parent() {
-            Some(beside) if beside != package.directory => collect(beside, &mut paths)?,
+            Some(beside) if beside != package.directory => paths.extend(collect(beside)?),
             _ => paths.push(root.clone()),
         }
     }
@@ -183,19 +182,14 @@ pub(crate) fn all(package: &Package) -> Result<Vec<Parsed>, ReadError> {
     parsed(paths, &sources(package)?)
 }
 
-/// Every `.rs` file under `directory`, which may not exist.
-pub(crate) fn collect(directory: &Path, files: &mut Vec<PathBuf>) -> Result<(), ReadError> {
-    if !directory.is_dir() {
-        return Ok(());
+/// Every `.rs` file under `directory`, or none where there is no such
+/// directory.
+pub(crate) fn collect(directory: &Path) -> Result<Vec<PathBuf>, ReadError> {
+    if directory.is_dir() {
+        walk::files(directory, "rs")
+    } else {
+        Ok(Vec::new())
     }
-    for path in entries(directory)? {
-        if path.is_dir() {
-            collect(&path, files)?;
-        } else if path.extension().is_some_and(|extension| extension == "rs") {
-            files.push(path);
-        }
-    }
-    Ok(())
 }
 
 /// Every `.rs` file under `directory`, but in a `target/`, and in a

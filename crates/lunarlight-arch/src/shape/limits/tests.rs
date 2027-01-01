@@ -157,7 +157,7 @@ fn inputs_are_split_at_their_own_commas_alone() {
             .expect("the fixture is Rust")
             .into_iter()
             .collect();
-        split(&trees)
+        parts(&trees)
             .iter()
             .map(|input| written(input).concat())
             .collect()
@@ -167,4 +167,13 @@ fn inputs_are_split_at_their_own_commas_alone() {
         ["self", "by:Map<K,Vec<(A , B)>>", "most:usize"]
     );
     assert_eq!(split_of("a: X<Y<Z>>, b: u8"), ["a:X<Y<Z>>", "b:u8"]);
+    assert_eq!(
+        split_of("call: Box<dyn Fn(u8) -> Vec<u8>>, most: usize"),
+        ["call:Box<dynFn(u8)->Vec<u8>>", "most:usize"],
+        "an arrow closes no bracket"
+    );
+    assert_eq!(
+        split_of("call: Map<fn() -> A, B>, most: usize"),
+        ["call:Map<fn()->A,B>", "most:usize"]
+    );
 }

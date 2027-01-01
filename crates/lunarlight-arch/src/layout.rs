@@ -315,27 +315,6 @@ impl<L> Table<L> {
             .filter(|row| row.role.is_core())
             .map(|row| row.name)
     }
-
-    /// Whether the table allows `unsafe` in `name`. A crate it does not
-    /// place is allowed none.
-    #[must_use]
-    pub fn unsafe_allowed(&self, name: &str) -> bool {
-        self.row(name).is_some_and(|row| row.unsafe_allowed)
-    }
-
-    /// Whether the table lets the code of `name` stop the process. A crate
-    /// it does not place may not.
-    #[must_use]
-    pub fn stops_allowed(&self, name: &str) -> bool {
-        self.row(name).is_some_and(|row| row.stops_allowed)
-    }
-
-    /// The bans `name` is under. A crate the table does not place is under
-    /// every one.
-    #[must_use]
-    pub fn bans(&self, name: &str) -> Bans {
-        self.row(name).map_or(Bans::Workspace, |row| row.bans)
-    }
 }
 
 impl<L: PartialEq> Table<L> {
@@ -825,18 +804,5 @@ mod tests {
         assert_eq!(facts.stops_in("c"), ["src/stops.rs"]);
         assert_eq!(facts.stops_in("b").len(), 0);
         assert_eq!(facts.stops_in("z").len(), 0);
-    }
-
-    #[test]
-    fn a_crate_the_table_does_not_place_is_allowed_nothing() {
-        assert!(TABLE.unsafe_allowed("b"));
-        assert!(!TABLE.unsafe_allowed("a"));
-        assert!(!TABLE.unsafe_allowed("d"));
-        assert_eq!(TABLE.bans("b"), Bans::Own);
-        assert_eq!(TABLE.bans("a"), Bans::Workspace);
-        assert_eq!(TABLE.bans("d"), Bans::Workspace);
-        assert!(TABLE.stops_allowed("c"));
-        assert!(!TABLE.stops_allowed("a"));
-        assert!(!TABLE.stops_allowed("d"));
     }
 }

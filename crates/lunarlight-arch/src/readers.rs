@@ -10,8 +10,10 @@
 //! iterator reads it. So `vectors/README.md` keeps all three out of the
 //! vectors, and this rule holds them to it.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
+use crate::source::read;
+use crate::walk;
 use crate::workspace::{ReadError, entries};
 
 /// The largest integer a double holds with every integer below it.
@@ -148,24 +150,18 @@ pub fn check(root: &Path) -> Result<Vec<String>, ReadError> {
         if !directory.is_dir() {
             continue;
         }
-        let mut files = Vec::new();
-        collect(&directory, false, &mut files)?;
-        for (file, dotted) in files {
-            let label = file
-                .strip_prefix(root)
-                .unwrap_or(&file)
-                .display()
-                .to_string();
-            if dotted {
+        for file in walk::files(&directory, "json")? {
+            let label = walk::from(root, &file);
+            if walk::from(&directory, &file)
+                .split('/')
+                .any(|part| part.starts_with('.'))
+            {
                 found.push(format!(
                     "{label} has a name, or is in a directory, that begins with `.`, which one runner reads and another passes over"
                 ));
                 continue;
             }
-            let text = std::fs::read_to_string(&file).map_err(|source| ReadError::Io {
-                path: file.clone(),
-                source,
-            })?;
+            let text = read(&file)?;
             found.extend(
                 problems(&text)
                     .into_iter()
@@ -174,27 +170,6 @@ pub fn check(root: &Path) -> Result<Vec<String>, ReadError> {
         }
     }
     Ok(found)
-}
-
-/// Every `.json` file under `directory`, and whether its name or a
-/// directory's on the way to it begins with a dot.
-fn collect(
-    directory: &Path,
-    dotted: bool,
-    files: &mut Vec<(PathBuf, bool)>,
-) -> Result<(), ReadError> {
-    for path in entries(directory)? {
-        let dot = dotted
-            || path
-                .file_name()
-                .is_some_and(|name| name.to_string_lossy().starts_with('.'));
-        if path.is_dir() {
-            collect(&path, dot, files)?;
-        } else if path.extension().is_some_and(|kind| kind == "json") {
-            files.push((path, dot));
-        }
-    }
-    Ok(())
 }
 
 #[cfg(test)]

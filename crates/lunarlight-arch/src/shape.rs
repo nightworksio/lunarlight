@@ -51,8 +51,8 @@ use proc_macro2::{Delimiter, TokenStream, TokenTree};
 
 use crate::layout::{Fact, Facts, Table};
 use crate::source::{
-    Attribute, Finding, Parsed, Rule, after_prelude, group, is_ident, is_punct, item_end, line,
-    read, shipped, trees,
+    Angles, Attribute, Finding, Parsed, Rule, after_prelude, group, is_ident, is_punct, item_end,
+    line, read, shipped, trees,
 };
 use crate::workspace::{Package, ReadError, Workspace};
 
@@ -317,23 +317,19 @@ struct Implemented {
 fn implemented(item: &Item) -> Implemented {
     let mut trait_name = None;
     let mut last = String::new();
-    let mut depth = 0_usize;
+    let mut angles = Angles::default();
     let mut bounds = false;
-    for (at, tree) in item.tokens.iter().enumerate().skip(1) {
-        let arrow = at
-            .checked_sub(1)
-            .is_some_and(|before| is_punct(item.tokens.get(before), '-'));
-        match tree {
-            TokenTree::Punct(punct) if punct.as_char() == '<' => depth += 1,
-            TokenTree::Punct(punct) if punct.as_char() == '>' && !arrow => {
-                depth = depth.saturating_sub(1);
-            }
-            TokenTree::Ident(ident) if depth == 0 && !bounds => match ident.to_string().as_str() {
+    for tree in item.tokens.iter().skip(1) {
+        let outside = angles.outside(tree);
+        if let TokenTree::Ident(ident) = tree
+            && outside
+            && !bounds
+        {
+            match ident.to_string().as_str() {
                 "for" => trait_name = Some(std::mem::take(&mut last)),
                 "where" => bounds = true,
                 name => name.clone_into(&mut last),
-            },
-            _ => {}
+            }
         }
     }
     Implemented {
