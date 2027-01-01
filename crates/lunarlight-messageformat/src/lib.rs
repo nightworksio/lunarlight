@@ -114,8 +114,6 @@ pub use gettext::{
     EvaluationError, FormFinding, FormMapping, NotACount, PluralForms, PluralFormsError,
     PluralFormsErrorKind, PluralFormsExpected,
 };
-/// Where an error is: its first byte, and the line that byte is on.
-pub use lunarlight_lines::Place;
 pub use number::{NotANumber, Number};
 pub use plural::{Category, PluralRules, Sample, Samples};
 pub use pseudo::{Pseudo, PseudoError, PseudoPreset};
@@ -126,8 +124,9 @@ pub use tree::{
 pub use value::{Arguments, Value};
 
 // What this crate's own signatures name of the crates below it, handed on
-// so that a caller names it without a dependency of its own: which way
-// something is read, `locale`'s, which says it of a language as well.
+// so that a caller names it without a dependency of its own.
+/// Where an error is: its first byte, and the line that byte is on.
+pub use lunarlight_lines::Place;
 pub use lunarlight_locale::Direction;
 
 #[cfg(test)]
