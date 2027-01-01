@@ -71,7 +71,6 @@ shared! {
         "cbor", "codegen", "glob", "ical", "ident", "ip", "schedule", "secret", "toml",
         "units", "yaml",
     ],
-    enumeration_case_of: ["cbor", "ical", "ident", "ip", "json", "schedule", "units", "yaml"],
     failure: [
         "backoff", "cbor", "clock", "codeowners", "crawl", "csv", "glob", "ical",
         "ident", "ip", "locale", "merge", "messageformat", "named", "openid",
@@ -129,6 +128,12 @@ shared! {
     ],
     interface: ["messageformat", "secret", "webhook"],
     interface_declared: ["http", "messageformat", "webhook"],
+    mirrored: [
+        "backoff", "cbor", "codegen", "codeowners", "config", "crawl", "crypto", "csv",
+        "http", "ical", "ident", "ip", "json", "mail", "merge", "named", "oauth",
+        "problem", "schedule", "units", "webpush", "yaml",
+    ],
+    mirrored_case_of: ["backoff", "cbor", "crypto", "ident", "ip", "units"],
     number_count: [
         "cbor", "codeowners", "crawl", "crypto", "csv", "glob", "http", "ical", "json",
         "jsonld", "merge", "named", "problem", "secret", "shown", "sse", "toml",

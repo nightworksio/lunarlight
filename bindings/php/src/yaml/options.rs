@@ -80,15 +80,12 @@ pub enum MergeKeys {
     Plain,
 }
 
-impl MergeKeys {
-    /// The crate's way this case is.
-    const fn read(self) -> lunarlight_yaml::MergeKeys {
-        match self {
-            Self::Refused => lunarlight_yaml::MergeKeys::Refused,
-            Self::Plain => lunarlight_yaml::MergeKeys::Plain,
-        }
-    }
-}
+crate::mirrored::mirrored!(
+    MergeKeys,
+    lunarlight_yaml::MergeKeys,
+    read,
+    [Refused, Plain]
+);
 
 /// Which readers a text that `Edit` writes is quoted for. How a text is
 /// read does not change.
@@ -108,15 +105,7 @@ pub enum Quoting {
     Yaml11,
 }
 
-impl Quoting {
-    /// The crate's choice this case is.
-    const fn read(self) -> lunarlight_yaml::Quoting {
-        match self {
-            Self::Core => lunarlight_yaml::Quoting::Core,
-            Self::Yaml11 => lunarlight_yaml::Quoting::Yaml11,
-        }
-    }
-}
+crate::mirrored::mirrored!(Quoting, lunarlight_yaml::Quoting, read, [Core, Yaml11]);
 
 /// What a text is read within: its `Limits`, how many values, each alias
 /// counted as the value it names, whether a tagged scalar is read, and

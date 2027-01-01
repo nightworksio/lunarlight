@@ -40,17 +40,12 @@ pub enum Hash {
     Sha512,
 }
 
-impl Hash {
-    /// The crate's hash this case is.
-    pub(crate) const fn read(self) -> lunarlight_crypto::Hash {
-        match self {
-            Self::Sha1 => lunarlight_crypto::Hash::Sha1,
-            Self::Sha256 => lunarlight_crypto::Hash::Sha256,
-            Self::Sha384 => lunarlight_crypto::Hash::Sha384,
-            Self::Sha512 => lunarlight_crypto::Hash::Sha512,
-        }
-    }
-}
+crate::mirrored::mirrored!(
+    Hash,
+    lunarlight_crypto::Hash,
+    read,
+    [Sha1, Sha256, Sha384, Sha512]
+);
 
 /// Registers `Hash`, whose cases answer their length and their digest.
 ///
@@ -115,16 +110,12 @@ pub enum Framing {
     BigEndian,
 }
 
-impl Framing {
-    /// The crate's framing this case is.
-    const fn read(self) -> lunarlight_crypto::Framing {
-        match self {
-            Self::Netstring => lunarlight_crypto::Framing::Netstring,
-            Self::LittleEndian => lunarlight_crypto::Framing::LittleEndian,
-            Self::BigEndian => lunarlight_crypto::Framing::BigEndian,
-        }
-    }
-}
+crate::mirrored::mirrored!(
+    Framing,
+    lunarlight_crypto::Framing,
+    read,
+    [Netstring, LittleEndian, BigEndian]
+);
 
 /// One SHA-256 of a domain tag and a list of parts, each framed as its
 /// `Framing` says, written to as each part is added. A part may be

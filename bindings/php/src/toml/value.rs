@@ -10,65 +10,48 @@ use lunarlight_toml::MOST_DEPTH;
 use crate::thrown::never_made;
 use crate::{enumeration, failure};
 
-/// What a value is, by the name every language has for it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ValueKind {
-    /// A string.
-    Text,
-    /// An integer of 64 bits.
-    Integer,
-    /// `true` or `false`.
-    Bool,
-    /// An array.
-    List,
-    /// A table, written as a section where a header can open it.
-    Table,
-    /// A table written in braces wherever it is set.
-    Inline,
-}
-
 // `Bool` is a type of PHP's, which `#[php_enum]` refuses as the name of a
 // case.
-enumeration::enumeration!(ValueKind, "Lunarlight\\Toml\\ValueKind", [
-    Text = "Text": "text",
-    Integer = "Integer": "integer",
-    Bool = "Bool": "bool",
-    List = "List": "list",
-    Table = "Table": "table",
-    Inline = "Inline": "inline",
-]);
-
-/// What a word written without quotes is, where it is spelt as TOML spells
-/// one, by the name every language has for it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Spelt {
-    /// `true` or `false`.
-    Bool,
-    /// An integer, in any base TOML writes one in.
-    Integer,
-    /// A float, `inf` and `nan` among them.
-    Float,
-    /// A date and a time with its offset.
-    OffsetDateTime,
-    /// A date and a time of no offset.
-    LocalDateTime,
-    /// A date alone.
-    LocalDate,
-    /// A time alone.
-    LocalTime,
-}
+enumeration::enumeration!(
+    /// What a value is, by the name every language has for it.
+    ValueKind = "Lunarlight\\Toml\\ValueKind", [
+        /// A string.
+        Text = "Text": "text",
+        /// An integer of 64 bits.
+        Integer = "Integer": "integer",
+        /// `true` or `false`.
+        Bool = "Bool": "bool",
+        /// An array.
+        List = "List": "list",
+        /// A table, written as a section where a header can open it.
+        Table = "Table": "table",
+        /// A table written in braces wherever it is set.
+        Inline = "Inline": "inline",
+    ]
+);
 
 // `Bool` and `Float` are types of PHP's, which `#[php_enum]` refuses as the
 // name of a case.
-enumeration::enumeration!(Spelt, "Lunarlight\\Toml\\Spelt", [
-    Bool = "Bool": "bool",
-    Integer = "Integer": "integer",
-    Float = "Float": "float",
-    OffsetDateTime = "OffsetDateTime": "offset_date_time",
-    LocalDateTime = "LocalDateTime": "local_date_time",
-    LocalDate = "LocalDate": "local_date",
-    LocalTime = "LocalTime": "local_time",
-]);
+enumeration::enumeration!(
+    /// What a word written without quotes is, where it is spelt as TOML spells
+    /// one, by the name every language has for it.
+    Spelt = "Lunarlight\\Toml\\Spelt", [
+        /// `true` or `false`.
+        Bool = "Bool": "bool",
+        /// An integer, in any base TOML writes one in.
+        Integer = "Integer": "integer",
+        /// A float, `inf` and `nan` among them.
+        Float = "Float": "float",
+        /// A date and a time with its offset.
+        OffsetDateTime = "OffsetDateTime": "offset_date_time",
+        /// A date and a time of no offset.
+        LocalDateTime = "LocalDateTime": "local_date_time",
+        /// A date alone.
+        LocalDate = "LocalDate": "local_date",
+        /// A time alone.
+        LocalTime = "LocalTime": "local_time",
+    ]
+);
 
 impl Spelt {
     /// The case of the crate's spelling, or none for one PHP has no case

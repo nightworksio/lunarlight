@@ -34,17 +34,12 @@ pub enum Urgency {
     High,
 }
 
-impl Urgency {
-    /// The crate's urgency.
-    const fn read(self) -> lunarlight_webpush::Urgency {
-        match self {
-            Self::VeryLow => lunarlight_webpush::Urgency::VeryLow,
-            Self::Low => lunarlight_webpush::Urgency::Low,
-            Self::Normal => lunarlight_webpush::Urgency::Normal,
-            Self::High => lunarlight_webpush::Urgency::High,
-        }
-    }
-}
+crate::mirrored::mirrored!(
+    Urgency,
+    lunarlight_webpush::Urgency,
+    read,
+    [VeryLow, Low, Normal, High]
+);
 
 /// The name of a message that a newer message under the same name
 /// replaces while the first still waits at the push service (RFC 8030,

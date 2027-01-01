@@ -10,7 +10,7 @@ use lunarlight_units::time;
 use super::{TimeError, whole};
 use crate::number::count;
 use crate::thrown::made_by_factories;
-use crate::{enumeration, failure};
+use crate::{failure, mirrored};
 
 /// A unit of time, with one length and one symbol, its value. A month and
 /// a year have no one length, so neither is a unit.
@@ -38,6 +38,10 @@ pub enum TimeUnit {
     Week,
 }
 
+crate::mirrored::mirrored!(TimeUnit, time::Unit, read and of, [
+    Millisecond, Second, Minute, Hour, Day, Week,
+]);
+
 impl TimeUnit {
     /// Every case, in the order they are declared.
     const ALL: [Self; 6] = [
@@ -49,34 +53,10 @@ impl TimeUnit {
         Self::Week,
     ];
 
-    /// The crate's unit this case is.
-    pub(crate) const fn read(self) -> time::Unit {
-        match self {
-            Self::Millisecond => time::Unit::Millisecond,
-            Self::Second => time::Unit::Second,
-            Self::Minute => time::Unit::Minute,
-            Self::Hour => time::Unit::Hour,
-            Self::Day => time::Unit::Day,
-            Self::Week => time::Unit::Week,
-        }
-    }
-
-    /// The case the crate's unit is.
-    const fn of(unit: time::Unit) -> Self {
-        match unit {
-            time::Unit::Millisecond => Self::Millisecond,
-            time::Unit::Second => Self::Second,
-            time::Unit::Minute => Self::Minute,
-            time::Unit::Hour => Self::Hour,
-            time::Unit::Day => Self::Day,
-            time::Unit::Week => Self::Week,
-        }
-    }
-
     /// The case whose symbol is `symbol`, as the crate names the one a
     /// slip of a unit meant.
     pub(crate) fn named(symbol: &str) -> Option<Self> {
-        enumeration::case_of(&Self::ALL, Self::symbol, &symbol)
+        mirrored::case_of(&Self::ALL, Self::symbol, &symbol)
     }
 
     /// Its symbol, the crate's name for it.

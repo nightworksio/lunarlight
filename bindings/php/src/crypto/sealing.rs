@@ -31,15 +31,12 @@ pub enum Cipher {
     ChaCha20Poly1305,
 }
 
-impl Cipher {
-    /// The crate's cipher this case is.
-    const fn read(self) -> lunarlight_crypto::Cipher {
-        match self {
-            Self::Aes256Gcm => lunarlight_crypto::Cipher::Aes256Gcm,
-            Self::ChaCha20Poly1305 => lunarlight_crypto::Cipher::ChaCha20Poly1305,
-        }
-    }
-}
+crate::mirrored::mirrored!(
+    Cipher,
+    lunarlight_crypto::Cipher,
+    read,
+    [Aes256Gcm, ChaCha20Poly1305]
+);
 
 /// What a value is sealed for: the purpose the key it is sealed under is
 /// derived for, the data it is bound to, both of which must be the same

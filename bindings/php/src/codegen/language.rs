@@ -43,55 +43,36 @@ pub enum Language {
     Swift,
 }
 
-impl Language {
-    /// The crate's language this case is.
-    pub(super) const fn read(self) -> lunarlight_codegen::Language {
-        match self {
-            Self::Rust => lunarlight_codegen::Language::Rust,
-            Self::TypeScript => lunarlight_codegen::Language::TypeScript,
-            Self::Php => lunarlight_codegen::Language::Php,
-            Self::Python => lunarlight_codegen::Language::Python,
-            Self::Go => lunarlight_codegen::Language::Go,
-            Self::Java => lunarlight_codegen::Language::Java,
-            Self::Swift => lunarlight_codegen::Language::Swift,
-        }
-    }
-}
-
-/// Where a name stands, which decides the words it cannot be, by the name
-/// every language gives the place.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Place {
-    /// The name of a type: a struct, a class, an interface, an enum.
-    Type,
-    /// The name of a function or a method.
-    Function,
-    /// The name of a variable or a parameter.
-    Variable,
-    /// The name of a field or a property, written after a `.` or `->`.
-    Member,
-}
-
-impl Place {
-    /// The crate's place this case is.
-    pub(super) const fn read(self) -> lunarlight_codegen::Place {
-        match self {
-            Self::Type => lunarlight_codegen::Place::Type,
-            Self::Function => lunarlight_codegen::Place::Function,
-            Self::Variable => lunarlight_codegen::Place::Variable,
-            Self::Member => lunarlight_codegen::Place::Member,
-        }
-    }
-}
+crate::mirrored::mirrored!(
+    Language,
+    lunarlight_codegen::Language,
+    read,
+    [Rust, TypeScript, Php, Python, Go, Java, Swift]
+);
 
 // `Function` is a word of PHP's, which `#[php_enum]` refuses as the name of
 // a case.
-enumeration::enumeration!(Place, "Lunarlight\\Codegen\\Place", [
-    Type = "Type": "type",
-    Function = "Function": "function",
-    Variable = "Variable": "variable",
-    Member = "Member": "member",
-]);
+enumeration::enumeration!(
+    /// Where a name stands, which decides the words it cannot be, by the name
+    /// every language gives the place.
+    Place = "Lunarlight\\Codegen\\Place", [
+        /// The name of a type: a struct, a class, an interface, an enum.
+        Type = "Type": "type",
+        /// The name of a function or a method.
+        Function = "Function": "function",
+        /// The name of a variable or a parameter.
+        Variable = "Variable": "variable",
+        /// The name of a field or a property, written after a `.` or `->`.
+        Member = "Member": "member",
+    ]
+);
+
+crate::mirrored::mirrored!(
+    Place,
+    lunarlight_codegen::Place,
+    read,
+    [Type, Function, Variable, Member]
+);
 
 /// A quote a string literal may be written in.
 #[php_enum]

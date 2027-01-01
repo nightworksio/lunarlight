@@ -34,16 +34,12 @@ pub enum Opening {
     Plain,
 }
 
-impl Opening {
-    /// The crate's opening.
-    const fn read(self) -> lunarlight_mail::Opening {
-        match self {
-            Self::Tls => lunarlight_mail::Opening::Tls,
-            Self::StartTls => lunarlight_mail::Opening::StartTls,
-            Self::Plain => lunarlight_mail::Opening::Plain,
-        }
-    }
-}
+crate::mirrored::mirrored!(
+    Opening,
+    lunarlight_mail::Opening,
+    read,
+    [Tls, StartTls, Plain]
+);
 
 /// A SASL mechanism a dialogue signs in by, as `AUTH` and `EHLO` name it.
 #[php_enum]

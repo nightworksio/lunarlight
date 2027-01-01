@@ -17,153 +17,62 @@ use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
 use crate::refused::refused;
 use crate::thrown::{Made, thrown_by_factories};
 
-/// Why a calendar is not read or not written, by the name each has in every
-/// language.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Reason {
-    /// The file has more bytes than are read.
-    #[default]
-    TooLarge,
-    /// A line, once its folds are joined, is longer than is read.
-    LineTooLong,
-    /// The file has more components than are read.
-    TooManyComponents,
-    /// The file has more properties than are read.
-    TooManyProperties,
-    /// The file has more parameter values than are read.
-    TooManyParams,
-    /// Components nest deeper than is read.
-    TooDeep,
-    /// A line is not UTF-8, once its folds are joined.
-    NotText,
-    /// A line is not a content line.
-    Syntax,
-    /// A component is not ended before the file is.
-    Unclosed,
-    /// An `END` ends no component, or another one than the last begun.
-    Mismatched,
-    /// A property stands outside every component.
-    Outside,
-    /// The file holds no calendar at all.
-    Empty,
-    /// A component outside every other is not a `VCALENDAR`.
-    NotCalendar,
-    /// The file holds more than the one calendar asked for.
-    Several,
-    /// A value an event is placed by cannot be read as its type, or is given
-    /// twice.
-    Value,
-    /// An event has both a `DTEND` and a `DURATION`.
-    EndAndDuration,
-    /// A `TZID` names a zone the file does not define and the lookup does not
-    /// know.
-    Zone,
-    /// A time to be written is outside the years 0 to 9999.
-    Year,
-    /// A name to be written is not letters, digits and `-`.
-    Name,
-    /// A value to be written as it is holds a control character.
-    Control,
-    /// An event to be written has a rule but no start, or a time it recurs
-    /// at that is not of its start's kind.
-    Recurrence,
-    /// The calendar has more times than are worked out, so what is known of
-    /// when it is busy may not be all.
-    CutShort,
-}
-
-impl Reason {
-    /// Every case, in the order they are declared.
-    const ALL: [Self; 22] = [
-        Self::TooLarge,
-        Self::LineTooLong,
-        Self::TooManyComponents,
-        Self::TooManyProperties,
-        Self::TooManyParams,
-        Self::TooDeep,
-        Self::NotText,
-        Self::Syntax,
-        Self::Unclosed,
-        Self::Mismatched,
-        Self::Outside,
-        Self::Empty,
-        Self::NotCalendar,
-        Self::Several,
-        Self::Value,
-        Self::EndAndDuration,
-        Self::Zone,
-        Self::Year,
-        Self::Name,
-        Self::Control,
-        Self::Recurrence,
-        Self::CutShort,
-    ];
-
-    /// The name of the case, the crate's kind.
-    const fn name(self) -> &'static str {
-        match self {
-            Self::TooLarge => "too_large",
-            Self::LineTooLong => "line_too_long",
-            Self::TooManyComponents => "too_many_components",
-            Self::TooManyProperties => "too_many_properties",
-            Self::TooManyParams => "too_many_params",
-            Self::TooDeep => "too_deep",
-            Self::NotText => "not_text",
-            Self::Syntax => "syntax",
-            Self::Unclosed => "unclosed",
-            Self::Mismatched => "mismatched",
-            Self::Outside => "outside",
-            Self::Empty => "empty",
-            Self::NotCalendar => "not_calendar",
-            Self::Several => "several",
-            Self::Value => "value",
-            Self::EndAndDuration => "end_and_duration",
-            Self::Zone => "zone",
-            Self::Year => "year",
-            Self::Name => "name",
-            Self::Control => "control",
-            Self::Recurrence => "recurrence",
-            Self::CutShort => "cut_short",
-        }
-    }
-}
-
-/// The case of the crate's kind, or none where the crate refuses for a
-/// reason PHP has no case for yet.
-impl TryFrom<&'static str> for Reason {
-    type Error = ();
-
-    fn try_from(kind: &'static str) -> Result<Self, ()> {
-        enumeration::case_of(&Self::ALL, Self::name, &kind).ok_or(())
-    }
-}
-
 // `Empty` is a word of PHP's, which `#[php_enum]` refuses as the name of a
 // case.
-enumeration::enumeration!(Reason, "Lunarlight\\Ical\\Reason", [
-    TooLarge = "TooLarge": "too_large",
-    LineTooLong = "LineTooLong": "line_too_long",
-    TooManyComponents = "TooManyComponents": "too_many_components",
-    TooManyProperties = "TooManyProperties": "too_many_properties",
-    TooManyParams = "TooManyParams": "too_many_params",
-    TooDeep = "TooDeep": "too_deep",
-    NotText = "NotText": "not_text",
-    Syntax = "Syntax": "syntax",
-    Unclosed = "Unclosed": "unclosed",
-    Mismatched = "Mismatched": "mismatched",
-    Outside = "Outside": "outside",
-    Empty = "Empty": "empty",
-    NotCalendar = "NotCalendar": "not_calendar",
-    Several = "Several": "several",
-    Value = "Value": "value",
-    EndAndDuration = "EndAndDuration": "end_and_duration",
-    Zone = "Zone": "zone",
-    Year = "Year": "year",
-    Name = "Name": "name",
-    Control = "Control": "control",
-    Recurrence = "Recurrence": "recurrence",
-    CutShort = "CutShort": "cut_short",
-]);
+enumeration::enumeration!(
+    /// Why a calendar is not read or not written, by the name each has in every
+    /// language.
+    Reason = "Lunarlight\\Ical\\Reason", default TooLarge, [
+        /// The file has more bytes than are read.
+        TooLarge = "TooLarge": "too_large",
+        /// A line, once its folds are joined, is longer than is read.
+        LineTooLong = "LineTooLong": "line_too_long",
+        /// The file has more components than are read.
+        TooManyComponents = "TooManyComponents": "too_many_components",
+        /// The file has more properties than are read.
+        TooManyProperties = "TooManyProperties": "too_many_properties",
+        /// The file has more parameter values than are read.
+        TooManyParams = "TooManyParams": "too_many_params",
+        /// Components nest deeper than is read.
+        TooDeep = "TooDeep": "too_deep",
+        /// A line is not UTF-8, once its folds are joined.
+        NotText = "NotText": "not_text",
+        /// A line is not a content line.
+        Syntax = "Syntax": "syntax",
+        /// A component is not ended before the file is.
+        Unclosed = "Unclosed": "unclosed",
+        /// An `END` ends no component, or another one than the last begun.
+        Mismatched = "Mismatched": "mismatched",
+        /// A property stands outside every component.
+        Outside = "Outside": "outside",
+        /// The file holds no calendar at all.
+        Empty = "Empty": "empty",
+        /// A component outside every other is not a `VCALENDAR`.
+        NotCalendar = "NotCalendar": "not_calendar",
+        /// The file holds more than the one calendar asked for.
+        Several = "Several": "several",
+        /// A value an event is placed by cannot be read as its type, or is given
+        /// twice.
+        Value = "Value": "value",
+        /// An event has both a `DTEND` and a `DURATION`.
+        EndAndDuration = "EndAndDuration": "end_and_duration",
+        /// A `TZID` names a zone the file does not define and the lookup does not
+        /// know.
+        Zone = "Zone": "zone",
+        /// A time to be written is outside the years 0 to 9999.
+        Year = "Year": "year",
+        /// A name to be written is not letters, digits and `-`.
+        Name = "Name": "name",
+        /// A value to be written as it is holds a control character.
+        Control = "Control": "control",
+        /// An event to be written has a rule but no start, or a time it recurs
+        /// at that is not of its start's kind.
+        Recurrence = "Recurrence": "recurrence",
+        /// The calendar has more times than are worked out, so what is known of
+        /// when it is busy may not be all.
+        CutShort = "CutShort": "cut_short",
+    ]
+);
 
 /// Why a calendar is not read or not written: the reason, where it is and
 /// the limit it passed. It holds nothing of the calendar, as a value in
@@ -232,7 +141,7 @@ impl IcalError {
     /// What is wrong, in `snake_case`: the name of the reason, the same in
     /// every language.
     pub fn kind(&self) -> &'static str {
-        self.reason.name()
+        self.reason.into()
     }
 }
 

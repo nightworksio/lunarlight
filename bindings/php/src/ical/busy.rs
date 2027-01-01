@@ -29,29 +29,11 @@ pub enum BusyType {
     BusyTentative,
 }
 
-impl BusyType {
-    /// The case the crate's value is.
-    pub(super) const fn of(value: lunarlight_ical::BusyType) -> Self {
-        match value {
-            lunarlight_ical::BusyType::Free => Self::Free,
-            lunarlight_ical::BusyType::Busy => Self::Busy,
-            lunarlight_ical::BusyType::BusyUnavailable => Self::BusyUnavailable,
-            lunarlight_ical::BusyType::BusyTentative => Self::BusyTentative,
-        }
-    }
-}
+crate::mirrored::mirrored!(BusyType, lunarlight_ical::BusyType, read and of, [
+    Free, Busy, BusyUnavailable, BusyTentative,
+]);
 
-impl BusyType {
-    /// The crate's value this case is.
-    pub(super) const fn read(self) -> lunarlight_ical::BusyType {
-        match self {
-            Self::Free => lunarlight_ical::BusyType::Free,
-            Self::Busy => lunarlight_ical::BusyType::Busy,
-            Self::BusyUnavailable => lunarlight_ical::BusyType::BusyUnavailable,
-            Self::BusyTentative => lunarlight_ical::BusyType::BusyTentative,
-        }
-    }
-}
+impl BusyType {}
 
 /// A stretch of time and how it is taken.
 #[php_class]

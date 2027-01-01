@@ -36,20 +36,12 @@ pub enum Format {
     Xml,
 }
 
-impl Format {
-    /// The crate's format this case is.
-    const fn read(self) -> lunarlight_config::Format {
-        match self {
-            Self::Yaml => lunarlight_config::Format::Yaml,
-            Self::Ini => lunarlight_config::Format::Ini,
-            Self::Dotenv => lunarlight_config::Format::Dotenv,
-            Self::Toml => lunarlight_config::Format::Toml,
-            Self::Php => lunarlight_config::Format::Php,
-            Self::Json => lunarlight_config::Format::Json,
-            Self::Xml => lunarlight_config::Format::Xml,
-        }
-    }
-}
+crate::mirrored::mirrored!(
+    Format,
+    lunarlight_config::Format,
+    read,
+    [Yaml, Ini, Dotenv, Toml, Php, Json, Xml]
+);
 
 /// A value at a path of a file, reached alike in every format: the steps of
 /// `server.auth.token` are `server`, `auth` and `token`. Of static methods

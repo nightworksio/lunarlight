@@ -42,17 +42,14 @@ pub enum Delimiter {
     Pipe,
 }
 
-impl Delimiter {
-    /// The crate's delimiter this case is.
-    pub(crate) const fn read(self) -> lunarlight_csv::Delimiter {
-        match self {
-            Self::Comma => lunarlight_csv::Delimiter::Comma,
-            Self::Semicolon => lunarlight_csv::Delimiter::Semicolon,
-            Self::Tab => lunarlight_csv::Delimiter::Tab,
-            Self::Pipe => lunarlight_csv::Delimiter::Pipe,
-        }
-    }
+crate::mirrored::mirrored!(
+    Delimiter,
+    lunarlight_csv::Delimiter,
+    read,
+    [Comma, Semicolon, Tab, Pipe]
+);
 
+impl Delimiter {
     /// The case the crate's delimiter is, by its character.
     pub(crate) fn of(delimiter: lunarlight_csv::Delimiter) -> Self {
         let mut character = [0; 4];

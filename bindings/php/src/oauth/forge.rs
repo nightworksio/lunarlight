@@ -31,26 +31,7 @@ pub enum Forge {
     Forgejo,
 }
 
-impl Forge {
-    /// The forge of the crate's of the same case. Both are matched whole,
-    /// so a forge either adds is one the compiler names here.
-    const fn read(self) -> lunarlight_forges::Forge {
-        match self {
-            Self::GitHub => lunarlight_forges::Forge::GitHub,
-            Self::GitLab => lunarlight_forges::Forge::GitLab,
-            Self::Forgejo => lunarlight_forges::Forge::Forgejo,
-        }
-    }
-
-    /// The case of the crate's `forge`.
-    const fn of(forge: lunarlight_forges::Forge) -> Self {
-        match forge {
-            lunarlight_forges::Forge::GitHub => Self::GitHub,
-            lunarlight_forges::Forge::GitLab => Self::GitLab,
-            lunarlight_forges::Forge::Forgejo => Self::Forgejo,
-        }
-    }
-}
+crate::mirrored::mirrored!(Forge, lunarlight_forges::Forge, read and of, [GitHub, GitLab, Forgejo]);
 
 /// A forge at a host, where a person signs in to it: its endpoints, each
 /// below its root. It holds no credential.

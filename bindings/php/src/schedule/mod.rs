@@ -59,15 +59,7 @@ pub enum Gap {
     Shift,
 }
 
-impl Gap {
-    /// The crate's gap this case is.
-    const fn read(self) -> lunarlight_schedule::Gap {
-        match self {
-            Self::Jump => lunarlight_schedule::Gap::Jump,
-            Self::Shift => lunarlight_schedule::Gap::Shift,
-        }
-    }
-}
+crate::mirrored::mirrored!(Gap, lunarlight_schedule::Gap, read, [Jump, Shift]);
 
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {

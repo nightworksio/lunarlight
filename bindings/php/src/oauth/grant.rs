@@ -35,15 +35,12 @@ pub enum Encoding {
     Unreserved,
 }
 
-impl Encoding {
-    /// The crate's encoding this case is.
-    pub(super) const fn read(self) -> lunarlight_oauth::Encoding {
-        match self {
-            Self::Form => lunarlight_oauth::Encoding::Form,
-            Self::Unreserved => lunarlight_oauth::Encoding::Unreserved,
-        }
-    }
-}
+crate::mirrored::mirrored!(
+    Encoding,
+    lunarlight_oauth::Encoding,
+    read,
+    [Form, Unreserved]
+);
 
 /// The types of token a token exchange names (RFC 8693, section 3). Only
 /// its constants are read.

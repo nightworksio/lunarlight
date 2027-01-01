@@ -12,24 +12,19 @@ use crate::number::count;
 use crate::steps::Steps;
 use crate::{enumeration, failure};
 
-/// What a value of a PHP file's array is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PhpKind {
-    /// A string that says a text.
-    Text,
-    /// An array.
-    Array,
-    /// Any other expression, kept as the file writes it.
-    Expression,
-}
-
 // `Array` is a type of PHP's, which `#[php_enum]` refuses as the name of a
 // case.
-enumeration::enumeration!(PhpKind, "Lunarlight\\Config\\PhpKind", [
-    Text = "Text": "text",
-    Array = "Array": "array",
-    Expression = "Expression": "expression",
-]);
+enumeration::enumeration!(
+    /// What a value of a PHP file's array is.
+    PhpKind = "Lunarlight\\Config\\PhpKind", [
+        /// A string that says a text.
+        Text = "Text": "text",
+        /// An array.
+        Array = "Array": "array",
+        /// Any other expression, kept as the file writes it.
+        Expression = "Expression": "expression",
+    ]
+);
 
 /// A value of a PHP file's array. It may be a credential: a dump shows its
 /// kind alone.

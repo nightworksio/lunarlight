@@ -89,59 +89,13 @@ pub enum Algorithm {
     MlDsa87,
 }
 
+crate::mirrored::mirrored!(Algorithm, lunarlight_crypto::Algorithm, read and some of, [
+    HmacSha256, HmacSha384, HmacSha512, RsaPkcs1Sha256, RsaPkcs1Sha384, RsaPkcs1Sha512,
+    RsaPkcs1Sha1, RsaPssSha256, RsaPssSha384, RsaPssSha512, EcdsaP256Sha256, EcdsaP256Sha384,
+    EcdsaP384Sha256, EcdsaP384Sha384, Ed25519, MlDsa44, MlDsa65, MlDsa87,
+]);
+
 impl Algorithm {
-    /// Every case, in the order they are declared.
-    const ALL: [Self; 18] = [
-        Self::HmacSha256,
-        Self::HmacSha384,
-        Self::HmacSha512,
-        Self::RsaPkcs1Sha256,
-        Self::RsaPkcs1Sha384,
-        Self::RsaPkcs1Sha512,
-        Self::RsaPkcs1Sha1,
-        Self::RsaPssSha256,
-        Self::RsaPssSha384,
-        Self::RsaPssSha512,
-        Self::EcdsaP256Sha256,
-        Self::EcdsaP256Sha384,
-        Self::EcdsaP384Sha256,
-        Self::EcdsaP384Sha384,
-        Self::Ed25519,
-        Self::MlDsa44,
-        Self::MlDsa65,
-        Self::MlDsa87,
-    ];
-
-    /// The crate's algorithm this case is.
-    pub(crate) const fn read(self) -> lunarlight_crypto::Algorithm {
-        use lunarlight_crypto::Algorithm as A;
-        match self {
-            Self::HmacSha256 => A::HmacSha256,
-            Self::HmacSha384 => A::HmacSha384,
-            Self::HmacSha512 => A::HmacSha512,
-            Self::RsaPkcs1Sha256 => A::RsaPkcs1Sha256,
-            Self::RsaPkcs1Sha384 => A::RsaPkcs1Sha384,
-            Self::RsaPkcs1Sha512 => A::RsaPkcs1Sha512,
-            Self::RsaPkcs1Sha1 => A::RsaPkcs1Sha1,
-            Self::RsaPssSha256 => A::RsaPssSha256,
-            Self::RsaPssSha384 => A::RsaPssSha384,
-            Self::RsaPssSha512 => A::RsaPssSha512,
-            Self::EcdsaP256Sha256 => A::EcdsaP256Sha256,
-            Self::EcdsaP256Sha384 => A::EcdsaP256Sha384,
-            Self::EcdsaP384Sha256 => A::EcdsaP384Sha256,
-            Self::EcdsaP384Sha384 => A::EcdsaP384Sha384,
-            Self::Ed25519 => A::Ed25519,
-            Self::MlDsa44 => A::MlDsa44,
-            Self::MlDsa65 => A::MlDsa65,
-            Self::MlDsa87 => A::MlDsa87,
-        }
-    }
-
-    /// The case that is the crate's `algorithm`.
-    fn of(algorithm: lunarlight_crypto::Algorithm) -> Option<Self> {
-        Self::ALL.into_iter().find(|case| case.read() == algorithm)
-    }
-
     /// The case that is the crate's `algorithm`, which every algorithm the
     /// crate names has.
     ///
@@ -255,15 +209,7 @@ pub enum Curve {
     P384,
 }
 
-impl Curve {
-    /// The crate's curve this case is.
-    pub(crate) const fn read(self) -> lunarlight_crypto::Curve {
-        match self {
-            Self::P256 => lunarlight_crypto::Curve::P256,
-            Self::P384 => lunarlight_crypto::Curve::P384,
-        }
-    }
-}
+crate::mirrored::mirrored!(Curve, lunarlight_crypto::Curve, read, [P256, P384]);
 
 /// Registers `Algorithm`, `KeyKind` and `Curve`, whose cases answer what
 /// the crate answers of them.
