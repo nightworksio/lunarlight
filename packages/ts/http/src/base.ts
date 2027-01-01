@@ -36,8 +36,8 @@ export type Plain = 'refused' | 'loopback' | 'allowed';
  *
  * `host_not_ascii` is a host written past ASCII, as `bücher.example` is, which is not
  * percent-encoded: it is written in its ASCII form, here `xn--bcher-kva.example`. The Rust crate
- * `lunarlight-idna` writes that form, and so does the platform's own `URL`, in its `hostname`. It is
- * not written so for the caller, so that where a credential goes is what the caller wrote.
+ * `lunarlight-idna` writes that form, and so does `toAscii` of `@nightworksio/lunarlight-idna`. It
+ * is not written so for the caller, so that where a credential goes is what the caller wrote.
  */
 export type BaseFault =
     'character' | 'host_not_ascii' | 'scheme' | 'plain' | 'login' | 'host' | 'query' | 'fragment';
