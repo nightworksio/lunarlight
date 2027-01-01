@@ -262,7 +262,7 @@ namespace Lunarlight\Http {
         }
 
         /**
-         * `raw` read as a request's target, within `most` bytes.
+         * `raw` read as a request's target, within `most` bytes, its query as `query` says.
          *
          * @throws TargetError naming the first rule of the normal form it breaks, and the first
          *                     byte that breaks it, and a ValueError where `most` is below zero
@@ -271,6 +271,7 @@ namespace Lunarlight\Http {
             #[SensitiveParameter]
             string $raw,
             int $most = Target::MOST_BYTES,
+            QueryReading $query = QueryReading::Strict,
         ): Target {
         }
 
@@ -319,6 +320,19 @@ namespace Lunarlight\Http {
         public function __debugInfo(): array
         {
         }
+    }
+
+    /** How the query of a request's target is read. Its path is read one way. */
+    enum QueryReading: string
+    {
+        /** As RFC 3986 writes a query. */
+        case Strict = 'strict';
+
+        /**
+         * As its client wrote it, such as `?x=a|b` or `?ids[]=1`: every byte of ASCII that is
+         * seen but `#`, and no name that holds a `%`.
+         */
+        case AsWritten = 'as_written';
     }
 
     /** The first rule of the normal form a request's target breaks, in the order they are asked. */

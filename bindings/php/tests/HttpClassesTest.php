@@ -170,12 +170,16 @@ final class HttpClassesTest extends TestCase
                 ],
                 'SESSION' => ['KINDS' => self::names(Http\SessionKind::class)],
                 'STRUCTURED' => ['KINDS' => self::names(Http\StructuredFault::class)],
-                'TARGET' => ['KINDS' => self::names(Http\TargetKind::class)],
+                'TARGET' => [
+                    'KINDS' => self::names(Http\TargetKind::class),
+                    'QUERY_READINGS' => self::names(Http\QueryReading::class),
+                ],
                 'TEMPLATE' => [
                     'FILL_KINDS' => self::names(Http\FillFault::class),
                     'KINDS' => self::names(Http\TemplateFault::class),
                 ],
                 'UNANSWERED_KINDS' => self::names(Http\UnansweredKind::class),
+                'UNCONNECTED_KINDS' => self::names(Http\UnconnectedKind::class),
             ],
             self::kinds($tables),
         );

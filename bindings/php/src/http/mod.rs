@@ -115,11 +115,12 @@ pub(crate) use security::{
 };
 pub(crate) use session::Session;
 pub(crate) use structured::{Bare, InnerList, Item, Structured};
-pub(crate) use target::Target;
+pub(crate) use target::{QueryReading, Target};
 pub(crate) use template::PathTemplate;
 pub(crate) use unanswered::HttpError;
 #[cfg(feature = "cassette")]
 pub(crate) use unanswered::UnansweredKind;
+pub(crate) use unanswered::UnconnectedKind;
 
 use crate::cases;
 use crate::failure;
@@ -242,6 +243,8 @@ pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
         cases::plain::<ByteRangeKind>,
         cases::plain::<NotHereKind>,
         cases::plain::<MediaReading>,
+        cases::plain::<QueryReading>,
+        cases::plain::<UnconnectedKind>,
         cases::plain::<SameSite>,
         cases::plain::<Scope>,
         cases::plain::<Plain>,

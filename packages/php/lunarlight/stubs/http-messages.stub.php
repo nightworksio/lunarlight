@@ -756,6 +756,19 @@ namespace Lunarlight\Http {
         }
     }
 
+    /** Why no connection to a host was made. */
+    enum UnconnectedKind: string
+    {
+        /** The time a connection may take to open passed first. */
+        case TimedOut = 'timed_out';
+
+        /** The certificate the host, or a proxy on the way, showed was refused. */
+        case Untrusted = 'untrusted';
+
+        /** Anything else, or the client does not tell. */
+        case Other = 'other';
+    }
+
     /**
      * Nothing answered a request: how far it got, the URL that was tried and the client's account
      * of why, each without its credentials, and how many times it was tried. A status code is a
@@ -798,6 +811,32 @@ namespace Lunarlight\Http {
             string $reason,
             int $attempts = 1,
         ): HttpError {
+        }
+
+        /**
+         * No connection to the host of `url` was made, as `why` tells the caller and for the
+         * `reason` the client gives, after `attempts` in all. The URL and the reason are withheld
+         * as `of()` withholds them.
+         *
+         * @throws TypeError where `url` is neither a text, a `Secret` nor a `SecretText`
+         * @throws ValueError where `attempts` is below zero
+         */
+        public static function unconnecting(
+            #[SensitiveParameter]
+            string|Secret|SecretText $url,
+            UnconnectedKind $why,
+            #[SensitiveParameter]
+            string $reason,
+            int $attempts = 1,
+        ): HttpError {
+        }
+
+        /**
+         * Why no connection was made, `Other` where the client does not tell, or null for every
+         * other failure.
+         */
+        public function unconnected(): ?UnconnectedKind
+        {
         }
 
         /**
