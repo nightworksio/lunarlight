@@ -252,6 +252,35 @@ describe('a token refused', () => {
         ]);
     });
 
+    test('sends a write once more after a 401, and after nothing else', async () => {
+        const api = Api.github();
+        const clock = new At();
+        for (const [statuses, bodies] of [
+            [[401, 201], ['a body', 'a body']],
+            [[403], ['a body']],
+            [[407], ['a body']],
+            [[500], ['a body']],
+            [[504], ['a body']],
+        ] as const) {
+            const [sent, send] = answering(...statuses);
+            const renewing = api.renewing(send, new Hourly(clock), clock);
+            await renewing.send(api.request('POST', `${api.base()}/rate_limit`, 'a body'));
+            expect(sent.map(({ body }) => body)).toEqual(bodies);
+        }
+        let asked = 0;
+        const broken = api.renewing(
+            () => {
+                asked += 1;
+                return Promise.reject(new Error('hung up'));
+            },
+            new Hourly(clock),
+            clock,
+        );
+        const failed = broken.send(api.request('POST', `${api.base()}/rate_limit`, 'a body'));
+        await expect(failed).rejects.toThrow('hung up');
+        expect(asked).toBe(1);
+    });
+
     test('for what is not of the token makes no tokens without end', async () => {
         const clock = new At();
         const tokens = new Hourly(clock);

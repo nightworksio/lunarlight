@@ -138,9 +138,16 @@ function secondsOf(moment: Moment): number {
  * The source is asked once however many requests need a token at once: each waits for what it is
  * answered, a refusal too.
  *
- * A forge may refuse a token before it was to end, as it does one revoked, with `401`, and then does
- * nothing of what was asked. So a request answered so asks the source for a new token and is sent
- * once more with it, and never a third time: what it is answered then is its answer. Where the
+ * A forge may refuse a token before it was to end, as it does one revoked, with `401`. So a request
+ * answered so asks the source for a new token and is sent once more with it, a write too, and never
+ * a third time: what it is answered then is its answer.
+ *
+ * That a write refused so did nothing is taken from what `401` means: the request was not applied, as
+ * it lacks credentials that are good (RFC 9110, section 15.5.2). It is not something a forge says of
+ * each answer, and a proxy in between could answer `401` of its own once the forge did what was
+ * asked. Behind one that does, a write may be made twice.
+ *
+ * Where the
  * source lends the same token again, or none, the first answer is. A token asked for so and refused
  * itself, before the forge took it once, is not asked for again: the refusal is not of the token,
  * and a source that makes one each time would make them without end.
