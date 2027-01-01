@@ -12,7 +12,9 @@ use http::request::Parts;
 use js_sys::{ArrayBuffer, BigInt, JSON, Object as Dictionary, Promise, Reflect};
 use lunarlight_http::{isomorphic, isomorphic_bytes};
 use lunarlight_moth::handover::Unreceived;
-use lunarlight_moth::{Accepted, Events, Hold, Level, Log as _, Response as Answer, Then, Wake};
+use lunarlight_moth::{
+    Accepted, Events, Hold, Lasting, Level, Log as _, Response as Answer, Then, Wake,
+};
 use lunarlight_moth_fetch_handler::{
     Admits, Answered, Build, Carried, Console, Erased, Over, fetched, instant, respond, woke,
 };
@@ -67,7 +69,7 @@ where
     let Some(host) = started(&env, &Erased::<F, Worker<C, K>, M>::new(build)).await else {
         return unserved(None, &Unserved::Unstarted);
     };
-    let head = match head_of(request) {
+    let mut head = match head_of(request) {
         Ok(head) => head,
         Err(unreceived) => {
             return unserved(Some(host.app.as_ref()), &Unserved::Head(unreceived));
@@ -79,10 +81,11 @@ where
         let app = host.app.as_ref();
         return forwarded(app, &env, &forward.binding, &object, request).await;
     }
+    let kept = Kept::by(ctx);
+    head.extensions.insert(kept.lasting());
     let mut wake = None;
     let seen = |answer: &mut Answer| wake = Wake::taken(answer);
     let answer = answered(host.app.as_ref(), head, request, None, seen, |_| {}).await;
-    let kept = Kept::by(ctx);
     afterwards(&host, &kept);
     if let Some(wake) = wake {
         woken(&host, wake, &kept);
@@ -111,6 +114,15 @@ impl Kept {
             Self::Event(ctx) => Self::by(ctx),
             Self::Object => Self::Object,
         }
+    }
+
+    /// What a request is handed over with, so that work that goes on without its
+    /// client is waited for from before it begins: the platform cuts a request whose
+    /// client hung up, unless something of it is waited for.
+    fn lasting(&self) -> Lasting {
+        // The isolate has one thread, which it is never sent from.
+        let kept = SendWrapper::new(self.again());
+        Lasting::new(move |work| kept.until(work))
     }
 
     /// Runs `work`, and has it waited for.
@@ -800,6 +812,7 @@ async fn held_fetch(env: &Env, object: &Object, build: &dyn Starts, request: &Re
     // check is never sent from.
     let asked = SendWrapper::new(connections);
     let check = move |head: &Parts| asked.map_or(Ok(()), |connections| connections.admits(head));
+    head.extensions.insert(Kept::Object.lasting());
     let mut wake = None;
     let seen = |answer: &mut Answer| wake = Wake::taken(answer);
     let answer = match opened {

@@ -210,6 +210,11 @@
 //! deadline, which is below the thirty seconds a Worker is let run once it
 //! answered. A Worker is told of no stop, so the deadline is what ends it.
 //!
+//! The work of a request that goes on where its client hangs up, as
+//! `Idempotent::finishing` has it, is handed to the event's `waitUntil` before it
+//! begins, as the platform cuts a request whose client is gone. It has the thirty
+//! seconds the platform gives work once the client left.
+//!
 //! # A job an answer wakes
 //!
 //! A handler that leaves a job to be run later puts a

@@ -10,7 +10,8 @@
 // bearer token alone, a session kept in D1 until its lifetime is up; its health:
 // liveness, readiness over D1, and doctor's report to an operator's bearer
 // token alone; a counter written to an Analytics Engine dataset; the webhooks it
-// sends, signed under two keys and never to an address inside; and how its glue
+// sends, signed under two keys and never to an address inside; a change finished
+// where its client hangs up; and how its glue
 // shows itself, none of it with a binding.
 //
 // Miniflare is found in the directory LUNARLIGHT_MINIFLARE names, which is where
@@ -726,6 +727,23 @@ try {
       admitted.webSocket.accept();
       admitted.webSocket.close(1000, "done");
     }
+
+    // A client that hangs up on a request with a key has its work done all the same,
+    // and is given its answer when it sends it again.
+    const slow = { method: "POST", headers: { "Idempotency-Key": "a" } };
+    const left = ask("/slow/plum", { ...slow, signal: AbortSignal.timeout(200) });
+    check("a client hangs up before it is answered", await left.then(() => false, () => true));
+    const written = async () => (await (await ask("/notes")).text()).split(",").filter((word) => word === "plum").length;
+    let times = 0;
+    for (let tries = 0; tries < 40 && times === 0; tries += 1) {
+      await sleep(250);
+      times = await written();
+    }
+    check(`what it asked for is done, not ${times} times`, times === 1);
+    answer = await ask("/slow/plum", slow);
+    check(`it is given the answer when it asks again, not ${answer.status}`, answer.status === 201);
+    await answer.arrayBuffer();
+    check("and it is done once", (await written()) === 1);
   } finally {
     await worker.dispose();
   }
