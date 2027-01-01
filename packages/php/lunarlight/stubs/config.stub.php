@@ -277,6 +277,16 @@ namespace Lunarlight\Config {
         }
 
         /**
+         * Takes out the last setting of `key` alone, the one that is read, and keeps every one before
+         * it: where the file sets `key` more than once, the value it hid comes back.
+         *
+         * @throws ConfigError as {@see Dotenv::remove()}
+         */
+        public function removeLast(string $key): void
+        {
+        }
+
+        /**
          * Gives every line that sets `key` the key `to`.
          *
          * @throws ConfigError of kind `no_path` where the file does not set `key`, and `key_exists`

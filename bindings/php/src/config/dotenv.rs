@@ -163,6 +163,17 @@ impl Dotenv {
         self.0.remove(key).map_err(ConfigError::thrown)
     }
 
+    /// Takes out the last setting of `key` alone, the one that is read, and
+    /// keeps every one before it: where the file sets `key` more than once,
+    /// the value it hid comes back.
+    ///
+    /// # Errors
+    ///
+    /// As `remove()`.
+    pub fn remove_last(&mut self, key: &str) -> Result<(), PhpException> {
+        self.0.remove_last(key).map_err(ConfigError::thrown)
+    }
+
     /// Gives every line that sets `key` the key `to`.
     ///
     /// # Errors

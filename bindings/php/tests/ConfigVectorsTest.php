@@ -101,6 +101,7 @@ final class ConfigVectorsTest extends VectorsTestCase
             'put' => $file->put($key, $input->text('value')),
             'insert' => $file->insert($key, $input->text('value')),
             'remove' => $file->remove($key),
+            'remove_last' => $file->removeLast($key),
             'rename' => $file->rename($key, $input->text('to')),
             default => throw new RuntimeException("{$how} is no kind of .env case"),
         };

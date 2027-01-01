@@ -79,6 +79,9 @@ final class ConfigClassesTest extends TestCase
         $file->remove('A');
         $file->insert('C', '3');
         self::assertSame("B=2\nC=3\n", $file->text());
+        $twice = Dotenv::read("A=1\nA=2\n");
+        $twice->removeLast('A');
+        self::assertSame(["A=1\n", '1'], [$twice->text(), $twice->get('A')?->text()]);
     }
 
     /** @return array<string, array{IniValue, IniKind, ?string, int, list<int>}> */
