@@ -957,4 +957,3 @@ function goOn(
     spans.push({ start, end, order: OVERLONG, joins: true });
     return true;
 }
-
