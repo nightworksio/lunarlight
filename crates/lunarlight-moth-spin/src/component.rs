@@ -12,7 +12,7 @@ use lunarlight_moth_wasi_http::{
 use wasip2::exports::http::incoming_handler::{IncomingRequest, ResponseOutparam};
 
 use crate::config::Config;
-use crate::cron::{keep, tick};
+use crate::cron::{keep, keep_of, names, tick};
 use crate::head::trusted;
 use crate::host::Host;
 use crate::start::{configured, runs};
@@ -45,6 +45,18 @@ where
     };
     let built = build(&host).map(|app| host.readied(app));
     let app = begun(built, runs(), notes, panicked)?;
+    // The job the work a handler or a job left wakes is kept for a tick, as
+    // that of an answer is, before the instance ends.
+    let (sql, jobs) = (host.sql(), names(&app));
+    app.waking_left(move |wake| {
+        let (sql, jobs) = (sql.clone(), jobs.clone());
+        Box::pin(async move {
+            if let Err(broke) = keep_of(&sql, &SystemClock, &jobs, &wake).await {
+                let line = shipped(Level::Error, &broke.to_string());
+                write(std::io::stderr(), &[line]);
+            }
+        })
+    });
     Ok((host, app))
 }
 
