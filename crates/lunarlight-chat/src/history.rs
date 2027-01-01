@@ -411,11 +411,13 @@ impl Target {
     /// needs no name ([`Account::of_topic`], [`Account::of_server`]).
     pub fn whoami(&self) -> Result<Request, Error> {
         let url = match (&self.way, self.vendor) {
-            (Way::Api { base, .. }, Vendor::Slack) => {
+            (Way::Api { base, .. } | Way::Unplaced { base, .. }, Vendor::Slack) => {
                 format!("{base}/auth.test{}", self.team_query('?'))
             }
-            (Way::Api { base, .. }, Vendor::Discord) => format!("{base}/users/@me"),
-            (Way::Api { base, .. }, Vendor::Matrix) => {
+            (Way::Api { base, .. } | Way::Unplaced { base, .. }, Vendor::Discord) => {
+                format!("{base}/users/@me")
+            }
+            (Way::Api { base, .. } | Way::Unplaced { base, .. }, Vendor::Matrix) => {
                 format!("{base}/_matrix/client/v3/account/whoami")
             }
             (Way::Server { base, .. }, Vendor::Mastodon) => {

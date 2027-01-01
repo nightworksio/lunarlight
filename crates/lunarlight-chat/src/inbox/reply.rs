@@ -21,7 +21,7 @@ use crate::bot::MOST_TEAMS_BOT_BYTES;
 use crate::button::{self, Button, MOST_BUTTONS};
 use crate::error::{Error, Kind};
 use crate::request::{JSON, MATRIX_MESSAGE, activities_url, room_url};
-use crate::target::{DISCORD_API, Sections, Target, Way};
+use crate::target::{DISCORD_API, Sections, Target};
 use crate::vendor::{
     MOST_DISCORD_CONTENT_CHARS, MOST_MATRIX_CONTENT_BYTES, MOST_SLACK_SECTION_CHARS, Vendor,
 };
@@ -217,10 +217,7 @@ impl Target {
         let vendor = self.vendor;
         // Where the target reaches its vendor's API: a Matrix or Teams
         // answer goes there alone, and Discord's goes to its own otherwise.
-        let api = match &self.way {
-            Way::Api { base, .. } => Some(base.as_str()),
-            _ => None,
-        };
+        let api = self.api_base();
         let unsupported = || Error::of(Kind::Unsupported, vendor);
         match to {
             To::Slack { url } => Ok(self.slack_sent(url, &[part.body()], carried.buttons, seen)),

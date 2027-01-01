@@ -282,7 +282,8 @@ impl Target {
     /// is not one the vendor writes, or there are more than it takes;
     /// [`Kind::Unsupported`], [`Kind::TooManyButtons`] and
     /// [`Kind::BadButton`] where the post's buttons are not ones the target
-    /// shows.
+    /// shows; and [`Kind::Unsupported`] for a target in
+    /// [no place](Self::is_placed), which posts nowhere.
     pub fn cut(&self, post: &Post) -> Result<Thread, Error> {
         self.cut_with(post, &self.vendor.profile())
     }
@@ -336,6 +337,9 @@ impl Target {
     /// and what [`cut`](Self::cut) refuses.
     pub fn cut_with(&self, post: &Post, profile: &Profile) -> Result<Thread, Error> {
         let vendor = self.vendor;
+        if !self.is_placed() {
+            return Err(Error::of(Kind::Unsupported, vendor));
+        }
         let profile = self.held_profile(profile)?;
         let mentions = mention::held(post.mentions(), vendor, self.limits.most_mentions())?;
         let buttons = self.held_buttons(post.buttons())?;

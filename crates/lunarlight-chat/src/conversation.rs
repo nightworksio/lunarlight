@@ -726,12 +726,25 @@ impl Target {
         account: &'a Account,
         guild: &str,
     ) -> Result<(&'a str, &'a str, &'a str), Error> {
-        let (base, place) = self.discord_bot()?;
+        let (_, place) = self.discord_bot()?;
+        let (base, bot) = self.serving(account, guild)?;
+        Ok((base, place, bot))
+    }
+
+    /// The base of a Discord bot's API and the bot's id, where the target
+    /// is one, in a channel or in none, `account` its bot and `guild` a
+    /// server's id.
+    pub(crate) fn serving<'a>(
+        &'a self,
+        account: &'a Account,
+        guild: &str,
+    ) -> Result<(&'a str, &'a str), Error> {
+        let base = self.discord_api()?;
         let bot = self.owner(account)?;
         if !snowflake(bot) || !snowflake(guild) {
             return Err(Error::of(Kind::BadId, self.vendor));
         }
-        Ok((base, place, bot))
+        Ok((base, bot))
     }
 }
 

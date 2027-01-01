@@ -50,7 +50,8 @@ impl Target {
     ///
     /// # Errors
     ///
-    /// [`Kind::Unsupported`] where `thread` was cut for another vendor;
+    /// [`Kind::Unsupported`] where `thread` was cut for another vendor, or
+    /// the target is in [no place](Self::is_placed);
     /// [`Kind::NoPart`] where it has no message `index`;
     /// [`Kind::Unthreaded`] where the vendor threads and `posted` holds no
     /// id of the message this one replies to, or for a Discord forum post
@@ -182,6 +183,7 @@ impl Target {
                 }
                 _ => json(Method::Post, format!("{base}/chat.postMessage")),
             },
+            Way::Unplaced { .. } => return Err(Error::of(Kind::Unsupported, vendor)),
             Way::Server { base, .. } if vendor == Vendor::Gotify => {
                 json(Method::Post, format!("{base}/message"))
             }
@@ -273,7 +275,10 @@ impl Target {
         match &self.way {
             Way::Api {
                 token: Some(token), ..
-            } if self.vendor == Vendor::Discord => {
+            }
+            | Way::Unplaced { token, .. }
+                if self.vendor == Vendor::Discord =>
+            {
                 request.header("Authorization", token.under("Bot"))
             }
             Way::Server { token, .. } if self.vendor == Vendor::Gotify => {
@@ -282,6 +287,7 @@ impl Target {
             Way::Api {
                 token: Some(token), ..
             }
+            | Way::Unplaced { token, .. }
             | Way::Server { token, .. } => request.bearer(token),
             Way::Api { token: None, .. } => request,
             Way::Topic { access, .. } => guarded(request, access.as_ref()),

@@ -14,6 +14,8 @@
 //! A `target` may also have:
 //! - `unaddressed`: whether a Teams or a Slack webhook is made with no URL,
 //!   and then given its `webhook` where the case names one;
+//! - `unplaced`: whether a Slack, Discord, Matrix or Teams bot is made in no
+//!   place, and names none;
 //! - `sealed`: whether a webhook's requests show nothing of its URL;
 //! - `forum`: whether a Discord target posts into a forum, each post a
 //!   thread of its own;
@@ -95,6 +97,7 @@ pub(crate) struct Aimed {
     replacing_fragments: bool,
     marking_links: Option<bool>,
     gathering_sections: Option<bool>,
+    unplaced: Option<bool>,
     threaded: Option<bool>,
 }
 
@@ -283,6 +286,17 @@ fn limits(bounds: Option<Bounds>) -> Limits {
 /// The place at `vendor` that `aimed` names, whose credentials and whose way
 /// of writing a status are taken out of it.
 fn place(vendor: Vendor, aimed: &mut Aimed) -> Result<Target, Error> {
+    if aimed.unplaced == Some(true) {
+        let token = secret(aimed.token.take());
+        let base = aimed.base.as_deref().unwrap_or_default();
+        return match vendor {
+            Vendor::Slack => Target::slack_unplaced(token),
+            Vendor::Discord => Target::discord_unplaced(token),
+            Vendor::Matrix => Target::matrix_unplaced(base, token),
+            Vendor::Teams => Target::teams_bot_unplaced(base, token),
+            other => panic!("{other:?} has no bot in no place"),
+        };
+    }
     let target = match (vendor, aimed.webhook.take()) {
         (Vendor::Slack, Some(url)) if aimed.unaddressed == Some(true) => {
             Target::slack_webhook_unaddressed().addressed(secret(Some(url)))?

@@ -16,7 +16,7 @@ use super::discord::TOKEN;
 use super::{Context, DISCORD_DEFERRED, DISCORD_EPHEMERAL, Inbox, Reply, Seen, Taking, To};
 use crate::act::segment;
 use crate::error::{Error, Kind};
-use crate::target::{DISCORD_API, Target, Way};
+use crate::target::{DISCORD_API, Target};
 use crate::vendor::Vendor;
 
 /// The most choices an answer to a member typing offers: the most Discord
@@ -203,10 +203,7 @@ impl Target {
             Callback::Defer(seen) => deferred(seen),
             Callback::Choices(typing, choices) => offered(choices, typing.takes)?,
         };
-        let base = match &self.way {
-            Way::Api { base, .. } => base.as_str(),
-            _ => DISCORD_API,
-        };
+        let base = self.api_base().unwrap_or(DISCORD_API);
         let url = SecretText::plain(format!("{base}/interactions/{}/", segment(interaction)))
             .and_secret(Secret::named(TOKEN, segment(token.expose())))
             .and("/callback");

@@ -82,6 +82,7 @@ impl Target {
                 token: Some(token),
                 place,
             },
+            (Way::Unplaced { base, .. }, Ok(token)) => Way::Unplaced { base, token },
             (Way::Server { base, .. }, Ok(token)) => Way::Server { base, token },
             (Way::Topic { base, topic, .. }, Ok(token)) => Way::Topic {
                 base,

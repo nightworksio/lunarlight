@@ -124,7 +124,7 @@ fn written(target: &Target, head: &Head, part: &Text, first: bool, writing: Writ
     let link = head.link.as_ref().map(|(_, written)| written);
     let place = match &target.way {
         Way::Api { place, .. } => Some(place.as_str()),
-        Way::Webhook { .. } | Way::Server { .. } | Way::Topic { .. } => None,
+        Way::Unplaced { .. } | Way::Webhook { .. } | Way::Server { .. } | Way::Topic { .. } => None,
     };
     match target.vendor {
         Vendor::Slack => {
