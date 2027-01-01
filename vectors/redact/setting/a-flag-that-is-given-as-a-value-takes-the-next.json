@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-flag-that-is-given-as-a-value-takes-the-next",
+  "input": {
+    "text": "sshpass -p \"-p\"&&zq9xw end"
+  },
+  "expect": {
+    "ok": {
+      "text": "sshpass -p [REDACTED][REDACTED][REDACTED][REDACTED] [REDACTED]",
+      "report": {
+        "key:password": 5
+      }
+    }
+  }
+}

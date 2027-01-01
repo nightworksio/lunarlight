@@ -19,9 +19,10 @@
   "expect": {
     "ok": {
       "report": {
+        "key:authorization": 1,
         "key:pwd": 1
       },
-      "text": "pwd:[REDACTED] eyJ0"
+      "text": "pwd:[REDACTED] [REDACTED]"
     }
   }
 }
