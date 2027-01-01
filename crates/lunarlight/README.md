@@ -83,7 +83,7 @@ The adapters of Workers and of Spin are empty off their host.
 `lunarlight-egress-fastly` and `lunarlight-store-fastly-kv` are each a
 workspace of its own and are taken alone, and `lunarlight-testkit` is
 only ever a dev-dependency, so none of them is here. Nor are the host
-crates `native`, `stop-tokio` and `open`, which carry out no component's
+crates `native`, `stop-tokio`, `apart` and `open`, which carry out no component's
 port: the adapters that need one name it.
 
 ## Across the components
