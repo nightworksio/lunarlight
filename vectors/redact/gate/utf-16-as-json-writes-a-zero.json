@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/utf-16-as-json-writes-a-zero",
+  "input": {
+    "gate": [
+      "hunter2hunter2"
+    ],
+    "finds": "h\u0000u\u0000n\u0000t\u0000e\u0000r\u00002\u0000h\u0000u\u0000n\u0000t\u0000e\u0000r\u00002\u0000"
+  },
+  "expect": {
+    "ok": true
+  }
+}

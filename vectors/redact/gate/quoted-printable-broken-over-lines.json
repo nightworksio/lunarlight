@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/quoted-printable-broken-over-lines",
+  "input": {
+    "gate": [
+      "hunter2hunter2"
+    ],
+    "finds": "hunter2=\r\nhunter2"
+  },
+  "expect": {
+    "ok": true
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/not-in-base32",
+  "input": {
+    "gate": [
+      "hunter2hunter2"
+    ],
+    "finds": "NB2W45DFOIZGQ5LOORSXEMQ="
+  },
+  "expect": {
+    "ok": false
+  }
+}

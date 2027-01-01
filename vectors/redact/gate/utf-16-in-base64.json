@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/utf-16-in-base64",
+  "input": {
+    "gate": [
+      "hunter2hunter2"
+    ],
+    "finds": "powershell -EncodedCommand bABvAGcAaQBuACAALQBwACAAaAB1AG4AdABlAHIAMgBoAHUAbgB0AGUAcgAyAA=="
+  },
+  "expect": {
+    "ok": true
+  }
+}

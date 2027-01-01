@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/hexadecimal-of-two-lines-each-from-its-second-digit",
+  "input": {
+    "gate": [
+      "abcd"
+    ],
+    "finds": "f6162\nf6364"
+  },
+  "expect": {
+    "ok": true
+  }
+}
