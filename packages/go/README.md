@@ -106,7 +106,7 @@ repository holds and the engine is not in this one.
 
 Its tags are `v<version>` at that repository's root, the version every
 component of the release shares; from 2.0.0 on, the module's path ends in
-`/v2`, as Go asks of a major version. Nothing is published before 0.1.0.
+`/v2`, as Go asks of a major version.
 
 ## Lunarlight
 
