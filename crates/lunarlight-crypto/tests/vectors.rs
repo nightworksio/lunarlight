@@ -288,6 +288,13 @@
 //!   After the errors of what is asked for come `not_an_authority`,
 //!   `unreadable_constraints`, `algorithm`, `unpaired` and
 //!   `outside_constraints`.
+//! - `x509/authority/…`: `input` is `{ "key", "common_name", "permitted"
+//!   }`: a private key as a JWK, the authority's name, and the names in DNS
+//!   it may vouch for, or `null` where it may vouch for any; and
+//!   `path_length`, `not_before` and `not_after` and `algorithm`, each where
+//!   it is not the default. `expect` is that of `x509/make/`, with the
+//!   errors `common_name`, `name`, `unreadable_constraints`, `dates` and
+//!   `algorithm`, asked in that order.
 //! - `pkcs12/…`: `input` is `{ "certificate", "key", "password", "drawn"
 //!   }`: a certificate's DER and a private key's PKCS#8 in base64, the
 //!   password, and the eighty bytes the bundle draws, in hex; and `name`
@@ -476,7 +483,10 @@
 //! readers take two ways, which OpenSSL lets through. Of an issuer's two
 //! revocation lists OpenSSL asks one, and it takes a list of a part of the
 //! certificates. Python wrote the lists too, but `GlobalSign`'s. Python wrote
-//! the certificates of `x509/make/` and `x509/issue/`, signed by OpenSSL with
+//! the certificates of `x509/authority/` and the chains
+//! `x509/chain/own-authority-*` from RFC 5280 too, signed with RFC 8037's
+//! key, and `openssl verify` answers each of those chains as its case does.
+//! The certificates of `x509/make/` and `x509/issue/` are signed by OpenSSL with
 //! RFC 7515's A.2 and A.3 keys and RFC 8037's, ECDSA with RFC 6979's nonces;
 //! `openssl verify` takes each as its own root, but where its dates do not
 //! hold. Python wrote the bundles of `pkcs12/` from RFC 7292 and RFC 8018,
@@ -864,6 +874,9 @@ mod runner {
         ("x509/points/", |_, input, _| Ok(x509::points(input))),
         ("x509/make/", |_, input, expected| {
             x509::make(input, expected)
+        }),
+        ("x509/authority/", |_, input, expected| {
+            x509::authority(input, expected)
         }),
         ("x509/names/", |_, input, _| x509::names(input)),
         ("x509/issue/", |_, input, expected| {
