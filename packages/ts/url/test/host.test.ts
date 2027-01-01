@@ -26,6 +26,7 @@ test("a refusal's kinds are the crate's", () => {
         'ipv6',
         'domain',
         'port',
+        'too_long',
     ]);
     for (const kind of KINDS.filter((each) => each !== 'domain')) {
         const error = new UrlError(kind as Exclude<typeof kind, 'domain'>);
