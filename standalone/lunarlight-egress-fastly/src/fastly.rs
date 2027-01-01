@@ -1,9 +1,7 @@
 //! Requests sent through dynamic backends. This file compiles only for a
 //! Compute service, and is proved by the suite its example runs in Viceroy.
 
-use std::future::{Future, poll_fn};
 use std::io::Read;
-use std::task::Poll;
 use std::time::{Duration, Instant};
 
 use fastly::backend::BackendCreationError;
@@ -12,16 +10,19 @@ use fastly::http::{HeaderName, HeaderValue};
 use fastly::{Backend, Body};
 use lunarlight_egress::{Egress, NoResolver, Policy, Timeout, Unkept};
 use lunarlight_http::{
-    Capped, Headers, Http, HttpError, Method, Request, Response, UnansweredKind,
+    BodyPieces, Headers, Http, HttpError, Method, Request, Response, Streamed, StreamedHttp,
+    UnansweredKind, UnconnectedKind,
 };
+use lunarlight_secret::SecretText;
 
 use crate::asked::{Asked, Limits, Reach, unusable};
-use crate::error::{unanswered, unmade};
+use crate::error::{unanswered, unconnected, unmade};
 
 /// The most of a body that is read at once.
 const PART: usize = 1 << 16;
 
-/// [`Http`] over the dynamic backends of the Compute service this runs in.
+/// [`Http`] and [`StreamedHttp`] over the dynamic backends of the Compute
+/// service this runs in.
 ///
 /// It is made by [`client`] alone, behind the policy: Fastly connects
 /// wherever a URL leads, and there is nothing on a request it could be held
@@ -49,36 +50,51 @@ pub fn client(policy: Policy) -> Result<Egress<FastlyHttp, NoResolver>, Unkept> 
     Egress::hosted(http, policy)
 }
 
+/// The whole of what is streamed, so that one path sends both.
 impl Http for FastlyHttp {
-    fn send(&self, request: Request) -> impl Future<Output = Result<Response, HttpError>> + Send {
-        poll_fn(move |_| {
-            Poll::Ready(Asked::of(&request).and_then(|asked| {
-                self.exchange(&request, asked)
-                    .map_err(|Failed(unanswered, why)| {
-                        HttpError::new(unanswered, &request.url, why)
-                    })
-            }))
-        })
+    async fn send(&self, request: Request) -> Result<Response, HttpError> {
+        self.stream(request).await?.whole().await
+    }
+}
+
+impl StreamedHttp for FastlyHttp {
+    async fn stream(&self, request: Request) -> Result<Streamed, HttpError> {
+        let asked = Asked::of(&request)?;
+        self.exchange(&request, asked)
+            .map_err(|failed| failed.of(&request.url))
     }
 }
 
 /// How far a request got, and why no further.
-struct Failed(UnansweredKind, String);
+enum Failed {
+    /// No connection was made, for why.
+    Unconnected(UnconnectedKind, String),
+    /// It ended otherwise.
+    Ended(UnansweredKind, String),
+}
 
 impl Failed {
+    /// The error of the request to `url` that failed so.
+    fn of(self, url: &SecretText) -> HttpError {
+        match self {
+            Self::Unconnected(why, reason) => HttpError::unconnecting(url, why, reason),
+            Self::Ended(unanswered, reason) => HttpError::new(unanswered, url, reason),
+        }
+    }
+
     fn refused(why: impl Into<String>) -> Self {
-        Self(UnansweredKind::Refused, why.into())
+        Self::Ended(UnansweredKind::Refused, why.into())
     }
 
     /// A request that took longer than the policy's total.
     fn timed_out() -> Self {
-        Self(UnansweredKind::TimedOut, Policy::TOTAL_PASSED.to_owned())
+        Self::Ended(UnansweredKind::TimedOut, Policy::TOTAL_PASSED.to_owned())
     }
 
     /// A request whose service sent nothing back for longer than the
     /// policy's idle.
     fn quiet() -> Self {
-        Self(UnansweredKind::TimedOut, Policy::IDLE_PASSED.to_owned())
+        Self::Ended(UnansweredKind::TimedOut, Policy::IDLE_PASSED.to_owned())
     }
 }
 
@@ -122,18 +138,18 @@ impl Deadline {
     /// that request was still never sent, so it is safe to send again.
     fn unsent(&self, cause: &SendErrorCause, waited: Duration) -> Failed {
         let kind = unanswered(cause);
-        if kind != UnansweredKind::Unconnected
-            && let Some(failed) = self.ran_out(waited)
-        {
-            return failed;
+        if kind == UnansweredKind::Unconnected {
+            return Failed::Unconnected(unconnected(cause), cause.to_string());
         }
-        Failed(kind, cause.to_string())
+        self.ran_out(waited)
+            .unwrap_or_else(|| Failed::Ended(kind, cause.to_string()))
     }
 }
 
 impl FastlyHttp {
-    /// What the service answers `request`, which is `asked`, with.
-    fn exchange(&self, request: &Request, asked: Asked) -> Result<Response, Failed> {
+    /// What the service answers `request`, which is `asked`, with, its body
+    /// still to be read.
+    fn exchange(&self, request: &Request, asked: Asked) -> Result<Streamed, Failed> {
         let backend = self.backend(&asked)?;
         let mut sent = fastly::Request::new(method(request.method), asked.url);
         for (name, value) in &asked.headers {
@@ -163,12 +179,18 @@ impl FastlyHttp {
                 .map(|(name, value)| (name.as_str().to_owned(), value.as_bytes())),
         );
         let status = answer.get_status().as_u16();
-        let mut response = Response::new(status, headers, Vec::new()).within(request.reads());
-        if request.method.answered_with_body() {
-            let announced = response.announced_length();
-            response.body = body(answer.take_body(), request.reads(), announced, &deadline)?;
+        let head = Response::new(status, headers, Vec::new()).within(request.reads());
+        if !request.method.answered_with_body() {
+            return Ok(Streamed::bare(head));
         }
-        Ok(response)
+        Ok(Streamed::new(
+            head,
+            Arriving {
+                body: answer.take_body(),
+                deadline,
+                url: request.url.clone(),
+            },
+        ))
     }
 
     /// The backend `asked` goes through: the one made for its origin and
@@ -213,7 +235,7 @@ impl FastlyHttp {
         }
         made.finish().map_err(|error: BackendCreationError| {
             let (unanswered, why) = unmade(&error);
-            Failed(unanswered, why)
+            Failed::Ended(unanswered, why)
         })
     }
 }
@@ -230,39 +252,43 @@ fn method(method: Method) -> fastly::http::Method {
     }
 }
 
-/// The body of an answer, or nothing where it is longer than `most`: not
-/// read at all where `announced` says so, so that a body that then breaks
-/// off or stalls is still too long rather than a failure. Whether the time
-/// is up is asked after each part, and a body that breaks off once it is,
-/// or once the wait for one part has gone, is one that took too long, as
-/// Fastly stops waiting between two parts then.
-fn body(
-    mut body: Body,
-    most: usize,
-    announced: Option<u64>,
-    deadline: &Deadline,
-) -> Result<Option<Vec<u8>>, Failed> {
-    let mut read = Capped::new(most);
-    if read.announced(announced).is_err() {
-        return Ok(None);
-    }
-    let mut part = vec![0; PART];
-    loop {
+/// The body of an answer as Fastly hands it over. Whether the time is up is
+/// asked after each part, and a body that breaks off once it is, or once the
+/// wait for one part has gone, is one that took too long, as Fastly stops
+/// waiting between two parts then.
+struct Arriving {
+    body: Body,
+    deadline: Deadline,
+    url: SecretText,
+}
+
+impl Arriving {
+    /// The next part of the body.
+    fn part(&mut self) -> Result<Option<Vec<u8>>, Failed> {
+        let mut part = vec![0; PART];
         let since = Instant::now();
-        let length = match body.read(&mut part) {
-            Ok(0) => break,
-            Ok(length) => length,
-            Err(error) => {
-                let broken = || Failed(UnansweredKind::Broken, error.to_string());
-                return Err(deadline.ran_out(since.elapsed()).unwrap_or_else(broken));
+        match self.body.read(&mut part) {
+            Ok(0) => Ok(None),
+            Ok(length) => {
+                self.deadline.kept()?;
+                part.truncate(length);
+                Ok(Some(part))
             }
-        };
-        if read.push(part.get(..length).unwrap_or_default()).is_err() {
-            break;
+            Err(error) => {
+                let broken = || Failed::Ended(UnansweredKind::Broken, error.to_string());
+                Err(self
+                    .deadline
+                    .ran_out(since.elapsed())
+                    .unwrap_or_else(broken))
+            }
         }
-        deadline.kept()?;
     }
-    Ok(read.finish())
+}
+
+impl BodyPieces for Arriving {
+    async fn piece(&mut self) -> Result<Option<Vec<u8>>, HttpError> {
+        self.part().map_err(|failed| failed.of(&self.url))
+    }
 }
 
 #[cfg(test)]
@@ -280,24 +306,50 @@ mod tests {
         (deadline, limits)
     }
 
+    /// The error of a request whose sending failed with `cause` after
+    /// `waited`.
+    fn failed(deadline: &Deadline, cause: &SendErrorCause, waited: Duration) -> HttpError {
+        let url = SecretText::plain("https://api.example/");
+        deadline.unsent(cause, waited).of(&url)
+    }
+
     #[test]
     fn a_backend_that_never_accepts_is_unconnected_past_the_wait() {
         let (deadline, limits) = quick_to_answer();
         assert!(limits.wait() < limits.connect());
-        let Failed(kind, why) =
-            deadline.unsent(&SendErrorCause::ConnectionTimeout, limits.connect());
-        assert_eq!(kind, UnansweredKind::Unconnected);
-        assert_eq!(why, SendErrorCause::ConnectionTimeout.to_string());
+        let unsent = failed(
+            &deadline,
+            &SendErrorCause::ConnectionTimeout,
+            limits.connect(),
+        );
+        assert_eq!(unsent.unconnected(), Some(UnconnectedKind::TimedOut));
+        assert_eq!(
+            unsent.reason(),
+            SendErrorCause::ConnectionTimeout.to_string()
+        );
+        let refused = failed(
+            &deadline,
+            &SendErrorCause::TlsCertificateError,
+            limits.wait(),
+        );
+        assert_eq!(refused.unconnected(), Some(UnconnectedKind::Untrusted));
     }
 
     #[test]
     fn a_failure_past_the_wait_that_names_no_connection_took_too_long() {
         let (deadline, limits) = quick_to_answer();
-        let Failed(kind, why) =
-            deadline.unsent(&SendErrorCause::InternalError(None), limits.wait());
-        assert_eq!(kind, UnansweredKind::TimedOut);
-        assert_eq!(why, Policy::IDLE_PASSED);
-        let Failed(kind, _) = deadline.unsent(&SendErrorCause::InternalError(None), Duration::ZERO);
-        assert_eq!(kind, UnansweredKind::Broken);
+        let late = failed(
+            &deadline,
+            &SendErrorCause::InternalError(None),
+            limits.wait(),
+        );
+        assert_eq!(late.unanswered(), UnansweredKind::TimedOut);
+        assert_eq!(late.reason(), Policy::IDLE_PASSED);
+        let broken = failed(
+            &deadline,
+            &SendErrorCause::InternalError(None),
+            Duration::ZERO,
+        );
+        assert_eq!(broken.unanswered(), UnansweredKind::Broken);
     }
 }
