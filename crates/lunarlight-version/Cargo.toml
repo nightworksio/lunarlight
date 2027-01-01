@@ -21,6 +21,8 @@ problem = ["dep:lunarlight-problem"]
 lunarlight-bytes.workspace = true
 # A bump pattern is matched as a glob over a name, each placeholder a slot.
 lunarlight-glob.workspace = true
+# A closed set of values, each written as one name and found by it.
+lunarlight-named.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # What an error says: a message's id with its arguments.
 lunarlight-said.workspace = true

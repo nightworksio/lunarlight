@@ -133,13 +133,7 @@ mod runner {
     }
 
     fn scheme(name: &str) -> Scheme {
-        match name {
-            "semver" => Scheme::SemVer,
-            "composer" => Scheme::Composer,
-            "pep440" => Scheme::Pep440,
-            "tag" => Scheme::Tag,
-            _ => panic!("no scheme `{name}`"),
-        }
+        Scheme::named(name).unwrap()
     }
 
     fn version(read: &Read) -> Result<Version, Error> {
