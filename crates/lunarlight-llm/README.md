@@ -8,11 +8,12 @@ answer or a refusal of a known kind.
 
 Nothing here sends a request. A `Call` is the request a provider's API
 reads and the reading of what it answers, so the same code runs on any
-client, in any runtime and against a recording: `lunarlight-http`'s
-`run` sends it through an
-`Http`, and a caller that sends in its own way, or
-signs a Bedrock request first, takes its `request` and
-hands the answer to `read`.
+client, in any runtime and against a recording.
+
+`lunarlight-http`'s `run` sends it through an
+`Http`, and a caller that sends in its own way,
+or signs a Bedrock request first, takes its `request`
+and hands the answer to `read`.
 
 ```rust
 use lunarlight_llm::{Api, Ask, Message, Schema};

@@ -124,11 +124,11 @@ assert_eq!(response.body(), b"Buy milk");
   `RouteError`, each way a route is not added. A feature crate's
   refusal is a `FeatureRefusal`, of a kind and a status of its own,
   which the pipeline answers, logs and explains as the core's.
-- The pipeline every request passes through, each `Stage` on until
-  the application takes it out by name: problems, request ids, logs, a
-  body limit, security headers and compression, set with `Limits`,
-  `RequestIds`, a `Log`, `App::security_headers` and
-  `App::compression`.
+- The pipeline every request passes through, each `Stage` on until the
+  application takes it out by name: problems, request ids, logs, a body
+  limit, security headers and compression, set with `Limits`,
+  `RequestIds`, a `Log`,
+  `App::security_headers` and `App::compression`.
 - `lunarlight-http`'s `Nonce`, which a page's handler takes as an
   argument to mark its own scripts with. An application that has no
   source to draw it from does not start, and one whose source fails
@@ -266,14 +266,16 @@ application takes it out with `App::without`:
 - `Stage::RequestIds`: each request has a `RequestId`, the one it
   arrives with where it is a short token and drawn otherwise, answered
   in a header and written in each line it logs.
-- `Stage::Logs`: each request and its answer is a `Line`, and so is
-  each refusal and problem, and each line a handler writes through its
-  `Logger`, with typed fields beside its text and the span it was
-  written in, as Logs says; every one passes through a `lunarlight_redact::Redactor`
-  before the application's `Log` sees it, and where no redactor could
-  be built, a line that says so is written in its place. A host's own
-  lines pass through the same, with `App::host_line`, or through a
-  redactor of its own with `host_line` where it holds no application.
+- `Stage::Logs`: each request and its answer is a
+  `Line`, and so is each refusal and problem,
+  and each line a handler writes through its `Logger`, with typed
+  fields beside its text and the span it was written in, as
+  Logs says; every one passes through a
+  `lunarlight_redact::Redactor` before the application's
+  `Log` sees it, and where no redactor could be
+  built, a line that says so is written in its place. A host's own lines
+  pass through the same, with `App::host_line`, or through a redactor
+  of its own with `host_line` where it holds no application.
 - `Stage::BodyLimit`: a body longer than `Limits::most_body`, or
   announced so, is refused `413` before it is routed. A host reads a
   body through `App::taken`, a `Taken` that reads no more of it
@@ -316,29 +318,31 @@ rules of all of them, and its words are withheld where those differ.
 
 ## Logs
 
-A line is a text for a person and `field`s for a machine, by
-OpenTelemetry's model of a log record. `logger.info("sent")` writes one
-of no field; `Logger::with` adds them, for one line or for all that
-follow it.
+A line is a text for a person and `field`s for
+a machine, by OpenTelemetry's model of a log record.
+`logger.info("sent")` writes one of no field; `Logger::with` adds
+them, for one line or for all that follow it.
 
 - **What a field is.** A text, a whole number, a double, a bool, or a
   list of one of these, under a name written as OpenTelemetry's semantic
   conventions write one. Each passes through the redactor by its name
   and its value; one whose name is no field's, one past
-  `MOST_LOG_FIELDS` and what is longer than `MOST_LOG_TEXT` is left
+  `MOST_LOG_FIELDS` and what is
+  longer than `MOST_LOG_TEXT` is left
   out or cut, and the line says so.
 - **What Moth says itself.** A request's line says its
   `http.request.method`, its `http.route`, its
   `http.response.status_code`, the `error.type` of a fault, and how long
   it took, `moth.request.duration` in seconds, where the application has
-  an `App::clock`; a job's its `moth.job.name`, and one that failed its
-  `exception.message`, which `exception` makes of any error.
+  an `App::clock`; a job's its `moth.job.name`, and one that failed
+  its `exception.message`, which
+  `exception` makes of any error.
 - **Where it goes.** To each sink the application hands `App::log`:
-  `LogLines` writes one in a `LogForm`, as text or as JSON lines, to
-  any output, each host's crate has a sink for what its platform reads
-  best, and `lunarlight-moth-otel` sends lines over OTLP. A sink never
-  holds a request up: one that is slow or down loses lines, and says how
-  many.
+  `LogLines` writes one in a
+  `LogForm`, as text or as JSON lines, to any
+  output, each host's crate has a sink for what its platform reads best,
+  and `lunarlight-moth-otel` sends lines over OTLP. A sink never holds a
+  request up: one that is slow or down loses lines, and says how many.
 
 ## Wiring
 
@@ -578,15 +582,6 @@ no application. An application holds its `Audit` in its context, and a
 handler writes an entry with `record`. With the `audit` feature, an
 `AuditError` a handler answers with is a problem document, as each of the
 core's errors is.
-
-`Line`: lunarlight_log::Line
-`Log`: lunarlight_log::Log
-`LogForm`: lunarlight_log::LogForm
-`LogLines`: lunarlight_log::LogLines
-`MOST_LOG_FIELDS`: lunarlight_log::MOST_LOG_FIELDS
-`MOST_LOG_TEXT`: lunarlight_log::MOST_LOG_TEXT
-`exception`: lunarlight_log::exception
-`field`: lunarlight_log::field
 
 ## Moth
 

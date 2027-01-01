@@ -6,8 +6,9 @@
 //!
 //! Nothing here sends a request. A [`Call`] is the request a service's API
 //! reads and the reading of what it answers, so the same code runs on any
-//! client, in any runtime and against a recording: `lunarlight-http`'s
-//! [`run`](lunarlight_http::run) sends it through an
+//! client, in any runtime and against a recording.
+//!
+//! `lunarlight-http`'s [`run`](lunarlight_http::run) sends it through an
 //! [`Http`](lunarlight_http::Http), and a caller that sends in its own way
 //! takes its [`request`](Call::request) and hands the answer to
 //! [`read`](Call::read).

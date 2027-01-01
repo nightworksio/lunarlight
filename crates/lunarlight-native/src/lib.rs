@@ -4,10 +4,12 @@
 //! A native server has to bound what each of its clients holds, and a
 //! native adapter that speaks TLS has to decide which certificates it
 //! accepts and which it shows, and one that holds a connection to a policy
-//! has to look names up as this machine does. Each adapter that wrote these
-//! for itself would write them a little differently, and a difference in
-//! what a client trusts is a hole in whichever trusts more. So they are
-//! here, and every native adapter takes them from here.
+//! has to look names up as this machine does.
+//!
+//! Each adapter that wrote these for itself would write them a little
+//! differently, and a difference in what a client trusts is a hole in
+//! whichever trusts more. So they are here, and every native adapter takes
+//! them from here.
 //!
 //! What is here:
 //!

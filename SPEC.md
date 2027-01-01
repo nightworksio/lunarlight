@@ -160,14 +160,16 @@ HTTP fixtures, and `doctor` reports.
 
    The architecture test fails a core crate or a backend that reaches one
    of thirteen crates (runtimes, their executors and reactors,
-   `async-trait`, `reqwest`, `hyper`) through its normal dependencies, as the committed lockfile
-   resolves them with default features for the whole workspace at once, and
-   one that names an outside crate its layer's list leaves out. ADR-0001
-   names both lists. A workspace that takes the rules and whose binary
-   turns on a runtime feature its core crates share reads each crate's reach
-   as it is built alone instead (`Workspace::alone`), and one that holds
-   its build scripts to the same lists follows the build-dependencies too
-   (`alone_through(Edges::NormalAndBuild)`); Lunarlight reads the union,
+   `async-trait`, `reqwest`, `hyper`) through its normal dependencies, as
+   the committed lockfile resolves them with default features for the
+   whole workspace at once, and one that names an outside crate its
+   layer's list leaves out. ADR-0001 names both lists.
+
+   A workspace that takes the rules and whose binary turns on a runtime
+   feature its core crates share reads each crate's reach as it is built
+   alone instead (`Workspace::alone`), and one that holds its build
+   scripts to the same lists follows the build-dependencies too
+   (`alone_through(Edges::NormalAndBuild)`). Lunarlight reads the union,
    which holds each crate to what any of them turns on.
 3. **One async model.** Ports are plain traits whose methods return
    `impl Future<Output = …> + Send`, with no `async-trait`, so they serve
@@ -346,11 +348,12 @@ layer at a lower rank. It uses nothing at its own rank or above it.
 
 A rank is written `.0`, `.1` and so on, and it is no choice. A component
 that uses none of its own layer is at rank 0. Any other is one rank above
-the highest it uses there, whatever kind of dependency it is, a test's
-too, but for the adapters its tests run over that its row lists (below).
-The architecture test fails a row whose rank is another. So what is
-at rank 0 brings nothing of its layer with it: an engine at rank 0 brings
-no other engine.
+the highest it uses there, whatever kind of dependency it is, a test's too,
+but for the adapters its tests run over that its row lists (below). The
+architecture test fails a row whose rank is another.
+
+So what is at rank 0 brings nothing of its layer with it: an engine at rank
+0 brings no other engine.
 
 What stands above another in its own layer, and why:
 
@@ -466,12 +469,13 @@ What stands above another in its own layer, and why:
   neither of its libraries carries out, and `crypto-webcrypto` for what
   the host's WebCrypto does not.
 
-No core crate names an adapter or a backend but as a dev-dependency,
-unless its row in the table lists it: it takes the port, and whoever calls
-it hands over what carries the port out. `testkit`'s row lists `store-spin`, whose `Bucket`,
-`Database` and `Server` its fakes are written against, behind its
-`store-spin` feature, and `aws-lambda`, whose `Function` and `Serve` its
-fakes are written against, behind its `aws-lambda` feature.
+No core crate names an adapter or a backend but as a dev-dependency, unless
+its row in the table lists it: it takes the port, and whoever calls it hands
+over what carries the port out.
+
+`testkit`'s row lists two, each behind its own feature: `store-spin`, whose
+`Bucket`, `Database` and `Server` its fakes are written against, and
+`aws-lambda`, whose `Function` and `Serve` its fakes are written against.
 
 No core crate names a host crate but as a dev-dependency, and no row can
 allow it: a host crate starts a process, binds a runtime or runs on one

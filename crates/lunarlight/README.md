@@ -51,12 +51,12 @@ cargo add lunarlight --no-default-features --features redact,webhook
 A component's feature turns on its crate alone. A part that the crate
 makes optional is a feature of its own, `<component>-<part>` after the
 crate's feature, which turns on the component and that part:
-`webhook-sign` signs where `webhook` verifies, `http-http` hands a
-request and an answer to and from the `http` crate's, and
-`messageformat-dates` formats a date with ICU's data. Every part is on
-by default, so a variant that names `webhook` alone carries no signer.
-The three features that reach across the components (below) are no
-parts.
+`webhook-sign` signs where `webhook` verifies, and `messageformat-dates`
+formats a date with ICU's data.
+
+Every part is on by default, so a variant that names `webhook` alone
+carries no signer. The three features that reach across the components
+(below) are no parts.
 
 The one exception is SHA-1, which is broken for anything that must
 resist a collision: `crypto-native-sha1`, `crypto-rustcrypto-sha1` and

@@ -31,13 +31,14 @@ an edge: it reads a clock, draws random bytes or reaches a store, a
 database, a server or a directory, each through a port it is handed. None
 is a runtime's, and each builds for both wasm32 targets.
 
-A rank is what a crate's dependencies give it (SPEC 2.2), its tests'
-among them, but for the adapters its tests run over. `queue`, `sql`,
-`workflow`, `mailer` and `signin` name `pace`, `store` or both, at rank 0,
-and `signin-mailer` names those last two. `webhook-sender` keeps its
-deliveries through `queue`. `queue`, `sql` and `webhook-sender` are tested
-over SQLite in memory, `store-sqlite`, which their ranks are not counted
-from.
+A rank is what a crate's dependencies give it (SPEC 2.2), its tests' among
+them, but for the adapters its tests run over. `queue`, `sql`, `workflow`,
+`mailer` and `signin` name `pace`, `store` or both, at rank 0, and
+`signin-mailer` names those last two. `webhook-sender` keeps its deliveries
+through `queue`.
+
+`queue`, `sql` and `webhook-sender` are tested over SQLite in memory,
+`store-sqlite`, which their ranks are not counted from.
 
 `contract`'s tests send a client it writes through `client`, an engine at
 rank 0.

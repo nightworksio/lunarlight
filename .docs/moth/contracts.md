@@ -15,9 +15,10 @@ described after it is added, as an `Operation`:
 <!-- from: crates/lunarlight-moth-contract/src/lib.rs -->
 
 ```rust
-use lunarlight_contract::{Contract, Operation, Typed, diff};
+use lunarlight_contract::{Contract, Operation, diff};
 use lunarlight_moth::App;
 use lunarlight_moth_contract::AppContract;
+use lunarlight_typed::Typed;
 
 struct Note;
 

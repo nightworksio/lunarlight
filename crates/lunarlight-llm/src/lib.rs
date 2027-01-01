@@ -6,11 +6,12 @@
 //!
 //! Nothing here sends a request. A [`Call`] is the request a provider's API
 //! reads and the reading of what it answers, so the same code runs on any
-//! client, in any runtime and against a recording: `lunarlight-http`'s
-//! [`run`](lunarlight_http::run) sends it through an
-//! [`Http`](lunarlight_http::Http), and a caller that sends in its own way, or
-//! signs a Bedrock request first, takes its [`request`](Call::request) and
-//! hands the answer to [`read`](Call::read).
+//! client, in any runtime and against a recording.
+//!
+//! `lunarlight-http`'s [`run`](lunarlight_http::run) sends it through an
+//! [`Http`](lunarlight_http::Http), and a caller that sends in its own way,
+//! or signs a Bedrock request first, takes its [`request`](Call::request)
+//! and hands the answer to [`read`](Call::read).
 //!
 //! ```
 //! use lunarlight_llm::{Api, Ask, Message, Schema};
