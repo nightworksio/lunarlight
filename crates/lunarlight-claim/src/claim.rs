@@ -699,13 +699,13 @@ enum Seized {
 impl Seized {
     /// Whether the holder that stands in `look` under `fence` is passed,
     /// whether they live or not: the one that is named, and with an unread file
-    /// each below it. Its maker judged those over before it took the number,
+    /// each up to it, where none that is read stands itself. Its maker judged those over before it took the number,
     /// and each finds itself overtaken by it as it next looks.
     fn passes(self, look: &Look, fence: Fence) -> bool {
         match self {
             Self::Nothing => false,
             Self::Held(from) => from == fence,
-            Self::Unread(from) => look.unread.contains(&from) && fence < from,
+            Self::Unread(from) => look.unread.contains(&from) && fence <= from,
         }
     }
 }
