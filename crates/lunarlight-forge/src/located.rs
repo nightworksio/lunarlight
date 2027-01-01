@@ -6,7 +6,7 @@ use serde::Deserialize;
 use crate::answer::{Counted, json};
 use crate::api::Forge;
 use crate::error::Error;
-use crate::list::List;
+use crate::list::{End, List, Page};
 use crate::owner::{Owner, OwnerKind};
 use crate::pull::{HubPull, LabPull, PullRequest};
 use crate::repository::queried;
@@ -132,11 +132,24 @@ impl Found {
     }
 }
 
-/// The open pull requests one page of GitHub's search lists, and how many
-/// items it lists in all.
-fn searched(forge: Forge, body: &[u8]) -> Result<(Vec<Open>, usize), Error> {
+/// The open pull requests one page of GitHub's search lists for the owner
+/// `login`, and how many items it lists in all.
+///
+/// A search is a text GitHub reads, so what it lists is held to the owner
+/// too: a pull request said to be in another's repository is left out.
+fn searched(forge: Forge, login: &str, body: &[u8]) -> Result<Page<Open>, Error> {
     let searched: Searched = json(body)?;
-    read_found(forge, searched.items)
+    let (mut items, listed) = read_found(forge, searched.items)?;
+    items.retain(|one| {
+        one.repository()
+            .and_then(|path| path.split_once('/'))
+            .is_none_or(|(owner, _)| owner.eq_ignore_ascii_case(login))
+    });
+    Ok(Page {
+        items,
+        listed,
+        end: End::Paged,
+    })
 }
 
 /// The pull requests among `found`, and how many items it holds.
@@ -182,7 +195,8 @@ impl Owner {
     /// repositories, each with the repository it is in: GitHub's search of
     /// them, the most recently changed first, whose
     /// [`total`](crate::Listed::total) says how many it found, of which it
-    /// lists no more than the first thousand; GitLab's merge requests of a
+    /// lists no more than the first thousand, and of which one it says is in
+    /// another owner's repository is left out; GitLab's merge requests of a
     /// group and every project below it, the most recently changed first,
     /// counted as GitLab counts any listing; and Forgejo's issue search of
     /// the owner's pull requests, in the order Forgejo lists them.
@@ -211,7 +225,7 @@ impl Owner {
                     "{}/search/issues?q={query}&sort=updated&order=desc&per_page={size}",
                     api.base()
                 );
-                List::of(api, first, searched)
+                List::of_below(api, first, searched, self.login())
             }
             Forge::GitLab => {
                 let first = self.group_url(&format!(

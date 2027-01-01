@@ -91,7 +91,9 @@ The other engines that speak to a service are in
   Forgejo's and a GitLab group's each version as one, as a GitLab project
   lists its own; and its activity, GitHub's events, Forgejo's activity
   feed and a GitLab user's events, each an `Activity` with the forge's
-  word for what happened. GitLab lists no user's packages and no group's
+  word for what happened. A login holds only the characters its forge names
+  accounts by, or it is `bad_name`, as a space or a `:` would add a term to
+  a search. GitLab lists no user's packages and no group's
   events, and refuses them as `unsupported`. It lists the repositories it
   owns, each an `OwnedRepository` of one `Visibility`, a name this does not
   know read as `Private`: GitHub's by name, those it owns alone,
@@ -291,7 +293,8 @@ The other engines that speak to a service are in
   request waits in GitHub's merge queue and whether a GraphQL API takes a
   mutation are asked; a queue's listing says how many wait. An owner's
   open pull requests are listed across its repositories, each with its
-  repository, every item a search lists read as a pull request is.
+  repository, every item a search lists read as a pull request is, and one
+  GitHub's search finds in another owner's repository left out.
 - The pull requests from one head are those of the repository's own
   branch: asked of GitHub as `owner:branch` and of GitLab by its
   `source_branch`, every page of Forgejo's read, and on every forge a
