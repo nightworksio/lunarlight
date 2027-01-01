@@ -70,7 +70,7 @@ an application, and a program takes each with no crate of Moth, as
   marks older than a queue keeps a message are let go of a day at a time,
   and never read all at once. A mark dated by a clock that is behind moves
   back the first day not yet let go of, so every mark is let go of in the
-  end.
+  end. One call walks 400 days at most, and says whether more are left.
 - `SqlQueue` is a queue in the table `lunarlight_queue` of a store's `Sql`.
   A consumer claims a batch of the messages that are due, each for a while,
   in one statement that holds it to messages still due, so that two

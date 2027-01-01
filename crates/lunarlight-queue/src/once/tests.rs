@@ -172,13 +172,37 @@ fn a_queue_with_no_consumer_is_unconsumed() {
 /// A day.
 const DAY: Duration = Duration::from_hours(24);
 
+/// A `forget` that let go of `marks` marks, and left no day to walk.
+fn gone(marks: usize) -> Result<Forgotten, StoreError> {
+    Ok(Forgotten { marks, more: false })
+}
+
+#[test]
+fn a_mark_of_long_ago_has_one_call_walk_no_more_than_its_most_days() {
+    // It is the day after the last walked, and a day is kept: the days walked
+    // are those of `days`, and a call more where one is left.
+    for (days, more) in [(MOST_DAYS, false), (MOST_DAYS + 1, true)] {
+        let (kv, clock) = (FakeKv::default(), StoppedClock::default());
+        let once = Once::new(&kv, &clock, prefix());
+        now(once.mark(&mail(), &id("old"))).unwrap();
+        clock.advance(DAY.saturating_mul(days - 1));
+        now(once.mark(&mail(), &id("new"))).unwrap();
+        clock.advance(DAY.saturating_mul(2));
+        let first = now(once.forget(&mail(), DAY)).unwrap();
+        let marks = if more { 1 } else { 2 };
+        assert_eq!(first, Forgotten { marks, more }, "{days}");
+        assert_eq!(now(once.forget(&mail(), DAY)), gone(2 - marks), "{days}");
+        assert_eq!(now(once.done(&mail(), &id("new"))), Ok(false));
+    }
+}
+
 #[test]
 fn marks_of_days_older_than_a_while_are_let_go_of_a_day_at_a_time() {
     let kv = FakeKv::default();
     let clock = StoppedClock::default();
     let once = Once::new(&kv, &clock, prefix());
     // Nothing is let go of where nothing was marked.
-    assert_eq!(now(once.forget(&mail(), DAY)), Ok(0));
+    assert_eq!(now(once.forget(&mail(), DAY)), gone(0));
     clock.advance(DAY);
     now(once.mark(&mail(), &id("old"))).unwrap();
     let other = QueueName::new("pages").unwrap();
@@ -191,7 +215,7 @@ fn marks_of_days_older_than_a_while_are_let_go_of_a_day_at_a_time() {
     clock.advance(DAY);
     // `old` was marked on day 1 and `new` on day 3; it is day 4, and day 1
     // ended more than a day ago.
-    assert_eq!(now(once.forget(&mail(), DAY)), Ok(1));
+    assert_eq!(now(once.forget(&mail(), DAY)), gone(1));
     assert_eq!(now(once.done(&mail(), &id("old"))), Ok(false));
     assert_eq!(now(once.done(&mail(), &id("new"))), Ok(true));
     assert_eq!(now(once.done(&other, &id("old"))), Ok(true));
@@ -206,9 +230,9 @@ fn marks_of_days_older_than_a_while_are_let_go_of_a_day_at_a_time() {
     assert_eq!(now(kv.list(&listed)).unwrap(), Vec::<Pair>::new());
     let first = now(kv.get(&listed[..3])).unwrap().unwrap();
     assert_eq!(first.value, b"3");
-    assert_eq!(now(once.forget(&mail(), DAY)), Ok(0));
+    assert_eq!(now(once.forget(&mail(), DAY)), gone(0));
     clock.advance(DAY);
-    assert_eq!(now(once.forget(&mail(), DAY)), Ok(1));
+    assert_eq!(now(once.forget(&mail(), DAY)), gone(1));
     assert_eq!(now(once.done(&mail(), &id("new"))), Ok(false));
 }
 
@@ -222,7 +246,7 @@ fn a_listing_whose_mark_was_never_written_is_let_go_of_with_its_day() {
     let stamped = now(kv.get(&key)).unwrap().unwrap();
     assert!(now(kv.delete_if(&key, stamped.versionstamp)).unwrap());
     clock.advance(DAY.saturating_mul(3));
-    assert_eq!(now(once.forget(&mail(), DAY)), Ok(0));
+    assert_eq!(now(once.forget(&mail(), DAY)), gone(0));
     let day = vec![
         "once".to_owned(),
         "marks by day".to_owned(),
@@ -249,7 +273,7 @@ fn a_mark_written_again_at_the_last_instant_kept_outlives_its_old_listing() {
     // A day later, the mark is exactly as old as what is let go of: it is
     // kept, though day 1 is walked.
     clock.advance(DAY);
-    assert_eq!(now(once.forget(&mail(), DAY)), Ok(0));
+    assert_eq!(now(once.forget(&mail(), DAY)), gone(0));
     assert_eq!(now(once.done(&mail(), &id("again"))), Ok(true));
 }
 
@@ -278,7 +302,7 @@ fn a_mark_dated_by_a_clock_that_is_behind_is_let_go_of_too() {
     assert_eq!(first.value, b"1");
     // It is day 7, and days 1 to 5 ended more than a day ago.
     ahead.advance(DAY.saturating_mul(2));
-    assert_eq!(now(on_time.forget(&mail(), DAY)), Ok(2));
+    assert_eq!(now(on_time.forget(&mail(), DAY)), gone(2));
     assert_eq!(now(on_time.done(&mail(), &id("behind"))), Ok(false));
     assert_eq!(now(on_time.done(&mail(), &id("ahead"))), Ok(false));
     let first = now(kv.get(&first_of_mail())).unwrap().unwrap();
@@ -292,13 +316,13 @@ fn a_first_day_that_is_no_day_is_set_by_the_next_mark() {
     let once = Once::new(&kv, &clock, prefix());
     now(kv.set_if(&first_of_mail(), b"soon".to_vec(), None)).unwrap();
     clock.advance(DAY.saturating_mul(3));
-    assert_eq!(now(once.forget(&mail(), DAY)), Ok(0));
+    assert_eq!(now(once.forget(&mail(), DAY)), gone(0));
     clock.advance(DAY);
     now(once.mark(&mail(), &id("n-1"))).unwrap();
     let first = now(kv.get(&first_of_mail())).unwrap().unwrap();
     assert_eq!(first.value, b"4");
     clock.advance(DAY.saturating_mul(2));
-    assert_eq!(now(once.forget(&mail(), DAY)), Ok(1));
+    assert_eq!(now(once.forget(&mail(), DAY)), gone(1));
 }
 
 #[test]
@@ -311,7 +335,7 @@ fn a_key_below_a_day_s_listing_that_is_no_listing_is_left() {
     below.extend(["0".to_owned(), "n-1".to_owned(), "more".to_owned()]);
     now(kv.set_if(&below, Vec::new(), None)).unwrap();
     clock.advance(DAY.saturating_mul(3));
-    assert_eq!(now(once.forget(&mail(), DAY)), Ok(1));
+    assert_eq!(now(once.forget(&mail(), DAY)), gone(1));
     assert!(now(kv.get(&below)).unwrap().is_some());
 }
 
@@ -405,7 +429,7 @@ impl Kv for ForgetRaced {
         let listed = self.kv.list(under).await?;
         if self.armed.swap(false, Ordering::SeqCst) {
             let once = Once::new(&self.kv, &self.clock, prefix());
-            assert_eq!(once.forget(&mail(), DAY).await, Ok(1));
+            assert_eq!(once.forget(&mail(), DAY).await, gone(1));
         }
         Ok(listed)
     }
@@ -423,7 +447,7 @@ fn of_two_that_walk_a_day_at_once_one_lets_go_of_each_mark() {
     now(once.mark(&mail(), &id("n-1"))).unwrap();
     clock.advance(DAY.saturating_mul(3));
     kv.armed.store(true, Ordering::SeqCst);
-    assert_eq!(now(once.forget(&mail(), DAY)), Ok(0));
+    assert_eq!(now(once.forget(&mail(), DAY)), gone(0));
     assert_eq!(now(once.done(&mail(), &id("n-1"))), Ok(false));
 }
 
@@ -479,7 +503,7 @@ fn a_day_a_mark_is_listed_under_while_it_is_walked_is_walked_again() {
     clock.advance(DAY.saturating_mul(3));
     kv.armed.store(true, Ordering::SeqCst);
     // Day 0 is listed before `meanwhile` is, and walked again after.
-    assert_eq!(now(once.forget(&mail(), DAY)), Ok(2));
+    assert_eq!(now(once.forget(&mail(), DAY)), gone(2));
     assert_eq!(now(once.done(&mail(), &id("first"))), Ok(false));
     assert_eq!(now(once.done(&mail(), &id("meanwhile"))), Ok(false));
     let first = now(kv.get(&first_of_mail())).unwrap().unwrap();
@@ -542,7 +566,7 @@ fn a_mark_whose_listing_was_let_go_of_before_it_was_written_is_listed_again() {
     let first = now(kv.get(&first_of_mail())).unwrap().unwrap();
     assert_eq!(first.value, b"0");
     let forgetting = Once::new(&kv, &kv.clock, prefix());
-    assert_eq!(now(forgetting.forget(&mail(), DAY)), Ok(1));
+    assert_eq!(now(forgetting.forget(&mail(), DAY)), gone(1));
     assert_eq!(now(once.done(&mail(), &id("n-1"))), Ok(false));
 }
 
@@ -639,7 +663,7 @@ fn a_mark_is_one_write_where_the_store_makes_three_at_once() {
         // Marked again, it is the mark it was, and is listed once.
         assert_eq!(now(once.mark(&mail(), &id("n-1"))), Ok(false));
         clock.advance(DAY.saturating_mul(3));
-        assert_eq!(now(once.forget(&mail(), DAY)), Ok(1));
+        assert_eq!(now(once.forget(&mail(), DAY)), gone(1));
         assert_eq!(now(once.done(&mail(), &id("n-1"))), Ok(false));
     }
 }

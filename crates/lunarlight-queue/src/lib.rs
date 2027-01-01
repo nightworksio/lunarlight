@@ -37,7 +37,9 @@
 //! - [`Queues`], each consumer of an application by its queue's name, for
 //!   a host that is handed a delivery and the name of its queue.
 //! - [`Once`], which keeps a mark in a store's `Kv` for each message that
-//!   was done, so that a host that may deliver one twice has it done once.
+//!   was done, so that a host that may deliver one twice has it done once;
+//!   [`Forgotten`] is how many old marks one [`Once::forget`] let go of, and
+//!   whether days of them are left, as it walks [`MOST_DAYS`] at most.
 //! - [`SqlQueue`], a queue kept in a table of a store's `Sql` database, for
 //!   a host with a database and no queue of its own: a native process and
 //!   Spin. Each message is claimed for a while, so that two consumers
@@ -283,7 +285,7 @@ pub use message::{
     Unreadable,
 };
 pub use name::{MOST_ID_BYTES, MOST_NAME_BYTES, MessageId, Misnamed, QueueName};
-pub use once::Once;
+pub use once::{Forgotten, MOST_DAYS, Once};
 pub use queues::{Doubled, Queues, Unconsumed};
 pub use sender::{DynSender, Outgoing, Queue, Sender, SenderError, SenderErrorKind};
 pub use table::{NoVisibility, Outbox, Relayed, SqlQueue};
