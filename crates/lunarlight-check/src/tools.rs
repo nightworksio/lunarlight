@@ -23,8 +23,8 @@ use crate::output::{TAIL_BYTES, Withholder};
 /// and the end of what it wrote is shown.
 pub const MOST_ANSWER: usize = 16 << 20;
 
-/// How many bytes are read from a stream at once.
-const CHUNK: usize = 64 * 1024;
+/// How many bytes are read from a stream at once: 64 KiB.
+const CHUNK: usize = 65_536;
 
 /// Where the checks find their tools, and the directory they run them in.
 #[derive(Debug, Clone)]
@@ -366,6 +366,10 @@ mod tests {
         assert_eq!(kept.tail(), &text[text.len() - TAIL_BYTES..]);
         assert!(kept.last.len() <= TAIL_BYTES * 2);
         assert_eq!(kept.first.len(), 0);
+        // One no longer than is held is never cut.
+        let text = bytes(TAIL_BYTES * 2);
+        let kept = Stream::read(Some(slow(&text)), 0).unwrap();
+        assert_eq!(kept.last, text);
     }
 
     /// A reader that fails.
