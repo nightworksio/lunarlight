@@ -34,6 +34,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let app = app.log(|line: &Line| line.write_to(stderr()));
     let app = serving(app, host.files(root))?
         .starting("the store's table", async move { laid.lay_out().await });
+    let app = conformance::holding(app)?;
     let listener = TcpListener::bind("127.0.0.1:0").await?;
     host.serve_on(app, listener, pending()).await?;
     Ok(())
