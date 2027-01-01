@@ -437,7 +437,9 @@ connection cannot be added inside: `streamed`.
 - `finishing` leaves the work, where its client goes away, in a place of
   `App::later` it held from before the key was asked for. It goes on from where
   it was, and settles the key. One its deadline or a stop cuts leaves the key
-  held, and the log says so. A job its answer wakes is run.
+  held, and the log says so. A job its answer wakes is run. A host whose
+  platform cuts a request with its client puts a `Lasting` beside each, and is
+  handed a future that is over as such work is, before the key is looked up.
 - `giving_again` keeps a `4xx` or a `5xx` it says so of, a refusal and a problem
   as the pipeline writes them. What refuses a request before the key is asked for
   is never kept, nor is a panic.
