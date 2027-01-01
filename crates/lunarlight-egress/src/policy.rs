@@ -674,6 +674,7 @@ mod tests {
                 one_label: OneLabel::NONE,
                 identity: None,
                 own: Vec::new(),
+                shown: ShownHeaders::STANDARD,
             }
         );
     }
