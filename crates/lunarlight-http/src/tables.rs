@@ -7,6 +7,7 @@ use core::ops::Range;
 use core::time::Duration;
 
 use jiff::Timestamp;
+use lunarlight_idna::host::Fault as HostFault;
 use lunarlight_testkit::every;
 use lunarlight_testkit::tables::Tables;
 use serde_json::{Value, json};
@@ -16,7 +17,6 @@ use crate::caching::{self, CacheControlError, CacheDirective};
 use crate::conditional::{self, Weighed};
 use crate::cookie::{self, CookieKind, SameSite};
 use crate::csp::Directive;
-use crate::host::{self, Fault as HostFault};
 use crate::jar::{self, JarKind, Scope};
 use crate::link::{self, LinkError};
 use crate::local::NotHereKind;
