@@ -768,9 +768,13 @@ in [L1 names](l1-names.md), the readers of archives in
 - A caller names a keyword that marks a secret (`read_marking`,
   `x-secret`). It says `true` or `false`, anything else is `invalid`, and
   the model has what it marks as a secret type, by whatever reference it is
-  reached. A comparison reads past the mark. A field also holds what its
-  schema's `default` says, where that is one value or nothing in a list or
-  an object.
+  reached. A comparison reads past the mark.
+- A mark is never lost: where two schemas say what one value is and either
+  marks it, it is a secret, and a mark the type has no place for, as on a
+  union's tag or what a text holds, is on the whole value.
+- A field also holds what its schema's `default` says, where that is one
+  value or nothing in a list or an object, and nothing it reaches is a
+  secret.
 - `compare` lists what changed from one model to another, each named
   type and the entry in turn, and says for each change whether it breaks a
   client that reads values of that type, one that writes them, or both: a
