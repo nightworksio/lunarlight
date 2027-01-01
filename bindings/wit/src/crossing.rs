@@ -10,6 +10,7 @@ use serde::de::{DeserializeOwned, Error as _};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Map, Value, json};
 
+use crate::bindings::exports::nightworksio::lunarlight::said::Said;
 use crate::bindings::exports::nightworksio::lunarlight::secret::{Secret, SecretBorrow};
 pub(crate) use crate::quiet::quiet;
 use crate::secret::Held;
@@ -253,19 +254,54 @@ pub(crate) fn kind<K: DeserializeOwned>(
         .unwrap_or_else(|| other(failure.kind.to_owned()))
 }
 
-/// Has a failure of the bridge's be a `$failure` of the world's, a record of
-/// its kind, a case of `$refusal` that holds what else the failure says, or
-/// nothing, its message and what its engine's error said.
+/// What `failure` says beside its message, where it says anything.
+pub(crate) fn detailed(failure: &Failure) -> Option<Value> {
+    (!failure.detail.is_empty()).then(|| failure.detail.clone().into())
+}
+
+/// The same where every case the failure may be of holds what it is about,
+/// which holds nothing where the failure says nothing.
+pub(crate) fn whole(failure: &Failure) -> Option<Value> {
+    Some(failure.detail.clone().into())
+}
+
+/// What a failure of a token or a delivery names: what it is about, or which
+/// of its times is not accepted.
+pub(crate) fn about(failure: &Failure) -> Option<Value> {
+    let named = |name| failure.detail.get(name);
+    named("what").or_else(|| named("timing")).cloned()
+}
+
+/// The fields of a failure of the world's that `failure` is: its kind, a
+/// case that holds what `about` says of it or `other`, its message, and what
+/// its engine's error said.
+pub(crate) fn fields<K: DeserializeOwned>(
+    failure: Failure,
+    about: fn(&Failure) -> Option<Value>,
+    other: fn(String) -> K,
+) -> (K, String, Option<Said>) {
+    let kind = kind(&failure, about(&failure), other);
+    let said = crate::said::of(&failure);
+    (kind, failure.message, said)
+}
+
+/// Has a failure of the bridge's be a `$failure` of the world's, a record the
+/// binding declares anew for each interface: its [`fields`], the kind a case
+/// of `$refusal` that holds what `$about` says of the failure, or what else
+/// it says, or nothing, where `$about` is left out.
 macro_rules! refused {
     ($failure:ident, $refusal:ident) => {
+        refused!($failure, $refusal, $crate::crossing::detailed);
+    };
+    ($failure:ident, $refusal:ident, $about:path) => {
         impl From<lunarlight_bridge::Failure> for $failure {
             fn from(failure: lunarlight_bridge::Failure) -> Self {
-                let says = !failure.detail.is_empty();
-                let about = says.then(|| failure.detail.clone().into());
+                let (kind, message, said) =
+                    $crate::crossing::fields(failure, $about, $refusal::Other);
                 Self {
-                    kind: $crate::crossing::kind(&failure, about, $refusal::Other),
-                    said: $crate::said::of(&failure),
-                    message: failure.message,
+                    kind,
+                    message,
+                    said,
                 }
             }
         }

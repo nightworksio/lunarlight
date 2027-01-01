@@ -10,20 +10,9 @@ use crate::bindings::exports::nightworksio::lunarlight::hls::{
     Address, Failure, Guest, Playlist, Reading, Refusal, TypedValue,
 };
 use crate::bindings::exports::nightworksio::lunarlight::secret::Text;
-use crate::crossing::{Answer, Request, answered, kind, quiet};
+use crate::crossing::{Answer, Request, answered, quiet, whole};
 
-impl From<Failed> for Failure {
-    fn from(failure: Failed) -> Self {
-        // Every case a playlist is refused for holds where it is, which
-        // holds nothing where the detail says nothing.
-        let place = failure.detail.clone().into();
-        Self {
-            kind: kind(&failure, Some(place), Refusal::Other),
-            said: crate::said::of(&failure),
-            message: failure.message,
-        }
-    }
-}
+refused!(Failure, Refusal, whole);
 
 /// The value the bridge read as `answer`, by each type.
 fn typed(mut answer: Answer) -> Result<TypedValue, Failed> {
