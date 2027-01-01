@@ -109,18 +109,6 @@ test.each([
         { what: { id: 'acme.within', arguments: {} }, code: 4004 },
     ],
     [
-        messages.partStatus(within, 200),
-        'within, with status 200',
-        'gateway.part.status',
-        { what: { id: 'acme.within', arguments: {} }, status: 200 },
-    ],
-    [
-        messages.partSaid(within, 'invalid_auth'),
-        'within, saying invalid_auth',
-        'gateway.part.said',
-        { what: { id: 'acme.within', arguments: {} }, said: null },
-    ],
-    [
         messages.partWait(within, 1501),
         'within, for 1501 ms more',
         'gateway.part.wait',

@@ -106,22 +106,6 @@ export function partCode(what: said.Message, code: number | bigint): said.Messag
     ]);
 }
 
-/** What is one of the messages under `reason`, or one around it. The status is the number the platform answered with. */
-export function partStatus(what: said.Message, status: number | bigint): said.Message {
-    return new said.Message('gateway.part.status', `${what.english}, with status ${status}`, [
-        said.publicly('what', said.nested(what.said)),
-        said.publicly('status', said.whole(status)),
-    ]);
-}
-
-/** What is one of the messages under `reason`, or one around it. What was said is the platform's code for its refusal, such as `invalid_auth`, and stays as it is. */
-export function partSaid(what: said.Message, said_: string): said.Message {
-    return new said.Message('gateway.part.said', `${what.english}, saying ${said_}`, [
-        said.publicly('what', said.nested(what.said)),
-        said.privately('said', said.text(said_)),
-    ]);
-}
-
 /** What is one of the messages under `reason`, or one around it. The milliseconds are how long until the rate limit lets one more through. */
 export function partWait(what: said.Message, millis: number | bigint): said.Message {
     return new said.Message('gateway.part.wait', `${what.english}, for ${millis} ms more`, [

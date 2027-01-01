@@ -1,6 +1,6 @@
 // Why a frame was not read, a frame not sent, or a session stopped, by the same kinds as in Rust.
 
-import { Credential } from '@nightworksio/lunarlight-http';
+import { Credential, aroundAnswer, quotedAfter } from '@nightworksio/lunarlight-http';
 import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 
 import * as messages from './messages.ts';
@@ -128,12 +128,7 @@ function messageOf(
     if (closeCode !== undefined) {
         said = messages.partCode(said, closeCode);
     }
-    if (status !== undefined) {
-        said = messages.partStatus(said, status);
-    }
-    if (answered !== undefined) {
-        said = messages.partSaid(said, answered);
-    }
+    said = quotedAfter(aroundAnswer(said, { status }), answered);
     if (retryAfter !== undefined) {
         said = messages.partWait(said, Math.ceil(retryAfter));
     }

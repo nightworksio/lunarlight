@@ -229,12 +229,7 @@ impl Error {
         if let Some(code) = self.code {
             said = messages::part_code(&said, code).into_owned();
         }
-        if let Some(status) = self.answered.status() {
-            said = messages::part_status(&said, status).into_owned();
-        }
-        if let Some(word) = self.answered.said() {
-            said = messages::part_said(&said, word.as_str()).into_owned();
-        }
+        said = self.answered.quoted_after(&self.answered.around(&said));
         match self.answered.retry_after() {
             Some(wait) => {
                 let millis = u64::try_from(wait.as_millis()).unwrap_or(u64::MAX);
@@ -323,11 +318,7 @@ mod tests {
         let refused = Error::refused(200, Some("invalid_auth"));
         assert_eq!(refused.status(), Some(200));
         assert_eq!(refused.said().map(Quoted::as_str), Some("invalid_auth"));
-        assert!(
-            refused
-                .to_string()
-                .ends_with(", with status 200, saying invalid_auth")
-        );
+        assert!(refused.to_string().ends_with(" (200): invalid_auth"));
         assert_eq!(Error::refused(401, None).said(), None);
 
         let limited = Error::limited(Duration::from_millis(1_500));
@@ -336,8 +327,8 @@ mod tests {
         assert_eq!(
             lunarlight_said::Says::said(&refused).json(),
             concat!(
-                r#"{"id":"gateway.part.said","arguments":{"what":{"id":"gateway.part.status","#,
-                r#""arguments":{"what":{"id":"gateway.reason.refused","arguments":{}},"#,
+                r#"{"id":"http.answer.said","arguments":{"fault":{"id":"http.answer.status","#,
+                r#""arguments":{"fault":{"id":"gateway.reason.refused","arguments":{}},"#,
                 r#""status":200}},"said":null}}"#
             )
         );
