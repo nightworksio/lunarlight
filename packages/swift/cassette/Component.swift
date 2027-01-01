@@ -96,7 +96,8 @@ public struct Cassette: Sendable, CustomStringConvertible {
     /// "response", "latency_ms" }] }`.
     ///
     /// An exchange that went unanswered has `failure` in place of its
-    /// response. A body is `{ "text", "scrubbed" }`, `{ "base64", "scrubbed" }`
+    /// response, and beside an `unconnected` one `unconnected`, why no
+    /// connection was made, where the file says. A body is `{ "text", "scrubbed" }`, `{ "base64", "scrubbed" }`
     /// where it is not UTF-8, or `{ "omitted": "too_long" | "secret" }`, and
     /// what the file does not hold is null.
     public func exchanges() throws -> JSON { try engine.json(of: handle, lunarlight_cassette_exchanges) }
