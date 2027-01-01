@@ -220,6 +220,48 @@ function nominal(duration: Duration): Length {
     return { days: sign * duration.days, seconds: sign * duration.seconds };
 }
 
+/**
+ * The furthest past its window a zone is read, in seconds: a hundred years. Programs write an event
+ * without an end as one that ends in the year 9999, and a walk of a zone's rules that far is cut
+ * short, which would say that the whole answer is. The end of such an event is read with the last
+ * offset found.
+ */
+const MOST_REACH = 36_525 * DAY;
+
+/** The seconds from `start` to `end` on their wall clocks, or those of `duration` where there is no end. */
+function lasting(start?: When, end?: When, duration?: Duration): number {
+    if (start !== undefined && end !== undefined) {
+        return wallSeconds(end) - wallSeconds(start);
+    }
+    return duration === undefined ? 0 : longest(nominal(duration));
+}
+
+/** The seconds of its own an `RDATE` gives a time: none, unless it is a period. */
+function stretch(rdate: Rdate): number {
+    return rdate instanceof When ? 0 : lasting(rdate.start, rdate.end, rdate.duration);
+}
+
+/**
+ * The seconds past a window that the times of `events` within it may reach: the longest any of them
+ * lasts, or the furthest an override moves a time and every later one earlier, as the wall clocks
+ * they are written in say.
+ *
+ * A zone's changes are found before any time is placed by it, and no further than asked for, while a
+ * time within the window may end long after it, and one long after it may be moved into it. Each is
+ * placed by the offset in force at its own instant, so the zone is read that far.
+ */
+function pastWindow(events: readonly Event[]): number {
+    const reaches = events.flatMap((event) => {
+        const id = event.recurrenceId();
+        return [
+            lasting(event.start(), event.end(), event.duration()),
+            id?.[1] === 'THISANDFUTURE' ? lasting(event.start(), id[0]) : 0,
+            ...event.rdates().map((rdate) => stretch(rdate)),
+        ];
+    });
+    return Math.min(largest(reaches, 0), MOST_REACH);
+}
+
 /** The zone a time is read by, and the form it is written in. */
 interface Frame {
     readonly zone: Zone;
@@ -676,7 +718,10 @@ export function expand(
         return start === undefined ? [] : [Math.floor(wallSeconds(start) / DAY)];
     });
     const earliest = smallest(starts, byDays(window.from)) - 2;
-    const zones = new Zones(calendar, lookup, earliest, byDays(window.until) + 3);
+    // Three days past the last instant a time in the window ends at or is moved from, which is more
+    // than a wall clock is from its instant.
+    const reached = asSecond(window.until) + pastWindow(held.events());
+    const zones = new Zones(calendar, lookup, earliest, Math.floor(reached / DAY) + 3);
     const expanding = new Expanding(window, zones);
     // An event is answered whole or not at all, so each zone it names is read before any of its
     // times is, and before another event is told that it is there to override.
