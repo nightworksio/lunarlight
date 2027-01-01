@@ -414,6 +414,43 @@ echo "Done 5 runs in 1 second(s)"
         self.assertEqual(held, 401)
 
 
+class Hour(unittest.TestCase):
+    """fuzz-hour.yml, which a release's box in TODO.md asks a green run of."""
+
+    def setUp(self):
+        self.workflow = (ROOT / ".github/workflows/fuzz-hour.yml").read_text()
+        self.shards = len(re.search(r"shard: \[([0-9, ]+)\]", self.workflow).group(1).split(","))
+        self.seconds, self.within = map(int, re.search(
+            r'fuzz\.sh (\d+) --shard "\$\{SHARD\}/\$\{SHARDS\}" --within (\d+) --whole\n', self.workflow).groups())
+
+    def test_every_target_runs_for_an_hour_within_its_shard(self):
+        self.assertEqual(self.seconds, 60 * 60)
+        most = int(asked("--most", str(self.seconds)).stdout)
+        dealt = [asked("--shard", f"{shard}/{self.shards}", "--list").stdout.split() for shard in range(self.shards)]
+        self.assertEqual(sorted(sum(dealt, [])), sorted(fuzz("--targets")))
+        for shard, targets in enumerate(dealt):
+            self.assertLessEqual(Night.BUILD + most * len(targets), self.within,
+                                 f"shard {shard} has no time for its targets: add a shard to fuzz-hour.yml")
+
+    def test_it_ends_within_a_job_and_each_step_within_it(self):
+        job, steps = self.workflow.split("\n    steps:\n", 1)
+        limit = int(re.search(r"(?m)^    timeout-minutes: (\d+)$", job).group(1))
+        given = [int(each) for each in re.findall(r"timeout-minutes: (\d+)", steps)]
+        self.assertEqual(len(given), len(re.findall(r"(?m)^      - ", steps)))
+        self.assertLess(sum(given), limit)
+        self.assertLessEqual(limit, 360)
+        self.assertIn(self.within / 60 + 10, given)
+
+    def test_a_find_fails_it_and_it_is_started_by_hand_alone(self):
+        self.assertNotIn("--finds", self.workflow)
+        self.assertRegex(self.workflow, r"(?m)^on:\n  workflow_dispatch:\n\n")
+
+    def test_it_starts_from_every_night_s_corpus_and_never_writes_one(self):
+        night = re.search(r"shard: \[([0-9, ]+)\]", (ROOT / ".github/workflows/fuzz.yml").read_text()).group(1)
+        self.assertIn(f'NIGHT: "{len(night.split(","))}"\n', self.workflow)
+        self.assertNotIn("name: fuzz-corpus-", self.workflow)
+
+
 class Night(unittest.TestCase):
     # What building a shard's targets is given: the slowest shard of run
     # 52295255721 took under eight minutes.
