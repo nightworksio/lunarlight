@@ -37,7 +37,7 @@ export function dotAtom(text: string, characters: Characters): boolean {
             run !== '' &&
             Array.from(run).every(
                 (character) =>
-                    /^[A-Za-z0-9]$/.test(character) ||
+                    /[A-Za-z0-9]/.test(character) ||
                     // A character of two code units is part of no string of ASCII.
                     ATEXT.includes(character) ||
                     (characters === 'utf8' && beyondAscii(character)),
@@ -52,7 +52,7 @@ export function dotAtom(text: string, characters: Characters): boolean {
  */
 export function beyondAscii(character: string): boolean {
     return (
-        Number(character.codePointAt(0)) > 0x7f &&
+        /\P{ASCII}/u.test(character) &&
         !holdsControl(character) &&
         !/\p{White_Space}/u.test(character) &&
         !hides(character)
