@@ -13,7 +13,9 @@ use crate::messages;
 /// A signature is refused by the first check it fails. From
 /// [`Kind::Content`] on, the kinds are declared in the order of the checks,
 /// but that a log is asked once more whether it was trusted when the times
-/// are known.
+/// are known, and that of a signature its key did make, what it signed, from
+/// [`Kind::Digest`] to [`Kind::Artifact`], comes before whose it is, from
+/// [`Kind::Issuer`] to [`Kind::Claim`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Kind {
@@ -204,11 +206,11 @@ impl Error {
         }
     }
 
-    /// The identity is not the one expected, as `kind` says, and is
-    /// `signed` where the signature is shown to be its own.
-    pub(crate) fn unexpected(kind: Kind, signed: Option<Identity>) -> Self {
+    /// The identity that signed is `signed` and not the one expected, as
+    /// `kind` says.
+    pub(crate) fn unexpected(kind: Kind, signed: Identity) -> Self {
         Self {
-            identity: signed.map(Box::new),
+            identity: Some(Box::new(signed)),
             ..Self::new(kind)
         }
     }
@@ -268,10 +270,12 @@ impl Error {
     /// Fulcio says of the second.
     ///
     /// It is given only of a signature that holds in all else a check asks
-    /// of it: an authority of the trusted root vouched for the identity, and
-    /// its key signed the content. A certificate is public, and anybody can
-    /// put somebody else's beside a signature, so of one that does not hold
-    /// there is nothing here. It is no trust in who it names.
+    /// of it: an authority of the trusted root vouched for the identity, its
+    /// key signed the content, and the content is of what was asked about. A
+    /// certificate is public, and anybody can put somebody else's beside a
+    /// signature, or hand over what somebody did sign of another artifact: of
+    /// the first there is nothing here, and the second is a
+    /// [`Kind::Artifact`]. It is no trust in who it names.
     #[must_use]
     pub fn identity(&self) -> Option<&Identity> {
         self.identity.as_deref()

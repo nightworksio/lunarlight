@@ -81,8 +81,9 @@ and another's is then not asked;
 
 A signature that holds and is somebody else's is refused, and
 `Error::identity` then says whose it is, for a person to judge. Of one
-that does not hold it says nothing, since anybody can put another's
-certificate beside a signature.
+that does not hold, or that is of another artifact than the one asked
+about, it says nothing, since anybody can put another's certificate beside
+a signature, or hand over what another signed of something else.
 
 ## What was signed
 

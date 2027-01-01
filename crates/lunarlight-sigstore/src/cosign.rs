@@ -175,11 +175,11 @@ fn timestamp(written: &str) -> Option<Vec<u8>> {
 }
 
 /// That `payload`, which was signed, is cosign's word of `image`.
-pub(crate) fn signs(payload: &[u8], image: &Artifact) -> Result<(), Error> {
+pub(crate) fn signs(payload: &[u8], image: &Artifact) -> Result<(), Kind> {
     let signed: Option<WrittenSigned> = read::json(payload, MOST_BUNDLE_BYTES);
     let critical = signed.ok_or(Kind::Statement)?.critical;
     if critical.kind != IMAGE_SIGNATURE {
-        return Err(Kind::Statement.into());
+        return Err(Kind::Statement);
     }
     let (name, hex) = critical
         .image
@@ -189,7 +189,7 @@ pub(crate) fn signs(payload: &[u8], image: &Artifact) -> Result<(), Error> {
     if image.is(&BTreeMap::from([(name.to_owned(), hex.to_owned())])) {
         Ok(())
     } else {
-        Err(Kind::Artifact.into())
+        Err(Kind::Artifact)
     }
 }
 

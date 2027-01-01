@@ -149,16 +149,7 @@ impl<'a> Check<'a> {
         bundle: &Bundle,
         message: &[u8],
     ) -> Result<Verified, Error> {
-        let Content::Message { digest, .. } = &bundle.content else {
-            return Err(Kind::Content.into());
-        };
-        let proved = self.signed(verifier, bundle, message).await?;
-        if let Some((hash, digest)) = digest
-            && hash.digest(message) != *digest
-        {
-            return Err(Kind::Digest.into());
-        }
-        Ok(proved)
+        self.over(verifier, bundle, message, None).await
     }
 
     /// What `bundle` attests of `artifact`, by whom, and when.
@@ -180,17 +171,12 @@ impl<'a> Check<'a> {
             return Err(Kind::Content.into());
         };
         let signed = encoded(kind, payload);
-        let proved = self.signed(verifier, bundle, &signed).await?;
-        if kind != IN_TOTO {
-            return Err(Kind::PayloadType.into());
-        }
-        let statement = Statement::read(payload).ok_or(Kind::Statement)?;
-        if !statement.is_of(artifact) {
-            return Err(Kind::Artifact.into());
-        }
+        let statement = stated(kind, payload, artifact);
+        let amiss = statement.as_ref().err().copied();
+        let verified = self.signed(verifier, bundle, &signed, amiss).await?;
         Ok(Attested {
-            verified: proved,
-            statement,
+            verified,
+            statement: statement?,
         })
     }
 
@@ -209,17 +195,38 @@ impl<'a> Check<'a> {
         payload: &[u8],
         image: &Artifact,
     ) -> Result<Verified, Error> {
-        let proved = self.message(verifier, bundle, payload).await?;
-        signs(payload, image)?;
-        Ok(proved)
+        let amiss = signs(payload, image).err();
+        self.over(verifier, bundle, payload, amiss).await
+    }
+
+    /// Who signed `message`, which `bundle` signs in no envelope, and when.
+    /// `amiss` is what is wrong with the message beside the digest the
+    /// bundle says it has.
+    async fn over<V: Verifier + ?Sized>(
+        &self,
+        verifier: &V,
+        bundle: &Bundle,
+        message: &[u8],
+        amiss: Option<Kind>,
+    ) -> Result<Verified, Error> {
+        let Content::Message { digest, .. } = &bundle.content else {
+            return Err(Kind::Content.into());
+        };
+        let another = digest
+            .as_ref()
+            .is_some_and(|(hash, digest)| hash.digest(message) != *digest);
+        let amiss = another.then_some(Kind::Digest).or(amiss);
+        self.signed(verifier, bundle, message, amiss).await
     }
 
     /// Who signed the bytes `message`, and when, as `bundle` proves it.
+    /// `amiss` is what is wrong with what they say, where something is.
     async fn signed<V: Verifier + ?Sized>(
         &self,
         verifier: &V,
         bundle: &Bundle,
         message: &[u8],
+        amiss: Option<Kind>,
     ) -> Result<Verified, Error> {
         if !self.versions.contains(&bundle.version) {
             return Err(Kind::Version.into());
@@ -232,13 +239,21 @@ impl<'a> Check<'a> {
         }
         let identity = Identity::of(certificate).ok_or(Kind::Identity)?;
         let made = self.made(verifier, bundle, message).await;
+        let expected = self.expected.hold(&identity);
         // Who signed in another's place is told only where they did sign.
-        if let Err(kind) = self.expected.hold(&identity) {
-            let signed = made.is_ok().then_some(identity);
-            return Err(Error::unexpected(kind, signed));
+        if let (Err(kind), Err(_)) = (expected, &made) {
+            return Err(kind.into());
         }
         made?;
-        Ok(Verified { identity, times })
+        // What they signed comes before who they are: whoever did sign, of
+        // another artifact, is nobody to take for this one's signer.
+        if let Some(kind) = amiss {
+            return Err(kind.into());
+        }
+        match expected {
+            Ok(()) => Ok(Verified { identity, times }),
+            Err(kind) => Err(Error::unexpected(kind, identity)),
+        }
     }
 
     /// That the entries of `bundle` are of its signature, and its
@@ -308,6 +323,20 @@ impl<'a> Check<'a> {
             return Err(Kind::Log.into());
         }
         Ok(times)
+    }
+}
+
+/// The statement about `artifact` that an envelope's `payload` of the type
+/// `kind` holds, or what it is in place of one.
+fn stated(kind: &str, payload: &[u8], artifact: &Artifact) -> Result<Statement, Kind> {
+    if kind != IN_TOTO {
+        return Err(Kind::PayloadType);
+    }
+    let statement = Statement::read(payload).ok_or(Kind::Statement)?;
+    if statement.is_of(artifact) {
+        Ok(statement)
+    } else {
+        Err(Kind::Artifact)
     }
 }
 
