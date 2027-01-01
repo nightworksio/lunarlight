@@ -17,8 +17,8 @@ use crate::act::segment;
 use crate::answer::{MOST_ANSWER_BYTES, Posted, member, object};
 use crate::error::{Error, Kind};
 use crate::history::{
-    Account, Back, Cursor, Found, MOST_PAGE_BYTES, PAGE_MESSAGES, Page, at, list_at, oldest,
-    slack_next,
+    Account, Back, Cursor, Found, MOST_PAGE_BYTES, PAGE_MESSAGES, Page, at, list_at, notices,
+    oldest, slack_next,
 };
 use crate::post::web;
 use crate::request::room_url;
@@ -99,17 +99,22 @@ impl Target {
     /// the Matrix room's event
     /// (<https://spec.matrix.org/latest/client-server-api/#get_matrixclientv3roomsroomideventeventid>);
     /// the Mastodon status
-    /// (<https://docs.joinmastodon.org/methods/statuses/#get>).
+    /// (<https://docs.joinmastodon.org/methods/statuses/#get>); the newest
+    /// Gotify notice whose id is at most the message's, one notice long,
+    /// with the client token the target is
+    /// [`reading_with`](Self::reading_with), as Gotify gives no notice by
+    /// its id (<https://gotify.net/api-docs>).
     ///
     /// A reply in a Slack thread is not in its channel's history, and is
     /// read among its thread's [`replies`](Self::replies).
     ///
     /// # Errors
     ///
-    /// [`Kind::Unsupported`] where the target names nobody it posts as, as
-    /// [`whoami`](Self::whoami) says, an ntfy topic among them, whose
-    /// [`history`](Self::history) is read whole; [`Kind::BadId`] where `message` is
-    /// another vendor's or has no id.
+    /// [`Kind::Unsupported`] where the target reads no history, as
+    /// [`history`](Self::history) says, and for an ntfy topic, whose
+    /// history is read whole; [`Kind::BadId`] where `message` is
+    /// another vendor's or has no id, or is a Gotify notice whose id no
+    /// number is past.
     pub fn message(&self, message: &Posted) -> Result<Request, Error> {
         let Some(back) = self.back() else {
             return Err(Error::of(Kind::Unsupported, self.vendor));
@@ -130,6 +135,11 @@ impl Target {
                 format!("{}/event/{}", room_url(base, place), segment(id))
             }
             Back::Mastodon { base } => format!("{base}/api/v1/statuses/{}", segment(id)),
+            Back::Gotify { base } => {
+                let since =
+                    notices::since(id).ok_or_else(|| Error::of(Kind::BadId, self.vendor))?;
+                format!("{base}/message?limit=1&since={since}")
+            }
         };
         Ok(self.reading(url, MOST_PAGE_BYTES))
     }
@@ -143,7 +153,8 @@ impl Target {
     /// `Unknown Message`
     /// (<https://discord.com/developers/docs/topics/opcodes-and-status-codes#json-json-error-codes>),
     /// Matrix `404` with `M_NOT_FOUND`, Mastodon `404`, and where Slack's
-    /// history holds no message of its timestamp.
+    /// history holds no message of its timestamp, or Gotify's none of its
+    /// id.
     ///
     /// # Errors
     ///
@@ -166,7 +177,7 @@ impl Target {
         }
         self.listing(response, |root| {
             let found = match self.vendor {
-                Vendor::Slack => list_at(root, "messages")?
+                Vendor::Slack | Vendor::Gotify => list_at(root, "messages")?
                     .next()
                     .and_then(|first| self.found(back, account, &first)),
                 _ if matches!(root.value(), Value::Object(_)) => self.found(back, account, root),
@@ -191,8 +202,8 @@ impl Target {
     /// # Errors
     ///
     /// [`Kind::Unsupported`] for a target that reads no history, as
-    /// [`whoami`](Self::whoami) says, and for Matrix and Mastodon, whose
-    /// replies [`history`](Self::history) finds with the rest;
+    /// [`history`](Self::history) says, for Matrix and Mastodon, whose
+    /// replies it finds with the rest, and for Gotify, which threads none;
     /// [`Kind::BadId`] where `account` or `message` is another vendor's,
     /// or `message` has no id.
     pub fn replies(

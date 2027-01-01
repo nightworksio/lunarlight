@@ -17,9 +17,9 @@ use crate::write::{self, Ids};
 /// The content type of every body: JSON, in UTF-8, as Slack and Teams ask
 /// it to be named.
 pub(crate) const JSON: &str = "application/json; charset=utf-8";
-/// The header a Gotify application's token is carried in
-/// (<https://gotify.net/docs/pushmsg>).
-const GOTIFY_KEY: &str = "X-Gotify-Key";
+/// The header a Gotify application's token is carried in, and a client's
+/// (<https://gotify.net/docs/pushmsg>, <https://gotify.net/api-docs>).
+pub(crate) const GOTIFY_KEY: &str = "X-Gotify-Key";
 /// The event every Matrix message is
 /// (<https://spec.matrix.org/latest/client-server-api/#mroommessage>).
 pub(crate) const MATRIX_MESSAGE: &str = "m.room.message";

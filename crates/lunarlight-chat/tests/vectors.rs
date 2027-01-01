@@ -65,8 +65,9 @@
 //!   }`, the account's id, with `scopes` and `enterprise_install` as
 //!   `vectors/reading.rs` says.
 //! - `history/<vendor>/…`: `input` is `{ "target", "account" }`, the
-//!   account's id, which an ntfy topic has none of, with `cursor` where the page is a later one, and
-//!   `expect` the request for the page; or `{ "target", "account",
+//!   account's id, which an ntfy topic has none of and a whole Gotify
+//!   server neither, a number being one of its applications, with `cursor`
+//!   where the page is a later one, and `expect` the request for the page; or `{ "target", "account",
 //!   "status", "headers", "body" }`, its answer, and `expect` `{ "ok": {
 //!   "found", "next" } }`, each message found as `{ "id", "permalink",
 //!   "marker", "pinned", "replies_to" }`, each `null` where there is none,

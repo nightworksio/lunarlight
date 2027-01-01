@@ -36,9 +36,8 @@ impl Account {
     ///
     /// # Errors
     ///
-    /// [`Kind::Unsupported`] for an account of another vendor, whose
-    /// messages name no app; [`Kind::BadId`] where `app` is not written as
-    /// Slack writes an app's id: `A`, then at least two upper-case ASCII
+    /// [`Kind::Unsupported`] for an account of another vendor;
+    /// [`Kind::BadId`] where `app` is not written as Slack writes an app's id: `A`, then at least two upper-case ASCII
     /// letters or digits, at most [`MOST_ID_BYTES`].
     pub fn of_app(mut self, app: &str) -> Result<Self, Error> {
         let vendor = self.vendor();
@@ -55,7 +54,7 @@ impl Account {
 
 impl Found {
     /// The app that posted it, by its id, where the message names one: a
-    /// Slack message's `app_id`.
+    /// Slack message's `app_id`, a Gotify notice's `appid`.
     #[must_use]
     pub fn app(&self) -> Option<&str> {
         self.app.as_deref()

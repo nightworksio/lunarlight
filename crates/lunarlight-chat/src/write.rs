@@ -830,8 +830,11 @@ fn ntfy(target: &Target, head: &Head, message: &str, first: bool) -> String {
 
 /// A Gotify notice: its title for the first, its message in Markdown, its
 /// priority, and the extras that say it is Markdown and, for the first,
-/// the link it opens (<https://gotify.net/docs/msgextras>).
+/// the link it opens and the marker it carries, with its route where it
+/// has one (<https://gotify.net/docs/msgextras>). The server gives each
+/// extra back with the notice, as it was sent.
 fn gotify(target: &Target, head: &Head, message: &str, first: bool) -> String {
+    let key = target.notice_mark();
     let priority = target.priority;
     let mut members = Vec::new();
     if first {
@@ -853,6 +856,13 @@ fn gotify(target: &Target, head: &Head, message: &str, first: bool) -> String {
                 New::Object(vec![("url", New::String(url))]),
             )]),
         ));
+    }
+    if let (true, Some(marker)) = (first, &head.marker) {
+        let mut mark = vec![("marker", New::String(marker))];
+        if let Some(route) = &head.route {
+            mark.push(("route", New::String(route)));
+        }
+        extras.push((key.as_str(), New::Object(mark)));
     }
     members.push(("extras", New::Object(extras)));
     New::Object(members).compact()

@@ -79,7 +79,8 @@ impl Target {
     /// The Gotify server at `server`, posted to as the application whose
     /// token is `token`, through its `/message`
     /// (<https://gotify.net/docs/pushmsg>). A message after the first is a
-    /// notice of its own after it.
+    /// notice of its own after it. It reads its notices back once it is
+    /// [`reading_with`](Self::reading_with) a client's token.
     ///
     /// # Errors
     ///

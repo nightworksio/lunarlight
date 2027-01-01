@@ -6,11 +6,12 @@
 //! page by page and newest first, for the account's own that carry one.
 //! A post's marker is written where the vendor keeps it and gives it back
 //! as it was written: in a Slack message's metadata, in a Matrix event's
-//! content, and as the fragment of the link of a Discord bot's, a
-//! Mastodon or an ntfy post, which shows it to whoever follows the link and changes
-//! nothing of where it leads. A post's route, where it carries one, is
-//! written beside its marker and read back with it, so that one thing told
-//! along several routes to one channel is found once for each.
+//! content, in a Gotify notice's extras, and as the fragment of the link of
+//! a Discord bot's, a Mastodon or an ntfy post, which shows it to whoever
+//! follows the link and changes nothing of where it leads. A post's route,
+//! where it carries one, is written beside its marker and read back with it,
+//! so that one thing told along several routes to one channel is found once
+//! for each.
 
 use jiff::Timestamp;
 use lunarlight_http::{Method, Request, Response};
@@ -23,7 +24,7 @@ use crate::app::app_id;
 use crate::error::{Error, Kind};
 pub(crate) use crate::members::{at, items, list_at, number, optional_list_at, text_at};
 use crate::post::web;
-use crate::request::{MATRIX_MESSAGE, room_url};
+use crate::request::{GOTIFY_KEY, MATRIX_MESSAGE, room_url};
 use crate::target::{Target, Way};
 use crate::vendor::Vendor;
 use crate::write::{MATRIX_REPLACE, MATRIX_THREAD};
@@ -112,8 +113,8 @@ pub(crate) fn marking_name(name: &str) -> bool {
 
 /// The account a target posts as, whose messages its history is searched
 /// for: a Slack bot's `bot_id`, a Discord bot's user id, a Matrix user id,
-/// a Mastodon account's id. A Slack token that is no bot's has none, and
-/// its scopes are named all the same.
+/// a Mastodon account's id, a Gotify application's. A Slack token that is
+/// no bot's has none, and its scopes are named all the same.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Account {
     vendor: Vendor,
@@ -202,7 +203,7 @@ impl Cursor {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Found {
     posted: Posted,
-    /// The Slack app that posted it.
+    /// The Slack app or the Gotify application that posted it.
     pub(crate) app: Option<String>,
     marker: Option<String>,
     route: Option<String>,
@@ -228,7 +229,8 @@ impl Found {
     }
 
     /// The route it carries beside its marker, where it carries one: the
-    /// `route` of a Slack message's metadata, the member the target's name
+    /// `route` of a Slack message's metadata and of a Gotify notice's
+    /// extras, the member the target's name
     /// and `.route` name in a Matrix event's content, and the part of a
     /// link's fragment between the name and the marker,
     /// `{marking}-{route}.{marker}`. A route is read only where a marker
@@ -405,8 +407,8 @@ impl Target {
     /// # Errors
     ///
     /// [`Kind::Unsupported`] where the target names nobody it posts as: a
-    /// webhook, a Teams bot, Gotify, Apprise, and ntfy, whose history needs
-    /// no name ([`Account::of_topic`]).
+    /// webhook, a Teams bot, Apprise, and ntfy and Gotify, whose history
+    /// needs no name ([`Account::of_topic`], [`Account::of_server`]).
     pub fn whoami(&self) -> Result<Request, Error> {
         let url = match (&self.way, self.vendor) {
             (Way::Api { base, .. }, Vendor::Slack) => {
@@ -481,44 +483,55 @@ impl Target {
     /// none of them a boost. Each reads at most [`MOST_PAGE_BYTES`]. An
     /// ntfy topic's notices are asked for [whole](Account::of_topic).
     ///
+    /// A Gotify server's are asked for [`PAGE_NOTICES`] at a time, before
+    /// the oldest of the page before, with the client token it is
+    /// [`reading_with`](Self::reading_with): those of
+    /// [every application](Account::of_server), or of the one whose id the
+    /// account is kept under.
+    ///
     /// # Errors
     ///
-    /// [`Kind::Unsupported`] as [`whoami`](Self::whoami); [`Kind::BadId`]
-    /// where `account` is another vendor's or has no id, as none of its
-    /// messages could be found, an ntfy topic's alone naming none.
+    /// [`Kind::Unsupported`] for a webhook, a Teams bot, Apprise, and a
+    /// Gotify server that is not [`reading_with`](Self::reading_with) a
+    /// client token; [`Kind::BadId`] where `account` is another vendor's or has no id, as none of its
+    /// messages could be found, an ntfy topic's and a Gotify server's alone
+    /// naming none, or names a Gotify application by no number.
     pub fn history(&self, account: &Account, cursor: Option<&Cursor>) -> Result<Request, Error> {
-        let vendor = self.vendor;
         if let Some((base, topic)) = self.topic() {
             return self.topic_history(account, base, topic, cursor);
         }
-        let id = self.owner(account)?;
+        let back = self.reading_back(account)?;
         let after = |name: &str| {
             cursor
                 .map(|cursor| format!("&{name}={}", segment(cursor.as_str())))
                 .unwrap_or_default()
         };
-        let url = match (&self.way, vendor) {
-            (Way::Api { base, place, .. }, Vendor::Slack) => format!(
+        let url = match back {
+            Back::Slack { base, place } => format!(
                 "{base}/conversations.history?channel={}&limit={PAGE_MESSAGES}&include_all_metadata=true{}{}",
                 segment(place),
                 after("cursor"),
                 self.team_query('&'),
             ),
-            (Way::Api { base, place, .. }, Vendor::Discord) => format!(
+            Back::Discord { base, place } => format!(
                 "{base}/channels/{place}/messages?limit={PAGE_MESSAGES}{}",
                 after("before")
             ),
-            (Way::Api { base, place, .. }, Vendor::Matrix) => format!(
+            Back::Matrix { base, place } => format!(
                 "{}/messages?dir=b&limit={PAGE_EVENTS}{}",
                 room_url(base, place),
                 after("from")
             ),
-            (Way::Server { base, .. }, Vendor::Mastodon) => format!(
+            Back::Mastodon { base } => format!(
                 "{base}/api/v1/accounts/{}/statuses?limit={PAGE_STATUSES}&exclude_reblogs=true{}",
-                segment(id),
+                segment(self.owner(account)?),
                 after("max_id")
             ),
-            _ => return Err(Error::of(Kind::Unsupported, vendor)),
+            Back::Gotify { base } => format!(
+                "{base}{}/message?limit={PAGE_NOTICES}{}",
+                notices::path(account),
+                after("since")
+            ),
         };
         Ok(self.reading(url, MOST_PAGE_BYTES))
     }
@@ -531,7 +544,8 @@ impl Target {
     /// Slack names the next page by its cursor, where there is one, and
     /// Matrix by its token for as long as the room may hold more, however
     /// few events the page holds; Discord's and Mastodon's next page
-    /// begins before the oldest message of a page that is full. A Matrix
+    /// begins before the oldest message of a page that is full, and
+    /// Gotify's before the notice its page says it ends at. A Matrix
     /// edit or a redacted event is no message of its own.
     ///
     /// # Errors
@@ -539,9 +553,10 @@ impl Target {
     /// As [`read`](Self::read) for a refusal; [`Kind::Refused`] with the
     /// status for a page that is not read: longer than
     /// [`MOST_PAGE_BYTES`], not JSON, with a member named twice, or whose
-    /// messages are written as no list, which are never read as none;
-    /// [`Kind::BadId`] where `account` is another vendor's or has no id;
-    /// [`Kind::Unsupported`] as [`whoami`](Self::whoami).
+    /// messages are written as no list, which are never read as none, or a
+    /// Gotify page that does not say where it ends;
+    /// [`Kind::BadId`] and [`Kind::Unsupported`] as
+    /// [`history`](Self::history).
     pub fn read_history(&self, account: &Account, response: &Response) -> Result<Page, Error> {
         if self.topic().is_some() {
             return self.read_topic(account, response);
@@ -556,6 +571,10 @@ impl Target {
                 let found = self.listed(back, account, at(root, "chunk")?)?;
                 Some(Page::of(found, matrix_next(root)))
             }
+            Vendor::Gotify => {
+                let found = self.listed(back, account, at(root, "messages")?)?;
+                Some(Page::of(found, notices::next(&at(root, "paging")?)))
+            }
             _ => {
                 let full = if self.vendor == Vendor::Mastodon {
                     PAGE_STATUSES
@@ -569,14 +588,20 @@ impl Target {
     }
 
     /// Whether the target reads its messages back, for `account`: Slack's
-    /// Web API, a Discord bot, a Matrix room and a Mastodon account do.
+    /// Web API, a Discord bot, a Matrix room, a Mastodon account and a
+    /// Gotify server with a client token do.
     ///
     /// # Errors
     ///
-    /// [`Kind::BadId`] where `account` is another vendor's or has no id;
+    /// [`Kind::BadId`] where `account` is another vendor's or has no id,
+    /// but a Gotify server's;
     /// [`Kind::Unsupported`] where the target reads nothing back.
     pub(crate) fn reading_back(&self, account: &Account) -> Result<Back<'_>, Error> {
-        self.owner(account)?;
+        if self.vendor == Vendor::Gotify {
+            self.of_gotify(account)?;
+        } else {
+            self.owner(account)?;
+        }
         self.back()
             .ok_or_else(|| Error::of(Kind::Unsupported, self.vendor))
     }
@@ -590,14 +615,17 @@ impl Target {
     }
 
     /// Where the target reads its messages back from, where it does:
-    /// Slack's Web API, a Discord bot, a Matrix room and a Mastodon
-    /// account do.
+    /// Slack's Web API, a Discord bot, a Matrix room, a Mastodon account
+    /// and a Gotify server with a client token do.
     pub(crate) fn back(&self) -> Option<Back<'_>> {
         Some(match (&self.way, self.vendor) {
             (Way::Api { base, place, .. }, Vendor::Slack) => Back::Slack { base, place },
             (Way::Api { base, place, .. }, Vendor::Discord) => Back::Discord { base, place },
             (Way::Api { base, place, .. }, Vendor::Matrix) => Back::Matrix { base, place },
             (Way::Server { base, .. }, Vendor::Mastodon) => Back::Mastodon { base },
+            (Way::Server { base, .. }, Vendor::Gotify) if self.reader.is_some() => {
+                Back::Gotify { base }
+            }
             _ => return None,
         })
     }
@@ -656,10 +684,15 @@ impl Target {
         self.read(response).err()
     }
 
-    /// A `GET` of `url` with the target's credential and agent, reading at
-    /// most `most` bytes of its answer.
+    /// A `GET` of `url` with the target's agent and its credential, a
+    /// Gotify server's client token where it has one, reading at most
+    /// `most` bytes of its answer.
     pub(crate) fn reading(&self, url: String, most: usize) -> Request {
-        let request = self.authorized(Request::new(Method::Get, SecretText::plain(url)));
+        let asked = Request::new(Method::Get, SecretText::plain(url));
+        let request = match &self.reader {
+            Some(reader) => asked.header(GOTIFY_KEY, reader.value()),
+            None => self.authorized(asked),
+        };
         self.identify(request).at_most(most)
     }
 
@@ -698,7 +731,7 @@ impl Target {
 
     /// The message `message`, read back from `back` as its vendor writes
     /// one, where `account` posted it: a Slack message, a Discord message,
-    /// a Matrix event, a Mastodon status.
+    /// a Matrix event, a Mastodon status, a Gotify notice.
     pub(crate) fn found(
         &self,
         back: Back<'_>,
@@ -710,6 +743,7 @@ impl Target {
             Back::Discord { .. } => self.discord_found(account, message),
             Back::Matrix { place, .. } => self.matrix_found(account, message, place),
             Back::Mastodon { .. } => self.mastodon_found(account, message),
+            Back::Gotify { .. } => self.gotify_found(account, message),
         }
     }
 
@@ -966,10 +1000,13 @@ pub(crate) enum Back<'t> {
     Discord { base: &'t str, place: &'t str },
     Matrix { base: &'t str, place: &'t str },
     Mastodon { base: &'t str },
+    Gotify { base: &'t str },
 }
 
+pub(crate) mod notices;
 mod topic;
 
+pub use notices::PAGE_NOTICES;
 pub use topic::MOST_TOPIC_BYTES;
 
 #[cfg(test)]
