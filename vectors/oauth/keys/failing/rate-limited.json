@@ -1,6 +1,6 @@
 {
   "component": "oauth",
-  "case": "keys/failing/busy",
+  "case": "keys/failing/rate-limited",
   "input": {
     "steps": [
       {
@@ -24,7 +24,7 @@
     "ok": [
       {
         "asked": true,
-        "failed": "busy"
+        "failed": "rate_limited"
       }
     ]
   }

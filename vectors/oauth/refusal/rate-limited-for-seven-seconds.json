@@ -1,6 +1,6 @@
 {
   "component": "oauth",
-  "case": "refusal/busy-for-seven-seconds",
+  "case": "refusal/rate-limited-for-seven-seconds",
   "input": {
     "status": 429,
     "headers": [
@@ -13,7 +13,7 @@
   },
   "expect": {
     "ok": {
-      "kind": "busy",
+      "kind": "rate_limited",
       "status": 429,
       "code": null,
       "number": null,
