@@ -21,6 +21,7 @@
 
 use std::fmt;
 
+use lunarlight_said::ByteSize;
 use zeroize::Zeroizing;
 
 /// The class of a tag: whose numbering its number is in.
@@ -247,10 +248,15 @@ impl fmt::Debug for Element<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Element")
             .field("tag", &self.tag)
-            .field("content", &Bytes(self.content.len()))
-            .field("encoded", &Bytes(self.encoded.len()))
+            .field("content", &format_args!("{}", size(self.content.len())))
+            .field("encoded", &format_args!("{}", size(self.encoded.len())))
             .finish()
     }
+}
+
+/// A count of bytes, which a `Debug` shows in place of the bytes.
+fn size(count: usize) -> ByteSize {
+    ByteSize::of(u64::try_from(count).unwrap_or(u64::MAX))
 }
 
 /// A cursor over DER, which hands out one element at a time.
@@ -264,18 +270,8 @@ pub struct Reader<'a> {
 impl fmt::Debug for Reader<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Reader")
-            .field("rest", &Bytes(self.rest.len()))
+            .field("rest", &format_args!("{}", size(self.rest.len())))
             .finish()
-    }
-}
-
-/// A count of bytes, as a `Debug` shows one in place of the bytes.
-struct Bytes(usize);
-
-impl fmt::Debug for Bytes {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let unit = if self.0 == 1 { "byte" } else { "bytes" };
-        write!(f, "{} {unit}", self.0)
     }
 }
 
