@@ -1,4 +1,4 @@
-use jiff::SignedDuration;
+use jiff::Timestamp;
 
 use super::*;
 
@@ -657,16 +657,16 @@ fn a_value_is_let_go_by_the_clock_the_host_reads_or_tells() {
     let told = Told::new();
     assert!(told.now().is_nan());
     let learned = Learned::new("{}", 4, &[]).unwrap().told(&told).unwrap();
-    told.set(0.0);
+    told.set(0.0).unwrap();
     learned
         .keep_until(&secret("hunter2", None), 60_000.0)
         .unwrap();
     let said = |learned: &Learned| learned.redactor().unwrap().text("hunter2");
     assert!(said(&learned).contains("[REDACTED]"));
     // Held ten minutes past its expiry by default, and no longer.
-    told.set(660_000.0);
+    told.set(660_000.0).unwrap();
     assert!(said(&learned).contains("[REDACTED]"));
-    told.set(660_001.0);
+    told.set(660_001.0).unwrap();
     assert!(said(&learned).contains("hunter2"), "it expired");
     // Held past its expiry by the margin, and read through a function.
     let margined = Learned::new("{}", 4, &[])
@@ -778,7 +778,7 @@ fn a_poisoned_stage_is_taken_all_the_same() {
 fn a_secret_that_carries_its_expiry_is_held_a_margin_past_it_kept_or_sent() {
     let told = Told::new();
     let learned = Learned::new("{}", 4, &[]).unwrap().told(&told).unwrap();
-    told.set(0.0);
+    told.set(0.0).unwrap();
     learned
         .keep(&secret("hunter2", Some("KEPT")).with_expires(60_000.0))
         .unwrap();
@@ -786,9 +786,9 @@ fn a_secret_that_carries_its_expiry_is_held_a_margin_past_it_kept_or_sent() {
     let sent = r#"[{ "plain": "Bearer " }, { "secret": 0 }]"#;
     learned.sent(sent, &[&minted]).unwrap();
     let said = |learned: &Learned| learned.redactor().unwrap().text("hunter2 swordfish");
-    told.set(660_000.0);
+    told.set(660_000.0).unwrap();
     assert!(said(&learned).contains(r#""text":"[REDACTED] [REDACTED]""#));
-    told.set(660_001.0);
+    told.set(660_001.0).unwrap();
     assert!(
         said(&learned).contains(r#""text":"hunter2 swordfish""#),
         "both expired"
@@ -803,7 +803,7 @@ fn a_secret_that_carries_its_expiry_is_held_a_margin_past_it_kept_or_sent() {
     // An expiry that cannot be read is the last instant there is.
     let unread = secret("hunter2", None).with_expires(f64::NAN);
     learned.keep(&unread).unwrap();
-    told.set(1e15);
+    told.set(253_402_207_200_999.0).unwrap();
     assert!(said(&learned).contains("[REDACTED]"));
     assert!(
         !unread.same(&secret("hunter2", None)),
@@ -814,32 +814,6 @@ fn a_secret_that_carries_its_expiry_is_held_a_margin_past_it_kept_or_sent() {
         Some(Timestamp::MAX),
         "and crosses into a text"
     );
-}
-
-#[test]
-fn a_duration_and_an_instant_are_read_as_the_host_gives_them() {
-    assert_eq!(seconds(60.0).unwrap(), SignedDuration::from_mins(1));
-    assert_eq!(seconds(0.001).unwrap(), SignedDuration::from_millis(1));
-    assert_eq!(seconds(-1.5).unwrap(), SignedDuration::from_millis(-1_500));
-    for wrong in [f64::NAN, f64::INFINITY, 1e300] {
-        let refused = seconds(wrong).unwrap_err();
-        assert_eq!(refused.kind, "request", "{wrong}");
-        assert_eq!(
-            refused.message,
-            "the seconds are no duration: not a number, or past what one holds"
-        );
-    }
-    let at = |millis: i64| Timestamp::from_millisecond(millis).unwrap();
-    assert_eq!(instant(61_001.0, Timestamp::MIN), at(61_001));
-    assert_eq!(instant(-1.0, Timestamp::MAX), at(-1));
-    assert_eq!(instant(f64::NAN, Timestamp::MIN), Timestamp::MIN);
-    assert_eq!(instant(f64::NAN, Timestamp::MAX), Timestamp::MAX);
-    // Past the last instant there is, as a duration and as a time.
-    for (millis, clamped) in [(1e300, Timestamp::MAX), (1e15, Timestamp::MAX)] {
-        assert_eq!(instant(millis, Timestamp::MIN), clamped);
-        assert_eq!(instant(-millis, Timestamp::MAX), Timestamp::MIN);
-    }
-    assert_eq!(instant(f64::INFINITY, Timestamp::MIN), Timestamp::MAX);
 }
 
 #[test]

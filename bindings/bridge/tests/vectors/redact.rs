@@ -176,7 +176,7 @@ fn learning(input: &Value) -> Result<Value, Failure> {
             system_millis()
         } else {
             millis(now)
-        });
+        })?;
         learned = learned.told(&told)?;
     }
     if let Some(many) = given.get("many") {
@@ -218,7 +218,13 @@ fn learning(input: &Value) -> Result<Value, Failure> {
                 Value::Null
             }
             "at" => {
-                told.set(millis(given));
+                if given.is_null() {
+                    // A time no clock tells is refused, and is then none told.
+                    assert_eq!(told.set(1e15).unwrap_err().kind, "request");
+                    assert_eq!(learned.crowded(), None);
+                } else {
+                    told.set(millis(given))?;
+                }
                 Value::Null
             }
             "crowded" => json!(learned.crowded()),
