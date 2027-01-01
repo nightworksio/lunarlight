@@ -156,3 +156,38 @@ fn a_clone_is_the_same_files() {
     assert_eq!(read(&other, &a), Ok(None));
     assert_eq!(other.reads(&a), 2);
 }
+
+#[test]
+fn a_file_takes_its_name_empty_first_where_that_is_told_and_another_may_come_between() {
+    let (files, a, _) = two();
+    let made = below("made");
+    let create = |kept| finished(files.create(&made, b"whole".to_vec(), kept));
+    let whole = Kept::OWNER.named_whole(true);
+    files.after_name_taken(&made, |_| panic!("no name is taken empty"));
+    assert_eq!(create(whole), Ok(true));
+    let (files, _, _) = two();
+    files.name_empty_first();
+    let create = |path: &Below, kept| finished(files.create(path, b"whole".to_vec(), kept));
+    let refused = create(&made, whole).unwrap_err();
+    assert_eq!(refused.reason(), FilesErrorKind::Unsupported);
+    assert_eq!(files.paths(), ["a", "b"]);
+
+    assert_eq!(create(&a, Kept::OWNER), Ok(false));
+    assert_eq!(create(&made, Kept::OWNER), Ok(true));
+    assert_eq!(read(&files, &made), Ok(Some(b"whole".to_vec())));
+
+    let seen = below("seen");
+    files.after_name_taken(&seen, |files| {
+        assert_eq!(read(files, &below("seen")), Ok(Some(Vec::new())));
+        files.take_away(&below("seen")).unwrap();
+    });
+    assert_eq!(create(&seen, Kept::OWNER), Ok(true));
+    assert_eq!(read(&files, &seen), Ok(Some(b"whole".to_vec())));
+    let theirs = below("theirs");
+    files.after_name_taken(&theirs, |files| {
+        let held = files.hold_file(&below("theirs"), b"theirs", Kept::OWNER);
+        held.unwrap();
+    });
+    assert_eq!(create(&theirs, Kept::OWNER), Ok(false));
+    assert_eq!(read(&files, &theirs), Ok(Some(b"theirs".to_vec())));
+}
