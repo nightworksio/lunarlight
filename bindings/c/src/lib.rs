@@ -2,9 +2,9 @@
 //! calls a C function.
 //!
 //! Every engine is reached through `lunarlight-bridge`, the surface of JSON
-//! and bytes that every binding is a layer over, and this crate is the glue
-//! between it and C: what crosses is pointers and lengths, and what the
-//! bridge answers.
+//! and bytes that every binding to a host that cannot call a crate is a
+//! layer over, and this crate is the glue between it and C: what crosses is
+//! pointers and lengths, and what the bridge answers.
 //!
 //! Its header, `lunarlight.h`, is what cbindgen writes from this crate, and
 //! is committed beside it. The same crate is built as a native library, and
@@ -141,6 +141,11 @@
 //! A `_free` function has no failure to write and catches nothing: it drops
 //! what it is handed, and no `Drop` of the library panics.
 //!
+//! A call that breaks off may leave a handle it was lent half-written: a
+//! stream that lost its place among the bytes of a secret it was holding
+//! back. Such a handle is marked broken, and every later call it is lent to
+//! is a `fault` too, so the host frees it and makes another.
+//!
 //! A handle is used by one call at a time, from any thread. One that a call
 //! changes, a stream, is lent as `LunarlightStream *`; one it only reads as
 //! a `const` pointer.
@@ -166,11 +171,18 @@
 //! secret an export's request names is handed back as one, which the host
 //! exposes as it sends the request.
 //!
+//! A credential the library makes is handed back the same way: a value a
+//! redactor takes out of a text and each spelling of a value, the value
+//! itself lent as a handle, come back in a `LunarlightSecretList`, whose
+//! secrets the host takes by their place with
+//! `lunarlight_secret_list_secret` and frees with
+//! `lunarlight_secret_list_free`.
+//!
 //! A call whose answer names a credential it made, such as a session's id
-//! drawn or a token minted, writes its JSON to one out-parameter and a
-//! `LunarlightSecretList` to the next, and the JSON names each secret by
-//! its place in the list. A TOTP code, which is the whole answer, is handed
-//! back as a `LunarlightSecret` alone.
+//! drawn or a token minted, writes its JSON to one out-parameter and the
+//! list to the next, and the JSON names each secret by its place in the
+//! list. A TOTP code, which is the whole answer, is handed back as a
+//! `LunarlightSecret` alone.
 //!
 //! # The question loop
 //!
@@ -213,6 +225,16 @@
 //! A null pointer where an answer is needed is a failure of kind `request`,
 //! and never read: the call refuses it before it reads or does anything
 //! else, so a stream, a replay or a handle it was lent is as it was.
+//!
+//! Every function checks what it is handed in one order: the places its
+//! answers are written to, then the handles it is lent, then the bytes it
+//! reads.
+//!
+//! `boundary!` in `src/abi.rs` writes that from one line, with the
+//! `SAFETY` of each read, so a new function writes its signature, its doc
+//! and what it does, and nothing of the boundary itself. The signature and
+//! its doc stay written out, as cbindgen reads the source and not what a
+//! macro writes.
 //!
 //! # Vectors
 //!

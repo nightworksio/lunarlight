@@ -5,9 +5,8 @@ calls a C function.
 
 Every engine is reached through `lunarlight-bridge`, the surface of JSON
 and bytes that every binding to a host that cannot call a crate is a
-layer over, and this crate is the glue
-between it and C: what crosses is pointers and lengths, and what the
-bridge answers.
+layer over, and this crate is the glue between it and C: what crosses is
+pointers and lengths, and what the bridge answers.
 
 Its header, `lunarlight.h`, is what cbindgen writes from this crate, and
 is committed beside it. The same crate is built as a native library, and
@@ -42,7 +41,7 @@ Each component is behind a feature of its name, as in the bridge:
   the plural rules of a locale, and gettext's `Plural-Forms`; with
   `messageformat-dates`, `messageformat-lists` and
   `messageformat-numbers`, how a locale writes each;
-- `openid`: an OpenID Connect ID token, or a bearer token, checked
+- `openid`: an `OpenID` Connect ID token, or a bearer token, checked
   against the rules a caller states, or screened against them with no
   key, and what a token that was checked says;
 - `problem`: a problem's document and exit code, problems said once
@@ -174,11 +173,11 @@ A value the values learned keep is lent as its own handle, and each
 secret an export's request names is handed back as one, which the host
 exposes as it sends the request.
 
-A credential the library makes is
-handed back the same way: a value a redactor takes out of a text and
-each spelling of a value, the value itself lent as a handle, come back
-in a `LunarlightSecretList`, whose secrets the host takes by their place
-with `lunarlight_secret_list_secret` and frees with
+A credential the library makes is handed back the same way: a value a
+redactor takes out of a text and each spelling of a value, the value
+itself lent as a handle, come back in a `LunarlightSecretList`, whose
+secrets the host takes by their place with
+`lunarlight_secret_list_secret` and frees with
 `lunarlight_secret_list_free`.
 
 A call whose answer names a credential it made, such as a session's id
@@ -231,19 +230,13 @@ else, so a stream, a replay or a handle it was lent is as it was.
 
 Every function checks what it is handed in one order: the places its
 answers are written to, then the handles it is lent, then the bytes it
-reads. `boundary!` in `src/abi.rs` writes that from one line, with the
+reads.
+
+`boundary!` in `src/abi.rs` writes that from one line, with the
 `SAFETY` of each read, so a new function writes its signature, its doc
-and what it does, and nothing of the boundary itself:
-
-<!-- from: bindings/c/src/redact.rs -->
-```rust
-boundary!(failure, place[out], held[redactor "the redactor"], read[text(text, text_len)] => {
-    Ok(answered(out, redactor.0.text(text)))
-})
-```
-
-The signature and its doc stay written out, as cbindgen reads the
-source and not what a macro writes.
+and what it does, and nothing of the boundary itself. The signature and
+its doc stay written out, as cbindgen reads the source and not what a
+macro writes.
 
 ## Vectors
 
