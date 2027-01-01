@@ -37,7 +37,7 @@ over one
 that holds every component. They are on Maven Central:
 
 ```kotlin
-implementation("io.nightworks.lunarlight:lunarlight-redact:0.1.0")
+implementation("io.nightworks.lunarlight:lunarlight-redact:0.0.0")
 ```
 
 Each takes `lunarlight-platform` at its own version, which holds every

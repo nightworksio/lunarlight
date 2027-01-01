@@ -137,7 +137,7 @@ let package = Package(
     name: "App",
     platforms: [.macOS(.v13)],
     dependencies: [
-        .package(url: "https://github.com/nightworksio/lunarlight-swift", .upToNextMinor(from: "0.1.0"))
+        .package(url: "https://github.com/nightworksio/lunarlight-swift", .upToNextMinor(from: "0.0.0"))
     ],
     targets: [
         .executableTarget(
@@ -162,8 +162,8 @@ let redactor = try Redactor(RedactRules(known: [password]))
 print(try redactor.redact("login failed for hunter2").text)  // login failed for [REDACTED]
 ```
 
-`.upToNextMinor` takes the patches of 0.1 and not 0.2, which may break
-something. `Secret` is Swift's own: `print`, `dump`, an interpolation and the
+`.upToNextMinor` takes the patches of that version and not the next minor,
+which may break something. `Secret` is Swift's own: `print`, `dump`, an interpolation and the
 debugger show it as `[REDACTED]`, and `expose()` alone reads it. See
 [packages/swift](../../packages/swift/README.md).
 
@@ -174,7 +174,7 @@ on. The engines are JVM bytecode in a jar, so there is nothing native to
 load or to build for each processor. They are on Maven Central:
 
 ```kotlin
-implementation("io.nightworks.lunarlight:lunarlight-redact:0.1.0")
+implementation("io.nightworks.lunarlight:lunarlight-redact:0.0.0")
 ```
 
 ```java
