@@ -4,6 +4,7 @@ use std::fmt;
 use std::net::IpAddr;
 
 use lunarlight_clock::Timeout;
+use lunarlight_http::ShownHeaders;
 use lunarlight_secret::SecretText;
 
 use crate::hosts::Hosts;
@@ -139,6 +140,10 @@ pub struct Policy {
     /// [internal addresses are allowed](Outward::InternalAllowed), a name
     /// that leads here is not caught.
     pub own: Vec<IpAddr>,
+    /// The headers of an answer whose values are shown where the answer is
+    /// printed, in a log say; every other is redacted. [`ShownHeaders`] says
+    /// what none of them shows.
+    pub shown: ShownHeaders,
 }
 
 impl Policy {
@@ -185,6 +190,7 @@ impl Policy {
         one_label: OneLabel::NONE,
         identity: None,
         own: Vec::new(),
+        shown: ShownHeaders::STANDARD,
     };
 
     /// The policy with no limit on how long a request takes as a whole,
@@ -363,6 +369,23 @@ impl Policy {
             own: addresses.into_iter().collect(),
             ..self
         }
+    }
+
+    /// The policy with the headers of an answer that are shown where it is
+    /// printed being those of `shown`, as [`shown`](Self::shown) says.
+    ///
+    /// ```
+    /// use lunarlight_egress::Policy;
+    /// use lunarlight_http::ShownHeaders;
+    ///
+    /// let shown = ShownHeaders::STANDARD.with("X-Request-Id")?;
+    /// let policy = Policy::STANDARD.showing(shown);
+    /// assert!(policy.shown.shows("x-request-id"));
+    /// # Ok::<(), lunarlight_http::ShownHeadersError>(())
+    /// ```
+    #[must_use]
+    pub fn showing(self, shown: ShownHeaders) -> Self {
+        Self { shown, ..self }
     }
 
     /// Whether `address` is one of this host's own: whether a connection to

@@ -162,6 +162,19 @@ fn a_fields_value_is_read_without_the_space_around_it() {
 }
 
 #[test]
+fn a_field_is_shown_where_the_tunnels_say_so() {
+    let head = "CONNECT api.out-there:443 HTTP/1.0\r\nX-Note: a\r\nDate: b\r\n\r\n";
+    let shown = |tunnels: &Tunnels| {
+        let tunnel = tunnels.read(head.as_bytes()).unwrap().unwrap();
+        tunnel.headers().to_string()
+    };
+    assert_eq!(shown(&https()), "X-Note: [REDACTED]\nDate: b");
+    let named = ShownHeaders::NONE.with("X-Note").unwrap();
+    let named = https().showing(named);
+    assert_eq!(shown(&named), "X-Note: a\nDate: [REDACTED]");
+}
+
+#[test]
 fn another_version_or_method_is_refused_by_its_own_kind() {
     assert_eq!(
         refused("CONNECT api.out-there:443 HTTP/2.0\r\n\r\n"),
