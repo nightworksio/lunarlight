@@ -73,8 +73,8 @@ impl Rules {
             ));
         };
         let signed: Option<Vec<Algorithm>> = algorithms
-            .iter()
-            .map(|name| Algorithm::from_jws(name).filter(|named| ALGORITHMS.contains(named)))
+            .into_iter()
+            .map(|name| Algorithm::from_jws(&name).filter(|named| ALGORITHMS.contains(named)))
             .collect();
         let signed = signed.ok_or_else(|| {
             failure::value_error(

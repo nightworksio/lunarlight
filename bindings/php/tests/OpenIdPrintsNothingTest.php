@@ -18,10 +18,10 @@ use Throwable;
 /**
  * Nothing a class of `Lunarlight\OpenId\` holds can be printed (AGENTS.md rule 3), as each other
  * component's test holds its own: each made holding a credential wherever it can hold one, printed
- * every way PHP prints an object and refused by `serialize`. What a token is held to shows the redaction of what it holds; a token shows its
- * issuer and nothing of whom it is about; a refusal of a token says nothing the token says. The
- * credentials here are made up, and spelled in two halves so that no scanner reads them as real
- * ones.
+ * every way PHP prints an object and refused by `serialize`. What a token is held to shows the
+ * redaction of what it holds; a token shows its issuer and nothing of whom it is about; a refusal
+ * of a token says nothing the token says. The credentials here are made up, and spelled in two
+ * halves so that no scanner reads them as real ones.
  */
 final class OpenIdPrintsNothingTest extends TestCase
 {
