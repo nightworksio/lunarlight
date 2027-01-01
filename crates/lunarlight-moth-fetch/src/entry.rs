@@ -13,7 +13,7 @@ use std::time::SystemTime;
 use js_sys::{Array, Object, Promise, Reflect};
 use lunarlight_clock::{Clock as _, SystemClock};
 use lunarlight_egress_fetch::FetchTimer;
-use lunarlight_moth::{Hold, Log as _, StartError, Then, Wake, next_look, note_panics};
+use lunarlight_moth::{Hold, Log as _, StartError, Then, Wake, next_look};
 use lunarlight_moth_fetch_handler::{
     Answered, Answering, Build, Carried, Console, Erased, Gate, Given, Over, Ports, Unserved,
     Voice, answered, head_of, instant, millis, respond, span_millis, told, woke,
@@ -22,7 +22,8 @@ use wasm_bindgen::JsValue;
 use wasm_bindgen_futures::future_to_promise;
 use web_sys::Request;
 
-use crate::host::{Fetch, Host, Noted};
+use crate::host::{Fetch, Host};
+use crate::panics;
 
 /// Who speaks for this host.
 const VOICE: Voice = Voice::of("lunarlight-moth-fetch");
@@ -102,11 +103,8 @@ where
                 .build(ports)
                 .await
                 .map_err(|failed| Unstarted::Unbuilt(told(&failed)))?;
-            // Each panic of the process is written through the
-            // application's redactor once it started.
-            let noted: Box<Noted> = Box::new(|line| Console.write(line));
             fetch
-                .started(ports.packs(), Some(noted))
+                .started(ports.packs())
                 .await
                 .map_err(Unstarted::Failed)
         })
@@ -158,11 +156,13 @@ impl Served {
     async fn started(&self) -> Option<Rc<Host>> {
         self.gate
             .started(|| async {
-                // The application's own redactor takes this over once it
-                // started.
-                note_panics(|line| Console.write(line));
+                panics::note(|line| Console.write(line));
                 match self.build.starting(&self.ports).await {
-                    Ok(host) => Some(Rc::new(host)),
+                    Ok(host) => {
+                        let host = Rc::new(host);
+                        panics::heed(&host);
+                        Some(host)
+                    }
                     Err(unstarted) => {
                         VOICE.said(None, unstarted);
                         None

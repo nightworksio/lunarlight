@@ -3532,6 +3532,8 @@ dependencies = [
  "lunarlight-moth",
  "lunarlight-moth-fetch-handler",
  "lunarlight-rand",
+ "lunarlight-redact",
+ "lunarlight-secret",
  "lunarlight-store",
  "lunarlight-testkit",
  "send_wrapper",

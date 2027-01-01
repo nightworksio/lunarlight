@@ -196,6 +196,38 @@ try {
     check("the host says the body did not arrive in time", log.includes("the request's body did not arrive in time"));
     check("the body that trickled in past its time is cancelled", cancelled);
 
+    // A panic, in an instance of its own, as it ends one: what it says is written with
+    // the secrets withheld of each application that started, whichever panicked, and a
+    // second that could not be built takes none of the first's rules away.
+    const [alpha, beta] = ["alpha horse battery staple", "beta zebra lantern orchard"];
+    const panicked = async (instance, others, say) => {
+      const apart = await import(`${join(out, "app.js")}?${instance}`);
+      apart.initSync({ module: readFileSync(join(out, "app_bg.wasm")) });
+      const first = host(apart, { ...ports, vars: { ...ports.vars, HIDDEN: alpha } });
+      const asked = new Request(`http://localhost/panics?say=${encodeURIComponent(say)}`);
+      await regionOf(first);
+      for (const vars of others) await host(apart, { ...ports, vars }).fetch(new Request("http://localhost/region"), {});
+      const from = log.length;
+      let trapped;
+      const trap = new Promise((done) => {
+        trapped = done;
+      });
+      // The runtime is told of the trap, and the request is never answered.
+      process.on("unhandledRejection", trapped).on("uncaughtException", trapped);
+      first.fetch(asked, {}).then(trapped, trapped);
+      await Promise.race([trap, sleep(5_000)]);
+      process.off("unhandledRejection", trapped).off("uncaughtException", trapped);
+      return log.slice(from);
+    };
+    const beside = await panicked("unbuilt", [{}], `it held ${alpha} here`);
+    check(`a panic beside an application that could not be built: ${beside}`, beside.includes("it held ") && !beside.includes(alpha));
+    const two = { ...ports.vars, HIDDEN: beta };
+    const neither = await panicked("two", [two], `it held ${alpha} and ${beta}`);
+    check(
+      `a panic where two applications started: ${neither}`,
+      neither.includes("a panic at ") && !neither.includes(alpha) && !neither.includes(beta),
+    );
+
     // The jobs run each at its instant until they are stopped.
     const stop = every(served);
     await sleep(100);
