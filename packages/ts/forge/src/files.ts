@@ -3,7 +3,7 @@
 // expects.
 
 import { base64, percentEncode } from '@nightworksio/lunarlight-encoding';
-import { longerThan, utf8 } from '@nightworksio/lunarlight-shared';
+import { longerThan, thrownAs, utf8 } from '@nightworksio/lunarlight-shared';
 import type { Node } from '@nightworksio/lunarlight-json';
 import {
     type Flow,
@@ -633,7 +633,7 @@ export class Ladder {
             ({ id } = standing(response));
         } catch (error) {
             // All that reading an answer throws.
-            if ((error as ForgeError).transient()) {
+            if (thrownAs(error, ForgeError).transient()) {
                 throw error;
             }
             return this.#go('reference');
