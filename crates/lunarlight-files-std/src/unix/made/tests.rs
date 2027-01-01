@@ -16,6 +16,7 @@ use crate::unix::tests::mode;
 use crate::unix::{Calls, SYSTEM};
 
 mod moved;
+mod nameless;
 
 fn reason<T: std::fmt::Debug>(answered: Result<T, FilesError>) -> FilesErrorKind {
     answered.unwrap_err().reason()

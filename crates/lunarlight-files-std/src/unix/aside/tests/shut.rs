@@ -92,3 +92,25 @@ fn what_came_back_in_place_of_what_was_moved_and_cannot_go_out_again_is_left() {
     assert_eq!(held.len(), 1, "{held:?}");
     assert_eq!(read(root, &format!("to/{}/d/kept", held[0])), "kept");
 }
+
+#[test]
+fn a_file_put_at_a_name_since_it_was_looked_at_is_left() {
+    let dir = scratch("aside-put-since");
+    let root = dir.path();
+    std::fs::create_dir(root.join("to")).unwrap();
+    let put = Cell::new(false);
+    let place = |from: &OwnedFd, name: &OsStr, to: &OwnedFd, new: &OsStr| {
+        if name == "z" && !put.replace(true) {
+            std::fs::write(root.join("to/z"), "theirs").unwrap();
+        }
+        (SYSTEM.place)(from, name, to, new)
+    };
+    let calls = Calls {
+        place: &place,
+        ..SYSTEM
+    };
+    let refused = through(root, &plan(), &calls).unwrap_err();
+    assert_eq!((refused.at, refused.why), (vec!["z".to_owned()], None));
+    assert_eq!(read(root, "to/z"), "theirs");
+    assert_eq!(names(&root.join("to")), ["z"]);
+}
