@@ -670,6 +670,77 @@ namespace Lunarlight\Crypto {
     }
 
     /**
+     * An authority of the caller's own, to be made, signed by its own key: for an
+     * {@see Authority} to issue under. It may vouch for the names it permits alone, as its name
+     * constraints say, and has no authority below it unless `withPathLength()` says so, each marked
+     * critical. The names are names in DNS: an address is another kind, which they do not hold.
+     */
+    final class SelfSignedAuthority
+    {
+        private function __construct()
+        {
+        }
+
+        /**
+         * An authority of the common name `name` that may vouch for the hosts of `names` and those
+         * below them, and no other, holding from the Unix epoch to {@see SelfSigned::LAST_SECOND}.
+         *
+         * @param list<string> $names
+         *
+         * @throws MadeError of `common_name`, of `name` where one of them is no host's name, a
+         *                   wildcard among them, and of `unreadable_constraints` where there is none
+         * @throws TypeError where one of them is no string
+         */
+        public static function permitting(string $name, array $names): self
+        {
+        }
+
+        /**
+         * An authority of the common name `name` that may vouch for any name there is: whoever holds
+         * its key is every host there is to whoever trusts it.
+         *
+         * @throws MadeError of `common_name`
+         */
+        public static function ofAnyName(string $name): self
+        {
+        }
+
+        /**
+         * The same authority, with at most `longest` authorities between it and a key's certificate.
+         *
+         * @throws ValueError where that is below 0 or past 4294967295
+         */
+        public function withPathLength(int $longest): self
+        {
+        }
+
+        /**
+         * The same authority, holding from the second `notBefore` to the second `notAfter`, both
+         * included, in seconds since the Unix epoch.
+         *
+         * @throws MadeError of `dates`
+         */
+        public function holding(int $notBefore, int $notAfter): self
+        {
+        }
+
+        /** The same authority, signed under `algorithm`, which must fit the key. */
+        public function signedUnder(Algorithm $algorithm): self
+        {
+        }
+
+        /**
+         * The authority's certificate, signed by `key`, which it is made for.
+         *
+         * @throws MadeError of `algorithm` where the algorithm does not fit the key
+         * @throws CryptoError where the key is refused
+         */
+        public function sign(#[SensitiveParameter] PrivateKey $key): Certificate
+        {
+        }
+    }
+
+    /**
      * An authority the caller holds, its certificate and its private key, which issues the
      * certificates of the keys below it. It holds the key, so a dump shows its redaction, it has no
      * string, and it cannot be serialised.

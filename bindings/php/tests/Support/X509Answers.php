@@ -26,14 +26,15 @@ use Lunarlight\Crypto\Purpose;
 use Lunarlight\Crypto\Reading;
 use Lunarlight\Crypto\RevocationList;
 use Lunarlight\Crypto\SelfSigned;
+use Lunarlight\Crypto\SelfSignedAuthority;
 use Lunarlight\Crypto\Tag;
 use Lunarlight\Crypto\Verifier;
 use RuntimeException;
 
 /**
  * What the classes of `Lunarlight\Crypto\` answer the vectors of `x509/read/`, `x509/chain/`,
- * `x509/list/`, `x509/points/`, `x509/names/`, `x509/make/`, `x509/issue/` and `x5c/`, as the
- * crate's own runner answers them: a certificate is read back as the DER it was read from, each
+ * `x509/list/`, `x509/points/`, `x509/names/`, `x509/make/`, `x509/issue/`,
+ * `x509/authority/` and `x5c/`, as the crate's own runner answers them: a certificate is read back as the DER it was read from, each
  * extension is found by its type, a certificate made reads back as it was made, and its signature
  * holds by the key that signed it over its signed part and no other message.
  */
@@ -48,6 +49,7 @@ final class X509Answers
         'x509/names/',
         'x509/make/',
         'x509/issue/',
+        'x509/authority/',
         'x5c/',
     ];
 
@@ -62,6 +64,7 @@ final class X509Answers
             str_starts_with($case, 'x509/names/') => self::names($input),
             str_starts_with($case, 'x509/make/') => self::make($input),
             str_starts_with($case, 'x509/issue/') => self::issue($input),
+            str_starts_with($case, 'x509/authority/') => self::owned($input),
             str_starts_with($case, 'x5c/') => self::chained($input),
             default => throw new RuntimeException("no kind of case {$case}"),
         };
@@ -226,6 +229,40 @@ final class X509Answers
             ->verify([$issued]);
 
         return self::signed($issued, $holder->key());
+    }
+
+    /**
+     * What `x509/authority/` answers, as `x509/make/` does of a certificate for a key. It is an
+     * authority a certificate is issued under.
+     *
+     * @return array{signed: string, signature: ?string}
+     */
+    private static function owned(Input $input): array
+    {
+        // Every part is read before any is asked, so a refusal leaves nothing of the case unread.
+        $key = self::key($input, 'key');
+        $name = $input->text('common_name');
+        $permitted = $input->any('permitted') === null ? null : $input->texts('permitted');
+        $longest = $input->has('path_length') ? $input->number('path_length') : null;
+        $dates = $input->has('not_before') ? [$input->number('not_before'), $input->number('not_after')] : null;
+        $algorithm = $input->has('algorithm') ? KeyAnswers::algorithm($input->text('algorithm')) : null;
+
+        $asked = $permitted === null
+            ? SelfSignedAuthority::ofAnyName($name)
+            : SelfSignedAuthority::permitting($name, $permitted);
+        if ($longest !== null) {
+            $asked = $asked->withPathLength($longest);
+        }
+        if ($dates !== null) {
+            $asked = $asked->holding(...$dates);
+        }
+        if ($algorithm !== null) {
+            $asked = $asked->signedUnder($algorithm);
+        }
+        $made = $asked->sign($key);
+        Authority::of($made, $key);
+
+        return self::signed($made, $key->public());
     }
 
     /**

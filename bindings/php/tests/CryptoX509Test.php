@@ -38,6 +38,7 @@ use Lunarlight\Crypto\Purpose;
 use Lunarlight\Crypto\Reading;
 use Lunarlight\Crypto\RevocationList;
 use Lunarlight\Crypto\SelfSigned;
+use Lunarlight\Crypto\SelfSignedAuthority;
 use Lunarlight\Crypto\TagClass;
 use Lunarlight\Crypto\X509Error;
 use Lunarlight\Crypto\X509Reason;
@@ -280,6 +281,46 @@ final class CryptoX509Test extends TestCase
         self::assertSame(['attributes' => []], $read->subject()->__debugInfo());
     }
 
+    public function testAnAuthorityOfOnesOwnVouchesWithinItsNamesAndItsPathAlone(): void
+    {
+        $key = PrivateKey::drawn(KeyKind::EcP256);
+        $own = SelfSignedAuthority::permitting('Home CA', ['home.example']);
+        $holder = $own->sign($key);
+        $certified = PrivateKey::drawn(KeyKind::EcP256)->public();
+        $authority = Authority::of($holder, $key);
+        $within = $authority->issue(SelfSigned::of([Named::dns('nas.home.example')]), $certified);
+        new Check([$holder], new DateTimeImmutable('@1800000000'))->verify([$within]);
+
+        // The same name and key with no constraint, which issues what the first refuses to.
+        $wide = SelfSignedAuthority::ofAnyName('Home CA')->sign($key);
+        self::assertNull($wide->nameConstraints());
+        $outside = Authority::of($wide, $key)->issue(SelfSigned::of([Named::dns('bank.example')]), $certified);
+        $refused = self::thrown(
+            static fn() => new Check([$holder], new DateTimeImmutable('@1800000000'))->verify([$outside]),
+        );
+        self::assertInstanceOf(ChainError::class, $refused);
+        self::assertSame(ChainReason::OutsideConstraints, $refused->reason);
+
+        foreach ([
+            'common_name' => static fn(): mixed => SelfSignedAuthority::ofAnyName(''),
+            'name' => static fn(): mixed => SelfSignedAuthority::permitting('CA', ['*.home.example']),
+            'unreadable_constraints' => static fn(): mixed => SelfSignedAuthority::permitting('CA', []),
+            'dates' => static fn(): mixed => $own->holding(1, 0),
+        ] as $kind => $refusal) {
+            $unmade = self::thrown($refusal);
+            self::assertInstanceOf(MadeError::class, $unmade, $kind);
+            self::assertSame($kind, $unmade->kind());
+        }
+        self::assertSame(3, $own->withPathLength(3)->sign($key)->basicConstraints()?->longestPath());
+        foreach ([-1, 4294967296] as $none) {
+            $past = self::thrown(static fn(): mixed => $own->withPathLength($none));
+            self::assertInstanceOf(ValueError::class, $past);
+        }
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+        $wrong = self::thrown(static fn(): mixed => SelfSignedAuthority::permitting('CA', [1]));
+        self::assertInstanceOf(TypeError::class, $wrong);
+    }
+
     public function testWhatIsNotMadeSaysWhyAndExplainsItselfAsTheCrateDoes(): void
     {
         $code = Code::declare('ACME_E0035', 400, 'Not made', 'Ask again.', 'https://acme.example/errors');
@@ -423,6 +464,7 @@ final class CryptoX509Test extends TestCase
             BasicConstraints::class => $read->basicConstraints(),
             Named::class => Named::dns('db.internal'),
             SelfSigned::class => $made,
+            SelfSignedAuthority::class => SelfSignedAuthority::ofAnyName('CA'),
             Authority::class => Authority::of(...self::authority()),
             AlternativeName::class => $read->alternativeNames()[0] ?? null,
             NameConstraints::class => self::authority()[0]->nameConstraints(),
