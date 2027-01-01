@@ -77,6 +77,21 @@ fn a_day_of_the_month_and_a_day_of_the_week_both_narrowed_fire_on_either() {
     assert!(!cron("0 0 1 * *").either_day());
 }
 
+/// A step of a whole hour or a whole day is the longest, and names the first
+/// value of what it follows.
+#[test]
+fn a_step_of_the_whole_field_names_its_first_value() {
+    use Field::{Day, Hour, Minute, Month, Weekday};
+
+    let whole = cron("*/60 */24 */31 */12 *");
+    assert_eq!(whole.values(Minute), [0]);
+    assert_eq!(whole.values(Hour), [0]);
+    assert_eq!(whole.values(Day), [1]);
+    assert_eq!(whole.values(Month), [1]);
+    assert_eq!(cron("15-45/60 * * * *").values(Minute), [15]);
+    assert_eq!(cron("* * * * */7").values(Weekday), [0]);
+}
+
 /// A field that starts with `*` is not narrowed, a step after it included, so
 /// both days have to fit.
 #[test]
@@ -132,7 +147,10 @@ fn each_way_a_text_is_no_schedule_has_its_reason() {
         ("*/2,5/2 * * * *", Error::Step { field: Minute }),
         ("* * 0-5 * *", Error::OutOfBounds { field: Day }),
         ("*/0 * * * *", Error::Step { field: Minute }),
-        ("*/60 * * * *", Error::Step { field: Minute }),
+        ("*/61 * * * *", Error::Step { field: Minute }),
+        ("* */25 * * *", Error::Step { field: Hour }),
+        ("* * */32 * *", Error::Step { field: Day }),
+        ("* * * */13 *", Error::Step { field: Month }),
         ("* * * * */8", Error::Step { field: Weekday }),
         ("*/x * * * *", Error::Name { field: Minute }),
         ("*/ * * * *", Error::Value { field: Minute }),

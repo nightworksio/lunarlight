@@ -55,6 +55,23 @@ impl Field {
             Self::Weekday => (0, 7),
         }
     }
+
+    /// The largest step the field takes: how many minutes an hour has and
+    /// hours a day, and the most value of any other field.
+    ///
+    /// A step that long names the first value of `*` or of a range alone, as
+    /// every cron reads it: `*/60` is once an hour and `*/24` once a day,
+    /// which is what their writer meant too. A longer one, such as `*/90` in
+    /// the minutes, fires once an hour as well and is meant to say something
+    /// else, so it is refused.
+    #[must_use]
+    pub const fn most_step(self) -> u8 {
+        match self {
+            Self::Minute => 60,
+            Self::Hour => 24,
+            Self::Day | Self::Month | Self::Weekday => self.bounds().1,
+        }
+    }
 }
 
 /// Why a text is not a schedule or a quiet window.
@@ -111,8 +128,8 @@ pub enum Error {
         /// The field it is in.
         field: Field,
     },
-    /// A step is zero, or larger than the field's most value, or follows a
-    /// single number, as `5/15` does. Crons read that last one three ways,
+    /// A step is zero, or larger than the field takes, as
+    /// [`Field::most_step`] says, or follows a single number, as `5/15` does. Crons read that last one three ways,
     /// as the one number, as up to the field's end, or not at all, so it
     /// is refused rather than read as one of them.
     Step {
@@ -209,8 +226,7 @@ impl Error {
             }
             Self::Backwards { field } => messages::kind_backwards(&field.said()).into_owned(),
             Self::Step { field } => {
-                let (_, high) = field.bounds();
-                messages::kind_step(&field.said(), high).into_owned()
+                messages::kind_step(&field.said(), field.most_step()).into_owned()
             }
             Self::Never => messages::kind_never(),
             Self::Window => messages::kind_window(),
@@ -290,7 +306,7 @@ mod tests {
                     field: Field::Minute,
                 },
                 "step",
-                "the minute field holds a step that is not 1 to 59, or one after a single number",
+                "the minute field holds a step that is not 1 to 60, or one after a single number",
             ),
             (
                 Error::Never,
@@ -358,7 +374,7 @@ mod tests {
                 field: Field::Minute
             })
             .json(),
-            r#"{"id":"schedule.kind.step","arguments":{"field":{"id":"schedule.field.minute","arguments":{}},"high":59}}"#
+            r#"{"id":"schedule.kind.step","arguments":{"field":{"id":"schedule.field.minute","arguments":{}},"high":60}}"#
         );
         assert_eq!(
             lunarlight_said::Says::said(&Error::Interval).json(),
