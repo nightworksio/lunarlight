@@ -6,6 +6,7 @@ import { type Fields, fields, list, text } from '../../tools/vectors.ts';
 import {
     type Body,
     Cassette,
+    Ids,
     Limits,
     Matching,
     ReadError,
@@ -123,18 +124,47 @@ async function replayed(cassette: Cassette, input: Fields): Promise<object> {
     return { answers, unmatched: unmatched(replay).length, unused };
 }
 
-/** What a scrub of the rules `given` makes of `cassette`: its shapes beside those that ship. */
+/**
+ * What a scrub of the rules `given` makes of `cassette`: its shapes beside those that ship, what it
+ * knows, and what it replaces, renumbers and keeps.
+ */
 function scrubbed(cassette: Cassette, given: unknown): object {
-    const { knowing, shapes: added } = fields(given, ['knowing', 'shapes']);
+    const { knowing, replacing, renumbering, keeping, showing, ...rest } = fields(given, [
+        'knowing',
+        'shapes',
+        'replacing',
+        'renumbering',
+        'keeping',
+        'showing',
+        'at_most',
+    ]);
+    const { shapes: added, at_most: most } = rest;
     const own = list(added).map((shape): Shape => {
         const { name, pattern, after } = fields(shape, ['name', 'pattern', 'after']);
         return after === undefined
             ? { name: text(name), pattern: text(pattern) }
             : segmentAfter(text(name), text(after));
     });
-    const scrub = new Scrub()
+    let scrub = new Scrub()
         .redacting({ shapes: [...shapes, ...own] })
         .knowing(list(knowing).map(text));
+    for (const pair of list(replacing)) {
+        const [from, to] = list(pair).map(text);
+        scrub = scrub.replacing(from ?? '', to ?? '');
+    }
+    if (renumbering !== undefined) {
+        const ids = renumbering as { fewest: number; most: number; first: number };
+        scrub = scrub.renumbering(new Ids(ids.fewest, ids.most, ids.first));
+    }
+    for (const name of list(keeping)) {
+        scrub = scrub.keeping(text(name));
+    }
+    for (const name of list(showing)) {
+        scrub = scrub.showing(text(name));
+    }
+    if (most !== undefined) {
+        scrub = scrub.atMost(most as number);
+    }
     return read(scrub.scrubbed(cassette));
 }
 
