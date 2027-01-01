@@ -17,7 +17,7 @@
 
 use lunarlight_crypto::PrivateKey;
 use lunarlight_crypto_rustcrypto::RustCrypto;
-use lunarlight_rand::{Random, RandomError};
+use lunarlight_rand::Undrawn;
 use lunarlight_webhook::{Key, Outgoing, SendingKey, Sent, Unsigned, sign as signed};
 use serde::Deserialize;
 
@@ -80,7 +80,7 @@ pub fn sign(request: &str, body: &[u8], secrets: &[&Secret]) -> Result<String, F
     if let Some((method, url)) = signing.method.as_deref().zip(signing.url.as_deref()) {
         outgoing = outgoing.sent(Sent::new(method, url));
     }
-    let signer = RustCrypto::new(Unneeded);
+    let signer = RustCrypto::new(Undrawn);
     let headers = match signing.key {
         Sending::Shared { secret, id } => {
             let key = Key::new(whole(secrets, secret)?);
@@ -165,19 +165,6 @@ impl Kinded for Unsigned {
 /// A refusal to sign, as the host is told it. Its message names no key.
 fn unsigned(unsigned: Unsigned) -> Failure {
     Failure::of(&unsigned).said_by(&unsigned)
-}
-
-/// The source of random bytes of a signer that draws none: an Ed25519
-/// signature, the one a private key signs a delivery with, is made from the
-/// key and the message alone. So the bridge carries no source of them.
-struct Unneeded;
-
-impl Random for Unneeded {
-    fn fill(&self, _: &mut [u8]) -> Result<(), RandomError> {
-        Err(RandomError::unavailable(
-            "an Ed25519 signature draws no random bytes",
-        ))
-    }
 }
 
 #[cfg(test)]
