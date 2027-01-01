@@ -22,12 +22,13 @@ struct Ports {
 }
 
 impl Ports {
-    /// The ports, the random bytes drawn from `seed`.
-    fn seeded(seed: u64) -> Self {
+    /// The ports, whose random bytes are `random`'s.
+    fn drawing(random: FakeRandom) -> Self {
+        let clock = StoppedClock::at(Timestamp::from_second(NOW).unwrap());
         Self {
             kv: Arc::default(),
-            clock: StoppedClock::at(Timestamp::from_second(NOW).unwrap()),
-            random: FakeRandom::seeded(seed),
+            clock,
+            random,
         }
     }
 
@@ -77,7 +78,7 @@ fn begun(ports: &Ports, sessions: &Sessions, subject: &str) -> TestSession {
 
 #[test]
 fn a_request_made_with_it_is_admitted_as_its_subjects() {
-    let ports = Ports::seeded(1);
+    let ports = Ports::drawing(FakeRandom::seeded(1));
     let host = host(&ports, Sessions::new());
     let account = begun(&ports, &Sessions::new(), "account-7");
     let asked = host.get("/me").acting(&account).answer().unwrap();
@@ -94,14 +95,18 @@ fn a_request_made_with_it_is_admitted_as_its_subjects() {
 
 #[test]
 fn it_is_a_session_the_application_holds_until_its_time_is_up() {
-    let ports = Ports::seeded(2);
+    let ports = Ports::drawing(FakeRandom::seeded(2));
     let host = host(&ports, Sessions::new());
     let account = begun(&ports, &Sessions::new(), "account-7");
     ports.later(lunarlight_session::IDLE.as_secs().saturating_add(1));
     let asked = host.get("/me").acting(&account).answer().unwrap();
     asked.status(401).unwrap();
     // One begun in another store is none the application holds.
-    let elsewhere = begun(&Ports::seeded(3), &Sessions::new(), "account-7");
+    let elsewhere = begun(
+        &Ports::drawing(FakeRandom::seeded(3)),
+        &Sessions::new(),
+        "account-7",
+    );
     host.get("/me")
         .acting(&elsewhere)
         .answer()
@@ -112,7 +117,7 @@ fn it_is_a_session_the_application_holds_until_its_time_is_up() {
 
 #[test]
 fn it_is_ended_with_its_subject_s_sessions_and_one_begun_after_is_held() {
-    let ports = Ports::seeded(7);
+    let ports = Ports::drawing(FakeRandom::seeded(7));
     let sessions = Sessions::new();
     let host = host(&ports, sessions.clone());
     let before = begun(&ports, &sessions, "account-7");
@@ -130,7 +135,7 @@ fn it_is_ended_with_its_subject_s_sessions_and_one_begun_after_is_held() {
 
 #[test]
 fn its_cookie_is_the_one_its_sessions_name_beside_the_requests_own() {
-    let ports = Ports::seeded(4);
+    let ports = Ports::drawing(FakeRandom::seeded(4));
     let named = || Sessions::new().cookie("__Host-notes").unwrap();
     let account = begun(&ports, &named(), "account-7");
     let mut headers = HeaderMap::new();
@@ -165,7 +170,7 @@ fn its_cookie_is_the_one_its_sessions_name_beside_the_requests_own() {
 
 #[test]
 fn a_session_for_nobody_is_not_begun() {
-    let ports = Ports::seeded(5);
+    let ports = Ports::drawing(FakeRandom::seeded(5));
     let refused = run(TestSession::start(
         &Sessions::new(),
         &ports.kv,
@@ -178,7 +183,7 @@ fn a_session_for_nobody_is_not_begun() {
 
 #[test]
 fn it_shows_its_session_and_nothing_of_its_cookie() {
-    let ports = Ports::seeded(6);
+    let ports = Ports::drawing(FakeRandom::seeded(6));
     let account = begun(&ports, &Sessions::new(), "account-7");
     let mut headers = HeaderMap::new();
     account.signs(&mut headers);
@@ -198,7 +203,7 @@ fn it_shows_its_session_and_nothing_of_its_cookie() {
 
 #[test]
 fn a_session_a_test_began_itself_acts_as_whose_it_is() {
-    let ports = Ports::seeded(1);
+    let ports = Ports::drawing(FakeRandom::seeded(1));
     let host = host(&ports, Sessions::new());
     let (sessions, browser) = (Sessions::new(), HeaderMap::new());
     let proven = run(sessions.proving(&*ports.kv, "account-7"))
