@@ -207,11 +207,11 @@ final class TomlClassesTest extends TestCase
         self::assertStringNotContainsString('t.x.y', $refused->getMessage());
         self::assertSame(
             [
-                'id' => 'toml.placed',
+                'id' => 'said.joined.at_line',
                 'arguments' => [
                     'line' => 2,
                     'column' => 2,
-                    'fault' => ['id' => 'toml.kind.no_path', 'arguments' => []],
+                    'what' => ['id' => 'toml.kind.no_path', 'arguments' => []],
                 ],
             ],
             $refused->said(),

@@ -243,8 +243,8 @@ final class HttpClassesTest extends TestCase
         } catch (Http\HostNameError $refused) {
             self::assertSame(
                 [
-                    'id' => 'http.host.at_byte',
-                    'arguments' => ['fault' => ['id' => 'idna.host.empty', 'arguments' => []], 'at' => 0],
+                    'id' => 'said.joined.at_byte',
+                    'arguments' => ['what' => ['id' => 'idna.host.empty', 'arguments' => []], 'at' => 0],
                 ],
                 $refused->said(),
             );
