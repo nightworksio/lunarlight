@@ -629,6 +629,17 @@ final class CodegenClassesTest extends TestCase
         self::assertStringContainsString("Dot {\n        at: i64,\n    }", $texts($rust->fieldsInPlace()));
     }
 
+    /**
+     * The schema of {@see self::SECRET} without its marks: a reading that is told of no keyword of the
+     * caller's refuses one.
+     *
+     * @return array<string, string>
+     */
+    private static function unmarked(): array
+    {
+        return ['' => str_replace(', "x-secret": true', '', self::SECRET)];
+    }
+
     /** The classes of a schema whose secrets a keyword marks, made here and printed. */
     public function testAClassThatHoldsASecretPrintsNoneOfIt(): void
     {
@@ -658,7 +669,7 @@ final class CodegenClassesTest extends TestCase
         self::assertSame('hunter2', get_object_vars($account)['key']);
         $unmarked = implode('', array_map(
             static fn(File $file): string => $file->text(),
-            $generator->files($documents),
+            $generator->files(self::unmarked()),
         ));
         self::assertStringNotContainsString('REDACTED', $unmarked);
     }
@@ -679,7 +690,7 @@ final class CodegenClassesTest extends TestCase
         self::assertEquals($refused, self::thrown(
             static fn(): array => $shapes->kept($documents, static fn(): null => null, null, 'x-secret'),
         ));
-        self::assertSame(['Shapes.php'], self::paths($shapes->files($documents)));
+        self::assertSame(['Shapes.php'], self::paths($shapes->files(self::unmarked())));
 
         // Asked for by name, Python's say where the secrets are, and PHP's are refused all the same.
         $asked = $shapes->shapesWithSecrets();
@@ -695,7 +706,6 @@ final class CodegenClassesTest extends TestCase
         self::assertContains('_hidden.py', self::paths($files));
 
         $code = Code::declare('ACME_E0023', 500, 'Not generated', 'Ask for classes.', 'https://acme.example/errors');
-        self::assertInstanceOf(Explain::class, $refused);
         $problem = $refused->explain($code);
         self::assertSame(
             ['ACME_E0023', 'A type that holds a secret would print it.', $refused->getMessage()],
