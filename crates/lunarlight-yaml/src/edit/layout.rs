@@ -2,8 +2,9 @@
 
 use super::events::Read;
 use super::items::marked;
+use super::places::{column, opens_flow};
 use super::tree::Piece;
-use super::{STEP, column, opens_flow, spell};
+use super::{STEP, spell};
 use crate::Quoting;
 use saphyr_parser::Event;
 

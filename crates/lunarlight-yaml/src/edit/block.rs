@@ -36,7 +36,9 @@
 
 use saphyr_parser::ScalarStyle;
 
-use super::{STEP, Target, line_end, line_stop, own, spell};
+use super::places::{line_end, line_stop};
+use super::{STEP, Target, spell};
+use crate::read::own;
 
 /// What a block starts with, which says how its line ends read.
 #[derive(Clone, Copy, PartialEq, Eq)]
