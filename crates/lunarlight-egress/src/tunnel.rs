@@ -33,7 +33,7 @@ use std::fmt;
 
 use lunarlight_http::base::{AuthorityError, has_login, host_and_port};
 use lunarlight_http::{
-    Headers, HostNameError, HttpError, UnansweredKind, UnconnectedKind, is_token,
+    Headers, HostNameError, HttpError, ShownHeaders, UnansweredKind, UnconnectedKind, is_token,
 };
 use lunarlight_said::{Message, Sentence};
 use lunarlight_secret::REDACTED;
@@ -76,6 +76,7 @@ pub struct Tunnels {
     ports: BTreeSet<u16>,
     most: usize,
     hostless: bool,
+    shown: ShownHeaders,
 }
 
 impl Tunnels {
@@ -109,6 +110,7 @@ impl Tunnels {
             ports: ports.into_iter().collect(),
             most: Self::MOST_HEAD,
             hostless: false,
+            shown: ShownHeaders::STANDARD,
         }
     }
 
@@ -137,6 +139,14 @@ impl Tunnels {
             most: most.min(Self::MOST_ALLOWED),
             ..self
         }
+    }
+
+    /// The same, with the headers of a request that are shown where it is
+    /// printed being those of `shown`, rather than the
+    /// [standard](ShownHeaders::STANDARD) ones.
+    #[must_use]
+    pub fn showing(self, shown: ShownHeaders) -> Self {
+        Self { shown, ..self }
     }
 
     /// The ports a tunnel may be opened to, in order.
@@ -226,7 +236,7 @@ impl Tunnels {
         Ok(Some(Tunnel {
             dial,
             head,
-            headers: Headers::received(fields),
+            headers: Headers::received_showing(fields, &self.shown),
         }))
     }
 }
@@ -380,7 +390,7 @@ impl Tunnel {
     }
 
     /// The head's fields, each value held as a secret unless its field is
-    /// known to carry none. A `Proxy-Authorization` is among them only where
+    /// one that is [shown](Tunnels::showing). A `Proxy-Authorization` is among them only where
     /// [`Admits::Anyone`] let the client in: a login that was asked for was
     /// read, and goes no further.
     #[must_use]
