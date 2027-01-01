@@ -356,6 +356,9 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/redact/checked.rs", 100),
     ("bindings/php/src/redact/checksum.rs", 100),
     ("bindings/php/src/redact/gate.rs", 150),
+    // Each value is read from PHP's own arrays into a secret before anything
+    // can copy it.
+    ("bindings/php/src/redact/given.rs", 100),
     ("bindings/php/src/redact/learned.rs", 400),
     // The keys and the shapes are written for a cassette's scrub beside the
     // crate's own, and a report is an array and an object of PHP's.
@@ -363,8 +366,7 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/redact/redactor.rs", 350),
     ("bindings/php/src/redact/reference.rs", 100),
     ("bindings/php/src/redact/refused.rs", 300),
-    // The rules are written from PHP's own arrays of names and values, each
-    // value into a secret before anything can copy it.
+    // The rules are written value by value from PHP's own arguments.
     ("bindings/php/src/redact/rules.rs", 300),
     ("bindings/php/src/redact/sighting.rs", 100),
     ("bindings/php/src/redact/spelling.rs", 100),

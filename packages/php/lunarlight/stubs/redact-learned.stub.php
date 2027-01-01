@@ -25,7 +25,7 @@ namespace Lunarlight\Redact {
      * where none does; however many there are, none is let go before its time, and past
      * {@see Learned::many()} that is said once by {@see Learned::crowded()}. A dump shows the fewest
      * characters it removes a value of, how many are many and whether it is told the time, and none
-     * of the values.
+     * of the values. How the values are held is set before the first is learned, and refused after.
      */
     final class Learned
     {
@@ -66,12 +66,17 @@ namespace Lunarlight\Redact {
          * it was only sent.
          *
          * @throws TypeError where `clock` is no clock
+         * @throws ValueError once a value is learned
          */
         public function timed(Clock|ClockInterface $clock): static
         {
         }
 
-        /** It, without a clock, so no value is let go, whenever it expires. */
+        /**
+         * It, without a clock, so no value is let go, whenever it expires.
+         *
+         * @throws ValueError once a value is learned
+         */
         public function forGood(): static
         {
         }
@@ -79,7 +84,7 @@ namespace Lunarlight\Redact {
         /**
          * It, holding a value `seconds` past its expiry.
          *
-         * @throws ValueError where `seconds` is no length of time
+         * @throws ValueError where `seconds` is no length of time, and once a value is learned
          */
         public function margin(float $seconds): static
         {
@@ -88,7 +93,7 @@ namespace Lunarlight\Redact {
         /**
          * It, holding a value that was only sent for `seconds` after it was last sent.
          *
-         * @throws ValueError where `seconds` is no length of time
+         * @throws ValueError where `seconds` is no length of time, and once a value is learned
          */
         public function retained(float $seconds): static
         {
@@ -97,13 +102,17 @@ namespace Lunarlight\Redact {
         /**
          * It, taking `many` values for many.
          *
-         * @throws ValueError where `many` is below 1
+         * @throws ValueError where `many` is below 1, and once a value is learned
          */
         public function crowdedPast(int $many): static
         {
         }
 
-        /** It, removing each value in every {@see Spelling} as well as as it is. */
+        /**
+         * It, removing each value in every {@see Spelling} as well as as it is.
+         *
+         * @throws ValueError once a value is learned
+         */
         public function spelled(): static
         {
         }

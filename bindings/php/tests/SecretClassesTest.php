@@ -380,7 +380,7 @@ final class SecretClassesTest extends TestCase
         self::assertNotNull($worded);
         self::assertSame('(set, not shown)', $worded->marker);
         self::assertSame('token: (set, not shown)', $worded->withheld('token: abc123'));
-        self::assertSame('token: (set, not shown)', $worded->excerpt('token: a b', 8));
+        self::assertSame('Session: (set, not shown)', $worded->excerpt('Session: a b', 10));
         self::assertNull(Withholder::marking(''));
         self::assertNull(Withholder::marking(" \t"));
     }
@@ -393,7 +393,7 @@ final class SecretClassesTest extends TestCase
         self::assertSame('https://host/x?[REDACTED]', $standard->withoutQuery('https://host/x?key=1'));
         self::assertSame('https://[REDACTED]@host/', $standard->withoutCredentials('https://ana:x@host/'));
         self::assertSame('/tokens/[REDACTED]?[REDACTED]', $standard->pathWithoutCredentials('/tokens/x?a'));
-        self::assertSame('token: [REDACTED]', $standard->excerpt('token: a b', 8));
+        self::assertSame('Session: [REDACTED]', $standard->excerpt('Session: a b', 10));
         self::assertSame('é€', $standard->excerpt('é€😀', 2));
         self::assertSame('abc', $standard->excerpt('abc', PHP_INT_MAX));
         self::assertTrue(Withholder::isSecret('API_KEY'));
@@ -402,6 +402,17 @@ final class SecretClassesTest extends TestCase
         self::assertSame(['https', 'ana:x', '@host/'], Withholder::login('https://ana:x@host/'));
         self::assertNull(Withholder::login('https://host/'));
         self::assertSame(1, preg_match('/' . Withholder::JWT . '/', ' eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2ln'));
+    }
+
+    public function testAStrictWithholderWithholdsWhatOnlyMayBeACredential(): void
+    {
+        $standard = Withholder::standard();
+        $strict = $standard->strict();
+        self::assertSame([false, true, true], [$standard->isStrict, $strict->isStrict, $strict->strict()->isStrict]);
+        self::assertSame('/rsskey/x', $standard->pathWithoutCredentials('/rsskey/x'));
+        self::assertSame('/rsskey/[REDACTED]', $strict->pathWithoutCredentials('/rsskey/x'));
+        $worded = Withholder::marking('(set, not shown)')?->strict();
+        self::assertSame('at (set, not shown)', $worded?->withheld('at a1a1a1a1a1a1a1a1a1a1'));
     }
 
     public function testTheWithholderReadsWhatIsNotUtf8AsItsReplacement(): void

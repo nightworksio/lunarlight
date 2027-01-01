@@ -40,6 +40,7 @@ final class SecretVectorsTest extends VectorsTestCase
             $input->has('expires') => ['ok' => ['expired' => self::expired($input)]],
             $input->has('name') => ['ok' => ['secret' => Withholder::isSecret($input->text('name'))]],
             $input->has('lines') => ['ok' => array_map(self::withheld(...), $input->texts('lines'))],
+            $input->has('strict') => ['ok' => array_map(self::strictly(...), $input->texts('strict'))],
             $input->has('said') => [
                 'ok' => Withholder::standard()->excerpt($input->text('said'), $input->number('most')),
             ],
@@ -192,6 +193,26 @@ final class SecretVectorsTest extends VectorsTestCase
             'login' => Withholder::login($line),
             'worded' => $worded->withheldText($line),
             'marker' => Withholder::marking($line) !== null,
+        ];
+    }
+
+    /**
+     * What a strict withholder makes of `line`, in the order the vectors write it.
+     *
+     * @return array<string, mixed>
+     */
+    private static function strictly(string $line): array
+    {
+        $strict = Withholder::standard()->strict();
+        $worded = Withholder::marking('(set, not shown)')?->strict();
+        self::assertNotNull($worded);
+
+        return [
+            'withheld' => $strict->withheld($line),
+            'all' => $strict->withheldBy($line, static fn(string $name): bool => true),
+            'credentials' => $strict->withoutCredentials($line),
+            'path' => $strict->pathWithoutCredentials($line),
+            'worded' => $worded->withheldText($line),
         ];
     }
 
