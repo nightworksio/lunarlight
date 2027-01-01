@@ -56,7 +56,8 @@ final class CodegenPrintsNothingTest extends TestCase
                 self::SHOWN,
             ],
             Codegen\File::class => [
-                static fn(): object => new Codegen\Generator(Codegen\Language::Php)->files(self::schema())[0],
+                static fn(): object => new Codegen\Generator(Codegen\Language::Php)
+                    ->files(self::schema(), secret: 'x-secret')[0],
                 self::SHOWN,
             ],
             Codegen\Collided::class => [
@@ -67,10 +68,18 @@ final class CodegenPrintsNothingTest extends TestCase
                 static fn(): object => self::collided()->collisions()[0],
                 self::SHOWN,
             ],
+            Codegen\Shown::class => [
+                static fn(): object => Printing::thrown(
+                    static fn(): mixed => new Codegen\Generator(Codegen\Language::Php)
+                        ->shapes()
+                        ->files(self::schema(), secret: 'x-secret'),
+                ),
+                self::SHOWN,
+            ],
             Codegen\Unread::class => [
                 static fn(): object => Printing::thrown(
                     static fn(): mixed => new Codegen\Generator(Codegen\Language::Php)
-                        ->kept(self::schema(), static fn(): string => 'not read'),
+                        ->kept(self::schema(), static fn(): string => 'not read', secret: 'x-secret'),
                 ),
                 self::SHOWN,
             ],
@@ -108,6 +117,7 @@ final class CodegenPrintsNothingTest extends TestCase
     private static function schema(): array
     {
         $schema = ['type' => 'object', 'description' => self::SECRET, 'properties' => ['a' => ['type' => 'string']]];
+        $schema['properties']['a']['x-secret'] = true;
 
         return ['' => json_encode([...$schema, 'required' => ['a']], JSON_THROW_ON_ERROR)];
     }

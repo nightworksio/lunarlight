@@ -14,6 +14,7 @@ use Lunarlight\Codegen\Model;
 use Lunarlight\Codegen\Place;
 use Lunarlight\Codegen\Quote;
 use Lunarlight\Codegen\Scope;
+use Lunarlight\Codegen\Shown;
 use Lunarlight\Codegen\Style;
 use Lunarlight\Codegen\Unnamed;
 use Lunarlight\Codegen\Writer;
@@ -27,7 +28,8 @@ use RuntimeException;
  * Every vector under `vectors/codegen/`, answered by the extension's classes as the crate's own
  * runner answers it. A case's kind is the directory its path begins with; the shapes are written at
  * the head of `crates/lunarlight-codegen/tests/vectors.rs`. Only a
- * generator refuses an input, where two names are written alike, so every other answer is `ok`.
+ * generator refuses an input, where two names are written alike or a shape would print a secret, so
+ * every other answer is `ok`.
  *
  * A writer's steps are its calls, chained as a caller chains them. A generator's files are those
  * `Generator::kept()` keeps, each PHP file read back by PHP's own parser and the others by
@@ -243,7 +245,7 @@ final class CodegenVectorsTest extends VectorsTestCase
     /** The model of the schema the documents of `input` hold, read from its entry or the first. */
     private static function modelled(Input $input, string $case): Model
     {
-        return new Model(self::documents($input, $case), $input->maybe('entry'));
+        return new Model(self::documents($input, $case), $input->maybe('entry'), $input->maybe('secret'));
     }
 
     /**
@@ -304,8 +306,20 @@ final class CodegenVectorsTest extends VectorsTestCase
         if (self::asked($input, 'live_markdown')) {
             $generator = $generator->liveMarkdown();
         }
+        if (self::asked($input, 'defaults')) {
+            $generator = $generator->defaults();
+        }
+        if (self::asked($input, 'single_option')) {
+            $generator = $generator->singleOption();
+        }
+        if (self::asked($input, 'fields_in_place')) {
+            $generator = $generator->fieldsInPlace();
+        }
+        $secret = $input->maybe('secret');
         try {
-            $kept = $generator->kept($documents, self::grammar($generator->language), $entry);
+            $kept = $generator->kept($documents, self::grammar($generator->language), $entry, $secret);
+        } catch (Shown $shown) {
+            return ['error' => $shown->kind()];
         } catch (Collided $collided) {
             if ($input->any('collisions') !== true) {
                 return ['error' => $collided->kind()];
@@ -325,7 +339,7 @@ final class CodegenVectorsTest extends VectorsTestCase
         );
         $written = array_map(
             static fn(File $file): array => ['path' => $file->path, 'text' => $file->text()],
-            $generator->files($documents, $entry),
+            $generator->files($documents, $entry, $secret),
         );
         if ($written !== $files) {
             throw new RuntimeException("{$case}: files() writes other files than kept() keeps");

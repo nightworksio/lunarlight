@@ -26,6 +26,7 @@ mod generate;
 mod language;
 mod model;
 mod scope;
+mod shown;
 mod writer;
 
 #[cfg(debug_assertions)]
@@ -44,6 +45,7 @@ pub(crate) use generate::{File, Generator, Unread};
 pub(crate) use language::{Language, Place, Quote, Style};
 pub(crate) use model::{Model, Opened};
 pub(crate) use scope::{Named, Scope, Unnamed};
+pub(crate) use shown::Shown;
 pub(crate) use writer::{Indent, Writer};
 
 use crate::cases;
@@ -70,6 +72,7 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .identity_class::<Unread>()
         .identity_class::<Collision>()
         .identity_class::<Collided>()
+        .identity_class::<Shown>()
         .identity_class::<Generator>()
         .identity_class::<Model>()
         .identity_class::<Opened>()

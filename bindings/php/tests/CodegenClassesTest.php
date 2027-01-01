@@ -20,6 +20,7 @@ use Lunarlight\Codegen\Opened;
 use Lunarlight\Codegen\Place;
 use Lunarlight\Codegen\Quote;
 use Lunarlight\Codegen\Scope;
+use Lunarlight\Codegen\Shown;
 use Lunarlight\Codegen\Style;
 use Lunarlight\Codegen\Unnamed;
 use Lunarlight\Codegen\Unread;
@@ -47,6 +48,20 @@ use ValueError;
  */
 final class CodegenClassesTest extends TestCase
 {
+    /** A schema of a default, of a field left out or null, and of a tagged union. */
+    private const string DEFAULTED = '{"type": "object", "properties": {"a": {"type": "integer", "default": 3}, '
+        . '"b": {"type": ["string", "null"]}, "shape": {"oneOf": [{"type": "object", '
+        . '"properties": {"kind": {"const": "dot"}, "at": {"type": "integer"}}, "required": ["kind", "at"]}]}}}';
+
+    /** A schema of secrets, one by its name, in a list and in a type that is one whole. */
+    private const string SECRET = '{"$defs": {"Key": {"type": "string", "x-secret": true}, '
+        . '"Login": {"type": "object", "x-secret": true, '
+        . '"properties": {"user": {"type": "string"}}, "required": ["user"]}, '
+        . '"Account": {"type": "object", "properties": {"name": {"type": "string"}, "key": {"$ref": "#/$defs/Key"}, '
+        . '"keys": {"type": "array", "items": {"type": "string", "x-secret": true}}, '
+        . '"login": {"$ref": "#/$defs/Login"}}, '
+        . '"required": ["name"]}}}';
+
     /** A schema of one named type, which every language writes a file of its own for. */
     private const string PET = '{"$defs": {"Pet": {"type": "object", "properties": {"name": {"type": "string"}}}}}';
 
@@ -600,6 +615,95 @@ final class CodegenClassesTest extends TestCase
         self::assertStringContainsString("@phpstan-type Owner array{\n *     a: string,\n * }", $files[0]->text());
     }
 
+    public function testAGeneratorIsAskedForDefaultsAndForWhatRustAloneWrites(): void
+    {
+        $documents = ['' => self::DEFAULTED];
+        $php = new Generator(Language::Php);
+        self::assertStringContainsString('int|_Unset $a = _Unset::Unset,', $php->files($documents)[0]->text());
+        self::assertStringContainsString('int $a = 3,', $php->defaults()->files($documents)[0]->text());
+
+        $rust = new Generator(Language::Rust);
+        $texts = static fn(Generator $generator): string => implode('', array_map(
+            static fn(File $file): string => $file->text(),
+            $generator->files($documents),
+        ));
+        self::assertStringContainsString('super::_some', $texts($rust));
+        self::assertStringNotContainsString('super::_some', $texts($rust->singleOption()));
+        self::assertStringContainsString('Dot(super::RootShapeDot)', $texts($rust));
+        self::assertStringContainsString("Dot {\n        at: i64,\n    }", $texts($rust->fieldsInPlace()));
+    }
+
+    /**
+     * The schema of {@see self::SECRET} without its marks: a reading that is told of no keyword of the
+     * caller's refuses one.
+     *
+     * @return array<string, string>
+     */
+    private static function unmarked(): array
+    {
+        return ['' => str_replace(', "x-secret": true', '', self::SECRET)];
+    }
+
+    /** The classes of a schema whose secrets a keyword marks, made here and printed. */
+    public function testAClassThatHoldsASecretPrintsNoneOfIt(): void
+    {
+        $generator = new Generator(Language::Php)->namespace('Lunarlight\\Codegen\\Written');
+        $documents = ['' => self::SECRET];
+        $files = $generator->files($documents, secret: 'x-secret');
+        self::assertEquals($files, $generator->kept($documents, static fn(): null => null, null, 'x-secret'));
+        foreach ($files as $file) {
+            eval(substr($file->text(), \strlen('<?php')));
+        }
+        $made = static function (string $class, mixed ...$held): object {
+            $named = "Lunarlight\\Codegen\\Written\\{$class}";
+            self::assertTrue(class_exists($named, false));
+
+            return new $named(...$held);
+        };
+        $login = $made('LoginValue', user: 'hunter2');
+        $account = $made('Account', name: 'seen', key: 'hunter2', keys: ['hunter2'], login: $login);
+        ob_start();
+        var_dump([$account, $login]);
+        $said = ob_get_clean() . print_r([$account, $login], true);
+
+        self::assertStringNotContainsString('hunter2', $said);
+        self::assertStringContainsString('[REDACTED]', $said);
+        self::assertStringContainsString('seen', $said);
+        // What reads a property reads its value.
+        self::assertSame('hunter2', get_object_vars($account)['key']);
+        $unmarked = implode('', array_map(
+            static fn(File $file): string => $file->text(),
+            $generator->files(self::unmarked()),
+        ));
+        self::assertStringNotContainsString('REDACTED', $unmarked);
+    }
+
+    public function testAShapeThatWouldPrintASecretIsRefused(): void
+    {
+        $shapes = new Generator(Language::Php)->shapes();
+        $documents = ['' => self::SECRET];
+        $refused = self::thrown(static fn(): array => $shapes->files($documents, null, 'x-secret'));
+
+        self::assertInstanceOf(Shown::class, $refused);
+        self::assertSame('shown', $refused->kind());
+        self::assertSame(['Account', 'Key', 'Login', 'LoginValue'], $refused->types());
+        self::assertSame(
+            '`Account`, `Key`, `Login`, `LoginValue` would print a secret as a shape',
+            $refused->getMessage(),
+        );
+        self::assertEquals($refused, self::thrown(
+            static fn(): array => $shapes->kept($documents, static fn(): null => null, null, 'x-secret'),
+        ));
+        self::assertSame(['Shapes.php'], self::paths($shapes->files(self::unmarked())));
+
+        $code = Code::declare('ACME_E0023', 500, 'Not generated', 'Ask for classes.', 'https://acme.example/errors');
+        $problem = $refused->explain($code);
+        self::assertSame(
+            ['ACME_E0023', 'A type that holds a secret would print it.', $refused->getMessage()],
+            [$problem->code->code, $problem->what, $problem->detail()],
+        );
+    }
+
     public function testADescriptionIsPlainTextUnlessTheGeneratorIsAskedForItsMarkdown(): void
     {
         $description = 'A **pet**.\n\n```\nexit(1);\n```\n@var int */';
@@ -890,6 +994,11 @@ final class CodegenClassesTest extends TestCase
                 static fn(): array => new Generator(Language::Php)->files(['' => self::ALIKE]),
             ),
             Collision::class => self::collisions(new Generator(Language::Php), ['' => self::ALIKE])[0],
+            Shown::class => self::thrown(static fn(): array => new Generator(Language::Php)->shapes()->files(
+                ['' => self::SECRET],
+                null,
+                'x-secret',
+            )),
             Unread::class => self::thrown(static fn(): array => new Generator(Language::Php)->kept(
                 ['' => self::OBJECT],
                 static fn(): string => 'no',

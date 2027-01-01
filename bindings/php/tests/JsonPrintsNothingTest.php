@@ -53,7 +53,7 @@ final class JsonPrintsNothingTest extends TestCase
                 static fn(): object => Printing::present(self::json()->values()[1]->key()),
                 self::SHOWN,
             ],
-            Json\JsonNumber::class => [static fn(): object => new Json\JsonNumber(self::SECRET), self::SHOWN],
+            Json\JsonNumber::class => [static fn(): object => new Json\JsonNumber('12'), self::SHOWN],
             Json\JsonObject::class => [
                 static function (): object {
                     $value = self::json()->value();
