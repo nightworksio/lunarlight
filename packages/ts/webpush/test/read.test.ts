@@ -348,7 +348,10 @@ test('an endpoint says which push service it is at, and a known subscription is 
     for (const [text, service] of cases) {
         expect(Endpoint.of(text).service(), text).toBe(service);
         const at = Subscription.fromBase64url(text, P256DH, Secret.named('auth', AUTH));
-        expect(refusal(() => at.known()), text).toBe(service === undefined ? 'service' : 'read');
+        expect(
+            refusal(() => at.known()),
+            text,
+        ).toBe(service === undefined ? 'service' : 'read');
     }
     const known = Subscription.fromBase64url(
         'https://web.push.apple.com/a',
