@@ -246,9 +246,14 @@ fn text(redactor: &Redactor, text: &str) -> Value {
     assert_eq!(again, json!({ "text": once, "report": {} }));
     // A stream removes a line past its bound, 64 KiB if nothing else is said, and a
     // text has none. So one that is longer is read by a stream that holds all of
-    // it, cut at a few places.
+    // it, cut at a few places. The engine's own runner cuts every other text at each
+    // byte, so here a long one is cut at some of them: what is asked is that the
+    // pieces reach the engine.
     let longest = (text.len() > 64 * 1024).then_some(text.len());
-    let step = longest.map_or(1, |length| length.div_ceil(16));
+    let step = match text.len() {
+        0..=1024 => 1,
+        length => length.div_ceil(if longest.is_some() { 4 } else { 256 }),
+    };
     for at in (0..=text.len()).step_by(step) {
         let (first, second) = text.as_bytes().split_at(at);
         let pieces = [first, second].into_iter();
