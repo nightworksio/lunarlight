@@ -28,14 +28,18 @@ const LISTS = { and: byTag('and'), or: byTag('or'), unit: byTag('unit') };
 /**
  * What to look for a canonical locale as, in order: its language with its script and region, with
  * its script, with its region, and alone, then `und`. The lines are written so that the first of
- * them on a line answers as ICU4X answers the locale. A tag of no language, as one for private
- * use, is `und`, as ICU4X reads it.
+ * them on a line answers as ICU4X answers the locale. One of a part the locale does not have is on
+ * no line, so a tag of no language, as one for private use, is `und`, as ICU4X reads it.
  */
-function candidates(locale: Tag): string[] {
-    const language = locale.language ?? 'und';
-    const script = locale.script === undefined ? '' : `-${lower(locale.script)}`;
-    const region = locale.region === undefined ? '' : `-${lower(locale.region)}`;
-    return [language + script + region, language + script, language + region, language, 'und'];
+function candidates({ language, script, region }: Tag): string[] {
+    const parts = [
+        [language, script, region],
+        [language, script],
+        [language, region],
+        [language],
+        ['und'],
+    ];
+    return parts.map((each) => lower(each.join('-')));
 }
 
 /** The fields of the first line about the locale, each candidate with `suffix`, where one is. */
@@ -59,9 +63,11 @@ function first(
  * key is of two characters, and each of its values of three to eight.
  */
 function numbering(locale: Tag): string | undefined {
-    const extensions = `-${locale.extensions ?? ''}`.split(/-(?=[0-9a-z]-)/);
-    const unicode = extensions.find((extension) => extension.startsWith('u-')) ?? '';
-    return /-nu-([0-9a-z]{3,8})(?![0-9a-z]|-[0-9a-z]{3})/.exec(unicode)?.[1];
+    const extensions = locale.extensions?.split(/-(?=[0-9a-z]-)/);
+    const unicode = extensions?.find((extension) => extension.startsWith('u-'));
+    return unicode === undefined
+        ? undefined
+        : /-nu-([0-9a-z]{3,8})(?![0-9a-z]|-[0-9a-z]{3})/.exec(unicode)?.[1];
 }
 
 /**
@@ -94,7 +100,8 @@ export function numberText(locale: Tag, number: string, fewest: number): string 
     const tag = locale.canonical();
     const tags = candidates(tag);
     const system = numbering(tag);
-    let symbols = system === undefined ? undefined : first(NUMBERS, tags, `-u-nu-${system}`);
+    // No line is of a system that has no name.
+    let symbols = first(NUMBERS, tags, `-u-nu-${String(system)}`);
     if (symbols === undefined || symbols.length === 0) {
         symbols = first(NUMBERS, tags);
     }
@@ -188,9 +195,9 @@ export function listText(locale: Tag, items: readonly string[], style?: string):
         string,
         string,
     ];
-    const [one, two, ...rest] = items;
-    if (one === undefined || two === undefined) {
-        return one ?? '';
+    const [one = '', two, ...rest] = items;
+    if (two === undefined) {
+        return one;
     }
     if (rest.length === 0) {
         const [between, after] = joined(pair, two);

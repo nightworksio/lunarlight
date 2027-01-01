@@ -14,14 +14,22 @@ import { Asked } from './numeric.ts';
  */
 const KEPT: readonly string[] = ['calendar', 'hour12', 'timeZone'];
 
-/** The fields of a date there are, each with what `Intl` writes of it. */
-const FIELDS: ReadonlyMap<string, readonly string[]> = new Map([
-    ['weekday', ['weekday']],
-    ['day-weekday', ['day', 'weekday']],
-    ['month-day', ['month', 'day']],
-    ['month-day-weekday', ['month', 'day', 'weekday']],
-    ['year-month-day', ['year', 'month', 'day']],
-    ['year-month-day-weekday', ['year', 'month', 'day', 'weekday']],
+/** Which parts of a date are written. */
+interface Fields {
+    readonly year?: true;
+    readonly month?: true;
+    readonly day?: true;
+    readonly weekday?: true;
+}
+
+/** The fields of a date there are, each with the parts it is written in. */
+const FIELDS: ReadonlyMap<string, Fields> = new Map<string, Fields>([
+    ['weekday', { weekday: true }],
+    ['day-weekday', { day: true, weekday: true }],
+    ['month-day', { month: true, day: true }],
+    ['month-day-weekday', { month: true, day: true, weekday: true }],
+    ['year-month-day', { year: true, month: true, day: true }],
+    ['year-month-day-weekday', { year: true, month: true, day: true, weekday: true }],
 ]);
 
 type Length = 'long' | 'medium' | 'short';
@@ -110,12 +118,12 @@ export function dated(name: string, call: Called): Resolved | FunctionErrorKind 
         name === 'date'
             ? ['fields', 'length', '']
             : name === 'time'
-              ? ['', '', 'precision']
+              ? ['', undefined, 'precision']
               : ['dateFields', 'dateLength', 'timePrecision'];
     const fields =
         date === '' ? undefined : (asked.pick(date, FIELDS)?.[0] ?? FIELDS.get('year-month-day'));
     // A time has no length, and no option is named for one.
-    const long = asked.pick(length, LENGTHS)?.[0] ?? 'medium';
+    const long = (length === undefined ? undefined : asked.pick(length, LENGTHS)?.[0]) ?? 'medium';
     const precision = time === '' ? undefined : (asked.pick(time, PRECISIONS)?.[0] ?? 'minute');
     const cycle = asked.pick('hour12', CYCLES)?.[0];
     const calendar = asked.take('calendar', (value) => (keyword(value) ? [value] : undefined))?.[0];
@@ -127,9 +135,9 @@ export function dated(name: string, call: Called): Resolved | FunctionErrorKind 
             leap,
             {
                 ...format,
-                ...(cycle === undefined ? {} : { hourCycle: cycle }),
+                hourCycle: cycle,
                 // A keyword with no value names no calendar.
-                ...(calendar === undefined || calendar === '' ? {} : { calendar }),
+                calendar: calendar === '' ? undefined : calendar,
                 timeZone: 'UTC',
             },
             at,
@@ -152,11 +160,11 @@ function sorted(options: [string, Taken][]): [string, Taken][] {
  * ICU4X does; the rest are written by their fields.
  */
 function formatOf(
-    fields: readonly string[] | undefined,
+    fields: Fields | undefined,
     length: Length,
     precision: Precision | undefined,
 ): Intl.DateTimeFormatOptions {
-    const plain = fields?.length === 3 && fields.includes('year');
+    const plain = fields?.year === true && fields.weekday === undefined;
     if (plain && precision !== 'hour') {
         return {
             dateStyle: length,
@@ -166,16 +174,17 @@ function formatOf(
         };
     }
     const written: Intl.DateTimeFormatOptions = {};
-    for (const field of fields ?? []) {
-        if (field === 'year') {
-            written.year = 'numeric';
-        } else if (field === 'month') {
-            written.month = WRITTEN[length].month;
-        } else if (field === 'day') {
-            written.day = 'numeric';
-        } else {
-            written.weekday = WRITTEN[length].weekday;
-        }
+    if (fields?.year === true) {
+        written.year = 'numeric';
+    }
+    if (fields?.month === true) {
+        written.month = WRITTEN[length].month;
+    }
+    if (fields?.day === true) {
+        written.day = 'numeric';
+    }
+    if (fields?.weekday === true) {
+        written.weekday = WRITTEN[length].weekday;
     }
     if (precision !== undefined) {
         written.hour = 'numeric';

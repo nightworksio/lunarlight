@@ -1,5 +1,6 @@
 // Where an error is in the text it was found in: its first byte, and the line that byte is on.
 import { Place } from '@nightworksio/lunarlight-lines';
+import { search } from '@nightworksio/lunarlight-shared';
 
 /**
  * Where each line of a message after the first starts, in bytes of its UTF-8, as the Rust crate
@@ -19,8 +20,7 @@ export class Starts {
     /** The lines of `bytes`. */
     static of(bytes: Uint8Array): Starts {
         const starts: number[] = [];
-        for (let at = 0; at < bytes.length; at++) {
-            const byte = bytes[at];
+        for (const [at, byte] of bytes.entries()) {
             if (byte === 0x0a || (byte === 0x0d && bytes[at + 1] !== 0x0a)) {
                 starts.push(at + 1);
             }
@@ -30,16 +30,8 @@ export class Starts {
 
     /** The place `offset` bytes in: on the line after every line end that is wholly before it. */
     place(offset: number): Place {
-        let low = 0;
-        let high = this.#starts.length;
-        while (low < high) {
-            const middle = (low + high) >>> 1;
-            if (Number(this.#starts[middle]) <= offset) {
-                low = middle + 1;
-            } else {
-                high = middle;
-            }
-        }
-        return new Place(offset, low + 1);
+        const starts = this.#starts;
+        const before = search(starts.length, (line) => Number(starts[line]) <= offset);
+        return new Place(offset, before + 1);
     }
 }
