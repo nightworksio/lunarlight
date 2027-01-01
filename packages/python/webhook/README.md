@@ -23,12 +23,13 @@ except Refused as refused:
 ```
 
 `verify` holds a delivery to its vendor's scheme, one of `VENDORS`, or a
-`Scheme` of your own (`Scheme.body`, `Scheme.stamped`, `Scheme.token`),
-with the `Key`s it may be signed with. It answers what is `Verified`: the
-`scheme` it was checked under, what proved it, the delivery's `id`,
-`until` when its signed time is accepted, the `key` that held, by its id,
-and the `digest` of the body it was checked with. Hold what you read to
-that digest, and to your own key.
+`Scheme` of your own (`Scheme.body`, `Scheme.stamped`, `Scheme.token`), with
+the `Key`s it may be signed with.
+
+It answers what is `Verified`: the `scheme` it was checked under, what proved
+it, the delivery's `id`, `until` when its signed time is accepted, the `key`
+that held, by its id, and the `digest` of the body it was checked with. Hold
+what you read to that digest, and to your own key.
 
 Every check reads the time through its `clock`, a `Clock`: a function of
 nothing that answers a `datetime` with its offset from UTC, or the RFC
