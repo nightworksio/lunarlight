@@ -64,6 +64,13 @@ Neither an inspector nor `JSON.stringify` shows a handshake's URL or a
 header's value. A refusal holds no part of the text it refused. The
 answers are those of `vectors/socket/`.
 
+## What is the crate's alone
+
+- The ports `Dialer`, `Stream`, `WebSockets` and `WebSocket`, and `Guarded`,
+  which holds a connection to its dial: an adapter of a Rust host implements
+  them. A client here opens the runtime's own `WebSocket` or socket at what a
+  `Handshake` or a `Dial` says, once it says that it may.
+
 ## Lunarlight
 
 One of [Lunarlight](../../../README.md)'s independent components: take it
