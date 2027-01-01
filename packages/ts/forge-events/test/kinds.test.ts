@@ -220,3 +220,21 @@ test('a time a forge has none of is no time, and one with an offset of no colon 
         expect(kindOf(() => hookAt(written))).toBe('malformed');
     }
 });
+
+test("a pull request's event names the accounts it asks to review", () => {
+    const read = delivered('github', 'pull_request').read(
+        JSON.stringify({
+            action: 'review_requested',
+            pull_request: {
+                number: 7,
+                title: 't',
+                html_url: 'u',
+                state: 'open',
+                created_at: '2026-01-01T00:00:00Z',
+                requested_reviewers: [{ login: 'ana', id: 11 }],
+            },
+            repository: { full_name: 'acme/app' },
+        }),
+    ) as PullEvent;
+    expect(read.reviewers()?.map((account) => account.login())).toEqual(['ana']);
+});
