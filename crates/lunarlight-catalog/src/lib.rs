@@ -17,6 +17,9 @@
 //! - [`check`] finds everything wrong with what the messages say, and what
 //!   is left to translate. A [`Finding`] is a fault, or work to do:
 //!   [`FindingKind::is_fault`] tells them apart.
+//! - [`check_translation`] finds the same of one message in another
+//!   language, a [`Translated`] held to its [`Entry`], with no catalog
+//!   around it: for the page a translator writes on.
 //! - [`agreed`] holds several catalogs to one another: one English text is
 //!   put into a language one way in all of them, but for a pair a catalog
 //!   keeps [`Apart`] on purpose.
@@ -172,6 +175,7 @@ mod translation;
 
 pub use catalog::{Catalog, SETTINGS, SOURCE};
 pub use catalogs::{Catalogs, Quoted, Rendered, WITHHELD};
+pub use check::check_translation;
 pub use check::{Finding, FindingKind, agreed, check, dropped};
 pub use error::{Error, ErrorKind};
 pub use fit::QUOTED;

@@ -11,6 +11,7 @@ use lunarlight_said::Marking;
 use crate::fit::{fits, introduced, uses};
 use crate::length::{Measure, longest, withheld};
 use crate::settings::within;
+use crate::translation::file_of;
 use crate::{
     ArgumentKind, Catalog, Declared, Entry, Holds, SETTINGS, SOURCE, State, Translated, Translation,
 };
@@ -178,7 +179,7 @@ pub fn check(catalog: &Catalog) -> Vec<Finding> {
     let mut checked = Checked {
         catalog,
         english: BTreeMap::new(),
-        found: Vec::new(),
+        findings: Findings::of(Some(catalog)),
     };
     for entry in catalog.messages() {
         checked.entry(entry);
@@ -188,7 +189,51 @@ pub fn check(catalog: &Catalog) -> Vec<Finding> {
     for translation in catalog.translations() {
         checked.translation(translation);
     }
-    checked.found
+    checked.findings.found
+}
+
+/// Everything about one message in another language someone should look at:
+/// `translated`, held to `entry`, the English it is a translation of, in
+/// `language`, with no catalog around the two. It is for whoever has one
+/// text at hand, such as a page a translator writes it on.
+///
+/// What is found, its order and its sentences are what [`check`] finds of
+/// that message in that language. Two things take a catalog and are left to
+/// [`check`]: whether the message is there and whether its id is, as the
+/// entry is given; and the prefix of the catalog, which no entry has, so
+/// [`Finding::id`] is the entry's id alone. The English is taken as it is:
+/// what is wrong with it is found in the catalog it is of.
+///
+/// ```
+/// use lunarlight_catalog::{Catalog, Limits, State, Translated, check_translation};
+///
+/// let catalog = Catalog::read(
+///     [
+///         ("catalog.toml", "prefix = \"acme\""),
+///         (
+///             "en.toml",
+///             "[asked]\nnote = \"On the door.\"\nmessage = \"{$who} is at the door\"\n\
+///              arguments.who = { kind = \"text\", holds = \"name\", shown = \"public\" }",
+///         ),
+///     ],
+///     Limits::new(),
+/// )?;
+/// let entry = &catalog.messages()[0];
+/// let written = Translated::of(entry, "er staat iemand voor de deur", State::Reviewed);
+/// let found = check_translation(entry, &"nl".parse()?, &written);
+/// assert_eq!(
+///     found[0].to_string(),
+///     "nl.toml: asked: missing argument \"who\"",
+/// );
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+#[must_use]
+pub fn check_translation(entry: &Entry, language: &Tag, translated: &Translated) -> Vec<Finding> {
+    let english = Message::parse(entry.message(), Syntax::Two).ok();
+    let mut findings = Findings::of(None);
+    let file = file_of(language);
+    findings.translated(&file, language, entry, english.as_ref(), translated);
+    findings.found
 }
 
 /// Each id `before` said or listed as retired that `now` lists nowhere:
@@ -385,12 +430,30 @@ struct Checked<'c> {
     catalog: &'c Catalog,
     /// Each message of the English that can be read, by its id.
     english: BTreeMap<&'c str, Message>,
+    findings: Findings<'c>,
+}
+
+/// What is found of messages, each held to its entry alone.
+struct Findings<'c> {
+    /// The catalog they are of, whose prefix is before each id, where there
+    /// is one.
+    catalog: Option<&'c Catalog>,
     found: Vec<Finding>,
 }
 
-impl<'c> Checked<'c> {
+impl<'c> Findings<'c> {
+    /// Nothing yet, of the messages of `catalog`, or of one that is in none.
+    const fn of(catalog: Option<&'c Catalog>) -> Self {
+        Self {
+            catalog,
+            found: Vec::new(),
+        }
+    }
+
     fn find(&mut self, kind: FindingKind, file: &str, id: &str, what: impl Into<String>) {
-        let id = self.catalog.whole_id(id);
+        let id = self
+            .catalog
+            .map_or_else(|| id.to_owned(), |catalog| catalog.whole_id(id));
         self.found.push(Finding::new(kind, file, id, what));
     }
 
@@ -417,6 +480,12 @@ impl<'c> Checked<'c> {
             self.find(FindingKind::Unsound, file, id, what);
         }
         Some(message)
+    }
+}
+
+impl<'c> Checked<'c> {
+    fn find(&mut self, kind: FindingKind, file: &str, id: &str, what: impl Into<String>) {
+        self.findings.find(kind, file, id, what);
     }
 
     fn entry(&mut self, entry: &'c Entry) {
@@ -446,7 +515,10 @@ impl<'c> Checked<'c> {
             }
         }
         let english = "en".parse::<Tag>().ok();
-        let Some(message) = self.read(SOURCE, id, entry.message(), english.as_ref()) else {
+        let read = self
+            .findings
+            .read(SOURCE, id, entry.message(), english.as_ref());
+        let Some(message) = read else {
             return;
         };
         let used: BTreeSet<String> = message
@@ -470,14 +542,16 @@ impl<'c> Checked<'c> {
                 self.find(FindingKind::UndeclaredArgument, SOURCE, id, what);
             }
         }
-        self.misused(SOURCE, entry, &message);
-        self.bare(SOURCE, entry, &message);
+        self.findings.misused(SOURCE, entry, &message);
+        self.findings.bare(SOURCE, entry, &message);
         if let Some(english) = &english {
-            self.measured(SOURCE, entry, &message, english);
+            self.findings.measured(SOURCE, entry, &message, english);
         }
         self.english.insert(id, message);
     }
+}
 
+impl Findings<'_> {
     /// Finds each argument of `entry` that `message` writes with a function
     /// for another kind of one.
     fn misused(&mut self, file: &str, entry: &Entry, message: &Message) {
@@ -575,7 +649,9 @@ impl<'c> Checked<'c> {
             Some(_) | None => {}
         }
     }
+}
 
+impl Checked<'_> {
     /// Finds each group that is misspelt: what is said of it would be said of
     /// no message, and nobody told.
     fn groups(&mut self) {
@@ -612,7 +688,10 @@ impl<'c> Checked<'c> {
             .collect();
         for entry in self.catalog.messages() {
             if let Some(message) = translated.get(entry.id()) {
-                self.translated(&file, translation.language(), entry, message);
+                let english = self.english.get(entry.id());
+                let language = translation.language();
+                self.findings
+                    .translated(&file, language, entry, english, message);
             } else {
                 let what = "nobody has translated it";
                 self.find(FindingKind::Missing, &file, entry.id(), what);
@@ -630,11 +709,23 @@ impl<'c> Checked<'c> {
             }
         }
     }
+}
 
-    fn translated(&mut self, file: &str, language: &Tag, entry: &Entry, translated: &Translated) {
+impl Findings<'_> {
+    /// Finds what is wrong with `translated`, in `language`, as a
+    /// translation of `entry`, whose message is `english` where it can be
+    /// read, and what of it is left to do.
+    fn translated(
+        &mut self,
+        file: &str,
+        language: &Tag,
+        entry: &Entry,
+        english: Option<&Message>,
+        translated: &Translated,
+    ) {
         let id = entry.id();
         if let Some(message) = self.read(file, id, translated.message(), Some(language)) {
-            let compared = self.english.get(id).map(|english| message.compare(english));
+            let compared = english.map(|english| message.compare(english));
             // What the English takes an argument for is what it declares, and
             // `misused` holds the translation to that: the English may write
             // a number plainly where another language has to say how.

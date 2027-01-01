@@ -702,3 +702,82 @@ fn a_pair_kept_apart_for_nothing_is_found() {
         ]
     );
 }
+
+/// A message of English that says a number, a name in quotes and the most
+/// characters it is.
+fn asked() -> String {
+    let arguments = "most = 20\n\
+         arguments.n = { kind = \"whole\", shown = \"public\", most = 2 }\n\
+         arguments.who = { kind = \"text\", holds = \"words\", shown = \"public\", most = 4 }";
+    english("{$n}: {$who}", arguments)
+}
+
+#[test]
+fn one_translation_says_what_the_check_of_its_catalog_says_of_it() {
+    let text = asked();
+    for (message, kind) in [
+        ("{$n}: {$who}", None),
+        ("{$", Some(FindingKind::BadMessage)),
+        ("{#b}{$n}: {$who}", Some(FindingKind::Unsound)),
+        ("{$n :string}: {$who}", Some(FindingKind::MisusedArgument)),
+        ("{$n} {$who}", Some(FindingKind::BareWords)),
+        ("er zijn er zoveel {$n}: {$who}", Some(FindingKind::TooLong)),
+        ("{$n}", Some(FindingKind::OtherArguments)),
+    ] {
+        for (state, source) in [
+            (State::Reviewed, source_of("{$n}: {$who}")),
+            (State::Draft, "0".to_owned()),
+        ] {
+            let other = format!(
+                "[a]\nmessage = '''{message}'''\nstate = \"{}\"\nsource = \"{source}\"\n",
+                state.name()
+            );
+            let files = [
+                (SETTINGS, "prefix = \"acme\""),
+                (SOURCE, text.as_str()),
+                ("nl.toml", other.as_str()),
+            ];
+            let catalog = Catalog::read(files, Limits::new()).unwrap();
+            let entry = catalog.message("a").unwrap();
+            let written = Translated::of(entry, message, state).made_from(&source);
+            assert_eq!(
+                catalog.translations()[0].messages(),
+                std::slice::from_ref(&written)
+            );
+            let language = "nl".parse().unwrap();
+            let alone = check_translation(entry, &language, &written);
+            let within: Vec<Finding> = check(&catalog)
+                .into_iter()
+                .filter(|one| one.file() == "nl.toml")
+                .map(|one| Finding::new(one.kind(), one.file(), "a".to_owned(), one.what()))
+                .collect();
+            assert_eq!(alone, within, "{message}");
+            let left = |kind| alone.iter().any(|one| one.kind() == kind);
+            assert!(kind.is_none_or(left), "{message}");
+            let draft = state == State::Draft;
+            assert_eq!(left(FindingKind::Draft), draft, "{message}");
+            assert_eq!(left(FindingKind::Stale), draft, "{message}");
+            assert_eq!(alone.is_empty(), kind.is_none() && !draft, "{message}");
+        }
+    }
+}
+
+/// What is wrong with the English is said of the catalog it is of, and a
+/// translation of it is still looked at for its own sake.
+#[test]
+fn one_translation_of_an_english_that_cannot_be_read_is_held_to_what_it_declares() {
+    let text = english("{$", COUNT);
+    let files = [(SETTINGS, "prefix = \"acme\""), (SOURCE, text.as_str())];
+    let catalog = Catalog::read(files, Limits::new()).unwrap();
+    let entry = catalog.message("a").unwrap();
+    let written = Translated::of(entry, "{$n :string} {$m}", State::Reviewed);
+    assert_eq!((written.id(), written.source()), ("a", &*entry.source()));
+    let found: Vec<String> = check_translation(entry, &"pt-BR".parse().unwrap(), &written)
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(
+        found,
+        ["pt-BR.toml: a: $n is a whole, which :string does not write"]
+    );
+}
