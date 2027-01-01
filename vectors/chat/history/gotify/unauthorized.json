@@ -1,0 +1,20 @@
+{
+  "component": "chat",
+  "case": "history/gotify/unauthorized",
+  "input": {
+    "target": {
+      "vendor": "gotify",
+      "base": "https://gotify.example",
+      "token": "AbCdEf.123",
+      "client": "CbCdEf.456"
+    },
+    "status": 401,
+    "headers": [],
+    "body": "{\"error\":\"Unauthorized\",\"errorCode\":401,\"errorDescription\":\"you need to provide a valid access token or user credentials to access this api\"}"
+  },
+  "expect": {
+    "error": "auth_failed",
+    "status": 401,
+    "message": "you need to provide a valid access token or user credentials to access this api"
+  }
+}

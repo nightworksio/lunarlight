@@ -1,0 +1,16 @@
+{
+  "component": "chat",
+  "case": "history/gotify/application-that-is-no-number",
+  "input": {
+    "target": {
+      "vendor": "gotify",
+      "base": "https://gotify.example",
+      "token": "AbCdEf.123",
+      "client": "CbCdEf.456"
+    },
+    "account": "5/message"
+  },
+  "expect": {
+    "error": "bad_id"
+  }
+}

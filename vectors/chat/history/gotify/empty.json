@@ -1,0 +1,21 @@
+{
+  "component": "chat",
+  "case": "history/gotify/empty",
+  "input": {
+    "target": {
+      "vendor": "gotify",
+      "base": "https://gotify.example",
+      "token": "AbCdEf.123",
+      "client": "CbCdEf.456"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"paging\":{\"size\":0,\"since\":0,\"limit\":50},\"messages\":[]}"
+  },
+  "expect": {
+    "ok": {
+      "found": [],
+      "next": null
+    }
+  }
+}

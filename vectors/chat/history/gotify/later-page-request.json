@@ -1,0 +1,24 @@
+{
+  "component": "chat",
+  "case": "history/gotify/later-page-request",
+  "input": {
+    "target": {
+      "vendor": "gotify",
+      "base": "https://gotify.example",
+      "token": "AbCdEf.123",
+      "client": "CbCdEf.456"
+    },
+    "cursor": "25"
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gotify.example/message?limit=50&since=25",
+      "headers": [
+        "X-Gotify-Key: CbCdEf.456"
+      ],
+      "body": null,
+      "repeatable": false
+    }
+  }
+}
