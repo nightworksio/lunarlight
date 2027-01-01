@@ -175,12 +175,12 @@ export type Planned =
     | { readonly kind: 'item'; readonly item: Item };
 
 /**
- * Where a plan's closed sets of strings and its unions are in the model, each beside its item: the
+ * Where a plan's closed sets of strings and its shapes are in the model, each beside its item: the
  * part of the model itself, which is told apart from an equal one by what it is.
  */
 export interface Sources {
     readonly words: readonly (readonly [Item, Type])[];
-    readonly unions: readonly (readonly [Item, Shape])[];
+    readonly shapes: readonly (readonly [Item, Shape])[];
 }
 
 /** Every type to write, each by its place. */
@@ -200,14 +200,14 @@ export class Plan {
         items: readonly Item[],
         collisions: readonly Collision[] = [],
         named: ReadonlyMap<string, Item> = new Map(),
-        sources: Sources = { words: [], unions: [] },
-        secret = false,
+        sources: Sources = { words: [], shapes: [] },
+        secret?: boolean,
     ) {
         this.items = items;
         this.collisions = collisions;
         this.named = named;
         this.sources = sources;
-        this.secret = secret;
+        this.secret = secret === true;
     }
 
     /**
@@ -403,17 +403,18 @@ class Planner {
     readonly #names = new Map<string, string>();
     /** The item of each of the model's names. */
     readonly byName = new Map<string, Taken>();
-    /** Where each closed set of strings and each union is in the model. */
-    readonly sources: { words: [Item, Type][]; unions: [Item, Shape][] } = {
+    /** Where each closed set of strings and each shape is in the model. */
+    readonly sources: { words: [Item, Type][]; shapes: [Item, Shape][] } = {
         words: [],
-        unions: [],
+        shapes: [],
     };
 
     constructor(language: Language, { shapes, live, defaults }: Asked) {
         this.language = language;
         this.#shapes = shapes === true && language === 'php';
         this.#live = live;
-        this.#defaults = defaults === true && shapes !== true;
+        // A shape, whose field that is left out is not there, writes none of them.
+        this.#defaults = defaults === true;
     }
 
     /**
@@ -537,9 +538,7 @@ class Planner {
     /** What `shape`, the type of `item`, is. */
     shape(shape: Shape, item: Item): Body {
         const name = item.name;
-        if (shape.kind === 'tagged' || shape.kind === 'untagged') {
-            this.sources.unions.push([item, shape]);
-        }
+        this.sources.shapes.push([item, shape]);
         switch (shape.kind) {
             case 'struct':
                 return { kind: 'struct', fields: this.fields(shape, name, this.members()) };

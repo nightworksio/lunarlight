@@ -125,7 +125,7 @@ const REDACTING = [
  * `shapes`, each object is the type of the dict `json.loads` makes of it, and where one holds a
  * secret, `_hidden.py` says where, since a dict prints it.
  */
-export function pythonFiles(plan: Plan, shapes = false): File[] {
+export function pythonFiles(plan: Plan, shapes: boolean): File[] {
     const files: File[] = [];
     let unset = false;
     const hidden = shapes && plan.secret ? new Hidden(plan) : undefined;

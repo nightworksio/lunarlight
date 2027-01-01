@@ -29,7 +29,7 @@ export class Opened {
         const { sources } = Plan.of(model, 'rust', ROOT, { open: true });
         const words = sources.words.filter(([item]) => item.open === true).map(([, type]) => type);
         const unions = new Map<Shape, readonly string[]>();
-        for (const [item, shape] of sources.unions) {
+        for (const [item, shape] of sources.shapes) {
             const told = item.open === true ? toldApart(item.body) : undefined;
             if (told !== undefined) {
                 unions.set(shape, told.known);
