@@ -2,7 +2,8 @@
 //!
 //! A document that is parsed and written again has other spaces, other numbers
 //! and no member twice. So it is changed as text: each value is found where it
-//! stands, and what is not changed is copied.
+//! stands, and what is not changed is copied. The text is walked once, however
+//! deep it is nested.
 
 use lunarlight_secret::REDACTED;
 use serde_json::Value;
@@ -37,23 +38,124 @@ pub(crate) fn rewritten(text: &str, by: &mut dyn Rewrite) -> Option<String> {
     }
     // This bounds the depth as well.
     serde_json::from_str::<Value>(text).ok()?;
-    Some(value(text, by))
+    Some(value(&Walk { rest: text }.value(), by))
 }
 
-fn value(raw: &str, by: &mut dyn Rewrite) -> String {
-    let core = raw.trim();
-    let written = if let Some(inner) = within(core, '{', '}') {
-        format!("{{{}}}", members(inner, by))
-    } else if let Some(inner) = within(core, '[', ']') {
-        format!("[{}]", items(inner, by))
-    } else if let Some(text) = string(core) {
+/// A value of a document, with the space around it.
+struct Part<'t> {
+    raw: &'t str,
+    holds: Holds<'t>,
+}
+
+enum Holds<'t> {
+    Members(Vec<Member<'t>>),
+    /// An empty list holds one value of nothing but the space in it.
+    Items(Vec<Part<'t>>),
+    /// A string, a number or a word.
+    Plain,
+}
+
+/// A name, as it is written and as it reads, and the value after its `:`.
+struct Member<'t> {
+    raw: &'t str,
+    name: String,
+    held: Part<'t>,
+}
+
+/// One walk over a document that was read before, so that what opens closes.
+struct Walk<'t> {
+    rest: &'t str,
+}
+
+impl<'t> Walk<'t> {
+    /// The value that stands next, up to the sign after it.
+    fn value(&mut self) -> Part<'t> {
+        let from = self.rest;
+        self.plain();
+        let holds = if self.rest.starts_with('{') {
+            self.sign();
+            Holds::Members(self.members())
+        } else if self.rest.starts_with('[') {
+            self.sign();
+            Holds::Items(self.items())
+        } else {
+            Holds::Plain
+        };
+        // The space after what closed.
+        self.plain();
+        let (raw, _) = from.split_at(from.len().saturating_sub(self.rest.len()));
+        Part { raw, holds }
+    }
+
+    /// The members up to the `}` that closes them, which goes with them.
+    fn members(&mut self) -> Vec<Member<'t>> {
+        let mut members = Vec::new();
+        loop {
+            let raw = self.plain();
+            // An empty object closes where a name would stand.
+            if self.sign() != Some(':') {
+                return members;
+            }
+            let name = string(raw).unwrap_or_default();
+            let held = self.value();
+            members.push(Member { raw, name, held });
+            if self.sign() != Some(',') {
+                return members;
+            }
+        }
+    }
+
+    /// The items up to the `]` that closes them, which goes with them.
+    fn items(&mut self) -> Vec<Part<'t>> {
+        let mut items = vec![self.value()];
+        while self.sign() == Some(',') {
+            items.push(self.value());
+        }
+        items
+    }
+
+    /// The text up to the next sign that is in no string.
+    fn plain(&mut self) -> &'t str {
+        let (mut quoted, mut escaped) = (false, false);
+        let sign = self.rest.find(|character: char| {
+            let sign = !quoted && matches!(character, '{' | '}' | '[' | ']' | ',' | ':');
+            quoted ^= character == '"' && !escaped;
+            escaped = quoted && character == '\\' && !escaped;
+            sign
+        });
+        let (plain, rest) = self.rest.split_at(sign.unwrap_or(self.rest.len()));
+        self.rest = rest;
+        plain
+    }
+
+    /// The sign that stands next.
+    fn sign(&mut self) -> Option<char> {
+        let mut rest = self.rest.chars();
+        let sign = rest.next();
+        self.rest = rest.as_str();
+        sign
+    }
+}
+
+fn value(part: &Part<'_>, by: &mut dyn Rewrite) -> String {
+    let written = match &part.holds {
+        // The space between the braces names nothing.
+        Holds::Members(held) if held.is_empty() => return part.raw.to_owned(),
+        Holds::Members(held) => format!("{{{}}}", members(held, by)),
+        Holds::Items(held) => format!("[{}]", items(held, by)),
+        Holds::Plain => plain(part.raw.trim(), by),
+    };
+    in_place(part.raw, &written)
+}
+
+fn plain(core: &str, by: &mut dyn Rewrite) -> String {
+    if let Some(text) = string(core) {
         changed(core, &text, by.text(&text))
     } else if core.bytes().all(|byte| byte.is_ascii_digit()) {
         changed(core, core, by.text(core))
     } else {
         core.to_owned()
-    };
-    in_place(raw, &written)
+    }
 }
 
 /// `raw`, which says `text`, or `new` where that is something else.
@@ -85,34 +187,23 @@ fn taken(raw: &str) -> String {
     }
 }
 
-fn within(core: &str, open: char, close: char) -> Option<&str> {
-    core.strip_prefix(open)?.strip_suffix(close)
-}
-
 /// The text of a string, or nothing where `core` is none.
 fn string(core: &str) -> Option<String> {
     serde_json::from_str(core.trim()).ok()
 }
 
-fn members(inner: &str, by: &mut dyn Rewrite) -> String {
-    let members: Vec<(&str, String, &str)> = apart(inner, b',')
-        .into_iter()
-        .filter_map(|member| {
-            let (raw, _) = member.split_at(apart(member, b':').first()?.len());
-            let held = member.strip_prefix(raw)?.strip_prefix(':')?;
-            Some((raw, string(raw)?, held))
-        })
-        .collect();
-    if members.is_empty() {
-        return inner.to_owned();
-    }
+fn members(members: &[Member<'_>], by: &mut dyn Rewrite) -> String {
     let is = |name: &str, of: &[&str]| of.iter().any(|one| name.eq_ignore_ascii_case(one));
-    let announced = members.iter().any(|(_, name, held)| {
-        is(name, &NAMING) && string(held).is_some_and(|said| by.announces(&said))
+    let announced = members.iter().any(|Member { name, held, .. }| {
+        is(name, &NAMING) && string(held.raw).is_some_and(|said| by.announces(&said))
     });
-    let written = members.iter().map(|(raw, name, held)| {
-        let takes = (announced && is(name, &NAMED)) || by.takes(name, held);
-        let held = if takes { taken(held) } else { value(held, by) };
+    let written = members.iter().map(|Member { raw, name, held }| {
+        let takes = (announced && is(name, &NAMED)) || by.takes(name, held.raw);
+        let held = if takes {
+            taken(held.raw)
+        } else {
+            value(held, by)
+        };
         let name = in_place(raw, &changed(raw.trim(), name, by.text(name)));
         format!("{name}:{held}")
     });
@@ -120,33 +211,15 @@ fn members(inner: &str, by: &mut dyn Rewrite) -> String {
 }
 
 /// The items of a list. A list of two may be a header and its value.
-fn items(inner: &str, by: &mut dyn Rewrite) -> String {
-    let items = apart(inner, b',');
-    if let [name, held] = items.as_slice()
-        && string(name).is_some_and(|name| credentials::withholds(&name))
-        && string(held).is_some()
+fn items(items: &[Part<'_>], by: &mut dyn Rewrite) -> String {
+    if let [name, held] = items
+        && string(name.raw).is_some_and(|name| credentials::withholds(&name))
+        && string(held.raw).is_some()
     {
-        return format!("{name},{}", taken(held));
+        return format!("{},{}", name.raw, taken(held.raw));
     }
-    let written = items.into_iter().map(|item| value(item, by));
+    let written = items.iter().map(|item| value(item, by));
     written.collect::<Vec<_>>().join(",")
-}
-
-/// `inner` cut at each `at` that is in no string, list or object within it.
-fn apart(inner: &str, at: u8) -> Vec<&str> {
-    let (mut quoted, mut escaped, mut depth) = (false, false, 0_u32);
-    inner
-        .split(|character: char| {
-            let separates = !quoted && depth == 0 && character == char::from(at);
-            match character {
-                '{' | '[' if !quoted => depth = depth.saturating_add(1),
-                '}' | ']' if !quoted => depth = depth.saturating_sub(1),
-                _ => quoted ^= character == '"' && !escaped,
-            }
-            escaped = quoted && character == '\\' && !escaped;
-            separates
-        })
-        .collect()
 }
 
 #[cfg(test)]
@@ -203,10 +276,52 @@ mod tests {
 
     #[test]
     fn a_text_is_cut_only_outside_its_strings() {
+        let mut walk = Walk {
+            rest: r#"["a\",b" ,["c,d]"], "e\\",{"f:}":1}] "#,
+        };
+        let Holds::Items(items) = walk.value().holds else {
+            panic!("a list");
+        };
+        let raw: Vec<&str> = items.iter().map(|item| item.raw).collect();
+        let cut = [r#""a\",b" "#, r#"["c,d]"]"#, r#" "e\\""#, r#"{"f:}":1}"#];
+        assert_eq!(raw, cut);
+        assert_eq!(walk.rest, "");
+    }
+
+    #[test]
+    fn a_document_is_changed_at_its_deepest() {
+        let nested = |held: &str| {
+            let (open, close) = (r#"{"a": [ "#.repeat(60), " ] }".repeat(60));
+            format!("{open}{held}{close}")
+        };
         assert_eq!(
-            apart(r#""a\",b",["c,d"],"e\\",f"#, b','),
-            [r#""a\",b""#, r#"["c,d"]"#, r#""e\\""#, "f"]
+            rewritten(&nested(r#"{"token":1}"#), &mut Shouting),
+            Some(nested(r#"{"token":"[REDACTED]"}"#))
         );
+    }
+
+    /// The same id is the same number in every language, and a new one is
+    /// counted where it is first read: in a value before its name.
+    #[test]
+    fn a_value_is_read_before_its_name() {
+        struct Told(Vec<String>);
+        impl Rewrite for Told {
+            fn text(&mut self, text: &str) -> String {
+                self.0.push(text.to_owned());
+                text.to_owned()
+            }
+
+            fn takes(&mut self, _: &str, _: &str) -> bool {
+                false
+            }
+
+            fn announces(&mut self, _: &str) -> bool {
+                false
+            }
+        }
+        let mut told = Told(Vec::new());
+        rewritten(r#"{"a":{"b":1},"c":[2,"d"],"e":{}}"#, &mut told).unwrap();
+        assert_eq!(told.0, ["1", "b", "a", "2", "d", "c", "e"]);
     }
 
     /// As in an archive of requests, and in what an API tells of its own.
