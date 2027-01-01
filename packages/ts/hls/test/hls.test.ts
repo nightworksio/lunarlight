@@ -2,19 +2,19 @@ import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
 import {
+    BYTES,
+    EXPANDED,
     KINDS,
     Limits,
-    MOST_BYTES,
+    LINES,
     MOST_DIGITS,
-    MOST_EXPANDED,
-    MOST_LINES,
     Options,
-    PLAYLIST_KINDS,
     PlaylistError,
-    ROLES,
-    SKIPS,
+    PLAYLIST_KINDS,
     read,
+    ROLES,
     says,
+    SKIPS,
 } from '../src/index.ts';
 import { CLASSES, REQUIRED, TAGS, addressesOf, known, knowsRequired } from '../src/tags.ts';
 
@@ -24,7 +24,7 @@ test('the tables are the Rust crate’s', () => {
             [...CLASSES].map(([classed, names]) => [String(classed), names]),
         ),
         KINDS: KINDS.map((kind) => [kind, says(kind)]),
-        LIMITS: { bytes: MOST_BYTES, lines: MOST_LINES, expanded: MOST_EXPANDED },
+        LIMITS: { bytes: BYTES, lines: LINES, expanded: EXPANDED },
         MOST_DIGITS,
         PLAYLIST_KINDS,
         REQUIRED: Object.fromEntries(REQUIRED),
@@ -119,20 +119,20 @@ test('the defaults take a long playlist, and each setting changes only itself', 
     const set = limits.bytes(1).lines(2).expanded(3);
     expect([set.mostBytes(), set.mostLines(), set.mostExpanded()]).toEqual([1, 2, 3]);
     expect([limits.mostBytes(), limits.mostLines(), limits.mostExpanded()]).toEqual([
-        MOST_BYTES,
-        MOST_LINES,
-        MOST_EXPANDED,
+        BYTES,
+        LINES,
+        EXPANDED,
     ]);
     const lines = limits.lines(2);
     expect([lines.mostBytes(), lines.mostLines(), lines.mostExpanded()]).toEqual([
-        MOST_BYTES,
+        BYTES,
         2,
-        MOST_EXPANDED,
+        EXPANDED,
     ]);
     const expanded = limits.expanded(3);
     expect([expanded.mostBytes(), expanded.mostLines(), expanded.mostExpanded()]).toEqual([
-        MOST_BYTES,
-        MOST_LINES,
+        BYTES,
+        LINES,
         3,
     ]);
     for (const bad of [-1, 1.5, Number.NaN]) {
@@ -142,7 +142,7 @@ test('the defaults take a long playlist, and each setting changes only itself', 
     }
     const options = new Options();
     expect([options.limits().mostBytes(), options.address(), options.imported()]).toEqual([
-        MOST_BYTES,
+        BYTES,
         undefined,
         undefined,
     ]);
