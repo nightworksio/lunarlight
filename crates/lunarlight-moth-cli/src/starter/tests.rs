@@ -244,6 +244,22 @@ fn each_hosts_project_is_the_one_its_tests_build() {
 }
 
 #[test]
+fn a_project_takes_each_crate_of_ours_at_the_version_of_this_one() {
+    let version = format!(" = \"{}\"", env!("CARGO_PKG_VERSION"));
+    for host in StarterHost::ALL {
+        let manifest = text(*host, "Cargo.toml");
+        let ours: Vec<&str> = manifest
+            .lines()
+            .filter(|line| line.starts_with("lunarlight-"))
+            .collect();
+        assert!(ours.len() >= 5, "{host:?}");
+        for line in ours {
+            assert!(line.ends_with(&version), "{host:?} {line}");
+        }
+    }
+}
+
+#[test]
 fn the_application_its_tests_and_its_contract_are_one_on_every_host() {
     for shared in ["src/lib.rs", "tests/api.rs", "openapi.json"] {
         let tokio = text(StarterHost::Tokio, shared);

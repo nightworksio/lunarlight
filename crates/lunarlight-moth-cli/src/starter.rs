@@ -106,6 +106,13 @@ const NAME: &str = "{{name}}";
 /// with `_` for `-`.
 const CRATE: &str = "{{crate}}";
 
+/// Where a template asks for the version of Lunarlight's crates.
+const VERSION: &str = "{{version}}";
+
+/// The version a project takes each crate of Lunarlight's at: this crate's
+/// own, as a release puts every crate out at one.
+const RELEASE: &str = env!("CARGO_PKG_VERSION");
+
 /// The application, which is the same file on every host: what a host
 /// gives it is `src/host.rs`, which differs.
 const LIBRARY: &str = include_str!("starter/shared/lib.rs.txt");
@@ -289,7 +296,10 @@ impl Starter {
                     name: name.to_owned(),
                     why,
                 };
-                let text = template.replace(NAME, name).replace(CRATE, &package);
+                let text = template
+                    .replace(NAME, name)
+                    .replace(CRATE, &package)
+                    .replace(VERSION, RELEASE);
                 Below::with(&format!("{name}/{file}"), Names::Portable)
                     .map(|path| (path, text))
                     .map_err(unportable)

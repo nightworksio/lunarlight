@@ -2,7 +2,7 @@
 //! into the directory it is run in.
 //!
 //! ```bash
-//! cargo install --git https://github.com/nightworksio/lunarlight lunarlight-moth-cli --example moth
+//! cargo install lunarlight-moth-cli --example moth
 //! moth new field-notes
 //! ```
 //!

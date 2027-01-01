@@ -19,7 +19,7 @@ Install it, and name a project:
 <!-- from: crates/lunarlight-moth-cli/examples/moth.rs -->
 
 ```bash
-cargo install --git https://github.com/nightworksio/lunarlight lunarlight-moth-cli --example moth
+cargo install lunarlight-moth-cli --example moth
 moth new field-notes
 ```
 
@@ -50,21 +50,20 @@ It writes eight files:
 ## The crates it takes
 
 Moth's core, the host, the contract, the store's port, and the environment
-its settings are read from. The project is written with the crates from git.
-To stay on a release, name each by its version on crates.io instead, as
-`cargo add` does, every Lunarlight crate at the same one.
+its settings are read from. Each is taken at the version of the `moth` that
+wrote the project:
 
 <!-- from: crates/lunarlight-moth-tokio/tests/starter/field-notes/Cargo.toml.txt -->
 
 ```toml
 [dependencies]
 http = "1"
-lunarlight-contract = { git = "https://github.com/nightworksio/lunarlight" }
-lunarlight-moth = { git = "https://github.com/nightworksio/lunarlight" }
-lunarlight-moth-contract = { git = "https://github.com/nightworksio/lunarlight" }
-lunarlight-moth-tokio = { git = "https://github.com/nightworksio/lunarlight" }
-lunarlight-secret = { git = "https://github.com/nightworksio/lunarlight" }
-lunarlight-store = { git = "https://github.com/nightworksio/lunarlight" }
+lunarlight-contract = "0.0.0"
+lunarlight-moth = "0.0.0"
+lunarlight-moth-contract = "0.0.0"
+lunarlight-moth-tokio = "0.0.0"
+lunarlight-secret = "0.0.0"
+lunarlight-store = "0.0.0"
 serde = { version = "1", features = ["derive"] }
 tokio = { version = "1", features = ["macros", "rt"] }
 ```

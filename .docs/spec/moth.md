@@ -566,7 +566,8 @@ reaches no runtime, and builds for both wasm32 targets.
   `workers`, `spin`, `lambda` or `fastly`. The application's `src/lib.rs`
   is the same file for each, and only what its host needs beside it
   differs: the program or the entry, the manifest and the host's own
-  files.
+  files. The manifest takes each crate at the version of the program that
+  wrote it, as one release puts all of them out.
 - **Its name.** It is the project's directory and its crate at once, so
   it is one both take on every platform: `a` to `z` first, then `a` to
   `z`, `0` to `9`, `-` and `_`, 64 bytes at most, no word of Rust's or

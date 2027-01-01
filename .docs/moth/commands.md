@@ -102,7 +102,7 @@ directory named for it:
 <!-- from: crates/lunarlight-moth-cli/examples/moth.rs -->
 
 ```bash
-cargo install --git https://github.com/nightworksio/lunarlight lunarlight-moth-cli --example moth
+cargo install lunarlight-moth-cli --example moth
 moth new field-notes
 ```
 
