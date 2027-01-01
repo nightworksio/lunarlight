@@ -126,6 +126,22 @@ final class RedactAnswersTest extends TestCase
         new Learned(4)->retained(NAN);
     }
 
+    public function testALearnedValueHeldForLessThanNoTimeIsAValueError(): void
+    {
+        foreach ([
+            'margin' => static fn(): Learned => new Learned(4)->margin(-0.5),
+            'retained' => static fn(): Learned => new Learned(4)->retained(-0.5),
+        ] as $setting => $set) {
+            try {
+                $set();
+            } catch (ValueError $refused) {
+                self::assertStringStartsWith('the seconds are no duration', $refused->getMessage(), $setting);
+                continue;
+            }
+            self::fail("{$setting} takes a length of time below none");
+        }
+    }
+
     public function testAnUnmadeRuleSaysWhichKind(): void
     {
         try {
