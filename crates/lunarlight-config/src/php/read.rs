@@ -201,11 +201,16 @@ impl Open {
     }
 }
 
+/// What opens the PHP of a file, in any case.
+const OPENS: &[u8] = b"<?php";
+
 /// The array `text` returns.
 pub(super) fn read(text: &str) -> Result<Array, Error> {
     let scan = Scan { text, depth: 0 };
-    let lower = text.to_ascii_lowercase();
-    let start = lower.find("<?php").map(|at| at.saturating_add(5));
+    let mut tags = text.as_bytes().windows(OPENS.len());
+    let start = tags
+        .position(|tag| tag.eq_ignore_ascii_case(OPENS))
+        .map(|at| at.saturating_add(OPENS.len()));
     let mut at = start.ok_or_else(|| scan.refused(Reason::NoArray, 0))?;
     let mut depth = 0_usize;
     // Each turn reads a byte or more, so there are no more turns than
@@ -222,9 +227,10 @@ pub(super) fn read(text: &str) -> Result<Array, Error> {
         }
         let end = scan.token(at)?;
         // `$return` and `->return` are names of PHP's own, and no statement.
-        let before = lower.get(..at).unwrap_or_default();
+        let before = text.get(..at).unwrap_or_default();
         let named = before.ends_with(['$', '>', ':']);
-        if depth == 0 && !named && lower.get(at..end) == Some("return") {
+        let word = text.get(at..end).unwrap_or_default();
+        if depth == 0 && !named && word.eq_ignore_ascii_case("return") {
             let value = scan.space(end)?;
             let Some((open, long)) = opening(scan, value)? else {
                 return Err(scan.refused(Reason::NoArray, value));

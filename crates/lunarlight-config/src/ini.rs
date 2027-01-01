@@ -73,6 +73,10 @@ struct Entry {
 }
 
 /// An INI file: its text, and the sections and settings in it.
+///
+/// An edit reads the whole file again, within its limits, so that the place
+/// of everything after it is right. Each takes as long as [`read`](Self::read)
+/// does, however little it changes.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Ini {
     text: String,

@@ -99,6 +99,10 @@ struct Entry {
 }
 
 /// An environment file: its text, and the settings in it.
+///
+/// An edit reads the whole file again, within its limits, so that the place
+/// of everything after it is right. Each takes as long as [`read`](Self::read)
+/// does, however little it changes.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Dotenv {
     text: String,

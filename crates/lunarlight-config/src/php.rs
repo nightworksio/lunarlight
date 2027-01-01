@@ -160,6 +160,10 @@ impl fmt::Debug for Value {
 /// tab. A key is written as an integer where PHP reads it as one. An array
 /// is written as the array it goes into is, `[]` or `array()`, on lines of
 /// their own where that array's elements are, and on one line otherwise.
+///
+/// An edit reads the whole file again, within its limits, so that the place
+/// of everything after it is right. Each takes as long as [`read`](Self::read)
+/// does, however little it changes.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Php {
     original: String,
@@ -189,12 +193,10 @@ impl Php {
     /// [`Kind::TooDeep`](crate::Kind::TooDeep) for one nested past
     /// [`MOST_DEPTH`], at the bracket or the string one level too deep.
     pub fn read(text: &str, limits: Limits) -> Result<Self, Error> {
-        lines(text, limits)?;
-        let root = read::read(text)?;
         Ok(Self {
+            root: root(text, limits)?,
             original: text.to_owned(),
             text: text.to_owned(),
-            root,
             limits,
         })
     }
@@ -367,11 +369,16 @@ impl Php {
         let Some(text) = text else {
             return Ok(());
         };
-        let made = Self::read(&text, self.limits).map_err(|error| error.about(path))?;
-        self.text = made.text;
-        self.root = made.root;
+        self.root = root(&text, self.limits).map_err(|error| error.about(path))?;
+        self.text = text;
         Ok(())
     }
+}
+
+/// The array the file `text` returns, read within `limits`.
+fn root(text: &str, limits: Limits) -> Result<Array, Error> {
+    lines(text, limits)?;
+    read::read(text)
 }
 
 /// What `array` holds, as PHP holds it: a key written twice at the place
