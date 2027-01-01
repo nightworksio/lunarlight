@@ -3,7 +3,6 @@ package io.nightworks.lunarlight.messageformat;
 import io.nightworks.lunarlight.LunarlightException;
 import io.nightworks.lunarlight.internal.Frame;
 import io.nightworks.lunarlight.internal.Given;
-import io.nightworks.lunarlight.internal.Handle;
 import io.nightworks.lunarlight.internal.Json;
 import io.nightworks.lunarlight.internal.Kept;
 import java.util.Map;
@@ -46,20 +45,16 @@ public final class PluralForms implements AutoCloseable {
         String value =
                 PackageEngine.ENGINE.run(
                         frame -> {
-                            Handle found =
-                                    frame.call("lunarlight_plural_forms_from_header")
-                                            .text(header)
-                                            .madeOrNone(FREE);
-                            if (found == null) {
-                                return null;
-                            }
-                            try {
-                                return frame.call("lunarlight_plural_forms_written")
-                                        .handle(found)
-                                        .answered();
-                            } finally {
-                                found.close();
-                            }
+                            int found =
+                                    frame.owned(
+                                            frame.call("lunarlight_plural_forms_from_header")
+                                                    .text(header),
+                                            FREE);
+                            return found == 0
+                                    ? null
+                                    : frame.call("lunarlight_plural_forms_written")
+                                            .owned(found)
+                                            .answered();
                         });
         return value == null ? null : new PluralForms(value);
     }
