@@ -56,9 +56,14 @@ export function typescriptFiles(plan: Plan): File[] {
 const UNRECOGNISED = '_Unrecognised';
 const UNRECOGNISED_STEM = '_unrecognised';
 
-/** Whether `item` names `_Unrecognised`. */
-function brands({ body, open }: Item): boolean {
-    return body.kind === 'unrecognised' || (body.kind === 'words' && open === true);
+/**
+ * Whether `item` names `_Unrecognised`: a value a union was not generated with that is a secret whole,
+ * and has no tag to be told by, names none.
+ */
+function brands({ body, open, secret }: Item): boolean {
+    return body.kind === 'unrecognised'
+        ? body.tag !== undefined || secret !== true
+        : body.kind === 'words' && open === true;
 }
 
 /**
@@ -174,6 +179,7 @@ function written(item: Item): string {
     writer.comment(HEADER);
     writer.blank();
     const circular = namesItself(item);
+    const { body } = item;
     const named: Item[] = [];
     if (!circular) {
         refers(item.body, named);
@@ -184,7 +190,8 @@ function written(item: Item): string {
     if (brands(item)) {
         writer.line(`import type { ${UNRECOGNISED} } from "./${UNRECOGNISED_STEM}.js";`);
     }
-    const secret = !circular && secretly(item.body);
+    const unrecognised = body.kind === 'unrecognised' && item.secret === true;
+    const secret = !circular && (secretly(body) || unrecognised);
     if (secret) {
         writer.line(`import type { ${SECRET} } from "./${SECRET_STEM}.js";`);
     }
@@ -198,7 +205,6 @@ function written(item: Item): string {
         writer.doc(item.doc);
     }
     const name = item.name;
-    const body = item.body;
     if (circular) {
         writer.line(`export type ${name} = unknown;`);
         return writer.text;
@@ -236,17 +242,25 @@ function written(item: Item): string {
         case 'alias':
             alias(writer, name, [typed(body.type)]);
             break;
-        case 'unrecognised':
-            if (body.tag === undefined) {
+        case 'unrecognised': {
+            const any = unrecognised ? secretOf(atom('unknown')) : atom('unknown');
+            if (body.tag === undefined && unrecognised) {
+                // No comparison narrows what is a secret whole, so the string is one as it is.
+                const value = union([atom('string'), { kind: 'map', value: atom('unknown') }]);
+                alias(writer, name, [secretOf(value)]);
+            } else if (body.tag === undefined) {
                 const held = `${UNRECOGNISED} | { [key: string]: unknown }`;
                 put(writer, either(`export type ${name} =`, held));
             } else {
                 writer.open(`export interface ${name} {`);
                 member(writer, body.tag, '', atom(UNRECOGNISED));
-                writer.line('[key: string]: unknown;');
+                // The tag is one of the members, so the type of any is its type too.
+                const every = unrecognised ? union([any, atom(UNRECOGNISED)]) : any;
+                put(writer, statement('[key: string]:', every, 1, 'index'));
                 writer.close('}');
             }
             break;
+        }
     }
     return writer.text;
 }
@@ -397,6 +411,11 @@ function presetOf(said: Given): string {
     }
 }
 
+/** `type` as a secret. */
+function secretOf(type: Type): Type {
+    return { kind: 'secret', head: SECRET, inner: type };
+}
+
 /** `planned` as a TypeScript type. */
 function typed(planned: Planned): Type {
     switch (planned.kind) {
@@ -422,7 +441,7 @@ function typed(planned: Planned): Type {
         case 'nullable':
             return union([typed(planned.inner), atom('null')]);
         case 'secret':
-            return atom(`${SECRET}<${flat(typed(planned.inner))}>`);
+            return secretOf(typed(planned.inner));
         case 'item':
             return atom(planned.item.name);
     }

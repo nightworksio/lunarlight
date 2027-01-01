@@ -21,7 +21,7 @@ import {
     whole,
 } from './plan.ts';
 import { type Given, given } from './preset.ts';
-import { hides, REDACTED } from './secret.ts';
+import { hides, REDACTED, reaches } from './secret.ts';
 
 const UNSET = '_Unset';
 const UNSET_CASE = '_Unset::Unset';
@@ -35,7 +35,10 @@ const KNOWN = '_Known';
 /** Where `_Json` may stand: on a promoted parameter, and so on its property. */
 const JSON_TARGETS = String.raw`#[\Attribute(\Attribute::TARGET_PARAMETER | \Attribute::TARGET_PROPERTY)]`;
 
-/** What keeps an argument out of a trace, and so out of what an exception prints. */
+/**
+ * What keeps an argument out of a trace, and so out of what an exception prints: of every parameter
+ * that holds a secret anywhere, as what is refused for its type is none of a class that hides it.
+ */
 const SENSITIVE = String.raw`#[\SensitiveParameter]`;
 
 /** What a file names beside its own types. */
@@ -53,6 +56,8 @@ interface Parameter {
     readonly name: string;
     /** Whether it is a secret, or holds one no class of its own leaves out. */
     readonly hidden: boolean;
+    /** Whether it holds a secret anywhere, and so what is handed over for it may. */
+    readonly sensitive: boolean;
 }
 
 /**
@@ -65,7 +70,7 @@ export function phpFiles(plan: Plan, namespace: string): File[] {
     let unset = false;
     let json = false;
     for (const item of plan.items) {
-        const written = itemOf(namespace, item, plan.secret);
+        const written = itemOf(namespace, item);
         if (written !== undefined) {
             unset ||= written[1].unset;
             json ||= written[1].json;
@@ -130,7 +135,7 @@ export function head(namespace: string): Writer {
     return writer;
 }
 
-function itemOf(namespace: string, item: Item, secret: boolean): [string, Wants] | undefined {
+function itemOf(namespace: string, item: Item): [string, Wants] | undefined {
     const body = item.body;
     if (body.kind === 'untagged' || body.kind === 'alias') {
         return undefined;
@@ -147,12 +152,7 @@ function itemOf(namespace: string, item: Item, secret: boolean): [string, Wants]
             break;
         case 'variant':
             writer.line(`final readonly class ${item.name} implements ${body.union.name}`);
-            wants = classOf(
-                writer,
-                item,
-                [body.member, body.value, body.tag],
-                body.fields,
-            );
+            wants = classOf(writer, item, [body.member, body.value, body.tag], body.fields);
             break;
         case 'tagged':
             writer.line(`interface ${item.name}`);
@@ -168,7 +168,7 @@ function itemOf(namespace: string, item: Item, secret: boolean): [string, Wants]
             writer.close('}');
             break;
         case 'unrecognised':
-            unrecognised(writer, item.name, body, secret);
+            unrecognised(writer, item, body);
             break;
     }
     return [writer.text, wants];
@@ -176,14 +176,12 @@ function itemOf(namespace: string, item: Item, secret: boolean): [string, Wants]
 
 /**
  * Writes the class `name` of a value a union was not generated with: its members, and where the
- * union has no tag a string too. Where a type of the schema holds a `secret`, this may hold one
- * nothing marks, so it is taken for one.
+ * union has no tag a string too.
  */
 function unrecognised(
     writer: Writer,
-    name: string,
+    { name, secret }: Item,
     { union, tag, known }: Extract<Body, { kind: 'unrecognised' }>,
-    secret: boolean,
 ): void {
     const [head, kind, said, meta] =
         tag === undefined
@@ -193,7 +191,7 @@ function unrecognised(
     writer.open('{');
     writer.doc(`@param ${said} $value`);
     writer.open('public function __construct(');
-    if (secret) {
+    if (secret === true) {
         writer.line(SENSITIVE);
     }
     writer.line(`#[${KNOWN}([${known.map((value) => quoted(value)).join(', ')}]${meta})]`);
@@ -201,7 +199,7 @@ function unrecognised(
     writer.dedent();
     writer.open(') {');
     writer.close('}');
-    if (secret) {
+    if (secret === true) {
         printed(writer, [['value', true]]);
     }
     writer.close('}');
@@ -228,6 +226,7 @@ function classOf(
             phpstan: said,
             name: member,
             hidden: secret === true,
+            sensitive: secret === true,
         });
     }
     const optional = fields.fields.filter((field) => !field.required);
@@ -243,6 +242,7 @@ function classOf(
             phpstan: `array<string, ${union(phpstan(fields.rest.type, []))}>`,
             name: fields.rest.name,
             hidden: secret === true || hides(fields.rest.type),
+            sensitive: secret === true || reaches(fields.rest.type),
         });
     }
     const unset = optional.some((field) => given(field) === undefined);
@@ -264,7 +264,7 @@ function classOf(
                 wants.json = true;
                 writer.line(`#[${JSON_NAME}(${quoted(one.json)})]`);
             }
-            if (one.hidden) {
+            if (one.sensitive) {
                 writer.line(SENSITIVE);
             }
             writer.line(one.line);
@@ -320,6 +320,7 @@ function parameter(field: Member, secret: boolean | undefined): Parameter {
         phpstan: same(native, stan) ? undefined : union(stan),
         name: field.name,
         hidden: secret === true || hides(field.type),
+        sensitive: secret === true || reaches(field.type),
     };
 }
 

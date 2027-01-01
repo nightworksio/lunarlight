@@ -1,7 +1,7 @@
 // Which types of a plan hold a secret, and what a language that prints a value by its fields leaves
 // out for one, as the Rust crate finds them.
 
-import { type Body, type Item, names, type Plan, type Planned } from './plan.ts';
+import { type Body, type Item, names, type Plan, type Planned, refers } from './plan.ts';
 
 /** What is printed in a secret's place, in every language. */
 export const REDACTED = '[REDACTED]';
@@ -32,6 +32,33 @@ export function secretive(plan: Plan): string[] {
 /** Whether `body` holds a secret itself, rather than by the name of another type. */
 export function secretly(body: Body): boolean {
     return parts(body).some(marked);
+}
+
+/** Whether a value of `item` holds a secret, itself or through any type it names. */
+export function holds(item: Item): boolean {
+    const seen = new Set([item]);
+    const next = [item];
+    for (let at = next.pop(); at !== undefined; at = next.pop()) {
+        if (at.secret === true || secretly(at.body)) {
+            return true;
+        }
+        const named: Item[] = [];
+        refers(at.body, named);
+        for (const other of named) {
+            if (!seen.has(other)) {
+                seen.add(other);
+                next.push(other);
+            }
+        }
+    }
+    return false;
+}
+
+/** Whether a value of `planned` is a secret, or holds one, itself or through any type it names. */
+export function reaches(planned: Planned): boolean {
+    const named: Item[] = [];
+    names(planned, named);
+    return marked(planned) || named.some(holds);
 }
 
 /** Each type `body` holds. */

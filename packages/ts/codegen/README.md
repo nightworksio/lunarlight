@@ -102,7 +102,8 @@ new Writer('php').doc('What it says.').line(`const NOTE = ${literal('php', 'Say 
   no `repr`, `var_dump` or `print_r` shows in Python and PHP. Shapes would
   print it, and are refused as `Shown`.
 - TypeScript's types are gone when the code runs, so what reads the JSON makes
-  a `_Secret` of each value a type says is one. `JSON.stringify` writes
+  a `_Secret` of each value a type says is one, and names such a field in an
+  error without its value. `JSON.stringify` writes
   `[REDACTED]` for it, and `_exposed(value)` is the value to send.
 - With `{ defaults: true }` a field that may be left out is what its schema's
   `default` says, where its type holds that: in the code of Rust, Python and

@@ -27,14 +27,16 @@ export const IGNORE = '// prettier-ignore';
  * A TypeScript type, as the parts Prettier breaks it between: a name, a
  * keyword or a literal, written whole; one of the types, of which it has
  * two at least; an object of any key, each value of the type; an array of
- * the type; or an array of an element for each of the types.
+ * the type; an array of an element for each of the types; or a secret of the
+ * type.
  */
 export type Type =
     | { readonly kind: 'atom'; readonly text: string }
     | { readonly kind: 'union'; readonly members: readonly Type[] }
     | { readonly kind: 'map'; readonly value: Type }
     | { readonly kind: 'list'; readonly item: Type }
-    | { readonly kind: 'tuple'; readonly elements: readonly Type[] };
+    | { readonly kind: 'tuple'; readonly elements: readonly Type[] }
+    | { readonly kind: 'secret'; readonly head: string; readonly inner: Type };
 
 /** The type written as `text`. */
 export function atom(text: string): Type {
@@ -67,12 +69,14 @@ export function flat(type: Type): string {
             return type.item.kind === 'union' ? `(${flat(type.item)})[]` : `${flat(type.item)}[]`;
         case 'tuple':
             return `[${type.elements.map(flat).join(', ')}]`;
+        case 'secret':
+            return `${type.head}<${flat(type.inner)}>`;
     }
 }
 
-/** Whether `type` is written whole. */
+/** Whether `type` is written whole, as a secret of a type is that is written whole itself. */
 function whole(type: Type): boolean {
-    return type.kind === 'atom';
+    return type.kind === 'secret' ? whole(type.inner) : type.kind === 'atom';
 }
 
 /**
@@ -205,6 +209,8 @@ function lines(lead: string, type: Type, indent: number, stated: Stated): string
     switch (type.kind) {
         case 'atom':
             return unbroken;
+        case 'secret':
+            return whole(type) ? unbroken : undefined;
         case 'map':
             return braced(lead, type.value, indent, '};');
         case 'list':
@@ -227,7 +233,7 @@ function listed(
     indent: number,
     unbroken: string[] | undefined,
 ): string[] | undefined {
-    if (item.kind === 'atom') {
+    if (whole(item)) {
         return unbroken;
     }
     if (item.kind !== 'union' || !item.members.every(whole)) {

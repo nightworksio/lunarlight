@@ -217,7 +217,9 @@ export const compared = (one: Colour): boolean => one === 'blue';
 });
 
 test.each(['secret', 'secret-open', 'secret-tag', 'defaults'])('the compiler takes %s', (name) => {
-    const [vector] = cases().filter(({ path }) => path.endsWith(`generate/typescript/${name}.json`));
+    const [vector] = cases().filter(({ path }) =>
+        path.endsWith(`generate/typescript/${name}.json`),
+    );
     const types = written(vector?.input ?? {}).map(({ path, text }) => [path, text] as const);
     const use =
         name === 'secret'

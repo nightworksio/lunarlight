@@ -29,7 +29,7 @@ import {
     whole,
 } from './plan.ts';
 import { type Given, given } from './preset.ts';
-import { REDACTED } from './secret.ts';
+import { holds, REDACTED, reaches as reachesSecret } from './secret.ts';
 import {
     type Attributed,
     derive,
@@ -172,9 +172,9 @@ const SOME_FUNCTION = [
 const DERIVE_SECRET = ['::std::clone::Clone', '::std::cmp::PartialEq', '::serde::Serialize'];
 
 const SECRET_DOC =
-    'A value nothing prints: a `Debug` has what stands for it, and so has an error\n' +
-    'of reading one. It is written in the JSON as what it is, since that is what is\n' +
-    'sent, so the JSON itself is never for a log.';
+    'A value nothing prints: a `Debug` has what stands for it, and an error of\n' +
+    'reading one says nothing of it. It is written in the JSON as what it is, since\n' +
+    'that is what is sent, so the JSON itself is never for a log.';
 
 /** The type of a secret: a line after its doc and its `derive`, and each `impl` of it. */
 const SECRET_LINES: readonly string[] = [
@@ -212,11 +212,23 @@ const SECRET_LINES: readonly string[] = [
     '    where',
     "        D: ::serde::Deserializer<'de>,",
     '    {',
-    "        // What serde says of a value it does not take has the value in it.",
     "        <T as ::serde::Deserialize<'de>>::deserialize(deserializer)",
     '            .map(Self)',
-    '            .map_err(|_| ::serde::de::Error::custom("a secret is not of its type"))',
+    '            .map_err(_unsaid)',
     '    }',
+    '}',
+];
+
+const UNSAID_DOC =
+    "The error of reading what holds a secret, in place of serde's own, which has\n" +
+    'the value it does not take in it.';
+
+const UNSAID_FUNCTION = [
+    'fn _unsaid<E>(_: E) -> E',
+    'where',
+    '    E: ::serde::de::Error,',
+    '{',
+    '    E::custom("a value that holds a secret is not of its type")',
     '}',
 ];
 
@@ -237,7 +249,9 @@ export function rustFiles(plan: Plan, styled: Styled = {}): File[] {
     };
     const files: File[] = [];
     let some = false;
-    const items = plan.items.filter(({ body }) => body.kind !== 'variant' || !inPlace(body.union, style));
+    const items = plan.items.filter(
+        ({ body }) => body.kind !== 'variant' || !inPlace(body.union, style),
+    );
     for (const item of items) {
         const [text, wanted] = written(item, style);
         some ||= wanted;
@@ -286,6 +300,7 @@ function module(written: readonly Item[], some: boolean, secret: boolean): strin
         for (const line of SECRET_LINES) {
             writer.line(line);
         }
+        functionOf(writer, UNSAID_DOC, UNSAID_FUNCTION);
     }
     if (some) {
         functionOf(writer, SOME_DOC, SOME_FUNCTION);
@@ -341,6 +356,7 @@ function written(item: Item, style: Style): [string, boolean] {
             break;
         case 'words':
             deriveOpen(writer, item, DERIVE_WORDS, DERIVE_OPEN_WORDS);
+            remote(writer, item);
             writer.open(`pub enum ${item.name} {`);
             for (const word of body.words) {
                 renamed(writer, word.value, 'item');
@@ -353,9 +369,19 @@ function written(item: Item, style: Style): [string, boolean] {
                 put(writer, MEMBER.variant(other, STRING));
             }
             writer.close('}');
+            guarded(writer, item);
             break;
         case 'alias':
-            if (namesItself(item, body.type)) {
+            if (bares(body.type)) {
+                put(writer, derive(DERIVE_OPEN));
+                writer.line('#[serde(transparent)]');
+                put(writer, TOP.wrapped(item.name, typed(body.type, item)));
+                unsaid(
+                    writer,
+                    item.name,
+                    '::serde::Deserialize::deserialize(deserializer).map(Self)',
+                );
+            } else if (namesItself(item, body.type)) {
                 put(writer, derive(DERIVE));
                 writer.line('#[serde(transparent)]');
                 put(writer, TOP.wrapped(item.name, typed(body.type, item)));
@@ -382,6 +408,9 @@ function tagged(
         return variantsOf(writer, item, body, style);
     }
     deriveOpen(writer, item, DERIVE, DERIVE_OPEN);
+    if (item.open !== true) {
+        remote(writer, item);
+    }
     put(writer, TOP.attribute(`tag = ${quoted(body.tag)}`, 'item'));
     writer.open(`pub enum ${item.name} {`);
     for (const choice of body.variants) {
@@ -393,6 +422,7 @@ function tagged(
     }
     if (item.open !== true) {
         writer.close('}');
+        guarded(writer, item);
         return false;
     }
     const other = unrecognised(body.variants.map((choice) => choice.name));
@@ -423,6 +453,7 @@ function variantsOf(
     { single }: Style,
 ): boolean {
     put(writer, derive(DERIVE));
+    remote(writer, item);
     const held = body.variants.map((choice) => ({ choice, fields: fieldsOf(choice.item) }));
     const closed = held.every(({ fields }) => fields.rest.kind === 'closed');
     put(writer, TOP.attribute(`tag = ${quoted(body.tag)}`, 'item'));
@@ -442,10 +473,13 @@ function variantsOf(
             continue;
         }
         writer.open(`${choice.name} {`);
-        some = membersOf(writer, fields, { owner: item, at: INNER, lead: '', single, defaults }) || some;
+        some =
+            membersOf(writer, fields, { owner: item, at: INNER, lead: '', single, defaults }) ||
+            some;
         writer.close('},');
     }
     writer.close('}');
+    guarded(writer, item);
     defaults.write(writer);
     return some;
 }
@@ -468,6 +502,10 @@ function untagged(
     style: Style,
 ): void {
     deriveOpen(writer, item, DERIVE, DERIVE_OPEN);
+    const every = item.open === true ? keys(body.options) : undefined;
+    if (every === undefined) {
+        remote(writer, item);
+    }
     writer.line('#[serde(untagged)]');
     writer.open(`pub enum ${item.name} {`);
     const called = new Members('rust', 'type');
@@ -480,9 +518,9 @@ function untagged(
         );
         variants.push(name);
     }
-    const every = item.open === true ? keys(body.options) : undefined;
     if (every === undefined) {
         writer.close('}');
+        guarded(writer, item);
         return;
     }
     const other = unrecognised(variants);
@@ -502,17 +540,26 @@ function untagged(
 function fields(writer: Writer, item: Item, held: Fields, { single }: Style): boolean {
     const name = item.name;
     put(writer, derive(DERIVE));
+    remote(writer, item);
     if (held.rest.kind === 'closed' && item.open !== true) {
         writer.line('#[serde(deny_unknown_fields)]');
     }
     if (held.fields.length === 0 && held.rest.kind !== 'typed') {
         writer.line(`pub struct ${name} {}`);
+        guarded(writer, item);
         return false;
     }
     const defaults = new Defaults();
     writer.open(`pub struct ${name} {`);
-    const some = membersOf(writer, held, { owner: item, at: MEMBER, lead: 'pub ', single, defaults });
+    const some = membersOf(writer, held, {
+        owner: item,
+        at: MEMBER,
+        lead: 'pub ',
+        single,
+        defaults,
+    });
     writer.close('}');
+    guarded(writer, item);
     defaults.write(writer);
     return some;
 }
@@ -771,6 +818,66 @@ function byValue(planned: Planned, into: Item[]): void {
             break;
         // Every other type holds no item, or holds it apart from the value, as a list or a map does.
     }
+}
+
+/**
+ * Whether what reads a value of `planned` may say what it does not take, which is a secret or holds
+ * one: a list, a tuple or a map that holds one. A `_Secret` says nothing of it, nor does a type that
+ * holds one, and an `Option` is read as what it holds.
+ */
+function bares(planned: Planned): boolean {
+    switch (planned.kind) {
+        case 'list':
+        case 'tuple':
+        case 'map':
+            return reachesSecret(planned);
+        case 'nullable':
+            return bares(planned.inner);
+        default:
+            return false;
+    }
+}
+
+/**
+ * Writes that what is next is read and written by functions of its own, where `item` holds a secret:
+ * serde derives those, and {@link guarded} writes how it is read, whose error says nothing of it.
+ */
+function remote(writer: Writer, item: Item): void {
+    if (holds(item)) {
+        writer.line('#[serde(remote = "Self")]');
+    }
+}
+
+/** Writes how `item` is read and written where {@link remote} wrote that it is so. */
+function guarded(writer: Writer, item: Item): void {
+    if (!holds(item)) {
+        return;
+    }
+    writer.blank();
+    writer.line('#[rustfmt::skip]');
+    writer.open(`impl ::serde::Serialize for ${item.name} {`);
+    writer.line('fn serialize<S>(&self, serializer: S) -> ::std::result::Result<S::Ok, S::Error>');
+    writer.line('where');
+    writer.line('    S: ::serde::Serializer,');
+    writer.open('{');
+    writer.line('Self::serialize(self, serializer)');
+    writer.close('}');
+    writer.close('}');
+    unsaid(writer, item.name, 'Self::deserialize(deserializer)');
+}
+
+/** Writes that the type `name` is `read`, and that an error of that says nothing of the value. */
+function unsaid(writer: Writer, name: string, read: string): void {
+    writer.blank();
+    writer.line('#[rustfmt::skip]');
+    writer.open(`impl<'de> ::serde::Deserialize<'de> for ${name} {`);
+    writer.line('fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>');
+    writer.line('where');
+    writer.line("    D: ::serde::Deserializer<'de>,");
+    writer.open('{');
+    writer.line(`${read}.map_err(super::_unsaid)`);
+    writer.close('}');
+    writer.close('}');
 }
 
 /**
