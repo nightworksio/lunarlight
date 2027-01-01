@@ -63,6 +63,12 @@ test.each([
         {},
     ],
     [
+        messages.nameRefused(),
+        'the name is empty or holds a character its header has no place for',
+        'http.name.refused',
+        {},
+    ],
+    [
         messages.unansweredUnsendable('x-url', 'x-reason'),
         'x-url cannot be sent as it is written: x-reason',
         'http.unanswered.unsendable',

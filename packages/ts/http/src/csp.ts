@@ -5,9 +5,11 @@
 // held to its grammar, which has neither.
 
 import { base64 } from '@nightworksio/lunarlight-encoding';
+import type { Said, Says } from '@nightworksio/lunarlight-said';
 import { REDACTED, inspectedAsRedacted } from '@nightworksio/lunarlight-secret';
 
 import type { HostName } from './host.ts';
+import { nameRefused } from './messages.ts';
 
 /**
  * What a directive of a policy says the sources of. `frame-ancestors`, the pages that may frame this
@@ -78,14 +80,18 @@ const DIGESTS: Readonly<Record<Digest, readonly [number, string]>> = {
  * or holds a character that could end what it stands in. It holds no name: it is the caller's
  * mistake, and says so.
  */
-export class NameError extends RangeError {
+export class NameError extends RangeError implements Says {
     override readonly name = 'NameError';
     /** The kind's name, the same in every language. */
     readonly kind = 'name';
+    /** What it says, in no language. */
+    readonly said: Said;
 
     /** @internal */
     constructor() {
-        super('the name is empty or holds a character its header has no place for');
+        const message = nameRefused();
+        super(message.english);
+        this.said = message.said;
     }
 }
 

@@ -50,6 +50,11 @@ export function credentialRefused(): said.Message {
     return new said.Message('http.credential.refused', 'the credential is empty, or holds a character its header cannot carry as it is written');
 }
 
+/** The name is one a security header holds, such as the name of a group a browser reports to. A header is a line at the head of an answer. */
+export function nameRefused(): said.Message {
+    return new said.Message('http.name.refused', 'the name is empty or holds a character its header has no place for');
+}
+
 /** A credential is a text the program proves itself by, such as a key. It is sent in a header, a line at the head of a request. */
 export function explainedCredentialWhat(): said.Sentence {
     return new said.Sentence('http.explained.credential.what', 'A credential could not be carried in a header as it is.');
