@@ -34,8 +34,8 @@ const party = webauthn.RelyingParty.of({ id: 'example.org', name: 'Example', ori
   token, and publish the key it is checked with.
 - `requireModule()` starts the module that ships beside the package and
   requires it of every one of them: from then on none answers with its own
-  code, for as long as it is loaded, and a call that finds no module in use
-  throws a `ModuleRequired`. It rejects with one where a package refuses
+  code what the module carries, for as long as it is loaded, and a call that
+  finds no module in use throws a `ModuleRequired`. It rejects with one where a package refuses
   the module. Later calls answer the first.
 - In Node, 22 or later, the module is read from beside the package. In
   Cloudflare Workers the package's `workerd` entry imports it as a
