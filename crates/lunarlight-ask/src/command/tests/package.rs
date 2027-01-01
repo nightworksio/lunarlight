@@ -117,6 +117,7 @@ fn a_registry_that_answers_all_at_once_takes_no_page() {
         problem["detail"],
         "`--page` says nothing to a registry that answers a listing whole."
     );
+    none.finish().unwrap();
 }
 
 #[test]
