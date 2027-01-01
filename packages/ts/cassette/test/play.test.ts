@@ -522,7 +522,6 @@ test('a replay that repeats answers again and asks for nothing', async () => {
     }).toThrow(Strayed);
 });
 
-/** A request with what `fetch` would send. */
 test('an exchange that answered is compared again only where exchanges repeat', async () => {
     const played = async (repeating: boolean, asks: number): Promise<[string[], number]> => {
         let compared = 0;
@@ -548,6 +547,7 @@ test('an exchange that answered is compared again only where exchanges repeat', 
     expect(bodies[3]).toContain('the cassette holds no answer to it');
 });
 
+/** A request with what `fetch` would send. */
 const request = (
     url: string,
     body = '',
