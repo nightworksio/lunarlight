@@ -10,7 +10,8 @@ from it reads the same words.
 
 - `Typed` is a type with its name and its schema as constants, and the
   types that schema names. An `impl` is a few lines written by hand, or a
-  derive writes it.
+  derive writes it. `Types::join` writes a schema while the program is
+  compiled with each reference taken from its type's `NAME`.
 - `Types` are the types something names, each once, by its name.
 - `Described` is a type as a value: `of` a `Typed`, or
   `new` from a schema made when the program runs. Its
