@@ -482,6 +482,17 @@ func answer(name string, given map[string]any) (any, error) {
 			return nil, err
 		}
 		return map[string]any{"ok": text}, nil
+	case "same":
+		values, err := fields(given, "held", "presented")
+		if err != nil {
+			return nil, err
+		}
+		held, isHeld := values[0].(string)
+		presented, isPresented := values[1].(string)
+		if !isHeld || !isPresented {
+			return nil, fmt.Errorf("held or presented is no text")
+		}
+		return map[string]any{"ok": map[string]any{"matches": secret.New(held).Matches([]byte(presented))}}, nil
 	case "expired":
 		got, err := expired(given)
 		if err != nil {

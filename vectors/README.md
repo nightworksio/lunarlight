@@ -295,7 +295,7 @@ validator, and is written from the row.
 | `said` | the head of `crates/lunarlight-said/tests/vectors.rs` | the directory: `json/`, `english/`, `open/` or `fields/` |
 | `schedule` | the head of `crates/lunarlight-schedule/tests/vectors.rs` | the directory: `cron/`, `fires/`, `interval/`, `quiet/`, `weekly/` or `instant/` |
 | `schema` | the head of `crates/lunarlight-schema/tests/vectors.rs` | the directory: `suite/`, `read/`, `check/`, `every/`, `format/`, `model/` or `compare/` |
-| `secret` | the head of `crates/lunarlight-secret/tests/vectors.rs` | the directories: `setting/`, `withheld/`, `excerpt/`, `without-secrets/`, `whole/`, `address/`, `path/`, `drawn/`, `repeated/`, `redaction/`, `expired/`, `strict/`, `bound/read/` or `bound/sent/` |
+| `secret` | the head of `crates/lunarlight-secret/tests/vectors.rs` | the directories: `setting/`, `withheld/`, `excerpt/`, `without-secrets/`, `whole/`, `address/`, `path/`, `drawn/`, `repeated/`, `redaction/`, `expired/`, `strict/`, `same/`, `bound/read/` or `bound/sent/` |
 | `session` | [`session/README.md`](session/README.md) | the directories: `id/`, `key/`, `standing/` or `site/` |
 | `settings` | the head of `crates/lunarlight-settings/tests/vectors.rs` | one kind: an application's settings asked for in order |
 | `shortcuts` | the head of `crates/lunarlight-shortcuts/tests/vectors.rs` | the directory: `read/`, `keeper/`, `list/`, `press/`, `help/`, `field/` or `platform/` |

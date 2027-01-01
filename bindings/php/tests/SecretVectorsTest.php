@@ -38,6 +38,9 @@ final class SecretVectorsTest extends VectorsTestCase
             $input->has('bound') => ['ok' => self::boundSent($input)],
             $input->has('redaction') => ['ok' => Secret::redaction($input->maybe('redaction'))],
             $input->has('expires') => ['ok' => ['expired' => self::expired($input)]],
+            $input->has('presented') => [
+                'ok' => ['matches' => new Secret($input->text('held'))->matches($input->text('presented'))],
+            ],
             $input->has('name') => ['ok' => ['secret' => Withholder::isSecret($input->text('name'))]],
             $input->has('lines') => ['ok' => array_map(self::withheld(...), $input->texts('lines'))],
             $input->has('strict') => ['ok' => array_map(self::strictly(...), $input->texts('strict'))],

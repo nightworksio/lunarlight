@@ -93,6 +93,10 @@
 //!   `{ "ok": { "expired": <bool> } }`, what `Secret::expired_at` answers:
 //!   whether `at` is its expiry or later, and never for a secret issued for
 //!   no time.
+//! - `same/…`: `input` is `{ "held", "presented" }`, a secret's value and a
+//!   text that came with a request. `expect` is `{ "ok": { "matches":
+//!   <bool> } }`, what `Secret::matches` answers of the text's UTF-8:
+//!   whether the two are the same bytes.
 //! - `bound/read/…`: `input` is `{ "hosts" }`, the hosts a secret is bound
 //!   to, as they are written. `expect` is `{ "ok": [ … ] }`, each host once
 //!   in the form it is matched in, as `Bound::hosts` lists them: the names
@@ -317,6 +321,19 @@ mod runner {
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
+    struct Presented {
+        held: String,
+        presented: String,
+    }
+
+    fn matched(input: Json) -> Json {
+        let input: Presented = serde_json::from_value(input).unwrap();
+        let held = Secret::<String>::new(input.held);
+        json!({ "ok": { "matches": held.matches(input.presented.as_bytes()) } })
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
     struct Listed {
         hosts: Vec<String>,
     }
@@ -497,6 +514,7 @@ mod runner {
             Some("repeated") => repeated(input),
             Some("redaction") => redacted(input),
             Some("expired") => expired(input),
+            Some("same") => matched(input),
             _ => panic!("{case}: no such kind of case"),
         }
     }

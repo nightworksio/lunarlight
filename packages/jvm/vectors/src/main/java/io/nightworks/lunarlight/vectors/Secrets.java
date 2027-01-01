@@ -12,6 +12,7 @@ import io.nightworks.lunarlight.secret.SecretText;
 import io.nightworks.lunarlight.secret.SettingNames;
 import io.nightworks.lunarlight.secret.Withholder;
 import io.nightworks.lunarlight.vectors.Vectors.Case;
+import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -131,6 +132,10 @@ final class Secrets {
                 return Vectors.field("ok", (name == null ? held : held.withName(name)).toString());
             case "expired":
                 return Vectors.field("ok", Vectors.field("expired", expired(one)));
+            case "same":
+                byte[] presented = one.text("presented").getBytes(StandardCharsets.UTF_8);
+                boolean matches = Secret.of(one.text("held")).matches(presented);
+                return Vectors.field("ok", Vectors.field("matches", matches));
             default:
                 throw new IllegalArgumentException("no such kind of case");
         }

@@ -4,7 +4,7 @@
 import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
 import { Secret, SecretText, excerpt, isSecret, pathWithoutCredentials } from '../src/index.ts';
 import { boundRead, boundSent } from './bound.ts';
-import { expired, redactionOf } from './expired.ts';
+import { expired, matched, redactionOf } from './expired.ts';
 import { answered, strictly } from './lines.ts';
 import { takenOut } from './taken.ts';
 import { templated } from './templated.ts';
@@ -19,7 +19,7 @@ export { templated } from './templated.ts';
  * a strict reading makes of each of `vectors/secret/strict/`, a
  * text with the secrets of a vector of `vectors/secret/without-secrets/` taken out, a text as one
  * secret, what is shown of a URL, of a path alone and of a text as each, how much is of a long one,
- * the redaction of a name, whether a secret has expired, the hosts a secret is bound to, whether a
+ * the redaction of a name, whether a secret has expired, whether what was presented is the value, the hosts a secret is bound to, whether a
  * bound secret may be sent to a host, or whether a setting's name holds a credential.
  */
 export function answer(input: Fields): unknown {
@@ -49,6 +49,9 @@ export function answer(input: Fields): unknown {
     }
     if ('expires' in input) {
         return expired(fields(input, ['expires', 'at']));
+    }
+    if ('presented' in input) {
+        return matched(fields(input, ['held', 'presented']));
     }
     if ('secrets' in input) {
         return takenOut(fields(input, ['text', 'secrets', 'named']));
