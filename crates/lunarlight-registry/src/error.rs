@@ -209,10 +209,7 @@ impl Error {
         if let Some(named) = &self.named {
             said = messages::part_named(&said, named.as_str()).into_owned();
         }
-        match self.answered.said() {
-            Some(words) => messages::part_words(&said, words.as_str()).into_owned(),
-            None => said,
-        }
+        self.answered.quoted_after(&said)
     }
 }
 

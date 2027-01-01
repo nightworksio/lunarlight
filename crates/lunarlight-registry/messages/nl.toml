@@ -92,21 +92,6 @@ message = "{$what}: {$name}"
 state = "draft"
 source = "716f5b19c93c862b"
 
-[part.words]
-message = "{$what}: {$words}"
-state = "draft"
-source = "571feff38bc74e73"
-
-[explained.unasked]
-message = "Er is niets aan het register gevraagd."
-state = "draft"
-source = "3c55ca0f894d861e"
-
-[explained.refused]
-message = "Niets van wat het register antwoordde is gebruikt."
-state = "draft"
-source = "680cbc1497d3b665"
-
 [explained.written.what]
 message = "Het register, het pakket of de namespace is niet geschreven zoals het register het leest."
 state = "draft"
@@ -147,16 +132,6 @@ message = "Geef een token, en het account ervan waar het register dat wil, dat h
 state = "draft"
 source = "f404a5a0f7bb2bb0"
 
-[explained.rate_limited.what]
-message = "De limiet van het register is bereikt."
-state = "draft"
-source = "acd41706e29f3581"
-
-[explained.rate_limited.todo]
-message = "Wacht tot hij is hersteld, en vraag het dan opnieuw."
-state = "draft"
-source = "b74036b5459f0832"
-
 [explained.too_much.what]
 message = "Het register antwoordde meer dan wordt gelezen."
 state = "draft"
@@ -166,28 +141,3 @@ source = "b01ab2fd10534f88"
 message = "Verhoog de limieten, als een pakket of een namespace van die grootte wordt verwacht."
 state = "draft"
 source = "fdddb25062ca5960"
-
-[explained.unanswered.what]
-message = "Het register antwoordde niet."
-state = "draft"
-source = "42e9d2662b4ec3c2"
-
-[explained.unanswered.means]
-message = "Het verzoek is misschien wel, misschien niet aangekomen."
-state = "draft"
-source = "467b60642b39bd62"
-
-[explained.unanswered.todo]
-message = "Controleer dat het register van hieruit te bereiken is, en probeer het dan opnieuw."
-state = "draft"
-source = "93765979bf10f954"
-
-[explained.unread.what]
-message = "Het antwoord van het register kan niet worden gelezen."
-state = "draft"
-source = "b669a2491a38cb49"
-
-[explained.unread.todo]
-message = "Controleer dat de API die van het register is, en probeer het later opnieuw."
-state = "draft"
-source = "2f86a4f20edf51e4"

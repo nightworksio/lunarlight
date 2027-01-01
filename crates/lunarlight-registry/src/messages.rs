@@ -104,26 +104,6 @@ pub(crate) fn part_named<'m>(what: &'m dyn Says, name: &'m str) -> Message<'m> {
         .private("name", name)
 }
 
-/// What is one of the messages under `kind`, or one around it. The words are what the registry said of it, in its own language.
-pub(crate) fn part_words<'m>(what: &'m dyn Says, words: &'m str) -> Message<'m> {
-    let english = format!("{what}: {words}");
-    Message::new("registry.part.words", english)
-        .public("what", what.said())
-        .private("words", words)
-}
-
-/// A registry is where packages are published.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_unasked() -> Sentence<'static> {
-    Sentence::plain("registry.explained.unasked", "Nothing was asked of the registry.")
-}
-
-/// A registry is where packages are published.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_refused() -> Sentence<'static> {
-    Sentence::plain("registry.explained.refused", "Nothing the registry answered was used.")
-}
-
 /// A registry is where packages are published, and a namespace holds packages there.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_written_what() -> Sentence<'static> {
@@ -172,18 +152,6 @@ pub(crate) const fn explained_credential_todo() -> Sentence<'static> {
     Sentence::plain("registry.explained.credential.todo", "Give a token, and its account where the registry wants one, that may read the package.")
 }
 
-/// A rate limit is how many requests a registry takes in a while.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_rate_limited_what() -> Sentence<'static> {
-    Sentence::plain("registry.explained.rate_limited.what", "The registry's rate limit was reached.")
-}
-
-/// It is the registry's rate limit.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_rate_limited_todo() -> Sentence<'static> {
-    Sentence::plain("registry.explained.rate_limited.todo", "Wait until it resets, then ask again.")
-}
-
 /// A registry's answer is read within limits.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_too_much_what() -> Sentence<'static> {
@@ -194,34 +162,4 @@ pub(crate) const fn explained_too_much_what() -> Sentence<'static> {
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_too_much_todo() -> Sentence<'static> {
     Sentence::plain("registry.explained.too_much.todo", "Raise the limits, if a package or a namespace that large is expected.")
-}
-
-/// A registry is where packages are published.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_unanswered_what() -> Sentence<'static> {
-    Sentence::plain("registry.explained.unanswered.what", "The registry did not answer.")
-}
-
-/// The request is the one sent to the registry.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_unanswered_means() -> Sentence<'static> {
-    Sentence::plain("registry.explained.unanswered.means", "The request may or may not have reached it.")
-}
-
-/// A registry is where packages are published.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_unanswered_todo() -> Sentence<'static> {
-    Sentence::plain("registry.explained.unanswered.todo", "Check that the registry can be reached from here, then try again.")
-}
-
-/// The answer is the registry's.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_unread_what() -> Sentence<'static> {
-    Sentence::plain("registry.explained.unread.what", "The registry's answer cannot be read.")
-}
-
-/// The API is the address of the registry that is asked.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_unread_todo() -> Sentence<'static> {
-    Sentence::plain("registry.explained.unread.todo", "Check that the API is the registry's, then try again later.")
 }

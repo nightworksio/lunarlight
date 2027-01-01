@@ -80,21 +80,7 @@ message = "{$what}: {$name}"
 arguments.what = { kind = "message", shown = "public" }
 arguments.name = { kind = "text", shown = "private", holds = "name" }
 
-[part.words]
-note = "What is one of the messages under `kind`, or one around it. The words are what the registry said of it, in its own language."
-message = "{$what}: {$words}"
-arguments.what = { kind = "message", shown = "public" }
-arguments.words = { kind = "text", shown = "private", holds = "words" }
-
 # In three sentences: what happened, what it means and what to do.
-
-[explained.unasked]
-note = "A registry is where packages are published."
-message = "Nothing was asked of the registry."
-
-[explained.refused]
-note = "A registry is where packages are published."
-message = "Nothing the registry answered was used."
 
 [explained.written.what]
 note = "A registry is where packages are published, and a namespace holds packages there."
@@ -128,14 +114,6 @@ message = "The registry refuses the credential, or what it may read."
 note = "A token says who asks. Some registries want the account it is of beside it."
 message = "Give a token, and its account where the registry wants one, that may read the package."
 
-[explained.rate_limited.what]
-note = "A rate limit is how many requests a registry takes in a while."
-message = "The registry's rate limit was reached."
-
-[explained.rate_limited.todo]
-note = "It is the registry's rate limit."
-message = "Wait until it resets, then ask again."
-
 [explained.too_much.what]
 note = "A registry's answer is read within limits."
 message = "The registry answered more than is read."
@@ -143,23 +121,3 @@ message = "The registry answered more than is read."
 [explained.too_much.todo]
 note = "The limits are those an answer is read within."
 message = "Raise the limits, if a package or a namespace that large is expected."
-
-[explained.unanswered.what]
-note = "A registry is where packages are published."
-message = "The registry did not answer."
-
-[explained.unanswered.means]
-note = "The request is the one sent to the registry."
-message = "The request may or may not have reached it."
-
-[explained.unanswered.todo]
-note = "A registry is where packages are published."
-message = "Check that the registry can be reached from here, then try again."
-
-[explained.unread.what]
-note = "The answer is the registry's."
-message = "The registry's answer cannot be read."
-
-[explained.unread.todo]
-note = "The API is the address of the registry that is asked."
-message = "Check that the API is the registry's, then try again later."
