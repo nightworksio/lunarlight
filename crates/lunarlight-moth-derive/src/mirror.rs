@@ -130,8 +130,9 @@ fn pass(meta: &ParseNestedMeta<'_>) -> syn::Result<()> {
 /// may be left out.
 fn texts(meta: &ParseNestedMeta<'_>) -> syn::Result<[Option<LitStr>; 2]> {
     if meta.input.peek(Token![=]) {
-        let text: LitStr = meta.value()?.parse()?;
-        return Ok([Some(text.clone()), Some(text)]);
+        let text = meta.value()?;
+        let written = text.fork().parse()?;
+        return Ok([Some(written), Some(text.parse()?)]);
     }
     let (mut written, mut read) = (None, None);
     meta.parse_nested_meta(|side| {
