@@ -24,6 +24,7 @@ import {
     type Send,
     type Step,
 } from '@nightworksio/lunarlight-forge';
+import { reasonUnanswered } from '@nightworksio/lunarlight-forge/family/answer';
 import { blank, segment } from '@nightworksio/lunarlight-forge/family/ask';
 import { same } from '@nightworksio/lunarlight-forge/family/files';
 import { KindedError, type Message, messageOf } from '@nightworksio/lunarlight-said';
@@ -96,7 +97,7 @@ export class WriteError extends KindedError<string> {
  * it. What is no `ForgeError` is what a caller's own client threw, so nothing answered.
  */
 function refused(cause: unknown, commits: readonly string[]): Message {
-    const why = cause instanceof ForgeError ? messageOf(cause) : messages.reasonUnanswered();
+    const why = cause instanceof ForgeError ? messageOf(cause) : reasonUnanswered();
     return messages.writeRefused(why, commits.length);
 }
 
