@@ -556,6 +556,33 @@ fn a_teams_answer_written_is_a_card_in_reply_to_its_activity() {
     assert_eq!(refused.unwrap_err().reason(), Kind::BadUrl);
 }
 
+/// An activity is answered at the service it named, on the bot's own
+/// origin, the bare origin among them.
+#[test]
+fn a_teams_answer_goes_where_its_service_lies_on_the_bot_s_origin() {
+    let went = |service: &str| {
+        bot()
+            .answer_written(&active(service), &["x".into()], Seen::Asker)
+            .map(|sent| urls(&sent)[0].clone())
+            .map_err(|error| error.reason())
+    };
+    for service in ["https://smba.example", "https://smba.example/amer"] {
+        assert_eq!(
+            went(service).as_deref(),
+            Ok(format!("{service}/v3/conversations/19%3Aa/activities/17").as_str())
+        );
+    }
+    for service in [
+        "https://smba.example.evil.example",
+        "https://SMBA.example/emea",
+        "https://smba.example:443/emea",
+        "https://smba.example@evil.example/emea",
+        "http://smba.example/emea",
+    ] {
+        assert_eq!(went(service), Err(Kind::BadUrl), "{service}");
+    }
+}
+
 #[test]
 fn a_written_answer_has_html_in_a_matrix_room_alone_and_goes_to_its_own_service() {
     let html = [Written::new("x").with_html("<b>x</b>")];
