@@ -44,7 +44,9 @@ public struct Learned: Sendable, CustomStringConvertible {
     /// which is read before each call that may let one go. Where it is `nil`,
     /// no value is let go.
     ///
-    /// - Throws: ``RedactError`` for rules that cannot be made.
+    /// - Throws: ``RedactError`` for rules that cannot be made, and
+    ///   ``EngineError`` of kind `request` for a margin or a time retained
+    ///   that is below none.
     public init(
         _ rules: RedactRules = RedactRules(), _ options: Options,
         clock: (@Sendable () -> Date)? = { Date() }

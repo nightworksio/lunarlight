@@ -25,6 +25,9 @@ final class RedactTests: XCTestCase {
                 return .ok(try RedactTests.answer(vector.input))
             } catch let refused as RedactError {
                 return .error(refused.kind)
+            } catch let refused as EngineError where refused.kind == EngineError.request {
+                // A setting of the values learned that the engine cannot take.
+                return .error(refused.kind)
             }
         }
     }
@@ -279,7 +282,16 @@ final class RedactTests: XCTestCase {
                 }
             }
             try learned.sent(text)
-        case "at": told.now = try moment(given.asText ?? "")
+        case "at":
+            guard let written = given.asText else {
+                // Past the last instant the engine reads: what reads it is refused.
+                told.now = Date(timeIntervalSince1970: 1e12)
+                XCTAssertThrowsError(try learned.crowded()) {
+                    XCTAssertEqual(($0 as? EngineError)?.kind, EngineError.request)
+                }
+                break
+            }
+            told.now = try moment(written)
         case "crowded": return try learned.crowded().map { JSON.whole($0) } ?? JSON.null
         case "many": return .whole(try learned.many())
         case "text":
