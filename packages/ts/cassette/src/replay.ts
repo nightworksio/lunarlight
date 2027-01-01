@@ -1,4 +1,4 @@
-import type { Said, Says } from '@nightworksio/lunarlight-said';
+import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 import { inspectedAs, withoutCredentials } from '@nightworksio/lunarlight-secret';
 
 import { bytesOf } from './body.ts';
@@ -15,6 +15,11 @@ export class Strayed extends Error implements Says {
     override readonly name = 'Strayed';
     /** What it says, in no language. */
     readonly said: Said;
+    /**
+     * What {@link unmatched} and then {@link unused} hold, each as a message of its own, for a page
+     * that says them in the reader's language.
+     */
+    readonly lines: readonly Message[];
     /** Each request the cassette holds no answer to, in a line. */
     readonly unmatched: readonly string[];
     /** Each exchange nothing asked for, by its place in the cassette and in a line. */
@@ -22,14 +27,13 @@ export class Strayed extends Error implements Says {
 
     constructor(unmatched: readonly string[], unused: readonly (readonly [number, string])[]) {
         const lines = [
-            ...unmatched.map((request) => `asked, and not recorded: ${request}`),
-            ...unused.map(
-                ([index, request]) => `recorded, and not asked: ${request} (exchange ${index})`,
-            ),
+            ...unmatched.map((request) => messages.strayedUnmatched(request)),
+            ...unused.map(([index, request]) => messages.strayedUnused(request, index)),
         ];
         const message = messages.strayedDiffers(listed(lines));
         super(message.english);
         this.said = message.said;
+        this.lines = lines;
         this.unmatched = unmatched;
         this.unused = unused;
     }

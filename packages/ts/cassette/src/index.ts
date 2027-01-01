@@ -36,6 +36,7 @@ export {
 export { Cassette } from './file.ts';
 export { Ids } from './ids.ts';
 export { REDACTED, Secret } from '@nightworksio/lunarlight-secret';
+export { type Part, type Place, type Side } from './leak.ts';
 export { Matching, type SameBody } from './matching.ts';
 export { BYTES, Limits, ReadError, type ReadErrorKind, VERSION, type Wanted } from './read.ts';
 export type { Clock } from '@nightworksio/lunarlight-clock';

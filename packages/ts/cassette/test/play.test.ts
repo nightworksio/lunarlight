@@ -220,7 +220,7 @@ test('a secret that survives is not handed over', async () => {
         }
         throw new Error('handed over');
     })();
-    expect([refusal.kind, refusal.places]).toEqual([
+    expect([refusal.kind, refusal.places.map(String)]).toEqual([
         'leak',
         ['exchange 0, in the body of the response'],
     ]);
@@ -407,6 +407,11 @@ test('what strayed is shown without its credentials', async () => {
             '- recorded, and not asked: GET https://api.example/notes (exchange 0)\n' +
             '- recorded, and not asked: GET https://api.example/notes (exchange 1)',
     );
+    expect(strayed.lines.map(({ said }) => JSON.stringify(said))).toEqual([
+        '{"id":"cassette.strayed.unmatched","arguments":{"request":null}}',
+        '{"id":"cassette.strayed.unused","arguments":{"request":null,"exchange":0}}',
+        '{"id":"cassette.strayed.unused","arguments":{"request":null,"exchange":1}}',
+    ]);
     expect([strayed.name, strayed.unmatched, strayed.unused]).toEqual([
         'Strayed',
         ['PUT https://api.example/notes/token/[REDACTED]'],

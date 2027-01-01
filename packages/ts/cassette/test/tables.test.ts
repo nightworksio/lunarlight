@@ -7,6 +7,7 @@ import { FAILURES } from '../src/cassette.ts';
 import { HEADERS, TELLING } from '../src/credentials.ts';
 import { Limits, ReadError, Refused, Strayed, VERSION, type Wanted } from '../src/index.ts';
 import { NAMED, NAMING } from '../src/json.ts';
+import { Place } from '../src/leak.ts';
 import { MOST_MARKER_CHARS } from '../src/marker.ts';
 import {
     COMPRESSED_MAGIC,
@@ -56,7 +57,7 @@ test('an error carries the id and the arguments of what it says', () => {
     );
     // Where a credential is names headers of the recording, and a line of a replay a request, so
     // neither leaves as JSON.
-    expect(JSON.stringify(Refused.leak(['exchange 0, in the URL']).said)).toBe(
+    expect(JSON.stringify(Refused.leak([Place.url(0)]).said)).toBe(
         '{"id":"cassette.refused.leak","arguments":{"places":null}}',
     );
     expect(JSON.stringify(new Strayed(['GET https://api.example/'], []).said)).toBe(
