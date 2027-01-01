@@ -40,9 +40,10 @@ policy = [
   "tokio/net",
   "tokio/time",
 ]
-# `BuildError` converts into a `lunarlight_problem::Problem`. Off by
-# default, so that taking this crate never brings in the error model.
-problem = ["policy", "dep:lunarlight-problem"]
+# `TlsError`, and with `policy` `BuildError`, converts into a
+# `lunarlight_problem::Problem`. Off by default, so that taking this crate
+# never brings in the error model.
+problem = ["dep:lunarlight-problem"]
 
 [dependencies]
 aws-lc-rs = { workspace = true, optional = true }

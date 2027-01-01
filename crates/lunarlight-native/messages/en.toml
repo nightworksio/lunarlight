@@ -90,6 +90,14 @@ message = "The client's certificate or its key could not be read."
 note = "The chain is the client's certificate and those that vouch for it. PEM is a way to write one as text, and stays as it is."
 message = "Check that the chain holds certificates and the key a private key, each in PEM."
 
+[explained.certificate.what]
+note = "The server's certificate is what a server shows to say who it is."
+message = "The server's certificate or its key could not be read."
+
+[explained.certificate.todo]
+note = "The chain is the server's certificate and those that vouch for it. PEM is a way to write one as text, and stays as it is."
+message = "Check that the chain holds certificates and the key is the private key of the first, each in PEM."
+
 [explained.unmade.what]
 note = "The client is what sends requests."
 message = "The client could not be set up."
@@ -97,3 +105,11 @@ message = "The client could not be set up."
 [explained.unmade.todo]
 note = "A policy says where a client may send a request, and through which proxy."
 message = "Check the policy's TLS settings and the address of its proxy."
+
+[explained.tls.what]
+note = "TLS is what encrypts a connection."
+message = "TLS could not be set up."
+
+[explained.tls.todo]
+note = "TLS is what encrypts a connection. Certificate authorities are those that vouch for a certificate."
+message = "Check the certificate authorities and the certificates TLS is given, as the detail says."

@@ -6,6 +6,10 @@ sentences = ["explained"]
 [features]
 build = ["policy"]
 explained = ["problem"]
+"explained.proxied" = ["policy"]
+"explained.proxy" = ["policy"]
+"explained.unchecked" = ["policy"]
+"explained.unmade" = ["policy"]
 
 [[written]]
 language = "rust"

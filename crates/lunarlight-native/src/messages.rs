@@ -71,37 +71,37 @@ pub(crate) const fn explained_means() -> Sentence<'static> {
 }
 
 /// The names are those of hosts, which a policy may leave unchecked.
-#[cfg(feature = "problem")]
+#[cfg(all(feature = "problem", feature = "policy"))]
 pub(crate) const fn explained_unchecked_what() -> Sentence<'static> {
     Sentence::plain("native.explained.unchecked.what", "The policy leaves names unchecked, and they can be checked here.")
 }
 
 /// Internal addresses are those of a private network, which a policy keeps requests out of unless it allows them.
-#[cfg(feature = "problem")]
+#[cfg(all(feature = "problem", feature = "policy"))]
 pub(crate) const fn explained_unchecked_todo() -> Sentence<'static> {
     Sentence::plain("native.explained.unchecked.todo", "Use the standard policy, or allow internal addresses if this is for your own services.")
 }
 
 /// A proxy is a server that sends a request on. Internal addresses are those of a private network.
-#[cfg(feature = "problem")]
+#[cfg(all(feature = "problem", feature = "policy"))]
 pub(crate) const fn explained_proxied_what() -> Sentence<'static> {
     Sentence::plain("native.explained.proxied.what", "The proxy cannot be used while requests are kept out of internal addresses.")
 }
 
 /// A proxy is a server that sends a request on. Internal addresses are those of a private network.
-#[cfg(feature = "problem")]
+#[cfg(all(feature = "problem", feature = "policy"))]
 pub(crate) const fn explained_proxied_todo() -> Sentence<'static> {
     Sentence::plain("native.explained.proxied.todo", "Take the proxy out, or allow internal addresses and have the proxy refuse them.")
 }
 
 /// A proxy is a server that sends a request on.
-#[cfg(feature = "problem")]
+#[cfg(all(feature = "problem", feature = "policy"))]
 pub(crate) const fn explained_proxy_what() -> Sentence<'static> {
     Sentence::plain("native.explained.proxy.what", "The proxy could not be used.")
 }
 
 /// A proxy is a server that sends a request on. In the clear is without encryption.
-#[cfg(feature = "problem")]
+#[cfg(all(feature = "problem", feature = "policy"))]
 pub(crate) const fn explained_proxy_todo() -> Sentence<'static> {
     Sentence::plain("native.explained.proxy.todo", "Check that the proxy's URL is an http or https URL with a host, and give a user and a password to an https one alone, unless the policy sends them in the clear.")
 }
@@ -130,14 +130,38 @@ pub(crate) const fn explained_identity_todo() -> Sentence<'static> {
     Sentence::plain("native.explained.identity.todo", "Check that the chain holds certificates and the key a private key, each in PEM.")
 }
 
-/// The client is what sends requests.
+/// The server's certificate is what a server shows to say who it is.
 #[cfg(feature = "problem")]
+pub(crate) const fn explained_certificate_what() -> Sentence<'static> {
+    Sentence::plain("native.explained.certificate.what", "The server's certificate or its key could not be read.")
+}
+
+/// The chain is the server's certificate and those that vouch for it. PEM is a way to write one as text, and stays as it is.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_certificate_todo() -> Sentence<'static> {
+    Sentence::plain("native.explained.certificate.todo", "Check that the chain holds certificates and the key is the private key of the first, each in PEM.")
+}
+
+/// The client is what sends requests.
+#[cfg(all(feature = "problem", feature = "policy"))]
 pub(crate) const fn explained_unmade_what() -> Sentence<'static> {
     Sentence::plain("native.explained.unmade.what", "The client could not be set up.")
 }
 
 /// A policy says where a client may send a request, and through which proxy.
-#[cfg(feature = "problem")]
+#[cfg(all(feature = "problem", feature = "policy"))]
 pub(crate) const fn explained_unmade_todo() -> Sentence<'static> {
     Sentence::plain("native.explained.unmade.todo", "Check the policy's TLS settings and the address of its proxy.")
+}
+
+/// TLS is what encrypts a connection.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_tls_what() -> Sentence<'static> {
+    Sentence::plain("native.explained.tls.what", "TLS could not be set up.")
+}
+
+/// TLS is what encrypts a connection. Certificate authorities are those that vouch for a certificate.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_tls_todo() -> Sentence<'static> {
+    Sentence::plain("native.explained.tls.todo", "Check the certificate authorities and the certificates TLS is given, as the detail says.")
 }

@@ -45,9 +45,8 @@
 //!   with, as the policy's `Resolver`. An adapter that connects where no
 //!   policy holds it leaves the feature off, and so brings in no part of
 //!   the policy.
-//! - Behind the `problem` feature, which is off by default and turns on
-//!   `policy`, a `BuildError` explains itself as a
-//!   `lunarlight_problem::Problem`.
+//! - Behind the `problem` feature, which is off by default, a `TlsError` and a
+//!   `BuildError` explain themselves as a `lunarlight_problem::Problem`.
 //!
 //! TLS is rustls over aws-lc, never OpenSSL, so a static musl build keeps
 //! working, and the Mozilla roots are built in, so no certificate of the
@@ -71,7 +70,7 @@ mod link;
 #[cfg(feature = "tls")]
 #[rustfmt::skip]
 mod messages;
-#[cfg(feature = "problem")]
+#[cfg(all(feature = "problem", feature = "tls"))]
 mod problem;
 #[cfg(feature = "policy")]
 mod proxy;
