@@ -113,6 +113,27 @@ mod breaking {
     }
 
     #[test]
+    fn a_trial_given_up_is_settled_in_the_one_change_of_the_next_admission() {
+        let http = ScriptedHttp::default().silent(Method::Get, NOTES);
+        let clock = StoppedClock::at(Timestamp::UNIX_EPOCH + Duration::from_secs(60));
+        let kept = FakeKept::new(half_open());
+        let breaking = Breaking::new(&http, &clock, &kept, TRIP);
+        assert!(lunarlight_port::poll_once(breaking.send(get())).is_pending());
+        assert_eq!(kept.writes(), 1);
+        // A store that loses the change leaves the trial to be settled by
+        // the admission after it.
+        clock.advance(Duration::from_secs(1));
+        kept.lose(8, kept.breaker());
+        let tripped = answered(breaking.admit()).unwrap().unwrap_err();
+        assert_eq!(tripped.kind(), "unkept");
+        assert_eq!(kept.writes(), 9);
+        let admitted = answered(breaking.admit()).unwrap().unwrap();
+        assert_eq!(admitted.kind(), AdmissionKind::Trial);
+        assert_eq!(kept.writes(), 10);
+        http.finish().unwrap();
+    }
+
+    #[test]
     fn a_store_that_fails_after_the_request_went_leaves_the_answer() {
         let http = answering(&[503, 503, 200]);
         let clock = StoppedClock::default();

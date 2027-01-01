@@ -109,13 +109,63 @@ fn a_trial_given_up_as_it_goes_says_nothing_and_the_next_is_the_trial() {
     clock.advance(Duration::from_secs(10));
     // The trial goes, and is given up before its answer comes.
     assert!(lunarlight_port::poll_once(breaking.send(get())).is_pending());
-    assert_eq!(breaking.unsettled().len(), 1);
+    assert!(held_trial(&breaking).is_some());
     // The next admission settles it as saying nothing, so the next request
     // is the trial, and not refused as another's is out.
     assert_eq!(sent(&breaking), Ok(200));
     assert_eq!(held.breaker(), Breaker::CLOSED);
-    assert!(breaking.unsettled().is_empty());
+    assert_eq!(held_trial(&breaking), None);
     http.finish().unwrap();
+}
+
+/// The trial `breaking` has yet to settle as saying nothing.
+fn held_trial<H, C, K>(breaking: &Breaking<H, C, K>) -> Option<Admission> {
+    *super::held(&breaking.unsettled)
+}
+
+#[test]
+fn a_request_given_up_through_a_closed_breaker_leaves_nothing_to_settle() {
+    let http = ScriptedHttp::default()
+        .silent(Method::Get, NOTES)
+        .silent(Method::Get, NOTES);
+    let clock = StoppedClock::default();
+    let breaking = Breaking::new(&http, &clock, Held::default(), TRIP);
+    for _ in 0..2 {
+        assert!(lunarlight_port::poll_once(breaking.send(get())).is_pending());
+        assert_eq!(held_trial(&breaking), None);
+    }
+    http.finish().unwrap();
+}
+
+#[test]
+fn of_two_trials_given_up_the_later_is_settled() {
+    for later_first in [true, false] {
+        let http = answering(&[503, 503])
+            .silent(Method::Get, NOTES)
+            .silent(Method::Get, NOTES);
+        let clock = StoppedClock::default();
+        let breaking = Breaking::new(&http, &clock, Held::default(), TRIP);
+        sent(&breaking).unwrap();
+        sent(&breaking).unwrap();
+        clock.advance(Duration::from_secs(10));
+        let mut earlier = Box::pin(breaking.send(get()));
+        assert!(lunarlight_port::poll_once(earlier.as_mut()).is_pending());
+        // The hold of the first runs out, so a second goes as the trial.
+        clock.advance(Duration::from_secs(5));
+        let mut later = Box::pin(breaking.send(get()));
+        assert!(lunarlight_port::poll_once(later.as_mut()).is_pending());
+        if later_first {
+            drop(later);
+            drop(earlier);
+        } else {
+            drop(earlier);
+            drop(later);
+        }
+        // The second held the breaker, and is given back.
+        let next = now(breaking.admit()).unwrap();
+        assert_eq!(next.kind(), AdmissionKind::Trial, "{later_first}");
+        http.finish().unwrap();
+    }
 }
 
 #[test]
@@ -407,7 +457,9 @@ fn it_is_an_http_of_any_kind_and_shows_no_closure() {
         "{shown}"
     );
     assert!(
-        shown.ends_with("hints: [], reset: true, targeted: true, drawing: false, unsettled: 0 }"),
+        shown.ends_with(
+            "hints: [], reset: true, targeted: true, drawing: false, unsettled: false }"
+        ),
         "{shown}"
     );
     http.finish().unwrap();
