@@ -285,6 +285,26 @@ final class RedactClassesTest extends TestCase
         self::assertSame(['class', 'message', 'at', 'trace'], array_keys($described['previous']));
     }
 
+    /**
+     * A list, a date and bytes that are no text are no result of a test and no name of a secret, so a
+     * key removes them as the engine removes a list, and a name that is no text is counted once.
+     */
+    public function testAKeyRemovesWhatIsNoScalarAsTheEngineRemovesAList(): void
+    {
+        $redactor = new Redactor(new Rules('[X]', known: ['hunter2']));
+        $report = new Report();
+        self::assertSame(
+            ['pass' => '[X]', 'password' => '[X]', 'token' => '[X]', "\xFF [X]" => [['said' => '[X]'], 1.5]],
+            $redactor->value([
+                'pass' => [12],
+                'password' => "\xFF",
+                'token' => new DateTimeImmutable(),
+                "\xFF hunter2" => [['said' => 'hunter2'], 1.5],
+            ], $report),
+        );
+        self::assertSame(['key:pass' => 1, 'key:password' => 1, 'key:token' => 1, 'known' => 2], $report->toArray());
+    }
+
     public function testBytesThatAreNoTextAreRedactedAsBytesAndCounted(): void
     {
         $report = new Report();
