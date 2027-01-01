@@ -141,7 +141,7 @@ final class CassetteClassesTest extends TestCase
     public function testAHeaderNamedForACredentialIsWithheldUnlessTheScrubShowsIt(): void
     {
         $signed = new Request(Method::Post, 'https://api.example/')
-            ->header('x-hub-signature', 'sha1=0123456789abcdef0');
+            ->header('x-hub-signature', SecretText::of('sha1=0123456789abcdef0'));
         $scrubs = [
             [new Scrub(), '[REDACTED]'],
             [new Scrub()->showing('X-Hub-Signature'), 'sha1=0123456789abcdef0'],
