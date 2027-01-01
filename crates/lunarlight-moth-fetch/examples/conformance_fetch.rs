@@ -151,7 +151,7 @@ mod module {
         let limits = vec!["limits".to_owned()];
         let limiter = Limiter::new(MemoryKv::new(), SystemClock, limits);
         let receipts = vec!["receipts".to_owned()];
-        let once = Once::new(MemoryKv::new(), SystemClock, SystemRandom, receipts);
+        let kept = Once::new(MemoryKv::new(), SystemClock, SystemRandom, receipts);
         let region = ports.var("REGION")?;
         let token = ports.secret("TOKEN").await?;
         let length = token.expose().len().to_string();
@@ -160,7 +160,7 @@ mod module {
         });
         let refused = told(ports.secret("REFUSED").await, |_| None);
         let probe = [probed(ports), later, refused].join("\n");
-        let app = conformance::reading_within(limiter, once, Duration::from_secs(5))?;
+        let app = conformance::reading_within(limiter, kept, Duration::from_secs(5))?;
         let app = conformance::later(app)?;
         let app = once(app, "/waited", |said| said.waiting(WAITING))?;
         let app = once(app, "/finished", Idempotent::finishing)?;
