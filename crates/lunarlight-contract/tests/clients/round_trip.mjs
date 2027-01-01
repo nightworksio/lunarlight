@@ -194,6 +194,20 @@ assert.deepEqual([new ClientError(500, "s3cret").bodyLength, download.length, op
 assert.ok(inspect(download).includes("length: 6"), inspect(download));
 await assert.rejects(client.exportNote("n"), (error) => error instanceof ClientError && error.status === 404);
 
+// The name of a file is the one `filename*` gives in UTF-8, and the one
+// `filename` gives where that is in another charset or is not escaped as one.
+for (const [disposition, name] of [
+  ["attachment; filename*=latin-1''x.txt; filename=bare.txt", "bare.txt"],
+  ["attachment; filename*=UTF-8''%FF.txt", undefined],
+  ["attachment; filename*=UTF-8''%F", undefined],
+  ["attachment; filename*=UTF-8''100%; filename=kept.txt", "kept.txt"],
+  ["attachment; filename*=UTF-8''%+5.txt; filename=kept.txt", "kept.txt"],
+  [undefined, undefined],
+]) {
+  answers.push([200, "a note", disposition === undefined ? {} : { "content-disposition": disposition }]);
+  assert.equal((await client.exportNote("n")).name, name, String(disposition));
+}
+
 answers.push(
   [200, '[{"text": "a"}, {"text": "b"}]'],
   [200, "[]"],

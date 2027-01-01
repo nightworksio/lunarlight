@@ -271,6 +271,21 @@ try {
     holds($error->status === 404, "the error of 404 said {$error->status}");
 }
 
+// The name of a file is the one `filename*` gives in UTF-8, and the one
+// `filename` gives where that is in another charset or is not escaped as one.
+foreach ([
+    ["attachment; filename*=latin-1''x.txt; filename=bare.txt", 'bare.txt'],
+    ["attachment; filename*=UTF-8''%FF.txt", null],
+    ["attachment; filename*=UTF-8''%F", null],
+    ["attachment; filename*=UTF-8''100%; filename=kept.txt", 'kept.txt'],
+    ["attachment; filename*=UTF-8''%+5.txt; filename=kept.txt", 'kept.txt'],
+    [null, null],
+] as [$disposition, $name]) {
+    $named = new Fake([[200, 'a note', $disposition === null ? [] : ['Content-Disposition' => $disposition]]]);
+    $read = (new Client($named, 's3cret'))->exportNote('n')->name;
+    holds($read === $name, 'the file of ' . var_export($disposition, true) . ' was named ' . var_export($read, true));
+}
+
 $listing = new Fake([
     [200, '[{"text": "a"}, {"text": "b"}]'],
     [200, '[]'],

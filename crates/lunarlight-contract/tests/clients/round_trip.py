@@ -255,6 +255,20 @@ except ClientError as error:
 else:
     raise AssertionError("an answer of 404 was taken")
 
+# The name of a file is the one `filename*` gives in UTF-8, and the one
+# `filename` gives where that is in another charset or is not escaped as one.
+for disposition, name in (
+    ("attachment; filename*=latin-1''x.txt; filename=bare.txt", "bare.txt"),
+    ("attachment; filename*=UTF-8''%FF.txt", None),
+    ("attachment; filename*=UTF-8''%F", None),
+    ("attachment; filename*=UTF-8''100%; filename=kept.txt", "kept.txt"),
+    ("attachment; filename*=UTF-8''%+5.txt; filename=kept.txt", "kept.txt"),
+    (None, None),
+):
+    named = Fake([(200, b"a note", {} if disposition is None else {"Content-Disposition": disposition})])
+    read = Client(named, "s3cret").export_note("n").name
+    assert read == name, (disposition, read)
+
 listing = Fake(
     [
         (200, b'[{"text": "a"}, {"text": "b"}]'),

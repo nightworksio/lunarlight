@@ -254,7 +254,10 @@ final class Headers
             }
         }
         $extended = explode("''", $parameters['filename*'] ?? '', 2);
-        if (count($extended) === 2 && strtolower($extended[0]) === 'utf-8') {
+        // `rawurldecode` leaves an escape that is not `%` and two hex digits
+        // as it is written, which is no name the header gives.
+        $escapes = preg_match('/%(?![0-9A-Fa-f]{2})/', $extended[1] ?? '') !== 1;
+        if (count($extended) === 2 && strtolower($extended[0]) === 'utf-8' && $escapes) {
             $name = rawurldecode($extended[1]);
             if (preg_match('//u', $name) === 1) {
                 return $name;

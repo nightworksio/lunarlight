@@ -750,6 +750,8 @@ fn the_rust_client_answers_a_file_in_memory_or_hands_it_over_unread() {
         file("attachment; filename*=latin-1''x.txt; filename=bare.txt"),
         file("attachment; filename*=UTF-8''%FF.txt"),
         file("attachment; filename*=UTF-8''%F"),
+        file("attachment; filename*=UTF-8''100%; filename=kept.txt"),
+        file("attachment; filename*=UTF-8''%+5.txt; filename=kept.txt"),
         Answer {
             status: 404,
             headers: Vec::new(),
@@ -776,6 +778,8 @@ fn the_rust_client_answers_a_file_in_memory_or_hands_it_over_unread() {
     assert_eq!(named(&client).as_deref(), Some("bare.txt"));
     assert_eq!(named(&client), None);
     assert_eq!(named(&client), None);
+    assert_eq!(named(&client).as_deref(), Some("kept.txt"));
+    assert_eq!(named(&client).as_deref(), Some("kept.txt"));
     let missing = answered(client.export_note("n")).unwrap();
     assert!(
         matches!(&missing, Err(rust::Error::Status(answer)) if answer.status == 404),
@@ -794,7 +798,7 @@ fn the_rust_client_answers_a_file_in_memory_or_hands_it_over_unread() {
         .iter()
         .map(|request| request.accept)
         .collect::<Vec<_>>();
-    assert_eq!(sent, ["*/*"; 7]);
+    assert_eq!(sent, ["*/*"; 9]);
 }
 
 #[test]

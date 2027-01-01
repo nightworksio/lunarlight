@@ -182,7 +182,13 @@ def _file_name(headers: dict[str, str]) -> str | None:
         if equals:
             parameters.setdefault(name.strip().lower(), value.strip())
     charset, quotes, escaped = parameters.get("filename*", "").partition("''")
-    if quotes and charset.lower() == "utf-8":
+    # `unquote` leaves an escape that is not `%` and two hex digits as it is
+    # written, which is no name the header gives.
+    escapes = all(
+        len(after) >= 2 and set(after[:2]) <= set("0123456789abcdefABCDEF")
+        for after in escaped.split("%")[1:]
+    )
+    if quotes and charset.lower() == "utf-8" and escapes:
         try:
             return _parse.unquote(escaped, errors="strict")
         except UnicodeDecodeError:
