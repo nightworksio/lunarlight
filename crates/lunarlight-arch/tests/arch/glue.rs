@@ -266,6 +266,7 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/json/document.rs", 400),
     ("bindings/php/src/json/edit.rs", 500),
     ("bindings/php/src/json/error.rs", 350),
+    ("bindings/php/src/json/itemised.rs", 150),
     ("bindings/php/src/json/mod.rs", 150),
     ("bindings/php/src/json/options.rs", 300),
     ("bindings/php/src/json/pointer.rs", 150),

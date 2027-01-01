@@ -152,6 +152,11 @@ impl Tree {
             .map_err(failure::unmet)
     }
 
+    /// The text.
+    pub(super) fn text(&self) -> &str {
+        &self.text
+    }
+
     /// The options the text was read with.
     pub(super) const fn options(&self) -> &Options {
         &self.options
