@@ -52,6 +52,13 @@ enum Stray {
     TakesAFileFewer,
     /// It counts the files of each page from nothing.
     CountsEachPageAnew,
+    /// It goes into the directories the walk names.
+    GoesIntoWhatIsNamed,
+    /// It goes into the directories the walk's rule passes over.
+    GoesIntoWhatARulePassesOver,
+    /// It starts over where it is handed a cursor it gave for a walk of
+    /// another rule.
+    TakesACursorOfAnotherRule,
 }
 
 /// Files in memory that walk astray in one way, and the cursors it gave.
@@ -83,6 +90,12 @@ impl Astray {
             Stray::StopsALevelShort => walk.within_depth(walk.depth().saturating_sub(1)),
             Stray::WalksPastItsBound => walk.at_most(usize::MAX),
             Stray::TakesAFileFewer => walk.at_most(walk.most().saturating_sub(1)),
+            Stray::GoesIntoWhatIsNamed => walk.passing_over(&[]),
+            Stray::GoesIntoWhatARulePassesOver => Walk::deep()
+                .within_depth(walk.depth())
+                .at_most(walk.most())
+                .by(walk.page())
+                .passing_over(walk.passed_over()),
             Stray::CountsEachPageAnew if !after.is_start() => walk.at_most(usize::MAX),
             _ => walk,
         }
@@ -97,6 +110,7 @@ impl Astray {
             Stray::TakesACursorItNeverGave => !self.gave(after),
             Stray::TakesACursorOfAnotherDirectory => walk.is_deep() && self.gave(after) && !above,
             Stray::TakesACursorOfADirectoryBelow => above && self.gave(after),
+            Stray::TakesACursorOfAnotherRule => walk.passed_over_by().is_some(),
             _ => false,
         }
     }
@@ -214,6 +228,11 @@ const PAGED: &str = "a walk goes on a page at a time after the cursor of the pag
 const BOUNDED: &str = "a walk goes no deeper and names no more files than it is bound to";
 const OTHER_FILES: &str = "a walk names other than the files below its directory, each by its path from the root, \
      in the order of the bytes of the paths, or goes on after the last";
+const PASSED: &str = "a walk passes over the directories it names and those its rule does";
+const WENT_IN: &str =
+    "a walk went into a directory it was to pass over, or left out a file that is in none";
+const OTHER_RULE: &str =
+    "a cursor of a walk was taken by one that passes over directories by another rule";
 const NOT_COUNTED: &str = "the files of the pages before were not counted in the bound of a walk";
 
 /// Each way to walk astray, with the cases it fails and why.
@@ -226,9 +245,13 @@ const FAILS: &[(Stray, &[(&str, &str)])] = &[
                 PAGED,
                 "a walk a page at a time names other than the files below its directory, in order",
             ),
+            (PASSED, WENT_IN),
         ],
     ),
-    (Stray::NamesEveryFileAsOther, &[(WALKED, OTHER_FILES)]),
+    (
+        Stray::NamesEveryFileAsOther,
+        &[(WALKED, OTHER_FILES), (PASSED, WENT_IN)],
+    ),
     (Stray::GoesOnAfterTheLast, &[(WALKED, OTHER_FILES)]),
     (
         Stray::WalksDeepAlways,
@@ -266,6 +289,10 @@ const FAILS: &[(Stray, &[(&str, &str)])] = &[
                 "a page with more files after it gave no cursor to go on after",
             ),
             (BOUNDED, NOT_COUNTED),
+            (
+                PASSED,
+                "a page of a walk that passes over directories gave no cursor to go on after",
+            ),
         ],
     ),
     (
@@ -277,10 +304,13 @@ const FAILS: &[(Stray, &[(&str, &str)])] = &[
     ),
     (
         Stray::TakesACursorOfAnotherDirectory,
-        &[(
-            PAGED,
-            "a cursor of a walk of another directory was not refused as a bad cursor",
-        )],
+        &[
+            (
+                PAGED,
+                "a cursor of a walk of another directory was not refused as a bad cursor",
+            ),
+            (PASSED, OTHER_RULE),
+        ],
     ),
     (
         Stray::TakesACursorOfADirectoryBelow,
@@ -312,10 +342,13 @@ const FAILS: &[(Stray, &[(&str, &str)])] = &[
     ),
     (
         Stray::StopsALevelShort,
-        &[(
-            BOUNDED,
-            "a walk that goes as deep as its files lie names other than every file",
-        )],
+        &[
+            (
+                BOUNDED,
+                "a walk that goes as deep as its files lie names other than every file",
+            ),
+            (PASSED, WENT_IN),
+        ],
     ),
     (
         Stray::WalksPastItsBound,
@@ -332,6 +365,9 @@ const FAILS: &[(Stray, &[(&str, &str)])] = &[
         )],
     ),
     (Stray::CountsEachPageAnew, &[(BOUNDED, NOT_COUNTED)]),
+    (Stray::GoesIntoWhatIsNamed, &[(PASSED, WENT_IN)]),
+    (Stray::GoesIntoWhatARulePassesOver, &[(PASSED, WENT_IN)]),
+    (Stray::TakesACursorOfAnotherRule, &[(PASSED, OTHER_RULE)]),
 ];
 
 /// Each way to walk astray fails exactly the cases it is named with, and
