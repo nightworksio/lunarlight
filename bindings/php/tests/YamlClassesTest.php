@@ -20,6 +20,7 @@ use Lunarlight\Yaml\Options;
 use Lunarlight\Yaml\Quoting;
 use Lunarlight\Yaml\Reason;
 use Lunarlight\Yaml\Sequence;
+use Lunarlight\Yaml\Tree;
 use Lunarlight\Yaml\Style;
 use Lunarlight\Yaml\Yaml;
 use Lunarlight\Yaml\YamlError;
@@ -357,6 +358,50 @@ final class YamlClassesTest extends TestCase
         self::assertSame(Reason::Layout, $refused->reason);
     }
 
+    public function testAnEditWritesASequenceAMappingAndATextWithItsTag(): void
+    {
+        $file = Edit::read("keys: none # for now\nport: 80\n", new Options()->tags(true));
+        $token = Tree::tagged('!secret', 'b_token');
+        $file->set(['keys'], Tree::sequence(['a', Tree::mapping([['id', 2], ['token', $token], ['on', null]])]));
+        self::assertSame(
+            "keys: # for now\n  - a\n  - id: 2\n    token: !secret b_token\n    on: null\nport: 80\n",
+            $file->text(),
+        );
+        $file->push(['keys'], Tree::sequence([]));
+        $file->insertAt(['keys'], 0, Tree::mapping([]));
+        $file->putAt(['name'], 1, true);
+        self::assertSame('sequence', $file->get(['keys', '3'])?->kind);
+        self::assertSame(
+            "keys: # for now\n  - {}\n  - a\n  - id: 2\n    token: !secret b_token\n    on: null\n"
+                . "  - []\nname: true\nport: 80\n",
+            $file->text(),
+        );
+    }
+
+    public function testAValueIsBuiltAsDeepAsItSays(): void
+    {
+        self::assertSame(256, Tree::MOST_DEPTH);
+        $file = Edit::read("a: 1\n");
+        $refused = self::refused(static function () use ($file): mixed {
+            $file->set(['a'], self::nested(Tree::MOST_DEPTH));
+
+            return null;
+        });
+
+        self::assertSame(Reason::TooDeep, $refused->reason);
+    }
+
+    /** Sequences and mappings by turns, `depth` deep. */
+    private static function nested(int $depth): Tree
+    {
+        $nested = Tree::sequence([]);
+        for ($level = 1; $level < $depth; $level++) {
+            $nested = $level % 2 === 0 ? Tree::sequence([$nested, 1]) : Tree::mapping([['k', $nested], ['l', 1]]);
+        }
+
+        return $nested;
+    }
+
     public function testAKeyLongerThanALineTakesIsRefusedBeforeItIsWritten(): void
     {
         $file = Edit::read("a: 1\n");
@@ -424,7 +469,7 @@ final class YamlClassesTest extends TestCase
                     return null;
                 },
                 TypeError::class,
-                'a value is null, a bool, an int or a string',
+                'a value is null, a bool, an int, a string or a Lunarlight\Yaml\Tree',
             ],
             'a value that is not UTF-8' => [
                 static function (): mixed {
@@ -434,6 +479,55 @@ final class YamlClassesTest extends TestCase
                 },
                 ValueError::class,
                 'a value is UTF-8',
+            ],
+            'an item that is no value' => [
+                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                static fn(): Tree => Tree::sequence([1.5]),
+                TypeError::class,
+                'a value is null, a bool, an int, a string or a Lunarlight\Yaml\Tree',
+            ],
+            'an entry that is no list' => [
+                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                static fn(): Tree => Tree::mapping(['k']),
+                TypeError::class,
+                'an entry is a list of a key and its value',
+            ],
+            'an entry of a key alone' => [
+                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                static fn(): Tree => Tree::mapping([['k']]),
+                TypeError::class,
+                'an entry is a list of a key and its value',
+            ],
+            'an entry of more than a key and a value' => [
+                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                static fn(): Tree => Tree::mapping([['k', 1, 2]]),
+                TypeError::class,
+                'an entry is a list of a key and its value',
+            ],
+            'an entry whose key is no string' => [
+                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                static fn(): Tree => Tree::mapping([[1, 1]]),
+                TypeError::class,
+                'an entry is a list of a key and its value',
+            ],
+            'a key that is not UTF-8' => [
+                static fn(): Tree => Tree::mapping([["\xFF", 1]]),
+                ValueError::class,
+                'a key is UTF-8',
+            ],
+            'a value that nests too deep' => [
+                static fn(): Tree => self::nested(257),
+                ValueError::class,
+                'a value nests at most 256 sequences and mappings deep',
+            ],
+            'an index below zero to put at' => [
+                static function (): mixed {
+                    Edit::read('a: 1')->putAt(['b'], -1, 1);
+
+                    return null;
+                },
+                ValueError::class,
+                'an index is a count from 0, not -1',
             ],
             'an index below zero to add at' => [
                 static function (): mixed {
@@ -484,7 +578,7 @@ final class YamlClassesTest extends TestCase
     public function testWhatOnlyTheExtensionMakesIsNotMadeElsewhere(): void
     {
         $classes = [Yaml::class, Edit::class, Document::class, Node::class, Sequence::class, Mapping::class];
-        foreach ([...$classes, Key::class, YamlError::class] as $class) {
+        foreach ([...$classes, Key::class, Tree::class, YamlError::class] as $class) {
             $scope = self::class;
             self::assertSame("Call to private {$class}::__construct() from scope {$scope}", self::made($class));
         }

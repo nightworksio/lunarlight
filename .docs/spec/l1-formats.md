@@ -295,8 +295,9 @@ in [L1 names](l1-names.md), the readers of archives in
   `vectors/yaml/` over the crate: `Yaml::read()` and `readAll()` within
   `Options` and their `Limits`, a `Document` of `Node`s, `Sequence`s,
   `Mapping`s and `Key`s whose texts are behind methods, an `Edit` file
-  that `Edit::read()` makes and `get()`, `set()`, `put()`, `push()`,
-  `insertAt()` and `removeAt()` edit, the enums `Style`, `MergeKeys`, `Quoting` and `Reason`, and `YamlError`,
+  that `Edit::read()` makes and `get()`, `set()`, `put()`, `putAt()`,
+  `push()`, `insertAt()` and `removeAt()` edit, a `Tree` that
+  `Tree::sequence()`, `mapping()` and `tagged()` make for them to write, the enums `Style`, `MergeKeys`, `Quoting` and `Reason`, and `YamlError`,
   whose `at`, `textLine` and `limit` say where and which bound, and which
   implements `Problem\Explain` where the build carries `problem`. A text
   that is not UTF-8 is refused as `syntax` at its first byte that is no

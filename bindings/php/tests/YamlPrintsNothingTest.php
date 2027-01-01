@@ -43,6 +43,10 @@ final class YamlPrintsNothingTest extends TestCase
             Yaml\Options::class => [static fn(): object => new Yaml\Options(), self::SHOWN],
             Yaml\Yaml::class => [null, self::SHOWN],
             Yaml\Edit::class => [static fn(): object => Yaml\Edit::read('a: ' . self::SECRET), self::SHOWN],
+            Yaml\Tree::class => [
+                static fn(): object => Yaml\Tree::mapping([[self::SECRET, Yaml\Tree::sequence([self::SECRET])]]),
+                self::SHOWN,
+            ],
             Yaml\Document::class => [static fn(): object => self::yaml(), self::SHOWN],
             Yaml\Node::class => [static fn(): object => self::yaml()->root(), self::SHOWN],
             Yaml\Mapping::class => [static fn(): object => self::yamlMapping(), self::SHOWN],

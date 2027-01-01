@@ -15,6 +15,7 @@ use Lunarlight\Yaml\Node;
 use Lunarlight\Yaml\Options;
 use Lunarlight\Yaml\Quoting;
 use Lunarlight\Yaml\Sequence;
+use Lunarlight\Yaml\Tree;
 use Lunarlight\Yaml\Yaml;
 use Lunarlight\Yaml\YamlError;
 use Override;
@@ -26,8 +27,8 @@ use stdClass;
  * Every vector under `vectors/yaml/`, answered by the extension's classes as the crate's own runner
  * answers it. A case's kind is told by its directories: `read/` and `stream/` read a text, and
  * `suite/` every document of one, `where/` says where a text is refused, `node/` where the value at
- * a path is written and how, `edit/set/` and `edit/put/` write a value at a path, and `edit/push/`,
- * `edit/insert_at/` and `edit/remove_at/` edit an item of a sequence; the shapes are written at the
+ * a path is written and how, `edit/set/`, `edit/put/` and `edit/put_at/` write a value at a path, and
+ * `edit/push/`, `edit/insert_at/` and `edit/remove_at/` edit an item of a sequence; the shapes are written at the
  * head of `crates/lunarlight-yaml/tests/vectors.rs`. Each float a vector expects is written as this
  * runner writes the double it reads as, so that two spellings of one double are one answer.
  */
@@ -84,13 +85,15 @@ final class YamlVectorsTest extends VectorsTestCase
     {
         $path = $input->texts('path');
         if (str_starts_with($case, 'edit/set/')) {
-            $file->set($path, self::scalar($input));
+            $file->set($path, self::written($input->any('value')));
         } elseif (str_starts_with($case, 'edit/put/')) {
-            $file->put($path, self::scalar($input));
+            $file->put($path, self::written($input->any('value')));
+        } elseif (str_starts_with($case, 'edit/put_at/')) {
+            $file->putAt($path, $input->number('index'), self::written($input->any('value')));
         } elseif (str_starts_with($case, 'edit/push/')) {
-            $file->push($path, self::scalar($input));
+            $file->push($path, self::written($input->any('value')));
         } elseif (str_starts_with($case, 'edit/insert_at/')) {
-            $file->insertAt($path, $input->number('index'), self::scalar($input));
+            $file->insertAt($path, $input->number('index'), self::written($input->any('value')));
         } elseif (str_starts_with($case, 'edit/remove_at/')) {
             $file->removeAt($path, $input->number('index'));
         } else {
@@ -117,18 +120,46 @@ final class YamlVectorsTest extends VectorsTestCase
         return $options->tags($input->any('tags') === true);
     }
 
-    /** The value an edit writes: null, a bool, an int, an int written as text past 53 bits, or text. */
-    private static function scalar(Input $input): bool|int|string|null
+    /**
+     * The value an edit writes, as a vector writes one: null, a bool, an int, an int past 53 bits
+     * as `{"$integer": …}`, text, a text with its tag as `{"$tagged": …}`, an array of values, or a
+     * mapping as `{"$mapping": …}`.
+     */
+    private static function written(mixed $value): bool|int|string|Tree|null
     {
-        $value = $input->any('value');
-        if ($value instanceof stdClass) {
-            $value = filter_var(((array) $value)['$integer'] ?? null, FILTER_VALIDATE_INT);
+        if (\is_array($value)) {
+            return Tree::sequence(array_map(self::written(...), array_values($value)));
         }
-        if (!\is_null($value) && !\is_bool($value) && !\is_int($value) && !\is_string($value)) {
-            throw new RuntimeException('a value is a scalar');
+        if (!$value instanceof stdClass) {
+            if (!\is_null($value) && !\is_bool($value) && !\is_int($value) && !\is_string($value)) {
+                throw new RuntimeException('an edit writes no such value');
+            }
+
+            return $value;
+        }
+        $held = (array) $value;
+        $tagged = $held['$tagged'] ?? null;
+        if (\is_array($tagged)) {
+            return Tree::tagged(self::named($tagged[0] ?? null), self::named($tagged[1] ?? null));
+        }
+        $mapping = $held['$mapping'] ?? null;
+        if (\is_array($mapping)) {
+            return Tree::mapping(array_map(
+                static fn(mixed $member): array => \is_array($member)
+                    ? [self::named($member[0] ?? null), self::written($member[1] ?? null)]
+                    : throw new RuntimeException('a member is a key and its value'),
+                array_values($mapping),
+            ));
         }
 
-        return $value;
+        return filter_var($held['$integer'] ?? null, FILTER_VALIDATE_INT, FILTER_NULL_ON_FAILURE)
+            ?? throw new RuntimeException('an integer is written as text');
+    }
+
+    /** `text`, which is a tag, a key or what has a tag. */
+    private static function named(mixed $text): string
+    {
+        return \is_string($text) ? $text : throw new RuntimeException('it is written as text');
     }
 
     /** @return array<string, mixed> */
