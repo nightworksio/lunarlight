@@ -343,12 +343,25 @@ impl Session {
 
     /// Whether the other side closed too, or can no longer be read, as far as
     /// what arrived says: for a side that closed and waits before it lets the
-    /// connection go. Anything else that arrived is passed over.
+    /// connection go. A message that arrived is passed over, and a ping is
+    /// answered, as RFC 6455 has it until the other side's close came: write
+    /// what is [`unwritten`](Self::unwritten) before reading on.
+    ///
+    /// After a frame that broke the protocol nothing more can be read, its
+    /// side's close among it, so this stays `false` until the connection ends.
+    /// The loop that waits for that, and no longer than it allows, lets the
+    /// close it sent arrive: a connection let go of with bytes unread is reset,
+    /// and the close lost with it.
     pub fn settled(&mut self) -> bool {
         while !self.heard {
             match self.frames.arrived() {
                 None => return false,
                 Some(Ok(Arrived::Close(_)) | Err(_)) => self.heard = true,
+                Some(Ok(Arrived::Ping(payload))) if !self.torn() => {
+                    self.owed = Owed::Answer;
+                    // Where no key is drawn for it, nobody is left to tell.
+                    let _ = self.queue(Opcode::Pong, &payload);
+                }
                 Some(Ok(_)) => {}
             }
         }
