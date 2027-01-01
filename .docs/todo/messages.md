@@ -40,11 +40,11 @@ A box is ticked once its batch passes.
     them end an error in, and `tuf` and `typed`. So have `open`, `claim`,
     `daemon`, `daemon-std`, `aws-lambda`, `pace`, `socket`, `trace`,
     `webhook-sender`, `browser`, `chat`, `doctor`, `forge`, `moth-cli` and
-    `ledger`, and `ask`, `aws`, `gateway`, `llm`, `native`, `oci`, `registry`
-    and `translate`. Left are `audit`, `contract`, `files-forge`,
-    `files-std`, `log`, `mcp-tokio`, `moth-azure`, `moth-fastly`,
-    `moth-fetch-handler`, `moth-hyper`, `moth-lambda`, `moth-workers`,
-    `prompt`, `store-forge` and `wrangler`;
+    `ledger`, and `ask`, `aws`, `gateway`, `llm`, `native`, `oci`, `registry`,
+    `translate`, `audit` and `contract`. Left are `files-forge`, `files-std`,
+    `log`, `mcp-tokio`, `moth-azure`, `moth-fastly`, `moth-fetch-handler`,
+    `moth-hyper`, `moth-lambda`, `moth-workers`, `prompt`, `store-forge` and
+    `wrangler`;
   - whoever builds it stays in English: `codegen`, `arch`, `check`,
     `bundle`, `shots`, `testkit`, `shortcuts`, `parts`, `spa`, `moth-spa`,
     `moth-queue`, `redact`, `clock`, `lock`, `bytes` and
