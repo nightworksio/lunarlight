@@ -1,6 +1,7 @@
 //! Requests sent through dynamic backends. This file compiles only for a
 //! Compute service, and is proved by the suite its example runs in Viceroy.
 
+use std::future::ready;
 use std::io::Read;
 use std::time::{Duration, Instant};
 
