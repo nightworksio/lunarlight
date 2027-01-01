@@ -143,6 +143,10 @@ on:
         description: How many mutants a shard tests (shards.py), fewer for a project whose mutants each take longer to build and test, so a shard still ends well within its minutes
         type: number
         default: 150
+      mutants-most:
+        description: How many shards the mutants of a change are dealt over at most (shards.py), up to the 256 jobs GitHub makes of one matrix; more for a project whose runners take more jobs at once
+        type: number
+        default: 16
       mutants-setup:
         description: What each mutants shard sets up beside Rust, of php, php-ext, node and node-modules
         type: string
@@ -404,6 +408,7 @@ jobs:
           LIST: ${{ inputs.mutants-list }}
           # Only a push carries what it cannot take to the next one.
           MUTANTS_CAP: ${{ needs.kit.outputs.event == 'push' && !inputs.everything && 'shards' || 'none' }}
+          MUTANTS_MOST: ${{ inputs.mutants-most }}
           MUTANTS_PER_SHARD: ${{ inputs.mutants-per-shard }}
         run: |
           set -euo pipefail
@@ -716,6 +721,7 @@ jobs:
         continue-on-error: true
         # What the shards test in their time, which the backlog is held to.
         env:
+          MUTANTS_MOST: ${{ inputs.mutants-most }}
           MUTANTS_PER_SHARD: ${{ inputs.mutants-per-shard }}
         # What the runs whose unmutated tree failed say of it is handed over
         # (mutants.sh). Where no shard kept anything there is none.

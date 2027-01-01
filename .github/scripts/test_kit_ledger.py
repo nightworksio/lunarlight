@@ -284,6 +284,9 @@ class Plan(Scratch):
         with unittest.mock.patch.dict(os.environ, {"MUTANTS_PER_SHARD": "2"}):
             self.assertEqual(ledger.main(["plan", "nothing", "own.txt", "every.txt", "out"]), 0)
         self.assertEqual(self.selection(), (own[:32], own[32:]))
+        with unittest.mock.patch.dict(os.environ, {"MUTANTS_PER_SHARD": "2", "MUTANTS_MOST": "19"}):
+            self.assertEqual(ledger.main(["plan", "nothing", "own.txt", "every.txt", "out"]), 0)
+        self.assertEqual(self.selection(), (own[:38], own[38:]))
 
     def test_a_count_a_shard_cannot_take_is_refused(self):
         write(self.root / "own.txt", ["src/a.rs:1:1: replace x with 0"])
@@ -398,6 +401,11 @@ class Settle(Scratch):
                 unittest.mock.patch.dict(os.environ, {"MUTANTS_PER_SHARD": "3"}):
             self.assertEqual(ledger.main(call), 1)
         self.assertIn("the backlog holds 1 of the 48 one push's shards test", said.getvalue())
+        with unittest.mock.patch("sys.stdin", io.StringIO("")), \
+                unittest.mock.patch("sys.stdout", new_callable=io.StringIO) as said, \
+                unittest.mock.patch.dict(os.environ, {"MUTANTS_PER_SHARD": "3", "MUTANTS_MOST": "128"}):
+            self.assertEqual(ledger.main(call), 1)
+        self.assertIn("the backlog holds 1 of the 384 one push's shards test", said.getvalue())
 
     def test_what_the_runs_say_is_read_from_standard_input(self):
         write(self.root / "selection/selected.txt", [THIRD])

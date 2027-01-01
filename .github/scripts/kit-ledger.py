@@ -43,8 +43,8 @@ nothing.
 
 `plan` then writes
 <out>/selected.txt, the change's mutants first and then the backlog's
-oldest, up to what the shards test in their time (MUTANTS_PER_SHARD, as
-shards.py reads it), which shards.py deals over the shards, and
+oldest, up to what the shards test in their time (MUTANTS_PER_SHARD and
+MUTANTS_MOST, as shards.py reads them), which shards.py deals over the shards, and
 <out>/carried.txt, the rest, which the next push takes. MUTANTS_CAP `none`
 takes every one, for a run that keeps no backlog, such as a pull request's.
 
@@ -61,8 +61,8 @@ cap carried and `backlog=` how many the new backlog holds. It exits 1
 naming the backlog where it is not empty, so a carried mutant keeps the
 tier red until a run proves it. Its first line, in the log, the summary
 and the errors the `ci-red` issue lists, is how many are carried and how many the
-backlog holds of what one push's shards test (MUTANTS_PER_SHARD, as for
-`plan`); a backlog larger than that is an error of its own, as no single
+backlog holds of what one push's shards test (MUTANTS_PER_SHARD and
+MUTANTS_MOST, as for `plan`); a backlog larger than that is an error of its own, as no single
 push can prove it, and it grows where pushes bring more than they prove. Its standard input is the lines of every
 baseline-said.txt (mutants.sh), each why a run was not tested, a tab and a
 mutant of it, so the mutants of one run are told once together.
@@ -88,7 +88,7 @@ import sys
 import shards
 
 # What the shards test in their time, the most a push takes, where a shard
-# tests PER_SHARD.
+# tests PER_SHARD and there are at most MOST.
 CAP = shards.PER_SHARD * shards.MOST
 # What `settle` names in the log and the summary, the rest in the backlog
 # artifact.
@@ -385,13 +385,13 @@ def main(argv: list[str]) -> int:
     try:
         match argv:
             case ["plan", ledger, own, every, out]:
-                cap = sys.maxsize if os.environ.get("MUTANTS_CAP") == "none" else shards.per_shard() * shards.MOST
+                cap = sys.maxsize if os.environ.get("MUTANTS_CAP") == "none" else shards.per_shard() * shards.most()
                 print(plan(pathlib.Path(ledger), names(pathlib.Path(own)), names(pathlib.Path(every)),
                            pathlib.Path(out), cap))
                 return 0
             case ["settle", selection, results, out]:
                 return settle(pathlib.Path(selection), pathlib.Path(results), pathlib.Path(out),
-                              sys.stdin.read().splitlines(), shards.per_shard() * shards.MOST)
+                              sys.stdin.read().splitlines(), shards.per_shard() * shards.most())
             case ["proven", results, out, *selection] if len(selection) <= 1:
                 found = outcomes(pathlib.Path(results))
                 pathlib.Path(out).parent.mkdir(parents=True, exist_ok=True)

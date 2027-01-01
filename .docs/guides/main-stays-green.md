@@ -56,7 +56,7 @@ The push that lands it calls nothing.
 
 ## Mutants
 
-A push tests at most what 16 shards take in their time, and carries the
+A push tests at most what 128 shards take in their time, and carries the
 rest, which is red until it is proven. The run's summary and the `ci-red`
 issue say how many are carried, and a ledger larger than one push can
 prove is an error of its own. What a pull request's run proved of

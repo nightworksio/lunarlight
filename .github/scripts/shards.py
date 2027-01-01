@@ -9,8 +9,10 @@ about PER_SHARD mutants, which with the baseline and a mutant that runs to
 its timeout ends well within the time a shard is given; past MOST shards,
 which leave the organisation's runners room for the other jobs, each shard
 takes more. A project whose mutants each take longer to build and test
-sets fewer in MUTANTS_PER_SHARD (kit-rust.yml's mutants-per-shard). A push
-with no mutant has one shard, with no name in it, which passes saying so.
+sets fewer in MUTANTS_PER_SHARD (kit-rust.yml's mutants-per-shard), and one
+whose runners take more jobs at once sets more shards in MUTANTS_MOST (its
+mutants-most), up to the 256 jobs GitHub makes of one matrix. A push with
+no mutant has one shard, with no name in it, which passes saying so.
 
 The names are dealt round-robin, the first to shard 0, the next to shard
 1, as cargo-mutants' `--sharding round-robin` deals: neighbours in the
@@ -37,6 +39,8 @@ import sys
 # their timeout. A shard's 150 names, two `--re` patterns, compile.
 PER_SHARD = 150
 MOST = 16
+# The jobs GitHub makes of one matrix; it fails a run that asks for more.
+MATRIX = 256
 
 
 def per_shard() -> int:
@@ -50,8 +54,19 @@ def per_shard() -> int:
     return int(given)
 
 
+def most() -> int:
+    """How many shards a push's mutants are dealt over at most: MUTANTS_MOST
+    where it is set, else MOST."""
+    given = os.environ.get("MUTANTS_MOST", "").strip()
+    if not given:
+        return MOST
+    if not given.isdigit() or not 0 < int(given) <= MATRIX:
+        raise ValueError(f"MUTANTS_MOST is {given!r}, and a matrix has 1 to {MATRIX} shards")
+    return int(given)
+
+
 def shards(mutants: int) -> list[int]:
-    count = min(MOST, max(1, -(-mutants // per_shard())))
+    count = min(most(), max(1, -(-mutants // per_shard())))
     return list(range(count))
 
 
