@@ -151,13 +151,15 @@ fn the_text_s_own_lines_end_as_they_are_shown_to() {
 fn nothing_a_line_holds_acts_on_the_terminal_and_none_is_too_wide() {
     let text =
         "red\u{1b}[31m \u{9b}2J \u{202e}drow \u{540d}\u{524d}\t\u{7} e\u{301}\u{301} \u{200d}x";
+    // The `\\` an escape is written with stands for itself.
+    let acts = |character: char| character != '\\' && escaped(character);
     for width in 2..40 {
         for line in wrapped(text, width) {
-            assert!(!line.contains(escaped), "{line:?}");
+            assert!(!line.contains(acts), "{line:?}");
             assert!(columns(&line) <= width, "{line:?} {width}");
         }
         let cut = shown_within(text, width);
-        assert!(!cut.contains(escaped), "{cut:?}");
+        assert!(!cut.contains(acts), "{cut:?}");
         assert!(columns(&cut) <= width, "{cut:?} {width}");
     }
 }
@@ -169,4 +171,72 @@ fn a_text_that_is_long_in_any_way_is_wrapped_in_one_pass() {
     assert_eq!(wrapped(&marks, 2).len(), 10_001);
     let spaces = " ".repeat(20_000) + "a";
     assert_eq!(wrapped(&spaces, 2), ["a"]);
+}
+
+#[test]
+fn a_value_cut_in_the_middle_keeps_its_start_and_its_end() {
+    let cut = |value: &str, most| Cut::new(most).middle().shown(value);
+    for (value, most, shown) in [
+        ("", 0, ""),
+        ("abcdefg", 7, "abcdefg"),
+        // The odd column is the start's.
+        ("abcdefg", 6, "abc\u{2026}fg"),
+        ("abcdefg", 5, "ab\u{2026}fg"),
+        ("abcdefg", 2, "a\u{2026}"),
+        ("abcdefg", 1, "\u{2026}"),
+        ("abcdefg", 0, ""),
+        // White space on either side of the cut is left out.
+        ("ab  cd  ef", 9, "ab\u{2026}ef"),
+        // A wide character that does not fit its half is left out of it.
+        (
+            "\u{540d}\u{524d}\u{540d}\u{524d}",
+            7,
+            "\u{540d}\u{2026}\u{524d}",
+        ),
+        // An accent stays with its letter, and an escape is whole.
+        ("abcdefe\u{301}", 5, "ab\u{2026}fe\u{301}"),
+        ("\u{1b}abcdefgh", 9, "\u{2026}efgh"),
+        ("abcdefgh\u{1b}", 9, "abcd\u{2026}"),
+    ] {
+        assert_eq!(cut(value, most), shown, "{value:?} {most}");
+    }
+    assert_eq!(
+        Cut::new(6).middle().shown(b"a\xffbcd"),
+        "a\u{2026}cd",
+        "the escape of a byte is four columns"
+    );
+}
+
+#[test]
+fn a_cut_is_marked_as_the_caller_says() {
+    let cut = |most| Cut::new(most).mark("...");
+    assert_eq!(cut(7).shown("abcdefg"), "abcdefg");
+    assert_eq!(cut(6).shown("abcdefg"), "abc...");
+    assert_eq!(cut(6).middle().shown("abcdefg"), "ab...g");
+    // As much of the mark as the columns hold.
+    assert_eq!(cut(3).shown("abcdefg"), "...");
+    assert_eq!(cut(2).shown("abcdefg"), "..");
+    assert_eq!(cut(0).shown("abcdefg"), "");
+    assert_eq!(cut(2).shown("ab"), "ab");
+    let shown = Cut::new(9).mark("\u{1b}").shown("abcdefghij");
+    assert_eq!(shown, r"abc\u{1b}", "a mark acts on no terminal either");
+    assert_eq!(Cut::new(3).mark("").shown("abcdefg"), "abc");
+}
+
+#[test]
+fn a_word_wider_than_a_line_is_left_whole_where_that_is_asked() {
+    for (text, width, lines) in [
+        ("", 8, vec![""]),
+        ("one two three", 8, vec!["one two", "three"]),
+        ("see a/long/path now", 6, vec!["see", "a/long/path", "now"]),
+        ("a/long/path", 6, vec!["a/long/path"]),
+        ("a/long/path  now", 6, vec!["a/long/path", "now"]),
+        ("  a/long/path now", 6, vec!["  a/long/path", "now"]),
+        ("a b/long/path\nc", 6, vec!["a", "b/long/path", "c"]),
+        ("abcdef gh", 6, vec!["abcdef", "gh"]),
+        ("\u{1b}b c", 4, vec![r"\u{1b}b", "c"]),
+        ("\u{540d}\u{524d} a", 0, vec!["\u{540d}\u{524d}", "a"]),
+    ] {
+        assert_eq!(wrapped_whole(text, width), lines, "{text:?} {width}");
+    }
 }
