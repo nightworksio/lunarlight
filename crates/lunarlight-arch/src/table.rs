@@ -13,6 +13,7 @@
 
 use crate::layout::{Allows, Bans, Reach, Role, Row, Table};
 use crate::spec::{Binding, Language, Overview, Part, Says, Spec};
+use crate::twins::Packages;
 use crate::umbrella::{Carrier, Carriers};
 
 mod lifted;
@@ -637,6 +638,69 @@ pub const TABLE: Table<Layer> = Table {
 /// none of its own, `clock` takes every wait and every instant from its
 /// caller, and `said` holds what it is given.
 pub const WITHOUT_TABLES: &[&str] = &["bytes", "clock", "said"];
+
+/// Where each language has the packages that repeat a crate's constants,
+/// and what its sources end in. PHP has no package of its own: its classes
+/// are the extension's, which reads each constant from the crate.
+pub const TWINS: &[Packages] = &[
+    Packages {
+        directory: "packages/ts",
+        manifest: "package.json",
+        extension: "ts",
+    },
+    // A Go package is a directory of the module with its doc.go, which
+    // holds the package's comment.
+    Packages {
+        directory: "packages/go",
+        manifest: "doc.go",
+        extension: "go",
+    },
+    // A Swift module is a directory of the package with its Component.swift,
+    // which names the component to the engine.
+    Packages {
+        directory: "packages/swift",
+        manifest: "Component.swift",
+        extension: "swift",
+    },
+    Packages {
+        directory: "packages/jvm",
+        manifest: "build.gradle",
+        extension: "java",
+    },
+    Packages {
+        directory: "packages/python",
+        manifest: "pyproject.toml",
+        extension: "py",
+    },
+];
+
+/// The packages that are a layer over the engine and repeat no constant of
+/// their crate: every bound is the engine's to hold and every default its
+/// own to fill in, so there is nothing for a test to read from
+/// `tables.json`. One that comes to repeat one reads it there, and leaves
+/// this list.
+pub const REPEATS_NONE: &[&str] = &[
+    "packages/go/hls",
+    "packages/go/locale",
+    "packages/go/problem",
+    "packages/go/schedule",
+    "packages/go/session",
+    "packages/go/statement",
+    "packages/go/webauthn",
+    "packages/swift/locale",
+    "packages/swift/problem",
+    "packages/swift/statement",
+    "packages/jvm/http",
+    "packages/jvm/locale",
+    "packages/jvm/problem",
+    "packages/jvm/statement",
+    "packages/python/hls",
+    "packages/python/locale",
+    "packages/python/schedule",
+    "packages/python/session",
+    "packages/python/statement",
+    "packages/python/webauthn",
+];
 
 /// Where SPEC.md and the files of its layers name the components, and the
 /// words they say which have twins in. SPEC 2.2's diagram has a line for
