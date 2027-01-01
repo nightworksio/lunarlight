@@ -1,7 +1,7 @@
 // The data of an event: a value of JSON, a text or bytes.
 
-import { textOf, utf8, wellFormed } from '@nightworksio/lunarlight-shared';
-import { type JsonError, type Node, parseUnique } from '@nightworksio/lunarlight-json';
+import { textOf, thrownAs, utf8, wellFormed } from '@nightworksio/lunarlight-shared';
+import { JsonError, type Node, parseUnique } from '@nightworksio/lunarlight-json';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
 import { CloudEventError, type Kind } from './error.ts';
@@ -100,7 +100,7 @@ function whole(text: string): Uint8Array {
 /** Why a document is not read, of the reasons the reader of JSON throws. */
 export function unread(error: unknown): Kind {
     // Nothing else is thrown: the depth is bounded before it could reach the stack's.
-    const { kind } = error as JsonError;
+    const { kind } = thrownAs(error, JsonError);
     if (kind === 'not_an_object') {
         // Of an event read by itself: what is no object is none.
         return 'not_an_event';
