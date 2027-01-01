@@ -582,11 +582,8 @@ function keyed(keys: unknown, secrets: string[]): unknown {
     });
 }
 
-/** What a vector says was proven: the proof and the id, and not until when. */
+/** What a vector says was proven: how, of what and by which key, and not until when. */
 function proven(verified: Verified): unknown {
-    const { proof, id } = json(verified.proven()) as {
-        readonly proof: unknown;
-        readonly id: unknown;
-    };
-    return { proof, id };
+    const { proof, id, key, digest } = json(verified.proven()) as Readonly<Record<string, unknown>>;
+    return { proof, id, key, digest };
 }
