@@ -100,8 +100,7 @@ text, and the tables of Unicode. The rest of the layer is in
   caller asks. `Options::new()` is a browser's (the Bidi rule and the
   joiners' rules checked, nontransitional, no rule of hyphens, of STD3's
   characters or of DNS's lengths) and `Options::strict()` adds the
-  three. `punycode::encode` and `decode` are RFC 3492's, and `nfc` and
-  `is_nfc` Normalization Form C, which both read.
+  three. `punycode::encode` and `decode` are RFC 3492's, which both read.
 - `host` is the one check of a host's name in ASCII, RFC 1123's
   grammar, that `http`'s `HostName`, `crypto`'s `Named::dns`, `mail`'s
   `is_host_name` and `webauthn`'s relying party's id are held to:

@@ -6,6 +6,10 @@
 //! whose parts a label may hold, which is every one NFC makes of a label's
 //! characters. A Hangul syllable is composed and taken apart by arithmetic,
 //! as Unicode writes it (section 3.12), rather than by the tables.
+//!
+//! It is this crate's own: a character no label may hold, such as U+212B,
+//! whose one part is U+00C5, is left as it is, which is not what
+//! Normalization Form C makes of it.
 
 use lunarlight_unicode::idna::Tables;
 
@@ -23,30 +27,15 @@ const T_COUNT: u32 = 28;
 const N_COUNT: u32 = 588;
 const S_COUNT: u32 = 11_172;
 
-/// `text` in Normalization Form C.
-///
-/// ```
-/// use lunarlight_idna::nfc;
-///
-/// let written: Vec<char> = "bu\u{308}cher".chars().collect();
-/// assert_eq!(nfc(&written), "b\u{fc}cher".chars().collect::<Vec<_>>());
-/// ```
-#[must_use]
-pub fn nfc(text: &[char]) -> Vec<char> {
+/// `text`, of characters a label may hold, in Normalization Form C.
+pub(crate) fn nfc(text: &[char]) -> Vec<char> {
     let tables = Tables::get();
     composed(tables, &ordered(tables, decomposed(tables, text)))
 }
 
-/// Whether `text` is in Normalization Form C: written as NFC writes it.
-///
-/// ```
-/// use lunarlight_idna::is_nfc;
-///
-/// assert!(is_nfc(&"b\u{fc}cher".chars().collect::<Vec<_>>()));
-/// assert!(!is_nfc(&"bu\u{308}cher".chars().collect::<Vec<_>>()));
-/// ```
-#[must_use]
-pub fn is_nfc(text: &[char]) -> bool {
+/// Whether `text`, of characters a label may hold, is in Normalization
+/// Form C: written as NFC writes it.
+pub(crate) fn is_nfc(text: &[char]) -> bool {
     nfc(text) == text
 }
 
