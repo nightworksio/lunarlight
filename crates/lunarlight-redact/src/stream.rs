@@ -132,12 +132,10 @@ struct Long {
 }
 
 impl Long {
-    /// Forgets the first `length` bytes held, as they are let go of. What is
-    /// left of a line they cut is a line too long while it is longer than
-    /// `longest`.
-    fn forget(&mut self, length: usize, longest: usize) {
-        self.lines
-            .retain(|line| line.end.saturating_sub(length.max(line.start)) > longest);
+    /// Forgets the first `length` bytes held, as they are let go of. A line
+    /// that has ended is let go of whole.
+    fn forget(&mut self, length: usize) {
+        self.lines.retain(|line| line.start >= length);
         for line in &mut self.lines {
             *line = line.start.saturating_sub(length)..line.end.saturating_sub(length);
         }
@@ -281,7 +279,7 @@ impl Stream {
             self.cut |= forgotten > 0;
             self.held.drain(..forgotten);
             self.looked.forget(forgotten);
-            self.long.forget(forgotten, self.longest);
+            self.long.forget(forgotten);
             self.hold = None;
             self.broken = self.broken.saturating_sub(forgotten);
             self.unbroken = self.unbroken.saturating_sub(forgotten);
@@ -386,7 +384,7 @@ impl Stream {
         );
         self.held.drain(..until);
         self.looked.forget(until);
-        self.long.forget(until, self.longest);
+        self.long.forget(until);
         self.hold = None;
         self.broken = self.broken.saturating_sub(until);
         self.unbroken = self.unbroken.saturating_sub(until);

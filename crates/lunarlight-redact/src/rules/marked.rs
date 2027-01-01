@@ -196,11 +196,12 @@ impl Marked {
                     }
                     last.range.end = marked.covered;
                     // A known value that holds a marker from its first
-                    // byte is what the mark is written and counted for.
-                    if taken && !last.taken {
+                    // byte is what the mark is written and counted for. Markers
+                    // are apart, so what overlaps one that is left is taken.
+                    if !last.taken {
                         last.order = order;
+                        last.taken = true;
                     }
-                    last.taken |= taken;
                     marked.joined |= joins;
                     if !marked.joined {
                         last.shown = last.shown.and(shown(order));
