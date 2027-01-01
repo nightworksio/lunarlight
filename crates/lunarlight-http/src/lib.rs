@@ -78,10 +78,11 @@
 //!   as a user agent reads one and written as a server writes one, and the
 //!   [`cookies`] of a request's `Cookie` header, written by
 //!   [`cookie_header`]; each value held as a secret.
-//! - A cookie [`Jar`], which keeps the cookies responses set, within
-//!   bounds and until they expire by a `Clock`, and offers them back to the
-//!   requests they belong to: by origin unless asked to keep them by host as
-//!   RFC 6265 does.
+//! - A cookie [`Jar`], which keeps the cookies responses set, within bounds and
+//!   until they expire by a `Clock`, and offers them back to the requests they
+//!   belong to: by origin unless asked to keep them by host as RFC 6265 does.
+//!   It refuses a `Domain` the Public Suffix List names, read with its own
+//!   rules: `*.` wildcards, `!` exceptions and names in Unicode.
 //! - [`structured`] field values (RFC 9651), the grammar newer fields are
 //!   written in, read and written: lists, dictionaries and items, with
 //!   their parameters.
@@ -152,19 +153,26 @@
 //!   has by the request's `Accept-Encoding` and its weights (RFC 9110
 //!   §12.5.3), with the `Vary` that says so and the `ETag` made weak where
 //!   the bytes are changed.
-//! - The client a request came from, as the [`proxy`]s a server trusts
-//!   name it in `Forwarded` or `X-Forwarded-For`, read from the right and
-//!   believed no further than they are trusted, and a message's headers
-//!   without those of one connection, which a proxy drops.
-//! - A guard for an API that listens on this machine: a request's `Host`
-//!   and `Origin` held to the names it answers to at its port, so a page
-//!   that rebinds a name to it is refused ([`local`]); and whether a URL is
-//!   this machine's own, which no network carries a request to.
+//! - The client a request came from, as the [`proxy`]s a server trusts name it
+//!   in `Forwarded` or `X-Forwarded-For`, read from the right and believed no
+//!   further than they are trusted, and a message's headers without those of
+//!   one connection, which a proxy drops, but never those the server behind it
+//!   decides by.
+//! - A guard for an API that listens on this machine: a request's `Host` and
+//!   `Origin`, or with no `Origin` its `Sec-Fetch-Site`, held to the names it
+//!   answers to at its port, so a page that rebinds a name to it, or links to
+//!   it from another site, is refused ([`local`]); and whether a URL is this
+//!   machine's own, which no network carries a request to.
 //! - The security headers of an answer, [`SecurityHeaders`]: a
 //!   Content-Security-Policy written from typed parts ([`csp`]), with a
-//!   [`Nonce`] for one answer, `Strict-Transport-Security` over
-//!   TLS alone, `nosniff`, a [`Referrer`] policy and who may frame a page,
-//!   each on until it is left out by its name.
+//!   [`Nonce`] for one answer, `Strict-Transport-Security` over TLS alone,
+//!   `nosniff`, a [`Referrer`] policy and who may frame a page, each on until
+//!   it is left out by its name; and, where the caller says them, an
+//!   `OpenerPolicy`, a `ResourcePolicy`, `Permissions-Policy` and
+//!   `Reporting-Endpoints`.
+//! - A policy may also ask a page's `http://` addresses over TLS, require
+//!   Trusted Types, name the policies a page may make and report to a group,
+//!   and a source may be a SHA-256, SHA-384 or SHA-512 digest.
 //! - What a limit allows and what a client has left of one, written in the
 //!   fields of the IETF draft that [`quota::DRAFT`] names ([`quota`]).
 //! - A [`Retirement`]: a route's `Deprecation`, its `Sunset`, and the links
@@ -178,13 +186,14 @@
 //! - A [`Flow`], a conversation with a service of several requests held as
 //!   values, which [`run`] sends through any client and a caller may
 //!   drive by hand.
-//! - A [`Session`] with a service, kept and carried on each request of a
-//!   flow it [`signed`](Session::signed): the cookies a sign-in sets, a
-//!   token it answers with, or a session id the service hands in a header
-//!   of a `409`, opened again where a request is refused for it and the
-//!   request sent once more ([`session`]). A session signed in to again
-//!   is a new one: the cookies the sign-in before it set are let go
-//!   first, so the refused id is never carried again.
+//! - A [`Session`] with a service, kept and carried on each request of a flow
+//!   it [`signed`](Session::signed): the cookies a sign-in sets, a token it
+//!   answers with, or a session id the service hands in a header of a `409`,
+//!   opened again where a request is refused for it and the request sent once
+//!   more ([`session`]). A session signed in to again is a new one: the cookies
+//!   the sign-in before it set are let go first, so the refused id is never
+//!   carried again. Its token goes to the host it was read from, or those
+//!   `Session::for_hosts` names, and no client sends it elsewhere.
 //! - [`Http`], the port a request is sent through, with [`DynHttp`] for the
 //!   caller that needs it as a trait object, and [`HttpError`] for why
 //!   nothing answered.
@@ -202,6 +211,18 @@
 //! With the `problem` feature, which is off by default, every error of this
 //! crate, an [`HttpError`] among them, explains itself as a
 //! `lunarlight_problem::Problem`.
+//!
+//! With the `psl` feature, which is off by default, the crate carries the
+//! Public Suffix List (`jar::public_suffix_list`), and a jar takes it with
+//! `Jar::public_suffix_list`. A jar that keeps cookies by host needs a list:
+//! without one, a `Domain` of `co.uk` goes to every site under `co.uk`.
+//!
+//! The list is `data/public-suffix-list.txt`, under the MPL 2.0. Its first line
+//! records the day of the list's `VERSION`, and a comment beside it the commit
+//! it was made at. The weekly pins run (`.github/scripts/pins.py`) names it
+//! once the list's repository has changed it since. `python3 -I
+//! crates/lunarlight-http/data/regenerate.py` takes a newer one, as it takes
+//! IANA's special-use names; `data/README.md` says the rest.
 //!
 //! Nothing here opens a connection or resolves a name, and only the jar
 //! reads a clock, the one it is handed. What a request may reach, and for

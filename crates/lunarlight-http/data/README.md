@@ -1,4 +1,6 @@
-# The special-use names
+# The data
+
+## The special-use names
 
 `special-use.txt` holds IANA's
 [registry of special-use domain names](https://www.iana.org/assignments/special-use-domain-names),
@@ -23,7 +25,7 @@ the root.
 A name is special-use where it is, or is under, a name of `registry` or
 `private`; it is customary where it is, or is under, one of `customary`.
 
-# The Public Suffix List
+## The Public Suffix List
 
 `public-suffix-list.txt` holds the
 [Public Suffix List](https://publicsuffix.org/), which Mozilla publishes
