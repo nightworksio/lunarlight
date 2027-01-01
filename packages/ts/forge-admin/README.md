@@ -11,7 +11,8 @@ past what `@nightworksio/lunarlight-forge` reads:
   its number, login, name, and its primary address where the forge marks it
   verified;
 - the same by its login alone, `login`, in one request without the
-  account's addresses, a GitLab job's token by the job it is;
+  account's addresses, a GitLab job's token by the job it is and a GitHub
+  job's by the account its GraphQL API says it acts as;
 - any other account by its login or its number, `account` and `accountById`;
 - a token's scopes, `tokenScopes`, none of them told from a forge that tells
   none;

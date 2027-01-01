@@ -79,7 +79,8 @@ describe("a token's login", () => {
         const long = 'a'.repeat(MOST_LOGIN + 1);
         const named = 'a'.repeat(MOST_DISPLAY_NAME + 1);
         for (const [api, status, body, refused] of [
-            [Api.github(), 403, '{}', 'forbidden'],
+            [Api.codeberg(), 403, '{}', 'forbidden'],
+            [job(), 403, '{}', 'forbidden'],
             [Api.github(), 200, `{"id": 1, "login": "${long}"}`, 'too_long'],
             [Api.github(), 200, `{"id": 1, "login": "a", "name": "${named}"}`, 'too_long'],
             [Api.github(), 200, '{"id": -1, "login": "a"}', 'malformed'],
@@ -97,6 +98,50 @@ describe("a token's login", () => {
             'a',
             undefined,
         ]);
+    });
+
+    test("of an installation is asked of GitHub's GraphQL API once", async () => {
+        const over = (...answers: (readonly [number, string])[]): [string[], Promise<Login>] => {
+            const sent: string[] = [];
+            const found = login(Api.github()).run((request) => {
+                const [status, body] = answers[sent.length] ?? [500, ''];
+                sent.push(`${request.method} ${request.url.expose()}`);
+                return { status, headers: [], body };
+            });
+            return [sent, found];
+        };
+        const first = [403, '{"message":"Resource not accessible by integration"}'] as const;
+        const [sent, found] = over(first, [
+            200,
+            '{"data":{"viewer":{"login":"github-actions[bot]","databaseId":41898282}}}',
+        ]);
+        expect(read(await found)).toEqual([41_898_282, 'github-actions[bot]', undefined]);
+        expect(sent).toEqual([
+            'GET https://api.github.com/user',
+            'POST https://api.github.com/graphql',
+        ]);
+        for (const second of [
+            [200, '{"data":null,"errors":[{"type":"FORBIDDEN","message":"no"}]}'],
+            [403, '{}'],
+            [200, '{"data":null}'],
+        ] as const) {
+            await expect(over(first, second)[1]).rejects.toMatchObject({
+                kind: 'forbidden',
+                answered: 'Resource not accessible by integration',
+            });
+        }
+        const long = 'a'.repeat(MOST_LOGIN + 1);
+        for (const [second, kind] of [
+            [[200, '{"data":null,"errors":[{"type":"RATE_LIMITED"}]}'], 'rate_limited'],
+            [[500, '{}'], 'answered'],
+            [[200, `{"data":{"viewer":{"login":"${long}","databaseId":1}}}`], 'too_long'],
+            [[200, '{"data":{"viewer":{"login":"a","databaseId":null}}}'], 'malformed'],
+        ] as const) {
+            await expect(over(first, second)[1]).rejects.toMatchObject({ kind });
+        }
+        const [once, limited] = over([403, '{"message":"exceeded a secondary rate limit"}']);
+        await expect(limited).rejects.toMatchObject({ kind: 'rate_limited' });
+        expect(once.length).toBe(1);
     });
 
     test('is found by any HTTP client, as every flow is run', async () => {
