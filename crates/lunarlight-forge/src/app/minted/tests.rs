@@ -1,4 +1,5 @@
 use jiff::Timestamp;
+use lunarlight_crypto::{CryptoError, PublicKey};
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_encoding::decode_base64url;
 use lunarlight_http::{Method, Request, Response};
@@ -300,9 +301,13 @@ impl Signer for Slow {
         algorithm: Algorithm,
         key: SigningKey<'_>,
         message: &[u8],
-    ) -> Result<Vec<u8>, lunarlight_crypto::CryptoError> {
+    ) -> Result<Vec<u8>, CryptoError> {
         lunarlight_testkit::a_turn().await;
         self.0.sign(algorithm, key, message).await
+    }
+
+    async fn public(&self, key: &PrivateKey) -> Result<PublicKey, CryptoError> {
+        self.0.public(key).await
     }
 }
 
