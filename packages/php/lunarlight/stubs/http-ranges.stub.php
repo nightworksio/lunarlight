@@ -423,11 +423,11 @@ namespace Lunarlight\Http {
         }
 
         /**
-         * The same, answering to `127.0.0.1` and `[::1]` alone of this machine's own, as they are
-         * written: not to `localhost`, another loopback address or another spelling. And a `Host` or
-         * an `Origin` that names no port is refused, whatever its scheme's is. A browser leaves out
-         * port 80 or 443, so one reaches an API held strictly at another port alone. What `beyond`
-         * and `named` add answers still, with its port.
+         * The same, answering to `127.0.0.1` and `[::1]` alone of the loopback addresses, as they are
+         * written: not to another of them or another spelling. And a `Host` or an `Origin` that names
+         * no port is refused, whatever its scheme's is. A browser leaves out port 80 or 443, so one
+         * reaches an API held strictly at another port alone. `localhost`, a name under it and what
+         * `beyond` and `named` add answer still, with the port.
          */
         public function strictly(): Listening
         {
