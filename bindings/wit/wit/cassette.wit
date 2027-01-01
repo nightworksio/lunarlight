@@ -84,6 +84,9 @@ interface cassette {
     renumbering: option<renumbering>,
     /// The response headers kept beside those that ship.
     keeping: list<string>,
+    /// The headers whose values are kept as they are, though their names say
+    /// they carry a credential.
+    showing: list<string>,
     /// The longest body kept, in bytes.
     at-most: option<u32>,
   }
