@@ -18,7 +18,7 @@ nothing_done = ["idempotency"]
 [[written]]
 language = "rust"
 file = "src/messages.rs"
-groups = ["faulted", "feature", "not_twice", "nothing_done", "refused", "undone"]
+groups = ["faulted", "feature", "not_twice", "nothing_done", "refused", "segment", "undone"]
 
 [[written]]
 language = "rust"

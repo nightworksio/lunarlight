@@ -3,7 +3,7 @@
 //! Written from `messages/en.toml` by `lunarlight-catalog`, and never by hand: a test fails
 //! where the two differ.
 
-use lunarlight_said::{Sentence, Whole};
+use lunarlight_said::{Message, Sentence, Whole};
 
 /// What the request asked for did not happen.
 pub(crate) const fn undone() -> Sentence<'static> {
@@ -169,6 +169,11 @@ pub(crate) const fn refused_rate_limited_lost() -> Sentence<'static> {
 #[cfg(feature = "limit")]
 pub(crate) const fn refused_limit_unkept() -> Sentence<'static> {
     Sentence::plain("moth.refused.limit_unkept", "a rate limit that holds the request could not be kept")
+}
+
+/// The value is one a request names, such as a file's name, which is to stand between two slashes of a path.
+pub(crate) const fn segment_refused() -> Message<'static> {
+    Message::plain("moth.segment.refused", "the value cannot be one segment of a path")
 }
 
 /// The request is one a browser or a program sent to a web application.

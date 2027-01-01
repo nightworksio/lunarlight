@@ -133,6 +133,11 @@ message = "een limiet die voor het verzoek geldt, kon niet worden bijgehouden"
 state = "reviewed"
 source = "07687ee915b5b122"
 
+[segment.refused]
+message = "de waarde kan geen enkel deel van een pad zijn"
+state = "draft"
+source = "5b5d545248a27643"
+
 [explained.not_found.what]
 message = "Er is niets gevonden op het pad van het verzoek."
 state = "reviewed"
@@ -362,6 +367,21 @@ source = "b04d786c849606c3"
 message = "Stuur het later opnieuw; blijft het zo, laat wie de applicatie beheert dan de opslag van de limieten controleren."
 state = "reviewed"
 source = "e18381aa17b247fd"
+
+[explained.segment.what]
+message = "Een waarde kan niet als één naam in een pad staan."
+state = "draft"
+source = "5692882eb54b9371"
+
+[explained.segment.means]
+message = "Er is niets mee opgezocht of geschreven."
+state = "draft"
+source = "e4e4d238d1977494"
+
+[explained.segment.todo]
+message = "Geef een naam die niet leeg is, geen slash, geen backslash en geen besturingsteken bevat, en uit meer dan punten bestaat."
+state = "draft"
+source = "3ecfb4e6219ba449"
 
 [feature.other.what]
 message = "Het verzoek is geweigerd."

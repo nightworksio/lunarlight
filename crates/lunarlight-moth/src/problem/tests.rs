@@ -42,6 +42,27 @@ fn an_audit_error_answers_as_a_problem() {
 }
 
 #[test]
+fn a_value_that_is_no_segment_says_what_to_give() {
+    let error = "../etc".parse::<crate::Segment>().unwrap_err();
+    let problem = error.explain(REFUSED);
+    assert_eq!(problem.code(), REFUSED);
+    assert_eq!(
+        [problem.what(), problem.means(), problem.todo()],
+        [
+            "A value cannot stand in a path as one name.",
+            "Nothing was looked up or written by it.",
+            "Give a name that is not empty, holds no slash, no backslash and no control character, and is more than dots.",
+        ]
+    );
+    assert_eq!(
+        problem.detail(),
+        Some("the value cannot be one segment of a path")
+    );
+    let said = problem.detail_said().map(lunarlight_said::Said::id);
+    assert_eq!(said, Some("moth.segment.refused"));
+}
+
+#[test]
 fn a_body_not_read_whole_is_sent_again_and_one_too_long_shorter() {
     for (refusal, what, todo) in [
         (
