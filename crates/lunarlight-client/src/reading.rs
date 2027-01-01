@@ -164,10 +164,7 @@ mod tests {
         }
         let note = Json::<Note>::new();
         assert_eq!(read(&note, 200, r#"{"id": 7}"#), Some(Ok(Note { id: 7 })));
-        let said = |body: &[u8]| match note.read(200, body) {
-            Some(Err(error)) => error.to_string(),
-            _ => String::new(),
-        };
+        let said = |body: &[u8]| note.read(200, body).unwrap().unwrap_err().to_string();
         assert_eq!(
             said(b"{\n\"id\":1,\"id\":2}"),
             "the answer is not of its type, with 200: line 2, column 8"
