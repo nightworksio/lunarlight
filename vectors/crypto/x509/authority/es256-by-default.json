@@ -1,0 +1,23 @@
+{
+  "component": "crypto",
+  "case": "x509/authority/es256-by-default",
+  "input": {
+    "key": {
+      "kty": "EC",
+      "crv": "P-256",
+      "x": "f83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEU",
+      "y": "x_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0",
+      "d": "jpsQnnGQmL-YBIffH1136cspYG6-0iY7X1fCE9-E9LI"
+    },
+    "common_name": "Home CA",
+    "permitted": [
+      "home.example"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "signed": "MIIBM6ADAgECAhRnLVo4MN9FMa29r7c6To/ATGwXpjAKBggqhkjOPQQDAjASMRAwDgYDVQQDDAdIb21lIENBMCAXDTcwMDEwMTAwMDAwMFoYDzk5OTkxMjMxMjM1OTU5WjASMRAwDgYDVQQDDAdIb21lIENBMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEf83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEXH8UTNG72bfocs3+257rn0s2ldbqkLJK2KRiMohYjlraNlMGMwEgYDVR0TAQH/BAgwBgEB/wIBADAOBgNVHQ8BAf8EBAMCAQYwHgYDVR0eAQH/BBQwEqAQMA6CDGhvbWUuZXhhbXBsZTAdBgNVHQ4EFgQU3NJEbKmIMMhDxJOmcjZLqXHWdPs=",
+      "signature": null
+    }
+  }
+}

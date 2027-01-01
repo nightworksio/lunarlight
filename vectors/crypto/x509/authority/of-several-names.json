@@ -1,0 +1,24 @@
+{
+  "component": "crypto",
+  "case": "x509/authority/of-several-names",
+  "input": {
+    "key": {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "d": "nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A",
+      "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+    },
+    "common_name": "Home CA",
+    "permitted": [
+      "home.example",
+      "lan",
+      "Example.ORG"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "signed": "MIIBFaADAgECAhRHlH5jztJJRwqbiGZipjwWGTczIjAFBgMrZXAwEjEQMA4GA1UEAwwHSG9tZSBDQTAgFw03MDAxMDEwMDAwMDBaGA85OTk5MTIzMTIzNTk1OVowEjEQMA4GA1UEAwwHSG9tZSBDQTAqMAUGAytlcAMhANdamAGCsQq31Uv+08lkBzoO4XLz2qYjJa8CGmj3B1Eao3sweTASBgNVHRMBAf8ECDAGAQH/AgEAMA4GA1UdDwEB/wQEAwIBBjA0BgNVHR4BAf8EKjAooCYwDoIMaG9tZS5leGFtcGxlMAWCA2xhbjANggtFeGFtcGxlLk9SRzAdBgNVHQ4EFgQUIf4x36FUomFia/hUBG/SJxt77Us=",
+      "signature": "nuLlbDuIeM5cL4w+U6RScAyFsjoI2wf5Bc9ikg/j6b3iSoWUpX6NgdDSs64uiUbWTRvkZoytey6/16ctQykbBg=="
+    }
+  }
+}
