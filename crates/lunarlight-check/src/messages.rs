@@ -160,8 +160,7 @@ fn read(tools: &Tools, names: &[String], directory: &str) -> Result<Catalog, Box
         files.push((name.as_str(), text));
     }
     let files = files.iter().map(|(name, text)| (*name, text.as_str()));
-    Catalog::read(files, Limits::new())
-        .map_err(|error| unread(error.with_path().to_string()))
+    Catalog::read(files, Limits::new()).map_err(|error| unread(error.with_path().to_string()))
 }
 
 /// What is said of `catalog`, in `directory` of the project in the
