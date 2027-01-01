@@ -320,7 +320,7 @@ impl Tier {
                 cassettes.variables.push(variable(words.next())?);
             }
             (Self::Fuzz(fuzz), "--seconds") => {
-                fuzz.seconds = seconds("--seconds", words.next())?.to_string()
+                fuzz.seconds = seconds("--seconds", words.next())?.to_string();
             }
             (Self::Fuzz(fuzz), "--base") => fuzz.base = Some(commit("--base", words.next())?),
             (Self::Mutants(mutants), "--base") => {
