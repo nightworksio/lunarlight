@@ -36,7 +36,8 @@ pub enum Event {
     /// asked for was not had where `link` is none, as `cause` says, and the
     /// session asks for another once `wait` is over. A caller that checks
     /// whether the app can reach Slack at all takes the first as its
-    /// answer; one that serves on reports it and goes on.
+    /// answer; one that serves on reports it and goes on. One Slack is about
+    /// to end, [`Lost::Asked`], serves on until another takes over from it.
     Lost {
         /// The connection lost, or none for one that was asked for.
         link: Option<Link>,

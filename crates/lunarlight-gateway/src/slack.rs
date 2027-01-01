@@ -340,6 +340,8 @@ pub enum Effect {
     /// another once `wait` is over: when [`deadline`](Session::deadline)
     /// names. A connection lost while another takes over from it, or while
     /// the session is after one already, is not waited for, and not told.
+    /// One Slack said it is about to end, [`Lost::Asked`], serves on until
+    /// another takes over from it or Slack ends it.
     Lost {
         /// The connection lost, or none for one that was asked for.
         link: Option<Link>,
@@ -460,6 +462,12 @@ struct Socket {
 /// nothing waits on a connection Slack is about to end. Where the new one
 /// cannot be had, the old one serves on, and the session asks again after
 /// a wait.
+///
+/// A `disconnect` says that Slack is about to end the connection it comes
+/// over, some ten seconds later where its reason is `warning`. The session
+/// asks for the next one after its shortest wait, and hands over and
+/// acknowledges over the old one until Slack greets the new one or ends the
+/// old, so that no time passes with no connection where Slack leaves any.
 pub struct Session<R> {
     token: Credential,
     settings: Settings,
@@ -624,6 +632,10 @@ impl<R: Random> Session<R> {
                 if reason == Some(LINK_DISABLED) {
                     return Ok(self.stopped(Some(Error::new(Reason::Disabled))));
                 }
+                let serves = self.live.is_some_and(|live| live.greeting.is_none());
+                if serves && !fresh {
+                    return Ok(self.ending(now, link).into_iter().collect());
+                }
                 let lost = self.ended(now, link, Lost::Asked);
                 Ok([Effect::Close { link, code: CLOSE }]
                     .into_iter()
@@ -760,6 +772,14 @@ impl<R: Random> Session<R> {
         self.failures = 0;
         effects.push(Effect::Hello { connections });
         effects
+    }
+
+    /// Slack is about to end the connection `link`, which the session holds
+    /// and serves on over: another is asked for after a wait, where the
+    /// session is after none already, and takes over from it once greeted.
+    fn ending(&mut self, now: Timestamp, link: Link) -> Option<Effect> {
+        (self.state == State::Settled && self.fresh.is_none())
+            .then(|| self.wait(now, None, Some(link), Lost::Asked))
     }
 
     /// The connection `link` ended at `now`, for `cause`: the one that was

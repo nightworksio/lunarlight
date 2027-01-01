@@ -179,14 +179,15 @@ fn a_connection_about_to_end_is_taken_over_by_the_next_once_slack_greets_it() {
 }
 
 #[test]
-fn a_disconnect_closes_the_connection_and_asks_for_another() {
+fn a_connection_slack_is_about_to_end_is_closed_once_another_is_greeted() {
     let held = Held::new();
     let http = opening(opening(ScriptedHttp::default(), ADDRESS), NEXT);
     let old = ScriptedWebSocket::default()
         .receives(text(HELLO))
         .receives(text(
             r#"{"type":"disconnect","reason":"refresh_requested"}"#,
-        ));
+        ))
+        .silent();
     let new = ScriptedWebSocket::default().receives(text(HELLO));
     let sockets = ScriptedWebSockets::default()
         .opening(ADDRESS, old)
@@ -198,7 +199,7 @@ fn a_disconnect_closes_the_connection_and_asks_for_another() {
         (Some(1), Lost::Asked, SECOND)
     );
     assert_eq!(hello(held.ran(driven.next())), Some(1));
-    assert_eq!(sockets.transcript(), [OPENED, "CLOSE 1000", OPENED]);
+    assert_eq!(sockets.transcript(), [OPENED, OPENED, "CLOSE 1000"]);
     assert_eq!(held.seconds(), 1);
     assert_eq!(sockets.finish(), Ok(()));
 }
