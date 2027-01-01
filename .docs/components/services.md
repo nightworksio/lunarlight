@@ -23,6 +23,7 @@ natively, in a Worker and in a test, and a test needs no network.
 | [`mcp-tokio`](#mcp-tokio) | that server on a program's standard input and output | yes | | |
 | [`forge`](#forge) | GitHub, GitLab and Forgejo REST calls and webhook events | yes | | yes |
 | [`forges`](#forges) | the forge a repository is kept on, as one value every component names | yes | | |
+| [`vendors`](#vendors) | what a vendor's own word for a refusal means, the same to every client of the vendor | yes | | |
 | [`registry`](#registry) | versions of a package on npm, crates.io, Packagist, a Python index and Docker Hub | yes | | |
 | [`oci`](#oci) | pulling and pushing images in a container registry | yes | | |
 | [`ask`](#ask) | `lunarlight-ask`, the last three and versions asked from a script | yes | | |
@@ -579,6 +580,25 @@ assert_eq!(Forge::GitLab.to_string(), "GitLab");
 The TypeScript `forge` package holds its `Forge` to the crate's names.
 See the [crate README](../../crates/lunarlight-forges/README.md) and
 [the spec](../spec/l0.md).
+
+## `vendors`
+
+What a vendor's own word for a refusal means, listed once for every client
+of the vendor, so that `mail`, `translate` and `llm` read Google's
+`dailyLimitExceeded` alike:
+
+<!-- from: crates/lunarlight-vendors/src/google.rs -->
+
+```rust
+use lunarlight_vendors::{Meaning, google};
+
+assert_eq!(google::meaning("dailyLimitExceeded"), Some(Meaning::Quota));
+assert_eq!(google::meaning("RESOURCE_EXHAUSTED"), Some(Meaning::RateLimited));
+assert_eq!(google::meaning("resource_exhausted"), None);
+```
+
+See the [crate README](../../crates/lunarlight-vendors/README.md) and
+[the spec](../spec/l1.md).
 
 ## `registry`
 
