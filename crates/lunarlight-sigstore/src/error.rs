@@ -5,6 +5,7 @@ use lunarlight_crypto::CryptoError;
 use lunarlight_crypto::x509::ChainError;
 use lunarlight_said::Message;
 
+use crate::identity::Identity;
 use crate::messages;
 
 /// What was wrong.
@@ -34,6 +35,8 @@ pub enum Kind {
     /// attestation where a signature over a message was, or the other way
     /// round.
     Content,
+    /// The bundle came as a version the check does not count.
+    Version,
     /// The bundle is in no transparency log, which the check asks for.
     NoEntry,
     /// A timestamp is not one an authority of the trusted root made of this
@@ -50,7 +53,8 @@ pub enum Kind {
     Checkpoint,
     /// The proof does not lead from the entry to the checkpoint's root.
     Proof,
-    /// Nothing trusted says when the signature was made.
+    /// Nothing trusted, and nothing the check counts, says when the
+    /// signature was made.
     NoTime,
     /// The signature was made later than the moment it is checked at.
     Ahead,
@@ -73,6 +77,8 @@ pub enum Kind {
     /// The entry is of a kind not read here, or is of another signature,
     /// certificate or content than the bundle's.
     Entry,
+    /// The entry is the signature's, and of a kind the check does not count.
+    EntryKind,
     /// The signature is not the certificate's of the content.
     Signature,
     /// The digest the bundle names is not the message's.
@@ -103,6 +109,7 @@ impl Kind {
             Self::NoCertificate => "no_certificate",
             Self::Certificate => "certificate",
             Self::Content => "content",
+            Self::Version => "version",
             Self::NoEntry => "no_entry",
             Self::Timestamp => "timestamp",
             Self::Log => "log",
@@ -119,6 +126,7 @@ impl Kind {
             Self::Subject => "subject",
             Self::Claim => "claim",
             Self::Entry => "entry",
+            Self::EntryKind => "entry_kind",
             Self::Signature => "signature",
             Self::Digest => "digest",
             Self::PayloadType => "payload_type",
@@ -139,6 +147,7 @@ impl Kind {
             Self::NoCertificate => messages::kind_no_certificate(),
             Self::Certificate => messages::kind_certificate(),
             Self::Content => messages::kind_content(),
+            Self::Version => messages::kind_version(),
             Self::NoEntry => messages::kind_no_entry(),
             Self::Timestamp => messages::kind_timestamp(),
             Self::Log => messages::kind_log(),
@@ -155,6 +164,7 @@ impl Kind {
             Self::Subject => messages::kind_subject(),
             Self::Claim => messages::kind_claim(),
             Self::Entry => messages::kind_entry(),
+            Self::EntryKind => messages::kind_entry_kind(),
             Self::Signature => messages::kind_signature(),
             Self::Digest => messages::kind_digest(),
             Self::PayloadType => messages::kind_payload_type(),
@@ -171,12 +181,16 @@ lunarlight_said::says!(Kind);
 /// taken: its [`Kind`], with the chain's or the verifier's own reason where
 /// one of them refused.
 ///
-/// It holds nothing of what was handed over.
+/// What it says to a person holds nothing of what was handed over. The one
+/// thing it can be asked for is who signed in place of the identity
+/// expected, by [`Error::identity`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Error {
     kind: Kind,
     chain: Option<ChainError>,
     crypto: Option<CryptoError>,
+    /// Beside a pointer, as an error is handed from call to call.
+    identity: Option<Box<Identity>>,
 }
 
 impl Error {
@@ -186,6 +200,16 @@ impl Error {
             kind,
             chain: None,
             crypto: None,
+            identity: None,
+        }
+    }
+
+    /// The identity is not the one expected, as `kind` says, and is
+    /// `signed` where the signature is shown to be its own.
+    pub(crate) fn unexpected(kind: Kind, signed: Option<Identity>) -> Self {
+        Self {
+            identity: signed.map(Box::new),
+            ..Self::new(kind)
         }
     }
 
@@ -195,6 +219,7 @@ impl Error {
             kind: Kind::Chain,
             chain: Some(error),
             crypto: None,
+            identity: None,
         }
     }
 
@@ -204,6 +229,7 @@ impl Error {
             kind: Kind::Unverifiable,
             chain: None,
             crypto: Some(error),
+            identity: None,
         }
     }
 
@@ -231,6 +257,20 @@ impl Error {
     #[must_use]
     pub const fn crypto(&self) -> Option<&CryptoError> {
         self.crypto.as_ref()
+    }
+
+    /// Who signed, where the reason is [`Kind::Issuer`], [`Kind::Subject`]
+    /// or [`Kind::Claim`]: the identity that was found in place of the one
+    /// expected, to show whoever decides whether it is to be.
+    ///
+    /// It is given only of a signature that holds in all else a check asks
+    /// of it: an authority of the trusted root vouched for the identity, and
+    /// its key signed the content. A certificate is public, and anybody can
+    /// put somebody else's beside a signature, so of one that does not hold
+    /// there is nothing here. It is no trust in who it names.
+    #[must_use]
+    pub fn identity(&self) -> Option<&Identity> {
+        self.identity.as_deref()
     }
 }
 

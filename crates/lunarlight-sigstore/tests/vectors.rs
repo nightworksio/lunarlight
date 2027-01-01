@@ -8,7 +8,9 @@
 //! seconds since 1970. It may have `claims`, what Fulcio is to say of the
 //! identity, a text by the claim's name; and `without_a_log` and
 //! `without_certificate_transparency`, `true` where the check asks for no
-//! log or no certificate timestamp.
+//! log or no certificate timestamp. And it may have `timed_by`, `entered_as`
+//! and `written_as`, the names of the sources of time, the kinds of entry and
+//! the versions of a bundle that count, each a list.
 //!
 //! - `message/…`: `bundle`, as JSON text, is checked over `message`, a text
 //!   whose UTF-8 bytes were signed.
@@ -35,8 +37,8 @@ mod runner {
     use jiff::Timestamp;
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_sigstore::{
-        Artifact, Attested, Bundle, Check, Claim, Error, Expected, Resource, Rule, TrustedRoot,
-        Verified,
+        Artifact, Attested, Bundle, BundleVersion, Check, Claim, EntryKind, Error, Expected,
+        Resource, Rule, TimeSource, TrustedRoot, Verified,
     };
     use lunarlight_testkit::answered;
     use lunarlight_testkit::vectors::Vector;
@@ -66,6 +68,24 @@ mod runner {
             expected = expected.claiming(claim(name), said);
         }
         expected
+    }
+
+    /// Those of `all` the list `name` of `input` has by what `named` calls
+    /// them: all of them where it has no such list.
+    fn counted<T: Copy>(
+        input: &Json,
+        name: &str,
+        all: &[T],
+        named: impl Fn(T) -> &'static str,
+    ) -> Vec<T> {
+        let Some(names) = input.get(name).and_then(Json::as_array) else {
+            return all.to_vec();
+        };
+        let held = |said: &Json| {
+            let found = all.iter().find(|one| said == named(**one));
+            *found.unwrap_or_else(|| panic!("{said} is none of {name}"))
+        };
+        names.iter().map(held).collect()
     }
 
     fn annotations(input: &Json) -> BTreeMap<String, String> {
@@ -116,7 +136,18 @@ mod runner {
         let root = TrustedRoot::from_json(text(input, "root").as_bytes())?;
         let expected = expected(input);
         let now = Timestamp::from_second(input["now"].as_i64().unwrap()).unwrap();
-        let mut check = Check::new(&root, &expected, now);
+        let times = counted(input, "timed_by", &TimeSource::ALL, TimeSource::name);
+        let entries = counted(input, "entered_as", &EntryKind::ALL, EntryKind::name);
+        let versions = counted(
+            input,
+            "written_as",
+            &BundleVersion::ALL,
+            BundleVersion::name,
+        );
+        let mut check = Check::new(&root, &expected, now)
+            .timed_by(&times)
+            .entered_as(&entries)
+            .written_as(&versions);
         if input["without_a_log"] == true {
             check = check.without_a_log();
         }

@@ -9,7 +9,8 @@ mod published {
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_encoding::{decode_base64, encode_base64};
     use lunarlight_sigstore::{
-        Artifact, Bundle, Check, Claim, Error, Expected, Kind, Rule, TrustedRoot, Verified,
+        Artifact, Bundle, Check, Claim, Error, Expected, Kind, Rule, TimeSource, TrustedRoot,
+        Verified,
     };
     use lunarlight_testkit::answered;
     use serde_json::{Value, json};
@@ -220,6 +221,50 @@ mod published {
             let refused = answered(check.statement(&RustCrypto::verifying(), &bundle, &artifact));
             assert_eq!(refused.unwrap().unwrap_err().reason(), kind, "{pointer}");
         }
+    }
+
+    #[test]
+    fn who_signed_in_place_of_another_is_told_where_they_did_sign() {
+        let root = TrustedRoot::from_json(PUBLIC.as_bytes()).unwrap();
+        let refused = |expected: &Expected, bundle: &[u8]| {
+            let bundle = Bundle::from_json(bundle).unwrap();
+            let check = Check::new(&root, expected, now());
+            let held = answered(check.message(&RustCrypto::verifying(), &bundle, ARTIFACT));
+            held.unwrap().unwrap_err()
+        };
+        let right = expected(GOOGLE, SERVICE);
+        for (expected, kind) in [
+            (expected(ACTIONS, SERVICE), Kind::Issuer),
+            (expected(GOOGLE, "somebody@example.com"), Kind::Subject),
+            (
+                right.claiming(Claim::BuildTrigger, Rule::exactly("push")),
+                Kind::Claim,
+            ),
+        ] {
+            let error = refused(&expected, P256.as_bytes());
+            assert_eq!(error.reason(), kind);
+            let found = error.identity().unwrap();
+            assert_eq!((found.issuer(), found.subject()), (GOOGLE, SERVICE));
+            assert!(!error.to_string().contains(SERVICE));
+
+            // Their certificate beside a signature they never made names
+            // nobody, and the reason is the same.
+            let forged = flipped(P256, "/messageSignature/signature");
+            let error = refused(&expected, &forged);
+            assert_eq!(error.reason(), kind);
+            assert_eq!(error.identity(), None);
+        }
+    }
+
+    #[test]
+    fn a_check_holds_in_a_constant_what_counts() {
+        const SOURCES: &[TimeSource] = &[TimeSource::Authority];
+        let root = TrustedRoot::from_json(PUBLIC.as_bytes()).unwrap();
+        let expected = expected(GOOGLE, SERVICE);
+        let check = Check::new(&root, &expected, now()).timed_by(SOURCES);
+        let bundle = Bundle::from_json(P256.as_bytes()).unwrap();
+        let refused = answered(check.message(&RustCrypto::verifying(), &bundle, ARTIFACT));
+        assert_eq!(refused.unwrap().unwrap_err().reason(), Kind::NoTime);
     }
 
     #[test]

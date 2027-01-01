@@ -42,6 +42,11 @@ pub(crate) const fn kind_content() -> Message<'static> {
     Message::plain("sigstore.kind.content", "the bundle signs another form of content than was asked for")
 }
 
+/// A bundle is the file a signature travels in. Whoever checks it chose the versions that count.
+pub(crate) const fn kind_version() -> Message<'static> {
+    Message::plain("sigstore.kind.version", "the bundle came as a version that does not count here")
+}
+
 /// A transparency log is a public list every signature is entered in.
 pub(crate) const fn kind_no_entry() -> Message<'static> {
     Message::plain("sigstore.kind.no_entry", "the signature is in no transparency log")
@@ -120,6 +125,11 @@ pub(crate) const fn kind_claim() -> Message<'static> {
 /// The log is a public list every signature is entered in.
 pub(crate) const fn kind_entry() -> Message<'static> {
     Message::plain("sigstore.kind.entry", "the log's entry is not of this signature")
+}
+
+/// The log is a public list every signature is entered in. Whoever checks it chose the kinds of entry that count.
+pub(crate) const fn kind_entry_kind() -> Message<'static> {
+    Message::plain("sigstore.kind.entry_kind", "the log's entry is of a kind that does not count here")
 }
 
 /// It is said of a signature that is not that of the content and the key.
@@ -270,6 +280,18 @@ pub(crate) const fn explained_content_what() -> Sentence<'static> {
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_content_todo() -> Sentence<'static> {
     Sentence::plain("sigstore.explained.content.todo", "Ask for the signature of the file, or for the attestation, whichever it is.")
+}
+
+/// The signature is that of a program or a file.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_uncounted_what() -> Sentence<'static> {
+    Sentence::plain("sigstore.explained.uncounted.what", "The signature is of a form that does not count here.")
+}
+
+/// Whoever checks the signature chose the forms that count.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_uncounted_todo() -> Sentence<'static> {
+    Sentence::plain("sigstore.explained.uncounted.todo", "Have it signed again in a form that counts, or let this one count too.")
 }
 
 /// The signature is that of a program or a file.
