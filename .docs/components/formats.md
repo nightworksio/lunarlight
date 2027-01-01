@@ -314,6 +314,10 @@ assert_eq!(cut.kind(), "truncated");
 assert_eq!(EntryKind::SymbolicLink.name(), "symbolic_link");
 ```
 
+An archive too large to hold is read by an `Unpacker` and written by a
+`Packer`, a piece at a time and with the same answers. Each entry tells
+whose it is and when it was changed.
+
 A link is told as a link and never followed. Unpacking below a
 directory is [`files-std`](storage.md)'s.
 

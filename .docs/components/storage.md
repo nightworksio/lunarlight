@@ -350,8 +350,12 @@ as `Kept::OWNER`.
 
 Beside a read, a write and a removal, the port makes a file only where
 nothing stands, moves, makes a directory, looks and lists. What a
-backend cannot do in one step it refuses as unsupported: a bucket moves
-nothing.
+backend cannot do without replacing a file it refuses as unsupported: a
+bucket moves nothing.
+
+Two refusals have kinds of their own, as they leave something behind.
+`Unflushed` is in its place and may not survive a power cut, and `Partial`
+was written over where it stands, in part.
 
 `walk` names every file below a directory, by pages, in the order of the
 bytes of their paths. A disk, a bucket of S3's or R2's and a branch on a
@@ -415,6 +419,9 @@ assert!(claim.release(held).await?);
 machine with a disk, by a lock the system lets go of as a process ends.
 Where nobody can say, as of another machine, a holder is gone once it was
 silent for its whole lifetime.
+
+A person can take a claim from a holder that lives, by `claim.seize` and the
+fence they saw. The holder finds out at its next renewal.
 
 `held.fence()` is higher each time the claim is taken. Send it with each
 write and refuse a lower one, and a holder that lost its claim and does not

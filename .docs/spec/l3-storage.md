@@ -708,6 +708,13 @@ under one prefix, at the instant the host's clock reads.
   directories it makes on the way, exactly, and whether each of them must
   be the writer's own. `Kept::OWNER` is a file only its owner reads, `0600`
   in directories of the writer's own.
+- `Kept::narrowed_by_umask` has the process's umask narrow those modes, and
+  `Kept::inheriting_owner` gives what root makes to the owner of the directory
+  it is made in.
+- A refusal leaves what was there as it was, but for three kinds.
+  `FilesErrorKind::Unflushed` is of a change that is done and in its place and
+  may not survive a power cut. `FilesErrorKind::Partial` is of a file written
+  over where it stands, in part. `FilesErrorKind::Unavailable` cannot say.
 - The port also makes a file only where nothing stands (`create`), moves
   a file or a directory only to a name nothing stands at (`rename`),
   makes a directory and takes away one that holds nothing
@@ -752,9 +759,9 @@ under one prefix, at the instant the host's clock reads.
   an implementation that reads one directory at a time, which reads at
   most twice as many names in a call as the walk names files.
 - A file made new and a move are one step each: of two callers at once
-  one wins, and neither loses a file. What an implementation has no one
-  step for it refuses as `FilesErrorKind::Unsupported` and never does in
-  several.
+  one wins, and neither loses a file. What an implementation cannot do with
+  that promise kept it refuses as `FilesErrorKind::Unsupported`. `files-std`
+  takes a second step on a file system that has no one step for it, as below.
 - `Objects` is the port of a store of whole objects by key, a bucket,
   which has no directories: a read within a bound, a look, a write whole,
   a removal, a put only where the key holds nothing (`put_absent`), which
@@ -794,13 +801,29 @@ under one prefix, at the instant the host's clock reads.
   junction, a link that points at nothing and a name it does not take.
 - In `files-std` a file made new is written whole under a hidden name
   and given its name by a step that refuses to replace: a rename that
-  does so on Linux, Android and Apple's systems, and a hard link on
-  another Unix, on Windows and on WASI. A move is that rename, and is
-  refused as unsupported where the platform or the file system has
-  none. What is moved is looked at before and after, and put back where
+  does so on Linux, Android and Apple's systems. A move is that rename.
+  What is moved is looked at before and after, and put back where
   something else was swapped in between. `Directory::create_open` hands
   back the open file of a name made new, for a caller that writes it as
   it goes; that file stands at its name before it is whole.
+- Where the platform or the file system has no such rename, a file takes a
+  hard link and its old name is taken away. A crash between the two leaves
+  both names, each of the whole file.
+- A directory, and a file where there are no hard links, has its name taken
+  first by an empty one and is renamed over that. A reader may find it empty
+  in between, and a crash leaves it so. Nothing that stood there is replaced
+  by any of them; the crate's README says what a race between the steps costs.
+- `files-std` gives ownership away through the handle of what it just made,
+  before a file has its name, and never by path. The owner is that of the
+  directory it is made in, which is opened with no link followed.
+- Windows flushes no directory, so an answer there never says that a name is
+  on the disk.
+- `Directory::overwrite_blocking` writes a file over where it stands, for one
+  that cannot be renamed over. It follows no link and makes no file, and a
+  reader may see it half written.
+- A name on a disk that is no text stops a listing, unless
+  `Directory::with_no_text` passes it over or tells it as an `Entry` whose
+  `is_text` says no, which no `Below` names.
 - `Directory::unpack` unpacks a tar archive below a `Place`. The archive
   is read whole by `tar`, within the `Limits` an `Unpack` names, before
   anything is made. Then each entry is made in order: a directory as
