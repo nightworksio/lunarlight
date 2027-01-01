@@ -69,10 +69,11 @@ They are written once here, for `Language::Rust`,
   `Option` for a field that may be left out or null, and
   `Generator::fields_in_place` the fields of a tagged union's variant in
   the variant.
-- `names` and `objects`, for what writes a client beside those
-  types: the name each type of the model is written by in a language,
-  and the objects a value of one may be, for a language that checks a
-  value's class when it runs, as PHP does.
+- `names`, `Objects` and `named_objects`, for what writes a client
+  beside those types: the name each type of the model is written by in a
+  language, the objects a value of one may be, for a language that checks
+  a value's class when it runs, as PHP does, and which types are objects
+  at all.
 - `Opened`: which parts of a model `Generator::open` opens, asked of
   the parts themselves, for what reads a value by the model rather than
   by the types, as a client in TypeScript does.

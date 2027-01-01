@@ -37,7 +37,7 @@
 //! type of a value a union was not generated with, which yields to every
 //! type.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use lunarlight_schema::{Constant, Definition, Model, Preset, Rest, Shape, Struct, Type};
 
@@ -871,6 +871,7 @@ impl<'m> Planner<'m> {
 /// are known by one member.
 pub(super) fn keyed(options: &[Type]) -> Option<Vec<Option<&str>>> {
     let mut keys: Vec<Option<&str>> = Vec::with_capacity(options.len());
+    let mut taken = BTreeSet::new();
     for option in options {
         let key = match option.plain() {
             Type::Inline(shape) => match shape.as_ref() {
@@ -887,7 +888,7 @@ pub(super) fn keyed(options: &[Type]) -> Option<Vec<Option<&str>>> {
             Type::Nullable(inner) if matches!(inner.plain(), Type::Inline(_)) => return None,
             _ => None,
         };
-        if key.is_some() && keys.contains(&key) {
+        if key.is_some_and(|key| !taken.insert(key)) {
             return None;
         }
         keys.push(key);

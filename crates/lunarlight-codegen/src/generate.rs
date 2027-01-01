@@ -28,7 +28,7 @@ mod typescript_layout;
 mod width;
 
 pub use collision::{Collided, Collision};
-pub use objects::{names, objects};
+pub use objects::{Objects, named_objects, names, objects};
 pub use open::Opened;
 use plan::{Asked, Descriptions, Plan, Shapes};
 use rust::Styled;
