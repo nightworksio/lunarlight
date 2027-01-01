@@ -119,7 +119,7 @@ impl<K: Kv + Send, C: Clock + Send> Limiting for Limiter<K, C> {
 /// use http::request::Parts;
 /// use lunarlight_moth::{Fails, Peer, RateLimits};
 /// use lunarlight_store::{Limit, Limiter, Rate};
-/// use lunarlight_testkit::{StoppedClock, FakeKv};
+/// use lunarlight_testkit::{FakeKv, StoppedClock};
 ///
 /// /// The client a sign-in is sent from: the one route a guess is made at.
 /// fn signing_in(request: &Parts) -> Option<String> {
