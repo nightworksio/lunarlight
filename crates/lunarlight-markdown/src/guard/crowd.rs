@@ -12,13 +12,15 @@
 //!   underscore, tilde, backtick, `<` and line end, the parser may start
 //!   something, read on to the end of the paragraph to find that it never
 //!   ends, and look through all it found before. So the time of a
-//!   paragraph grows with its marks times its length, and that of a table
-//!   with the square of its cells.
+//!   paragraph grows with its marks times its length. The cells of every
+//!   table are looked through together, so their time grows with the square
+//!   of all the cells of a document.
 //!
 //! Both are far past what is written by hand or by a tool. Of some 4,500
 //! documents that are published with packages, up to 360 KB long, the one
-//! with the most lines has 8,000 of them, and the paragraph with the most
-//! marks 250.
+//! with the most lines has 8,000 of them. Of those of a size allowed by
+//! default, none has more than 2,800 `|`s in its tables, and no paragraph
+//! has more than 250 marks.
 
 use std::ops::Range;
 
@@ -33,7 +35,11 @@ use crate::{Error, Kind, Limits, Options};
 
 /// How many lines a document may have for each kilobyte of the size
 /// allowed.
-const LINES: usize = 48;
+const LINES: usize = 40;
+
+/// How many cells and rows its tables may have together for each kilobyte of
+/// the size allowed.
+const CELLS: usize = 24;
 
 /// How much there is to read in text for each byte of the size allowed, in
 /// marks times bytes.
@@ -42,7 +48,7 @@ const WORK: usize = 256;
 /// The most tags of an MDX document open at once.
 const TAGS: usize = 2048;
 
-/// The most of what grows with a text's size, `each` being for each byte.
+/// The most of what grows with a text's size, as `bytes` says for a size.
 /// A caller that allows less than the size allowed by default allows no
 /// less of it, since a shorter text holds less.
 fn most(limits: Limits, bytes: impl Fn(usize) -> usize) -> usize {
@@ -64,13 +70,12 @@ pub(crate) fn crowded(
     let work = Work {
         text,
         left: most(options.limits, |bytes| bytes.saturating_mul(WORK)),
+        cells: most(options.limits, |bytes| (bytes / 1024).saturating_mul(CELLS)),
     };
     // Nearly every document is told from its lines alone.
     let mut whole = work.clone();
-    if runs(text)
-        .into_iter()
-        .all(|run| whole.read(&run, b"|").is_ok())
-    {
+    let mut runs = runs(text).into_iter();
+    if runs.all(|run| whole.read(&run).and_then(|()| whole.cells(&run)).is_ok()) {
         return Ok(());
     }
     // To a parser that reads no table and none of MDX's blocks, each is a
@@ -92,7 +97,7 @@ pub(crate) fn crowded(
     each(text, &plain, options, |part| cells.cells(part))?;
     let mut inner = work;
     each(text, &|| without_text(parser()), options, |part| {
-        inner.read(part, b"")
+        inner.read(part)
     })
 }
 
@@ -173,37 +178,39 @@ fn runs(text: &str) -> Vec<Range<usize>> {
 #[derive(Clone)]
 struct Work<'t> {
     text: &'t str,
+    /// In marks times bytes.
     left: usize,
+    /// In cells of its tables.
+    cells: usize,
 }
 
 impl Work<'_> {
-    /// Takes what the parser does at each mark of `part` off what is left,
-    /// and at each of `others`.
-    fn read(&mut self, part: &Range<usize>, others: &[u8]) -> Result<(), Error> {
-        let marks = self.count(part, |byte| {
-            b"[*_~`<\n\r".contains(byte) || others.contains(byte)
-        });
-        self.take(part, marks.saturating_mul(part.len()))
-    }
-
-    /// Takes what the parser does for each cell and each tag of `part` off
-    /// what is left, where it is a table or a block of tags.
-    fn cells(&mut self, part: &Range<usize>) -> Result<(), Error> {
-        let cells = self.count(part, |byte| b"|<".contains(byte));
-        self.take(part, cells.saturating_mul(cells))
-    }
-
-    fn count(&self, part: &Range<usize>, is: impl Fn(&u8) -> bool) -> usize {
-        let bytes = self.text.as_bytes().get(part.clone()).unwrap_or_default();
-        bytes.iter().filter(|byte| is(byte)).count()
-    }
-
-    fn take(&mut self, part: &Range<usize>, work: usize) -> Result<(), Error> {
-        let Some(left) = self.left.checked_sub(work) else {
-            return Err(Error::new(Kind::TooManyMarks, self.text, part.start));
-        };
-        self.left = left;
+    /// Takes what the parser does at each mark of `part` off what is left.
+    fn read(&mut self, part: &Range<usize>) -> Result<(), Error> {
+        let marks = self.count(part, b"[*_~`<\n\r");
+        self.left = self.without(part, self.left, marks.saturating_mul(part.len()))?;
         Ok(())
+    }
+
+    /// Takes each cell and each tag of `part` off what is left, where it is
+    /// a table or a block of tags. A row has a cell more than the `|`s
+    /// between them, so its line end counts as one.
+    fn cells(&mut self, part: &Range<usize>) -> Result<(), Error> {
+        let row = self.count(part, b"|") > 0;
+        let cells = self.count(part, if row { b"|<\n\r" } else { b"<" });
+        self.cells = self.without(part, self.cells, cells)?;
+        Ok(())
+    }
+
+    fn count(&self, part: &Range<usize>, marks: &[u8]) -> usize {
+        let bytes = self.text.as_bytes().get(part.clone()).unwrap_or_default();
+        bytes.iter().filter(|byte| marks.contains(byte)).count()
+    }
+
+    /// `left` without `taken`, or why `part` is refused.
+    fn without(&self, part: &Range<usize>, left: usize, taken: usize) -> Result<usize, Error> {
+        left.checked_sub(taken)
+            .ok_or_else(|| Error::new(Kind::TooManyMarks, self.text, part.start))
     }
 }
 

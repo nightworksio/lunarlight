@@ -12,22 +12,22 @@ fn gfm() -> Options {
     Options::new().gfm()
 }
 
-const LINES: Kind = Kind::TooManyLines { limit: 12_288 };
+const LINES: Kind = Kind::TooManyLines { limit: 10_240 };
 const MARKS: Option<(Kind, usize)> = Some((Kind::TooManyMarks, 0));
 
 #[test]
 fn a_document_has_as_many_lines_as_its_size_allows() {
     let lines = |count: usize| "\n".repeat(count);
     // The last line is the one after the last line end.
-    assert_eq!(refused(&lines(12_287), &gfm()), None);
-    assert_eq!(refused(&lines(12_288), &gfm()), Some((LINES, 12_288)));
+    assert_eq!(refused(&lines(10_239), &gfm()), None);
+    assert_eq!(refused(&lines(10_240), &gfm()), Some((LINES, 10_240)));
     // A caller that allows less has no fewer, and one that allows more has
     // more.
     let sized = |bytes| gfm().limits(Limits::new().bytes(bytes));
-    assert_eq!(refused(&lines(12_287), &sized(20_000)), None);
-    assert_eq!(refused(&lines(12_288), &sized(1 << 19)), None);
+    assert_eq!(refused(&lines(10_239), &sized(20_000)), None);
+    assert_eq!(refused(&lines(10_240), &sized(1 << 19)), None);
     assert_eq!(
-        parse(&lines(12_288), &gfm()).map_err(|error| error.reason()),
+        parse(&lines(10_240), &gfm()).map_err(|error| error.reason()),
         Err(LINES)
     );
 }
@@ -56,8 +56,8 @@ fn a_paragraph_has_as_many_marks_as_its_length_allows() {
     // 8,192 marks among 8,192 bytes are 256 for each byte allowed.
     for mark in ["[", "*", "_", "~", "`", "<"] {
         let text = |count: usize| mark.repeat(count);
-        assert_eq!(work(&text(8_192), |work, all| work.read(all, b"")), None);
-        assert_eq!(work(&text(8_193), |work, all| work.read(all, b"")), MARKS);
+        assert!(held(&text(8_192)).read(&(0..8_192)).is_ok());
+        assert!(held(&text(8_193)).read(&(0..8_193)).is_err());
     }
     assert_eq!(refused(&"[".repeat(8_193), &options), MARKS);
     // Fewer marks fit a longer paragraph, and letters are none.
@@ -79,29 +79,26 @@ fn a_paragraph_has_as_many_marks_as_its_length_allows() {
     assert_eq!(refused(&"[".repeat(11_586), &wide), MARKS);
 }
 
-/// What `read` refuses of all of `text`.
-fn work(
-    text: &str,
-    read: impl Fn(&mut Work<'_>, &Range<usize>) -> Result<(), Error>,
-) -> Option<(Kind, usize)> {
-    let mut work = Work {
+/// `text`, held to what is left by default.
+fn held(text: &str) -> Work<'_> {
+    Work {
         text,
         left: 1 << 26,
-    };
-    read(&mut work, &(0..text.len()))
-        .err()
-        .map(|error| (error.reason(), error.at()))
+        cells: 6_144,
+    }
 }
 
 #[test]
-fn a_line_end_is_a_mark_and_a_cell_s_bar_only_where_it_is_asked_for() {
-    let text = "a\r\nb|c";
-    let left = |others: &[u8]| {
-        let mut work = Work { text, left: 100 };
-        work.read(&(0..6), others).expect("it is little");
-        work.left
-    };
-    assert_eq!((left(b""), left(b"|")), (88, 82));
+fn a_line_end_is_a_mark_and_the_bar_of_a_cell_is_none() {
+    let mut work = held("a\r\nb|c<");
+    work.read(&(0..7)).expect("it is little");
+    assert_eq!((work.left, work.cells), ((1 << 26) - 21, 6_144));
+    // A row has one cell more, whose line end counts.
+    work.cells(&(0..7)).expect("it is little");
+    assert_eq!((work.left, work.cells), ((1 << 26) - 21, 6_144 - 4));
+    let mut work = held("a\nb<");
+    work.cells(&(0..4)).expect("it is little");
+    assert_eq!(work.cells, 6_144 - 1);
 }
 
 #[test]
@@ -124,21 +121,19 @@ fn marks_that_are_no_text_are_not_counted() {
 #[test]
 fn a_table_has_as_many_cells_as_it_may() {
     let table = |rows: usize| format!("|a|b|c|\n|-|-|-|\n{}", "|_d_|*e*|[f]|\n".repeat(rows));
-    // Its marks are each cell's own, which are few.
-    assert_eq!(refused(&table(2_000), &gfm()), None);
-    assert_eq!(refused(&table(2_045), &gfm()), None);
-    assert_eq!(refused(&table(2_047), &gfm()), MARKS);
+    // Its marks are each cell's own, which are few. Each row counts for
+    // five, and the last, whose line end is not its own, for four.
+    assert_eq!(refused(&table(1_227), &gfm()), None);
+    assert_eq!(refused(&table(1_228), &gfm()), MARKS);
     let cell = format!("|a|\n|-|\n|{}|\n", "[".repeat(8_200));
     assert_eq!(refused(&cell, &gfm()), Some((Kind::TooManyMarks, 8)));
-    let cells = |text: &str| {
-        let mut work = Work {
-            text,
-            left: 1 << 26,
-        };
-        work.cells(&(0..text.len())).is_ok()
-    };
-    assert!(cells(&"|<".repeat(4_096)));
-    assert!(!cells(&"|<".repeat(4_097)));
+    // All tables of a document are held to it together.
+    let tables = |count: usize| format!("{}\n", table(300)).repeat(count);
+    assert_eq!(refused(&tables(4), &gfm()), None);
+    assert_eq!(
+        refused(&tables(5), &gfm()).map(|(kind, _)| kind),
+        Some(Kind::TooManyMarks)
+    );
 }
 
 #[test]
