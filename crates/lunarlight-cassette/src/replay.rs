@@ -11,7 +11,7 @@ use lunarlight_withheld::without_credentials;
 use crate::cassette::{Answered, Cassette, Exchange};
 use crate::leak::listed;
 use crate::marker::marked;
-use crate::matching::Matching;
+use crate::matching::{Matching, Sent};
 use crate::messages;
 
 /// An [`Http`] that answers from a cassette.
@@ -186,9 +186,9 @@ impl Replay {
     fn answering(&self, request: &Request) -> Option<&Exchange> {
         let mut played = self.played();
         let found = if self.in_order {
-            self.next(&mut played.answered, request)
+            self.next(&mut played.answered, &Sent::new(request))
         } else {
-            self.any(&mut played.answered, request)
+            self.any(&mut played.answered, &Sent::new(request))
         };
         if found.is_none() {
             let url = marked(&request.url, false);
@@ -199,40 +199,40 @@ impl Replay {
     }
 
     /// The first exchange that matches and has not answered, or the last that
-    /// matches when exchanges repeat.
-    fn any(&self, answered: &mut [bool], request: &Request) -> Option<&Exchange> {
-        let mut last = None;
-        for (exchange, answered) in self.cassette.exchanges.iter().zip(answered) {
-            if !self.matching.matches(&exchange.request, request) {
-                continue;
-            }
-            if !*answered {
+    /// matches when exchanges repeat. One that answered is compared again only
+    /// for that, so a request costs no more the later it is asked.
+    fn any(&self, answered: &mut [bool], request: &Sent<'_>) -> Option<&Exchange> {
+        let matches = |exchange: &&Exchange| self.matching.same(&exchange.request, request);
+        let exchanges = self.cassette.exchanges.iter();
+        for (exchange, answered) in exchanges.clone().zip(answered) {
+            if !*answered && matches(&exchange) {
                 *answered = true;
                 return Some(exchange);
             }
-            last = self.repeating.then_some(exchange);
         }
-        last
+        if !self.repeating {
+            return None;
+        }
+        exchanges.rev().find(matches)
     }
 
     /// The next exchange, if it matches, or the one before it when exchanges
     /// repeat. Exchanges answer in turn, so the next is the first that has not
     /// answered.
-    fn next(&self, answered: &mut [bool], request: &Request) -> Option<&Exchange> {
+    fn next(&self, answered: &mut [bool], request: &Sent<'_>) -> Option<&Exchange> {
         let mut before = None;
         for (exchange, answered) in self.cassette.exchanges.iter().zip(answered) {
             if *answered {
                 before = Some(exchange);
                 continue;
             }
-            if self.matching.matches(&exchange.request, request) {
+            if self.matching.same(&exchange.request, request) {
                 *answered = true;
                 return Some(exchange);
             }
             break;
         }
-        before
-            .filter(|exchange| self.repeating && self.matching.matches(&exchange.request, request))
+        before.filter(|exchange| self.repeating && self.matching.same(&exchange.request, request))
     }
 
     fn answer(&self, request: &Request) -> Result<Response, HttpError> {

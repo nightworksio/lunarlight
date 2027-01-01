@@ -1,5 +1,6 @@
 //! Which requests are the same.
 
+use std::cell::OnceCell;
 use std::fmt;
 use std::sync::Arc;
 
@@ -80,6 +81,12 @@ impl Matching {
     /// Whether `request` is the one `recorded` was.
     #[must_use]
     pub fn matches(&self, recorded: &Asked, request: &Request) -> bool {
+        self.same(recorded, &Sent::new(request))
+    }
+
+    /// The same of a request that is compared with one exchange after another.
+    pub(crate) fn same(&self, recorded: &Asked, sent: &Sent<'_>) -> bool {
+        let request = sent.request;
         recorded.method == request.method.as_str()
             && agrees_by_name(&recorded.url, &request.url)
             && self.same_url(&recorded.url, &address(&request.url.expose()))
@@ -89,7 +96,7 @@ impl Matching {
                 .all(|name| same_header(name, recorded, request))
             && match &self.body {
                 Some(same) => same(&recorded.body, &request.body),
-                None => same_body(&recorded.body, &request.body),
+                None => same_body(&recorded.body, sent),
             }
     }
 
@@ -107,6 +114,28 @@ impl Matching {
                 None => covers(query, asked.2),
                 Some(keys) => same_query(keys, query, asked.2),
             }
+    }
+}
+
+/// A request that was sent, whose body is read as JSON at most once, however
+/// many exchanges it is compared with.
+pub(crate) struct Sent<'r> {
+    request: &'r Request,
+    json: OnceCell<Option<Value>>,
+}
+
+impl<'r> Sent<'r> {
+    pub(crate) const fn new(request: &'r Request) -> Self {
+        Self {
+            request,
+            json: OnceCell::new(),
+        }
+    }
+
+    /// What `text`, which its body is, says as JSON.
+    fn json(&self, text: &str) -> Option<&Value> {
+        let read = || serde_json::from_str(text).ok();
+        self.json.get_or_init(read).as_ref()
     }
 }
 
@@ -207,18 +236,21 @@ fn agrees_by_name(recorded: &str, sent: &SecretText) -> bool {
 }
 
 /// Whether `sent` is the `recorded` body, which any is where that was left out.
-fn same_body(recorded: &Body, sent: &[u8]) -> bool {
+fn same_body(recorded: &Body, sent: &Sent<'_>) -> bool {
     let Some(bytes) = recorded.bytes() else {
         return true;
     };
-    let texts = (std::str::from_utf8(bytes), std::str::from_utf8(sent));
+    let texts = (
+        std::str::from_utf8(bytes),
+        std::str::from_utf8(&sent.request.body),
+    );
     let (Ok(recorded), Ok(asked)) = texts else {
-        return bytes == sent;
+        return bytes == sent.request.body;
     };
-    let value = |text| serde_json::from_str::<Value>(text);
     covers(recorded, asked)
-        || value(recorded)
-            .is_ok_and(|recorded| value(asked).is_ok_and(|asked| says(&recorded, &asked)))
+        || sent.json(asked).is_some_and(|asked| {
+            serde_json::from_str(recorded).is_ok_and(|recorded| says(&recorded, asked))
+        })
 }
 
 /// Whether `asked` says what `recorded` does. A marker that is a whole string
