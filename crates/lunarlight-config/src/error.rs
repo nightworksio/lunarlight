@@ -599,6 +599,13 @@ mod tests {
                 "xml_no_root",
                 "the file has no element",
             ),
+        ];
+        named_and_said(&kinds);
+    }
+
+    #[test]
+    fn a_kind_of_an_edit_or_a_format_has_its_name_and_says_what_it_means() {
+        let kinds = [
             (
                 Kind::KeyExists,
                 "key_exists",
