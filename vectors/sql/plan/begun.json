@@ -1,0 +1,56 @@
+{
+  "component": "sql",
+  "case": "plan/begun",
+  "input": {
+    "migrations": [
+      {
+        "version": 1,
+        "name": "notes",
+        "text": "CREATE TABLE notes (id INTEGER);"
+      },
+      {
+        "version": 2,
+        "name": "tags",
+        "text": "CREATE TABLE tags (id INTEGER);"
+      },
+      {
+        "version": 4,
+        "name": "links",
+        "text": "CREATE TABLE links (id INTEGER);"
+      }
+    ],
+    "recorded": [
+      {
+        "version": 1,
+        "name": "notes",
+        "checksum": "9fa55a418be3de443ddf5e8662e2ed30390ede5115bda7780b8b8b57ac83c826",
+        "state": "done"
+      },
+      {
+        "version": 2,
+        "name": "tags",
+        "checksum": "0",
+        "state": "started"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "version": 1,
+        "name": "notes",
+        "state": "done"
+      },
+      {
+        "version": 2,
+        "name": "tags",
+        "state": "unfinished"
+      },
+      {
+        "version": 4,
+        "name": "links",
+        "state": "pending"
+      }
+    ]
+  }
+}

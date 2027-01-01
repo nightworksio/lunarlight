@@ -1,0 +1,10 @@
+{
+  "component": "sql",
+  "case": "file/version-zero",
+  "input": {
+    "file": "0000_notes.sql"
+  },
+  "expect": {
+    "error": "version"
+  }
+}

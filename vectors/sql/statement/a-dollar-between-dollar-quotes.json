@@ -1,0 +1,16 @@
+{
+  "component": "sql",
+  "case": "statement/a-dollar-between-dollar-quotes",
+  "input": {
+    "dialect": "postgres",
+    "sql": "SELECT $$ $2 $$, $1",
+    "params": [
+      {
+        "integer": "1"
+      }
+    ]
+  },
+  "expect": {
+    "ok": "SELECT $$ $2 $$, $1"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "sql",
+  "case": "statement/a-dollar-in-a-comment",
+  "input": {
+    "dialect": "sqlite",
+    "sql": "SELECT $1 -- $2\n",
+    "params": [
+      {
+        "integer": "1"
+      }
+    ]
+  },
+  "expect": {
+    "ok": "SELECT ?1 -- $2\n"
+  }
+}

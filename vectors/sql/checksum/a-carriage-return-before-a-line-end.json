@@ -1,0 +1,10 @@
+{
+  "component": "sql",
+  "case": "checksum/a-carriage-return-before-a-line-end",
+  "input": {
+    "text": "SELECT 1;\r\r\n"
+  },
+  "expect": {
+    "ok": "d3cd5042f97738960d802ad6b3a548dfa18152215118ba18f04493bc6944b0e4"
+  }
+}

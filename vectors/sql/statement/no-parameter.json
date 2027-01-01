@@ -1,0 +1,12 @@
+{
+  "component": "sql",
+  "case": "statement/no-parameter",
+  "input": {
+    "dialect": "sqlite",
+    "sql": "SELECT 1",
+    "params": []
+  },
+  "expect": {
+    "ok": "SELECT 1"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "sql",
+  "case": "file/a-name-with-an-underscore",
+  "input": {
+    "file": "0042_add_tags.sql"
+  },
+  "expect": {
+    "ok": {
+      "version": 42,
+      "name": "add_tags"
+    }
+  }
+}

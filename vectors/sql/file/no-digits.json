@@ -1,0 +1,10 @@
+{
+  "component": "sql",
+  "case": "file/no-digits",
+  "input": {
+    "file": "_notes.sql"
+  },
+  "expect": {
+    "error": "file"
+  }
+}
