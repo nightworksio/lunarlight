@@ -27,6 +27,7 @@ use Lunarlight\Crypto\Parts;
 use Lunarlight\Crypto\PasswordError;
 use Lunarlight\Crypto\PemError;
 use Lunarlight\Crypto\Sealing;
+use Lunarlight\Crypto\SealingKey;
 use Lunarlight\Crypto\SharedKey;
 use Lunarlight\Crypto\Subscription;
 use Lunarlight\Crypto\UnbundleError;
@@ -80,6 +81,8 @@ final class CryptoVectorsTest extends VectorsTestCase
                 ),
                 str_starts_with($case, 'seal/') => base64_encode(self::sealed($input)),
                 str_starts_with($case, 'open/') => self::opened($input),
+                str_starts_with($case, 'seal-under/') => base64_encode(self::sealedUnder($input)),
+                str_starts_with($case, 'open-under/') => self::openedUnder($input),
                 str_starts_with($case, 'box-seal/') => base64_encode(self::boxed($input)),
                 str_starts_with($case, 'box-open/') => self::boxOpened($input),
                 str_starts_with($case, 'box-public/') => base64_encode(
@@ -137,6 +140,27 @@ final class CryptoVectorsTest extends VectorsTestCase
         [$key, $sealing] = self::sealing($input);
 
         return self::base64($key->open($sealing, Decoded::base64($input->text('sealed'))));
+    }
+
+    /** The value of `seal-under/`, sealed with the salt and the nonce it says are drawn. */
+    private static function sealedUnder(Input $input): string
+    {
+        $key = Decoded::base64($input->text('key'));
+        $bound = Decoded::base64($input->text('bound'));
+        $plain = Decoded::base64($input->text('plain'));
+        $drawn = self::drawn($input->text('drawn'));
+
+        return new SealingKey($key)->seal($bound, $plain, $drawn);
+    }
+
+    /** What the value of `open-under/` holds, in base64. */
+    private static function openedUnder(Input $input): string
+    {
+        $key = Decoded::base64($input->text('key'));
+        $bound = Decoded::base64($input->text('bound'));
+        $sealed = Decoded::base64($input->text('sealed'));
+
+        return self::base64(new SealingKey($key)->open($bound, $sealed));
     }
 
     /**

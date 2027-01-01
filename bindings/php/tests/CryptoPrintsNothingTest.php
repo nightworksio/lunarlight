@@ -54,6 +54,10 @@ final class CryptoPrintsNothingTest extends TestCase
                 static fn(): object => new Crypto\SharedKey(self::SECRET, 'RECORD_KEY'),
                 self::SHOWN,
             ],
+            Crypto\SealingKey::class => [
+                static fn(): object => new Crypto\SealingKey(str_pad(self::SECRET, 32, '.'), 'RECORD_KEY'),
+                self::SHOWN,
+            ],
             Crypto\KeyError::class => [
                 static fn(): object => Printing::thrown(
                     static fn(): mixed => Crypto\SharedKey::of(new Secret('', 'RECORD_KEY')),

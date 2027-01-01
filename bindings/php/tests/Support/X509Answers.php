@@ -34,8 +34,8 @@ use RuntimeException;
 /**
  * What the classes of `Lunarlight\Crypto\` answer the vectors of `x509/read/`, `x509/chain/`,
  * `x509/list/`, `x509/points/`, `x509/names/`, `x509/make/`, `x509/issue/`,
- * `x509/authority/` and `x5c/`, as the crate's own runner answers them: a certificate is read back as the DER it was read from, each
- * extension is found by its type, a certificate made reads back as it was made, and its signature
+ * `x509/authority/` and `x5c/`, as the crate's own runner answers them: a certificate is read back
+ * as the DER it was read from, each extension is found by its type, a certificate made reads back as it was made, and its signature
  * holds by the key that signed it over its signed part and no other message.
  */
 final class X509Answers

@@ -57,6 +57,7 @@ mod push;
 mod revocation_list;
 mod sealed_box;
 mod sealing;
+mod sealing_key;
 mod signing;
 #[cfg(feature = "crypto-rustcrypto")]
 mod unbundled;
@@ -121,6 +122,7 @@ pub(crate) use push::{AgreementPrivateKey, AgreementPublicKey, AuthSecret, Subsc
 pub(crate) use revocation_list::RevocationList;
 pub(crate) use sealed_box::{BoxPrivateKey, BoxPublicKey};
 pub(crate) use sealing::{Cipher, Coded, Coding, Sealing};
+pub(crate) use sealing_key::SealingKey;
 pub(crate) use signing::{Signer, Verifier};
 #[cfg(feature = "crypto-rustcrypto")]
 pub(crate) use unbundled::{OldAlgorithm, UnbundleError, UnbundleReason, Unbundled, Unbundling};
@@ -161,6 +163,7 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .identity_class::<CryptoError>()
         .identity_class::<DrawError>()
         .identity_class::<SharedKey>()
+        .identity_class::<SealingKey>()
         .identity_class::<Sealing>()
         .identity_class::<Coding>()
         .identity_class::<Coded>()

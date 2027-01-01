@@ -314,6 +314,89 @@ namespace Lunarlight\Crypto {
     }
 
     /**
+     * A key of the caller's own, 32 bytes drawn at random, that seals values with associated data,
+     * in a form whose first byte is its version. One key may seal as many values as there are, as
+     * each is sealed under a key of its own, derived with a salt drawn for it. A dump shows its
+     * redaction, it has no string, it cannot be serialised, and its bytes leave only through
+     * {@see SealingKey::exposeBytes()}.
+     */
+    final class SealingKey
+    {
+        /** The bytes of a key. */
+        public const int LENGTH = 32;
+
+        /** The version of the form, the first byte of what is sealed. */
+        public const int VERSION = 1;
+
+        /** The name of the secret the key was read from, or null where it has none. */
+        public readonly ?string $name;
+
+        /**
+         * The key whose bytes are `key`, named `name` where its configuration gives it one.
+         *
+         * @throws KeyError of {@see Reason::Invalid} where `key` is not 32 bytes
+         */
+        public function __construct(#[SensitiveParameter] string $key, ?string $name = null)
+        {
+        }
+
+        /**
+         * The key whose bytes are `secret`'s, named after it.
+         *
+         * @throws KeyError of {@see Reason::Invalid} where the secret is not 32 bytes
+         */
+        public static function of(#[SensitiveParameter] Secret $secret): self
+        {
+        }
+
+        /** How it is shown wherever its bytes would be: `[REDACTED:NAME]`, or `[REDACTED]`. */
+        public function redacted(): string
+        {
+        }
+
+        /** The key's bytes, for the code that seals with them and nothing else. */
+        public function exposeBytes(): string
+        {
+        }
+
+        /**
+         * `plain` sealed under the key and bound to `bound`, data that is not in what is sealed and
+         * without which it does not open. The salt and the nonce are drawn for it from `random`,
+         * PHP's own where it is left out.
+         *
+         * @throws CryptoError of {@see Failure::Unsealable} where the randomizer gives no bytes, with
+         *                     what it threw before it
+         * @throws TypeError for a randomizer of another type
+         */
+        public function seal(
+            string $bound,
+            #[SensitiveParameter]
+            string $plain,
+            ?Randomizer $random = null,
+        ): string {
+        }
+
+        /**
+         * What `sealed` holds, sealed under the key and bound to `bound`, as a secret with no name.
+         *
+         * @throws CryptoError of {@see Failure::Unsealed} where it is of another version, was sealed
+         *                     under another key or bound to other data, or was changed since
+         */
+        public function open(string $bound, #[SensitiveParameter] string $sealed): Secret
+        {
+        }
+
+        /**
+         * What a dump shows of it: its name and its redaction.
+         *
+         * @return array{name: ?string, key: string}
+         */
+        public function __debugInfo(): array
+        {
+        }
+    }
+
+    /**
      * A secret both sides hold: what an HMAC is keyed with, a value is sealed under and a body is
      * coded under. A dump shows its redaction, it has no string, it cannot be serialised, and its
      * bytes leave only through {@see SharedKey::exposeBytes()}.
