@@ -211,7 +211,7 @@ fn a_request_that_is_cut_gives_its_turn_back_to_the_next_in_line() {
 fn a_lone_request_beats_for_itself_and_lets_go_of_one_that_is_gone() {
     let live = Rc::new(Live::new());
     let (gone, given) = (Given::default(), Given::default());
-    let left = of(&gone, &live, 1, pending::<()>());
+    let mut left = of(&gone, &live, 1, pending::<()>());
     let mut apart = pin!(of(&given, &live, 1, pending::<()>()));
     for under_way in [2, 2, 1, 1] {
         assert_eq!(live.under_way(), under_way);
@@ -219,6 +219,8 @@ fn a_lone_request_beats_for_itself_and_lets_go_of_one_that_is_gone() {
         assert_eq!(poll_with(apart.as_mut(), Waker::noop()), Poll::Pending);
     }
     assert_eq!(live.under_way(), 1);
+    // Were it polled after all, for the first time, there is nothing to poll.
+    assert_eq!(poll_with(Pin::new(&mut left), Waker::noop()), Poll::Pending);
     drop(left);
     assert_eq!(live.under_way(), 1);
 }
