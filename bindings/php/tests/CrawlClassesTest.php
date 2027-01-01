@@ -42,25 +42,16 @@ final class CrawlClassesTest extends TestCase
         $tables = Tables::of('crawl');
         self::assertSame(
             [
-                Limits::MOST_BYTES,
-                Limits::MOST_RULES,
-                Limits::MOST_RULE_BYTES,
-                Limits::MOST_WILDCARDS,
-                Limits::MOST_PATH_BYTES,
-                Limits::MOST_STEPS,
-                Limits::MOST_SITEMAP_BYTES,
-                Limits::MOST_ENTRIES,
+                'bytes' => Limits::MOST_BYTES,
+                'entries' => Limits::MOST_ENTRIES,
+                'path_bytes' => Limits::MOST_PATH_BYTES,
+                'rule_bytes' => Limits::MOST_RULE_BYTES,
+                'rules' => Limits::MOST_RULES,
+                'sitemap_bytes' => Limits::MOST_SITEMAP_BYTES,
+                'steps' => Limits::MOST_STEPS,
+                'wildcards' => Limits::MOST_WILDCARDS,
             ],
-            [
-                $tables['MOST_BYTES'],
-                $tables['MOST_RULES'],
-                $tables['MOST_RULE_BYTES'],
-                $tables['MOST_WILDCARDS'],
-                $tables['MOST_PATH_BYTES'],
-                $tables['MOST_STEPS'],
-                $tables['MOST_SITEMAP_BYTES'],
-                $tables['MOST_ENTRIES'],
-            ],
+            $tables['LIMITS'],
         );
         $kinds = $tables['KINDS'];
         self::assertIsArray($kinds);

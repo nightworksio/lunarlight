@@ -26,17 +26,21 @@
       "the sitemap holds more entries than are read"
     ]
   ],
-  "MOST_BYTES": 512000,
+  "LIMITS": {
+    "bytes": 512000,
+    "entries": 50000,
+    "path_bytes": 4096,
+    "rule_bytes": 2048,
+    "rules": 10000,
+    "sitemap_bytes": 52428800,
+    "steps": 1000000,
+    "wildcards": 16
+  },
   "MOST_CRAWL_DELAY_SECONDS": 1000000000,
   "MOST_DEPTH": 16,
   "MOST_ENTRIES": 50000,
   "MOST_IMAGES": 1000,
-  "MOST_PATH_BYTES": 4096,
-  "MOST_RULES": 10000,
-  "MOST_RULE_BYTES": 2048,
   "MOST_SITEMAP_BYTES": 52428800,
-  "MOST_STEPS": 1000000,
-  "MOST_WILDCARDS": 16,
   "NAMESPACE": "http://www.sitemaps.org/schemas/sitemap/0.9",
   "WRITE_KINDS": [
     "unwritable",
