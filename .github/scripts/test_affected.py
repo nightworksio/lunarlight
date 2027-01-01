@@ -353,6 +353,57 @@ class Outputs(unittest.TestCase):
             self.assertIn("v-everything=true\n", file.read())
 
 
+class Mutants(unittest.TestCase):
+    """What --mutants says is tested again of what an earlier run proved."""
+
+    def starts(self, tier: str, paths: list[str], answer: str = "") -> list[str]:
+        return affected.mutants(tier, reach(paths, answer), ROOT)
+
+    def test_a_change_no_test_reads_reaches_none(self):
+        for tier in ("rust", "php", "ts"):
+            self.assertEqual(self.starts(tier, [".docs/a.md", "README.md"]), [])
+
+    def test_a_crate_reaches_its_own_mutants_and_those_of_what_is_built_from_it(self):
+        found = self.starts("rust", ["crates/lunarlight-glob/src/lib.rs"],
+                            "crate lunarlight-c\ncrate lunarlight-glob\n")
+        self.assertIn("crates/lunarlight-glob/", found)
+        self.assertIn("bindings/c/", found)
+        self.assertNotIn("crates/lunarlight-json/", found)
+        # The glue is tested by what no crate it is built from names.
+        for crate in affected.GLUE.crates():
+            self.assertIn(f"{affected.directory(crate['package'])}/", found)
+
+    def test_a_file_every_check_reads_reaches_every_one(self):
+        for tier in ("rust", "php", "ts"):
+            self.assertEqual(self.starts(tier, ["Cargo.toml"], "everything\n"), ["."])
+
+    def test_the_extension_and_the_packages_are_taken_whole_or_not_at_all(self):
+        self.assertEqual(self.starts("php", ["bindings/php/tests/CsvClassesTest.php"]), ["."])
+        self.assertEqual(self.starts("php", ["crates/lunarlight-csv/src/lib.rs"], "crate lunarlight-csv\n"), ["."])
+        self.assertEqual(self.starts("php", ["packages/ts/glob/src/index.ts"], "ts glob\n"), [])
+        self.assertEqual(self.starts("ts", ["packages/ts/glob/src/index.ts"], "ts glob\n"), ["."])
+        self.assertEqual(self.starts("ts", ["bindings/php/src/lib.rs"]), [])
+
+    def test_a_tier_that_is_none_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "no tier of mutants is named swift"):
+            self.starts("swift", [])
+
+    def test_a_file_that_only_adds_tests_is_passed_over_and_an_edited_one_is_not(self):
+        adds = ["bindings/php/tests/NewTest.php", "crates/lunarlight-glob/tests/new.rs", "vectors/glob/a/new.json",
+                "packages/ts/glob/test/new.test.ts"]
+        self.assertEqual(affected.alters("".join(f"A\t{path}\n" for path in adds), ROOT), [])
+        for status in "MDT":
+            with self.subTest(status=status):
+                found = affected.alters("".join(f"{status}\t{path}\n" for path in adds), ROOT)
+                self.assertEqual(found, [*adds, "crates/lunarlight-glob/Cargo.toml"])
+        others = ["crates/lunarlight-glob/build.rs", "crates/lunarlight-glob/src/new.rs", ".cargo/config.toml",
+                  "bindings/php/tests/Support/New.php", "crates/lunarlight-glob/tests/new/mod.rs"]
+        self.assertEqual(affected.alters("".join(f"A\t{path}\n" for path in others), ROOT), others)
+
+    def test_a_vector_stands_for_its_crate_where_there_is_one(self):
+        self.assertEqual(affected.alters("M\tvectors/gone/a.json\n", ROOT), ["vectors/gone/a.json"])
+
+
 class Over(unittest.TestCase):
     def over(self, packages: str | None, *arguments: str) -> subprocess.CompletedProcess:
         env = {"PATH": os.environ["PATH"], **({} if packages is None else {"PACKAGES": packages})}

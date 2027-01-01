@@ -16,6 +16,17 @@ AGAIN names suites asked whatever the change reaches, over the whole
 workspace, and `standalone` for every workspace under standalone/: what a
 push that lands a checked commit has still to ask (landed.py).
 
+    affected.py --mutants <tier> <base>
+
+prints, for the kit's mutants-reached, what the change since <base> can make
+a test of a mutant answer otherwise, so which mutants an earlier run of the
+pull request proved are tested again: for `rust` the directory of each crate
+reached, and for `php` and `ts`, the extension and the TypeScript packages,
+whose mutants any of their tests may be the one to catch, `.` where their
+suite is reached at all, and nothing where it is not. A file the change adds
+that only holds tests (ADDS) is passed over: every test there was is there as
+it was, and catches what it caught.
+
 With no base everything is reached, and so it is where a changed file is one
 every check reads or one nothing here knows, since a check passed over by
 mistake passes unseen.
@@ -119,6 +130,12 @@ WORKFLOWS = {
     "python": {"python", "wheels"},
 }
 OWN_WORKFLOW = re.compile(r"\.github/workflows/(?!ci\.yml|kit)[\w-]+\.yml")
+
+
+# A file that holds tests, or a vector they read, and nothing else: one a
+# change adds leaves every test that was there as it was.
+ADDS = re.compile(r"bindings/php/tests/\w+Test\.php|crates/[^/]+/tests/\w+\.rs|vectors/[^/]+/.+\.json"
+                  r"|packages/ts/[^/]+/test/.+\.test\.ts")
 
 
 @dataclass
@@ -368,9 +385,36 @@ def arch(*arguments: str, given: str | None = None) -> str:
     return run("cargo", "run", "--quiet", "--locked", "-p", "lunarlight-arch", "--", *arguments, given=given)
 
 
-def since(base: str) -> Reach:
-    """What changed in this checkout since the commit `base` reaches."""
-    paths = run("git", "diff", "--no-renames", "--name-only", base, "HEAD").splitlines()
+def alters(statuses: str, root: pathlib.Path) -> list[str]:
+    """The paths of a `git diff --name-status` but those of files it adds that
+    only hold tests. A component's vector stands for its crate too: the
+    adapters and the bindings, which depend on the crate, test by it as well."""
+    changes = (line.split("\t", 1) for line in statuses.splitlines())
+    paths = [path for status, path in changes if not (status == "A" and ADDS.fullmatch(path))]
+    crates = {directory(f"lunarlight-{path.split('/')[1]}") for path in paths if path.startswith("vectors/")}
+    return [*paths, *(f"{crate}/{MANIFEST}" for crate in sorted(crates) if (root / crate).is_dir())]
+
+
+def mutants(tier: str, reach: Reach, root: pathlib.Path) -> list[str]:
+    """Where the mutants of `tier` are that a test may answer otherwise, each
+    the start of a path as the tier names its files."""
+    if tier in ("php", "ts"):
+        return ["."] if tier in suites(reach, root, set(), set()) else []
+    if tier != "rust":
+        raise ValueError(f"no tier of mutants is named {tier}")
+    if reach.all():
+        return ["."]
+    # The glue is tested in its host, by other crates' tests and the packages'
+    # tools, which the crates it is built from do not name.
+    glue = {crate["package"] for crate in GLUE.crates()} if reach.crates or reach.ts or reach.everything else set()
+    return [f"{directory(crate)}/" for crate in sorted(reach.crates | glue)]
+
+
+def since(base: str, paths: list[str] | None = None) -> Reach:
+    """What changed in this checkout since the commit `base` reaches, or the
+    `paths` of it."""
+    if paths is None:
+        paths = run("git", "diff", "--no-renames", "--name-only", base, "HEAD").splitlines()
 
     def before(path: str) -> dict:
         return tomllib.loads(run("git", "show", f"{base}:{path}"))
@@ -387,8 +431,13 @@ def since(base: str) -> Reach:
 
 
 def main() -> int:
+    if sys.argv[1:2] == ["--mutants"] and len(sys.argv) == 4:
+        tier, base = sys.argv[2:]
+        paths = alters(run("git", "diff", "--no-renames", "--name-status", base, "HEAD"), ROOT)
+        print("".join(f"{start}\n" for start in mutants(tier, since(base, paths), ROOT)), end="")
+        return 0
     if len(sys.argv) not in (2, 3):
-        print("usage: affected.py <name> [<base>]", file=sys.stderr)
+        print("usage: affected.py <name> [<base>] | --mutants <tier> <base>", file=sys.stderr)
         return 2
     name, base = sys.argv[1], "".join(sys.argv[2:])
     reach = since(base) if base else Reach(everything={"all"})
