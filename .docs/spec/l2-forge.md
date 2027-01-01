@@ -685,8 +685,13 @@ The other engines that speak to a service are in
   `run` gives each of its lines with the line of the file it is on, a
   literal block's each on its own, beside its `shell` and
   `working-directory`. `ActionFile` reads an action's `action.yml` the
-  same way: its name, its `runs.using`, and a composite action's steps,
-  which a pin check reads beside a workflow's.
+  same way: its name, its `runs.using`, a container action's image, and a
+  composite action's steps, which a pin check reads beside a workflow's.
+- A job's `container` and each of its `services` give their image with its
+  line, and `images()` every one of a workflow: pinned by its `sha256:`
+  digest, and where an action builds its own from a file, by the action. A
+  job's `runs-on`, its `environment`, its `defaults.run` and the
+  workflow's, and the `with` and `secrets` of a call are read too.
 - Every token, request token and signed address is a `Secret`, which no
   `Debug`, `Display` or error shows. Vectors under `vectors/ci/`. `doctor`
   writes its annotations and its summary through it.
