@@ -1,0 +1,11 @@
+# The key of a session, the methods that change nothing, and what a browser says.
+"sha256:"
+"GET"
+"POST"
+"same-origin"
+"same-site"
+"cross-site"
+"none"
+"null"
+"https://notes.example"
+"https://notes.example:443"
