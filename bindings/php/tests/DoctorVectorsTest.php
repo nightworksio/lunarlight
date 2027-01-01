@@ -53,6 +53,7 @@ final class DoctorVectorsTest extends VectorsTestCase
             $given->text('what'),
             $given->maybe('means'),
             $given->maybe('todo'),
+            $given->maybe('said'),
         );
         if ($given->any('location') !== null) {
             $at = $given->object('location');

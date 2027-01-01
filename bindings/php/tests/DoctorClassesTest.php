@@ -124,6 +124,17 @@ final class DoctorClassesTest extends TestCase
         self::assertSame(9, substr_count(new Report($name, [$check])->json(), "caf\u{FFFD}.toml"));
     }
 
+    public function testTheMessagesOfACheckAreWrittenAndWhatIsNoMessageRefused(): void
+    {
+        $said = '{"what":{"id":"acme.read","arguments":{"keys":7}}}';
+        $check = new Check('a', 'A', Status::Ok, 'It reads.', said: $said);
+        self::assertSame([$said, null], [$check->said, self::found(Status::Ok)->said]);
+        self::assertStringContainsString('"said":' . $said, new Report('doctor', [$check])->json());
+        $this->expectException(ValueError::class);
+        $this->expectExceptionMessage('what a check is said by is not its messages');
+        new Report('doctor', [new Check('a', 'A', Status::Ok, 'It reads.', said: '{"todo":{}}')]);
+    }
+
     public function testTheApplicationsOwnObjectIsKept(): void
     {
         $report = new Report('doctor', [], '{ "zone": "eu west" }');
