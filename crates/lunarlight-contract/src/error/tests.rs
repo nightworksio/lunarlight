@@ -68,6 +68,31 @@ fn each_kind_has_its_name_and_its_sentence() {
 }
 
 #[test]
+fn what_a_document_s_writer_chose_is_shown_whole_and_kept_apart() {
+    for kind in Kind::ALL {
+        let id = format!("contract.kind.{}", kind.name());
+        assert_eq!(kind.said().id(), id);
+    }
+    let error = Error::new(Kind::Name, "a\u{1b}[2J");
+    assert_eq!(error.at(), "a\u{1b}[2J");
+    assert_eq!(
+        error.to_string(),
+        "the name is not one every client can write: a\\u{1b}[2J"
+    );
+    assert_eq!(
+        error.said().json(),
+        concat!(
+            r#"{"id":"contract.part.at","arguments":{"what":"#,
+            r#"{"id":"contract.kind.name","arguments":{}},"where":null}}"#
+        )
+    );
+    let schema = r#"{"properties": {"mail": {"type": "string", "format": "emali"}}}"#;
+    let unknown = Error::unknown(Unknown::find("Contact", schema).unwrap());
+    let said = unknown.said();
+    assert!(!said.json().contains("emali"), "{}", said.json());
+}
+
+#[test]
 fn an_error_says_its_kind_and_where() {
     let error = Error::new(Kind::Unrouted, "GET /notes");
     assert_eq!(error.reason(), Kind::Unrouted);

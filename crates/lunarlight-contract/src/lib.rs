@@ -192,6 +192,9 @@ mod keyed;
 mod limits;
 mod media;
 mod members;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod openapi;
 mod operation;
 #[cfg(feature = "problem")]
@@ -226,3 +229,13 @@ pub use members::{ERRORS, ERRORS_CUT, POINTER, REASON};
 pub use openapi::Version;
 pub use operation::{Declined, Form, Held, Method, Operation, Query, Refusal, Success};
 pub use rules::{Ruling, is_rule_kind, rule_kinds};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts why an
+/// operation is not in its contract, or a part of a document is not read,
+/// into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

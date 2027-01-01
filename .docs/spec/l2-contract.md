@@ -234,3 +234,7 @@ from its service is written `open`: it takes a word or a variant the
 contract does not name, whole, in the place `codegen`'s open types have
 for it, and still refuses a variant the contract does name that is not
 made as it says.
+
+What an error, a part left out and a breaking contract say is a message of the
+crate's catalog. A name, a route and a place are as whoever wrote the document
+chose, so each is private in it, and shown with no hidden character.

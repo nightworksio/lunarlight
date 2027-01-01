@@ -1,8 +1,9 @@
 //! What a document says that a contract read from it does not, and why.
 
-use std::fmt;
+use lunarlight_said::Message;
 
-use crate::error::Error;
+use crate::error::{Error, placed};
+use crate::messages;
 
 /// Why a part of a document is not in the contract read from it, or a part
 /// of a contract not in the document written of it.
@@ -117,25 +118,27 @@ impl Reason {
     }
 }
 
-impl fmt::Display for Reason {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Unheld => "a contract holds no such part",
-            Self::Operation => "the operation is not one a contract holds",
-            Self::Parameter => "the parameter is of no path and no query",
-            Self::ParameterSchema => "the parameter is kept as text",
-            Self::OptionalBody => "the body is kept as one every request sends",
-            Self::MediaType => "the media type is not the one read",
-            Self::SentAsJson => "the media type is sent and asked for as application/json",
-            Self::Response => "the response names no problem by its code",
-            Self::Security => "the security is not one credential of a contract",
-            Self::Reference => "the reference is not followed",
-            Self::Keyword => "the keyword is none of JSON Schema 2020-12",
-            Self::Schema => "the schema is not one that reads as types",
-            Self::Unsaid => "the version of OpenAPI has no word for it",
-        })
+impl Reason {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::Unheld => messages::reason_unheld(),
+            Self::Operation => messages::reason_operation(),
+            Self::Parameter => messages::reason_parameter(),
+            Self::ParameterSchema => messages::reason_parameter_schema(),
+            Self::OptionalBody => messages::reason_optional_body(),
+            Self::MediaType => messages::reason_media_type(),
+            Self::SentAsJson => messages::reason_sent_as_json(),
+            Self::Response => messages::reason_response(),
+            Self::Security => messages::reason_security(),
+            Self::Reference => messages::reason_reference(),
+            Self::Keyword => messages::reason_keyword(),
+            Self::Schema => messages::kind_schema(),
+            Self::Unsaid => messages::reason_unsaid(),
+        }
     }
 }
+
+lunarlight_said::says!(Reason);
 
 /// One part of a document that [`Contract::read_any`](crate::Contract::read_any)
 /// left out of the contract, or kept as less than it says, or that
@@ -210,11 +213,14 @@ impl Skipped {
     }
 }
 
-impl fmt::Display for Skipped {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}: {}", self.reason, self.at)
+impl Skipped {
+    /// Why, and where, which the document's writer chose the names of.
+    fn message(&self) -> Message<'static> {
+        placed(&self.reason, &self.at)
     }
 }
+
+lunarlight_said::says!(Skipped);
 
 #[cfg(test)]
 mod tests;

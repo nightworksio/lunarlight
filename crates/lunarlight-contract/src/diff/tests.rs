@@ -417,6 +417,19 @@ fn a_diff_that_breaks_fails_with_each_change_that_does() {
         breaking.to_string(),
         "the contract breaks a client in 5 places, the first at POST /notes (removed)"
     );
+    assert_eq!(
+        lunarlight_said::Says::said(&breaking).json(),
+        concat!(
+            r#"{"id":"contract.breaking.first","arguments":{"what":"#,
+            r#"{"id":"contract.breaking.places","arguments":{"places":5}},"#,
+            r#""where":null,"change":"removed"}}"#
+        )
+    );
+    let differences = Vec::new();
+    assert_eq!(
+        Breaking { differences }.to_string(),
+        "the contract breaks a client in 0 places"
+    );
 }
 
 #[test]

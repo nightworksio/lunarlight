@@ -1,3 +1,5 @@
+use lunarlight_said::Says as _;
+
 use super::*;
 use crate::error::Kind;
 
@@ -72,6 +74,13 @@ fn a_part_skipped_says_where_and_why() {
     assert_eq!(
         skipped.to_string(),
         "the media type is not the one read: /paths/~1notes"
+    );
+    assert_eq!(
+        skipped.said().json(),
+        concat!(
+            r#"{"id":"contract.part.at","arguments":{"what":"#,
+            r#"{"id":"contract.reason.media_type","arguments":{}},"where":null}}"#
+        )
     );
 }
 
