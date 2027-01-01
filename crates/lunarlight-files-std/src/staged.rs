@@ -160,15 +160,14 @@ impl Directory {
         Ok(left)
     }
 
-    /// Takes away the file at `path`, or the `directory` with all it holds, and
-    /// answers whether one was there. One that a power cut brings back is there
-    /// for the next sweep, so whether the removal reached the disk is nobody's
-    /// concern.
-    fn swept(&self, path: &Below, directory: bool) -> Result<bool, FilesError> {
-        if directory {
-            return platform::aside::take_tree(self, path);
+    /// Takes away the file at `path`, and answers whether one was there. One
+    /// that a power cut brings back is there for the next sweep, so whether the
+    /// removal reached the disk is nobody's concern.
+    fn swept(&self, path: &Below) -> Result<bool, FilesError> {
+        match self.remove_blocking(path) {
+            Err(error) if error.reason() == FilesErrorKind::Unflushed => Ok(true),
+            answer => answer,
         }
-        platform::aside::remove(self, path)
     }
 
     /// What [`StagedFiles::stage`] does, on this thread.
@@ -210,13 +209,13 @@ impl Directory {
             if swept >= most {
                 break;
             }
-            let directory = kind == EntryKind::Directory;
-            let written = if directory {
-                platform::aside::newest(self, &path)?
+            let gone = if kind == EntryKind::Directory {
+                platform::aside::take_old(self, &path, before)?
             } else {
-                self.modified_blocking(&path)?
+                let written = self.modified_blocking(&path)?;
+                written.is_some_and(|at| at < before) && self.swept(&path)?
             };
-            if written.is_some_and(|at| at < before) && self.swept(&path, directory)? {
+            if gone {
                 swept = swept.saturating_add(1);
             }
         }

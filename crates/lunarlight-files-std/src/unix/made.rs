@@ -6,6 +6,7 @@ use std::fs::File;
 use std::io::Write as _;
 
 use lunarlight_files::{Below, FilesError, FilesErrorKind, Kept};
+use rustix::fd::OwnedFd;
 use rustix::fs::{AtFlags, FileType, Stat, fstat, statat, unlinkat};
 use rustix::io::Errno;
 
@@ -48,7 +49,7 @@ pub(super) fn created_new(
     meanwhile: &dyn Fn(),
     calls: &Calls<'_>,
 ) -> Result<bool, FilesError> {
-    let making = Making { kept, calls };
+    let making = Making::new(kept, calls);
     let Reached { here, way, .. } = making_way(directory, path, making)?;
     meanwhile();
     // The file is whole under its hidden name before it has the name asked
@@ -105,19 +106,28 @@ pub(super) fn opened_new(
     meanwhile: &dyn Fn(),
     calls: &Calls<'_>,
 ) -> Result<Option<File>, FilesError> {
-    let making = Making { kept, calls };
+    let making = Making::new(kept, calls);
     // Whether any of it is on the disk is not said: see `Directory::create_open`.
     let Reached { here, .. } = making_way(directory, path, making)?;
     meanwhile();
+    opened_at(&here, path, making)
+}
+
+/// The file at the name of `path` in `here`, as [`opened_new`] makes one.
+pub(super) fn opened_at(
+    here: &OwnedFd,
+    path: &Below,
+    making: Making<'_>,
+) -> Result<Option<File>, FilesError> {
     // Made new, refusing a link: whatever stands at the name is left.
-    let bits = kept.file_mode();
-    let file = match (calls.create)(&here, OsStr::new(path.name()), mode(bits)) {
+    let bits = making.kept.file_mode();
+    let file = match (making.calls.create)(here, OsStr::new(path.name()), mode(bits)) {
         Ok(file) => file,
         Err(Errno::EXIST) => return Ok(None),
         Err(error) => return Err(opened(path, error)),
     };
-    if let Err(error) = making.settle(&here, &file, bits) {
-        let _ = unlinkat(&here, path.name(), AtFlags::empty());
+    if let Err(error) = making.settle(here, &file, bits) {
+        let _ = unlinkat(here, path.name(), AtFlags::empty());
         return Err(refused(path, error));
     }
     Ok(Some(File::from(file)))
@@ -143,7 +153,7 @@ pub(super) fn made_directory(
     meanwhile: &dyn Fn(),
     calls: &Calls<'_>,
 ) -> Result<bool, FilesError> {
-    let making = Making { kept, calls };
+    let making = Making::new(kept, calls);
     let Reached { here, root, way } = making_way(directory, path, making)?;
     meanwhile();
     // The last step is made whatever `kept` says of the ones on the way,
@@ -222,7 +232,7 @@ pub(super) fn renamed(
     }
     let Reached {
         here: target, way, ..
-    } = making_way(directory, to, Making { kept, calls })?;
+    } = making_way(directory, to, Making::new(kept, calls))?;
     meanwhile();
     let (old, new) = (
         (&source, OsStr::new(from.name())),

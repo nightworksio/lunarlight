@@ -163,6 +163,10 @@ the name, and none shows a file half written.
      move asked again answers that its name is taken.
    - A file moved so has two names for that moment, and a read that
      refuses such a file refuses it.
+   - So is a file made new, in a directory somebody else may write: a name of
+     theirs could pass for the hidden one. Whoever keeps files such a directory
+     shares, as a claim of several users, reads them with
+     `Directory::refusing_hard_links(false)`.
 2. **The name taken first**, by an empty file or directory made only
    where nothing stands, and then the rename over that. It is for a
    directory, which has no hard links, and for a file system without
@@ -178,6 +182,31 @@ the name, and none shows a file half written.
      holds them off, so of two writers in that moment the last one stands.
      A directory is renamed over an empty one alone, which the system
      holds to.
+
+## Where another may write the directory
+
+A program that runs as root, or as somebody else than the owner of the
+directory, goes by handles. A directory on the way and the hidden one an
+archive is made in are each opened once, and it is that handle that is asked
+whose it is, gone into, given away or has its mode changed. A name that is
+swapped between two steps changes nothing of it.
+
+No system takes a name away, or moves what stands at one, by a handle. This
+remains there, for whoever may write the directory:
+
+- **A file's name.** They may put another file at it as soon as it is there,
+  and at the hidden name before, as the directory is theirs to change. Its
+  owner and its mode were given to the one that was made.
+- **A removal** takes what stands at the name by then, which they could take
+  away themselves. The hidden directory is taken away by its name where that
+  is still its own, and only where it holds nothing.
+- **A move back**, after a refusal, is looked at once it is back. What was
+  somebody else's goes out again, and is left aside where it cannot.
+- **Access lists** that a directory passes on to what is made in it, as on
+  Apple's systems and NFS, give rights that no mode takes away.
+
+Windows reaches every name by its path again, so there each of these names
+may be swapped between a look and the step after it.
 
 ## Each platform
 

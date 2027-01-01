@@ -112,9 +112,13 @@ fn opened_as(
             "it is not a plain file",
         ));
     }
+    // A file with another name may be somebody's other file, so none is written
+    // over, whatever that name is.
+    let lands = how == READING;
     if directory.single
         && count(looked.st_nlink) > 1
-        && !is_landing(&here, path, &file, &looked).map_err(|error| refused(path, error))?
+        && !(lands
+            && is_landing(&here, path, &file, &looked).map_err(|error| refused(path, error))?)
     {
         return Err(failed(
             FilesErrorKind::Escaped,
@@ -141,6 +145,11 @@ fn count(number: impl TryInto<u64>) -> u64 {
 /// A link somebody made to a file elsewhere has that file's own name beside
 /// it, which is in no list of hidden names, so it is still refused. A hidden
 /// name is itself never read so.
+///
+/// That holds where nobody else may put a name in `here`. Somebody who may
+/// could have a link of theirs counted as a hidden name and take it away
+/// before the names are counted, so a file there with two names is refused
+/// whatever they are.
 fn is_landing(
     here: &OwnedFd,
     path: &Below,
@@ -148,6 +157,14 @@ fn is_landing(
     looked: &Stat,
 ) -> rustix::io::Result<bool> {
     if writer_of(path.name()).is_some() {
+        return Ok(false);
+    }
+    let shared = fstat(here)?;
+    let owner = Uid::from_raw_unchecked(shared.st_uid);
+    let others = Mode::WGRP.union(Mode::WOTH);
+    if Mode::from_raw_mode(shared.st_mode).intersects(others)
+        || !(owner.is_root() || owner == rustix::process::geteuid())
+    {
         return Ok(false);
     }
     let mut hidden = 0_u64;
@@ -252,9 +269,20 @@ const SYSTEM: Calls<'static> = Calls {
 struct Making<'a> {
     kept: Kept,
     calls: &'a Calls<'a>,
+    /// Who what is made is given to, where that is not the owner of the
+    /// directory it is made in.
+    heir: Option<(Uid, Gid)>,
 }
 
-impl Making<'_> {
+impl<'a> Making<'a> {
+    const fn new(kept: Kept, calls: &'a Calls<'a>) -> Self {
+        Self {
+            kept,
+            calls,
+            heir: None,
+        }
+    }
+
     /// Whether what is made is given to the owner of its directory: where it
     /// is asked for, and the program is root, which alone may.
     fn gives(self) -> bool {
@@ -273,11 +301,10 @@ impl Making<'_> {
     /// its name since is given either.
     fn settle(self, here: &OwnedFd, made: &OwnedFd, bits: u32) -> rustix::io::Result<()> {
         if self.gives() {
-            let owner = fstat(here)?;
-            let (user, group) = (
-                Uid::from_raw_unchecked(owner.st_uid),
-                Gid::from_raw_unchecked(owner.st_gid),
-            );
+            let (user, group) = match self.heir {
+                Some(heir) => heir,
+                None => owners(here)?,
+            };
             (self.calls.fchown)(made, user, group)?;
         }
         if self.kept.is_narrowed_by_umask() {
@@ -353,7 +380,7 @@ fn staged(
     meanwhile: &dyn Fn(),
     calls: &Calls<'_>,
 ) -> Result<Stage, FilesError> {
-    let making = Making { kept, calls };
+    let making = Making::new(kept, calls);
     let Reached { here, way, .. } = making_way(directory, path, making)?;
     meanwhile();
     let (name, file) = created(directory, &here, path, making)?;
@@ -508,6 +535,15 @@ fn making_way(
     stepped(directory, Place::Below(path), path.parents(), Some(making))
 }
 
+/// Who owns what `here` holds open, and its group.
+fn owners(here: &OwnedFd) -> rustix::io::Result<(Uid, Gid)> {
+    let looked = fstat(here)?;
+    Ok((
+        Uid::from_raw_unchecked(looked.st_uid),
+        Gid::from_raw_unchecked(looked.st_gid),
+    ))
+}
+
 /// The directory `names` lead to from the root, held open, as [`walked`]
 /// reaches one, or [`making_way`] where there is a `making`, a refusal said of
 /// `place`.
@@ -517,9 +553,20 @@ fn stepped(
     names: &[String],
     making: Option<Making<'_>>,
 ) -> Result<Reached, FilesError> {
-    let mut here = openat(CWD, directory.root(), OPENING, Mode::empty())
+    let here = openat(CWD, directory.root(), OPENING, Mode::empty())
         .map_err(|error| refused_at(place, error))?;
     let root = owner(&here, place)?;
+    stepped_from(here, root, place, names, making)
+}
+
+/// [`stepped`], from the directory `here`, below a root that is `root`'s.
+fn stepped_from(
+    mut here: OwnedFd,
+    root: Uid,
+    place: Place<'_>,
+    names: &[String],
+    making: Option<Making<'_>>,
+) -> Result<Reached, FilesError> {
     let mut way = Ok(());
     for name in names {
         let makes = making.is_some_and(|making| making.kept.makes());
