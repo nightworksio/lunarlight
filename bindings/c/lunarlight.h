@@ -1433,6 +1433,14 @@ enum LunarlightStatus lunarlight_redactor_taken(const struct LunarlightRedactor 
                                                 struct LunarlightSecretList **out,
                                                 struct LunarlightFailure *failure);
 
+// The names of the known values the redactor does not look for, as each is
+// shorter than the `shortest_known` of its rules, as a JSON list: null for one
+// without a name, and never a value. A host warns of them, as each is shown
+// wherever it is written.
+enum LunarlightStatus lunarlight_redactor_left_out(const struct LunarlightRedactor *redactor,
+                                                   struct LunarlightBuffer *out,
+                                                   struct LunarlightFailure *failure);
+
 // Each secret the rules find in the text at `text`, as a JSON list of
 // `{ "rule", "offset", "line" }`, in the order they stand: the rule that
 // found it, the byte it starts at and the line that is on, from 1, and

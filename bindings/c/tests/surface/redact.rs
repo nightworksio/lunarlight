@@ -16,10 +16,11 @@ use lunarlight_c::redact::{
     LunarlightAlike, LunarlightRedactor, LunarlightStream, lunarlight_alike_difference,
     lunarlight_alike_free, lunarlight_alike_new, lunarlight_redact_holds,
     lunarlight_redact_is_reference, lunarlight_redact_spellings, lunarlight_redact_standard,
-    lunarlight_redactor_free, lunarlight_redactor_new, lunarlight_redactor_scan,
-    lunarlight_redactor_stream, lunarlight_redactor_taken, lunarlight_redactor_text,
-    lunarlight_redactor_texts, lunarlight_redactor_value, lunarlight_stream_finish,
-    lunarlight_stream_free, lunarlight_stream_push, lunarlight_stream_report,
+    lunarlight_redactor_free, lunarlight_redactor_left_out, lunarlight_redactor_new,
+    lunarlight_redactor_scan, lunarlight_redactor_stream, lunarlight_redactor_taken,
+    lunarlight_redactor_text, lunarlight_redactor_texts, lunarlight_redactor_value,
+    lunarlight_stream_finish, lunarlight_stream_free, lunarlight_stream_push,
+    lunarlight_stream_report,
 };
 use serde_json::{Value, json};
 
@@ -84,6 +85,13 @@ impl Redactor {
             }
         });
         handed_over(taken.unwrap())
+    }
+
+    pub fn left_out(&self) -> String {
+        super::text(
+            called(|out, failure| lunarlight_redactor_left_out(self.0.lent(), out, failure))
+                .unwrap(),
+        )
     }
 
     pub fn scan(&self, text: &str) -> String {
@@ -244,11 +252,9 @@ impl Learned {
         .map(Self::made)
     }
 
-    pub fn told(&self, told: &Told) -> Self {
-        let made = called(|out, failure| {
-            lunarlight_learned_told(self.0.lent(), told.0.lent(), out, failure)
-        });
-        Self::made(made.unwrap())
+    pub fn told(&self, told: &Told) -> Result<Self, Failure> {
+        called(|out, failure| lunarlight_learned_told(self.0.lent(), told.0.lent(), out, failure))
+            .map(Self::made)
     }
 
     pub fn margin(&self, seconds: f64) -> Result<Self, Failure> {
@@ -266,10 +272,9 @@ impl Learned {
             .map(Self::made)
     }
 
-    pub fn spelled(&self) -> Self {
-        Self::made(
-            called(|out, failure| lunarlight_learned_spelled(self.0.lent(), out, failure)).unwrap(),
-        )
+    pub fn spelled(&self) -> Result<Self, Failure> {
+        called(|out, failure| lunarlight_learned_spelled(self.0.lent(), out, failure))
+            .map(Self::made)
     }
 
     pub fn keep(&self, secret: &Secret) -> Result<(), Failure> {

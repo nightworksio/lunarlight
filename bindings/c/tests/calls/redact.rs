@@ -303,6 +303,7 @@ fn what_is_learned_is_removed_by_the_redactor_and_found_by_the_gate_it_hands_out
     let learned = Learned::new(r#"{ "marker": "[GONE]" }"#, 4, &[])
         .unwrap()
         .told(&told)
+        .unwrap()
         .margin(1.0)
         .unwrap()
         .retained(60.0)
@@ -358,7 +359,8 @@ fn what_is_learned_is_removed_by_the_redactor_and_found_by_the_gate_it_hands_out
         .unwrap()
         .crowded_past(1)
         .unwrap()
-        .spelled();
+        .spelled()
+        .unwrap();
     assert_eq!(crowded.crowded(), None);
     assert_eq!(crowded.many(), 1);
     crowded.keep(&Secret::new(b"hunter2", None)).unwrap();
@@ -388,6 +390,50 @@ fn a_value_the_rules_know_is_a_handle_the_redactor_is_lent() {
     ] {
         assert_eq!(refused.unwrap().kind, "request");
     }
+}
+
+#[test]
+fn how_values_are_held_is_refused_once_one_is_learned() {
+    let learned = Learned::new("{}", 4, &[]).unwrap();
+    // How many are many is asked of how they are held, and settles nothing.
+    assert_eq!(learned.many(), 4096);
+    let learned = learned.margin(1.0).unwrap();
+    learned.keep(&Secret::new(b"hunter2", None)).unwrap();
+    for refused in [
+        learned.told(&Told::new()).err(),
+        learned.margin(1.0).err(),
+        learned.retained(1.0).err(),
+        learned.crowded_past(1).err(),
+        learned.spelled().err(),
+    ] {
+        assert_eq!(
+            said(&refused.unwrap()),
+            (
+                "request",
+                "how the values are held is set before the first is learned"
+            )
+        );
+    }
+}
+
+#[test]
+fn a_value_is_replaced_by_its_own_text_and_a_short_one_is_told_of() {
+    let rules = r#"{ "known": [0, 1], "shortest_known": 4,
+        "replaced": [{ "text": "<gone>", "known": [2] }] }"#;
+    let (known, short) = (
+        Secret::new(b"hunter2", None),
+        Secret::new(b"abc", Some("PIN")),
+    );
+    let replaced = Secret::new(b"swordfish", None);
+    let redactor = Redactor::new(rules, &[&known, &short, &replaced]).unwrap();
+    let said: Value = serde_json::from_str(&redactor.text("hunter2 abc swordfish")).unwrap();
+    assert_eq!(said["text"], "[REDACTED] abc <gone>");
+    assert_eq!(redactor.left_out(), r#"["PIN"]"#);
+    let holding = r#"{ "replaced": [{ "text": "<hunter2>", "known": [0] }] }"#;
+    assert_eq!(
+        Redactor::new(holding, &[&known]).err().unwrap().kind,
+        "replacement"
+    );
 }
 
 #[test]
