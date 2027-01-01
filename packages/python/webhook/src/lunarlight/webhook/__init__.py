@@ -42,7 +42,7 @@ from typing import Any, Final, NamedTuple, Protocol, TypeAlias, final
 import lunarlight_native
 from lunarlight.openid import IdToken
 from lunarlight.secret import HoldsSecret, Secret, instant
-from lunarlight_native import Failed, Failure, Fault, Refusal, shown, whole
+from lunarlight_native import Failed, Failure, Fault, Refusal, Refusing, shown, whole
 from lunarlight_native import _native as native
 
 __all__ = [
@@ -200,8 +200,8 @@ def _refused(failure: Failure) -> Refused | Fault | ValueError:
     return lunarlight_native.error(failure, _REFUSALS)
 
 
-def _unsigned(failure: Failure) -> Unsigned | Fault | ValueError:
-    return lunarlight_native.error(failure, {}, default=lambda said: Unsigned(said.kind, said.message))
+_refusing: Final = Refusing(_REFUSALS)
+_signing: Final = Refusing({}, default=lambda said: Unsigned(said.kind, said.message))
 
 
 def _instant(moment: datetime | str) -> str:
@@ -440,7 +440,8 @@ class Verified:
         """What ``token``, a token that was checked, proved: a delivery under
         the scheme ``openid``, presented, whose id and until are the
         token's, which :meth:`once` accepts once."""
-        return cls._of(token._native.verified())
+        with _refusing:
+            return cls._of(token._native.verified())
 
     def release(self, seen: Seen) -> None:
         """Forgets the delivery in ``seen``, which :meth:`once` remembered,
@@ -556,10 +557,8 @@ def verify(
         request["tolerance"] = tolerance
     if most_signatures is not None:
         request["most_signatures"] = most_signatures
-    try:
+    with _refusing:
         return Verified._of(native.webhook_verify(json.dumps(request), bytes(body), _exposed(secrets)))
-    except Failure as failure:
-        raise _refused(failure) from None
 
 
 def _jwks(jwks: Mapping[str, Any] | str | bytes) -> Any:
@@ -599,10 +598,8 @@ def verify_token(
     }
     if issuers is not None:
         request["issuers"] = list(issuers)
-    try:
+    with _refusing:
         return Verified._of(native.webhook_verify_token(json.dumps(request), _exposed(secrets)))
-    except Failure as failure:
-        raise _refused(failure) from None
 
 
 def check_jwks(jwks: Mapping[str, Any] | str | bytes) -> None:
@@ -616,10 +613,8 @@ def check_jwks(jwks: Mapping[str, Any] | str | bytes) -> None:
         written = jwks.encode()
     else:
         written = json.dumps(dict(jwks)).encode()
-    try:
+    with _refusing:
         native.webhook_check_jwks(written)
-    except Failure as failure:
-        raise _refused(failure) from None
 
 
 def _carried(name: str) -> Any:
@@ -667,10 +662,8 @@ def check_bot_framework(
     }
     if cloud is not None:
         request["cloud"] = cloud
-    try:
+    with _refusing:
         return IdToken._of(_carried("webhook_check_bot_framework")(json.dumps(request), _exposed(secrets)))
-    except Failure as failure:
-        raise _refused(failure) from None
 
 
 class Endorsement(NamedTuple):
@@ -706,10 +699,8 @@ def bot_framework_endorsement(jwks: Mapping[str, Any] | str | bytes, channel: st
         written = jwks.encode()
     else:
         written = json.dumps(dict(jwks)).encode()
-    try:
+    with _refusing:
         named = json.loads(_carried("webhook_bot_framework_endorsement")(written, channel))
-    except Failure as failure:
-        raise _refused(failure) from None
     return Endorsement(tuple(named["endorsed"]), tuple(named["passed_over"]))
 
 
@@ -739,8 +730,6 @@ def sign(
             request[name] = value
     if scheme is not None:
         request["scheme"] = scheme._written
-    try:
+    with _signing:
         written = json.loads(_carried("webhook_sign")(json.dumps(request), bytes(body), _exposed(secrets)))
-    except Failure as failure:
-        raise _unsigned(failure) from None
     return [(name, value) for name, value in written]

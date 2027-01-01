@@ -3,11 +3,9 @@ of its kind."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from typing import Final, TypeVar
+from typing import Final
 
-import lunarlight_native
-from lunarlight_native import Failed, Failure, Fault, Refusal
+from lunarlight_native import Failed, Refusal, Refusing
 
 
 class TraceparentError(Refusal, ValueError):
@@ -54,34 +52,29 @@ _TRACEPARENT_KINDS: Final = ("malformed", "forbidden_version", "trailing", "zero
 _TRACESTATE_KINDS: Final = ("member", "key", "value", "repeated", "too_many")
 
 
-_Answer = TypeVar("_Answer")
+def _traceparent(said: Failed) -> TraceparentError:
+    return TraceparentError(said.kind, said.message)
 
 
-def called(call: Callable[[], _Answer]) -> _Answer:
-    """What ``call`` answers, its failure raised as the exception of its
-    kind."""
-    try:
-        return call()
-    except Failure as failure:
-        raise refused(failure) from None
+def _tracestate(said: Failed) -> TraceStateError:
+    return TraceStateError(said.kind, said.message)
 
 
-def refused(failure: Failure) -> TraceparentError | TraceStateError | ExportError | Fault | ValueError:
-    """The exception ``failure`` is, by its kind."""
-    kinds: dict[str, Callable[[Failed], TraceparentError | TraceStateError | ExportError]] = {
-        **{kind: (lambda said: TraceparentError(said.kind, said.message)) for kind in _TRACEPARENT_KINDS},
-        **{kind: (lambda said: TraceStateError(said.kind, said.message)) for kind in _TRACESTATE_KINDS},
-        **{
-            kind: (
-                lambda said: ExportError(
-                    said.kind,
-                    said.message,
-                    int(said.detail["records"]),
-                    bool(said.detail["may_pass"]),
-                    said.detail.get("status"),
-                )
-            )
-            for kind in ("unanswered", "refused", "failed")
-        },
+def _export(said: Failed) -> ExportError:
+    return ExportError(
+        said.kind,
+        said.message,
+        int(said.detail["records"]),
+        bool(said.detail["may_pass"]),
+        said.detail.get("status"),
+    )
+
+
+refusing: Final = Refusing(
+    {
+        **dict.fromkeys(_TRACEPARENT_KINDS, _traceparent),
+        **dict.fromkeys(_TRACESTATE_KINDS, _tracestate),
+        **dict.fromkeys(("unanswered", "refused", "failed"), _export),
     }
-    return lunarlight_native.error(failure, kinds)
+)
+"""What each call of this package is made in."""

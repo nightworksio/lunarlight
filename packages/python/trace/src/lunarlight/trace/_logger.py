@@ -16,7 +16,7 @@ from ._context import SpanContext, written_context
 from ._endpoint import Endpoint
 from ._export import Counts, Export, Send, Sent, Settles, read_counts
 from ._limits import Limits, Scope, description_of, now
-from ._refused import Unanswered, called
+from ._refused import Unanswered, refusing
 
 Severity = Literal["trace", "debug", "info", "warn", "error", "fatal"]
 """How much a log record matters."""
@@ -44,7 +44,8 @@ class Logger(Settles):
         clock: Callable[[], float] = now,
     ) -> None:
         described = description_of(service, resource, limits, scope)
-        self._native = called(lambda: native.Logger(json.dumps(described), endpoint._native, redactor._native))
+        with refusing:
+            self._native = native.Logger(json.dumps(described), endpoint._native, redactor._native)
         self._batch = (limits or Limits()).batch
         self._clock = clock
 
@@ -60,25 +61,30 @@ class Logger(Settles):
             "attributes": written_attributes(attributes),
             "context": None if context is None else json.loads(written_context(context)),
         }
-        called(lambda: self._native.emit(json.dumps(emitted), self._clock()))
+        with refusing:
+            self._native.emit(json.dumps(emitted), self._clock())
 
     def counts(self) -> Counts:
         """What came of every record so far."""
-        return read_counts(self._native.counts())
+        with refusing:
+            return read_counts(self._native.counts())
 
     def pending(self) -> int:
         """How many records are held, not sent yet."""
-        return self._native.pending()
+        with refusing:
+            return self._native.pending()
 
     def due(self) -> bool:
         """Whether what is held is due to be sent."""
-        return self._native.due(self._clock())
+        with refusing:
+            return self._native.due(self._clock())
 
     def take(self) -> Export | None:
         """The oldest records held, a batch of them, written as the request
         that sends them; none where none is held."""
-        held = self._native.take()
-        return None if held is None else Export(held)
+        with refusing:
+            held = self._native.take()
+            return None if held is None else Export(held)
 
     def settle(self, export: Export, answer: Sent | Unanswered) -> int:
         """Counts what ``answer`` says came of ``export``, and gives how many

@@ -15,7 +15,7 @@ from ._attributes import Attributes, written_attributes
 from ._endpoint import Endpoint
 from ._export import Counts, Export, Send, Sent, Settles, read_counts
 from ._limits import Limits, Scope, description_of, now
-from ._refused import Unanswered, called
+from ._refused import Unanswered, refusing
 
 DEFAULT_BOUNDS: Final = (
     0.0,
@@ -69,7 +69,8 @@ class Meter(Settles):
         clock: Callable[[], float] = now,
     ) -> None:
         described = description_of(service, resource, limits, scope, temporality=temporality)
-        self._native = called(lambda: native.Meter(json.dumps(described), redactor._native, clock()))
+        with refusing:
+            self._native = native.Meter(json.dumps(described), redactor._native, clock())
         self._clock = clock
         self._temporality = temporality
 
@@ -81,7 +82,8 @@ class Meter(Settles):
     def counter(self, name: str, description: str = "", unit: str = "") -> Counter:
         """The counter ``name``: one that only ever grows. Asked for again by
         the same name, the meter hands out the same one."""
-        return Counter(self._native.counter(name, description, unit), name)
+        with refusing:
+            return Counter(self._native.counter(name, description, unit), name)
 
     def histogram(
         self, name: str, description: str = "", unit: str = "", bounds: Sequence[float] | None = None
@@ -91,13 +93,15 @@ class Meter(Settles):
         where none are given. Asked for again by the same name, the meter
         hands out the same one, with the bounds it was first given."""
         written = "null" if bounds is None else json.dumps([float(bound) for bound in bounds if math.isfinite(bound)])
-        return Histogram(self._native.histogram(name, description, unit, written), name)
+        with refusing:
+            return Histogram(self._native.histogram(name, description, unit, written), name)
 
     def take(self, endpoint: Endpoint) -> Export | None:
         """Every metric as it stands now, written as the request that sends
         it to ``endpoint``; none where there is no point to send."""
-        held = self._native.take(endpoint._native, self._clock())
-        return None if held is None else Export(held)
+        with refusing:
+            held = self._native.take(endpoint._native, self._clock())
+            return None if held is None else Export(held)
 
     def settle(self, export: Export, answer: Sent | Unanswered) -> int:
         """Counts what ``answer`` says came of ``export``, and gives how many
@@ -117,12 +121,14 @@ class Meter(Settles):
 
     def counts(self) -> Counts:
         """What came of every point so far."""
-        return read_counts(self._native.counts())
+        with refusing:
+            return read_counts(self._native.counts())
 
     def prometheus(self) -> str:
         """Every metric as Prometheus' text, counted from when the meter
         started."""
-        return self._native.prometheus(self._clock())
+        with refusing:
+            return self._native.prometheus(self._clock())
 
     @shown
     def __repr__(self) -> str:
@@ -149,7 +155,8 @@ class Counter:
         if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value < 1 << 64:
             raise ValueError(f"a counter adds a whole number from 0 to {(1 << 64) - 1}, not {value!r}")
         written = json.dumps(written_attributes(attributes))
-        called(lambda: self._native.add(value, written))
+        with refusing:
+            self._native.add(value, written)
 
     @shown
     def __repr__(self) -> str:
@@ -171,7 +178,8 @@ class Histogram:
         """Counts ``value`` in the buckets of the set ``attributes``. A value
         that is no number, or is infinite, is passed over."""
         written = json.dumps(written_attributes(attributes))
-        called(lambda: self._native.record(float(value), written))
+        with refusing:
+            self._native.record(float(value), written)
 
     @shown
     def __repr__(self) -> str:

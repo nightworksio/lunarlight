@@ -9,7 +9,7 @@ import inspect
 
 import pytest
 
-from lunarlight_native import Failure, Fault, Refusal, error, require
+from lunarlight_native import Failed, Failure, Fault, Refusal, Refusing, _native, error, require
 
 PACKAGES = (
     "cassette",
@@ -82,6 +82,44 @@ def test_a_failure_of_no_kind_of_a_package_s_is_the_library_s_own(kind: str, rai
     made = error(_failure(kind), {})
     assert type(made) is raised
     assert str(made) == "what it said"
+
+
+def _own(said: Failed) -> Refusal:
+    return Refusal(said.kind, f"{said.message}, and no more")
+
+
+@pytest.mark.parametrize(
+    ("kind", "raised", "said"),
+    [
+        ("leak", Refusal, "what it said"),
+        ("another", Refusal, "what it said, and no more"),
+        ("fault", Fault, "what it said"),
+        ("request", ValueError, "what it said"),
+    ],
+)
+def test_a_failure_leaves_a_call_as_the_exception_of_its_kind(kind: str, raised: type[Exception], said: str) -> None:
+    refusing = Refusing({"leak": lambda told: Refusal(told.kind, told.message)}, default=_own)
+    for _ in range(2):
+        with pytest.raises(Exception, match=f"^{said}$") as left, refusing:
+            raise _failure(kind)
+        assert type(left.value) is raised
+        assert left.value.__suppress_context__
+
+
+def test_what_python_does_not_hand_the_engine_is_refused_and_no_more() -> None:
+    def client() -> None:
+        raise OverflowError("the client's own")
+
+    refusing = Refusing({})
+    with pytest.raises(ValueError, match="a number is negative or larger than the engine counts"), refusing:
+        _native.Learned("{}", -1)
+    with pytest.raises(OverflowError, match="the client's own"), refusing:
+        client()
+    with pytest.raises(KeyError), refusing:
+        raise KeyError("another")
+    with refusing:
+        made = _native.Learned("{}", 4)
+    assert made.many() > 0
 
 
 def test_a_package_is_refused_by_a_build_without_it_or_of_another_version() -> None:

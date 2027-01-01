@@ -21,7 +21,7 @@ of its own. What the engine refuses raises :class:`TokenError`, whose
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Iterable, Iterator
 from datetime import UTC, datetime, timedelta
 from enum import Enum
 from typing import Any, Final, Literal, NamedTuple
@@ -29,7 +29,7 @@ from urllib.parse import quote
 
 import lunarlight_native
 from lunarlight.secret import Lent, Secret, instant
-from lunarlight_native import Failed, Failure, Fault, Refusal, _native, shown, whole
+from lunarlight_native import Failed, Refusal, Refusing, _native, shown, whole
 
 __all__ = [
     "MOST_SUBJECT_BYTES",
@@ -92,21 +92,7 @@ def _refusal(said: Failed) -> TokenError:
     return TokenError(said.kind, said.message)
 
 
-def _raised(failure: Failure) -> TokenError | Fault | ValueError:
-    """A refusal of the engine's as :class:`TokenError`; a request that could
-    not be read, or a fault, as every package raises one."""
-    return lunarlight_native.error(failure, {}, default=_refusal)
-
-
-def _called(call: Callable[..., Any], *given: Any, lent: Lent) -> Any:
-    """What ``call`` answers ``given`` and the secrets ``lent``, each refusal
-    raised as this package raises it. The secrets are exposed in the call
-    itself, so that none is a local of this frame, which a traceback that
-    shows them would show."""
-    try:
-        return call(*given, lent.expose())
-    except Failure as failure:
-        raise _raised(failure) from None
+_refusing: Final = Refusing({}, default=_refusal)
 
 
 def _milliseconds(now: datetime) -> int:
@@ -211,7 +197,8 @@ def mint(
     for name, given in (("subject", subject), ("issuer", issuer), ("audience", audience)):
         if given is not None:
             request[name] = given
-    answered, token = _secret(iter(_called(_native.token_mint, json.dumps(request), random, lent=lent)), "token")
+    with _refusing:
+        answered, token = _secret(iter(_native.token_mint(json.dumps(request), random, lent.expose())), "token")
     return Minted(token, answered["hash"], _at(answered["issued"]), _at(answered["expires"]))
 
 
@@ -241,7 +228,8 @@ def read(
     for name, given in optional:
         if given is not None:
             request[name] = given
-    claims = json.loads(_called(_native.token_read, json.dumps(request), lent=lent))
+    with _refusing:
+        claims = json.loads(_native.token_read(json.dumps(request), lent.expose()))
     return Claims(
         claims["key_id"],
         claims["purpose"],
@@ -256,17 +244,16 @@ def read(
 
 def random_token(random: bytes) -> Drawn:
     """A token of 32 of ``random`` alone, and its hash."""
-    try:
+    with _refusing:
         answered, token = _secret(iter(_native.token_random(random)), "token")
-    except Failure as failure:
-        raise _raised(failure) from None
     return Drawn(token, answered["hash"])
 
 
 def _hashed(token: Secret, **kept: str) -> Any:
     lent = Lent()
     request: dict[str, Any] = {"token": {"secret": lent.place(token)}, **kept}
-    return json.loads(_called(_native.token_hash, json.dumps(request), lent=lent))
+    with _refusing:
+        return json.loads(_native.token_hash(json.dumps(request), lent.expose()))
 
 
 def hash_of(token: Secret) -> str:
@@ -321,7 +308,8 @@ class Codes:
         """A code for ``purpose`` and ``subject``, drawn from ``random``."""
         lent = Lent()
         request = self._request(lent, purpose, subject)
-        answered, code = _secret(iter(_called(_native.token_code_mint, json.dumps(request), random, lent=lent)), "code")
+        with _refusing:
+            answered, code = _secret(iter(_native.token_code_mint(json.dumps(request), random, lent.expose())), "code")
         return MintedCode(code, answered["kept"])
 
     def kept(self, purpose: str, subject: str, code: Secret) -> str:
@@ -329,7 +317,8 @@ class Codes:
         lent = Lent()
         request = self._request(lent, purpose, subject)
         request["code"] = {"secret": lent.place(code)}
-        kept: str = json.loads(_called(_native.token_code_kept, json.dumps(request), lent=lent))
+        with _refusing:
+            kept: str = json.loads(_native.token_code_kept(json.dumps(request), lent.expose()))
         return kept
 
     def holds(self, kept: str, purpose: str, subject: str, presented: Secret) -> bool:
@@ -339,7 +328,8 @@ class Codes:
         request = self._request(lent, purpose, subject)
         request["kept"] = kept
         request["presented"] = {"secret": lent.place(presented)}
-        holds: bool = json.loads(_called(_native.token_code_holds, json.dumps(request), lent=lent))
+        with _refusing:
+            holds: bool = json.loads(_native.token_code_holds(json.dumps(request), lent.expose()))
         return holds
 
 
@@ -438,7 +428,8 @@ class Totp:
         lent = Lent()
         request = self._request(lent)
         request["step"] = step
-        return Secret(_called(_native.token_totp_code, json.dumps(request), lent=lent))
+        with _refusing:
+            return Secret(_native.token_totp_code(json.dumps(request), lent.expose()))
 
     def check(
         self, now: datetime, presented: str, after: int | Literal[_Untaken.UNTAKEN] = _Untaken.UNTAKEN
@@ -460,5 +451,6 @@ class Totp:
         request["now"] = _milliseconds(now)
         if not isinstance(after, _Untaken):
             request["after"] = after
-        held: int | None = json.loads(_called(_native.token_totp_check, json.dumps(request), lent=lent))
+        with _refusing:
+            held: int | None = json.loads(_native.token_totp_check(json.dumps(request), lent.expose()))
         return held

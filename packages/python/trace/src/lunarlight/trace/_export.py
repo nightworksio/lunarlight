@@ -14,7 +14,7 @@ from lunarlight_native import _native as native
 from lunarlight_native import shown
 
 from ._endpoint import Signal
-from ._refused import ExportError, Unanswered, called
+from ._refused import ExportError, Unanswered, refusing
 
 MOST_ANSWER: Final = 64 << 10
 """The most bytes of a collector's answer that are read."""
@@ -131,7 +131,8 @@ class Settles:
 
     def _settled(self, held: Any, records: int, answer: Sent | Unanswered) -> int:
         written, body = _answer(answer)
-        taken: int = called(lambda: held.settle(records, written, body))
+        with refusing:
+            taken: int = held.settle(records, written, body)
         return taken
 
     def _flushed(self, held: Any, rounds: int, take: Callable[[], Export | None], send: Send) -> int:

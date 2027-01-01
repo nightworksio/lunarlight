@@ -23,7 +23,7 @@ from typing import Any, Final, NamedTuple, cast
 
 import lunarlight_native
 from lunarlight.secret import Lent, SecretText
-from lunarlight_native import Failed, Failure, Fault, Refusal, _native
+from lunarlight_native import Failed, Refusal, Refusing, _native
 
 __all__ = ["VERSION", "HlsError", "Limits", "Playlist", "every", "read", "rewrite", "rewrite_every", "value"]
 
@@ -50,10 +50,7 @@ def _refusal(said: Failed) -> HlsError:
     return HlsError(said.kind, said.detail.get("line"), said.detail.get("at"), said.message)
 
 
-def _raised(failure: Failure) -> HlsError | Fault | ValueError:
-    """A refusal of the reader's as :class:`HlsError`; a request that could
-    not be read, or a fault, as every package raises one."""
-    return lunarlight_native.error(failure, {}, default=_refusal)
+_refusing: Final = Refusing({}, default=_refusal)
 
 
 class Limits(NamedTuple):
@@ -120,12 +117,10 @@ def read(
     """
     lent = Lent()
     options = _options(address, imported, limits, lent)
-    try:
+    with _refusing:
         # An address resolved against a signed one may hold its secret, so
         # the answer is a local of no frame, which a traceback would show.
         return Playlist(**json.loads(_native.hls_read(data, options, lent.expose())))
-    except Failure as failure:
-        raise _raised(failure) from None
 
 
 def rewrite(
@@ -149,10 +144,8 @@ def rewrite(
     lent = Lent()
     options = _options(address, imported, limits, lent)
     new = [None if one is None else _written(one, lent) for one in replace]
-    try:
+    with _refusing:
         return _native.hls_rewrite(data, options, json.dumps(new), lent.expose())
-    except Failure as failure:
-        raise _raised(failure) from None
 
 
 def every(
@@ -173,11 +166,9 @@ def every(
     """
     lent = Lent()
     options = _options(address, imported, limits, lent)
-    try:
+    with _refusing:
         # A local of no frame, as what is read is not.
         return cast("list[dict[str, Any]]", json.loads(_native.hls_every(data, options, lent.expose())))
-    except Failure as failure:
-        raise _raised(failure) from None
 
 
 def rewrite_every(
@@ -198,10 +189,8 @@ def rewrite_every(
     lent = Lent()
     options = _options(address, imported, limits, lent)
     new = [None if one is None else _written(one, lent) for one in replace]
-    try:
+    with _refusing:
         return _native.hls_rewrite_every(data, options, json.dumps(new), lent.expose())
-    except Failure as failure:
-        raise _raised(failure) from None
 
 
 def value(written: str) -> dict[str, Any] | None:
@@ -209,5 +198,6 @@ def value(written: str) -> dict[str, Any] | None:
     ``{"quoted", "list", "enumerated", "integer", "hex", "hex_bytes",
     "float", "signed_float", "resolution"}``, each ``None`` where it is not
     of that type, or ``None`` where it is no attribute's value."""
-    read: dict[str, Any] | None = json.loads(_native.hls_value(written))
+    with _refusing:
+        read: dict[str, Any] | None = json.loads(_native.hls_value(written))
     return read

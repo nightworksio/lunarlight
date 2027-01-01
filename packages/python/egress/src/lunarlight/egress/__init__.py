@@ -28,7 +28,7 @@ from typing import Any, Final, NoReturn, TypeAlias, cast, final
 
 import lunarlight_native
 from lunarlight.secret import Lent, Misdirected, MisdirectedKind, Secret, SecretText, without_credentials
-from lunarlight_native import Failed, Failure, Fault, Refusal, shown
+from lunarlight_native import Failed, Failure, Fault, Refusal, Refusing, shown
 from lunarlight_native import _native as native
 
 __all__ = [
@@ -220,10 +220,8 @@ class Egress:
         }
         if hosts is not None:
             policy["hosts"] = list(hosts)
-        try:
+        with Refusing(_MISNAMED):
             self._native = native.Egress(json.dumps(policy))
-        except Failure as failure:
-            raise lunarlight_native.error(failure, _MISNAMED) from None
 
     def dialing(
         self,
@@ -344,5 +342,6 @@ def internal_ranges() -> list[str]:
     order of their addresses and none within a wider one. An address is
     judged by :meth:`Egress.dialing` and not by this list, as an IPv6
     address that carries an IPv4 one is judged by the IPv4 one."""
-    ranges: list[str] = json.loads(native.egress_internal_ranges())
+    with Refusing({}):
+        ranges: list[str] = json.loads(native.egress_internal_ranges())
     return ranges

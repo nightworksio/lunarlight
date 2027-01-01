@@ -4,6 +4,7 @@ text as clean."""
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -101,7 +102,18 @@ def test_a_learner_hands_out_a_gate_of_what_it_holds() -> None:
 def test_what_a_learner_cannot_hold_is_refused() -> None:
     with pytest.raises(ValueError, match=r"."):
         Learned(4, marker_key=Secret("short"))
-    with pytest.raises(ValueError, match="fits 32 bits"):
-        Learned(4).crowded_past(-1)
-    with pytest.raises(ValueError, match="the shortest value is a count"):
-        Learned(-1)
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda: Learned(4).crowded_past(-1),
+        lambda: Learned(-1),
+        lambda: Learned(2**32),
+        lambda: Redactor().stream(longest_line=-1),
+        lambda: Alike(hex=(-1,)),
+    ],
+)
+def test_a_number_the_engine_does_not_count_is_refused(call: Callable[[], object]) -> None:
+    with pytest.raises(ValueError, match="a number is negative or larger than the engine counts"):
+        call()

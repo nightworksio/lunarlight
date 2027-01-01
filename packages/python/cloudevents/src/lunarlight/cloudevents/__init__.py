@@ -26,7 +26,7 @@ from collections.abc import Iterable, Mapping
 from typing import Any, Final, NamedTuple, Self, TypeAlias, final
 
 import lunarlight_native
-from lunarlight_native import Failure, Fault, Refusal, _native, shown
+from lunarlight_native import Refusal, Refusing, _native, shown
 
 __all__ = [
     "BATCH_JSON",
@@ -78,14 +78,10 @@ class CloudEventError(Refusal):
         self.event = event
 
 
-def _raised(failure: Failure) -> CloudEventError | Fault | ValueError:
-    """The engine's refusal as :class:`CloudEventError`; a request that could
-    not be read, or a fault, as every package raises one."""
-    return lunarlight_native.error(
-        failure,
-        {},
-        default=lambda said: _refused(said.kind, said.message, said.detail),
-    )
+_refusing: Final = Refusing(
+    {},
+    default=lambda said: _refused(said.kind, said.message, said.detail),
+)
 
 
 def _refused(kind: str, message: str, detail: dict[str, Any]) -> CloudEventError:
@@ -164,10 +160,8 @@ class Event:
             "extensions": {_legible(name): _scalar(value) for name, value in (extensions or {}).items()},
             "data": _written(data),
         }
-        try:
+        with _refusing:
             checked = _native.cloudevents_checked(json.dumps(parts))
-        except Failure as failure:
-            raise _raised(failure) from None
         self._parts: dict[str, Any] = json.loads(checked)
 
     @classmethod
@@ -207,10 +201,8 @@ class Event:
             the document is too large, no JSON around its events or no array, or
             has more events than the limits allow.
         """
-        try:
+        with _refusing:
             read = json.loads(_native.cloudevents_each(document, _bounds(limits)))
-        except Failure as failure:
-            raise _raised(failure) from None
         return [
             cls._of(event["event"]) if "event" in event else _refused(**event["refused"]) for event in read["events"]
         ]
@@ -331,10 +323,8 @@ class Message:
     @classmethod
     def _sent(cls, mode: str, events: Iterable[Event]) -> Self:
         """The message of the mode ``mode`` that carries ``events``."""
-        try:
+        with _refusing:
             sent = json.loads(_native.cloudevents_message(mode, json.dumps([event._parts for event in events])))
-        except Failure as failure:
-            raise _raised(failure) from None
         return cls([(name, value) for name, value in sent["headers"]], base64.b64decode(sent["body"]))
 
     @shown
@@ -382,10 +372,8 @@ def _is_own(name: str) -> bool:
 def _read(headers: list[tuple[str, str]], body: bytes, limits: Limits | None) -> dict[str, Any]:
     """What the engine reads of a message, its mode and the parts of its
     events."""
-    try:
+    with _refusing:
         read: dict[str, Any] = json.loads(_native.cloudevents_received(json.dumps(headers), body, _bounds(limits)))
-    except Failure as failure:
-        raise _raised(failure) from None
     return read
 
 

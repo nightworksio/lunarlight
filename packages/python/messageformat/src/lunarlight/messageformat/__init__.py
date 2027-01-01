@@ -19,7 +19,7 @@ from types import MappingProxyType
 from typing import Any, Final, NamedTuple, NotRequired, Protocol, TypedDict, final, runtime_checkable
 
 import lunarlight_native
-from lunarlight_native import Failed, Failure, Fault, Refusal, shown
+from lunarlight_native import Failed, Refusal, Refusing, shown
 from lunarlight_native import _native as native
 
 __all__ = [
@@ -165,14 +165,20 @@ _PSEUDO_KINDS: Final[Mapping[str, Callable[[Failed], PseudoRefused]]] = {
 }
 
 
-def _raised(failure: Failure) -> Unevaluable | Fault | ValueError:
-    return lunarlight_native.error(failure, _KINDS)
+_refusing: Final = Refusing(_KINDS)
+_reading: Final = Refusing({}, default=_unreadable)
+"""A call that reads a text in a syntax of the engine's."""
+_apart: Final = Refusing(_PSEUDO_KINDS)
+"""A call that writes a pseudo-localised text, in a syntax not read."""
+_writing: Final = Refusing(_PSEUDO_KINDS, default=_unreadable)
+"""A call that reads a text and writes it pseudo-localised."""
 
 
 def is_function_error(kind: str) -> bool:
     """Whether ``kind`` names an error an application's function may answer
     with."""
-    return native.messageformat_is_function_error(kind)
+    with _refusing:
+        return native.messageformat_is_function_error(kind)
 
 
 @final
@@ -187,10 +193,8 @@ class Number:
     __slots__ = ("_text",)
 
     def __init__(self, text: str | int | Decimal) -> None:
-        try:
+        with _refusing:
             self._text = native.messageformat_number(str(text))
-        except Failure as failure:
-            raise _raised(failure) from None
 
     def __str__(self) -> str:
         return self._text
@@ -234,15 +238,14 @@ class Message:
         :raises ValueError: for another syntax.
         """
         message = cls.__new__(cls)
-        try:
+        with _reading:
             message._native = native.Message.parse(text, syntax)
-        except Failure as failure:
-            raise lunarlight_native.error(failure, {}, default=_unreadable) from None
         return message
 
     def arguments(self) -> dict[str, Argument]:
         """Its arguments, by name."""
-        written = json.loads(self._native.arguments())
+        with _refusing:
+            written = json.loads(self._native.arguments())
         return {name: Argument(one["kinds"], one["start"], one["end"]) for name, one in written.items()}
 
     def check(self, locale: str) -> list[Finding]:
@@ -250,14 +253,13 @@ class Message:
 
         :raises ValueError: where ``locale`` is no language tag.
         """
-        try:
+        with _refusing:
             return _findings(self._native.check(locale))
-        except Failure as failure:
-            raise _raised(failure) from None
 
     def compare(self, source: Message) -> list[Finding]:
         """What someone should look at in it, as a translation of ``source``."""
-        return _findings(self._native.compare(source._native))
+        with _refusing:
+            return _findings(self._native.compare(source._native))
 
 
 @final
@@ -322,10 +324,8 @@ class Pseudo:
         :raises PseudoRefused: where the message is, or would be written,
             longer than a message that is read.
         """
-        try:
+        with _apart:
             return native.messageformat_pseudo_laravel(text, self._options)
-        except Failure as failure:
-            raise lunarlight_native.error(failure, _PSEUDO_KINDS) from None
 
     def keeping(self, text: str, keep: Iterable[tuple[int, int]]) -> str:
         """``text``, in a syntax of the caller's own, written as a
@@ -337,10 +337,8 @@ class Pseudo:
             or within a character, or the text is, or would be written,
             longer than a message that is read.
         """
-        try:
+        with _apart:
             return native.messageformat_pseudo_keeping(text, _ranges(keep), self._options)
-        except Failure as failure:
-            raise lunarlight_native.error(failure, _PSEUDO_KINDS) from None
 
     def write_keeping(self, text: str, keep: Iterable[tuple[int, int]], syntax: str = "mf2") -> str:
         """``text``, a message in ``syntax``, written as :meth:`write` writes
@@ -356,10 +354,8 @@ class Pseudo:
             out of place, or what would be written is too long.
         """
         ranges = _ranges(keep)
-        try:
+        with _writing:
             return native.messageformat_pseudo_write_keeping(text, syntax, ranges, self._options)
-        except Failure as failure:
-            raise lunarlight_native.error(failure, _PSEUDO_KINDS, default=_unreadable) from None
 
     def laravel_keeping(self, text: str, keep: Iterable[tuple[int, int]]) -> str:
         """``text``, a plain message of Laravel, written as :meth:`laravel`
@@ -371,10 +367,8 @@ class Pseudo:
         :raises PseudoRefused: where the message is too long, and then where
             a range is out of place, or it would be written too long.
         """
-        try:
+        with _apart:
             return native.messageformat_pseudo_laravel_keeping(text, _ranges(keep), self._options)
-        except Failure as failure:
-            raise lunarlight_native.error(failure, _PSEUDO_KINDS) from None
 
 
 def _ranges(keep: Iterable[tuple[int, int]]) -> str:
@@ -389,10 +383,8 @@ def _ranges(keep: Iterable[tuple[int, int]]) -> str:
 
 
 def _pseudo(text: str, syntax: str, options: str) -> str:
-    try:
+    with _writing:
         return native.messageformat_pseudo(text, syntax, options)
-    except Failure as failure:
-        raise lunarlight_native.error(failure, _PSEUDO_KINDS, default=_unreadable) from None
 
 
 def _findings(written: str) -> list[Finding]:
@@ -539,10 +531,8 @@ class Formatter:
         }
         if self._isolate is not None:
             request["isolate"] = self._isolate
-        try:
+        with _refusing:
             done = lunarlight_native.asked(message._native.format(json.dumps(request)), self._answer)
-        except Failure as failure:
-            raise _raised(failure) from None
         written = json.loads(str(done))
         return Formatted(written["text"], written["parts"], _errors(written["errors"]))
 
@@ -692,10 +682,8 @@ class PluralRules:
     @classmethod
     def _made(cls, make: Callable[[str], Any], locale: str) -> PluralRules:
         rules = cls.__new__(cls)
-        try:
+        with _refusing:
             rules._native = make(locale)
-        except Failure as failure:
-            raise _raised(failure) from None
         return rules
 
     @classmethod
@@ -714,14 +702,13 @@ class PluralRules:
 
         :raises ValueError: where it writes no number.
         """
-        try:
+        with _refusing:
             return self._native.category(_number(number))
-        except Failure as failure:
-            raise _raised(failure) from None
 
     def categories(self) -> dict[str, str]:
         """Its categories, each with the rule that chooses it."""
-        categories: dict[str, str] = json.loads(self._native.categories())
+        with _refusing:
+            categories: dict[str, str] = json.loads(self._native.categories())
         return categories
 
     def samples(self) -> dict[str, Any]:
@@ -729,7 +716,8 @@ class PluralRules:
         ``integers`` and ``decimals``, each as CLDR writes them, and
         ``more_integers`` and ``more_decimals``, whether CLDR's list goes on
         past them."""
-        samples: dict[str, Any] = json.loads(self._native.samples())
+        with _refusing:
+            samples: dict[str, Any] = json.loads(self._native.samples())
         return samples
 
 
@@ -754,10 +742,8 @@ class PluralForms:
 
     @classmethod
     def _read(cls, read: Callable[[str], Any], text: str) -> Any:
-        try:
+        with _reading:
             return read(text)
-        except Failure as failure:
-            raise lunarlight_native.error(failure, {}, default=_unreadable) from None
 
     @classmethod
     def _of(cls, held: Any) -> PluralForms:
@@ -787,7 +773,8 @@ class PluralForms:
     @property
     def nplurals(self) -> int:
         """How many forms the language has."""
-        return self._native.nplurals()
+        with _refusing:
+            return self._native.nplurals()
 
     def evaluate(self, count: int | str) -> int:
         """The value of the expression for ``count``.
@@ -795,10 +782,8 @@ class PluralForms:
         :raises ValueError: where ``count`` is no count.
         :raises Unevaluable: where the expression has no value for it.
         """
-        try:
+        with _refusing:
             return int(self._native.evaluate(_count(count)))
-        except Failure as failure:
-            raise _raised(failure) from None
 
     def form(self, count: int | str) -> int:
         """The form gettext takes for ``count``: the value of the expression,
@@ -807,10 +792,8 @@ class PluralForms:
 
         :raises ValueError: where ``count`` is no count.
         """
-        try:
+        with _refusing:
             return self._native.form(_count(count))
-        except Failure as failure:
-            raise _raised(failure) from None
 
     def categories(self, locale: str) -> dict[str, Any]:
         """How the forms go with the cardinal categories CLDR gives
@@ -820,17 +803,17 @@ class PluralForms:
 
         :raises ValueError: where ``locale`` is no language tag.
         """
-        try:
+        with _refusing:
             mapping: dict[str, Any] = json.loads(self._native.categories(locale))
-        except Failure as failure:
-            raise _raised(failure) from None
         return mapping
 
     def __str__(self) -> str:
         """The field as it is written back, with the parentheses C needs and
         no others."""
-        return self._native.written()
+        with _refusing:
+            return self._native.written()
 
     @shown
     def __repr__(self) -> str:
-        return f"PluralForms({self._native.written()!r})"
+        with _refusing:
+            return f"PluralForms({self._native.written()!r})"
