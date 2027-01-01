@@ -20,34 +20,6 @@ export function outputDelimiterInValue(): said.Message {
     return new said.Message('ci.output.delimiter_in_value', 'the delimiter is in the value');
 }
 
-/** What says that a request was refused. The status is the number a service answers with. */
-export function partStatus(what: said.Message, status: number | bigint): said.Message {
-    return new said.Message('ci.part.status', `${what.english} with ${status}`, [
-        said.publicly('what', said.nested(what.said)),
-        said.publicly('status', said.whole(status)),
-    ]);
-}
-
-/** What says that a request was refused. The answer is what the service said of it, in its own words. */
-export function partSaid(what: said.Message, answer: string): said.Message {
-    return new said.Message('ci.part.said', `${what.english}: ${answer}`, [
-        said.publicly('what', said.nested(what.said)),
-        said.privately('answer', said.text(answer)),
-    ]);
-}
-
-/** What says that an answer is longer than is read. */
-export function partLimit(what: said.Message, most: number | bigint): said.Message {
-    const given = [
-        said.publicly('what', said.nested(what.said)),
-        said.publicly('most', said.whole(most)),
-    ];
-    if (String(most) === '1') {
-        return new said.Message('ci.part.limit', `${what.english}, which is 1 byte`, given);
-    }
-    return new said.Message('ci.part.limit', `${what.english}, which is ${most} bytes`, given);
-}
-
 /** A CI is a service that runs the jobs of a project. */
 export function idTokenNoCi(): said.Message {
     return new said.Message('ci.id_token.no_ci', 'no CI known here runs this job, so it has no ID token');

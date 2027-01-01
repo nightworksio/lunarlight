@@ -10,30 +10,6 @@ const within = new Message('acme.within', 'within');
 
 test.each([
     [
-        messages.partStatus(within, 3),
-        'within with 3',
-        'ci.part.status',
-        { what: { id: 'acme.within', arguments: {} }, status: 3 },
-    ],
-    [
-        messages.partSaid(within, 'x-answer'),
-        'within: x-answer',
-        'ci.part.said',
-        { what: { id: 'acme.within', arguments: {} }, answer: null },
-    ],
-    [
-        messages.partLimit(within, 1),
-        'within, which is 1 byte',
-        'ci.part.limit',
-        { what: { id: 'acme.within', arguments: {} }, most: 1 },
-    ],
-    [
-        messages.partLimit(within, 2),
-        'within, which is 2 bytes',
-        'ci.part.limit',
-        { what: { id: 'acme.within', arguments: {} }, most: 2 },
-    ],
-    [
         messages.idTokenNoCi(),
         'no CI known here runs this job, so it has no ID token',
         'ci.id_token.no_ci',

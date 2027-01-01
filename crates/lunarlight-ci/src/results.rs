@@ -46,7 +46,7 @@ use lunarlight_json::strict::{self, Mark};
 use lunarlight_secret::{Secret, SecretText};
 use serde_json::{Map, Value, json};
 
-use crate::answered::{called, faulted, limited, refused_with, unanswered};
+use crate::answered::{answered, called, faulted, unanswered};
 use crate::id_token::MOST_ID_TOKEN_BYTES;
 use crate::job::Variables;
 use crate::messages;
@@ -869,8 +869,8 @@ impl ResultsError {
                 self.fault,
             ),
             ResultsKind::NoRun => messages::results_no_run(),
-            ResultsKind::Refused => refused_with(messages::results_refused(), &self.answered),
-            ResultsKind::TooLong => limited(messages::results_too_long(), &self.answered),
+            ResultsKind::Refused => answered(&messages::results_refused(), &self.answered),
+            ResultsKind::TooLong => answered(&messages::results_too_long(), &self.answered),
             ResultsKind::Unanswered => self.field.map_or_else(
                 messages::results_unanswered,
                 messages::results_unanswered_at,

@@ -302,7 +302,7 @@ fn an_answer_that_is_no_success_is_refused_with_what_was_said_withheld() {
     assert!(
         error
             .to_string()
-            .starts_with("GitHub Actions refused the request for an ID token with 403: ")
+            .starts_with("GitHub Actions refused the request for an ID token (403): ")
     );
     // The call's refusal is beneath, and no client's account of a silence.
     let beneath = std::error::Error::source(&error);
@@ -359,7 +359,8 @@ fn an_answer_longer_than_is_read_is_too_long() {
     assert_eq!(refused.most(), Some(1));
     assert_eq!(
         refused.to_string(),
-        "GitHub Actions answered the request for an ID token with more than is read, which is 1 byte"
+        "GitHub Actions answered the request for an ID token with more than is read, which is 1 byte \
+         (200)"
     );
     // An answer read within no limit names none.
     let unbound = Response {
@@ -370,7 +371,7 @@ fn an_answer_longer_than_is_read_is_too_long() {
     assert_eq!(refused.most(), None);
     assert_eq!(
         refused.to_string(),
-        "GitHub Actions answered the request for an ID token with more than is read"
+        "GitHub Actions answered the request for an ID token with more than is read (200)"
     );
 }
 

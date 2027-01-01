@@ -31,7 +31,7 @@ use lunarlight_json::strict::{self, Mark};
 use lunarlight_secret::{Secret, SecretText};
 use serde_json::Value;
 
-use crate::answered::{called, faulted, limited, refused_with, unanswered};
+use crate::answered::{answered, called, faulted, unanswered};
 use crate::job::{Ci, Variables};
 use crate::messages;
 
@@ -653,8 +653,8 @@ impl IdTokenError {
                 messages::id_token_bad_token(&Credential::refused(), ci).into_owned()
             }
             IdTokenKind::Address => faulted(messages::id_token_address(ci), self.fault),
-            IdTokenKind::Refused => refused_with(messages::id_token_refused(ci), &self.answered),
-            IdTokenKind::TooLong => limited(messages::id_token_too_long(ci), &self.answered),
+            IdTokenKind::Refused => answered(&messages::id_token_refused(ci), &self.answered),
+            IdTokenKind::TooLong => answered(&messages::id_token_too_long(ci), &self.answered),
             IdTokenKind::Unanswered => messages::id_token_unanswered(ci),
             IdTokenKind::Unreadable => messages::id_token_unreadable(ci, MOST_ID_TOKEN_BYTES),
             IdTokenKind::Audience => messages::id_token_audience(ci),

@@ -121,16 +121,16 @@ final class CiClassesTest extends TestCase
         );
         self::assertSame('the job has no id-token permission', $refused->answered());
         self::assertStringStartsWith(
-            'GitHub Actions refused the request for an ID token with 403',
+            'GitHub Actions refused the request for an ID token (403)',
             $refused->getMessage(),
         );
         $refusal = ['id' => 'ci.id_token.refused', 'arguments' => ['ci' => 'GitHub Actions']];
         self::assertSame(
             [
-                'id' => 'ci.part.said',
+                'id' => 'http.answer.said',
                 'arguments' => [
-                    'what' => ['id' => 'ci.part.status', 'arguments' => ['what' => $refusal, 'status' => 403]],
-                    'answer' => null,
+                    'fault' => ['id' => 'http.answer.status', 'arguments' => ['fault' => $refusal, 'status' => 403]],
+                    'said' => null,
                 ],
             ],
             $refused->said(),

@@ -6,6 +6,8 @@ import {
     type CallError,
     Credential,
     HttpError,
+    aroundAnswer,
+    quotedAfter,
 } from '@nightworksio/lunarlight-http';
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
 import {
@@ -160,11 +162,8 @@ function says(
         }
         case 'refused':
             return answeredWith(messages.idTokenRefused(named), call);
-        case 'too_long': {
-            const what = messages.idTokenTooLong(named);
-            const most = call?.mostBytes;
-            return most === undefined ? what : messages.partLimit(what, most);
-        }
+        case 'too_long':
+            return answeredWith(messages.idTokenTooLong(named), call);
         case 'unanswered':
             return messages.idTokenUnanswered(named);
         case 'unreadable':
@@ -178,13 +177,10 @@ function says(
     }
 }
 
-/** `what`, with the status the CI answered with after it, and what it said where it said anything. */
+/**
+ * `what`, with what the CI answered around it: the limit an answer too long was read within, the
+ * status, and what it said where it said anything.
+ */
 function answeredWith(what: Message, call: CallError | undefined): Message {
-    if (call === undefined) {
-        return what;
-    }
-    const status = messages.partStatus(what, call.status);
-    return call.answered === undefined || call.answered === ''
-        ? status
-        : messages.partSaid(status, call.answered);
+    return call === undefined ? what : quotedAfter(aroundAnswer(what, call), call.answered);
 }
