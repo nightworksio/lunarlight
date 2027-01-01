@@ -1,0 +1,13 @@
+{
+  "component": "crypto",
+  "case": "open-earlier/sealed-with-a-salt",
+  "input": {
+    "under": "YSBrZXkgZXZlcnkgaW1wbGVtZW50YXRpb24gc2VhbHMgdGhlc2UgdW5kZXI=",
+    "purpose": "token",
+    "bound": "aW5zdGFsbGF0aW9uOjQy",
+    "sealed": "EBESExQVFhcYGRobHB0eHwABAgMEBQYHCAkKCyqUsh3sepDJWRUv5tmmR9XaHBmLP3SY9z6+XdU90GF+mw+q0HJf1A=="
+  },
+  "expect": {
+    "error": "unsealed"
+  }
+}

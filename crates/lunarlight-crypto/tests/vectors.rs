@@ -120,6 +120,9 @@
 //! - `open/…`: `input` is `{ "under", "purpose", "bound", "sealed", "cipher"
 //!   }`, the cipher as `seal/` names it, and `expect` is `{ "ok": "<what was
 //!   sealed>" }` or the error `unsealed`.
+//! - `open-earlier/…`: as `open/`, for a value in the earlier form, which
+//!   `Sealer::open_earlier` reads and nothing writes: a nonce, the text and
+//!   the tag, under the key derived with no salt.
 //! - `seal-under/…`: `input` is `{ "key", "bound", "plain", "drawn" }`, the
 //!   bytes of a `SealingKey` and the 28 bytes drawn as `seal/` has them.
 //!   `expect` is `{ "ok": "<the sealed value>" }`, whose first byte is the
@@ -441,6 +444,8 @@
 //! cipher's name after it, and its AES-256-GCM and ChaCha20-Poly1305 of RFC
 //! 8439; a value of `open/` that was changed was changed by a byte of the
 //! salt, the nonce, the text or the tag, or cut. Every value of
+//! `open-earlier/` was sealed by it as well, with no salt, but the two that
+//! are of `open/`'s form. Every value of
 //! `seal-under/` and `open-under/` was sealed by it too, with the purpose
 //! the form names, the version put before it. Every digest, hash, bucket and rollout was worked out by
 //! Python's `hashlib` from the rules above. Every sealed box, and every box refused, was made or
@@ -853,6 +858,7 @@ mod runner {
         ("verify/", |_, input, _| verify(input)),
         ("seal/", |_, input, _| sealing::seal(input)),
         ("open/", |_, input, _| sealing::open(input)),
+        ("open-earlier/", |_, input, _| sealing::open_earlier(input)),
         ("seal-under/", |_, input, _| sealing::seal_under(input)),
         ("open-under/", |_, input, _| sealing::open_under(input)),
         ("box-seal/", |_, input, _| sealing::box_seal(input)),
