@@ -243,7 +243,8 @@ async fn consumers_that_claim_at_once_hand_each_message_over_once_and_keep_one_e
     }
     // Each finds `a` and `b` due, and of those that claim each at once, one
     // has it.
-    let asked = (0..4).map(|_| queue.claim(&mail()));
+    let name = mail();
+    let asked = (0..4).map(|_| queue.claim(&name));
     let mut handed = Vec::new();
     for claimed in together(asked).await {
         let ids = claimed
@@ -258,5 +259,5 @@ async fn consumers_that_claim_at_once_hand_each_message_over_once_and_keep_one_e
     assert_eq!(ids_and_tries(&rest), [("c", 1)]);
     let each = ["a", "b", "c"].map(|one| listed(&due(one, 60_000, 0, 1)));
     assert_eq!(entries(&kv), each);
-    assert!(queue.claim(&mail()).await.unwrap().is_empty());
+    assert_eq!(queue.claim(&mail()).await.unwrap().len(), 0);
 }
