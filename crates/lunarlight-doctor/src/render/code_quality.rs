@@ -79,6 +79,13 @@ impl<'a> CodeQuality<'a> {
         }
     }
 
+    /// The same, placed where a caller has a file to place it at:
+    /// `unplaced` as [`unplaced_at`](Self::unplaced_at).
+    #[must_use]
+    pub const fn located(self, unplaced: Option<&'a str>) -> Self {
+        Self { unplaced, ..self }
+    }
+
     /// Each check that did not simply hold and that no issue is of, as it
     /// points at no file and [`unplaced_at`](Self::unplaced_at) names
     /// none, in the order of the report: the checks
@@ -215,6 +222,8 @@ mod tests {
     fn a_finding_that_points_at_no_file_is_placed_where_the_caller_says() {
         let report = specimen();
         let issues = read(report.code_quality().unplaced_at("doctor.toml"));
+        let located = report.code_quality().located(Some("doctor.toml"));
+        assert_eq!(read(located), issues);
         assert_eq!(issues.as_array().unwrap().len(), 3);
         assert_eq!(
             issues[2],

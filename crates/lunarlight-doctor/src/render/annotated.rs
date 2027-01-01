@@ -100,6 +100,13 @@ impl<'a> Annotated<'a> {
         }
     }
 
+    /// The same, placed where a caller has a file to place it at:
+    /// `unplaced` as [`unplaced_at`](Self::unplaced_at).
+    #[must_use]
+    pub const fn located(self, unplaced: Option<&'a str>) -> Self {
+        Self { unplaced, ..self }
+    }
+
     /// Each check that is an annotation, in the order of the report, with
     /// where it is and what it says.
     #[must_use]
@@ -433,6 +440,10 @@ mod tests {
         let report = pointed();
         let annotated = report.annotated();
         let put = annotated.unplaced_at("doctor.toml");
+        let located = report.annotated().located(Some("doctor.toml"));
+        assert_eq!(located.to_string(), put.to_string());
+        let bare = report.annotated().located(None);
+        assert_eq!(bare.to_string(), report.annotated().to_string());
         let written = read(put);
         let placed = written["placed"].as_array().unwrap();
         let at: Vec<_> = placed

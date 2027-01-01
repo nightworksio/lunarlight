@@ -135,6 +135,18 @@ impl<'a> Sarif<'a> {
             ..self
         }
     }
+
+    /// The log placed as both say, each where a caller has one: `unplaced`
+    /// as [`unplaced_at`](Self::unplaced_at) and `root` as
+    /// [`rooted_at`](Self::rooted_at).
+    #[must_use]
+    pub const fn located(self, unplaced: Option<&'a str>, root: Option<&'a str>) -> Self {
+        Self {
+            unplaced,
+            root,
+            ..self
+        }
+    }
 }
 
 impl fmt::Display for Sarif<'_> {
@@ -536,6 +548,8 @@ mod tests {
             Finding::skip("why").at(Location::at_line("b.toml", 2)),
         );
         let log = read(report.sarif().unplaced_at("doctor.toml"));
+        let located = report.sarif().located(Some("doctor.toml"), None);
+        assert_eq!(read(located), log);
         let results = &log["runs"][0]["results"];
         assert_eq!(
             results[0]["locations"],
@@ -611,6 +625,8 @@ mod tests {
             Finding::fail("what", "means", "todo").at(Location::in_file("a.toml")),
         );
         let log = read(report.sarif().rooted_at("/home/someone/acme"));
+        let located = report.sarif().located(None, Some("/home/someone/acme"));
+        assert_eq!(read(located), log);
         assert_eq!(
             log["runs"][0]["originalUriBaseIds"]["%SRCROOT%"],
             json!({
