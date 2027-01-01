@@ -1,6 +1,6 @@
 /**
  * Text as bytes, bytes as text, two texts ordered by their bytes or compared in any ASCII case, an
- * ASCII digit, a control character, a count with the word for what it counts, SHA-256, a number in
+ * ASCII digit, a space or a tab, a control character, how many characters a text is, a count with the word for what it counts, SHA-256, a number in
  * hexadecimal with capitals, JSON as
  * serde_json reads it and a list told from any other value, a count, a whole number within
  * bounds, the less of two counts, the bounds a reader's limits hold and those of Rust's 64-bit integers, the moments a timestamp
@@ -43,7 +43,7 @@ export {
 export { type HeaderFault, headerFault, receivedHeaderFault } from './header.ts';
 export { isList, JSON_DEPTH, jsonMembers, jsonObject, jsonTree, jsonUnique } from './json.ts';
 export { Limits } from './limits.ts';
-export { append, fromPoints, largest, smallest } from './lists.ts';
+export { append, fromPoints, itemAt, largest, smallest } from './lists.ts';
 export {
     byteRanges,
     bytesBefore,
@@ -86,11 +86,13 @@ export {
     byUnits,
     byteLength,
     bytewise,
+    characters,
     cut,
     debugQuoted,
     decoderOf,
     first,
     holdsControl,
+    isBlank,
     isControl,
     isDigit,
     isWellFormed,
@@ -117,6 +119,7 @@ export {
     utf8,
     validUpTo,
     wellFormed,
+    wellFormedSteps,
     widthOf,
 } from './text.ts';
 export { halves, turned32, turned64 } from './words.ts';

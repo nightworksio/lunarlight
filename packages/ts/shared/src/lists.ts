@@ -6,6 +6,18 @@
 // `RangeError`. A list a caller's limit or a caller's value sizes can reach that, so none is spread
 // into them; these take one item at a time, at any length.
 
+/**
+ * The item of `list` at `index`, which the caller knows it holds: a RangeError where it holds none,
+ * as Rust's indexing panics, and never an item that is nothing.
+ */
+export function itemAt<T>(list: readonly T[], index: number): T {
+    const item = list[index];
+    if (item === undefined) {
+        throw new RangeError(`there is no item ${String(index)} of ${String(list.length)}`);
+    }
+    return item;
+}
+
 /** Adds each of `items` to the end of `list`, in their order. */
 export function append<T>(list: T[], items: Iterable<NoInfer<T>>): void {
     for (const item of items) {

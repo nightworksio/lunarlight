@@ -2,10 +2,16 @@
 
 import { expect, test } from 'vitest';
 
-import { append, fromPoints, largest, smallest } from '../src/index.ts';
+import { append, fromPoints, itemAt, largest, smallest } from '../src/index.ts';
 
 /** More items than an engine takes as the arguments of one call. */
 const MANY = 300_000;
+
+test('an item a list is known to hold is that item, and one it does not hold is a fault', () => {
+    expect(itemAt(['a', 'b'], 1)).toBe('b');
+    expect(() => itemAt(['a'], 1)).toThrow(new RangeError('there is no item 1 of 1'));
+    expect(() => itemAt(['a'], -1)).toThrow(new RangeError('there is no item -1 of 1'));
+});
 
 test('a list is grown by every item, in order, however many there are', () => {
     const list = [0];

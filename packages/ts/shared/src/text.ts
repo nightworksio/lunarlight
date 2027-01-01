@@ -42,6 +42,14 @@ export function points(text: string): number[] {
     return Array.from(text, (character) => Number(character.codePointAt(0)));
 }
 
+/**
+ * How many characters `text` is, as Rust's `chars` counts them: code points, and not the units of
+ * UTF-16 a string of JavaScript counts.
+ */
+export function characters(text: string): number {
+    return Array.from(text).length;
+}
+
 /** How many bytes of UTF-8 `text` is, half a character as the three of U+FFFD. */
 export function byteLength(text: string): number {
     return utf8(text).length;
@@ -65,6 +73,11 @@ const HALVES = /[\uD800-\uDFFF]/gu;
  */
 export function wellFormed(text: string): string {
     return text.replace(HALVES, '\uFFFD');
+}
+
+/** Each of `steps`, a path into a document, as its UTF-8 reads, as {@link wellFormed} reads one. */
+export function wellFormedSteps(steps: readonly string[]): string[] {
+    return steps.map(wellFormed);
 }
 
 /** Every half of a character, for a test that keeps no place between calls. */
@@ -159,6 +172,11 @@ export function isWhite(character: string): boolean {
  */
 export function isDigit(code: number | undefined): boolean {
     return code !== undefined && code >= 0x30 && code <= 0x39;
+}
+
+/** Whether `code`, a byte or a code unit, is a space or a tab: none past the text is one. */
+export function isBlank(code: number | undefined): boolean {
+    return code === 0x20 || code === 0x09;
 }
 
 /**
@@ -391,14 +409,13 @@ const QUOTED: { escaped?: readonly (readonly [number, number])[] } = {};
  * Unicode it was built with, and a message has to say the same in every runtime.
  */
 function escaped(code: number): boolean {
-    QUOTED.escaped ??=
-        ESCAPED.split('\n')[1]
-            ?.split(' ')
-            .slice(1)
-            .map((run): readonly [number, number] => {
-                const [first, last] = run.split('-').map((point) => Number.parseInt(point, 16));
-                return [Number(first), Number(last ?? first)];
-            }) ?? [];
+    QUOTED.escaped ??= String(ESCAPED.split('\n')[1])
+        .split(' ')
+        .slice(1)
+        .map((run): readonly [number, number] => {
+            const [first, last] = run.split('-').map((point) => Number.parseInt(point, 16));
+            return [Number(first), Number(last ?? first)];
+        });
     const runs = QUOTED.escaped;
     // The first run that does not end before `code`, which holds it where it begins at or before.
     let low = 0;

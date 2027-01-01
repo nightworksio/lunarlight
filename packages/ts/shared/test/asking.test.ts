@@ -9,8 +9,13 @@ function held(): {
     end: (value: number) => void;
     fail: (why: Error) => void;
 } {
-    const { promise, resolve, reject } = Promise.withResolvers<number>();
-    return { promise, end: resolve, fail: reject };
+    let end: (value: number) => void = () => undefined;
+    let fail: (why: Error) => void = () => undefined;
+    const promise = new Promise<number>((resolve, reject) => {
+        end = resolve;
+        fail = reject;
+    });
+    return { promise, end, fail };
 }
 
 test('work under way is shared by whoever asks for it, until it ends', async () => {
@@ -34,7 +39,7 @@ test('what the work throws is thrown to whoever waits, and it may begin again', 
     expect(((await rejected(begun)) as Error).message).toBe('refused');
     expect(((await rejected(waits)) as Error).message).toBe('refused');
     expect(asking.under).toBe(false);
-    expect(await asking.begin(async () => 8)).toBe(8);
+    expect(await asking.begin(() => Promise.resolve(8))).toBe(8);
 });
 
 test('work whose request is gone is cleared away by whoever waits, and no work after it is', async () => {
