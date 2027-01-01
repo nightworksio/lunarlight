@@ -111,7 +111,7 @@ impl Refused {
     pub fn get_places(&self) -> Vec<String> {
         let mut places = Vec::new();
         if let Some(lunarlight_cassette::Refused::Leak(leaks)) = &self.error {
-            places.extend_from_slice(leaks.places());
+            places.extend(leaks.places().iter().map(ToString::to_string));
         }
         places
     }

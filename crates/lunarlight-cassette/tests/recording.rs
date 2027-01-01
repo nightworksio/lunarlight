@@ -7,7 +7,7 @@ mod tests {
     use std::time::Duration;
 
     use lunarlight_cassette::{
-        Body, Cassette, Limits, OmittedKind, Recorder, Refused, Replay, Scrub,
+        Body, Cassette, Limits, OmittedKind, Part, Recorder, Refused, Replay, Scrub, Side,
     };
     use lunarlight_http::{
         Credential, Headers, Http, HttpError, Method, Request, Response, UnansweredKind,
@@ -15,6 +15,7 @@ mod tests {
     };
     use lunarlight_port::poll_once;
     use lunarlight_redact::{Redactor, Shape};
+    use lunarlight_said::Says;
     use lunarlight_secret::{Secret, SecretText};
     use lunarlight_testkit::{ScriptedHttp, StoppedClock, answered};
 
@@ -174,7 +175,16 @@ mod tests {
         let Err(Refused::Leak(leaks)) = recorder.cassette() else {
             panic!("the secret is in the recording");
         };
-        assert_eq!(leaks.places(), ["exchange 0, in the body of the response"]);
+        let places: Vec<(usize, Part)> = leaks
+            .places()
+            .iter()
+            .map(|place| (place.exchange, place.part.clone()))
+            .collect();
+        assert_eq!(places, [(0, Part::Body { of: Side::Response })]);
+        assert_eq!(
+            leaks.places()[0].said().json(),
+            r#"{"id":"cassette.place.body.response","arguments":{"exchange":0}}"#
+        );
         assert!(!format!("{recorder:?}").contains(KEY));
         assert_eq!(http.finish(), Ok(()));
     }
@@ -414,6 +424,20 @@ mod tests {
              - recorded, and not asked: GET https://api.example/notes (exchange 1)"
         );
         assert_eq!(format!("{strayed:?}"), strayed.to_string());
+        let lines: Vec<String> = strayed.lines().map(|line| line.said().json()).collect();
+        let unused = |exchange: usize| {
+            format!(
+                r#"{{"id":"cassette.strayed.unused","arguments":{{"request":null,"exchange":{exchange}}}}}"#
+            )
+        };
+        assert_eq!(
+            lines,
+            [
+                r#"{"id":"cassette.strayed.unmatched","arguments":{"request":null}}"#.to_owned(),
+                unused(0),
+                unused(1),
+            ]
+        );
     }
 
     /// A request with a header no client writes is refused as every client

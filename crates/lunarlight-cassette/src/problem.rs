@@ -3,6 +3,7 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
+use crate::leak::Place;
 use crate::messages;
 use crate::read::ReadError;
 use crate::replay::Strayed;
@@ -48,7 +49,10 @@ impl Explain for Refused {
         };
         let problem = Problem::saying(code, &what, &messages::explained_refused_means(), &todo);
         match self {
-            Self::Leak(leaks) => problem.detailed(&messages::places(&leaks.places().join("; "))),
+            Self::Leak(leaks) => {
+                let places: Vec<String> = leaks.places().iter().map(Place::to_string).collect();
+                problem.detailed(&messages::places(&places.join("; ")))
+            }
             Self::Rules(_) | Self::Format(_) => problem.detailed(self),
         }
     }
@@ -74,7 +78,7 @@ mod tests {
 
     use super::*;
     use crate::Wanted;
-    use crate::leak::Leaks;
+    use crate::leak::{Leaks, Part, Side};
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -134,8 +138,14 @@ mod tests {
     #[test]
     fn each_recording_that_is_refused_says_why_and_what_to_do() {
         let places = vec![
-            "exchange 0, in the body of the response".to_owned(),
-            "exchange 2, in the URL".to_owned(),
+            Place {
+                exchange: 0,
+                part: Part::Body { of: Side::Response },
+            },
+            Place {
+                exchange: 2,
+                part: Part::Url,
+            },
         ];
         for (refused, what, todo, detail) in [
             (

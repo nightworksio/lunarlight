@@ -301,7 +301,10 @@ fn unread(error: &lunarlight_cassette::ReadError) -> Failure {
 fn refused(why: &Refused) -> Failure {
     let failure = Failure::new(why.kind(), why).said_by(why);
     match why {
-        Refused::Leak(leaks) => failure.with("places", leaks.places()),
+        Refused::Leak(leaks) => {
+            let places = leaks.places().iter().map(ToString::to_string);
+            failure.with("places", places.collect::<Vec<_>>())
+        }
         _ => failure,
     }
 }

@@ -133,6 +133,31 @@ message = "{$places}"
 state = "reviewed"
 source = "5d8cf5b6febc408a"
 
+[place.url]
+message = "uitwisseling {$exchange :integer useGrouping=never}, in de URL"
+state = "reviewed"
+source = "939a6b170b33e0ca"
+
+[place.header.request]
+message = "uitwisseling {$exchange :integer useGrouping=never}, in een header van het verzoek: {$name}"
+state = "reviewed"
+source = "761dbe277acaa74f"
+
+[place.header.response]
+message = "uitwisseling {$exchange :integer useGrouping=never}, in een header van het antwoord: {$name}"
+state = "reviewed"
+source = "642f4764e1fe3941"
+
+[place.body.request]
+message = "uitwisseling {$exchange :integer useGrouping=never}, in de body van het verzoek"
+state = "reviewed"
+source = "18d7c7c3e4e322ec"
+
+[place.body.response]
+message = "uitwisseling {$exchange :integer useGrouping=never}, in de body van het antwoord"
+state = "reviewed"
+source = "b0839e667b3bd042"
+
 [refused.rules]
 message = "{$why}"
 state = "reviewed"
@@ -142,6 +167,16 @@ source = "f53fbc0e65bd60f7"
 message = "wat werd gevraagd, is niet wat de cassette bevat{$lines}"
 state = "reviewed"
 source = "0f9e4711c38bab61"
+
+[strayed.unmatched]
+message = "gevraagd, en niet opgenomen: {$request}"
+state = "reviewed"
+source = "6f3bcc3b221b1889"
+
+[strayed.unused]
+message = "opgenomen, en niet gevraagd: {$request} (uitwisseling {$exchange :integer useGrouping=never})"
+state = "reviewed"
+source = "30dbe5a330161a11"
 
 [explained.read.what]
 message = "De cassette kon niet worden gelezen."

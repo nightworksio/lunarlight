@@ -6,6 +6,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::task::Poll;
 
 use lunarlight_http::{Headers, Http, HttpError, Request, Response, UnansweredKind};
+use lunarlight_said::Message;
 use lunarlight_withheld::without_credentials;
 
 use crate::cassette::{Answered, Cassette, Exchange};
@@ -65,6 +66,16 @@ impl Strayed {
         &self.unused
     }
 
+    /// Each request the cassette holds no answer to and then each exchange
+    /// nothing asked for, as a message of its own, for a page that says them
+    /// in the reader's language.
+    pub fn lines(&self) -> impl Iterator<Item = Message<'_>> {
+        let unmatched = self.unmatched.iter();
+        let unmatched = unmatched.map(|request| messages::strayed_unmatched(request));
+        let unused = self.unused.iter();
+        unmatched.chain(unused.map(|(index, request)| messages::strayed_unused(request, *index)))
+    }
+
     /// The kind of the error, in `snake_case`: the name it has in every
     /// language, whatever its message is worded as. It has one.
     #[must_use]
@@ -74,14 +85,8 @@ impl Strayed {
 }
 
 impl Strayed {
-    fn message(&self) -> lunarlight_said::Message<'static> {
-        let unmatched = self.unmatched.iter();
-        let unmatched = unmatched.map(|request| format!("asked, and not recorded: {request}"));
-        let unused = self.unused.iter().map(|(index, request)| {
-            format!("recorded, and not asked: {request} (exchange {index})")
-        });
-        let lines: Vec<String> = unmatched.chain(unused).collect();
-        messages::strayed_differs(&listed(&lines)).into_owned()
+    fn message(&self) -> Message<'static> {
+        messages::strayed_differs(&listed(self.lines())).into_owned()
     }
 }
 
