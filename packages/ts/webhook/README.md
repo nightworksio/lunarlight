@@ -268,3 +268,10 @@ verifier ask it with the cofactor or without. A runtime that asked it with
 would answer differently only for a signature whose `R`, or a key, has a
 part of small order added to it, which no honest signer makes; the key is
 the vendor's, so only a vendor could. No vector holds such a signature.
+
+## What is the crate's alone
+
+- `SeenError`, why a store of deliveries did not answer. A store here rejects
+  with an error of its own.
+- `SharedOnly`, the signer a sender whose every key is a shared one hands
+  over. `sign` here asks for none, as the runtime's WebCrypto signs.
