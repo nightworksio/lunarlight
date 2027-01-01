@@ -591,9 +591,13 @@ in [L1 names](l1-names.md), the readers of archives in
   member of a name (`api-key`, `class`, `int`).
 - What the model marks as a secret is in no printed form of a type, nested
   ones too. Rust and TypeScript hold it in a `_Secret`, which shows
-  `[REDACTED]` and hands its value over by `expose`; Rust's error of reading
-  one says nothing of its value. Python leaves it out of a class's `repr`,
-  and PHP shows `[REDACTED]` in `var_dump`, `print_r` and a trace.
+  `[REDACTED]` and hands its value over by `expose`. Python leaves it out of a
+  class's `repr`, and PHP shows `[REDACTED]` in `var_dump` and `print_r`.
+- An error of reading says nothing of a secret, at any depth. Rust reads every
+  type that holds one through a function that drops serde's own words, and
+  writes a named list, map or tuple of secrets as a struct of one field. PHP
+  keeps every parameter that holds one out of a trace. The other languages
+  have no reader here, and the caller's own is to name the field alone.
 - A class written in place in a secret hides each of its fields, and a value
   an open union was not generated with is taken for a secret where any type
   is one. What goes over every field by itself still prints one:

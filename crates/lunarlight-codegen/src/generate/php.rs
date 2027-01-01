@@ -14,7 +14,7 @@ use lunarlight_schema::Constant;
 
 use super::plan::{Body, Fields, Item, Member, Plan, Planned, Reference, Remaining, whole};
 use super::preset::{Given, given};
-use super::secret::{REDACTED, hides};
+use super::secret::{REDACTED, hides, reaches};
 use super::{File, HEADER};
 use crate::language::Language;
 use crate::literal::{Quote, Style};
@@ -38,7 +38,8 @@ const JSON_TARGETS: &str =
 const KNOWN: &str = "_Known";
 
 /// What keeps an argument out of a trace, and so out of what an exception
-/// prints.
+/// prints: of every parameter that holds a secret anywhere, as what is
+/// refused for its type is none of a class that hides it.
 const SENSITIVE: &str = "#[\\SensitiveParameter]";
 
 /// The files of `plan`: one for each class, enum and interface,
@@ -131,8 +132,9 @@ struct Wants {
 
 /// A parameter of a constructor: its doc, its name in the JSON where it is
 /// named apart from it, its line, and its phpstan type where PHP's own
-/// says less, and whether it is a secret, or holds one no class of its own
-/// leaves out.
+/// says less, whether it is a secret, or holds one no class of its own
+/// leaves out, and whether it holds one anywhere, and so what is handed over
+/// for it may.
 struct Parameter {
     doc: Option<String>,
     json: Option<String>,
@@ -140,6 +142,7 @@ struct Parameter {
     phpstan: Option<String>,
     name: String,
     hidden: bool,
+    sensitive: bool,
 }
 
 impl Php<'_> {
@@ -199,9 +202,7 @@ impl Php<'_> {
                 writer.open("public function __construct(");
                 let known: Vec<String> = known.iter().map(|value| literal(value)).collect();
                 let tag = tag.as_ref().map(|tag| format!(", {}", literal(tag)));
-                // Where a type of the schema holds a secret, this may hold
-                // one nothing marks, so it is taken for one.
-                if self.plan.secret {
+                if item.secret {
                     writer.line(SENSITIVE);
                 }
                 writer.line(&format!(
@@ -213,7 +214,7 @@ impl Php<'_> {
                 writer.dedent();
                 writer.open(") {");
                 writer.close("}");
-                if self.plan.secret {
+                if item.secret {
                     printed(&mut writer, &[("value", true)]);
                 }
                 writer.close("}");
@@ -248,6 +249,7 @@ impl Php<'_> {
                 phpstan: Some(value),
                 name: member.clone(),
                 hidden: item.secret,
+                sensitive: item.secret,
             });
         }
         let mut wants = Wants::default();
@@ -264,6 +266,7 @@ impl Php<'_> {
                 phpstan: Some(format!("array<string, {}>", union(value))),
                 name: name.clone(),
                 hidden: item.secret || hides(self.plan, ty),
+                sensitive: item.secret || reaches(self.plan, ty),
             });
         }
         writer.open("{");
@@ -287,7 +290,7 @@ impl Php<'_> {
                     wants.json = true;
                     writer.line(&format!("#[{JSON}({})]", literal(json)));
                 }
-                if parameter.hidden {
+                if parameter.sensitive {
                     writer.line(SENSITIVE);
                 }
                 writer.line(&parameter.line);
@@ -330,6 +333,7 @@ impl Php<'_> {
             phpstan: (!said).then(|| union(phpstan)),
             name: field.name.clone(),
             hidden: secret || hides(self.plan, &field.ty),
+            sensitive: secret || reaches(self.plan, &field.ty),
         }
     }
 

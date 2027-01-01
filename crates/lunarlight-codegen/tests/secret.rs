@@ -13,7 +13,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use self::types::{_Secret, Account, AccountLevel, Auth, LoginValue};
+use self::types::{_Secret, Account, AccountLevel, Auth, Depths, LoginValue, Tokens};
 
 #[path = "secret/open/mod.rs"]
 mod open;
@@ -26,6 +26,9 @@ const SCHEMA: &str = include_str!("secret/schema.json");
 /// The value each secret below holds, and the one what is none holds.
 const HIDDEN: &str = "hunter2";
 const SEEN: &str = "seen";
+
+/// What is said of a value that holds a secret and is not of its type.
+const UNSAID: &str = "a value that holds a secret is not of its type";
 
 fn model() -> Model {
     Schema::read_marking("", &[("", SCHEMA)], Limits::new(), "x-secret")
@@ -121,16 +124,96 @@ fn a_secret_hands_its_value_over_where_it_is_asked_to() {
 #[test]
 fn what_is_wrong_with_a_secret_is_said_without_it() {
     let wrong = json!({"name": "a", "pin": HIDDEN});
-    assert_eq!(
-        read::<Account>(&wrong).unwrap_err(),
-        "a secret is not of its type"
-    );
+    assert_eq!(read::<Account>(&wrong).unwrap_err(), UNSAID);
     let text = wrong.to_string();
     let error = serde_json::from_str::<Account>(&text).unwrap_err();
     assert!(!format!("{error} {error:?}").contains(HIDDEN));
-    // Of what is none it is.
-    let wrong = json!({"name": "a", "level": SEEN});
-    assert!(read::<Account>(&wrong).unwrap_err().contains(SEEN));
+    // Of a type that holds none it is.
+    assert!(
+        read::<AccountLevel>(&json!(SEEN))
+            .unwrap_err()
+            .contains(SEEN)
+    );
+}
+
+/// Each way a field that holds a secret is handed what is none of its type,
+/// at each depth it may be, and the whole object that holds it.
+fn wrongs() -> Vec<Value> {
+    let fields = [
+        ("bare", json!([HIDDEN])),
+        ("bare", json!({ "a": HIDDEN })),
+        ("nullable", json!([HIDDEN])),
+        ("list", json!(HIDDEN)),
+        ("list", json!([[HIDDEN]])),
+        ("map", json!(HIDDEN)),
+        ("map", json!({ "a": [HIDDEN] })),
+        ("tuple", json!(HIDDEN)),
+        ("tuple", json!([1, HIDDEN])),
+        ("tuple", json!(["a", [HIDDEN]])),
+        ("deep", json!(HIDDEN)),
+        ("deep", json!({ "a": HIDDEN })),
+        ("deep", json!({ "a": [HIDDEN] })),
+        ("deep", json!({ "a": [[[HIDDEN]]] })),
+        ("object", json!(HIDDEN)),
+        ("object", json!({ "a": [HIDDEN] })),
+        ("object", json!({ "a": HIDDEN, "b": [HIDDEN] })),
+        ("union", json!(HIDDEN)),
+        ("union", json!({ "kind": HIDDEN })),
+        ("union", json!({ "kind": "a", "key": [HIDDEN] })),
+        ("option", json!(HIDDEN)),
+        ("option", json!({ "key": [HIDDEN] })),
+        ("named", json!(HIDDEN)),
+        ("named", json!([[HIDDEN]])),
+    ];
+    let held = fields.map(|(field, value)| json!({ "name": "a", field: value }));
+    [json!(HIDDEN), json!([HIDDEN]), json!({ "name": [HIDDEN] })]
+        .into_iter()
+        .chain(held)
+        .collect()
+}
+
+#[test]
+fn no_error_of_reading_says_a_secret_at_any_depth() {
+    for wrong in wrongs() {
+        let text = wrong.to_string();
+        let errors = [
+            read::<Depths>(&wrong).unwrap_err(),
+            serde_json::from_str::<Depths>(&text)
+                .unwrap_err()
+                .to_string(),
+        ];
+        for error in errors {
+            assert!(!error.contains(HIDDEN), "{text}: {error}");
+            assert!(error.starts_with(UNSAID), "{text}: {error}");
+        }
+        // An open type reads a tag it does not name, and says no more.
+        if let Err(error) = read::<open::Depths>(&wrong) {
+            assert!(!error.contains(HIDDEN), "{text}: {error}");
+        }
+    }
+    // A list that is a type of its own, and a type only a secret holds.
+    assert_eq!(read::<Tokens>(&json!(HIDDEN)).unwrap_err(), UNSAID);
+    assert_eq!(read::<LoginValue>(&json!(HIDDEN)).unwrap_err(), UNSAID);
+}
+
+#[test]
+fn what_is_guarded_is_read_and_written_as_it_is() {
+    let whole = json!({
+        "name": SEEN,
+        "bare": HIDDEN,
+        "list": [HIDDEN],
+        "map": { "a": HIDDEN },
+        "tuple": [SEEN, HIDDEN],
+        "deep": { "a": [[HIDDEN]] },
+        "object": { "a": HIDDEN, "b": SEEN },
+        "union": { "kind": "a", "key": HIDDEN },
+        "option": { "key": HIDDEN },
+        "named": [HIDDEN],
+    });
+    let read: Depths = read(&whole).unwrap();
+    assert_eq!(written(&read), whole);
+    let said = printed(&read);
+    assert!(said.contains(SEEN) && !said.contains(HIDDEN), "{said}");
 }
 
 #[test]

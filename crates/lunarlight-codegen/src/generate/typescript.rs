@@ -55,11 +55,12 @@ fn branded(plan: &Plan) -> bool {
     plan.items.iter().any(brands)
 }
 
-/// Whether `item` names [`UNRECOGNISED`].
+/// Whether `item` names [`UNRECOGNISED`]: a value a union was not generated
+/// with that is a secret whole, and has no tag to be told by, names none.
 const fn brands(item: &Item) -> bool {
-    match item.body {
+    match &item.body {
         Body::Words(_) => item.open,
-        Body::Unrecognised { .. } => true,
+        Body::Unrecognised { tag, .. } => tag.is_some() || !item.secret,
         _ => false,
     }
 }
@@ -192,7 +193,8 @@ fn written(plan: &Plan, id: usize, item: &Item) -> String {
             literal(&format!("./{UNRECOGNISED_STEM}.js"))
         ));
     }
-    let secret = !circular && secretly(&item.body);
+    let unrecognised = item.secret && matches!(item.body, Body::Unrecognised { .. });
+    let secret = !circular && (secretly(&item.body) || unrecognised);
     if secret {
         let from = literal(&format!("./{SECRET_STEM}.js"));
         writer.line(&format!("import type {{ {SECRET} }} from {from};"));
@@ -249,8 +251,27 @@ fn written(plan: &Plan, id: usize, item: &Item) -> String {
         Body::Unrecognised { tag: Some(tag), .. } => {
             writer.open(&format!("export interface {name} {{"));
             member(&mut writer, tag, "", &Type::atom(UNRECOGNISED));
-            writer.line("[key: string]: unknown;");
+            // The tag is one of the members, so the type of any is its type
+            // too.
+            let any = Type::atom("unknown");
+            let any = if unrecognised {
+                Type::union(vec![secret_of(any), Type::atom(UNRECOGNISED)])
+            } else {
+                any
+            };
+            let depth = writer.depth();
+            put(
+                &mut writer,
+                statement("[key: string]:", &any, depth, Stated::Index),
+            );
             writer.close("}");
+        }
+        // No comparison narrows what is a secret whole, so the string is one
+        // as it is.
+        Body::Unrecognised { tag: None, .. } if unrecognised => {
+            let members = Type::Map(Box::new(Type::atom("unknown")));
+            let held = Type::union(vec![Type::atom("string"), members]);
+            alias(&mut writer, name, &secret_of(held));
         }
         Body::Unrecognised { tag: None, .. } => {
             let held = format!("{UNRECOGNISED} | {{ [key: string]: unknown }}");
@@ -400,9 +421,14 @@ fn ty(planned: &Planned) -> Type {
         Planned::Tuple(items) => Type::Tuple(items.iter().map(ty).collect()),
         Planned::Map(value) => Type::Map(Box::new(ty(value))),
         Planned::Nullable(inner) => Type::union(vec![ty(inner), Type::atom("null")]),
-        Planned::Secret(inner) => Type::Atom(format!("{SECRET}<{}>", ty(inner).flat())),
+        Planned::Secret(inner) => secret_of(ty(inner)),
         Planned::Item(item) => Type::atom(&item.name),
     }
+}
+
+/// `ty` as a secret.
+fn secret_of(ty: Type) -> Type {
+    Type::Secret(SECRET, Box::new(ty))
 }
 
 /// Writes that the type `name` is `ty`.

@@ -34,6 +34,8 @@ pub(super) enum Type {
     List(Box<Self>),
     /// An array of an element for each of the types.
     Tuple(Vec<Self>),
+    /// A secret of the type, by the name of the class that holds it.
+    Secret(&'static str, Box<Self>),
 }
 
 impl Type {
@@ -76,12 +78,17 @@ impl Type {
                 let flat: Vec<String> = elements.iter().map(Self::flat).collect();
                 format!("[{}]", flat.join(", "))
             }
+            Self::Secret(head, inner) => format!("{head}<{}>", inner.flat()),
         }
     }
 
-    /// Whether the type is written whole.
-    const fn whole(&self) -> bool {
-        matches!(self, Self::Atom(_))
+    /// Whether the type is written whole, as a secret of a type is that is
+    /// written whole itself.
+    fn whole(&self) -> bool {
+        match self {
+            Self::Secret(_, inner) => inner.whole(),
+            other => matches!(other, Self::Atom(_)),
+        }
     }
 
     /// Whether the type is written whole, or is an array of one that is:
@@ -218,10 +225,11 @@ fn lines(lead: &str, ty: &Type, indent: usize, stated: Stated) -> Option<Vec<Str
         Stated::Computed => return None,
     };
     match ty {
-        Type::Atom(_) => unbroken,
+        whole if whole.whole() => unbroken,
+        Type::Atom(_) | Type::Secret(..) => None,
         Type::Map(value) => braced(lead, value, indent, "};"),
         Type::List(item) => match &**item {
-            Type::Atom(_) => unbroken,
+            whole if whole.whole() => unbroken,
             Type::Union(members) if members.iter().all(Type::whole) => {
                 let inner = deeper(&item.flat());
                 let mut lines = vec![format!("{lead} (")];

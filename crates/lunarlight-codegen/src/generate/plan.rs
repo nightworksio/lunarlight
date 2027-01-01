@@ -115,8 +115,9 @@ pub(super) struct Item {
     /// Whether it holds a value the schema does not say, as [`opened`] finds
     /// where the generator is asked for open types.
     pub(super) open: bool,
-    /// Whether it is written in place in a secret, so that all it holds is
-    /// one.
+    /// Whether all it holds is a secret: where it is written in place in one,
+    /// and where it is a value a union was not generated with and any type
+    /// holds one, as nothing marks what that value holds.
     pub(super) secret: bool,
 }
 
@@ -504,6 +505,9 @@ impl<'m> Planner<'m> {
             let found = self.collisions.len();
             let item = self.take(&format!("{} unrecognised", of.name), Some(doc));
             self.collisions.truncate(found);
+            if let Some(taken) = self.items.get_mut(item.id) {
+                taken.secret = self.secret;
+            }
             let union = self.items.get_mut(of.id).map(|union| &mut union.body);
             if let Some(Body::Tagged { other, .. }) = union {
                 *other = Some(item.clone());
