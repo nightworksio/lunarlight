@@ -6,14 +6,20 @@ use crate::Seeded;
 // The profiles below are one of each kind of markup, as a caller might
 // describe a target of its kind; none is any target's own.
 
+/// A profile that marks emphasis and strong text with `marks`, one each.
+fn marked(escape: Escape, links: Links, marks: [&'static str; 2]) -> Profile<'static> {
+    let [emphasis, strong] = marks;
+    Profile::new(escape, links)
+        .emphasis(emphasis)
+        .strong(strong)
+}
+
 /// A Markdown dialect: backslashes, links in angle brackets after their
 /// text, headings of up to three hashes, labelled fences.
 fn backslash() -> Profile<'static> {
-    Profile::new(Escape::Backslash, Links::Bracketed)
-        .heading(Heading::Hashes(3))
-        .emphasis("*")
-        .strong("**")
+    marked(Escape::Backslash, Links::Bracketed, ["*", "**"])
         .strike("~~")
+        .heading(Heading::Hashes(3))
         .fences(Fences::Labelled)
 }
 
@@ -21,11 +27,9 @@ fn backslash() -> Profile<'static> {
 /// entities, piped links, strong text for a heading, bare fences, a bullet
 /// that is no list marker, and no sigil in text.
 fn piped() -> Profile<'static> {
-    Profile::new(Escape::Entities, Links::Piped)
-        .heading(Heading::Wrapped("*"))
-        .emphasis("_")
-        .strong("*")
+    marked(Escape::Entities, Links::Piped, ["_", "*"])
         .strike("~")
+        .heading(Heading::Wrapped("*"))
         .fences(Fences::Bare)
         .bullet("\u{2022} ")
         .sigils(&[])
@@ -46,16 +50,11 @@ fn html() -> Profile<'static> {
 /// A Markdown dialect that shows each link's target as the link's text:
 /// backslashes, strong text for a heading, no struck text and no fences.
 fn shown() -> Profile<'static> {
-    Profile::new(Escape::Backslash, Links::Shown)
-        .heading(Heading::Wrapped("**"))
-        .emphasis("_")
-        .strong("**")
+    marked(Escape::Backslash, Links::Shown, ["_", "**"]).heading(Heading::Wrapped("**"))
 }
 
-/// Every profile.
-fn all() -> [Profile<'static>; 5] {
-    [backslash(), piped(), plain(), html(), shown()]
-}
+/// What makes each of the profiles.
+const EVERY: [fn() -> Profile<'static>; 5] = [backslash, piped, plain, html, shown];
 
 #[test]
 fn a_reading_is_what_the_profile_says_of_its_target() {
@@ -209,7 +208,7 @@ fn the_oracle_refuses_what_could_mention_or_link() {
 
 #[test]
 fn every_two_hostile_pieces_a_profile_writes_are_judged_inert() {
-    let profiles = all();
+    let profiles = EVERY.map(|made| made());
     for first in PIECES {
         for second in PIECES {
             let markdown = format!("{first}{second}");
@@ -233,7 +232,7 @@ fn every_two_hostile_pieces_a_profile_writes_are_judged_inert() {
 
 #[test]
 fn hostile_texts_are_strung_from_the_pieces_and_a_profile_writes_them_inert() {
-    let profiles = all();
+    let profiles = EVERY.map(|made| made());
     let mut seed = Seeded::new(0x2545_F491_4F6C_DD1D);
     let mut longest = 0;
     for _ in 0..300 {
