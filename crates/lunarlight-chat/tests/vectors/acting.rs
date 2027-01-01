@@ -32,7 +32,8 @@
 //!   `{ "ok": {} }` where they are registered.
 //! - `role`: `input` is `{ "call", "target", "act", "guild" }`, the act
 //!   `give` or `take` with `user` and `role`, `list`, or `create` with
-//!   `name`, and `expect` its request. Or with `status`, `headers` and
+//!   `name`, perhaps with the `reason` it is done for, and `expect` its
+//!   request. Or with `status`, `headers` and
 //!   `body`, its answer, and `expect` `{ "ok": {} }` for `give` and
 //!   `take`, `{ "ok": { "roles" } }` for `list`, each `{ "id", "name",
 //!   "permissions", "position", "mentionable", "managed" }`, its
@@ -253,6 +254,7 @@ struct Roling {
     user: Option<String>,
     role: Option<String>,
     name: Option<String>,
+    reason: Option<String>,
     status: Option<u16>,
     #[serde(default)]
     headers: Vec<(String, String)>,
@@ -352,6 +354,10 @@ fn roling(input: &Json) -> Result<Json, Error> {
             input.name.as_deref().expect("a role made is named"),
         )?,
         other => panic!("no role act {other}"),
+    };
+    let request = match &input.reason {
+        Some(reason) => target.reasoned(request, reason)?,
+        None => request,
     };
     Ok(written(&request))
 }
