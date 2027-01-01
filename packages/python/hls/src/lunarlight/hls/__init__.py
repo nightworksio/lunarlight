@@ -169,8 +169,9 @@ def every(
 ) -> list[dict[str, Any]]:
     """Every address a player might find in ``data``, whether or not it is a
     playlist, each as :class:`Playlist` writes one: each line that is no tag
-    and no comment, and each quoted ``URI`` of a tag, known or not. It is for
-    a proxy whose player takes what :func:`read` refuses.
+    and no comment, and each ``URI`` of a tag, known or not, in quotes or not.
+    One that is the whole value of a tag names the tag and no attribute. It is
+    for a proxy whose player takes what :func:`read` refuses.
 
     :raises HlsError: for what bounds the work, and where ``data`` is not
         UTF-8.
