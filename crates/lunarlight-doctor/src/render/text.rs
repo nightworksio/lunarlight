@@ -3,7 +3,8 @@
 use std::fmt::{self, Write as _};
 
 use lunarlight_said::Said;
-use lunarlight_shown::{Shown, ShownLines, columns};
+use lunarlight_shown::{Shown, ShownLines};
+use lunarlight_unicode::columns;
 
 use super::words::{Say, words};
 use crate::messages;

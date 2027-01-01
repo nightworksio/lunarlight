@@ -66,9 +66,10 @@ lunarlight-said.workspace = true
 # The value of a piece of evidence is a text that may carry secrets, held so
 # that no renderer can print one.
 lunarlight-secret.workspace = true
-# The rule every value of the text report is shown by, which a tool that
-# prints names it did not write takes from here as well.
+# The rule every value of the text report is shown by.
 lunarlight-shown.workspace = true
+# The columns a name takes, which the text report lines its findings up by.
+lunarlight-unicode.workspace = true
 # The report is written as JSON by the types that hold it, so the field
 # names are declared once. `std` is named because the workspace takes serde
 # without it, and a report is made of `String` and `Vec`.
