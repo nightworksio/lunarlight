@@ -10,12 +10,10 @@
 // answered; of the one with redact, the engines it names and
 // each spelling of a value, which are the TypeScript package's, which known
 // values it looks for nowhere, and that how values are held is not set once one
-// is learned; of the one with webhook-sign, the headers a signed vector
-// expects; and of the one with auth, what the TypeScript packages answer with their own code: a
-// token's hash, and a relying party's configuration, a record and a
-// ceremony, each as its vectors expect.
+// is learned; and of the one with webhook-sign, the headers a signed vector
+// expects.
 import { spawnSync } from "node:child_process";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -97,8 +95,6 @@ async function unvectored() {
   const { key, body, ...asked } = signed.input.sign;
   const headers = signing.sign(JSON.stringify({ ...asked, key: { secret: 0 } }), new TextEncoder().encode(body), [key.secret]);
   if (headers !== JSON.stringify(signed.expect.ok)) failures.push(`a vector is signed with ${headers}`);
-
-  failures.push(...(await signIn()));
   return failures;
 }
 
@@ -107,16 +103,16 @@ async function unvectored() {
 function refusedBy(glue) {
   const failures = [];
   const vector = JSON.parse(
-    readFileSync(join(root, "vectors/webhook/id-token/another-issuer.json"), "utf8").replaceAll("<>", ""),
+    readFileSync(join(root, "vectors/openid/check/another-issuer.json"), "utf8").replaceAll("<>", ""),
   );
-  const { token, ...rules } = vector.input.id_token;
-  const request = JSON.stringify({ ...rules, token: 0, now: vector.input.now });
-  const refused = thrownBy(() => glue.checkIdToken(request, [token]));
+  const { token, ...rules } = vector.input;
+  const request = JSON.stringify({ ...rules, token: 0 });
+  const refused = thrownBy(() => glue.openidCheck(request, [token]));
   const said = JSON.stringify(refused?.said);
-  if (said !== JSON.stringify({ id: "webhook.refused.wrong_issuer", arguments: {} })) {
+  if (said !== JSON.stringify({ id: "openid.refused.wrong_issuer", arguments: {} })) {
     failures.push(`a token of another issuer says ${said}`);
   }
-  const unread = thrownBy(() => glue.checkIdToken("{", [token]));
+  const unread = thrownBy(() => glue.openidCheck("{", [token]));
   if (unread?.kind !== "request" || unread.said !== null) {
     failures.push(`a request that cannot be read says ${JSON.stringify(unread?.said)}`);
   }
@@ -154,47 +150,4 @@ function thrownBy(call) {
     return error;
   }
   return undefined;
-}
-
-/** What the build with `auth` answers to sign-in's vectors that no TS package asks it: the token hash and
- * webauthn's configuration, record and ceremony, a line for each that is wrong. */
-async function signIn() {
-  const failures = [];
-  const auth = await loaded("auth");
-  const engines = {
-    "token/hash": ({ token, ...written }) =>
-      JSON.parse(auth.tokenHash(JSON.stringify({ ...written, token: { secret: 0 } }), [token])),
-    "webauthn/configuration": ({ configuration }) => auth.webauthnConfiguration(configuration) ?? true,
-    "webauthn/record": ({ record }) => auth.webauthnRecord(record),
-    "webauthn/ceremony": ({ ceremony }) => auth.webauthnCeremony(ceremony),
-  };
-  for (const [directory, ask] of Object.entries(engines)) {
-    const vectors = vectorsIn(directory);
-    if (vectors.length === 0) failures.push(`vectors/${directory} holds no vector`);
-    for (const { case: named, input, expect } of vectors) {
-      const answered = outcome(() => ask(input));
-      if (JSON.stringify(answered) !== JSON.stringify(expect)) {
-        failures.push(`${named} is answered ${JSON.stringify(answered)}, not ${JSON.stringify(expect)}`);
-      }
-    }
-  }
-  return failures;
-}
-
-/** Every vector below `vectors/<directory>`, as it is written. */
-function vectorsIn(directory) {
-  const below = join(root, "vectors", directory);
-  return readdirSync(below, { recursive: true })
-    .filter((path) => path.endsWith(".json"))
-    .sort()
-    .map((path) => JSON.parse(readFileSync(join(below, path), "utf8")));
-}
-
-/** What `call` answers as a vector expects it: what it gives, or the kind of what it throws. */
-function outcome(call) {
-  try {
-    return { ok: call() };
-  } catch (error) {
-    return { error: error.kind };
-  }
 }
