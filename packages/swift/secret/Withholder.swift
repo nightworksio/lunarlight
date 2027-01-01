@@ -176,7 +176,7 @@ public struct Withholder: Sendable, Hashable {
         let value = Array(line[(at + 1)...])
         // A name with nothing after it opens a block, and a value an earlier
         // pass withheld has nothing left to take.
-        if trimmed(value).isEmpty || alreadyWithheld(value) { return line }
+        if alreadyWithheld(value) { return line }
         let named = trimmed(Array(line[..<at]))
         var shown = Array(line[...at])
         shown.append(0x20)
@@ -186,9 +186,40 @@ public struct Withholder: Sendable, Hashable {
         return reads && !vouched(named) ? shown : withheldWithin(line)
     }
 
-    /// Whether what stands after a separator is the front of the marker, left
-    /// by an earlier pass.
-    private func alreadyWithheld(_ value: [UInt8]) -> Bool { mark.starts(with: trimmed(value)) }
+    /// Whether `value` holds nothing left to withhold: it is the marker, left
+    /// by an earlier pass, or nothing at all.
+    ///
+    /// It is the whole marker and never a front of it: a project words its
+    /// own, and under a marker of `hidden`, `password: hid` holds a password.
+    /// A marker an excerpt cut short is written whole again.
+    private func alreadyWithheld(_ value: [UInt8]) -> Bool {
+        let shown = trimmed(value)
+        return shown.isEmpty || shown == trimmed(mark)
+    }
+
+    /// The words of `line`, where the marker is part of one word, white space
+    /// and all: read word by word, a marker of several words is withheld in
+    /// half, and grows on every pass.
+    private func words(of line: [UInt8]) -> [[UInt8]] {
+        let marker = trimmed(mark)
+        var found: [[UInt8]] = []
+        var start = 0
+        var at = 0
+        while at < line.count {
+            if line[at...].starts(with: marker) {
+                at += marker.count
+                continue
+            }
+            let (value, width) = scalar(line, at)
+            if isWhite(value) {
+                found.append(Array(line[start..<at]))
+                start = at + width
+            }
+            at += width
+        }
+        found.append(Array(line[start...]))
+        return found.filter { !$0.isEmpty }
+    }
 
     /// A line of prose, with any credential in it withheld. A line that
     /// needed nothing is answered as it came, and one that did is rebuilt
@@ -196,7 +227,7 @@ public struct Withholder: Sendable, Hashable {
     private func withheldWithin(_ line: [UInt8]) -> [UInt8] {
         var safe: [[UInt8]] = []
         var takesNext = false
-        for word in words(line) {
+        for word in words(of: line) {
             if takesNext {
                 takesNext = false
                 safe.append(alreadyWithheld(word) ? word : mark)
@@ -233,7 +264,7 @@ public struct Withholder: Sendable, Hashable {
         let separators = [UInt8(ascii: ":"), UInt8(ascii: "=")].compactMap { word.firstIndex(of: $0) }.sorted()
         guard let at = separators.first(where: { isSecret(Array(word[..<$0])) }) else { return nil }
         let value = Array(word[(at + 1)...])
-        return value.isEmpty || alreadyWithheld(value) ? nil : Array(word[...at]) + mark
+        return alreadyWithheld(value) ? nil : Array(word[...at]) + mark
     }
 
     /// A word of pairs, `a=1&token=<token>`, with the value of every pair
