@@ -79,8 +79,8 @@ of one.
 
 A header carries a credential where `lunarlight-http` withholds its value
 by its name: `Authorization`, and `X-Csrf-Token` or `X-Hub-Signature` by
-a word of it. `Scrub::showing` keeps one as it is, for a test that checks
-a webhook's signature.
+a word of it. `Scrub::showing` keeps one as it is, for a test that
+checks a webhook's signature.
 
 The gate reads nothing compressed, so a body is left out whole where a
 `Content-Encoding` says it is compressed, where its `Content-Type` names a
