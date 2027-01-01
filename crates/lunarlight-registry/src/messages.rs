@@ -1,7 +1,7 @@
 //! What this crate says to a person, each message a function of its arguments.
 //!
-//! Written from `messages/en.toml` by `lunarlight-check messages --write`, and never by hand: a test
-//! fails where the two differ.
+//! Written from `messages/en.toml` by `lunarlight-catalog`, and never by hand: a test fails
+//! where the two differ.
 
 use lunarlight_said::{Message, Says, Whole};
 #[cfg(feature = "problem")]
@@ -47,7 +47,7 @@ pub(crate) const fn kind_too_many() -> Message<'static> {
     Message::plain("registry.kind.too_many", "the registry lists more than is read")
 }
 
-/// The index is a Python package index, such as PyPI. Its format is a version of its API, or a media type.
+/// The index is a Python package index, such as `PyPI`. Its format is a version of its API, or a media type.
 pub(crate) const fn kind_unknown_format() -> Message<'static> {
     Message::plain("registry.kind.unknown_format", "the index answers in a format that is not read")
 }

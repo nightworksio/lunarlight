@@ -35,7 +35,7 @@ note = "A registry lists the versions of a package, or the packages of a namespa
 message = "the registry lists more than is read"
 
 [kind.unknown_format]
-note = "The index is a Python package index, such as PyPI. Its format is a version of its API, or a media type."
+note = "The index is a Python package index, such as `PyPI`. Its format is a version of its API, or a media type."
 message = "the index answers in a format that is not read"
 
 [kind.outside]
