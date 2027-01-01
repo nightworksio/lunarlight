@@ -13,7 +13,7 @@ use ext_php_rs::types::ZendHashTable;
 use lunarlight_cassette::Limits;
 
 use super::{ReadError, Refused, Scrub};
-use crate::http::{Kind as _, UnansweredKind};
+use crate::http::{Kind as _, UnansweredKind, UnconnectedKind};
 use crate::number::{count, whole};
 use crate::thrown::made_by_factories;
 
@@ -164,6 +164,7 @@ pub struct Exchange {
     request: Asked,
     response: Option<Answered>,
     failure: Option<UnansweredKind>,
+    unconnected: Option<UnconnectedKind>,
     latency: Option<i64>,
 }
 
@@ -185,6 +186,13 @@ impl Exchange {
     #[php(getter)]
     pub fn get_failure(&self) -> Option<UnansweredKind> {
         self.failure
+    }
+
+    /// Why no connection was made, where that is how it went unanswered and
+    /// the cassette says.
+    #[php(getter)]
+    pub fn get_unconnected(&self) -> Option<UnconnectedKind> {
+        self.unconnected
     }
 
     /// How long that took, in milliseconds, where it was kept.
@@ -219,6 +227,9 @@ impl Exchange {
             request,
             response,
             failure,
+            unconnected: exchange
+                .unconnected
+                .and_then(|why| UnconnectedKind::of(why.name())),
             latency: exchange.latency_ms.map(i64::from),
         }
     }

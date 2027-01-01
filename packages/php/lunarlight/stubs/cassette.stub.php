@@ -15,6 +15,7 @@ namespace Lunarlight\Cassette {
     use Lunarlight\Http\Request;
     use Lunarlight\Http\Response;
     use Lunarlight\Http\UnansweredKind;
+    use Lunarlight\Http\UnconnectedKind;
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
@@ -251,6 +252,11 @@ namespace Lunarlight\Cassette {
 
         /** How it went unanswered, or null where it was answered. */
         public readonly ?UnansweredKind $failure;
+
+        /**
+         * Why no connection was made, where that is how it went unanswered and the cassette says.
+         */
+        public readonly ?UnconnectedKind $unconnected;
 
         /** How long that took, in milliseconds, where it was kept. */
         public readonly ?int $latency;
