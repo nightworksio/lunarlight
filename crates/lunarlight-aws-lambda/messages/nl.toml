@@ -22,8 +22,8 @@ source = "feb3befac4ae1945"
 message = """
 .input {$most :integer useGrouping=never}
 .match $most
-1 {{{$what}, en dat is 1 byte}}
-* {{{$what}, en dat is {$most} bytes}}
+1 {{{$what}, namelijk 1 byte}}
+* {{{$what}, namelijk {$most} bytes}}
 """
 state = "reviewed"
 source = "2286c2f69dd5f2b4"
