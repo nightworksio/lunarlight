@@ -28,6 +28,8 @@
 //!   the setting [`PORT`] says.
 //! - [`Exposed`], why an application whose jobs a client could start is not
 //!   served.
+//! - With the `problem` feature, which is off by default, an `Exposed`
+//!   explains itself as a `lunarlight_problem::Problem`.
 //! - [`MESSAGE`] and [`ASIDE`], the names of the bindings a queue's
 //!   function hands its message through and sets one aside through.
 //! - [`DUE_BEFORE`] and [`DUE_AFTER`], how far from its invocation the
@@ -77,6 +79,8 @@
 mod azure;
 mod invocations;
 mod prefix;
+#[cfg(feature = "problem")]
+mod problem;
 
 pub use azure::{Azure, PORT, handler_address};
 pub use invocations::{ASIDE, DUE_AFTER, DUE_BEFORE, MESSAGE};
