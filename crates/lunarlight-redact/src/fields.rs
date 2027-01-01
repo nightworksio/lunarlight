@@ -260,6 +260,7 @@ impl Fields {
             return (found, openers);
         }
         let mut answered = 0;
+        let mut ending = (0, None);
         let mut tags = tags::Tags::default();
         let last = last_here(line);
         let site = Form::Flag.site(true, place.ends, last);
@@ -290,8 +291,10 @@ impl Fields {
             if *byte == b'<' {
                 found.extend(tags.read(self, line, at, keys, references));
             }
-            // What is written within a value that goes is gone with it.
-            if at < answered {
+            // What is written within a value that goes is gone with it, but a flag or
+            // the sign of a key that it ends in has what is after it for its own
+            // value.
+            if at < answered && ending.0 != at && ending.1 != Some(at) {
                 continue;
             }
             let reads = match byte {
@@ -306,10 +309,12 @@ impl Fields {
             for read in reads.into_iter().flatten() {
                 openers.extend(read.opener);
                 for value in read.found {
+                    let start = value.value.start;
                     let (first, rest) = value.parts(line);
                     answered = rest
                         .as_ref()
                         .map_or(first.value.end, |rest| rest.value.start);
+                    ending = ending_of(line, start..answered);
                     let parts = std::iter::once(first).chain(rest);
                     found.extend(parts.filter(|part| !part.value.is_empty()));
                 }
@@ -407,6 +412,8 @@ impl Fields {
         // `DB_PASSWORD= DB_HOST=localhost` sets nothing.
         let unset = assigned && closed == at && apart && self.next.is_match(look);
         if unset || (matches!(written, Written::Colon { .. }) && self.is_sentence(name, look)) {
+            read.found
+                .extend(before_here(rest, first).map(|name| Found::new(key, placed(&name))));
             read.opener = read.opener.filter(|_| value.starts_with(b"#"));
             return Some(read);
         }
@@ -759,6 +766,32 @@ fn ends_in_name(text: &[u8], keys: &Keys) -> bool {
 /// one.
 fn is_note(text: &[u8], property: bool) -> bool {
     text.first() == Some(&b'#') && (property || text.get(1).copied().is_some_and(is_space))
+}
+
+/// Where the last word of the `value` in `line` starts, which may be a flag, and its
+/// last byte is, which may be the sign of a key where no quote is before the value:
+/// between quotes it is a part of a text.
+fn ending_of(line: &[u8], value: Range<usize>) -> (usize, Option<usize>) {
+    let start = value.start;
+    let before = line.get(..start).unwrap_or_default();
+    let quoted = matches!(before.last(), Some(b'"' | b'\''));
+    let text = line.get(value).unwrap_or_default();
+    let last = scan::back(text, |byte| b" \t\"'`,;)]}".contains(&byte));
+    let word = text.get(..last).unwrap_or_default();
+    let flag = scan::back(word, |byte| {
+        byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-')
+    });
+    let sign = (!quoted).then(|| start.saturating_add(last).saturating_sub(1));
+    (start.saturating_add(flag), sign)
+}
+
+/// The name of a setting at `first` in `text` that is given a here-document: it may
+/// have a value before it, as in `TOKEN= hunter2token=<<EOT`.
+fn before_here(text: &[u8], first: usize) -> Option<Range<usize>> {
+    let rest = text.get(first..)?;
+    let name = scan::run(rest, is_name);
+    let given = rest.get(name..)?.starts_with(b"=<<");
+    given.then(|| first..first.saturating_add(name))
 }
 
 /// What is before a key on its line that says where its value ends: a `?` or
