@@ -184,7 +184,7 @@ fn a_secret_is_spelled_as_it_is_asked() {
         .bound_to(&["api.example.com".to_owned()], false)
         .unwrap()
         .with_expires(1_800_000_000_000.0);
-    let goes = |secret: &Secret| secret.bound().map(|bound| (bound.hosts, bound.plain));
+    let goes = |secret: &secret::Secret| secret.bound().map(|bound| (bound.hosts, bound.plain));
     let spelled = redact::spelled(redact::Spelling::Base64, &bound).unwrap();
     assert!(goes(&spelled).is_some());
     assert_eq!(goes(&spelled), goes(&bound));
