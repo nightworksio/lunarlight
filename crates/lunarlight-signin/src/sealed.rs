@@ -51,6 +51,10 @@ pub(crate) fn strong(key: SharedKey, what: &'static str) -> Result<SharedKey, Si
 /// [`sealed_before`](Self::sealed_before) nobody is signed out, and without
 /// it everybody is. A key that leaked is replaced without: whoever has it
 /// writes a session of anybody.
+///
+/// A cookie sealed in the earlier form, which [`Sealer::open_earlier`]
+/// reads, is not opened: it is as one that was never set, and whoever
+/// carries it signs in again.
 #[derive(Clone)]
 pub struct CookieKeys {
     key: SharedKey,

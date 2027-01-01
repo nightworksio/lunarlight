@@ -92,6 +92,19 @@ fn a_key_that_was_replaced_opens_what_it_sealed_while_it_is_named() {
 }
 
 #[test]
+fn a_cookie_sealed_in_the_earlier_form_is_none() {
+    // `x` sealed under the key of ones for `a`, bound to `b`, by Node's
+    // OpenSSL.
+    let earlier = "AAECAwQFBgcICQoLKB8w1R0DESb81d3sLJRH25Y";
+    let bytes = decode_base64url(earlier).unwrap();
+    let sealing = Sealing::new("a", b"b");
+    let held = run(sealer(1).open_earlier(&shared(1), sealing, &bytes)).unwrap();
+    assert_eq!(held.expose().as_slice(), b"x");
+    let keys = CookieKeys::new(shared(1)).unwrap();
+    assert_eq!(opened(&seal(&keys, "a", "b"), &record(earlier)), None);
+}
+
+#[test]
 fn a_key_too_short_to_seal_under_is_refused_wherever_it_is_named() {
     let short = || SharedKey::new(Secret::new(vec![7; 31])).unwrap();
     let refused = SignInRefusal::Setting { what: KEY };
