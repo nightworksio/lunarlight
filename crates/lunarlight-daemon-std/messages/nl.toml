@@ -17,3 +17,33 @@ source = "f663753d6e8919f6"
 message = "de map van de persoon is niet gemaakt: {$reason}"
 state = "reviewed"
 source = "b973afeb26302193"
+
+[explained.what]
+message = "Niets op deze machine kan het programma installeren om uit zichzelf te draaien."
+state = "reviewed"
+source = "59366cfd10bc8a5b"
+
+[explained.means]
+message = "Het programma is niet geïnstalleerd."
+state = "reviewed"
+source = "2ae829663cfa539e"
+
+[explained.unknown]
+message = "Installeer het op een machine waarop systemd, launchd of Task Scheduler draait, of laat wat hier programma's start het starten."
+state = "reviewed"
+source = "16654a487c81bdd1"
+
+[explained.unset]
+message = "Stel de variabele in die het detail noemt, zoals de eigen sessie van de persoon dat doet."
+state = "reviewed"
+source = "decd21e25aa63530"
+
+[explained.unwritable]
+message = "Installeer het voor de hele machine, of als een persoon van wie de map en de naam tekst zijn."
+state = "reviewed"
+source = "2f1e5f698c3471fe"
+
+[explained.refused]
+message = "Laat de persoon de map schrijven; het detail zegt wat in de weg stond."
+state = "reviewed"
+source = "9ffd138f0e6e1b6a"

@@ -8,7 +8,8 @@
 //! - [`Programs`] is the `Commands` port: it runs the manager's program with
 //!   each argument as it is and through no shell, with what it is to read, on
 //!   a thread of its own, and ends one that takes too long.
-//! - [`NoManager`] is why there is none.
+//! - [`NoManager`] is why there is none. With the `problem` feature, which is off
+//!   by default, it explains itself as a `lunarlight_problem::Problem`.
 //!
 //! ```no_run
 //! use lunarlight_clock::Timer;
@@ -65,6 +66,8 @@ mod host;
 // Written by the generator, and laid out as it lays a file out.
 #[rustfmt::skip]
 mod messages;
+#[cfg(feature = "problem")]
+mod problem;
 mod programs;
 
 pub use host::{NoManager, installer};
