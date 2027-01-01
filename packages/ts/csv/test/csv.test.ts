@@ -5,24 +5,24 @@ import { expect, test, vi } from 'vitest';
 import { tables } from '../../tools/files.ts';
 
 import {
+    BYTES,
+    CELLS,
+    CELL_BYTES,
     CsvError,
     type Delimiter,
     DELIMITERS,
+    FILE_CELLS,
+    guarded,
     KINDS,
     Limits,
     MARK,
-    MOST_BYTES,
-    MOST_CELL_BYTES,
-    MOST_CELLS,
-    MOST_FILE_CELLS,
-    MOST_ROW_BYTES,
-    MOST_ROWS,
     Reading,
-    SIGNS,
-    Writer,
-    guarded,
+    ROWS,
+    ROW_BYTES,
     says,
+    SIGNS,
     unguarded,
+    Writer,
 } from '../src/index.ts';
 
 /** What `read` refuses, as its kind, line, byte and limit. */
@@ -53,12 +53,12 @@ test("the bounds, signs, delimiters, mark and kinds are the crate's own", () => 
     expect(rest).toEqual({
         DELIMITERS,
         LIMITS: {
-            bytes: MOST_BYTES,
-            cell_bytes: MOST_CELL_BYTES,
-            cells: MOST_CELLS,
-            file_cells: MOST_FILE_CELLS,
-            row_bytes: MOST_ROW_BYTES,
-            rows: MOST_ROWS,
+            bytes: BYTES,
+            cell_bytes: CELL_BYTES,
+            cells: CELLS,
+            file_cells: FILE_CELLS,
+            row_bytes: ROW_BYTES,
+            rows: ROWS,
         },
         MARK,
         SIGNS,
