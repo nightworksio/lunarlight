@@ -24,11 +24,13 @@ test("the constants are the crate's", () => {
         EVENT_JSON,
         HEADER_PREFIX,
         KINDS: KINDS.map((kind) => [kind, says(kind)]),
+        LIMITS: {
+            bytes: MOST_BYTES,
+            depth: MOST_DEPTH,
+            events: MOST_EVENTS,
+            extensions: MOST_EXTENSIONS,
+        },
         MODES,
-        MOST_BYTES,
-        MOST_DEPTH,
-        MOST_EVENTS,
-        MOST_EXTENSIONS,
         MOST_NAME_BYTES,
         SPEC_VERSION,
     }).toEqual(tables('cloudevents'));

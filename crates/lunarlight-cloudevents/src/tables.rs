@@ -19,11 +19,13 @@ fn the_tables_are_the_constants() {
             "EVENT_JSON": EVENT_JSON,
             "HEADER_PREFIX": HEADER_PREFIX,
             "KINDS": Kind::ALL.map(|kind| json!([kind.name(), kind.to_string()])),
+            "LIMITS": {
+                "bytes": limits.most_bytes(),
+                "depth": limits.most_depth(),
+                "events": limits.most_events(),
+                "extensions": limits.most_extensions(),
+            },
             "MODES": modes,
-            "MOST_BYTES": limits.most_bytes(),
-            "MOST_DEPTH": limits.most_depth(),
-            "MOST_EVENTS": limits.most_events(),
-            "MOST_EXTENSIONS": limits.most_extensions(),
             "MOST_NAME_BYTES": MOST_NAME_BYTES,
             "SPEC_VERSION": SPEC_VERSION,
         }))

@@ -46,8 +46,13 @@ final class CloudEventsClassesTest extends TestCase
             new ReflectionClassConstant(Event::class, 'SPEC_VERSION')->getValue(),
         );
         self::assertSame(
-            [$tables['MOST_BYTES'], $tables['MOST_DEPTH'], $tables['MOST_EXTENSIONS'], $tables['MOST_EVENTS']],
-            [$limits->mostBytes(), $limits->mostDepth(), $limits->mostExtensions(), $limits->mostEvents()],
+            $tables['LIMITS'],
+            [
+                'bytes' => $limits->mostBytes(),
+                'depth' => $limits->mostDepth(),
+                'events' => $limits->mostEvents(),
+                'extensions' => $limits->mostExtensions(),
+            ],
         );
         self::assertIsArray($tables['KINDS']);
         self::assertSame(array_column($tables['KINDS'], 0), array_column(Reason::cases(), 'value'));
