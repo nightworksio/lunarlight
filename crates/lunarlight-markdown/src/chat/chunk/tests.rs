@@ -455,7 +455,7 @@ fn a_long_body_on_one_line_is_cut_without_a_part_past_its_limit() {
     for body in [
         "x".repeat(32_768),
         "word ".repeat(6_554),
-        "> a\n".repeat(4_000),
+        "> a\n".repeat(2_500),
     ] {
         let parts = backslash()
             .length(Measure::Chars, 2_000)

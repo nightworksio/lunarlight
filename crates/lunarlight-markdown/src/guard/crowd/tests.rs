@@ -53,20 +53,28 @@ fn a_run_of_lines_ends_at_a_blank_one() {
 #[test]
 fn a_paragraph_has_as_many_marks_as_its_length_allows() {
     let options = Options::new();
-    // 8,192 marks among 8,192 bytes are 256 for each byte allowed.
+    // 5,792 marks among as many bytes are 128 for each byte allowed.
     for mark in ["[", "*", "_", "~", "`", "<"] {
         let text = |count: usize| mark.repeat(count);
-        assert!(held(&text(8_192)).read(&(0..8_192)).is_ok());
-        assert!(held(&text(8_193)).read(&(0..8_193)).is_err());
+        let told = |count: usize| {
+            let mut work = held("");
+            let text = text(count);
+            work.text = &text;
+            work.read(&(0..count)).is_ok()
+        };
+        // An address ends before these two, so their run counts as well.
+        let most = if "_~*".contains(mark) { 4_096 } else { 5_792 };
+        assert!(told(most), "{mark}");
+        assert!(!told(most + 1), "{mark}");
     }
-    assert_eq!(refused(&"[".repeat(8_193), &options), MARKS);
+    assert_eq!(refused(&"[".repeat(5_793), &options), MARKS);
     // Fewer marks fit a longer paragraph, and letters are none.
     let long = |marks: usize| format!("{}{}", "[".repeat(marks), "a".repeat(200_000));
-    assert_eq!(refused(&long(300), &options), None);
-    assert_eq!(refused(&long(400), &options), MARKS);
+    assert_eq!(refused(&long(150), &options), None);
+    assert_eq!(refused(&long(200), &options), MARKS);
     assert_eq!(refused(&"a]".repeat(100_000), &options), None);
     // All paragraphs together are held to it, and the first past it is told.
-    let each = format!("{}\n\n", "[".repeat(5_000));
+    let each = format!("{}\n\n", "[".repeat(3_500));
     assert_eq!(refused(&each.repeat(2), &options), None);
     let at = each.len() * 2;
     assert_eq!(
@@ -75,15 +83,15 @@ fn a_paragraph_has_as_many_marks_as_its_length_allows() {
     );
     // A caller that allows more has more.
     let wide = options.limits(Limits::new().bytes(1 << 19));
-    assert_eq!(refused(&"[".repeat(8_193), &wide), None);
-    assert_eq!(refused(&"[".repeat(11_586), &wide), MARKS);
+    assert_eq!(refused(&"[".repeat(8_192), &wide), None);
+    assert_eq!(refused(&"[".repeat(8_193), &wide), MARKS);
 }
 
 /// `text`, held to what is left by default.
 fn held(text: &str) -> Work<'_> {
     Work {
         text,
-        left: 1 << 26,
+        left: 1 << 25,
         cells: 6_144,
     }
 }
@@ -92,13 +100,78 @@ fn held(text: &str) -> Work<'_> {
 fn a_line_end_is_a_mark_and_the_bar_of_a_cell_is_none() {
     let mut work = held("a\r\nb|c<");
     work.read(&(0..7)).expect("it is little");
-    assert_eq!((work.left, work.cells), ((1 << 26) - 21, 6_144));
-    // A row has one cell more, whose line end counts.
+    assert_eq!((work.left, work.cells), ((1 << 25) - 21, 6_144));
+    // No line of it makes it a table.
     work.cells(&(0..7)).expect("it is little");
-    assert_eq!((work.left, work.cells), ((1 << 26) - 21, 6_144 - 4));
-    let mut work = held("a\nb<");
-    work.cells(&(0..4)).expect("it is little");
-    assert_eq!(work.cells, 6_144 - 1);
+    assert_eq!((work.left, work.cells), ((1 << 25) - 21, 6_144 - 1));
+    // Two bars, and three rows.
+    let mut work = held("a|b\r\n-|-\r\nc");
+    work.cells(&(0..11)).expect("it is little");
+    assert_eq!(work.cells, 6_144 - 5);
+}
+
+#[test]
+fn a_run_of_marks_an_address_may_end_before_counts_with_its_square() {
+    for (text, work) in [
+        ("a", 0),
+        ("a.", 1),
+        ("a!\"')*,.:;?]_~b", 169),
+        ("a..b...", 13),
+        // A character reference is one of them, and half of one is not.
+        ("a.&amp;.b", 49),
+        (".&a;&b;", 49),
+        (".&;", 9),
+        (".&a", 1),
+        (".&1;", 2),
+        ("a.é.", 2),
+    ] {
+        assert_eq!(trailing(text), work, "{text:?}");
+    }
+    let text = |count: usize| format!("http://a{}x", "!".repeat(count));
+    assert_eq!(refused(&text(5_792), &gfm()), None);
+    assert_eq!(refused(&text(5_793), &gfm()), MARKS);
+}
+
+#[test]
+fn the_line_under_a_table_s_head_is_told_as_the_parser_tells_it() {
+    for (content, told) in [
+        (":-", true),
+        ("-:", true),
+        ("|-", true),
+        ("-|-", true),
+        ("> \t :- \t|-:", true),
+        // An underline or a thematic break, and what is neither.
+        ("--", false),
+        ("- -", false),
+        ("::", false),
+        ("||", false),
+        ("", false),
+        (":-a", false),
+        ("a|-", false),
+    ] {
+        assert_eq!(delimits(content), told, "{content:?}");
+    }
+}
+
+#[test]
+fn a_table_without_a_bar_has_as_many_rows_as_cells_are_allowed() {
+    let kinds = |text: &str| refused(text, &gfm()).map(|(kind, _)| kind);
+    for (head, row) in [
+        ("a\n:-\n", "b\n"),
+        ("> a\n> -:\n", "> b\n"),
+        ("- a\n  :-\n", "  b\n"),
+        // A row may be written as an underline, and the head as a definition.
+        ("a\n:-\n", "--\n"),
+        ("[a]: b\n:-\n", "b\n"),
+    ] {
+        let table = |lines: usize| format!("{head}{}", row.repeat(lines - 2));
+        assert_eq!(kinds(&table(6_144)), None, "{head:?}");
+        let refused = kinds(&table(6_145));
+        assert_eq!(refused, Some(Kind::TooManyMarks), "{head:?}");
+    }
+    // Each is a line of one paragraph, and no row.
+    let text = format!("a\n{}", "b\n".repeat(4_000));
+    assert_eq!(kinds(&text), None);
 }
 
 #[test]
@@ -122,9 +195,9 @@ fn marks_that_are_no_text_are_not_counted() {
 fn a_table_has_as_many_cells_as_it_may() {
     let table = |rows: usize| format!("|a|b|c|\n|-|-|-|\n{}", "|_d_|*e*|[f]|\n".repeat(rows));
     // Its marks are each cell's own, which are few. Each row counts for
-    // five, and the last, whose line end is not its own, for four.
-    assert_eq!(refused(&table(1_227), &gfm()), None);
-    assert_eq!(refused(&table(1_228), &gfm()), MARKS);
+    // five, and so do the head and the line under it.
+    assert_eq!(refused(&table(1_226), &gfm()), None);
+    assert_eq!(refused(&table(1_227), &gfm()), MARKS);
     let cell = format!("|a|\n|-|\n|{}|\n", "[".repeat(8_200));
     assert_eq!(refused(&cell, &gfm()), Some((Kind::TooManyMarks, 8)));
     // All tables of a document are held to it together.

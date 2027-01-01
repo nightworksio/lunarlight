@@ -118,9 +118,10 @@ pub enum Kind {
     /// A paragraph or a table of the document, or all of them together, has
     /// more marks for its length than the parser reads in time: brackets
     /// that open, asterisks, underscores, tildes, backticks, `<`s, line
-    /// ends, and the `|`s of a table. By default a paragraph of 64 KiB may
-    /// have 1,024, and all tables together 6,144 `|`s and rows, and more where the caller allows
-    /// more bytes than by default. An MDX document with more than 2,048
+    /// ends, runs of what may follow an address, and the `|`s and rows of a
+    /// table. By default a paragraph of 64 KiB may have 512, and all tables
+    /// together 6,144 `|`s and rows, and more where the caller allows more
+    /// bytes than by default. An MDX document with more than 2,048
     /// tags open at once is refused as this too.
     TooManyMarks,
     /// A piece of a text that is never cut is longer than one part of it
