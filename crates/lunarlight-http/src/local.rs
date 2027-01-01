@@ -21,9 +21,9 @@
 //! under is the one a rebound request carries, so a caller names only its
 //! own.
 //!
-//! [`Listening::strictly`] takes less: `127.0.0.1` and `[::1]` as they are
-//! written and no other spelling or name of this machine, each with its
-//! port. It is for an API whose one client is a program that was handed the
+//! [`Listening::strictly`] takes less: of the loopback addresses
+//! `127.0.0.1` and `[::1]` alone, as they are written, and the names as
+//! ever, each with its port. It is for an API whose clients were handed the
 //! address whole, to which any other spelling is a stranger's.
 //!
 //! A browser sends no `Origin` with a `GET` it navigates to or loads an
@@ -69,7 +69,7 @@ const HTTP_PORT: u16 = 80;
 /// The port a `Host` or an `Origin` with none names over HTTPS.
 const HTTPS_PORT: u16 = 443;
 
-/// The hosts a strict API answers to, as they are written.
+/// The addresses a strict API answers to, as they are written.
 const STRICT: [&str; 2] = ["127.0.0.1", "[::1]"];
 
 /// The name every loopback address answers to, and every name under it.
@@ -77,7 +77,7 @@ const LOCALHOST: &str = "localhost";
 
 /// Where a local API listens: the port, whether it is served over TLS,
 /// whether it is offered past this machine, the names it answers to
-/// besides loopback's, and how strictly it reads those.
+/// besides loopback's, and how strictly it reads an address and its port.
 ///
 /// The port rather than an address, as an API offered to a network takes
 /// an address on each family it can, and a request names whichever one the
@@ -121,11 +121,14 @@ impl Listening {
         self
     }
 
-    /// Answering to `127.0.0.1` and `[::1]` alone of this machine's own
-    /// names and addresses, each as it is written here: not to `localhost`
-    /// or a name under it, nor to another loopback address or another
+    /// Answering to `127.0.0.1` and `[::1]` alone of the loopback addresses,
+    /// each as it is written here: not to another of them, nor to another
     /// spelling of these two. And a `Host` or an `Origin` that names no port
     /// is refused, whatever its scheme's is.
+    ///
+    /// `localhost` and a name under it answer still, with the port, as
+    /// people type them: both stay on this machine (RFC 6761 §6.3). A name
+    /// that only resolves to loopback is refused, as it always is.
     ///
     /// A browser leaves the port out where it is its scheme's, 80 or 443, so
     /// one reaches an API held strictly at another port alone. What the
@@ -261,9 +264,7 @@ impl Listening {
             Some(Named::Address(_)) if self.beyond => true,
             Some(Named::Address(_)) if self.strict => STRICT.contains(&host),
             Some(Named::Address(address)) => is_loopback(address),
-            Some(Named::Name(name)) => {
-                (!self.strict && is_localhost(&name)) || self.names.contains(&name)
-            }
+            Some(Named::Name(name)) => is_localhost(&name) || self.names.contains(&name),
             None => false,
         }
     }

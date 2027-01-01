@@ -96,18 +96,27 @@ fn a_name_given_is_here_on_this_machine_or_beyond_it() {
 }
 
 #[test]
-fn held_strictly_two_addresses_are_here_with_their_port() {
+fn held_strictly_two_addresses_and_the_names_are_here_with_their_port() {
     let strict = Listening::here(8080).strictly();
-    for value in ["127.0.0.1:8080", "[::1]:8080"] {
+    for value in [
+        "127.0.0.1:8080",
+        "[::1]:8080",
+        "localhost:8080",
+        "LocalHost.:8080",
+        "app.localhost:8080",
+    ] {
         assert_eq!(host(&strict, value), None, "{value}");
         let origin = format!("http://{value}");
         let both = [("Host", value), ("Origin", origin.as_str())];
         assert_eq!(refused(&strict, &both), None, "{value}");
     }
     for value in [
-        "localhost:8080",
-        "app.localhost:8080",
+        "localhost",
+        "localhost:8081",
+        "notlocalhost:8080",
+        "localhost.example:8080",
         "127.0.0.2:8080",
+        "127.1:8080",
         "[::ffff:127.0.0.1]:8080",
         "[0:0:0:0:0:0:0:1]:8080",
         "192.168.1.20:8080",
@@ -116,7 +125,7 @@ fn held_strictly_two_addresses_are_here_with_their_port() {
     ] {
         assert_eq!(host(&strict, value), Some("host"), "{value}");
     }
-    let from = [("Host", "[::1]:8080"), ("Origin", "http://localhost:8080")];
+    let from = [("Host", "[::1]:8080"), ("Origin", "http://localhost")];
     assert_eq!(refused(&strict, &from), Some("origin"));
 }
 
@@ -125,10 +134,13 @@ fn held_strictly_the_port_of_the_scheme_is_wanted_too() {
     let plain = Listening::here(80).strictly();
     assert_eq!(host(&plain, "127.0.0.1:80"), None);
     assert_eq!(host(&plain, "127.0.0.1"), Some("host"));
+    assert_eq!(host(&plain, "localhost:80"), None);
+    assert_eq!(host(&plain, "localhost"), Some("host"));
     let from = [("Host", "127.0.0.1:80"), ("Origin", "http://127.0.0.1")];
     assert_eq!(refused(&plain, &from), Some("origin"));
     let secure = Listening::here(443).encrypted().strictly();
     assert_eq!(host(&secure, "[::1]"), Some("host"));
+    assert_eq!(host(&secure, "app.localhost"), Some("host"));
 }
 
 #[test]
@@ -137,11 +149,12 @@ fn held_strictly_what_the_caller_adds_answers_with_its_port() {
     let named = Listening::here(80).strictly().named(name);
     assert_eq!(host(&named, "box.home.example:80"), None);
     assert_eq!(host(&named, "box.home.example"), Some("host"));
-    assert_eq!(host(&named, "localhost:80"), Some("host"));
+    assert_eq!(host(&named, "localhost:80"), None);
+    assert_eq!(host(&named, "other.home.example:80"), Some("host"));
     let beyond = Listening::here(80).strictly().beyond();
     assert_eq!(host(&beyond, "192.168.1.20:80"), None);
     assert_eq!(host(&beyond, "192.168.1.20"), Some("host"));
-    assert_eq!(host(&beyond, "localhost:80"), Some("host"));
+    assert_eq!(host(&beyond, "localhost:80"), None);
 }
 
 #[test]
