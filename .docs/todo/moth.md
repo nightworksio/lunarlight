@@ -58,9 +58,11 @@ Spin.
       both, so that no host names another, and its outbound HTTP is
       `egress-wasi`'s, which has nothing of Spin's.
 - [ ] **P10.106 A native process fires a job an answer wakes.** (S)
-      `moth-tokio` takes the `Wake` off an answer and runs its job at its
-      instant on the runtime, as the Fetch hosts do within `waitUntil`, and
-      a shutdown waits for it as for the work after an answer.
+      `moth-hyper` takes the `Wake` off an answer, and of a job that
+      answers one, and runs its job at its instant by the one task that
+      fires the job's schedule or moment. `Host` holds it in the ledger, so
+      a shutdown waits for none and the next process runs it; `Server`
+      names what a stop loses.
 
 ## Adoption
 

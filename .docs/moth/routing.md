@@ -603,6 +603,36 @@ at the next look. A native process looks once a minute and sleeps until a
 moment sooner than that. A host woken by its platform's trigger looks each
 time the trigger fires.
 
+A request that names a moment sooner, such as a new post to hold back, leaves
+a `Wake` on its answer, so a native process that sleeps sees it in time:
+
+<!-- from: crates/lunarlight-moth/src/app/scheduled.rs -->
+
+```rust
+/// The answer to a request that held a post back until `at`.
+fn held(at: SystemTime) -> Response {
+    let mut answer = Response::new(b"held".to_vec());
+    Wake::at("post", at).on(&mut answer);
+    answer
+}
+```
+
+The job runs at that moment, and once. A `Wake` may name any job of the
+application, and a job leaves one by answering it, where it would answer
+nothing:
+
+<!-- from: crates/lunarlight-moth/src/jobs.rs -->
+
+```rust
+/// Sends the posts that are due, and wakes itself for the next.
+async fn post(next: Arc<Option<SystemTime>>, _: Fired) -> Result<Option<Wake>, std::io::Error> {
+    Ok(next.map(|at| Wake::at("post", at)))
+}
+```
+
+[What each host does](../spec/moth-hosts.md#a-job-an-answer-wakes) with one is
+in the specification: Lambda, Fastly and a plain component run none.
+
 On Workers a deployment may choose a job's hour itself. `Worker::cron` names the
 job that a trigger under `triggers.crons` fires, by the text it is written with:
 

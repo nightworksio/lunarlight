@@ -65,7 +65,8 @@ Spin's `Config::read` does the same.
 ### Without a database
 
 `Server` serves an application and opens nothing for it. Scheduled jobs
-run; an application that consumes a queue does not start:
+run; a job an answer wakes is kept in memory, and lost where the process ends
+before its instant. An application that consumes a queue does not start:
 
 <!-- from: crates/lunarlight-moth-tokio/src/listen.rs -->
 
@@ -283,7 +284,7 @@ every(served);
 
 Each request is handed in with `given`: `client`, who sent it,
 `waitUntil(promise)`, which the work after its answer is handed to, and
-`wake(job, at)`, which a job the answer wakes is handed to. Where no
+`wake(job, at)`, which a job the answer or a job wakes is handed to. Where no
 `waitUntil` is handed in, one that logs what the work threw is; where no
 `wake` is, the job runs at its instant within `waitUntil`.
 
@@ -464,6 +465,9 @@ component:
 component = "app"
 cron_expression = "0 * * * * *"
 ```
+
+A job an answer wakes is kept in the database, and runs at the first tick at or
+after its instant.
 
 ## Fastly Compute
 

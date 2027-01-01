@@ -102,7 +102,28 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     ///
     /// A host that keeps a timer of its own looks once it starts, once a job
     /// ran, and once a minute, and sleeps until the moment named where that
-    /// comes first. A host woken by a trigger of its platform's looks each
+    /// comes first. A moment named sooner while it sleeps, as where a request
+    /// holds a new post back, is seen at the next look, up to a minute late.
+    /// To have it seen at once, leave a [`Wake`] of the job at that moment, on
+    /// the answer or as what a job answers, once the moment is written:
+    ///
+    /// ```
+    /// use std::time::SystemTime;
+    ///
+    /// use lunarlight_moth::{Response, Wake};
+    ///
+    /// /// The answer to a request that held a post back until `at`.
+    /// fn held(at: SystemTime) -> Response {
+    ///     let mut answer = Response::new(b"held".to_vec());
+    ///     Wake::at("post", at).on(&mut answer);
+    ///     answer
+    /// }
+    /// # drop(held(SystemTime::UNIX_EPOCH));
+    /// ```
+    ///
+    /// A native process then runs the job at that moment, and once: the run of
+    /// the moment does what the wake asked for. Of two that share a database,
+    /// one runs it, and the other finds both taken. A host woken by a trigger of its platform's looks each
     /// time the trigger fires, so the job runs no sooner than that. Either
     /// asks [`moment`](Self::moment) or [`moments_due`](Self::moments_due);
     /// one that runs no job refuses to start the application, as it refuses

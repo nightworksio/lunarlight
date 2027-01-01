@@ -186,29 +186,49 @@ refuses to start the application, as it refuses one of a schedule.
 
 The core's `next_look` is the rule a host that keeps a timer looks by, so the
 native process and the timer of `fetch.js` look alike. A moment named sooner
-meanwhile runs within a minute of it, and one a run left where it was runs a
-minute later, not over and over.
+meanwhile runs within a minute of it, or at it where a `Wake` of the job names
+it, and one a run left where it was runs a minute later, not over and over.
 
 ## A job an answer wakes
 
 A handler's answer may carry a `Wake`, the name of a job and the instant it is
-to run at. The host takes it off the answer and fires the job then, where it
-can wait; one that cannot leaves it, and says so in its documentation.
+to run at, and a job that is done may answer one. The host takes it and fires
+the job then, where it can wait; one that cannot runs nothing, has the
+application log a warning that names the job, and says so in its documentation.
 
-| Host | A `Wake` |
-|---|---|
-| Fetch, `moth-fetch` | handed to `wake(job, at)`; where none is, run at its instant within `waitUntil` |
-| Cloudflare Workers | run at its instant within the request's `waitUntil` |
-| Any host of `wasi:http` | left: the component waits for no instant past its answer |
-| A native process | left: P10.106 |
-| Spin | left: the component waits for no instant past its answer |
-| Fastly Compute | left: a program ends once its answer is sent, and has no timer |
-| AWS Lambda | left: an invocation is frozen once it is answered |
+| Host | A `Wake` | It is lost |
+|---|---|---|
+| A native process, `Host` | held in the ledger's `lunarlight_wakes` before the answer is sent; at its instant one of the processes that share the database runs it | where it could not be written, or a run that took it is cut |
+| A native process, `Server` | kept in memory, run at its instant | as the process ends, and named in its notes at a stop |
+| Azure Functions | as `Server`, in the handler's process | as the platform ends the process |
+| Fetch, `moth-fetch` | handed to `wake(job, at)`; where none is, run at its instant within `waitUntil` | as the runtime ends |
+| Cloudflare Workers | run at its instant within the event's `waitUntil` | as the isolate ends |
+| Spin | held in the ledger before the answer is sent; run at the first tick at or after its instant | where it could not be written, or the component has no cron trigger |
+| Any host of `wasi:http` | not run: the component waits for no instant past its answer | always |
+| Fastly Compute | not run: a program ends once its answer is sent | always |
+| AWS Lambda | not run: the function is frozen once it answered | always |
 
-A runtime keeps an isolate going for a bounded time after its answer, so a
-job whose instant is further off than that is cut with no word. One that
-must run then is set where the platform keeps it: a Durable Object's alarm, or
-a job of the schedule.
+- **Every instant is kept.** Two wakes of one job are each run, and a later one
+  takes no earlier one's place. Two of one instant are one where a host keeps
+  them, in a native process and on Spin.
+- **An instant that has passed** is run at once, for the instant it was left at;
+  one far ahead is waited for, the clock read again on the way.
+- **A run does what each wake that has come asks for**, where a host keeps them,
+  as a wake says no more than a job and an instant. Those that came meanwhile
+  are one run, for the last. A job due by its schedule or its moment as well
+  runs once, for that. So a job of a moment woken at that moment runs at it and
+  once, and two processes that share a database run it once between them: the
+  claim of either takes the other away in one transaction.
+- **A run that fails** is not run again for its wake, and wakes nothing.
+- **A stop** begins no run. The wakes `Host` holds wait for the next process.
+
+A runtime of Fetch keeps an isolate going for a bounded time after its answer,
+so a job whose instant is further off than that is cut with no word, and each
+wake is a run of its own. One that must run then is set where the platform keeps
+it: a Durable Object's alarm, or a job of the schedule.
+
+The shared suite asks it of each host that runs one at its instant, through
+`conformance::waking` and the suite's `waking`.
 
 ## Work a handler leaves
 
@@ -364,7 +384,7 @@ over `hyper` on `tokio`.
   least, so that a clock set right or a machine that slept moves a run by
   no more than that. Two runs of one job never overlap: a run that
   outlasts the time to the next instant passes over those it missed. A
-  start step lays out `ledger`'s table, `lunarlight_cron`, and writes in
+  start step lays out `ledger`'s tables, `lunarlight_cron` among them, and writes in
   each job it does not know, so that a table that cannot be is a start
   that failed. At each instant the process takes the job in the ledger,
   and runs it where it claims the run, for the last instant the job
@@ -501,7 +521,7 @@ in from JavaScript.
 - **Work after an answer.** It is handed to `given.waitUntil`, and where
   none is handed in to one that writes what the work threw to the
   console.
-- **A job an answer wakes.** A handler's answer carries a `Wake`, a job's
+- **A job an answer or a job wakes.** It leaves a `Wake`, a job's
   name and an instant. It is handed to `given.wake(job, at)`, and where
   none is handed in the job runs at its instant within `waitUntil`.
 - **Scheduled jobs.** `jobs()` names each job with its period in
