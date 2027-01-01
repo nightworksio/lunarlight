@@ -190,7 +190,18 @@ reads it. See
 
 A package per component, for Java 11 and later and for Android from API 29
 on. The engines are JVM bytecode in a jar, so there is nothing native to
-load or to build for each processor. They are on Maven Central:
+load or to build for each processor.
+
+They are not on Maven Central, and a release does not put them there. Build
+them from a clone at the release's tag into a Maven repository in a directory,
+`packages/jvm/build/repository`:
+
+```sh
+just jvm
+```
+
+Name that directory as a `maven` repository of your build, and take a package
+at the release's version:
 
 ```kotlin
 implementation("io.nightworks.lunarlight:lunarlight-redact:0.0.0")

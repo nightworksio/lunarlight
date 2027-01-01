@@ -133,10 +133,10 @@ language at once.
       `packages/jvm/<component>`, for Java 11 and later, Kotlin and Android,
       over the core-wasm build compiled to JVM bytecode when the jar is
       built. The components Go has are there, with `hls`, `http`'s byte
-      ranges and `schedule`. `release.yml` publishes them to Maven Central from
-      0.1.0. Left: the namespace, the signing key and the environment `maven`,
-      which the owner sets up by `.docs/guides/release-train.md`, and the
-      first upload. A Panama FFM carrier for
+      ranges and `schedule`. `release.yml` publishes them to Maven Central where
+      `maven` is named. Left: Sonatype's answer, the namespace, the signing key
+      and the environment `maven`, which the owner sets up by
+      `.docs/guides/publishing.md`, and the first upload. A Panama FFM carrier for
       Java 22 and later is a second box, taken only if a benchmark asks for
       it. Size: L.
 - [ ] **P6.9 Swift** (agent: `lunarlight-languages`). `lunarlight-c` as an
@@ -336,7 +336,8 @@ The owner's answers of 2026-12-18 (Q-release):
 - **Where:** every release from 0.1.0 publishes to every registry
   (owner, 2026-12-31): crates.io, npm, Packagist with PIE, PyPI, the Go
   module, the Swift package and Maven Central, beside the GitHub release
-  with its attested artifacts and SBOM. `train.yml` names all seven;
+  with its attested artifacts and SBOM. `train.yml` names all seven but Maven
+  Central, held until Sonatype has answered (owner, 2027-01-01);
   [publishing](.docs/guides/publishing.md) says what goes where.
 - **Credentials:** crates.io, npm and PyPI take trusted publishing (OIDC).
   crates.io and npm set a trusted publisher only on what they hold, so a

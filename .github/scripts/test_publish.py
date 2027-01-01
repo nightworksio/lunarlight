@@ -84,12 +84,28 @@ class Workflow(unittest.TestCase):
                 with self.subTest(path=path.name):
                     self.assertEqual({name for name in names if name in path.read_text()}, set())
 
-    def test_the_train_names_registries_there_is_a_job_for(self):
+    # Each text that says how the JVM packages are had.
+    JVM = (".docs/guides/publishing.md", ".docs/start/other-languages.md", "packages/jvm/README.md",
+           ".github/site/vocabulary.json")
+
+    def test_the_train_names_every_registry_there_is_a_job_for_but_one_that_is_held_and_said_to_be(self):
         named = re.search(r"(?m)^      registries: (.+)$", (ROOT / ".github/workflows/train.yml").read_text()).group(1)
         jobs = set(re.findall(r"inputs\.registries\), ' (\w+) '\)", RELEASE))
         self.assertEqual(jobs, {"crates", "npm", "packagist", "pypi", "go", "swift", "maven"})
-        # The owner's answer of 2026-12-31: a release publishes to every one.
-        self.assertEqual(sorted(named.split()), sorted(jobs))
+        # The owner's answers: a release publishes to every one (2026-12-31),
+        # and Maven Central is held until Sonatype has answered (2027-01-01).
+        held = jobs - set(named.split())
+        self.assertLessEqual(set(named.split()), jobs)
+        self.assertLessEqual(held, {"maven"})
+        for path in self.JVM:
+            with self.subTest(path=path):
+                said = "not on Maven Central" in " ".join((ROOT / path).read_text().split())
+                self.assertEqual(said, "maven" in held, "says otherwise than train.yml's registries")
+
+    def test_what_maven_central_would_take_is_built_every_night_all_the_same(self):
+        package = self.jobs()["maven-package"]
+        self.assertIn("    if: ${{ !startsWith(inputs.tag, 'check-v') }}\n", package)
+        self.assertRegex(RELEASE, r"(?m)^  schedule:$")
 
     def test_each_registry_s_job_publishes_only_past_its_gate_and_in_its_environment(self):
         jobs = dict(re.findall(r"(?m)^  ([a-z-]+):\n((?:    .*\n|\n)*)", RELEASE.split("\njobs:\n", 1)[1]))

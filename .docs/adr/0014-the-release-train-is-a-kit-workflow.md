@@ -199,8 +199,8 @@ that calls it grants, whichever of them runs.
 
 - Publishing to a registry. The release workflow publishes; the train hands
   it `registries` and `credentials`, and each of its publishing jobs runs
-  only for a registry `registries` names. Lunarlight's train names `swift`
-  and `maven`.
+  only for a registry `registries` names. So one that is held is left out of
+  Lunarlight's train by one word of `train.yml`.
 - PyPI takes a release by trusted publishing (OIDC). Go and SwiftPM have no
   registry: each reads a package from the repository that holds it. So the
   release pushes each to a repository of its own, with a deploy key of that

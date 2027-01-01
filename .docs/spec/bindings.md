@@ -253,8 +253,10 @@ is built, what it holds and what a package over it adds.
 - The vectors are answered on Java 11 and 25, and on x86_64 emulators of
   API 29, 33 and 35 (`adapters / jvm`). `gradle/verification-metadata.xml`
   holds the SHA-256 of every file the build takes.
-- A release publishes them to Maven Central from 0.1.0, signed, with their
-  sources and their documentation. `maven_central.py` holds each to what
+- `release.yml` publishes them to Maven Central, signed, with their sources and
+  their documentation, where a release names `maven`, which
+  [the train does not](../guides/publishing.md#maven-central-is-held).
+  `maven_central.py` holds each to what
   Central asks before it signs one, and Gradle meets no secret.
 
 ## TypeScript / Workers: `bindings/wasm` + `packages/ts`
