@@ -13,7 +13,7 @@ use super::discovery::WellKnown;
 use super::sending::sending;
 use super::{Metadata, OAuthError, seconds};
 use crate::at::At;
-use crate::crypto::at_once;
+use crate::polled::at_once;
 use crate::time::told;
 
 /// What a `ProviderMetadata` is made of: the crate's own is made again of
