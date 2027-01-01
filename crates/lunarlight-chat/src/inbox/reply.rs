@@ -216,29 +216,7 @@ impl Target {
         };
         let unsupported = || Error::of(Kind::Unsupported, vendor);
         match to {
-            To::Slack { url } => {
-                let shown = match seen {
-                    Seen::Asker => "ephemeral",
-                    Seen::Everyone => "in_channel",
-                };
-                // Each says it replaces nothing, as Slack's page warns an
-                // answer to a press must, or it takes the pressed message's
-                // place (<https://docs.slack.dev/interactivity/handling-user-interaction#message_responses>).
-                let mut members = vec![
-                    ("response_type", New::String(shown)),
-                    ("replace_original", New::Bool(false)),
-                    ("text", New::String(part.body())),
-                ];
-                // Blocks are shown in place of the text, which stays as
-                // what a notification shows.
-                if let Some(actions) = button::slack(carried.buttons) {
-                    let blocks = vec![section(part.body()), actions];
-                    members.push(("blocks", New::Array(blocks)));
-                }
-                let body = New::Object(members).compact();
-                let request = Request::new(Method::Post, led(url.expose(), RESPONSE_URL));
-                Ok(self.tokenless(request, body))
-            }
+            To::Slack { url } => Ok(self.slack_sent(url, &[part.body()], carried.buttons, seen)),
             To::Discord {
                 application, token, ..
             } => {
@@ -305,6 +283,25 @@ impl Target {
         }
     }
 
+    /// The request that says `sections` through the Slack response URL
+    /// `url`, `buttons` under them, seen as `seen` says.
+    ///
+    /// It says it replaces nothing, as Slack's page warns an answer to a
+    /// press must, or it takes the pressed message's place
+    /// (<https://docs.slack.dev/interactivity/handling-user-interaction#message_responses>).
+    fn slack_sent(
+        &self,
+        url: &Secret<String>,
+        sections: &[&str],
+        buttons: &[Button],
+        seen: Seen,
+    ) -> Request {
+        let mut members = slack_said(sections, buttons, seen);
+        members.push(("replace_original", New::Bool(false)));
+        let request = Request::new(Method::Post, led(url.expose(), RESPONSE_URL));
+        self.tokenless(request, New::Object(members).compact())
+    }
+
     /// The request that sends `body`, message `index` of the answer to
     /// the command `event`, to the Matrix room at the URL `room`, under a
     /// transaction id drawn from the two.
@@ -335,6 +332,38 @@ impl Target {
             .body(body);
         self.identify(request).at_most(MOST_ANSWER_BYTES)
     }
+}
+
+/// What an answer to Slack says, seen as `seen` says: `sections`, the first
+/// of them as its `text`, and, where there is more than one or `buttons`
+/// under them, each as a section block, which Slack shows in place of the
+/// text, the text then being what a notification shows. A section of no
+/// text, which Slack refuses, is none.
+pub(super) fn slack_said<'a>(
+    sections: &[&'a str],
+    buttons: &'a [Button],
+    seen: Seen,
+) -> Vec<(&'static str, New<'a>)> {
+    let shown = match seen {
+        Seen::Asker => "ephemeral",
+        Seen::Everyone => "in_channel",
+    };
+    let text = sections.first().copied().unwrap_or_default();
+    let mut members = vec![
+        ("response_type", New::String(shown)),
+        ("text", New::String(text)),
+    ];
+    if sections.len() > 1 || !buttons.is_empty() {
+        let blocks = sections
+            .iter()
+            .copied()
+            .filter(|text| !text.is_empty())
+            .map(section)
+            .chain(button::slack(buttons))
+            .collect();
+        members.push(("blocks", New::Array(blocks)));
+    }
+    members
 }
 
 /// What a message of an answer carries beside its text: the buttons, on

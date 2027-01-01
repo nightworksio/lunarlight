@@ -33,6 +33,10 @@
 //!   "choices": [[name, value], …] }`, and `expect` is `{ "ok": <request>
 //!   }`, the request that answers its first interaction through its
 //!   callback, written as a `post/` case writes each.
+//! - `at_once`: `input` is a delivery, as `interaction/` has it, with
+//!   `markdown` and perhaps `buttons`, and `expect` is `{ "ok": <body> }`,
+//!   the text of the body it is answered with at once, or `null` where its
+//!   service shows no answer there.
 //! - `completed`: `input` is a delivery of a member typing, as
 //!   `interaction/` has it, with `choices`, and `expect` is `{
 //!   "ok": <body> }`, the body a member's typing is answered with at once.
@@ -462,6 +466,26 @@ fn completing(input: &Json) -> Json {
     )
 }
 
+/// A `call/` case of `at_once`.
+fn at_once(input: &Json) -> Json {
+    let (delivered, _) = delivered_with(input, &[]);
+    let (inbox, read) = match received(&delivered) {
+        Ok(received) => received,
+        Err(expected) => return expected,
+    };
+    let markdown = delivered.markdown.as_deref().unwrap();
+    let seen = seen(delivered.seen.as_deref());
+    let answer = || -> Result<Json, Error> {
+        let buttons = delivered
+            .buttons
+            .iter()
+            .map(button)
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(json!(inbox.at_once(&read, markdown, seen, &buttons)?))
+    };
+    outcome(answer())
+}
+
 /// A `call/` case of `refusal`.
 fn refusing(input: &Json) -> Json {
     let (delivered, taken) = delivered_with(input, &["code", "message"]);
@@ -671,6 +695,7 @@ fn pressing(input: &Json) -> Json {
 pub(crate) fn call(name: &str, input: &Json) -> Option<Json> {
     match name {
         "callback" => Some(calling_back(input)),
+        "at_once" => Some(at_once(input)),
         "completed" => Some(completing(input)),
         "refusal" => Some(refusing(input)),
         "sync" => Some(syncing(input, false)),

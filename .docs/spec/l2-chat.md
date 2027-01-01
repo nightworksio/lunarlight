@@ -335,6 +335,11 @@ others are in [L2 engines](l2.md).
   frame makes, and answered through its callback. A press of a Teams
   card's button may be refused with Teams' own error, which the presser
   is shown.
+- Where a service shows an answer in the response to the delivery itself,
+  `at_once` writes it: a message to a Slack slash command, seen as asked, of
+  50 blocks at most, and a card with its buttons to a press of a Teams
+  card, in place of that card. Nothing follows it. Every other delivery has
+  none there.
 - A Slack press is read as each of its actions, in their order. What a
   Slack app's own Socket Mode session received is read from `gateway`'s
   own `Envelope` alone, as a Discord one from its `Dispatch`: a command, a
