@@ -218,7 +218,7 @@ def written = { project ->
     project.sourceSets.main.java.classesDirectory.map { directory ->
         project.fileTree(directory) {
             if (project.ext.has('module')) {
-                exclude "io/nightworks/lunarlight/internal/${project.ext.module}*"
+                exclude "${project.ext.module.replace('.', '/')}*"
             }
         }
     }
@@ -299,7 +299,7 @@ tasks.register('mutants', JavaExec) {
             heap + test.systemProperties.collect { key, value -> "-D${key}=${value}" }
         }.unique()
         def modules = measured.findAll { it.ext.has('module') }
-            .collect { "io.nightworks.lunarlight.internal.${it.ext.module}*" }
+            .collect { "${it.ext.module}*" }
         [
             "--reportDir=${report.get().asFile}",
             "--targetClasses=${mutate.get()}",
