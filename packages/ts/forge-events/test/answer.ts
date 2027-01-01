@@ -293,6 +293,7 @@ function writtenEvent(found: Event): unknown {
         url: found.url() ?? null,
         title: found.title() ?? null,
         changed: found.changed()?.toString() ?? null,
+        stopped: time(found.stopped()),
         actor: account(found.actor()),
     };
 }
