@@ -19,7 +19,7 @@ import {
     type Send,
     type Step,
 } from '@nightworksio/lunarlight-forge';
-import { checked, saidIn } from '@nightworksio/lunarlight-forge/family/answer';
+import { checked, reasonUnanswered, saidIn } from '@nightworksio/lunarlight-forge/family/answer';
 import {
     type Sent,
     type SentMembers,
@@ -642,7 +642,7 @@ export class AnnotateError extends KindedError<Kind> {
      */
     constructor(cause: unknown, sent: number) {
         const refusal = cause instanceof ForgeError ? cause : undefined;
-        const why = refusal === undefined ? messages.reasonUnanswered() : messageOf(refusal);
+        const why = refusal === undefined ? reasonUnanswered() : messageOf(refusal);
         super(refusal?.kind ?? 'unanswered', messages.annotatedRefused(why, sent), { cause });
         this.sent = sent;
     }
