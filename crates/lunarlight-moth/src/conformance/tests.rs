@@ -4,6 +4,8 @@ use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock, answered};
 use super::*;
 use crate::TestHost;
 
+mod suite;
+
 /// Its rate limit's store and its receipts', in memory.
 fn stores() -> (
     Limiter<FakeKv, StoppedClock>,
