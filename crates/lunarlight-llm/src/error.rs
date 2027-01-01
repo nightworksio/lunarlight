@@ -349,10 +349,7 @@ impl Error {
         if let Some(wait) = self.answered.retry_after() {
             said = messages::part_wait(&said, wait.as_secs()).into_owned();
         }
-        match self.answered.said() {
-            Some(words) => messages::part_words(&said, words.as_str()).into_owned(),
-            None => said,
-        }
+        self.answered.quoted_after(&said)
     }
 }
 

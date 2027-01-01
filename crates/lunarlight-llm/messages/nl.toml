@@ -137,21 +137,6 @@ message = "{$what}; wacht {$seconds :integer useGrouping=never}s"
 state = "draft"
 source = "b6372bea01e4306f"
 
-[part.words]
-message = "{$what}: {$words}"
-state = "draft"
-source = "571feff38bc74e73"
-
-[explained.unasked]
-message = "Er is niets aan de provider gevraagd."
-state = "draft"
-source = "cfd2b53f58367921"
-
-[explained.unused]
-message = "Niets van wat het model antwoordde is gebruikt."
-state = "draft"
-source = "33b3e38a47897836"
-
 [explained.paid]
 message = "De provider telt de tokens van het antwoord toch."
 state = "draft"
@@ -206,16 +191,6 @@ source = "42884f0f29a7219f"
 message = "Geef een sleutel die de provider voor deze API heeft uitgegeven, met toegang tot het model."
 state = "draft"
 source = "296ffbb7d992124f"
-
-[explained.wait.what]
-message = "De provider vraagt een tijdje met rust gelaten te worden."
-state = "draft"
-source = "7dc439b6ba114e8e"
-
-[explained.wait.todo]
-message = "Wacht zo lang als hij vroeg, en vraag het dan opnieuw."
-state = "draft"
-source = "cba9fbacfb266927"
 
 [explained.quota.what]
 message = "Het account heeft uitgegeven wat het mag."
@@ -286,28 +261,3 @@ source = "60ab808d9d2321a5"
 message = "Geef de controle meer stappen, of geef het schema minder unies om elke waarde tegen te proberen."
 state = "draft"
 source = "50924cf2002db545"
-
-[explained.unanswered.what]
-message = "De provider antwoordde niet."
-state = "draft"
-source = "927a6fd833b82aa8"
-
-[explained.unanswered.means]
-message = "Het verzoek is misschien wel, misschien niet aangekomen."
-state = "draft"
-source = "467b60642b39bd62"
-
-[explained.unanswered.todo]
-message = "Controleer dat de provider van hieruit te bereiken is, en probeer het dan opnieuw."
-state = "draft"
-source = "2dd4fa477e824009"
-
-[explained.unread.what]
-message = "Het antwoord van de provider kan niet worden gelezen."
-state = "draft"
-source = "43709e874e5213ec"
-
-[explained.unread.todo]
-message = "Probeer het later opnieuw, en meld de provider als hij hetzelfde antwoordt."
-state = "draft"
-source = "a0f6175868d27b32"

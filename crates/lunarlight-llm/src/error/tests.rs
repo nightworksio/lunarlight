@@ -76,10 +76,10 @@ fn what_is_known_is_shown_after_the_reason() {
     assert_eq!(
         Says::said(&error).json(),
         concat!(
-            r#"{"id":"llm.part.words","arguments":{"what":{"id":"llm.part.wait","#,
+            r#"{"id":"http.answer.said","arguments":{"fault":{"id":"llm.part.wait","#,
             r#""arguments":{"what":{"id":"http.answer.status","arguments":{"fault":"#,
             r#"{"id":"llm.kind.rate_limited","arguments":{}},"status":429}},"#,
-            r#""seconds":30}},"words":null}}"#
+            r#""seconds":30}},"said":null}}"#
         )
     );
     let off = Error::new(Kind::OffSchema)

@@ -1,7 +1,7 @@
 //! A request that cannot be written, or a model's answer that is no
 //! answer, explained.
 
-use lunarlight_http::Credential;
+use lunarlight_http::{Credential, ServiceAnswer};
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::{Error, Kind, messages};
@@ -11,8 +11,8 @@ impl Explain for Error {
         // Nothing was asked of the provider where the caller's own input was
         // refused, nothing it answered is used where it was asked, and an
         // answer the model gave is paid for though it is not used.
-        let unasked = messages::explained_unasked();
-        let unused = messages::explained_unused();
+        let unasked = ServiceAnswer::explained_unasked();
+        let unused = ServiceAnswer::explained_unused();
         let paid = messages::explained_paid();
         let (what, means, todo) = match self.reason() {
             Kind::BadUrl
@@ -46,11 +46,7 @@ impl Explain for Error {
                 unused,
                 messages::explained_unauthorized_todo(),
             ),
-            Kind::RateLimited | Kind::Overloaded => (
-                messages::explained_wait_what(),
-                unused,
-                messages::explained_wait_todo(),
-            ),
+            Kind::RateLimited | Kind::Overloaded => ServiceAnswer::explained_waiting(),
             Kind::Quota => (
                 messages::explained_quota_what(),
                 unused,
@@ -86,16 +82,8 @@ impl Explain for Error {
                 paid,
                 messages::explained_too_costly_todo(),
             ),
-            Kind::Unanswered(_) => (
-                messages::explained_unanswered_what(),
-                messages::explained_unanswered_means(),
-                messages::explained_unanswered_todo(),
-            ),
-            _ => (
-                messages::explained_unread_what(),
-                unused,
-                messages::explained_unread_todo(),
-            ),
+            Kind::Unanswered(_) => ServiceAnswer::explained_unanswered(),
+            _ => ServiceAnswer::explained_unread(),
         };
         let problem = Problem::saying(code, &what, &means, &todo).detailed(self);
         match self.retry_after() {
@@ -120,8 +108,8 @@ mod tests {
 
     #[test]
     fn each_kind_says_what_it_means_and_what_to_do() {
-        let unasked = "Nothing was asked of the provider.";
-        let unused = "Nothing the model answered was used.";
+        let unasked = "Nothing was asked of the service.";
+        let unused = "Nothing the service answered was used.";
         let paid = "The provider counts the tokens of the answer all the same.";
         let credential = Credential::EXPLAINED.1;
         let unanswered = "The request may or may not have reached it.";
@@ -138,7 +126,7 @@ mod tests {
             (Kind::Unauthorized, "The provider refused the key", unused),
             (
                 Kind::RateLimited,
-                "The provider asks to be left alone",
+                "The service asks to be left alone",
                 unused,
             ),
             (Kind::Quota, "The account has spent", unused),
@@ -154,12 +142,12 @@ mod tests {
             ),
             (
                 Kind::Unanswered(UnansweredKind::TimedOut),
-                "The provider did not answer",
+                "The service did not answer",
                 unanswered,
             ),
             (
                 Kind::Malformed,
-                "The provider's answer cannot be read",
+                "The service's answer cannot be read",
                 unused,
             ),
         ] {
