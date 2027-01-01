@@ -226,7 +226,6 @@ fn lines(lead: &str, ty: &Type, indent: usize, stated: Stated) -> Option<Vec<Str
     };
     match ty {
         whole if whole.whole() => unbroken,
-        Type::Atom(_) | Type::Secret(..) => None,
         Type::Map(value) => braced(lead, value, indent, "};"),
         Type::List(item) => match &**item {
             whole if whole.whole() => unbroken,
@@ -253,7 +252,7 @@ fn lines(lead: &str, ty: &Type, indent: usize, stated: Stated) -> Option<Vec<Str
             lines.push("];".to_owned());
             Some(lines)
         }
-        Type::Tuple(_) => None,
+        Type::Atom(_) | Type::Secret(..) | Type::Tuple(_) => None,
         Type::Union(members) => united(lead, members, indent, below, unbroken),
     }
 }
