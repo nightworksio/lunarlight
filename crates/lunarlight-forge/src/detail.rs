@@ -13,7 +13,7 @@ use crate::api::Forge;
 use crate::error::Error;
 use crate::owned::Visibility;
 use crate::pull::{PullRequest, one};
-use crate::repository::{Repository, numbered};
+use crate::repository::Repository;
 use crate::single::Get;
 
 /// The pipeline GitLab ran on a merge request's head, as its read names
@@ -275,13 +275,10 @@ impl Repository {
     /// [`Kind::BadName`](crate::Kind::BadName) where `number` is larger
     /// than [`MOST_NUMBER`](crate::MOST_NUMBER).
     pub fn pull_detailed(&self, number: u64) -> Result<Get<PullRequest>, Error> {
-        let number = numbered(number)?;
-        let tail = match self.forge() {
-            Forge::GitLab => {
-                format!("/merge_requests/{number}?include_diverged_commits_count=true")
-            }
-            Forge::GitHub | Forge::Forgejo => format!("/pulls/{number}"),
-        };
+        let mut tail = self.pull_at(number)?;
+        if self.forge() == Forge::GitLab {
+            tail.push_str("?include_diverged_commits_count=true");
+        }
         Ok(Get::new(self.forge(), self.get(&tail), one))
     }
 }
