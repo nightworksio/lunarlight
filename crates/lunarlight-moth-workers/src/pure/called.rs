@@ -200,8 +200,10 @@ mod tests {
     fn a_call_and_its_reply_are_read_as_they_were_written() {
         assert_eq!(taken(&asked(&name())), Ok(name()));
         assert_eq!(read(&replied(Ok(name()))), Ok(name()));
-        assert!(taken::<Name>("7").is_err());
-        assert!(taken::<Name>("\"a").is_err());
+        let refused = |asked: &str| taken::<Name>(asked).unwrap_err().as_str().to_owned();
+        assert!(refused("7").contains("it is no name"));
+        // A text that is no JSON is refused before it is a name or none.
+        assert!(!refused("\"a").contains("it is no name"));
     }
 
     #[test]

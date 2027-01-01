@@ -242,7 +242,8 @@ fn a_session_that_stops_after_another_took_its_place_forgets_nothing() {
     live.begin(clock.now());
     let bot = Bot { stops: false };
     let served = timer.ran(served(driven, &bot, &keep, &live, outdone));
-    assert!(served.unwrap().is_err());
+    let refused = served.unwrap().unwrap_err();
+    assert_eq!((refused.kind(), refused.code()), ("closed", Some(4004)));
     assert_eq!(keep.kept(), Vec::<Option<String>>::new());
     assert!(
         !live.lapsed(clock.now(), STALE),
