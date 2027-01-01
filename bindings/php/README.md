@@ -196,7 +196,8 @@ editor.
 `tests/StubTest.php` holds what they declare to what the extension
 registers: each class, in the stub of its own component, what it extends
 and implements, an enum's cases, the names of the public properties, which
-the stubs declare `readonly`, and each method with its parameters.
+the stubs declare `readonly`, its constants, and each method with its
+parameters, whose types a stub may narrow.
 
 A method, a property and a parameter are named in camelCase, as PHP names
 them, so a named argument reads `new Ask(serviceConnection: 'c')`.
@@ -224,6 +225,8 @@ each of these, none of which may show it:
 `tests/NothingPrintsTest.php` until it has its row. Each component's
 `tests/<Component>NoTraceShowsTest.php` reads the message and the trace of
 each refusal a credential is handed in, none of which may show it either.
+`tests/SensitiveParametersTest.php` calls every method that takes one, and
+holds that the trace of the call withholds it.
 
 A panic, which no code of the extension or of an engine makes on purpose,
 is a fault, said in the words of the bridge's `Failure::FAULT`. PHP is thrown an `Error` whose
