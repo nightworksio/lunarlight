@@ -453,8 +453,10 @@ fn webpki(case: &str, name: &str) -> Result<(), rustls::Error> {
 
 /// The cases the kit's own check answers, asked of webpki: it holds an
 /// authority of one's own to the names it permits, through an authority
-/// below it too. It keeps nothing of a root's path length, so the one case
-/// that turns on that is taken here, as the authority's documentation says.
+/// below it too, and to its networks, a kind it is given none of excluded
+/// whole. It keeps nothing of a root's path length or purposes, so the
+/// cases that turn on those are taken here, as the authority's
+/// documentation says.
 #[test]
 fn webpki_holds_an_authority_of_one_s_own_to_its_names_and_not_to_its_path() {
     macro_rules! case {
@@ -471,7 +473,32 @@ fn webpki_holds_an_authority_of_one_s_own_to_its_names_and_not_to_its_path() {
     assert_eq!(webpki(case!("within-its-names"), nas), Ok(()));
     let below = case!("of-a-longer-path-with-an-authority-below");
     assert_eq!(webpki(below, nas), Ok(()));
+    let (inside, six) = ("192.168.1.9", "2001:db8::1");
+    for name in [nas, inside, six] {
+        let each = case!("of-names-and-networks-each-within");
+        assert_eq!(webpki(each, name), Ok(()), "{name}");
+    }
+    assert_eq!(webpki(case!("of-addresses-alone-within"), inside), Ok(()));
+    let one = case!("of-one-address-that-one");
+    assert_eq!(webpki(one, "192.0.2.1"), Ok(()));
+    // A mailbox and a URI are no name a client connects to, and stay open.
+    assert_eq!(webpki(case!("a-mailbox-below-names-alone"), nas), Ok(()));
+    assert_eq!(webpki(case!("a-uri-below-names-alone"), nas), Ok(()));
     for (case, name) in [
+        (case!("an-address-below-names-alone"), inside),
+        (case!("an-ipv6-address-below-names-alone"), "fd00::9"),
+        (case!("an-address-beside-a-name-within"), nas),
+        (case!("of-networks-an-address-outside"), "192.168.2.9"),
+        (case!("of-networks-an-ipv6-address-outside"), "2001:db8::2"),
+        (case!("of-addresses-alone-a-name"), nas),
+        (case!("of-addresses-alone-a-wildcard"), nas),
+        (case!("of-addresses-alone-an-ipv6-address"), "fd00::9"),
+        (case!("of-ipv6-alone-an-ipv4-address"), inside),
+        (case!("of-one-address-the-next"), "192.0.2.2"),
+        (
+            case!("whose-addresses-an-authority-below-widens"),
+            "8.8.8.8",
+        ),
         (case!("outside-its-names"), bank),
         (case!("a-name-that-ends-alike"), "nothome.example"),
         (case!("one-name-within-and-one-outside"), nas),
@@ -484,4 +511,5 @@ fn webpki_holds_an_authority_of_one_s_own_to_its_names_and_not_to_its_path() {
         assert!(shown.contains("NameConstraintViolation"), "{shown}");
     }
     assert_eq!(webpki(case!("with-an-authority-below"), nas), Ok(()));
+    assert_eq!(webpki(case!("for-servers-alone-a-server"), nas), Ok(()));
 }
