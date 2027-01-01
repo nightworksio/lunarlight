@@ -77,6 +77,13 @@ held() {
   fi
 }
 
+# How long a stranger's text takes, as a program that takes the module reads
+# it: the race detector and the counters of coverage make each byte cost many
+# times what it does, and would hide a text that costs seconds.
+timed() {
+  (cd "$module" && go test -count=1 -run '^TestALongTextIsReadOnceWhateverItRepeats$' ./secret)
+}
+
 # The engine the packages embed, which no step but wasm writes.
 built() {
   if [[ ! -f "$engine" ]]; then
@@ -140,6 +147,7 @@ step() {
       held
       built
       (cd "$module" && CGO_ENABLED=1 go test -race -count=1 ./...)
+      timed
       ;;
     coverage)
       held
@@ -148,6 +156,7 @@ step() {
       packages="$(cd "$module" && go list ./... | grep -v '/internal/vectors$' | paste -sd, -)"
       profile="$(mktemp)"
       (cd "$module" && CGO_ENABLED=1 go test -race -count=1 -coverpkg="$packages" -coverprofile="$profile" ./...)
+      timed
       total="$(cd "$module" && go tool cover -func="$profile" | awk '$1 == "total:" { print $3 }')"
       if [[ "$total" != 100.0% ]]; then
         (cd "$module" && go tool cover -func="$profile" | grep -v '100.0%$')
