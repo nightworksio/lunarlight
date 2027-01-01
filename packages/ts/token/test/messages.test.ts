@@ -110,7 +110,7 @@ test.each([
     ],
     [
         messages.unmadeBadHash(),
-        'a kept hash is not `sha256:` and 64 lowercase hex digits',
+        'a kept hash is not `sha256:` and 64 lowercase hex digits, nor those digits alone where it is read so',
         'token.unmade.bad_hash',
         {},
     ],

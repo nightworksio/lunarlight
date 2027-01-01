@@ -116,7 +116,7 @@ export function unmadeBadTime(): said.Message {
 
 /** A store keeps the hash of a token in its place. What is in backquotes is written so and stays as it is. */
 export function unmadeBadHash(): said.Message {
-    return new said.Message('token.unmade.bad_hash', 'a kept hash is not `sha256:` and 64 lowercase hex digits');
+    return new said.Message('token.unmade.bad_hash', 'a kept hash is not `sha256:` and 64 lowercase hex digits, nor those digits alone where it is read so');
 }
 
 /** A code is the digits a person types; TOTP is the name of the codes an authenticator app shows. */

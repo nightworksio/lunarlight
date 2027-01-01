@@ -187,6 +187,9 @@ test('a kept hash is found among others', async () => {
     expect(Hash.read(kept.toString()).equals(kept)).toBe(true);
     expect(await kind(() => Hash.read(`x${kept.toString()}`))).toBe('bad_hash');
     expect(kept.hex()).toBe(kept.toString().slice('sha256:'.length));
+    expect(Hash.readHex(kept.hex()).equals(kept)).toBe(true);
+    expect(await kind(() => Hash.readHex(kept.toString()))).toBe('bad_hash');
+    expect(await kind(() => Hash.readHex(`${kept.hex()}0`))).toBe('bad_hash');
     expect(JSON.stringify({ kept })).toBe(`{"kept":"${kept.toString()}"}`);
     expect(kept.holds('another')).toBe(false);
 });
