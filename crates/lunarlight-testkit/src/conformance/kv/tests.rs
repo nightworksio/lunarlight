@@ -10,7 +10,7 @@ use crate::testing::finished;
 
 mod flaws;
 
-use flaws::{BATCHED, FLAWS, LARGEST, LONGEST, WHOLE};
+use flaws::{BATCHED, FLAWS, WHOLE};
 
 /// One way a store is written wrong.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
