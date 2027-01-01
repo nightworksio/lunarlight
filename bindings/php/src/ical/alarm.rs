@@ -24,25 +24,9 @@ pub enum Related {
     End,
 }
 
-impl Related {
-    /// The case the crate's value is.
-    pub(super) const fn of(value: lunarlight_ical::Related) -> Self {
-        match value {
-            lunarlight_ical::Related::Start => Self::Start,
-            lunarlight_ical::Related::End => Self::End,
-        }
-    }
-}
+crate::mirrored::mirrored!(Related, lunarlight_ical::Related, read and of, [Start, End]);
 
-impl Related {
-    /// The crate's value this case is.
-    pub(super) const fn read(self) -> lunarlight_ical::Related {
-        match self {
-            Self::Start => lunarlight_ical::Related::Start,
-            Self::End => lunarlight_ical::Related::End,
-        }
-    }
-}
+impl Related {}
 
 /// When an alarm fires: a length before or after its event's start or end, or
 /// a moment.

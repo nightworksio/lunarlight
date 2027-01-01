@@ -2,7 +2,7 @@
 //! data is, each by the names every language gives them.
 
 use crate::entries::runtime_exception;
-use crate::http::refusal::{crated, kinds, refusal};
+use crate::http::refusal::{kinds, refusal};
 #[cfg(feature = "problem")]
 use crate::problem::{Explain, PhpInterfaceExplain};
 use crate::thrown::thrown_by_factories;
@@ -101,7 +101,12 @@ kinds!(
     ]
 );
 
-crated!(of_read Mode, lunarlight_cloudevents::Mode, [Binary, Structured, Batched]);
+crate::mirrored::mirrored!(
+    Mode,
+    lunarlight_cloudevents::Mode,
+    of_read,
+    [Binary, Structured, Batched]
+);
 
 kinds!(
     /// What an event's data is.

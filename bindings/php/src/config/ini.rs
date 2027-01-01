@@ -12,39 +12,29 @@ use lunarlight_config::ini::Value;
 use super::{ConfigError, Limits, never_made};
 use crate::{enumeration, failure};
 
-/// What an INI value is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum IniKind {
-    /// Text.
-    Text,
-    /// A list, each item a value of its own.
-    List,
-    /// Bytes, `@ByteArray(…)`.
-    Bytes,
-    /// A rectangle, `@Rect(…)`: its place, its width and its height.
-    Rect,
-    /// A size, `@Size(…)`: its width and its height.
-    Size,
-    /// A point, `@Point(…)`.
-    Point,
-    /// No value, `@Invalid()`.
-    Invalid,
-    /// Qt's binary stream of another type, kept as it is written.
-    Kept,
-}
-
 // `List` is a word of PHP's, which `#[php_enum]` refuses as the name of a
 // case.
-enumeration::enumeration!(IniKind, "Lunarlight\\Config\\IniKind", [
-    Text = "Text": "text",
-    List = "List": "list",
-    Bytes = "Bytes": "bytes",
-    Rect = "Rect": "rect",
-    Size = "Size": "size",
-    Point = "Point": "point",
-    Invalid = "Invalid": "invalid",
-    Kept = "Kept": "kept",
-]);
+enumeration::enumeration!(
+    /// What an INI value is.
+    IniKind = "Lunarlight\\Config\\IniKind", [
+        /// Text.
+        Text = "Text": "text",
+        /// A list, each item a value of its own.
+        List = "List": "list",
+        /// Bytes, `@ByteArray(…)`.
+        Bytes = "Bytes": "bytes",
+        /// A rectangle, `@Rect(…)`: its place, its width and its height.
+        Rect = "Rect": "rect",
+        /// A size, `@Size(…)`: its width and its height.
+        Size = "Size": "size",
+        /// A point, `@Point(…)`.
+        Point = "Point": "point",
+        /// No value, `@Invalid()`.
+        Invalid = "Invalid": "invalid",
+        /// Qt's binary stream of another type, kept as it is written.
+        Kept = "Kept": "kept",
+    ]
+);
 
 /// A value of an INI file, as Qt's settings read one. It may be a credential:
 /// a dump shows its kind alone.

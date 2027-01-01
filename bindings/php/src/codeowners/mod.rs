@@ -38,16 +38,12 @@ pub enum Forge {
     Forgejo,
 }
 
-impl Forge {
-    /// The crate's forge this case is.
-    pub(crate) const fn read(self) -> lunarlight_codeowners::Forge {
-        match self {
-            Self::GitHub => lunarlight_codeowners::Forge::GitHub,
-            Self::GitLab => lunarlight_codeowners::Forge::GitLab,
-            Self::Forgejo => lunarlight_codeowners::Forge::Forgejo,
-        }
-    }
-}
+crate::mirrored::mirrored!(
+    Forge,
+    lunarlight_codeowners::Forge,
+    read,
+    [GitHub, GitLab, Forgejo]
+);
 
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {

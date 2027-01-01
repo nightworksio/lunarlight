@@ -10,40 +10,29 @@ use super::{OAuthError, TokenForm};
 use crate::enumeration;
 use crate::thrown::made_by_factories;
 
-/// A Microsoft cloud, which has endpoints of its own, by the name each has
-/// in every language. `Public` is a word of PHP's, which `#[php_enum]`
-/// refuses, so it is made by `enumeration!`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Cloud {
-    /// Microsoft's public, global cloud.
-    Public,
-    /// Azure Government, for Office 365 GCC High (US Government L4).
-    UsGovernment,
-    /// Azure Government, for the Department of Defense's environment (US
-    /// Government L5), whose Microsoft Graph is a host of its own.
-    UsGovernmentDod,
-    /// Microsoft's cloud in China, operated by 21Vianet.
-    China,
-}
+enumeration::enumeration!(
+    /// A Microsoft cloud, which has endpoints of its own, by the name each has
+    /// in every language. `Public` is a word of PHP's, which `#[php_enum]`
+    /// refuses, so it is made by `enumeration!`.
+    Cloud = "Lunarlight\\OAuth\\Vendors\\Cloud", [
+        /// Microsoft's public, global cloud.
+        Public = "Public": "public",
+        /// Azure Government, for Office 365 GCC High (US Government L4).
+        UsGovernment = "UsGovernment": "us_government",
+        /// Azure Government, for the Department of Defense's environment (US
+        /// Government L5), whose Microsoft Graph is a host of its own.
+        UsGovernmentDod = "UsGovernmentDod": "us_government_dod",
+        /// Microsoft's cloud in China, operated by 21Vianet.
+        China = "China": "china",
+    ]
+);
 
-enumeration::enumeration!(Cloud, "Lunarlight\\OAuth\\Vendors\\Cloud", [
-    Public = "Public": "public",
-    UsGovernment = "UsGovernment": "us_government",
-    UsGovernmentDod = "UsGovernmentDod": "us_government_dod",
-    China = "China": "china",
-]);
-
-impl Cloud {
-    /// The crate's cloud this case is.
-    const fn read(self) -> microsoft::Cloud {
-        match self {
-            Self::Public => microsoft::Cloud::Public,
-            Self::UsGovernment => microsoft::Cloud::UsGovernment,
-            Self::UsGovernmentDod => microsoft::Cloud::UsGovernmentDod,
-            Self::China => microsoft::Cloud::China,
-        }
-    }
-}
+crate::mirrored::mirrored!(
+    Cloud,
+    microsoft::Cloud,
+    read,
+    [Public, UsGovernment, UsGovernmentDod, China]
+);
 
 /// Registers `Cloud`, whose case `Public` `#[php_enum]` refuses.
 ///

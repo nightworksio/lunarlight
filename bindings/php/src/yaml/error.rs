@@ -11,140 +11,59 @@ use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem, explained};
 use crate::thrown::{Made, thrown_by_factories};
 use crate::{enumeration, failure};
 
-/// Why a text was not read, or an edit not made, by the name each has in
-/// every language. An object PHP makes with no constructor holds the
-/// first, which PHP never makes of a final class of an extension.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Reason {
-    /// The text is not YAML, or an alias names an anchor its document does
-    /// not set.
-    #[default]
-    Syntax,
-    /// The text holds no document, and one is asked for.
-    Empty,
-    /// The text holds a second document, and one is asked for.
-    Documents,
-    /// A value is written with a tag, which is not taken.
-    Tag,
-    /// A mapping has a merge key, `<<` without quotes, which is not read.
-    MergeKey,
-    /// A key is a sequence, a mapping or an alias.
-    Key,
-    /// A mapping has a key twice.
-    DuplicateKey,
-    /// An alias names the value it is inside.
-    Alias,
-    /// A plain integer is larger than 64 bits hold.
-    Overflow,
-    /// The text is longer than the limits allow.
-    TooLarge,
-    /// The text nests deeper than the limits allow, aliases expanded.
-    TooDeep,
-    /// The text holds more values than the options allow, aliases
-    /// expanded.
-    TooMany,
-    /// The values say more text than the limits allow bytes, aliases
-    /// expanded.
-    TooLong,
-    /// A path to edit names a key or an index the text does not have.
-    NoPath,
-    /// A path to edit steps into a scalar, or names an item by what is no
-    /// index.
-    Mismatch,
-    /// A path to edit names a sequence or a mapping.
-    NotScalar,
-    /// A path to edit reaches its value through an alias or an anchor.
-    Shared,
-    /// A key would be added to a flow mapping.
-    Flow,
-    /// An item cannot be added to a sequence, or taken out of it, with
-    /// every other value as it is.
-    Layout,
-    /// A key added would be written in more than 1024 characters, which a
-    /// reader takes for no key on its line.
-    LongKey,
-}
-
-impl Reason {
-    /// Every case, in the order they are declared.
-    const ALL: [Self; 20] = [
-        Self::Syntax,
-        Self::Empty,
-        Self::Documents,
-        Self::Tag,
-        Self::MergeKey,
-        Self::Key,
-        Self::DuplicateKey,
-        Self::Alias,
-        Self::Overflow,
-        Self::TooLarge,
-        Self::TooDeep,
-        Self::TooMany,
-        Self::TooLong,
-        Self::NoPath,
-        Self::Mismatch,
-        Self::NotScalar,
-        Self::Shared,
-        Self::Flow,
-        Self::Layout,
-        Self::LongKey,
-    ];
-
-    /// The name of the case, the crate's kind.
-    const fn name(self) -> &'static str {
-        match self {
-            Self::Syntax => "syntax",
-            Self::Empty => "empty",
-            Self::Documents => "documents",
-            Self::Tag => "tag",
-            Self::MergeKey => "merge_key",
-            Self::Key => "key",
-            Self::DuplicateKey => "duplicate_key",
-            Self::Alias => "alias",
-            Self::Overflow => "overflow",
-            Self::TooLarge => "too_large",
-            Self::TooDeep => "too_deep",
-            Self::TooMany => "too_many",
-            Self::TooLong => "too_long",
-            Self::NoPath => "no_path",
-            Self::Mismatch => "mismatch",
-            Self::NotScalar => "not_scalar",
-            Self::Shared => "shared",
-            Self::Flow => "flow",
-            Self::Layout => "layout",
-            Self::LongKey => "long_key",
-        }
-    }
-
-    /// The case of the crate's kind, or none where the crate refuses for a
-    /// reason PHP has no case for yet.
-    fn of(kind: &str) -> Option<Self> {
-        enumeration::case_of(&Self::ALL, Self::name, &kind)
-    }
-}
-
-enumeration::enumeration!(Reason, "Lunarlight\\Yaml\\Reason", [
-    Syntax = "Syntax": "syntax",
-    Empty = "Empty": "empty",
-    Documents = "Documents": "documents",
-    Tag = "Tag": "tag",
-    MergeKey = "MergeKey": "merge_key",
-    Key = "Key": "key",
-    DuplicateKey = "DuplicateKey": "duplicate_key",
-    Alias = "Alias": "alias",
-    Overflow = "Overflow": "overflow",
-    TooLarge = "TooLarge": "too_large",
-    TooDeep = "TooDeep": "too_deep",
-    TooMany = "TooMany": "too_many",
-    TooLong = "TooLong": "too_long",
-    NoPath = "NoPath": "no_path",
-    Mismatch = "Mismatch": "mismatch",
-    NotScalar = "NotScalar": "not_scalar",
-    Shared = "Shared": "shared",
-    Flow = "Flow": "flow",
-    Layout = "Layout": "layout",
-    LongKey = "LongKey": "long_key",
-]);
+enumeration::enumeration!(
+    /// Why a text was not read, or an edit not made, by the name each has in
+    /// every language. An object PHP makes with no constructor holds the
+    /// first, which PHP never makes of a final class of an extension.
+    Reason = "Lunarlight\\Yaml\\Reason", default Syntax, [
+        /// The text is not YAML, or an alias names an anchor its document does
+        /// not set.
+        Syntax = "Syntax": "syntax",
+        /// The text holds no document, and one is asked for.
+        Empty = "Empty": "empty",
+        /// The text holds a second document, and one is asked for.
+        Documents = "Documents": "documents",
+        /// A value is written with a tag, which is not taken.
+        Tag = "Tag": "tag",
+        /// A mapping has a merge key, `<<` without quotes, which is not read.
+        MergeKey = "MergeKey": "merge_key",
+        /// A key is a sequence, a mapping or an alias.
+        Key = "Key": "key",
+        /// A mapping has a key twice.
+        DuplicateKey = "DuplicateKey": "duplicate_key",
+        /// An alias names the value it is inside.
+        Alias = "Alias": "alias",
+        /// A plain integer is larger than 64 bits hold.
+        Overflow = "Overflow": "overflow",
+        /// The text is longer than the limits allow.
+        TooLarge = "TooLarge": "too_large",
+        /// The text nests deeper than the limits allow, aliases expanded.
+        TooDeep = "TooDeep": "too_deep",
+        /// The text holds more values than the options allow, aliases
+        /// expanded.
+        TooMany = "TooMany": "too_many",
+        /// The values say more text than the limits allow bytes, aliases
+        /// expanded.
+        TooLong = "TooLong": "too_long",
+        /// A path to edit names a key or an index the text does not have.
+        NoPath = "NoPath": "no_path",
+        /// A path to edit steps into a scalar, or names an item by what is no
+        /// index.
+        Mismatch = "Mismatch": "mismatch",
+        /// A path to edit names a sequence or a mapping.
+        NotScalar = "NotScalar": "not_scalar",
+        /// A path to edit reaches its value through an alias or an anchor.
+        Shared = "Shared": "shared",
+        /// A key would be added to a flow mapping.
+        Flow = "Flow": "flow",
+        /// An item cannot be added to a sequence, or taken out of it, with
+        /// every other value as it is.
+        Layout = "Layout": "layout",
+        /// A key added would be written in more than 1024 characters, which a
+        /// reader takes for no key on its line.
+        LongKey = "LongKey": "long_key",
+    ]
+);
 
 /// Why a text was not read, or an edit not made: the reason, the byte and
 /// its line, and the bound the text passed. It never quotes the text, as
@@ -229,7 +148,7 @@ impl YamlError {
     /// makes.
     pub(crate) fn thrown(refusal: Error) -> PhpException {
         let unknown = refusal.kind();
-        let made = Reason::of(refusal.kind()).map(|reason| {
+        let made = Reason::try_from(unknown).ok().map(|reason| {
             let fields = Self { reason, refusal };
             Made::of(fields, &refusal)
         });

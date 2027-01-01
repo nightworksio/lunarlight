@@ -6,7 +6,6 @@
 use std::convert::identity;
 
 use ext_php_rs::convert::IntoZval as _;
-use ext_php_rs::enum_::{Discriminant, RegisteredEnum as _};
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::Zval;
@@ -25,151 +24,110 @@ use crate::problem::made::explained_if_made;
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
 use crate::thrown::{Made, thrown_by_factories};
 
-/// What went wrong with an address, a message or a dialogue, by the name
-/// each has in every language. An object PHP makes with no constructor
-/// holds the first, which PHP never makes of a final class of an
-/// extension. Its case `Empty` is named as one of PHP's words, which
-/// `#[php_enum]` refuses, so it is made by `enumeration!`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Reason {
-    /// The text holds nothing.
-    #[default]
-    Empty,
-    /// The text holds a control character, a line break among them.
-    Control,
-    /// The text has no `@`, or text around its angle brackets.
-    Unaddressed,
-    /// The local part is not a dot-atom of at most `Address::MOST_LOCAL`
-    /// bytes.
-    BadLocal,
-    /// The domain is not ASCII labels of letters, digits and hyphens.
-    BadDomain,
-    /// The address is longer than `Address::MOST_ADDRESS` bytes.
-    TooLong,
-    /// The display name holds a character that is not written in one, or
-    /// is longer than `Mailbox::MOST_NAME` bytes.
-    BadName,
-    /// A message id is not a dot-atom, `@` and a domain.
-    BadMessageId,
-    /// A message names no recipient.
-    NoRecipient,
-    /// A message names more than `Recipients::MOST_RECIPIENTS` recipients.
-    TooManyRecipients,
-    /// A message names one address twice.
-    RepeatedRecipient,
-    /// A header field's name is not printable ASCII without a colon, or is
-    /// longer than a field's name is written.
-    BadFieldName,
-    /// A header field is one the message writes itself, from its own
-    /// parts, so that it stands once.
-    ReservedField,
-    /// An attachment's name is not one a file is saved by.
-    BadFilename,
-    /// An attachment's media type is not a type and a subtype, or is a
-    /// composite one.
-    BadMediaType,
-    /// A message carries more than `Attachment::MOST_ATTACHMENTS`
-    /// attachments.
-    TooManyAttachments,
-    /// An inline part's content id is not a dot-atom, `@` and a domain.
-    BadContentId,
-    /// A message carries two inline parts of one content id.
-    RepeatedContentId,
-    /// A message carries an inline part and no HTML to show it.
-    InlineWithoutHtml,
-    /// A message is longer than its bound, or than the server takes, as
-    /// `$bytes` and `$most` say.
-    TooLarge,
-    /// A message holds a carriage return or a line feed outside a CRLF
-    /// pair.
-    BareLineEnd,
-    /// A message holds a line longer than 998 bytes.
-    LineTooLong,
-    /// The server answered with something that is no SMTP reply.
-    UnreadableReply,
-    /// The server answered with a reply longer than is read.
-    ReplyTooLong,
-    /// The name the client greets with is neither a host name nor an
-    /// address literal.
-    BadHello,
-    /// A user name or a password cannot be carried by its mechanism.
-    BadCredentials,
-    /// The server refused what was asked, with a reply that is not
-    /// transient.
-    Refused,
-    /// The server answered with a transient failure: the same may pass
-    /// later.
-    Transient,
-    /// The server does not offer STARTTLS, which the dialogue requires.
-    NoStartTls,
-    /// The server sent more after its answer to STARTTLS, before TLS began.
-    Injected,
-    /// The server sent a reply nothing asked for.
-    OutOfTurn,
-    /// The server does not offer the mechanism the dialogue signs in by.
-    NoMechanism,
-    /// The dialogue would send a credential over a connection that is not
-    /// secured.
-    Cleartext,
-    /// The server does not offer SMTPUTF8, which an address beyond ASCII
-    /// needs.
-    NoSmtpUtf8,
-    /// The dialogue was handed what it did not ask for.
-    Unasked,
-    /// The connection to the server failed or fell silent: only Rust's
-    /// driver over a connection fails so.
-    Unanswered,
-}
+enumeration::enumeration!(
+    /// What went wrong with an address, a message or a dialogue, by the name
+    /// each has in every language. An object PHP makes with no constructor
+    /// holds the first, which PHP never makes of a final class of an
+    /// extension. Its case `Empty` is named as one of PHP's words, which
+    /// `#[php_enum]` refuses, so it is made by `enumeration!`.
+    Reason = "Lunarlight\\Mail\\Reason", default Empty, [
+        /// The text holds nothing.
+        Empty = "Empty": "empty",
+        /// The text holds a control character, a line break among them.
+        Control = "Control": "control",
+        /// The text has no `@`, or text around its angle brackets.
+        Unaddressed = "Unaddressed": "unaddressed",
+        /// The local part is not a dot-atom of at most `Address::MOST_LOCAL`
+        /// bytes.
+        BadLocal = "BadLocal": "bad_local",
+        /// The domain is not ASCII labels of letters, digits and hyphens.
+        BadDomain = "BadDomain": "bad_domain",
+        /// The address is longer than `Address::MOST_ADDRESS` bytes.
+        TooLong = "TooLong": "too_long",
+        /// The display name holds a character that is not written in one, or
+        /// is longer than `Mailbox::MOST_NAME` bytes.
+        BadName = "BadName": "bad_name",
+        /// A message id is not a dot-atom, `@` and a domain.
+        BadMessageId = "BadMessageId": "bad_message_id",
+        /// A message names no recipient.
+        NoRecipient = "NoRecipient": "no_recipient",
+        /// A message names more than `Recipients::MOST_RECIPIENTS` recipients.
+        TooManyRecipients = "TooManyRecipients": "too_many_recipients",
+        /// A message names one address twice.
+        RepeatedRecipient = "RepeatedRecipient": "repeated_recipient",
+        /// A header field's name is not printable ASCII without a colon, or is
+        /// longer than a field's name is written.
+        BadFieldName = "BadFieldName": "bad_field_name",
+        /// A header field is one the message writes itself, from its own
+        /// parts, so that it stands once.
+        ReservedField = "ReservedField": "reserved_field",
+        /// An attachment's name is not one a file is saved by.
+        BadFilename = "BadFilename": "bad_filename",
+        /// An attachment's media type is not a type and a subtype, or is a
+        /// composite one.
+        BadMediaType = "BadMediaType": "bad_media_type",
+        /// A message carries more than `Attachment::MOST_ATTACHMENTS`
+        /// attachments.
+        TooManyAttachments = "TooManyAttachments": "too_many_attachments",
+        /// An inline part's content id is not a dot-atom, `@` and a domain.
+        BadContentId = "BadContentId": "bad_content_id",
+        /// A message carries two inline parts of one content id.
+        RepeatedContentId = "RepeatedContentId": "repeated_content_id",
+        /// A message carries an inline part and no HTML to show it.
+        InlineWithoutHtml = "InlineWithoutHtml": "inline_without_html",
+        /// A message is longer than its bound, or than the server takes, as
+        /// `$bytes` and `$most` say.
+        TooLarge = "TooLarge": "too_large",
+        /// A message holds a carriage return or a line feed outside a CRLF
+        /// pair.
+        BareLineEnd = "BareLineEnd": "bare_line_end",
+        /// A message holds a line longer than 998 bytes.
+        LineTooLong = "LineTooLong": "line_too_long",
+        /// The server answered with something that is no SMTP reply.
+        UnreadableReply = "UnreadableReply": "unreadable_reply",
+        /// The server answered with a reply longer than is read.
+        ReplyTooLong = "ReplyTooLong": "reply_too_long",
+        /// The name the client greets with is neither a host name nor an
+        /// address literal.
+        BadHello = "BadHello": "bad_hello",
+        /// A user name or a password cannot be carried by its mechanism.
+        BadCredentials = "BadCredentials": "bad_credentials",
+        /// The server refused what was asked, with a reply that is not
+        /// transient.
+        Refused = "Refused": "refused",
+        /// The server answered with a transient failure: the same may pass
+        /// later.
+        Transient = "Transient": "transient",
+        /// The server does not offer STARTTLS, which the dialogue requires.
+        NoStartTls = "NoStartTls": "no_starttls",
+        /// The server sent more after its answer to STARTTLS, before TLS began.
+        Injected = "Injected": "injected",
+        /// The server sent a reply nothing asked for.
+        OutOfTurn = "OutOfTurn": "out_of_turn",
+        /// The server does not offer the mechanism the dialogue signs in by.
+        NoMechanism = "NoMechanism": "no_mechanism",
+        /// The dialogue would send a credential over a connection that is not
+        /// secured.
+        Cleartext = "Cleartext": "cleartext",
+        /// The server does not offer SMTPUTF8, which an address beyond ASCII
+        /// needs.
+        NoSmtpUtf8 = "NoSmtpUtf8": "no_smtputf8",
+        /// The dialogue was handed what it did not ask for.
+        Unasked = "Unasked": "unasked",
+        /// The connection to the server failed or fell silent: only Rust's
+        /// driver over a connection fails so.
+        Unanswered = "Unanswered": "unanswered",
+    ]
+);
 
 impl Reason {
     /// The case of the crate's kind, by the name the crate gives it, which
     /// is the value of its case here; or none where the crate refuses for a
     /// reason PHP has no case for yet: its kinds may grow.
     fn of(kind: Kind) -> Option<Self> {
-        let value = Some(Discriminant::String(kind.name()));
-        let case = Self::CASES.iter().find(|case| case.discriminant == value)?;
-        Self::from_name(case.name).ok()
+        Self::try_from(kind.name()).ok()
     }
 }
-
-enumeration::enumeration!(Reason, "Lunarlight\\Mail\\Reason", [
-    Empty = "Empty": "empty",
-    Control = "Control": "control",
-    Unaddressed = "Unaddressed": "unaddressed",
-    BadLocal = "BadLocal": "bad_local",
-    BadDomain = "BadDomain": "bad_domain",
-    TooLong = "TooLong": "too_long",
-    BadName = "BadName": "bad_name",
-    BadMessageId = "BadMessageId": "bad_message_id",
-    NoRecipient = "NoRecipient": "no_recipient",
-    TooManyRecipients = "TooManyRecipients": "too_many_recipients",
-    RepeatedRecipient = "RepeatedRecipient": "repeated_recipient",
-    BadFieldName = "BadFieldName": "bad_field_name",
-    ReservedField = "ReservedField": "reserved_field",
-    BadFilename = "BadFilename": "bad_filename",
-    BadMediaType = "BadMediaType": "bad_media_type",
-    TooManyAttachments = "TooManyAttachments": "too_many_attachments",
-    BadContentId = "BadContentId": "bad_content_id",
-    RepeatedContentId = "RepeatedContentId": "repeated_content_id",
-    InlineWithoutHtml = "InlineWithoutHtml": "inline_without_html",
-    TooLarge = "TooLarge": "too_large",
-    BareLineEnd = "BareLineEnd": "bare_line_end",
-    LineTooLong = "LineTooLong": "line_too_long",
-    UnreadableReply = "UnreadableReply": "unreadable_reply",
-    ReplyTooLong = "ReplyTooLong": "reply_too_long",
-    BadHello = "BadHello": "bad_hello",
-    BadCredentials = "BadCredentials": "bad_credentials",
-    Refused = "Refused": "refused",
-    Transient = "Transient": "transient",
-    NoStartTls = "NoStartTls": "no_starttls",
-    Injected = "Injected": "injected",
-    OutOfTurn = "OutOfTurn": "out_of_turn",
-    NoMechanism = "NoMechanism": "no_mechanism",
-    Cleartext = "Cleartext": "cleartext",
-    NoSmtpUtf8 = "NoSmtpUtf8": "no_smtputf8",
-    Unasked = "Unasked": "unasked",
-    Unanswered = "Unanswered": "unanswered",
-]);
 
 /// Where in a dialogue a server answered, by the name each has in every
 /// language.

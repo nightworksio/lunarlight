@@ -34,20 +34,11 @@ pub enum AdmissionKind {
     Trying,
 }
 
+crate::mirrored::mirrored!(AdmissionKind, lunarlight_backoff::AdmissionKind, read and some of, [
+    Closed, Trial, Open, Trying,
+]);
+
 impl AdmissionKind {
-    /// Every case, in the order they are declared.
-    const ALL: [Self; 4] = [Self::Closed, Self::Trial, Self::Open, Self::Trying];
-
-    /// The crate's kind this case is.
-    const fn read(self) -> lunarlight_backoff::AdmissionKind {
-        match self {
-            Self::Closed => lunarlight_backoff::AdmissionKind::Closed,
-            Self::Trial => lunarlight_backoff::AdmissionKind::Trial,
-            Self::Open => lunarlight_backoff::AdmissionKind::Open,
-            Self::Trying => lunarlight_backoff::AdmissionKind::Trying,
-        }
-    }
-
     /// The case the crate's kind is. The crate's kinds may grow, and one PHP
     /// has no case for yet is an `Error` that names it, which no build of the
     /// extension's own crate makes: no other case is said in its place, as that
@@ -56,10 +47,9 @@ impl AdmissionKind {
     /// # Errors
     ///
     /// That `Error`.
-    fn of(kind: lunarlight_backoff::AdmissionKind) -> Result<Self, PhpException> {
-        let case = Self::ALL.into_iter().find(|case| case.read() == kind);
+    fn of_crate(kind: lunarlight_backoff::AdmissionKind) -> Result<Self, PhpException> {
         let unknown = ("the crate named a kind PHP has no case for", kind.name());
-        case.ok_or(unknown).map_err(failure::unmet)
+        Self::of(kind).ok_or(unknown).map_err(failure::unmet)
     }
 }
 
@@ -119,7 +109,7 @@ impl Admission {
     /// no build of the extension's own crate does.
     #[php(getter)]
     pub fn get_kind(&self) -> Result<AdmissionKind, PhpException> {
-        AdmissionKind::of(self.admission.kind())
+        AdmissionKind::of_crate(self.admission.kind())
     }
 
     /// When a trial stops holding the breaker, where it let one through,

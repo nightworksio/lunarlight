@@ -36,18 +36,12 @@ pub enum Casing {
     Pascal,
 }
 
-impl Casing {
-    /// The crate's casing this case is.
-    pub(crate) const fn read(self) -> lunarlight_named::Casing {
-        match self {
-            Self::Snake => lunarlight_named::Casing::Snake,
-            Self::ScreamingSnake => lunarlight_named::Casing::ScreamingSnake,
-            Self::Kebab => lunarlight_named::Casing::Kebab,
-            Self::Camel => lunarlight_named::Casing::Camel,
-            Self::Pascal => lunarlight_named::Casing::Pascal,
-        }
-    }
-}
+crate::mirrored::mirrored!(
+    Casing,
+    lunarlight_named::Casing,
+    read,
+    [Snake, ScreamingSnake, Kebab, Camel, Pascal]
+);
 
 /// Registers `Casing`, whose cases join words, with the static `words()`
 /// that splits them.

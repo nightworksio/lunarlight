@@ -34,20 +34,12 @@ pub enum Frequency {
     Yearly,
 }
 
-impl Frequency {
-    /// The case the crate's value is.
-    pub(super) const fn of(value: lunarlight_ical::Frequency) -> Self {
-        match value {
-            lunarlight_ical::Frequency::Secondly => Self::Secondly,
-            lunarlight_ical::Frequency::Minutely => Self::Minutely,
-            lunarlight_ical::Frequency::Hourly => Self::Hourly,
-            lunarlight_ical::Frequency::Daily => Self::Daily,
-            lunarlight_ical::Frequency::Weekly => Self::Weekly,
-            lunarlight_ical::Frequency::Monthly => Self::Monthly,
-            lunarlight_ical::Frequency::Yearly => Self::Yearly,
-        }
-    }
-}
+crate::mirrored::mirrored!(
+    Frequency,
+    lunarlight_ical::Frequency,
+    of,
+    [Secondly, Minutely, Hourly, Daily, Weekly, Monthly, Yearly]
+);
 
 /// A day of the week, by the two letters RFC 5545 writes.
 #[php_enum]
@@ -77,20 +69,14 @@ pub enum Weekday {
     Sunday,
 }
 
-impl Weekday {
-    /// The case the crate's day is.
-    const fn of(day: jiff::civil::Weekday) -> Self {
-        match day {
-            jiff::civil::Weekday::Monday => Self::Monday,
-            jiff::civil::Weekday::Tuesday => Self::Tuesday,
-            jiff::civil::Weekday::Wednesday => Self::Wednesday,
-            jiff::civil::Weekday::Thursday => Self::Thursday,
-            jiff::civil::Weekday::Friday => Self::Friday,
-            jiff::civil::Weekday::Saturday => Self::Saturday,
-            jiff::civil::Weekday::Sunday => Self::Sunday,
-        }
-    }
-}
+crate::mirrored::mirrored!(
+    Weekday,
+    jiff::civil::Weekday,
+    of,
+    [
+        Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday
+    ]
+);
 
 /// A day of the week a rule names: every one of them in a period or, with an
 /// ordinal, the first, second or last of them in a month or a year. It is

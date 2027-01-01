@@ -24,7 +24,7 @@ macro_rules! kinds {
             $enum = $class, default $default,
             [$($(#[$case])* $variant = $name: $value),+]
         );
-        $crate::http::refusal::crated!(read $enum, $into, [$($variant),+]);
+        $crate::mirrored::mirrored!($enum, $into, read, [$($variant),+]);
     };
     (
         $(#[$doc:meta])*
@@ -36,28 +36,18 @@ macro_rules! kinds {
             $enum = $class, default $default, into $into,
             [$($(#[$case])* $variant = $name: $value),+]
         );
-        $crate::http::refusal::crated!(of_read $enum, $into, [$($variant),+]);
+        $crate::mirrored::mirrored!($enum, $into, of_read, [$($variant),+]);
     };
     (
         $(#[$doc:meta])*
         $enum:ident = $class:literal, default $default:ident,
         [$($(#[$case:meta])* $variant:ident = $name:literal: $value:literal),+ $(,)?]
     ) => {
-        $(#[$doc])*
-        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-        pub enum $enum {
-            $($(#[$case])* $variant,)+
-        }
-
-        /// The case an object PHP makes with no constructor holds, which
-        /// PHP never makes of a final class of an extension.
-        impl Default for $enum {
-            fn default() -> Self {
-                Self::$default
-            }
-        }
-
-        $crate::enumeration::enumeration!($enum, $class, [$($variant = $name: $value),+]);
+        $crate::enumeration::enumeration!(
+            $(#[$doc])*
+            $enum = $class, default $default,
+            [$($(#[$case])* $variant = $name: $value),+]
+        );
 
         /// A case as a default of a parameter is written in a stub.
         impl ext_php_rs::convert::StubLiteral for $enum {
@@ -86,36 +76,6 @@ macro_rules! kinds {
 }
 
 pub(crate) use kinds;
-
-/// Makes the match between an enum of `kinds!` and the crate's enum
-/// `$into`, whose cases have the same names: `read` the crate's case of
-/// each, and `of_read` the case of each of the crate's.
-macro_rules! crated {
-    (read $enum:ident, $into:ty, [$($variant:ident),+]) => {
-        impl $enum {
-            /// The crate's case this one is.
-            pub(crate) const fn read(self) -> $into {
-                type Crated = $into;
-                match self {
-                    $(Self::$variant => Crated::$variant,)+
-                }
-            }
-        }
-    };
-    (of_read $enum:ident, $into:ty, [$($variant:ident),+]) => {
-        impl $enum {
-            /// The case the crate's is.
-            pub(crate) const fn of_read(read: $into) -> Self {
-                type Crated = $into;
-                match read {
-                    $(Crated::$variant => Self::$variant,)+
-                }
-            }
-        }
-    };
-}
-
-pub(crate) use crated;
 
 /// An enum of the component, between its cases and the names the crate
 /// gives its kinds, the same in every language.

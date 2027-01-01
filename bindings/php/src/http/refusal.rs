@@ -10,7 +10,7 @@
 //! a header, a cookie, a target and a form may each carry a credential.
 
 mod kinds;
-pub(crate) use kinds::{Kind, crated, kinds};
+pub(crate) use kinds::{Kind, kinds};
 
 /// A refusal of the component, as an object PHP is handed rather than
 /// thrown: a header that cannot be written, which a caller asks about.

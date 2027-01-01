@@ -40,15 +40,7 @@ pub enum Side {
     Theirs,
 }
 
-impl Side {
-    /// The case the crate's side is.
-    pub(crate) const fn of(side: lunarlight_merge::Side) -> Self {
-        match side {
-            lunarlight_merge::Side::Ours => Self::Ours,
-            lunarlight_merge::Side::Theirs => Self::Theirs,
-        }
-    }
-}
+crate::mirrored::mirrored!(Side, lunarlight_merge::Side, of, [Ours, Theirs]);
 
 /// One of the three texts of a merge, its value the name it has in every
 /// language.
@@ -67,16 +59,7 @@ pub enum Version {
     Theirs,
 }
 
-impl Version {
-    /// The case the crate's version is.
-    pub(crate) const fn of(version: lunarlight_merge::Version) -> Self {
-        match version {
-            lunarlight_merge::Version::Base => Self::Base,
-            lunarlight_merge::Version::Ours => Self::Ours,
-            lunarlight_merge::Version::Theirs => Self::Theirs,
-        }
-    }
-}
+crate::mirrored::mirrored!(Version, lunarlight_merge::Version, of, [Base, Ours, Theirs]);
 
 /// How two sides disagree about a key, its value the name the kind has in
 /// every language.

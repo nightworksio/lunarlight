@@ -91,15 +91,7 @@ pub enum LineEnd {
     CrLf,
 }
 
-impl LineEnd {
-    /// The crate's line end this case is.
-    pub(super) const fn read(self) -> lunarlight_json::LineEnd {
-        match self {
-            Self::Lf => lunarlight_json::LineEnd::Lf,
-            Self::CrLf => lunarlight_json::LineEnd::CrLf,
-        }
-    }
-}
+crate::mirrored::mirrored!(LineEnd, lunarlight_json::LineEnd, read, [Lf, CrLf]);
 
 /// How a canonical form takes an integer that no double holds.
 #[php_enum]

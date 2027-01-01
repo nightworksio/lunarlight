@@ -42,16 +42,12 @@ pub enum OldAlgorithm {
     Rc2,
 }
 
-impl OldAlgorithm {
-    /// The crate's algorithm this is.
-    const fn read(self) -> rustcrypto::OldAlgorithm {
-        match self {
-            Self::Sha1 => rustcrypto::OldAlgorithm::Sha1,
-            Self::TripleDes => rustcrypto::OldAlgorithm::TripleDes,
-            Self::Rc2 => rustcrypto::OldAlgorithm::Rc2,
-        }
-    }
-}
+crate::mirrored::mirrored!(
+    OldAlgorithm,
+    rustcrypto::OldAlgorithm,
+    read,
+    [Sha1, TripleDes, Rc2]
+);
 
 /// How a bundle is read: by which password, which may be empty, within how
 /// many iterations in all, and under which old algorithms, none unless

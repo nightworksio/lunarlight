@@ -97,17 +97,14 @@ pub enum Severity {
     Critical,
 }
 
-impl Severity {
-    /// The crate's severity this case is.
-    pub(crate) const fn read(self) -> lunarlight_problem::Severity {
-        match self {
-            Self::Advisory => lunarlight_problem::Severity::Advisory,
-            Self::Warning => lunarlight_problem::Severity::Warning,
-            Self::Error => lunarlight_problem::Severity::Error,
-            Self::Critical => lunarlight_problem::Severity::Critical,
-        }
-    }
+crate::mirrored::mirrored!(
+    Severity,
+    lunarlight_problem::Severity,
+    read,
+    [Advisory, Warning, Error, Critical]
+);
 
+impl Severity {
     /// The case the crate's severity is, by its word.
     pub(crate) fn of(severity: lunarlight_problem::Severity) -> Self {
         Self::try_from(severity.as_str()).unwrap_or(Self::Error)

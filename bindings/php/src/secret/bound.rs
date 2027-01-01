@@ -17,83 +17,35 @@ use crate::entries::runtime_exception;
 use crate::thrown::{Made, held, made_by_factories, thrown_by_factories};
 use crate::{enumeration, failure, number, php};
 
-/// What is wrong with a text that is no host on a list, by the name it has
-/// in every language: a host name's fault, as the host name's own check
-/// names it, or one of the two a list of hosts adds. A last label that is
-/// a number is refused as an address is, so a name's fault of its own for
-/// it is none a list is refused for, and has no case. An object PHP makes
-/// with no constructor holds the first, which PHP never makes of a final
-/// class of an extension.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum HostFault {
-    /// The text is empty.
-    #[default]
-    Empty,
-    /// The name is longer than 253 bytes.
-    TooLong,
-    /// A label is empty.
-    EmptyLabel,
-    /// A label is longer than 63 bytes.
-    LabelTooLong,
-    /// A byte is no letter, digit or hyphen.
-    Character,
-    /// A label starts or ends with a hyphen.
-    Hyphen,
-    /// It is bracketed or ends in a number, as an address does, and is not
-    /// written as an address is.
-    Address,
-    /// It is a host name with an A-label that writes no name UTS #46 takes,
-    /// so no request reaches it.
-    Unreached,
-}
-
-impl HostFault {
-    /// Every case, in the order they are declared.
-    const ALL: [Self; 8] = [
-        Self::Empty,
-        Self::TooLong,
-        Self::EmptyLabel,
-        Self::LabelTooLong,
-        Self::Character,
-        Self::Hyphen,
-        Self::Address,
-        Self::Unreached,
-    ];
-
-    /// The name of the fault, in `snake_case`: the crate's name for it, the
-    /// same in every language.
-    const fn kind(self) -> &'static str {
-        match self {
-            Self::Empty => "empty",
-            Self::TooLong => "too_long",
-            Self::EmptyLabel => "empty_label",
-            Self::LabelTooLong => "label_too_long",
-            Self::Character => "character",
-            Self::Hyphen => "hyphen",
-            Self::Address => "address",
-            Self::Unreached => "unreached",
-        }
-    }
-
-    /// The case of the crate's `fault`, or none where the crate refuses for
-    /// a fault PHP has no case for yet.
-    fn of(fault: lunarlight_secret::HostFault) -> Option<Self> {
-        Self::ALL
-            .into_iter()
-            .find(|case| case.kind() == fault.name())
-    }
-}
-
-enumeration::enumeration!(HostFault, "Lunarlight\\Secret\\HostFault", [
-    Empty = "Empty": "empty",
-    TooLong = "TooLong": "too_long",
-    EmptyLabel = "EmptyLabel": "empty_label",
-    LabelTooLong = "LabelTooLong": "label_too_long",
-    Character = "Character": "character",
-    Hyphen = "Hyphen": "hyphen",
-    Address = "Address": "address",
-    Unreached = "Unreached": "unreached",
-]);
+enumeration::enumeration!(
+    /// What is wrong with a text that is no host on a list, by the name it has
+    /// in every language: a host name's fault, as the host name's own check
+    /// names it, or one of the two a list of hosts adds. A last label that is
+    /// a number is refused as an address is, so a name's fault of its own for
+    /// it is none a list is refused for, and has no case. An object PHP makes
+    /// with no constructor holds the first, which PHP never makes of a final
+    /// class of an extension.
+    HostFault = "Lunarlight\\Secret\\HostFault", default Empty, [
+        /// The text is empty.
+        Empty = "Empty": "empty",
+        /// The name is longer than 253 bytes.
+        TooLong = "TooLong": "too_long",
+        /// A label is empty.
+        EmptyLabel = "EmptyLabel": "empty_label",
+        /// A label is longer than 63 bytes.
+        LabelTooLong = "LabelTooLong": "label_too_long",
+        /// A byte is no letter, digit or hyphen.
+        Character = "Character": "character",
+        /// A label starts or ends with a hyphen.
+        Hyphen = "Hyphen": "hyphen",
+        /// It is bracketed or ends in a number, as an address does, and is not
+        /// written as an address is.
+        Address = "Address": "address",
+        /// It is a host name with an A-label that writes no name UTS #46 takes,
+        /// so no request reaches it.
+        Unreached = "Unreached": "unreached",
+    ]
+);
 
 /// A list of hosts one of which is no host: which one, counted from one,
 /// what is wrong with it and the byte of it the fault is at. It holds
@@ -153,7 +105,7 @@ impl BoundError {
     /// crate makes.
     pub(crate) fn thrown(error: lunarlight_secret::BoundError) -> PhpException {
         let unknown = error.reason().name();
-        let made = HostFault::of(error.reason()).map(|reason| {
+        let made = HostFault::try_from(unknown).ok().map(|reason| {
             let fields = Self {
                 kind: error.kind(),
                 place: number::whole(error.place()),
