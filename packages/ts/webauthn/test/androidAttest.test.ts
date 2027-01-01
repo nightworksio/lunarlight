@@ -1,8 +1,8 @@
 // Android's key attestation as the Rust crate checks it: a made key taken and answered, a check
 // refused where it could not hold, an app's package name read as Android writes one, and the app a
 // key's description names read whole.
-import { utf8 } from '@nightworksio/lunarlight-shared';
-import { fromBase64 } from '@nightworksio/lunarlight-encoding';
+import { sha256, utf8 } from '@nightworksio/lunarlight-shared';
+import { fromBase64, hex } from '@nightworksio/lunarlight-encoding';
 import { base64url, fromBase64url, x509 } from '@nightworksio/lunarlight-crypto';
 import { expect, test } from 'vitest';
 
@@ -106,6 +106,12 @@ test('a check is built where its configuration holds', () => {
         x509.Certificate.read(fromBase64(written) ?? new Uint8Array()),
     );
     expect(check.roots().map((root) => root.der())).toEqual(google.map((root) => root.der()));
+    // The SHA-256 of each, as its documentation notes it.
+    expect(google.map((root) => hex(sha256(root.der())))).toEqual([
+        'cedb1cb6dc896ae5ec797348bce9286753c2b38ee71ce0fbe34a9a1248800dfc',
+        '6d9db4ce6c5c0b293166d08986e05774a8776ceb525d9e4329520de12ba4bcc0',
+        '186b2e7eeb8d5b6a644fb6cf26d03ffed25c803da1fb7791d798dac390c4ae28',
+    ]);
     expect(check.statusList()).toBeUndefined();
     const json = AndroidAttest.fromJson(
         `{"apps":[{"package":"com.example.app","signatures":["${SIGNER}"]}]}`,
