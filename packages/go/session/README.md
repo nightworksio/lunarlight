@@ -18,13 +18,14 @@ standing, err := session.StandingOf(ctx, created, seen, now, session.Limits{})
 sent, err := session.Check(ctx, []string{"https://notes.example"}, session.Request{Method: "POST", Site: session.Header{site}})
 ```
 
-`Draw` draws an id from random bytes the caller hands, as a component
-reads no source of its own, and answers it as a `secret.Secret` beside its
-key. `Key` keys whatever a cookie presented, and `ReadKey` reads a kept key
-back. `StandingOf` says whether a session is `live`, to be `touch`ed,
-`idle` or `expired`, and the seconds its cookie is kept for. `Check` takes a
-request's `Sec-Fetch-Site` and `Origin`, and its form's tokens where the
-browser says neither.
+`Draw` draws an id from random bytes the caller hands, as a component reads no
+source of its own, and answers it as a `secret.Secret` beside its key. `Key`
+keys whatever a cookie presented, and `ReadKey` reads a kept key back.
+
+`StandingOf` says whether a session is `live`, to be `touch`ed, `idle` or
+`expired`, and the seconds its cookie is kept for. `Check` takes a request's
+`Sec-Fetch-Site` and `Origin`, and its form's tokens where the browser says
+neither.
 
 A cookie's id and a form's tokens cross to the engine as the library's
 secret handles, never as text. What the engine refuses is an `*Error`,
