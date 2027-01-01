@@ -1,0 +1,51 @@
+{
+  "component": "chat",
+  "case": "interaction/matrix/transaction-as-long-as-its-rules-say",
+  "input": {
+    "inbox": {
+      "vendor": "matrix",
+      "prefix": "!deploy",
+      "own": "@deploybot:example.org",
+      "rules": {
+        "transaction_bytes": 210
+      }
+    },
+    "now": "2027-01-15T08:00:00Z",
+    "headers": [
+      [
+        "Authorization",
+        "Bearer an-invented-homeserver-token"
+      ]
+    ],
+    "body": "{\"events\":[{\"type\":\"m.room.message\",\"room_id\":\"!room:example.org\",\"event_id\":\"$cmd1:example.org\",\"sender\":\"@ann:example.org\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.text\",\"body\":\"!deploy a\"}}]}",
+    "keys": [
+      "an-invented-homeserver-token"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "read": [
+        {
+          "kind": "command",
+          "name": "!deploy",
+          "text": "a",
+          "options": [],
+          "place": "!room:example.org",
+          "user": "@ann:example.org",
+          "reply": "matrix",
+          "service": null,
+          "workspace": null,
+          "enterprise": null,
+          "parent": null,
+          "roles": null,
+          "member": null,
+          "interaction": null,
+          "replies_to": null,
+          "thread": null,
+          "at": "2027-01-15T08:00:00Z"
+        }
+      ],
+      "acknowledgement": "{}"
+    }
+  }
+}

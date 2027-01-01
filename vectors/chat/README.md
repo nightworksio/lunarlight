@@ -53,7 +53,8 @@ register a Discord application's commands and act on a server's roles.
 `sync` and `read_sync` read a Matrix room through the bot's own sync.
 
 `sync_joined` and `read_joined` read every room a Matrix bot is joined
-to, `answer_written` answers in parts already written, and
+to, `answer_written` answers in parts already written, each under a key
+of the caller's where it names one, and
 `pressed_answer` and `read_press` read a reply to the bot's own answer
 as a press, from the command read or from what was kept of it.
 

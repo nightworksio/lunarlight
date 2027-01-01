@@ -1,0 +1,37 @@
+{
+  "component": "chat",
+  "case": "call/matrix/answer-written-under-a-key-by-a-slack-target-unsupported",
+  "input": {
+    "call": "answer_written",
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123"
+    },
+    "reply": {
+      "room": "!asked:matrix.example",
+      "event": "$cmd1:matrix.example"
+    },
+    "parts": [
+      {
+        "text": "Staging runs 2.1 (https://example.org/2.1)",
+        "html": "Staging runs <a href=\"https://example.org/2.1\">2.1</a>"
+      },
+      {
+        "text": "*not* <b>inert</b> @room"
+      }
+    ],
+    "buttons": [
+      {
+        "id": "deploy"
+      }
+    ],
+    "keys": [
+      "answer:1 of 2",
+      "b"
+    ]
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}
