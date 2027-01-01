@@ -188,11 +188,38 @@ class Tag(Train):
         calls = {(call["method"], call["path"]): call["body"] for call in api_calls(self.log)}
         self.assertEqual(calls[("POST", f"repos/{REPOSITORY}/releases")], {
             "tag_name": "v0.2.0", "target_commitish": self.LANDED, "name": "v0.2.0",
-            "body": "### Fixed\n\n- A slip", "make_latest": "true"})
+            "body": "### Fixed\n\n- A slip", "prerelease": False, "make_latest": "true"})
         self.assertEqual(calls[("POST", f"repos/{REPOSITORY}/actions/workflows/release.yml/dispatches")], {
             "ref": "v0.2.0", "inputs": {"tag": "v0.2.0", "registries": "", "credentials": "oidc"}})
         self.assertNotIn(("POST", f"repos/{REPOSITORY}/git/refs"), calls)
         self.assertEqual(outputs(self.root), {"tag": "v0.2.0", "sha": self.LANDED})
+
+    def test_a_candidate_is_a_pre_release_that_is_never_the_latest(self):
+        tag, message = "v0.2.0-rc.1", self.MESSAGE.replace("v0.2.0", "v0.2.0-rc.1")
+        made = self.made()
+        made["commit"]["message"] = message
+        answers = self.answers(commits=[made], **{
+            f"GET repos/{REPOSITORY}/git/commits/{self.LANDED}": {
+                "tree": {"sha": self.TREE}, "parents": [{"sha": self.GATED}], "message": message},
+            f"GET repos/{REPOSITORY}/git/matching-refs/tags/{tag}": [],
+            f"GET repos/{REPOSITORY}/releases/tags/{tag}": {"missing": True}})
+        run = self.tag(answers)
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        released = next(call for call in api_calls(self.log) if call["path"] == f"repos/{REPOSITORY}/releases")["body"]
+        self.assertEqual((released["tag_name"], released["prerelease"], released["make_latest"]), (tag, True, "false"))
+
+    def test_the_tag_alone_is_made_with_the_app_s_token_where_there_is_one(self):
+        for env, made in [({"TAG_TOKEN": "app"}, "app"), ({"TAG_TOKEN": ""}, "run")]:
+            for github_release in ("true", "false"):
+                with self.subTest(env=env, github_release=github_release):
+                    self.log.write_text("")
+                    run = self.tag(self.answers(), GH_TOKEN="run", GITHUB_RELEASE=github_release, **env)
+                    self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+                    used = {call["path"].split("/", 3)[3]: call["token"] for call in api_calls(self.log)
+                            if call["method"] == "POST"}
+                    self.assertEqual(used, {"releases" if github_release == "true" else "git/refs": made,
+                                            "actions/workflows/release.yml/dispatches": "run"})
+                    self.assertEqual({call["token"] for call in api_calls(self.log) if call["method"] == "GET"}, {"run"})
 
     def test_notes_edited_on_github_s_page_are_read_as_written(self):
         edited = "Release.\r\n\r\n<!-- notes -->\r\n### Fixed\r\n\r\n- A slip, said better\r\n<!-- /notes -->\r\n"

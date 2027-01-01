@@ -70,6 +70,16 @@ class SetVersion(unittest.TestCase):
             "--working-dir=packages/php/a",
         ])
 
+    def test_a_release_candidate_is_written_as_any_version_and_its_release_after_it(self):
+        self.assertEqual(self.set("0.1.0-rc.1").returncode, 0)
+        self.assertEqual((self.root / "Cargo.toml").read_text(), '[workspace.package]\nversion = "0.1.0-rc.1"\n')
+        python = self.root / "packages/python/a/pyproject.toml"
+        self.assertIn('"lunarlight-b==0.1.0-rc.1"', python.read_text())
+        run = self.set("0.1.0", LISTING.replace("0.0.0", "0.1.0-rc.1"))
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        self.assertEqual((self.root / "Cargo.toml").read_text(), '[workspace.package]\nversion = "0.1.0"\n')
+        self.assertNotIn("rc", python.read_text())
+
     def test_each_crate_of_ours_a_path_names_is_asked_for_at_the_version_the_listing_gives(self):
         manifest = ('[workspace.package]\nversion = "0.0.0"\n[workspace.dependencies]\n'
                     'lunarlight-a = { path = "crates/a", version = "0.0.0" }\n'
@@ -122,7 +132,7 @@ class SetVersion(unittest.TestCase):
         self.assertIn("could not be listed", run.stdout)
 
     def test_a_version_that_is_no_x_y_z_is_refused(self):
-        for version in ["0.1", "v0.1.0", "01.0.0", "0.\u0662.0"]:
+        for version in ["0.1", "v0.1.0", "01.0.0", "0.\u0662.0", "0.1.0-rc.0", "0.1.0-rc1", "0.1.0-beta.1", "0.1.0rc1"]:
             with self.subTest(version=version):
                 self.assertEqual(self.set(version).returncode, 2)
 

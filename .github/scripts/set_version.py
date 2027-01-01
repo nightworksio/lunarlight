@@ -1,5 +1,5 @@
 """Writes a version into every place Lunarlight writes one by hand, and the
-lockfiles that record them: python3 .github/scripts/set_version.py <X.Y.Z>
+lockfiles that record them: python3 .github/scripts/set_version.py <X.Y.Z[-rc.N]>
 (train.yml's set-version, which the release train runs with VERSION)
 
 The places are those lunarlight-arch's versions rule holds to the root
@@ -21,7 +21,9 @@ what it is asked for, so a release writes each as the new one.
 
 VERSIONS names the command that lists the places, for the tests. It exits
 0 when every place and lockfile is written, 1 saying why where one cannot
-be, and 2 when the version is no X.Y.Z."""
+be, and 2 when the version is no X.Y.Z, nor a candidate of one,
+X.Y.Z-rc.N. A candidate is written the same way everywhere: every registry
+reads it, PyPI as X.Y.ZrcN, which is how it writes the same version."""
 import os
 import pathlib
 import re
@@ -31,7 +33,7 @@ import sys
 from collections import Counter
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-VERSION = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)", re.ASCII)
+VERSION = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-rc\.[1-9]\d*)?", re.ASCII)
 LISTED = "cargo run --quiet --locked -p lunarlight-arch -- versions"
 # The projects in examples/ are a project's that builds on the kit, not
 # ours, and are released with nothing of ours.
@@ -100,7 +102,7 @@ def lock(changed: list[str]) -> None:
 
 def main(arguments: list[str]) -> int:
     if len(arguments) != 1 or not VERSION.fullmatch(arguments[0]):
-        print("usage: set_version.py <X.Y.Z>", file=sys.stderr)
+        print("usage: set_version.py <X.Y.Z[-rc.N]>", file=sys.stderr)
         return 2
     new = arguments[0]
     try:

@@ -34,6 +34,19 @@ class Workflows(unittest.TestCase):
                     self.assertIn(f"          {name}\n", job(text, held))
         self.assertIn("          APP_SLUG: ${{ steps.app.outputs.app-slug }}\n", job(text, "tag"))
 
+    def test_the_app_s_token_tags_and_the_run_s_starts_the_release(self):
+        text = job(workflow("kit-train.yml"), "tag")
+        self.assertIn("          permission-contents: write\n", text)
+        self.assertEqual(text.count("steps.app.outputs.token"), 1)
+        self.assertIn("          GH_TOKEN: ${{ github.token }}\n          TAG_TOKEN: ${{ steps.app.outputs.token }}\n", text)
+        # A release the App makes starts what waits for one, so Lunarlight's
+        # waits for the train's dispatch alone, or it would run twice.
+        self.assertNotRegex(workflow("release.yml"), r"(?m)^  release:")
+
+    def test_lunarlight_s_first_release_lists_no_history(self):
+        self.assertIn("      first-notes: Initial release\n", workflow("train.yml"))
+        self.assertIn("          FIRST_NOTES: ${{ inputs.first-notes }}\n", job(workflow("kit-train.yml"), "plan"))
+
     def test_an_issue_that_holds_the_train_is_asked_for_before_a_commit_is_taken_and_before_one_is_tagged(self):
         text = workflow("kit-train.yml")
         for name in ["plan", "tag"]:
