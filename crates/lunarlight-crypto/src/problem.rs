@@ -276,6 +276,10 @@ impl Explain for MadeError {
                 certified::explained_made_name_what(),
                 certified::explained_made_name_todo(),
             ),
+            Self::Network => (
+                certified::explained_made_network_what(),
+                certified::explained_made_network_todo(),
+            ),
             Self::CommonName => (
                 certified::explained_made_common_name_what(),
                 certified::explained_made_common_name_todo(MOST_COMMON_NAME),
@@ -511,6 +515,7 @@ mod tests {
         let cases = [
             (MadeError::NoName, "localhost and 127.0.0.1"),
             (MadeError::Name, "without a trailing dot"),
+            (MadeError::Network, "the first address"),
             (MadeError::CommonName, "one to 64 characters"),
             (MadeError::Dates, "the years 0 and 9999"),
             (MadeError::Algorithm, "the key's own"),

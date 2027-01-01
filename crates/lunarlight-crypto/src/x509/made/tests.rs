@@ -588,6 +588,7 @@ fn every_refusal_is_named_and_says_why() {
     let refusals = [
         (MadeError::NoName, "no_name"),
         (MadeError::Name, "name"),
+        (MadeError::Network, "network"),
         (MadeError::CommonName, "common_name"),
         (MadeError::Dates, "dates"),
         (MadeError::Algorithm, "algorithm"),

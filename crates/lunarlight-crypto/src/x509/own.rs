@@ -2,10 +2,13 @@
 //! sign others, signed by that key itself, as [`SelfSignedAuthority`]
 //! says, for an [`Authority`](super::Authority) to issue under.
 
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+
 use lunarlight_idna::host::{Rules, check};
 
 use super::made::{
-    Dates, NAME_CONSTRAINTS, Part, common_name, extension, identified, subject, under,
+    Dates, NAME_CONSTRAINTS, Part, Purpose, common_name, extension, identified, key_purposes,
+    subject, under,
 };
 use super::{Certificate, LAST_SECOND, MOST_NAMES, MadeError};
 use crate::algorithm::Algorithm;
@@ -20,9 +23,76 @@ const SIGNS_CERTIFICATES: &[u8] = &[0x03, 0x02, 0x01, 0x06];
 /// The `BOOLEAN` true of an authority's basic constraints.
 const AN_AUTHORITY: &[u8] = &[0x01, 0x01, 0xff];
 
-/// An authority to be made, signed by its own key: its name, the names in
-/// DNS it may vouch for, how many authorities may stand below it, the dates
-/// it holds between and the algorithm it is signed under.
+/// A network an authority may vouch for the addresses of: an address, and
+/// how many of its first bits every address in it starts with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Network {
+    address: IpAddr,
+    bits: u8,
+}
+
+impl Network {
+    /// The network of the addresses whose first `bits` bits are
+    /// `address`'s, as `192.168.1.0/24` writes one.
+    ///
+    /// # Errors
+    ///
+    /// [`MadeError::Network`] where `address` has fewer bits than `bits`, or
+    /// one set past them, which would name one address and permit others.
+    pub fn new(address: IpAddr, bits: u8) -> Result<Self, MadeError> {
+        let held = Self { address, bits };
+        let octets = octets(address);
+        let mask = held.mask().ok_or(MadeError::Network)?;
+        let past = octets.iter().zip(&mask).any(|(one, held)| one & !held != 0);
+        if past {
+            return Err(MadeError::Network);
+        }
+        Ok(held)
+    }
+
+    /// The network of `address` alone.
+    #[must_use]
+    pub const fn of(address: IpAddr) -> Self {
+        let bits = match address {
+            IpAddr::V4(_) => 32,
+            IpAddr::V6(_) => 128,
+        };
+        Self { address, bits }
+    }
+
+    /// The mask as long as the address, its first bits ones and the rest of
+    /// them zeros, or nothing where the address has fewer.
+    fn mask(&self) -> Option<Vec<u8>> {
+        let length = octets(self.address).len();
+        let (whole, rest) = (usize::from(self.bits / 8), self.bits % 8);
+        let mut mask = vec![0xff; whole];
+        if rest > 0 {
+            mask.push(!(0xff_u8 >> rest));
+        }
+        mask.resize(mask.len().max(length), 0);
+        (mask.len() == length).then_some(mask)
+    }
+
+    /// It as the `iPAddress` of a name constraint: the address and its mask.
+    fn base(&self) -> Vec<u8> {
+        let mut base = octets(self.address);
+        base.extend(self.mask().unwrap_or_default());
+        der::write(Tag::implicit(7), &[&base])
+    }
+}
+
+/// The four or sixteen bytes of `address`.
+fn octets(address: IpAddr) -> Vec<u8> {
+    match address {
+        IpAddr::V4(address) => address.octets().to_vec(),
+        IpAddr::V6(address) => address.octets().to_vec(),
+    }
+}
+
+/// An authority to be made, signed by its own key: its name, the hosts and
+/// the addresses it may vouch for, how many authorities may stand below it,
+/// the dates it holds between, the purposes of the keys below it and the
+/// algorithm it is signed under.
 ///
 /// Whoever trusts an authority takes every certificate it signs, so one
 /// that a household or a test puts on a phone is, unless it says otherwise,
@@ -30,26 +100,49 @@ const AN_AUTHORITY: &[u8] = &[0x01, 0x01, 0xff];
 /// its own, each critical, so that a reader that does not know one refuses
 /// the authority rather than pass over it:
 ///
-/// - the names it permits (RFC 5280, section 4.2.1.10): a host's name is
-///   within `home.example` where it is that name or has labels before it.
-///   One that permits every name is asked for as such,
-///   [`of_any_name`](Self::of_any_name).
+/// - what it may vouch for (RFC 5280, section 4.2.1.10): a host's name is
+///   within `home.example` where it is that name or has labels before it,
+///   and an address within a [`Network`]. An authority that may vouch for
+///   anything is asked for as such, [`of_any_name`](Self::of_any_name).
 /// - how many authorities may stand between it and a certificate for a key
 ///   (section 4.2.1.9): none, unless
 ///   [`with_path_length`](Self::with_path_length) says more.
 ///
-/// # What each is, and is not, held to by
+/// # What it is not given is excluded
 ///
-/// The names permitted are names in DNS alone. An authority of its own is
-/// not kept by them from vouching for an address, a mailbox or a name of
-/// attributes, as RFC 5280 constrains each kind by itself, and a common
-/// name is no host's name (RFC 9525, section 2).
+/// RFC 5280 constrains each kind of name by itself, so an authority that
+/// permitted names in DNS and said no more could vouch for any address. A
+/// kind it is given none of is therefore excluded whole, each family of
+/// addresses by itself: every name in DNS by the empty name, IPv4 by
+/// `0.0.0.0/0` and IPv6 by `::/0`, which is how the CA/Browser Forum's
+/// Baseline Requirements have a constrained authority write it (section
+/// 7.1.2.5.2).
 ///
-/// A [`Check`](super::Check) holds a chain to both, the authority being the
-/// root it is checked to or standing in the chain. A reader that keeps of a
-/// root its name, its key and its name constraints, as `rustls-webpki` does,
-/// never sees a root's path length; OpenSSL does. The names hold there all
-/// the same, whoever stands between.
+/// Those are the two kinds a TLS client looks for its server among (RFC
+/// 9525, section 6). The others stay open: no client takes a mailbox or a
+/// URI for the host it connects to, and RFC 5280 gives neither a base that
+/// means every one, so a reader may refuse an authority that wrote one. A
+/// mailbox is read where mail is signed and a URI where services name each
+/// other by it, so an authority trusted for TLS is not to be trusted for
+/// either. A common name is no host's name (section 2 there), and
+/// [`Authority`](super::Authority) makes a certificate out to hosts and
+/// addresses alone.
+///
+/// # What each reader holds it to
+///
+/// - A [`Check`](super::Check) holds a chain to the names, the addresses and
+///   the path length, the authority being the root it is checked to or
+///   standing in the chain. It reads no purpose.
+/// - OpenSSL holds a chain to all three, and to the purposes where it is
+///   asked about one.
+/// - `rustls-webpki` keeps of a root its name, its key and its name
+///   constraints. It holds a chain to the names and the addresses, whoever
+///   stands between, and never sees a root's path length or its purposes.
+/// - Java's PKIX validator holds a chain to **none** of them where the
+///   authority is the root: it reads nothing of a root's certificate but its
+///   name and its key, and refuses to be handed the name constraints of one
+///   (`TrustAnchor`, whose constraints it does not support). An application
+///   on the JVM that trusts an authority takes whatever its key signed.
 ///
 /// # What is written
 ///
@@ -60,53 +153,65 @@ const AN_AUTHORITY: &[u8] = &[0x01, 0x01, 0xff];
 /// the same name, its common name alone; and the extensions, in this order:
 /// basic constraints, critical, that it is an authority, and its path
 /// length; key usage, critical, that it signs certificates and revocation
-/// lists and nothing else; the name constraints, critical, where it permits
-/// some names alone; and the key's identifier.
+/// lists and nothing else; the extended key usage, where it names a
+/// purpose; the name constraints, critical, where it may not vouch for
+/// anything, the hosts permitted and then the networks, each in the
+/// caller's order, and then what is excluded, hosts, IPv4 and IPv6; and the
+/// key's identifier.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SelfSignedAuthority {
     common_name: String,
     permitted: Vec<String>,
+    networks: Vec<Network>,
     path_length: u32,
     dates: Dates,
+    server: bool,
+    client: bool,
     algorithm: Option<Algorithm>,
 }
 
 impl SelfSignedAuthority {
     /// An authority of the common name `name` that may vouch for the hosts
-    /// of `names` and those below them, and no other, holding from the Unix
+    /// of `hosts` and those below them, and for the addresses in
+    /// `networks`, and for no other host or address, holding from the Unix
     /// epoch to [`LAST_SECOND`], with no authority below it.
     ///
     /// # Errors
     ///
     /// [`MadeError::CommonName`] where `name` is empty, longer than
     /// [`MOST_COMMON_NAME`](super::MOST_COMMON_NAME) characters, or holds a
-    /// control character; [`MadeError::Name`] where one of `names` is no
+    /// control character; [`MadeError::Name`] where one of `hosts` is no
     /// host's name, a wildcard and a name that starts with a dot among them,
     /// as each name permits those below it; and
-    /// [`MadeError::UnreadableConstraints`] where there are none, which would
-    /// permit every name, or more than [`MOST_NAMES`].
+    /// [`MadeError::UnreadableConstraints`] where there is neither a host
+    /// nor a network, which would leave nothing to vouch for, or more than
+    /// [`MOST_NAMES`] of both together.
     pub fn permitting<'n>(
         name: &str,
-        names: impl IntoIterator<Item = &'n str>,
+        hosts: impl IntoIterator<Item = &'n str>,
+        networks: &[Network],
     ) -> Result<Self, MadeError> {
         let mut asked = Self::of_any_name(name)?;
-        for name in names {
-            if check(name, Rules::new()).is_err() {
+        let most = MOST_NAMES.saturating_sub(networks.len());
+        for host in hosts {
+            if check(host, Rules::new()).is_err() {
                 return Err(MadeError::Name);
             }
-            if asked.permitted.len() == MOST_NAMES {
+            if asked.permitted.len() == most {
                 return Err(MadeError::UnreadableConstraints);
             }
-            asked.permitted.push(name.to_owned());
+            asked.permitted.push(host.to_owned());
         }
-        if asked.permitted.is_empty() {
+        let none = asked.permitted.is_empty() && networks.is_empty();
+        if none || networks.len() > MOST_NAMES {
             return Err(MadeError::UnreadableConstraints);
         }
+        asked.networks = networks.to_vec();
         Ok(asked)
     }
 
     /// An authority of the common name `name` that may vouch for any name
-    /// there is: whoever holds its key is every host there is to whoever
+    /// and any address there is: whoever holds its key is every host there is to whoever
     /// trusts it.
     ///
     /// # Errors
@@ -117,8 +222,11 @@ impl SelfSignedAuthority {
         Ok(Self {
             common_name: common_name(name)?,
             permitted: Vec::new(),
+            networks: Vec::new(),
             path_length: 0,
             dates: Dates::new(0, LAST_SECOND)?,
+            server: false,
+            client: false,
             algorithm: None,
         })
     }
@@ -142,6 +250,28 @@ impl SelfSignedAuthority {
     pub fn holding(mut self, not_before: i64, not_after: i64) -> Result<Self, MadeError> {
         self.dates = Dates::new(not_before, not_after)?;
         Ok(self)
+    }
+
+    /// The same authority, with the keys below it for `purposes` alone: an
+    /// extended key usage of its own, and none where they are none, which is
+    /// how it is made.
+    ///
+    /// RFC 5280 (section 4.2.1.12) writes the usage for the certificate of a
+    /// key that is used, and says nothing of what it means in an
+    /// authority's. Readers took it there for a bound on every certificate
+    /// below: OpenSSL holds each certificate of a chain to it, the root
+    /// among them, where it is asked about a purpose. The CA/Browser Forum's
+    /// Baseline Requirements ask it of an authority below a root (section
+    /// 7.1.2.10.6) and forbid it in a root's own certificate (section
+    /// 7.1.2.1.2), which an authority here is, so it is left out unless it
+    /// is named. A [`Check`](super::Check) does not read it, and
+    /// `rustls-webpki` never sees a root's, so where a chain is checked by
+    /// either it bounds nothing: the names and the addresses do.
+    #[must_use]
+    pub fn for_purposes(mut self, purposes: &[Purpose]) -> Self {
+        self.server = purposes.contains(&Purpose::Server);
+        self.client = purposes.contains(&Purpose::Client);
+        self
     }
 
     /// The same authority, signed under `algorithm`, as
@@ -195,22 +325,61 @@ impl SelfSignedAuthority {
             extension(super::made::BASIC_CONSTRAINTS, true, &constraints),
             extension(super::made::KEY_USAGE, true, SIGNS_CERTIFICATES),
         ];
-        if !self.permitted.is_empty() {
-            let subtrees: Vec<Vec<u8>> = self
-                .permitted
-                .iter()
-                .map(|name| {
-                    let base = der::write(Tag::implicit(2), &[name.as_bytes()]);
-                    der::write(Tag::SEQUENCE, &[&base])
-                })
-                .collect();
-            let subtrees: Vec<&[u8]> = subtrees.iter().map(Vec::as_slice).collect();
-            let permitted = der::write(Tag::explicit(0), &subtrees);
-            let constraints = der::write(Tag::SEQUENCE, &[&permitted]);
+        written.extend(key_purposes(self.server, self.client));
+        if let Some(constraints) = self.constraints() {
             written.push(extension(NAME_CONSTRAINTS, true, &constraints));
         }
         written.push(identified(spki));
         let written: Vec<&[u8]> = written.iter().map(Vec::as_slice).collect();
         der::write(Tag::SEQUENCE, &written)
     }
+
+    /// The name constraints of the authority, or nothing where it may vouch
+    /// for anything.
+    fn constraints(&self) -> Option<Vec<u8>> {
+        if self.permitted.is_empty() && self.networks.is_empty() {
+            return None;
+        }
+        let host = |name: &str| der::write(Tag::implicit(2), &[name.as_bytes()]);
+        let hosts = self.permitted.iter().map(|name| host(name));
+        let permitted = hosts.chain(self.networks.iter().map(Network::base));
+        let mut excluded = Vec::new();
+        if self.permitted.is_empty() {
+            excluded.push(host(""));
+        }
+        let (four, six) = (Ipv4Addr::UNSPECIFIED.into(), Ipv6Addr::UNSPECIFIED.into());
+        let of_four = self.networks.iter().filter(|held| held.address.is_ipv4());
+        let fours = of_four.count();
+        for (every, given) in [
+            (four, fours),
+            (six, self.networks.len().saturating_sub(fours)),
+        ] {
+            if given == 0 {
+                let whole = Network {
+                    address: every,
+                    bits: 0,
+                };
+                excluded.push(whole.base());
+            }
+        }
+        let permitted = subtrees(0, permitted);
+        let excluded = subtrees(1, excluded);
+        let lists: Vec<&[u8]> = [&permitted, &excluded]
+            .into_iter()
+            .flatten()
+            .map(Vec::as_slice)
+            .collect();
+        Some(der::write(Tag::SEQUENCE, &lists))
+    }
+}
+
+/// The `GeneralSubtrees` tagged `[number]` whose bases are `bases`, or
+/// nothing where there is none, as RFC 5280 has no list written empty.
+fn subtrees(number: u32, bases: impl IntoIterator<Item = Vec<u8>>) -> Option<Vec<u8>> {
+    let written: Vec<Vec<u8>> = bases
+        .into_iter()
+        .map(|base| der::write(Tag::SEQUENCE, &[&base]))
+        .collect();
+    let written: Vec<&[u8]> = written.iter().map(Vec::as_slice).collect();
+    (!written.is_empty()).then(|| der::write(Tag::explicit(number), &written))
 }

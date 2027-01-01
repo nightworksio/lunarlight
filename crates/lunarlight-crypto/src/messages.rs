@@ -423,6 +423,11 @@ pub(crate) const fn made_name() -> Message<'static> {
     Message::plain("crypto.made.name", "a name a certificate is made out to is a host's name in DNS, of labels of letters, digits and hyphens")
 }
 
+/// A certificate says whose a key is, and is signed by its issuer. An address is the number a host is reached by.
+pub(crate) const fn made_network() -> Message<'static> {
+    Message::plain("crypto.made.network", "a network is an address and as many of its first bits as are the same, the rest of them zero")
+}
+
 /// A certificate says whose a key is, and is signed by its issuer. The common name is a name within it.
 pub(crate) fn made_common_name(most: impl Into<Whole>) -> Message<'static> {
     let most: Whole = most.into();

@@ -306,6 +306,10 @@ source = "593b657d02edd748"
 message = "een naam waarop een certificaat staat, is de naam van een host in DNS, van labels van letters, cijfers en koppeltekens"
 state = "reviewed"
 source = "850469b2e1ce1c09"
+[made.network]
+message = "een netwerk is een adres en hoeveel van zijn eerste bits gelijk zijn, met de rest ervan nul"
+state = "reviewed"
+source = "3aadf147db6814a7"
 [made.common_name]
 message = "een common name heeft één tot {$most :integer useGrouping=never} tekens, waarvan geen enkel een stuurteken is"
 state = "reviewed"
@@ -783,6 +787,14 @@ source = "b0d5844867ba4112"
 message = "Geef elke naam zoals de host wordt opgezocht, zoals example.org of *.example.org, zonder punt aan het eind, in letters, cijfers en koppeltekens; geef een adres als adres."
 state = "reviewed"
 source = "976feb5a3dbb8a4d"
+[explained.made.network_what]
+message = "Een netwerk waar een autoriteit voor mag instaan kan niet worden geschreven."
+state = "reviewed"
+source = "8f274ca593fbacef"
+[explained.made.network_todo]
+message = "Geef het eerste adres van het netwerk en hoogstens 32 bits van IPv4 of 128 van IPv6, zoals 192.168.1.0 en 24."
+state = "reviewed"
+source = "73f9de9da6b2d9e4"
 [explained.made.common_name_what]
 message = "De common name kan niet worden geschreven."
 state = "reviewed"

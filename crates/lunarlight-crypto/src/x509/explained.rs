@@ -156,6 +156,18 @@ pub(crate) const fn explained_made_name_todo() -> Sentence<'static> {
     Sentence::plain("crypto.explained.made.name_todo", "Give each name as the host is looked up, such as example.org or *.example.org, without a trailing dot, in letters, digits and hyphens; give an address as an address.")
 }
 
+/// A certificate says whose a key is, and is signed by its issuer.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_made_network_what() -> Sentence<'static> {
+    Sentence::plain("crypto.explained.made.network_what", "A network an authority may vouch for cannot be written.")
+}
+
+/// A certificate says whose a key is, and is signed by its issuer.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_made_network_todo() -> Sentence<'static> {
+    Sentence::plain("crypto.explained.made.network_todo", "Give the first address of the network and at most 32 bits of IPv4 or 128 of IPv6, such as 192.168.1.0 and 24.")
+}
+
 /// A certificate says whose a key is, and is signed by its issuer. The common name is a name within it.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_made_common_name_what() -> Sentence<'static> {
