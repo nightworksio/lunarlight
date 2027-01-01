@@ -222,7 +222,7 @@ fn a_type_that_does_not_point_at_the_heading_of_its_code_is_refused() {
         );
     }
     let anchored = changed(|entry| entry.uri = "#acme_e10".to_owned());
-    assert_eq!(anchored.after(&Index::default()), Ok(anchored));
+    assert_eq!(anchored.clone().after(&Index::default()), Ok(anchored));
 }
 
 #[test]
