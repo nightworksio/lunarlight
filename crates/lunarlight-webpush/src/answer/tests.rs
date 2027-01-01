@@ -29,6 +29,12 @@ fn each_status_a_push_service_answers_is_read() {
     assert_eq!(answered(401, &[]), Answer::Unauthorized);
     assert_eq!(answered(403, &[]), Answer::Unauthorized);
     assert_eq!(
+        answered(403, &[("Retry-After", "9")]),
+        Answer::RateLimited {
+            retry_after: Some(Duration::from_secs(9))
+        }
+    );
+    assert_eq!(
         answered(400, &[]),
         Answer::Other {
             status: 400,
