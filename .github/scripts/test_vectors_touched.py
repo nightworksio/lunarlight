@@ -197,9 +197,14 @@ class Touched(Repository):
 
 # A cargo that writes down how it was called, writes the missed mutants and
 # the timeouts the test put beside it where cargo-mutants writes them, and
-# exits as the test said.
+# exits as the test said. Asked to list, it gives the names the test put
+# beside it for the package, and writes nothing down.
 CARGO = """#!/bin/sh
 here="$(dirname "$0")"
+if [ "$2" = --list ]; then
+  cat "$here/list-$4" 2>/dev/null
+  exit "$(cat "$here/refused" 2>/dev/null || echo 0)"
+fi
 echo "$*" >> "$here/ran"
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -282,6 +287,27 @@ class Waived(Repository):
                 self.assertEqual(run.returncode, 1)
                 self.assertIn(f"::error::vectors-waived: {crate} has no vectors runner", run.stdout)
                 self.assertFalse((self.bin / "ran").exists())
+
+    def test_a_crate_past_what_the_tier_takes_is_named_and_not_run(self):
+        # 40 and 3 for its build are taken, 20 and 3 more are past 60, and 10
+        # and 3 still fit after it.
+        for crate, count in [("lunarlight-config", 40), ("lunarlight-large", 20), ("lunarlight-small", 10)]:
+            self.write(f"crates/{crate}/tests/vectors.rs", "")
+            (self.bin / f"list-{crate}").write_text("".join(f"src/lib.rs:{line}:1: x\n" for line in range(count)))
+        run = self.waived("lunarlight-config", "lunarlight-large", "lunarlight-small")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        ran = (self.bin / "ran").read_text()
+        self.assertEqual([line.split()[2] for line in ran.splitlines()], ["lunarlight-config", "lunarlight-small"])
+        self.assertIn("::warning::vectors-waived: lunarlight-large's waiver is not asked: its change has 20 mutants",
+                      run.stdout)
+        self.assertIn("### Waived and not asked", self.summary.read_text())
+        self.assertIn("- lunarlight-large (20 mutants)\n", self.summary.read_text())
+
+    def test_a_crate_whose_mutants_cannot_be_listed_fails(self):
+        (self.bin / "refused").write_text("1")
+        run = self.waived("lunarlight-config")
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("::error::vectors-waived: cargo-mutants does not list the mutants of lunarlight-config", run.stdout)
 
     def test_every_crate_listed_is_asked_though_one_before_it_failed(self):
         run = self.waived("lunarlight-clock", "lunarlight-config")
