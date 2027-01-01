@@ -135,6 +135,30 @@ impl SharedKey {
             .map_err(|error| CryptoError::thrown(error, None))
     }
 
+    /// What `sealed` holds, sealed under the key as `sealing` says in the
+    /// earlier form, which has no salt and which `seal()` does not write, as
+    /// a secret with no name. `open()` opens none of it: it is asked for by
+    /// name where a store holds such values, each sealed anew with `seal()`
+    /// when next it is written. A build that reads the earlier form alone
+    /// opens nothing `seal()` wrote, so going back to one costs what was
+    /// written since.
+    ///
+    /// # Errors
+    ///
+    /// As `open()`, which tells no reason from another, and for a value
+    /// `seal()` wrote.
+    #[php(sensitive(sealed))]
+    pub fn open_earlier(
+        &self,
+        sealing: &Sealing,
+        sealed: BinarySlice<u8>,
+    ) -> Result<Secret, PhpException> {
+        AwsLc::verifying()
+            .opened_earlier(&self.0, sealing.read(), sealed.into())
+            .map(Secret)
+            .map_err(|error| CryptoError::thrown(error, None))
+    }
+
     /// `plain` coded under the key, the keying material, in RFC 8188's
     /// `aes128gcm` as `coding` says, with a salt drawn for it from
     /// `random`, a `Random\Randomizer`, PHP's own where it is left out.

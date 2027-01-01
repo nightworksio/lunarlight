@@ -57,6 +57,10 @@ final class CryptoNoTraceShowsTest extends TestCase
                 static fn(): mixed => new Crypto\SharedKey(self::SECRET, 'RECORD_KEY')
                     ->open(new Crypto\Sealing('app/token/1'), self::SECRET),
             ],
+            'a value opened in the earlier form under a key it was not sealed under' => [
+                static fn(): mixed => new Crypto\SharedKey(self::SECRET, 'RECORD_KEY')
+                    ->openEarlier(new Crypto\Sealing('app/token/1'), self::SECRET),
+            ],
             'a sealing key of another length' => [
                 static fn(): mixed => new Crypto\SealingKey(self::SECRET . str_repeat('.', 32), 'RECORD_KEY'),
             ],

@@ -178,6 +178,29 @@ final class CryptoSealingTest extends TestCase
         );
     }
 
+    public function testAValueOfTheEarlierFormOpensByNameAlone(): void
+    {
+        $key = new SharedKey("the App's key", 'APP');
+        $token = new Sealing('token', 'bound');
+        $earlier = hex2bin('000102030405060708090a0b47ec349fd84f0dda1c482d086372fa4ec7df8ddeac7f830d93c1');
+        self::assertIsString($earlier);
+
+        self::assertSame('ghs_minted', $key->openEarlier($token, $earlier)->expose());
+        foreach ([
+            static fn(): Secret => $key->open($token, $earlier),
+            static fn(): Secret => $key->openEarlier($token, $key->seal($token, 'ghs_minted')),
+            static fn(): Secret => $key->openEarlier(new Sealing('token', 'other'), $earlier),
+            static fn(): Secret => $key->openEarlier($token, ''),
+        ] as $opened) {
+            $refused = self::thrown($opened);
+            self::assertInstanceOf(CryptoError::class, $refused);
+            self::assertSame(
+                [Failure::Unsealed, 'APP', null],
+                [$refused->reason, $refused->name, $refused->getPrevious()],
+            );
+        }
+    }
+
     public function testWhatARandomizerThrowsIsBeforeTheRefusal(): void
     {
         $refused = self::thrown(static fn(): string => new SharedKey('k')->seal(

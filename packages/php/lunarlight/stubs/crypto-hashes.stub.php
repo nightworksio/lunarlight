@@ -482,6 +482,20 @@ namespace Lunarlight\Crypto {
         }
 
         /**
+         * What `sealed` holds, sealed under the key as `sealing` says in the earlier form, which
+         * has no salt and which {@see SharedKey::seal()} does not write, as a secret with no name.
+         * {@see SharedKey::open()} opens none of it: it is asked for by name where a store holds
+         * such values, each sealed anew when next it is written. A build that reads the earlier
+         * form alone opens nothing {@see SharedKey::seal()} wrote.
+         *
+         * @throws CryptoError of {@see Failure::Unsealed} as {@see SharedKey::open()} throws it, and
+         *                     for a value {@see SharedKey::seal()} wrote
+         */
+        public function openEarlier(Sealing $sealing, #[SensitiveParameter] string $sealed): Secret
+        {
+        }
+
+        /**
          * `plain` coded under the key, the keying material, in RFC 8188's `aes128gcm` as `coding`
          * says, with a salt drawn for it from `random`, PHP's own where it is left out.
          *
