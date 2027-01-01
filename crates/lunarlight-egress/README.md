@@ -108,16 +108,16 @@ What is here:
   URL as it was judged, hands `as_judged` what the client made of it,
   and sends nothing a reader of its own took elsewhere.
 - `Tunnels`, what a proxy reads a request for a tunnel with, HTTP's
-  `CONNECT`: the bytes received read as a `Tunnel`, a host and a port
-  that `Egress::tunnelling` judges as it judges a dial, and answered
-  with `OPENED` or a `Refused`'s answer, which says why. A refusal for
-  what the host stands for, inside, this host's own, nothing or not
-  looked up, is answered alike, so a client maps no internal name; its
-  `kind` tells the proxy's log which it was. It is told
-  whom it `Admits`: anyone, or whoever sends one of the `Login`s it
-  holds, each a user and a password a client can send, or `NotALogin`.
-  It reads and writes no socket: the proxy connects to the addresses the
-  tunnel is held to, and copies each side to the other.
+  `CONNECT`: the bytes received read as a `Tunnel`, a host and a port that
+  `Egress::tunnelling` judges as it judges a dial, and answered with
+  `OPENED` or a `Refused`'s answer, which says why. A refusal for what
+  the host stands for, inside, this host's own, nothing or not looked up, is
+  answered alike, so a client maps no internal name; its `kind` tells the
+  proxy's log which it was. It is told whom it `Admits`: anyone, or
+  whoever sends one of the `Login`s it holds, each a user and a password a
+  client can send, or `NotALogin`. It reads and writes no socket: the
+  proxy connects to the addresses the tunnel is held to, and copies each
+  side to the other.
 - `outward`, the check on its own, for an application that judges an
   address before it stores it, and `outward::internal_ranges`, the ranges
   it refuses as a list to read.
