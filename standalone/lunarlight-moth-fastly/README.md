@@ -179,6 +179,10 @@ A request whose body broke off before it was read is the application's to
 refuse, as `lunarlight_moth::Refusal::Broken`, and a line on the standard
 error says so as well.
 
+With the `problem` feature, which is off by default, an `Unopened`, why a
+store of the service's was not opened, explains itself as a
+`lunarlight_problem::Problem`.
+
 ## Moth
 
 A crate of [Moth](../../.docs/spec/moth.md), the framework built over

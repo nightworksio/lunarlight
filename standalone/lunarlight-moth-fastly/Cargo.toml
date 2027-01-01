@@ -49,6 +49,11 @@ publish.workspace = true
 keywords = ["fastly", "compute", "wasm", "web", "framework"]
 categories = ["web-programming::http-server", "wasm"]
 
+[features]
+# `Unopened` converts into a `lunarlight_problem::Problem`. Off by default, so
+# that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem"]
+
 # Each crate of ours is asked for at the version a release writes too, as
 # crates.io holds a path dependency to the version it names.
 [dependencies]
@@ -67,6 +72,7 @@ lunarlight-egress-fastly = { path = "../lunarlight-egress-fastly", version = "0.
 lunarlight-files-s3 = { path = "../../crates/lunarlight-files-s3", version = "0.0.0" }
 # The lines the application and its host write.
 lunarlight-log = { path = "../../crates/lunarlight-log", version = "0.0.0" }
+lunarlight-problem = { path = "../../crates/lunarlight-problem", version = "0.0.0", optional = true }
 lunarlight-rand = { path = "../../crates/lunarlight-rand", version = "0.0.0", features = ["system"] }
 lunarlight-store-fastly-kv = { path = "../lunarlight-store-fastly-kv", version = "0.0.0" }
 # The queue a service keeps in its KV store, and the consumers of the

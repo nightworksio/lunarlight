@@ -176,6 +176,10 @@
 //! A request whose body broke off before it was read is the application's to
 //! refuse, as `lunarlight_moth::Refusal::Broken`, and a line on the standard
 //! error says so as well.
+//!
+//! With the `problem` feature, which is off by default, an `Unopened`, why a
+//! store of the service's was not opened, explains itself as a
+//! `lunarlight_problem::Problem`.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so any
@@ -188,6 +192,11 @@ mod body;
 mod fastly;
 #[cfg(all(target_arch = "wasm32", target_os = "wasi"))]
 mod fastly_settings;
+#[cfg(all(
+    feature = "problem",
+    any(test, all(target_arch = "wasm32", target_os = "wasi"))
+))]
+mod problem;
 #[cfg(any(test, all(target_arch = "wasm32", target_os = "wasi")))]
 mod received;
 #[cfg(any(test, all(target_arch = "wasm32", target_os = "wasi")))]

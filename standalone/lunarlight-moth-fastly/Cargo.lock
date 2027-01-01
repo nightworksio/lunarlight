@@ -934,6 +934,7 @@ dependencies = [
  "lunarlight-moth-files",
  "lunarlight-moth-queue",
  "lunarlight-port",
+ "lunarlight-problem",
  "lunarlight-queue",
  "lunarlight-rand",
  "lunarlight-redact",
