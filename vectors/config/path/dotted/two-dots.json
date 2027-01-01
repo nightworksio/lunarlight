@@ -5,10 +5,6 @@
     "path": "main..apiKey"
   },
   "expect": {
-    "ok": {
-      "at": null,
-      "error": "path",
-      "line": null
-    }
+    "error": "path"
   }
 }

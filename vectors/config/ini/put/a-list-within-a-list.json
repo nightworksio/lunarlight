@@ -14,10 +14,6 @@
     }
   },
   "expect": {
-    "ok": {
-      "at": null,
-      "error": "nested",
-      "line": null
-    }
+    "error": "nested"
   }
 }

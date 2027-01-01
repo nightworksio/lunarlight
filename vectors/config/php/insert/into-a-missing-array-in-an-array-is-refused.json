@@ -13,10 +13,8 @@
     }
   },
   "expect": {
-    "ok": {
-      "at": 22,
-      "error": "no_path",
-      "line": 3
-    }
+    "error": "no_path",
+    "at": 22,
+    "line": 3
   }
 }

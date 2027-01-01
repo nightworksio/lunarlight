@@ -11,10 +11,6 @@
     }
   },
   "expect": {
-    "ok": {
-      "at": null,
-      "error": "php_expression",
-      "line": null
-    }
+    "error": "php_expression"
   }
 }

@@ -6,10 +6,8 @@
     "path": []
   },
   "expect": {
-    "ok": {
-      "at": 16,
-      "error": "php",
-      "line": 3
-    }
+    "error": "php",
+    "at": 16,
+    "line": 3
   }
 }

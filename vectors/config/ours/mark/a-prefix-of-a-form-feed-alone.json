@@ -6,10 +6,6 @@
     "text": "a\n"
   },
   "expect": {
-    "ok": {
-      "error": "marks",
-      "at": null,
-      "line": null
-    }
+    "error": "marks"
   }
 }

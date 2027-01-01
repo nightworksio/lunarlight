@@ -11,10 +11,8 @@
     }
   },
   "expect": {
-    "ok": {
-      "error": "too_many_lines",
-      "at": 12,
-      "line": 4
-    }
+    "error": "too_many_lines",
+    "at": 12,
+    "line": 4
   }
 }

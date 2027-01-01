@@ -6,10 +6,8 @@
     "path": []
   },
   "expect": {
-    "ok": {
-      "at": 105,
-      "error": "too_deep",
-      "line": 3
-    }
+    "error": "too_deep",
+    "at": 105,
+    "line": 3
   }
 }
