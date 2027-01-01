@@ -215,17 +215,15 @@ impl EnvSecrets {
     /// The secret in the file at `path`, less one line ending, where it
     /// holds one.
     fn file(&self, name: &str, path: &Path) -> Result<Option<String>, SecretError> {
-        let unreadable = |reason: String| SecretError::Unreadable {
-            name: name.to_owned(),
-            path: path.display().to_string(),
-            reason,
+        let unreadable = |reason: &dyn fmt::Display| {
+            SecretError::unreadable(name, path.display().to_string(), reason)
         };
         if !self.files {
-            return Err(unreadable(NO_FILES.to_owned()));
+            return Err(unreadable(&NO_FILES));
         }
         let text = std::fs::read_to_string(path)
             .map(Zeroizing::new)
-            .map_err(|error| unreadable(error.kind().to_string()))?;
+            .map_err(|error| unreadable(&error.kind()))?;
         Ok(Some(line(&text).to_owned()).filter(|value| !value.is_empty()))
     }
 }

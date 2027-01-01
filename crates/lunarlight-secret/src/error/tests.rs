@@ -19,11 +19,7 @@ fn clashing() -> SecretError {
 }
 
 fn unreadable() -> SecretError {
-    SecretError::Unreadable {
-        name: "API_TOKEN".to_owned(),
-        path: "/run/secrets/token".to_owned(),
-        reason: "permission denied".to_owned(),
-    }
+    SecretError::unreadable("API_TOKEN", "/run/secrets/token", "permission denied")
 }
 
 fn unavailable() -> SecretError {
@@ -56,7 +52,7 @@ fn a_secret_its_store_could_not_read_names_itself_and_the_store_s_reason() {
         unavailable(),
         SecretError::Unavailable {
             name: "VAULT_TOKEN".to_owned(),
-            reason: "the vault did not answer".to_owned(),
+            reason: Quoted::new("the vault did not answer"),
         }
     );
     assert_eq!(
@@ -66,24 +62,30 @@ fn a_secret_its_store_could_not_read_names_itself_and_the_store_s_reason() {
 }
 
 #[test]
-fn a_credential_the_store_quotes_in_its_reason_is_withheld() {
+fn a_credential_a_store_or_a_system_quotes_in_its_reason_is_withheld() {
     let credential = a_credential();
     let quoted = format!(
         "403 for https://vault.example/v1/secret?token={credential}\nretry with password={credential}"
     );
-    let error = SecretError::unavailable(String::from("VAULT_TOKEN"), &quoted);
-    for shown in [error.to_string(), format!("{error:?}")] {
-        assert!(!shown.contains(&credential), "{shown}");
+    for error in [
+        SecretError::unavailable(String::from("VAULT_TOKEN"), &quoted),
+        SecretError::unreadable("VAULT_TOKEN", "/run/secrets/token", &quoted),
+    ] {
+        for shown in [error.to_string(), format!("{error:?}")] {
+            assert!(!shown.contains(&credential), "{shown}");
+        }
+        let (SecretError::Unavailable { reason, .. } | SecretError::Unreadable { reason, .. }) =
+            &error
+        else {
+            panic!("{error:?}");
+        };
+        assert_eq!(
+            reason.as_str(),
+            format!(
+                "403 for https://vault.example/v1/secret?{REDACTED}\nretry with password={REDACTED}"
+            )
+        );
     }
-    let SecretError::Unavailable { reason, .. } = &error else {
-        panic!("{error:?}");
-    };
-    assert_eq!(
-        *reason,
-        format!(
-            "403 for https://vault.example/v1/secret?{REDACTED}\nretry with password={REDACTED}"
-        )
-    );
 }
 
 #[test]

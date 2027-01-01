@@ -141,11 +141,11 @@ mod tests {
         let id = FakeSecrets::default().with("AWS_ACCESS_KEY_ID", "the id");
         let read = answered(Credentials::read(&id)).unwrap();
         assert_eq!(read, Err(missing("AWS_SECRET_ACCESS_KEY")));
-        let away = SecretError::Unreadable {
-            name: "AWS_SESSION_TOKEN".to_owned(),
-            path: "/run/secrets/AWS_SESSION_TOKEN".to_owned(),
-            reason: "permission denied".to_owned(),
-        };
+        let away = SecretError::unreadable(
+            "AWS_SESSION_TOKEN",
+            "/run/secrets/AWS_SESSION_TOKEN",
+            "permission denied",
+        );
         let unreadable = id
             .with("AWS_SECRET_ACCESS_KEY", "the secret")
             .failing(away.clone());

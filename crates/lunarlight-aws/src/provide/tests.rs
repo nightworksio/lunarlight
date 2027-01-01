@@ -119,10 +119,7 @@ fn a_secret_that_cannot_be_read_is_told_by_why() {
     };
     assert_eq!(unread(&missing).reason(), CredentialsKind::Unset);
     assert_eq!(unread(&missing).detail(), missing.to_string());
-    let away = SecretError::Unavailable {
-        name: "TOKEN".to_owned(),
-        reason: "the vault did not answer".to_owned(),
-    };
+    let away = SecretError::unavailable("TOKEN", "the vault did not answer");
     assert_eq!(unread(&away).reason(), CredentialsKind::Unavailable);
     let twice = SecretError::Clashing {
         name: "TOKEN".to_owned(),
