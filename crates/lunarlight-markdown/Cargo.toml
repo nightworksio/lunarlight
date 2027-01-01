@@ -63,10 +63,11 @@ lunarlight-yaml = { workspace = true, optional = true }
 markdown = { workspace = true, optional = true }
 
 [dev-dependencies]
-# Every vector answered, and every wrong answer named at once; and the
+# Every vector answered, and every wrong answer named at once; the tables a
+# twin reads, written; and the
 # oracle of whether a message a profile wrote is inert, with the hostile
 # texts it is judged over, which needs no feature of testkit's.
-lunarlight-testkit = { workspace = true, features = ["vectors"] }
+lunarlight-testkit = { workspace = true, features = ["tables", "vectors"] }
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
 

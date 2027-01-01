@@ -52,6 +52,8 @@ mod judged;
 mod lenient;
 mod mention;
 mod profile;
+#[cfg(test)]
+mod tables;
 
 pub use chunk::longest;
 pub use escape::starts_a_reference;

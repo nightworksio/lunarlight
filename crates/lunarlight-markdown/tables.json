@@ -1,0 +1,185 @@
+{
+  "ASCII_MARKS": [
+    "-",
+    "*",
+    "+",
+    "_",
+    "=",
+    ".",
+    ",",
+    ";",
+    "?",
+    "^",
+    "%"
+  ],
+  "FAULTS": [
+    [
+      "escape",
+      "the profile escapes text otherwise"
+    ],
+    [
+      "links",
+      "the profile writes links otherwise"
+    ],
+    [
+      "targets_as_written",
+      "the profile shows a link's target otherwise"
+    ],
+    [
+      "html",
+      "the profile writes HTML otherwise"
+    ],
+    [
+      "sigils",
+      "the profile leaves a sigil whole that is to be broken"
+    ],
+    [
+      "mentions",
+      "the profile keeps a mention's link as a link"
+    ],
+    [
+      "fences",
+      "the profile fences code that is to be escaped"
+    ],
+    [
+      "heading",
+      "the profile's heading mark is not one held"
+    ],
+    [
+      "emphasis",
+      "the profile's emphasis mark is not one held"
+    ],
+    [
+      "strong",
+      "the profile's strong mark is not one held"
+    ],
+    [
+      "strike",
+      "the profile's strike mark is not one held"
+    ],
+    [
+      "bullet",
+      "the profile's bullet is not one held"
+    ],
+    [
+      "tasks",
+      "the profile's task mark is not one held"
+    ],
+    [
+      "rule",
+      "the profile's rule is not one held"
+    ]
+  ],
+  "LAST_RESORTS": [
+    "refuse",
+    "cut"
+  ],
+  "MOST_BYTES": 262144,
+  "MOST_DEPTH": 128,
+  "SYMBOLS": [
+    [
+      167,
+      167
+    ],
+    [
+      171,
+      172
+    ],
+    [
+      176,
+      177
+    ],
+    [
+      182,
+      183
+    ],
+    [
+      187,
+      187
+    ],
+    [
+      215,
+      215
+    ],
+    [
+      247,
+      247
+    ],
+    [
+      8208,
+      8213
+    ],
+    [
+      8224,
+      8227
+    ],
+    [
+      8231,
+      8231
+    ],
+    [
+      8259,
+      8259
+    ],
+    [
+      8268,
+      8269
+    ],
+    [
+      8592,
+      8703
+    ],
+    [
+      8704,
+      8799
+    ],
+    [
+      8801,
+      8813
+    ],
+    [
+      8816,
+      8959
+    ],
+    [
+      9193,
+      9210
+    ],
+    [
+      9472,
+      10175
+    ],
+    [
+      11008,
+      11263
+    ],
+    [
+      8205,
+      8205
+    ],
+    [
+      65038,
+      65039
+    ],
+    [
+      126976,
+      127231
+    ],
+    [
+      127462,
+      127487
+    ],
+    [
+      127488,
+      127743
+    ],
+    [
+      127744,
+      129535
+    ],
+    [
+      129536,
+      129791
+    ]
+  ]
+}
