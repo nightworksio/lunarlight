@@ -258,7 +258,8 @@ case " $* " in
 esac""")
         self.tool("wasm-bindgen", "echo 'wasm-bindgen 0.2.1'")
         self.tool("wasm-bindgen-test-runner", "echo 'wasm-bindgen-test-runner 0.2.1'")
-        self.tool("node", "exit 0")
+        for runtime in ["node", "deno", "bun"]:
+            self.tool(runtime, "exit 0")
 
     def tool(self, name: str, body: str):
         path = self.bin / name

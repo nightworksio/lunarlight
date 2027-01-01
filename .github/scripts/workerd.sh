@@ -6,11 +6,14 @@
 #
 # It needs node, the wasm32-unknown-unknown target, and a wasm-bindgen of
 # the version in Cargo.lock, which wasm-bindgen.sh checks. miniflare.sh says
-# where Miniflare comes from.
+# where Miniflare comes from. lunarlight-moth-fetch's module is for every
+# runtime of Fetch, and its tests run its sockets in Deno and in Bun too, so it
+# needs both.
 #
 # usage: workerd.sh [--install] [nextest arguments]
 #   --install   build the wasm-bindgen of the right version where it is not
-#               the one on the PATH, rather than fail and say so
+#               the one on the PATH, and install a Deno or a Bun that is
+#               missing, rather than fail and say so
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -19,6 +22,9 @@ install=()
 if [[ "${1:-}" == "--install" ]]; then
   install=(--install)
   shift
+  for tool in deno bun; do
+    command -v "$tool" >/dev/null || .github/scripts/install-tool.sh "$tool"
+  done
 fi
 
 .github/scripts/wasm-bindgen.sh ${install[@]+"${install[@]}"}
