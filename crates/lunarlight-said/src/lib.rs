@@ -87,6 +87,8 @@ mod fields;
 pub mod joined;
 mod json;
 mod message;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
 mod messages;
 pub mod refused;
 mod said;
