@@ -45,7 +45,7 @@ const MOST_ITEM: usize = 400 * 1024;
 const KEY_AND_STAMP: usize = 2048;
 
 /// The longest nonce a store is given, so its versionstamps fit beside the
-/// longest key in [`KEY_AND_STAMP`].
+/// longest key in the 2 KB of an item that hold both.
 pub const MOST_NONCE: usize = 256;
 
 /// Where a table is.
