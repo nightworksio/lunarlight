@@ -137,7 +137,8 @@ impl TomlError {
     /// TOML reader or of a program says how.
     #[php(getter)]
     pub fn get_fix(&self) -> Option<&'static str> {
-        self.refusal.as_ref()?.fix()
+        // A fix takes no argument, so its English is fixed.
+        self.refusal.as_ref()?.fix()?.fixed()
     }
 
     /// What is wrong.

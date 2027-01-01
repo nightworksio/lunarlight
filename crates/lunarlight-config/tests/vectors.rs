@@ -196,7 +196,7 @@ mod runner {
             "column": error.column(), "path": error.path(),
         });
         if let Some(fix) = error.fix() {
-            fields["fix"] = json!(fix);
+            fields["fix"] = json!(fix.english());
         }
         json!({ "ok": fields })
     }

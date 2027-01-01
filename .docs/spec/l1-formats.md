@@ -347,7 +347,8 @@ Schemas and the code written from them are in
 - An `Error` is a `Kind`, the byte, the line and the column it is at, and the
   key path of its setting, never a part of the file. A `Refused` holds the
   `Reason` a TOML reader, or the program, refuses the file for, and carries a
-  fix. `Error::refused` reads another reader's refusal into that place, and
+  fix, a sentence of the catalog that a reader has in their own language.
+  `Error::refused` reads another reader's refusal into that place, and
   `Error::setting` places a setting a program refuses by a check of its own.
   Behind the `problem` feature it explains itself as a `Problem`.
 - The TypeScript package is pure, and reads, edits, writes and refuses as the

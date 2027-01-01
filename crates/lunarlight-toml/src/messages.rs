@@ -3,9 +3,7 @@
 //! Written from `messages/en.toml` by `lunarlight-catalog`, and never by hand: a test fails
 //! where the two differ.
 
-use lunarlight_said::{Message, Says, Whole};
-#[cfg(feature = "problem")]
-use lunarlight_said::Sentence;
+use lunarlight_said::{Message, Says, Sentence, Whole};
 
 /// TOML is a way to write settings as text, a setting on each line.
 pub(crate) fn kind_too_many_lines(limit: impl Into<Whole>) -> Message<'static> {
@@ -100,6 +98,56 @@ pub(crate) const fn reason_invalid_length() -> Message<'static> {
 /// It is said of a setting that takes one of a few names.
 pub(crate) const fn reason_unknown_variant() -> Message<'static> {
     Message::plain("toml.reason.unknown_variant", "a value is not one of the names its setting takes")
+}
+
+/// It is shown beside what is wrong with the file.
+pub(crate) const fn fix_toml() -> Sentence<'static> {
+    Sentence::plain("toml.fix.toml", "Correct the file at that place, as TOML writes it.")
+}
+
+/// It is shown beside what is wrong with the file.
+pub(crate) const fn fix_refused_setting() -> Sentence<'static> {
+    Sentence::plain("toml.fix.refused_setting", "Change the setting at that place to one this application takes.")
+}
+
+/// It is shown beside what is wrong with the file. A table is a group of settings under one name.
+pub(crate) const fn fix_duplicate_key() -> Sentence<'static> {
+    Sentence::plain("toml.fix.duplicate_key", "Keep one of the two, or move one into the table it belongs in.")
+}
+
+/// It is shown beside what is wrong with the file.
+pub(crate) const fn fix_unknown_field() -> Sentence<'static> {
+    Sentence::plain("toml.fix.unknown_field", "Take the setting out, or correct its name.")
+}
+
+/// It is shown beside what is wrong with the file. A table is a group of settings under one name.
+pub(crate) const fn fix_missing_field() -> Sentence<'static> {
+    Sentence::plain("toml.fix.missing_field", "Add the setting to the table it belongs in.")
+}
+
+/// It is shown beside what is wrong with the file.
+pub(crate) const fn fix_duplicate_field() -> Sentence<'static> {
+    Sentence::plain("toml.fix.duplicate_field", "Keep one of the two.")
+}
+
+/// It is shown beside what is wrong with the file.
+pub(crate) const fn fix_invalid_type() -> Sentence<'static> {
+    Sentence::plain("toml.fix.invalid_type", "Write the value as the type the setting takes, such as text in quotes.")
+}
+
+/// It is shown beside what is wrong with the file.
+pub(crate) const fn fix_invalid_value() -> Sentence<'static> {
+    Sentence::plain("toml.fix.invalid_value", "Write a value the setting takes.")
+}
+
+/// It is shown beside what is wrong with the file.
+pub(crate) const fn fix_invalid_length() -> Sentence<'static> {
+    Sentence::plain("toml.fix.invalid_length", "Give the setting as many items as it takes.")
+}
+
+/// It is shown beside what is wrong with the file.
+pub(crate) const fn fix_unknown_variant() -> Sentence<'static> {
+    Sentence::plain("toml.fix.unknown_variant", "Write one of the names the setting takes.")
 }
 
 /// The setting is named by the keys that lead to it, such as server.port.
@@ -252,64 +300,4 @@ pub(crate) const fn explained_todo_no_source() -> Sentence<'static> {
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_todo_source_mismatch() -> Sentence<'static> {
     Sentence::plain("toml.explained.todo.source_mismatch", "Name a section of the file to take from: a table a header opens, or an item of an array of tables.")
-}
-
-/// It is shown beside what is wrong with the file.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_todo_refused() -> Sentence<'static> {
-    Sentence::plain("toml.explained.todo.refused", "Correct the file at that place, as TOML writes it.")
-}
-
-/// It is shown beside what is wrong with the file.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_todo_refused_setting() -> Sentence<'static> {
-    Sentence::plain("toml.explained.todo.refused_setting", "Change the setting at that place to one this application takes.")
-}
-
-/// It is shown beside what is wrong with the file. A table is a group of settings under one name.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_todo_duplicate_key() -> Sentence<'static> {
-    Sentence::plain("toml.explained.todo.duplicate_key", "Keep one of the two, or move one into the table it belongs in.")
-}
-
-/// It is shown beside what is wrong with the file.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_todo_unknown_field() -> Sentence<'static> {
-    Sentence::plain("toml.explained.todo.unknown_field", "Take the setting out, or correct its name.")
-}
-
-/// It is shown beside what is wrong with the file. A table is a group of settings under one name.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_todo_missing_field() -> Sentence<'static> {
-    Sentence::plain("toml.explained.todo.missing_field", "Add the setting to the table it belongs in.")
-}
-
-/// It is shown beside what is wrong with the file.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_todo_duplicate_field() -> Sentence<'static> {
-    Sentence::plain("toml.explained.todo.duplicate_field", "Keep one of the two.")
-}
-
-/// It is shown beside what is wrong with the file.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_todo_invalid_type() -> Sentence<'static> {
-    Sentence::plain("toml.explained.todo.invalid_type", "Write the value as the type the setting takes, such as text in quotes.")
-}
-
-/// It is shown beside what is wrong with the file.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_todo_invalid_value() -> Sentence<'static> {
-    Sentence::plain("toml.explained.todo.invalid_value", "Write a value the setting takes.")
-}
-
-/// It is shown beside what is wrong with the file.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_todo_invalid_length() -> Sentence<'static> {
-    Sentence::plain("toml.explained.todo.invalid_length", "Give the setting as many items as it takes.")
-}
-
-/// It is shown beside what is wrong with the file.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_todo_unknown_variant() -> Sentence<'static> {
-    Sentence::plain("toml.explained.todo.unknown_variant", "Write one of the names the setting takes.")
 }

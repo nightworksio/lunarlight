@@ -67,47 +67,17 @@ fn sentences(kind: Kind) -> [Sentence<'static>; 3] {
 /// What a refusal of a reader, or of the program's own check, says. What to do
 /// is the [`fix`](Reason::fix) of the reason.
 fn refused(reason: Reason) -> [Sentence<'static>; 3] {
-    let (what, todo) = match reason {
-        Reason::Refused => (
-            messages::explained_what_refused(),
-            messages::explained_todo_refused(),
-        ),
-        Reason::RefusedSetting => (
-            messages::explained_what_refused_setting(),
-            messages::explained_todo_refused_setting(),
-        ),
-        Reason::DuplicateKey => (
-            messages::explained_what_duplicate_key(),
-            messages::explained_todo_duplicate_key(),
-        ),
-        Reason::UnknownField => (
-            messages::explained_what_unknown_field(),
-            messages::explained_todo_unknown_field(),
-        ),
-        Reason::MissingField => (
-            messages::explained_what_missing_field(),
-            messages::explained_todo_missing_field(),
-        ),
-        Reason::DuplicateField => (
-            messages::explained_what_duplicate_field(),
-            messages::explained_todo_duplicate_field(),
-        ),
-        Reason::InvalidType => (
-            messages::explained_what_invalid_type(),
-            messages::explained_todo_invalid_type(),
-        ),
-        Reason::InvalidValue => (
-            messages::explained_what_invalid_value(),
-            messages::explained_todo_invalid_value(),
-        ),
-        Reason::InvalidLength => (
-            messages::explained_what_invalid_length(),
-            messages::explained_todo_invalid_length(),
-        ),
-        Reason::UnknownVariant => (
-            messages::explained_what_unknown_variant(),
-            messages::explained_todo_unknown_variant(),
-        ),
+    let what = match reason {
+        Reason::Refused => messages::explained_what_refused(),
+        Reason::RefusedSetting => messages::explained_what_refused_setting(),
+        Reason::DuplicateKey => messages::explained_what_duplicate_key(),
+        Reason::UnknownField => messages::explained_what_unknown_field(),
+        Reason::MissingField => messages::explained_what_missing_field(),
+        Reason::DuplicateField => messages::explained_what_duplicate_field(),
+        Reason::InvalidType => messages::explained_what_invalid_type(),
+        Reason::InvalidValue => messages::explained_what_invalid_value(),
+        Reason::InvalidLength => messages::explained_what_invalid_length(),
+        Reason::UnknownVariant => messages::explained_what_unknown_variant(),
     };
     // The file was read, and the program's own check refuses what one
     // setting says: none of them is taken while it does.
@@ -115,7 +85,7 @@ fn refused(reason: Reason) -> [Sentence<'static>; 3] {
         Reason::RefusedSetting => messages::explained_means_refused_setting(),
         _ => said::unread(),
     };
-    [what, means, todo]
+    [what, means, reason.fix()]
 }
 
 #[cfg(test)]
@@ -234,7 +204,7 @@ mod tests {
             assert_eq!(problem.means(), UNREAD);
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
             // What to do is the fix the error carries.
-            assert_eq!(Some(problem.todo()), error.fix(), "{message}");
+            assert_eq!(problem.todo(), error.fix().unwrap().english(), "{message}");
             todos.insert(problem.todo().to_owned());
         }
         // Each says what to do of its own.
@@ -257,6 +227,6 @@ mod tests {
             problem.detail(),
             Some("line 2, column 1: the program refuses the setting")
         );
-        assert_eq!(error.fix(), Some(problem.todo()));
+        assert_eq!(error.fix().unwrap().english(), problem.todo());
     }
 }
