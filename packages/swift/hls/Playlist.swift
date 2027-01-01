@@ -18,7 +18,7 @@ public struct PlaylistLimits: Sendable, Hashable {
         self.expanded = expanded
     }
 
-    fileprivate var written: JSON {
+    var written: JSON {
         let named = [("bytes", bytes), ("lines", lines), ("expanded", expanded)]
         return .object(named.compactMap { name, limit in limit.map { JSON.Member(name, .whole(max($0, 0))) } })
     }
@@ -163,13 +163,7 @@ public struct Playlist: Sendable, Redacting {
         limits: PlaylistLimits = PlaylistLimits()
     ) throws {
         var secrets: [Secret] = []
-        var members: [JSON.Member] = [JSON.Member("limits", limits.written)]
-        if let address { members.append(JSON.Member("address", address.pieces(into: &secrets))) }
-        if let importing {
-            let named: [JSON] = importing.map { [.text($0.name), .text($0.value)] }
-            members.append(JSON.Member("imported", .list(named)))
-        }
-        let given = JSON.object(members).bytes
+        let given = LunarlightHLS.options(from: address, importing: importing, limits: limits, lending: &secrets)
         let credentials = secrets.credentials
         let read = try refusing {
             try engine.json { frame in
@@ -204,12 +198,7 @@ public struct Playlist: Sendable, Redacting {
     ///   throws.
     public func rewritten(_ replace: (Address) throws -> SecretText?) throws -> String {
         var lent = secrets
-        var replaced: [JSON] = []
-        for address in addresses {
-            let new = try replace(address)
-            replaced.append(new?.pieces(into: &lent) ?? JSON.null)
-        }
-        let given = JSON.list(replaced).bytes
+        let given = try replacing(addresses, by: replace, lending: &lent)
         let credentials = lent.credentials
         return try refusing {
             try engine.text { frame in
@@ -225,6 +214,35 @@ public struct Playlist: Sendable, Redacting {
     }
 }
 
+/// What a text is read with, as the engine reads it, each secret of `address`
+/// added to `secrets`.
+func options(
+    from address: SecretText?, importing: [Playlist.Variable]?, limits: PlaylistLimits,
+    lending secrets: inout [Secret]
+) -> [UInt8] {
+    var members: [JSON.Member] = [JSON.Member("limits", limits.written)]
+    if let address { members.append(JSON.Member("address", address.pieces(into: &secrets))) }
+    if let importing {
+        let named: [JSON] = importing.map { [.text($0.name), .text($0.value)] }
+        members.append(JSON.Member("imported", .list(named)))
+    }
+    return JSON.object(members).bytes
+}
+
+/// What `replace` answers for each of `addresses`, as the engine reads it, each
+/// secret of them added to `secrets`.
+func replacing(
+    _ addresses: [Playlist.Address], by replace: (Playlist.Address) throws -> SecretText?,
+    lending secrets: inout [Secret]
+) throws -> [UInt8] {
+    var replaced: [JSON] = []
+    for address in addresses {
+        let new = try replace(address)
+        replaced.append(new?.pieces(into: &secrets) ?? JSON.null)
+    }
+    return JSON.list(replaced).bytes
+}
+
 extension Playlist.Tag {
     fileprivate init(_ read: JSON) throws {
         self.line = try read.needed("line", \.asInt)
@@ -237,7 +255,7 @@ extension Playlist.Tag {
 }
 
 extension Playlist.Address {
-    fileprivate init(_ read: JSON) throws {
+    init(_ read: JSON) throws {
         self.line = try read.needed("line", \.asInt)
         self.role = try read.needed("role") { $0.asOne(of: Role.self) }
         self.tag = try read.nullable("tag", \.asText)
