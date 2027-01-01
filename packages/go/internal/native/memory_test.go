@@ -3,6 +3,7 @@ package native
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -35,10 +36,12 @@ func TestAnInputPastTheMemorysCeilingIsAFault(t *testing.T) {
 	// A ceiling a little above what the engine starts with, so a test need
 	// not hand it hundreds of megabytes.
 	memoryPages = size/page + 16
+	// Sixteen pages are a mebibyte.
+	said := fmt.Sprintf("does not fit the engine's memory, of at most %d MiB", memoryPages/16)
 	// The engine has no room left for the first, and never has for the second.
 	for _, pages := range []uint32{32, memoryPages + 1} {
 		err = lending(make([]byte, pages*page))
-		if !errors.Is(err, lunarlight.ErrFault) || !strings.Contains(err.Error(), "does not fit the engine's memory") {
+		if !errors.Is(err, lunarlight.ErrFault) || !strings.Contains(err.Error(), said) {
 			t.Fatalf("an input of %d pages, past the ceiling, answers %v", pages, err)
 		}
 	}
