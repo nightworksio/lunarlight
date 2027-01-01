@@ -1,12 +1,12 @@
 //! What an API says of itself, so that a client learns which servers issue
 //! its tokens: OAuth 2.0 Protected Resource Metadata (RFC 9728).
 
+use lunarlight_http::authorization::is_scope;
 use lunarlight_http::{Plain, Request, Response};
 use lunarlight_json::New;
 
 use crate::address::{Tail, parted, secure};
 use crate::answer::{self, member, strings, text};
-use crate::bearer::is_scope;
 use crate::discovery::WellKnown;
 use crate::error::{Error, Reason};
 
