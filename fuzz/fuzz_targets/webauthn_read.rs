@@ -170,7 +170,9 @@ fuzz_target!(|case: Case| {
             if registered.record().format().chained() {
                 assert!(matches!(
                     registered.attestation(),
-                    Attestation::Certified | Attestation::Uncertified
+                    Attestation::Certified
+                        | Attestation::CertifiedExpired
+                        | Attestation::Uncertified
                 ));
             }
             let written = registered.record().to_json();
