@@ -422,18 +422,27 @@ pub fn respond(sent: &Sent) -> Answered {
 /// to leave it to, within the time the runtime keeps it going for the
 /// request, as its `waitUntil` does. A job that failed is a line of the
 /// host's, as the application logged what failed.
-pub async fn woke<T, P>(over: &Over<T, P>, app: &dyn Answering, wake: &Wake)
+///
+/// It answers the job that one wakes in its turn, where it wakes one, which the
+/// host wakes alike. A job whose instant has passed is fired at once, for now.
+pub async fn woke<T, P>(over: &Over<T, P>, app: &dyn Answering, wake: &Wake) -> Option<Wake>
 where
     T: Timer + Clone + Send + Sync + 'static,
     P: Piping,
 {
-    if let Ok(now) = SystemTime::try_from(SystemClock.now())
-        && let Ok(wait) = wake.instant().duration_since(now)
+    let now = SystemTime::try_from(SystemClock.now()).unwrap_or(SystemTime::UNIX_EPOCH);
+    let due = wake.fires_at(now);
+    if let Ok(wait) = due.duration_since(now)
+        && !wait.is_zero()
     {
         over.timer.sleep(wait).await;
     }
-    if let Err(failed) = app.fire(wake.job(), wake.instant()).await {
-        over.voice
-            .said(Some(app), format_args!("a job an answer woke: {failed}"));
+    match app.fire(wake.job(), due).await {
+        Ok(next) => next,
+        Err(failed) => {
+            over.voice
+                .said(Some(app), format_args!("a job that was woken: {failed}"));
+            None
+        }
     }
 }
