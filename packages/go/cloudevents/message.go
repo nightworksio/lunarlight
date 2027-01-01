@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	lunarlight "github.com/nightworksio/lunarlight-go"
 	"github.com/nightworksio/lunarlight-go/internal/native"
 )
 
@@ -175,4 +176,48 @@ func ReadJSON(ctx context.Context, document []byte, limits Limits) (Event, error
 func ReadBatch(ctx context.Context, document []byte, limits Limits) ([]Event, error) {
 	received, err := Read(ctx, http.Header{"Content-Type": {BatchJSON}}, document, limits)
 	return received.Events, err
+}
+
+// Judged is what is answered for one event of a batch: the Event, or why it
+// is none as Refused, which is nil where it is one.
+type Judged struct {
+	Event   Event
+	Refused *Error
+}
+
+// ReadEachOfBatch is what is answered for each event of the batch document
+// writes in JSON, in their order, read within limits: one that is none costs
+// no other. It refuses as [Read] where there is no batch to read events from,
+// as the document is too large, no JSON around its events or no array, or has
+// more events than the limits allow.
+func ReadEachOfBatch(ctx context.Context, document []byte, limits Limits) ([]Judged, error) {
+	judged, err := native.Run(ctx, component, func(f *native.Frame) ([]Judged, error) {
+		_, err := f.Call("lunarlight_cloudevents_each", f.Bytes(document), f.JSON(limits.bounded()), f.OutBuffer())
+		if err != nil {
+			return nil, err
+		}
+		var read struct {
+			Events []struct {
+				Event   parts `json:"event"`
+				Refused *struct {
+					Kind    string         `json:"kind"`
+					Message string         `json:"message"`
+					Detail  map[string]any `json:"detail"`
+				} `json:"refused"`
+			} `json:"events"`
+		}
+		if err := f.TakeJSON(&read); err != nil {
+			return nil, err
+		}
+		judged := make([]Judged, 0, len(read.Events))
+		for _, one := range read.Events {
+			if said := one.Refused; said != nil {
+				judged = append(judged, Judged{Refused: of(lunarlight.NewError(said.Kind, said.Message, said.Detail))})
+				continue
+			}
+			judged = append(judged, Judged{Event: eventOf(one.Event)})
+		}
+		return judged, nil
+	})
+	return judged, raised(err)
 }

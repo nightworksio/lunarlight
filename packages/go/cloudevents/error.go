@@ -90,6 +90,11 @@ func raised(err error) error {
 	case lunarlight.Request, lunarlight.Unanswered, lunarlight.Fault:
 		return err
 	}
+	return of(said)
+}
+
+// of is the refusal the engine said as said.
+func of(said *lunarlight.Error) *Error {
 	detail := said.Detail()
 	refused := &Error{said: said, Event: -1}
 	refused.Attribute, _ = detail["attribute"].(string)

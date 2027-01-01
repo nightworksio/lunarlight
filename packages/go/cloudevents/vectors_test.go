@@ -120,6 +120,32 @@ func all(events []cloudevents.Event) []any {
 	return each
 }
 
+// told is refused as a vector writes it.
+func told(refused *cloudevents.Error) map[string]any {
+	said := map[string]any{"error": refused.Kind()}
+	if refused.Attribute != "" {
+		said["attribute"] = refused.Attribute
+	}
+	if refused.Event >= 0 {
+		said["event"] = refused.Event
+	}
+	return said
+}
+
+// each is what is answered for each event of a batch, as a vector writes it.
+func each(document []byte, given map[string]any) (any, error) {
+	judged, err := cloudevents.ReadEachOfBatch(context.Background(), document, limits(given))
+	answered := make([]any, 0, len(judged))
+	for _, one := range judged {
+		if one.Refused != nil {
+			answered = append(answered, told(one.Refused))
+			continue
+		}
+		answered = append(answered, map[string]any{"ok": written(one.Event)})
+	}
+	return answered, err
+}
+
 // read is what the message given carries.
 func read(given map[string]any, body []byte) (any, error) {
 	header := http.Header{}
@@ -227,6 +253,8 @@ func answer(name string, given map[string]any) (any, error) {
 	case strings.HasPrefix(name, "json/batch/"):
 		events, err := cloudevents.ReadBatch(context.Background(), document, limits(given))
 		return all(events), err
+	case strings.HasPrefix(name, "json/each/"):
+		return each(document, given)
 	case strings.HasPrefix(name, "json/write/"):
 		made, err := event(vectors.Object(given["event"]))
 		if err != nil {
@@ -256,18 +284,11 @@ func TestEveryVectorIsAnsweredAsItExpects(t *testing.T) {
 		answered, err := answer(one.Name, given)
 		var refused *cloudevents.Error
 		if errors.As(err, &refused) {
-			said := map[string]any{"error": refused.Kind()}
-			if refused.Attribute != "" {
-				said["attribute"] = refused.Attribute
-			}
-			if refused.Event >= 0 {
-				said["event"] = refused.Event
-			}
-			return expected, said, nil
+			return expected, told(refused), nil
 		}
 		return expecting(expected), map[string]any{"ok": answered}, err
 	})
-	if ran != 176 {
-		t.Errorf("%d vectors were answered, and there are 176", ran)
+	if ran != 190 {
+		t.Errorf("%d vectors were answered, and there are 190", ran)
 	}
 }

@@ -28,8 +28,8 @@ writes it, which is passed on byte for byte: a number past what a float
 holds comes through a hop unchanged.
 
 `ReadJSON` and `WriteJSON` read and write one event in JSON, and `ReadBatch`
-and `WriteBatch` a batch. `Binary`, `Structured` and `Batched` write one over
-HTTP, and `Read` reads a request or a response in whichever mode it came. It
+and `WriteBatch` a batch. `ReadEachOfBatch` answers for each event of a batch
+by itself. `Binary`, `Structured` and `Batched` write one over HTTP, and `Read` reads a request or a response in whichever mode it came. It
 hands the engine the headers of the event alone, since any other may hold a
 credential.
 
