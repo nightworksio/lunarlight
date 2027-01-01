@@ -13,6 +13,8 @@
 use lunarlight_schema::Constant;
 
 use super::plan::{Body, Fields, Item, Member, Plan, Planned, Reference, Remaining, whole};
+use super::preset::{Given, given};
+use super::secret::{REDACTED, hides};
 use super::{File, HEADER};
 use crate::language::Language;
 use crate::literal::{Quote, Style};
@@ -34,6 +36,10 @@ const JSON_TARGETS: &str =
 /// The attribute that holds what a union tells apart, on the value it was
 /// not generated with.
 const KNOWN: &str = "_Known";
+
+/// What keeps an argument out of a trace, and so out of what an exception
+/// prints.
+const SENSITIVE: &str = "#[\\SensitiveParameter]";
 
 /// The files of `plan`: one for each class, enum and interface,
 /// `_Unset.php` where a field may be left out, `_Json.php` where one is
@@ -125,13 +131,15 @@ struct Wants {
 
 /// A parameter of a constructor: its doc, its name in the JSON where it is
 /// named apart from it, its line, and its phpstan type where PHP's own
-/// says less.
+/// says less, and whether it is a secret, or holds one no class of its own
+/// leaves out.
 struct Parameter {
     doc: Option<String>,
     json: Option<String>,
     line: String,
     phpstan: Option<String>,
     name: String,
+    hidden: bool,
 }
 
 impl Php<'_> {
@@ -147,7 +155,7 @@ impl Php<'_> {
         match &item.body {
             Body::Struct(fields) => {
                 writer.line(&format!("final readonly class {}", item.name));
-                wants = self.class(&mut writer, None, fields);
+                wants = self.class(&mut writer, item, None, fields);
             }
             Body::Variant {
                 union,
@@ -160,7 +168,7 @@ impl Php<'_> {
                     "final readonly class {} implements {}",
                     item.name, union.name
                 ));
-                wants = self.class(&mut writer, Some((member, value, tag)), fields);
+                wants = self.class(&mut writer, item, Some((member, value, tag)), fields);
             }
             Body::Tagged { .. } => {
                 writer.line(&format!("interface {}", item.name));
@@ -191,6 +199,11 @@ impl Php<'_> {
                 writer.open("public function __construct(");
                 let known: Vec<String> = known.iter().map(|value| literal(value)).collect();
                 let tag = tag.as_ref().map(|tag| format!(", {}", literal(tag)));
+                // Where a type of the schema holds a secret, this may hold
+                // one nothing marks, so it is taken for one.
+                if self.plan.secret {
+                    writer.line(SENSITIVE);
+                }
                 writer.line(&format!(
                     "#[{KNOWN}([{}]{})]",
                     known.join(", "),
@@ -200,6 +213,9 @@ impl Php<'_> {
                 writer.dedent();
                 writer.open(") {");
                 writer.close("}");
+                if self.plan.secret {
+                    printed(&mut writer, &[("value", true)]);
+                }
                 writer.close("}");
             }
             Body::Untagged(_) | Body::Alias(_) => return None,
@@ -213,6 +229,7 @@ impl Php<'_> {
     fn class(
         &self,
         writer: &mut Writer,
+        item: &Item,
         tag: Option<(&String, &String, &String)>,
         fields: &Fields,
     ) -> Wants {
@@ -220,7 +237,7 @@ impl Php<'_> {
         // the fields that must be there come first.
         let mut parameters = Vec::with_capacity(fields.fields.len().saturating_add(2));
         for field in fields.fields.iter().filter(|field| field.required) {
-            parameters.push(self.parameter(field));
+            parameters.push(self.parameter(field, item.secret));
         }
         if let Some((member, value, json)) = tag {
             let value = literal(value);
@@ -230,12 +247,13 @@ impl Php<'_> {
                 line: format!("public string ${member} = {value},"),
                 phpstan: Some(value),
                 name: member.clone(),
+                hidden: item.secret,
             });
         }
         let mut wants = Wants::default();
         for field in fields.fields.iter().filter(|field| !field.required) {
-            wants.unset = true;
-            parameters.push(self.parameter(field));
+            wants.unset |= given(self.plan, field).is_none();
+            parameters.push(self.parameter(field, item.secret));
         }
         if let Remaining::Typed { name, ty } = &fields.rest {
             let value = self.phpstan(ty, &mut Vec::new());
@@ -245,6 +263,7 @@ impl Php<'_> {
                 line: format!("public array ${name} = [],"),
                 phpstan: Some(format!("array<string, {}>", union(value))),
                 name: name.clone(),
+                hidden: item.secret || hides(self.plan, ty),
             });
         }
         writer.open("{");
@@ -268,21 +287,34 @@ impl Php<'_> {
                     wants.json = true;
                     writer.line(&format!("#[{JSON}({})]", literal(json)));
                 }
+                if parameter.hidden {
+                    writer.line(SENSITIVE);
+                }
                 writer.line(&parameter.line);
             }
             writer.dedent();
             writer.open(") {");
             writer.close("}");
+            if parameters.iter().any(|parameter| parameter.hidden) {
+                let properties: Vec<(&str, bool)> = parameters
+                    .iter()
+                    .map(|parameter| (parameter.name.as_str(), parameter.hidden))
+                    .collect();
+                printed(writer, &properties);
+            }
         }
         writer.close("}");
         wants
     }
 
-    /// The parameter of `field`, promoted to its property.
-    fn parameter(&self, field: &Member) -> Parameter {
+    /// The parameter of `field`, promoted to its property, hidden where its
+    /// class is written in place in a `secret`.
+    fn parameter(&self, field: &Member, secret: bool) -> Parameter {
         let mut native = self.native(&field.ty, &mut Vec::new());
         let mut phpstan = self.phpstan(&field.ty, &mut Vec::new());
-        let default = if field.required {
+        let default = if let Some(given) = given(self.plan, field) {
+            format!(" = {}", preset(given))
+        } else if field.required {
             String::new()
         } else {
             native.push(UNSET.to_owned());
@@ -297,6 +329,7 @@ impl Php<'_> {
             line: format!("public {native} ${}{default},", field.name),
             phpstan: (!said).then(|| union(phpstan)),
             name: field.name.clone(),
+            hidden: secret || hides(self.plan, &field.ty),
         }
     }
 
@@ -312,6 +345,7 @@ impl Php<'_> {
                 parts.push("null".to_owned());
                 parts
             }
+            Planned::Secret(inner) => self.native(inner, seen),
             Planned::Item(item) => self.resolved(item, seen, Self::native),
             Planned::Any
             | Planned::Null
@@ -363,6 +397,40 @@ impl Php<'_> {
     }
 }
 
+/// Writes what `var_dump` and `print_r` show of a class of `properties`,
+/// each with whether it is hidden: what stands for it then, and otherwise
+/// its value.
+fn printed(writer: &mut Writer, properties: &[(&str, bool)]) {
+    writer.blank();
+    writer.doc("@return array<string, mixed>");
+    writer.line("public function __debugInfo(): array");
+    writer.open("{");
+    writer.open("return [");
+    for (name, hidden) in properties {
+        let value = if *hidden {
+            format!("'{REDACTED}'")
+        } else {
+            format!("$this->{name}")
+        };
+        writer.line(&format!("'{name}' => {value},"));
+    }
+    writer.close("];");
+    writer.close("}");
+}
+
+/// What a field is where it is left out, as PHP writes it.
+fn preset(given: Given<'_>) -> String {
+    match given {
+        Given::Null => "null".to_owned(),
+        Given::Boolean(value) => value.to_string(),
+        Given::Integer(value) => value.to_string(),
+        Given::Number(written) => written.to_owned(),
+        Given::String(text) => literal(text),
+        Given::Word { set, word } => format!("{set}::{}", word.name),
+        Given::List | Given::Map => "[]".to_owned(),
+    }
+}
+
 /// The types phpstan reads `planned` as, of a union: `number` for a number,
 /// and for a type written by its name what `named` says of it.
 pub(super) fn read(
@@ -394,6 +462,7 @@ pub(super) fn read(
             parts.push("null".to_owned());
             return parts;
         }
+        Planned::Secret(inner) => return read(inner, number, named),
         Planned::Item(item) => return named(item),
     };
     vec![one]

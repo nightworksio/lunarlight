@@ -1,0 +1,38 @@
+{
+  "component": "codegen",
+  "case": "generate/rust/fields-in-place-defaults",
+  "input": {
+    "language": "rust",
+    "documents": [
+      [
+        "",
+        "{\"$defs\":{\"Shape\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"kind\":{\"const\":\"circle\"},\"radius\":{\"type\":\"number\"},\"fill-in\":{\"type\":\"string\"},\"at\":{\"type\":\"integer\",\"default\":1},\"type\":{\"type\":\"string\"},\"of\":{\"$ref\":\"#/$defs/Shape\"},\"maybe\":{\"type\":[\"string\",\"null\"]}},\"title\":\"Round.\",\"required\":[\"kind\",\"radius\"]},{\"type\":\"object\",\"properties\":{\"kind\":{\"const\":\"dot\"}},\"required\":[\"kind\"]},{\"type\":\"object\",\"properties\":{\"kind\":{\"const\":\"tagged\"},\"at\":{\"type\":\"integer\",\"default\":2},\"inner\":{\"type\":\"object\",\"properties\":{\"a\":{\"type\":\"integer\"}}}},\"additionalProperties\":{\"type\":\"string\"},\"required\":[\"kind\"]},{\"type\":\"object\",\"properties\":{\"kind\":{\"const\":\"only\"}},\"additionalProperties\":{\"type\":\"integer\"},\"required\":[\"kind\"]}]},\"Closed\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"kind\":{\"const\":\"a\"},\"x\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"kind\"]},{\"type\":\"object\",\"properties\":{\"kind\":{\"const\":\"b\"}},\"additionalProperties\":false,\"required\":[\"kind\"]}]}}}"
+      ]
+    ],
+    "fields_in_place": true,
+    "defaults": true,
+    "single_option": true
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "closed.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[serde(tag = \"kind\")]\n#[serde(deny_unknown_fields)]\npub enum Closed {\n    #[serde(rename = \"a\")]\n    A {\n        #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n        x: ::std::option::Option<::std::string::String>,\n    },\n    #[serde(rename = \"b\")]\n    B {},\n}\n"
+        },
+        {
+          "path": "mod.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nmod closed;\nmod shape;\nmod shape_tagged_inner;\n\npub use self::closed::Closed;\npub use self::shape::Shape;\npub use self::shape_tagged_inner::ShapeTaggedInner;\n"
+        },
+        {
+          "path": "shape.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[serde(tag = \"kind\")]\npub enum Shape {\n    /// Round.\n    #[serde(rename = \"circle\")]\n    Circle {\n        radius: f64,\n        #[serde(rename = \"fill-in\")]\n        #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n        fill_in: ::std::option::Option<::std::string::String>,\n        #[serde(default = \"_default_at\")]\n        at: i64,\n        #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n        r#type: ::std::option::Option<::std::string::String>,\n        #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n        of: ::std::option::Option<::std::boxed::Box<super::Shape>>,\n        #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n        maybe: ::std::option::Option<::std::string::String>,\n    },\n    #[serde(rename = \"dot\")]\n    Dot {},\n    #[serde(rename = \"tagged\")]\n    Tagged {\n        #[serde(default = \"_default_at_2\")]\n        at: i64,\n        #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n        inner: ::std::option::Option<super::ShapeTaggedInner>,\n        #[serde(flatten)]\n        rest: ::std::collections::BTreeMap<::std::string::String, ::std::string::String>,\n    },\n    #[serde(rename = \"only\")]\n    Only {\n        #[serde(flatten)]\n        rest: ::std::collections::BTreeMap<::std::string::String, i64>,\n    },\n}\n\n#[rustfmt::skip]\nfn _default_at() -> i64 {\n    1\n}\n\n#[rustfmt::skip]\nfn _default_at_2() -> i64 {\n    2\n}\n"
+        },
+        {
+          "path": "shape_tagged_inner.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub struct ShapeTaggedInner {\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub a: ::std::option::Option<i64>,\n}\n"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "component": "codegen",
+  "case": "generate/typescript/defaults",
+  "input": {
+    "language": "typescript",
+    "documents": [
+      [
+        "",
+        "{\"$defs\":{\"Names\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"Level\":{\"enum\":[\"low\",\"High one\"]},\"Maybe\":{\"type\":[\"integer\",\"null\"]},\"Settings\":{\"type\":\"object\",\"properties\":{\"on\":{\"type\":\"boolean\",\"default\":true,\"description\":\"Whether it is.\"},\"off\":{\"type\":\"boolean\",\"default\":false},\"count\":{\"type\":\"integer\",\"default\":-3},\"small\":{\"type\":\"integer\",\"format\":\"uint8\",\"default\":255},\"ratio\":{\"type\":\"number\",\"default\":1},\"part\":{\"type\":\"number\",\"default\":0.5},\"text\":{\"type\":\"string\",\"default\":\"a \\\"b\\\" $c 'd'\"},\"a-word\":{\"$ref\":\"#/$defs/Level\",\"default\":\"High one\"},\"inline\":{\"enum\":[\"x\"],\"default\":\"x\"},\"names\":{\"$ref\":\"#/$defs/Names\",\"default\":[]},\"list\":{\"type\":\"array\",\"items\":{\"type\":\"integer\"},\"default\":[]},\"map\":{\"additionalProperties\":{\"type\":\"integer\"},\"default\":{}},\"nothing\":{\"type\":[\"string\",\"null\"],\"default\":null},\"something\":{\"type\":[\"string\",\"null\"],\"default\":\"s\"},\"maybe\":{\"$ref\":\"#/$defs/Maybe\",\"default\":4},\"class\":{\"type\":\"string\",\"default\":\"k\"},\"must\":{\"type\":\"string\",\"default\":\"m\"},\"without\":{\"type\":\"string\"}},\"required\":[\"must\"]}}}"
+      ]
+    ],
+    "defaults": true
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "index.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type { Level } from \"./level.js\";\nexport type { Maybe } from \"./maybe.js\";\nexport type { Names } from \"./names.js\";\nexport type { Settings } from \"./settings.js\";\nexport type { SettingsInline } from \"./settings-inline.js\";\n"
+        },
+        {
+          "path": "level.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type Level = \"low\" | \"High one\";\n"
+        },
+        {
+          "path": "maybe.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type Maybe = number | null;\n"
+        },
+        {
+          "path": "names.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type Names = string[];\n"
+        },
+        {
+          "path": "settings-inline.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type SettingsInline = \"x\";\n"
+        },
+        {
+          "path": "settings.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { Level } from \"./level.js\";\nimport type { Maybe } from \"./maybe.js\";\nimport type { Names } from \"./names.js\";\nimport type { SettingsInline } from \"./settings-inline.js\";\n\nexport interface Settings {\n  /**\n   * Whether it is.\n   *\n   * @default true\n   */\n  on?: boolean;\n  /** @default false */\n  off?: boolean;\n  /** @default -3 */\n  count?: number;\n  /** @default 255 */\n  small?: number;\n  /** @default 1 */\n  ratio?: number;\n  /** @default 0.5 */\n  part?: number;\n  /** @default \"a \\\"b\\\" $c 'd'\" */\n  text?: string;\n  /** @default \"High one\" */\n  \"a-word\"?: Level;\n  /** @default \"x\" */\n  inline?: SettingsInline;\n  /** @default [] */\n  names?: Names;\n  /** @default [] */\n  list?: number[];\n  /** @default {} */\n  map?: { [key: string]: number };\n  /** @default null */\n  nothing?: string | null;\n  /** @default \"s\" */\n  something?: string | null;\n  /** @default 4 */\n  maybe?: Maybe;\n  /** @default \"k\" */\n  class?: string;\n  must: string;\n  without?: string;\n}\n"
+        }
+      ]
+    }
+  }
+}

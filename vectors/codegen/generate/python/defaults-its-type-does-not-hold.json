@@ -1,0 +1,49 @@
+{
+  "component": "codegen",
+  "case": "generate/python/defaults-its-type-does-not-hold",
+  "input": {
+    "language": "python",
+    "documents": [
+      [
+        "",
+        "{\"$defs\":{\"Self\":{\"type\":\"array\",\"items\":{\"$ref\":\"#/$defs/Self\"}},\"Settings\":{\"type\":\"object\",\"properties\":{\"wide\":{\"type\":\"integer\",\"format\":\"uint8\",\"default\":256},\"below\":{\"type\":\"integer\",\"format\":\"uint8\",\"default\":-1},\"least\":{\"type\":\"integer\",\"default\":-9223372036854775808},\"part\":{\"type\":\"integer\",\"default\":1.5},\"word\":{\"enum\":[\"a\"],\"default\":\"b\"},\"text\":{\"type\":\"string\",\"default\":1},\"on\":{\"type\":\"boolean\",\"default\":\"true\"},\"list\":{\"type\":\"array\",\"items\":{\"type\":\"integer\"},\"default\":[1]},\"map\":{\"additionalProperties\":{\"type\":\"integer\"},\"default\":{\"a\":1}},\"lists\":{\"type\":\"array\",\"items\":{\"type\":\"integer\"},\"default\":{}},\"struct\":{\"type\":\"object\",\"properties\":{\"a\":{\"type\":\"integer\"}},\"default\":{}},\"any\":{\"default\":1},\"both\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"integer\"}],\"default\":\"a\"},\"constant\":{\"enum\":[1,2],\"default\":1},\"none\":{\"type\":\"string\",\"default\":null},\"self\":{\"$ref\":\"#/$defs/Self\",\"default\":[]},\"key\":{\"type\":\"string\",\"x-secret\":true,\"default\":\"hunter2\"},\"number\":{\"type\":\"number\",\"default\":\"1\"}}}}}"
+      ]
+    ],
+    "secret": "x-secret",
+    "defaults": true
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "__init__.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom ._unset import _UNSET as _UNSET\nfrom ._unset import _Unset as _Unset\nfrom .self import Self as Self\nfrom .settings import Settings as Settings\nfrom .settings_both import SettingsBoth as SettingsBoth\nfrom .settings_struct import SettingsStruct as SettingsStruct\nfrom .settings_word import SettingsWord as SettingsWord\n"
+        },
+        {
+          "path": "_unset.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nimport enum as _enum\nimport typing as _typing\n\n\nclass _Unset(_enum.Enum):\n    \"\"\"The value of a field that is left out, which no JSON value is.\"\"\"\n\n    UNSET = _enum.auto()\n\n\n_UNSET: _typing.Final = _Unset.UNSET\n\"\"\"A field that is left out.\"\"\"\n"
+        },
+        {
+          "path": "self.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\n\ntype Self = list[Self]\n"
+        },
+        {
+          "path": "settings.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport dataclasses as _dataclasses\nimport typing as _typing\n\nfrom ._unset import _UNSET, _Unset\n\nif _typing.TYPE_CHECKING:\n    from .self import Self\n    from .settings_both import SettingsBoth\n    from .settings_struct import SettingsStruct\n    from .settings_word import SettingsWord\n\n\n@_dataclasses.dataclass(kw_only=True)\nclass Settings:\n    wide: int | _Unset = _UNSET\n    below: int | _Unset = _UNSET\n    least: int | _Unset = _UNSET\n    part: int | _Unset = _UNSET\n    word: SettingsWord | _Unset = _UNSET\n    text: str | _Unset = _UNSET\n    on: bool | _Unset = _UNSET\n    list_: list[int] | _Unset = _dataclasses.field(default=_UNSET, metadata={\"json\": \"list\"})\n    map: dict[str, int] | _Unset = _UNSET\n    lists: list[int] | _Unset = _UNSET\n    struct: SettingsStruct | _Unset = _UNSET\n    any: _typing.Any | _Unset = _UNSET\n    both: SettingsBoth | _Unset = _UNSET\n    constant: _typing.Literal[1, 2] | _Unset = _UNSET\n    none: str | _Unset = _UNSET\n    self: Self | _Unset = _UNSET\n    key: str | _Unset = _dataclasses.field(default=_UNSET, repr=False)\n    number: float | _Unset = _UNSET\n"
+        },
+        {
+          "path": "settings_both.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\n\ntype SettingsBoth = str | int\n"
+        },
+        {
+          "path": "settings_struct.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport dataclasses as _dataclasses\n\nfrom ._unset import _UNSET, _Unset\n\n\n@_dataclasses.dataclass(kw_only=True)\nclass SettingsStruct:\n    a: int | _Unset = _UNSET\n"
+        },
+        {
+          "path": "settings_word.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\n\ntype SettingsWord = _typing.Literal[\"a\"]\n"
+        }
+      ]
+    }
+  }
+}

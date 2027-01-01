@@ -54,33 +54,39 @@
 //!   `blank`, `indent` or `dedent`, with `null`. `expect` is
 //!   `{ "ok": { "text" } }`, what was written.
 //! - `generate/<language>/…`: `input` is `{ "language", "documents" }`,
-//!   with `entry`, `root`, `namespace`, `numbered`, `open`, `shapes` and
-//!   `live_markdown`. `documents`
+//!   with `entry`, `root`, `namespace`, `numbered`, `open`, `shapes`,
+//!   `live_markdown`, `secret`, `defaults`, `single_option` and
+//!   `fields_in_place`. `documents`
 //!   is a list of `[name, text]` pairs, the schema's documents as
 //!   `lunarlight-schema`'s vectors give them, read from `entry`, or from the
 //!   first where it is left out; `root` and `namespace` are the generator's,
 //!   its own where they are left out. `numbered` has it number a name taken
 //!   twice, `open` write open types, and `shapes` write PHP as phpstan's types
-//!   of arrays, and `live_markdown` write each description as the Markdown
-//!   it is, each `false` where it is left out. `expect`
+//!   of arrays and Python as `TypedDict`s, `live_markdown` write each
+//!   description as the Markdown it is, `defaults` write a field as what its
+//!   schema's `default` says, and `single_option` and `fields_in_place` are
+//!   Rust's, each `false` where it is left out. `secret` is the keyword that
+//!   marks a secret, none where it is left out. `expect`
 //!   is `{ "ok": { "files": [...] } }`, each file `{ "path", "text" }`, in
 //!   the order of their paths, each read back by its language's grammar, and
 //!   each doc comment of Rust read as Markdown, which finds no block of code
 //!   in one, or
-//!   `{ "error": "collided" }` where two names are written alike.
+//!   `{ "error": "collided" }` where two names are written alike, and
+//!   `{ "error": "shown" }` where a shape would print a secret.
 //!   `collisions` (`false` where it is left out) asks for each of those in
 //!   its place, as `{ "ok": { "collisions": [...] } }`: `{ "name",
 //!   "within", "first", "second" }`, `within` and `first` null where there
 //!   is none.
 //! - `objects/…`: `input` is `{ "language", "documents", "name" }`, with
-//!   `entry`, as a generator's. `expect` is `{ "ok": { "objects": [...] } }`,
+//!   `entry` and `secret`, as a generator's. `expect` is `{ "ok": { "objects": [...] } }`,
 //!   the name the language writes each object a value of the type `name` is
 //!   one of by, or `null` where a value of it may be something else.
 //! - `names/…`: `input` is `{ "language", "documents" }`, with `entry`.
 //!   `expect` is `{ "ok": { "names": [...] } }`, a `[name, written]` pair for
 //!   each type of the model, in the order of their names' bytes: its name in
 //!   the model and the name the language writes it by.
-//! - `opened/…`: `input` is `{ "documents" }`, with `entry`. `expect` is
+//! - `opened/…`: `input` is `{ "documents" }`, with `entry` and `secret`.
+//!   `expect` is
 //!   `{ "ok": { "open": [...], "known": [...] } }`: the place of each closed
 //!   set of strings that is opened and so holds any string, and `{ "at",
 //!   "known" }` for each union that is opened, with what it tells its values
@@ -222,6 +228,14 @@ mod runner {
         shapes: Option<bool>,
         #[serde(default)]
         live_markdown: Option<bool>,
+        #[serde(default)]
+        secret: Option<String>,
+        #[serde(default)]
+        defaults: Option<bool>,
+        #[serde(default)]
+        single_option: Option<bool>,
+        #[serde(default)]
+        fields_in_place: Option<bool>,
     }
 
     #[derive(Deserialize)]
@@ -232,6 +246,8 @@ mod runner {
         #[serde(default)]
         entry: Option<String>,
         name: String,
+        #[serde(default)]
+        secret: Option<String>,
     }
 
     #[derive(Deserialize)]
@@ -249,6 +265,8 @@ mod runner {
         documents: Vec<(String, String)>,
         #[serde(default)]
         entry: Option<String>,
+        #[serde(default)]
+        secret: Option<String>,
     }
 
     fn language(name: &str) -> Language {
@@ -432,15 +450,22 @@ mod runner {
 
     /// The model of the schema `documents` hold, read from the one `entry`
     /// names, or from the first.
-    fn modelled(documents: &[(String, String)], entry: Option<&str>) -> Model {
+    fn modelled(
+        documents: &[(String, String)],
+        entry: Option<&str>,
+        secret: Option<&str>,
+    ) -> Model {
         let documents: Vec<(&str, &str)> = documents
             .iter()
             .map(|(name, text)| (name.as_str(), text.as_str()))
             .collect();
         let entry = entry.unwrap_or_else(|| documents.first().map_or("", |(name, _)| *name));
-        Schema::read_all(entry, &documents, Limits::new())
-            .and_then(|schema| schema.model())
-            .unwrap()
+        let limits = Limits::new();
+        let read = match secret {
+            Some(secret) => Schema::read_marking(entry, &documents, limits, secret),
+            None => Schema::read_all(entry, &documents, limits),
+        };
+        read.and_then(|schema| schema.model()).unwrap()
     }
 
     /// The parts of a model that are opened, each by its place, as the head
@@ -503,6 +528,8 @@ mod runner {
                 }
                 Type::Map(value) => self.ty(value, &within(at, &["value"])),
                 Type::Nullable(inner) => self.ty(inner, &within(at, &["inner"])),
+                // Where it is in the schema is where what it marks is.
+                Type::Secret(inner) => self.ty(inner, at),
                 Type::Inline(shape) => self.shape(shape, at),
                 // Nothing else holds a closed set of strings or a union.
                 _ => {}
@@ -512,7 +539,11 @@ mod runner {
 
     fn opened(input: Json) -> Json {
         let input: Modelled = serde_json::from_value(input).unwrap();
-        let model = modelled(&input.documents, input.entry.as_deref());
+        let model = modelled(
+            &input.documents,
+            input.entry.as_deref(),
+            input.secret.as_deref(),
+        );
         let opened = Opened::of(&model);
         let mut found = Found {
             opened: &opened,
@@ -529,7 +560,11 @@ mod runner {
 
     fn generated(input: Json) -> Json {
         let input: Generated = serde_json::from_value(input).unwrap();
-        let model = modelled(&input.documents, input.entry.as_deref());
+        let model = modelled(
+            &input.documents,
+            input.entry.as_deref(),
+            input.secret.as_deref(),
+        );
         let mut generator = Generator::new(language(&input.language));
         if let Some(root) = &input.root {
             generator = generator.root(root);
@@ -549,13 +584,22 @@ mod runner {
         if input.live_markdown == Some(true) {
             generator = generator.live_markdown();
         }
+        if input.defaults == Some(true) {
+            generator = generator.defaults();
+        }
+        if input.single_option == Some(true) {
+            generator = generator.single_option();
+        }
+        if input.fields_in_place == Some(true) {
+            generator = generator.fields_in_place();
+        }
         let kept = match generator.kept(&model, grammar(generator.language())) {
             Ok(kept) => kept,
             Err(Unkept::Collided(collided)) if input.collisions == Some(true) => {
                 return told(&collided);
             }
-            Err(Unkept::Collided(collided)) => return json!({ "error": collided.kind() }),
-            Err(unread) => panic!("{unread}"),
+            Err(Unkept::Unread(unread)) => panic!("{unread}"),
+            Err(refused) => return json!({ "error": refused.kind() }),
         };
         if generator.language() == Language::Rust {
             kept.iter().for_each(unblocked);
@@ -702,12 +746,16 @@ mod runner {
             Some("generate") => return generated(input),
             Some("objects") => {
                 let input: Objects = serde_json::from_value(input).unwrap();
-                let model = modelled(&input.documents, input.entry.as_deref());
+                let model = modelled(
+                    &input.documents,
+                    input.entry.as_deref(),
+                    input.secret.as_deref(),
+                );
                 json!({ "objects": objects(&model, language(&input.language), &input.name) })
             }
             Some("names") => {
                 let input: Names = serde_json::from_value(input).unwrap();
-                let model = modelled(&input.documents, input.entry.as_deref());
+                let model = modelled(&input.documents, input.entry.as_deref(), None);
                 let written = names(&model, language(&input.language));
                 json!({ "names": written.into_iter().collect::<Vec<(String, String)>>() })
             }

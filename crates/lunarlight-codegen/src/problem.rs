@@ -2,7 +2,7 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Collided, Unkept, Unnamed, Unread};
+use crate::{Collided, Shown, Unkept, Unnamed, Unread};
 
 /// A file the grammar did not read is the generator's fault, never the
 /// schema's: nothing was written, and the schema is what reproduces it.
@@ -33,11 +33,26 @@ impl Explain for Collided {
     }
 }
 
+/// A shape prints whole, so a secret is kept out of one only by the types
+/// that are no shape: nothing was written, and the detail names each type.
+impl Explain for Shown {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            "A type that holds a secret would print it.",
+            "No file was written.",
+            "Generate classes rather than shapes, or read the schema without marking secrets.",
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
 /// Each reason as it explains itself.
 impl Explain for Unkept {
     fn explain(&self, code: Code) -> Problem {
         match self {
             Self::Collided(collided) => collided.explain(code),
+            Self::Shown(shown) => shown.explain(code),
             Self::Unread(unread) => unread.explain(code),
         }
     }
@@ -109,6 +124,32 @@ mod tests {
             "Rename one of each two in the schema, or ask the generator to number them."
         );
         assert_eq!(problem.detail(), Some("`AB` names both `a-b` and `a_b`"));
+    }
+
+    #[test]
+    fn a_shape_that_would_print_a_secret_says_which_and_what_to_do() {
+        let schema = r#"{"$defs": {"Key": {"type": "string", "x-secret": true}}}"#;
+        let limits = lunarlight_schema::Limits::new();
+        let model = Schema::read_marking("", &[("", schema)], limits, "x-secret")
+            .unwrap()
+            .model()
+            .unwrap();
+        let unkept = Generator::new(Language::Php)
+            .shapes()
+            .files(&model)
+            .unwrap_err();
+        let problem = unkept.explain(UNWRITTEN);
+        assert_eq!(problem.code(), UNWRITTEN);
+        assert_eq!(problem.what(), "A type that holds a secret would print it.");
+        assert_eq!(problem.means(), "No file was written.");
+        assert_eq!(
+            problem.todo(),
+            "Generate classes rather than shapes, or read the schema without marking secrets."
+        );
+        assert_eq!(
+            problem.detail(),
+            Some("`Key` would print a secret as a shape")
+        );
     }
 
     #[test]

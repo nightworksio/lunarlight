@@ -206,8 +206,10 @@ pub(super) fn keys(items: &[Item], options: &[Planned]) -> Option<Vec<Vec<String
 /// where it names no item. A model holds no alias that names itself through
 /// aliases alone, so every chain of them ends.
 fn aliased<'a>(items: &'a [Item], planned: &Planned) -> Option<(usize, &'a Item)> {
-    let Planned::Item(named) = planned else {
-        return None;
+    let named = match planned {
+        Planned::Secret(inner) => return aliased(items, inner),
+        Planned::Item(named) => named,
+        _ => return None,
     };
     let item = items.get(named.id)?;
     match &item.body {
@@ -235,7 +237,7 @@ fn kinds(items: &[Item], planned: &Planned) -> u8 {
         Planned::String => STRING,
         Planned::List(_) | Planned::Tuple(_) => ARRAY,
         Planned::Map(_) => OBJECT,
-        Planned::Nullable(inner) => kinds(items, inner),
+        Planned::Nullable(inner) | Planned::Secret(inner) => kinds(items, inner),
         Planned::Item(named) => match items.get(named.id).map(|item| &item.body) {
             Some(Body::Words(_)) => STRING,
             Some(Body::Alias(inner)) => kinds(items, inner),

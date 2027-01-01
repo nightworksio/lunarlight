@@ -1,0 +1,121 @@
+{
+  "component": "codegen",
+  "case": "generate/python/shapes-open",
+  "input": {
+    "language": "python",
+    "documents": [
+      [
+        "",
+        "{\"$defs\":{\"Pet\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"description\":\"Its name.\"},\"age\":{\"type\":\"integer\",\"default\":3},\"kind\":{\"enum\":[\"cat\",\"dog\"]},\"nick\":{\"type\":[\"string\",\"null\"]}},\"title\":\"A pet.\",\"required\":[\"name\"]},\"Odd\":{\"type\":\"object\",\"properties\":{\"api-key\":{\"type\":\"string\",\"description\":\"The key.\\nOf two lines.\"},\"class\":{\"type\":\"string\"},\"Pet\":{\"$ref\":\"#/$defs/Pet\"},\"__x\":{\"type\":\"string\"},\"list\":{\"type\":\"array\",\"items\":{\"$ref\":\"#/$defs/Pet\"}},\"match\":{\"type\":\"string\"}},\"description\":\"Odd.\",\"required\":[\"api-key\"]},\"Capital\":{\"type\":\"object\",\"properties\":{\"Pet\":{\"$ref\":\"#/$defs/Pet\"}}},\"Dunder\":{\"type\":\"object\",\"properties\":{\"__x\":{\"type\":\"string\"}}},\"Builtin\":{\"type\":\"object\",\"properties\":{\"int\":{\"type\":\"integer\"}}},\"Keyword\":{\"type\":\"object\",\"properties\":{\"class\":{\"type\":\"string\"}}},\"Plain\":{\"type\":\"object\",\"properties\":{\"_x1\":{\"type\":\"string\"},\"_\":{\"type\":\"string\"}}},\"Bare\":{\"type\":\"object\",\"properties\":{\"a\":{\"type\":\"string\"}},\"additionalProperties\":false},\"Rest\":{\"type\":\"object\",\"properties\":{\"a\":{\"type\":\"string\"}},\"additionalProperties\":{\"type\":\"integer\"}},\"Beyond\":{\"type\":\"object\",\"properties\":{\"é\":{\"type\":\"string\"}}},\"Shape\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"kind\":{\"const\":\"circle\"},\"r\":{\"type\":\"number\"}},\"required\":[\"kind\",\"r\"]},{\"type\":\"object\",\"properties\":{\"kind\":{\"const\":\"dot\"}},\"required\":[\"kind\"],\"title\":\"A dot.\"}]},\"Typed\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"a-tag\":{\"const\":\"x\\\"y\"}},\"required\":[\"a-tag\"]}]},\"Closed\":{\"type\":\"object\",\"additionalProperties\":false,\"properties\":{}},\"Key\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"one\":{\"type\":\"string\"}},\"required\":[\"one\"]},{\"enum\":[\"two\"]}]},\"Union\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"integer\"}]}}}"
+      ]
+    ],
+    "shapes": true,
+    "open": true
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "__init__.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom .bare import Bare as Bare\nfrom .beyond import Beyond as Beyond\nfrom .builtin import Builtin as Builtin\nfrom .capital import Capital as Capital\nfrom .closed import Closed as Closed\nfrom .dunder import Dunder as Dunder\nfrom .key import Key as Key\nfrom .key_one import KeyOne as KeyOne\nfrom .key_option2 import KeyOption2 as KeyOption2\nfrom .key_unrecognised import KeyUnrecognised as KeyUnrecognised\nfrom .keyword import Keyword as Keyword\nfrom .odd import Odd as Odd\nfrom .pet import Pet as Pet\nfrom .pet_kind import PetKind as PetKind\nfrom .plain import Plain as Plain\nfrom .rest import Rest as Rest\nfrom .shape import Shape as Shape\nfrom .shape_circle import ShapeCircle as ShapeCircle\nfrom .shape_dot import ShapeDot as ShapeDot\nfrom .shape_unrecognised import ShapeUnrecognised as ShapeUnrecognised\nfrom .typed import Typed as Typed\nfrom .typed_unrecognised import TypedUnrecognised as TypedUnrecognised\nfrom .typed_xy import TypedXY as TypedXY\nfrom .union import Union as Union\n"
+        },
+        {
+          "path": "bare.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\n\nclass Bare(_typing.TypedDict):\n    a: _typing.NotRequired[str]\n"
+        },
+        {
+          "path": "beyond.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\n\nBeyond = _typing.TypedDict(\n    \"Beyond\",\n    {\n        \"é\": \"_typing.NotRequired[str]\",\n    },\n)\n"
+        },
+        {
+          "path": "builtin.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\n\nBuiltin = _typing.TypedDict(\n    \"Builtin\",\n    {\n        \"int\": \"_typing.NotRequired[int]\",\n    },\n)\n"
+        },
+        {
+          "path": "capital.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\nif _typing.TYPE_CHECKING:\n    from .pet import Pet\n\n\nCapital = _typing.TypedDict(\n    \"Capital\",\n    {\n        \"Pet\": \"_typing.NotRequired[Pet]\",\n    },\n)\n"
+        },
+        {
+          "path": "closed.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\n\nclass Closed(_typing.TypedDict):\n    pass\n"
+        },
+        {
+          "path": "dunder.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\n\nDunder = _typing.TypedDict(\n    \"Dunder\",\n    {\n        \"__x\": \"_typing.NotRequired[str]\",\n    },\n)\n"
+        },
+        {
+          "path": "key.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\nif _typing.TYPE_CHECKING:\n    from .key_one import KeyOne\n    from .key_option2 import KeyOption2\n    from .key_unrecognised import KeyUnrecognised\n\n\ntype Key = KeyOne | KeyOption2 | KeyUnrecognised\n"
+        },
+        {
+          "path": "key_one.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\n\nclass KeyOne(_typing.TypedDict):\n    one: str\n"
+        },
+        {
+          "path": "key_option2.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\n\ntype KeyOption2 = _typing.Literal[\"two\"]\n"
+        },
+        {
+          "path": "key_unrecognised.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\n\ntype KeyUnrecognised = dict[str, _typing.Any] | str\n\"\"\"A `Key` this type was not generated with, as it came.\"\"\"\n"
+        },
+        {
+          "path": "keyword.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\n\nKeyword = _typing.TypedDict(\n    \"Keyword\",\n    {\n        \"class\": \"_typing.NotRequired[str]\",\n    },\n)\n"
+        },
+        {
+          "path": "odd.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\nif _typing.TYPE_CHECKING:\n    from .pet import Pet\n\n\nOdd = _typing.TypedDict(\n    \"Odd\",\n    {\n        # The key.\n        # Of two lines.\n        \"api-key\": \"str\",\n        \"class\": \"_typing.NotRequired[str]\",\n        \"Pet\": \"_typing.NotRequired[Pet]\",\n        \"__x\": \"_typing.NotRequired[str]\",\n        \"list\": \"_typing.NotRequired[list[Pet]]\",\n        \"match\": \"_typing.NotRequired[str]\",\n    },\n)\n\"\"\"Odd.\"\"\"\n"
+        },
+        {
+          "path": "pet.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\nif _typing.TYPE_CHECKING:\n    from .pet_kind import PetKind\n\n\nclass Pet(_typing.TypedDict):\n    \"\"\"A pet.\"\"\"\n\n    name: str\n    \"\"\"Its name.\"\"\"\n    age: _typing.NotRequired[int]\n    kind: _typing.NotRequired[PetKind]\n    nick: _typing.NotRequired[str | None]\n"
+        },
+        {
+          "path": "pet_kind.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\n\ntype PetKind = _typing.Literal[\"cat\", \"dog\"] | str\n"
+        },
+        {
+          "path": "plain.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\n\nclass Plain(_typing.TypedDict):\n    _x1: _typing.NotRequired[str]\n    _: _typing.NotRequired[str]\n"
+        },
+        {
+          "path": "rest.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\n\nclass Rest(_typing.TypedDict):\n    a: _typing.NotRequired[str]\n"
+        },
+        {
+          "path": "shape.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\nif _typing.TYPE_CHECKING:\n    from .shape_circle import ShapeCircle\n    from .shape_dot import ShapeDot\n    from .shape_unrecognised import ShapeUnrecognised\n\n\ntype Shape = ShapeCircle | ShapeDot | ShapeUnrecognised\n"
+        },
+        {
+          "path": "shape_circle.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\n\nclass ShapeCircle(_typing.TypedDict):\n    kind: _typing.Literal[\"circle\"]\n    r: float\n"
+        },
+        {
+          "path": "shape_dot.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\n\nclass ShapeDot(_typing.TypedDict):\n    \"\"\"A dot.\"\"\"\n\n    kind: _typing.Literal[\"dot\"]\n"
+        },
+        {
+          "path": "shape_unrecognised.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\n\ntype ShapeUnrecognised = dict[str, _typing.Any]\n\"\"\"A `Shape` this type was not generated with, as it came.\"\"\"\n"
+        },
+        {
+          "path": "typed.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\nif _typing.TYPE_CHECKING:\n    from .typed_unrecognised import TypedUnrecognised\n    from .typed_xy import TypedXY\n\n\ntype Typed = TypedXY | TypedUnrecognised\n"
+        },
+        {
+          "path": "typed_unrecognised.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\n\ntype TypedUnrecognised = dict[str, _typing.Any]\n\"\"\"A `Typed` this type was not generated with, as it came.\"\"\"\n"
+        },
+        {
+          "path": "typed_xy.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\n\nTypedXY = _typing.TypedDict(\n    \"TypedXY\",\n    {\n        \"a-tag\": \"_typing.Literal['x\\\"y']\",\n    },\n)\n"
+        },
+        {
+          "path": "union.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\n\ntype Union = str | int\n"
+        }
+      ]
+    }
+  }
+}

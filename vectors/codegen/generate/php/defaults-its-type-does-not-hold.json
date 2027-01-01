@@ -1,0 +1,37 @@
+{
+  "component": "codegen",
+  "case": "generate/php/defaults-its-type-does-not-hold",
+  "input": {
+    "language": "php",
+    "documents": [
+      [
+        "",
+        "{\"$defs\":{\"Self\":{\"type\":\"array\",\"items\":{\"$ref\":\"#/$defs/Self\"}},\"Settings\":{\"type\":\"object\",\"properties\":{\"wide\":{\"type\":\"integer\",\"format\":\"uint8\",\"default\":256},\"below\":{\"type\":\"integer\",\"format\":\"uint8\",\"default\":-1},\"least\":{\"type\":\"integer\",\"default\":-9223372036854775808},\"part\":{\"type\":\"integer\",\"default\":1.5},\"word\":{\"enum\":[\"a\"],\"default\":\"b\"},\"text\":{\"type\":\"string\",\"default\":1},\"on\":{\"type\":\"boolean\",\"default\":\"true\"},\"list\":{\"type\":\"array\",\"items\":{\"type\":\"integer\"},\"default\":[1]},\"map\":{\"additionalProperties\":{\"type\":\"integer\"},\"default\":{\"a\":1}},\"lists\":{\"type\":\"array\",\"items\":{\"type\":\"integer\"},\"default\":{}},\"struct\":{\"type\":\"object\",\"properties\":{\"a\":{\"type\":\"integer\"}},\"default\":{}},\"any\":{\"default\":1},\"both\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"integer\"}],\"default\":\"a\"},\"constant\":{\"enum\":[1,2],\"default\":1},\"none\":{\"type\":\"string\",\"default\":null},\"self\":{\"$ref\":\"#/$defs/Self\",\"default\":[]},\"key\":{\"type\":\"string\",\"x-secret\":true,\"default\":\"hunter2\"},\"number\":{\"type\":\"number\",\"default\":\"1\"}}}}}"
+      ]
+    ],
+    "secret": "x-secret",
+    "defaults": true
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "Settings.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class Settings\n{\n    /**\n     * @param list<int>|_Unset $list\n     * @param array<string, int>|_Unset $map\n     * @param list<int>|_Unset $lists\n     * @param 1|2|_Unset $constant\n     * @param list<mixed>|_Unset $self\n     */\n    public function __construct(\n        public int|_Unset $wide = _Unset::Unset,\n        public int|_Unset $below = _Unset::Unset,\n        public int|_Unset $least = _Unset::Unset,\n        public int|_Unset $part = _Unset::Unset,\n        public SettingsWord|_Unset $word = _Unset::Unset,\n        public string|_Unset $text = _Unset::Unset,\n        public bool|_Unset $on = _Unset::Unset,\n        public array|_Unset $list = _Unset::Unset,\n        public array|_Unset $map = _Unset::Unset,\n        public array|_Unset $lists = _Unset::Unset,\n        public SettingsStruct|_Unset $struct = _Unset::Unset,\n        public mixed $any = _Unset::Unset,\n        public string|int|_Unset $both = _Unset::Unset,\n        public int|_Unset $constant = _Unset::Unset,\n        public string|_Unset $none = _Unset::Unset,\n        public array|_Unset $self = _Unset::Unset,\n        #[\\SensitiveParameter]\n        public string|_Unset $key = _Unset::Unset,\n        public float|_Unset $number = _Unset::Unset,\n    ) {\n    }\n\n    /** @return array<string, mixed> */\n    public function __debugInfo(): array\n    {\n        return [\n            'wide' => $this->wide,\n            'below' => $this->below,\n            'least' => $this->least,\n            'part' => $this->part,\n            'word' => $this->word,\n            'text' => $this->text,\n            'on' => $this->on,\n            'list' => $this->list,\n            'map' => $this->map,\n            'lists' => $this->lists,\n            'struct' => $this->struct,\n            'any' => $this->any,\n            'both' => $this->both,\n            'constant' => $this->constant,\n            'none' => $this->none,\n            'self' => $this->self,\n            'key' => '[REDACTED]',\n            'number' => $this->number,\n        ];\n    }\n}\n"
+        },
+        {
+          "path": "SettingsStruct.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class SettingsStruct\n{\n    public function __construct(\n        public int|_Unset $a = _Unset::Unset,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "SettingsWord.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nenum SettingsWord: string\n{\n    case A = 'a';\n}\n"
+        },
+        {
+          "path": "_Unset.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\n/** The value of a field that is left out, which no JSON value is. */\nenum _Unset\n{\n    case Unset;\n}\n"
+        }
+      ]
+    }
+  }
+}

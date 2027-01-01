@@ -39,7 +39,7 @@
 
 use std::collections::BTreeMap;
 
-use lunarlight_schema::{Constant, Definition, Model, Rest, Shape, Struct, Type};
+use lunarlight_schema::{Constant, Definition, Model, Preset, Rest, Shape, Struct, Type};
 
 use super::collision::Collision;
 use super::open::{opened, told_apart};
@@ -53,15 +53,19 @@ use crate::scope::Scope;
 
 /// The built-in names a Python dataclass the generator writes refers to,
 /// which a field of the same name would hide from the fields after it.
-const PYTHON_BUILT_INS: [&str; 7] = ["bool", "dict", "float", "int", "list", "str", "tuple"];
+pub(super) const PYTHON_BUILT_INS: [&str; 7] =
+    ["bool", "dict", "float", "int", "list", "str", "tuple"];
 
 /// How the types are asked to be written.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct Asked {
     /// Each open where a value the schema does not say can be told apart.
     pub(super) open: bool,
-    /// As phpstan's types of the arrays `json_decode` gives.
+    /// As what a JSON reader gives: phpstan's types of arrays, or Python's
+    /// of dicts.
     pub(super) shapes: bool,
+    /// A field that may be left out as what its schema's `default` says.
+    pub(super) defaults: bool,
     /// What a description of the schema is written as.
     pub(super) descriptions: Descriptions,
 }
@@ -97,6 +101,8 @@ pub(super) struct Plan {
     pub(super) named: BTreeMap<String, Reference>,
     /// Each name that was taken when another wanted it, which has a number.
     pub(super) collisions: Vec<Collision>,
+    /// Whether any of the items holds a secret.
+    pub(super) secret: bool,
 }
 
 /// A type to write: its name, the stem of the file it is written to, its
@@ -109,6 +115,9 @@ pub(super) struct Item {
     /// Whether it holds a value the schema does not say, as [`opened`] finds
     /// where the generator is asked for open types.
     pub(super) open: bool,
+    /// Whether it is written in place in a secret, so that all it holds is
+    /// one.
+    pub(super) secret: bool,
 }
 
 /// An item another refers to: its place among the plan's items, and the
@@ -179,13 +188,15 @@ pub(super) struct Fields {
 }
 
 /// A field: its name as the JSON writes it and as the language names it,
-/// its type, whether it is always there, and its doc.
+/// its type, whether it is always there, its doc, and what its schema's
+/// `default` says, where the types are asked for with their defaults.
 pub(super) struct Member {
     pub(super) json: String,
     pub(super) name: String,
     pub(super) ty: Planned,
     pub(super) required: bool,
     pub(super) doc: Option<String>,
+    pub(super) preset: Option<Preset>,
 }
 
 /// What members a struct may have beside its fields.
@@ -212,6 +223,8 @@ pub(super) enum Planned {
     Tuple(Vec<Planned>),
     Map(Box<Planned>),
     Nullable(Box<Planned>),
+    /// A value nothing prints.
+    Secret(Box<Planned>),
     /// The type written by this item.
     Item(Reference),
 }
@@ -250,7 +263,9 @@ impl Planned {
     pub(super) fn names<'a>(&'a self, into: &mut Vec<&'a Reference>) {
         match self {
             Self::Item(item) => into.push(item),
-            Self::Nullable(inner) | Self::List(inner) | Self::Map(inner) => inner.names(into),
+            Self::Nullable(inner) | Self::Secret(inner) | Self::List(inner) | Self::Map(inner) => {
+                inner.names(into);
+            }
             Self::Tuple(items) => {
                 for item in items {
                     item.names(into);
@@ -292,7 +307,12 @@ impl Plan {
     ) -> (Self, Sources<'m>) {
         let mut planner = Planner {
             language,
-            shapes: asked.shapes,
+            shapes: asked.shapes && language == Language::Php,
+            // A shape is the JSON as it came, whose field that is left out is
+            // not there.
+            defaults: asked.defaults && !asked.shapes,
+            secret: false,
+            within: 0,
             descriptions: asked.descriptions,
             items: Vec::new(),
             names: Vec::new(),
@@ -338,6 +358,7 @@ impl Plan {
             items: planner.items,
             named: planner.named,
             collisions: planner.collisions,
+            secret: planner.secret,
         };
         (plan, planner.sources)
     }
@@ -345,6 +366,39 @@ impl Plan {
     /// The item at `id`.
     pub(super) fn item(&self, id: usize) -> Option<&Item> {
         self.items.get(id)
+    }
+
+    /// Whether the alias at `id` names itself through aliases alone, which
+    /// Rust cannot write as an alias.
+    pub(super) fn names_itself(&self, id: usize) -> bool {
+        let mut seen = vec![false; self.items.len()];
+        let mut next = Vec::new();
+        self.aliased(id, &mut next);
+        while let Some(at) = next.pop() {
+            if at == id {
+                return true;
+            }
+            match seen.get_mut(at) {
+                Some(visited) if !*visited => *visited = true,
+                _ => continue,
+            }
+            self.aliased(at, &mut next);
+        }
+        false
+    }
+
+    /// Adds to `into` the items the item at `id` names, where it is an
+    /// alias: none where it is anything else.
+    fn aliased(&self, id: usize, into: &mut Vec<usize>) {
+        if let Some(Item {
+            body: Body::Alias(ty),
+            ..
+        }) = self.item(id)
+        {
+            let mut named = Vec::new();
+            ty.names(&mut named);
+            into.extend(named.into_iter().map(|item| item.id));
+        }
     }
 }
 
@@ -374,6 +428,12 @@ struct Planner<'m> {
     language: Language,
     /// Whether a name is one of phpstan's types and not a class.
     shapes: bool,
+    /// Whether a field holds what its schema's `default` says.
+    defaults: bool,
+    /// Whether a secret was planned.
+    secret: bool,
+    /// How many secrets what is being planned is written in place in.
+    within: usize,
     /// What a description is written as.
     descriptions: Descriptions,
     /// Each item, any value until it is read.
@@ -475,6 +535,7 @@ impl<'m> Planner<'m> {
             doc,
             body: Body::Alias(Planned::Any),
             open: false,
+            secret: self.within > 0,
         });
         Reference { id, name, stem }
     }
@@ -661,6 +722,7 @@ impl<'m> Planner<'m> {
                 ty,
                 required: field.required,
                 doc: self.descriptions.said(self.language, field.doc.as_deref()),
+                preset: field.preset.clone().filter(|_| self.defaults),
             });
         }
         let rest = match &fields.rest {
@@ -732,6 +794,13 @@ impl<'m> Planner<'m> {
                 Planned::Map(Box::new(value))
             }
             Type::Nullable(inner) => Planned::Nullable(Box::new(self.planned(inner, base))),
+            Type::Secret(inner) => {
+                self.secret = true;
+                self.within = self.within.saturating_add(1);
+                let inner = self.planned(inner, base);
+                self.within = self.within.saturating_sub(1);
+                Planned::Secret(Box::new(inner))
+            }
             Type::Named(name) => Planned::Item(self.named(name, None)),
             Type::Inline(shape) => {
                 let item = self.take(base, None);
@@ -784,7 +853,7 @@ impl<'m> Planner<'m> {
 pub(super) fn keyed(options: &[Type]) -> Option<Vec<Option<&str>>> {
     let mut keys: Vec<Option<&str>> = Vec::with_capacity(options.len());
     for option in options {
-        let key = match option {
+        let key = match option.plain() {
             Type::Inline(shape) => match shape.as_ref() {
                 Shape::Struct(Struct {
                     fields,
@@ -796,7 +865,7 @@ pub(super) fn keyed(options: &[Type]) -> Option<Vec<Option<&str>>> {
                 },
                 _ => return None,
             },
-            Type::Nullable(inner) if matches!(inner.as_ref(), Type::Inline(_)) => return None,
+            Type::Nullable(inner) if matches!(inner.plain(), Type::Inline(_)) => return None,
             _ => None,
         };
         if key.is_some() && keys.contains(&key) {
@@ -812,8 +881,8 @@ pub(super) fn keyed(options: &[Type]) -> Option<Vec<Option<&str>>> {
 /// are two types and cannot both have it.
 fn within(ty: &Type, name: &str) -> String {
     let inner = match ty {
-        Type::Nullable(inner) => inner,
-        other => other,
+        Type::Nullable(inner) => inner.plain(),
+        other => other.plain(),
     };
     if matches!(inner, Type::Enum(_) | Type::Inline(_)) {
         format!("{name} value")

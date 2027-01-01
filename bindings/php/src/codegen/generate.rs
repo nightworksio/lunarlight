@@ -138,7 +138,7 @@ impl Generator {
         entry: Option<&str>,
     ) -> Result<Vec<File>, PhpException> {
         let model = model(documents, entry)?;
-        let files = self.generator.files(&model).map_err(Collided::thrown)?;
+        let files = self.generator.files(&model).map_err(unkept)?;
         Ok(files.iter().map(File::of).collect())
     }
 

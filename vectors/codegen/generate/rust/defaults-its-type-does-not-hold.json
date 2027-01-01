@@ -1,0 +1,45 @@
+{
+  "component": "codegen",
+  "case": "generate/rust/defaults-its-type-does-not-hold",
+  "input": {
+    "language": "rust",
+    "documents": [
+      [
+        "",
+        "{\"$defs\":{\"Self\":{\"type\":\"array\",\"items\":{\"$ref\":\"#/$defs/Self\"}},\"Settings\":{\"type\":\"object\",\"properties\":{\"wide\":{\"type\":\"integer\",\"format\":\"uint8\",\"default\":256},\"below\":{\"type\":\"integer\",\"format\":\"uint8\",\"default\":-1},\"least\":{\"type\":\"integer\",\"default\":-9223372036854775808},\"part\":{\"type\":\"integer\",\"default\":1.5},\"word\":{\"enum\":[\"a\"],\"default\":\"b\"},\"text\":{\"type\":\"string\",\"default\":1},\"on\":{\"type\":\"boolean\",\"default\":\"true\"},\"list\":{\"type\":\"array\",\"items\":{\"type\":\"integer\"},\"default\":[1]},\"map\":{\"additionalProperties\":{\"type\":\"integer\"},\"default\":{\"a\":1}},\"lists\":{\"type\":\"array\",\"items\":{\"type\":\"integer\"},\"default\":{}},\"struct\":{\"type\":\"object\",\"properties\":{\"a\":{\"type\":\"integer\"}},\"default\":{}},\"any\":{\"default\":1},\"both\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"integer\"}],\"default\":\"a\"},\"constant\":{\"enum\":[1,2],\"default\":1},\"none\":{\"type\":\"string\",\"default\":null},\"self\":{\"$ref\":\"#/$defs/Self\",\"default\":[]},\"key\":{\"type\":\"string\",\"x-secret\":true,\"default\":\"hunter2\"},\"number\":{\"type\":\"number\",\"default\":\"1\"}}}}}"
+      ]
+    ],
+    "secret": "x-secret",
+    "defaults": true
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "mod.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nmod self_;\nmod settings;\nmod settings_both;\nmod settings_struct;\nmod settings_word;\n\npub use self::self_::Self_;\npub use self::settings::Settings;\npub use self::settings_both::SettingsBoth;\npub use self::settings_struct::SettingsStruct;\npub use self::settings_word::SettingsWord;\n\n/// A value nothing prints: a `Debug` has what stands for it, and so has an error\n/// of reading one. It is written in the JSON as what it is, since that is what is\n/// sent, so the JSON itself is never for a log.\n#[derive(::std::clone::Clone, ::std::cmp::PartialEq, ::serde::Serialize)]\n#[serde(transparent)]\npub struct _Secret<T>(T);\n\nimpl<T> _Secret<T> {\n    /// `value`, kept out of what is printed.\n    pub const fn new(value: T) -> Self {\n        Self(value)\n    }\n\n    /// The value itself, for what it is for and never for a log.\n    pub const fn expose(&self) -> &T {\n        &self.0\n    }\n\n    /// The value itself, which is then kept no more.\n    pub fn into_exposed(self) -> T {\n        self.0\n    }\n}\n\nimpl<T> ::std::fmt::Debug for _Secret<T> {\n    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {\n        f.write_str(\"[REDACTED]\")\n    }\n}\n\nimpl<'de, T> ::serde::Deserialize<'de> for _Secret<T>\nwhere\n    T: ::serde::Deserialize<'de>,\n{\n    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>\n    where\n        D: ::serde::Deserializer<'de>,\n    {\n        // What serde says of a value it does not take has the value in it.\n        <T as ::serde::Deserialize<'de>>::deserialize(deserializer)\n            .map(Self)\n            .map_err(|_| ::serde::de::Error::custom(\"a secret is not of its type\"))\n    }\n}\n"
+        },
+        {
+          "path": "self_.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[serde(transparent)]\npub struct Self_(pub ::std::vec::Vec<super::Self_>);\n"
+        },
+        {
+          "path": "settings.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub struct Settings {\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub wide: ::std::option::Option<u8>,\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub below: ::std::option::Option<u8>,\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub least: ::std::option::Option<i64>,\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub part: ::std::option::Option<i64>,\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub word: ::std::option::Option<super::SettingsWord>,\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub text: ::std::option::Option<::std::string::String>,\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub on: ::std::option::Option<bool>,\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub list: ::std::option::Option<::std::vec::Vec<i64>>,\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub map: ::std::option::Option<::std::collections::BTreeMap<::std::string::String, i64>>,\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub lists: ::std::option::Option<::std::vec::Vec<i64>>,\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub r#struct: ::std::option::Option<super::SettingsStruct>,\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub any: ::std::option::Option<::serde_json::Value>,\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub both: ::std::option::Option<super::SettingsBoth>,\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub constant: ::std::option::Option<::serde_json::Value>,\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub none: ::std::option::Option<::std::string::String>,\n    #[serde(rename = \"self\")]\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub self_: ::std::option::Option<super::Self_>,\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub key: ::std::option::Option<super::_Secret<::std::string::String>>,\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub number: ::std::option::Option<f64>,\n}\n"
+        },
+        {
+          "path": "settings_both.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[serde(untagged)]\npub enum SettingsBoth {\n    String(::std::string::String),\n    Integer(i64),\n}\n"
+        },
+        {
+          "path": "settings_struct.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub struct SettingsStruct {\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub a: ::std::option::Option<i64>,\n}\n"
+        },
+        {
+          "path": "settings_word.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::marker::Copy,\n    ::std::cmp::PartialEq,\n    ::std::cmp::Eq,\n    ::std::hash::Hash,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub enum SettingsWord {\n    #[serde(rename = \"a\")]\n    A,\n}\n"
+        }
+      ]
+    }
+  }
+}

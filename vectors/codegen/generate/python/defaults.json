@@ -1,0 +1,48 @@
+{
+  "component": "codegen",
+  "case": "generate/python/defaults",
+  "input": {
+    "language": "python",
+    "documents": [
+      [
+        "",
+        "{\"$defs\":{\"Names\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"Level\":{\"enum\":[\"low\",\"High one\"]},\"Maybe\":{\"type\":[\"integer\",\"null\"]},\"Settings\":{\"type\":\"object\",\"properties\":{\"on\":{\"type\":\"boolean\",\"default\":true,\"description\":\"Whether it is.\"},\"off\":{\"type\":\"boolean\",\"default\":false},\"count\":{\"type\":\"integer\",\"default\":-3},\"small\":{\"type\":\"integer\",\"format\":\"uint8\",\"default\":255},\"ratio\":{\"type\":\"number\",\"default\":1},\"part\":{\"type\":\"number\",\"default\":0.5},\"text\":{\"type\":\"string\",\"default\":\"a \\\"b\\\" $c 'd'\"},\"a-word\":{\"$ref\":\"#/$defs/Level\",\"default\":\"High one\"},\"inline\":{\"enum\":[\"x\"],\"default\":\"x\"},\"names\":{\"$ref\":\"#/$defs/Names\",\"default\":[]},\"list\":{\"type\":\"array\",\"items\":{\"type\":\"integer\"},\"default\":[]},\"map\":{\"additionalProperties\":{\"type\":\"integer\"},\"default\":{}},\"nothing\":{\"type\":[\"string\",\"null\"],\"default\":null},\"something\":{\"type\":[\"string\",\"null\"],\"default\":\"s\"},\"maybe\":{\"$ref\":\"#/$defs/Maybe\",\"default\":4},\"class\":{\"type\":\"string\",\"default\":\"k\"},\"must\":{\"type\":\"string\",\"default\":\"m\"},\"without\":{\"type\":\"string\"}},\"required\":[\"must\"]}}}"
+      ]
+    ],
+    "defaults": true
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "__init__.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom ._unset import _UNSET as _UNSET\nfrom ._unset import _Unset as _Unset\nfrom .level import Level as Level\nfrom .maybe import Maybe as Maybe\nfrom .names import Names as Names\nfrom .settings import Settings as Settings\nfrom .settings_inline import SettingsInline as SettingsInline\n"
+        },
+        {
+          "path": "_unset.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nimport enum as _enum\nimport typing as _typing\n\n\nclass _Unset(_enum.Enum):\n    \"\"\"The value of a field that is left out, which no JSON value is.\"\"\"\n\n    UNSET = _enum.auto()\n\n\n_UNSET: _typing.Final = _Unset.UNSET\n\"\"\"A field that is left out.\"\"\"\n"
+        },
+        {
+          "path": "level.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\n\ntype Level = _typing.Literal[\"low\", \"High one\"]\n"
+        },
+        {
+          "path": "maybe.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\n\ntype Maybe = int | None\n"
+        },
+        {
+          "path": "names.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\n\ntype Names = list[str]\n"
+        },
+        {
+          "path": "settings.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport dataclasses as _dataclasses\nimport typing as _typing\n\nfrom ._unset import _UNSET, _Unset\n\nif _typing.TYPE_CHECKING:\n    from .level import Level\n    from .maybe import Maybe\n    from .names import Names\n    from .settings_inline import SettingsInline\n\n\n@_dataclasses.dataclass(kw_only=True)\nclass Settings:\n    on: bool = True\n    \"\"\"Whether it is.\"\"\"\n    off: bool = False\n    count: int = -3\n    small: int = 255\n    ratio: float = 1\n    part: float = 0.5\n    text: str = \"a \\\"b\\\" $c 'd'\"\n    a_word: Level = _dataclasses.field(default=\"High one\", metadata={\"json\": \"a-word\"})\n    inline: SettingsInline = \"x\"\n    names: Names = _dataclasses.field(default_factory=list)\n    list_: list[int] = _dataclasses.field(default_factory=list, metadata={\"json\": \"list\"})\n    map: dict[str, int] = _dataclasses.field(default_factory=dict)\n    nothing: str | None = None\n    something: str | None = \"s\"\n    maybe: Maybe = 4\n    class_: str = _dataclasses.field(default=\"k\", metadata={\"json\": \"class\"})\n    must: str\n    without: str | _Unset = _UNSET\n"
+        },
+        {
+          "path": "settings_inline.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\n\ntype SettingsInline = _typing.Literal[\"x\"]\n"
+        }
+      ]
+    }
+  }
+}
