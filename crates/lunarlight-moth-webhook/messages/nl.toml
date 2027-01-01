@@ -9,7 +9,7 @@ state = "reviewed"
 source = "000781916bd5da9f"
 
 [explained.unverified.what]
-message = "Een levering aan de webhook is geweigerd."
+message = "Een webhooklevering is geweigerd."
 state = "reviewed"
 source = "2f6eabcf3d2a8a42"
 
