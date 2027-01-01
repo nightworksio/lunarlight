@@ -79,6 +79,19 @@ describe('edits', () => {
         other.replace(0, 1, 'c');
         edits.extend(other);
         expect(edits.apply('xy')).toBe('caby');
+        // One that replaces more from the same byte comes after one that replaces less, whichever
+        // list it is of.
+        const more = new Edits();
+        more.replace(1, 3, 'b');
+        const less = new Edits();
+        less.replace(1, 2, 'a');
+        less.replace(0, 0, 'c');
+        more.extend(less);
+        expect(more.replacements().map(({ range }) => range)).toEqual([
+            [0, 0],
+            [1, 2],
+            [1, 3],
+        ]);
     });
 
     test('refuse a replacement that does not fit the text', () => {

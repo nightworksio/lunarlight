@@ -194,8 +194,16 @@ export class Session {
 
     /** How long the text is, and whether it changed, and not the text. */
     toJSON(): { readonly bytes: number; readonly changed: boolean } {
-        const bytes = this.#bytes();
-        return { bytes: bytes.length, changed: !same(bytes, this.#original) };
+        // Told from its parts, so that a line of a log puts no text together.
+        let bytes = 0;
+        let kept = true;
+        for (const span of this.#live.spans()) {
+            const part = span.slice();
+            const end = bytes + part.length;
+            kept &&= same(part, this.#original.subarray(bytes, end));
+            bytes = end;
+        }
+        return { bytes, changed: !kept || bytes !== this.#original.length };
     }
 
     #bytes(): Uint8Array {
