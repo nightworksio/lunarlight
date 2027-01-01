@@ -53,7 +53,7 @@ fn key(name: &str, rest: &str) -> String {
 
 /// Whether `answer` is a refusal for `reason`.
 fn refused<T>(answer: &Result<T, ObjectsError>, reason: FilesErrorKind) -> bool {
-    matches!(answer, Err(error) if error.reason() == reason)
+    answer.as_ref().err().map(ObjectsError::reason) == Some(reason)
 }
 
 /// What `at` holds, read with a bound it fits in.
