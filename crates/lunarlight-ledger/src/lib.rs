@@ -54,11 +54,17 @@
 //! The ledger names no request, no application and no timer: a host reads
 //! it on its own trigger, a cron of its platform's or a timer it sleeps on,
 //! and runs what it claims.
+//!
+//! With the `problem` feature, which is off by default, a [`LedgerError`]
+//! explains itself as a `lunarlight_problem::Problem`.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so any
 // sum is checked or saturating.
 #![deny(clippy::arithmetic_side_effects)]
+
+#[cfg(feature = "problem")]
+mod problem;
 
 use std::error::Error;
 use std::fmt;

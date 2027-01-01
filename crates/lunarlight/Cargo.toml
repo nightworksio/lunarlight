@@ -376,6 +376,7 @@ problem = [
   "lunarlight-ical?/problem",
   "lunarlight-json?/problem",
   "lunarlight-jsonld?/problem",
+  "lunarlight-ledger?/problem",
   "lunarlight-llm?/problem",
   "lunarlight-locale?/problem",
   "lunarlight-mail?/problem",

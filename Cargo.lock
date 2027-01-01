@@ -3135,6 +3135,7 @@ name = "lunarlight-ledger"
 version = "0.0.0"
 dependencies = [
  "jiff",
+ "lunarlight-problem",
  "lunarlight-schedule",
  "lunarlight-store",
  "lunarlight-store-sqlite",
