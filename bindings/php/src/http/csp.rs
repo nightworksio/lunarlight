@@ -316,7 +316,7 @@ impl Csp {
                 let name = name
                     .str()
                     .ok_or_else(|| failure::type_error("each name is a string"))?;
-                csp::PolicyName::new(name).map_err(|refused| named(&refused))
+                csp::PolicyName::new(name).map_err(named)
             })
             .collect::<Result<Vec<_>, PhpException>>()?;
         let policy = held(self.0.as_ref())?.clone();
@@ -333,7 +333,7 @@ impl Csp {
     /// lower-case letter or `*`, then lower-case letters, digits, `_`,
     /// `-`, `.` and `*`.
     pub fn report_to(&self, group: &str) -> Result<Self, PhpException> {
-        let group = csp::ReportGroup::new(group).map_err(|refused| named(&refused))?;
+        let group = csp::ReportGroup::new(group).map_err(named)?;
         let policy = held(self.0.as_ref())?.clone();
         Ok(Self(Some(policy.report_to(group))))
     }
@@ -352,6 +352,6 @@ impl Csp {
 
 /// The refusal of a name its grammar does not hold, as PHP refuses an
 /// argument: a `ValueError` that says what the crate says.
-pub(super) fn named(refused: &csp::NameError) -> PhpException {
+pub(super) fn named(refused: csp::NameError) -> PhpException {
     failure::value_error(refused.to_string())
 }

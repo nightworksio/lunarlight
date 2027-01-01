@@ -242,7 +242,7 @@ impl SecurityHeaders {
     /// lower-case letter or `*`, then lower-case letters, digits, `_`,
     /// `-`, `.` and `*`.
     pub fn allowing_nobody(&self, feature: &str) -> Result<Self, PhpException> {
-        let feature = security::Feature::new(feature).map_err(|refused| named(&refused))?;
+        let feature = security::Feature::new(feature).map_err(named)?;
         self.with(|headers| headers.allowing_nobody(feature))
     }
 
@@ -259,7 +259,7 @@ impl SecurityHeaders {
         feature: &str,
         hosts: Option<&ZendHashTable>,
     ) -> Result<Self, PhpException> {
-        let feature = security::Feature::new(feature).map_err(|refused| named(&refused))?;
+        let feature = security::Feature::new(feature).map_err(named)?;
         let hosts = hosts
             .into_iter()
             .flat_map(|hosts| hosts.values())
@@ -281,7 +281,7 @@ impl SecurityHeaders {
     ///
     /// As `allowingNobody()`.
     pub fn allowing_anyone(&self, feature: &str) -> Result<Self, PhpException> {
-        let feature = security::Feature::new(feature).map_err(|refused| named(&refused))?;
+        let feature = security::Feature::new(feature).map_err(named)?;
         self.with(|headers| headers.allowing_anyone(feature))
     }
 
@@ -295,8 +295,7 @@ impl SecurityHeaders {
     /// A `ValueError` where `group` is no key of a structured field, as
     /// `allowingNobody()` says of a feature.
     pub fn reporting_to(&self, group: &str, endpoint: &Base) -> Result<Self, PhpException> {
-        let group =
-            lunarlight_http::csp::ReportGroup::new(group).map_err(|refused| named(&refused))?;
+        let group = lunarlight_http::csp::ReportGroup::new(group).map_err(named)?;
         let endpoint = held(endpoint.0.as_ref())?.clone();
         self.with(|headers| headers.reporting_to(group, endpoint))
     }
