@@ -1,6 +1,7 @@
 """crates.py, which publishes the workspace's crates to crates.io in order and
 goes on where a run stopped, over a cargo, an index and a registry made here:
 python3 -m unittest discover .github/scripts"""
+import hashlib
 import http.server
 import json
 import os
@@ -225,10 +226,11 @@ class Publish(unittest.TestCase):
             for name in ("LICENSE-APACHE", "LICENSE-MIT", "NOTICE.md"):
                 archive.add(self.root / name, arcname=f"a/{name}")
 
-    def held(self, name: str, *versions: str):
+    def held(self, name: str, *versions: str, sha256: str = ""):
+        sha256 = sha256 or hashlib.sha256(self.licensed.read_bytes()).hexdigest()
         path = self.index / crates.index_path(name)
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("".join(json.dumps({"name": name, "vers": v}) + "\n" for v in versions))
+        path.write_text("".join(json.dumps({"name": name, "vers": v, "cksum": sha256}) + "\n" for v in versions))
 
     def published(self, **variables) -> subprocess.CompletedProcess:
         return self.published_by("publish", **variables)
@@ -250,6 +252,7 @@ class Publish(unittest.TestCase):
         self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
         self.assertIn("crates.io holds lunarlight-a 0.1.0 already", ran.stdout)
         self.assertEqual(self.called(), [
+            "package -p lunarlight-a --allow-dirty --no-verify token=",
             "package -p lunarlight-b --allow-dirty --no-verify token=",
             "publish -p lunarlight-b --allow-dirty --no-verify token=a-token-of-its-own",
             "package -p lunarlight-c --allow-dirty --no-verify token=",
@@ -261,6 +264,28 @@ class Publish(unittest.TestCase):
             manifest = self.root / f"crates/{name}/Cargo.toml"
             self.assertIn("lunarlight-c.workspace = true", manifest.read_text())
             self.assertEqual((manifest.parent / "LICENSE-MIT").read_text(), "LICENSE-MIT\n")
+
+    def test_a_crate_of_other_bytes_at_the_version_is_not_taken_for_this_one(self):
+        for sha256 in ("0" * 64, "none"):
+            with self.subTest(sha256=sha256):
+                self.held("lunarlight-a", "0.1.0", sha256=sha256)
+                ran = self.published()
+                self.assertEqual(ran.returncode, 1)
+                self.assertIn("crates.io holds another lunarlight-a 0.1.0 than the one packed here", ran.stdout)
+                self.assertFalse(any(line.startswith("publish") for line in self.called()))
+
+    def test_a_crate_published_without_its_dev_dependencies_is_known_by_that_package(self):
+        cargo = self.top / "bin/cargo"
+        cargo.write_text(CARGO.replace("target.read_bytes())",
+                                       'target.read_bytes() + (b"with" if "lunarlight-c.workspace" in '
+                                       '(root / f"crates/{each}/Cargo.toml").read_text() else b""))'))
+        self.held("lunarlight-a", "0.1.0", sha256=hashlib.sha256(self.licensed.read_bytes() + b"with").hexdigest())
+        # Published before lunarlight-c was there, and seen again after.
+        self.held("lunarlight-b", "0.1.0")
+        self.held("lunarlight-c", "0.1.0", sha256=hashlib.sha256(self.licensed.read_bytes() + b"with").hexdigest())
+        ran = self.published()
+        self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+        self.assertIn("lunarlight-c.workspace = true", (self.root / "crates/lunarlight-b/Cargo.toml").read_text())
 
     def test_a_dev_dependency_crates_io_holds_is_kept(self):
         self.held("lunarlight-c", "0.0.9")

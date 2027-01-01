@@ -28,10 +28,13 @@ SAID = {"go": ("packages/go/version.go", 'const Version = "{}"\n', 0),
         "pypi": ("bindings/python/pyproject.toml",
                  '[tool.a]\nversion = "9.9.9"\n[project]\nversion = "{}"\n[tool.b]\nversion = "8.8.8"\n', 3)}
 # A gh whose release is the directory HELD: an upload copies a file there, and
-# SPOILED is a byte an upload adds to it.
+# SPOILED is a byte an upload adds to it. Each file is attested where
+# UNATTESTED is not set.
 GH = """#!/usr/bin/env bash
 set -euo pipefail
 echo "$*" >> "$HELD.called"
+if [[ "$1" == attestation ]]; then [[ -z "${UNATTESTED:-}" ]]; exit; fi
+if [[ "$2" == download ]]; then cp "$HELD/$5" "$7/"; exit 0; fi
 if [[ "$2" == upload ]]; then
   cp "$4" "$HELD/"
   printf '%s' "${SPOILED:-}" >> "$HELD/$(basename "$4")"
@@ -168,6 +171,19 @@ class Workflow(unittest.TestCase):
             with self.subTest(path=path.name):
                 text = re.sub(r"(?m)^ *#.*$", "", path.read_text())
                 self.assertNotIn("--clobber", text)
+
+    def test_a_version_pypi_holds_is_held_to_its_hash_by_uv(self):
+        # uv publish compares a file the index lists with its own by hash,
+        # and fails where they differ, only where it is told where to look.
+        self.assertIn("run: uv publish --trusted-publishing always --check-url https://pypi.org/simple/ ", RELEASE)
+
+    def test_each_file_attached_once_is_attested_by_the_job_that_attaches_it(self):
+        found = set()
+        for name, body in self.jobs().items():
+            if "attach.sh --once" in body or "release.sh" in body:
+                found.add(name)
+                self.assertIn("uses: actions/attest-build-provenance@", body, name)
+        self.assertEqual(found, {"ext", "wasm", "bundle", "sbom", "site"})
 
     def test_each_python_distribution_is_uploaded_by_a_job_and_none_says_it_may_not_be(self):
         listed = re.search(r"(?m)^        package: \[(.+)\]$", RELEASE).group(1).split(", ")
@@ -370,9 +386,14 @@ class Attach(Scratch):
         self.file.write_bytes(b"built again")
         ran = self.attached("--once", self.file)
         self.assertEqual(ran.returncode, 0, ran.stderr)
-        self.assertIn("which is left", ran.stdout)
+        self.assertIn("so it is left", ran.stdout)
+        self.assertIn(" --signer-workflow nightworksio/lunarlight/.github/workflows/release.yml --source-ref "
+                      "refs/tags/v0.1.0", (self.top / "held.called").read_text())
         self.assertEqual((self.held / "a.zip").read_bytes(), b"one")
         self.assertEqual(self.attached("--once").returncode, 2)
+        ran = self.attached("--once", self.file, UNATTESTED="1")
+        self.assertEqual(ran.returncode, 1)
+        self.assertIn("release.yml did not attest", ran.stderr)
 
     def test_a_file_that_is_served_otherwise_than_it_was_sent_is_refused(self):
         self.assertEqual(self.attached(self.file, SPOILED="x").returncode, 1)

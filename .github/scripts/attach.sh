@@ -6,9 +6,11 @@
 #
 # A file that is attached already is never replaced, as a package that was
 # published names its checksum: it is these very bytes, or the script fails.
-# With --once a file of the name that is there already is left, whatever its
-# bytes, for what no package names by a checksum: a run started again builds
-# it anew, and what was released first stays what was released.
+# With --once, for what no package names by a checksum, a file of the name
+# that is there already is left though its bytes are others, as a run started
+# again builds it anew and what was released first stays. It is left only
+# where release.yml attested that it built it at TAG; any other was attached
+# by something else, and the script fails.
 # It needs TAG and GH_TOKEN, a token that may write to the release, and
 # GH_REPO where the release is another repository's than the checkout's.
 set -euo pipefail
@@ -38,7 +40,17 @@ for file in "$@"; do
     gh release upload "$tag" "$file"
     found="$(served "$name")"
   elif [[ -n "$once" && "$found" != "$own" ]]; then
-    echo "attach: ${tag} holds another ${name} already, ${found}, which is left"
+    there="$(mktemp -d)"
+    gh release download "$tag" --pattern "$name" --dir "$there"
+    repository="${GITHUB_REPOSITORY:-nightworksio/lunarlight}"
+    if ! gh attestation verify "${there}/${name}" --repo "$repository" \
+      --signer-workflow "${repository}/.github/workflows/release.yml" --source-ref "refs/tags/${tag}" > /dev/null; then
+      rm -rf "$there"
+      echo "attach: ${tag} holds another ${name}, ${found}, that release.yml did not attest it built at ${tag}; where no run of this release attached it, find out who did, and delete it" >&2
+      exit 1
+    fi
+    rm -rf "$there"
+    echo "attach: ${tag} holds another ${name} already, ${found}, which release.yml built at ${tag}, so it is left"
     continue
   fi
   if [[ "$found" != "$own" ]]; then

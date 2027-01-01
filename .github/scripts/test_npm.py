@@ -1,6 +1,8 @@
 """npm.py, which packs the TypeScript packages and publishes each version
 once, over a pnpm and an npm made here: python3 -m unittest discover
 .github/scripts"""
+import base64
+import hashlib
 import io
 import json
 import os
@@ -25,11 +27,12 @@ with tarfile.open(out / f"{name}-{said['version']}.tgz", "w:gz") as packed:
         if pathlib.Path(each).exists():
             packed.add(each, arcname=f"package/{each}")
 """
-# An npm of VERSION that holds the packages HELD names, says how it was
+# An npm of VERSION that holds the packages HELD says, by their name and
+# version, as the answer it gives of each, says how it was
 # called, answers `stage list` of redact with STAGED, refuses DENY, and refuses
 # the first stage of REFUSE for its rate.
 NPM = """#!/usr/bin/env python3
-import os, pathlib, sys
+import json, os, pathlib, sys
 arguments = sys.argv[1:]
 if arguments == ["--version"]:
     print(os.environ.get("VERSION", "11.15.0"))
@@ -39,8 +42,9 @@ with open(os.environ["CALLS"], "a") as calls:
     said = config.read_text().strip() if config.exists() else ""
     calls.write(" ".join(arguments) + " | " + os.environ.get("NODE_AUTH_TOKEN", "") + " | " + said + "\\n")
 if arguments[0] == "view":
-    if arguments[1] in os.environ.get("HELD", "").split():
-        print(arguments[1].rsplit("@", 1)[1])
+    held = json.loads(os.environ.get("HELD", "{}"))
+    if arguments[1] in held:
+        print(json.dumps({"version": arguments[1].rsplit("@", 1)[1]} | held[arguments[1]]))
         sys.exit(0)
     print("npm error code E404", file=sys.stderr)
     sys.exit(1)
@@ -108,7 +112,7 @@ class Npm(unittest.TestCase):
 
     def test_each_version_npm_lacks_is_staged_with_provenance_and_the_rest_left(self):
         self.packed()
-        ran = self.npm("publish", str(self.out), HELD="@nightworksio/lunarlight-redact@0.1.0", NPM_TOKEN="a-token")
+        ran = self.npm("publish", str(self.out), HELD=self.holding(self.digests()), NPM_TOKEN="a-token")
         self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
         self.assertIn("npm holds @nightworksio/lunarlight-redact 0.1.0 already", ran.stdout)
         self.assertEqual(self.stagings(), [
@@ -137,13 +141,56 @@ class Npm(unittest.TestCase):
 
     def test_a_version_staged_already_is_left_and_another_version_staged_is_not_it(self):
         self.packed()
+        own = self.digests()
         for version, unlisted, times in (("0.1.0", "0", 1), ("0.0.9", "0", 2), ("0.1.0", "1", 2)):
             with self.subTest(version=version, unlisted=unlisted):
                 self.calls.unlink(missing_ok=True)
                 ran = self.npm("publish", str(self.out), NPM_TOKEN="a-token", UNLISTED=unlisted,
-                               STAGED=json.dumps([{"id": "1", "version": version}]))
+                               STAGED=json.dumps([{"id": "1", "version": version, "shasum": own["dist.shasum"]}]))
                 self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
                 self.assertEqual(len(self.stagings()), times)
+
+    def digests(self) -> dict[str, str]:
+        """What npm says of redact's tarball as it is packed here."""
+        text = (self.out / "nightworksio-lunarlight-redact-0.1.0.tgz").read_bytes()
+        return {"dist.integrity": "sha512-" + base64.b64encode(hashlib.sha512(text).digest()).decode(),
+                "dist.shasum": hashlib.sha1(text, usedforsecurity=False).hexdigest()}
+
+    def holding(self, said: dict[str, str]) -> str:
+        return json.dumps({"@nightworksio/lunarlight-redact@0.1.0": said})
+
+    def others(self):
+        """What npm may say of a version that is not this release's tarball."""
+        own = self.digests()
+        yield "other bytes", own | {"dist.integrity": "sha512-another", "dist.shasum": "0" * 40}
+        yield "one digest of two", own | {"dist.shasum": "0" * 40}
+        yield "no digest", {}
+
+    def test_a_version_staged_of_other_bytes_or_of_none_told_is_not_to_be_approved(self):
+        self.packed()
+        for why, said in self.others():
+            with self.subTest(why):
+                self.calls.unlink(missing_ok=True)
+                item = {"id": "1", "version": "0.1.0"} | {key.removeprefix("dist."): value for key, value in said.items()}
+                ran = self.npm("publish", str(self.out), NPM_TOKEN="a-token", STAGED=json.dumps([item]))
+                self.assertEqual(ran.returncode, 1)
+                self.assertIn("do not approve @nightworksio/lunarlight-redact 0.1.0", ran.stdout)
+                self.assertEqual(self.stagings(), [])
+
+    def test_a_version_npm_holds_of_other_bytes_is_not_taken_for_this_release_s(self):
+        self.packed()
+        for why, said in self.others():
+            with self.subTest(why):
+                self.calls.unlink(missing_ok=True)
+                ran = self.npm("publish", str(self.out), HELD=self.holding(said))
+                self.assertEqual(ran.returncode, 1)
+                self.assertIn("npm holds another @nightworksio/lunarlight-redact 0.1.0", ran.stdout)
+                self.assertEqual(self.stagings(), [])
+
+    def test_the_integrity_the_owner_approves_by_is_printed(self):
+        self.packed()
+        self.assertIn(f"lunarlight-redact 0.1.0 is {self.digests()['dist.integrity']}\n",
+                      self.npm("publish", str(self.out)).stdout)
 
     def test_a_package_npm_refuses_is_named_once_every_other_is_staged(self):
         self.packed()

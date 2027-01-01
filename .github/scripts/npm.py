@@ -28,13 +28,18 @@ token. Staging needs npm 11.15.0 or later, which the script holds to. No
 token is printed.
 
 A version npm holds or has staged is left as it is, so the job is run again
-where it stopped. What is staged is asked of npm with NPM_TOKEN alone, as a
-run's OIDC token may not ask: without one, a version staged already is one
-npm refuses, and is named with what else it refused once every other package
-is staged.
+where it stopped, but only where npm says the digests of this very tarball.
+One of other bytes, or of none npm tells, was put there by something other
+than this release: the run stops there and says not to approve it. What is
+staged is asked of npm with NPM_TOKEN alone, as a run's OIDC token may not
+ask: without one, a version staged already is one npm refuses, and is named
+with what else it refused once every other package is staged. Each tarball's
+integrity is printed, for the owner to hold what waits on npmjs.com to.
 
 It exits 0 when every package is held or staged at its version, 1 saying
 why where one is not, and 2 on a command it does not know."""
+import base64
+import hashlib
 import json
 import os
 import pathlib
@@ -120,18 +125,41 @@ def described(tarball: pathlib.Path) -> tuple[str, str]:
     return name, version
 
 
-def held(name: str, version: str) -> bool:
-    done = ran(["npm", "view", f"{name}@{version}", "version"])
-    if done.returncode == 0:
-        return done.stdout.strip() == version
-    if "E404" in done.stderr:
+def digests(tarball: pathlib.Path) -> dict[str, str]:
+    """A tarball's digests as npm says them."""
+    text = tarball.read_bytes()
+    return {"integrity": "sha512-" + base64.b64encode(hashlib.sha512(text).digest()).decode(),
+            "shasum": hashlib.sha1(text, usedforsecurity=False).hexdigest()}
+
+
+def same(said: dict, tarball: pathlib.Path) -> bool:
+    """Whether npm tells a digest of what it has, and each is the tarball's."""
+    told = {name: said[name] for name in ("integrity", "shasum") if said.get(name)}
+    return bool(told) and told.items() <= digests(tarball).items()
+
+
+def held(tarball: pathlib.Path, name: str, version: str) -> bool:
+    done = ran(["npm", "view", f"{name}@{version}", "version", "dist.integrity", "dist.shasum", "--json"])
+    if done.returncode != 0:
+        if "E404" in done.stderr:
+            return False
+        raise Stop(f"npm did not say whether it holds {name} {version}")
+    try:
+        said = json.loads(done.stdout) if done.stdout.strip() else {}
+    except json.JSONDecodeError as error:
+        raise Stop(f"npm did not say whether it holds {name} {version}") from error
+    if not isinstance(said, dict) or said.get("version") != version:
         return False
-    raise Stop(f"npm did not say whether it holds {name} {version}")
+    if not same({key.removeprefix("dist."): value for key, value in said.items()}, tarball):
+        raise Stop(f"npm holds another {name} {version} than this release's, which this release did not publish; "
+                   "find out who did before anything else is published")
+    return True
 
 
-def staged(name: str, version: str, token: dict[str, str]) -> bool:
-    """Whether npm says the version waits for the owner already. What it does
-    not say is taken for no: staging it again is then refused, and said."""
+def staged(tarball: pathlib.Path, name: str, version: str, token: dict[str, str]) -> bool:
+    """Whether npm says this very tarball waits for the owner already. Where
+    it answers nothing that is taken for no: staging it again is then
+    refused, and said."""
     if not token["NODE_AUTH_TOKEN"]:
         return False
     done = ran(["npm", "stage", "list", name, "--json"], **token)
@@ -139,8 +167,12 @@ def staged(name: str, version: str, token: dict[str, str]) -> bool:
         listed = json.loads(done.stdout) if done.returncode == 0 and done.stdout.strip() else []
     except json.JSONDecodeError:
         return False
-    return any(isinstance(each, dict) and each.get("version") == version
-               for each in (listed if isinstance(listed, list) else [listed]))
+    found = [each for each in (listed if isinstance(listed, list) else [listed])
+             if isinstance(each, dict) and each.get("version") == version]
+    if not all(same(each, tarball) for each in found):
+        raise Stop(f"do not approve {name} {version}: what is staged on npm is not this release's tarball, or npm "
+                   "tells no digest of it, so whoever staged it is not this run; reject it, and find out who did")
+    return bool(found)
 
 
 def staging(tarball: pathlib.Path, name: str, version: str, token: dict[str, str]) -> bool:
@@ -181,17 +213,18 @@ def publish(directory: pathlib.Path) -> int:
         token = {"NODE_AUTH_TOKEN": os.environ.get("NPM_TOKEN", ""), "NPM_CONFIG_USERCONFIG": str(configuration)}
         waiting, refused = 0, []
         for tarball, (name, version) in packages:
-            if held(name, version):
+            print(f"npm: {name} {version} is {digests(tarball)['integrity']}")
+            if held(tarball, name, version):
                 print(f"npm: npm holds {name} {version} already")
-            elif staged(name, version, token) or staging(tarball, name, version, token):
+            elif staged(tarball, name, version, token) or staging(tarball, name, version, token):
                 waiting += 1
             else:
                 refused.append(f"{name} {version}")
     if waiting:
         print(f"::notice::npm: {waiting} of {len(packages)} packages are staged; the owner approves them on npmjs.com")
     if refused:
-        raise Stop(f"npm did not stage {', '.join(refused)}; approve what is staged already, and run this again "
-                   "for the rest")
+        raise Stop(f"npm did not stage {', '.join(refused)}; where one is staged already, approve it only where its "
+                   "integrity on npmjs.com is the one printed here, and run this again for the rest")
     print(f"npm: npm holds or has staged all {len(packages)} packages")
     return 0
 
