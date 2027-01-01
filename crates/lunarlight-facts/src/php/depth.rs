@@ -18,9 +18,10 @@ mod tests;
 use php_lexer::lexer::interpolation_end;
 use php_lexer::{Lexer, TokenKind};
 
-/// How much may be open at once. The parser takes about two kilobytes of
-/// stack for each, and the reading of its tree about as much, so this is
-/// half a megabyte. Code that people write stays below twenty.
+/// How much may be open at once. By the parser's own figure it takes about two
+/// kilobytes of stack for each, so this is a quarter of a megabyte, and what
+/// is left is for the reading of its tree: `tests/stack.rs` reads the deepest
+/// sources on a megabyte. Code that people write stays below twenty.
 pub(super) const MOST: usize = 128;
 /// What code inside a string weighs, besides what is open in it. The parser
 /// reads such a string once more for each string around it, so this bounds

@@ -22,7 +22,8 @@ mod tests;
 use self::reading::Reading;
 
 /// The weight a source may have. Reading it takes less than half a megabyte of
-/// stack, where a thread has two and a wasm module has one.
+/// stack, where a thread has two and a wasm module has one: `tests/stack.rs`
+/// reads the deepest sources on one.
 pub(super) const MOST: usize = 4096;
 /// How many readings are followed at once. Code as people write it has a few.
 const READINGS: usize = 32;
