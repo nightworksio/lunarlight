@@ -14,7 +14,7 @@ use crate::messages;
 ///
 /// Its answer says that it was refused and never why, which would help
 /// whoever forged it; the reason, by the name `lunarlight-webhook` gives
-/// it, is in the application's log.
+/// it and in its own sentence, is in the application's log.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Unverified {
     refused: Refused,
@@ -71,9 +71,11 @@ impl From<Refused> for Unverified {
 impl From<Unverified> for FeatureRefusal {
     fn from(unverified: Unverified) -> Self {
         let (status, cause) = (unverified.status(), unverified.refused.kind());
+        let reason = unverified.refused.to_string();
         let sentence = unverified.message();
         Self::new(unverified, Unverified::KIND, status)
             .because(Some(cause))
+            .reasoned(reason)
             .saying(sentence, Unverified::explained())
     }
 }
