@@ -124,8 +124,8 @@ impl Options {
     }
 
     /// Whether the name written in ASCII is held to the lengths DNS takes:
-    /// each label of 1 to 63 bytes and the name of 1 to 253, its root's dot
-    /// aside.
+    /// each label of 1 to 63 bytes and the name of 1 to 253. The dot of its
+    /// root ends a name in a label of no byte, which UTS #46 refuses here.
     #[must_use]
     pub const fn with_verify_dns_length(self, verify: bool) -> Self {
         self.with(DNS_LENGTH, verify)
@@ -407,11 +407,11 @@ fn valid(label: &[char], options: Options) -> Result<(), Error> {
 }
 
 /// Whether a name written in ASCII is of the lengths DNS takes, which
-/// [`Options::verify_dns_length`] holds a name to: its root's dot aside, 1
-/// to [`MOST_BYTES`] bytes, each label 1 to [`MOST_LABEL_BYTES`].
+/// [`Options::verify_dns_length`] holds a name to: at most [`MOST_BYTES`]
+/// bytes, and each label 1 to [`MOST_LABEL_BYTES`], the one after the dot of
+/// the root, which holds none, with them.
 fn dns_length(name: &str) -> bool {
-    let name = name.strip_suffix('.').unwrap_or(name);
-    (1..=MOST_BYTES).contains(&name.len())
+    name.len() <= MOST_BYTES
         && name
             .split('.')
             .all(|label| (1..=MOST_LABEL_BYTES).contains(&label.len()))
