@@ -517,6 +517,34 @@ fn a_count_past_its_until_before_the_time_a_walk_starts_from_ends_there() {
 }
 
 #[test]
+fn a_count_reached_in_the_start_s_period_before_the_time_a_walk_starts_from_ends_there() {
+    // The Mondays of 2026 before June are more than the five there are.
+    let start = date(2026, 1, 5).at(0, 0, 0, 0);
+    let from = date(2026, 6, 1).at(0, 0, 0, 0);
+    let yearly = rule("FREQ=YEARLY;BYDAY=MO;COUNT=5");
+    let walked = walk(&yearly, start, &ends((2030, 1, 1), Some(from)));
+    assert_eq!(walked.times, []);
+    assert!(!walked.cut_short);
+    assert_eq!(walked.offered, 0, "none of June is offered");
+    // One more than there are before June is in it.
+    let yearly = rule("FREQ=YEARLY;BYDAY=MO;COUNT=22");
+    let walked = walk(&yearly, start, &ends((2030, 1, 1), Some(from)));
+    assert_eq!(walked.times, [from]);
+}
+
+#[test]
+fn the_periods_counted_from_their_shape_end_a_walk_at_a_cycle_too() {
+    // Each leap day names one, so the thousandth is past the cycle that is
+    // examined from 1600 on, and none of the window is known to be one.
+    let start = date(1600, 2, 29).at(0, 0, 0, 0);
+    let from = date(2100, 1, 1).at(0, 0, 0, 0);
+    let leaps = rule("FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29;COUNT=1000");
+    let walked = walk(&leaps, start, &ends((2110, 1, 1), Some(from)));
+    assert_eq!(walked.times, []);
+    assert!(walked.cut_short);
+}
+
+#[test]
 fn a_set_position_is_taken_from_the_time_a_walk_starts_from() {
     // The first and last Mondays of each month from 2000, from the 10th of
     // June 2026: the 1st of June is passed over, and the 29th is named.
