@@ -13,9 +13,13 @@ use ReflectionExtension;
 /**
  * The stubs of `nightworksio/lunarlight`, which an analysis reads, declare what the extension
  * registers, a file for each component: each class, enum and interface, and of each the class it
- * extends, the interfaces it implements, an enum's cases by their values, the names of its public
- * properties, and each method's name, whether it is static, and its parameters by name, in order,
- * whether each may be left out, and whether each is a `SensitiveParameter`, which no trace shows.
+ * extends, the interfaces it implements, whether it is final, its constants and an enum's cases by
+ * their values, the names of its public properties, and each method's name, whether it is static,
+ * and its parameters by name, in order, whether each may be left out, and whether each is a
+ * `SensitiveParameter`, which no trace shows (`declared.php`). What a method takes and answers is
+ * of the type the extension declares, or of a narrower one: a stub says `Clock|ClockInterface|null`
+ * of a parameter the extension declares `mixed` and checks itself. A property's type and a default's
+ * value are the stub's own.
  * A file declares the classes of its own component alone, under `Lunarlight\<Component>\`. A
  * component too large for one file has a file for each of its parts, `<component>-<part>.stub.php`,
  * so the name before the dash is the component's.
@@ -90,8 +94,69 @@ final class StubTest extends TestCase
             $component = strtok($stub, '-');
             self::assertTrue(class_exists($class) || interface_exists($class), (string) $class);
             self::assertSame($component, $this->component($class), "{$class} is declared in {$component}'s stub");
-            self::assertSame($declaration, $of(new ReflectionClass($class)), $class);
+            $extension = $of(new ReflectionClass($class));
+            self::assertIsArray($declaration);
+            self::assertIsArray($extension);
+            $wider = self::wider($class, $declaration['types'] ?? null, $extension['types'] ?? null);
+            self::assertSame([], $wider, "{$class} says a type the extension does not take or answer");
+            unset($declaration['types'], $extension['types']);
+            self::assertSame($declaration, $extension, $class);
         }
+    }
+
+    /**
+     * Each type of `stubbed`, what a stub says the methods of `class` take and answer, that none of
+     * the extension's own for the same place lets through. A place either says no type of is left.
+     *
+     * @return list<string>
+     */
+    private static function wider(string $class, mixed $stubbed, mixed $own): array
+    {
+        self::assertIsArray($stubbed);
+        self::assertIsArray($own);
+        $wider = [];
+        foreach ($stubbed as $method => $places) {
+            self::assertIsArray($places);
+            self::assertIsArray($own[$method] ?? null, "{$class}::{$method}()");
+            foreach ($places as $place => $types) {
+                $declared = $own[$method][$place] ?? null;
+                self::assertIsArray($types);
+                self::assertIsArray($declared, "{$class}::{$method}() {$place}");
+                foreach ($declared === [] ? [] : $types as $type) {
+                    self::assertIsString($type);
+                    if (!self::within($class, $type, $declared)) {
+                        $wider[] = "{$method}() {$place}: {$type}, not " . implode('|', $declared);
+                    }
+                }
+            }
+        }
+
+        return $wider;
+    }
+
+    /**
+     * Whether a value of `type` is one of a type of `declared`, in a method of `class`.
+     *
+     * @param array<mixed> $declared
+     */
+    private static function within(string $class, string $type, array $declared): bool
+    {
+        $type = $type === 'static' ? $class : $type;
+        $named = class_exists($type) || interface_exists($type);
+        foreach ($declared as $one) {
+            self::assertIsString($one);
+            $one = $one === 'static' ? $class : $one;
+            if (strcasecmp($type, $one) === 0
+                || $one === 'mixed'
+                || ($one === 'object' && $named)
+                || ($one === 'bool' && \in_array($type, ['true', 'false'], true))
+                || ($one === 'iterable' && \in_array($type, ['array', 'Traversable'], true))
+                || ($named && is_a($type, $one, true))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** Each parameter of the extension is named in camelCase, as PHP names one, for a named argument. */
