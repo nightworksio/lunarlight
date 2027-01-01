@@ -41,6 +41,12 @@ pub(crate) struct Xml<'t> {
     /// The tokens pass such a character over, so the text is searched for
     /// one once, before any is read.
     unallowed: Option<usize>,
+    /// Whether elements nest however deep, while one is passed over.
+    unbounded: bool,
+    /// The start tag last refused for its depth, and whether it is written
+    /// `<a/>`. The tokens are past it, so it is opened from here where the
+    /// reader goes on.
+    deep: Option<(Range<usize>, bool)>,
 }
 
 impl<'t> Xml<'t> {
@@ -60,7 +66,14 @@ impl<'t> Xml<'t> {
                 .char_indices()
                 .find(|&(_, char)| !is_char(char))
                 .map(|(at, _)| at),
+            unbounded: false,
+            deep: None,
         }
+    }
+
+    /// Has elements nest however deep, or no deeper than the options allow.
+    pub(crate) const fn unbounded(&mut self, unbounded: bool) {
+        self.unbounded = unbounded;
     }
 
     /// How many elements are open.
@@ -115,6 +128,9 @@ impl<'t> Xml<'t> {
             self.held.pop();
             return Ok(Event::End(at..at));
         }
+        if let Some((outer, self_closing)) = self.deep.take() {
+            return self.open(outer, self_closing);
+        }
         let before = self.position();
         let token = self
             .lexer
@@ -141,9 +157,11 @@ impl<'t> Xml<'t> {
         if self.held.is_empty() && self.rooted {
             return Err(self.wrong(Kind::SecondRoot, outer.start));
         }
-        if self.held.len() >= self.options.depth {
+        if !self.unbounded && self.held.len() >= self.options.depth {
             let limit = self.options.depth;
-            return Err(self.wrong(Kind::TooDeep { limit }, outer.start));
+            let refused = self.wrong(Kind::TooDeep { limit }, outer.start);
+            self.deep = Some((outer, self_closing));
+            return Err(refused);
         }
         let end = outer.end;
         let element = tag::start(self.text, outer, self_closing, self.options.entities)?;

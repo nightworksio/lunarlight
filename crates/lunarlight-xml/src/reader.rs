@@ -254,6 +254,55 @@ impl<'t> Reader<'t> {
         }
     }
 
+    /// Passes over what is open until `depth` elements are, each to its end
+    /// tag, however deep it nests, and builds nothing of it: what a reader
+    /// does with one entry of many that it cannot take, so that the others
+    /// are read all the same.
+    ///
+    /// It goes on from a refusal of [`Kind::TooDeep`], which no other step
+    /// does, from the element that was refused. What is passed over is held to
+    /// everything else: its tags match, and its nodes are counted. Only how
+    /// deep it is costs memory, a few bytes for each element open at once.
+    ///
+    /// # Errors
+    ///
+    /// What [`read`](Self::read) refuses on the way but for its depth, and a
+    /// refusal the reader stopped at that is not of its depth. In HTML, one
+    /// of its depth too, as `Options::flat` is how HTML is read past it.
+    pub fn pass_over(&mut self, depth: usize) -> Result<(), Error> {
+        // The element that was refused is not open yet, and is passed over
+        // from its start.
+        let mut refused = false;
+        let unbounded = self.unbounded(true);
+        if let Some(failed) = self.failed {
+            if !unbounded || !matches!(failed.reason(), Kind::TooDeep { .. }) {
+                return Err(failed);
+            }
+            self.failed = None;
+            refused = true;
+        }
+        let mut passed = Ok(());
+        while passed.is_ok() && (refused || self.depth() > depth) {
+            refused = false;
+            passed = self.read().map(drop);
+        }
+        self.unbounded(false);
+        passed
+    }
+
+    /// Has XML read however deep it nests, or not: whether it is XML, which
+    /// alone reads on after a refusal of its depth.
+    fn unbounded(&mut self, unbounded: bool) -> bool {
+        match &mut self.steps {
+            Steps::Xml(xml) => {
+                xml.unbounded(unbounded);
+                true
+            }
+            #[cfg(feature = "html")]
+            Steps::Html(_) => false,
+        }
+    }
+
     /// The rest of the innermost open element, read into `element`: what it
     /// holds and its end tag. Called with the element of the
     /// [`Event::Start`] just read, it gives that element whole, and the next
