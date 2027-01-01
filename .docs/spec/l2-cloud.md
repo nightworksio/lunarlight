@@ -226,13 +226,18 @@ registries images and packages are published to; the others are in
   referrer listed twice and more than `Limits::referrers` are refused. A
   caller that asks for one artifact type has the registry asked to
   filter, and filters what it answers again; cosign's tag is asked only
-  for its own type. Nothing is fetched but those.
+  for its own type. One listed without a type is then read for it, its
+  manifest's `artifactType` or its config's media type, `MOST_UNTYPED` (64)
+  at most; a list with more is refused. Nothing is fetched but those.
 - The signatures kept beside an image (`Session::signatures`), fetched as
   `Signed`: the layers of its referrers of a Sigstore bundle's type,
   cosign's and in-toto's, and of the manifests under `sha256-<hex>.sig`
-  and `sha256-<hex>.att`, each told by its `SignedForm`. At most
+  and `sha256-<hex>.att`, each told by its `SignedForm`. A referrer listed
+  without a type, or under the media type of an image's or the empty config,
+  is read and told by what its manifest says. At most
   `MOST_SIGNATURES` (64), of `MOST_SIGNATURES_BYTES` (64 MiB) together,
-  are fetched, and more are refused. `lunarlight-sigstore` judges them.
+  are fetched, and as many manifests read, and more are refused.
+  `lunarlight-sigstore` judges them.
   Whoever may push to the repository can cause that refusal, by adding
   signatures until there are too many. The image is then not verified, and
   the crate's README says what an operator does.
@@ -268,6 +273,10 @@ registries images and packages are published to; the others are in
   (Docker Hub's are Cloudflare's and CloudFront's), by `egress`'s
   `Egress::following` or by the flow where the client hands the redirect
   back, at most five times, and is refused as `Redirected` anywhere else.
+  `Registry::of` knows the storage of Docker Hub, GitHub, Quay, Microsoft
+  and Amazon's public registry, each from its vendor's documentation. A
+  host below a domain is let through only where the whole domain is the
+  registry's (`redirecting_below`, `*.data.mcr.microsoft.com`).
 - Credentials HTTP Basic cannot carry (a username with a `:`, a control
   character in either) are refused when they are given, so no request of
   a registry given credentials goes out without them.

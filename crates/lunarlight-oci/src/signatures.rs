@@ -8,6 +8,11 @@
 //! holds one signature or attestation, and its annotations what cosign
 //! keeps beside it.
 //!
+//! A referrer listed without an artifact type, or under the media type of an
+//! image's config or of the empty one, is not told for what it is. Its
+//! manifest is read, and it is judged by the type that says, or, where that
+//! says no more, by its layers.
+//!
 //! Whoever may push to the repository may put one there, so that there are
 //! some says nothing. Nor does it that there are none: a registry can hold
 //! one back.
@@ -19,13 +24,17 @@ use lunarlight_http::{Flow, Request, Response, Step};
 use crate::digest::Digest;
 use crate::error::{Error, Kind};
 use crate::manifest::{Descriptor, Manifest};
-use crate::media::{COSIGN_PAYLOAD, COSIGN_SIGNATURE, DSSE_ENVELOPE, IN_TOTO};
+use crate::media::{
+    COSIGN_PAYLOAD, COSIGN_SIGNATURE, DOCKER_IMAGE_CONFIG, DSSE_ENVELOPE, Form, IN_TOTO, OCI_EMPTY,
+    OCI_IMAGE_CONFIG,
+};
 use crate::read::{Reading, Stored};
 use crate::referrers::{Referring, cosign_tag};
 use crate::session::Session;
 
 /// The most signatures and attestations of one image fetched, and the most
-/// manifests of them: each is a request.
+/// manifests read for them, those that turn out to hold none among them:
+/// each is a request.
 pub const MOST_SIGNATURES: usize = 64;
 
 /// The most bytes the signatures and attestations of one image are fetched
@@ -124,6 +133,7 @@ impl Session {
             session: self,
             subject: subject.clone(),
             stage,
+            told: true,
             manifests: VecDeque::new(),
             layers: VecDeque::new(),
             size: 0,
@@ -138,7 +148,11 @@ pub struct Signatures<'s> {
     session: &'s mut Session,
     subject: Digest,
     stage: Stage,
-    /// The manifests of signatures still to read.
+    /// Whether the manifest being read is told to be of signatures, by
+    /// cosign's tag or by its listing.
+    told: bool,
+    /// The manifests still to read: of signatures, and of what was not told
+    /// for what it is.
     manifests: VecDeque<Descriptor>,
     /// The layers still to read, of the manifest read last.
     layers: VecDeque<(SignedForm, Descriptor)>,
@@ -168,13 +182,36 @@ fn signs(artifact_type: Option<&str>) -> bool {
     })
 }
 
+/// Whether the listing of a referrer of `artifact_type` leaves untold what
+/// it is: it names none, or the media type of a config that says nothing of
+/// it. A registry names the config's where the manifest says no type, and
+/// the config is then an image's or the empty one.
+fn untold(artifact_type: Option<&str>) -> bool {
+    artifact_type
+        .is_none_or(|kind| [OCI_EMPTY, OCI_IMAGE_CONFIG, DOCKER_IMAGE_CONFIG].contains(&kind))
+}
+
+/// Whether the manifest `listed` names is to be read: one of signatures, or
+/// one not told for what it is that may be one. An index holds no layer, and
+/// so no signature.
+fn read(listed: &Descriptor) -> bool {
+    let kind = listed.artifact_type();
+    signs(kind) || (untold(kind) && Form::of(listed.media_type()) != Some(Form::Index))
+}
+
 impl Signatures<'_> {
-    /// Keeps the layers of `manifest` that hold a signature, to be read.
-    fn keep(&mut self, manifest: &Manifest) -> Result<(), Error> {
+    /// Keeps the layers of `manifest` that hold a signature, to be read: of
+    /// one `told` to be of signatures, and of one that says it is, or says no
+    /// more than its layers do.
+    fn keep(&mut self, manifest: &Manifest, told: bool) -> Result<(), Error> {
         // An index holds no layer, and so no signature.
         let Manifest::Image(image) = manifest else {
             return Ok(());
         };
+        let kind = Some(image.listed_type());
+        if !told && !signs(kind) && !untold(kind) {
+            return Ok(());
+        }
         for layer in image.layers() {
             let Some(form) = SignedForm::of(layer.media_type()) else {
                 continue;
@@ -204,6 +241,7 @@ impl Signatures<'_> {
         let Some(manifest) = self.manifests.pop_front() else {
             return Ok(Step::Done(std::mem::take(&mut self.found)));
         };
+        self.told = signs(manifest.artifact_type());
         let digest = manifest.digest().clone();
         let reading = Reading::new(self.session, Ok(digest), Some(manifest.size()));
         let first = reading.first();
@@ -215,7 +253,7 @@ impl Signatures<'_> {
     /// attestations, or, where the subject has none, to what was listed.
     fn listed(&mut self, listed: Vec<Descriptor>) -> Result<Step<Vec<Signed>>, Error> {
         let listed = listed.into_iter();
-        self.manifests = listed.filter(|one| signs(one.artifact_type())).collect();
+        self.manifests = listed.filter(read).collect();
         if self.manifests.len() > MOST_SIGNATURES {
             return Err(Error::new(Kind::TooMany));
         }
@@ -245,11 +283,13 @@ impl Flow for Signatures<'_> {
     ///
     /// As [`Referrers`](crate::Referrers), [`Fetch`](crate::Fetch) and
     /// [`Blob`](crate::Blob) fail, [`Kind::TooMany`] where there are more
-    /// than [`MOST_SIGNATURES`], and [`Kind::TooLong`] where they are longer
+    /// than [`MOST_SIGNATURES`], or as many manifests to read for them, and
+    /// [`Kind::TooLong`] where they are longer
     /// together than [`MOST_SIGNATURES_BYTES`]. Whoever may push to the
     /// repository can cause either; the crate's own page says what an
     /// operator does then.
     fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
+        let told = self.told;
         match &mut self.stage {
             Stage::Listing(referring) => match referring.answer(self.session, response)? {
                 Step::Send(request) => Ok(Step::Send(request)),
@@ -263,7 +303,7 @@ impl Flow for Signatures<'_> {
                         // One that is listed too is read once.
                         self.manifests
                             .retain(|listed| listed.digest() != fetched.digest());
-                        self.keep(fetched.manifest())?;
+                        self.keep(fetched.manifest(), told)?;
                     }
                 }
                 self.go_on()

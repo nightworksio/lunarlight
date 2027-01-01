@@ -1,0 +1,36 @@
+{
+  "component": "oci",
+  "case": "signatures/another-type-listed-without-it",
+  "input": {
+    "subject": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.oci.image.index.v1+json\",\"manifests\":[{\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"digest\":\"sha256:f02ea37063e11cdd0e1af2f9fb779a2e822b6b8ec42a3bd5386f9516e4d9fe14\",\"size\":432}]}"
+      },
+      {
+        "status": 404,
+        "body": ""
+      },
+      {
+        "status": 404,
+        "body": ""
+      },
+      {
+        "status": 200,
+        "body": "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"config\":{\"mediaType\":\"application/vnd.oci.empty.v1+json\",\"digest\":\"sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a\",\"size\":2},\"layers\":[{\"mediaType\":\"application/vnd.dev.sigstore.bundle.v0.3+json\",\"digest\":\"sha256:1b177731b5d6ea9c05e0643a198c9068f626ed7ba4c3be06b9ca396e06d239bb\",\"size\":24}],\"artifactType\":\"application/spdx+json\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "signatures": [],
+      "asked": [
+        "https://registry.example/v2/acme/app/referrers/sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "https://registry.example/v2/acme/app/manifests/sha256-44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a.sig",
+        "https://registry.example/v2/acme/app/manifests/sha256-44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a.att",
+        "https://registry.example/v2/acme/app/manifests/sha256:f02ea37063e11cdd0e1af2f9fb779a2e822b6b8ec42a3bd5386f9516e4d9fe14"
+      ]
+    }
+  }
+}

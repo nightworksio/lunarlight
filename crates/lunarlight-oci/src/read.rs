@@ -562,7 +562,7 @@ impl Following {
         let own = origin.as_deref() == Some(registry.origin());
         let stored = origin
             .as_ref()
-            .is_some_and(|origin| registry.redirects().contains(origin));
+            .is_some_and(|origin| registry.stores_at(origin));
         let (Some(led), true) = (unlogged, (own || stored) && self.hops < MOST_REDIRECTS) else {
             return Err(Error::at(Kind::Redirected, origin));
         };
