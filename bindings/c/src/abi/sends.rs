@@ -14,7 +14,7 @@
     feature = "secret",
     feature = "webhook"
 ))]
-const fn sent<T: Send>() {}
+pub(super) const fn sent<T: Send>() {}
 
 #[cfg(feature = "cassette")]
 const _: () = {
