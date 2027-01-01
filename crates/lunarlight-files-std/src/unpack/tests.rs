@@ -1237,9 +1237,9 @@ mod unix {
             assert_eq!(std::fs::read_dir(&root).unwrap().count(), 2);
         }
         if takes {
-            let taken = files.unpack(&packed, Place::Below(&into), making);
+            let again = files.unpack(&packed, Place::Below(&into), making);
             let shown = below("made/d\u{fffd}/in\u{fffd}");
-            assert_eq!(taken, Err(UnpackError::Taken(shown)));
+            assert_eq!(again, Err(UnpackError::Taken(shown)));
         }
     }
 
