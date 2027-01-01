@@ -145,19 +145,31 @@ function apart(url: string): [origin: string, path: string, query: string] {
     return [whole.slice(0, at), path === '' ? '/' : path, query];
 }
 
+/** What the rest of a path does not hold: an empty segment that is not its last. */
+const PARTED = /^\/|\/\//;
+
 /**
  * Whether `path` is one of `template`'s: as many segments, each text of the template in it as
  * written, and each parameter one character or more within its segment. Where a segment could be
  * read more than one way, `{a}-{b}` of `x-y-z`, each parameter takes as little as the rest lets it.
- * A path with a `.` or `..` segment, encoded or not, is none of the template's, as the template has
+ * A last segment `{+name}` takes one segment or more, none empty but the last. A path with a `.` or `..` segment, encoded or not, is none of the template's, as the template has
  * none.
  */
 function fits(template: readonly Segment[], path: string): boolean {
     const given = path.slice(1).split('/');
+    if (given.some(dot)) {
+        return false;
+    }
+    if (template.some(({ rest }) => rest)) {
+        // What is left after the segments before the last is its part.
+        given.push(given.splice(template.length - 1).join('/'));
+    }
     return (
         given.length === template.length &&
-        !given.some(dot) &&
-        template.every(({ texts }, at) => fitsSegment(texts, String(given[at])))
+        template.every(({ texts, rest }, at) => {
+            const part = String(given[at]);
+            return !(rest && PARTED.test(part)) && fitsSegment(texts, part);
+        })
     );
 }
 
