@@ -210,15 +210,19 @@ impl BodySource for Nothing {
 async fn stuck(leave: Leave) -> Result<&'static str, Refusal> {
     leave
         .place()?
-        .leave("stuck", std::future::pending(), |_| async {});
+        .leave("stuck", std::future::pending::<()>(), |_| async {});
     Ok("left")
 }
 
 #[test]
 fn the_work_a_handler_left_that_the_end_leaves_undone_is_named_once() {
-    let app = App::new(()).later(Later::new(NonZeroUsize::MIN));
-    let app = app.post("/", stuck).unwrap();
-    assert_eq!(unfinished(&app), Vec::<Line>::new());
+    let app = || {
+        let app = App::new(()).later(Later::new(NonZeroUsize::MIN));
+        app.post("/", stuck).unwrap()
+    };
+    // What is asked at the end takes no work after it.
+    assert_eq!(unfinished(&app()), Vec::<Line>::new());
+    let app = app();
     let request = http::Request::post("/").header("host", "localhost");
     let (head, ()) = request.body(()).unwrap().into_parts();
     let timer = PolledTimer(SystemClock);
@@ -237,7 +241,9 @@ fn the_work_a_handler_left_that_the_end_leaves_undone_is_named_once() {
 async fn deaf(leave: Leave) -> Result<&'static str, Refusal> {
     leave
         .place()?
-        .leave("deaf", std::future::pending(), |_| std::future::pending());
+        .leave("deaf", std::future::pending::<()>(), |_| {
+            std::future::pending()
+        });
     Ok("left")
 }
 
