@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use lunarlight_http::{Headers, Method, UnansweredKind};
-use lunarlight_testkit::{FakeClock, FakeSecrets, ScriptedHttp, answered};
+use lunarlight_testkit::{FakeSecrets, ScriptedHttp, StoppedClock, answered};
 
 use super::*;
 use crate::Endpoint;
@@ -213,7 +213,7 @@ fn down() -> CredentialsError {
 
 #[test]
 fn what_is_kept_is_answered_until_a_margin_before_it_expires() {
-    let clock = FakeClock::at(at(NOW));
+    let clock = StoppedClock::at(at(NOW));
     let first = Dated::new(temporary("first"), Some(at(LATER)));
     let second = Dated::new(temporary("second"), Some(at("2026-12-30T14:00:00Z")));
     let source = Scripted::new([Ok(first.clone()), Ok(second.clone())]);
@@ -234,7 +234,7 @@ fn what_is_kept_is_answered_until_a_margin_before_it_expires() {
 
 #[test]
 fn a_margin_of_its_own_is_kept_to() {
-    let clock = FakeClock::at(at("2026-12-30T12:58:59Z"));
+    let clock = StoppedClock::at(at("2026-12-30T12:58:59Z"));
     let first = Dated::new(temporary("first"), Some(at(LATER)));
     let second = Dated::new(temporary("second"), None);
     let source = Scripted::new([Ok(first.clone()), Ok(second.clone())]);
@@ -250,7 +250,7 @@ fn a_margin_of_its_own_is_kept_to() {
 
 #[test]
 fn what_is_kept_serves_while_the_source_fails_until_it_expires() {
-    let clock = FakeClock::at(at(NOW));
+    let clock = StoppedClock::at(at(NOW));
     let first = Dated::new(temporary("first"), Some(at(LATER)));
     let source = Scripted::new([Err(down()), Ok(first.clone()), Err(down()), Err(down())]);
     let kept = Kept::new(&source, clock.clone());
@@ -266,7 +266,7 @@ fn what_is_kept_serves_while_the_source_fails_until_it_expires() {
 
 #[test]
 fn kept_shows_its_margin_and_nothing_it_holds() {
-    let kept = Kept::new(temporary("the token"), FakeClock::at(at(NOW)));
+    let kept = Kept::new(temporary("the token"), StoppedClock::at(at(NOW)));
     assert_eq!(answered(kept.credentials()).unwrap().unwrap().until(), None);
     let printed = format!("{kept:?}");
     assert_eq!(printed, "Kept { margin: 300s, .. }");
