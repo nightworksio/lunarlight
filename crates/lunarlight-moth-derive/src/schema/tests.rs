@@ -81,13 +81,13 @@ fn the_derive_writes_the_impl_a_hand_writes() {
             const SCHEMA: &'static str = {
                 const PIECES: &[&str] = &[
                     "{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":80},\"ownerEmail\":{\"type\":\"string\",\"format\":\"email\"},\"stars\":{\"type\":\"integer\",\"format\":\"uint8\",\"minimum\":1,\"maximum\":5},\"tags\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"pinned\":{\"type\":\"boolean\"},\"owner\":{\"$ref\":",
-                    <crate::Owner as ::lunarlight_moth_contract::Typed>::NAME,
+                    <crate::Owner as ::lunarlight_typed::Typed>::NAME,
                     "},\"seen\":{\"type\":\"array\",\"items\":{\"$ref\":",
-                    <Seen as ::lunarlight_moth_contract::Typed>::NAME,
+                    <Seen as ::lunarlight_typed::Typed>::NAME,
                     "}},\"weight\":{\"type\":\"number\"},\"type\":{\"type\":\"integer\"}},\"required\":[\"text\",\"stars\",\"tags\",\"owner\",\"seen\",\"weight\",\"type\"]}"
                 ];
-                const BYTES: &[u8] = &::lunarlight_moth_contract::Types::join::<{ ::lunarlight_moth_contract::Types::measure(PIECES) }>(PIECES);
-                ::lunarlight_moth_contract::Types::text(BYTES)
+                const BYTES: &[u8] = &::lunarlight_typed::Types::join::<{ ::lunarlight_typed::Types::measure(PIECES) }>(PIECES);
+                ::lunarlight_typed::Types::text(BYTES)
             };
             fn uses(types: &mut ::lunarlight_typed::Types) {
                 types.add::<crate::Owner>();
@@ -147,20 +147,20 @@ fn a_field_of_self_refers_to_the_struct_by_its_name() {
     let source = "struct Tree { children: Vec<Self>, parent: Option<Self> }";
     let by_hand = r#"
         #[automatically_derived]
-        impl ::lunarlight_moth_contract::Typed for Tree {
+        impl ::lunarlight_typed::Typed for Tree {
             const NAME: &'static str = "Tree";
             const SCHEMA: &'static str = {
                 const PIECES: &[&str] = &[
                     "{\"type\":\"object\",\"properties\":{\"children\":{\"type\":\"array\",\"items\":{\"$ref\":",
-                    <Tree as ::lunarlight_moth_contract::Typed>::NAME,
+                    <Tree as ::lunarlight_typed::Typed>::NAME,
                     "}},\"parent\":{\"$ref\":",
-                    <Tree as ::lunarlight_moth_contract::Typed>::NAME,
+                    <Tree as ::lunarlight_typed::Typed>::NAME,
                     "}},\"required\":[\"children\"]}"
                 ];
-                const BYTES: &[u8] = &::lunarlight_moth_contract::Types::join::<{ ::lunarlight_moth_contract::Types::measure(PIECES) }>(PIECES);
-                ::lunarlight_moth_contract::Types::text(BYTES)
+                const BYTES: &[u8] = &::lunarlight_typed::Types::join::<{ ::lunarlight_typed::Types::measure(PIECES) }>(PIECES);
+                ::lunarlight_typed::Types::text(BYTES)
             };
-            fn uses(types: &mut ::lunarlight_moth_contract::Types) {
+            fn uses(types: &mut ::lunarlight_typed::Types) {
                 types.add::<Self>();
                 types.add::<Self>();
             }
@@ -176,7 +176,7 @@ fn a_place_stands_in_no_text_a_member_writes() {
     // escaped, so the one place in the schema is the type's.
     let source = r#"struct Note { #[serde(rename = "a\u{0}b")] owner: Owner }"#;
     let written = flat(&derive(tokens(source)).expect("the struct is derived"));
-    assert!(written.contains(r#""{\"type\":\"object\",\"properties\":{\"a\\u0000b\":{\"$ref\":",<Owneras::lunarlight_moth_contract::Typed>::NAME,"}},"#), "{written}");
+    assert!(written.contains(r#""{\"type\":\"object\",\"properties\":{\"a\\u0000b\":{\"$ref\":",<Owneras::lunarlight_typed::Typed>::NAME,"}},"#), "{written}");
 }
 
 #[test]
