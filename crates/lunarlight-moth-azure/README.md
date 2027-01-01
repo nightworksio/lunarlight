@@ -42,6 +42,7 @@ instant, as a native process with no database runs one. The platform ends
 the process as it likes: one whose instant has not come by then is not run,
 and is named in the notes where the process is told to stop. A job that must
 run at an instant is a timer's function.
+Work left through a `Leave` wakes one alike.
 
 ## Its deployment
 
