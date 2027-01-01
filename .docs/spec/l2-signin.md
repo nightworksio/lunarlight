@@ -194,7 +194,8 @@ The others are in [L2 engines](l2.md),
   certificate is looked up: the status list is the caller's to fetch and
   hand over. It answers a `CredentialRecord`, written as JSON in the order of its names,
   the same in every language, whose `attestation` is `none`, `self`,
-  `certified` or `uncertified`. `authenticate` checks the ceremony, the passkey
+  `certified`, `certified_expired` (an Android key of a factory, below) or
+  `uncertified`. `authenticate` checks the ceremony, the passkey
   allowed and the record's, the user handle, the client data, the
   authenticator data, the signature over the data and the hash of the
   client data, and the counter, and answers the record brought up to date.
@@ -288,7 +289,8 @@ The others are in [L2 engines](l2.md),
   least `SecurityLevel` taken (`software`, `trusted_environment`, the
   default, or `strong_box`), whether a phone that is unlocked or did not
   boot verified is trusted (`trust_unlocked_or_unverified_devices`, not by
-  default), roots (Google's, `ANDROID_ATTESTATION_ROOTS`, by default) and
+  default), roots (Google's three, `ANDROID_ATTESTATION_ROOTS`, by default, the third on
+  ML-DSA-87) and
   Google's status list. `attest` takes the chain the
   keystore answers, 1 to `MOST_CHAIN` certificates' DER, the key's own
   first, the challenge and the moment, and checks, in that order: each
@@ -311,6 +313,19 @@ The others are in [L2 engines](l2.md),
   code, and the level. What the description says of the patch levels is
   not read. Google's sample chains are among the vectors. The
   TS package's `AndroidAttest` is built by `of` in place of `builder`.
+- A phone launched before 2021 holds a key put into it in the factory,
+  whose certificates end and cannot be replaced, and Google has verifiers
+  trust one still ("Expired factory keys", on
+  <https://developer.android.com/privacy-and-security/security-key-attestation>).
+  Both `AndroidAttest` and `android-key` do so by default, and no wider: the
+  chain reaches a root of the subject `SERIALNUMBER=f92009e853b6b045`, the
+  certificate under it names a serial number in its subject, none carries
+  the extension of Remote Key Provisioning, and a status list was handed
+  over, which named none of it. Only an end is set aside.
+- The answer says so, `factory_expired` of `AndroidAttest` and
+  `certified_expired` of a record, for a caller that holds to the dates. The
+  root's own certificate such phones send ended on 24 May 2026; a chain that
+  ends in it is checked without it, as it is the root by its name and key.
 - `KeyDescription::unverified` reads what an Android phone says of a key
   out of its chain by itself, for a server that never learns the challenge
   its app drew: the challenge, the levels it was attested and is kept at,
