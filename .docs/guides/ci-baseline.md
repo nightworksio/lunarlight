@@ -150,7 +150,9 @@ advisories of its lockfiles.
 
 ## Mutants
 
-A pull request mutates the lines its diff adds, against its base.
+A pull request mutates the lines its diff adds, against its base. Pushed
+again, it tests what no earlier run of it proved, and what the push since can
+have altered; see [A pull request pushed again](#a-pull-request-pushed-again).
 
 A push's mutants converge, however big the push is. Each push takes:
 
@@ -230,7 +232,7 @@ mutated by one run, and its outcomes land below the shard's `mutants.out`,
 where the ledger reads them.
 
 This is the Rust tier. The TypeScript and PHP tiers mutate the change since
-the last commit where their mutants passed.
+the last commit where their mutants passed, or since a pull request's base.
 
 The TypeScript tier runs its commands in `mutants-shards` jobs at once, 1
 by default, `<caller> / mutants shard <index>`, each with `SHARD`, its
@@ -243,6 +245,75 @@ and `SHARDS`, prints the shards that have something to mutate as a JSON
 list, so a change starts only those; with none, every shard starts.
 `<caller> / mutants` is their one answer: it fails where a shard failed or
 reported nothing, as one cancelled or timed out reports nothing.
+
+### A pull request pushed again
+
+Each run of a pull request keeps all that is proven of its change, by it and
+by the runs before it, as `<caller>-mutants-ledger-pull-<number>`, even when
+it is cancelled. The next run of the same pull request takes the rest: what
+was missed, what timed out, what a shard never reported, and what the change
+since can have altered.
+
+That change is the difference between two trees: the one the earlier run
+checked, which is the merge with the base, and this run's. So a base that
+moved counts as a change, and a rebase or a forced push counts as what it left
+different. Where the earlier tree cannot be had, or what changed cannot be
+told, the whole change is taken. A fork's run is never read.
+
+A proof of a mutant counts where both of these hold:
+
+- nothing changed the function it is in, which `kit-since.sh` asks as it does
+  for a push;
+- nothing that changed can make its tests answer otherwise, which the
+  project's own `mutants-reached` says.
+
+`mutants-reached` is a command run at the repository's root with `BASE`, the
+earlier run's commit. It prints where the mutants are that are tested again,
+each line the start of a path as the mutants name their files, and `.` for all
+of them. With none given, any change at all takes the whole again.
+
+Lunarlight's is `affected.py --mutants <tier>`:
+
+- `rust` names each crate the change reaches through what it depends on;
+- `php` and `ts` take every mutant again where the change reaches their suite
+  at all, since any test of it may be the one that catches a mutant;
+- a new file of tests or a new vector takes none again, since every test there
+  was stays as it was. So a survivor is cheapest to kill in a test file of its
+  own: an edited one takes the crate's or the extension's mutants again.
+
+A push to the default branch is held to the first rule alone. What a later
+change to a test lets through there, the nightly share of every mutant finds.
+
+The TypeScript tier tests lines and not named mutants, so it keeps which
+shards passed. Such a shard is passed over where the base is the same commit
+and `mutants-reached` prints nothing. Where every shard is, none starts, and
+`<caller> / mutants` passes. The PHP tier, one job, takes its change whole.
+
+### What a mutant of ext-lunarlight costs
+
+Run 52971812947 took 1,794 mutants over 16 shards of 112, 68 minutes each:
+
+| Part | Time |
+| --- | --- |
+| the unmutated baseline, once a shard | 6 minutes |
+| a caught mutant built, the median | 31 seconds |
+| a caught mutant tested, the median | 17 seconds |
+| a mutant that does not build | 8 seconds |
+
+About 45 of the 68 minutes were builds and 22 were tests. Three things hold
+that down, and until a run shows by how much, the measured times are the
+estimate the shards are sized by:
+
+- a mutant is built by the `mutants` profile of `bindings/php/Cargo.toml`,
+  without debug information, which each link would read and write;
+- its PHP suite ends at the first failure (`vectors.sh --first`), which
+  cargo-mutants asks for through `bindings/php/.cargo/mutants.toml`, and the
+  suite's own run still tells every failure;
+- one PHP answers for every version the extension registers.
+
+The linker is the toolchain's own `rust-lld`, its default for Linux on x86-64.
+The library is built as an `rlib` beside the `cdylib` because cargo builds it
+before its tests only then.
 
 ## lunarlight-check
 

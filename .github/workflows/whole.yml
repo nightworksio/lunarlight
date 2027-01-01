@@ -196,10 +196,11 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  # Every mutant of ext-lunarlight, about 5,500, each the library
-  # built again and the PHP suite run with it (bindings/php/tests/suite.rs),
-  # so about seventeen seconds each. They are dealt over 28 shards, four a
-  # night (whole.py). A shard is the mutants action run in bindings/php,
+  # Every mutant of ext-lunarlight, about 9,150, each the library built
+  # again and the PHP suite run with it up to its first failure
+  # (bindings/php/tests/suite.rs), at most about 33 seconds each by what
+  # php.yml's shards were measured to take. They are dealt over 28 shards,
+  # four a night (whole.py), so a shard is estimated at three hours. A shard is the mutants action run in bindings/php,
   # with the PHP the suite starts, which the bound of memory on each test
   # holds as well (bounded.sh), and any missed mutant fails it.
   extension-whole:
