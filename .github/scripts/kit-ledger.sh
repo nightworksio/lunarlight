@@ -48,14 +48,34 @@
 # file `pull`, by which kit-reached.sh judges it. A merge that can no longer be
 # had proves nothing. Where no run counts, the change is taken whole.
 #
+# An artifact's name says nothing of who wrote it, so the API is asked which
+# run did, and it is passed over unless that run is of its commit and
+#
+# - for the backlog, a push's, of the caller's workflow, which WORKFLOW_REF
+#   names as `github.workflow_ref` writes it;
+# - for <name>-checked and <name>-pull, a pull request's, of that workflow;
+# - for <name>-proven, one of a schedule or started by hand, of PROVEN_BY, the
+#   file of the workflow that mutates elsewhere; where it is empty none is read.
+#
+# And a proof, each but the backlog, is refused where what decided it is not
+# what decides this run: where anything below .github, the workflows, the
+# actions and the scripts, differs between the commit it was made at and HEAD,
+# or where a workflow of another repository that both runs called was at
+# another commit in each.
+# So a proof that CI code since reverted wrote is never taken. This is the
+# kit's own rule, and no caller's mutants-reached is asked of it.
+#
 # It asks the API through `gh api`, or the command KIT_LEDGER_API names,
 # which takes `--paginate --slurp` before a path it reads every page of, and
-# needs GH_TOKEN with `actions: read` and GITHUB_REPOSITORY.
+# needs GH_TOKEN with `actions: read`, GITHUB_REPOSITORY and GITHUB_RUN_ID.
 set -euo pipefail
 
 name="${1:?usage: kit-ledger.sh <name> <directory>}"
 directory="${2:?usage: kit-ledger.sh <name> <directory>}"
 branches="${BRANCHES:-main}"
+workflow="${WORKFLOW_REF:?WORKFLOW_REF is the workflow that calls the kit}"
+workflow="${workflow%%@*}"
+workflow="${workflow#"${GITHUB_REPOSITORY:?}"/}"
 read -r -a api <<<"${KIT_LEDGER_API:-gh api}"
 mkdir -p "$directory"
 
@@ -78,15 +98,56 @@ ask() {
 
 # Each artifact of a name that is not expired, of a run on one of the
 # branches named, or on any where none is, of this repository rather than of
-# a fork, and not of the run $3 names, newest first: id, commit, made.
+# a fork, and not of the run $3 names, newest first: id, commit, made, run.
 listed() {
   ask --paginate --slurp "repos/${GITHUB_REPOSITORY:?}/actions/artifacts?name=${1}&per_page=100" |
     jq -r --arg branches "${2-}" --arg but "${3-}" '[.[].artifacts[]
       | select((.expired | not) and ($branches == "" or (.workflow_run.head_branch | IN($branches | splits(" +"))))
                and .workflow_run.head_repository_id == .workflow_run.repository_id
                and (.workflow_run.id | tostring) != $but)]
-      | sort_by(.created_at) | reverse | .[] | "\(.id)\t\(.workflow_run.head_sha)\t\(.created_at)"'
+      | sort_by(.created_at) | reverse | .[] | "\(.id)\t\(.workflow_run.head_sha)\t\(.created_at)\t\(.workflow_run.id)"'
 }
+
+# Whether a run is of a commit, of one of the events named and of a workflow's
+# file, whose path the API may write with the ref it was read at.
+made_by() {
+  local run="$1" commit="$2" events="$3" file="$4"
+  if ask "repos/${GITHUB_REPOSITORY}/actions/runs/${run}" |
+    jq -e --arg commit "$commit" --arg events "$events" --arg file "$file" '
+      .head_sha == $commit and (.event | IN($events | splits(" +"))) and (.path | split("@")[0]) == $file' > /dev/null; then
+    return
+  fi
+  echo "kit-ledger: run ${run} at ${commit} is no run of ${file:-a workflow} by ${events// / or }, so what it kept is passed over"
+  return 1
+}
+
+# The workflows of other repositories a run called, each at its commit.
+borrowed() {
+  ask "repos/${GITHUB_REPOSITORY}/actions/runs/${1}" |
+    jq -c --arg own "${GITHUB_REPOSITORY}/" '
+      if has("id") then [.referenced_workflows[]? | select(.path | startswith($own) | not) | [.path, .sha]] | sort
+      else error("no run") end'
+}
+
+# Whether each workflow of another repository that both a run and this one
+# called was at one commit. A nightly run calls others than a push's does.
+elsewhere() {
+  jq -ne --argjson theirs "$1" --argjson ours "$ours" \
+    '[$theirs[] as [$path, $sha] | $ours[] | select(.[0] == $path and .[1] != $sha)] == []' > /dev/null
+}
+
+# Whether what decided a proof a run made at a commit is what decides this run.
+decided() {
+  local run="$1" commit="$2" theirs
+  [[ -n "${ours:=$(borrowed "${GITHUB_RUN_ID:?}" || true)}" ]] || return 1
+  if theirs="$(borrowed "$run")" && elsewhere "$theirs" &&
+    git diff --quiet --end-of-options "$commit" HEAD -- ":/.github"; then
+    return
+  fi
+  echo "kit-ledger: what decides a proof under .github, or a workflow called, is not what it was at ${commit}, so what run ${run} proved is not taken"
+  return 1
+}
+ours=""
 
 # Unpacks an artifact into a directory, with the commit it was made at.
 fetch() {
@@ -135,24 +196,27 @@ merged() {
 # Fetches each proof of an earlier run of a pull request listed on stdin that
 # counts, the newest MOST of them, 20 by default.
 pulls() {
-  local id head created into checked taken=0
-  while IFS=$'\t' read -r id head created; do
+  local id head created run into checked taken=0
+  while IFS=$'\t' read -r id head created run; do
     [[ -n "$id" && "$taken" -lt "${MOST:-20}" ]] || continue
     held "$head" "${PULL_HEAD:-HEAD}" || continue
     if [[ -z "${PULL_HEAD:-}" ]] && ! { [[ -n "$made" && "$created" > "$made" ]] || follows "$head"; }; then
       continue
     fi
+    made_by "$run" "$head" pull_request "$workflow" || continue
     into="${directory}/proven-${id}"
     fetch "$id" "$head" "$into" || true
     checked="$(cat "${into}/checked" 2>/dev/null || true)"
-    if merged "$checked" "$head"; then
+    if ! merged "$checked" "$head"; then
+      echo "kit-ledger: the run of ${head} names no merge it is known to have checked, so what it proved is not taken"
+      rm -rf "$into"
+    elif ! decided "$run" "$checked"; then
+      rm -rf "$into"
+    else
       echo "$checked" > "${into}/commit"
       : > "${into}/pull"
       taken=$((taken + 1))
       echo "kit-ledger: what the run of ${head} proved at the merge ${checked}, kept ${created}"
-    else
-      echo "kit-ledger: the run of ${head} names no merge it is known to have checked, so what it proved is not taken"
-      rm -rf "$into"
     fi
   done
   echo "kit-ledger: ${taken} earlier runs of a pull request are taken"
@@ -167,9 +231,9 @@ if [[ -n "${PULL_HEAD:-}" ]]; then
 fi
 
 base="" made=""
-while IFS=$'\t' read -r id commit created; do
+while IFS=$'\t' read -r id commit created run; do
   [[ -n "$id" ]] || continue
-  if held "$commit"; then
+  if held "$commit" && made_by "$run" "$commit" push "$workflow"; then
     fetch "$id" "$commit" "${directory}/backlog"
     base="$commit" made="$created"
     break
@@ -184,21 +248,24 @@ follows() {
   [[ -n "$since" && "$commit" != "$since" ]] && git merge-base --is-ancestor "$since" "$commit" 2>/dev/null
 }
 
-# Fetches each proof listed on stdin that counts.
+# Fetches each proof listed on stdin that counts, made by a run of one of the
+# events named and of a workflow's file.
 proofs() {
-  local id commit created
-  while IFS=$'\t' read -r id commit created; do
+  local events="$1" file="$2" id commit created run
+  while IFS=$'\t' read -r id commit created run; do
     [[ -n "$id" ]] || continue
     held "$commit" || continue
     if [[ -n "$made" && "$created" > "$made" ]] || follows "$commit"; then
+      made_by "$run" "$commit" "$events" "$file" || continue
+      decided "$run" "$commit" || continue
       fetch "$id" "$commit" "${directory}/proven-${id}"
       echo "kit-ledger: what was proven at ${commit}, kept ${created}"
     fi
   done
 }
 
-proofs < <(listed "${name}-proven" "$branches")
-proofs < <(listed "${name}-checked")
+proofs "schedule workflow_dispatch" "${PROVEN_BY:-}" < <(listed "${name}-proven" "$branches")
+proofs pull_request "$workflow" < <(listed "${name}-checked")
 pulls < <(listed "${name}-pull")
 if [[ -n "$base" ]]; then
   echo "kit-ledger: the backlog of ${base}, kept ${made}"

@@ -175,12 +175,14 @@ that holds more than that is an error of its own: no one push can prove
 it, and it grows while pushes bring more than they prove. The `ci-red`
 issue lists that count first.
 
-A mutant on a line a later change touches is made anew from the change. A
-run that mutates elsewhere, as Lunarlight's nightly share of every mutant
-does, keeps what it proved as `<caller>-mutants-ledger-proven`, and the
-next push takes those off what is carried. A push with no ledger to read,
-such as a project's first, takes the change since the last commit where
-its mutants passed.
+A mutant on a line a later change touches is made anew from the change. A push
+with no ledger to read, such as a project's first, takes the change since the
+last commit where its mutants passed.
+
+A run that mutates elsewhere, as Lunarlight's nightly share of every mutant
+does, keeps what it proved as `<caller>-mutants-ledger-proven`. The next push
+takes those off what is carried, where `mutants-proven-by` names that run's
+workflow and nothing below `.github` changed since.
 
 A pull request's proof counts on the branch it lands on. Its run keeps what
 its shards caught, at its head, as `<caller>-mutants-ledger-checked`, and a
@@ -257,9 +259,15 @@ An earlier run counts only where its code lands and its tree is known:
 
 - its commit is in the pull request's history, so a forced push that drops
   the commit drops the proof, and a fork's run is never read;
+- it is a pull request's run of the workflow that calls the kit, as GitHub
+  and not the artifact says;
 - the merge it says it checked is its own: GitHub answers that its parents
   are a commit of the base and the run's head, and git makes the same tree of
-  merging the two.
+  merging the two;
+- nothing below `.github` differs between that merge and this run's, and a
+  workflow both call from another repository is at the same commit, so a
+  proof that CI code since reverted wrote is never taken. This is the kit's
+  rule for every caller, whatever `mutants-reached` prints.
 
 What changed is the difference between that merge and this run's, so a base
 that moved counts as a change. Where the merge cannot be had, or what changed
