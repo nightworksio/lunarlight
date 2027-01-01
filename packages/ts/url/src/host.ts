@@ -30,7 +30,7 @@ export interface Host {
 export const EMPTY_HOST: Host = { kind: 'empty', text: '' };
 
 /** What no host may hold (section 3.5). */
-const FORBIDDEN_IN_HOST = /[\x00\t\n\r #/:<>?@[\\\]^|]/u;
+const FORBIDDEN_IN_HOST = /[\0\t\n\r #/:<>?@[\\\]^|]/u;
 
 /** What no domain may hold: what no host may, a C0 control, `%` and DELETE. */
 const FORBIDDEN_IN_DOMAIN = /[\x00-\x1f #%/:<>?@[\\\]^|\x7f]/u;
