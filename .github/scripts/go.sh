@@ -86,14 +86,14 @@ built() {
 }
 
 # The directories of the module's packages this shard mutates, relative to
-# it, internal/vectors aside: every one, or those with a file of their own,
-# tests aside, that BASE's change added or changed.
+# it, internal/vectors and testdata aside: every one, or those with a file
+# of their own, tests aside, that BASE's change added or changed.
 mutable() {
   local shard="${SHARD:-0}" shards="${SHARDS:-1}" packages
-  packages="$(cd "$module" && git ls-files -- '*.go' ':!:*_test.go' ':!:internal/vectors' | xargs -n 1 dirname | LC_ALL=C sort -u)"
+  packages="$(cd "$module" && git ls-files -- '*.go' ':!:*_test.go' ':!:internal/vectors' ':!:testdata' | xargs -n 1 dirname | LC_ALL=C sort -u)"
   if [[ -n "${BASE:-}" ]]; then
     local changed
-    changed="$(cd "$module" && git diff --name-only --relative --diff-filter=d "$BASE" HEAD -- '*.go' ':!:*_test.go' \
+    changed="$(cd "$module" && git diff --name-only --relative --diff-filter=d "$BASE" HEAD -- '*.go' ':!:*_test.go' ':!:testdata' \
       | xargs -n 1 dirname | LC_ALL=C sort -u)"
     packages="$(LC_ALL=C comm -12 <(echo "$packages") <(echo "$changed"))"
   fi
@@ -179,7 +179,7 @@ step() {
       echo "go: shard ${SHARD:-0} of ${SHARDS:-1} mutates ${paths[*]}"
       (cd "$module" && gremlins unleash --cross-package --threshold-efficacy 100 --threshold-mcover 100 \
         --fail-on timed-out,errored,flaky --retry-timed-out --confirm-kills 1 \
-        --exclude-files '^internal/vectors/' ${BASE:+--diff "$BASE"} "${paths[@]}")
+        --exclude-files '^(internal/vectors|testdata)/' ${BASE:+--diff "$BASE"} "${paths[@]}")
       ;;
     cross)
       held
@@ -197,18 +197,18 @@ step() {
   esac
 }
 
-# The module as it is published, in into: the packages without their tests,
-# which read the vectors of this repository, with the engine, the licences
-# and the notice beside them. A link into the rest of this repository is
-# written as one to it on GitHub at TAG, or main, which a reader of the
-# module follows.
+# The module as it is published, in into: the packages without their tests
+# and the program one of them runs, which are this repository's, with the
+# engine, the licences and the notice beside them. A link into the rest of
+# this repository is written as one to it on GitHub at TAG, or main, which a
+# reader of the module follows.
 assembled() {
   local into="${1:?usage: go.sh module <dir>}"
   built
   rm -rf "$into"
   mkdir -p "$into"
   local at="${TAG:-main}"
-  (cd "$module" && git ls-files -z -- . ':!:*_test.go' ':!:internal/vectors' ':!:.gitignore') | while IFS= read -r -d '' file; do
+  (cd "$module" && git ls-files -z -- . ':!:*_test.go' ':!:internal/vectors' ':!:testdata' ':!:.gitignore') | while IFS= read -r -d '' file; do
     mkdir -p "${into}/$(dirname "$file")"
     install -m 0644 "${module}/${file}" "${into}/${file}"
   done
