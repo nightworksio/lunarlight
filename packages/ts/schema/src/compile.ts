@@ -3,7 +3,7 @@
 
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 import { type Document, JsonError, type Node, Pointer, parse } from '@nightworksio/lunarlight-json';
-import { append, itemAt } from '@nightworksio/lunarlight-shared';
+import { append, itemAt, thrownAs } from '@nightworksio/lunarlight-shared';
 
 import { checked, checkedEvery, type Every, type Failure } from './check.ts';
 import { type Kind, type Past, SchemaError } from './error.ts';
@@ -240,7 +240,7 @@ export class Schema {
                 document = parse(text, json);
             } catch (error) {
                 // Reading a text throws nothing but why it is no JSON.
-                throw SchemaError.json(error as JsonError, name, limits);
+                throw SchemaError.json(thrownAs(error, JsonError), name, limits);
             }
             return { name, uri: uriOf(name), document };
         });
