@@ -34,11 +34,9 @@
 # never to one that builds.
 #
 # Every night, and when started by hand with no tag, the same is built from
-# main and packed, and nothing is attached (release.sh's DRY_RUN), so a
-# build a release needs is known to work before a release is cut. What
-# crates.io would take is said crate by crate, in order, and what Packagist,
-# Go, SwiftPM and Maven Central would be given file by file, by jobs that
-# hold no secret.
+# main and packed, and nothing is attached (release.sh's DRY_RUN), so a build
+# a release needs is known to work before one is cut. What each registry would
+# be given is said by jobs that hold no secret.
 name: release
 
 on:
