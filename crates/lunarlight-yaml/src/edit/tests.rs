@@ -4,7 +4,12 @@ use crate::{Limits, Yaml};
 
 /// `text` with the scalar `path` names set to `value`, as a file read
 /// within `options` sets it.
-fn set(text: &str, path: &[&str], value: Scalar<'_>, options: &Options) -> Result<String, Error> {
+pub(super) fn set(
+    text: &str,
+    path: &[&str],
+    value: Scalar<'_>,
+    options: &Options,
+) -> Result<String, Error> {
     let mut yaml = Yaml::read(text, options)?;
     yaml.set(path, value)?;
     Ok(yaml.text().to_owned())
