@@ -35,7 +35,7 @@ pub(super) fn scalar_end(text: &str, start: usize, end: usize, style: ScalarStyl
 /// Where the quoted scalar whose properties start at byte `start` ends:
 /// past its closing quote. A `'` is written twice inside single quotes, and
 /// `\` escapes the character after it inside double quotes.
-fn closing(text: &str, start: usize) -> Option<usize> {
+pub(super) fn closing(text: &str, start: usize) -> Option<usize> {
     let at = own(text, start);
     let own = text.get(at..)?;
     let quote = own.chars().next()?;
@@ -90,7 +90,7 @@ pub(super) fn dash(text: &str, start: usize) -> Option<usize> {
 }
 
 /// `end` moved back over the white space and the line breaks before it.
-fn trimmed(text: &str, end: usize) -> usize {
+pub(super) fn trimmed(text: &str, end: usize) -> usize {
     let before = text.get(..end).unwrap_or_default();
     before.trim_end_matches([' ', '\t', '\n', '\r']).len()
 }
