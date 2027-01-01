@@ -208,17 +208,12 @@ mod tests {
 
     #[test]
     fn no_timeout_is_said_by_its_message_with_the_ceiling_an_argument() {
-        let said = NoTimeout { most: None }.said();
-        assert_eq!(said.id(), "clock.no_timeout");
-        let said = NoTimeout {
-            most: Some(Duration::from_secs(30)),
+        for (most, id) in [
+            (None, "clock.no_timeout"),
+            (Some(Duration::from_secs(30)), "clock.no_timeout_millis"),
+            (Some(Duration::from_nanos(1)), "clock.no_timeout_lasting"),
+        ] {
+            assert_eq!(NoTimeout { most }.said().id(), id);
         }
-        .said();
-        assert_eq!(said.id(), "clock.no_timeout_millis");
-        let said = NoTimeout {
-            most: Some(Duration::from_nanos(1)),
-        }
-        .said();
-        assert_eq!(said.id(), "clock.no_timeout_lasting");
     }
 }
