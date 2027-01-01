@@ -452,7 +452,8 @@ What stands above another in its own layer, and why:
   dev-dependency on that adapter does not raise it, as what a test runs a
   crate over is no part of what it ships. The tests of `queue` run over
   `store-sqlite` and `store-spin`, and those of `sql`, `ledger` and
-  `webhook-sender` over `store-sqlite`. A normal or a build dependency on one is counted.
+  `webhook-sender` over `store-sqlite`. A normal or a build dependency on
+  one is counted.
 - **L4, over `doctor`.** `testkit` fakes `doctor`'s `Check`, as it fakes
   every port below it.
 - **Moth's features, over `moth-auth`, for its tests.** `moth-testkit`'s
