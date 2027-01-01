@@ -17,6 +17,7 @@ import {
     draw,
     numbered,
     type Random,
+    thrownAs,
     utf8,
 } from '@nightworksio/lunarlight-shared';
 import {
@@ -557,7 +558,7 @@ export class Session {
                 parse(payload, MOST_ANSWER_BYTES, this.#settings.limits.mostDepth());
             } catch (error) {
                 // What is not read is refused at the byte it is wrong at.
-                const { offset = 0 } = error as GatewayError;
+                const { offset = 0 } = thrownAs(error, GatewayError);
                 throw new GatewayError('bad_payload', { offset });
             }
             carried = `,"payload":${unspaced(payload)}`;

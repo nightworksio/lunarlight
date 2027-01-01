@@ -19,6 +19,7 @@ import {
     longerThan,
     numbered,
     type Random,
+    thrownAs,
     utf8,
 } from '@nightworksio/lunarlight-shared';
 import { quoted } from '@nightworksio/lunarlight-json';
@@ -743,7 +744,7 @@ export class Session {
             parse(data, MOST_PAYLOAD_BYTES, this.#settings.limits.mostDepth());
         } catch (error) {
             // What is not read is refused at the byte it is wrong at.
-            const { kind, offset = 0 } = error as GatewayError;
+            const { kind, offset = 0 } = thrownAs(error, GatewayError);
             throw kind === 'too_large'
                 ? new GatewayError('oversized')
                 : new GatewayError('bad_payload', { offset });
