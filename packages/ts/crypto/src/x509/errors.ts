@@ -54,6 +54,7 @@ export type ChainReason =
     | 'not_an_authority'
     | 'path_too_long'
     | 'unaccepted_algorithm'
+    | 'unsupported_algorithm'
     | 'unsigned'
     | 'no_root'
     | 'root_out_of_date'
@@ -73,6 +74,7 @@ const CHAIN_SAID: Readonly<Record<ChainReason, () => Message>> = {
     not_an_authority: () => messages.chainNotAnAuthority(),
     path_too_long: () => messages.chainPathTooLong(),
     unaccepted_algorithm: () => messages.chainUnacceptedAlgorithm(),
+    unsupported_algorithm: () => messages.chainUnsupportedAlgorithm(),
     unsigned: () => messages.chainUnsigned(),
     no_root: () => messages.chainNoRoot(),
     root_out_of_date: () => messages.chainRootOutOfDate(),

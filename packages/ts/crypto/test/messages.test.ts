@@ -352,6 +352,12 @@ test.each([
         {},
     ],
     [
+        messages.chainUnsupportedAlgorithm(),
+        'a certificate of the chain is signed under an algorithm that is not checked here',
+        'crypto.chain.unsupported_algorithm',
+        {},
+    ],
+    [
         messages.chainUnsigned(),
         'a certificate of the chain is not signed by its issuer',
         'crypto.chain.unsigned',
@@ -409,6 +415,12 @@ test.each([
         messages.madeName(),
         "a name a certificate is made out to is a host's name in DNS, of labels of letters, digits and hyphens",
         'crypto.made.name',
+        {},
+    ],
+    [
+        messages.madeNetwork(),
+        'a network is an address and as many of its first bits as are the same, the rest of them zero',
+        'crypto.made.network',
         {},
     ],
     [

@@ -109,7 +109,7 @@ export {
     type PublicOf,
     SelfSigned,
 } from './x509/made.ts';
-export { SelfSignedAuthority } from './x509/own.ts';
+export { Network, SelfSignedAuthority } from './x509/own.ts';
 export { MOST_LIST_BYTES, RevocationList } from './x509/revocation.ts';
 
 /**

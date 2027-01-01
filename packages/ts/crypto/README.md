@@ -119,9 +119,11 @@ keyOf(fromHttp('rsa-pss-sha512') ?? 'RsaPssSha512'); // 'rsa'
   by that key for another's public key. A name outside the authority's
   constraints is refused before anything is signed.
 - `x509.SelfSignedAuthority` makes the certificate of an authority of your
-  own. `permitting` names the hosts it may vouch for, `ofAnyName` is asked
-  for where it may vouch for any, and no authority stands below it unless
-  `withPathLength` says so.
+  own. `permitting` names the hosts and the networks (`x509.Network`) it may
+  vouch for, and excludes whole each kind it is given none of; `ofAnyName`
+  is asked for where it may vouch for any; no authority stands below it
+  unless `withPathLength` says so; and `forPurposes` names an extended key
+  usage, which it has none of by itself.
 - `x509.SelfSigned` makes a certificate signed by its own key, for the
   names (`x509.Named.dns`) and the addresses (`x509.Named.address`) a
   server is reached by, for a party that pins it rather than trusting a

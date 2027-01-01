@@ -16,7 +16,7 @@ import {
     explicit,
     write,
 } from '../src/der.ts';
-import { JwsError, PublicKey, x509 } from '../src/index.ts';
+import { CryptoError, JwsError, PublicKey, x509 } from '../src/index.ts';
 import { dotted } from '../src/x509/fields.ts';
 import {
     AUTHORITY,
@@ -74,6 +74,28 @@ test("a verifier that refuses the key, or a signature that is not the key's, sig
     await expect(check.verify(verify, [forged])).rejects.toMatchObject({ kind: 'no_root' });
 });
 
+test('an algorithm the verifier does not check is said to be that', async () => {
+    const own = Certificate.read(certificate('leaf.example', key(3), 'Root', key(1)));
+    const check = new Check([ROOT], MOMENT);
+    const unsupported = (): Promise<boolean> =>
+        Promise.reject(new CryptoError('unsupported', undefined, 'Ed25519'));
+    const refused = { kind: 'unsupported_algorithm' };
+    await expect(check.verify(unsupported, [own])).rejects.toMatchObject(refused);
+    await expect(check.verify(unsupported, [own, ROOT])).rejects.toMatchObject(refused);
+    // A root of the same name that did not sign it says nothing against it.
+    const other = Certificate.read(certificate('Root', key(4), 'Root', key(4), [AUTHORITY]));
+    const among = new Check([ROOT, other], MOMENT);
+    let asked = 0;
+    const once = (): Promise<boolean> => {
+        asked += 1;
+        return asked === 1 ? unsupported() : Promise.resolve(false);
+    };
+    await expect(among.verify(once, [own])).rejects.toMatchObject(refused);
+    // A chain to no root given is that, whatever is checked.
+    const stranger = Certificate.read(certificate('leaf.example', key(3), 'Other', key(1)));
+    await expect(check.verify(unsupported, [stranger])).rejects.toMatchObject({ kind: 'no_root' });
+});
+
 test('a check made into another leaves the one it was made from as it was', async () => {
     const own = Certificate.read(certificate('leaf.example', key(3), 'Root', key(1)));
     const check = new Check([ROOT], MOMENT);
@@ -98,6 +120,15 @@ test('a check made into another leaves the one it was made from as it was', asyn
     });
     await expect(narrow.ignoringTheRootsDates().verify(verify, [own, ROOT])).rejects.toMatchObject({
         kind: 'unaccepted_algorithm',
+    });
+    const unending = late.ignoringExpiry().ignoringTheRootsDates();
+    await expect(unending.verify(verify, [own])).resolves.toBeUndefined();
+    await expect(late.ignoringExpiry().verify(verify, [own])).rejects.toMatchObject({
+        kind: 'root_out_of_date',
+    });
+    const early = new Check([ROOT], new Date('2000-01-01T00:00:00Z'));
+    await expect(early.ignoringExpiry().verify(verify, [own])).rejects.toMatchObject({
+        kind: 'out_of_date',
     });
     expect(x509.ACCEPTED).not.toContain('RsaPkcs1Sha1');
     expect(x509.ACCEPTED).toHaveLength(11);
@@ -194,6 +225,10 @@ test('every refusal has a name and says what it is', () => {
         [
             'unaccepted_algorithm',
             'a certificate of the chain is signed under an algorithm that is not accepted',
+        ],
+        [
+            'unsupported_algorithm',
+            'a certificate of the chain is signed under an algorithm that is not checked here',
         ],
         ['unsigned', 'a certificate of the chain is not signed by its issuer'],
         ['no_root', 'the chain does not end in a certificate one of the roots signed'],

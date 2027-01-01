@@ -120,6 +120,7 @@ export async function answer(input: Fields): Promise<unknown> {
                 'accepted',
                 'keys_dates',
                 'roots_dates',
+                'ends',
                 'lists',
             ]),
         );
@@ -171,9 +172,11 @@ export async function answer(input: Fields): Promise<unknown> {
                 'key',
                 'common_name',
                 'permitted',
+                'networks',
                 'path_length',
                 'not_before',
                 'not_after',
+                'purposes',
                 'algorithm',
             ]),
         );
@@ -374,6 +377,9 @@ async function chained(input: Fields): Promise<unknown> {
     if (input['roots_dates'] === false) {
         check = check.ignoringTheRootsDates();
     }
+    if (input['ends'] === false) {
+        check = check.ignoringExpiry();
+    }
     if ('lists' in input) {
         const lists = list(input['lists']);
         check = check.against(lists.map((one) => x509.RevocationList.read(bytes(one))));
@@ -421,10 +427,15 @@ async function issued(input: Fields): Promise<unknown> {
  */
 async function owned(input: Fields): Promise<unknown> {
     const name = text(input['common_name']);
+    const networks = 'networks' in input ? list(input['networks']).map(network) : [];
     let asked =
         input['permitted'] === null
             ? x509.SelfSignedAuthority.ofAnyName(name)
-            : x509.SelfSignedAuthority.permitting(name, list(input['permitted']).map(text));
+            : x509.SelfSignedAuthority.permitting(
+                  name,
+                  list(input['permitted']).map(text),
+                  networks,
+              );
     if ('path_length' in input) {
         asked = asked.withPathLength(Number(input['path_length']));
     }
@@ -434,10 +445,36 @@ async function owned(input: Fields): Promise<unknown> {
     if ('algorithm' in input) {
         asked = asked.signedUnder(algorithmOf(text(input['algorithm'])));
     }
+    if ('purposes' in input) {
+        asked = asked.forPurposes(list(input['purposes']).map((one) => purposeOf(text(one))));
+    }
     const key = privateOf(input['key']);
     const certificate = await asked.sign(sign, publicOf, key);
     x509.Authority.of(certificate, key);
     return signedPart(certificate, certificate.key());
+}
+
+/** The network a case names, its address by its text, and its first bits. */
+function network(value: unknown): x509.Network {
+    const { address, bits } = value as Fields;
+    return x509.Network.of(octets(text(address)), Number(bits));
+}
+
+/** The bytes of the address `written`, whose IPv6 groups may be left out at `::`. */
+function octets(written: string): Uint8Array {
+    if (!written.includes(':')) {
+        return Uint8Array.from(written.split('.'), Number);
+    }
+    const [head = [], tail = []] = written
+        .split('::')
+        .map((half) => half.split(':').filter((group) => group !== ''));
+    const left: string[] = Array.from({ length: 8 - head.length - tail.length }, () => '0');
+    return Uint8Array.from(
+        [...head, ...left, ...tail].flatMap((group) => {
+            const value = Number.parseInt(group, 16);
+            return [value >> 8, value & 0xff];
+        }),
+    );
 }
 
 /** The private key `value` is as a JWK. */
