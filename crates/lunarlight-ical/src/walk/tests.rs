@@ -238,7 +238,8 @@ fn a_count_numbers_the_times_before_the_time_a_walk_starts_from() {
 fn stepped(text: &str, start: DateTime, ends: &Ends<'_>) -> (i64, Walked) {
     let mut budget = Budget::new();
     let walked = walk_within(&rule(text), start, ends, &mut budget);
-    (MOST_STEPS_OF_AN_EXPANSION - budget.steps, walked)
+    let taken = MOST_STEPS_OF_AN_EXPANSION.saturating_sub(budget.steps);
+    (taken, walked)
 }
 
 #[test]
