@@ -250,7 +250,7 @@ test('a zone is the file’s, then the caller’s, then none', () => {
     };
     const read = new Zones(calendar.component(), lookup, 0, 30_000);
     // The first definition of a name is the one read, and it is read once.
-    const zone = read.get('Here', budget);
+    const zone = read.get('Here', new Budget());
     expect(zone?.instant(wall(2026, 1, 1, 3))).toBe(at('2026-01-01T00:00:00Z'));
     expect(read.get('Here', new Budget())).toBe(zone);
     expect(read.get('There', new Budget())).toBe(UTC);
