@@ -268,10 +268,16 @@ impl Docker {
     /// digits in lower case after its `@`, where it is named by one.
     #[must_use]
     pub fn digest(&self) -> Option<&str> {
-        let (_, digest) = self.image.rsplit_once('@')?;
-        let hex = digest.strip_prefix("sha256:")?;
-        lower_hex(hex, DIGEST_DIGITS).then_some(digest)
+        digest(&self.image)
     }
+}
+
+/// The digest `image` is named by, `sha256:` and its hexadecimal digits in
+/// lower case after the last `@`, where it is named by one.
+pub(super) fn digest(image: &str) -> Option<&str> {
+    let (_, digest) = image.rsplit_once('@')?;
+    let hex = digest.strip_prefix("sha256:")?;
+    lower_hex(hex, DIGEST_DIGITS).then_some(digest)
 }
 
 /// Whether `text` is `digits` hexadecimal digits in lower case.
