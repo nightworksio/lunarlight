@@ -33,6 +33,8 @@
 use std::cell::Cell;
 use std::ops::Range;
 
+use lunarlight_lines::merged;
+
 use super::{Carried, Rules, Span, lines, within};
 use crate::fields::opener::{Ending, Form, Here, Site, command_in, here_end, here_in, last_here};
 use crate::fields::{Fields, Opener, is_word};
@@ -590,11 +592,9 @@ fn reads(fields: &Fields, seen: &Seen, openers: &[Opener], carried: &mut Beyond)
     let (mut counted, mut glued, mut since) = (0, 0, 0);
     let mut count = |to: usize| {
         let passed = seen.view.get(counted..to).unwrap_or_default();
-        apostrophe ^= !passed
-            .iter()
-            .filter(|byte| **byte == b'\'')
-            .count()
-            .is_multiple_of(2);
+        for byte in passed {
+            apostrophe ^= *byte == b'\'';
+        }
         counted = to;
         apostrophe
     };
@@ -749,7 +749,7 @@ fn lies_below(
     let item = below.item(first, content).filter(|from| {
         let item = seen.view.get(*from..).unwrap_or_default();
         let item = item.get(scan::run(item, is_space)..).unwrap_or_default();
-        !seen.joined && !(seen.short && fields.is_entry(item))
+        !(seen.joined || (seen.short && fields.is_entry(item)))
     });
     let sure = below.block || (below.begun && !seen.short);
     let of_it = seen.joined
@@ -821,7 +821,9 @@ fn given_to(seen: &Seen, from: usize, site: Site, within: bool, glued: usize) ->
         let rest = seen.view.get(here.after..).unwrap_or_default();
         let length = scan::run(rest, |byte| !is_space(byte) && byte != GONE);
         let end = here.after.saturating_add(length);
-        opened.values.extend((length > 0).then(|| here.after..end));
+        opened
+            .values
+            .extend((length > 0).then_some(here.after..end));
         let last = seen.raw.get(here.after..end).and_then(<[u8]>::last);
         if last.copied().is_some_and(is_key_sign) {
             opened.hidden = opened.hidden.or(Some(here.after));
@@ -1014,8 +1016,8 @@ fn opens(
     apostrophe: bool,
     glued: usize,
 ) -> Opened {
-    let mut opened = value_at(fields, seen, at, opener, apostrophe, glued);
-    let raw = seen.raw.get(opened.since..).unwrap_or_default();
+    let mut past = value_at(fields, seen, at, opener, apostrophe, glued);
+    let raw = seen.raw.get(past.since..).unwrap_or_default();
     // No string begins with three backticks, so any more than one hold nothing.
     let ticks = scan::run(raw, |byte| byte == b'`');
     let left = match raw {
@@ -1028,7 +1030,7 @@ fn opens(
         _ => false,
     };
     if left || command_in(raw).is_some() {
-        opened.hidden = Some(opened.since);
+        past.hidden = Some(past.since);
     }
     let next = opener.stop.and_then(|stop| after_stop(seen, at, stop));
     opened.hidden = opened.hidden.or(next);
@@ -1101,9 +1103,9 @@ fn value_at(
     }
     if form == Form::Flag
         && from >= glued
-        && let Some(opened) = handed(fields, seen, from)
+        && let Some(past) = handed(fields, seen, from)
     {
-        return opened;
+        return past;
     }
     let around = Around {
         apostrophe,
@@ -1114,20 +1116,17 @@ fn value_at(
         let mut opened = string(seen, from.saturating_add(start), quote, glued, yaml);
         opened.since = from;
         // A backslash in a string that is handed over may say more than one thing.
-        let closed = !matches!(
-            opened.until,
-            Some(Until::Quote(Quoted { glued: false, .. }))
-        );
-        let content = opened.values.first().cloned().filter(|_| closed);
+        let closed = !matches!(past.until, Some(Until::Quote(Quoted { glued: false, .. })));
+        let content = past.values.first().cloned().filter(|_| closed);
         let content = content.unwrap_or_default();
         let content = seen.raw.get(content).unwrap_or_default();
         let escaped = form == Form::Joined && quote.is_outer() && content.contains(&b'\\');
         // Nor is one between backticks a string to all that read it: what is after it
         // may be of a key within it.
         if escaped || (quote.is_backtick() && names_more(content)) {
-            opened.hidden = Some(from);
+            past.hidden = Some(from);
         }
-        return opened;
+        return past;
     }
     let site = Plain {
         from,
@@ -1167,15 +1166,15 @@ where
     let signed = opener.tagged && matches!(rest.first(), Some(b'!' | b'&'));
     let gone = rest.get(usize::from(signed)) == Some(&GONE);
     let nothing = rest.first().is_none_or(|byte| *byte == b'#');
-    let mut opened = Opened {
+    let mut past = Opened {
         from: Some(from),
         since: from,
         ..Opened::default()
     };
     // After an `=` a value that goes on below is all there is on its line.
     if nothing || (gone && (yaml || seen.word <= from)) {
-        opened.below = below(gone, false);
-        opened.tail = opened.below.map(|_| Tail::Open);
+        past.below = below(gone, false);
+        past.tail = past.below.map(|_| Tail::Open);
     }
     // What is gone is read once, where an anchor before it ends in a key of its
     // own.
@@ -1192,16 +1191,16 @@ where
     // may end a sentence.
     let keyed = !yaml || skipped > 0;
     let on = (read || (!gone && seen.slashes == from)).then(|| seen.glued(from, argument, keyed));
-    let mut opened = opened.with(read.then(|| glue(seen, from)), on.flatten());
+    let mut past = past.with(read.then(|| glue(seen, from)), on.flatten());
     let named = form == Form::Flag && read && seen.is_name_at(from);
     if named || (read && keyed && holds_key(seen, from, skipped > 0)) {
-        opened.hidden = Some(from);
+        past.hidden = Some(from);
     }
     if word > 0 {
-        opened.values.push(from..end);
-        opened.glued = opened.glued.max(Some(end));
+        past.values.push(from..end);
+        past.glued = past.glued.max(Some(end));
     }
-    opened
+    past
 }
 
 /// What goes on past the line `seen` of what a flag is given at `from`, where that is
@@ -1279,19 +1278,6 @@ fn string(seen: &Seen, start: usize, quote: Quote, glued: usize, yaml: bool) -> 
         }
     });
     opened.with(rest, None)
-}
-
-/// `ranges` in order, with those that meet as one.
-fn merged(mut ranges: Vec<Range<usize>>) -> Vec<Range<usize>> {
-    ranges.sort_by_key(|range| range.start);
-    let mut all: Vec<Range<usize>> = Vec::with_capacity(ranges.len());
-    for range in ranges {
-        match all.last_mut() {
-            Some(last) if range.start <= last.end => last.end = last.end.max(range.end),
-            _ => all.push(range),
-        }
-    }
-    all
 }
 
 /// What of the `part` of a line of `text` is between the `walls` in it, without

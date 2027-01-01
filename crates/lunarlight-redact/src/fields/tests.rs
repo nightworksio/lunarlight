@@ -373,7 +373,7 @@ fn a_header_is_at_the_margin_or_none() {
     let (found, openers) = Fields::new()
         .unwrap()
         .found(b"token: |", &keys, None, place);
-    assert!(found.is_empty());
+    assert_eq!(found.len(), 0);
     let indents: Vec<_> = openers.iter().map(|opener| opener.indent).collect();
     assert_eq!(indents, [None]);
 }

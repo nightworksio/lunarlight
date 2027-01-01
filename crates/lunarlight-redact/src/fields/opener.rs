@@ -110,7 +110,7 @@ impl Form {
             ends,
             last,
             within: false,
-            short: false,
+            reading: Reading::Longer,
         }
     }
 }
@@ -246,14 +246,33 @@ pub(crate) struct Site {
     /// Whether what is read starts within a command that is given one, as a
     /// line before began it.
     within: bool,
-    /// Whether its word ends where a shell has it end, and `<<<` is given one.
-    short: bool,
+    /// How its word is read.
+    reading: Reading,
+}
+
+/// How a word is read where languages do not agree on where it ends.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Reading {
+    /// As the language that reads on the furthest has it.
+    Longer,
+    /// As a shell has it, which gives a `<<<` a word too.
+    Shorter,
 }
 
 impl Site {
     /// The same site, read the shorter way where languages do not agree.
     pub(crate) const fn shorter(self, short: bool) -> Self {
-        Self { short, ..self }
+        let reading = if short {
+            Reading::Shorter
+        } else {
+            Reading::Longer
+        };
+        Self { reading, ..self }
+    }
+
+    /// Whether its word is read the shorter way.
+    fn is_short(self) -> bool {
+        self.reading == Reading::Shorter
     }
 
     /// The same site within a command that a line before began.
@@ -358,7 +377,7 @@ pub(crate) fn here_in(line: &[u8], from: usize, site: Site) -> Option<Here> {
         .get(signs)
         .filter(|byte| !string && matches!(byte, b'-' | b'~'));
     let signs = signs.saturating_add(usize::from(sign.is_some()));
-    let word = Word::read(line, at.saturating_add(signs), string, site.short)?;
+    let word = Word::read(line, at.saturating_add(signs), string, site.is_short())?;
     // What is glued to an empty string may be what is given.
     let glued = string && word.quote.is_some();
     if word.range.is_empty() && !cut(word.range.start) && !glued {
@@ -383,7 +402,7 @@ pub(crate) fn here_in(line: &[u8], from: usize, site: Site) -> Option<Here> {
             && line
                 .get(word.after..)
                 .is_some_and(|rest| unspaced(rest).is_empty());
-        let php = given.is_none() && site.form != Form::Flag && !site.short;
+        let php = given.is_none() && site.form != Form::Flag && !site.is_short();
         return Some(if php && (site.spaced || (usual && alone)) {
             in_command(Some(Ending::Php), usual && alone)
         } else {

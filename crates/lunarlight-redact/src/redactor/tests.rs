@@ -310,7 +310,7 @@ fn a_secret_in_what_is_handed_over_never_shows_however_a_shell_reads_it() {
         let mut rest = String::new();
         some(&mut rest);
         // A line that ends in one backslash goes on.
-        if rest.len() % 3 == 0 {
+        if rest.len().is_multiple_of(3) {
             text.truncate(text.trim_end_matches('\\').len());
             text.push_str("\\\n");
             some(&mut text);
@@ -1293,7 +1293,7 @@ fn replacing(known: &[(&str, &[(&str, &str)])]) -> Result<Redactor, RuleError> {
     let secrets = |known: &[(&str, &str)]| -> Vec<Secret<String>> {
         known
             .iter()
-            .map(|(name, value)| Secret::named(name, *value))
+            .map(|(name, value)| Secret::named(*name, *value))
             .collect()
     };
     known
@@ -1415,7 +1415,7 @@ fn a_known_value_too_short_is_shown_and_told_of() {
             .unwrap()
     };
     let out = |shortest| -> Vec<Option<String>> { short(shortest).left_out().to_vec() };
-    assert!(out(1).is_empty());
+    assert_eq!(out(1).len(), 0);
     assert_eq!(out(2), [Some("ONE".to_owned())]);
     let all = [Some("ONE".to_owned()), None, Some("OWN".to_owned())];
     assert_eq!(out(3), all);

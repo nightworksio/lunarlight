@@ -232,12 +232,11 @@ impl Rules {
     ) -> Result<Self, RuleError> {
         let known: Vec<(&Secret<String>, Option<&str>)> = known
             .iter()
-            .enumerate()
-            .map(|(place, secret)| (secret, showing.replacement(place)))
+            .zip(showing.replacements())
             .filter(|(secret, _)| !secret.expose().trim().is_empty())
             .collect();
         let values = || known.iter().map(|(secret, _)| secret.expose().as_bytes());
-        let (walls, shown) = shown(marker, showing.by_name, &known);
+        let (walls, shown) = shown(marker, by_name, &known);
         let drawn = key.as_ref().map(|_| DRAWN);
         let replacements: BTreeSet<&str> = known
             .iter()
@@ -316,8 +315,8 @@ impl Rules {
             key,
         };
         // A text that holds one would show it wherever it is written.
-        let shows = |text: &String| rules.holds_known(text.as_bytes());
-        if rules.replacements.iter().any(shows) {
+        let holding = |text: &String| rules.holds_known(text.as_bytes());
+        if rules.replacements.iter().any(holding) {
             return Err(RuleError::Replacement);
         }
         Ok(rules)

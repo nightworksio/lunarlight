@@ -585,9 +585,10 @@ impl Fields {
         let parameters = if one_word { None } else { parameters(rest) };
         let value = match (parameters, written) {
             (Some(end), _) => Some(0..end),
-            (None, Written::Assigned) => self.word(rest, known, written),
             (None, Written::Colon { sure }) => self.word(rest, known || sure, written),
-            (None, Written::Quoted | Written::Joined { .. }) => self.word(rest, known, written),
+            (None, Written::Assigned | Written::Quoted | Written::Joined { .. }) => {
+                self.word(rest, known, written)
+            }
         }?;
         Some(0..start.saturating_add(value.end))
     }
