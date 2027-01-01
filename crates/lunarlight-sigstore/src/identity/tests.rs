@@ -14,6 +14,12 @@ fn each_claim_is_the_next_extension_after_the_issuers() {
 }
 
 #[test]
+fn each_kind_of_subject_has_a_name_of_its_own() {
+    let names = SubjectKind::ALL.map(SubjectKind::name);
+    assert_eq!(names, ["address", "uri", "username"]);
+}
+
+#[test]
 fn an_exact_rule_takes_its_text_alone() {
     let rule = Rule::exactly("https://a.example/*");
     assert!(rule.takes("https://a.example/*"));
@@ -71,6 +77,7 @@ fn an_identity_is_held_to_its_issuer_its_name_and_each_claim() {
     let identity = Identity {
         issuer: "issuer".to_owned(),
         subject: "subject".to_owned(),
+        kind: SubjectKind::Uri,
         claims: vec![
             (Claim::BuildTrigger, "push".to_owned()),
             (Claim::RunnerEnvironment, "hosted".to_owned()),
@@ -78,6 +85,7 @@ fn an_identity_is_held_to_its_issuer_its_name_and_each_claim() {
     };
     assert_eq!(identity.issuer(), "issuer");
     assert_eq!(identity.subject(), "subject");
+    assert_eq!(identity.subject_kind(), SubjectKind::Uri);
     assert_eq!(identity.claim(Claim::RunnerEnvironment), Some("hosted"));
     assert_eq!(identity.claim(Claim::TokenSubject), None);
 

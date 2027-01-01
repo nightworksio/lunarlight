@@ -70,7 +70,8 @@
 //! # Less than all that is read
 //!
 //! Everything read here counts unless the caller says less, by name:
-//! [`Check::timed_by`] whose word says when, as an authority's alone;
+//! [`Check::timed_by`] whose word says when, as an authority's alone,
+//! and another's is then not asked;
 //! [`Check::entered_as`] which kinds of a log's entry; and
 //! [`Check::written_as`] which versions of the bundle.
 //!
@@ -149,7 +150,7 @@ pub use checkpoint::{MOST_CHECKPOINT_BYTES, MOST_PROOF_HASHES};
 pub use cosign::{BUNDLE_ARTIFACT, ENVELOPE, SIMPLE_SIGNING};
 pub use counted::{BundleVersion, EntryKind, TimeSource};
 pub use error::{Error, Kind};
-pub use identity::{Claim, Expected, Identity, Rule};
+pub use identity::{Claim, Expected, Identity, Rule, SubjectKind};
 pub use root::{MOST_ROOT_BYTES, MOST_TRUSTED, TrustedRoot};
 pub use statement::{
     Artifact, Provenance, Resource, SLSA_PROVENANCE_V0_2, SLSA_PROVENANCE_V1, Statement,

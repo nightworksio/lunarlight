@@ -105,6 +105,39 @@ impl Claim {
     }
 }
 
+/// Which kind of name the subject of an [`Identity`] is, as the certificate
+/// writes it.
+///
+/// A name alone does not tell: a username may be spelt as an address is, and
+/// is nobody's mailbox.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum SubjectKind {
+    /// An address of mail, a person's or a service's (`rfc822Name`).
+    Address,
+    /// The URI of a workload, such as a workflow with its ref
+    /// (`uniformResourceIdentifier`).
+    Uri,
+    /// A username beside the domain that gives it, as `name!domain`, in the
+    /// `otherName` Fulcio has for one.
+    Username,
+}
+
+impl SubjectKind {
+    /// Every kind a subject is of.
+    pub const ALL: [Self; 3] = [Self::Address, Self::Uri, Self::Username];
+
+    /// Its name, in `snake_case`, as a vector writes it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Address => "address",
+            Self::Uri => "uri",
+            Self::Username => "username",
+        }
+    }
+}
+
 /// The identity a signing certificate is for: its issuer, its name, and
 /// what else Fulcio says of it.
 ///
@@ -113,6 +146,7 @@ impl Claim {
 pub struct Identity {
     issuer: String,
     subject: String,
+    kind: SubjectKind,
     claims: Vec<(Claim, String)>,
 }
 
@@ -132,9 +166,12 @@ impl Identity {
         let (Some(name), None) = (names.next(), names.next()) else {
             return None;
         };
-        let subject = match name {
-            AlternativeName::Email(name) | AlternativeName::Uri(name) => name,
-            AlternativeName::Other { oid, value } if oid == USERNAME => written(&value)?,
+        let (kind, subject) = match name {
+            AlternativeName::Email(name) => (SubjectKind::Address, name),
+            AlternativeName::Uri(name) => (SubjectKind::Uri, name),
+            AlternativeName::Other { oid, value } if oid == USERNAME => {
+                (SubjectKind::Username, written(&value)?)
+            }
             _ => return None,
         };
         let claims = Claim::ALL
@@ -144,6 +181,7 @@ impl Identity {
         Some(Self {
             issuer,
             subject,
+            kind,
             claims,
         })
     }
@@ -154,11 +192,18 @@ impl Identity {
         &self.issuer
     }
 
-    /// The identity: a person's address, or the URI of a workload, such as
-    /// a workflow with its ref.
+    /// The identity: an address, the URI of a workload, such as a workflow
+    /// with its ref, or a username, as [`subject_kind`](Self::subject_kind)
+    /// says.
     #[must_use]
     pub fn subject(&self) -> &str {
         &self.subject
+    }
+
+    /// Which kind of name the [`subject`](Self::subject) is.
+    #[must_use]
+    pub const fn subject_kind(&self) -> SubjectKind {
+        self.kind
     }
 
     /// What Fulcio says of it by `claim`, where it says it.

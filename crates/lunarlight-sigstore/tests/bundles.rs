@@ -9,8 +9,8 @@ mod published {
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_encoding::{decode_base64, encode_base64};
     use lunarlight_sigstore::{
-        Artifact, Bundle, Check, Claim, Error, Expected, Kind, Rule, TimeSource, TrustedRoot,
-        Verified,
+        Artifact, Bundle, Check, Claim, Error, Expected, Kind, Rule, SubjectKind, TimeSource,
+        TrustedRoot, Verified,
     };
     use lunarlight_testkit::answered;
     use serde_json::{Value, json};
@@ -65,6 +65,7 @@ mod published {
             let verified = message(bundle.as_bytes()).unwrap();
             assert_eq!(verified.identity().issuer(), GOOGLE);
             assert_eq!(verified.identity().subject(), SERVICE);
+            assert_eq!(verified.identity().subject_kind(), SubjectKind::Address);
             assert_eq!(verified.times(), [at(signed)]);
         }
     }
@@ -245,6 +246,8 @@ mod published {
             assert_eq!(error.reason(), kind);
             let found = error.identity().unwrap();
             assert_eq!((found.issuer(), found.subject()), (GOOGLE, SERVICE));
+            // Nothing is said of the claim asked after, rather than another.
+            assert_eq!(found.claim(Claim::BuildTrigger), None);
             assert!(!error.to_string().contains(SERVICE));
 
             // Their certificate beside a signature they never made names
@@ -265,6 +268,38 @@ mod published {
         let bundle = Bundle::from_json(P256.as_bytes()).unwrap();
         let refused = answered(check.message(&RustCrypto::verifying(), &bundle, ARTIFACT));
         assert_eq!(refused.unwrap().unwrap_err().reason(), Kind::NoTime);
+    }
+
+    #[test]
+    fn where_the_log_alone_says_when_each_entry_says_it() {
+        const ENTRIES: &str = "/verificationMaterial/tlogEntries";
+        let root = TrustedRoot::from_json(PUBLIC.as_bytes()).unwrap();
+        let expected = expected(GOOGLE, SERVICE);
+        let check = Check::new(&root, &expected, now());
+        let times = |check: Check<'_>, bundle: &[u8]| {
+            let bundle = Bundle::from_json(bundle).unwrap();
+            let held = answered(check.message(&RustCrypto::verifying(), &bundle, ARTIFACT));
+            held.unwrap()
+                .map(|verified| verified.times().to_vec())
+                .map_err(|error| error.reason())
+        };
+        let log = check.timed_by(&[TimeSource::Log]);
+        let said = vec![at("2026-05-26T14:22:01Z")];
+        assert_eq!(times(log, P256.as_bytes()), Ok(said.clone()));
+        for silent_first in [true, false] {
+            let bundle = changed(P256, ENTRIES, |held| {
+                let entry = held[0].clone();
+                let mut silent = entry.clone();
+                silent.as_object_mut().unwrap().remove("inclusionPromise");
+                if silent_first {
+                    json!([silent, entry])
+                } else {
+                    json!([entry, silent])
+                }
+            });
+            assert_eq!(times(check, &bundle), Ok(said.clone()));
+            assert_eq!(times(log, &bundle), Err(Kind::NoTime));
+        }
     }
 
     #[test]

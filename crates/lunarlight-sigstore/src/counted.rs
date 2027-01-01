@@ -1,7 +1,8 @@
 //! What a check lets count, where a caller takes less than all that is read
 //! here: which bundles, which entries of a log, and whose word for when.
 
-/// Whose word says when a signature was made.
+/// Whose word says when a signature was made, as
+/// [`Check::timed_by`](crate::Check::timed_by) takes it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum TimeSource {
