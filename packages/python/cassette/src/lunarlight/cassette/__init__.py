@@ -28,7 +28,7 @@ from typing import Any, Final, NamedTuple, TypeAlias, cast, final
 import lunarlight_native
 from lunarlight.redact import Keys, Shape
 from lunarlight.secret import Lent, Secret, SecretText, instant, without_credentials
-from lunarlight_native import Failed, Failure, Fault, Refusal, shown, whole
+from lunarlight_native import Failed, Fault, Refusal, Refusing, shown, whole
 from lunarlight_native import _native as native
 
 __all__ = [
@@ -127,30 +127,23 @@ class Strayed(Refusal):
         self.unused = tuple(unused)
 
 
-def _unread(failure: Failure) -> ReadError | Fault | ValueError:
-    return lunarlight_native.error(
-        failure, {}, default=lambda said: ReadError(said.kind, said.message, said.detail.get("meant"))
-    )
+_reading: Final = Refusing({}, default=lambda said: ReadError(said.kind, said.message, said.detail.get("meant")))
 
 
-def _refused(failure: Failure) -> Refused | Fault | ValueError:
-    return lunarlight_native.error(
-        failure,
-        # A leak always says where it is.
-        {"leak": lambda said: Refused(said.kind, said.message, said.detail["places"])},
-        default=lambda said: Refused(said.kind, said.message),
-    )
+_refusing: Final = Refusing(
+    # A leak always says where it is.
+    {"leak": lambda said: Refused(said.kind, said.message, said.detail["places"])},
+    default=lambda said: Refused(said.kind, said.message),
+)
 
-
-def _unanswered(failure: Failure) -> Unanswered | Fault | ValueError:
-    return lunarlight_native.error(failure, _WAYS)
+_replaying: Final = Refusing({}, default=lambda said: TemplateError(said.kind, said.message, int(said.detail["place"])))
 
 
 def _way(said: Failed) -> Unanswered:
     return Unanswered(said.kind, said.message)
 
 
-_WAYS: Final[Mapping[str, Callable[[Failed], Unanswered]]] = dict.fromkeys(UNANSWERED, _way)
+_sending: Final = Refusing(dict.fromkeys(UNANSWERED, _way))
 
 
 def _length(body: bytes | None) -> str:
@@ -341,10 +334,8 @@ class Cassette:
 
     def __init__(self, text: str, *, most_bytes: int | None = None) -> None:
         limits = {} if most_bytes is None else {"bytes": most_bytes}
-        try:
+        with _reading:
             self._native = native.Cassette.read(whole(text), json.dumps(limits))
-        except Failure as failure:
-            raise _unread(failure) from None
 
     @classmethod
     def _of(cls, held: native.Cassette) -> Cassette:
@@ -353,7 +344,8 @@ class Cassette:
         return cassette
 
     def _read(self) -> dict[str, Any]:
-        held: dict[str, Any] = json.loads(self._native.exchanges())
+        with _refusing:
+            held: dict[str, Any] = json.loads(self._native.exchanges())
         return held
 
     @property
@@ -373,10 +365,8 @@ class Cassette:
         :raises ReadError: where it holds what no file can, a request no
             client sends.
         """
-        try:
+        with _reading:
             return self._native.written()
-        except Failure as failure:
-            raise _unread(failure) from None
 
     def scrubbed(self, scrub: Scrub | None = None) -> Cassette:
         """The cassette, scrubbed by ``scrub``, or by what ships: for one
@@ -387,10 +377,8 @@ class Cassette:
         """
         lent = Lent()
         written = json.dumps((scrub or Scrub())._written(lent))
-        try:
+        with _refusing:
             return Cassette._of(self._native.scrubbed(written, lent.expose(), lent.names()))
-        except Failure as failure:
-            raise _refused(failure) from None
 
 
 @final
@@ -506,12 +494,8 @@ class Replay:
             "in_order": in_order,
             "strays_answered": strays_answered,
         }
-        try:
+        with _replaying:
             self._native = native.Replay(cassette._native, json.dumps(rules))
-        except Failure as failure:
-            raise lunarlight_native.error(
-                failure, {}, default=lambda said: TemplateError(said.kind, said.message, int(said.detail["place"]))
-            ) from None
 
     def send(self, request: Request) -> Response:
         """The answer to ``request``.
@@ -522,10 +506,8 @@ class Replay:
         """
         lent = Lent()
         written = request._written(lent)
-        try:
+        with _sending:
             return Response._of(self._native.send(written, lent.expose(), lent.names()))
-        except Failure as failure:
-            raise _unanswered(failure) from None
 
     def finish(self) -> None:
         """Ends the replay, where every request was one the cassette holds
@@ -533,10 +515,8 @@ class Replay:
 
         :raises Strayed: where not, naming each.
         """
-        try:
+        with Refusing({"strayed": _strayed}):
             self._native.finish()
-        except Failure as failure:
-            raise lunarlight_native.error(failure, {"strayed": _strayed}) from None
 
 
 def _strayed(said: Failed) -> Strayed:
@@ -598,12 +578,10 @@ class Recorder:
         lent = Lent()
         recording = {"scrub": (scrub or Scrub())._written(lent), "timing": timing, "naming": naming}
         self._client = client
-        try:
+        with _refusing:
             self._native = native.Recorder(
                 json.dumps(recording), lent.expose(), lent.names(), lambda: instant(clock()).timestamp() * 1000.0
             )
-        except Failure as failure:
-            raise _refused(failure) from None
 
     def send(self, request: Request) -> Response:
         """Sends ``request`` through the client and records it with its
@@ -630,11 +608,9 @@ class Recorder:
 
         lent = Lent()
         written = request._written(lent)
-        try:
+        with _sending:
             step = self._native.send(written, lent.expose(), lent.names())
             return Response._of(cast(str, lunarlight_native.asked(step, answer)))
-        except Failure as failure:
-            raise _unanswered(failure) from None
 
     def cassette(self) -> Cassette:
         """What was recorded, scrubbed: what a test writes to its file with
@@ -643,7 +619,5 @@ class Recorder:
         :raises Refused: where a credential is still in it, naming the places
             it is at.
         """
-        try:
+        with _refusing:
             return Cassette._of(self._native.cassette())
-        except Failure as failure:
-            raise _refused(failure) from None

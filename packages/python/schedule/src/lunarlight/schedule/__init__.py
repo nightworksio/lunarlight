@@ -22,7 +22,7 @@ from enum import StrEnum
 from typing import Any, Final, NamedTuple, final
 
 import lunarlight_native
-from lunarlight_native import Failed, Failure, Fault, Refusal, _native, shown
+from lunarlight_native import Failed, Refusal, Refusing, _native, shown
 
 __all__ = [
     "VERSION",
@@ -57,10 +57,7 @@ def _refusal(said: Failed) -> ScheduleError:
     return ScheduleError(said.kind, said.detail.get("field"), said.message)
 
 
-def _raised(failure: Failure) -> ScheduleError | Fault | ValueError:
-    """A refusal of the crate's as :class:`ScheduleError`; a request that
-    could not be read, or a fault, as every package raises one."""
-    return lunarlight_native.error(failure, {}, default=_refusal)
+_refusing: Final = Refusing({}, default=_refusal)
 
 
 class Cron(NamedTuple):
@@ -107,10 +104,8 @@ class Gap(StrEnum):
 
 def _asked(call: Any, request: dict[str, Any]) -> Any:
     """What ``call`` answers ``request``, read from JSON."""
-    try:
+    with _refusing:
         return json.loads(call(json.dumps(request)))
-    except Failure as failure:
-        raise _raised(failure) from None
 
 
 def _stretches(read: list[dict[str, Any]]) -> list[Stretch]:
@@ -134,10 +129,8 @@ class Zone:
 
         :raises ValueError: where it names none.
         """
-        try:
+        with _refusing:
             return cls(_native.Zone.named(name), name)
-        except Failure as failure:
-            raise _raised(failure) from None
 
     @classmethod
     def tzif(cls, data: bytes) -> Zone:
@@ -146,10 +139,8 @@ class Zone:
 
         :raises ValueError: where it is no such file.
         """
-        try:
+        with _refusing:
             return cls(_native.Zone.tzif(data), None)
-        except Failure as failure:
-            raise _raised(failure) from None
 
     @shown
     def __repr__(self) -> str:
@@ -189,10 +180,8 @@ class Zone:
 
         :raises ValueError: where ``wall`` is no such time.
         """
-        try:
+        with _refusing:
             return self._zone.instant(json.dumps({"wall": wall, "gap": str(gap)}))
-        except Failure as failure:
-            raise _raised(failure) from None
 
 
 def cron(text: str) -> Cron:
@@ -200,10 +189,8 @@ def cron(text: str) -> Cron:
 
     :raises ScheduleError: for a text that is no expression.
     """
-    try:
+    with _refusing:
         read = json.loads(_native.schedule_cron(text))
-    except Failure as failure:
-        raise _raised(failure) from None
     return Cron(read["minute"], read["hour"], read["day"], read["month"], read["weekday"], read["either_day"])
 
 

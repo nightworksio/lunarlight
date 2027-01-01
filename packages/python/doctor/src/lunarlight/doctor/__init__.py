@@ -25,7 +25,7 @@ from typing import Any, Final, NamedTuple, final
 
 import lunarlight_native
 from lunarlight.secret import Lent, Secret, SecretText
-from lunarlight_native import Failure, whole
+from lunarlight_native import Refusing, whole
 from lunarlight_native import _native as native
 
 __all__ = [
@@ -45,6 +45,8 @@ VERSION: Final = "0.0.0"
 """The version of this package, which every package of one release shares."""
 
 lunarlight_native.require("doctor", VERSION)
+
+_refusing: Final = Refusing({})
 
 STEP_SUMMARY: Final[int] = native.DOCTOR_STEP_SUMMARY
 """The most bytes a step's summary takes, which :meth:`Report.markdown` is
@@ -179,53 +181,59 @@ class Report:
         report: dict[str, Any] = {"name": whole(name), "checks": [_written(check, lent) for check in checks]}
         if extension is not None:
             report["extension"] = extension
-        try:
+        with _refusing:
             self._native = native.Report(json.dumps(report), lent.expose(), lent.names())
-        except Failure as failure:
-            raise lunarlight_native.error(failure, {}) from None
 
     @property
     def status(self) -> Status:
         """The worst of its checks', or :attr:`Status.SKIP` where it has no
         check or every one was skipped."""
-        return Status(self._native.status())
+        with _refusing:
+            return Status(self._native.status())
 
     def exit_code(self, codes: ExitCodes = FAILURES) -> int:
         """The code a process exits with for it, by ``codes``: 0 where it
         holds or was skipped.
 
-        :raises OverflowError: for a code no process exits with.
+        :raises ValueError: for a code no process exits with.
         """
-        return self._native.exit_code(codes.warn, codes.fail)
+        with _refusing:
+            return self._native.exit_code(codes.warn, codes.fail)
 
     def text(self) -> str:
         """Its lines for a person to read."""
-        return self._native.text()
+        with _refusing:
+            return self._native.text()
 
     def json(self) -> str:
         """Its JSON, in the format ``schemas/doctor-report.schema.json``
         describes."""
-        return self._native.json()
+        with _refusing:
+            return self._native.json()
 
     def github(self) -> str:
         """Its annotations on a GitHub Actions run, one for each check that
         did not simply hold."""
-        return self._native.github()
+        with _refusing:
+            return self._native.github()
 
     def markdown(self, within: int = STEP_SUMMARY) -> str:
         """The Markdown of a step's summary, within ``within`` bytes."""
-        return self._native.markdown(within)
+        with _refusing:
+            return self._native.markdown(within)
 
     def sarif(self, *, unplaced: str | None = None, root: str | None = None) -> str:
         """Its SARIF 2.1.0 log, with a finding that points at no file put at
         the file ``unplaced``, and every file written from the directory
         ``root``, where each is given."""
-        return self._native.sarif(unplaced, root)
+        with _refusing:
+            return self._native.sarif(unplaced, root)
 
     def code_quality(self, *, unplaced: str | None = None) -> str:
         """GitLab's Code Quality report of it, with a finding that points at
         no file put at the file ``unplaced``, where it is given."""
-        return self._native.code_quality(unplaced)
+        with _refusing:
+            return self._native.code_quality(unplaced)
 
     def annotations(self, *, unplaced: str | None = None) -> str:
         """The annotations of a check run, JSON for a program that sends them
@@ -233,4 +241,5 @@ class Report:
         ``line``, ``column``, ``level``, ``title`` and ``message``, and
         ``unplaced``, the id of each that points at no file, which is put at
         the file ``unplaced`` where it is given."""
-        return self._native.annotations(unplaced)
+        with _refusing:
+            return self._native.annotations(unplaced)

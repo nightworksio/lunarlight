@@ -21,7 +21,7 @@ from collections.abc import Iterable
 from typing import Any, Final, NamedTuple
 
 import lunarlight_native
-from lunarlight_native import Failed, Failure, Fault, Refusal, _native
+from lunarlight_native import Failed, Refusal, Refusing, _native
 
 __all__ = [
     "MOST_RANGES",
@@ -128,10 +128,7 @@ def _unread(said: Failed) -> RangeError:
     return RangeError(said.kind, said.detail["at"], said.message)
 
 
-def _refused(failure: Failure) -> RangeError | Fault | ValueError:
-    """A field the engine cannot read as :class:`RangeError`; a request
-    that could not be read, or a fault, as every package raises one."""
-    return lunarlight_native.error(failure, {}, default=_unread)
+_refusing: Final = Refusing({}, default=_unread)
 
 
 def _number(digits: str | None) -> int | None:
@@ -151,10 +148,8 @@ def write_range(ranges: Iterable[ByteRange]) -> str:
         starts, or a byte is no whole number of 64 bits.
     """
     written = [{name: str(value) for name, value in asked._asdict().items() if value is not None} for asked in ranges]
-    try:
+    with _refusing:
         return _native.http_write_range(json.dumps(written))
-    except Failure as failure:
-        raise _refused(failure) from None
 
 
 def read_range(field: str) -> RangeRead:
@@ -162,10 +157,8 @@ def read_range(field: str) -> RangeRead:
 
     :raises RangeError: where it cannot be read.
     """
-    try:
+    with _refusing:
         read = json.loads(_native.http_read_range(field))
-    except Failure as failure:
-        raise _refused(failure) from None
     ranges = [ByteRange(_number(one["first"]), _number(one["last"]), _number(one["suffix"])) for one in read["ranges"]]
     return RangeRead(ranges, read["written"])
 
@@ -175,10 +168,8 @@ def read_content_range(field: str) -> ContentRange:
 
     :raises RangeError: where it cannot be read.
     """
-    try:
+    with _refusing:
         return _content(json.loads(_native.http_read_content_range(field)))
-    except Failure as failure:
-        raise _refused(failure) from None
 
 
 def _named(name: str, headers: Iterable[tuple[str, str]]) -> list[list[str]]:
@@ -195,10 +186,8 @@ def answer_range(method: str, headers: Iterable[tuple[str, str]], length: int) -
     :raises ValueError: where ``length`` is no whole number of 64 bits.
     """
     request = {"method": method, "headers": _named("range", headers), "length": str(length)}
-    try:
+    with _refusing:
         answered = json.loads(_native.http_answer_range(json.dumps(request)))
-    except Failure as failure:
-        raise _refused(failure) from None
     part = answered["part"]
     return RangeAnswer(
         answered["status"],
@@ -221,8 +210,6 @@ def received_range(asked: ByteRange | None, status: int, headers: Iterable[tuple
     """
     sent = None if asked is None else f"bytes={asked}"
     came = {"asked": sent, "status": status, "headers": _named("content-range", headers)}
-    try:
+    with Refusing({}, default=_part):
         read = json.loads(_native.http_received_range(json.dumps(came)))
-    except Failure as failure:
-        raise lunarlight_native.error(failure, {}, default=_part) from None
     return None if read == "whole" else _content(read)

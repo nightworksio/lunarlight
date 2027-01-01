@@ -37,7 +37,7 @@ def test_the_status_is_the_worst_and_the_exit_code_its() -> None:
     assert seen == [(Status.SKIP, 0), (Status.SKIP, 0), (Status.OK, 0), (Status.WARN, 3), (Status.FAIL, 4)]
     assert Report("doctor", [found(Status.WARN)]).exit_code() == 0
     assert Report("doctor", [found(Status.FAIL)]).exit_code() == 1
-    with pytest.raises(OverflowError):
+    with pytest.raises(ValueError, match="larger than the engine counts"):
         report.exit_code(ExitCodes(warn=0, fail=256))
 
 

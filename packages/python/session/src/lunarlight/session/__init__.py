@@ -23,7 +23,7 @@ from typing import Any, Final, NamedTuple
 
 import lunarlight_native
 from lunarlight.secret import Lent, Secret
-from lunarlight_native import Failed, Failure, Fault, Refusal, _native
+from lunarlight_native import Failed, Refusal, Refusing, _native
 
 __all__ = [
     "VERSION",
@@ -60,10 +60,7 @@ def _refusal(said: Failed) -> SessionError:
     return SessionError(said.kind, said.message)
 
 
-def _raised(failure: Failure) -> SessionError | Fault | ValueError:
-    """A refusal of the engine's as :class:`SessionError`; a request that
-    could not be read, or a fault, as every package raises one."""
-    return lunarlight_native.error(failure, {}, default=_refusal)
+_refusing: Final = Refusing({}, default=_refusal)
 
 
 class Drawn(NamedTuple):
@@ -115,12 +112,10 @@ class Sent(StrEnum):
 def _asked(call: Any, request: dict[str, Any], lent: Lent | None = None) -> Any:
     """What ``call`` answers ``request``, read from JSON, each secret
     ``lent`` beside it."""
-    try:
+    with _refusing:
         if lent is None:
             return json.loads(call(json.dumps(request)))
         return json.loads(call(json.dumps(request), lent.expose()))
-    except Failure as failure:
-        raise _raised(failure) from None
 
 
 def draw(random: bytes) -> Drawn:
@@ -128,12 +123,10 @@ def draw(random: bytes) -> Drawn:
 
     :raises SessionError: of kind ``unrandom`` where there are fewer.
     """
-    try:
+    with _refusing:
         # Read a part at a time, each secret held as it is read: the id is a
         # local of no frame, which a reporter's traceback would show.
         answer: Iterator[Any] = iter(_native.session_draw(random))
-    except Failure as failure:
-        raise _raised(failure) from None
     answered = json.loads(next(answer))
     made = list(map(Secret, next(answer)))
     return Drawn(made[answered["id"]["secret"]], answered["key"])

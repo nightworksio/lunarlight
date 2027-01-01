@@ -18,12 +18,12 @@ formally and informally, and :meth:`Tag.address_marks` those a text has.
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Iterable, Sequence
 from enum import StrEnum
-from typing import Any, Final, TypeVar, final
+from typing import Any, Final, final
 
 import lunarlight_native
-from lunarlight_native import Failed, Failure, Refusal, shown
+from lunarlight_native import Failed, Refusal, Refusing, shown
 from lunarlight_native import _native as native
 
 __all__ = [
@@ -46,8 +46,6 @@ VERSION: Final = "0.0.0"
 
 lunarlight_native.require("locale", VERSION)
 
-_T = TypeVar("_T")
-
 
 class TagError(Refusal, ValueError):
     """Why a text is no tag or no range, or a tag cannot be said, by the
@@ -61,17 +59,11 @@ class TagError(Refusal, ValueError):
         self.subtag = subtag
 
 
-def _called(call: Callable[..., _T], *arguments: Any) -> _T:
-    """What the engine answers ``call`` with, or its refusal raised as a
-    :class:`TagError`; a spelling there is not raises ``ValueError``."""
-    try:
-        return call(*arguments)
-    except Failure as failure:
-        raise lunarlight_native.error(failure, {}, default=_refused) from None
-
-
 def _refused(said: Failed) -> TagError:
     return TagError(said.kind, said.message, str(said.detail.get("subtag", "")))
+
+
+_refusing: Final = Refusing({}, default=_refused)
 
 
 def _bytes(text: str | bytes) -> bytes:
@@ -123,7 +115,8 @@ class Tag:
         :raises TagError: ``too_long``, ``not_utf8``, ``malformed`` or
             ``repeated``.
         """
-        return cls._of(_called(native.Tag.parse, _bytes(text)))
+        with _refusing:
+            return cls._of(native.Tag.parse(_bytes(text)))
 
     @classmethod
     def named(cls, name: str | bytes) -> Tag | None:
@@ -135,13 +128,15 @@ class Tag:
     @classmethod
     def read_spelled(cls, spelling: Spelling | str, text: str | bytes) -> Tag:
         """The language ``text`` spells in the system ``spelling``."""
-        return cls._of(_called(native.locale_read_spelled, str(spelling), _bytes(text)))
+        with _refusing:
+            return cls._of(native.locale_read_spelled(str(spelling), _bytes(text)))
 
     @classmethod
     def read_any_spelled(cls, text: str | bytes) -> tuple[Tag, Spelling]:
         """The language ``text`` spells in whichever system wrote it, and that
         system, told from the marks only it makes."""
-        tag, spelling = _called(native.locale_read_any_spelled, _bytes(text))
+        with _refusing:
+            tag, spelling = native.locale_read_any_spelled(_bytes(text))
         return cls._of(tag), Spelling(spelling)
 
     @property
@@ -166,12 +161,14 @@ class Tag:
         """Its parts: ``tag``, the whole, and ``language``, ``extlang``,
         ``script``, ``region``, ``variants`` (a list), ``extensions`` and
         ``private_use`` where it has them."""
-        parts: dict[str, Any] = json.loads(self._native.parts())
+        with _refusing:
+            parts: dict[str, Any] = json.loads(self._native.parts())
         return parts
 
     def canonical(self) -> Tag:
         """The one form of the tags that mean the same (RFC 5646, 4.5)."""
-        return Tag._of(self._native.canonical())
+        with _refusing:
+            return Tag._of(self._native.canonical())
 
     def validate(self) -> None:
         """Asks the IANA registry whether each subtag exists.
@@ -179,7 +176,8 @@ class Tag:
         :raises TagError: ``unregistered``, with the first subtag that does
             not exist.
         """
-        _called(self._native.validate)
+        with _refusing:
+            self._native.validate()
 
     def maximize(self) -> Tag:
         """The tag with the script and region it leaves out, as CLDR finds
@@ -188,26 +186,31 @@ class Tag:
         :raises TagError: ``no_likely_subtags`` for a language CLDR knows
             nothing of.
         """
-        return Tag._of(_called(self._native.maximize))
+        with _refusing:
+            return Tag._of(self._native.maximize())
 
     def minimize(self) -> Tag:
         """The shortest tag that :meth:`maximize` gives the same tag for."""
-        return Tag._of(_called(self._native.minimize))
+        with _refusing:
+            return Tag._of(self._native.minimize())
 
     @property
     def english_name(self) -> str | None:
         """What CLDR calls the language in English."""
-        return self._native.english_name()
+        with _refusing:
+            return self._native.english_name()
 
     @property
     def own_name(self) -> str | None:
         """What CLDR calls the language in that language."""
-        return self._native.own_name()
+        with _refusing:
+            return self._native.own_name()
 
     @property
     def direction(self) -> Direction:
         """Which way the language is written."""
-        return Direction(self._native.direction())
+        with _refusing:
+            return Direction(self._native.direction())
 
     def addressing(self) -> dict[str, Any]:
         """What is known of how the language addresses its reader.
@@ -219,7 +222,8 @@ class Tag:
         nothing of the language: Swedish is unknown, and English, which
         says ``you`` to everyone, is ``one_way``.
         """
-        known: dict[str, Any] = json.loads(self._native.addressing())
+        with _refusing:
+            known: dict[str, Any] = json.loads(self._native.addressing())
         return known
 
     def address_marks(self, text: str) -> dict[str, Any]:
@@ -235,7 +239,8 @@ class Tag:
         not characters: the word is ``text.encode()[start:end].decode()``.
         The text is read as it is, so compose it (NFC) first.
         """
-        found: dict[str, Any] = json.loads(self._native.address_marks(text))
+        with _refusing:
+            found: dict[str, Any] = json.loads(self._native.address_marks(text))
         return found
 
     def spelled(self, spelling: Spelling | str) -> str:
@@ -243,7 +248,8 @@ class Tag:
 
         :raises TagError: ``unspellable``, with the part that cannot be said.
         """
-        return _called(native.locale_write_spelled, str(spelling), self._native)
+        with _refusing:
+            return native.locale_write_spelled(str(spelling), self._native)
 
 
 @final
@@ -272,7 +278,8 @@ class Range:
 
         :raises TagError: as a tag is refused.
         """
-        return cls._of(_called(native.Range.parse, _bytes(text)))
+        with _refusing:
+            return cls._of(native.Range.parse(_bytes(text)))
 
     @classmethod
     def of(cls, tag: Tag) -> Range:
@@ -300,7 +307,8 @@ class Range:
     def matches(self, tag: Tag) -> bool:
         """Whether the range matches ``tag``, by extended filtering (RFC
         4647, 3.3.2)."""
-        return self._native.matches(tag._native)
+        with _refusing:
+            return self._native.matches(tag._native)
 
 
 def _texts(items: Iterable[Tag | Range]) -> str:
@@ -328,17 +336,20 @@ class AcceptLanguage:
     @property
     def ranges(self) -> list[Range]:
         """The ranges that are asked for, the most wanted first."""
-        return [Range.parse(text) for text in json.loads(self._native.ranges())]
+        with _refusing:
+            return [Range.parse(text) for text in json.loads(self._native.ranges())]
 
     @property
     def refused(self) -> list[Range]:
         """The ranges that are not acceptable, which have a weight of zero."""
-        return [Range.parse(text) for text in json.loads(self._native.refused())]
+        with _refusing:
+            return [Range.parse(text) for text in json.loads(self._native.refused())]
 
     def lookup(self, available: Sequence[Tag]) -> Tag | None:
         """The one tag of ``available`` that is best, among those that are
         not refused, or ``None``."""
-        return _chosen(_called(self._native.lookup, _texts(available)), available)
+        with _refusing:
+            return _chosen(self._native.lookup(_texts(available)), available)
 
 
 def is_iso_639_1(code: str | bytes) -> bool:
@@ -350,24 +361,28 @@ def shortened(text: str) -> list[str]:
     """``text``, and what is left of it each time a subtag is dropped from
     its end, longest first. The text need not be a tag, and is never
     refused."""
-    texts: list[str] = json.loads(native.locale_shortened(text))
+    with _refusing:
+        texts: list[str] = json.loads(native.locale_shortened(text))
     return texts
 
 
 def filter(ranges: Iterable[Range], available: Sequence[Tag]) -> list[Tag]:
     """The tags of ``available`` that any of ``ranges`` matches, in the
     order of the ranges (RFC 4647, 3.3.2)."""
-    positions: list[int] = json.loads(_called(native.locale_filter, _texts(ranges), _texts(available)))
+    with _refusing:
+        positions: list[int] = json.loads(native.locale_filter(_texts(ranges), _texts(available)))
     return [available[at] for at in positions]
 
 
 def lookup(ranges: Iterable[Range], available: Sequence[Tag]) -> Tag | None:
     """The one tag of ``available`` that is best for someone who asks for
     ``ranges``, their first choice first (RFC 4647, 3.4), or ``None``."""
-    return _chosen(_called(native.locale_lookup, _texts(ranges), _texts(available)), available)
+    with _refusing:
+        return _chosen(native.locale_lookup(_texts(ranges), _texts(available)), available)
 
 
 def fallbacks(tags: Iterable[Tag]) -> list[Tag]:
     """The tags to look for, most specific first, for someone who asks for
     ``tags``."""
-    return [Tag.parse(text) for text in json.loads(_called(native.locale_fallbacks, _texts(tags)))]
+    with _refusing:
+        return [Tag.parse(text) for text in json.loads(native.locale_fallbacks(_texts(tags)))]

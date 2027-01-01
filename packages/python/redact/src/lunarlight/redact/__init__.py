@@ -34,7 +34,7 @@ from typing import Any, Final, NamedTuple, final
 
 import lunarlight_native
 from lunarlight.secret import REDACTED, Lent, Secret, SecretText, instant
-from lunarlight_native import Failed, Failure, Fault, Refusal, shown, whole
+from lunarlight_native import Failed, Fault, Refusal, Refusing, shown, whole
 from lunarlight_native import _native as native
 
 __all__ = [
@@ -141,8 +141,7 @@ _KINDS: Final[Mapping[str, Callable[[Failed], RuleError | TooMany | Leak]]] = {
 }
 
 
-def _raised(failure: Failure) -> ValueError | Fault:
-    return lunarlight_native.error(failure, _KINDS)
+_refusing: Final = Refusing(_KINDS)
 
 
 class Checksum(StrEnum):
@@ -205,7 +204,8 @@ class Keys:
         """Whether one of these keys is ``name``: whether that name alone
         says that what is under it is to be removed, compared as a redactor
         of them compares a key. The value is not asked."""
-        return native.redact_holds(json.dumps(self._written()), name)
+        with _refusing:
+            return native.redact_holds(json.dumps(self._written()), name)
 
     def _written(self) -> list[Mapping[str, Any]]:
         return list(self._pieces)
@@ -251,10 +251,8 @@ class Shape:
     def standard(cls) -> list[Shape]:
         """The shapes that ship, in their order: a list that adds to them or
         leaves some out starts from these."""
-        try:
+        with _refusing:
             names: list[str] = json.loads(native.redact_standard())
-        except Failure as failure:
-            raise _raised(failure) from None
         shapes = []
         for at, name in enumerate(names):
             shape = cls.__new__(cls)
@@ -274,10 +272,8 @@ class Shape:
 
 
 def _checked(written: Mapping[str, Any]) -> Mapping[str, Any]:
-    try:
+    with _refusing:
         native.redact_check_shape(json.dumps(written))
-    except Failure as failure:
-        raise _raised(failure) from None
     return written
 
 
@@ -427,13 +423,11 @@ class Redactor:
         replaced: Mapping[str, Iterable[Secret]] | None = None,
         shortest_known: int | None = None,
     ) -> None:
-        try:
+        with _refusing:
             rules, lent = _rules(
                 marker, keys, shapes, known, named_known, references, handed, marker_key, replaced, shortest_known
             )
             self._native = native.Redactor(rules, lent.expose(), lent.names())
-        except Failure as failure:
-            raise _raised(failure) from None
 
     @classmethod
     def _of(cls, held: native.Redactor) -> Redactor:
@@ -447,13 +441,15 @@ class Redactor:
         shorter than ``shortest_known`` says: ``None`` for one without a name,
         and never a value. Each is shown wherever it is written, so a caller
         that finds any here warns of it, or refuses to go on."""
-        names: list[str | None] = json.loads(self._native.left_out())
+        with _refusing:
+            names: list[str | None] = json.loads(self._native.left_out())
         return names
 
     def text(self, text: str, report: Report | None = None) -> str:
         """``text`` without what the rules match, with what each rule took
         counted into ``report``."""
-        answer = json.loads(self._native.text(whole(text)))
+        with _refusing:
+            answer = json.loads(self._native.text(whole(text)))
         _counted(report, answer["report"])
         return str(answer["text"])
 
@@ -461,7 +457,8 @@ class Redactor:
         """Each of ``texts`` as :meth:`text` answers it, with one crossing
         into the engine for all of them."""
         given = [whole(text) for text in texts]
-        answers = json.loads(self._native.texts(json.dumps(given)))
+        with _refusing:
+            answers = json.loads(self._native.texts(json.dumps(given)))
         if not isinstance(answers, list) or len(answers) != len(given):
             raise Fault("the engine answered another number of texts than it was handed")
         for answer in answers:
@@ -471,14 +468,16 @@ class Redactor:
     def taken(self, text: str) -> list[Secret]:
         """What :meth:`text` takes out of ``text``: what each marker it writes
         stands for, in their order, each held as a secret."""
-        return list(map(Secret, self._native.taken(whole(text))))
+        with _refusing:
+            return list(map(Secret, self._native.taken(whole(text))))
 
     def scan(self, text: str) -> list[Sighting]:
         """Every secret the rules find in ``text``, in the order they stand:
         what :meth:`taken` takes, told without a part of it, so a check that
         refuses a recording or a log says what leaked and may be read by
         anyone. A marker already in ``text`` is no secret."""
-        found = json.loads(self._native.scan(whole(text)))
+        with _refusing:
+            found = json.loads(self._native.scan(whole(text)))
         if not isinstance(found, list):
             # No other answer tells a text as clean.
             raise Fault("the engine answered what is no list of secrets found")
@@ -490,17 +489,16 @@ class Redactor:
 
         :raises TooMany: where it holds more than :data:`MOST_VALUES` values.
         """
-        try:
+        with _refusing:
             answer = json.loads(self._native.value(json.dumps(value)))
-        except Failure as failure:
-            raise _raised(failure) from None
         _counted(report, answer["report"])
         return answer["value"]
 
     def stream(self, longest_line: int | None = LONGEST_LINE) -> Stream:
         """A stream, which answers as :meth:`text` does wherever its input is
         cut, reading lines of up to ``longest_line`` bytes whole."""
-        return Stream._of(self._native.stream(longest_line))
+        with _refusing:
+            return Stream._of(self._native.stream(longest_line))
 
 
 @final
@@ -526,16 +524,19 @@ class Stream:
 
     def push(self, piece: bytes) -> bytes:
         """The redacted bytes that no later piece can change."""
-        return self._native.push(piece)
+        with _refusing:
+            return self._native.push(piece)
 
     def finish(self) -> bytes:
         """The rest."""
-        return self._native.finish()
+        with _refusing:
+            return self._native.finish()
 
     @property
     def report(self) -> Report:
         """What was removed so far, by rule."""
-        return Report._read(json.loads(self._native.report()))
+        with _refusing:
+            return Report._read(json.loads(self._native.report()))
 
 
 _PASSED: Final = object()
@@ -588,10 +589,8 @@ class Gate:
         lent = Lent()
         for secret in secrets:
             lent.place(secret)
-        try:
+        with _refusing:
             self._native = native.Gate(lent.expose())
-        except Failure as failure:
-            raise _raised(failure) from None
 
     @classmethod
     def _of(cls, held: native.Gate) -> Gate:
@@ -601,17 +600,16 @@ class Gate:
 
     def finds(self, text: str | bytes) -> bool:
         """Whether ``text`` holds a secret, however it is written in it."""
-        return self._native.finds(whole(text).encode() if isinstance(text, str) else text)
+        with _refusing:
+            return self._native.finds(whole(text).encode() if isinstance(text, str) else text)
 
     def check(self, text: str) -> Checked:
         """``text``, where it holds no secret.
 
         :raises Leak: where it holds one.
         """
-        try:
+        with _refusing:
             return Checked(_PASSED, self._native.check(whole(text)))
-        except Failure as failure:
-            raise _raised(failure) from None
 
     def redacted(self, redactor: Redactor, text: str) -> Checked:
         """``text`` redacted by ``redactor``, where what is left holds no
@@ -619,10 +617,8 @@ class Gate:
 
         :raises Leak: where it holds one all the same.
         """
-        try:
+        with _refusing:
             return Checked(_PASSED, self._native.redacted(redactor._native, whole(text)))
-        except Failure as failure:
-            raise _raised(failure) from None
 
 
 @final
@@ -637,7 +633,8 @@ class Alike:
     _native: native.Alike
 
     def __init__(self, *, uuids: bool = True, hex: Iterable[int] = (32,), moments: bool = True) -> None:
-        self._native = native.Alike(uuids, list(hex), moments)
+        with _refusing:
+            self._native = native.Alike(uuids, list(hex), moments)
 
     def difference(self, held: Any, taken: Any) -> list[str] | None:
         """The JSON Pointers of the first difference of ``taken`` from
@@ -646,10 +643,8 @@ class Alike:
 
     def difference_json(self, held: str, taken: str) -> list[str] | None:
         """:meth:`difference` of two values written as JSON."""
-        try:
+        with _refusing:
             pointers: list[str] | None = json.loads(self._native.difference(whole(held), whole(taken)))
-        except Failure as failure:
-            raise _raised(failure) from None
         return pointers
 
 
@@ -715,7 +710,7 @@ class Learned:
         replaced: Mapping[str, Iterable[Secret]] | None = None,
         shortest_known: int | None = None,
     ) -> None:
-        try:
+        with _refusing:
             rules, lent = _rules(
                 marker,
                 keys,
@@ -727,10 +722,6 @@ class Learned:
                 shortest_known=shortest_known,
             )
             self._native = native.Learned(rules, shortest, lent.expose(), lent.names()).timed(_system_millis)
-        except Failure as failure:
-            raise _raised(failure) from None
-        except OverflowError:
-            raise ValueError("the shortest value is a count") from None
 
     def _with(self, held: native.Learned) -> Learned:
         learned = Learned.__new__(Learned)
@@ -743,42 +734,50 @@ class Learned:
         locked: a clock may call back into this ``Learned``. A clock that
         raises, or tells no instant, is not raised: it reads as the first
         instant there is, at which no value is let go."""
-        return self._with(self._call(lambda: self._native.timed(lambda: _millis(clock()))))
+        with _refusing:
+            return self._with(self._native.timed(lambda: _millis(clock())))
 
     def for_good(self) -> Learned:
         """The same values, let go by no clock: each is held for as long as
         the process runs, whatever it carries."""
-        return self._with(self._call(self._native.for_good))
+        with _refusing:
+            return self._with(self._native.for_good())
 
     def margin(self, seconds: float) -> Learned:
         """The same, holding a value ``seconds`` past its expiry."""
-        return self._with(self._call(lambda: self._native.margin(seconds)))
+        with _refusing:
+            return self._with(self._native.margin(seconds))
 
     def retained(self, seconds: float) -> Learned:
         """The same, holding a value that was only sent for ``seconds``."""
-        return self._with(self._call(lambda: self._native.retained(seconds)))
+        with _refusing:
+            return self._with(self._native.retained(seconds))
 
     def crowded_past(self, many: int) -> Learned:
         """The same, taking ``many`` values for many."""
-        return self._with(self._call(lambda: self._native.crowded_past(many)))
+        with _refusing:
+            return self._with(self._native.crowded_past(many))
 
     def spelled(self) -> Learned:
         """The same, removing each value in every spelling as well."""
-        return self._with(self._call(self._native.spelled))
+        with _refusing:
+            return self._with(self._native.spelled())
 
     def keep(self, secret: Secret) -> None:
         """``secret``, held for as long as the process runs, or as
         :meth:`keep_until` holds it where it carries when it expires."""
         self._known(secret)
         expires = _expires(secret)
-        self._call(lambda: self._native.keep(secret.expose_bytes(), secret.name, expires))
+        with _refusing:
+            self._native.keep(secret.expose_bytes(), secret.name, expires)
 
     def keep_until(self, secret: Secret, expires: datetime) -> None:
         """``secret``, which expires at ``expires``, held until it can no
         longer be valid."""
         self._known(secret)
         until = _millis(expires)
-        self._call(lambda: self._native.keep_until(secret.expose_bytes(), secret.name, until))
+        with _refusing:
+            self._native.keep_until(secret.expose_bytes(), secret.name, until)
 
     def sent(self, text: SecretText) -> None:
         """Every secret of ``text``, held until it can no longer be valid:
@@ -788,42 +787,36 @@ class Learned:
         lent = Lent()
         written = json.dumps(lent.pieces(text))
         expires = [_expires(secret) for secret in text.secrets()]
-        self._call(lambda: self._native.sent(written, lent.expose(), lent.names(), expires))
+        with _refusing:
+            self._native.sent(written, lent.expose(), lent.names(), expires)
 
     def many(self) -> int:
         """How many values are many: ``crowded_past``'s count, or 4096,
         for a caller to warn as it nears it, before ``crowded`` says it is
         past."""
-        return self._native.many()
+        with _refusing:
+            return self._native.many()
 
     def crowded(self) -> int | None:
         """How many values are held, where more are held than are many, told
         once each time it becomes so."""
-        return self._native.crowded()
+        with _refusing:
+            return self._native.crowded()
 
     def redactor(self) -> Redactor:
         """A redactor of the rules and of every value held now."""
-        return Redactor._of(self._call(self._native.redactor))
+        with _refusing:
+            return Redactor._of(self._native.redactor())
 
     def gate(self) -> Gate:
         """A gate of every value held now."""
-        return Gate._of(self._call(self._native.gate))
+        with _refusing:
+            return Gate._of(self._native.gate())
 
     @staticmethod
     def _known(secret: Secret) -> None:
         if not isinstance(secret, Secret):
             raise TypeError("a known value is a Secret")
-
-    @staticmethod
-    def _call(call: Callable[[], Any]) -> Any:
-        """What ``call`` answers. It is handed no argument, as a secret's value
-        among them would be a local of this frame."""
-        try:
-            return call()
-        except Failure as failure:
-            raise _raised(failure) from None
-        except OverflowError:
-            raise ValueError("a count is a whole number, not negative, and fits 32 bits") from None
 
 
 def spelled(value: str, spelling: str) -> str:
@@ -833,10 +826,8 @@ def spelled(value: str, spelling: str) -> str:
     :raises ValueError: for a spelling there is not, naming the one it most
         likely meant.
     """
-    try:
+    with _refusing:
         return native.redact_spelled(spelling, whole(value))
-    except Failure as failure:
-        raise _raised(failure) from None
 
 
 def spellings(secret: Secret) -> list[Secret]:
@@ -859,7 +850,8 @@ def _spelled_from(secret: Secret, *, either_case: bool) -> list[Secret]:
     for as long as it may."""
     # Each text is made a secret as it is read, and is a local of no frame: a
     # spelling is the secret still, which a reporter's traceback would show.
-    made = map(secret.derived, native.redact_spellings(secret.expose(), either_case, secret.name))
+    with _refusing:
+        made = map(secret.derived, native.redact_spellings(secret.expose(), either_case, secret.name))
     expires = secret.expires
     return list(made) if expires is None else [spelling.with_expires(expires) for spelling in made]
 
@@ -871,4 +863,5 @@ def is_reference(name: str | bytes) -> bool:
     such as ``SERVER_TOKEN``. A program that keeps secrets by name holds its
     names to this, so that none is a value a redactor would take. A text is
     read as its UTF-8."""
-    return native.redact_is_reference(whole(name).encode() if isinstance(name, str) else name)
+    with _refusing:
+        return native.redact_is_reference(whole(name).encode() if isinstance(name, str) else name)

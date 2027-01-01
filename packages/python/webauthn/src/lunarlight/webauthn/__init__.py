@@ -22,13 +22,13 @@ authenticators are not carried here.
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final, NamedTuple
 
 import lunarlight_native
 from lunarlight.secret import instant
-from lunarlight_native import Failed, Failure, Fault, Refusal, _native, shown
+from lunarlight_native import Failed, Refusal, Refusing, _native, shown
 
 __all__ = [
     "VERSION",
@@ -63,15 +63,7 @@ def _refusal(said: Failed) -> WebauthnError:
     return WebauthnError(said.kind, said.message)
 
 
-def _called(call: Callable[..., Any], *given: Any) -> Any:
-    """What ``call`` answers ``given``: a refusal of the engine's raised as
-    :class:`WebauthnError`, a request that could not be read or a fault as
-    every package raises one."""
-    try:
-        return call(*given)
-    except Failure as failure:
-        raised: WebauthnError | Fault | ValueError = lunarlight_native.error(failure, {}, default=_refusal)
-        raise raised from None
+_refusing: Final = Refusing({}, default=_refusal)
 
 
 def _milliseconds(now: datetime) -> int:
@@ -138,7 +130,8 @@ class RelyingParty:
     __slots__ = ("_configuration",)
 
     def __init__(self, configuration: str) -> None:
-        _called(_native.webauthn_configuration, configuration)
+        with _refusing:
+            _native.webauthn_configuration(configuration)
         self._configuration = configuration
 
     @shown
@@ -155,14 +148,16 @@ class RelyingParty:
             "user": {"id": list(user.id), "name": user.name, "display_name": user.display_name},
             "excluded": list(excluded),
         }
-        return _begun(_called(_native.webauthn_begin_registration, json.dumps(request), random))
+        with _refusing:
+            return _begun(_native.webauthn_begin_registration(json.dumps(request), random))
 
     def begin_authentication(self, now: datetime, random: bytes, allowed: Iterable[str] = ()) -> Begun:
         """An authentication begun at ``now``, its challenge drawn from
         ``random``, with the passkeys of the records ``allowed``, or any
         passkey the browser holds where it names none."""
         request = {"configuration": self._configuration, "now": _milliseconds(now), "allowed": list(allowed)}
-        return _begun(_called(_native.webauthn_begin_authentication, json.dumps(request), random))
+        with _refusing:
+            return _begun(_native.webauthn_begin_authentication(json.dumps(request), random))
 
     def finish_registration(self, ceremony: str, response: str, now: datetime) -> Registered:
         """The browser's ``response`` to a registration, checked against the
@@ -173,7 +168,8 @@ class RelyingParty:
             "response": response,
             "now": _milliseconds(now),
         }
-        registered = json.loads(_called(_native.webauthn_finish_registration, json.dumps(request)))
+        with _refusing:
+            registered = json.loads(_native.webauthn_finish_registration(json.dumps(request)))
         return Registered(registered["record"], registered["user_verified"], _extensions(registered["extensions"]))
 
     def finish_authentication(self, ceremony: str, response: str, record: str, now: datetime) -> Authenticated:
@@ -187,7 +183,8 @@ class RelyingParty:
             "record": record,
             "now": _milliseconds(now),
         }
-        signed_in = json.loads(_called(_native.webauthn_finish_authentication, json.dumps(request)))
+        with _refusing:
+            signed_in = json.loads(_native.webauthn_finish_authentication(json.dumps(request)))
         return Authenticated(
             signed_in["record"],
             signed_in["user_verified"],
@@ -202,7 +199,8 @@ def record(written: str) -> str:
 
     :raises WebauthnError: of kind ``record`` where it is not one.
     """
-    again: str = _called(_native.webauthn_record, written)
+    with _refusing:
+        again: str = _native.webauthn_record(written)
     return again
 
 
@@ -211,5 +209,6 @@ def ceremony(written: str) -> str:
 
     :raises WebauthnError: of kind ``ceremony`` where it is not one.
     """
-    again: str = _called(_native.webauthn_ceremony, written)
+    with _refusing:
+        again: str = _native.webauthn_ceremony(written)
     return again

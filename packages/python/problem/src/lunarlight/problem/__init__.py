@@ -29,7 +29,7 @@ from operator import itemgetter
 from typing import Any, Final, NamedTuple, final
 
 import lunarlight_native
-from lunarlight_native import Failure, Fault, Refusal, whole
+from lunarlight_native import Refusal, Refusing, whole
 from lunarlight_native import _native as native
 
 __all__ = [
@@ -299,8 +299,7 @@ def _millis(wait: timedelta) -> int:
     return max(wait // timedelta(milliseconds=1), 0)
 
 
-def _raised(failure: Failure) -> MemberError | Fault | ValueError:
-    return lunarlight_native.error(failure, {}, default=lambda said: MemberError(said.kind, said.message))
+_refusing: Final = Refusing({}, default=lambda said: MemberError(said.kind, said.message))
 
 
 class Documented(NamedTuple):
@@ -328,10 +327,8 @@ def document(problem: Problem) -> Documented:
     :raises ValueError: where its code, or its cause's, does not explain
         itself or names no index, or the engine keeps no more codes.
     """
-    try:
+    with _refusing:
         answer = _Answer(native.problem_document(json.dumps(problem._written())))
-    except Failure as failure:
-        raise _raised(failure) from None
     # The document is the text the engine wrote, which reading it as JSON
     # and writing it again would change, and the exit code comes last.
     ends = answer.rindex(_BETWEEN)
@@ -359,10 +356,8 @@ def folded(problems: Iterable[Problem]) -> list[Said]:
     :raises MemberError: as :func:`document` does.
     :raises ValueError: as :func:`document` does.
     """
-    try:
+    with _refusing:
         answer = _Answer(native.problem_folded(json.dumps([problem._written() for problem in problems])))
-    except Failure as failure:
-        raise _raised(failure) from None
     said = json.loads(answer, object_hook=_Written)
     return [Said(one["code"], one["what"], one["times"], one["said"]) for one in said]
 
@@ -373,10 +368,8 @@ def explained(declared: Declared) -> bool:
     declares. The index is no part of the question."""
     written = declared._written()
     written.pop("index", None)
-    try:
+    with Refusing({}):
         return native.problem_explained(json.dumps(written))
-    except Failure as failure:
-        raise lunarlight_native.error(failure, {}) from None
 
 
 @final
@@ -426,10 +419,8 @@ class Retry:
                 "jitter": backoff.jitter,
             },
         }
-        try:
+        with Refusing({"out_of_range": lambda said: OutOfRange(said.message)}):
             answer = native.problem_retry(json.dumps({"retry": retry, "attempt": attempt, "draw": draw}))
-        except Failure as failure:
-            raise lunarlight_native.error(failure, {"out_of_range": lambda said: OutOfRange(said.message)}) from None
         said = json.loads(answer)
         wait = said["wait_ms"]
         return Wait(None if wait is None else timedelta(milliseconds=wait), said["said"])

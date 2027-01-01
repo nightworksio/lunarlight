@@ -30,7 +30,7 @@ from typing import Any, Final, NamedTuple, TypeAlias, final
 
 import lunarlight_native
 from lunarlight.secret import Secret, instant
-from lunarlight_native import Failed, Failure, Fault, Refusal, shown, whole
+from lunarlight_native import Failed, Refusal, Refusing, shown, whole
 from lunarlight_native import _native as native
 
 __all__ = [
@@ -135,8 +135,7 @@ def _refusal(said: Failed) -> Refused:
 _REFUSALS: Final[Mapping[str, Callable[[Failed], Refused]]] = {reason.value: _refusal for reason in Reason}
 
 
-def _refused(failure: Failure) -> Refused | Fault | ValueError:
-    return lunarlight_native.error(failure, _REFUSALS)
+_refusing: Final = Refusing(_REFUSALS)
 
 
 Clock: TypeAlias = Callable[[], datetime | str]
@@ -165,7 +164,8 @@ def _told(clock: Clock) -> str:
 def is_algorithm(name: str) -> bool:
     """Whether ``name`` names an algorithm a token is checked with, as JWS
     names it."""
-    answered: bool = native.openid_is_algorithm(name)
+    with _refusing:
+        answered: bool = native.openid_is_algorithm(name)
     return answered
 
 
@@ -228,7 +228,8 @@ class IdToken:
 
     def claim(self, name: str) -> str | None:
         """Its claim ``name`` as text, where it carries one a pattern reads."""
-        found: str | None = self._native.claim(name)
+        with _refusing:
+            found: str | None = self._native.claim(name)
         return found
 
     @shown
@@ -363,10 +364,8 @@ def check(
     presented = _presented(token, rules, clock, secrets)
     if jwks is not None:
         presented["jwks"] = _keys(jwks)
-    try:
+    with _refusing:
         return IdToken._of(native.openid_check(json.dumps(presented), _exposed(secrets)))
-    except Failure as failure:
-        raise _refused(failure) from None
 
 
 def screen(token: str | Secret, *, rules: Rules, clock: Clock = _now) -> Screened:
@@ -382,8 +381,6 @@ def screen(token: str | Secret, *, rules: Rules, clock: Clock = _now) -> Screene
     token = _held(token)
     secrets: list[Secret] = []
     presented = _presented(token, rules, clock, secrets)
-    try:
+    with _refusing:
         screened = json.loads(native.openid_screen(json.dumps(presented), _exposed(secrets)))
-    except Failure as failure:
-        raise _refused(failure) from None
     return Screened(screened["issuer"], screened["key_id"])

@@ -17,7 +17,7 @@ from ._context import SpanContext, read_context, written_context
 from ._endpoint import Endpoint
 from ._export import Counts, Export, Send, Sent, Settles, read_counts
 from ._limits import Limits, Scope, description_of, now
-from ._refused import Unanswered, called
+from ._refused import Unanswered, refusing
 
 Kind = Literal["internal", "server", "client", "producer", "consumer"]
 """What a span is to the work around it."""
@@ -80,7 +80,8 @@ class Tracer(Settles):
         random: Callable[[int], bytes] = os.urandom,
     ) -> None:
         described = description_of(service, resource, limits, scope, restarting=restarting)
-        self._native = called(lambda: native.Tracer(json.dumps(described), endpoint._native, redactor._native))
+        with refusing:
+            self._native = native.Tracer(json.dumps(described), endpoint._native, redactor._native)
         self._batch = (limits or Limits()).batch
         self._clock = clock
         self._random = random
@@ -94,34 +95,40 @@ class Tracer(Settles):
             drawn = self._random(native.TRACE_MOST_DRAWN)
         except OSError:
             drawn = b""
-        held = called(lambda: self._native.begin(json.dumps(begun), drawn, self._clock()))
+        with refusing:
+            held = self._native.begin(json.dumps(begun), drawn, self._clock())
         return None if held is None else Span(held, self._clock)
 
     def carried_on(self, headers: Iterable[tuple[str, str]]) -> SpanContext | None:
         """The context of the trace a request carries on, its headers each a
         name and its value; none where it carries none, or the tracer begins
         a trace of its own for every request."""
-        read = json.loads(self._native.carried_on(json.dumps([[name, value] for name, value in headers])))
+        with refusing:
+            read = json.loads(self._native.carried_on(json.dumps([[name, value] for name, value in headers])))
         return None if read is None else read_context(read)
 
     def counts(self) -> Counts:
         """What came of every span so far."""
-        return read_counts(self._native.counts())
+        with refusing:
+            return read_counts(self._native.counts())
 
     def pending(self) -> int:
         """How many spans have ended and are held, not sent yet."""
-        return self._native.pending()
+        with refusing:
+            return self._native.pending()
 
     def due(self) -> bool:
         """Whether what is held is due to be sent: a whole batch, half the
         bytes that may be held, or a span that waited as long as it may."""
-        return self._native.due(self._clock())
+        with refusing:
+            return self._native.due(self._clock())
 
     def take(self) -> Export | None:
         """The oldest spans held, a batch of them, written as the request
         that sends them; none where none is held."""
-        held = self._native.take()
-        return None if held is None else Export(held)
+        with refusing:
+            held = self._native.take()
+            return None if held is None else Export(held)
 
     def settle(self, export: Export, answer: Sent | Unanswered) -> int:
         """Counts what ``answer`` says came of ``export``, and gives how many
@@ -161,16 +168,19 @@ class Span:
     @property
     def context(self) -> SpanContext:
         """Where it stands in its trace."""
-        return read_context(json.loads(self._native.context()))
+        with refusing:
+            return read_context(json.loads(self._native.context()))
 
     def is_recording(self) -> bool:
         """Whether what it is told is kept: it has not ended, and its trace
         is sampled."""
-        return self._native.is_recording()
+        with refusing:
+            return self._native.is_recording()
 
     def name(self, name: str) -> None:
         """Names it ``name``, in place of the name it was begun with."""
-        self._native.name(whole(name))
+        with refusing:
+            self._native.name(whole(name))
 
     def set(self, key: str, value: Value) -> None:
         """Says ``value`` of it under ``key``, through the redactor."""
@@ -179,15 +189,18 @@ class Span:
     def set_all(self, attributes: Attributes) -> None:
         """Says each of ``attributes`` of it, through the redactor."""
         written = json.dumps(written_attributes(attributes))
-        called(lambda: self._native.set(written))
+        with refusing:
+            self._native.set(written)
 
     def status(self, status: Status) -> None:
         """Says how it went."""
-        self._native.status(json.dumps(status._written))
+        with refusing:
+            self._native.status(json.dumps(status._written))
 
     def end(self) -> None:
         """Ends it now, keeping it to be sent where its trace is sampled."""
-        self._native.end(self._clock())
+        with refusing:
+            self._native.end(self._clock())
 
     def __enter__(self) -> Span:
         return self
