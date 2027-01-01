@@ -28,7 +28,7 @@ from typing import Any, Final, NamedTuple
 
 import lunarlight_native
 from lunarlight.secret import instant
-from lunarlight_native import Failed, Failure, Fault, Refusal, _native
+from lunarlight_native import Failed, Failure, Fault, Refusal, _native, shown
 
 __all__ = [
     "VERSION",
@@ -141,6 +141,7 @@ class RelyingParty:
         _called(_native.webauthn_configuration, configuration)
         self._configuration = configuration
 
+    @shown
     def __repr__(self) -> str:
         return f"RelyingParty({self._configuration!r})"
 
