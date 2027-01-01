@@ -13,9 +13,15 @@
 # check-release.yml releases under tags of its own. set_version.py writes the
 # version wherever lunarlight-arch's versions rule reads one.
 #
+# A release candidate is a train started with a `version` such as
+# 0.1.0-rc.1: it goes to every registry as the release will, and the next
+# train, started with none, is the release it was of.
+#
 # A GitHub App named by the variable TRAIN_APP_ID and the secret
-# TRAIN_APP_KEY makes the release pull request, so its checks run; without
-# one, they start when it is closed and reopened.
+# TRAIN_APP_KEY makes the release pull request, so its checks run, and the
+# release's tag, as a ruleset lets the owner and the App alone make a `v*`
+# tag. Without one the checks start when the pull request is closed and
+# reopened, and that ruleset refuses the tag.
 #
 # A train started by hand, a dry run's too, first starts each sweep and
 # each day of whole that main's head lacks, so the head gathers every
@@ -31,7 +37,7 @@ on:
         required: false
         default: ""
       version:
-        description: The version released, X.Y.Z, in place of the one git-cliff works out
+        description: The version released, X.Y.Z, in place of the one git-cliff works out, or a candidate of one, X.Y.Z-rc.N
         required: false
         default: ""
       dry-run:
@@ -72,6 +78,9 @@ jobs:
       sweeps: ci.yml whole.yml[day=0..6] fuzz.yml
       # What a night's fuzzing found and no one has mended (night_finds.py).
       hold-label: night-find
+      # The history before 0.1.0 is thousands of commits, which are no change
+      # of a release nobody had before.
+      first-notes: Initial release
       tools: uv
       changelogs: |
         crates/*

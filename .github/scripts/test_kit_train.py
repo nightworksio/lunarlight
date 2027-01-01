@@ -318,6 +318,46 @@ class Version(Train):
         self.git("tag", "v0.1.0-rc.1")
         self.assertEqual(self.version()[1], {"version": "0.1.1", "tag": "v0.1.1", "last": "v0.1.0"})
 
+    def test_a_candidate_is_released_where_it_is_asked_for_and_what_follows_it_is_its_release(self):
+        self.commit("feat: a start")
+        self.git("tag", "v0.0.2")
+        self.assertEqual(self.version(VERSION="0.1.0-rc.1")[1],
+                         {"version": "0.1.0-rc.1", "tag": "v0.1.0-rc.1", "last": "v0.0.2"})
+        self.git("tag", "v0.1.0-rc.1")
+        self.commit("fix(a): a slip")
+        for asked, wanted in [("v0.1.0-rc.10", "0.1.0-rc.10"), ("0.1.0-rc.2", "0.1.0-rc.2"), ("", "0.1.0")]:
+            with self.subTest(asked=asked):
+                (self.root / "outputs").unlink()
+                self.assertEqual(self.version(VERSION=asked)[1]["version"], wanted)
+        self.git("tag", "v0.1.0-rc.10")
+        self.assertIn("0.1.0-rc.9 is not after v0.1.0-rc.10", self.version(VERSION="0.1.0-rc.9")[0].stdout)
+        self.git("tag", "v0.1.0")
+        self.assertIn("0.1.0-rc.11 is not after v0.1.0", self.version(VERSION="0.1.0-rc.11")[0].stdout)
+
+    def test_the_release_a_candidate_was_of_is_cut_though_git_cliff_counts_less(self):
+        self.commit("feat: a start")
+        self.git("tag", "v0.1.0")
+        self.commit("fix(a): a slip")
+        self.git("tag", "v0.2.0-rc.1")
+        self.assertEqual(self.version()[1], {"version": "0.2.0", "tag": "v0.2.0", "last": "v0.2.0-rc.1"})
+        self.commit("feat(a)!: another shape")
+        self.git("tag", "v0.2.0")
+        (self.root / "outputs").unlink()
+        self.commit("fix(a): another slip")
+        self.assertEqual(self.version()[1]["version"], "0.2.1")
+
+    def test_a_candidate_nothing_landed_after_is_released_as_it_was(self):
+        self.commit("feat: a start")
+        for before, wanted in [("v0.0.2", "0.1.0"), ("v0.1.0", "0.1.1")]:
+            self.git("tag", before)
+            self.commit("fix(a): a slip")
+            self.git("tag", f"v{wanted}-rc.1")
+            self.commit(f"chore(release): v{wanted}-rc.1")
+            with self.subTest(wanted=wanted):
+                (self.root / "outputs").unlink(missing_ok=True)
+                self.assertEqual(self.version()[1],
+                                 {"version": wanted, "tag": f"v{wanted}", "last": f"v{wanted}-rc.1"})
+
     def test_a_prefix_of_its_own_names_the_tags(self):
         self.commit("feat: a start")
         self.git("tag", "release-0.3.0")
@@ -341,7 +381,8 @@ class Version(Train):
         self.commit("test(a): one more case")
         self.assertEqual(self.version(VERSION="v0.3.0")[1]["version"], "0.3.0")
         for asked, said in [("0.1.0", "0.1.0 is not after v0.1.0"), ("0.3", "0.3 is no version X.Y.Z"),
-                            ("01.2.3", "01.2.3 is no version X.Y.Z")]:
+                            ("01.2.3", "01.2.3 is no version X.Y.Z"), ("0.3.0-rc.0", "0.3.0-rc.0 is no version"),
+                            ("0.3.0-rc1", "0.3.0-rc1 is no version"), ("0.3.0-beta.1", "nor a candidate X.Y.Z-rc.N")]:
             with self.subTest(asked=asked):
                 run, _ = self.version(VERSION=asked)
                 self.assertEqual(run.returncode, 1)
@@ -417,6 +458,31 @@ class Changelogs(Train):
         two = (self.repo / "crates/two/CHANGELOG.md").read_text()
         self.assertLess(two.index("## [0.2.0]"), two.index("## [0.1.0]"))
         self.assertNotIn("## [0.2.0]", (self.repo / "crates/one/CHANGELOG.md").read_text())
+
+    def test_the_first_release_says_one_line_in_place_of_the_history_before_it(self):
+        self.git("tag", "v0.0.2")
+        self.commit("feat(two)!: another shape", "crates/two/src.rs")
+        told = {"CHANGELOGS": "crates/*", "FIRST_NOTES": "Initial release"}
+        for tag in ("v0.1.0-rc.1", "v0.1.0"):
+            with self.subTest(tag=tag):
+                run = self.changelogs(TAG=tag, **told)
+                self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+                notes = (self.root / "plan/notes.md").read_text()
+                self.assertRegex(notes, rf"\A## \[{tag[1:]}\] - \S+\n\n### Added\n\n- Initial release\n\Z")
+                for crate in ("one", "two", "tool"):
+                    text = (self.repo / f"crates/{crate}/CHANGELOG.md").read_text()
+                    self.assertEqual(text.count("\n## "), 1)
+                    self.assertTrue(text.endswith("### Added\n\n- Initial release\n"), text)
+            self.git("tag", tag)
+            self.git("add", "--all")
+            self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", f"chore(release): {tag}")
+        self.commit("fix(one): a slip", "crates/one/src.rs")
+        self.assertEqual(self.changelogs(TAG="v0.1.1", **told).returncode, 0)
+        one = (self.repo / "crates/one/CHANGELOG.md").read_text()
+        self.assertRegex(one, r"(?s)## \[0\.1\.1\].*A slip.*## \[0\.1\.0\].*- Initial release\n\Z")
+        self.assertNotIn("rc.1", one)
+        self.assertNotIn("The first", one)
+        self.assertIn("A slip", (self.root / "plan/notes.md").read_text())
 
     def test_the_whole_repository_s_is_written_at_its_top(self):
         run = self.changelogs(TAG="v0.1.0")

@@ -35,6 +35,17 @@ To release another version than git-cliff's, start the train again with
 pull request's body may be edited before merging, and the release takes
 them as they are.
 
+### A release candidate
+
+Start the train with `version` set to a candidate, such as `0.1.0-rc.1`. It
+is released as any version is, to every registry, from a commit that passed
+every gate, and GitHub marks it a pre-release that is never the latest.
+
+The next train, started with no `version`, releases what it was a candidate
+of: `0.1.0`, or a later version where a breaking change has landed since. A
+candidate's section in each CHANGELOG gives way to its release's. Another
+candidate is `-rc.2`; the train takes no other kind of pre-release.
+
 ## Calling it
 
 Pin the kit by a commit of Lunarlight, as for the tiers, and grant the
@@ -90,12 +101,13 @@ the project's.
 | `dry-run` | `false` | plan alone, say what would be proposed, write nothing |
 | `fill` | `true` | start each sweep, or share of one, the head of the default branch lacks, a dry run's too |
 | `sha` | none | the commit to leave from; it must pass every gate |
-| `version` | none | the version released, in place of git-cliff's |
+| `version` | none | the version released, in place of git-cliff's: `X.Y.Z`, or a candidate, `X.Y.Z-rc.N` |
 | `push-runs` | `all` | the push runs a commit must have passed: `all`, workflow files, or `none` |
 | `sweeps` | `scheduled` | the scheduled runs it must have passed: each workflow with a `schedule`, workflow files, or `none`; `file[input=0..6]` is a sweep in shards |
 | `hold-label` | none | the label of an issue that holds the train: no commit leaves, and none is tagged, while one is open |
 | `version-rule` | `breaking-minor` | below 1.0 a breaking change bumps the minor and anything else the patch; `semver`; or `cliff`, the project's own `[bump]` |
 | `first-version` | `0.1.0` | the first release's version, and the least the train releases |
+| `first-notes` | none | the one line each CHANGELOG and the notes say of the first release, in place of its commits and of whatever was tagged before it |
 | `tag-prefix` | `v` | what a tag starts with before `X.Y.Z` |
 | `changelogs` | `.` | the directories a `CHANGELOG.md` is written in, by glob; `!` leaves one out |
 | `cliff-config` | none | the git-cliff configuration; by default the project's `cliff.toml`, or the kit's |
@@ -107,7 +119,7 @@ the project's.
 | `release-workflow` | `release.yml` | the workflow started for the tag, or none |
 | `registries` | none | handed to the release workflow: where it publishes |
 | `credentials` | `oidc` | handed to the release workflow: how it proves itself |
-| `app-id` | none | a GitHub App whose token makes the release pull request |
+| `app-id` | none | a GitHub App whose token makes the release pull request, the tag and the release |
 
 The secret `app-key` is that App's private key.
 
@@ -136,13 +148,15 @@ inputs `tag`, `registries` and `credentials`, so the workflow declares
 them under `workflow_dispatch`. It runs as a workflow of its own, which a
 registry's trusted publisher names.
 
-A tag and a release made with a run's own token start no workflow, so a
-`release: published` trigger alone would never run.
+It has no `release: published` trigger beside that. A release made with a
+run's own token starts no workflow, so the trigger would never fire, and one
+made with the App's token does, so it would run a second time.
 
 ## What the owner sets up
 
 - **A GitHub App** with contents and pull requests write, installed on the
-  repository, whose id is passed as `app-id` and key as `app-key`. Without
+  repository, whose id is passed as `app-id` and key as `app-key`. Its token
+  makes the tag too, so a ruleset may let the App alone make `v*` tags. Without
   one, the setting that lets GitHub Actions create pull requests must be
   on, and the release pull request's checks start when it is closed and
   reopened.
@@ -151,7 +165,7 @@ A tag and a release made with a run's own token start no workflow, so a
   button needed. A pull request lands by
   `.github/scripts/land.py <number>`, which pushes main to its head once
   each required check succeeded, every other passed, and the head stands
-  on main. The ruleset lets the `tag` job make tags.
+  on main. A ruleset on tags lets the App make them, or whoever tags by hand.
 
   It lands nothing on a `main` that is not steady: where the newest push
   run of any workflow is red or has not ended, it names each and stops, so

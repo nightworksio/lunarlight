@@ -53,7 +53,7 @@ on:
         type: string
         default: ""
       version:
-        description: The version released, X.Y.Z, in place of the one git-cliff works out
+        description: The version released, X.Y.Z, or a candidate of one, X.Y.Z-rc.N, in place of the one git-cliff works out, which is never a candidate
         type: string
         default: ""
       push-runs:
@@ -76,6 +76,10 @@ on:
         description: The version of the first release, and the least the train releases where git-cliff works out one below it, as after pre-releases tagged by hand
         type: string
         default: 0.1.0
+      first-notes:
+        description: What each CHANGELOG and the notes say of the first release, in one line, in place of its commits and of whatever was tagged before it; empty to list them
+        type: string
+        default: ""
       tag-prefix:
         description: What a release's tag starts with before X.Y.Z
         type: string
@@ -271,6 +275,7 @@ jobs:
           TAG_PREFIX: ${{ inputs.tag-prefix }}
           CLIFF_CONFIG: ${{ inputs.cliff-config }}
           CHANGELOGS: ${{ inputs.changelogs }}
+          FIRST_NOTES: ${{ inputs.first-notes }}
           PLAN: ${{ runner.temp }}/train-plan
         run: python3 "${KIT}/.github/scripts/kit-train.py" changelogs
       - if: steps.version.outputs.version != '' && inputs.set-version != ''
@@ -390,18 +395,20 @@ jobs:
       tag: ${{ steps.tag.outputs.tag }}
     steps:
       - *kit
-      # The App's name alone, which the release commit's author is; its
-      # token reads nothing but what every App may.
+      # The App's name, which the release commit's author is, and its token,
+      # which makes the tag and the release and is handed to nothing else, so
+      # a ruleset may let the App alone make the train's tags.
       - id: app
         if: inputs.app-id != ''
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           app-id: ${{ inputs.app-id }}
           private-key: ${{ secrets.app-key }}
-          permission-metadata: read
+          permission-contents: write
       - id: tag
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG_TOKEN: ${{ steps.app.outputs.token }}
           APP_SLUG: ${{ steps.app.outputs.app-slug }}
           SWEEPS: ${{ inputs.sweeps }}
           PUSH_RUNS: ${{ inputs.push-runs }}

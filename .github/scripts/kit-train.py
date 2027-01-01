@@ -52,7 +52,9 @@ RULES = {
     "cliff": {},
 }
 MERGES = {"fast-forward", "rebase", "squash", "merge"}
+# A release's version, and that of a release candidate of one, X.Y.Z-rc.N.
 VERSION = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)", re.ASCII)
+CANDIDATE = re.compile(VERSION.pattern + r"-rc\.([1-9]\d*)", re.ASCII)
 SHA = re.compile(r"[0-9a-f]{40}")
 # A workflow's file, as a gate or the release workflow names one.
 WORKFLOW_FILE = re.compile(r"[\w.-]+\.ya?ml")
@@ -117,14 +119,15 @@ def top() -> pathlib.Path:
     return pathlib.Path(git("rev-parse", "--show-toplevel"))
 
 
-def api(method: str, path: str, body: object = None, missing: bool = False) -> Any:
+def api(method: str, path: str, body: object = None, missing: bool = False, token: str = "") -> Any:
     """What the API answers `method` on `path`, the JSON `body` sent. Where
-    `missing` is set, a path the API does not know is None, not a stop."""
+    `missing` is set, a path the API does not know is None, not a stop. It is
+    asked with `token` where one is given, and else with GH_TOKEN."""
     command = [*shlex.split(env("TRAIN_API", "gh api")), "--method", method, path]
     if body is not None:
         command += ["--input", "-"]
     done = subprocess.run(command, input=json.dumps(body) if body is not None else None, capture_output=True,
-                          text=True, check=False)
+                          text=True, check=False, env={**os.environ, "GH_TOKEN": token} if token else None)
     if done.returncode != 0:
         said = done.stderr.strip() or done.stdout.strip()
         if missing and "404" in said:
@@ -147,10 +150,19 @@ def prefix() -> str:
     return found
 
 
-def released(tag: str) -> tuple[int, int, int] | None:
+def ordered(version: str) -> tuple[int, ...] | None:
+    """A version as versions are ordered, each candidate before the release
+    it is of, or None for what is no version the train releases."""
+    if found := VERSION.fullmatch(version):
+        return *map(int, found.groups()), 1, 0
+    if found := CANDIDATE.fullmatch(version):
+        return *map(int, found.groups()[:3]), 0, int(found.group(4))
+    return None
+
+
+def released(tag: str) -> tuple[int, ...] | None:
     """The version a tag of the train's is, or None for any other tag."""
-    found = VERSION.fullmatch(tag.removeprefix(prefix())) if tag.startswith(prefix()) else None
-    return tuple(int(part) for part in found.groups()) if found else None
+    return ordered(tag.removeprefix(prefix())) if tag.startswith(prefix()) else None
 
 
 def last_tag() -> str:
@@ -481,13 +493,18 @@ def version() -> None:
     last = last_tag()
     asked = env("VERSION").removeprefix(prefix())
     if asked:
-        if not VERSION.fullmatch(asked):
-            raise Stop(f"{asked} is no version X.Y.Z")
+        if not ordered(asked):
+            raise Stop(f"{asked} is no version X.Y.Z, nor a candidate X.Y.Z-rc.N")
         found = asked
     else:
         found = cliff("--bumped-version").strip().removeprefix(prefix())
         if not VERSION.fullmatch(found):
             raise Stop(f"git-cliff worked out {found!r}, which is no version X.Y.Z")
+        # git-cliff counts from the last release, so what follows a candidate
+        # is the release it was of, or a later one where more has landed.
+        candidate = CANDIDATE.fullmatch(last.removeprefix(prefix()))
+        if candidate and ordered(found) < ordered(candidate.group(0)):
+            found = ".".join(candidate.groups()[:3])
     if last and released(prefix() + found) <= released(last):
         if not asked:
             print(f"train: nothing git-cliff keeps has landed since {last}, so there is nothing to release")
@@ -551,6 +568,33 @@ def render(releases: list[dict], scratch: pathlib.Path, *arguments: str) -> str:
     return tidy(cliff("--from-context", str(path), *arguments))
 
 
+def initial(releases: list[dict], said: str) -> list[dict]:
+    """`releases` with the first of the train's, the oldest at FIRST_VERSION
+    or after, said in the one line `said` in place of its commits, and none
+    before it: what came before a first release is no change of it, and a
+    history of thousands of commits says nothing to who reads its notes."""
+    first = ordered(env("FIRST_VERSION", "0.1.0"))[:3]
+    own = [release for release in releases if (found := released(release.get("version") or "")) and found[:3] >= first]
+    if not own:
+        return releases
+    oldest = min(own, key=lambda release: released(release["version"]))
+    commits = [commit for release in releases if release not in own or release is oldest
+               for commit in release.get("commits", [])]
+    # One of its own commits is written over, which holds every field the
+    # context asks of a commit, and a line for each directory is kept by the
+    # ids of them all.
+    line = [commits[0] | {"message": said, "raw_message": said, "scope": None, "breaking": False, "group": "<!-- 1 -->Added",
+                          "ids": {commit.get("id") for commit in commits}}] if commits else []
+    return [dict(release, commits=line) if release is oldest else release for release in own]
+
+
+def of(release: dict, touching: set[str]) -> dict:
+    """`release` with the commits alone that `touching` holds."""
+    return dict(release, commits=[{name: value for name, value in commit.items() if name != "ids"}
+                                  for commit in release.get("commits", [])
+                                  if commit.get("ids", {commit.get("id")}) & touching])
+
+
 def changelogs() -> None:
     """Each CHANGELOG, and the release notes. git-cliff walks the history
     once, for every release and its commits, and each CHANGELOG is written
@@ -568,15 +612,17 @@ def changelogs() -> None:
         raise Stop("the changelogs input names no directory")
     plan.mkdir(parents=True, exist_ok=True)
     releases = json.loads(cliff("--tag", tag, "--context"))
+    if said := env("FIRST_NOTES"):
+        releases = initial(releases, said)
     scratch = pathlib.Path(env("RUNNER_TEMP", str(plan.parent)))
     within = {directory: directory.resolve().relative_to(root.resolve()).as_posix() for directory in found}
     commits = touched(root, sorted(set(within.values())))
     for directory, path in within.items():
-        own = [dict(release, commits=[commit for commit in release.get("commits", [])
-                                      if commit.get("id") in commits[path]]) for release in releases]
+        own = [of(release, commits[path]) for release in releases]
         (directory / "CHANGELOG.md").write_text(render([release for release in own if release["commits"]], scratch))
         print(f"train: wrote {(directory / 'CHANGELOG.md').resolve().relative_to(root.resolve())}")
-    this = [release for release in releases if release.get("version") == tag]
+    everything = {commit.get("id") for release in releases for commit in release.get("commits", [])}
+    this = [of(release, everything) for release in releases if release.get("version") == tag]
     notes = render(this, scratch, "--strip", "all") if this and this[0].get("commits") else ""
     (plan / "notes.md").write_text(notes)
 
@@ -873,7 +919,11 @@ def landed_as(name: str, pull: dict, merge: str, made: dict) -> str:
 
 def publish(name: str, tag_name: str, landed_sha: str, pull: dict) -> None:
     """The tag, as a GitHub release with the pull request's notes or as a
-    tag alone."""
+    tag alone, a candidate's as a pre-release that is never the latest. It is
+    made with TAG_TOKEN, the App's, where there is one: a ruleset may let the
+    App alone make the train's tags."""
+    token = env("TAG_TOKEN")
+    candidate = CANDIDATE.fullmatch(tag_name.removeprefix(prefix())) is not None
     refs = api("GET", f"repos/{name}/git/matching-refs/tags/{tag_name}") or []
     existing = [ref for ref in refs if ref.get("ref") == f"refs/tags/{tag_name}"]
     if existing and existing[0]["object"]["sha"] != landed_sha:
@@ -884,10 +934,11 @@ def publish(name: str, tag_name: str, landed_sha: str, pull: dict) -> None:
         if api("GET", f"repos/{name}/releases/tags/{tag_name}", missing=True) is None:
             api("POST", f"repos/{name}/releases", {"tag_name": tag_name, "target_commitish": landed_sha,
                                                    "name": tag_name, "body": notes.group(1) if notes else "",
-                                                   "make_latest": "true"})
+                                                   "prerelease": candidate,
+                                                   "make_latest": "false" if candidate else "true"}, token=token)
             print(f"train: released {tag_name} at {landed_sha}")
     elif not existing:
-        api("POST", f"repos/{name}/git/refs", {"ref": f"refs/tags/{tag_name}", "sha": landed_sha})
+        api("POST", f"repos/{name}/git/refs", {"ref": f"refs/tags/{tag_name}", "sha": landed_sha}, token=token)
         print(f"train: tagged {landed_sha} {tag_name}")
 
 
