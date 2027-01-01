@@ -195,28 +195,22 @@ pub(crate) fn mdast(
     text: &str,
     read: impl FnOnce() -> Result<Node, Message>,
 ) -> Result<Node, Error> {
-    match caught(read) {
-        Some(Ok(root)) => Ok(root),
-        Some(Err(message)) => Err(Error::parser(text, &message)),
-        None => Err(Error::new(Kind::Syntax, text, 0)),
+    match caught(text, read)? {
+        Ok(root) => Ok(root),
+        Err(message) => Err(Error::parser(text, &message)),
     }
 }
 
-/// What `read` answers, or nothing where it panicked.
+/// What `read` answers, or [`Kind::Syntax`] where it panicked.
 ///
 /// Nothing `read` changes outlives it: the parser's options, and the state
 /// its guard of imports and exports keeps, are built for the one parse and
 /// dropped with it, and the text is only read. So a panic leaves nothing
-/// half changed behind it, which is what unwind safety asks.
-#[cfg(panic = "unwind")]
-fn caught<T>(read: impl FnOnce() -> T) -> Option<T> {
-    std::panic::catch_unwind(std::panic::AssertUnwindSafe(read)).ok()
-}
-
-/// What `read` answers: a panic aborts here, so there is none to catch.
-#[cfg(not(panic = "unwind"))]
-fn caught<T>(read: impl FnOnce() -> T) -> Option<T> {
-    Some(read())
+/// half changed behind it, which is what unwind safety asks. Where a panic
+/// aborts, there is none to catch and the process ends there.
+fn caught<T>(text: &str, read: impl FnOnce() -> T) -> Result<T, Error> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(read))
+        .map_err(|_| Error::new(Kind::Syntax, text, 0))
 }
 
 /// The options of `parser` with nothing in text read, for a parse that
