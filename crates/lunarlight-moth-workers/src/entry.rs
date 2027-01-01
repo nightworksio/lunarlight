@@ -88,8 +88,8 @@ where
     answer
 }
 
-/// Runs the job an answer woke at its instant, and then the work the
-/// application does once it has run, handed to `ctx`, which keeps the
+/// Runs the job an answer or a job woke at its instant, and then the work the
+/// application does once it has run, and so the job that one wakes in its turn, handed to `ctx`, which keeps the
 /// isolate running for it as for the work after an answer. A runtime keeps
 /// an isolate for a bounded time after its answer, so a job whose
 /// instant is further off is cut with no word; one that must run then is
@@ -98,9 +98,12 @@ fn woken(host: &Rc<Host>, wake: Wake, ctx: &Context) {
     let host = Rc::clone(host);
     let promise = future_to_promise(async move {
         let app = host.app.as_ref();
-        woke(&OVER, app, &wake).await;
-        if let Some(work) = app.afterwards(Then::Stops) {
-            work.await;
+        let mut next = Some(wake);
+        while let Some(wake) = next {
+            next = woke(&OVER, app, &wake).await;
+            if let Some(work) = app.afterwards(Then::Stops) {
+                work.await;
+            }
         }
         Ok(JsValue::UNDEFINED)
     });
@@ -113,7 +116,8 @@ fn woken(host: &Rc<Host>, wake: Wake, ctx: &Context) {
 /// makes that name the trigger that fired, or else those that fell due since
 /// it last did, a poll of the queue the
 /// Worker keeps itself, where it has one, and then the work the
-/// application does once they have run, handed to `ctx`.
+/// application does once they have run, handed to `ctx`. Each job they wake
+/// runs at its instant within `ctx`'s `waitUntil`, as one an answer wakes does.
 ///
 /// # Errors
 ///
@@ -141,9 +145,14 @@ where
         cron: &cron,
         milliseconds: event.scheduled_time()?,
     };
-    let fired = fire(host.app.as_ref(), firing, &host.crons, host.every).await;
+    let mut wakes = Vec::new();
+    let app = host.app.as_ref();
+    let fired = fire(app, firing, &host.crons, host.every, &mut wakes).await;
     let polled = polled(&host).await;
     afterwards(host.app.as_ref(), ctx);
+    for wake in wakes {
+        woken(&host, wake, ctx);
+    }
     fired.map_err(|unfired| thrown(&unfired))?;
     polled
 }

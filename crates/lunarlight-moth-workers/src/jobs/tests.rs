@@ -80,7 +80,7 @@ async fn swept_by(app: &App<Ran>, milliseconds: f64, every: Duration) -> Result<
         cron: EACH,
         milliseconds,
     };
-    fire(app, firing, &Crons::default(), every).await
+    fire(app, firing, &Crons::default(), every, &mut Vec::new()).await
 }
 
 fn ran(app: &App<Ran>) -> Vec<(String, SystemTime)> {
@@ -202,7 +202,10 @@ fn a_trigger_of_a_job_s_own_fires_it_alone_and_for_its_own_instant() {
         cron: "0 3 * * *",
         milliseconds: at(5),
     };
-    assert_eq!(answered(fire(&app, own, &crons, MINUTE)).unwrap(), Ok(1));
+    assert_eq!(
+        answered(fire(&app, own, &crons, MINUTE, &mut Vec::new())).unwrap(),
+        Ok(1)
+    );
     assert_eq!(ran(&app), [("report".to_owned(), instant_at(5))]);
 }
 
@@ -215,7 +218,10 @@ fn a_job_with_a_trigger_of_its_own_is_left_alone_by_the_trigger_of_the_rest() {
         cron: EACH,
         milliseconds: at(10),
     };
-    assert_eq!(answered(fire(&app, each, &crons, MINUTE)).unwrap(), Ok(1));
+    assert_eq!(
+        answered(fire(&app, each, &crons, MINUTE, &mut Vec::new())).unwrap(),
+        Ok(1)
+    );
     assert_eq!(ran(&app), [("sweep".to_owned(), instant_at(10))]);
 }
 
@@ -229,7 +235,7 @@ fn two_jobs_of_one_trigger_run_in_the_order_they_were_named_though_one_fails() {
         cron: EACH,
         milliseconds: at(1),
     };
-    let unfired = answered(fire(&app, each, &crons.unwrap(), MINUTE)).unwrap();
+    let unfired = answered(fire(&app, each, &crons.unwrap(), MINUTE, &mut Vec::new())).unwrap();
     assert_eq!(unfired, Err(Unfired::Failed(vec!["report".to_owned()])));
     let names: Vec<String> = ran(&app).into_iter().map(|(name, _)| name).collect();
     assert_eq!(names, ["report", "sweep"]);
@@ -266,6 +272,31 @@ fn the_trigger_of_every_job_runs_a_job_of_a_moment_whose_moment_came() {
         cron: "0 3 * * *",
         milliseconds: at(9),
     };
-    assert_eq!(answered(fire(&app, firing, &crons, MINUTE)).unwrap(), Ok(1));
+    assert_eq!(
+        answered(fire(&app, firing, &crons, MINUTE, &mut Vec::new())).unwrap(),
+        Ok(1)
+    );
     assert_eq!(ran(&app).len(), 2);
+}
+
+#[test]
+fn the_jobs_a_firing_s_jobs_wake_are_added_whether_another_fails() {
+    let soon = Wake::at("tidy", instant_at(7));
+    let waking = soon.clone();
+    let app = app(true)
+        .schedule("merge", every("10 8 * * *"), move |_, _| {
+            let wake = waking.clone();
+            async move { Ok::<_, Stuck>(wake) }
+        })
+        .unwrap();
+    let firing = Firing {
+        cron: EACH,
+        milliseconds: at(10),
+    };
+    let mut wakes = Vec::new();
+    let crons = Crons::default();
+    let fired = fire(&app, firing, &crons, MINUTE, &mut wakes);
+    let unfired = answered(fired).unwrap();
+    assert_eq!(unfired, Err(Unfired::Failed(vec!["report".to_owned()])));
+    assert_eq!(wakes, [soon]);
 }
