@@ -421,7 +421,7 @@ export class Rules {
             next = start;
         }
         if (isOver) {
-            standIn.push(...above.reverse());
+            append(standIn, above.reverse());
         }
         return held;
     }
@@ -463,7 +463,7 @@ export class Rules {
     ): Span[] {
         const { known, markers } = this.#exactly(text, looked);
         // A known value may be escaped, as a URL, a form or JSON writes it.
-        known.push(...this.#decoded(text, known));
+        append(known, this.#decoded(text, known));
         // A marker of one's own may share text with a named one. Where two walls do, they are one.
         // A known value that holds a marker whole goes with it, or a secret with the marker in it
         // would be shown; one that holds a part of one is a value the wall cuts.
