@@ -17,7 +17,9 @@ const SECOND: Duration = Duration::from_secs(1);
 /// than it does.
 fn short(idempotent: Idempotent) -> Idempotent {
     idempotent.bounds(|_, _| {
-        let once = OnceBounds::new().keeping(SECOND * 2).working(SECOND);
+        let once = OnceBounds::new()
+            .keeping(Duration::from_secs(2))
+            .working(SECOND);
         IdempotencyBounds::new(once)
     })
 }
