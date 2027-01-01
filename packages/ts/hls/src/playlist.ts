@@ -6,7 +6,7 @@ import { inspectedAs } from '@nightworksio/lunarlight-secret';
 import type { Limits } from './limits.ts';
 import type { Value } from './value.ts';
 import type { Variables } from './variables.ts';
-import { rewritten } from './write.ts';
+import { type Rewriting, rewriting } from './write.ts';
 
 /**
  * Which of the two kinds of playlist it is (RFC 8216 §4.1), or that no line says which: a media
@@ -267,8 +267,7 @@ export class Playlist {
      * multivariant playlist, imports from these.
      */
     readonly variables: Variables;
-    readonly #bytes: Uint8Array;
-    readonly #limits: Limits;
+    readonly #rewritten: Rewriting;
 
     /** @internal */
     constructor(
@@ -291,8 +290,7 @@ export class Playlist {
         this.addresses = read.addresses;
         this.skipped = read.skipped;
         this.variables = read.variables;
-        this.#bytes = bytes;
-        this.#limits = limits;
+        this.#rewritten = rewriting(bytes, read.addresses, limits.mostBytes());
     }
 
     /** The text it was read from. */
@@ -315,7 +313,7 @@ export class Playlist {
      * each at the address it is about
      */
     rewrite(replace: (address: Address) => string | undefined): string {
-        return rewritten(this.#bytes, this.addresses, this.#limits.mostBytes(), replace);
+        return this.#rewritten(replace);
     }
 
     /** Its kind, its version, and how many tags, addresses, skipped lines and variables it has. */

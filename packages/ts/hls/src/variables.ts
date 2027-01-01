@@ -32,6 +32,14 @@ export function isName(name: string): boolean {
     return /^[A-Za-z0-9_-]+$/u.test(name);
 }
 
+/** The variables a reader defines one at a time. */
+export interface Growing {
+    /** Those defined so far. */
+    readonly variables: Variables;
+    /** Defines `name` as `value`, and answers whether it may be: not a name twice. */
+    define(name: string, value: string): boolean;
+}
+
 /**
  * The variables a playlist defined, in the order it defined them.
  *
@@ -89,10 +97,7 @@ export class Variables {
     }
 
     /** @internal The variables a reader defines one at a time, each in place. */
-    static growing(): {
-        readonly variables: Variables;
-        define(name: string, value: string): boolean;
-    } {
+    static growing(): Growing {
         const variables = new Variables();
         return { variables, define: (name, value) => variables.#define(name, value) };
     }
