@@ -257,7 +257,11 @@ fn an_underscore_in_a_target_kept_as_written_stands_between_two_words() {
         backslashed(&body, &Reading::of(profile)).is_ok()
     };
     assert!(judged(&kept, "https://example.org/a_b__c"));
-    for open in ["https://example.org/_b", "https://example.org/a_/b"] {
+    for open in [
+        "https://example.org/_b",
+        "https://example.org/a_/b",
+        "https://example.org/a b",
+    ] {
         assert!(!judged(&kept, open), "{open}");
     }
     // A dialect whose targets are escaped has none that is not.

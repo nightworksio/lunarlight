@@ -16,7 +16,12 @@ use super::{Failure, cleared, ensure, key, made, under, value};
 /// The largest value a case writes, 4 MiB. A store that keeps more, such as one in
 /// memory or a SQL database's, is held to its number by its own tests: a
 /// value as large would take more than a run has.
-pub(super) const MOST_TRIED_VALUE: usize = 4_194_304;
+const MOST_TRIED_VALUE: usize = 4_194_304;
+
+/// Whether a case writes a value of `most` bytes, and one of a byte more.
+pub(super) const fn tried(most: usize) -> bool {
+    most <= MOST_TRIED_VALUE
+}
 
 /// A byte no store writes as it is, so a store that escapes the parts of a
 /// key writes the longest name it may be asked for.
@@ -188,7 +193,7 @@ pub(super) async fn a_value_of_the_most_bytes_is_kept_and_a_larger_one_refused<K
 ) -> Result<(), Failure> {
     let key = cleared(kv, "largest").await?;
     let most = kv.most_value();
-    if most > MOST_TRIED_VALUE {
+    if !tried(most) {
         return Ok(());
     }
     let largest = vec![0xa5; most];

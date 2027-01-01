@@ -175,7 +175,8 @@ pub(super) async fn a_record_left_after_a_write_went_unanswered_is_unsettled_as_
         kv,
         next: AtomicBool::new(false),
     };
-    let key = cleared(&late, "late").await?;
+    let root = cleared(&late, "late").await?;
+    let key = under(&root, &["record"]);
     let was = made(&late, &key, b"one").await?;
     late.next.store(true, Ordering::Relaxed);
     let mut handed = Vec::new();
@@ -196,6 +197,10 @@ pub(super) async fn a_record_left_after_a_write_went_unanswered_is_unsettled_as_
     ensure(
         handed == [Some("one".to_owned()), Some("one".to_owned())],
         "a record was handed over as other than it was made",
+    )?;
+    ensure(
+        late.list(&root).await?.iter().any(|pair| pair.key == key),
+        "a record a write is under way of is not listed",
     )?;
     let landed = replaced(kv, &key, b"two", &was).await?;
     ensure(

@@ -11,7 +11,7 @@ use lunarlight_store::{
     FailedKind, Kv, Stamped, StoreError, Together, Versionstamp, Write, key_held, value_held,
 };
 
-use super::bounds::{MOST_TRIED_VALUE, longer, refused_as};
+use super::bounds::{longer, refused_as, tried};
 use super::{Failure, RACERS, VALUE, cleared, ensure, made, replaced, under, value};
 use crate::conformance::together as joined;
 
@@ -353,7 +353,7 @@ pub(super) async fn a_batch_is_held_to_the_most_bytes_of_a_key_and_of_a_value<K:
     let (most_key, most_value) = (kv.most_key(), kv.most_value());
     let longer = longer(kv, &root).await?;
     let mut past = vec![(making(&longer, b"b"), key_held(&longer, most_key))];
-    if most_value <= MOST_TRIED_VALUE {
+    if tried(most_value) {
         let larger = vec![0xa5; most_value.saturating_add(1)];
         past.push((making(&other, &larger), value_held(&larger, most_value)));
     }
