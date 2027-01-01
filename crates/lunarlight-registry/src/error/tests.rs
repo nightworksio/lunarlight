@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use lunarlight_http::HttpError;
-use lunarlight_said::Says as _;
+use lunarlight_said::Says;
 use lunarlight_secret::SecretText;
 
 use super::*;
@@ -36,7 +36,7 @@ fn every_kind_has_its_name_and_a_sentence_of_its_own() {
             sentences.insert(kind.to_string()),
             "{name} says what another says"
         );
-        assert_eq!(error.said(), kind.said());
+        assert_eq!(Says::said(&error), kind.said());
         let id = kind.said().id();
         match kind {
             Kind::BadToken => assert_eq!(id, Credential::refused().said().id()),
@@ -57,7 +57,7 @@ fn what_the_registry_answered_follows_the_reason() {
         "the registry's rate limit was reached (429); it resets in 30s: slow down"
     );
     assert_eq!(
-        error.said().json(),
+        Says::said(&error).json(),
         concat!(
             r#"{"id":"registry.part.words","arguments":{"what":{"id":"registry.part.resets","#,
             r#""arguments":{"what":{"id":"http.answer.status","arguments":{"fault":"#,
@@ -85,8 +85,8 @@ fn a_listing_refused_for_a_name_says_which() {
         error.to_string(),
         "the listing names a package outside the namespace: evil/b"
     );
-    assert_eq!(error.said().id(), "registry.part.named");
-    assert!(!error.said().json().contains("evil"));
+    assert_eq!(Says::said(&error).id(), "registry.part.named");
+    assert!(!Says::said(&error).json().contains("evil"));
     let secret = Error::outside("evil/b?token=hunter2");
     assert!(!secret.to_string().contains("hunter2"), "{secret}");
     assert!(!format!("{secret:?}").contains("hunter2"));
@@ -108,6 +108,6 @@ fn an_unanswered_request_keeps_the_client_s_account() {
     );
     assert_eq!(error.unanswered_by(), Some(&http));
     assert_eq!(error.to_string(), format!("nothing answered: {http}"));
-    assert_eq!(error.said().id(), "http.answer.unanswered");
+    assert_eq!(Says::said(&error).id(), "http.answer.unanswered");
     assert_eq!(Error::new(Kind::Malformed).unanswered_by(), None);
 }

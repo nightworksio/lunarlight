@@ -61,7 +61,7 @@ impl Explain for Error {
 #[cfg(test)]
 mod tests {
     use lunarlight_http::UnansweredKind;
-    use lunarlight_said::{Said, Says as _};
+    use lunarlight_said::{Said, Says};
 
     use super::*;
 
@@ -117,7 +117,7 @@ mod tests {
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
             assert_eq!(
                 problem.detail_said().map(Said::json),
-                Some(error.said().json())
+                Some(Says::said(&error).json())
             );
             assert!(problem.said().is_some(), "{kind:?}");
         }
