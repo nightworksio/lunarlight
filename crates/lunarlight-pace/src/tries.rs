@@ -92,8 +92,20 @@ impl Tries {
         }
         match failure.named() {
             Some(after) if after > self.longest_named => {
-                let (after, longest) = (after.as_secs(), self.longest_named.as_secs());
-                let said = messages::work_too_long(after, longest, reason);
+                let (asked, most) = (after.as_secs(), self.longest_named.as_secs());
+                let said = if most == 0 || asked == most {
+                    // Whole seconds would say the two are alike, or that no
+                    // wait is taken. The one is rounded up and the other
+                    // down, so the one is always said to be longer.
+                    let held = |millis: u128| u64::try_from(millis).unwrap_or(u64::MAX);
+                    messages::work_too_long_millis(
+                        held(after.as_nanos().div_ceil(1_000_000)),
+                        held(self.longest_named.as_millis()),
+                        reason,
+                    )
+                } else {
+                    messages::work_too_long(asked, most, reason)
+                };
                 Err(GivenUp::new(GivenUpKind::TooLong, said))
             }
             Some(after) => Ok(after),
@@ -166,6 +178,51 @@ mod tests {
         assert_eq!(
             too_long.said().json(),
             r#"{"id":"pace.work.too_long","arguments":{"after":31536000,"longest":43200,"reason":null}}"#
+        );
+    }
+
+    #[test]
+    fn a_wait_whole_seconds_say_nothing_of_is_said_in_milliseconds() {
+        let said = |after: Duration, longest_named: Duration| {
+            let tries = Tries {
+                longest_named,
+                ..TRIES
+            };
+            let given_up = tries.decide(1, &Failure::after("busy", after), None);
+            given_up.unwrap_err().to_string()
+        };
+        let millis = Duration::from_millis;
+        for (after, longest, expected) in [
+            (millis(900), millis(500), ("900ms", "500ms")),
+            (millis(2_900), millis(999), ("2900ms", "999ms")),
+            (millis(1_400), millis(1_200), ("1400ms", "1200ms")),
+            (SECOND, Duration::ZERO, ("1000ms", "0ms")),
+            (
+                Duration::from_nanos(1_001),
+                Duration::from_nanos(1_000),
+                ("1ms", "0ms"),
+            ),
+            (millis(2_000), millis(1_999), ("2s", "1s")),
+            (
+                Duration::MAX,
+                Duration::MAX - Duration::from_nanos(1),
+                ("18446744073709551615ms", "18446744073709551615ms"),
+            ),
+        ] {
+            let (asked, most) = expected;
+            assert_eq!(
+                said(after, longest),
+                format!("it asked to wait {asked}, longer than the {most} it may wait: busy")
+            );
+        }
+        let short = Tries {
+            longest_named: millis(500),
+            ..TRIES
+        };
+        let busy = Failure::after("busy", millis(900));
+        assert_eq!(
+            short.decide(1, &busy, None).unwrap_err().said().json(),
+            r#"{"id":"pace.work.too_long_millis","arguments":{"after":900,"longest":500,"reason":null}}"#
         );
     }
 
