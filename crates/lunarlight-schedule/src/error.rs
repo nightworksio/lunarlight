@@ -247,6 +247,22 @@ impl std::error::Error for Error {}
 mod tests {
     use super::*;
 
+    /// Holds each of `errors` to its kind, its sentence and its message's id.
+    fn each_says(errors: &[(Error, &str, &str)]) {
+        for (error, kind, message) in errors {
+            assert_eq!(
+                (error.kind(), error.to_string().as_str()),
+                (*kind, *message)
+            );
+            // A text longer than is read is said as every reader says it.
+            let id = match *kind {
+                "too_long" => "said.refused.text_too_long".to_owned(),
+                _ => format!("schedule.kind.{kind}"),
+            };
+            assert_eq!(lunarlight_said::Says::said(error).id(), id);
+        }
+    }
+
     #[test]
     fn each_error_has_a_kind_and_a_message_without_the_text() {
         let errors = [
@@ -313,6 +329,13 @@ mod tests {
                 "never",
                 "the expression names only days its months never have",
             ),
+        ];
+        each_says(&errors);
+    }
+
+    #[test]
+    fn each_error_of_a_window_or_an_interval_has_a_kind_and_a_message() {
+        let errors = [
             (
                 Error::Window,
                 "window",
