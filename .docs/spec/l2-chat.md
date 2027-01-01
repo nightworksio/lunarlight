@@ -217,6 +217,15 @@ others are in [L2 engines](l2.md).
   Matrix, a Teams bot, Mastodon), in its thread and its channel (Slack),
   or quoting it (a Discord bot, Matrix). A Slack or Matrix reply is noted
   under its thread's root; a Teams reply chain opens none of its own.
+- A Matrix inbox reads commands as its `CommandRules` say: how long its
+  prefix may be and a transaction it reads, and, by name alone
+  (`after_blanks`), a command with white space before its prefix. A sync
+  waits past its bound only `wait_as_asked`.
+- A Matrix answer already written is sent under keys of the caller's own,
+  one for each part, by `answer_written_keyed`, and two parts under one
+  are refused. `Target::read_pressed` reads a press with no inbox, given
+  whose answers are pressed. `Button::unlabelled` is an action for a room
+  that shows no label, which every vendor that shows buttons refuses.
 - A Mastodon status already written is a `WrittenStatus`, posted or a
   reply by `status_written`, under the caller's own `Idempotency-Key`, and
   edited by `status_rewritten`, one status and never cut. Its language,

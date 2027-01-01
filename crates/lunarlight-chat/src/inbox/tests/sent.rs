@@ -115,10 +115,15 @@ fn an_answer_to_matrix_is_a_notice_in_reply_sent_again_as_the_same() {
         }
     }]});
     let asked = command(
-        matrix::read("!deploy", &bot(), body.to_string().as_bytes())
-            .unwrap()
-            .into_iter()
-            .next(),
+        matrix::read(
+            "!deploy",
+            &bot(),
+            CommandRules::new(),
+            body.to_string().as_bytes(),
+        )
+        .unwrap()
+        .into_iter()
+        .next(),
     );
     let target = Target::matrix("https://m.example", secret("hidden"), "!other:m.example").unwrap();
     let requests = target.answer(asked.reply(), "Ready", Seen::Asker).unwrap();

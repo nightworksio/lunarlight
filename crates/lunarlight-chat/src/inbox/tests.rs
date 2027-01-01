@@ -52,7 +52,7 @@ fn slack_signed(body: &str, signature: &str, keys: &Keys) -> Verified {
 }
 
 /// A homeserver's transaction, verified by the token it presents.
-fn matrix_verified(body: &str) -> Verified {
+pub(super) fn matrix_verified(body: &str) -> Verified {
     let headers = Headers::received([("Authorization", "Bearer hs-token")]);
     let keys = Keys::from(Secret::new("hs-token".to_owned()));
     let clock = StoppedClock::at("2027-01-15T08:00:00Z".parse::<Timestamp>().unwrap());
@@ -608,7 +608,13 @@ fn a_matrix_transaction_gives_the_commands_its_messages_start_with() {
         })),
         { "type": "m.room.member", "room_id": "!room:example.org", "event_id": "$7", "sender": "@ann:example.org", "content": {} },
     ]});
-    let read = matrix::read("!deploy", &bot(), body.to_string().as_bytes()).unwrap();
+    let read = matrix::read(
+        "!deploy",
+        &bot(),
+        CommandRules::new(),
+        body.to_string().as_bytes(),
+    )
+    .unwrap();
     let commands: Vec<Command> = read.into_iter().map(|one| command(Some(one))).collect();
     let said: Vec<(&str, &str)> = commands
         .iter()
@@ -624,8 +630,8 @@ fn a_matrix_transaction_gives_the_commands_its_messages_start_with() {
         &commands[1].reply().to,
         To::Matrix { thread: Some(root), event, .. } if root == "$root" && event == "$6"
     ));
-    assert!(matrix::read("!deploy", &bot(), b"{}").is_none());
-    assert!(matrix::read("!deploy", &bot(), b"[").is_none());
+    assert!(matrix::read("!deploy", &bot(), CommandRules::new(), b"{}").is_none());
+    assert!(matrix::read("!deploy", &bot(), CommandRules::new(), b"[").is_none());
 }
 
 /// A Teams activity: a message in a channel mentioning the bot.

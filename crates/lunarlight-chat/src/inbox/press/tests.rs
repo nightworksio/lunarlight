@@ -366,3 +366,25 @@ fn a_press_is_read_from_a_reply_kept_as_from_the_command_itself() {
         (Kind::Unsupported, Some(Vendor::Slack))
     );
 }
+
+#[test]
+fn a_press_is_read_for_a_caller_that_has_no_inbox() {
+    let found = answered(200, &[], deploy().to_string());
+    let read = |own: &str| room().read_pressed(own, &replying(), &found);
+    let press = read(BOT).unwrap().unwrap();
+    assert_eq!(
+        (press.action(), press.user()),
+        ("deploy", "@ann:other.example")
+    );
+    // What another user sent presses nothing.
+    assert!(read("@ann:other.example").unwrap().is_none());
+    let matrix = Some(Vendor::Matrix);
+    for own in ["", "bot", "@bot"] {
+        assert_eq!(refused(read(own)), (Kind::BadId, matrix, None), "{own}");
+    }
+    let elsewhere = slack().read_pressed(BOT, &replying(), &found);
+    assert_eq!(
+        refused(elsewhere),
+        (Kind::Unsupported, Some(Vendor::Slack), None)
+    );
+}

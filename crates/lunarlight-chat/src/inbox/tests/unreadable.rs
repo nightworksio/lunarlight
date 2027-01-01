@@ -3,7 +3,7 @@
 
 use super::{bot, matrix_verified};
 use crate::history::Cursor;
-use crate::inbox::{Inbox, Interaction, Seen, Syncing, Vouched, matrix};
+use crate::inbox::{CommandRules, Inbox, Interaction, Seen, Syncing, Vouched, matrix};
 use crate::testing::{UNREADABLE, matrix_text, nested};
 
 const ROOM: &str = "!room:example.org";
@@ -123,7 +123,9 @@ fn an_event_is_read_as_deep_as_a_delivery_is() {
         let nested = format!("{}{}", "[".repeat(deep), "]".repeat(deep));
         transaction(&[&format!(r#"{event},"unsigned":{nested}}}"#)])
     };
-    let read = |body: String| matrix::read("!deploy", &bot(), body.as_bytes()).unwrap();
+    let read = |body: String| {
+        matrix::read("!deploy", &bot(), CommandRules::new(), body.as_bytes()).unwrap()
+    };
     // The transaction, its list and the event are three of the sixty-four.
     assert_eq!(said(&read(command(61))), [Some("one")]);
     assert_eq!(said(&read(command(62))), [None]);
@@ -142,7 +144,7 @@ fn what_is_around_the_events_is_read_as_strictly_as_any_delivery() {
         format!(r#"[{{"events":[{command}]}}]"#),
     ] {
         assert!(
-            matrix::read("!deploy", &bot(), body.as_bytes()).is_none(),
+            matrix::read("!deploy", &bot(), CommandRules::new(), body.as_bytes()).is_none(),
             "{body}"
         );
     }
@@ -156,7 +158,7 @@ fn a_transaction_is_bounded_whole_whatever_is_passed_over_in_it() {
     let read = |bytes: usize| {
         let mut body = transaction(&[&given("$1", "one")]).into_bytes();
         body.resize(bytes, b' ');
-        matrix::read("!deploy", &bot(), &body)
+        matrix::read("!deploy", &bot(), CommandRules::new(), &body)
     };
     assert!(read(crate::MOST_TRANSACTION_BYTES).is_some());
     assert!(read(crate::MOST_TRANSACTION_BYTES + 1).is_none());

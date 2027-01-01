@@ -38,6 +38,7 @@ mod joined;
 mod matrix;
 mod press;
 mod reply;
+mod rules;
 mod slack;
 mod sync;
 mod teams;
@@ -49,6 +50,7 @@ pub use joined::MOST_JOINED_BYTES;
 pub use matrix::MOST_TRANSACTION_BYTES;
 pub use press::Pressing;
 pub use reply::MOST_SLACK_ANSWERS;
+pub use rules::CommandRules;
 pub use sync::{
     MOST_SYNC_BYTES, MOST_SYNC_MESSAGES, MOST_SYNC_WAIT_MS, SYNC_MESSAGES, Synced, Syncing,
 };
@@ -57,7 +59,8 @@ pub use sync::{
 /// Slack press carries the whole message its button is on, blocks and all,
 /// well within this.
 pub const MOST_DELIVERY_BYTES: usize = 1024 * 1024;
-/// The most bytes of a Matrix command's prefix.
+/// The most bytes of a Matrix command's prefix, unless its
+/// [`CommandRules`] say another number.
 pub const MOST_PREFIX_BYTES: usize = 64;
 /// Where Slack's response URLs lie: an answer goes to one there alone.
 pub const SLACK_HOOKS: &str = "https://hooks.slack.com";
@@ -365,8 +368,12 @@ enum Taking {
     /// A Discord application's interactions.
     Discord { application: String },
     /// The Matrix messages pushed to an application service, those that
-    /// start with `prefix`, from anyone but `own`.
-    Matrix { prefix: String, own: matrix::Own },
+    /// start with `prefix`, from anyone but `own`, read as `rules` say.
+    Matrix {
+        prefix: String,
+        own: matrix::Own,
+        rules: CommandRules,
+    },
     /// The activities Teams posts to the bot `app`, of the cloud `cloud`,
     /// through a service at `origin`, their tokens from `issuer` where one
     /// is named in place of the cloud's own.
@@ -431,28 +438,7 @@ impl Inbox {
     /// [`MOST_PREFIX_BYTES`] or holds white space or a control character;
     /// [`Kind::BadId`] where `own` is not a Matrix user id.
     pub fn matrix(prefix: &str, own: &str) -> Result<Self, Error> {
-        let inbox = Self::matrix_of(prefix, matrix::Own::Id(own.to_owned()))?;
-        if !user_id(own) {
-            return Err(Error::of(Kind::BadId, Vendor::Matrix));
-        }
-        Ok(inbox)
-    }
-
-    /// The Matrix messages that begin with the word `prefix`, from anyone
-    /// but `own`.
-    fn matrix_of(prefix: &str, own: matrix::Own) -> Result<Self, Error> {
-        let word = (1..=MOST_PREFIX_BYTES).contains(&prefix.len())
-            && !prefix
-                .chars()
-                .any(|letter| letter.is_whitespace() || letter.is_control());
-        if !word {
-            return Err(Error::of(Kind::BadCommand, Vendor::Matrix));
-        }
-        let prefix = prefix.to_owned();
-        Ok(Self {
-            taking: Taking::Matrix { prefix, own },
-            key: None,
-        })
+        Self::matrix_with(prefix, own, CommandRules::new())
     }
 
     /// The activities Teams posts to the bot `app_id` of `cloud`, each with
@@ -719,11 +705,11 @@ impl Inbox {
                     .map(|read| vec![read])
                     .ok_or_else(unread)
             }
-            (Taking::Matrix { prefix, own }, Vouched::Delivery(verified)) => {
+            (Taking::Matrix { prefix, own, rules }, Vouched::Delivery(verified)) => {
                 if !self.vouched(verified, &vendors::MATRIX_APPSERVICE, body) {
                     return Err(unvouched());
                 }
-                matrix::read(prefix, own, body).ok_or_else(unread)
+                matrix::read(prefix, own, *rules, body).ok_or_else(unread)
             }
             (
                 Taking::Teams {

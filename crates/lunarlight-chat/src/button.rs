@@ -223,6 +223,30 @@ impl Button {
         })
     }
 
+    /// The action `id` with no label, for a room that shows none: a Matrix
+    /// answer carries an action's id alone, which a reply to it presses, and
+    /// has no place a reader would see a label in. Every vendor that shows
+    /// buttons refuses it, as a button of no words tells nobody what it does.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadButton`] where `id` is as [`action`](Self::action)
+    /// refuses one.
+    pub fn unlabelled(id: &str) -> Result<Self, Error> {
+        if !word(id, MOST_BUTTON_ID_CHARS) {
+            return Err(Error::new(Kind::BadButton));
+        }
+        Ok(Self {
+            label: String::new(),
+            does: Does::Action {
+                id: id.to_owned(),
+                style: Style::Secondary,
+                value: None,
+                confirm: None,
+            },
+        })
+    }
+
     /// The same action, its press carrying `value`, a JSON object: Slack's
     /// button `value`, which a press names as it was given, and the `data`
     /// of Teams' `Action.Execute`, which a press names as its JSON. Discord
@@ -304,7 +328,8 @@ impl Button {
         }
     }
 
-    /// Its label, on one line.
+    /// Its label, on one line, empty for an action made
+    /// [`unlabelled`](Self::unlabelled).
     #[must_use]
     pub fn label(&self) -> &str {
         &self.label
@@ -456,7 +481,8 @@ impl Target {
     /// [`Kind::BadButton`] where a link is longer than
     /// [`Vendor::most_button_url`] or an action's id than
     /// [`Vendor::most_button_id`], with how long it is and how long it
-    /// may be, or two actions name one id, which no vendor tells apart.
+    /// may be, or two actions name one id, which no vendor tells apart, or
+    /// an action has no label.
     pub(crate) fn held_buttons(&self, buttons: &[Button]) -> Result<Vec<Button>, Error> {
         let pressed = !(self.vendor == Vendor::Teams && matches!(self.way, Way::Webhook { .. }));
         held_of(self.vendor, pressed, buttons)
@@ -513,7 +539,7 @@ pub(crate) fn held_of(
                 .take(at)
                 .any(|earlier| earlier.id() == Some(id))
         });
-        if again {
+        if again || button.label.is_empty() {
             return Err(Error::of(Kind::BadButton, vendor));
         }
     }

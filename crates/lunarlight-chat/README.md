@@ -197,11 +197,18 @@ them:
   action it carries (`Pressing`, `Target::pressed_answer`,
   `Inbox::read_press`). A `Syncing` says since when it syncs, how
   long it waits and how many of a room's messages it asks for.
+- How long a Matrix command's prefix and a transaction may be, and
+  whether a command may have a blank before its prefix, is a
+  `CommandRules` of the caller's (`Inbox::matrix_with`). An answer in
+  parts is sent under the caller's own keys, one each
+  (`Target::answer_written_keyed`), and a press is read with no inbox
+  (`Target::read_pressed`).
 - Each event a homeserver sends is read by itself, so that no member of
   one room stops the commands of all: one that cannot be read is
   `Interaction::Unreadable`, and passed over in a page of history,
   which counts them (`Page::unreadable`).
-- A homeserver's transaction is read to 16 MiB, and sent again for good
+- A homeserver's transaction is read to 16 MiB, where the
+  `CommandRules` say nothing else, and sent again for good
   where it is refused, so what stands in front of the application has to
   let a body of `Inbox::most_bytes` through. The token is checked before
   the body is read, as that method shows, and a host that takes less, such

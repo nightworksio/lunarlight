@@ -386,6 +386,13 @@ impl Target {
             .part(place_of.to_be_bytes())
             .digest()
             .half_hex();
+        self.matrix_sent(room, &txn, body)
+    }
+
+    /// The request that sends `body` to the Matrix room at the URL `room`
+    /// under the transaction id `txn`, a segment of a path as it is
+    /// written there.
+    pub(super) fn matrix_sent(&self, room: &str, txn: &str, body: String) -> Request {
         let url = format!("{room}/send/{MATRIX_MESSAGE}/{txn}");
         let request = Request::new(Method::Put, SecretText::plain(url)).repeatable();
         self.sent(request, Some(body))
