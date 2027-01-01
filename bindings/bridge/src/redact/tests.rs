@@ -74,7 +74,7 @@ fn each_rule_is_taken_as_it_is_given() {
     let said: Value = serde_json::from_str(&said).unwrap();
     assert_eq!(
         said["text"],
-        "pin=[GONE] zipcode=[GONE] pass_word=[GONE] [GONE] [GONE] [GONE] password=[GONE]"
+        "pin=[GONE] zipcode=[GONE] pass_word=[GONE]\n[GONE] [GONE] [GONE] password=[GONE]"
     );
     assert_eq!(said["report"]["known:VAULT"], 1);
     for set in ["credentials", "private_content"] {
