@@ -415,9 +415,21 @@ pub struct Required {
     protected: bool,
     merge_queue: bool,
     merge_queue_method: Option<MergeMethod>,
+    /// Whether the rules were cut before their end.
+    cut: bool,
 }
 
 impl Required {
+    /// Whether it is everything the branch requires: not where GitHub lists
+    /// more rules of the branch than the
+    /// [`Limits`](crate::Limits) read. A check that must pass may then be
+    /// one that is not named, and a merge queue one that is not said, so a
+    /// caller that merges by what is required merges nothing by this.
+    #[must_use]
+    pub const fn whole(&self) -> bool {
+        !self.cut
+    }
+
     /// The names of the checks that must pass, each once, in the order the
     /// forge first names them: on GitHub those its branch protection and
     /// its rulesets require, together; on Forgejo those its branch
@@ -736,6 +748,7 @@ impl Flow for Requiring {
                     Ok(Step::Send(request))
                 }
                 Step::Done(listed) => {
+                    self.required.cut = listed.as_ref().is_some_and(|rules| !rules.whole());
                     // A GitHub that keeps no rulesets has no such listing.
                     for rule in listed.map(Listed::into_items).unwrap_or_default() {
                         match rule {

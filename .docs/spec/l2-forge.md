@@ -158,11 +158,11 @@ The other engines that speak to a service are in
   with no validators, unless the caller says they are the `newest_first`,
   and GitLab, asked so, and Forgejo list them newest
   first, so a poll reads back only to the one it read before. A run is
-  weighed by its id and when it last changed, or was made: GitLab is
-  asked by when each last changed, so a poll stops at a pipeline already
-  read, and GitHub and Forgejo list runs newest made first, so a run made
-  before a poll and changed since is found only on the pages the poll
-  reads. GitHub's check suites are read whole at every poll; a commit's
+  weighed by its id and when it last changed, or was made. Every forge
+  lists runs newest made first, so a run made before a poll and changed
+  since is found only on the pages the poll reads; GitLab asked for them
+  `last_changed_first` leaves out none, as the poll stops at a pipeline
+  already read. GitHub's check suites are read whole at every poll; a commit's
   statuses are read by when each last changed on Forgejo, whole on
   GitLab, and as listed on GitHub.
   It finds http's `Polled`: the items the poll before had not read, each once,
@@ -284,8 +284,9 @@ The other engines that speak to a service are in
   checks are asked again by the validators of each of their two listings.
   Two references are compared by the commits each holds past the other;
   a pull request's changed files are read into one `FileStatus`. What a
-  branch requires names its head, whether it is protected, and its merge
-  queue and the queue's merge method; a `required_status_checks` rule with
+  branch requires names its head, whether it is protected, its merge
+  queue and the queue's merge method, and whether its rules were read
+  `whole`; a `required_status_checks` rule with
   no parameters requires no check.
 - A repository is read whole: who may see it, its topics and custom
   properties, its default branch, and how it may be merged (merge,

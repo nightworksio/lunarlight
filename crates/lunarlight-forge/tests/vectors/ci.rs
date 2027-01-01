@@ -11,8 +11,9 @@
 //! among the `found` of `pages/…`, and those a poll reads back, runs,
 //! tasks, check suites and statuses, among the `found` of `poll/…`.
 //!
-//! - `runs` `{ "status", "scope", "event", "branch", "head_sha" }`, each of
-//!   which may be left out; `tasks` `{}`; `run`: a run's id. A run is written `{
+//! - `runs` `{ "status", "scope", "event", "branch", "head_sha",
+//!   "last_changed_first" }`, each of which may be left out, the last `true`
+//!   where GitLab is asked for them by when each last changed; `tasks` `{}`; `run`: a run's id. A run is written `{
 //!   "id", "number", "attempt", "workflow", "title", "event", "reference",
 //!   "sha", "state", "said", "actor", "url", "created", "updated",
 //!   "stopped" }`, `actor` an account.
@@ -45,7 +46,7 @@
 //!   "path", "previous", "status", "said" }`.
 //! - `required`: a branch, read as `required_checks` reads it; what it
 //!   finds is written `{ "checks", "pipeline", "head", "protected",
-//!   "merge_queue", "merge_queue_method" }`.
+//!   "merge_queue", "merge_queue_method", "whole" }`.
 //! - `set_status` `{ "sha", "state", "context", "description",
 //!   "target_url" }`, `state` a status state's name and each after it
 //!   left out where the status does not say it; what it finds is written
@@ -90,6 +91,8 @@ struct Runs {
     event: Option<String>,
     branch: Option<String>,
     head_sha: Option<String>,
+    #[serde(default)]
+    last_changed_first: bool,
 }
 
 #[derive(Deserialize)]
@@ -438,6 +441,9 @@ fn runs(repository: &Repository, asked: &Runs) -> Result<Made, Error> {
     if let Some(sha) = &asked.head_sha {
         query = query.head_sha(sha);
     }
+    if asked.last_changed_first {
+        query = query.last_changed_first();
+    }
     Ok(polled(repository.runs(&query)?, run))
 }
 
@@ -523,5 +529,6 @@ fn required(required: &Required) -> Json {
         "checks": required.checks(), "pipeline": required.pipeline(), "head": required.head(),
         "protected": required.protected(), "merge_queue": required.merge_queue(),
         "merge_queue_method": required.merge_queue_method().map(MergeMethod::name),
+        "whole": required.whole(),
     })
 }
