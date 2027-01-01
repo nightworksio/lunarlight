@@ -52,14 +52,14 @@ pub fn read(bytes: &[u8], options: &Options) -> Result<Feed, Error> {
 
 /// `bytes` read as text, within `most` of them.
 fn decode(bytes: &[u8], most: usize) -> Result<Decoded<'_>, Error> {
-    let refused = |error: DecodeError| match error.place() {
-        Some(place) => Error::on(Kind::Encoding, place),
+    let refused = |error: DecodeError| {
+        if let Some(place) = error.place() {
+            return Error::on(Kind::Encoding, place);
+        }
         // Only bytes past the bound have no place: they are refused before
         // one is decoded.
-        None => {
-            let read = bytes.get(..most).unwrap_or(bytes);
-            Error::in_bytes(Kind::TooLarge { limit: most }, read, most)
-        }
+        let read = bytes.get(..most).unwrap_or(bytes);
+        Error::in_bytes(Kind::TooLarge { limit: most }, read, most)
     };
     match lunarlight_xml::decoding(most).decode(bytes) {
         Err(error)
