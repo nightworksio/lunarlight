@@ -16,7 +16,8 @@
 //! - [`first_end`] is the [`LineEnd`] a text's first line ends in, the one
 //!   every editor writes the lines it adds to the text with.
 //! - [`without`] is a text with some of it taken out, as an editor takes
-//!   lines out of a file: no empty line is left at its end.
+//!   lines out of a file: no empty line is left at its end. [`merged`] is
+//!   the ranges to take in the order it takes them, those that meet as one.
 //! - [`Place`] is where a reader that refuses a text says the fault is: the
 //!   byte and its line, written `line 3`. A [`Refusal`] is the error each
 //!   such reader gives: a kind of the reader's own, a [`Reason`], and the
@@ -148,7 +149,7 @@ pub use place::{Limits, Place};
 pub use position::{Position, Unit};
 pub use refusal::{Reason, Refusal, on_line};
 pub use split::{Ends, Line, LineEnd, Split, first_end, line_of, split};
-pub use without::without;
+pub use without::{merged, without};
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts
