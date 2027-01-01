@@ -572,6 +572,7 @@ problem = [
   "lunarlight-contract?/problem",
   "lunarlight-crawl?/problem",
   "lunarlight-crypto?/problem",
+  "lunarlight-crypto-rustcrypto?/problem",
   "lunarlight-csv?/problem",
   "lunarlight-daemon?/problem",
   "lunarlight-daemon-std?/problem",

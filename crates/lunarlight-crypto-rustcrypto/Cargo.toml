@@ -43,6 +43,11 @@ pkcs12 = [
   "dep:sha1",
   "dep:zeroize",
 ]
+# `DrawError`, `BundleError` and `UnbundleError` convert into a
+# `lunarlight_problem::Problem`, and what the crypto crate refused as that
+# crate's does. Off by default, so that taking this crate never brings in
+# the error model.
+problem = ["dep:lunarlight-problem", "lunarlight-crypto/problem"]
 # RSA, with PKCS#1 v1.5 and PSS padding, and keys of it drawn.
 rsa = ["dep:lunarlight-secret", "dep:rsa"]
 # RSA PKCS#1 v1.5 over SHA-1, checked and never made, and off unless a
@@ -93,6 +98,7 @@ hmac = { workspace = true, optional = true }
 # A sealed box's key and tag, read from the front, big-endian.
 lunarlight-bytes = { workspace = true, optional = true }
 lunarlight-crypto.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
 # Its keys decoded and its signatures checked, with no random bytes drawn.
 ml-dsa = { workspace = true, optional = true }
 # Where a nonce, a salt and the blinding of an RSA signature are drawn from.

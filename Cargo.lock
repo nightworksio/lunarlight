@@ -2573,6 +2573,7 @@ dependencies = [
  "lunarlight-bytes",
  "lunarlight-crypto",
  "lunarlight-encoding",
+ "lunarlight-problem",
  "lunarlight-rand",
  "lunarlight-secret",
  "lunarlight-testkit",
