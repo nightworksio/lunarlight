@@ -44,10 +44,7 @@ pub(crate) fn shown(answer: &crate::secret::Answer) -> serde_json::Value {
                     .map(|(name, field)| (name, placed(field, secrets)))
                     .collect(),
             },
-            Value::Array(items) => items
-                .into_iter()
-                .map(|item| placed(item, secrets))
-                .collect(),
+            // No answer that holds a secret holds it in a list.
             other => other,
         }
     }
