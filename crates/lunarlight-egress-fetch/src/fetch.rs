@@ -283,15 +283,13 @@ type Failure = (UnansweredKind, String);
 /// `fetch` does not say whether it connected, so a request it failed on may
 /// have been acted on.
 fn ended(thrown: &JsValue, timers: &Timers, url: &str) -> Failure {
-    match timers.ran_out() {
-        Some(why) => (UnansweredKind::TimedOut, why),
-        None => {
-            let said = thrown.dyn_ref::<Error>();
-            let said = said.map(|error| String::from(error.message()));
-            let said = without_url(&said.unwrap_or_default(), url);
-            (UnansweredKind::Broken, said)
-        }
+    if let Some(why) = timers.ran_out() {
+        return (UnansweredKind::TimedOut, why);
     }
+    let said = thrown.dyn_ref::<Error>();
+    let said = said.map(|error| String::from(error.message()));
+    let said = without_url(&said.unwrap_or_default(), url);
+    (UnansweredKind::Broken, said)
 }
 
 /// What `request`, which may be sent, is answered with, within `total`
