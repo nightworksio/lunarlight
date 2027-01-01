@@ -112,25 +112,6 @@ message = "the WebFinger answer names no ActivityPub actor"
 note = "`NodeInfo` is the name of the standard a server says by what it is, and a schema a version of the form it says it in."
 message = "the NodeInfo discovery lists no schema that is read"
 
-# What more is known of a refusal, around what it says.
-
-[part.limit]
-note = "What is one of the messages under `kind`, and says that a document is longer than is read."
-message = """
-.input {$most :integer useGrouping=never}
-.match $most
-1 {{{$what}, which is 1 byte}}
-* {{{$what}, which is {$most} bytes}}
-"""
-arguments.what = { kind = "message", shown = "public" }
-arguments.most = { kind = "whole", shown = "public" }
-
-[part.status]
-note = "What is one of the messages under `kind`. The status is the number a server answers with."
-message = "{$what} ({$status :integer useGrouping=never})"
-arguments.what = { kind = "message", shown = "public" }
-arguments.status = { kind = "whole", shown = "public" }
-
 # What the TypeScript package says of a signature in words of its own.
 
 [signature.crypto]

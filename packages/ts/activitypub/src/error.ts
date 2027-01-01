@@ -1,5 +1,6 @@
 // Why a document, a delivery or an answer was refused.
 
+import { aroundAnswer } from '@nightworksio/lunarlight-http';
 import { KindedError, type Message, joined } from '@nightworksio/lunarlight-said';
 
 import * as messages from './messages.ts';
@@ -106,7 +107,7 @@ export class ActivityPubError extends KindedError<string> {
     constructor(why: Plain | Refusal, status?: number, mostBytes?: number) {
         const refused =
             typeof why === 'string' ? { reason: why, kind: why, message: SAID[why]() } : why;
-        super(refused.kind, saying(refused.message, status, mostBytes));
+        super(refused.kind, aroundAnswer(refused.message, { status, mostBytes }));
         this.reason = refused.reason;
         this.status = status;
         this.mostBytes = mostBytes;
@@ -126,12 +127,6 @@ export class ActivityPubError extends KindedError<string> {
             message: messages.kindDigest(message),
         });
     }
-}
-
-/** `said`, with the most bytes read of an answer too long and the status the server answered, where there are any. */
-function saying(said: Message, status?: number, mostBytes?: number): Message {
-    const read = mostBytes === undefined ? said : messages.partLimit(said, mostBytes);
-    return status === undefined ? read : messages.partStatus(read, status);
 }
 
 /** An error of `reason`, to be thrown. */

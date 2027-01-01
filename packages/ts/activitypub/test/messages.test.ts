@@ -163,24 +163,6 @@ test.each([
         {},
     ],
     [
-        messages.partLimit(within, 1),
-        'within, which is 1 byte',
-        'activitypub.part.limit',
-        { what: { id: 'acme.within', arguments: {} }, most: 1 },
-    ],
-    [
-        messages.partLimit(within, 2),
-        'within, which is 2 bytes',
-        'activitypub.part.limit',
-        { what: { id: 'acme.within', arguments: {} }, most: 2 },
-    ],
-    [
-        messages.partStatus(within, 3),
-        'within (3)',
-        'activitypub.part.status',
-        { what: { id: 'acme.within', arguments: {} }, status: 3 },
-    ],
-    [
         messages.signatureCrypto(),
         'the implementation refused the key',
         'activitypub.signature.crypto',
