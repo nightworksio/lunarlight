@@ -289,7 +289,7 @@ mod runner {
                     _ => panic!("{value} is no raw value"),
                 },
                 (Some(Json::String(number)), None) => New::number(number)?,
-                (None, Some(Json::Array(members))) => New::Object(members(members)?),
+                (None, Some(Json::Array(pairs))) => New::Object(members(pairs)?),
                 _ => panic!("{value} is no value"),
             },
             Json::Number(number) => panic!("{number} is written as {{\"number\": \"…\"}}"),
