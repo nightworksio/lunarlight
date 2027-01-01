@@ -87,9 +87,9 @@ impl Subscription {
         if json.len() > MOST_SUBSCRIPTION_BYTES {
             return Err(refused());
         }
-        let text = std::str::from_utf8(json).map_err(|_| refused())?;
+        let written = std::str::from_utf8(json).map_err(|_| refused())?;
         let within = lunarlight_json::Limits::new().bytes(MOST_SUBSCRIPTION_BYTES);
-        let Ok(Value::Object(mut object)) = strict::unique::<Value>(text, within, Mark::Refused)
+        let Ok(Value::Object(mut object)) = strict::unique::<Value>(written, within, Mark::Refused)
         else {
             return Err(refused());
         };
