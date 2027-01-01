@@ -20,8 +20,8 @@
  */
 export class Gate {
     readonly #most: number;
-    #inside = 0;
-    readonly #waiting: (() => void)[] = [];
+    readonly #inside = new Set<Place>();
+    readonly #waiting: Place[] = [];
 
     /** A gate that lets `most` through at once; a `RangeError` where `most` is not a count of one or more. */
     constructor(most: number) {
@@ -33,7 +33,7 @@ export class Gate {
 
     /** How many are inside. */
     get inside(): number {
-        return this.#inside;
+        return this.#inside.size;
     }
 
     /** How many wait. */
@@ -44,48 +44,87 @@ export class Gate {
     /**
      * Waits for room, and holds it until the {@link Inside} this settles with leaves.
      *
+     * Across the requests of a Worker, room whose request the runtime cut is given to the next: what
+     * waits waits for a promise of each that is inside, which the runtime rejects then.
+     *
      * @throws the reason of `signal` where it is aborted before there is room, having given its
      *     place in the queue up, as the Rust crate's does once it is dropped; one with no signal
      *     waits until it has room
      */
     async enter(signal?: AbortSignal): Promise<Inside> {
         signal?.throwIfAborted();
-        if (this.#inside < this.#most) {
-            this.#inside++;
-            return new Inside(this.#leave);
+        const place = new Place();
+        if (this.#inside.size < this.#most) {
+            this.#inside.add(place);
+        } else {
+            this.#waiting.push(place);
+            await this.#placed(place, signal);
         }
-        // Settles with whether room was had: a wait given up has none to give back, and throws the
-        // reason of its signal below, as `throwIfAborted` gives it.
-        const placed = await new Promise<boolean>((resolve) => {
-            const entered = (): void => {
-                signal?.removeEventListener('abort', gaveUp);
-                resolve(true);
-            };
-            const gaveUp = (): void => {
-                // Still queued: room is handed to it by taking it off the queue first, and
-                // `entered` stops this from being called before anything else happens.
-                this.#waiting.splice(this.#waiting.indexOf(entered), 1);
-                resolve(false);
-            };
-            this.#waiting.push(entered);
-            // A signal is aborted once, and room had takes this off first.
-            signal?.addEventListener('abort', gaveUp);
+        return new Inside(() => {
+            this.#leave(place);
         });
-        if (!placed) {
-            signal?.throwIfAborted();
-        }
-        return new Inside(this.#leave);
     }
 
-    /** Gives room back: to the first that waits, where one does. */
-    readonly #leave = (): void => {
-        const next = this.#waiting.shift();
-        if (next === undefined) {
-            this.#inside--;
-        } else {
-            next();
+    /** Waits until `place` is inside, or throws the reason of `signal`, out of the queue. */
+    async #placed(place: Place, signal: AbortSignal | undefined): Promise<void> {
+        const gaveUp = (): void => {
+            // Room is handed over by taking a place off the queue, so one that is off it has room.
+            const at = this.#waiting.indexOf(place);
+            if (at >= 0) {
+                this.#waiting.splice(at, 1);
+                place.enter();
+            }
+        };
+        signal?.addEventListener('abort', gaveUp);
+        while (this.#waiting.includes(place)) {
+            // A Worker ends a request that waits for a promise of its own alone, which only another
+            // is to settle, as one that hangs. One made by the other it waits for.
+            const ends = [...this.#inside].map((other) =>
+                other.left.catch(() => {
+                    this.#leave(other);
+                }),
+            );
+            await Promise.race([place.entered, ...ends]);
         }
-    };
+        signal?.removeEventListener('abort', gaveUp);
+        if (!this.#inside.has(place)) {
+            signal?.throwIfAborted();
+        }
+    }
+
+    /** Gives the room of `place` back, where it has any: to the first that waits, where one does. */
+    #leave(place: Place): void {
+        if (!this.#inside.delete(place)) {
+            return;
+        }
+        place.leave();
+        const next = this.#waiting.shift();
+        if (next !== undefined) {
+            this.#inside.add(next);
+            next.enter();
+        }
+    }
+}
+
+/** A place at a {@link Gate}, each promise of it made by the request that asked for it. */
+class Place {
+    /** Settles once its room is given back. */
+    readonly left: Promise<void>;
+    /** Settles once it is off the queue. */
+    readonly entered: Promise<void>;
+    /** Says its room is given back. */
+    leave!: () => void;
+    /** Says it is off the queue. */
+    enter!: () => void;
+
+    constructor() {
+        this.left = new Promise((resolve) => {
+            this.leave = resolve;
+        });
+        this.entered = new Promise((resolve) => {
+            this.enter = resolve;
+        });
+    }
 }
 
 /** Room held at a {@link Gate}, given back once it leaves. */
