@@ -631,6 +631,7 @@ pub const SPEC: Spec<Layer> = Spec {
                 ".docs/spec/l1.md",
                 ".docs/spec/l1-http.md",
                 ".docs/spec/l1-formats.md",
+                ".docs/spec/l1-schemas.md",
                 ".docs/spec/l1-names.md",
                 ".docs/spec/l1-archives.md",
                 ".docs/spec/l1-crypto.md",
@@ -660,6 +661,7 @@ pub const SPEC: Spec<Layer> = Spec {
             files: &[
                 ".docs/spec/l3.md",
                 ".docs/spec/l3-storage.md",
+                ".docs/spec/l3-files.md",
                 ".docs/spec/l3-work.md",
                 ".docs/spec/l3-signin.md",
             ],
