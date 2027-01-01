@@ -50,8 +50,8 @@ public final class Egress implements AutoCloseable {
      *
      * @throws LunarlightException of a kind such as {@code internal} where it does not, with what
      *     the resolver threw as its cause where a name could not be looked up; and of kind {@code
-     *     misdirected} where it would take a secret to a host the secret is not bound to, with the
-     *     {@code reason}, the {@code secret}'s name and the {@code host}
+     *     misdirected} where it would take a secret to a host the secret is not bound to, which
+     *     {@link io.nightworks.lunarlight.secret.Misdirected#of} reads
      */
     public Passed dialing(Dial dial, Resolver resolver) {
         Given.here(dial, "dial");
