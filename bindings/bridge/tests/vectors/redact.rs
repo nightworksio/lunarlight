@@ -53,12 +53,19 @@ fn rules(input: &Value) -> (String, Vec<Secret>) {
         given => given.clone(),
     };
     let mut secrets = Vec::new();
+    let mut replaced = Vec::new();
     if let Some(known) = rules.get_mut("known").and_then(Value::as_array_mut) {
-        for given in known {
+        for given in std::mem::take(known) {
             let place = secrets.len();
-            secrets.push(held(given));
-            *given = json!(place);
+            secrets.push(held(&given));
+            match given.get("replacement") {
+                Some(text) => replaced.push(json!({ "text": text, "known": [place] })),
+                None => known.push(json!(place)),
+            }
         }
+    }
+    if !replaced.is_empty() {
+        rules["replaced"] = json!(replaced);
     }
     if let Some(handed) = rules.get_mut("handed").and_then(Value::as_array_mut) {
         for given in handed {
@@ -170,7 +177,7 @@ fn learning(input: &Value) -> Result<Value, Failure> {
         } else {
             millis(now)
         });
-        learned = learned.told(&told);
+        learned = learned.told(&told)?;
     }
     if let Some(many) = given.get("many") {
         learned = learned.crowded_past(u32::try_from(many.as_u64().unwrap()).unwrap())?;
@@ -183,7 +190,7 @@ fn learning(input: &Value) -> Result<Value, Failure> {
         learned = learned.retained(seconds(retained))?;
     }
     if given["spelled"].as_bool() == Some(true) {
-        learned = learned.spelled();
+        learned = learned.spelled()?;
     }
     let mut answers = Vec::new();
     for step in input["steps"].as_array().unwrap() {
@@ -237,11 +244,16 @@ fn text(redactor: &Redactor, text: &str) -> Value {
     let once = answer["text"].as_str().unwrap();
     let again = deep(&redactor.text(once));
     assert_eq!(again, json!({ "text": once, "report": {} }));
-    for at in 0..=text.len() {
+    // A stream removes a line past its bound, 64 KiB if nothing else is said, and a
+    // text has none. So one that is longer is read by a stream that holds all of
+    // it, cut at a few places.
+    let longest = (text.len() > 64 * 1024).then_some(text.len());
+    let step = longest.map_or(1, |length| length.div_ceil(16));
+    for at in (0..=text.len()).step_by(step) {
         let (first, second) = text.as_bytes().split_at(at);
         let pieces = [first, second].into_iter();
         assert_eq!(
-            streamed(redactor.stream(None), pieces),
+            streamed(redactor.stream(longest), pieces),
             answer,
             "cut at {at}"
         );
@@ -295,6 +307,8 @@ fn answer(input: &Value) -> Result<Value, Failure> {
         }));
     } else if let Some(name) = input["reference"].as_str() {
         return Ok(json!({ "is": is_reference(name.as_bytes()) }));
+    } else if input.get("left_out").is_some() {
+        return Ok(deep(&redactor(input)?.left_out()));
     } else if let Some(name) = input["holds"].as_str() {
         return Ok(json!({ "is": holds(&input["keys"].to_string(), name)? }));
     } else if input.get("gate").is_some() {

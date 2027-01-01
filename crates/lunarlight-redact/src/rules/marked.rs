@@ -45,9 +45,11 @@ impl Rules {
             .map_or_else(|| self.marker.clone(), |key| key.marker(value.as_bytes()))
     }
 
-    /// Whether `value`, a text a document holds, is a marker already.
+    /// Whether `value`, a text a document holds, is a marker already, or the
+    /// text a known value is replaced by.
     pub(crate) fn is_marker(&self, value: &str) -> bool {
         value == self.marker
+            || self.replacements.iter().any(|text| text == value)
             || (self.key.is_some()
                 && drawn_at(value.as_bytes(), 0).is_some_and(|marker| marker.end == value.len()))
     }
@@ -279,31 +281,96 @@ impl Value {
     }
 }
 
-/// How each of `known` is shown, where the known values are named, and the
-/// named markers that shows them, each once: a value of a name that is shown
-/// by the marker that names it, and one of none, or of a name that is not,
-/// as the marker.
-pub(super) fn shown(known: &[&Secret<String>]) -> (Vec<String>, Vec<Shown>) {
+/// How known values are written: by the marker, by their names, or as a text
+/// the caller chose for them.
+#[derive(Default)]
+pub(crate) struct Showing<'r> {
+    pub(super) by_name: bool,
+    /// The text each known value is replaced by, by its place among them,
+    /// where it has one of its own.
+    replaced: Vec<Option<&'r str>>,
+}
+
+impl<'r> Showing<'r> {
+    /// Values written by the marker that names them, where `by_name`, and by
+    /// the marker elsewhere.
+    pub(crate) fn by_name(by_name: bool) -> Self {
+        Self {
+            by_name,
+            ..Self::default()
+        }
+    }
+
+    /// The same, where each value is replaced by the text at its place in
+    /// `replaced`, if there is one.
+    pub(crate) fn replacing(self, replaced: Vec<Option<&'r str>>) -> Self {
+        Self { replaced, ..self }
+    }
+
+    /// The text of its own that the value at `place` is replaced by.
+    pub(super) fn replacement(&self, place: usize) -> Option<&'r str> {
+        self.replaced.get(place).copied().flatten()
+    }
+}
+
+/// How each of `known` is shown, which has a text of its own that replaces it
+/// or none, and the markers beside `marker` that shows them, each once: a
+/// value with such a text by that, one of a name that is shown by the marker
+/// that names it, where values are shown `by_name`, and every other by the
+/// marker.
+///
+/// Nothing is said of any where none is shown otherwise than by the marker.
+pub(super) fn shown(
+    marker: &str,
+    by_name: bool,
+    known: &[(&Secret<String>, Option<&str>)],
+) -> (Vec<String>, Vec<Shown>) {
     let mut walls: Vec<String> = Vec::new();
+    if !by_name && known.iter().all(|(_, replacement)| replacement.is_none()) {
+        return (walls, Vec::new());
+    }
     let shown = known
         .iter()
-        .map(|secret| match secret.name().filter(|name| is_shown(name)) {
-            Some(name) => {
-                let wall = redaction(Some(name));
-                Shown::Named(
-                    walls
-                        .iter()
-                        .position(|held| *held == wall)
-                        .unwrap_or_else(|| {
-                            walls.push(wall);
-                            walls.len().saturating_sub(1)
-                        }),
-                )
+        .map(|(secret, replacement)| {
+            let name = || secret.name().filter(|name| by_name && is_shown(name));
+            let wall = match replacement {
+                Some(text) => (*text).to_owned(),
+                None => match name() {
+                    Some(name) => redaction(Some(name)),
+                    None => return Shown::Plain,
+                },
+            };
+            if wall == marker {
+                return Shown::Plain;
             }
-            None => Shown::Plain,
+            Shown::Named(
+                walls
+                    .iter()
+                    .position(|held| *held == wall)
+                    .unwrap_or_else(|| {
+                        walls.push(wall);
+                        walls.len().saturating_sub(1)
+                    }),
+            )
         })
         .collect();
     (walls, shown)
+}
+
+/// Whether `text`, which replaces a known value, can be told from what is
+/// around it, and from each of `others`, the markers a redactor writes beside
+/// it: none of them begins within another, or as another does.
+pub(super) fn is_told_apart<'o>(text: &str, others: impl IntoIterator<Item = &'o str>) -> bool {
+    stands_alone(text)
+        && others
+            .into_iter()
+            .filter(|other| *other != text)
+            .all(|other| {
+                !(begins_within(text, other)
+                    || begins_within(other, text)
+                    || other.starts_with(text)
+                    || text.starts_with(other))
+            })
 }
 
 /// `markers`, in the order they start, those that share text made one.

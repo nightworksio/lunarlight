@@ -14,8 +14,14 @@ fn shortest(characters: usize) -> NonZeroUsize {
     NonZeroUsize::new(characters).unwrap()
 }
 
+/// How values of at least `characters` are held, with everything else as it
+/// ships.
+fn holding(characters: usize) -> LearnedBuilder {
+    Learned::builder(Redactor::builder(), shortest(characters))
+}
+
 fn learned(characters: usize) -> Learned {
-    Learned::new(Redactor::builder(), shortest(characters))
+    holding(characters).build()
 }
 
 /// A token of 40 characters, made of `seed`.
@@ -180,7 +186,7 @@ fn a_value_a_text_carries_is_removed_by_every_clone() {
 #[test]
 fn a_value_sent_and_then_kept_is_kept_and_never_let_go() {
     let clock = StoppedClock::default();
-    let learned = learned(8).timed(clock.clone());
+    let learned = holding(8).timed(clock.clone()).build();
     let value = token("Ev1");
     learned.sent(&sending(&value));
     learned.keep(&Secret::named("KEPT", value.as_str()));
@@ -194,7 +200,7 @@ fn a_value_sent_and_then_kept_is_kept_and_never_let_go() {
 #[test]
 fn a_value_known_by_its_sending_is_held_until_a_day_after_it_was_last_sent() {
     let clock = StoppedClock::default();
-    let learned = learned(8).timed(clock.clone());
+    let learned = holding(8).timed(clock.clone()).build();
     let used = token("Us3");
     let left = token("Lf4");
     learned.sent(&sending(&used));
@@ -215,10 +221,11 @@ fn a_value_known_by_its_sending_is_held_until_a_day_after_it_was_last_sent() {
 #[test]
 fn a_value_is_held_as_long_as_the_caller_says() {
     let clock = StoppedClock::default();
-    let learned = learned(8)
+    let learned = holding(8)
         .timed(clock.clone())
         .retained(SignedDuration::from_mins(5))
-        .margin(SignedDuration::from_mins(1));
+        .margin(SignedDuration::from_mins(1))
+        .build();
     let sent = token("Rt1");
     learned.sent(&sending(&sent));
     let minted = token("Rt2");
@@ -257,7 +264,7 @@ fn an_untimed_value_is_never_let_go_however_many_are_sent() {
 fn an_expiring_value_is_held_until_its_expiry_and_a_margin_and_let_go_as_text_is_redacted_or_sent()
 {
     let clock = StoppedClock::default();
-    let learned = learned(8).timed(clock.clone());
+    let learned = holding(8).timed(clock.clone()).build();
     let expires = Timestamp::UNIX_EPOCH + SignedDuration::from_hours(1);
     let value = token("Ex1");
     learned.keep_until(&Secret::named("app", value.as_str()), expires);
@@ -281,7 +288,7 @@ fn an_expiring_value_is_held_until_its_expiry_and_a_margin_and_let_go_as_text_is
 #[test]
 fn a_secret_that_carries_its_expiry_is_kept_a_margin_past_it_and_no_longer() {
     let clock = StoppedClock::default();
-    let learned = learned(8).timed(clock.clone());
+    let learned = holding(8).timed(clock.clone()).build();
     let expires = Timestamp::UNIX_EPOCH + SignedDuration::from_hours(1);
     let value = token("Ce1");
     let lines = format!("{}\n{}", token("Cl1"), token("Cl2"));
@@ -302,7 +309,7 @@ fn a_secret_that_carries_its_expiry_is_kept_a_margin_past_it_and_no_longer() {
 #[test]
 fn a_sent_secret_that_carries_its_expiry_is_held_a_margin_past_it_however_often_it_is_sent() {
     let clock = StoppedClock::default();
-    let learned = learned(8).timed(clock.clone());
+    let learned = holding(8).timed(clock.clone()).build();
     let expires = Timestamp::UNIX_EPOCH + SignedDuration::from_hours(1);
     let value = token("Se1");
     let minted = Secret::named("minted", value.as_str()).with_expires(expires);
@@ -336,7 +343,7 @@ fn a_secret_without_its_clock_is_kept_and_sent_for_good_whatever_it_carries() {
 #[test]
 fn an_expiry_past_the_last_time_there_is_holds_a_value_for_as_long_as_the_process_runs() {
     let clock = StoppedClock::at(Timestamp::MAX);
-    let learned = learned(8).timed(clock.clone());
+    let learned = holding(8).timed(clock.clone()).build();
     learned.sent(&sending(&token("Mx1")));
     learned.keep_until(&Secret::new(token("Mx2").as_str()), Timestamp::MAX);
     assert_eq!(
@@ -349,7 +356,7 @@ fn an_expiry_past_the_last_time_there_is_holds_a_value_for_as_long_as_the_proces
 #[test]
 fn a_longer_hold_wins_and_a_shorter_one_changes_nothing() {
     let clock = StoppedClock::default();
-    let learned = learned(8).timed(clock.clone());
+    let learned = holding(8).timed(clock.clone()).build();
     let value = token("Hd1");
     learned.sent(&SecretText::secret(Secret::named("SOON", value.as_str())));
     clock.advance(hours(1));
@@ -364,7 +371,7 @@ fn a_longer_hold_wins_and_a_shorter_one_changes_nothing() {
 #[test]
 fn a_value_kept_with_its_expiry_keeps_it_when_it_is_sent_again_without_one() {
     let clock = StoppedClock::default();
-    let learned = learned(8).timed(clock.clone());
+    let learned = holding(8).timed(clock.clone()).build();
     let expires = Timestamp::UNIX_EPOCH + SignedDuration::from_hours(1);
     let value = token("Ks1");
     learned.keep_until(&Secret::named("app", value.as_str()), expires);
@@ -381,7 +388,7 @@ fn a_value_kept_with_its_expiry_keeps_it_when_it_is_sent_again_without_one() {
 #[test]
 fn a_value_sent_with_its_expiry_keeps_it_when_it_is_sent_again_without_one() {
     let clock = StoppedClock::default();
-    let learned = learned(8).timed(clock.clone());
+    let learned = holding(8).timed(clock.clone()).build();
     let expires = Timestamp::UNIX_EPOCH + SignedDuration::from_hours(1);
     let value = token("Sw1");
     let minted = Secret::named("minted", value.as_str()).with_expires(expires);
@@ -397,7 +404,7 @@ fn a_value_sent_with_its_expiry_keeps_it_when_it_is_sent_again_without_one() {
 #[test]
 fn the_latest_expiry_a_value_was_learned_with_is_the_one_kept_to() {
     let clock = StoppedClock::default();
-    let learned = learned(8).timed(clock.clone());
+    let learned = holding(8).timed(clock.clone()).build();
     let value = token("Lt1");
     let secret = Secret::named("app", value.as_str());
     learned.keep_until(
@@ -423,7 +430,7 @@ fn the_latest_expiry_a_value_was_learned_with_is_the_one_kept_to() {
 #[test]
 fn a_value_sent_before_its_expiry_was_known_keeps_the_day_it_was_given() {
     let clock = StoppedClock::default();
-    let learned = learned(8).timed(clock.clone());
+    let learned = holding(8).timed(clock.clone()).build();
     let value = token("Bk1");
     learned.sent(&sending(&value));
     learned.keep_until(
@@ -445,7 +452,10 @@ fn a_value_sent_before_its_expiry_was_known_keeps_the_day_it_was_given() {
 #[test]
 fn past_the_crowded_count_every_live_value_is_still_removed_and_said_once() {
     let clock = StoppedClock::default();
-    let learned = learned(8).timed(clock.clone()).crowded_past(shortest(3));
+    let learned = holding(8)
+        .timed(clock.clone())
+        .crowded_past(shortest(3))
+        .build();
     let values: Vec<String> = (0..4)
         .map(|index| format!("{}{index}", token("Cr1")))
         .collect();
@@ -486,7 +496,10 @@ fn the_default_count_of_many_is_four_thousand_and_ninety_six() {
 #[test]
 fn a_learner_says_how_many_are_many_and_every_clone_says_the_same() {
     assert_eq!(learned(8).many(), Learned::MANY_VALUES);
-    let learned = learned(8).crowded_past(shortest(3));
+    assert_eq!(holding(8).many(), Learned::MANY_VALUES);
+    let holding = holding(8).crowded_past(shortest(3));
+    assert_eq!(holding.many(), shortest(3));
+    let learned = holding.build();
     assert_eq!(learned.many(), shortest(3));
     learned.keep(&Secret::new(token("Mn1")));
     assert_eq!(learned.clone().many(), shortest(3), "held, not counted");
@@ -495,7 +508,7 @@ fn a_learner_says_how_many_are_many_and_every_clone_says_the_same() {
 #[test]
 fn a_redactor_is_built_again_only_where_the_values_changed() {
     let clock = StoppedClock::default();
-    let learned = learned(8).timed(clock.clone());
+    let learned = holding(8).timed(clock.clone()).build();
     let first = token("Op1");
     learned.keep(&Secret::new(first.as_str()));
     let built = learned.redactor().unwrap();
@@ -519,7 +532,7 @@ fn a_redactor_is_built_again_only_where_the_values_changed() {
 
 #[test]
 fn rules_no_redactor_can_be_made_of_are_refused_and_not_kept() {
-    let learned = Learned::new(Redactor::builder().marker(""), shortest(8));
+    let learned = Learned::builder(Redactor::builder().marker(""), shortest(8)).build();
     assert!(matches!(learned.redactor(), Err(RuleError::Marker { .. })));
     assert!(matches!(learned.redactor(), Err(RuleError::Marker { .. })));
 }
@@ -527,12 +540,13 @@ fn rules_no_redactor_can_be_made_of_are_refused_and_not_kept() {
 #[test]
 fn the_rules_given_are_kept_beside_what_is_learned() {
     let fixed = token("Fx1");
-    let learned = Learned::new(
+    let learned = Learned::builder(
         Redactor::builder()
             .marker("[GONE]")
             .known(vec![Secret::new(fixed.as_str())]),
         shortest(8),
-    );
+    )
+    .build();
     let value = token("Fx2");
     learned.keep(&Secret::new(value.as_str()));
     assert_eq!(text(&learned, &format!("{fixed} {value}")), "[GONE] [GONE]");
@@ -551,7 +565,8 @@ fn a_spelled_value_is_removed_in_every_spelling() {
         lunarlight_encoding::percent::Kept::UNRESERVED,
     );
     assert_eq!(text(&learned, &url), "[REDACTED]");
-    let learned = learned.spelled();
+    let learned = holding(8).spelled().build();
+    learned.keep(&Secret::new(value.as_str()));
     for spelling in crate::Spelling::ALL {
         assert_eq!(
             text(&learned, &spelling.of(&value)),
@@ -606,6 +621,31 @@ fn each_secret_read_through_kept_secrets_is_held() {
     let shown = format!("{kept:?}");
     assert!(shown.starts_with("Kept { learned: Learned {"), "{shown}");
     assert!(!shown.contains(&value), "{shown}");
+}
+
+#[test]
+fn how_values_are_held_is_shown_and_no_value_the_rules_know_is() {
+    let value = token("Bd1");
+    let known = Redactor::builder().known(vec![Secret::named("TOKEN", value.as_str())]);
+    let holding = Learned::builder(known, shortest(8));
+    let shown = format!("{holding:?}");
+    assert!(shown.starts_with("LearnedBuilder { rules: Builder {"));
+    assert!(shown.contains("[REDACTED:TOKEN]") && !shown.contains(&value));
+    assert!(shown.contains("shortest: 8, many: 4096, margin: "));
+    assert!(shown.ends_with("spelled: false, timed: false }"));
+    let timed = holding.spelled().timed(StoppedClock::default());
+    assert!(format!("{timed:?}").ends_with("spelled: true, timed: true }"));
+}
+
+/// Two built alike share none of what is learned, as two clones do.
+#[test]
+fn each_building_holds_values_of_its_own() {
+    let holding = holding(8);
+    let (one, other) = (holding.clone().build(), holding.build());
+    let value = token("Bd2");
+    one.keep(&Secret::new(value.as_str()));
+    assert_eq!(text(&one.clone(), &value), "[REDACTED]");
+    assert_eq!(text(&other, &value), value);
 }
 
 #[test]

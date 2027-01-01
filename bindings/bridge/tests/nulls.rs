@@ -175,6 +175,8 @@ fn a_rule_of_what_is_removed_or_replayed_is_never_null() {
         "keys",
         "shapes",
         "known",
+        "replaced",
+        "shortest_known",
         "references",
         "handed",
         "marker_key",

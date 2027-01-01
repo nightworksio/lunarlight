@@ -20,16 +20,17 @@ use crate::block::{BODY, BODY_START, FULL, HEADER, LONGEST_EDGE, NAME, PATTERN, 
 use crate::checksum::Checksum;
 use crate::drawn::{DRAWN, DRAWN_BYTES};
 use crate::fields::flags::{BETWEEN, DATABASES, LOGIN_COMMANDS, LOGINS, PROSE};
+use crate::fields::opener::{DELIMITERS, ENTRY, KNOWN_TAG};
 use crate::fields::{
-    ABOUT, BELOW, ESCAPED_AMPERSAND, ESCAPED_EQUALS, LITERALS, LONGEST_NAME, MOST_BELOW, NESTED,
-    NEXT, NUMBER, ONE_WORD, PLACE, SHORTEST_KEY, SHORTEST_PASSWORD, SOURCE, SOURCE_ENDS, WORDS,
+    ABOUT, BELOW, ESCAPED_AMPERSAND, ESCAPED_EQUALS, LITERALS, LONGEST_NAME, NESTED, NEXT, NUMBER,
+    ONE_WORD, PLACE, SHORTEST_KEY, SHORTEST_PASSWORD, SOURCE, SOURCE_ENDS, WORDS,
 };
 use crate::keys::{ACCOUNTS, CREDENTIALS, PRIVATE_CONTENT, RESULTS, UNITS};
 use crate::reference;
 use crate::rules::READINGS;
 use crate::rules::body::MOST_HELD_BYTES;
 use crate::rules::marked::{LONGEST_SHOWN_NAME, SHORTEST_MARKER, SHOWN_NAME_SIGNS};
-use crate::scan::LOOK;
+use crate::scan::{LOOK, PREFIXES};
 use crate::shape::{ESCAPED, RANDOM, SEGMENT, SHAPES, SLASH};
 use crate::spared::{GLUED, GLUED_AFTER, NAMED_MARKER};
 use crate::stream::LONGEST;
@@ -48,6 +49,7 @@ fn the_tables_are_the_constants() {
         "BODY": BODY,
         "BODY_START": BODY_START,
         "CREDENTIALS": CREDENTIALS,
+        "ENTRY": ENTRY,
         "ESCAPED": ESCAPED,
         "GLUED": GLUED,
         "GLUED_AFTER": GLUED_AFTER,
@@ -55,10 +57,12 @@ fn the_tables_are_the_constants() {
         "CREDENTIAL_LAST_WORDS": CREDENTIAL_LAST_WORDS,
         "MANY_VALUES": Learned::MANY_VALUES,
         "DATABASES": DATABASES,
+        "DELIMITERS": DELIMITERS,
         "DRAWN": DRAWN,
         "DRAWN_BYTES": DRAWN_BYTES,
         "FULL": FULL,
         "HEADER": HEADER,
+        "KNOWN_TAG": KNOWN_TAG,
         "LITERALS": LITERALS,
         "LOGINS": LOGINS,
         "LONGEST": LONGEST,
@@ -82,6 +86,7 @@ fn the_tables_are_the_constants() {
         "PARTS": PARTS.as_slice(),
         "PATTERN": PATTERN,
         "PLACE": PLACE,
+        "PREFIXES": PREFIXES,
         "PRIVATE_CONTENT": PRIVATE_CONTENT,
         "RANDOM": RANDOM,
         "READINGS": READINGS,
@@ -114,7 +119,6 @@ fn the_tables_are_the_constants() {
         "ESCAPED_AMPERSAND": ESCAPED_AMPERSAND,
         "ESCAPED_EQUALS": ESCAPED_EQUALS,
         "LOGIN_COMMANDS": LOGIN_COMMANDS,
-        "MOST_BELOW": MOST_BELOW,
         "PROSE": PROSE,
     });
     for part in [more, fields] {

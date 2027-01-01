@@ -1,5 +1,6 @@
 use super::*;
 use crate::keys::Keys;
+use crate::rules::marked::Showing;
 use crate::rules::tests::redacted;
 use crate::testing::{known, looks};
 
@@ -7,7 +8,7 @@ fn rules(values: &[&str]) -> Rules {
     Rules::new(
         "[X]",
         &known(values),
-        false,
+        Showing::by_name(false),
         Keys::none(),
         Vec::new(),
         None,

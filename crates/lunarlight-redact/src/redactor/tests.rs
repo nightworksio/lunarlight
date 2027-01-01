@@ -3,6 +3,7 @@ use serde_json::json;
 
 use super::*;
 use crate::rules::READINGS;
+use crate::rules::marked::Showing;
 use crate::testing::{joined, known, looks, pairs, taken};
 
 fn standard() -> Redactor {
@@ -242,6 +243,165 @@ fn twice_the_text_is_twice_the_work() {
         assert!(twice < once * 5 / 2, "{part:?} {once} {twice}");
         assert!(twice < 3_000 * 200, "{part:?} {twice}");
     }
+    // A word with many keys in it is measured once.
+    for part in [
+        "password=a=b&",
+        "password=\"a\"b",
+        "password=`a`",
+        "password=<<<a;",
+    ] {
+        let (once, twice) = (work(part, 3_000), work(part, 6_000));
+        assert!(twice < once * 5 / 2, "{part:?} {once} {twice}");
+    }
+    // A run of one sign is passed in one look.
+    for front in ["--token <<<", "--token <<<$(", "mysql -p", "password=$("] {
+        let work = |length: usize| {
+            let text = format!("{front}{}", "\\".repeat(length));
+            looks(|| drop(keys.text(&text)))
+        };
+        let (once, twice) = (work(1_500), work(3_000));
+        assert!(twice < once * 5 / 2, "{front:?} {once} {twice}");
+    }
+}
+
+/// How a shell reads a word is not told where it is no plain one, so whatever it is
+/// made of, the line goes. The texts are drawn from a seed, the same each time.
+#[test]
+fn a_secret_in_what_is_handed_over_never_shows_however_a_shell_reads_it() {
+    const SECRET: &str = "zqxjkv";
+    const HANDED: [&str; 10] = [
+        "mysql -p",
+        "sshpass -p ",
+        "curl -u n:",
+        "curl -un:",
+        "tool --password ",
+        "tool --token ",
+        "tool --password-stdin <<<",
+        "tool --password-stdin <<< ",
+        "token=<<<",
+        "PASSWORD=$(cat <<<",
+    ];
+    // None of them begins a plain word, whatever follows.
+    const BEGUN: [&str; 18] = [
+        "\"a\",b", "\"a\"]b", "'a'}b", "\"a\",$(", "a\"", "a'", "a\\", "$(", "$(echo ", "`",
+        "$X\"", "${X\"", "\"\\", "'\\", "b\"", "$'", "\"\"a", "\"$(",
+    ];
+    // And what ends a word somewhere, or begins or ends a name, a list or a sentence.
+    const PIECES: [&str; 37] = [
+        "\"", "'", "\\", "$(", ")", "`", " ", "  ", "\t", "a", "b1", "$X", "<<<", "|", ";", ":",
+        "=",
+    ];
+    let redactor = standard();
+    let mut state = 7_u32;
+    let mut draw = |bound: usize| {
+        state = state.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+        usize::try_from(state >> 8).unwrap() % bound
+    };
+    for _ in 0..4_000 {
+        let mut text = format!("{}{}", HANDED[draw(10)], BEGUN[draw(18)]);
+        let mut some = |text: &mut String| {
+            for _ in 0..draw(6) {
+                text.push_str(PIECES[draw(37)]);
+            }
+        };
+        some(&mut text);
+        let mut rest = String::new();
+        some(&mut rest);
+        // A line that ends in one backslash goes on.
+        if rest.len() % 3 == 0 {
+            text.truncate(text.trim_end_matches('\\').len());
+            text.push_str("\\\n");
+            some(&mut text);
+        }
+        let text = format!("{text}{SECRET}{rest}\nafter");
+        let shown = redactor.text(&text);
+        assert!(!shown.contains(SECRET), "{text}\n{shown}");
+        assert_eq!(redactor.text(&shown), shown, "{text}");
+    }
+}
+
+/// The words a secret, `@`, is handed over in.
+const WORDS: [&str; 12] = [
+    "@",
+    "\"@\"",
+    "'@'",
+    "\"@ b\"",
+    "@\" b\"",
+    "\"@\"b",
+    "\"a\"@",
+    "-@",
+    "\"-@\"",
+    "$(echo @)",
+    "@\\ b",
+    "`@`",
+];
+
+/// What is told of one word is no proof for the one after it, glued to it or not.
+#[test]
+fn each_secret_of_a_line_goes_that_goes_on_a_line_of_its_own() {
+    const HANDED: [&str; 6] = [
+        "password=<<<",
+        "mysql -p",
+        "sshpass -p ",
+        "curl -u n:",
+        "tool --password ",
+        "tool --password-stdin <<<",
+    ];
+    let redactor = standard();
+    for one in WORDS {
+        for two in WORDS {
+            for three in WORDS {
+                let secrets = ["zqxjkv0", "zqxjkv1", "zqxjkv2"];
+                let words = [one, two, three];
+                let parts: Vec<String> = ["password=<<<", "token=<<<", "secret=<<<"]
+                    .iter()
+                    .zip(words)
+                    .zip(secrets)
+                    .map(|((handed, word), secret)| {
+                        format!("{handed}{}", word.replace('@', secret))
+                    })
+                    .collect();
+                let shown = redactor.text(&parts.join(";")).into_owned();
+                assert!(!shown.contains("zqxjkv"), "{parts:?}\n{shown}");
+            }
+            for first in HANDED {
+                for second in HANDED {
+                    let one = format!("{first}{}", one.replace('@', "zqxjkv0"));
+                    let two = format!("{second}{}", two.replace('@', "zqxjkv1"));
+                    let line = format!("{one} ; {two}");
+                    let shown = redactor.text(&line);
+                    for (part, secret) in [(&one, "zqxjkv0"), (&two, "zqxjkv1")] {
+                        let left = redactor.text(part).contains(secret);
+                        assert!(left || !shown.contains(secret), "{line}\n{shown}");
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A dash may begin what is given right after a flag of a letter, and in a string of
+/// its own in a list, where it is no flag.
+#[test]
+fn a_secret_may_begin_with_a_dash() {
+    for (text, expected) in [
+        ("mysql -p-s3cret x", "mysql -p[REDACTED] x"),
+        (
+            r#"["--password", "-s3cret"], x"#,
+            r#"["--password", "[REDACTED]"], x"#,
+        ),
+        (
+            r#"["--password", "--host", "x"]"#,
+            r#"["--password", "--host", "x"]"#,
+        ),
+        (
+            r#"["--password", "-u", "x"]"#,
+            r#"["--password", "-u", "x"]"#,
+        ),
+        ("mysql -p -h x", "mysql -p -h x"),
+    ] {
+        assert_eq!(standard().text(text), expected);
+    }
 }
 
 /// `x` is found at the end of what is left each time, which would be a reading for
@@ -276,14 +436,23 @@ fn what_is_left_after_the_last_reading_goes_as_a_line() {
     assert_eq!(redactor.text("ok\naxxxxxxxxx\nok"), "ok\n[REDACTED]\nok");
 }
 
-/// A marker ends the value that lines below a key are, as the end of the text
-/// would. What was removed before cannot say how far the block went.
+/// A marker that is there already is text of its line: it is left, and what is
+/// beside it and below it is still of the value. What ends the value is a
+/// line no further in than the key, one that begins with a marker too.
 #[test]
-fn a_marker_ends_a_block_and_a_blank_line_does_not() {
+fn neither_a_marker_nor_a_blank_line_ends_a_block() {
     for (text, expected) in [
         (
             "client_secret: |\n  a [REDACTED] c\n  b",
-            "client_secret: |\n  [REDACTED] [REDACTED] c\n  b",
+            "client_secret: |\n  [REDACTED] [REDACTED] [REDACTED]\n  [REDACTED]",
+        ),
+        (
+            "client_secret: |\n  [REDACTED]\n  a[REDACTED]\n  b\nnext: 1",
+            "client_secret: |\n  [REDACTED]\n  [REDACTED][REDACTED]\n  [REDACTED]\nnext: 1",
+        ),
+        (
+            "x: [REDACTED]\n client_secret: |\n  a\n [REDACTED] b\n  c",
+            "x: [REDACTED]\n client_secret: |\n  [REDACTED]\n [REDACTED] b\n  c",
         ),
         (
             "client_secret: |\n  a\n   \n  b\nnext: 1",
@@ -291,6 +460,7 @@ fn a_marker_ends_a_block_and_a_blank_line_does_not() {
         ),
     ] {
         assert_eq!(standard().text(text), expected);
+        assert_eq!(standard().text(expected), expected, "redacted again");
     }
 }
 
@@ -798,7 +968,7 @@ fn a_line_left_after_the_last_reading_is_written_as_the_marker() {
     let marks = Rules::new(
         "[X]",
         &[Secret::named("DB", "hunter2")],
-        true,
+        Showing::by_name(true),
         Keys::none(),
         Vec::new(),
         None,
@@ -977,4 +1147,143 @@ fn a_private_key_goes_whole_whatever_is_handed() {
         + "\nnext";
     let handing = standard().handing(&known(&[&end])).unwrap();
     assert_eq!(handing.text(&key), "read:\n[REDACTED]\nnext");
+}
+
+/// The values of `known`, each replaced by the text beside them.
+fn replacing(known: &[(&str, &[(&str, &str)])]) -> Result<Redactor, RuleError> {
+    let secrets = |known: &[(&str, &str)]| -> Vec<Secret<String>> {
+        known
+            .iter()
+            .map(|(name, value)| Secret::named(name, *value))
+            .collect()
+    };
+    known
+        .iter()
+        .fold(
+            Redactor::builder().known(vec![Secret::named("PLAIN", "abcd")]),
+            |builder, (text, known)| builder.known_as(text, secrets(known)),
+        )
+        .build()
+}
+
+#[test]
+fn a_known_value_is_replaced_by_a_text_of_its_own() {
+    let redactor = replacing(&[
+        ("<gone>", &[("A", "hunter2"), ("B", "cdef")]),
+        ("<host>", &[("C", "fghi"), ("D", "x\ny")]),
+    ])
+    .unwrap();
+    for (text, expected) in [
+        ("a hunter2 b", "a <gone> b"),
+        ("a hunter%32 b", "a <gone> b"),
+        ("abcd fghi cdef", "[REDACTED] <host> <gone>"),
+        ("x\ny", "<host>"),
+        // What a key takes beside one changes nothing.
+        ("password=hunter2x", "password=<gone>"),
+        // Values that are written otherwise overlap: the marker.
+        ("abcdef", "[REDACTED]"),
+        ("cdefghi", "[REDACTED]"),
+        ("password=<gone> <host>", "password=<gone> <host>"),
+    ] {
+        let once = redactor.text(text).into_owned();
+        assert_eq!(once, expected, "{text}");
+        assert_eq!(redactor.text(&once), once, "{text}");
+        for size in 1..=text.len() {
+            let mut stream = redactor.stream();
+            let mut out: Vec<u8> = Vec::new();
+            for piece in text.as_bytes().chunks(size) {
+                out.extend(stream.push(piece));
+            }
+            out.extend(stream.finish());
+            assert_eq!(out, expected.as_bytes(), "{text} by {size}");
+        }
+    }
+    let (_, report) = {
+        let mut report = Report::default();
+        let text = redactor.text_reported("hunter2", &mut report).into_owned();
+        (text, report)
+    };
+    assert_eq!(report.count("known:A"), 1);
+    let mut value = json!({ "password": "<gone>", "note": "hunter2" });
+    redactor.value(&mut value).unwrap();
+    assert_eq!(value, json!({ "password": "<gone>", "note": "<gone>" }));
+    assert!(redactor.is_marker("<gone>"));
+    assert!(!redactor.is_marker("<gone"));
+}
+
+#[test]
+fn a_value_with_a_text_of_its_own_is_written_so_whatever_else_is_asked() {
+    let key = MarkerKey::new(Secret::new(vec![7; MarkerKey::SHORTEST])).unwrap();
+    let secrets = || vec![Secret::named("A", "hunter2")];
+    let redactor = Redactor::builder()
+        .named_known(true)
+        .marker_key(key)
+        .known(secrets())
+        .known_as("<gone>", secrets())
+        .build()
+        .unwrap();
+    assert_eq!(redactor.text("hunter2"), "<gone>");
+    // The marker itself is a text like any other, and says nothing of its own.
+    let same = replacing(&[("[REDACTED]", &[("A", "hunter2")])]).unwrap();
+    assert_eq!(same.text("hunter2 abcd"), "[REDACTED] [REDACTED]");
+}
+
+#[test]
+fn a_text_that_cannot_replace_a_value_is_refused_and_not_told() {
+    for text in [
+        "",
+        "  ",
+        "ab",
+        "***",
+        "a\nb",
+        "xyx",
+        // As the marker begins or ends, or as another replacement does.
+        "x[RED",
+        "]abc",
+        "[REDACTED",
+        "[REDACTED]x",
+        "<gone>x",
+        "x<gone>",
+        "x<go",
+        "ne>x",
+        // One that holds a known value, its own, another's, or one escaped.
+        "<hunter2>",
+        "<abcd>",
+        "<hunter%32>",
+    ] {
+        let refused = replacing(&[("<gone>", &[("A", "hunter2")]), (text, &[("B", "second")])]);
+        let error = refused.unwrap_err();
+        assert_eq!(error, RuleError::Replacement, "{text}");
+        assert!(!error.to_string().contains("hunter"));
+    }
+    let builder = Redactor::builder().known_as("<hunter2>", vec![Secret::new("hunter2")]);
+    assert!(!format!("{builder:?}").contains("hunter2"));
+}
+
+#[test]
+fn a_known_value_too_short_is_shown_and_told_of() {
+    let short = |shortest: usize| {
+        Redactor::builder()
+            .known(vec![
+                Secret::named("ONE", "a"),
+                Secret::new("bc"),
+                Secret::named("BLANK", " "),
+                Secret::named("LONG", "def"),
+            ])
+            .known_as("<gone>", vec![Secret::named("OWN", "\u{e9}\u{e9}")])
+            .shortest_known(NonZeroUsize::new(shortest).unwrap())
+            .build()
+            .unwrap()
+    };
+    let out = |shortest| -> Vec<Option<String>> { short(shortest).left_out().to_vec() };
+    assert!(out(1).is_empty());
+    assert_eq!(out(2), [Some("ONE".to_owned())]);
+    let all = [Some("ONE".to_owned()), None, Some("OWN".to_owned())];
+    assert_eq!(out(3), all);
+    assert_eq!(short(3).handing(&[]).unwrap().left_out(), all);
+    assert_eq!(
+        short(3).text("a bc def \u{e9}\u{e9}"),
+        "a bc [REDACTED] \u{e9}\u{e9}"
+    );
+    assert_eq!(short(2).text("a \u{e9}\u{e9}"), "a <gone>");
 }

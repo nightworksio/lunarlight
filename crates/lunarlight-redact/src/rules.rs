@@ -1,5 +1,6 @@
 //! Where in a text the rules match, and writing it without what they matched.
 
+use std::collections::BTreeSet;
 use std::fmt;
 use std::ops::Range;
 
@@ -9,7 +10,7 @@ use lunarlight_secret::Secret;
 use crate::block::{LONGEST_EDGE, Line, Lines, Open};
 use crate::drawn::{DRAWN, DRAWN_LENGTH, MarkerKey};
 use crate::error::RuleError;
-use crate::fields::{Below, Fields, Found};
+use crate::fields::{Fields, Opener, Place};
 use crate::keys::Keys;
 use crate::report::Report;
 use crate::scan;
@@ -17,14 +18,16 @@ use crate::shape::Shape;
 use crate::spared::{self, Spared};
 use crate::taken::{Mark, Places, Shown};
 
+mod beyond;
 pub(crate) mod body;
 mod decoded;
 pub(crate) mod marked;
 mod whole;
 
+use beyond::{Beyond, Gathered};
 use body::Above;
 use decoded::{LONGEST_ESCAPE, MOST_PER_BYTE, quiet};
-use marked::{Marked, apart, begins_within, shown, stands_alone};
+use marked::{Marked, Showing, apart, begins_within, is_told_apart, shown, stands_alone};
 use whole::{holds_whole, trimmed, whole_lines, within};
 
 /// The order of the rule for a line too long to be read whole. Before every
@@ -95,35 +98,33 @@ impl Span {
 }
 
 /// What a line leaves to the next one, which is all that is remembered of it.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Carried {
     /// The private key that has begun and not ended.
     open: Option<Open>,
-    /// The key whose value is the lines below it.
-    below: Option<Below>,
-    /// Whether the text was read before. A key at the margin was at the margin
-    /// then, and what is read again may start within a line.
-    again: bool,
+    /// The values that go on past their lines.
+    beyond: Beyond,
+    /// The same, by the shorter reading of each line.
+    shorter: Beyond,
+    /// Whether what the rules took holds the last break: what the next line
+    /// leaves is written on the line before it.
+    joined: bool,
+    /// How much of the front of the text a marker stands for that a stream
+    /// has already written.
+    pub(crate) covered: usize,
+    /// Whether the text before ended within a line, so that what is next is not
+    /// at its margin.
+    within: bool,
 }
 
 impl Carried {
-    /// What a reading of a text that was read `before` times starts with.
-    pub(crate) fn reading(before: usize) -> Self {
-        Self {
-            again: before > 0,
-            ..Self::default()
+    /// Notes whether `text`, which was read, ended within a line: what comes
+    /// next is then of that one.
+    fn pass(&mut self, text: &[u8]) {
+        if let Some(last) = text.last() {
+            self.within = !breaks(*last);
+            self.joined |= self.within;
         }
-    }
-
-    /// Whether a private key is open, which the next line may go on.
-    pub(crate) const fn keeps_key(&self) -> bool {
-        self.open.is_some()
-    }
-
-    /// Forgets what the lines before have left.
-    fn forget(&mut self) {
-        self.open = None;
-        self.below = None;
     }
 }
 
@@ -177,6 +178,8 @@ pub(crate) struct Rules {
     named: Vec<String>,
     /// How each known value is shown, by its place among them.
     shown: Vec<Shown>,
+    /// The texts that known values are replaced by, each once.
+    replacements: Vec<String>,
     keys: Keys,
     fields: Fields,
     shapes: Vec<Shape>,
@@ -211,33 +214,42 @@ impl fmt::Debug for Rules {
 
 impl Rules {
     /// The rules over `known`, `keys` and `shapes`, writing `marker`, and
-    /// for a known value of a name that is shown, where they are known
-    /// `by_name`, the marker that names it. A name under one of `references`
-    /// says where a secret lives, where they are given. Every other marker is
-    /// drawn from its value with `key`, where that is given.
+    /// for a known value what `showing` says: a text of its own, or the marker
+    /// that names it. A name under one of `references` says where a secret
+    /// lives, where they are given. Every other marker is drawn from its value
+    /// with `key`, where that is given.
     ///
     /// A blank value is left out, as a credential that was never set: looked
     /// for, it would be found between every two letters.
     pub(crate) fn new(
         marker: &str,
         known: &[Secret<String>],
-        by_name: bool,
+        showing: Showing<'_>,
         keys: Keys,
         shapes: Vec<Shape>,
         references: Option<Keys>,
         key: Option<MarkerKey>,
     ) -> Result<Self, RuleError> {
-        let known: Vec<&Secret<String>> = known
+        let known: Vec<(&Secret<String>, Option<&str>)> = known
             .iter()
-            .filter(|secret| !secret.expose().trim().is_empty())
+            .enumerate()
+            .map(|(place, secret)| (secret, showing.replacement(place)))
+            .filter(|(secret, _)| !secret.expose().trim().is_empty())
             .collect();
-        let values = || known.iter().map(|secret| secret.expose().as_bytes());
-        let (walls, shown) = if by_name {
-            shown(&known)
-        } else {
-            (Vec::new(), Vec::new())
-        };
+        let values = || known.iter().map(|(secret, _)| secret.expose().as_bytes());
+        let (walls, shown) = shown(marker, showing.by_name, &known);
         let drawn = key.as_ref().map(|_| DRAWN);
+        let replacements: BTreeSet<&str> = known
+            .iter()
+            .filter_map(|(_, replacement)| *replacement)
+            .filter(|text| *text != marker)
+            .collect();
+        for text in &replacements {
+            let others = walls.iter().map(String::as_str).chain(drawn);
+            if !is_told_apart(text, others.chain(std::iter::once(marker))) {
+                return Err(RuleError::Replacement);
+            }
+        }
         let mut others = walls.iter().map(String::as_str).chain(drawn);
         if !stands_alone(marker) || others.any(|other| begins_within(marker, other)) {
             return Err(RuleError::Marker {
@@ -246,7 +258,7 @@ impl Rules {
         }
         let names = ["overlong".to_owned(), String::new()]
             .into_iter()
-            .chain(known.iter().map(|secret| {
+            .chain(known.iter().map(|(secret, _)| {
                 secret
                     .name()
                     .map_or_else(|| "known".to_owned(), |name| format!("known:{name}"))
@@ -287,8 +299,9 @@ impl Rules {
             .chain(walls.iter().map(String::as_bytes))
             .chain(drawn.map(str::as_bytes))
             .collect();
-        Ok(Self {
+        let rules = Self {
             exact: exact(&patterns)?,
+            replacements: replacements.into_iter().map(str::to_owned).collect(),
             marker: marker.to_owned(),
             named: walls,
             shown,
@@ -301,7 +314,24 @@ impl Rules {
             reach_lines,
             spared: Spared::new(references)?,
             key,
-        })
+        };
+        // A text that holds one would show it wherever it is written.
+        let shows = |text: &String| rules.holds_known(text.as_bytes());
+        if rules.replacements.iter().any(shows) {
+            return Err(RuleError::Replacement);
+        }
+        Ok(rules)
+    }
+
+    /// Whether `text` holds a known value, as it is written or escaped.
+    fn holds_known(&self, text: &[u8]) -> bool {
+        let known = 1..=self.known();
+        let found = self.exact.try_find_overlapping_iter(text);
+        found
+            .into_iter()
+            .flatten()
+            .any(|found| known.contains(&found.pattern().as_usize()))
+            || !self.decoded(text, &[]).is_empty()
     }
 
     /// The same rules, leaving `handed` where each stands alone, and no
@@ -479,6 +509,10 @@ impl Rules {
         let next = markers.iter().map(start).find(|at| later.contains(at));
         markers.retain(|marker| !later.contains(&marker.range.start));
         if self.by_line() {
+            let mut found = Gathered {
+                spans,
+                openers: Vec::new(),
+            };
             let mut from = 0;
             // In a line that is not read, a marker is text like the rest of it.
             let walls = markers
@@ -491,15 +525,21 @@ impl Rules {
                     carried,
                     unread,
                     cut,
-                    &mut spans,
+                    &mut found,
                 );
                 from = marker.range.end;
-                carried.forget();
+                // No private key goes on past a marker. A value that goes on
+                // past its line does.
+                carried.open = None;
             }
-            let floor = self.read(text, from..until, carried, unread, cut, &mut spans);
+            let floor = self.read(text, from..until, carried, unread, cut, &mut found);
             let wall = next.unwrap_or(text.len());
             let ended = &mut looked.ended;
-            spans.extend(self.ends_after(text, floor, until, wall, unread, ended));
+            let ends = self.ends_after(text, floor, until, wall, unread, ended);
+            found.spans.extend(ends);
+            let text = text.get(..until).unwrap_or_default();
+            self.beyond(text, &markers, unread, carried, &mut found);
+            spans = found.spans;
         }
         self.spare(text, &mut spans);
         spans.extend(markers);
@@ -509,7 +549,8 @@ impl Rules {
     /// Where each pattern of the automaton is in `text`, also where they
     /// overlap, as `looked` has them: what it found before, and what is in
     /// what it has not read, with as much before that as a pattern can lie
-    /// across.
+    /// across. What lies whole in what was read was found then, and is not
+    /// added again: of what is found, a part is unread or none is.
     fn exactly(&self, text: &[u8], looked: &mut Looked) -> Vec<(usize, Range<usize>)> {
         let read = looked.read.min(text.len());
         let from = read.saturating_sub(self.exact.max_pattern_len().saturating_sub(1));
@@ -520,7 +561,7 @@ impl Rules {
             .found
             .extend(found.into_iter().flatten().filter_map(|found| {
                 let range = from.saturating_add(found.start())..from.saturating_add(found.end());
-                (range.end > read).then(|| (found.pattern().as_usize(), range))
+                (!(read..range.end).is_empty()).then(|| (found.pattern().as_usize(), range))
             }));
         looked.read = text.len();
         looked.found.clone()
@@ -562,7 +603,7 @@ impl Rules {
         carried: &mut Carried,
         unread: &[Range<usize>],
         cut: bool,
-        spans: &mut Vec<Span>,
+        found: &mut Gathered,
     ) -> usize {
         let Range { start, end } = piece;
         let given = text;
@@ -576,7 +617,7 @@ impl Rules {
             if within(unread, line.start) {
                 self.passed(text, cut && line.start == 0, carried);
                 if carried.open.is_some() {
-                    spans.push(Span {
+                    found.spans.push(Span {
                         joins: true,
                         ..Span::new(line.end..whole.end, OVERLONG)
                     });
@@ -584,72 +625,58 @@ impl Rules {
                 continue;
             }
             let fresh = carried.open.is_none();
-            if self.go_on(text, &whole, carried, spans) {
+            if self.go_on(text, &whole, carried, &mut found.spans) {
                 floor = whole.end;
             }
             if text.is_empty() {
                 continue;
             }
-            self.fields_in(given, &line, carried, spans);
-            self.shapes_in(text, &line, &whole, carried, spans);
+            self.fields_in(given, &line, carried.within, found);
+            self.shapes_in(text, &line, &whole, carried, &mut found.spans);
             if fresh {
-                self.run_back(given, floor, &line, unread, spans);
+                self.run_back(given, floor, &line, unread, &mut found.spans);
             }
         }
         floor
     }
 
-    /// Adds what the keys match within the `line` of `given`.
-    fn fields_in(
-        &self,
-        given: &[u8],
-        line: &Range<usize>,
-        carried: &mut Carried,
-        spans: &mut Vec<Span>,
-    ) {
+    /// Adds what the keys match within the `line` of `given`, and the keys
+    /// whose value may go on past it, where `given` starts `within` a line or
+    /// not.
+    fn fields_in(&self, given: &[u8], line: &Range<usize>, within: bool, gathered: &mut Gathered) {
         let text = given.get(line.clone()).unwrap_or_default();
         // Where a marker follows, the last word here was not the last of its
         // line. Read as if it were, each marker would uncover another one,
         // and a line of nothing but keys would be read once for every key.
         let ended = given.get(line.end).is_none_or(|byte| breaks(*byte));
         let readable = if ended { trimmed(text) } else { text };
-        let (mut found, below) = self
-            .fields
-            .found(readable, &self.keys, self.spared.references());
-        let mut overlong = None;
-        if let Some(value) = carried.below {
-            match value.part(readable) {
-                Some(part) if part.is_empty() => {}
-                // A line past the most a value below is read over is
-                // `overlong`, and ends it.
-                Some(part) => {
-                    carried.below = value.took();
-                    if carried.below.is_some() {
-                        found.push(Found::new(value.key, part));
-                    } else {
-                        overlong = Some(part);
-                    }
-                }
-                None => carried.below = None,
-            }
-        }
         // What is after a marker is not at the margin, whatever is before it.
-        let starts = line.start == 0
-            || given
-                .get(line.start.saturating_sub(1))
-                .is_some_and(|byte| breaks(*byte));
-        carried.below = carried.below.or(below.filter(|_| starts && !carried.again));
+        let starts = match line.start.checked_sub(1) {
+            Some(before) => given.get(before).is_some_and(|byte| breaks(*byte)),
+            None => !within,
+        };
+        let place = Place {
+            starts,
+            ends: ended,
+        };
+        let references = self.spared.references();
+        let (found, openers) = self.fields.found(readable, &self.keys, references, place);
+        gathered
+            .openers
+            .extend(openers.into_iter().map(|opener| Opener {
+                at: line.start.saturating_add(opener.at),
+                ..opener
+            }));
         let placed = |range: Range<usize>| {
             line.start.saturating_add(range.start)..line.start.saturating_add(range.end)
         };
-        spans.extend(found.into_iter().map(|found| Span {
+        gathered.spans.extend(found.into_iter().map(|found| Span {
             quote: found.quote.map(placed),
             ..Span::new(
                 placed(found.value),
                 self.first_key().saturating_add(found.key),
             )
         }));
-        spans.extend(overlong.map(|part| Span::new(placed(part), OVERLONG)));
     }
 
     /// Adds what the shapes match within `text`, which is `line`, and which
@@ -896,8 +923,7 @@ impl Rules {
         report: &mut Report,
         places: Option<&mut Places>,
     ) -> Option<Vec<u8>> {
-        let (out, marked) =
-            self.reading_marked(text, before, &mut Carried::reading(before), report)?;
+        let (out, marked) = self.reading_marked(text, before, &mut Carried::default(), report)?;
         if let Some(places) = places {
             places.read(&marked.marks, text.len(), |mark| self.marker_length(mark));
         }

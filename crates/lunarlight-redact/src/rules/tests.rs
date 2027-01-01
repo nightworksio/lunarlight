@@ -1,4 +1,5 @@
 use super::body::MOST_HELD_BYTES;
+use super::marked::Showing;
 use super::*;
 use crate::Redactor;
 use crate::block::RUN;
@@ -8,7 +9,7 @@ fn rules(values: &[&str], shapes: Vec<Shape>) -> Rules {
     Rules::new(
         "[X]",
         &known(values),
-        false,
+        Showing::by_name(false),
         Keys::none(),
         shapes,
         None,
@@ -35,7 +36,16 @@ fn shape(name: &str, pattern: &str) -> Shape {
 fn a_marker_must_be_told_from_what_is_around_it() {
     for marker in ["", " ", "*", "ab", "***", "a\nb", "a\rb", "xyx", "abcab"] {
         assert_eq!(
-            Rules::new(marker, &[], false, Keys::none(), Vec::new(), None, None).unwrap_err(),
+            Rules::new(
+                marker,
+                &[],
+                Showing::by_name(false),
+                Keys::none(),
+                Vec::new(),
+                None,
+                None
+            )
+            .unwrap_err(),
             RuleError::Marker {
                 marker: marker.to_owned()
             }
@@ -45,7 +55,15 @@ fn a_marker_must_be_told_from_what_is_around_it() {
     // that another begins within; one that is a part of another is no other.
     let known = [Secret::named("DB", "hunter2")];
     let beside = |marker: &str, named: bool, key: Option<MarkerKey>| {
-        let rules = Rules::new(marker, &known, named, Keys::none(), Vec::new(), None, key);
+        let rules = Rules::new(
+            marker,
+            &known,
+            Showing::by_name(named),
+            Keys::none(),
+            Vec::new(),
+            None,
+            key,
+        );
         rules.map(drop).map_err(|error| error.kind())
     };
     let key = || Some(MarkerKey::new(Secret::new(vec![7; MarkerKey::SHORTEST])).unwrap());
@@ -62,9 +80,17 @@ fn a_marker_must_be_told_from_what_is_around_it() {
     }
     for marker in ["[REDACTED]", "(set, not shown)", "aab"] {
         assert_eq!(
-            Rules::new(marker, &[], false, Keys::none(), Vec::new(), None, None)
-                .unwrap()
-                .marker(),
+            Rules::new(
+                marker,
+                &[],
+                Showing::by_name(false),
+                Keys::none(),
+                Vec::new(),
+                None,
+                None
+            )
+            .unwrap()
+            .marker(),
             marker
         );
     }
@@ -107,7 +133,7 @@ fn a_known_value_is_reported_by_its_name() {
     let rules = Rules::new(
         "[X]",
         &[Secret::named("SMTP", "abc")],
-        false,
+        Showing::by_name(false),
         Keys::none(),
         Vec::new(),
         None,
@@ -151,7 +177,7 @@ fn a_known_value_that_holds_a_marker_whole_goes_with_it() {
     let drawn = Rules::new(
         "[X]",
         &known(&["[X]ss"]),
-        false,
+        Showing::by_name(false),
         Keys::none(),
         Vec::new(),
         None,
@@ -344,6 +370,20 @@ fn a_stream_holds_back_the_lines_of_a_body_an_end_could_run_back_over() {
     let words = (0..40 - lines).map(|line| line * wide.len()..line * wide.len() + 2000);
     assert_eq!(stand_in, words.collect::<Vec<_>>());
     assert_eq!(held(&wide.repeat(lines)), 0);
+    // Exactly as many bytes are held, and a byte more is not.
+    let even = format!("{}\n", &"QUJD".repeat(512)[1..]);
+    let most = even.repeat(MOST_HELD_BYTES / even.len());
+    assert_eq!(most.len(), MOST_HELD_BYTES);
+    let stood_in = |text: &str| {
+        let (looked, mut words) = (&mut Looked::default(), Vec::new());
+        let to = standard.held_back(text.as_bytes(), text.len(), None, looked, &mut words);
+        (to, words)
+    };
+    assert_eq!(stood_in(&most), (0, Vec::new()));
+    assert_eq!(
+        stood_in(&format!("Q{most}")),
+        (even.len() + 1, std::iter::once(0..even.len()).collect())
+    );
     // The end of a word may be of a body, once what is before it is taken,
     // and then nothing above it is. A quote written around what was taken is
     // of the word too.
@@ -466,7 +506,7 @@ fn the_text_with_a_marker_for_each_range_taken_is_the_redacted_text() {
     let rules = Rules::new(
         "[X]",
         &known(&["hunter2", "[X]a"]),
-        false,
+        Showing::by_name(false),
         Keys::credentials(),
         Shape::standard().unwrap(),
         None,

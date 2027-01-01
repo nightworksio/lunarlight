@@ -455,7 +455,8 @@ static STANDARD: LazyLock<Result<Vec<Shape>, RuleError>> = LazyLock::new(|| {
 pub struct Shape {
     name: String,
     pattern: Regex,
-    proof: Option<Regex>,
+    /// What has to be found in what it would remove, all of them.
+    proofs: Vec<Regex>,
     checksum: Option<Checksum>,
     /// Whether what it finds may go on past its line.
     block: bool,
@@ -475,7 +476,7 @@ impl Shape {
         Ok(Self {
             name: name.to_owned(),
             pattern: read(name, pattern)?,
-            proof: None,
+            proofs: Vec::new(),
             checksum: None,
             block: pattern == block::PATTERN,
         })
@@ -486,14 +487,15 @@ impl Shape {
     ///
     /// The second look a pattern without look-ahead cannot take: `Basic` and
     /// eight letters is a header in one line and `Basic subscription` in the
-    /// next.
+    /// next. Asked for more than once, every proof has to be found, in any
+    /// order, as one pattern says it of none: a digit and a capital.
     ///
     /// # Errors
     ///
     /// [`RuleError::Pattern`] where `proof` cannot be read.
-    pub fn proven_by(self, proof: &str) -> Result<Self, RuleError> {
-        let proof = Some(read(&self.name, proof)?);
-        Ok(Self { proof, ..self })
+    pub fn proven_by(mut self, proof: &str) -> Result<Self, RuleError> {
+        self.proofs.push(read(&self.name, proof)?);
+        Ok(self)
     }
 
     /// The same shape, firing only where what it would remove starts with a
@@ -598,9 +600,7 @@ impl Shape {
     }
 
     fn proves(&self, found: &[u8]) -> bool {
-        self.proof
-            .as_ref()
-            .is_none_or(|proof| proof.is_match(found))
+        self.proofs.iter().all(|proof| proof.is_match(found))
     }
 }
 

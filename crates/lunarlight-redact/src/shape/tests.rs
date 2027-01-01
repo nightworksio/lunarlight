@@ -56,6 +56,18 @@ fn a_proof_decides_by_what_would_be_removed() {
 }
 
 #[test]
+fn every_proof_a_shape_is_given_has_to_hold() {
+    let shape = Shape::new("id", "id ([0-9A-Za-z]+)")
+        .unwrap()
+        .proven_by("[0-9]")
+        .unwrap()
+        .proven_by("[A-Z]")
+        .unwrap();
+    assert_eq!(found(&shape, "id a1 id Ab id A1 id 1A"), ["A1", "1A"]);
+    assert!(shape.proven_by("[").is_err());
+}
+
+#[test]
 fn a_pattern_that_cannot_be_read_is_refused_by_name() {
     let refused = [
         Shape::new("ours", "(").unwrap_err(),
