@@ -39,9 +39,9 @@ A box is ticked once its batch passes.
     theirs, and so have `egress`, `glob` and `mail`, whose words some of
     them end an error in, and `tuf` and `typed`. So have `open`, `claim`,
     `daemon`, `daemon-std`, `aws-lambda`, `pace`, `socket`, `trace`,
-    `webhook-sender` and `browser`. Left are `ask`, `aws`, `chat`, `doctor`,
-    `files-forge`, `files-std`, `forge`, `gateway`, `llm`, `mcp-tokio`,
-    `moth-cli`, `moth-lambda`, `moth-workers`, `native`, `oci`, `registry`
+    `webhook-sender`, `browser`, `chat`, `doctor`, `forge` and `moth-cli`.
+    Left are `ask`, `aws`, `files-forge`, `files-std`, `gateway`, `llm`,
+    `mcp-tokio`, `moth-lambda`, `moth-workers`, `native`, `oci`, `registry`
     and `translate`;
   - whoever builds it stays in English: `codegen`, `arch`, `check`,
     `bundle`, `shots`, `testkit`, `shortcuts`, `parts`, `spa`, `moth-spa`,
