@@ -1,5 +1,6 @@
-import { Bound, Carried, type Misdirected, sameBound } from './bound.ts';
-import { expired, inspectedAsRedacted, instant, redaction, same, Secret } from './secret.ts';
+import { Bound, type Carried, type Misdirected } from './bound.ts';
+import { Held } from './held.ts';
+import { inspectedAsRedacted, redaction, same, Secret } from './secret.ts';
 
 /**
  * A secret that is bytes rather than text, such as a key, with the name its configuration gives
@@ -17,10 +18,8 @@ import { expired, inspectedAsRedacted, instant, redaction, same, Secret } from '
  */
 export class SecretBytes {
     readonly #value: Uint8Array<ArrayBuffer>;
-    /** When it expires, in milliseconds since 1970, where it is issued for a time. */
-    #expires: number | undefined;
-    /** The hosts it may be sent to, where it is bound to any. */
-    #bound: Bound | undefined;
+    /** Its name, when it expires and the hosts it may be sent to. */
+    #held: Held;
     /**
      * The name the configuration gives it, where it has one. It is shown wherever the bytes would
      * be, so it is never a part of the secret itself.
@@ -35,6 +34,14 @@ export class SecretBytes {
         // A copy: `slice` of a Node `Buffer` is a view of the caller's memory.
         this.#value = new Uint8Array(value);
         this.name = name;
+        this.#held = new Held(name);
+    }
+
+    /** The secret whose bytes are a copy of `value` and the rest of which `held` says. */
+    static #of(value: Uint8Array, held: Held): SecretBytes {
+        const made = new SecretBytes(value, held.name);
+        made.#held = held;
+        return made;
     }
 
     /** A secret with no name: a key made in this process, or one whose name would say nothing. */
@@ -52,9 +59,7 @@ export class SecretBytes {
      * base64: a secret of the same name, bound to the hosts `source` is bound to.
      */
     static derivedFrom(source: Secret, value: Uint8Array): SecretBytes {
-        const made = new SecretBytes(value, source.name);
-        made.#bound = source.bound;
-        return made;
+        return SecretBytes.#of(value, new Held(source.name, source.bound));
     }
 
     /**
@@ -64,9 +69,7 @@ export class SecretBytes {
      * @throws {RangeError} where `at` is an Invalid Date, which is no instant
      */
     withExpires(at: Date): SecretBytes {
-        const held = this.derived(this.#value);
-        held.#expires = instant(at);
-        return held;
+        return SecretBytes.#of(this.#value, this.#held.withExpires(at));
     }
 
     /**
@@ -85,15 +88,12 @@ export class SecretBytes {
      * before lets it go too: a binding is narrowed, and nothing widens it or takes it off.
      */
     boundTo(bound: Bound): SecretBytes {
-        const held = this.derived(this.#value);
-        held.#expires = this.#expires;
-        held.#bound = this.#bound === undefined ? bound : this.#bound.narrowed(bound);
-        return held;
+        return SecretBytes.#of(this.#value, this.#held.boundTo(bound));
     }
 
     /** The hosts it may be sent to, where it is bound to any. A secret bound to none may be sent anywhere. */
     get bound(): Bound | undefined {
-        return this.#bound;
+        return this.#held.bound;
     }
 
     /**
@@ -101,9 +101,7 @@ export class SecretBytes {
      * and the hosts it is bound to, and not when it expires.
      */
     derived(value: Uint8Array): SecretBytes {
-        const made = new SecretBytes(value, this.name);
-        made.#bound = this.#bound;
-        return made;
+        return SecretBytes.#of(value, this.#held.derived());
     }
 
     /**
@@ -112,12 +110,13 @@ export class SecretBytes {
      */
     derivedText(value: string): Secret {
         const made = new Secret(value, this.name);
-        return this.#bound === undefined ? made : made.boundTo(this.#bound);
+        const bound = this.#held.bound;
+        return bound === undefined ? made : made.boundTo(bound);
     }
 
     /** Its name and its hosts, without its bytes, or nothing where it is bound to no hosts. */
     carried(): Carried | undefined {
-        return Carried.of(this.name, this.#bound);
+        return this.#held.carried();
     }
 
     /**
@@ -126,12 +125,12 @@ export class SecretBytes {
      * secret and the host, and never the bytes.
      */
     misdirected(host: string | undefined, secure: boolean): Misdirected | undefined {
-        return this.#bound?.judged(this.name, host, secure);
+        return this.#held.misdirected(host, secure);
     }
 
     /** When it stops being good, where it is issued for a time. */
     get expires(): Date | undefined {
-        return this.#expires === undefined ? undefined : new Date(this.#expires);
+        return this.#held.expires;
     }
 
     /**
@@ -141,7 +140,7 @@ export class SecretBytes {
      * @throws {RangeError} where `now` is an Invalid Date, which is no instant
      */
     expiredAt(now: Date): boolean {
-        return expired(this.#expires, now);
+        return this.#held.expiredAt(now);
     }
 
     /**
@@ -165,12 +164,7 @@ export class SecretBytes {
      * whatever the first difference, so the time taken says nothing of where they differ.
      */
     sameAs(other: SecretBytes): boolean {
-        return (
-            this.name === other.name &&
-            this.#expires === other.#expires &&
-            sameBound(this.#bound, other.#bound) &&
-            same(this.#value, other.#value)
-        );
+        return this.#held.sameAs(other.#held) && same(this.#value, other.#value);
     }
 
     /**
