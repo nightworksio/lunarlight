@@ -205,8 +205,8 @@ fn an_operator_ends_what_binds_tighter() {
         );
     }
     for alike in ["== != === !== <=>", "< > <= >=", "<< >>", "+ -", "* / %"] {
-        let row: String = alike.split(' ').map(|one| format!("a {one} ")).collect();
-        assert_eq!(heaviest(&row), 1, "{alike}");
+        let row: Vec<String> = alike.split(' ').map(|one| format!("a {one} ")).collect();
+        assert_eq!(heaviest(&row.concat()), 1, "{alike}");
     }
 }
 
