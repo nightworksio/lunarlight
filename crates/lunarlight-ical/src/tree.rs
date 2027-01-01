@@ -326,7 +326,7 @@ impl fmt::Debug for Component {
             .field("name", &self.name)
             .field("properties", &self.properties.len())
             .field("components", &self.components.len())
-            .field("line", &self.line())
+            .field("line", &line_of(self.place))
             .finish()
     }
 }
