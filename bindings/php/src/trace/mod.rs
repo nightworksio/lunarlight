@@ -37,6 +37,7 @@ mod logger;
 mod meter;
 mod tracer;
 
+use std::io::Read as _;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -497,10 +498,8 @@ impl Drawn {
 impl lunarlight_rand::Random for Drawn {
     fn fill(&self, bytes: &mut [u8]) -> Result<(), RandomError> {
         let mut held = self.held();
-        let taken = held
-            .get(..bytes.len())
-            .ok_or_else(|| RandomError::unavailable("the randomizer drew too few bytes"))?;
-        bytes.copy_from_slice(taken);
+        let mut drawn = held.as_slice();
+        drawn.read_exact(bytes).map_err(RandomError::unavailable)?;
         let rest = held.split_off(bytes.len());
         *held = rest;
         Ok(())

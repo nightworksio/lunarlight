@@ -9,8 +9,8 @@ use jiff::Timestamp;
 
 use super::{Alarm, Event, When, never_made};
 use crate::number::whole;
+use crate::time;
 use crate::zone::zoned;
-use crate::{failure, time};
 
 /// The instant `at` names: a date, or a whole number of nanoseconds from
 /// 1970 in UTC. A bound a part of a microsecond past a time decides what is
@@ -22,9 +22,10 @@ use crate::{failure, time};
 /// A `TypeError` where `at` is neither, or is a date outside the years the
 /// engine reads.
 fn bound(at: &Zval) -> Result<Timestamp, PhpException> {
-    match at.long() {
-        Some(nanoseconds) => Timestamp::from_nanosecond(i128::from(nanoseconds))
-            .map_err(|_| failure::type_error("the instant is outside the years the engine reads")),
+    // Every whole number of PHP's is within the years the engine reads.
+    let counted = at.long().map(i128::from);
+    match counted.and_then(|nanoseconds| Timestamp::from_nanosecond(nanoseconds).ok()) {
+        Some(instant) => Ok(instant),
         None => time::given(at),
     }
 }
