@@ -414,6 +414,68 @@ fn what_an_extractor_keeps_is_beside_the_request() {
     assert_eq!(asked(&app, Request::get("/"), b"").body(), b"in");
 }
 
+/// What has [`Senders`] asked before a route is looked for, and lets everybody in.
+struct Maybe;
+
+impl<C> Extract<C> for Maybe {
+    type Refused = StatusCode;
+
+    fn wiring() -> Wiring {
+        Wiring::of(Need::admission::<Senders>("who sent it", "`Senders`"))
+    }
+
+    fn extract(_: &Incoming, _: &Arc<C>) -> Result<Self, StatusCode> {
+        Ok(Self)
+    }
+}
+
+/// The words of a `405`, by who asks, and of every other refusal by its kind.
+fn worded(refusal: &Refusal, asked: &Parts, _: Option<&dyn crate::Reader>) -> Option<Response> {
+    let whom = match asked.extensions.get::<Sender>() {
+        Some(_) => "sender",
+        None => "stranger",
+    };
+    let words = format!("{} by a {whom} at {}", refusal.kind(), asked.uri.path());
+    let mut answer = Response::new(words.into_bytes());
+    *answer.status_mut() = refusal.status();
+    Some(answer)
+}
+
+#[test]
+fn a_refusal_is_written_with_what_the_admissions_put_beside_the_request() {
+    let counted = Counted::default();
+    let app = App::new(())
+        .admitting(Senders(Arc::clone(&counted.senders)))
+        .admitting_first::<Maybe>(&[])
+        .unwrap()
+        .refusals(worded)
+        .get("/plain", || async { "plain" })
+        .unwrap()
+        .post("/echo", || async { Err::<(), _>(Refusal::Text) })
+        .unwrap();
+    for (request, said) in [
+        (
+            Request::put("/plain"),
+            "method_not_allowed by a stranger at /plain",
+        ),
+        (
+            Request::put("/plain").header("x-sender", "1"),
+            "method_not_allowed by a sender at /plain",
+        ),
+        (
+            Request::get("/nowhere").header("x-sender", "1"),
+            "not_found by a sender at /nowhere",
+        ),
+        (
+            Request::post("/echo").header("x-sender", "1"),
+            "text by a sender at /echo",
+        ),
+    ] {
+        let answer = asked(&app, request, b"");
+        assert_eq!(String::from_utf8_lossy(answer.body()), said);
+    }
+}
+
 #[test]
 fn an_open_path_that_is_no_template_is_refused() {
     let refused = App::new(()).admitting_first::<Sender>(&["/open", "sign-in"]);

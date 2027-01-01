@@ -141,7 +141,7 @@ fn a_limit_that_panics_refuses_the_request_it_could_not_count() {
 
 #[test]
 fn an_application_s_own_page_that_panics_leaves_the_refusal_answered() {
-    let (app, lines) = logged(App::new(()).refusals(|_, _| panic!("{SAID}")));
+    let (app, lines) = logged(App::new(()).refusals(|_, _, _| panic!("{SAID}")));
     let answer = answered(&app, get("/nowhere"));
     assert_eq!(answer.status(), StatusCode::NOT_FOUND);
     assert_eq!(kind(&answer), "not_found");
@@ -194,7 +194,7 @@ fn a_watch_is_told_the_route_that_panicked_and_one_that_panics_answers_a_bare_50
 
 #[test]
 fn an_application_names_a_page_for_a_panic_by_what_it_was_refused_as() {
-    let page = |refusal: &Refusal, _: Option<&dyn crate::Reader>| match refusal {
+    let page = |refusal: &Refusal, _: &Parts, _: Option<&dyn crate::Reader>| match refusal {
         Refusal::Feature { refused } if refused.refused() == Some(&Panicked) => {
             Some(Response::new(refused.kind().as_bytes().to_vec()))
         }

@@ -213,7 +213,7 @@ pub(crate) type Explainer = Arc<dyn Fn(&Refusal) -> Option<Answered> + Send + Sy
 /// What writes a refusal's answer in the application's own way, where it
 /// has one for it.
 pub(crate) type Writer =
-    Box<dyn Fn(&Refusal, Option<&dyn Reader>) -> Option<Response> + Send + Sync>;
+    Box<dyn Fn(&Refusal, &Parts, Option<&dyn Reader>) -> Option<Response> + Send + Sync>;
 
 /// The lines that say more of an answer than the request's own, each with
 /// its level and the fields it has beside its text.
@@ -233,6 +233,9 @@ pub(crate) struct Said<'s> {
     pub(crate) began: Option<Timestamp>,
     /// Who reads it, where the application finds their language.
     pub(crate) reader: Option<Reading>,
+    /// The request as far as it came, where the application writes its own
+    /// refusals.
+    pub(crate) head: Option<&'s Parts>,
 }
 
 /// What of an application takes the body of its request piece by piece.
@@ -397,7 +400,7 @@ impl Pipeline {
     /// answer of its `GET` is made of it.
     pub(crate) fn finish(&self, answered: Answered, said: &Said<'_>) -> Response {
         let reader = said.reader.as_ref().map(|reading| &*reading.0);
-        let (mut response, told) = self.written(answered.0, reader);
+        let (mut response, told) = self.written(answered.0, reader, said.head);
         if let Some(names) = reader.and_then(Reader::varies) {
             vary_by(response.headers_mut(), names);
         }
@@ -466,11 +469,16 @@ impl Pipeline {
     /// The response `outcome` is written as, and what of it is logged
     /// beside the request's line: a refusal's kind and sentence, whatever
     /// answers it, and a problem's code, what happened and its detail.
-    fn written(&self, outcome: Outcome, reader: Option<&dyn Reader>) -> (Response, Told) {
+    fn written(
+        &self,
+        outcome: Outcome,
+        reader: Option<&dyn Reader>,
+        head: Option<&Parts>,
+    ) -> (Response, Told) {
         match outcome {
             Outcome::Response(response) => (response, Told::new()),
             Outcome::Refused(refusal) => {
-                let (mut response, beside) = self.refused(&refusal, reader);
+                let (mut response, beside) = self.refused(&refusal, reader, head);
                 headed(&mut response, &refusal);
                 let line = format!("refused as {}: {}", refusal.kind(), refusal.detailed());
                 let kind = field("error.type", refusal.kind()).said();
@@ -515,11 +523,16 @@ impl Pipeline {
     /// writes it, else as the problem the application names a code for,
     /// else as a problem of no code. One of the application's that panics
     /// writes nothing, and the next is asked.
-    fn refused(&self, refusal: &Refusal, reader: Option<&dyn Reader>) -> (Response, Told) {
+    fn refused(
+        &self,
+        refusal: &Refusal,
+        reader: Option<&dyn Reader>,
+        head: Option<&Parts>,
+    ) -> (Response, Told) {
         let mut told = Told::new();
-        let writer = self.writer.as_ref();
+        let writer = self.writer.as_ref().zip(head);
         let own = asked(
-            || writer.and_then(|write| write(refusal, reader)),
+            || writer.and_then(|(write, head)| write(refusal, head, reader)),
             &mut told,
         );
         if let Some(response) = own {
@@ -528,7 +541,7 @@ impl Pipeline {
         let own = self.explainer.as_ref();
         let explained = asked(|| own.and_then(|explain| explain(refusal)), &mut told);
         if let Some(explained) = explained {
-            let (response, beside) = self.written(explained.0, reader);
+            let (response, beside) = self.written(explained.0, reader, head);
             told.extend(beside);
             return (response, told);
         }

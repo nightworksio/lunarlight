@@ -119,8 +119,9 @@ of none.
 
 - It is asked of every refusal, the core's, a handler's and a feature
   crate's, with the `problems` part on or out. It is handed the refusal,
-  who [reads its answer](#the-language-of-an-answer) where the application
-  finds their language, and not the request.
+  the request's head as far as it came, with what each admission that ran put
+  beside it, and who [reads its answer](#the-language-of-an-answer) where the
+  application finds their language. The body is not handed over.
 - The pipeline puts in the answer what a client needs whoever writes
   it: the `Allow`, the `Retry-After` and a feature crate's headers, such
   as a challenge, each in place of any the answer names, and every value
