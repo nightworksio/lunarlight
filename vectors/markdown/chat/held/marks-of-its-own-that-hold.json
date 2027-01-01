@@ -1,0 +1,24 @@
+{
+  "component": "markdown",
+  "case": "chat/held/marks-of-its-own-that-hold",
+  "input": {
+    "profile": {
+      "bullet": "* ",
+      "rule": "* * *",
+      "tasks": {
+        "done": "\u2611 ",
+        "todo": "\u2610 "
+      },
+      "emphasis": "_",
+      "strong": "**",
+      "strike": "~~",
+      "heading": {
+        "wrapped": "*"
+      }
+    },
+    "own": {}
+  },
+  "expect": {
+    "ok": null
+  }
+}

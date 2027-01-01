@@ -1,0 +1,19 @@
+{
+  "component": "markdown",
+  "case": "chat/held/hashes-as-deep",
+  "input": {
+    "profile": {
+      "heading": {
+        "hashes": 3
+      }
+    },
+    "own": {
+      "heading": {
+        "hashes": 3
+      }
+    }
+  },
+  "expect": {
+    "ok": null
+  }
+}

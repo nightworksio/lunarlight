@@ -1,0 +1,15 @@
+{
+  "component": "markdown",
+  "case": "chat/held/errors/heading",
+  "input": {
+    "profile": {
+      "heading": {
+        "wrapped": "#"
+      }
+    },
+    "own": {}
+  },
+  "expect": {
+    "error": "heading"
+  }
+}

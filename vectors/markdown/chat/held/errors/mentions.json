@@ -1,0 +1,15 @@
+{
+  "component": "markdown",
+  "case": "chat/held/errors/mentions",
+  "input": {
+    "profile": {},
+    "own": {
+      "mentions": [
+        "https://mention.example/"
+      ]
+    }
+  },
+  "expect": {
+    "error": "mentions"
+  }
+}

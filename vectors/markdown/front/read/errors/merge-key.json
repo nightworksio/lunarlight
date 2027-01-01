@@ -5,6 +5,8 @@
     "text": "---\nbase: &b {a: x}\nhero:\n  <<: *b\n---\n"
   },
   "expect": {
-    "error": "merge_key"
+    "error": "merge_key",
+    "at": 28,
+    "line": 4
   }
 }

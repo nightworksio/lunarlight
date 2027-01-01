@@ -5,6 +5,8 @@
     "text": "+++\nn = 1__0\n+++\n"
   },
   "expect": {
-    "error": "front_matter"
+    "error": "front_matter",
+    "at": 8,
+    "line": 2
   }
 }

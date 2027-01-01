@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "chat/held/errors/escape",
+  "input": {
+    "profile": {
+      "escape": "backslash"
+    },
+    "own": {}
+  },
+  "expect": {
+    "error": "escape"
+  }
+}

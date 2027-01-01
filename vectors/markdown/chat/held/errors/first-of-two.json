@@ -1,0 +1,14 @@
+{
+  "component": "markdown",
+  "case": "chat/held/errors/first-of-two",
+  "input": {
+    "profile": {
+      "rule": "#",
+      "bullet": "@ "
+    },
+    "own": {}
+  },
+  "expect": {
+    "error": "bullet"
+  }
+}

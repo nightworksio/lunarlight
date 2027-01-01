@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "chat/held/errors/emphasis",
+  "input": {
+    "profile": {
+      "emphasis": "***"
+    },
+    "own": {}
+  },
+  "expect": {
+    "error": "emphasis"
+  }
+}

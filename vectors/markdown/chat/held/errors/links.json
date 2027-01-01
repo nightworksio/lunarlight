@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "chat/held/errors/links",
+  "input": {
+    "profile": {
+      "links": "bracketed"
+    },
+    "own": {}
+  },
+  "expect": {
+    "error": "links"
+  }
+}

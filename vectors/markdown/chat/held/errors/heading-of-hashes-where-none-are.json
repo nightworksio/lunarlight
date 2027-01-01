@@ -1,0 +1,15 @@
+{
+  "component": "markdown",
+  "case": "chat/held/errors/heading-of-hashes-where-none-are",
+  "input": {
+    "profile": {
+      "heading": {
+        "hashes": 1
+      }
+    },
+    "own": {}
+  },
+  "expect": {
+    "error": "heading"
+  }
+}

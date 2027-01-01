@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "chat/held/errors/targets-not-as-written",
+  "input": {
+    "profile": {},
+    "own": {
+      "targets_as_written": true
+    }
+  },
+  "expect": {
+    "error": "targets_as_written"
+  }
+}

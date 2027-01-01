@@ -1,0 +1,19 @@
+{
+  "component": "markdown",
+  "case": "chat/held/errors/heading-of-hashes-deeper",
+  "input": {
+    "profile": {
+      "heading": {
+        "hashes": 4
+      }
+    },
+    "own": {
+      "heading": {
+        "hashes": 3
+      }
+    }
+  },
+  "expect": {
+    "error": "heading"
+  }
+}
