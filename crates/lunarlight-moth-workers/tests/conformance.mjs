@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { conform, leaving, listening, Lost, onFreePort, overHttp, said, waking } from "../../lunarlight-moth/tests/hosts.mjs";
+import { conform, leaving, listening, Lost, onFreePort, overHttp, said, waking, wakingLeft } from "../../lunarlight-moth/tests/hosts.mjs";
 
 const { Miniflare } = createRequire(join(process.env.LUNARLIGHT_MINIFLARE, "from.js"))("miniflare");
 
@@ -143,7 +143,7 @@ try {
     if (!log.includes(TRICKLE_GONE)) failures.push("the source of a body that trickled in past its time is not told so");
     // A job an answer wakes, and the one that wakes, run at their instants, within the
     // request's `waitUntil`, and the work after them then.
-    failures.push(...(await waking(send, () => log)));
+    failures.push(...(await waking(send, () => log)), ...(await wakingLeft(send, () => log)));
     said(failures);
   } finally {
     await worker.dispose();
