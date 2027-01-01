@@ -2,14 +2,16 @@
 //! `Idempotency-Key` it names the attempt by, as the IETF's
 //! draft-ietf-httpapi-idempotency-key-header-09 describes one.
 
+mod bounds;
 mod finishing;
+mod refused;
 
 use std::borrow::Cow;
 use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
-use http::header::{CACHE_CONTROL, HeaderName, RETRY_AFTER};
+use http::header::{CACHE_CONTROL, HeaderName};
 use http::request::Parts;
 use http::{HeaderMap, HeaderValue, StatusCode};
 use lunarlight_clock::{Clock, DynTimer, Timer};
@@ -19,26 +21,26 @@ use lunarlight_port::{Boxed, Raced, first};
 #[cfg(feature = "problem")]
 use lunarlight_problem::Problem;
 use lunarlight_rand::Random;
-use lunarlight_said::Sentence;
 use lunarlight_store::{Begun, Claim, Done, Fleeting, Kv, Once, OnceBounds, StoreError, Waited};
 
+pub use self::bounds::IdempotencyBounds;
 use self::finishing::Finishing;
+pub use self::refused::IdempotencyRefused;
 use crate::answer::{Answer, Answered, Outcome, Response};
 use crate::app::Erased;
 use crate::carried::{Carried, cache_control};
 use crate::extract::Extract;
-use crate::feature::FeatureRefusal;
 use crate::forms::Forms;
 use crate::handler::Answering;
 use crate::incoming::Incoming;
 use crate::lasting::Lasting;
 use crate::later::{Leave, Place, need};
-use crate::messages;
+use crate::log::Logger;
 #[cfg(feature = "compression")]
 use crate::packed::left_plain;
 use crate::panics::{Panicked, caught};
 use crate::reader::{Reader, Reading};
-use crate::refusal::{Refusal, whole_seconds};
+use crate::refusal::Refusal;
 use crate::stream::write::Streamed;
 use crate::wiring::Wiring;
 
@@ -129,46 +131,6 @@ impl<K: Kv + Send, C: Clock + Send, R: Random + Send> Repeating for Once<K, C, R
 
     fn say(&self, claim: Claim, done: Done) -> Boxed<'_, Result<bool, StoreError>> {
         Box::pin(self.settle(claim, done))
-    }
-}
-
-/// What the key of one caller is held to, as [`Idempotent::bounds`] reads it at
-/// each request: how long it is kept, how long its work is thought to take and how
-/// long an answer is kept, as `lunarlight-store`'s [`OnceBounds`] says, and how long
-/// one sent again waits for the first.
-///
-/// ```
-/// use std::time::Duration;
-///
-/// use lunarlight_moth::IdempotencyBounds;
-/// use lunarlight_store::OnceBounds;
-///
-/// let kept = OnceBounds::new().keeping(Duration::from_secs(3_600));
-/// let bounds = IdempotencyBounds::new(kept).waiting(Duration::from_secs(10));
-/// assert_ne!(bounds, IdempotencyBounds::new(kept));
-/// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct IdempotencyBounds {
-    once: OnceBounds,
-    waiting: Duration,
-}
-
-impl IdempotencyBounds {
-    /// A key held to `once`, and one sent again not waiting for the first.
-    #[must_use]
-    pub const fn new(once: OnceBounds) -> Self {
-        Self {
-            once,
-            waiting: Duration::ZERO,
-        }
-    }
-
-    /// The same, one sent again waiting up to `most` for the first, as
-    /// [`Idempotent::waiting`] says.
-    #[must_use]
-    pub const fn waiting(mut self, most: Duration) -> Self {
-        self.waiting = most;
-        self
     }
 }
 
@@ -335,10 +297,9 @@ pub struct Idempotent {
     /// What `caller` takes is wired to.
     wired: fn() -> Wiring,
     optional: bool,
-    rolls_back: bool,
+    /// What frees its key beside an answer that did nothing.
+    frees: Frees,
     finishing: bool,
-    /// Whether work that broke off frees its key.
-    frees: bool,
     /// Whether an answer that says `no-store` is kept.
     keeps_no_store: bool,
     /// How long one sent again waits for the first.
@@ -348,13 +309,22 @@ pub struct Idempotent {
     bounds: Option<Bounds>,
 }
 
+/// What frees a key beside an answer that did nothing.
+#[derive(Clone, Copy, Default)]
+struct Frees {
+    /// An answer that failed for the server's fault.
+    failed: bool,
+    /// Work that broke off.
+    broken: bool,
+}
+
 /// What it lets past and frees: the store and whom it finds a caller by
 /// show as nothing.
 impl fmt::Debug for Idempotent {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Idempotent")
             .field("optional", &self.optional)
-            .field("rolls_back", &self.rolls_back)
+            .field("rolls_back", &self.frees.failed)
             .field("finishing", &self.finishing)
             .field("waiting", &self.waiting)
             .finish_non_exhaustive()
@@ -386,9 +356,8 @@ impl Idempotent {
             caller: Box::new(caller),
             wired: E::wiring,
             optional: false,
-            rolls_back: false,
+            frees: Frees::default(),
             finishing: false,
-            frees: false,
             keeps_no_store: false,
             waiting: Duration::ZERO,
             again: None,
@@ -443,7 +412,7 @@ impl Idempotent {
     /// something done, whatever its own database rolled back.
     #[must_use]
     pub fn rolling_back(mut self) -> Self {
-        self.rolls_back = true;
+        self.frees.failed = true;
         self
     }
 
@@ -460,7 +429,7 @@ impl Idempotent {
     /// the same store, and once the process ended, its key is held until its end.
     #[must_use]
     pub const fn freeing_broken(mut self) -> Self {
-        self.frees = true;
+        self.frees.broken = true;
         self
     }
 
@@ -650,7 +619,7 @@ impl Idempotent {
         let asked = Arc::new(Asked {
             request: told_by.map(|told_by| told_by(&caller, &incoming)),
             bounds: own.map(|own| own.once),
-            frees: self.frees,
+            frees: self.frees.broken,
             caller,
             key,
         });
@@ -723,7 +692,7 @@ impl Idempotent {
             }
         };
         let carried = Carried::of(incoming.parts()).cloned();
-        let writes = self.again.is_some() || self.frees;
+        let writes = self.again.is_some() || self.frees.broken;
         let writing = writes.then(|| Writing::of(incoming.parts())).flatten();
         let waits = incoming.extensions().get::<Waits>().cloned();
         let work = async { self.held(run(incoming), &claim, waits, &logger).await };
@@ -846,7 +815,7 @@ impl Idempotent {
             } else {
                 Done::Unkept
             }
-        } else if status.is_client_error() || (self.rolls_back && status.is_server_error()) {
+        } else if status.is_client_error() || (self.frees.failed && status.is_server_error()) {
             Done::Undone
         } else {
             Done::Unsettled
@@ -861,7 +830,7 @@ impl Idempotent {
         carried: Option<&Carried>,
         writing: Option<&Writing>,
     ) -> Done {
-        if !self.frees {
+        if !self.frees.broken {
             return Done::Unsettled;
         }
         let response = written_as(answered, writing);
@@ -1002,170 +971,6 @@ fn again(told: Begun) -> Answered {
         Begun::First(_) | Begun::Unsettled => return IdempotencyRefused::Unsettled.answer(),
     };
     read(&said).map_or_else(|| refused.answer(), Answer::answer)
-}
-
-/// Why [`Idempotent`] refused a request, which the application's refusal is
-/// made of.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub enum IdempotencyRefused {
-    /// It names no key: `400`.
-    Missing,
-    /// Its key cannot be read, or it names more than one: `400`.
-    Unread,
-    /// Nobody was found to have sent it, so its key is nobody's: `403`.
-    Callerless,
-    /// Its key was used for another request: `422`.
-    Reused,
-    /// The first of its key is under way: `409`.
-    Busy {
-        /// How long until it is no longer thought to be.
-        wait: Duration,
-    },
-    /// The first of its key was begun, and what became of it is not known:
-    /// `409`.
-    Unsettled,
-    /// The first of its key was carried out, and its answer is not given
-    /// again: `409`.
-    Unkept,
-    /// The first of its key, which it waited for, broke off before it was answered, and
-    /// the next that is sent is carried out: `409`.
-    Broken,
-    /// Whoever sent it holds as many keys as
-    /// [`OnceBounds::attempts`] lets it, and none that may be forgotten: `429`.
-    Full,
-    /// The store did not say whether its key was used: `503`.
-    Unavailable,
-}
-
-impl IdempotencyRefused {
-    /// Its kind, in `snake_case`: what a caller matches on, whatever the
-    /// message is worded as.
-    #[must_use]
-    pub const fn kind(self) -> &'static str {
-        match self {
-            Self::Missing => "idempotency_key_missing",
-            Self::Unread => "idempotency_key_unread",
-            Self::Callerless => "idempotency_key_callerless",
-            Self::Reused => "idempotency_key_reused",
-            Self::Busy { .. } => "idempotency_key_busy",
-            Self::Unsettled => "idempotency_key_unsettled",
-            Self::Unkept => "idempotency_key_unkept",
-            Self::Broken => "idempotency_key_broken",
-            Self::Full => "idempotency_key_full",
-            Self::Unavailable => "idempotency_key_unavailable",
-        }
-    }
-
-    /// The status it is answered with.
-    #[must_use]
-    pub const fn status(self) -> StatusCode {
-        match self {
-            Self::Missing | Self::Unread => StatusCode::BAD_REQUEST,
-            Self::Callerless => StatusCode::FORBIDDEN,
-            Self::Reused => StatusCode::UNPROCESSABLE_ENTITY,
-            Self::Busy { .. } | Self::Unsettled | Self::Unkept | Self::Broken => {
-                StatusCode::CONFLICT
-            }
-            Self::Full => StatusCode::TOO_MANY_REQUESTS,
-            Self::Unavailable => StatusCode::SERVICE_UNAVAILABLE,
-        }
-    }
-
-    /// What happened, what it means and what to do.
-    const fn sentences(self) -> [Sentence<'static>; 3] {
-        match self {
-            Self::Missing => [
-                messages::feature_idempotency_missing_what(),
-                messages::feature_idempotency_missing_means(),
-                messages::feature_idempotency_missing_todo(),
-            ],
-            Self::Unread => [
-                messages::feature_idempotency_unread_what(),
-                messages::nothing_done(),
-                messages::feature_idempotency_unread_todo(),
-            ],
-            Self::Callerless => [
-                messages::feature_idempotency_callerless_what(),
-                messages::feature_idempotency_callerless_means(),
-                messages::feature_idempotency_callerless_todo(),
-            ],
-            Self::Reused => [
-                messages::feature_idempotency_reused_what(),
-                messages::nothing_done(),
-                messages::feature_idempotency_reused_todo(),
-            ],
-            Self::Busy { .. } => [
-                messages::feature_idempotency_busy_what(),
-                messages::not_twice(),
-                messages::feature_idempotency_busy_todo(),
-            ],
-            Self::Unsettled => [
-                messages::feature_idempotency_unsettled_what(),
-                messages::feature_idempotency_unsettled_means(),
-                messages::feature_idempotency_unsettled_todo(),
-            ],
-            Self::Unkept => [
-                messages::feature_idempotency_unkept_what(),
-                messages::not_twice(),
-                messages::feature_idempotency_unkept_todo(),
-            ],
-            Self::Broken => [
-                messages::feature_idempotency_broken_what(),
-                messages::feature_idempotency_broken_means(),
-                messages::feature_idempotency_broken_todo(),
-            ],
-            Self::Full => [
-                messages::feature_idempotency_full_what(),
-                messages::nothing_done(),
-                messages::feature_idempotency_full_todo(),
-            ],
-            Self::Unavailable => [
-                messages::feature_idempotency_unavailable_what(),
-                messages::nothing_done(),
-                messages::feature_idempotency_unavailable_todo(),
-            ],
-        }
-    }
-
-    /// What was refused, as a sentence.
-    const fn message(self) -> Sentence<'static> {
-        match self {
-            Self::Missing => messages::feature_idempotency_missing_detail(),
-            Self::Unread => messages::feature_idempotency_unread_detail(),
-            Self::Callerless => messages::feature_idempotency_callerless_detail(),
-            Self::Reused => messages::feature_idempotency_reused_detail(),
-            Self::Busy { .. } => messages::feature_idempotency_busy_detail(),
-            Self::Unsettled => messages::feature_idempotency_unsettled_detail(),
-            Self::Unkept => messages::feature_idempotency_unkept_detail(),
-            Self::Broken => messages::feature_idempotency_broken_detail(),
-            Self::Full => messages::feature_idempotency_full_detail(),
-            Self::Unavailable => messages::feature_idempotency_unavailable_detail(),
-        }
-    }
-}
-
-lunarlight_said::says!(IdempotencyRefused);
-
-impl std::error::Error for IdempotencyRefused {}
-
-impl From<IdempotencyRefused> for Refusal {
-    fn from(refused: IdempotencyRefused) -> Self {
-        let feature = FeatureRefusal::new(refused, refused.kind(), refused.status());
-        let feature = feature.saying(refused.message(), refused.sentences());
-        let IdempotencyRefused::Busy { wait } = refused else {
-            return feature.into();
-        };
-        let wait = HeaderValue::from(whole_seconds(wait));
-        feature.header(RETRY_AFTER, wait).into()
-    }
-}
-
-/// Answered as the refusal it is.
-impl Answer for IdempotencyRefused {
-    fn answer(self) -> Answered {
-        Refusal::from(self).answer()
-    }
 }
 
 #[cfg(test)]

@@ -4,6 +4,7 @@ mod waiting;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use http::header::RETRY_AFTER;
 use http::request::Parts;
 use http::{Method, Request};
 use lunarlight_http::Nonce;
