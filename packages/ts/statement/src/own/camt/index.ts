@@ -12,11 +12,12 @@
 
 import {
     textOf,
+    thrownAs,
     type XmlElement as Element,
     xmlChild as child,
     xmlOwnText as ownText,
     XmlReader as Reader,
-    type XmlRefusal as Refusal,
+    XmlRefusal as Refusal,
     append,
 } from '@nightworksio/lunarlight-shared';
 
@@ -198,7 +199,7 @@ class Reading {
 
     #refused(error: unknown): unknown {
         // The XML reader refuses with a `Refusal`, and nothing else.
-        return refused(error as Refusal, this.text, this.limits.depth);
+        return refused(thrownAs(error, Refusal), this.text, this.limits.depth);
     }
 
     /** Adds to `being` what one element directly inside a statement says. */
