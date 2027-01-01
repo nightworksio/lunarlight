@@ -1,6 +1,7 @@
 use lunarlight_json::{Options, parse};
 
 use super::*;
+use crate::Limits;
 
 /// What a schema is written again as: its text, each part skipped as its
 /// reason and its place, the components it names, and the place of the
@@ -15,7 +16,7 @@ struct Written {
 /// The schema `schema` written again, as one of `OpenAPI` 3.0 where `old`.
 fn written(old: bool, schema: &str) -> Written {
     let document = parse(schema, &Options::new()).unwrap();
-    let mut skips = Skips::new();
+    let mut skips = Skips::new(Limits::new());
     let mut writer = Writer {
         old,
         latest: None,

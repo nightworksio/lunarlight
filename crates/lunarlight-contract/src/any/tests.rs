@@ -569,7 +569,7 @@ fn amplified(count: usize, long: usize) -> String {
 fn long(contract: &Contract) -> usize {
     contract
         .types()
-        .map(|(name, schema)| name.len() + schema.len())
+        .map(|(name, schema)| name.len().saturating_add(schema.len()))
         .sum()
 }
 
@@ -578,7 +578,7 @@ fn a_short_document_of_many_long_types_is_refused() {
     let document = amplified(1_000, 8 * 1024);
     assert!(document.len() < 128 * 1024);
     // Its references lead to less than is read, and its types are longer.
-    assert!(1_000 * 9 * 1024 < Limits::REACHED);
+    const { assert!(1_000 * 9 * 1024 < Limits::REACHED) };
     let error = Contract::read_any(&document).unwrap_err();
     assert_eq!((error.reason(), error.at()), (Kind::TooLarge, ""));
     // A document that may be twice as long may have types twice as long.
@@ -639,6 +639,10 @@ fn what_is_read_again_once_a_type_is_left_out_is_charged_to_one_bound() {
 /// so it is run where it is asked for, and alone.
 #[test]
 #[ignore = "it measures time, which a busy machine does not keep"]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "what a document costs is the time this machine takes over it"
+)]
 fn a_document_costs_in_proportion_to_what_is_allowed() {
     let took = |kibibytes: usize| {
         // As many operations each time, whose names cost their square, and
