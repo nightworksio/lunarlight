@@ -135,7 +135,7 @@ pub fn resolve<'text>(
     comments: impl IntoIterator<Item = Comment<'text>>,
     lines: usize,
 ) -> Vec<Reach> {
-    let mut reaches: Vec<Reach> = Vec::new();
+    let mut reaches = Vec::new();
     let mut open = Open::default();
     for (index, comment) in comments.into_iter().enumerate() {
         let Some(directive) = read(comment.text, tool) else {
@@ -143,23 +143,28 @@ pub fn resolve<'text>(
         };
         let next = comment.last.saturating_add(1);
         let covers = match directive.form {
-            Form::IgnoreFile => Covers::File,
-            Form::Ignore if comment.trailing => line(comment.first, &directive.rules),
-            Form::Ignore | Form::IgnoreNextLine if next <= lines => line(next, &directive.rules),
-            Form::Ignore | Form::IgnoreNextLine => Covers::Nothing(Nothing::PastTheEnd),
-            Form::Disable => Covers::Unclosed {
-                first: comment.first,
-                rules: open.disable(reaches.len(), &directive.rules),
-            },
-            Form::Enable => open.enable(&mut reaches, &directive.rules, comment.first),
+            Form::IgnoreFile => Some(Covers::File),
+            Form::Ignore if comment.trailing => Some(line(comment.first, &directive.rules)),
+            Form::Ignore | Form::IgnoreNextLine if next <= lines => {
+                Some(line(next, &directive.rules))
+            }
+            Form::Ignore | Form::IgnoreNextLine => Some(Covers::Nothing(Nothing::PastTheEnd)),
+            // What a region covers is known once every comment was read.
+            Form::Disable => {
+                open.disable(reaches.len(), comment.first, &directive.rules);
+                None
+            }
+            Form::Enable => Some(open.enable(&directive.rules, comment.first)),
         };
-        reaches.push(Reach {
-            comment: index,
-            directive,
-            covers,
-        });
+        reaches.push((index, directive, covers));
     }
-    reaches
+    let told = reaches.into_iter().enumerate();
+    told.map(|(at, (comment, directive, covers))| Reach {
+        comment,
+        directive,
+        covers: covers.unwrap_or_else(|| open.covers(at)),
+    })
+    .collect()
 }
 
 /// The one line `at`, for each of `rules`.
@@ -186,46 +191,25 @@ fn distinct(rules: &[String]) -> Vec<&String> {
     distinct
 }
 
-/// The rules of the open region of `reaches[region]`, as its reach tells
-/// them.
-fn rules_of(reaches: &mut [Reach], region: usize) -> Option<&mut Vec<(String, Option<usize>)>> {
-    match reaches.get_mut(region).map(|reach| &mut reach.covers) {
-        Some(Covers::Unclosed { rules, .. }) => Some(rules),
-        _ => None,
-    }
+/// A region, as its reach tells it.
+#[derive(Default)]
+struct Region {
+    /// The line of its disable.
+    first: usize,
+    /// The line it ends on, once an enable ended it.
+    last: Option<usize>,
+    /// The rules it names, and those taken out of one that names none, each
+    /// with the line it is enabled again on.
+    rules: Vec<(String, Option<usize>)>,
 }
 
-/// Closes the region of `reaches[region]` on `line`, where each of its
-/// rules that no enable has enabled again ends too, and answers those
-/// rules, in its order.
-fn close(reaches: &mut [Reach], region: usize, line: usize) -> Vec<String> {
-    let mut ended = Vec::new();
-    if let Some(reach) = reaches.get_mut(region)
-        && let Covers::Unclosed { first, rules } = &mut reach.covers
-    {
-        let first = *first;
-        let mut spans = Vec::with_capacity(rules.len());
-        for (rule, last) in std::mem::take(rules) {
-            if last.is_none() {
-                ended.push(rule.clone());
-            }
-            spans.push((rule, last.unwrap_or(line)));
-        }
-        reach.covers = Covers::Lines {
-            first,
-            last: line,
-            rules: spans,
-        };
-    }
-    ended
-}
-
-/// The regions that are open, each by the index of its reach. Each rule a
+/// The regions, each by the index of its reach, and which are open. Each rule a
 /// region names is enabled once, so the work is the number of rules the
 /// directives name, however they are laid out, and the regions of every
 /// rule that an enable narrows, each of which it names.
 #[derive(Default)]
 struct Open {
+    regions: BTreeMap<usize, Region>,
     /// For each rule, the open regions that name it and wait for it, each
     /// with the rule's place among those its reach tells.
     waiting: BTreeMap<String, Vec<(usize, usize)>>,
@@ -237,60 +221,83 @@ struct Open {
 }
 
 impl Open {
-    /// Opens the region of `reach`, of `rules`, and answers the rules its
-    /// reach tells: each it names once, none enabled again yet. A rule it
-    /// names twice waits once.
-    fn disable(&mut self, reach: usize, rules: &[String]) -> Vec<(String, Option<usize>)> {
+    /// Opens the region of `reach` on the line `first`, of `rules`, each it
+    /// names once, none enabled again yet. A rule it names twice waits once.
+    fn disable(&mut self, reach: usize, first: usize, rules: &[String]) {
+        let mut region = Region {
+            first,
+            ..Region::default()
+        };
         let named = distinct(rules);
         if named.is_empty() {
             self.every.insert(reach, BTreeSet::new());
-            return Vec::new();
+        } else {
+            self.left.insert(reach, named.len());
         }
-        self.left.insert(reach, named.len());
-        let mut told = Vec::with_capacity(named.len());
         for (at, rule) in named.into_iter().enumerate() {
-            self.waiting
-                .entry(rule.clone())
-                .or_default()
-                .push((reach, at));
-            told.push((rule.clone(), None));
+            let waiting = self.waiting.entry(rule.clone()).or_default();
+            waiting.push((reach, at));
+            region.rules.push((rule.clone(), None));
         }
-        told
+        self.regions.insert(reach, region);
+    }
+
+    /// What the region of `reach` covers, once every comment was read. A rule
+    /// of it that no enable names ends where it does.
+    fn covers(&mut self, reach: usize) -> Covers {
+        let Region { first, last, rules } = self.regions.remove(&reach).unwrap_or_default();
+        match last {
+            Some(last) => {
+                let rules = rules.into_iter();
+                let rules = rules.map(|(rule, enabled)| (rule, enabled.unwrap_or(last)));
+                Covers::Lines {
+                    first,
+                    last,
+                    rules: rules.collect(),
+                }
+            }
+            None => Covers::Unclosed { first, rules },
+        }
+    }
+
+    /// Ends the region of `reach` on `line`, and answers the rules of it that
+    /// no enable has enabled again, in its order, which end there too.
+    fn close(&mut self, reach: usize, line: usize) -> Vec<String> {
+        let region = self.regions.entry(reach).or_default();
+        region.last = Some(line);
+        let left = region.rules.iter().filter(|(_, enabled)| enabled.is_none());
+        left.map(|(rule, _)| rule.clone()).collect()
     }
 
     /// Enables `rules` again on `line`, every rule where it names none,
-    /// writes where each ends into the reaches of their regions, and
-    /// answers what the enable covers.
-    fn enable(&mut self, reaches: &mut [Reach], rules: &[String], line: usize) -> Covers {
+    /// notes where each ends in their regions, and answers what the enable
+    /// covers.
+    fn enable(&mut self, rules: &[String], line: usize) -> Covers {
         if rules.is_empty() {
-            return self.enable_every(reaches, line);
+            return self.enable_every(line);
         }
         let mut ends = Vec::new();
         let mut narrows = BTreeSet::new();
         for rule in rules {
             for (region, at) in self.waiting.remove(rule).unwrap_or_default() {
-                if let Some((_, last)) =
-                    rules_of(reaches, region).and_then(|rules| rules.get_mut(at))
-                {
-                    *last = Some(line);
-                }
-                ends.push((region, Some(rule.clone())));
                 // A region waits for a rule only while it is open, and an
-                // open region has a count.
+                // open region is known and has a count.
+                let told = self.regions.entry(region).or_default();
+                let named = told.rules.iter_mut().skip(at).take(1);
+                named.for_each(|(_, enabled)| *enabled = Some(line));
+                ends.push((region, Some(rule.clone())));
                 let left = self.left.entry(region).or_default();
                 *left = left.saturating_sub(1);
                 if *left == 0 {
                     self.left.remove(&region);
-                    close(reaches, region, line);
+                    self.close(region, line);
                 }
             }
             for (region, out) in &mut self.every {
-                if !out.contains(rule) {
-                    out.insert(rule.clone());
+                if out.insert(rule.clone()) {
                     narrows.insert(*region);
-                    if let Some(told) = rules_of(reaches, *region) {
-                        told.push((rule.clone(), Some(line)));
-                    }
+                    let told = self.regions.entry(*region).or_default();
+                    told.rules.push((rule.clone(), Some(line)));
                 }
             }
         }
@@ -309,7 +316,7 @@ impl Open {
     /// of each, in the order of the regions. A region that names rules has
     /// one not enabled again while it is open, so a region that answers
     /// none is one of every rule.
-    fn enable_every(&mut self, reaches: &mut [Reach], line: usize) -> Covers {
+    fn enable_every(&mut self, line: usize) -> Covers {
         self.waiting.clear();
         let mut regions: Vec<usize> = std::mem::take(&mut self.left)
             .into_keys()
@@ -318,7 +325,7 @@ impl Open {
         regions.sort_unstable();
         let mut ends = Vec::new();
         for region in regions {
-            let ended = close(reaches, region, line);
+            let ended = self.close(region, line);
             if ended.is_empty() {
                 ends.push((region, None));
             }
