@@ -49,6 +49,7 @@ impl Target {
     /// answer to it; [`Kind::BadId`] where `message` is another vendor's
     /// or has no id.
     pub fn permalink(&self, message: &Posted) -> Result<Request, Error> {
+        self.tokened()?;
         let (Way::Api { base, place, .. }, Vendor::Slack) = (&self.way, self.vendor) else {
             return Err(Error::of(Kind::Unsupported, self.vendor));
         };
@@ -116,6 +117,7 @@ impl Target {
     /// another vendor's or has no id, or is a Gotify notice whose id no
     /// number is past.
     pub fn message(&self, message: &Posted) -> Result<Request, Error> {
+        self.tokened()?;
         let Some(back) = self.back() else {
             return Err(Error::of(Kind::Unsupported, self.vendor));
         };

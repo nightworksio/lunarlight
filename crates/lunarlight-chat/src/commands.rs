@@ -652,6 +652,7 @@ impl Target {
 
     /// The base of the API of a Discord bot, in a channel or in none.
     pub(crate) fn discord_api(&self) -> Result<&str, Error> {
+        self.tokened()?;
         self.api_base()
             .filter(|_| self.vendor == Vendor::Discord)
             .ok_or_else(|| Error::of(Kind::Unsupported, self.vendor))

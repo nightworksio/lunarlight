@@ -51,7 +51,8 @@ impl Target {
     /// # Errors
     ///
     /// [`Kind::Unsupported`] where `thread` was cut for another vendor, or
-    /// the target is in [no place](Self::is_placed);
+    /// the target is in [no place](Self::is_placed); [`Kind::NoToken`] where
+    /// it is one that holds none ([`discord_unsigned`](Self::discord_unsigned));
     /// [`Kind::NoPart`] where it has no message `index`;
     /// [`Kind::Unthreaded`] where the vendor threads and `posted` holds no
     /// id of the message this one replies to, or for a Discord forum post
@@ -91,6 +92,7 @@ impl Target {
         posted: &[Posted],
         key: &IdempotencyKey,
     ) -> Result<Request, Error> {
+        self.tokened()?;
         let keyed = match (&self.way, self.vendor) {
             (Way::Api { .. }, Vendor::Matrix) | (Way::Server { .. }, Vendor::Mastodon) => {
                 key.as_str().to_owned()
@@ -110,6 +112,7 @@ impl Target {
         posted: &[Posted],
         key: Option<String>,
     ) -> Result<Request, Error> {
+        self.tokened()?;
         let vendor = self.vendor;
         if thread.vendor() != vendor {
             return Err(Error::of(Kind::Unsupported, vendor));
@@ -276,9 +279,9 @@ impl Target {
             Way::Api {
                 token: Some(token), ..
             }
-            | Way::Unplaced { token, .. }
-                if self.vendor == Vendor::Discord =>
-            {
+            | Way::Unplaced {
+                token: Some(token), ..
+            } if self.vendor == Vendor::Discord => {
                 request.header("Authorization", token.under("Bot"))
             }
             Way::Server { token, .. } if self.vendor == Vendor::Gotify => {
@@ -287,9 +290,11 @@ impl Target {
             Way::Api {
                 token: Some(token), ..
             }
-            | Way::Unplaced { token, .. }
+            | Way::Unplaced {
+                token: Some(token), ..
+            }
             | Way::Server { token, .. } => request.bearer(token),
-            Way::Api { token: None, .. } => request,
+            Way::Api { token: None, .. } | Way::Unplaced { token: None, .. } => request,
             Way::Topic { access, .. } => guarded(request, access.as_ref()),
             Way::Webhook { .. } => guarded(request, self.guard.as_ref()),
         }

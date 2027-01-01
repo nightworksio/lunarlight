@@ -25,6 +25,12 @@ const UNWRITTEN: (&str, &str, &str) = (
     "Write the body with a JSON writer, each key of an object once, with no byte order mark before it, nested at most 64 deep and at most 1 MiB long.",
 );
 
+/// How a request a target with no token cannot write is explained.
+const TOKENLESS: (&str, &str, &str) = (
+    "The request needs a token, and the target holds none.",
+    UNASKED,
+    "Sign the target with the bot's token, or ask it only for the answers to commands and presses, which need none.",
+);
 /// How a reason a server's audit log does not keep is explained.
 const UNREASONED: (&str, &str, &str) = (
     "The reason for the act is not one the server's audit log keeps.",
@@ -67,6 +73,7 @@ impl Explain for Error {
                 UNASKED,
                 "Start the profile from the vendor's own and change only how it looks: its marks to one or two of *, _ or ~, its bullet, tasks and rule to spaces, -, *, +, _, =, ., ,, ;, ?, ^, % and signs such as dashes, bullets, arrows, mathematical operators, box drawing, shapes, dingbats and emoji, and its fences only where the vendor's fences code.",
             ),
+            Kind::NoToken => TOKENLESS,
             Kind::BadPayload => UNWRITTEN,
             Kind::BadReason => UNREASONED,
             Kind::Markdown => (
@@ -170,6 +177,11 @@ mod tests {
             (Error::new(Kind::BadLink), "The post's title", UNASKED),
             (Error::new(Kind::BadMarker), "The post's title", UNASKED),
             (Error::new(Kind::BadPayload), "The body is not", UNASKED),
+            (
+                Error::of(Kind::NoToken, Vendor::Discord),
+                "The request needs a token",
+                UNASKED,
+            ),
             (
                 Error::of(Kind::BadReason, Vendor::Discord),
                 "The reason for the act",

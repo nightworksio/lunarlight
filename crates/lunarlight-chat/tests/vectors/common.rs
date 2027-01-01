@@ -15,7 +15,8 @@
 //! - `unaddressed`: whether a Teams or a Slack webhook is made with no URL,
 //!   and then given its `webhook` where the case names one;
 //! - `unplaced`: whether a Slack, Discord, Matrix or Teams bot is made in no
-//!   place, and names none;
+//!   place, and names none; a Slack or a Discord one that names no `token`
+//!   either is an app that holds none;
 //! - `allowing_http`: whether an ntfy, Gotify, Apprise or webhook target may
 //!   be reached over plain `http` on any host;
 //! - `plain_text`: whether a Gotify server's notices are plain text;
@@ -291,6 +292,13 @@ fn limits(bounds: Option<Bounds>) -> Limits {
 /// The place at `vendor` that `aimed` names, whose credentials and whose way
 /// of writing a status are taken out of it.
 fn place(vendor: Vendor, aimed: &mut Aimed) -> Result<Target, Error> {
+    if aimed.unplaced == Some(true) && aimed.token.is_none() {
+        return match vendor {
+            Vendor::Slack => Ok(Target::slack_unsigned()),
+            Vendor::Discord => Ok(Target::discord_unsigned()),
+            other => panic!("{other:?} has no app with no token"),
+        };
+    }
     if aimed.unplaced == Some(true) {
         let token = secret(aimed.token.take());
         let base = aimed.base.as_deref().unwrap_or_default();

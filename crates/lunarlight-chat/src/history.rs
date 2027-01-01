@@ -410,6 +410,7 @@ impl Target {
     /// webhook, a Teams bot, Apprise, and ntfy and Gotify, whose history
     /// needs no name ([`Account::of_topic`], [`Account::of_server`]).
     pub fn whoami(&self) -> Result<Request, Error> {
+        self.tokened()?;
         let url = match (&self.way, self.vendor) {
             (Way::Api { base, .. } | Way::Unplaced { base, .. }, Vendor::Slack) => {
                 format!("{base}/auth.test{}", self.team_query('?'))
@@ -599,6 +600,7 @@ impl Target {
     /// but a Gotify server's;
     /// [`Kind::Unsupported`] where the target reads nothing back.
     pub(crate) fn reading_back(&self, account: &Account) -> Result<Back<'_>, Error> {
+        self.tokened()?;
         if self.vendor == Vendor::Gotify {
             self.of_gotify(account)?;
         } else {

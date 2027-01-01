@@ -283,7 +283,8 @@ impl Target {
     /// [`Kind::Unsupported`], [`Kind::TooManyButtons`] and
     /// [`Kind::BadButton`] where the post's buttons are not ones the target
     /// shows; and [`Kind::Unsupported`] for a target in
-    /// [no place](Self::is_placed), which posts nowhere.
+    /// [no place](Self::is_placed), which posts nowhere, or
+    /// [`Kind::NoToken`] where it holds no token either.
     pub fn cut(&self, post: &Post) -> Result<Thread, Error> {
         self.cut_with(post, &self.own_profile())
     }
@@ -336,6 +337,7 @@ impl Target {
     /// [`Kind::BadProfile`] where the profile is not held to the vendor's,
     /// and what [`cut`](Self::cut) refuses.
     pub fn cut_with(&self, post: &Post, profile: &Profile) -> Result<Thread, Error> {
+        self.tokened()?;
         let vendor = self.vendor;
         if !self.is_placed() {
             return Err(Error::of(Kind::Unsupported, vendor));

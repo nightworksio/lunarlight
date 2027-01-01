@@ -130,7 +130,9 @@
 //!   ([`Target::reasoned`]).
 //! - A bot that does only what needs no channel, room or conversation is
 //!   made with none ([`Target::discord_unplaced`] and its like), and posts
-//!   nowhere.
+//!   nowhere. An app that holds no token is made without one, and answers
+//!   its commands and presses ([`Target::discord_unsigned`],
+//!   [`Target::slack_unsigned`]).
 //! - ntfy's notices carry [`tags`](Target::tags), which pick whom an
 //!   Apprise API notifies, and either is [logged in
 //!   to](Target::logged_in) by name and password. What an ntfy topic holds

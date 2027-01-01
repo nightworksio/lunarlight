@@ -6,11 +6,16 @@
 //! where it was given, and who a token is concerns the token alone. A caller
 //! that does only that has no place to name, and one it made up would be
 //! where a mistake is posted to.
+//!
+//! An app that only answers may hold no token either. Discord takes an
+//! answer through the interaction's own webhook and Slack through a response
+//! URL, each of which is its own credential, so such an app is a target with
+//! no token, and what would need one is refused before it is sent.
 
 use lunarlight_secret::Secret;
 
 use super::{DISCORD_API, SLACK_API, Target, Way, base, carried};
-use crate::error::Error;
+use crate::error::{Error, Kind};
 use crate::vendor::Vendor;
 
 impl Target {
@@ -84,11 +89,66 @@ impl Target {
 
     /// The API of `vendor` at `base`, reached with `token`, in no place.
     fn unplaced(vendor: Vendor, base: String, token: Secret<String>) -> Result<Self, Error> {
-        let token = carried(token, vendor)?;
+        let token = Some(carried(token, vendor)?);
         Ok(Self::reached(vendor, Way::Unplaced { base, token }))
     }
 
-    /// Whether it posts anywhere: any target but a bot in no place, such as
+    /// Discord's API at [`DISCORD_API`], as an application that holds no
+    /// bot's token, in no channel: for the answers to its interactions
+    /// ([`answer`](Self::answer), [`answer_written`](Self::answer_written))
+    /// and their [`callback`](Self::callback), which go through the
+    /// interaction's own webhook, with no `Authorization`.
+    ///
+    /// All else needs a token, and is refused as
+    /// [`Kind::NoToken`](crate::Kind::NoToken) before a request is written.
+    /// [`signed`](Self::signed) gives it one, and it is then as
+    /// [`discord_unplaced`](Self::discord_unplaced) makes one.
+    ///
+    /// ```
+    /// use lunarlight_chat::{Kind, Target};
+    ///
+    /// let app = Target::discord_unsigned();
+    /// assert!(!app.is_signed());
+    /// assert_eq!(app.give_role("1", "2", "3").unwrap_err().reason(), Kind::NoToken);
+    /// ```
+    #[must_use]
+    pub fn discord_unsigned() -> Self {
+        Self::unsigned(Vendor::Discord, DISCORD_API)
+    }
+
+    /// Slack's Web API at [`SLACK_API`], as an app that holds no token, in
+    /// no channel: for the answers to its commands and presses, which go
+    /// through a response URL, with no `Authorization`. All else is as
+    /// [`discord_unsigned`](Self::discord_unsigned) says, and
+    /// [`signed`](Self::signed) makes it a
+    /// [`slack_unplaced`](Self::slack_unplaced).
+    #[must_use]
+    pub fn slack_unsigned() -> Self {
+        Self::unsigned(Vendor::Slack, SLACK_API)
+    }
+
+    /// The API of `vendor` at `base`, in no place and with no token.
+    fn unsigned(vendor: Vendor, base: &str) -> Self {
+        let base = base.to_owned();
+        Self::reached(vendor, Way::Unplaced { base, token: None })
+    }
+
+    /// Holds the target to a token, for what needs one. It is asked first,
+    /// so that an app with none is told so whatever else is missing. A Teams
+    /// bot [not signed in](Self::teams_bot_unsigned) is let through: its
+    /// caller adds the token to each request.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::NoToken`] for an app that holds none.
+    pub(crate) fn tokened(&self) -> Result<(), Error> {
+        if let Way::Unplaced { token: None, .. } = self.way {
+            return Err(Error::of(Kind::NoToken, self.vendor));
+        }
+        Ok(())
+    }
+
+    /// Whether it posts anywhere: any target but one in no place, such as
     /// [`discord_unplaced`](Self::discord_unplaced) makes.
     #[must_use]
     pub const fn is_placed(&self) -> bool {
