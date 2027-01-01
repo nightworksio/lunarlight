@@ -405,9 +405,8 @@ impl Filter {
                 length,
                 year_length(year.saturating_add(1)),
             ]),
-            Frequency::Monthly if none(&[&self.weeks, &self.year_days]) => {
-                Some([weekday, month, length, 0])
-            }
+            // No rule of months names a week or a day of the year.
+            Frequency::Monthly => Some([weekday, month, length, 0]),
             _ => None,
         }
     }
