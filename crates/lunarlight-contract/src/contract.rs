@@ -148,7 +148,8 @@ impl Contract {
     /// or of a parameter is not one every client can write;
     /// [`Kind::Repeated`] where an operation of its name,
     /// or of its method and template, is in the contract already;
-    /// [`Kind::Template`] where its template is none; [`Kind::Status`] where
+    /// [`Kind::Template`] where its template is none, or ends in the rest of
+    /// a path, which no path of `OpenAPI`'s does; [`Kind::Status`] where
     /// a status it answers with is not a success; [`Kind::Parameter`] where two of its
     /// parameters are named alike; [`Kind::Conflict`] where a type it names
     /// has another schema than one of that name in the contract;
@@ -422,8 +423,11 @@ impl Contract {
         {
             return Err(Error::new(Kind::Repeated, name));
         }
+        // A path of `OpenAPI`'s has no parameter that takes the rest of it.
         let template = PathTemplate::new(&operation.template)
-            .map_err(|_| Error::new(Kind::Template, &operation.template))?;
+            .ok()
+            .filter(|template| template.rest().is_none())
+            .ok_or_else(|| Error::new(Kind::Template, &operation.template))?;
         let routed = shape(&template);
         if self
             .operations

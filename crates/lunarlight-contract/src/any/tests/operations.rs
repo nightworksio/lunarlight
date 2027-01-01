@@ -457,6 +457,11 @@ fn a_path_that_is_no_template_leaves_its_operations_out() {
         ]
     );
     assert_eq!(refused(&skipped), (Kind::Template, "/notes/{"));
+    // The rest of a path is this workspace's, and no parameter of `OpenAPI`'s.
+    let paths = format!(r#"{{"/files/{{+path}}": {{"get": {{{GONE}}}}}}}"#);
+    let (contract, skipped) = Contract::read_any(&document("3.1.0", &paths, "{}")).unwrap();
+    assert_eq!(contract, Contract::new());
+    assert_eq!(refused(&skipped), (Kind::Template, "/files/{+path}"));
 }
 
 #[test]
