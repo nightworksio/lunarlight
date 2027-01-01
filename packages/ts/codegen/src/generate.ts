@@ -64,9 +64,17 @@ export interface Options {
      * and a union as they are without it. The other languages write what they do without it.
      *
      * An array and a dict print whole whatever holds them, so a model that holds a secret is refused
-     * as {@link Shown}.
+     * as {@link Shown}, unless {@link shapesWithSecrets} asks for it in Python.
      */
     readonly shapes?: boolean;
+    /**
+     * Whether Python's shapes are written of a model that holds a secret too, for a client whose every
+     * answer is a dict: each such type says so in its doc, and beside them are `_HIDDEN`, the paths of
+     * the secrets in each type by its name, and `_redacted(name, value)`, a copy of a value to print
+     * with `[REDACTED]` in place of each. A dict still prints whole, so what prints one is to ask for
+     * the copy. It asks for `shapes`; PHP's have no such table, and are refused all the same.
+     */
+    readonly shapesWithSecrets?: boolean;
     /**
      * Whether a field that may be left out is what its schema's `default` says where it is, rather
      * than left out: serde's `default` in Rust, the field's own in Python and PHP, and `@default` in
@@ -141,6 +149,8 @@ export class Generator {
     readonly #numbered: boolean;
     readonly #open: boolean;
     readonly #shapes: boolean;
+    /** Whether shapes that hold a secret are written. */
+    readonly #secrets: boolean;
     readonly #live: boolean;
     readonly #defaults: boolean;
     readonly #styled: Styled;
@@ -150,7 +160,9 @@ export class Generator {
         this.#root = options.root ?? ROOT;
         this.#numbered = options.numbered ?? false;
         this.#open = options.open ?? false;
-        this.#shapes = SHAPED.has(language) && (options.shapes ?? false);
+        this.#secrets = language === 'python' && (options.shapesWithSecrets ?? false);
+        const shapes = (options.shapes ?? false) || (options.shapesWithSecrets ?? false);
+        this.#shapes = SHAPED.has(language) && shapes;
         this.#live = options.liveMarkdown ?? false;
         this.#defaults = options.defaults ?? false;
         this.#styled = {
@@ -167,7 +179,7 @@ export class Generator {
      * The files of the types of `model`, in the order of their paths.
      *
      * @throws Collided where the language writes two names of the model alike, with every such two
-     * @throws Shown where shapes are asked for of a model that holds a secret
+     * @throws Shown where shapes are asked for of a model that holds a secret, and not by name
      */
     files(model: Model): File[] {
         const asked = {
@@ -180,7 +192,7 @@ export class Generator {
         if (!this.#numbered && plan.collisions.length > 0) {
             throw new Collided(plan.collisions);
         }
-        if (this.#shapes && plan.secret) {
+        if (this.#shapes && !this.#secrets && plan.secret) {
             throw new Shown(secretive(plan));
         }
         return this.#written(plan).sort((one, other) => byBytes(one.path, other.path));
