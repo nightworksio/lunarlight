@@ -16,7 +16,9 @@ written, err := hls.Rewrite(ctx, data, hls.Options{Address: &address}, replace) 
 `Read` answers a playlist's kind, version, tags, addresses, skipped lines
 and variables, each as the engine writes it. `Rewrite` writes it again
 with each address replaced by the entry at its place, or kept where the
-entry is nil. `Value` reads an attribute's value by each type it reads as.
+entry is nil. `Every` and `RewriteEvery` do so for every address a player
+might find in a text that need not be a playlist, for a proxy whose player
+takes what `Read` refuses. `Value` reads an attribute's value by each type it reads as.
 `Limits` lowers or raises the bytes, the lines and the expansion a
 playlist is read within.
 

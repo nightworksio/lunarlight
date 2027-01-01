@@ -35,6 +35,23 @@ func TestAnAddressIsReplacedPlainOrInPieces(t *testing.T) {
 	}
 }
 
+func TestEveryAddressOfWhatIsNoPlaylistIsReplaced(t *testing.T) {
+	text := []byte("#EXT-X-NEW:uri=\"new\"\nseg.ts\n")
+	found, err := hls.Every(context.Background(), text, hls.Options{})
+	if err != nil || len(found) != 2 || found[0]["reference"] != "new" {
+		t.Fatalf("every address is %v: %v", found, err)
+	}
+	signed := secret.TextOf(secret.Plain("app://new?t="), secret.Of(secret.New(token)))
+	replaced, err := hls.RewriteEvery(context.Background(), text, hls.Options{}, []*secret.Text{&signed, nil})
+	if err != nil || replaced != "#EXT-X-NEW:uri=\"app://new?t="+token+"\"\nseg.ts\n" {
+		t.Fatalf("a text rewritten is %q: %v", replaced, err)
+	}
+	var refused *hls.Error
+	if _, err := hls.Every(context.Background(), []byte{0xff}, hls.Options{}); !errors.As(err, &refused) || refused.Kind() != "encoding" {
+		t.Fatalf("what is no text is refused with %v", err)
+	}
+}
+
 func TestWhatIsWrittenWrongIsRefused(t *testing.T) {
 	_, err := hls.Read(context.Background(), []byte("hush"), hls.Options{})
 	var refused *hls.Error

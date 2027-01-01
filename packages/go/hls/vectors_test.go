@@ -49,17 +49,12 @@ func options(given map[string]any) (hls.Options, error) {
 	return read, nil
 }
 
-// rewritten is given rewritten, each address its replace names replaced,
-// and read back: every address is where it was, and is the one it was
-// replaced with.
-func rewritten(data []byte, read hls.Options, given map[string]any) (any, error) {
-	before, err := hls.Read(context.Background(), data, read)
-	if err != nil {
-		return nil, err
-	}
+// replacing is what the replace of given names for each of addresses, nil
+// for one it does not name.
+func replacing(addresses []map[string]any, given map[string]any) []*secret.Text {
 	named := vectors.Object(given["replace"])
-	replace := make([]*secret.Text, 0, len(before.Addresses))
-	for _, address := range before.Addresses {
+	replace := make([]*secret.Text, 0, len(addresses))
+	for _, address := range addresses {
 		var replaced *secret.Text
 		if reference, ok := address["reference"].(string); ok {
 			if with, ok := vectors.Text(named[reference]); ok {
@@ -68,6 +63,18 @@ func rewritten(data []byte, read hls.Options, given map[string]any) (any, error)
 		}
 		replace = append(replace, replaced)
 	}
+	return replace
+}
+
+// rewritten is given rewritten, each address its replace names replaced,
+// and read back: every address is where it was, and is the one it was
+// replaced with.
+func rewritten(data []byte, read hls.Options, given map[string]any) (any, error) {
+	before, err := hls.Read(context.Background(), data, read)
+	if err != nil {
+		return nil, err
+	}
+	replace := replacing(before.Addresses, given)
 	written, err := hls.Rewrite(context.Background(), data, read, replace)
 	if err != nil {
 		return nil, err
@@ -89,6 +96,20 @@ func rewritten(data []byte, read hls.Options, given map[string]any) (any, error)
 		}
 	}
 	return written, nil
+}
+
+// every is every address of given, and its text with each its replace names
+// replaced.
+func every(data []byte, read hls.Options, given map[string]any) (any, error) {
+	found, err := hls.Every(context.Background(), data, read)
+	if err != nil {
+		return nil, err
+	}
+	written, err := hls.RewriteEvery(context.Background(), data, read, replacing(found, given))
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"addresses": found, "written": written}, nil
 }
 
 // answer is the answer this package gives given, in the shape of its
@@ -116,6 +137,8 @@ func answer(name string, given map[string]any) (any, error) {
 		return hls.Read(context.Background(), data, read)
 	case "rewrite":
 		return rewritten(data, read, given)
+	case "every":
+		return every(data, read, given)
 	default:
 		return nil, fmt.Errorf("%s is no kind of case of hls", kind)
 	}
