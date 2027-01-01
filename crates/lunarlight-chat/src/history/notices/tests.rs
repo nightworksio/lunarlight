@@ -235,7 +235,7 @@ fn a_message_that_is_no_notice_is_not_found() {
         7
     ]);
     let read = read(&Account::of_server(), page(&messages, &json!({}))).unwrap();
-    assert!(read.found().is_empty());
+    assert_eq!(read.found().len(), 0);
 }
 
 #[test]
