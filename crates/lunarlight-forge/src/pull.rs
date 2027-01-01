@@ -269,6 +269,17 @@ impl HubRepository {
     }
 }
 
+/// A team asked to review a pull request, as GitHub names one.
+#[derive(Deserialize)]
+struct HubTeam {
+    slug: String,
+}
+
+/// The accounts a list names, where it is there.
+fn accounts<T: Into<Account>>(listed: Option<Vec<T>>) -> Option<Vec<Account>> {
+    listed.map(|accounts| accounts.into_iter().map(Into::into).collect())
+}
+
 /// Whether a field the answer may leave out is there, `null` or not: so
 /// that a forge that names it and says `null` is told from one that does
 /// not name it.
@@ -301,6 +312,7 @@ pub(crate) struct HubPull {
     labels: Vec<HubLabel>,
     node_id: Option<String>,
     requested_reviewers: Option<Vec<HubUser>>,
+    requested_teams: Option<Vec<HubTeam>>,
     milestone: Option<Titled>,
     author_association: Option<String>,
     mergeable: Option<bool>,
@@ -338,12 +350,10 @@ impl HubPull {
                 .zip(base_path)
                 .map(|(head, base)| !head.eq_ignore_ascii_case(base)),
             head_repository,
-            reviewers: self
-                .requested_reviewers
-                .unwrap_or_default()
-                .into_iter()
-                .map(Account::from)
-                .collect(),
+            reviewers: accounts(self.requested_reviewers),
+            requested_teams: self
+                .requested_teams
+                .map(|teams| teams.into_iter().map(|team| team.slug).collect()),
             milestone: self.milestone.map(|milestone| milestone.title),
             association: self.author_association,
             mergeable: self.mergeable,
@@ -423,12 +433,7 @@ impl LabPull {
             source_project: source,
             target_project: target,
             fork: source.zip(target).map(|(source, target)| source != target),
-            reviewers: self
-                .reviewers
-                .unwrap_or_default()
-                .into_iter()
-                .map(Account::from)
-                .collect(),
+            reviewers: accounts(self.reviewers),
             milestone: self.milestone.map(|milestone| milestone.title),
             merge_state: self.detailed_merge_status,
             conflicts: self.has_conflicts,

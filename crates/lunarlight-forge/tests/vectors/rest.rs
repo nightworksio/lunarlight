@@ -299,7 +299,9 @@ pub(crate) fn milestone(milestone: &Milestone) -> Json {
 pub(crate) fn deployment(deployment: &Deployment) -> Json {
     json!({
         "id": deployment.id(), "environment": deployment.environment(),
-        "production": deployment.production(), "ref": deployment.reference(),
+        "production": deployment.production(), "tier": deployment.tier(),
+        "ref": deployment.reference(), "short_sha": deployment.short_sha(),
+        "commit_title": deployment.commit_title(),
         "sha": deployment.sha(), "task": deployment.task(),
         "description": deployment.description(), "creator": account(deployment.creator()),
         "state": deployment.state().map(DeploymentState::name), "said": deployment.said(),

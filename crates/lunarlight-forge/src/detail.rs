@@ -81,7 +81,8 @@ pub(crate) struct Detail {
     pub(crate) source_project: Option<u64>,
     pub(crate) target_project: Option<u64>,
     pub(crate) fork: Option<bool>,
-    pub(crate) reviewers: Vec<Account>,
+    pub(crate) reviewers: Option<Vec<Account>>,
+    pub(crate) requested_teams: Option<Vec<String>>,
     pub(crate) milestone: Option<String>,
     pub(crate) association: Option<String>,
     pub(crate) mergeable: Option<bool>,
@@ -97,12 +98,18 @@ pub(crate) struct Detail {
 }
 
 impl Detail {
-    /// What a GitLab merge request whose `state` is `said` says alone: that
-    /// it is locked, where it is, as a webhook's merge request says no
-    /// more.
-    pub(crate) fn lab(said: &str) -> Box<Self> {
+    /// What a webhook's GitLab merge request whose `state` is `said` says:
+    /// that it is locked, where it is, its `reviewers` and where its merge
+    /// stands.
+    pub(crate) fn lab(
+        said: &str,
+        reviewers: Option<Vec<Account>>,
+        merge_state: Option<String>,
+    ) -> Box<Self> {
         Box::new(Self {
             locked: said == LOCKED,
+            reviewers,
+            merge_state,
             ..Self::default()
         })
     }
@@ -149,11 +156,22 @@ impl PullRequest {
         self.detail.fork
     }
 
-    /// Who is asked to review it and has not yet: GitHub's and Forgejo's
-    /// requested reviewers, and GitLab's reviewers.
+    /// Who is asked to review it: GitHub's and Forgejo's requested
+    /// reviewers, who have not yet, and GitLab's reviewers, who may have.
+    /// None of them where nobody is asked, and nothing where the forge did
+    /// not say: a caller that acts where nobody is asked is not to take the
+    /// one for the other.
     #[must_use]
-    pub fn reviewers(&self) -> &[Account] {
-        &self.detail.reviewers
+    pub fn reviewers(&self) -> Option<&[Account]> {
+        self.detail.reviewers.as_deref()
+    }
+
+    /// The teams asked to review it, each by its slug, on GitHub: none of
+    /// them where no team is asked, and nothing where the forge did not say.
+    /// GitLab asks no group so, and Forgejo's teams have no slug.
+    #[must_use]
+    pub fn requested_teams(&self) -> Option<&[String]> {
+        self.detail.requested_teams.as_deref()
     }
 
     /// The title of the milestone it is in, where it is in one.

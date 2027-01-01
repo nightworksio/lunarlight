@@ -98,7 +98,15 @@
           "updated": "2017-03-13T17:58:01Z",
           "merged": null,
           "closed": null
-        }
+        },
+        "actor": {
+          "login": "gitea",
+          "bot": false
+        },
+        "reason": null,
+        "reviewers": null,
+        "requested_teams": null,
+        "merge_state": null
       }
     }
   }

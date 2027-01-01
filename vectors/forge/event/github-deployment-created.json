@@ -40,8 +40,11 @@
           "id": 145988746,
           "environment": "production",
           "production": true,
+          "tier": null,
           "ref": "master",
           "sha": "f95f852bd8fca8fcc58a9a2d6c842781e32a215e",
+          "short_sha": null,
+          "commit_title": null,
           "task": "deploy",
           "description": null,
           "creator": {

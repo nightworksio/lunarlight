@@ -16,10 +16,11 @@
 //! - `pull_detailed`: a number. A pull request is written as `pull` writes
 //!   one, its `author` and `merged_by` as accounts here, with `{
 //!   "node_id", "head_repository", "source_project", "target_project",
-//!   "fork", "reviewers", "milestone", "association", "mergeable",
+//!   "fork", "reviewers", "requested_teams", "milestone", "association", "mergeable",
 //!   "merge_state", "conflicts", "auto_merge", "head_pipeline",
 //!   "diverged", "merge_base", "repository_id", "base_visibility",
-//!   "locked" }` beside, `reviewers` accounts, `head_pipeline` `{ "id",
+//!   "locked" }` beside, `reviewers` accounts and `requested_teams`
+//!   slugs, each `null` where the forge did not say, `head_pipeline` `{ "id",
 //!   "sha", "status" }` or `null` and `base_visibility` a visibility's
 //!   name or `null`.
 //! - `pulls_into` `{ "which", "base" }` and `pulls_from` `{ "which",
@@ -263,7 +264,7 @@ pub(crate) fn flow(
             let asked: Approving = read(value);
             repository.approve(asked.number, &asked.head).map(|flow| {
                 made(flow, |approval: &Approval| {
-                    json!({ "approved_by": accounts(approval.approved_by()) })
+                    json!({ "approved_by": accounts(Some(approval.approved_by())) })
                 })
             })
         }
@@ -367,8 +368,11 @@ fn tied(found: &Commit) -> Json {
     written
 }
 
-fn accounts(accounts: &[Account]) -> Json {
-    accounts.iter().map(|one| account(Some(one))).collect()
+/// The accounts a list names, or `null` where the forge did not say.
+pub(crate) fn accounts(accounts: Option<&[Account]>) -> Json {
+    accounts.map_or(Json::Null, |accounts| {
+        accounts.iter().map(|one| account(Some(one))).collect()
+    })
 }
 
 fn detailed(found: &PullRequest) -> Json {
@@ -381,6 +385,7 @@ fn detailed(found: &PullRequest) -> Json {
         "node_id": found.node_id(), "head_repository": found.head_repository(),
         "source_project": found.source_project(), "target_project": found.target_project(),
         "fork": found.fork(), "reviewers": accounts(found.reviewers()),
+        "requested_teams": found.requested_teams(),
         "milestone": found.milestone(), "association": found.association(),
         "mergeable": found.mergeable(), "merge_state": found.merge_state(),
         "conflicts": found.conflicts(), "auto_merge": found.auto_merge(),

@@ -434,10 +434,11 @@ pub use details::{Details, MergeMethods, MergeTrains, SquashOption};
 pub use error::{Error, Kind};
 pub use event::{
     AlertAction, AlertEvent, CheckEvent, CheckSuiteEvent, CommentAction, CommentEvent, CommentOn,
-    CreateEvent, Delivery, DeploymentEvent, Event, EventKind, EventLimits, GITHUB_PUSHED,
-    InstallationRepositoriesEvent, IssueAction, IssueEvent, MOST_EVENT_BYTES, MOST_PUSHED,
-    MergeGroupEvent, MilestoneEvent, PackageEvent, PullAction, PullEvent, Push, PushedCommit,
-    ReleaseAction, ReleaseEvent, RepositoryEvent, ReviewAction, ReviewEvent, WorkflowRun,
+    CreateEvent, Delivery, DeploymentEvent, Event, EventKind, EventLimits,
+    GITHUB_MOST_STATUS_BRANCHES, GITHUB_PUSHED, InstallationRepositoriesEvent, IssueAction,
+    IssueEvent, MOST_EVENT_BYTES, MOST_PUSHED, MergeGroupEvent, MilestoneEvent, PackageEvent,
+    PullAction, PullEvent, Push, PushedCommit, ReleaseAction, ReleaseEvent, RepositoryEvent,
+    ReviewAction, ReviewEvent, WorkflowRun,
 };
 pub use file::{
     Author, Change, Committed, Committing, CommittingAt, CommittingGraphed, Ensured, Ensuring,

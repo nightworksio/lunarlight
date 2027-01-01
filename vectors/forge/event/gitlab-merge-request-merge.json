@@ -76,7 +76,15 @@
           "updated": "2013-12-03T17:23:34Z",
           "merged": null,
           "closed": null
-        }
+        },
+        "actor": {
+          "login": "maintainer",
+          "bot": false
+        },
+        "reason": null,
+        "reviewers": null,
+        "requested_teams": null,
+        "merge_state": null
       }
     }
   }

@@ -46,6 +46,7 @@
           "id": 12
         }
       ],
+      "requested_teams": null,
       "milestone": "1.0",
       "association": null,
       "mergeable": null,

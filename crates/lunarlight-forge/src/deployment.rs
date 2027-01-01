@@ -103,8 +103,11 @@ pub struct Deployment {
     id: u64,
     environment: String,
     production: bool,
+    tier: Option<String>,
     reference: Option<String>,
     sha: Option<String>,
+    short_sha: Option<String>,
+    commit_title: Option<String>,
     task: Option<String>,
     description: Option<String>,
     creator: Option<Account>,
@@ -136,6 +139,13 @@ impl Deployment {
         self.production
     }
 
+    /// The tier of the environment, in GitLab's own word: `production`,
+    /// `staging`, `testing`, `development` or `other`. GitHub has none.
+    #[must_use]
+    pub fn tier(&self) -> Option<&str> {
+        self.tier.as_deref()
+    }
+
     /// The branch, the tag or the sha it deployed, as it was asked for.
     #[must_use]
     pub fn reference(&self) -> Option<&str> {
@@ -146,6 +156,21 @@ impl Deployment {
     #[must_use]
     pub fn sha(&self) -> Option<&str> {
         self.sha.as_deref()
+    }
+
+    /// The start of that commit's sha, as GitLab's hook names it: what there
+    /// is of the commit where the hook names no page of it, and
+    /// [`sha`](Self::sha) says nothing. It is to be shown, and is no name of
+    /// one commit to ask a forge for.
+    #[must_use]
+    pub fn short_sha(&self) -> Option<&str> {
+        self.short_sha.as_deref()
+    }
+
+    /// The first line of that commit's message, as GitLab's hook names it.
+    #[must_use]
+    pub fn commit_title(&self) -> Option<&str> {
+        self.commit_title.as_deref()
     }
 
     /// What it was asked to do, on GitHub, such as `deploy`.
@@ -299,8 +324,11 @@ impl HubDeployment {
             id: self.id,
             environment: self.environment,
             production,
+            tier: None,
             reference: self.reference,
             sha: self.sha,
+            short_sha: None,
+            commit_title: None,
             task: self.task,
             description: self.description,
             creator: self.creator.map(Account::from),
@@ -317,6 +345,7 @@ impl HubDeployment {
 #[derive(Deserialize)]
 struct LabEnvironment {
     name: String,
+    #[serde(default, deserialize_with = "filled")]
     tier: Option<String>,
     #[serde(default, deserialize_with = "filled")]
     external_url: Option<String>,
@@ -352,9 +381,12 @@ impl LabDeployment {
         Ok(Deployment {
             id: self.id,
             production: environment.tier.as_deref() == Some(PRODUCTION),
+            tier: environment.tier,
             environment: environment.name,
             reference: self.reference,
             sha: self.sha,
+            short_sha: None,
+            commit_title: None,
             task: None,
             description: None,
             creator: self.user.map(Account::from),
@@ -411,6 +443,7 @@ pub(crate) struct LabHooked {
     status: String,
     status_changed_at: Option<String>,
     environment: String,
+    #[serde(default, deserialize_with = "filled")]
     environment_tier: Option<String>,
     #[serde(default, deserialize_with = "filled")]
     environment_external_url: Option<String>,
@@ -418,6 +451,10 @@ pub(crate) struct LabHooked {
     deployable_url: Option<String>,
     #[serde(default, deserialize_with = "filled")]
     commit_url: Option<String>,
+    #[serde(default, deserialize_with = "filled")]
+    short_sha: Option<String>,
+    #[serde(default, deserialize_with = "filled")]
+    commit_title: Option<String>,
     #[serde(rename = "ref", default, deserialize_with = "filled")]
     reference: Option<String>,
     user: Option<LabUser>,
@@ -436,9 +473,12 @@ impl LabHooked {
         Ok(Deployment {
             id: self.deployment_id,
             production: self.environment_tier.as_deref() == Some(PRODUCTION),
+            tier: self.environment_tier,
             environment: self.environment,
             reference: self.reference,
             sha,
+            short_sha: self.short_sha,
+            commit_title: self.commit_title,
             task: None,
             description: None,
             creator: self.user.map(Account::from),

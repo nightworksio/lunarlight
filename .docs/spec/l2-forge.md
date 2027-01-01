@@ -238,6 +238,15 @@ The other engines that speak to a service are in
   alone, so its account is named where they acted.
 - `ready` and `drafted` are a pull request made ready to review and made a
   draft again, on GitHub and GitLab. Forgejo tells a draft by its title.
+- A pull request's event names who acted, which for GitLab is how an
+  approval's giver is told, and GitHub's `reason` of `dequeued`. Its
+  reviewers, and on GitHub the teams asked by their slugs, are none of them
+  where nobody is asked and nothing where the forge did not say: GitLab's
+  hook leaves `reviewers` out where `reviewer_ids` is empty.
+- A commit status's event names the branches its commit is on. GitHub names
+  at most `GITHUB_MOST_STATUS_BRANCHES`, and as many may not be all.
+- A GitLab deployment names its tier, and its hook the commit's title and
+  the start of its sha, which is all there is where no page is named.
 - A GitHub App's installation token: `App` signs the app's JWT through
   `crypto`'s `Signer` under RS256, its `iat` 60 seconds back for clocks
   that drift and its `exp` nine minutes on, or as long as the caller says

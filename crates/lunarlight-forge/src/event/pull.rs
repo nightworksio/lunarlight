@@ -5,7 +5,7 @@ use serde::Deserialize;
 
 use super::review::{self, LAB_APPROVED};
 use super::{Event, either, wrote};
-use crate::account::{Account, LabUser};
+use crate::account::{Account, HubUser, LabUser};
 use crate::answer::{Counted, hook_at, hook_at_any, number};
 use crate::api::Forge;
 use crate::detail::Detail;
@@ -110,6 +110,8 @@ pub struct PullEvent {
     source: RepositoryInfo,
     action: PullAction,
     said: String,
+    actor: Option<Account>,
+    reason: Option<String>,
     before: Option<String>,
     pull: PullRequest,
 }
@@ -142,6 +144,24 @@ impl PullEvent {
         &self.said
     }
 
+    /// Who did it, where the forge names them: GitHub's and Forgejo's
+    /// `sender`, and GitLab's `user`. An approval GitLab tells by its
+    /// `approval` is that account's, and so is one taken back by its
+    /// `unapproval`, but for one GitLab took back itself, as it may where
+    /// commits are pushed: that is no act of whoever it names.
+    #[must_use]
+    pub const fn actor(&self) -> Option<&Account> {
+        self.actor.as_ref()
+    }
+
+    /// Why GitHub took it out of its merge queue, in GitHub's own word, where
+    /// the event is that: its `reason` of `dequeued`. Its documentation lists
+    /// none of the words.
+    #[must_use]
+    pub fn reason(&self) -> Option<&str> {
+        self.reason.as_deref()
+    }
+
     /// The commit the branch it brings was at before commits were pushed
     /// to it, where the forge says: GitHub's `before` and GitLab's
     /// `oldrev`. Where it is at after is the pull request's
@@ -167,7 +187,9 @@ struct HubEvent {
     action: String,
     pull_request: HubPull,
     before: Option<String>,
+    reason: Option<String>,
     repository: HubInfo,
+    sender: Option<HubUser>,
 }
 
 /// A merge request's newest commit, as GitLab's hook names it.
@@ -203,6 +225,8 @@ struct LabAttributes {
     created_at: String,
     updated_at: Option<String>,
     author_id: Option<Counted>,
+    detailed_merge_status: Option<String>,
+    reviewer_ids: Option<Vec<Counted>>,
 }
 
 /// What a merge request's member became, as GitLab's hook tells a change.
@@ -224,6 +248,7 @@ struct LabEvent {
     project: LabInfo,
     object_attributes: LabAttributes,
     labels: Option<Vec<LabLabel>>,
+    reviewers: Option<Vec<LabUser>>,
     changes: Option<LabChanges>,
 }
 
@@ -239,6 +264,13 @@ impl LabEvent {
         let author = acted
             .clone()
             .filter(|acted| action == PullAction::Opened || wrote(acted, attributes.author_id));
+        // GitLab leaves `reviewers` out where there are none, and says so by
+        // `reviewer_ids`, which an older one does not send.
+        let none = attributes.reviewer_ids.is_some_and(|ids| ids.is_empty());
+        let reviewers = match self.reviewers {
+            Some(listed) => Some(listed.into_iter().map(Account::from).collect()),
+            None => none.then(Vec::new),
+        };
         let pull = PullRequest {
             number: attributes.iid,
             title: attributes.title,
@@ -250,7 +282,7 @@ impl LabEvent {
             base: attributes.target_branch,
             head: attributes.source_branch,
             head_sha: attributes.last_commit.map(|commit| commit.id),
-            merged_by: acted.filter(|_| action == PullAction::Merged),
+            merged_by: acted.clone().filter(|_| action == PullAction::Merged),
             labels: self
                 .labels
                 .unwrap_or_default()
@@ -262,7 +294,11 @@ impl LabEvent {
             updated: hook_at_any(attributes.updated_at.as_deref())?,
             merged: None,
             closed: None,
-            detail: Detail::lab(&attributes.state),
+            detail: Detail::lab(
+                &attributes.state,
+                reviewers,
+                attributes.detailed_merge_status,
+            ),
         };
         let source = self.project.read();
         if said == LAB_APPROVED {
@@ -272,6 +308,8 @@ impl LabEvent {
             source,
             action,
             said,
+            actor: acted,
+            reason: None,
             before: attributes.oldrev,
             pull,
         }))
@@ -294,6 +332,8 @@ pub(super) fn read(forge: Forge, body: &[u8]) -> Result<Event, Error> {
                 source: event.repository.read(forge),
                 action: PullAction::hub(forge, &event.action, &pull),
                 said: event.action,
+                actor: event.sender.map(Account::from),
+                reason: event.reason,
                 before: event.before,
                 pull,
             }))

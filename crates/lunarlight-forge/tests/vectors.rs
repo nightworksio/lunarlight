@@ -207,8 +207,8 @@
 //!   "number", "id", "group", "title", "description", "state", "due",
 //!   "open_issues", "closed_issues", "url", "created", "updated", "closed"
 //!   }`, `due` a date as `YYYY-MM-DD`;
-//! - a deployment: `{ "id", "environment", "production", "ref", "sha",
-//!   "task", "description", "creator", "state", "said", "environment_url",
+//! - a deployment: `{ "id", "environment", "production", "tier", "ref",
+//!   "sha", "short_sha", "commit_title", "task", "description", "creator", "state", "said", "environment_url",
 //!   "log_url", "created", "updated" }`; a deployment's status: `{ "id",
 //!   "state", "said", "description", "environment_url", "log_url",
 //!   "creator", "created" }`;
@@ -245,7 +245,9 @@
 //!   written as a commit is;
 //! - a release's: `{ "repository", "source", "action", "said", "release" }`;
 //! - a pull request's: `{ "repository", "source", "action", "said",
-//!   "before", "pull" }`;
+//!   "before", "pull", "actor", "reason", "reviewers", "requested_teams",
+//!   "merge_state" }`, the reviewers and the teams as `pull_detailed` writes
+//!   them;
 //! - a workflow run: `{ "repository", "source", "id", "number", "attempt",
 //!   "workflow", "event", "reference", "sha", "state", "said", "url",
 //!   "title", "changed", "actor" }`;
@@ -263,7 +265,8 @@
 //! - a deployment's: `{ "repository", "source", "said", "actor",
 //!   "deployment", "status", "state", "changed" }`;
 //! - a check's: `{ "repository", "source", "said", "actor", "check", "sha",
-//!   "changed" }`, `check` with its `id`; and a check suite's, with `suite`;
+//!   "changed", "branches", "branches_cut_short" }`, `check` with its `id`
+//!   and `branches` `null` where the forge names none; and a check suite's, with `suite`;
 //! - a review's: `{ "repository", "source", "said", "actor", "action",
 //!   "review", "body", "url", "pull" }`;
 //! - a comment's: `{ "repository", "source", "said", "actor", "action",
