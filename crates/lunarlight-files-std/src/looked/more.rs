@@ -3,19 +3,18 @@
 //! directory, whether something stands at a path, when it was last changed,
 //! and the names a directory holds.
 //!
-//! The standard library has no rename that refuses to replace, so a move
-//! is refused as unsupported here, and a file is made only where none is by
-//! a hard link from its hidden name: the link is the one step that gives
-//! the file its name and refuses one already there.
+//! The standard library has no rename that refuses to replace, so the new
+//! name is asked for by a call that does refuse, and [`placed`] says which.
 
 use std::fs::{File, FileType, Metadata};
 use std::io::ErrorKind;
+use std::path::Path;
 use std::time::SystemTime;
 
 use lunarlight_files::{Below, Entry, EntryKind, FilesError, FilesErrorKind, Kept, Place};
 
 use super::{Calls, SYSTEM, created, io, stepped, synced, walked};
-use crate::{Directory, failed, found, unready};
+use crate::{Directory, NoText, below_itself, failed, found, no_text, unready};
 
 /// `contents` put at `path` below `directory` only where nothing stands
 /// there, as `Files::create` says, with `meanwhile` run between reaching
@@ -46,28 +45,112 @@ fn created_new(
     let (staged, file) = created(directory, &here, path, calls)?;
     let standing = synced(file, contents)
         .map_err(|error| unready(path, error))
-        .and_then(|()| taken(path, (calls.link)(&staged, &here.join(path.name()))));
-    // The hidden name is taken away whatever the link answered: the file
-    // keeps the name it was given, or was not wanted.
+        .and_then(|()| {
+            let new = here.join(path.name());
+            taken(path, placed(&staged, &new, false, calls))
+        });
+    // The hidden name is taken away whatever was answered: the file keeps
+    // the name it was given, or was not wanted.
     let _ = std::fs::remove_file(&staged);
-    standing.map(|standing| !standing)
+    Ok(standing?.is_some())
 }
 
-/// Whether the link answered that the name is taken, with nothing changed;
-/// its refusal, said of `path`, where it answered anything else. A file
-/// system with no hard links is told apart from a refusal: asking again
-/// answers the same.
-fn taken(path: &Below, answer: std::io::Result<()>) -> Result<bool, FilesError> {
+/// What a step that refuses to replace answered, or nothing where the name
+/// is taken, with nothing changed; its refusal, said of `path`, where it
+/// answered anything else.
+fn taken<T>(path: &Below, answer: std::io::Result<T>) -> Result<Option<T>, FilesError> {
     match answer {
-        Ok(()) => Ok(false),
-        Err(error) if error.kind() == ErrorKind::AlreadyExists => Ok(true),
-        Err(error) if error.kind() == ErrorKind::Unsupported => Err(failed(
-            FilesErrorKind::Unsupported,
-            path,
-            format_args!("the file system has no step that refuses to replace: {error}"),
-        )),
+        Ok(made) => Ok(Some(made)),
+        Err(error)
+            if matches!(
+                error.kind(),
+                ErrorKind::AlreadyExists | ErrorKind::DirectoryNotEmpty
+            ) =>
+        {
+            Ok(None)
+        }
         Err(error) => Err(unready(path, error)),
     }
+}
+
+/// How what was given a name stands at it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Placed {
+    /// Its old name is gone.
+    Moved,
+    /// It has its old name as well, which is the caller's to take away.
+    Both,
+}
+
+/// Gives what stands at `from`, a directory where `directory` says so and a
+/// file otherwise, the name `to`, where nothing stands there.
+///
+/// A file is given it by a hard link, which refuses a name that is taken:
+/// it is at both names until the old one is taken away. A file system that
+/// has no links, and every one for a directory, is asked in two steps. The
+/// name is taken first, by an empty file or directory made only where
+/// nothing stands, and the rename goes over that.
+///
+/// # Errors
+///
+/// [`ErrorKind::AlreadyExists`], or [`ErrorKind::DirectoryNotEmpty`], where
+/// something stands at `to`, which is left as it is, and what the system
+/// refused otherwise, with nothing at `to`.
+fn placed(from: &Path, to: &Path, directory: bool, calls: &Calls<'_>) -> std::io::Result<Placed> {
+    if directory {
+        // Windows refuses a directory made at any name that is taken. One
+        // that is renamed goes over an empty directory alone.
+        (calls.make)(to)?;
+        return over_empty(from, to, std::fs::remove_dir, calls);
+    }
+    match (calls.link)(from, to) {
+        Ok(()) => return Ok(Placed::Both),
+        Err(error) if error.kind() == ErrorKind::AlreadyExists => return Err(error),
+        // A file system without links says so in many ways, and whatever
+        // else it refused the link for, the next step is refused for too.
+        Err(_) => {}
+    }
+    match (calls.create)(to) {
+        // Closed before the rename: Windows replaces no file that is open.
+        Ok(file) => drop(file),
+        // Windows refuses a file made at the name of a directory as denied
+        // and not as taken, so a refusal is asked of what stands there.
+        Err(_) if (calls.look)(to).is_ok() => return Err(ErrorKind::AlreadyExists.into()),
+        Err(error) => return Err(error),
+    }
+    if !is_hollow(to) {
+        // Somebody wrote there since: it is theirs.
+        return Err(ErrorKind::AlreadyExists.into());
+    }
+    let hollow = |at: &Path| {
+        if is_hollow(at) {
+            std::fs::remove_file(at)
+        } else {
+            Ok(())
+        }
+    };
+    over_empty(from, to, hollow, calls)
+}
+
+/// Moves `from` over the empty file or directory that took the name `to`,
+/// which `take_away` takes away where that is refused.
+fn over_empty(
+    from: &Path,
+    to: &Path,
+    take_away: impl Fn(&Path) -> std::io::Result<()>,
+    calls: &Calls<'_>,
+) -> std::io::Result<Placed> {
+    let moved = (calls.rename)(from, to);
+    if moved.is_err() {
+        // The refusal of the move is the one to report.
+        let _ = take_away(to);
+    }
+    moved.map(|()| Placed::Moved)
+}
+
+/// Whether an empty plain file stands at `at`.
+fn is_hollow(at: &Path) -> bool {
+    std::fs::symlink_metadata(at).is_ok_and(|standing| standing.is_file() && standing.len() == 0)
 }
 
 /// The file at `path` below `directory`, made new and empty and held open
@@ -103,20 +186,58 @@ fn opened_new(
     }
 }
 
-/// A move, refused: the standard library renames over whatever stands at
-/// the new name, and a look before it is a second step.
+/// Moves what stands at `from` below `directory` to `to`, only where
+/// nothing stands there, as `Files::rename` says, with `meanwhile` run
+/// between looking at what is moved and moving it.
 pub(crate) fn rename(
-    _: &Directory,
+    directory: &Directory,
     from: &Below,
-    _: &Below,
-    _: Kept,
-    _: &dyn Fn(),
+    to: &Below,
+    kept: Kept,
+    meanwhile: &dyn Fn(),
 ) -> Result<bool, FilesError> {
-    Err(failed(
-        FilesErrorKind::Unsupported,
-        from,
-        "the platform has no rename that refuses to replace",
-    ))
+    renamed(directory, from, to, kept, meanwhile, &SYSTEM)
+}
+
+/// [`rename`], through `calls`.
+fn renamed(
+    directory: &Directory,
+    from: &Below,
+    to: &Below,
+    kept: Kept,
+    meanwhile: &dyn Fn(),
+    calls: &Calls<'_>,
+) -> Result<bool, FilesError> {
+    if below_itself(from, to) {
+        return Err(failed(
+            FilesErrorKind::Refused,
+            from,
+            "a directory is not moved into itself",
+        ));
+    }
+    let old = walked(directory, from, None, calls)?.join(from.name());
+    let looked = (calls.look)(&old).map_err(|error| io(from.into(), &error))?;
+    if !looked.is_file() && !looked.is_dir() {
+        return Err(failed(
+            FilesErrorKind::Escaped,
+            from,
+            "a link, or something that is neither a plain file nor a directory, stands at its name",
+        ));
+    }
+    let new = walked(directory, to, Some(kept), calls)?.join(to.name());
+    meanwhile();
+    let Some(how) = taken(from, placed(&old, &new, looked.is_dir(), calls))? else {
+        return Ok(false);
+    };
+    if how == Placed::Both
+        && let Err(error) = std::fs::remove_file(&old)
+    {
+        // Another program has it open and lets nobody take its name away:
+        // it stays where it was, and there alone.
+        let _ = std::fs::remove_file(&new);
+        return Err(unready(from, error));
+    }
+    Ok(true)
 }
 
 /// The directory `path` below `directory`, made where it is not there, as
@@ -236,24 +357,30 @@ pub(crate) fn list(
     };
     meanwhile();
     let mut entries = Vec::new();
+    // Every name that is read, one that is passed over among them.
+    let mut read = 0_usize;
     for entry in std::fs::read_dir(&here).map_err(|error| io(place, &error))? {
         let entry = entry.map_err(|error| io(place, &error))?;
-        let Ok(name) = entry.file_name().into_string() else {
-            return Err(FilesError::at(
-                FilesErrorKind::Refused,
-                place,
-                "a name in it is no text",
-            ));
-        };
+        let name = entry.file_name();
+        if name.to_str().is_none() && directory.no_text == NoText::Refused {
+            return Err(no_text(place));
+        }
         // The bound is held as the names are read, so a directory a
         // stranger filled is not read to its end.
-        if entries.len() >= most {
+        if read >= most {
             return Err(FilesError::too_many(place, most));
         }
+        read = read.saturating_add(1);
         // What stands at the name is told by the entry itself, a link as a
         // link: nothing is followed.
         let standing = entry.file_type().map_err(|error| io(place, &error))?;
-        entries.push(Entry::new(name, kind(standing)));
+        match name.to_str() {
+            Some(text) => entries.push(Entry::new(text, kind(standing))),
+            None if directory.no_text == NoText::Told => {
+                entries.push(Entry::no_text(name.to_string_lossy(), kind(standing)));
+            }
+            None => {}
+        }
     }
     entries.sort();
     Ok(Some(entries))

@@ -302,6 +302,9 @@ fn a_name_that_is_no_text_refuses_the_listing() {
         .unwrap_err();
     assert_eq!(refused.reason(), FilesErrorKind::Refused);
     assert_eq!(refused.detail(), "a name in it is no text");
+    crate::tests::other_names_are_listed(dir.path(), |files, most| {
+        files.list_blocking(Place::Root, most)
+    });
 }
 
 #[test]
@@ -324,7 +327,7 @@ fn a_name_taken_away_since_it_was_read_is_not_listed_and_a_refused_look_is_said(
     let (_dir, root, _elsewhere) = project("list-vanished");
     let opening = OFlags::DIRECTORY | OFlags::RDONLY | OFlags::CLOEXEC;
     let here = openat(CWD, root.join("config"), opening, Mode::empty()).unwrap();
-    let names = vec!["gone".to_owned(), "kept.json".to_owned()];
+    let names = vec![c"gone".to_owned(), c"kept.json".to_owned()];
     let entries = entered(&here, Place::Root, names).unwrap();
     assert_eq!(shown(&entries), [("kept.json", EntryKind::File)]);
 

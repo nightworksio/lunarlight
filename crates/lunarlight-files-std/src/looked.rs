@@ -13,7 +13,7 @@ use std::path::{Component, Path, PathBuf};
 
 use lunarlight_files::{Below, FilesError, FilesErrorKind, Kept, Place, Separators};
 
-use crate::{ATTEMPTS, Directory, added, failed, found, larger, unready};
+use crate::{ATTEMPTS, Directory, added, failed, found, larger, overwritten, unready};
 
 mod more;
 
@@ -31,9 +31,9 @@ const OPEN_REPARSE_POINT: u32 = 0x0020_0000;
 /// The calls of the file system that a test cannot bring a moment between
 /// to on every platform, or have refused: looking at what stands at a
 /// path, opening a file to read, making a directory, making the hidden
-/// file a write starts with, and giving a file a second name. A run makes
-/// them as [`SYSTEM`] does, and a test through calls that answer as it
-/// asks.
+/// file a write starts with, giving a file a second name, and moving what
+/// stands at a path. A run makes them as [`SYSTEM`] does, and a test
+/// through calls that answer as it asks.
 struct Calls<'a> {
     /// What stands at a path, a link as itself.
     look: &'a dyn Fn(&Path) -> std::io::Result<Metadata>,
@@ -47,6 +47,10 @@ struct Calls<'a> {
     /// Gives the file at the first path the second as a name too, refusing
     /// where something stands at it.
     link: &'a dyn Fn(&Path, &Path) -> std::io::Result<()>,
+    /// Moves what stands at the first path to the second, over an empty
+    /// directory there where it is a directory, and over a file where it is
+    /// a file.
+    rename: &'a dyn Fn(&Path, &Path) -> std::io::Result<()>,
     /// Whether a name is one step down and nothing else, as [`plain`]
     /// says the platform reads it. Unix reads every name a path may hold
     /// so, and a test there answers as Windows would.
@@ -60,6 +64,7 @@ const SYSTEM: Calls<'static> = Calls {
     make: &|at| std::fs::create_dir(at),
     create: &|at| unfollowed(OpenOptions::new().write(true).create_new(true)).open(at),
     link: &|from, to| std::fs::hard_link(from, to),
+    rename: &|from, to| std::fs::rename(from, to),
     plain: &plain,
 };
 
@@ -147,6 +152,26 @@ fn reading(
         return Err(FilesError::too_large(path, most));
     }
     Ok(Some(held))
+}
+
+/// `contents` written over the plain file at `path` below `directory`, as
+/// `Directory::overwrite_blocking` says, with `meanwhile` run between
+/// reaching its directory and opening it.
+pub(crate) fn overwrite(
+    directory: &Directory,
+    path: &Below,
+    contents: &[u8],
+    meanwhile: &dyn Fn(),
+) -> Result<bool, FilesError> {
+    // Opened as a read opens it, but to be written, and held to the same.
+    let calls = Calls {
+        open: &|at| unfollowed(OpenOptions::new().write(true)).open(at),
+        ..SYSTEM
+    };
+    let Some(file) = opening(directory, path, meanwhile, &calls)? else {
+        return Ok(false);
+    };
+    overwritten(file, path, contents)
 }
 
 /// `options`, opening a name as the link itself where one stands at it,

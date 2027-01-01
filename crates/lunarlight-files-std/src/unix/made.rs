@@ -5,31 +5,20 @@ use std::fs::File;
 use std::io::Write as _;
 
 use lunarlight_files::{Below, FilesError, FilesErrorKind, Kept};
-use rustix::fd::OwnedFd;
-use rustix::fs::{AtFlags, FileType, Stat, statat, unlinkat};
+use rustix::fs::{AtFlags, FileType, Stat, fstat, statat, unlinkat};
 use rustix::io::Errno;
 
-use super::{Calls, SYSTEM, created, mode, opened, refused, step, walked};
-use crate::{Directory, failed, unready};
+use super::placed::{Placed, placed, same};
+use super::{Calls, Making, SYSTEM, created, mode, opened, refused, step, stepped, walked};
+use crate::{Directory, below_itself, failed, unflushed, unready};
 
-/// Whether a step that refuses to replace answered that the name is taken,
-/// with nothing changed; its refusal, said of `path`, where it answered
-/// anything else.
-/// A file system that does not know the step answers that it is not valid
-/// or not there, which is told apart from a refusal: asking again answers
-/// the same.
-fn taken(path: &Below, answer: rustix::io::Result<()>) -> Result<bool, FilesError> {
+/// What a step that refuses to replace answered, or nothing where the name
+/// is taken, with nothing changed; its refusal, said of `path`, where it
+/// answered anything else.
+fn taken<T>(path: &Below, answer: rustix::io::Result<T>) -> Result<Option<T>, FilesError> {
     match answer {
-        Ok(()) => Ok(false),
-        Err(Errno::EXIST | Errno::NOTEMPTY) => Ok(true),
-        Err(error @ (Errno::INVAL | Errno::NOSYS | Errno::NOTSUP)) => Err(failed(
-            FilesErrorKind::Unsupported,
-            path,
-            format_args!(
-                "the file system has no step that refuses to replace: {}",
-                std::io::Error::from(error)
-            ),
-        )),
+        Ok(made) => Ok(Some(made)),
+        Err(Errno::EXIST | Errno::NOTEMPTY) => Ok(None),
         Err(error) => Err(refused(path, error)),
     }
 }
@@ -56,32 +45,29 @@ pub(super) fn created_new(
     meanwhile: &dyn Fn(),
     calls: &Calls<'_>,
 ) -> Result<bool, FilesError> {
-    let here = walked(directory, path, Some(kept))?;
+    let making = Making { kept, calls };
+    let here = walked(directory, path, Some(making))?;
     meanwhile();
     // The file is whole under its hidden name before it has the name asked
     // for, so a reader never sees part of it.
-    let (staged, file) = created(directory, &here, path, kept, calls)?;
-    let standing = (&file)
+    let (staged, file) = created(directory, &here, path, making)?;
+    let made = (&file)
         .write_all(contents)
         .and_then(|()| file.sync_all())
         .map_err(|error| unready(path, error))
-        .and_then(|()| taken(path, (calls.put)(&here, staged.as_str(), path.name())));
+        .and_then(|()| {
+            let (from, to) = ((&here, staged.as_str()), (&here, path.name()));
+            let bits = mode(kept.file_mode());
+            let named = fstat(&file).and_then(|looked| placed(from, to, &looked, bits, calls));
+            taken(path, named)
+        });
     // The hidden name is gone where the step was a rename, and is taken
     // away where it was a link, the name was taken or the step failed.
     let _ = unlinkat(&here, staged.as_str(), AtFlags::empty());
-    if standing? {
+    if made?.is_none() {
         return Ok(false);
     }
-    (calls.fsync)(&here).map_err(|error| {
-        failed(
-            FilesErrorKind::Refused,
-            path,
-            format_args!(
-                "the file is in place, and its directory was not flushed: {}",
-                std::io::Error::from(error)
-            ),
-        )
-    })?;
+    (calls.fsync)(&here).map_err(|error| unflushed(path, error.into()))?;
     Ok(true)
 }
 
@@ -106,17 +92,17 @@ pub(super) fn opened_new(
     meanwhile: &dyn Fn(),
     calls: &Calls<'_>,
 ) -> Result<Option<File>, FilesError> {
-    let here = walked(directory, path, Some(kept))?;
+    let making = Making { kept, calls };
+    let here = walked(directory, path, Some(making))?;
     meanwhile();
     // Made new, refusing a link: whatever stands at the name is left.
-    let file = match (calls.create)(&here, path.name(), mode(kept.file_mode())) {
+    let bits = kept.file_mode();
+    let file = match (calls.create)(&here, path.name(), mode(bits)) {
         Ok(file) => file,
         Err(Errno::EXIST) => return Ok(None),
         Err(error) => return Err(opened(path, error)),
     };
-    // The umask narrows a mode as a file is made; the file is given the
-    // mode asked for exactly, as `Kept` promises.
-    if let Err(error) = (calls.fchmod)(&file, mode(kept.file_mode())) {
+    if let Err(error) = making.settle(&here, &file, bits) {
         let _ = unlinkat(&here, path.name(), AtFlags::empty());
         return Err(refused(path, error));
     }
@@ -132,12 +118,25 @@ pub(crate) fn make_directory(
     kept: Kept,
     meanwhile: &dyn Fn(),
 ) -> Result<bool, FilesError> {
-    let here = walked(directory, path, Some(kept))?;
+    made_directory(directory, path, kept, meanwhile, &SYSTEM)
+}
+
+/// [`make_directory`], through `calls`.
+pub(super) fn made_directory(
+    directory: &Directory,
+    path: &Below,
+    kept: Kept,
+    meanwhile: &dyn Fn(),
+    calls: &Calls<'_>,
+) -> Result<bool, FilesError> {
+    let making = Making { kept, calls };
+    let (here, root) = stepped(directory, path.into(), path.parents(), Some(making))?;
     meanwhile();
     // The last step is made whatever `kept` says of the ones on the way,
     // and opened as each of those is: a file or a link at its name is
     // refused, and never taken for the directory.
-    let (_, made) = step(&here, path.name(), path.into(), Some(kept), true)?;
+    let last = Some((making, root));
+    let (_, made) = step(&here, path.name(), path.into(), last, true)?;
     Ok(made)
 }
 
@@ -157,17 +156,6 @@ pub(super) fn plain(path: &Below, looked: &Stat) -> Result<FileType, FilesError>
             "it is neither a plain file nor a directory",
         )),
     }
-}
-
-/// Whether two looks are of one file: the same device and the same number
-/// on it.
-fn same(one: &Stat, other: &Stat) -> bool {
-    one.st_dev == other.st_dev && one.st_ino == other.st_ino
-}
-
-/// Whether `to` lies below `from`: a directory is not moved into itself.
-fn below_itself(from: &Below, to: &Below) -> bool {
-    to.segments().len() > from.segments().len() && to.segments().starts_with(from.segments())
 }
 
 /// Moves what stands at `from` below `directory` to `to`, only where
@@ -205,44 +193,49 @@ pub(super) fn renamed(
     let looked = statat(&source, from.name(), AtFlags::SYMLINK_NOFOLLOW)
         .map_err(|error| refused(from, error))?;
     plain(from, &looked)?;
-    let target = walked(directory, to, Some(kept))?;
+    let target = walked(directory, to, Some(Making { kept, calls }))?;
     meanwhile();
-    if taken(
-        from,
-        (calls.place)(&source, from.name(), &target, to.name()),
-    )? {
+    let (old, new) = ((&source, from.name()), (&target, to.name()));
+    // An empty file that takes the new name first is its mover's alone.
+    let bits = mode(Kept::OWNER.file_mode());
+    let Some(how) = taken(from, placed(old, new, &looked, bits, calls))? else {
         return Ok(false);
-    }
+    };
     // What landed is held to what was looked at, which was a plain file or
     // a directory: a link, or anything else, swapped in at the old name
     // between the look and the move is put back where it was and never left
     // under the new name.
     let landed = statat(&target, to.name(), AtFlags::SYMLINK_NOFOLLOW);
     if !landed.is_ok_and(|landed| same(&landed, &looked)) {
-        let _ = (calls.place)(&target, to.name(), &source, from.name());
+        let back = match (how, landed) {
+            (Placed::Moved, Ok(landed)) => placed(new, old, &landed, bits, calls).ok(),
+            // It still stands at the old name.
+            _ => Some(how),
+        };
+        if back == Some(Placed::Both) {
+            let _ = unlinkat(&target, to.name(), AtFlags::empty());
+        }
         return Err(failed(
             FilesErrorKind::Escaped,
             from,
             "something else was put at its name as it was moved",
         ));
     }
-    flushed(from, &target, calls)?;
-    flushed(from, &source, calls)?;
+    if how == Placed::Both {
+        // The old name goes while it is that of what was moved: a file
+        // somebody put there since is a new one of theirs, and stays.
+        let left = statat(&source, from.name(), AtFlags::SYMLINK_NOFOLLOW);
+        if left.is_ok_and(|left| same(&left, &looked))
+            && let Err(error) = unlinkat(&source, from.name(), AtFlags::empty())
+        {
+            let _ = unlinkat(&target, to.name(), AtFlags::empty());
+            return Err(refused(from, error));
+        }
+    }
+    for here in [&target, &source] {
+        (calls.fsync)(here).map_err(|error| unflushed(from, error.into()))?;
+    }
     Ok(true)
-}
-
-/// `here` flushed, so the move in it survives a crash.
-fn flushed(from: &Below, here: &OwnedFd, calls: &Calls<'_>) -> Result<(), FilesError> {
-    (calls.fsync)(here).map_err(|error| {
-        failed(
-            FilesErrorKind::Refused,
-            from,
-            format_args!(
-                "it is moved, and a directory was not flushed: {}",
-                std::io::Error::from(error)
-            ),
-        )
-    })
 }
 
 #[cfg(test)]

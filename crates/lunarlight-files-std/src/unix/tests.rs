@@ -522,11 +522,11 @@ fn a_directory_that_cannot_be_flushed_is_named_with_the_file_in_place() {
     )
     .unwrap_err();
 
-    assert_eq!(refused.reason(), FilesErrorKind::Refused, "{refused}");
+    assert_eq!(refused.reason(), FilesErrorKind::Unflushed, "{refused}");
     assert!(
         refused
             .to_string()
-            .contains("the file is in place, and its directory was not flushed"),
+            .contains("its directory was not flushed"),
         "{refused}"
     );
     assert_eq!(
@@ -571,4 +571,67 @@ fn a_step_the_system_said_would_wait_or_was_cut_short_is_unavailable() {
         assert_eq!(refused.reason(), reason, "{errno:?}");
         assert_eq!(refused.path(), "state/kept");
     }
+}
+
+#[test]
+fn a_file_that_still_has_its_hidden_name_is_read_and_one_linked_to_elsewhere_is_not() {
+    let (_dir, root, elsewhere) = project("landing");
+    let config = root.join("config");
+    let hidden = config.join(".kept.json.notes.1.2.writing");
+    std::fs::hard_link(config.join("kept.json"), &hidden).unwrap();
+    let files = Directory::new(&root);
+    let at = below("config/kept.json");
+    assert_eq!(files.read_blocking(&at, 8), Ok(Some(b"state".to_vec())));
+    // By its hidden name it is no file of anybody's yet.
+    let by_hidden = files.read_blocking(&below("config/.kept.json.notes.1.2.writing"), 8);
+    assert_eq!(by_hidden.unwrap_err().reason(), FilesErrorKind::Escaped);
+    // Another name that is not hidden is one too many.
+    std::fs::hard_link(config.join("kept.json"), root.join("second")).unwrap();
+    let refused = files.read_blocking(&at, 8).unwrap_err();
+    assert_eq!(refused.detail(), "it has more than one name");
+
+    // A secret elsewhere keeps its own name, whatever is linked to it here.
+    std::fs::hard_link(elsewhere.join("kept.json"), config.join("a")).unwrap();
+    let disguised = config.join(".a._.1.2.writing");
+    std::fs::hard_link(elsewhere.join("kept.json"), &disguised).unwrap();
+    for name in ["config/a", "config/.a._.1.2.writing"] {
+        let refused = files.read_blocking(&below(name), 64).unwrap_err();
+        assert_eq!(refused.reason(), FilesErrorKind::Escaped, "{name}");
+    }
+    // And a hidden name of another file counts for nothing.
+    std::fs::hard_link(elsewhere.join("kept.json"), config.join("b")).unwrap();
+    std::fs::remove_file(&disguised).unwrap();
+    std::fs::write(&disguised, "another").unwrap();
+    std::fs::remove_file(config.join("a")).unwrap();
+    let refused = files.read_blocking(&below("config/b"), 64).unwrap_err();
+    assert_eq!(refused.reason(), FilesErrorKind::Escaped);
+}
+
+#[test]
+fn a_file_is_written_over_where_it_stands_and_keeps_all_but_what_it_holds() {
+    let (_dir, root, elsewhere) = project("overwrite");
+    let kept = root.join("config/kept.json");
+    let before = std::fs::metadata(&kept).unwrap();
+    std::fs::set_permissions(&kept, std::os::unix::fs::PermissionsExt::from_mode(0o640)).unwrap();
+    let files = Directory::new(&root);
+    let at = below("config/kept.json");
+    for contents in [&b"a longer state"[..], b"short", b""] {
+        assert_eq!(files.overwrite_blocking(&at, contents), Ok(true));
+        assert_eq!(std::fs::read(&kept).unwrap(), contents);
+    }
+    assert_eq!(std::fs::metadata(&kept).unwrap().ino(), before.ino());
+    assert_eq!(mode(&kept), 0o640);
+
+    symlink(elsewhere.join("kept.json"), root.join("pointer")).unwrap();
+    symlink(&elsewhere, root.join("linked")).unwrap();
+    std::fs::hard_link(elsewhere.join("kept.json"), root.join("second")).unwrap();
+    for name in ["pointer", "linked/kept.json", "second"] {
+        let refused = files.overwrite_blocking(&below(name), b"x").unwrap_err();
+        assert_eq!(refused.reason(), FilesErrorKind::Escaped, "{name}");
+    }
+    assert!(untouched(&elsewhere));
+    pipe(&root.join("pipe"));
+    assert!(files.overwrite_blocking(&below("pipe"), b"x").is_err());
+    assert_eq!(files.overwrite_blocking(&below("absent"), b"x"), Ok(false));
+    assert!(!root.join("absent").exists());
 }
