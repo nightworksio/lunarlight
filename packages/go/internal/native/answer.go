@@ -67,6 +67,11 @@ func complete(data []byte, into reflect.Type) error {
 			}
 		}
 	case reflect.Slice, reflect.Array:
+		// Bytes are written as a text too, in Base64, which the decoder holds
+		// them to.
+		if into.Elem().Kind() == reflect.Uint8 && bytes.HasPrefix(bytes.TrimSpace(data), []byte(`"`)) {
+			return nil
+		}
 		var items []json.RawMessage
 		if err := json.Unmarshal(data, &items); err != nil {
 			return err

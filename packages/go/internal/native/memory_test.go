@@ -35,9 +35,12 @@ func TestAnInputPastTheMemorysCeilingIsAFault(t *testing.T) {
 	// A ceiling a little above what the engine starts with, so a test need
 	// not hand it hundreds of megabytes.
 	memoryPages = size/page + 16
-	err = lending(make([]byte, 32*page))
-	if !errors.Is(err, lunarlight.ErrFault) || !strings.Contains(err.Error(), "does not fit the engine's memory") {
-		t.Fatalf("an input past the ceiling answers %v", err)
+	// The engine has no room left for the first, and never has for the second.
+	for _, pages := range []uint32{32, memoryPages + 1} {
+		err = lending(make([]byte, pages*page))
+		if !errors.Is(err, lunarlight.ErrFault) || !strings.Contains(err.Error(), "does not fit the engine's memory") {
+			t.Fatalf("an input of %d pages, past the ceiling, answers %v", pages, err)
+		}
 	}
 	if err := lending([]byte("small")); err != nil {
 		t.Fatalf("the engine does not answer after an input past its ceiling: %v", err)

@@ -82,10 +82,8 @@ const (
 	slotBool = slotTask + word
 	// slotSize is a usize, four bytes on wasm32.
 	slotSize = slotBool + word
-	// slotF64 is a double, at a multiple of eight.
-	slotF64 = slotSize + word
 	// slotStr is a LunarlightStr, text the library keeps.
-	slotStr = slotF64 + 8
+	slotStr = slotSize + word
 	// slotNumber is a usize the host lends by its address.
 	slotNumber = slotStr + sizeStr
 )
@@ -218,10 +216,6 @@ func started() (*instance, error) {
 		return nil, fault("the engine cannot be started: " + err.Error())
 	}
 	memory := module.Memory()
-	if memory == nil {
-		_ = module.Close(background)
-		return nil, fault("the engine exports no memory")
-	}
 	previous, grown := memory.Grow(1)
 	if !grown {
 		_ = module.Close(background)
@@ -256,27 +250,13 @@ var readVersions = versions
 // versions is what lunarlight_versions answers in made: the components the
 // engine carries, each with its version.
 func versions(made *instance) (map[string]string, error) {
-	frame := &Frame{inst: made}
-	if _, err := frame.Call("lunarlight_versions", frame.OutBuffer()); err != nil {
-		return nil, err
-	}
-	written, err := frame.TakeBuffer()
-	if err != nil {
-		return nil, err
-	}
-	carried := map[string]string{}
-	if err := json.Unmarshal(written, &carried); err != nil {
-		return nil, fault("the engine names what it carries in words that are not JSON")
-	}
-	return carried, nil
+	return JSONOf[map[string]string](&Frame{inst: made, ctx: background}, "lunarlight_versions")
 }
 
-// broke closes the instance calls go to, after a call of it trapped: what
-// it holds may be half changed, so the next call starts another.
+// broke closes the instance calls go to, which is there, after a call of it
+// trapped: what it holds may be half changed, so the next call starts
+// another.
 func broke() {
-	if engine.current == nil {
-		return
-	}
 	_ = engine.current.module.Close(background)
 	engine.current = nil
 }
@@ -306,7 +286,7 @@ func Begin(ctx context.Context, component string) (*Frame, error) {
 		engine.mu.Unlock()
 		return nil, err
 	}
-	return &Frame{inst: made, ctx: ctx, locked: true}, nil
+	return &Frame{inst: made, ctx: ctx}, nil
 }
 
 // Run runs work as one operation of component in ctx, from Begin to End:

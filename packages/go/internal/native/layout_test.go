@@ -48,7 +48,4 @@ func TestWhatTheLibraryHandsOverIsReadWhereItIsLaidOut(t *testing.T) {
 			t.Errorf("%s is at %d here and %d in the library", name, pair[0], pair[1])
 		}
 	}
-	if slotF64%8 != 0 {
-		t.Errorf("a double is written at %d, which is no multiple of eight", slotF64)
-	}
 }

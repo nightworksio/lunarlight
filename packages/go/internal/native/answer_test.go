@@ -68,6 +68,17 @@ func TestAnAnswerIsReadWhole(t *testing.T) {
 	refuses[[][2]string](t, []any{[]string{"a"}})
 	refuses[[][2]string](t, []any{[]string{"a", "b", "c"}})
 	refuses[string](t, nil)
+	refuses[map[string]int](t, []any{})
+	refuses[told](t, []any{})
+	refuses[[]byte](t, "no base64")
+	refuses[[]byte](t, nil)
+	refuses[[]byte](t, []any{nil})
+	for _, answer := range []string{`"Ynl0ZXM="`, ` [98,121,116,101,115]`} {
+		var held []byte
+		if err := native.Unmarshal([]byte(answer), &held); err != nil || string(held) != "bytes" {
+			t.Errorf("%s is read as %q: %v", answer, held, err)
+		}
+	}
 }
 
 // refuses holds Unmarshal to a fault where answer is read into a T.

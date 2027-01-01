@@ -30,7 +30,7 @@ func unstarted(t *testing.T) {
 
 // named names dir for the cache, by the call that takes one on this system.
 func named(dir string) error {
-	if judges {
+	if unjudged == nil {
 		return CacheIn(dir)
 	}
 	return CacheInUnchecked(dir)
@@ -155,7 +155,7 @@ func TestACacheIsNamedByADirectoryBeforeTheEngineStarts(t *testing.T) {
 func TestADirectoryThatCannotBeJudgedIsTakenOnTheCallersWordAlone(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "cache")
 	unstarted(t)
-	if !judges {
+	if unjudged != nil {
 		if err := CacheIn(dir); !errors.Is(err, ErrUnjudged) || engine.cache != "" {
 			t.Errorf("a directory nobody can judge answers %v", err)
 		}
@@ -184,7 +184,7 @@ func TestADirectoryThatCannotBeJudgedIsTakenOnTheCallersWordAlone(t *testing.T) 
 // by the path a refusal names.
 func nested(t *testing.T) (over, dir, held string) {
 	t.Helper()
-	if !judges {
+	if unjudged != nil {
 		t.Skip("who may write a directory cannot be read here")
 	}
 	root, err := filepath.EvalSymlinks(t.TempDir())

@@ -22,10 +22,7 @@ type answering = func(question []byte) ([]byte, error)
 // as the engine holds it.
 func parse() (*Handle, error) {
 	return Run(context.Background(), "messageformat", func(f *Frame) (*Handle, error) {
-		if _, err := f.Call("lunarlight_message_parse", f.Text("{|x| :own}"), f.Text("mf2"), f.OutHandle()); err != nil {
-			return nil, err
-		}
-		return f.TakeHandle("lunarlight_message_free")
+		return f.Made("lunarlight_message_parse", "lunarlight_message_free", f.Text("{|x| :own}"), f.Text("mf2"))
 	})
 }
 
