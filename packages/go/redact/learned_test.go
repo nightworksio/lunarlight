@@ -104,3 +104,49 @@ func TestASettingIsRefusedOnceAValueIsLearned(t *testing.T) {
 		}
 	}
 }
+
+// A margin below none would let a value go before it expires.
+func TestALengthOfTimeBelowNoneIsRefused(t *testing.T) {
+	learned, err := redact.NewLearned(t.Context(), 8)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, set := range map[string]func() (*redact.Learned, error){
+		"margin":   func() (*redact.Learned, error) { return learned.Margin(t.Context(), -time.Second) },
+		"retained": func() (*redact.Learned, error) { return learned.Retained(t.Context(), -time.Nanosecond) },
+	} {
+		if _, err := set(); err == nil || !strings.Contains(err.Error(), "the seconds are no duration") {
+			t.Errorf("a %s below none is answered %v", name, err)
+		}
+	}
+}
+
+// The second of the two is so far that its microseconds are past what 64 bits
+// hold.
+func TestATimePastTheLastThereIsIsRefusedAndLetsNoValueGo(t *testing.T) {
+	for _, past := range []time.Time{time.Unix(1_000_000_000_000, 0), time.Unix(1_000_000_000_000_000, 0)} {
+		now := time.Unix(0, 0)
+		learned, err := redact.NewLearned(t.Context(), 8)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if learned, err = learned.Timed(t.Context(), func() time.Time { return now }); err != nil {
+			t.Fatal(err)
+		}
+		if err := learned.KeepUntil(t.Context(), secret.New(learnedValue), past); err != nil {
+			t.Fatal(err)
+		}
+		now = past
+		if _, err := learned.Redactor(t.Context()); err == nil || !strings.Contains(err.Error(), "none a clock tells") {
+			t.Errorf("the time %v is answered %v", past, err)
+		}
+		now = time.Unix(200_000_000_000, 0)
+		redactor, err := learned.Redactor(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if said, err := redactor.Text(t.Context(), learnedValue, nil); err != nil || said != "[REDACTED]" {
+			t.Errorf("a value that expires at %v is let go: %q, %v", past, said, err)
+		}
+	}
+}
