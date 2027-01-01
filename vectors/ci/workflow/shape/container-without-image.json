@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "workflow/shape/container-without-image",
+  "input": {
+    "text": "jobs:\n  a:\n    container: {options: b}\n"
+  },
+  "expect": {
+    "error": "shape",
+    "line": 3
+  }
+}

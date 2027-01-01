@@ -1,0 +1,261 @@
+{
+  "component": "ci",
+  "case": "workflow/images-and-settings",
+  "input": {
+    "text": "on: push\ndefaults:\n  run:\n    shell: bash\n    working-directory: src\njobs:\n  build:\n    runs-on: ubuntu-latest\n    environment: production\n    container: rust:1.90\n    services:\n      db:\n        image: postgres@sha256:8e5e7e5ab8b370d6c329ec480221332a8e5e7e5ab8b370d6c329ec480221332a\n        env:\n          POSTGRES_DB: acme\n      cache: redis:8\n      none:\n      empty:\n        image: ''\n  test:\n    runs-on: [self-hosted, linux]\n    environment:\n      name: staging\n      url: https://acme.example\n    defaults:\n      run:\n        shell: pwsh\n    container:\n      image: docker://node:24\n    services: ${{ fromJSON(inputs.services) }}\n  large:\n    runs-on:\n      group: big\n      labels: [a, b]\n    defaults: {}\n    container: ${{ matrix.image }}\n  small:\n    runs-on:\n      labels: gpu\n    container: ''\n  call:\n    uses: acme/ci/.github/workflows/a.yml@v1\n    with:\n      level: 1\n    secrets: inherit\n  named:\n    uses: ./.github/workflows/b.yml\n    secrets:\n      registry: ${{ secrets.REGISTRY }}\n"
+  },
+  "expect": {
+    "ok": {
+      "name": null,
+      "triggers": [
+        {
+          "event": "push",
+          "filters": []
+        }
+      ],
+      "permissions": null,
+      "env": null,
+      "defaults": {
+        "shell": "bash",
+        "working_directory": "src"
+      },
+      "jobs": [
+        {
+          "id": "build",
+          "line": 7,
+          "name": null,
+          "if": null,
+          "needs": [],
+          "permissions": null,
+          "env": null,
+          "defaults": null,
+          "runs_on": {
+            "group": null,
+            "labels": [
+              "ubuntu-latest"
+            ]
+          },
+          "environment": {
+            "name": "production",
+            "url": null
+          },
+          "container": {
+            "text": "rust:1.90",
+            "line": 10,
+            "file": null,
+            "digest": null,
+            "pinned": false
+          },
+          "services": {
+            "expression": null,
+            "entries": [
+              {
+                "id": "db",
+                "line": 12,
+                "image": {
+                  "text": "postgres@sha256:8e5e7e5ab8b370d6c329ec480221332a8e5e7e5ab8b370d6c329ec480221332a",
+                  "line": 13,
+                  "file": null,
+                  "digest": "sha256:8e5e7e5ab8b370d6c329ec480221332a8e5e7e5ab8b370d6c329ec480221332a",
+                  "pinned": true
+                }
+              },
+              {
+                "id": "cache",
+                "line": 16,
+                "image": {
+                  "text": "redis:8",
+                  "line": 16,
+                  "file": null,
+                  "digest": null,
+                  "pinned": false
+                }
+              },
+              {
+                "id": "none",
+                "line": 17,
+                "image": null
+              },
+              {
+                "id": "empty",
+                "line": 18,
+                "image": null
+              }
+            ]
+          },
+          "uses": null,
+          "with": null,
+          "secrets": null,
+          "steps": []
+        },
+        {
+          "id": "test",
+          "line": 20,
+          "name": null,
+          "if": null,
+          "needs": [],
+          "permissions": null,
+          "env": null,
+          "defaults": {
+            "shell": "pwsh",
+            "working_directory": null
+          },
+          "runs_on": {
+            "group": null,
+            "labels": [
+              "self-hosted",
+              "linux"
+            ]
+          },
+          "environment": {
+            "name": "staging",
+            "url": "https://acme.example"
+          },
+          "container": {
+            "text": "docker://node:24",
+            "line": 29,
+            "file": null,
+            "digest": null,
+            "pinned": false
+          },
+          "services": {
+            "expression": "${{ fromJSON(inputs.services) }}",
+            "entries": []
+          },
+          "uses": null,
+          "with": null,
+          "secrets": null,
+          "steps": []
+        },
+        {
+          "id": "large",
+          "line": 31,
+          "name": null,
+          "if": null,
+          "needs": [],
+          "permissions": null,
+          "env": null,
+          "defaults": null,
+          "runs_on": {
+            "group": "big",
+            "labels": [
+              "a",
+              "b"
+            ]
+          },
+          "environment": null,
+          "container": {
+            "text": "${{ matrix.image }}",
+            "line": 36,
+            "file": null,
+            "digest": null,
+            "pinned": false
+          },
+          "services": null,
+          "uses": null,
+          "with": null,
+          "secrets": null,
+          "steps": []
+        },
+        {
+          "id": "small",
+          "line": 37,
+          "name": null,
+          "if": null,
+          "needs": [],
+          "permissions": null,
+          "env": null,
+          "defaults": null,
+          "runs_on": {
+            "group": null,
+            "labels": [
+              "gpu"
+            ]
+          },
+          "environment": null,
+          "container": null,
+          "services": null,
+          "uses": null,
+          "with": null,
+          "secrets": null,
+          "steps": []
+        },
+        {
+          "id": "call",
+          "line": 41,
+          "name": null,
+          "if": null,
+          "needs": [],
+          "permissions": null,
+          "env": null,
+          "defaults": null,
+          "runs_on": null,
+          "environment": null,
+          "container": null,
+          "services": null,
+          "uses": {
+            "text": "acme/ci/.github/workflows/a.yml@v1",
+            "line": 42,
+            "pinned": false,
+            "form": "action",
+            "error": null
+          },
+          "with": {
+            "line": 44,
+            "expression": null,
+            "entries": [
+              {
+                "name": "level",
+                "value": "1",
+                "line": 44
+              }
+            ]
+          },
+          "secrets": "inherit",
+          "steps": []
+        },
+        {
+          "id": "named",
+          "line": 46,
+          "name": null,
+          "if": null,
+          "needs": [],
+          "permissions": null,
+          "env": null,
+          "defaults": null,
+          "runs_on": null,
+          "environment": null,
+          "container": null,
+          "services": null,
+          "uses": {
+            "text": "./.github/workflows/b.yml",
+            "line": 47,
+            "pinned": true,
+            "form": "local",
+            "error": null
+          },
+          "with": null,
+          "secrets": {
+            "line": 49,
+            "expression": null,
+            "entries": [
+              {
+                "name": "registry",
+                "value": "${{ secrets.REGISTRY }}",
+                "line": 49
+              }
+            ]
+          },
+          "steps": []
+        }
+      ],
+      "images": [
+        "rust:1.90",
+        "postgres@sha256:8e5e7e5ab8b370d6c329ec480221332a8e5e7e5ab8b370d6c329ec480221332a",
+        "redis:8",
+        "docker://node:24",
+        "${{ matrix.image }}"
+      ]
+    }
+  }
+}
