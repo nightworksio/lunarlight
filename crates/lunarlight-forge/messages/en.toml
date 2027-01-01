@@ -114,12 +114,6 @@ message = "{$what}; it resets in {$seconds :integer useGrouping=never}s"
 arguments.what = { kind = "message", shown = "public" }
 arguments.seconds = { kind = "whole", shown = "public" }
 
-[part.said]
-note = "What is one of the messages under `reason`, or one around it. What was said is the forge's own reason, in its own words."
-message = "{$what}: {$said}"
-arguments.what = { kind = "message", shown = "public" }
-arguments.said = { kind = "text", shown = "private", holds = "words" }
-
 # Why nothing answered, in a client that holds no account of its own of it.
 
 [unanswered.unsendable]
@@ -167,14 +161,6 @@ arguments.error = { kind = "message", shown = "public" }
 arguments.sent = { kind = "whole", shown = "public" }
 
 # In three sentences: what happened, what it means and what to do.
-
-[explained.unasked]
-note = "A forge is a service that holds repositories, such as GitHub, GitLab or Forgejo."
-message = "Nothing was asked of the forge."
-
-[explained.refused]
-note = "A forge is a service that holds repositories, such as GitHub, GitLab or Forgejo."
-message = "Nothing the forge answered was used."
 
 [explained.unwritten]
 note = "It is said of a write to a repository."
@@ -287,26 +273,6 @@ message = "The app's JWT could not be signed."
 [explained.unsigned.todo]
 note = "RS256 is a way to sign, and GitHub a forge; both stay as they are."
 message = "Give the app's private key, as GitHub wrote it, to a signer that signs RS256 with it, and sign at the time it is now."
-
-[explained.unanswered.what]
-note = "A forge is a service that holds repositories, such as GitHub, GitLab or Forgejo."
-message = "The forge did not answer."
-
-[explained.unanswered.means]
-note = "The request is the one sent to the forge."
-message = "The request may or may not have reached it."
-
-[explained.unanswered.todo]
-note = "Here is where the request is sent from."
-message = "Check that the forge can be reached from here, then try again."
-
-[explained.unread.what]
-note = "A forge is a service that holds repositories, such as GitHub, GitLab or Forgejo."
-message = "The forge's answer cannot be read."
-
-[explained.unread.todo]
-note = "To report it is to tell whoever runs the forge."
-message = "Try again later, and report the forge if it answers the same."
 
 [explained.wanted.what]
 note = "A function says what each file of a write holds."

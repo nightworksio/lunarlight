@@ -1,7 +1,7 @@
 //! A request that cannot be written, or a forge's answer that cannot be
 //! read, explained.
 
-use lunarlight_http::Credential;
+use lunarlight_http::{Credential, ServiceAnswer};
 use lunarlight_problem::{Code, Explain, Problem};
 
 #[cfg(feature = "ci")]
@@ -12,8 +12,8 @@ use crate::{Error, Kind, messages};
 
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
-        let unasked = messages::explained_unasked();
-        let refused = messages::explained_refused();
+        let unasked = ServiceAnswer::explained_unasked();
+        let refused = ServiceAnswer::explained_unused();
         let (what, means, todo) = match self.reason() {
             Kind::BadUrl
             | Kind::BadRepository
@@ -82,16 +82,8 @@ impl Explain for Error {
                 unasked,
                 messages::explained_unsigned_todo(),
             ),
-            Kind::Unanswered(_) => (
-                messages::explained_unanswered_what(),
-                messages::explained_unanswered_means(),
-                messages::explained_unanswered_todo(),
-            ),
-            _ => (
-                messages::explained_unread_what(),
-                refused,
-                messages::explained_unread_todo(),
-            ),
+            Kind::Unanswered(_) => ServiceAnswer::explained_unanswered(),
+            _ => ServiceAnswer::explained_unread(),
         };
         Problem::saying(code, &what, &means, &todo).detailed(self)
     }
@@ -174,7 +166,7 @@ mod tests {
         let failed = AnnotateError::from(http);
         let problem = failed.explain(FORGE);
         assert_eq!(problem.code(), FORGE);
-        assert!(problem.what().starts_with("The forge did not answer"));
+        assert!(problem.what().starts_with("The service did not answer"));
         assert_eq!(problem.detail(), Some(failed.to_string().as_str()));
         assert_eq!(problem.detail_said(), Some(&failed.said()));
         assert!(
@@ -206,9 +198,9 @@ mod tests {
             (Kind::NoToken, "The forge answered with no token"),
             (
                 Kind::Unanswered(UnansweredKind::TimedOut),
-                "The forge did not answer",
+                "The service did not answer",
             ),
-            (Kind::Malformed, "The forge's answer cannot be read"),
+            (Kind::Malformed, "The service's answer cannot be read"),
         ] {
             let error = Error::answered(kind, 500, None);
             let problem = error.explain(FORGE);

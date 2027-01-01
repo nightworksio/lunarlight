@@ -7,8 +7,8 @@ import { expect, test } from 'vitest';
 
 import { ForgeError, KINDS, type Kind, says } from '../src/index.ts';
 
-const UNASKED = 'Nothing was asked of the forge.';
-const REFUSED = 'Nothing the forge answered was used.';
+const UNASKED = 'Nothing was asked of the service.';
+const REFUSED = 'Nothing the service answered was used.';
 
 const WRITTEN: readonly [string, string, string] = [
     'The forge, the repository or what was asked of it is not written as the forge reads it.',
@@ -23,9 +23,9 @@ const TOKEN: readonly [string, string, string] = [
 ];
 
 const UNREAD: readonly [string, string, string] = [
-    "The forge's answer cannot be read.",
+    "The service's answer cannot be read.",
     REFUSED,
-    'Try again later, and report the forge if it answers the same.',
+    'Try again later, and report the service if it answers the same.',
 ];
 
 /** Each kind, its sentence, and what it explains. */
@@ -157,9 +157,9 @@ const SAID: readonly (readonly [Kind, string, readonly [string, string, string]]
         'unanswered',
         'nothing answered',
         [
-            'The forge did not answer.',
+            'The service did not answer.',
             'The request may or may not have reached it.',
-            'Check that the forge can be reached from here, then try again.',
+            'Check that the service can be reached from here, then try again.',
         ],
     ],
 ];
@@ -196,7 +196,7 @@ test('what more is known is a message around the reason, the forge’s words apa
         "the forge's rate limit was reached (403); it resets in 60s: slow down",
     );
     expect(JSON.stringify(limited.said)).toBe(
-        '{"id":"forge.part.said","arguments":{"what":{"id":"forge.part.reset","arguments":' +
+        '{"id":"http.answer.said","arguments":{"fault":{"id":"forge.part.reset","arguments":' +
             '{"what":{"id":"http.answer.status","arguments":{"fault":' +
             '{"id":"forge.reason.rate_limited","arguments":{}},"status":403}},"seconds":60}},' +
             '"said":null}}',

@@ -132,11 +132,6 @@ message = "{$what}; hij wordt over {$seconds :integer useGrouping=never}s herste
 state = "draft"
 source = "6007a2c80837ebfc"
 
-[part.said]
-message = "{$what}: {$said}"
-state = "draft"
-source = "c6471e465fe0ecba"
-
 [unanswered.unsendable]
 message = "{$what}: wat de forge gevraagd wordt kan niet worden verstuurd zoals het is geschreven"
 state = "draft"
@@ -176,16 +171,6 @@ source = "15931c3ae3f9a3a9"
 message = "{$error}, nadat {$sent :integer useGrouping=never} annotaties waren gestuurd"
 state = "draft"
 source = "0859202eb8b5c111"
-
-[explained.unasked]
-message = "Er is niets aan de forge gevraagd."
-state = "draft"
-source = "ac22501bdb10d2da"
-
-[explained.refused]
-message = "Niets wat de forge antwoordde werd gebruikt."
-state = "draft"
-source = "5ecfbdff5a725f7a"
 
 [explained.unwritten]
 message = "Er is niets geschreven."
@@ -326,31 +311,6 @@ source = "2437a79478c4eadd"
 message = "Geef de privésleutel van de app, zoals GitHub hem schreef, aan een ondertekenaar die er RS256 mee ondertekent, en onderteken op de tijd die het nu is."
 state = "draft"
 source = "c0a937fe7e3811d6"
-
-[explained.unanswered.what]
-message = "De forge antwoordde niet."
-state = "draft"
-source = "27061eae36cd50cf"
-
-[explained.unanswered.means]
-message = "Het verzoek is misschien wel, misschien niet aangekomen."
-state = "draft"
-source = "467b60642b39bd62"
-
-[explained.unanswered.todo]
-message = "Controleer dat de forge vanaf hier bereikbaar is, en probeer het dan opnieuw."
-state = "draft"
-source = "00772aceed9f635d"
-
-[explained.unread.what]
-message = "Het antwoord van de forge kan niet worden gelezen."
-state = "draft"
-source = "a34d8d569a063e82"
-
-[explained.unread.todo]
-message = "Probeer het later opnieuw, en meld de forge als hij hetzelfde antwoordt."
-state = "draft"
-source = "c80dd858282d4415"
 
 [explained.wanted.what]
 message = "Wat een bestand zou moeten bevatten kon niet worden bepaald."

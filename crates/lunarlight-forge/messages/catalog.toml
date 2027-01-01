@@ -19,7 +19,7 @@ groups = ["annotated", "explained", "part", "reason", "wanted", "write"]
 [[written]]
 language = "typescript"
 file = "../../packages/ts/forge/src/messages.ts"
-groups = ["explained.conflict", "explained.declined", "explained.elsewhere", "explained.event", "explained.file", "explained.limited", "explained.missing", "explained.no_token", "explained.refused", "explained.token", "explained.unanswered", "explained.unasked", "explained.unread", "explained.unsigned", "explained.unsupported", "explained.unwritten", "explained.written", "part", "reason", "unanswered"]
+groups = ["explained.conflict", "explained.declined", "explained.elsewhere", "explained.event", "explained.file", "explained.limited", "explained.missing", "explained.no_token", "explained.token", "explained.unsigned", "explained.unsupported", "explained.unwritten", "explained.written", "part", "reason", "unanswered"]
 
 [[written]]
 language = "typescript"

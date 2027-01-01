@@ -4,6 +4,11 @@ import {
     Credential,
     type Unanswered,
     aroundAnswer,
+    explainedUnanswered,
+    explainedUnasked,
+    explainedUnread,
+    explainedUnused,
+    quotedAfter,
     refusedBeforeSending,
 } from '@nightworksio/lunarlight-http';
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
@@ -125,7 +130,7 @@ function explained(kind: Kind): readonly [Sentence, Sentence, Sentence] {
         case 'too_many':
             return [
                 messages.explainedWrittenWhat(),
-                messages.explainedUnasked(),
+                explainedUnasked(),
                 messages.explainedWrittenTodo(),
             ];
         case 'bad_token':
@@ -138,11 +143,7 @@ function explained(kind: Kind): readonly [Sentence, Sentence, Sentence] {
                 messages.explainedConflictTodo(),
             ];
         case 'not_a_file':
-            return [
-                messages.explainedFileWhat(),
-                messages.explainedRefused(),
-                messages.explainedFileTodo(),
-            ];
+            return [messages.explainedFileWhat(), explainedUnused(), messages.explainedFileTodo()];
         case 'missing':
             return [
                 messages.explainedMissingWhat(),
@@ -158,26 +159,26 @@ function explained(kind: Kind): readonly [Sentence, Sentence, Sentence] {
         case 'unsupported':
             return [
                 messages.explainedUnsupportedWhat(),
-                messages.explainedUnasked(),
+                explainedUnasked(),
                 messages.explainedUnsupportedTodo(),
             ];
         case 'unauthorized':
         case 'forbidden':
             return [
                 messages.explainedTokenWhat(),
-                messages.explainedRefused(),
+                explainedUnused(),
                 messages.explainedTokenTodo(),
             ];
         case 'rate_limited':
             return [
                 messages.explainedLimitedWhat(),
-                messages.explainedRefused(),
+                explainedUnused(),
                 messages.explainedLimitedTodo(),
             ];
         case 'elsewhere':
             return [
                 messages.explainedElsewhereWhat(),
-                messages.explainedRefused(),
+                explainedUnused(),
                 messages.explainedElsewhereTodo(),
             ];
         case 'not_an_event':
@@ -189,27 +190,19 @@ function explained(kind: Kind): readonly [Sentence, Sentence, Sentence] {
         case 'no_token':
             return [
                 messages.explainedNoTokenWhat(),
-                messages.explainedRefused(),
+                explainedUnused(),
                 messages.explainedNoTokenTodo(),
             ];
         case 'unsigned':
             return [
                 messages.explainedUnsignedWhat(),
-                messages.explainedUnasked(),
+                explainedUnasked(),
                 messages.explainedUnsignedTodo(),
             ];
         case 'unanswered':
-            return [
-                messages.explainedUnansweredWhat(),
-                messages.explainedUnansweredMeans(),
-                messages.explainedUnansweredTodo(),
-            ];
+            return explainedUnanswered();
         default:
-            return [
-                messages.explainedUnreadWhat(),
-                messages.explainedRefused(),
-                messages.explainedUnreadTodo(),
-            ];
+            return explainedUnread();
     }
 }
 
@@ -337,8 +330,5 @@ function sentence(kind: Kind, context: Context): Message {
     if (context.retryAfter !== undefined) {
         said = messages.partReset(said, wholeSeconds(context.retryAfter));
     }
-    if (context.answered !== undefined) {
-        said = messages.partSaid(said, context.answered);
-    }
-    return said;
+    return quotedAfter(said, context.answered);
 }
