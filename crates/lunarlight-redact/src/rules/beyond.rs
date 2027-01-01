@@ -665,7 +665,8 @@ fn goes_on(
 ) -> Option<usize> {
     let mut hide = |from: Option<usize>| *hidden = hidden.or(from.map(|from| (key, from)));
     match until {
-        Until::Glued { .. } | Until::Rest | Until::Command if !seen.joined => Some(0),
+        // This, a rest and a command are what a line goes on to, and never the
+        // next one's.
         Until::Glued {
             rest,
             argument,
