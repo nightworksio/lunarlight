@@ -299,7 +299,7 @@ impl<H: Http, T: Tokens, C: Clock> Renewing<H, T, C> {
                 }
             }
         }
-        // Held no longer: what asks for it meanwhile waits for the next.
+        // Nothing is held meanwhile, so what asks in between waits for the next.
         self.known().held = None;
         let answered = self.tokens.token().await;
         let mut known = self.known();
