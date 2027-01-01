@@ -1,3 +1,4 @@
+import { hex } from '@nightworksio/lunarlight-encoding';
 import { append, sameAscii, textOf, utf8 } from '@nightworksio/lunarlight-shared';
 import {
     Gate,
@@ -344,15 +345,7 @@ function compressedType(value: string): boolean {
 
 /** Whether `bytes` open with the first bytes of a compressed container. */
 function compressedBytes(bytes: Uint8Array): boolean {
-    return COMPRESSED_MAGIC.some((magic) => {
-        const length = magic.length / 2;
-        return (
-            bytes.length >= length &&
-            Array.from({ length }, (_, at) =>
-                Number.parseInt(magic.slice(2 * at, 2 * at + 2), 16),
-            ).every((byte, at) => bytes[at] === byte)
-        );
-    });
+    return COMPRESSED_MAGIC.some((magic) => hex(bytes.subarray(0, magic.length / 2)) === magic);
 }
 
 /** Throws where `gate` finds a credential in `recording`, but in the headers `shown`. */
