@@ -6,7 +6,7 @@ use lunarlight_rand::SystemRandom;
 use lunarlight_store::FailedKind;
 use lunarlight_testkit::FakeRandom;
 use lunarlight_testkit::conformance::{
-    kv_conformance, lease_conformance, limit_conformance, reads_a_page_alone,
+    kv_conformance, lease_conformance, limit_conformance, reads_a_longer_key, reads_a_page_alone,
 };
 
 use super::*;
@@ -199,19 +199,33 @@ fn the_logic_passes_the_suite() {
 }
 
 #[test]
-fn a_key_longer_than_every_store_keeps_is_refused_and_no_row_is_touched() {
+fn a_key_longer_than_every_store_keeps_is_not_written_and_is_read_and_deleted_as_any() {
     let memory = Memory::default();
     let kv = over(&memory);
     let longer = vec!["k".repeat(lunarlight_store::MOST_KEY_BYTES)];
     let expected = lunarlight_store::key_held(&longer, lunarlight_store::MOST_KEY_BYTES).err();
     let stamp = Versionstamp("0".repeat(16));
-    assert_eq!(done(kv.get(&longer)).err(), expected);
+    assert_eq!(done(kv.get(&longer)), Ok(None));
     assert_eq!(
         done(kv.set_if(&longer, b"v".to_vec(), None)).err(),
         expected
     );
-    assert_eq!(done(kv.delete_if(&longer, stamp)).err(), expected);
+    assert_eq!(done(kv.delete_if(&longer, stamp)), Ok(false));
     assert!(memory.rows().is_empty());
+}
+
+/// Its rows are laid as a store with no bound laid them.
+#[test]
+fn a_record_under_a_longer_key_is_read_and_deleted() {
+    let memory = Memory::default();
+    let longer = vec!["n".to_owned(), ".".repeat(lunarlight_store::MOST_KEY_BYTES)];
+    let name = names::name(&longer).unwrap();
+    {
+        let mut rows = memory.rows.lock().unwrap();
+        rows.insert(cell::value(&name, [1; 8]), b"left".to_vec());
+        rows.insert(name, vec![1; 8]);
+    }
+    done(reads_a_longer_key(&over(&memory), &longer, b"left")).unwrap();
 }
 
 #[test]
