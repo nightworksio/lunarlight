@@ -141,6 +141,19 @@ class Preflight(unittest.TestCase):
                                              r"\.preflight \}\}$")
         self.assertEqual(jobs, ["ci.rust", "ci.ts", "php.extension", "php.package", "python.native"])
 
+    def test_a_script_a_tier_is_named_by_its_path_is_there_from_the_directory_it_runs_in(self):
+        named = 0
+        for workflow in PREFLIGHT:
+            for inputs in re.findall(r"(?m)^    uses: \./\.github/workflows/kit-[a-z]+\.yml.*\n    with:\n"
+                                     r"((?:      .*\n|\n)*)", self.text(workflow)):
+                inside = re.search(r"(?m)^      working-directory: (.+)$", inputs)
+                inside = ROOT / (inside.group(1) if inside else ".")
+                for path in re.findall(r"(?<![\w./])(?:\.\./)+[\w./-]+\.sh", inputs):
+                    named += 1
+                    with self.subTest(workflow=workflow, path=path):
+                        self.assertTrue((inside / path).is_file())
+        self.assertGreaterEqual(named, 2)
+
     def test_the_kit_holds_its_tiers_to_the_event_its_kit_job_names(self):
         for kit in ["kit-rust", "kit-ts", "kit-php"]:
             text = self.text(kit)
