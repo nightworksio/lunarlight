@@ -471,7 +471,7 @@ function replaced(tag: Tag): string {
 }
 
 /** What `subtag` is called now. */
-function current(kind: string, subtag: string): string {
+function current(kind: 'language' | 'region' | 'variant', subtag: string): string {
     return replacement(kind, subtag) ?? subtag;
 }
 
