@@ -18,11 +18,11 @@ fn the_tables_are_the_constants() {
     let limits = Limits::new();
     Tables::new(env!("CARGO_MANIFEST_DIR"))
         .check(&json!({
+            "LABEL": LABEL,
             "LIMITS": {
                 "bytes": limits.most_bytes(),
                 "depth": limits.most_depth(),
             },
-            "LABEL": LABEL,
             "MOST_ANSWER_BYTES": MOST_ANSWER_BYTES,
             "MOST_COUNT": MOST_COUNT,
             "MOST_DIGEST": MOST_DIGEST,
