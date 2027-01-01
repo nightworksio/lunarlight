@@ -4,7 +4,7 @@ use std::str::from_utf8;
 
 use jiff::Timestamp;
 use lunarlight_encoding::encode_base64;
-use lunarlight_http::UnansweredKind;
+use lunarlight_http::{UnansweredKind, UnconnectedKind};
 use lunarlight_json::{Indent, LineEnd, New};
 
 use crate::body::{Body, pieces};
@@ -21,6 +21,7 @@ struct Written<'c> {
     request: Message<'c>,
     response: Option<(u16, Message<'c>)>,
     failure: Option<&'static str>,
+    unconnected: Option<&'static str>,
     latency_ms: Option<u32>,
 }
 
@@ -87,6 +88,7 @@ impl<'c> From<&'c Exchange> for Written<'c> {
                 (response.status, message)
             }),
             failure: answer.as_ref().err().copied().map(UnansweredKind::name),
+            unconnected: exchange.why().map(UnconnectedKind::name),
             latency_ms: exchange.latency_ms,
         }
     }
@@ -139,6 +141,9 @@ impl Written<'_> {
         if let Some(failure) = self.failure {
             members.push(("failure", New::String(failure)));
         }
+        if let Some(unconnected) = self.unconnected {
+            members.push(("unconnected", New::String(unconnected)));
+        }
         if let Some(latency) = self.latency_ms {
             members.push(("latency_ms", New::from(latency)));
         }
@@ -188,6 +193,8 @@ pub(crate) fn writes(at: Timestamp) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_http::{UnansweredKind, UnconnectedKind};
+
     use crate::testing::{answered, asked, cassette, exchange, headers};
 
     #[test]
@@ -195,6 +202,31 @@ mod tests {
         let written = |url| cassette(vec![exchange(asked(url), answered(200, ""))]).to_json();
         assert!(written("https://api.example/").is_ok());
         assert_eq!(written("/relative").unwrap_err().kind(), "invalid");
+    }
+
+    #[test]
+    fn why_no_connection_was_made_is_written_where_it_tells_something() {
+        let written = |answer, unconnected| {
+            let mut told = exchange(asked("https://api.example/"), answered(200, ""));
+            told.unconnected = unconnected;
+            told.answer = answer;
+            cassette(vec![told]).to_json().unwrap()
+        };
+        let down = || Err(UnansweredKind::Unconnected);
+        let untrusted = Some(UnconnectedKind::Untrusted);
+        assert!(
+            written(down(), untrusted)
+                .contains("\"failure\": \"unconnected\",\n      \"unconnected\": \"untrusted\"\n")
+        );
+        let plain = written(down(), None);
+        assert!(plain.contains("\"failure\": \"unconnected\"\n"));
+        assert_eq!(written(down(), Some(UnconnectedKind::Other)), plain);
+        for (answer, held) in [
+            (Err(UnansweredKind::TimedOut), Err(UnansweredKind::TimedOut)),
+            (Ok(answered(200, "")), Ok(answered(200, ""))),
+        ] {
+            assert_eq!(written(answer, untrusted), written(held, None));
+        }
     }
 
     #[test]

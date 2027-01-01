@@ -11,6 +11,7 @@ mod tests {
     };
     use lunarlight_http::{
         Credential, Headers, Http, HttpError, Method, Request, Response, UnansweredKind,
+        UnconnectedKind,
     };
     use lunarlight_port::poll_once;
     use lunarlight_redact::{Redactor, Shape};
@@ -72,6 +73,35 @@ mod tests {
         assert_eq!(failed.unanswered(), UnansweredKind::TimedOut);
         assert_eq!(failed.reason(), "it was recorded as unanswered");
         assert_eq!(replay.finish(), Ok(()));
+    }
+
+    /// A client that makes no connection, for the reason it tells.
+    struct Down(UnconnectedKind);
+
+    impl Http for Down {
+        async fn send(&self, request: Request) -> Result<Response, HttpError> {
+            Err(HttpError::unconnecting(&request.url, self.0, "down"))
+        }
+    }
+
+    #[test]
+    fn why_no_connection_was_made_is_recorded_and_played_back() {
+        for (why, kept) in [
+            (UnconnectedKind::TimedOut, Some(UnconnectedKind::TimedOut)),
+            (UnconnectedKind::Untrusted, Some(UnconnectedKind::Untrusted)),
+            (UnconnectedKind::Other, None),
+        ] {
+            let recorder = Recorder::new(Down(why), clock());
+            answered(recorder.send(asking())).unwrap().unwrap_err();
+            let made = recorder.cassette().unwrap();
+            assert_eq!(made.exchanges.first().unwrap().unconnected, kept);
+            let file = made.to_json().unwrap();
+            assert_eq!(file.contains("\"unconnected\": "), kept.is_some(), "{file}");
+            let replay = Replay::new(made);
+            let failed = answered(replay.send(asking())).unwrap().unwrap_err();
+            assert_eq!(failed.unconnected(), Some(why));
+            assert_eq!(failed.reason(), "it was recorded as unanswered");
+        }
     }
 
     #[test]

@@ -24,6 +24,7 @@ pub(crate) fn exchange(request: Asked, response: Answered) -> Exchange {
     Exchange {
         request,
         answer: Ok(response),
+        unconnected: None,
         latency_ms: None,
     }
 }
