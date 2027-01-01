@@ -3,7 +3,8 @@
 Every release from 0.1.0 puts each package on its registry, and nothing
 is published before it. `release.yml` does it, a job of its own for each
 registry, in an environment of its own, for the registries the train
-names (`train.yml`'s `registries`, which names every one).
+names: `train.yml`'s `registries`, which names every one but
+[Maven Central](#maven-central-is-held).
 
 A job's gate (`publishes.sh`) reads the version its packages say, refuses a
 tag of another, and publishes nothing at 0.0. Every registry's environment
@@ -32,7 +33,7 @@ tag. `crates-verify` lists the crates in the order they go and builds each
 from its package; `npm-package`, `wasm`, `packagist-package`, `go-module`,
 `swift-package` and `maven-package` pack the rest. None holds a secret.
 
-A release candidate, `v0.1.0-rc.1`, goes to every registry as its release will.
+A release candidate, `v0.1.0-rc.1`, goes to each registry as its release will.
 npm gives it the dist-tag `next`, PyPI calls it `0.1.0rc1`, and the others take
 the version as it is written. None offers it to who asks for no version, but
 npm where a package has no other.
@@ -104,14 +105,14 @@ it there, find out who did before anything else is published.
 
 crates.io and npm set a trusted publisher only on what they hold, PyPI holds
 three pending publishers at a time, and nothing here has run for real before. So
-`0.1.0-rc.1` goes everywhere first, and `0.1.0` after it.
+`0.1.0-rc.1` goes to each registry the train names first, and `0.1.0` after it.
 
 ### 0.1.0-rc.1
 
 1. Start the train with `version` set to `0.1.0-rc.1`, and merge its pull
    request by `land.py`. Its notes say "Initial release".
 2. Approve each environment as the run asks for it: `npm`, `packagist`, `swift`
-   and the 13 of PyPI, then `crates`, then `go` and `maven`.
+   and the 13 of PyPI, then `crates`, then `go`.
 3. **npm.** Approve what is staged, after comparing each integrity.
 4. **PyPI.** Three pending publishers are set, for `native`, `cassette` and
    `cloudevents`. Where those jobs passed, add the next three and press "Re-run
@@ -141,6 +142,26 @@ Where npm refuses a trusted publisher that expired, run `trust.py npm again` and
 press "Re-run failed jobs". A later release that brings a new crate or package
 sets its token again for that run.
 
+### Maven Central is held
+
+The JVM packages are not on Maven Central. Sonatype
+[asks a paid plan](https://central.sonatype.org/publish/maven-central-publishing-limits/)
+of a package that supports an organisation's commercial product, however little
+it publishes, and settles on asking what counts as one. Until it has answered
+for this project, no release names `maven`.
+
+`maven-package` builds, tests and checks the packages every night and in every
+release all the same, so what would be published is known to work.
+
+Once the owner decides to publish there:
+
+1. Set up [the environment](#setting-up-maven-central).
+2. Add `maven` to `registries` in `.github/workflows/train.yml`, and every later
+   release goes there. `test_publish.py` names each text that says it is held.
+3. For a version that is out already, start `release.yml` at its tag, with `tag`
+   set to it and `registries` to `maven`. Everything is built again, and no
+   other registry is asked.
+
 ### Where Maven Central's limit is met
 
 Sonatype counts an organisation's files, their size and its releases by the
@@ -156,9 +177,8 @@ is there, and the others keep theirs. `maven-publish` says so, with the Portal's
 words and whether they name a limit.
 
 To go on for Maven alone once the limit allows it, press "Re-run failed jobs".
-GitHub offers that for thirty days; after them, start `release.yml` at the tag,
-with `tag` set to it and `registries` to `maven`. Everything is built again, and
-no other registry is asked.
+GitHub offers that for thirty days; after them, start `release.yml` at the tag
+for `maven`, [as above](#maven-central-is-held).
 
 ### One approval for crates.io
 
@@ -382,7 +402,6 @@ Before `0.1.0-rc.1`:
       `EXT_LUNARLIGHT_RELEASE_TOKEN`.
 - [ ] PyPI: the first three pending publishers.
 - [ ] Go and Swift: a repository and a deploy key each.
-- [ ] Maven Central: the namespace, the signing key and the Portal's token.
 - [ ] `release.yml` started by hand with no tag, green: every build, and no
       registry.
 - [ ] `fuzz-hour.yml` started by hand, green: an hour for each target.
@@ -403,3 +422,10 @@ For `0.1.0`:
 - [ ] The train, with no `version`, and the same approvals.
 - [ ] npm's staged versions compared and approved within two days of
       `trust.py npm`.
+
+For Maven Central, which holds up nothing else:
+
+- [ ] A mail to `central-support@sonatype.com` that asks whether the packages
+      count as commercial under its publishing rules.
+- [ ] The answer, and the owner's decision on it.
+- [ ] Then the steps of [Maven Central is held](#maven-central-is-held).

@@ -182,6 +182,7 @@ made with the App's token does, so it would run a second time.
 
 ## Where Lunarlight publishes
 
-Lunarlight's train names every registry: `crates npm packagist pypi go
-swift maven`. [Publishing](publishing.md) says what goes where, what each
+Lunarlight's train names every registry but Maven Central, which is
+[held](publishing.md#maven-central-is-held): `crates npm packagist pypi go
+swift`. [Publishing](publishing.md) says what goes where, what each
 environment holds, and how the first release is set up.

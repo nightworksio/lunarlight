@@ -32,7 +32,10 @@ refuses each of its calls as a `fault`.
 
 There are two engines. `hls`, `http`, `schedule` and `secret` are over a
 small one, so a phone that takes those carries no more, and the others are
-over one that holds every component. They are on Maven Central:
+over one that holds every component.
+
+They are not on Maven Central. `just jvm` writes them into `build/repository`, a
+Maven repository in a directory, which a build names as one of its own:
 
 ```kotlin
 implementation("io.nightworks.lunarlight:lunarlight-redact:0.0.0")
@@ -41,9 +44,6 @@ implementation("io.nightworks.lunarlight:lunarlight-redact:0.0.0")
 Each takes `lunarlight-platform` at its own version, which holds every
 package and engine to that version, so Gradle moves them all to the newest
 one taken. A Maven build imports it as a BOM for the same.
-
-`just jvm` writes them into `build/repository`, a Maven repository in a
-directory.
 
 ## Playlists
 

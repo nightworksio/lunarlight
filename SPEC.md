@@ -99,7 +99,8 @@ HTTP fixtures, and `doctor` reports.
   - the Go module `github.com/nightworksio/lunarlight-go` and the Swift
     package `github.com/nightworksio/lunarlight-swift`, each in a
     repository a release writes with the engine built from its tag;
-  - Maven Central: the JVM packages, under `io.nightworks.lunarlight`.
+  - Maven Central: the JVM packages, under `io.nightworks.lunarlight`, which
+    `train.yml` leaves out while the owner holds it.
 - crates.io, npm and PyPI take trusted publishing (OIDC); the others a key
   of their environment. A release builds and attaches the default of the
   extension and of the wasm module, which is every component each carries;
