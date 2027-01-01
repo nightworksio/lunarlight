@@ -65,13 +65,49 @@ fn what_does_not_stand_as_itself_is_escaped_in_double_quotes() {
 
 #[test]
 fn a_key_is_plain_unless_it_would_read_otherwise() {
-    let key = |name| key(name, Quoting::Core);
+    let key = |name| key(name, false, Quoting::Core);
     assert_eq!(key("name"), "name");
     assert_eq!(key("<<"), "'<<'");
     assert_eq!(key("true"), "'true'");
     assert_eq!(key("on"), "on");
     assert_eq!(key(""), "''");
     assert_eq!(key("a\u{1}"), "\"a\\x01\"");
+    assert_eq!(key("a,b"), "a,b");
+    assert_eq!(super::key("a,b", true, Quoting::Core), "'a,b'");
+}
+
+#[test]
+fn a_tag_is_what_yaml_writes_as_one() {
+    for tag in [
+        "!",
+        "!secret",
+        "!a-b.c",
+        "!!str",
+        "!h-1!name",
+        "!a%2Cb",
+        "!<tag:example.com,2026:x>",
+        "!<!a[0]>",
+    ] {
+        assert!(is_tag(tag), "{tag}");
+    }
+    for none in [
+        "", "secret", "&a", "!a b", "!a,b", "!a]", "!a{", "!a\n", "!é", "!a%2", "!a%zz", "!a%2g",
+        "!!", "!h!", "!h.1!x", "!a!b!c", "!<>", "!<a", "!<a b>", "!<a> b>", "!<a%2>",
+    ] {
+        assert!(!is_tag(none), "{none}");
+    }
+}
+
+#[test]
+fn a_tagged_text_is_written_after_its_tag_in_its_own_style() {
+    let tagged = |text, old| {
+        let value = Scalar::Tagged { tag: "!t", text };
+        scalar(value, old, false, Quoting::Core)
+    };
+    assert_eq!(tagged("a", None), "!t a");
+    assert_eq!(tagged("", None), "!t ''");
+    assert_eq!(tagged("5", None), "!t '5'");
+    assert_eq!(tagged("a", Some(ScalarStyle::DoubleQuoted)), "!t \"a\"");
 }
 
 #[test]
@@ -79,10 +115,10 @@ fn what_yaml_1_1_reads_as_a_type_is_quoted_where_it_is_asked() {
     let quoted = |value| scalar(Scalar::Text(value), None, false, Quoting::Yaml11);
     for value in ["no", "1:30", "2001-12-14", "=", "true", "12"] {
         assert_eq!(quoted(value), format!("'{value}'"));
-        assert_eq!(key(value, Quoting::Yaml11), format!("'{value}'"));
+        assert_eq!(key(value, false, Quoting::Yaml11), format!("'{value}'"));
     }
     assert_eq!(quoted("nope"), "nope");
-    assert_eq!(key("nope", Quoting::Yaml11), "nope");
+    assert_eq!(key("nope", false, Quoting::Yaml11), "nope");
     let typed = |value, quoting| scalar(value, None, false, quoting);
     for value in [Scalar::Null, Scalar::Bool(false), Scalar::Integer(-7)] {
         assert_eq!(

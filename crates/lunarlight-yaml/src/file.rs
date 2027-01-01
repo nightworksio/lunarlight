@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use crate::edit::{Scalar, added_item, edited, index, removed_item};
+use crate::edit::{Adds, Tree, added_item, edited, index, removed_item};
 use crate::{Document, Error, Kind, Node, Options, Value, read};
 
 /// A YAML file: its text, and the document it holds, edited one edit after
@@ -18,11 +18,13 @@ use crate::{Document, Error, Kind, Node, Options, Value, read};
 /// digits, from 0, without a leading zero. The empty path names the
 /// document's own value.
 ///
-/// [`set`](Self::set) writes a scalar the file has, [`put`](Self::put) one
-/// with the keys on the way that a block mapping does not have added,
-/// [`push`](Self::push) and [`insert_at`](Self::insert_at) add an item to
-/// a sequence, and [`remove_at`](Self::remove_at) takes one out. What is
-/// written follows the text, as [the crate says](crate#editing).
+/// [`set`](Self::set) writes over a scalar the file has, [`put`](Self::put)
+/// does so with the keys on the way that a block mapping does not have
+/// added, and [`put_at`](Self::put_at) adds them before a member it names.
+/// [`push`](Self::push) and [`insert_at`](Self::insert_at) add an item to a
+/// sequence, and [`remove_at`](Self::remove_at) takes one out. Each writes a
+/// [`Scalar`](crate::Scalar), or a [`Tree`] of them. What is written follows
+/// the text, as [the crate says](crate#editing).
 ///
 /// ```
 /// use lunarlight_yaml::{Options, Scalar, Yaml};
@@ -127,6 +129,19 @@ impl Yaml {
     /// was written in where that style holds it, and leaves a value that
     /// already says what `value` does as it is.
     ///
+    /// A sequence or a mapping is written over it as a block, below its key
+    /// or after its `-`, or in brackets where the scalar stands in some. A
+    /// comment beside the scalar stays where it is.
+    ///
+    /// ```
+    /// use lunarlight_yaml::{Options, Scalar, Tree, Yaml};
+    ///
+    /// let mut yaml = Yaml::read("keys: none # for now\nport: 80\n", &Options::new())?;
+    /// yaml.set(&["keys"], Tree::Sequence(vec![Scalar::Text("a").into()]))?;
+    /// assert_eq!(yaml.text(), "keys: # for now\n  - a\nport: 80\n");
+    /// # Ok::<(), lunarlight_yaml::Error>(())
+    /// ```
+    ///
     /// # Errors
     ///
     /// [`Kind::Empty`] for a file that holds no document. [`Kind::NoPath`]
@@ -135,23 +150,29 @@ impl Yaml {
     /// sequence's item by what is no index, [`Kind::NotScalar`] where the
     /// path names a sequence or a mapping, and [`Kind::Shared`] where it
     /// reaches its value through an alias or an anchor, which would change
-    /// other values with it. The bounds of the options over the text that
-    /// would be written, as [`read`] refuses it. [`Kind::Layout`] where the
+    /// other values with it. At the old value too, [`Kind::LongKey`] where a
+    /// key of `value` would be written in more than 1024 characters, and
+    /// [`Kind::Tag`] where a [`Scalar::Tagged`](crate::Scalar::Tagged) in it
+    /// has a tag that is none, or the options take no tags. The bounds of the
+    /// options over the text that would be written, and a mapping of `value`
+    /// with a key twice, as [`read`] refuses them. [`Kind::Layout`] where the
     /// text that would be written says anything else but the new value, at
     /// the old value.
-    pub fn set<S: AsRef<str>>(&mut self, path: &[S], value: Scalar<'_>) -> Result<(), Error> {
+    pub fn set<S: AsRef<str>>(
+        &mut self,
+        path: &[S],
+        value: impl Into<Tree<'_>>,
+    ) -> Result<(), Error> {
         self.held()?;
-        let steps = steps(path);
-        let written = edited(&self.text, true, &steps, value, &self.options, false)?;
-        self.made(written);
-        Ok(())
+        self.placed(&steps(path), &value.into(), Adds::Nothing)
     }
 
     /// Writes the scalar `path` names as `value`, as [`set`](Self::set)
     /// writes it, and adds the keys on the way that a block mapping does not
     /// have, each as a mapping within the one before, in a line of its own
     /// after the mapping's last member, at the column of its keys. A file
-    /// that holds no document is an empty mapping.
+    /// that holds no document is an empty mapping, and so is a null the path
+    /// steps into, as the value of `a:` is where nothing is written after it.
     ///
     /// # Errors
     ///
@@ -167,20 +188,51 @@ impl Yaml {
     /// reader takes for no key on its line. [`Kind::Layout`] there where
     /// the text that would be written says anything else but the keys
     /// added.
-    pub fn put<S: AsRef<str>>(&mut self, path: &[S], value: Scalar<'_>) -> Result<(), Error> {
-        let steps = steps(path);
-        if steps.is_empty() {
-            self.held()?;
-        }
-        let document = self.document.is_some();
-        let written = edited(&self.text, document, &steps, value, &self.options, true)?;
-        self.made(written);
-        Ok(())
+    pub fn put<S: AsRef<str>>(
+        &mut self,
+        path: &[S],
+        value: impl Into<Tree<'_>>,
+    ) -> Result<(), Error> {
+        self.added(path, &value.into(), Adds::Last)
+    }
+
+    /// Writes `value` at `path` as [`put`](Self::put) does, but for where the
+    /// first key it adds goes: before the member at `index`, from 0, of the
+    /// block mapping that lacks it, and above the comments right above that
+    /// member. The number of its members is the place [`put`](Self::put)
+    /// writes at. A key that is there is set where it stands, whatever
+    /// `index` is.
+    ///
+    /// ```
+    /// use lunarlight_yaml::{Options, Scalar, Yaml};
+    ///
+    /// let text = "name: web\n# What it listens on.\nport: 80\n";
+    /// let mut yaml = Yaml::read(text, &Options::new())?;
+    /// yaml.put_at(&["image"], 1, Scalar::Text("nginx"))?;
+    /// assert_eq!(
+    ///     yaml.text(),
+    ///     "name: web\nimage: nginx\n# What it listens on.\nport: 80\n"
+    /// );
+    /// # Ok::<(), lunarlight_yaml::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// As [`put`](Self::put), and [`Kind::NoPath`] where `index` is past the
+    /// mapping's members.
+    pub fn put_at<S: AsRef<str>>(
+        &mut self,
+        path: &[S],
+        index: usize,
+        value: impl Into<Tree<'_>>,
+    ) -> Result<(), Error> {
+        self.added(path, &value.into(), Adds::At(index))
     }
 
     /// Adds `value` as an item after the last of the sequence at `path`: a
     /// line of its own at the column of the others' `-`, or in the brackets
-    /// they stand in.
+    /// they stand in. A null there, as the value of `hosts:` is where nothing
+    /// is written after it, is made a sequence of the one item.
     ///
     /// ```
     /// use lunarlight_yaml::{Options, Scalar, Yaml};
@@ -197,14 +249,20 @@ impl Yaml {
     /// [`Kind::Empty`] for a file that holds no document. [`Kind::NoPath`]
     /// where a key or an index on the path is not there, [`Kind::Mismatch`]
     /// where the path steps into a scalar, names an item by what is no index
-    /// or names what is no sequence, and [`Kind::Shared`] where it reaches
-    /// the sequence through an alias or an anchor. [`Kind::Layout`] where
-    /// the item cannot be written there with every other value as it is.
+    /// or names what is no sequence and no null, and [`Kind::Shared`] where
+    /// it reaches the sequence through an alias or an anchor. At the
+    /// sequence, [`Kind::LongKey`] and [`Kind::Tag`] as
+    /// [`set`](Self::set) says, and [`Kind::Layout`] where the item cannot be
+    /// written there with every other value as it is.
     /// The bounds of the options over the text that would be written, as
     /// [`read`] refuses it.
-    pub fn push<S: AsRef<str>>(&mut self, path: &[S], value: Scalar<'_>) -> Result<(), Error> {
+    pub fn push<S: AsRef<str>>(
+        &mut self,
+        path: &[S],
+        value: impl Into<Tree<'_>>,
+    ) -> Result<(), Error> {
         self.held()?;
-        let written = added_item(&self.text, &steps(path), None, value, &self.options)?;
+        let written = added_item(&self.text, &steps(path), None, value.into(), &self.options)?;
         self.made(written);
         Ok(())
     }
@@ -221,11 +279,11 @@ impl Yaml {
         &mut self,
         path: &[S],
         index: usize,
-        value: Scalar<'_>,
+        value: impl Into<Tree<'_>>,
     ) -> Result<(), Error> {
         self.held()?;
         let steps = steps(path);
-        let written = added_item(&self.text, &steps, Some(index), value, &self.options)?;
+        let written = added_item(&self.text, &steps, Some(index), value.into(), &self.options)?;
         self.made(written);
         Ok(())
     }
@@ -256,6 +314,30 @@ impl Yaml {
         let written = removed_item(&self.text, &steps(path), index, &self.options)?;
         self.made(written);
         Ok(())
+    }
+
+    /// Writes `value` at the path of `steps`, which the file has, or which
+    /// has keys added as `adds` says.
+    fn placed(&mut self, steps: &[&str], value: &Tree<'_>, adds: Adds) -> Result<(), Error> {
+        let document = self.document.is_some();
+        let written = edited(&self.text, document, steps, value, &self.options, adds)?;
+        self.made(written);
+        Ok(())
+    }
+
+    /// Writes `value` at `path` with the keys on the way added as `adds`
+    /// says. A file that holds no document has no value of its own for the
+    /// empty path to name.
+    fn added<S: AsRef<str>>(
+        &mut self,
+        path: &[S],
+        value: &Tree<'_>,
+        adds: Adds,
+    ) -> Result<(), Error> {
+        if path.is_empty() {
+            self.held()?;
+        }
+        self.placed(&steps(path), value, adds)
     }
 
     /// Refuses an edit of a file that holds no document as [`read`] refuses

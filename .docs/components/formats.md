@@ -93,7 +93,11 @@ assert!(yaml.text().ends_with("  url: http://b:80 # inside\n  port: 80\n"));
 A `Yaml` is read once and keeps its document between edits, so an edit
 reads only the text it writes. `push`, `insert_at` and `remove_at` add an
 item to a sequence and take one out in the same way, with every comment
-around it kept.
+around it kept. `put_at` puts a key before the member at an index.
+
+Each writes a `Scalar`, a text with its tag among them, or a `Tree`, a
+sequence or a mapping of values, laid out as the text lays out its own.
+An item pushed where a key has no value yet makes it a sequence.
 
 <!-- from: packages/ts/yaml/test/file.test.ts -->
 

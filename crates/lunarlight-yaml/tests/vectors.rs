@@ -28,8 +28,11 @@
 //! - `edit/set/…` and `edit/put/…`: the text with the scalar at `path`
 //!   written as `value`, by `Yaml::set` or by `Yaml::put`. `input` also
 //!   has `path`, a list of steps, and `value`: `null`, a boolean, an
-//!   integer as below, or a string. `expect` is `{ "ok": <text> }`, or the
-//!   kind of the error.
+//!   integer or a tagged scalar as below, a string, an array of values, or a
+//!   mapping as `{ "$mapping": [[<key>, <value>], …] }`, its members in
+//!   their order. `expect` is `{ "ok": <text> }`, or the kind of the error.
+//! - `edit/put_at/…`: the same by `Yaml::put_at`, with `index`, that of the
+//!   member the first key added goes before.
 //! - `edit/push/…`, `edit/insert_at/…` and `edit/remove_at/…`: the text
 //!   with `value` added to the sequence at `path`, after its last item or
 //!   as the one at `index`, or without the one at `index`. Each is made on
@@ -60,8 +63,8 @@
 mod runner {
     use lunarlight_testkit::vectors::Vector;
     use lunarlight_yaml::{
-        Document, Error, Limits, MergeKeys, Node, Options, Quoting, Scalar, Style, Value, Yaml,
-        read, read_all,
+        Document, Error, Limits, MergeKeys, Node, Options, Quoting, Scalar, Style, Tree, Value,
+        Yaml, read, read_all,
     };
     use serde::Deserialize;
     use serde_json::{Map, Value as Json, json};
@@ -226,6 +229,38 @@ mod runner {
         }
     }
 
+    /// The value an edit writes, as a vector writes one.
+    fn tree(written: &Json) -> Tree<'_> {
+        match written {
+            Json::Null => Scalar::Null.into(),
+            Json::Bool(value) => Scalar::Bool(*value).into(),
+            Json::String(text) => Scalar::Text(text).into(),
+            Json::Number(number) => Scalar::Integer(number.as_i64().expect("an integer")).into(),
+            Json::Array(items) => Tree::Sequence(items.iter().map(tree).collect()),
+            Json::Object(held) => {
+                if let Some(pair) = held.get("$tagged") {
+                    Scalar::Tagged {
+                        tag: pair[0].as_str().expect("a tag is text"),
+                        text: pair[1].as_str().expect("what has a tag is text"),
+                    }
+                    .into()
+                } else if let Some(members) = held.get("$mapping") {
+                    let members = members.as_array().expect("a mapping is its members");
+                    Tree::Mapping(members.iter().map(pair).collect())
+                } else {
+                    let decimal = held["$integer"].as_str().and_then(|text| text.parse().ok());
+                    Scalar::Integer(decimal.expect("an integer written as text")).into()
+                }
+            }
+        }
+    }
+
+    /// A member of a mapping an edit writes, as a vector writes one.
+    fn pair(written: &Json) -> (&str, Tree<'_>) {
+        let name = written[0].as_str().expect("a key is text");
+        (name, tree(&written[1]))
+    }
+
     fn answered(answer: Result<Json, Error>) -> Json {
         match answer {
             Ok(answer) => json!({ "ok": answer }),
@@ -247,23 +282,15 @@ mod runner {
             }))
         } else if let Some(how) = case.strip_prefix("edit/") {
             let path: Vec<&str> = input.path.iter().flatten().map(String::as_str).collect();
-            let value = match &input.value {
-                Json::Null => Scalar::Null,
-                Json::Bool(value) => Scalar::Bool(*value),
-                Json::String(text) => Scalar::Text(text),
-                Json::Number(number) => Scalar::Integer(number.as_i64().expect("an integer")),
-                Json::Object(tagged) => Scalar::Integer(
-                    tagged["$integer"]
-                        .as_str()
-                        .and_then(|decimal| decimal.parse().ok())
-                        .expect("an integer written as text"),
-                ),
-                Json::Array(_) => panic!("{case}: a value is a scalar"),
-            };
+            let value = tree(&input.value);
             let edited = Yaml::read(&input.text, &options).and_then(|mut file| {
                 match how.split('/').next() {
                     Some("put") => file.put(&path, value),
                     Some("set") => file.set(&path, value),
+                    Some("put_at") => {
+                        let index = input.index.expect("a key is put at an index");
+                        file.put_at(&path, index, value)
+                    }
                     Some("push") => file.push(&path, value),
                     Some("insert_at") => {
                         let index = input.index.expect("an item is added at an index");

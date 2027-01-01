@@ -22,11 +22,12 @@
 //!   a text for, as [`Quoting`] says.
 //! - A [`Yaml`] is a file read once and edited a value at a time, with
 //!   every other byte of the text as it was, comments and blank lines among
-//!   them: [`Yaml::set`] writes a [`Scalar`] at a path, [`Yaml::put`] adds
-//!   the keys on the way that a block mapping does not have, and
-//!   [`Yaml::push`], [`Yaml::insert_at`] and [`Yaml::remove_at`] add an
-//!   item to a sequence and take one out, in a block or in brackets, with
-//!   the comments and the layout around it kept.
+//!   them: [`Yaml::set`] writes a [`Scalar`] at a path, or a [`Tree`] of
+//!   sequences and mappings of them, [`Yaml::put`] adds the keys on the way
+//!   that a block mapping does not have, [`Yaml::put_at`] before a member it
+//!   names, and [`Yaml::push`], [`Yaml::insert_at`] and [`Yaml::remove_at`]
+//!   add an item to a sequence and take one out, in a block or in brackets,
+//!   with the comments and the layout around it kept.
 //! - An [`Error`] says what is wrong, where, and on which line, and never
 //!   quotes the document. With the `problem` feature, which is off by
 //!   default, it explains itself as a `lunarlight_problem::Problem`.
@@ -136,13 +137,28 @@
 //!
 //! A key that [`Yaml::put`] adds goes in a line of its own after the last
 //! member of its block mapping, at the column of its keys, with the text's
-//! own line end.
+//! own line end. [`Yaml::put_at`] writes it before the member at an index,
+//! above the comments right above that member. Keys put under a null, as `a:`
+//! with nothing after it is, make it a mapping.
 //!
 //! An item that [`Yaml::push`] or [`Yaml::insert_at`] adds is a line of its
 //! own at the column of the others' `-`, or stands in the brackets as the
 //! others do, and one that [`Yaml::remove_at`] takes out takes its own lines
 //! and nothing else: every comment around it stays, and `[]` is left of a
-//! sequence whose last item goes.
+//! sequence whose last item goes. An item pushed where a null is makes it a
+//! sequence.
+//!
+//! A [`Tree`], a sequence or a mapping of values, is a block where it stands
+//! in one: a line for each item and each key, a mapping and a sequence
+//! indented past their key as far as the text indents its first of each, two
+//! spaces where it has none. Written over a scalar, it goes below the key and
+//! leaves the comment beside the key. In brackets it is written in some of its
+//! own, and one that holds nothing is `[]` or `{}` anywhere. A sequence or a
+//! mapping that is there is never written over, as the comments in it would go
+//! with it.
+//!
+//! A [`Scalar::Tagged`] is written with its tag, `!secret db_password`, where
+//! [`Options::tags`] takes tags.
 //!
 //! Every edit reads the text it writes again before the file takes it, and
 //! holds it to the old one event for event, but for the value set, the keys
@@ -161,7 +177,8 @@
 //! | names a sequence or a mapping | [`Kind::NotScalar`] |
 //! | reaches its value through an alias or an anchor | [`Kind::Shared`] |
 //! | would add a key to a flow mapping | [`Kind::Flow`] |
-//! | would add an item to what is no sequence | [`Kind::Mismatch`] |
+//! | would add an item to what is no sequence and no null | [`Kind::Mismatch`] |
+//! | would write a tag where tags are not taken, or what is none | [`Kind::Tag`] |
 //! | takes out an item with an anchor in it | [`Kind::Shared`] |
 //! | cannot be edited with every other value as it is, as where a comment left behind would be read as a block's text | [`Kind::Layout`] |
 //! | would add a key written in more than 1024 characters, which a reader takes for no key on its line | [`Kind::LongKey`] |
@@ -227,7 +244,7 @@ mod scalar;
 mod tables;
 
 pub use document::{Document, Key, Mapping, Node, Sequence, Style, Value};
-pub use edit::Scalar;
+pub use edit::{Scalar, Tree};
 pub use error::{Error, Kind};
 pub use file::Yaml;
 pub use options::{Limits, MergeKeys, Options, Quoting};

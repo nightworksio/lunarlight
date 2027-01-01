@@ -13,10 +13,11 @@ use std::ops::Range;
 
 use saphyr_parser::{Event, Parser, ScalarStyle};
 
+use super::tree::Piece;
 use super::{Scalar, after_dash, opens_flow, same, scalar_end, unindented};
 use crate::Quoting;
 use crate::offsets::Offsets;
-use crate::read::own;
+use crate::read::{own, written_tag};
 
 /// An event of the parser, and where it is.
 pub(super) struct Read<'t> {
@@ -121,46 +122,34 @@ pub(super) fn but<'t>(
     said(head).eq(said(before)) && said(tail).eq(said(after)) && written(fresh)
 }
 
-/// Whether `written` is one scalar that says what `value` does, to the
-/// readers `quoting` names, with no anchor and no tag: what an edit writes
-/// in a scalar's place, or as an item.
-pub(super) fn holds(written: &[Read<'_>], value: Scalar<'_>, quoting: Quoting) -> bool {
-    matches!(
-        written,
-        [Read { event: Event::Scalar(said, style, 0, None), .. }]
-            if same(said, *style, value, quoting)
-    )
-}
-
-/// Whether `written` is what adding the keys of `path` writes, each a
-/// mapping within the one before but the last, which holds `value`: each
-/// key, a mapping opened after each but the last, `value`, and the mappings
-/// closed again. None has an anchor or a tag.
-pub(super) fn keyed(
+/// Whether `written`, events of `text`, are one for one what `pieces` are
+/// written as, each text what it is to the readers `quoting` names. None has
+/// an anchor, and none a tag but a scalar written with that one.
+pub(super) fn writes(
     written: &[Read<'_>],
-    path: &[&str],
-    value: Scalar<'_>,
+    text: &str,
+    pieces: &[Piece<'_>],
     quoting: Quoting,
 ) -> bool {
-    let mut events = said(written);
-    let opened = path.len().saturating_sub(1);
-    for (number, name) in path.iter().enumerate() {
-        let named = matches!(
-            events.next(),
-            Some(Event::Scalar(key, _, 0, None)) if **key == **name
-        );
-        let nested =
-            number >= opened || matches!(events.next(), Some(Event::MappingStart(0, None)));
-        if !(named && nested) {
-            return false;
-        }
-    }
-    let valued = matches!(
-        events.next(),
-        Some(Event::Scalar(said, style, 0, None)) if same(said, *style, value, quoting)
-    );
-    let closed = (0..opened).all(|_| matches!(events.next(), Some(Event::MappingEnd)));
-    valued && closed && events.next().is_none()
+    written.len() == pieces.len()
+        && written
+            .iter()
+            .zip(pieces)
+            .all(|(read, piece)| match (&read.event, *piece) {
+                (Event::MappingStart(0, None), Piece::Open { mapping, .. })
+                | (Event::MappingEnd, Piece::Close { mapping }) => mapping,
+                (Event::SequenceStart(0, None), Piece::Open { mapping, .. })
+                | (Event::SequenceEnd, Piece::Close { mapping }) => !mapping,
+                (Event::Scalar(name, _, 0, None), Piece::Key(key)) => **name == *key,
+                (
+                    Event::Scalar(said, _, 0, Some(_)),
+                    Piece::Scalar(Scalar::Tagged { tag, text: new }),
+                ) => written_tag(text, read.start) == Some(tag) && **said == *new,
+                (Event::Scalar(said, style, 0, None), Piece::Scalar(value)) => {
+                    same(said, *style, value, quoting)
+                }
+                _ => false,
+            })
 }
 
 #[cfg(test)]

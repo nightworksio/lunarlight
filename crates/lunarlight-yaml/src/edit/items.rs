@@ -19,6 +19,12 @@
 //! after the last, on the same line, or on one of its own where the items
 //! beside it are. Whether the last item has a `,` after it is kept.
 //!
+//! An item that is a sequence or a mapping starts right after its `-`, and
+//! its further lines are indented past it; in brackets it is written in some
+//! of its own. A value written as nothing where the sequence would be is
+//! made one of the one item. Keys added before a member of a block mapping,
+//! by [`Yaml::put_at`](crate::Yaml::put_at), go where an item would.
+//!
 //! # What goes with an item
 //!
 //! An item that is taken out takes its own lines, and a comment at the end
@@ -39,8 +45,10 @@ use std::ops::Range;
 use lunarlight_lines::{Ends, split};
 use saphyr_parser::Event;
 
-use super::events::{Read, but, events, holds};
-use super::{Scalar, after_line, column, index, line_end, opening, spell};
+use super::events::{Read, but, events, writes};
+use super::layout::{ITEM, Layout};
+use super::tree::{Piece, Tree, pieces, sound};
+use super::{Adds, after_line, column, edited, index, is_null, line_end, opening};
 use crate::read::blanks;
 use crate::{Document, Error, Kind, Options, read};
 
@@ -86,31 +94,90 @@ pub(crate) fn added(
     text: &str,
     path: &[&str],
     index: Option<usize>,
-    value: Scalar<'_>,
+    value: Tree<'_>,
     options: &Options,
 ) -> Result<(String, Document), Error> {
     let old = events(text);
+    let (node, _) = found(text, &old, path)?;
+    if let Some(read) = old.get(node).filter(|read| is_null(&read.event)) {
+        if index.is_some_and(|index| index > 0) {
+            return Err(Error::new(Kind::NoPath, text, read.start));
+        }
+        let made = Tree::Sequence(vec![value]);
+        return edited(text, true, path, &made, options, Adds::Nothing);
+    }
     let list = List::find(text, &old, path)?;
     let count = list.items.len();
     let index = index.unwrap_or(count);
     if index > count {
         return Err(list.refused(Kind::NoPath));
     }
+    let pieces = pieces(&[], &value);
+    sound(&pieces, list.open.is_some(), options).map_err(|kind| list.refused(kind))?;
     // The event the new item is before: the next item's first, or the end.
     let at = list.items.get(index).map_or(list.close, |item| item.start);
-    let spelled = spell::scalar(value, None, list.open.is_some(), options.quoting);
     let written = list
-        .with(index, &spelled)
+        .with(index, &pieces, options)
         .map(|cuts| applied(text, &cuts))
-        .filter(|written| {
-            let new = events(written);
-            but(&old, &new, &(at..at), |fresh| {
-                holds(fresh, value, options.quoting)
-            })
-        })
         .ok_or_else(|| list.refused(Kind::Layout))?;
+    // What is written stops past the bytes, and is refused for them.
+    if written.len() > options.limits.most_bytes() {
+        return read(&written, options).map(|document| (written, document));
+    }
+    let kept = but(&old, &events(&written), &(at..at), |fresh| {
+        writes(fresh, &written, &pieces, options.quoting)
+    });
+    if !kept {
+        return Err(list.refused(Kind::Layout));
+    }
     let document = read(&written, options)?;
     Ok((written, document))
+}
+
+/// `text`, which reads as `events`, with the members of the mapping `pieces`
+/// are added before the member at `index` of the block mapping `mapping`:
+/// its event, and those of each of its keys and values in turn.
+pub(super) fn with_keys(
+    text: &str,
+    events: &[Read<'_>],
+    mapping: (usize, &[Range<usize>]),
+    index: usize,
+    pieces: &[Piece<'_>],
+    layout: Layout,
+    options: &Options,
+) -> String {
+    let (node, members) = mapping;
+    // A block mapping's event ends where its first key is marked.
+    let first = events.get(node).map_or(0, |read| read.end);
+    let value = index.saturating_mul(2).checked_sub(1);
+    let before = value
+        .and_then(|value| members.get(value))
+        .and_then(|value| ends(text, events, value, 0))
+        .map(|(_, tail)| tail);
+    let column = column(text, first);
+    let room = options.limits.most_bytes();
+    let lines = layout.block(pieces, column, room, line_end(text), options.quoting);
+    applied(text, &[lined(text, first, before, &lines)])
+}
+
+/// The cut that writes `lines`, without the margin of the first and the line
+/// end of the last, among the entries of a block whose first is at byte
+/// `first`: after the one that ends at `before`, or before them all.
+fn lined(text: &str, first: usize, before: Option<usize>, lines: &str) -> Cut {
+    let column = column(text, first);
+    let (margin, end) = (" ".repeat(column), line_end(text));
+    if let Some(before) = before {
+        let own = past_comments(text, after_line(text, before), column);
+        let (range, lead) = opening(text, own);
+        return (range, format!("{lead}{margin}{lines}{end}"));
+    }
+    let line = first.saturating_sub(column);
+    if spaces(text, line..first) {
+        let at = above(text, line);
+        (at..at, format!("{margin}{lines}{end}"))
+    } else {
+        (first..first, format!("{lines}{end}{margin}"))
+    }
 }
 
 /// Bytes of a text, and what is written in their place, one after another.
@@ -141,7 +208,7 @@ const fn anchored(event: &Event<'_>) -> bool {
 
 /// The events of each value the collection at `node` holds: its items, or
 /// its keys and their values in turn.
-fn children(events: &[Read<'_>], node: usize) -> Vec<Range<usize>> {
+pub(super) fn children(events: &[Read<'_>], node: usize) -> Vec<Range<usize>> {
     let mut found = Vec::new();
     let mut depth = 0_usize;
     let mut from = node.saturating_add(1);
@@ -192,23 +259,11 @@ struct Placed {
 impl<'t, 'e> List<'t, 'e> {
     /// The sequence at `path` of `text`, which reads as `events`.
     fn find(text: &'t str, events: &'e [Read<'t>], path: &[&str]) -> Result<Self, Error> {
-        let mut node = events
-            .iter()
-            .position(|read| !matches!(read.event, Event::StreamStart | Event::DocumentStart(_)))
-            .unwrap_or_default();
-        let mut member = false;
+        let (node, member) = found(text, events, path)?;
         let refused = |kind, node: usize| {
             let at = events.get(node).map_or(0, |read| read.start);
             Error::new(kind, text, at)
         };
-        for step in path {
-            let next = step_in(events, node, step).map_err(|kind| refused(kind, node))?;
-            member = matches!(
-                events.get(node).map(|read| &read.event),
-                Some(Event::MappingStart(..))
-            );
-            node = next;
-        }
         match events.get(node).map(|read| &read.event) {
             Some(Event::SequenceStart(0, _)) => {}
             Some(Event::SequenceStart(..) | Event::Alias(_)) => {
@@ -241,15 +296,26 @@ impl<'t, 'e> List<'t, 'e> {
         Error::new(kind, self.text, at)
     }
 
-    /// The cuts that write `spelled` as the item at `index`.
-    fn with(&self, index: usize, spelled: &str) -> Option<Vec<Cut>> {
-        match self.open {
-            Some(open) => {
-                let (items, close) = self.in_brackets(open)?;
-                Some(self.with_in_brackets(&(open..close), &items, index, spelled))
-            }
-            None => self.with_a_line(index, spelled),
+    /// The cuts that write `pieces` as the item at `index`.
+    fn with(&self, index: usize, pieces: &[Piece<'_>], options: &Options) -> Option<Vec<Cut>> {
+        let layout = Layout::of(self.text, self.events);
+        let room = options.limits.most_bytes();
+        let end = line_end(self.text);
+        let spelled = |column| layout.written(pieces, column, room, end, options.quoting);
+        if let Some(open) = self.open {
+            let (items, close) = self.in_brackets(open)?;
+            let cuts = self.with_in_brackets(&(open..close), &items, index, &spelled(None));
+            return Some(cuts);
         }
+        let placed = self.in_lines()?;
+        let first = placed.first()?.start;
+        let before = match index.checked_sub(1) {
+            Some(before) => Some(placed.get(before)?.tail),
+            None => None,
+        };
+        let inside = column(self.text, first).saturating_add(ITEM);
+        let line = format!("- {}", spelled(Some(inside)));
+        Some(vec![lined(self.text, first, before, &line)])
     }
 
     /// The cuts that take the item at `index` out.
@@ -269,15 +335,6 @@ impl<'t, 'e> List<'t, 'e> {
         marked(self.text, self.events.get(key)?.last, ':')
     }
 
-    /// Where the item whose events are `item` ends, which starts no earlier
-    /// than `floor`: a value written as nothing ends past the `:` before it.
-    fn ends(&self, item: &Range<usize>, floor: usize) -> Option<(usize, usize)> {
-        let last = self.events.get(item.end.checked_sub(1)?)?;
-        let end = last.last.max(floor);
-        let end = marked(self.text, end, ':').map_or(end, |colon| colon.saturating_add(1));
-        Some((end, last.tail.max(end)))
-    }
-
     /// Each item of a block sequence, by its `-`.
     fn in_lines(&self) -> Option<Vec<Placed>> {
         let mut before = if self.member {
@@ -288,7 +345,7 @@ impl<'t, 'e> List<'t, 'e> {
         let mut placed = Vec::with_capacity(self.items.len());
         for item in &self.items {
             let start = marked(self.text, before, '-')?;
-            let (end, tail) = self.ends(item, start.saturating_add(1))?;
+            let (end, tail) = ends(self.text, self.events, item, start.saturating_add(1))?;
             before = end;
             placed.push(Placed {
                 start,
@@ -306,7 +363,7 @@ impl<'t, 'e> List<'t, 'e> {
         let mut placed = Vec::with_capacity(self.items.len());
         for item in &self.items {
             let start = self.events.get(item.start)?.start;
-            let (end, tail) = self.ends(item, start)?;
+            let (end, tail) = ends(self.text, self.events, item, start)?;
             let comma = marked(self.text, end, ',');
             before = comma.map_or(end, |comma| comma.saturating_add(1));
             placed.push(Placed {
@@ -317,28 +374,6 @@ impl<'t, 'e> List<'t, 'e> {
             });
         }
         Some((placed, marked(self.text, before, ']')?))
-    }
-
-    /// The cut that writes `spelled` as a line of a block sequence.
-    fn with_a_line(&self, index: usize, spelled: &str) -> Option<Vec<Cut>> {
-        let text = self.text;
-        let placed = self.in_lines()?;
-        let first = placed.first()?.start;
-        let column = column(text, first);
-        let (margin, end) = (" ".repeat(column), line_end(text));
-        if let Some(before) = index.checked_sub(1) {
-            let own = past_comments(text, after_line(text, placed.get(before)?.tail), column);
-            let (range, lead) = opening(text, own);
-            return Some(vec![(range, format!("{lead}{margin}- {spelled}{end}"))]);
-        }
-        let line = first.saturating_sub(column);
-        let cut = if spaces(text, line..first) {
-            let at = above(text, line);
-            (at..at, format!("{margin}- {spelled}{end}"))
-        } else {
-            (first..first, format!("- {spelled}{end}{margin}"))
-        };
-        Some(vec![cut])
     }
 
     /// The cuts that take the lines of the item at `index` out of a block
@@ -464,11 +499,50 @@ impl<'t, 'e> List<'t, 'e> {
     }
 }
 
+/// Where the value whose events in `events`, those of `text`, are `item`
+/// ends, which starts no earlier than `floor`, and the same past the blank
+/// lines a block scalar may read as its own: a value written as nothing ends
+/// past the `:` before it.
+fn ends(
+    text: &str,
+    events: &[Read<'_>],
+    item: &Range<usize>,
+    floor: usize,
+) -> Option<(usize, usize)> {
+    let last = events.get(item.end.checked_sub(1)?)?;
+    let end = last.last.max(floor);
+    let end = marked(text, end, ':').map_or(end, |colon| colon.saturating_add(1));
+    Some((end, last.tail.max(end)))
+}
+
 impl Placed {
     /// Where it ends in brackets, past the `,` after it.
     fn past(&self) -> usize {
         self.comma.map_or(self.end, |comma| comma.saturating_add(1))
     }
+}
+
+/// The event of the value at `path` of `text`, which reads as `events`, and
+/// whether it is the value of a mapping's key.
+fn found(text: &str, events: &[Read<'_>], path: &[&str]) -> Result<(usize, bool), Error> {
+    let mut node = events
+        .iter()
+        .position(|read| !matches!(read.event, Event::StreamStart | Event::DocumentStart(_)))
+        .unwrap_or_default();
+    let mut member = false;
+    for step in path {
+        let holder = events.get(node);
+        let next = step_in(events, node, step).map_err(|kind| {
+            let at = holder.map_or(0, |read| read.start);
+            Error::new(kind, text, at)
+        })?;
+        member = matches!(
+            holder.map(|read| &read.event),
+            Some(Event::MappingStart(..))
+        );
+        node = next;
+    }
+    Ok((node, member))
 }
 
 /// The value `step` names in the collection at `node`, or why it names none.
@@ -501,7 +575,7 @@ fn step_in(events: &[Read<'_>], node: usize, step: &str) -> Result<usize, Kind> 
 
 /// Where `mark` is, where it is what comes after byte `at` of `text`, past
 /// white space, line ends and comments.
-fn marked(text: &str, at: usize, mark: char) -> Option<usize> {
+pub(super) fn marked(text: &str, at: usize, mark: char) -> Option<usize> {
     let at = blanks(text, at);
     text.get(at..)?.starts_with(mark).then_some(at)
 }
