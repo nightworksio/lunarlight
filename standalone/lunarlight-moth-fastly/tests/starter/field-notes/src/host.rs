@@ -9,7 +9,8 @@ use std::error::Error;
 
 use lunarlight_moth::App;
 use lunarlight_moth_fastly::kv::{Fastly, FastlyKv};
-use lunarlight_moth_fastly::{SystemRandom, serve};
+use lunarlight_moth_fastly::serve;
+use lunarlight_rand::SystemRandom;
 
 use crate::{Context, app};
 
