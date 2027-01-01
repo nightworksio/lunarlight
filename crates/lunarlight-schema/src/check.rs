@@ -96,6 +96,9 @@ struct Found {
 /// What applying a schema answers: the place it is off, if it is.
 type Outcome = Result<Option<Found>, Error>;
 
+/// Whether a number that compares so to a bound passes it.
+type Passes = fn(Ordering) -> bool;
+
 impl Schema {
     /// `text` read as JSON and held to the schema, within the limits it was
     /// read within. `None` where it meets it, and otherwise the first place
@@ -607,7 +610,7 @@ impl Run<'_> {
                 return Ok(Some(off(id, "multipleOf", value)));
             }
         }
-        let bounds: [(_, _, fn(Ordering) -> bool); 4] = [
+        let bounds: [(_, _, Passes); 4] = [
             ("maximum", keywords.maximum.as_ref(), Ordering::is_gt),
             (
                 "exclusiveMaximum",

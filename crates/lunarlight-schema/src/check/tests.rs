@@ -450,10 +450,10 @@ fn a_length_is_counted_once_as_the_value_is_read() {
         Ok(Some("maxLength"))
     );
     assert_eq!(within(r#"{"minLength": 1000}"#, &long, 1), Ok(None));
-    let named = format!("{{{long}: 1}}");
+    let keyed = format!("{{{long}: 1}}");
     let names = r#"{"propertyNames": {"maxLength": 999}}"#;
-    assert_eq!(within(names, &named, 2), Ok(Some("maxLength")));
-    assert_eq!(within(names, &named, 1), Err("too_much"));
+    assert_eq!(within(names, &keyed, 2), Ok(Some("maxLength")));
+    assert_eq!(within(names, &keyed, 1), Err("too_much"));
 }
 
 #[test]
