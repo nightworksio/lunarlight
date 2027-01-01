@@ -801,7 +801,7 @@ async fn a_moment_another_process_runs_is_looked_at_again_a_minute_later() {
     let timer = StoppedTimer::new(&clock);
     let (stop, told) = watch::channel(false);
     let runs: Runs = Arc::new(Mutex::new(Vec::new()));
-    let (noted, seen) = (Arc::clone(&runs), clock.clone());
+    let (fired_at, seen) = (Arc::clone(&runs), clock.clone());
     let moment = at("2026-01-01T00:00:40Z");
     let named = SystemTime::try_from(moment).unwrap();
     let app = App::new(()).schedule_at(
@@ -809,7 +809,7 @@ async fn a_moment_another_process_runs_is_looked_at_again_a_minute_later() {
         move |_| async move { Ok::<_, io::Error>(Some(named)) },
         move |_, fired: Fired| {
             let due = Timestamp::try_from(fired.due()).unwrap();
-            noted.lock().unwrap().push((seen.now(), due));
+            fired_at.lock().unwrap().push((seen.now(), due));
             stop.send_replace(true);
             async { Ok::<(), io::Error>(()) }
         },
