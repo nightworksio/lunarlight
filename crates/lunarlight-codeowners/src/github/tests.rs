@@ -122,7 +122,7 @@ fn github_refuses_what_github_does_not_read() {
         assert_eq!(globs(pattern).unwrap_err(), reason, "{pattern}");
     }
     assert!(globs("a#b").is_ok());
-    let longest = "a".repeat(lunarlight_glob::MOST_BYTES - "/**".len());
+    let longest = "a".repeat(lunarlight_glob::BYTES - "/**".len());
     assert!(globs(&format!("/{longest}")).is_ok());
     assert_eq!(
         globs(&format!("/{longest}a")).unwrap_err(),

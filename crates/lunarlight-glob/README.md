@@ -73,7 +73,7 @@ A choice, `{a,b}`, is never read. A path is matched whole and as it is
 written: segments are parted by `/`, case counts, a leading `.` is a
 character like any other, and nothing is normalised.
 
-A glob holds at most `MOST_BYTES` unless the caller's `Limits` say
+A glob holds at most `BYTES` unless the caller's `Limits` say
 otherwise. Matching takes time in proportion to the glob's length times
 the path's, whatever the glob holds, and for each named slot but a word
 as many times more as the most bytes the slot takes.

@@ -164,25 +164,25 @@ fn a_long_run_of_stars_is_answered_at_once() {
 
 #[test]
 fn a_glob_longer_than_is_read_is_refused() {
-    let longest = "a".repeat(MOST_BYTES);
+    let longest = "a".repeat(BYTES);
     assert!(Glob::new(&longest).is_ok());
     let longer = format!("{longest}a");
     assert_eq!(
         Glob::new(&longer),
         Err(Error::TooLong {
-            length: MOST_BYTES + 1,
-            most: MOST_BYTES,
+            length: BYTES + 1,
+            most: BYTES,
         })
     );
     // A caller raises the bound for globs longer than a path, or lowers it.
-    let raised = Options::new().limits(Limits::new().bytes(MOST_BYTES * 4));
+    let raised = Options::new().limits(Limits::new().bytes(BYTES * 4));
     assert!(Glob::with(&longer, raised).unwrap().matches(&longer));
     let lowered = Options::new().limits(Limits::default().bytes(3));
     assert_eq!(
         Glob::with("abcd", lowered),
         Err(Error::TooLong { length: 4, most: 3 })
     );
-    assert_eq!(Limits::new().most_bytes(), MOST_BYTES);
+    assert_eq!(Limits::new().most_bytes(), BYTES);
     assert_eq!(Limits::new().bytes(9).most_bytes(), 9);
 }
 
@@ -839,15 +839,15 @@ fn a_class_as_a_set_is_its_ranges_in_order_none_touching_and_takes_what_it_takes
 fn two_globs_of_the_longest_are_compared_exactly() {
     // Each run of `*a` meets each of `*b`, so nearly every pair of places
     // is reached before the last characters part the two.
-    let half = MOST_BYTES / 2 - 1;
+    let half = BYTES / 2 - 1;
     let one = Glob::new(&format!("{}x", "*a".repeat(half))).unwrap();
     let other = Glob::new(&format!("{}y", "*b".repeat(half))).unwrap();
     assert!(!one.overlaps(&other));
     let ended = Glob::new(&format!("{}*x", "*b".repeat(half))).unwrap();
     assert!(one.overlaps(&ended));
-    assert_eq!(MOST_PRODUCT, (MOST_BYTES + 1) * (MOST_BYTES + 1));
-    let longest = Glob::new(&"a".repeat(MOST_BYTES)).unwrap();
-    assert!(!longest.overlaps(&Glob::new(&"b".repeat(MOST_BYTES)).unwrap()));
+    assert_eq!(PRODUCT, (BYTES + 1) * (BYTES + 1));
+    let longest = Glob::new(&"a".repeat(BYTES)).unwrap();
+    assert!(!longest.overlaps(&Glob::new(&"b".repeat(BYTES)).unwrap()));
 }
 
 #[test]
@@ -864,7 +864,7 @@ fn past_their_bound_two_globs_are_said_to_overlap() {
     );
     // The lower bound of the two holds, either way round.
     assert!(a.overlaps(&b) && b.overlaps(&a));
-    assert_eq!(Limits::new().most_product(), MOST_PRODUCT);
+    assert_eq!(Limits::new().most_product(), PRODUCT);
     assert_eq!(Limits::new().product(9).most_product(), 9);
     assert_eq!(Limits::new().bytes(7).product(9).most_bytes(), 7);
     // A glob as long as memory takes is read, and compared without
