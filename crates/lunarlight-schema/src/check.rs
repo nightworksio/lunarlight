@@ -605,7 +605,7 @@ impl Run<'_> {
                 return Ok(Some(off(id, "multipleOf", value)));
             }
         }
-        let bounds: [(&'static str, Option<&Decimal>, fn(Ordering) -> bool); 4] = [
+        let bounds: [(_, _, fn(Ordering) -> bool); 4] = [
             ("maximum", keywords.maximum.as_ref(), Ordering::is_gt),
             (
                 "exclusiveMaximum",
