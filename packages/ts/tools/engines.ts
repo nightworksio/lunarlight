@@ -10,6 +10,7 @@ interface Redactor {
     text(text: string): string;
     taken(text: string): string[];
     scan(text: string): string;
+    leftOut(): string;
     value(value: string): string;
     stream(longestLine?: number): {
         push(piece: Uint8Array): Uint8Array;
@@ -172,9 +173,13 @@ function redact(engines: Engines, input: Fields): unknown {
         'pieces',
         'longest_line',
         'lines',
+        'left_out',
     ]);
     const Made = present(engines.Redactor);
     const redactor = new Made(...ruled(input['rules']));
+    if ('left_out' in input) {
+        return json(redactor.leftOut());
+    }
     if ('value' in input) {
         return json(redactor.value(JSON.stringify(input['value'])));
     }
@@ -237,11 +242,21 @@ function ruled(given: unknown): [string, string[], Names] {
     const values: string[] = [];
     const names: Names = [];
     if (rules['known'] !== undefined) {
-        rules['known'] = list(rules['known']).map((known) => {
-            const { value, name } = secretOf(known);
+        const plain: number[] = [];
+        const replaced: { text: string; known: number[] }[] = [];
+        for (const known of list(rules['known'])) {
+            const { replacement, ...secret } = fields(known, ['value', 'name', 'replacement']);
+            const { value, name } = secretOf(secret);
             names.push(name);
-            return values.push(value) - 1;
-        });
+            const place = values.push(value) - 1;
+            if (replacement === undefined) {
+                plain.push(place);
+            } else {
+                replaced.push({ text: text(replacement), known: [place] });
+            }
+        }
+        rules['known'] = plain;
+        rules['replaced'] = replaced;
     }
     if (rules['handed'] !== undefined) {
         rules['handed'] = list(rules['handed']).map((value) => {
@@ -272,9 +287,13 @@ function learning(Made: NonNullable<Engines['Learned']>, input: Fields): unknown
     ]);
     const [written, values, names] = ruled(rules);
     let learned = new Made(written, shortest as number, values, names);
-    const clock = timed === undefined ? undefined : { at: new Date(text(timed)) };
+    // A `timed` of `system` is the clock of the host, which the package hands over by itself.
+    const isSystem = timed === 'system';
+    const clock = timed === undefined || isSystem ? undefined : { at: new Date(text(timed)) };
     if (clock !== undefined) {
         learned = learned.timed({ now: () => clock.at });
+    } else if (isSystem) {
+        learned = learned.timed({ now: () => new Date() });
     }
     if (many !== undefined) {
         learned = learned.crowdedPast(many as number);
