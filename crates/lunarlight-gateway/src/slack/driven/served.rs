@@ -158,6 +158,13 @@ fn a_session_that_stops_ends_the_serving() {
     assert_eq!(http.finish(), Ok(()));
 }
 
+#[test]
+fn an_acknowledgement_says_whether_the_session_is_served_on() {
+    let answered = Acknowledged::new().payload("1");
+    assert_eq!(answered.flow(), Flow::On);
+    assert_eq!(answered.then(Flow::Stop).flow(), Flow::Stop);
+}
+
 /// An app that minds its envelopes alone, and leaves the rest to what a
 /// handler does unless it says otherwise.
 struct Minding(Noted);
