@@ -528,7 +528,7 @@ function linesOf(block: Uint8Array): (readonly [Uint8Array, number])[] {
     // Each carriage return is looked at, and no list of every byte made: a block is up to the most
     // bytes of a part's headers, and a body up to the most parts.
     const ends: number[] = [];
-    for (let at = block.indexOf(0x0d); at >= 0; at = block.indexOf(0x0d, at + 1)) {
+    for (let at = block.indexOf(0x0d); at !== -1; at = block.indexOf(0x0d, at + 1)) {
         if (holdsAt(block, LINE_END, at)) {
             ends.push(at);
         }

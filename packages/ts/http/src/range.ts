@@ -19,9 +19,6 @@ import { tokenAt } from './field.ts';
 import type { HttpResponse } from './response.ts';
 import { type Headers, headerValues } from './retry.ts';
 
-/** The digits of the greatest number of 64 bits, which no greater number is written in. */
-const MOST_U64_DIGITS = String(MOST_U64).length;
-
 /** The most ranges one `Range` is read with: a longer list is answered whole. */
 export const MOST_RANGES = 100;
 
@@ -545,16 +542,14 @@ class Reader {
             throw new ByteRangeError('malformed', start);
         }
         this.at = start + read.length;
-        // Past twenty digits after its zeros a number is past 64 bits whatever they are, so it is
-        // refused before a `BigInt` as long as the field is made of it. Zeros before it are read,
-        // as the crate's `u64` reads them.
-        const significant = read.slice(read.search(/[1-9]|$/u));
-        if (significant.length > MOST_U64_DIGITS) {
-            throw new ByteRangeError('number', start);
-        }
-        const number = BigInt(significant);
-        if (number > MOST_U64) {
-            throw new ByteRangeError('number', start);
+        // Refused at the digit that takes it past 64 bits, so no `BigInt` as long as the field is
+        // made of it. Zeros before it are read, as the crate's `u64` reads them.
+        let number = 0n;
+        for (const digit of read) {
+            number = number * 10n + BigInt(digit);
+            if (number > MOST_U64) {
+                throw new ByteRangeError('number', start);
+            }
         }
         return number;
     }

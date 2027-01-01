@@ -448,8 +448,7 @@ export class Session {
         if (home === undefined) {
             return true;
         }
-        const host = agreed(url.expose())?.[1];
-        return host !== undefined && home.admits(host, true);
+        return home.admits(agreed(url.expose())?.[1], true);
     }
 }
 

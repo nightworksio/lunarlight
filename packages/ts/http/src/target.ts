@@ -153,14 +153,14 @@ export class Target {
         if (segment !== undefined) {
             throw new TargetError('segment', segment);
         }
-        for (let at = 0; at < raw.length; at++) {
-            const character = raw.charAt(at);
-            // The first `?` ends the path, so each `?` is the query's.
-            const held = PATH.has(character) || character === '?';
-            if (!held && !(asWritten && at > this.#pathEnd && SEEN.test(character))) {
-                throw new TargetError('character', at);
-            }
-        }
+        held(this.path(), 0, (character) => PATH.has(character));
+        // The first `?` ends the path, so each other is the query's.
+        held(
+            this.query() ?? '',
+            this.#pathEnd + 1,
+            (character) =>
+                PATH.has(character) || character === '?' || (asWritten && SEEN.test(character)),
+        );
         escapeFault(raw, this.#pathEnd, asWritten);
         for (const [start, piece] of this.#rawSegments()) {
             try {
@@ -192,6 +192,14 @@ export class Target {
                 at += segment.length + 1;
                 return [start, segment] as const;
             });
+    }
+}
+
+/** Refuses the first character of `text`, which starts at the byte `from`, that `takes` does not. */
+function held(text: string, from: number, takes: (character: string) => boolean): void {
+    const at = text.split('').findIndex((character) => !takes(character));
+    if (at !== -1) {
+        throw new TargetError('character', from + at);
     }
 }
 

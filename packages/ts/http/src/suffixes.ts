@@ -10,7 +10,7 @@ import { lower, points, punycode } from '@nightworksio/lunarlight-shared';
 import { ACE, ascii, uLabel } from '@nightworksio/lunarlight-idna';
 
 /** The white space a line of the list is read up to: ASCII's, as the Rust crate's. */
-const SPACE = /[ \t\n\f\r]+/u;
+const SPACE = /[ \t\n\f\r]/u;
 
 /** The rules of a public suffix list, each name in ASCII, lower case, and without a dot at either end. */
 export class Suffixes {
@@ -64,7 +64,7 @@ export class Suffixes {
     isPublic(domain: string): boolean {
         const bare = domain.endsWith('.') ? domain.slice(0, -1) : domain;
         const dot = bare.indexOf('.');
-        if (dot < 0) {
+        if (dot === -1) {
             return true;
         }
         // An exception prevails over every other rule, and makes the public suffix the name it is
