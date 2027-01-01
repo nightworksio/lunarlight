@@ -602,6 +602,11 @@ fn a_refusal_printed_for_debugging_withholds_the_host_of_an_unlisted_port() {
     );
     let inward = Refused::Inward(Inward::Internal("10.0.0.1".parse().unwrap()));
     assert_eq!(format!("{inward:?}"), "Inward(Internal([REDACTED]))");
+    // What a client named its host is not among what its refusal shows.
+    let head = "CONNECT hunter2_:443 HTTP/1.1\r\nHost: hunter2_:443\r\n\r\n";
+    let host = format!("{:?}", read(head).unwrap_err());
+    assert!(host.starts_with("Host("), "{host}");
+    assert!(!host.contains("hunter2"), "{host}");
     for (refused, shown) in [
         (Refused::Head, "Head"),
         (Refused::Cut, "Cut"),
