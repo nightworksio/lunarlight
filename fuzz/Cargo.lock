@@ -2020,7 +2020,6 @@ dependencies = [
 name = "lunarlight-webhook"
 version = "0.0.0"
 dependencies = [
- "hmac",
  "jiff",
  "lunarlight-clock",
  "lunarlight-crypto",
@@ -2034,8 +2033,6 @@ dependencies = [
  "lunarlight-secret",
  "lunarlight-withheld",
  "serde_json",
- "sha1",
- "sha2",
 ]
 
 [[package]]

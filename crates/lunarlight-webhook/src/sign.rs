@@ -3,15 +3,14 @@
 
 use std::future::ready;
 
-use hmac::{Hmac, KeyInit as _, Mac as _};
 use jiff::Timestamp;
 use lunarlight_clock::whole_second;
-use lunarlight_crypto::{CryptoError, KeyKind, PrivateKey, PublicKey, Signer, SigningKey};
+use lunarlight_crypto::{
+    CryptoError, Digest, KeyKind, PrivateKey, PublicKey, SharedKey, Signer, SigningKey,
+};
 use lunarlight_encoding::{encode_base64, encode_hex};
 use lunarlight_http::Headers;
 use lunarlight_said::Message;
-use sha1::Sha1;
-use sha2::{Digest as _, Sha256};
 
 use crate::delivery::{Covered, Sent, key_bytes};
 use crate::key::Key;
@@ -338,14 +337,14 @@ async fn signature<'s>(
             }
             .content(scheme)
             .ok_or(Unsigned::NoKeyId)?;
-            Ok((mac(hash, secret.secret().expose(), &content), settings))
+            Ok((mac(hash, &secret, &content), settings))
         }
         (SendingKey::Private(private, id), Algorithm::Ed25519 | Algorithm::Ed25519OfSha256) => {
             let content = Covered { key: id, ..covered }
                 .content(scheme)
                 .ok_or(Unsigned::NoKeyId)?;
             let message = if scheme.algorithm == Algorithm::Ed25519OfSha256 {
-                Sha256::digest(&content).to_vec()
+                Digest::of(&content).as_bytes().to_vec()
             } else {
                 content
             };
@@ -393,20 +392,12 @@ fn carrying<'s>(
 type Setting<'s> = (&'s str, String);
 
 /// The HMAC of `content` under `key`.
-fn mac(hash: Hash, key: &[u8], content: &[u8]) -> Vec<u8> {
-    /// The HMAC over the hash `$hash`. A key of any length is one, so the
-    /// key is never refused.
-    macro_rules! over {
-        ($hash:ty) => {
-            Hmac::<$hash>::new_from_slice(key)
-                .map(|mac| mac.chain_update(content).finalize().into_bytes().to_vec())
-                .unwrap_or_default()
-        };
-    }
-    match hash {
-        Hash::Sha1 => over!(Sha1),
-        Hash::Sha256 => over!(Sha256),
-    }
+fn mac(hash: Hash, key: &SharedKey, content: &[u8]) -> Vec<u8> {
+    let hash = match hash {
+        Hash::Sha1 => lunarlight_crypto::Hash::Sha1,
+        Hash::Sha256 => lunarlight_crypto::Hash::Sha256,
+    };
+    lunarlight_crypto::hmac(key, hash, content)
 }
 
 #[cfg(test)]

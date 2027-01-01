@@ -1,11 +1,13 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use hmac::{Hmac, KeyInit as _, Mac as _};
 use jiff::Timestamp;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_encoding::{encode_base64url, encode_hex};
 use lunarlight_secret::Secret;
 use lunarlight_testkit::{FakeCrypto, StoppedClock, answered};
 use serde_json::json;
+use sha2::Sha256;
 
 use super::*;
 use crate::scheme::Encoding;
