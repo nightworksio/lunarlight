@@ -113,6 +113,13 @@ The answers are those of `vectors/json/parse/`, `edit/`, `session/`,
 `canonical/`, `number/`, `quoted/`, `pointer/`, `compact/`, `indented/`,
 `where/`, `duration/` and `rpc/`.
 
+## What is the crate's alone
+
+- `strict`, which reads JSON through serde into a caller's own types, each
+  struct from an object. `parseUnique` refuses a key written twice here, and
+  the types are the caller's to check.
+- `quote_into`, which writes onto a text that is there. `quoted` answers one.
+
 ## Lunarlight
 
 One of [Lunarlight](../../../README.md)'s independent components: take it
