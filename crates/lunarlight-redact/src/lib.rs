@@ -357,7 +357,7 @@ pub use error::{RuleError, TooMany};
 pub use gate::{Checked, Gate, Leak, MOST_LAYERS};
 pub use keys::Keys;
 pub use learned::{Kept, Learned, LearnedBuilder};
-pub use redactor::{Builder, MOST_DEPTH, MOST_VALUES, Redactor};
+pub use redactor::{Builder, Field, MOST_DEPTH, MOST_VALUES, Redactor, Under};
 pub use report::Report;
 pub use shape::Shape;
 pub use sighting::Sighting;

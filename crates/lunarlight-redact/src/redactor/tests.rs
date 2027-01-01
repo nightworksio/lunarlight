@@ -4,6 +4,7 @@ use serde_json::json;
 use super::*;
 use crate::testing::{joined, known, looks, pairs, taken};
 
+mod field;
 mod named;
 mod references;
 
