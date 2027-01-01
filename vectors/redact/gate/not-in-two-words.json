@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/not-in-two-words",
+  "input": {
+    "gate": [
+      "hunter2hunter2"
+    ],
+    "finds": "hunter2 hunter2"
+  },
+  "expect": {
+    "ok": false
+  }
+}

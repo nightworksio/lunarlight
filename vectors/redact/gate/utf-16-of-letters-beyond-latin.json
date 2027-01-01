@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/utf-16-of-letters-beyond-latin",
+  "input": {
+    "gate": [
+      "\u65e5\u672chunter2"
+    ],
+    "finds": "5WUsZ2gAdQBuAHQAZQByADIA"
+  },
+  "expect": {
+    "ok": true
+  }
+}

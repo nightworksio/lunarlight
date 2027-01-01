@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/broken-over-lines-that-are-indented",
+  "input": {
+    "gate": [
+      "hunter2hunter2"
+    ],
+    "finds": "  hunter2  \r\n\t hunter2"
+  },
+  "expect": {
+    "ok": true
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/broken-over-lines-at-a-blank-of-its-own",
+  "input": {
+    "gate": [
+      "hunter2 hunter2"
+    ],
+    "finds": "hunter2 \nhunter2"
+  },
+  "expect": {
+    "ok": true
+  }
+}
