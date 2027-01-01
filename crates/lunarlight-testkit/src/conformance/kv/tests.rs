@@ -9,6 +9,7 @@ use crate::held::Held;
 use crate::testing::finished;
 
 mod flaws;
+mod longer;
 
 use flaws::{BATCHED, FLAWS, WHOLE};
 

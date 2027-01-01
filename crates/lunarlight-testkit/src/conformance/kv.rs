@@ -18,8 +18,9 @@ use batches::{
     of_batches_that_expect_the_same_one_is_written,
     of_two_batches_that_each_write_what_the_other_checks_one_is_written,
 };
+pub use bounds::reads_a_longer_key;
 use bounds::{
-    a_key_of_the_most_bytes_is_kept_and_a_longer_one_refused,
+    a_key_of_the_most_bytes_is_kept_and_no_longer_one_written,
     a_value_of_the_most_bytes_is_kept_and_a_larger_one_refused,
 };
 pub use pages::reads_a_page_alone;
@@ -65,8 +66,10 @@ crate::suite! {
     /// write still lands at the versionstamp it was made at.
     ///
     /// It keeps a key of the most bytes it says and a value of the most it
-    /// says, and refuses one past either in the one sentence every store
-    /// gives, in a batch as alone. A store that keeps a value of more than 4 MiB is held to its
+    /// says, and refuses to write one past either in the one sentence every
+    /// store gives, in a batch as alone. Nothing is at a longer key and nothing
+    /// is deleted there, with no error: [`reads_a_longer_key`] holds a store to
+    /// what it does where a record is. A store that keeps a value of more than 4 MiB is held to its
     /// number by its own tests.
     ///
     /// Each case keeps to keys under `lunarlight-conformance` and clears them
@@ -103,7 +106,7 @@ crate::suite! {
         records_are_changed_together_or_refused_before_anything_is_decided,
         a_list_of_pairs_is_changed_whole_or_refused_before_anything_is_decided,
         a_record_left_after_a_write_went_unanswered_is_unsettled_as_it_may_land,
-        a_key_of_the_most_bytes_is_kept_and_a_longer_one_refused,
+        a_key_of_the_most_bytes_is_kept_and_no_longer_one_written,
         a_value_of_the_most_bytes_is_kept_and_a_larger_one_refused,
 }
 
