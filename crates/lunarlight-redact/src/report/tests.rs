@@ -28,7 +28,9 @@ fn a_report_counts_each_rule() {
 fn a_report_counts_another_s_and_says_what_is_beyond_one() {
     let counted = |rules: &[&str]| {
         let mut report = Report::default();
-        rules.iter().for_each(|rule| report.add(rule));
+        for rule in rules {
+            report.add(rule);
+        }
         report
     };
     let both = counted(&["key:token", "known", "known", "shape:jwt"]);
