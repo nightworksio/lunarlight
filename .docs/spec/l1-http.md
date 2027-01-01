@@ -166,6 +166,14 @@ request opens. The other values are in [L1 values](l1.md).
   what makes the error of an answer, so none spells one itself, and `fmt_after` writes the opening of its message: the reason,
   then the client's account, or the limit and the status. Rust only: a
   twin's error holds the same parts under the same names.
+- What a client's own error says around an answer is a message of `http`'s
+  catalog, so every client words it alike: `around` the opening, and
+  `quoted_after` the service's own words, private, at its end
+  (`aroundAnswer` and `quotedAfter` in TypeScript). So are the sentences
+  every client explains itself with: that nothing was asked, that the
+  answer was not used, that nothing answered, that the service asked for
+  a wait and that its answer cannot be read (`explained_unanswered` and its
+  like, `explainedUnanswered` in TypeScript).
 - What a response says of itself beside its body, each read from its fields
   and absent where the field is missing or cannot be read: `date`,
   `retry_after`, `rate_limit_reset` and `rate_limit_remaining` (the

@@ -185,6 +185,51 @@ pub(crate) const fn explained_credential_todo() -> Sentence<'static> {
     Sentence::plain("http.explained.credential.todo", "Give it as it was issued, of printable ASCII and spaces with no space or line end at either end, as the detail says.")
 }
 
+/// A service is what a request was sent to.
+pub(crate) const fn explained_service_unasked() -> Sentence<'static> {
+    Sentence::plain("http.explained.service.unasked", "Nothing was asked of the service.")
+}
+
+/// A service is what a request was sent to.
+pub(crate) const fn explained_service_unused() -> Sentence<'static> {
+    Sentence::plain("http.explained.service.unused", "Nothing the service answered was used.")
+}
+
+/// A service is what a request was sent to.
+pub(crate) const fn explained_service_unanswered_what() -> Sentence<'static> {
+    Sentence::plain("http.explained.service.unanswered.what", "The service did not answer.")
+}
+
+/// The request is the one sent to a service.
+pub(crate) const fn explained_service_unanswered_means() -> Sentence<'static> {
+    Sentence::plain("http.explained.service.unanswered.means", "The request may or may not have reached it.")
+}
+
+/// A service is what a request was sent to.
+pub(crate) const fn explained_service_unanswered_todo() -> Sentence<'static> {
+    Sentence::plain("http.explained.service.unanswered.todo", "Check that the service can be reached from here, then try again.")
+}
+
+/// A service is what a request was sent to.
+pub(crate) const fn explained_service_waiting_what() -> Sentence<'static> {
+    Sentence::plain("http.explained.service.waiting.what", "The service asks to be left alone for a while.")
+}
+
+/// It is the service that asked to be left alone.
+pub(crate) const fn explained_service_waiting_todo() -> Sentence<'static> {
+    Sentence::plain("http.explained.service.waiting.todo", "Wait as long as it asked, then ask again.")
+}
+
+/// The answer is the service's.
+pub(crate) const fn explained_service_unread_what() -> Sentence<'static> {
+    Sentence::plain("http.explained.service.unread.what", "The service's answer cannot be read.")
+}
+
+/// A service is what a request was sent to.
+pub(crate) const fn explained_service_unread_todo() -> Sentence<'static> {
+    Sentence::plain("http.explained.service.unread.todo", "Try again later, and report the service if it answers the same.")
+}
+
 /// The name is one a security header holds, such as the name of a group a browser reports to.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_name_what() -> Sentence<'static> {
@@ -307,6 +352,14 @@ pub(crate) fn answer_status(fault: &dyn Says, status: impl Into<Whole>) -> Messa
     Message::new("http.answer.status", english)
         .public("fault", fault.said())
         .public("status", status)
+}
+
+/// The fault is a message of its own. What is said is what the service answered of it, in its own words.
+pub(crate) fn answer_said<'m>(fault: &'m dyn Says, said: &'m str) -> Message<'m> {
+    let english = format!("{fault}: {said}");
+    Message::new("http.answer.said", english)
+        .public("fault", fault.said())
+        .private("said", said)
 }
 
 /// A traceparent is a header that says which trace a request belongs to, as the standard W3C Trace Context writes it.
