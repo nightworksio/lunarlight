@@ -40,6 +40,7 @@ use lunarlight_encoding::encode_base64;
 use lunarlight_secret::REDACTED;
 
 use crate::host::HostName;
+use crate::messages;
 use crate::structured::is_key;
 
 /// What a directive with no source is written with: nothing is let in.
@@ -233,11 +234,7 @@ impl NameError {
     }
 }
 
-impl fmt::Display for NameError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("the name is empty or holds a character its header has no place for")
-    }
-}
+lunarlight_said::says!(NameError => messages::name_refused());
 
 impl std::error::Error for NameError {}
 

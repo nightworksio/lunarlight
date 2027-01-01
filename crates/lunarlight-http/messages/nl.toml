@@ -143,6 +143,11 @@ message = "de credential is leeg, of bevat een teken dat de header niet kan meen
 state = "reviewed"
 source = "cc0ef40281fcf4a0"
 
+[name.refused]
+message = "de naam is leeg of bevat een teken waarvoor zijn header geen plaats heeft"
+state = "draft"
+source = "638ac4856f4bc4da"
+
 [explained.credential.what]
 message = "Een credential kon niet ongewijzigd in een header worden meegenomen."
 state = "reviewed"
@@ -157,6 +162,21 @@ source = "6b69f56a831f94f2"
 message = "Geef hem zoals hij is uitgegeven, van afdrukbare ASCII en spaties, zonder spatie of regeleinde aan een van beide kanten, zoals het detail zegt."
 state = "reviewed"
 source = "e4660e2826a2445a"
+
+[explained.name.what]
+message = "Een naam voor een beveiligingsheader is niet geschreven zoals de header er een aanneemt."
+state = "draft"
+source = "a3498f6eac8657e5"
+
+[explained.name.means]
+message = "Geen header bevat hem, en er is niets mee ingesteld."
+state = "draft"
+source = "4ec2f9b19f6c800a"
+
+[explained.name.todo]
+message = "Noem hem met letters, cijfers en de paar tekens die zijn header aanneemt, zoals `csp-endpoint`, en in kleine letters voor een rapportgroep of een functie van een browser."
+state = "draft"
+source = "eef6ba40e83f3d49"
 
 [unanswered.unsendable]
 message = "{$url} kan niet worden verstuurd zoals het is geschreven: {$reason}"

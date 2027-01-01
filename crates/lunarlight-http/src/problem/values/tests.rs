@@ -74,6 +74,22 @@ fn a_body_past_what_is_read_leaves_the_answer_used() {
 }
 
 #[test]
+fn a_name_a_header_does_not_take_says_how_one_is_written() {
+    let refused = crate::csp::ReportGroup::new("a;b").unwrap_err();
+    let explained = refused.explain(REFUSED);
+    assert_eq!(
+        parts(&explained, &refused),
+        [
+            "A name for a security header is not written as the header takes one.",
+            "No header holds it, and nothing was set by it.",
+            "Name it in letters, digits and the few signs its header takes, such as `csp-endpoint`, and in lower case for a report group or a browser's feature.",
+        ]
+    );
+    let said = explained.detail_said().map(lunarlight_said::Said::id);
+    assert_eq!(said, Some("http.name.refused"));
+}
+
+#[test]
 fn a_cookie_that_cannot_be_written_says_its_rule_and_not_its_value() {
     let refused = SetCookie::new("a", Secret::new("s3 cr3t".to_owned())).unwrap_err();
     let explained = refused.explain(REFUSED);

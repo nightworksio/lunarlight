@@ -14,10 +14,12 @@ use crate::call::{CallError, CallKind};
 use crate::capped::TooLong;
 use crate::cookie::CookieError;
 use crate::credential::{Credential, CredentialError};
+use crate::csp::NameError;
 use crate::form::{FormError, FormKind};
 use crate::headers::HeaderError;
 use crate::idempotency::IdempotencyKeyError;
 use crate::jar::JarError;
+use crate::messages;
 use crate::percent::PercentError;
 use crate::retirement::RetirementError;
 use crate::structured::StructuredError;
@@ -99,6 +101,20 @@ impl Explain for JarError {
              nothing needs to be done.",
         )
         .with_detail(&self.to_string())
+    }
+}
+
+/// A name a policy or a security header is given is the application's own to
+/// write otherwise; the error holds nothing of it.
+impl Explain for NameError {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::saying(
+            code,
+            &messages::explained_name_what(),
+            &messages::explained_name_means(),
+            &messages::explained_name_todo(),
+        )
+        .detailed(self)
     }
 }
 

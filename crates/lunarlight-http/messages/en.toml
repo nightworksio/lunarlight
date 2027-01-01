@@ -132,6 +132,10 @@ message = "the URL has a fragment"
 note = "A credential is a text the program proves itself by, such as a key. It is sent in a header, a line at the head of a request."
 message = "the credential is empty, or holds a character its header cannot carry as it is written"
 
+[name.refused]
+note = "The name is one a security header holds, such as the name of a group a browser reports to. A header is a line at the head of an answer."
+message = "the name is empty or holds a character its header has no place for"
+
 [explained.credential.what]
 note = "A credential is a text the program proves itself by, such as a key. It is sent in a header, a line at the head of a request."
 message = "A credential could not be carried in a header as it is."
@@ -143,6 +147,18 @@ message = "No request carries it, so it is sent nowhere."
 [explained.credential.todo]
 note = "A credential is a text the program proves itself by, such as a key. It is sent in a header, a line at the head of a request."
 message = "Give it as it was issued, of printable ASCII and spaces with no space or line end at either end, as the detail says."
+
+[explained.name.what]
+note = "The name is one a security header holds, such as the name of a group a browser reports to."
+message = "A name for a security header is not written as the header takes one."
+
+[explained.name.means]
+note = "The header is a line at the head of an answer, which tells a browser what a page may do."
+message = "No header holds it, and nothing was set by it."
+
+[explained.name.todo]
+note = "`csp-endpoint` is an example, and stays as it is."
+message = "Name it in letters, digits and the few signs its header takes, such as `csp-endpoint`, and in lower case for a report group or a browser's feature."
 
 # That nothing answered a request.
 

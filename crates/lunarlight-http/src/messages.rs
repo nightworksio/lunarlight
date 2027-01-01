@@ -165,6 +165,11 @@ pub(crate) const fn credential_refused() -> Message<'static> {
     Message::plain("http.credential.refused", "the credential is empty, or holds a character its header cannot carry as it is written")
 }
 
+/// The name is one a security header holds, such as the name of a group a browser reports to. A header is a line at the head of an answer.
+pub(crate) const fn name_refused() -> Message<'static> {
+    Message::plain("http.name.refused", "the name is empty or holds a character its header has no place for")
+}
+
 /// A credential is a text the program proves itself by, such as a key. It is sent in a header, a line at the head of a request.
 pub(crate) const fn explained_credential_what() -> Sentence<'static> {
     Sentence::plain("http.explained.credential.what", "A credential could not be carried in a header as it is.")
@@ -178,6 +183,24 @@ pub(crate) const fn explained_credential_means() -> Sentence<'static> {
 /// A credential is a text the program proves itself by, such as a key. It is sent in a header, a line at the head of a request.
 pub(crate) const fn explained_credential_todo() -> Sentence<'static> {
     Sentence::plain("http.explained.credential.todo", "Give it as it was issued, of printable ASCII and spaces with no space or line end at either end, as the detail says.")
+}
+
+/// The name is one a security header holds, such as the name of a group a browser reports to.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_name_what() -> Sentence<'static> {
+    Sentence::plain("http.explained.name.what", "A name for a security header is not written as the header takes one.")
+}
+
+/// The header is a line at the head of an answer, which tells a browser what a page may do.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_name_means() -> Sentence<'static> {
+    Sentence::plain("http.explained.name.means", "No header holds it, and nothing was set by it.")
+}
+
+/// `csp-endpoint` is an example, and stays as it is.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_name_todo() -> Sentence<'static> {
+    Sentence::plain("http.explained.name.todo", "Name it in letters, digits and the few signs its header takes, such as `csp-endpoint`, and in lower case for a report group or a browser's feature.")
 }
 
 /// The service is what a request was sent to. The reason is the program's own words, in English.
