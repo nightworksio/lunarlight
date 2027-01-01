@@ -1,8 +1,8 @@
 {
   "component": "version",
-  "case": "build/a-number-alone",
+  "case": "form/a-number-alone",
   "input": {
-    "form": "{build}",
+    "form": "{version}-{build}",
     "versions": ["8.2-20260401", "8.2-20260301", "8.2-20260401.2"]
   },
   "expect": {
@@ -11,6 +11,11 @@
         ["same", "later", "untellable"],
         ["earlier", "same", "untellable"],
         ["untellable", "untellable", "same"]
+      ],
+      "steps": [
+        ["same", "build", "build"],
+        ["build", "same", "build"],
+        ["build", "build", "same"]
       ]
     }
   }

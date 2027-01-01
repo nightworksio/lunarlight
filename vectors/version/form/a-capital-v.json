@@ -1,0 +1,26 @@
+{
+  "component": "version",
+  "case": "form/a-capital-v",
+  "input": {
+    "form": "V{version}",
+    "versions": ["V3.1.4", "V3.1.4.1", "V3.2.0", "v3.1.4", "3.1.4"]
+  },
+  "expect": {
+    "ok": {
+      "standings": [
+        ["same", "earlier", "earlier", "untellable", "untellable"],
+        ["later", "same", "earlier", "untellable", "untellable"],
+        ["later", "later", "same", "untellable", "untellable"],
+        ["untellable", "untellable", "untellable", "same", "same"],
+        ["untellable", "untellable", "untellable", "same", "same"]
+      ],
+      "steps": [
+        ["same", "patch", "minor", "untellable", "untellable"],
+        ["patch", "same", "minor", "untellable", "untellable"],
+        ["minor", "minor", "same", "untellable", "untellable"],
+        ["untellable", "untellable", "untellable", "same", "same"],
+        ["untellable", "untellable", "untellable", "same", "same"]
+      ]
+    }
+  }
+}
