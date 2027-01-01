@@ -10,7 +10,8 @@
 //! the activity does: its `channelData.tenant.id` and its sender's
 //! `aadObjectId`
 //! (<https://learn.microsoft.com/en-us/microsoftteams/platform/bots/build-conversational-capability>,
-//! "Teams channel data").
+//! "Teams channel data"), and each the activity's own `id`, by which one the
+//! Bot Connector sends again is told from a new one.
 
 use lunarlight_json::Node;
 
@@ -84,6 +85,7 @@ pub(super) fn read(origin: &str, vouched: Option<&str>, body: &[u8]) -> Result<I
             .and_then(|(channel, _)| given(Some(channel)))
             .map(ToOwned::to_owned),
         member: id_of(at(&root, "from").and_then(|from| text_at(&from, "aadObjectId"))),
+        activity: Some(id.to_owned()),
         ..Context::default()
     };
     let reply = |activity: &str| Reply {

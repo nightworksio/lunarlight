@@ -13,7 +13,7 @@ use lunarlight_json::{New, Node, Value};
 use lunarlight_secret::{Secret, SecretText};
 
 use super::discord::TOKEN;
-use super::{DISCORD_DEFERRED, DISCORD_EPHEMERAL, Inbox, Reply, Seen, Taking, To};
+use super::{Context, DISCORD_DEFERRED, DISCORD_EPHEMERAL, Inbox, Reply, Seen, Taking, To};
 use crate::act::segment;
 use crate::error::{Error, Kind};
 use crate::target::{DISCORD_API, Target, Way};
@@ -96,6 +96,7 @@ pub struct Completing {
     pub(crate) place: String,
     pub(crate) user: String,
     pub(crate) reply: Reply,
+    pub(crate) context: Context,
 }
 
 impl Completing {
@@ -129,6 +130,28 @@ impl Completing {
     #[must_use]
     pub fn user(&self) -> &str {
         &self.user
+    }
+
+    /// The server it is typed in, where it is typed in one, as
+    /// [`Command::workspace`](super::Command::workspace) names one.
+    #[must_use]
+    pub fn workspace(&self) -> Option<&str> {
+        self.context.workspace.as_deref()
+    }
+
+    /// The channel the thread it is typed in lies in, as
+    /// [`Command::parent`](super::Command::parent) names one: what is
+    /// offered in a channel is offered in its threads by it.
+    #[must_use]
+    pub fn parent(&self) -> Option<&str> {
+        self.context.parent.as_deref()
+    }
+
+    /// The roles the member typing holds in the server, by their ids, where
+    /// it is typed in one.
+    #[must_use]
+    pub fn roles(&self) -> Option<&[String]> {
+        self.context.roles.as_deref()
     }
 
     /// Where the choices go, where no response to Discord's post carries

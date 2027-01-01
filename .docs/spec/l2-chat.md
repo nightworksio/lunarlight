@@ -322,10 +322,14 @@ others are in [L2 engines](l2.md).
   says: the workspace (a Slack team, a Discord server, a Teams tenant),
   the Enterprise Grid organization, the channel a thread lies under, the
   member's roles in a Discord server, the member's directory id in Teams,
-  and the interaction's own id; a command also names the message it
-  replies to, the thread it is in and when it was given.
+  and the interaction's own id or the Teams activity's, by which one sent
+  again is told from a new one; a command also names the message it
+  replies to, the thread it is in and when it was given. A `Reply` equals
+  another that goes to the same place.
 - A Discord member typing into an option that completes is answered at
-  once with at most 25 choices, each value of its option's type, and an
+  once with at most 25 choices, each value of its option's type, and names
+  the server, the thread's channel and the member's roles as a command
+  does. An
   interaction the bot's own Gateway session received is read from
   `gateway`'s own `Dispatch` alone, which nothing but a session reading a
   frame makes, and answered through its callback. A press of a Teams

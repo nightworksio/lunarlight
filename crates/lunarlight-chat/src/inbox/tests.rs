@@ -605,6 +605,36 @@ fn a_teams_activity_is_taken_only_from_the_service_its_token_names() {
 }
 
 #[test]
+fn a_teams_activity_names_its_own_id_whatever_its_reply_goes_to() {
+    let origin = &public();
+    let read = |body: &Json| teams::read(origin, Some(SERVICE), body.to_string().as_bytes());
+    let asked = command(read(&activity()).ok());
+    assert_eq!(asked.activity(), Some("1700000000001"));
+    let mut body = activity();
+    body["type"] = json!("invoke");
+    body["id"] = json!("f:1700000000002");
+    body["name"] = json!("adaptiveCard/action");
+    body["replyToId"] = json!("1700000000001");
+    body["value"] = json!({ "action": { "type": "Action.Execute", "verb": "go" } });
+    let pressed = press(read(&body).ok());
+    assert_eq!(pressed.activity(), Some("f:1700000000002"));
+    assert_eq!(pressed.message(), Some("1700000000001"));
+    let slack = press(slack_one(&form(&[(
+        "payload",
+        &json!({
+            "type": "block_actions", "user": { "id": "U1" }, "channel": { "id": "C1" },
+            "response_url": RESPONSE, "actions": [{ "action_id": "a" }]
+        })
+        .to_string(),
+    )])));
+    assert_eq!(slack.activity(), None);
+    // The press is answered where the command is, and nowhere else.
+    assert_eq!(pressed.reply(), asked.reply());
+    assert_ne!(pressed.reply(), slack.reply());
+    assert_eq!(slack.reply(), &slack.reply().clone());
+}
+
+#[test]
 fn the_keys_kept_are_those_endorsed_for_teams() {
     let key = |id: &str, channels: &[&str]| {
         json!({
