@@ -148,6 +148,16 @@ message = "{$reason}"
 state = "reviewed"
 source = "c8a1be278262a61e"
 
+[seen.unanswered]
+message = "de opslag antwoordde niet"
+state = "reviewed"
+source = "51de3e527d01cd4f"
+
+[seen.unreadable]
+message = "het antwoord van de opslag kan niet worden gelezen"
+state = "reviewed"
+source = "19245cfafaa2e60f"
+
 [unsigned.presented]
 message = "het schema ondertekent niets"
 state = "reviewed"

@@ -133,6 +133,14 @@ note = "The words are those of the store of accepted deliveries, such as a datab
 message = "{$reason}"
 arguments.reason = { kind = "text", shown = "private", holds = "words" }
 
+[seen.unanswered]
+note = "The store of accepted deliveries, such as a database, failed or was not reached. What it said of why is left out."
+message = "the store did not answer"
+
+[seen.unreadable]
+note = "The store of accepted deliveries, such as a database, answered something the program cannot use."
+message = "the store's answer cannot be read"
+
 # Why a delivery of the program's own could not be signed. A scheme is how a
 # vendor signs its deliveries.
 

@@ -142,6 +142,27 @@ fn what_a_refusal_says_keeps_the_words_of_a_store_private() {
         }),
         r#"{"id":"webhook.refused.unkept","arguments":{"reason":{"id":"webhook.seen.failed","arguments":{"reason":null}}}}"#
     );
+    assert_eq!(
+        said(Refused::Unkept {
+            reason: SeenError::unanswered()
+        }),
+        r#"{"id":"webhook.refused.unkept","arguments":{"reason":{"id":"webhook.seen.unanswered","arguments":{}}}}"#
+    );
+}
+
+#[test]
+fn a_store_that_says_nothing_of_its_failure_is_told_in_words_of_our_own() {
+    for (error, shown) in [
+        (SeenError::unanswered(), "the store did not answer"),
+        (SeenError::unreadable(), "the store's answer cannot be read"),
+    ] {
+        assert_eq!(error.to_string(), shown);
+        assert_eq!(error.kind(), "unkept");
+        assert_eq!(
+            Refused::Unkept { reason: error }.to_string(),
+            format!("whether the delivery was accepted before could not be kept: {shown}")
+        );
+    }
 }
 
 #[cfg(feature = "id-token")]

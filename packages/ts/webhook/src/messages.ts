@@ -169,6 +169,16 @@ export function seenFailed(reason: string): said.Message {
     ]);
 }
 
+/** The store of accepted deliveries, such as a database, failed or was not reached. What it said of why is left out. */
+export function seenUnanswered(): said.Message {
+    return new said.Message('webhook.seen.unanswered', 'the store did not answer');
+}
+
+/** The store of accepted deliveries, such as a database, answered something the program cannot use. */
+export function seenUnreadable(): said.Message {
+    return new said.Message('webhook.seen.unreadable', "the store's answer cannot be read");
+}
+
 /** Under this scheme a delivery carries a token and no signature. */
 export function unsignedPresented(): said.Message {
     return new said.Message('webhook.unsigned.presented', 'the scheme signs nothing');
