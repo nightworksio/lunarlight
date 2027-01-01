@@ -164,9 +164,7 @@ impl Kinded for Unsigned {
 
 /// A refusal to sign, as the host is told it. Its message names no key.
 fn unsigned(unsigned: Unsigned) -> Failure {
-    Failure::of(&unsigned)
-        .explained_by(&unsigned)
-        .said_by(&unsigned)
+    Failure::of(&unsigned).said_by(&unsigned)
 }
 
 /// The source of random bytes of a signer that draws none: an Ed25519

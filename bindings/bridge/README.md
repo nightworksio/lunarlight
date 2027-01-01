@@ -57,9 +57,6 @@ binding carries the components it chooses:
   the gate, the spellings of a value, the matching by shape, whether a
   name is one of a set of keys and whether it is one left as a reference
   beside it;
-- `explain`: each failure with the engine's own error beside it, which
-  explains itself under a code the host hands it. The default leaves it
-  out;
 - `fast-patterns`: `redact`, whose patterns a module for WebAssembly
   searches some three times faster for about 130 KB more, as every other
   build does by itself. The default leaves it out;

@@ -295,7 +295,7 @@ pub fn check_shape(shape: &str) -> Result<(), Failure> {
 /// marker, or the shape's name and the reason, from which a package builds
 /// its own error.
 fn failed(error: RuleError) -> Failure {
-    let failure = Failure::new(error.kind(), &error).explained_by(&error);
+    let failure = Failure::new(error.kind(), &error);
     match error {
         RuleError::Marker { marker } => failure.with("marker", marker),
         RuleError::Pattern { name, reason } => failure.with("name", name).with("reason", reason),
@@ -410,7 +410,7 @@ impl Redactor {
         let mut report = Report::default();
         self.0
             .value_reported(&mut value, &mut report)
-            .map_err(|error| Failure::new(error.kind(), error).explained_by(&error))?;
+            .map_err(|error| Failure::new(error.kind(), error))?;
         Ok(written(&json!({ "value": value, "report": report })))
     }
 
@@ -593,7 +593,7 @@ impl Gate {
         self.0
             .check(text)
             .map(lunarlight_redact::Checked::into_string)
-            .map_err(|leak| Failure::new(leak.kind(), leak).explained_by(&leak))
+            .map_err(|leak| Failure::new(leak.kind(), leak))
     }
 
     /// `text` redacted by `redactor`, where what is left holds no secret.
@@ -605,7 +605,7 @@ impl Gate {
         self.0
             .redacted(&redactor.0, text)
             .map(lunarlight_redact::Checked::into_string)
-            .map_err(|leak| Failure::new(leak.kind(), leak).explained_by(&leak))
+            .map_err(|leak| Failure::new(leak.kind(), leak))
     }
 }
 
@@ -881,8 +881,8 @@ pub fn refused(kind: &str, about: &str) -> Result<Failure, Failure> {
         "pattern" => failed(RuleError::Pattern { name, reason }),
         "known" => failed(RuleError::Known),
         "marker_key" => failed(RuleError::MarkerKey),
-        "too_many" => Failure::new(TooMany.kind(), TooMany).explained_by(&TooMany),
-        "leak" => Failure::new(Leak.kind(), Leak).explained_by(&Leak),
+        "too_many" => Failure::new(TooMany.kind(), TooMany),
+        "leak" => Failure::new(Leak.kind(), Leak),
         _ => {
             return Err(Failure::new(
                 Failure::REQUEST,
