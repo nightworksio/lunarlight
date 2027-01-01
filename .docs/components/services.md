@@ -28,6 +28,7 @@ natively, in a Worker and in a test, and a test needs no network.
 | [`oci`](#oci) | pulling and pushing images in a container registry | yes | | |
 | [`ask`](#ask) | `lunarlight-ask`, the last three and versions asked from a script | yes | | |
 | [`translate`](#translate) | texts translated by DeepL, Google, Azure or a LibreTranslate server | yes | | |
+| [`vendors`](#vendors) | what a vendor's own words for a refusal mean | yes | | |
 
 ## OAuth
 
@@ -117,7 +118,7 @@ server, itself and the algorithms. `AccessTokens` checks a JWT (RFC 9068), and
 use lunarlight_http::{Headers, Method, Response};
 use lunarlight_oauth::{Client, Introspector};
 use lunarlight_secret::Secret;
-use lunarlight_testkit::{ScriptedHttp, StoppedClock, answered};
+use lunarlight_testkit::{StoppedClock, ScriptedHttp, answered};
 
 let endpoint = "https://id.example/introspect";
 let client = Client::basic("notes-api", Secret::named("CLIENT_SECRET", "s3cr3t"));
@@ -704,3 +705,17 @@ DeepL's glossaries are created, listed and deleted the same way. An
 
 See the [crate README](../../crates/lunarlight-translate/README.md) and
 [the spec](../spec/l2-services.md).
+
+## `vendors`
+
+One vendor answers several clients: Google is Gmail to `mail`, Cloud
+Translation to `translate` and Gemini to `llm`. What its words for a refusal
+mean is listed here once, so each client reads `dailyLimitExceeded` as a
+quota spent, which no wait cures, and none as a rate limit.
+
+- `Meaning`: a quota spent, a credential refused, a rate limit reached, a
+  service overloaded, or one that failed on its side.
+- `google::meaning` reads Google's words, and `google::WORDS` lists them.
+
+An application seldom names it: each client maps a meaning to a kind of its
+own. See the [crate README](../../crates/lunarlight-vendors/README.md).
