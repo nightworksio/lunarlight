@@ -1,11 +1,9 @@
 {
   "component": "version",
-  "case": "build/refused-a-space",
+  "case": "form/refused-a-space",
   "input": {
     "form": "ls {build}",
     "versions": ["1.0-ls1"]
   },
-  "expect": {
-    "error": "syntax"
-  }
+  "expect": { "error": "syntax" }
 }

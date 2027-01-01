@@ -1,11 +1,9 @@
 {
   "component": "version",
-  "case": "build/refused-too-long-before-no-build",
+  "case": "form/refused-too-long-before-no-number",
   "input": {
     "form": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     "versions": ["1.0-ls1"]
   },
-  "expect": {
-    "error": "too_long"
-  }
+  "expect": { "error": "too_long" }
 }

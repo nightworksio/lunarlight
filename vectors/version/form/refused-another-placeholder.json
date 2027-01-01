@@ -1,11 +1,9 @@
 {
   "component": "version",
-  "case": "build/refused-another-placeholder",
+  "case": "form/refused-another-placeholder",
   "input": {
     "form": "ls{number}",
     "versions": ["1.0-ls1"]
   },
-  "expect": {
-    "error": "no_build"
-  }
+  "expect": { "error": "syntax" }
 }

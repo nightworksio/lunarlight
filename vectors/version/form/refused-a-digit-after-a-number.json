@@ -1,0 +1,9 @@
+{
+  "component": "version",
+  "case": "form/refused-a-digit-after-a-number",
+  "input": {
+    "form": "{build}0",
+    "versions": ["1.0-ls1"]
+  },
+  "expect": { "error": "ambiguous" }
+}

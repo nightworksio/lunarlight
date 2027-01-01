@@ -1,8 +1,8 @@
 {
   "component": "version",
-  "case": "build/builds-counted",
+  "case": "form/builds-counted",
   "input": {
-    "form": "ls{build}",
+    "form": "{version}-ls{build}",
     "versions": ["4.0.15-ls99", "4.0.15-ls123", "4.0.15-ls124", "4.0.15-ls0124"]
   },
   "expect": {
@@ -12,6 +12,12 @@
         ["later", "same", "earlier", "earlier"],
         ["later", "later", "same", "same"],
         ["later", "later", "same", "same"]
+      ],
+      "steps": [
+        ["same", "build", "build", "build"],
+        ["build", "same", "build", "build"],
+        ["build", "build", "same", "same"],
+        ["build", "build", "same", "same"]
       ]
     }
   }

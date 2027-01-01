@@ -1,11 +1,9 @@
 {
   "component": "version",
-  "case": "build/refused-empty",
+  "case": "form/refused-empty",
   "input": {
     "form": "",
     "versions": ["1.0-ls1"]
   },
-  "expect": {
-    "error": "no_build"
-  }
+  "expect": { "error": "no_number" }
 }
