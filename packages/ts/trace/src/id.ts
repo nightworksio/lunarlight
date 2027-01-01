@@ -2,8 +2,8 @@
 // Trace Context writes them.
 
 import { isLowerHex } from '@nightworksio/lunarlight-bytes';
-import { type Random } from '@nightworksio/lunarlight-shared';
 import { fromHex, hex } from '@nightworksio/lunarlight-encoding';
+import { type Random } from '@nightworksio/lunarlight-shared';
 
 /**
  * An id: bytes, not all of them zero, written as hexadecimal digits in lower case, two to a byte.
