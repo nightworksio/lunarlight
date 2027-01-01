@@ -47,9 +47,10 @@ An edit's `input` also has `path`, a list of steps, each a key or, where the
 value is a sequence, an index in decimal digits; and `value`, which is
 `null`, a boolean, an integer as below, a string, a text with a tag as
 below, a sequence as an array of values, or a mapping as
-`{ "$mapping": [[<key>, <value>], …] }`, its members in their order. One of a
-sequence's items and `put_at` have `index`, from 0, and the one that takes an
-item out has no `value`.
+`{ "$mapping": [[<key>, <value>], …] }`, its members in their order.
+
+One of a sequence's items and `put_at` have `index`, from 0, and the one that
+takes an item out has no `value`.
 
 The text an edit expects is compared byte for byte: every byte the edit does
 not change is in it as it was.
