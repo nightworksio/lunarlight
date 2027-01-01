@@ -82,7 +82,7 @@ What is here:
 - X.509: a certificate and its names read, a chain checked to your roots
   and held to the name constraints of its authorities, and a certificate
   signed by its own key or by an authority you hold (`x509::Authority`),
-  which can be one you made for a few names alone
+  which can be one you made for a few hosts and networks alone
   (`x509::SelfSignedAuthority`).
   Hand over the issuers' revocation lists (`x509::RevocationList`,
   `Check::against`), and a certificate taken back, or one no list answers
