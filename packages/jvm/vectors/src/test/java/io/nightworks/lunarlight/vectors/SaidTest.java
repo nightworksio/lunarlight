@@ -6,8 +6,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.nightworks.lunarlight.LunarlightException;
 import io.nightworks.lunarlight.locale.Tag;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
@@ -28,5 +31,23 @@ class SaidTest {
         Map<String, @Nullable Object> held = Objects.requireNonNull(refused.said());
         assertThrows(UnsupportedOperationException.class, () -> held.put("id", "changed"));
         assertNull(new LunarlightException("kind", "words", Collections.emptyMap()).said());
+    }
+
+    @Test
+    void whatARefusalSaysIsACopyToItsEveryList() {
+        List<@Nullable Object> places = new ArrayList<>(Arrays.asList("a", null));
+        Map<String, @Nullable Object> arguments = new LinkedHashMap<>();
+        arguments.put("places", places);
+        LunarlightException refused =
+                new LunarlightException(
+                        "leak", "words", Collections.singletonMap("field", "url"), arguments);
+        places.add("b");
+        Map<String, @Nullable Object> said = Objects.requireNonNull(refused.said());
+        assertEquals(Collections.singletonMap("places", Arrays.asList("a", null)), said);
+        List<?> held = (List<?>) Objects.requireNonNull(said.get("places"));
+        assertThrows(UnsupportedOperationException.class, held::clear);
+        assertEquals("url", refused.text("field"));
+        assertNull(refused.number("field"));
+        assertNull(refused.text("nothing"));
     }
 }
