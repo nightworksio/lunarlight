@@ -7,6 +7,7 @@
 // a credential is sent by, the body in an order and an encoding, the bound its answer is read
 // within, and the `User-Agent` it names.
 
+import { thrownAs } from '@nightworksio/lunarlight-shared';
 import { type HttpRequest, httpRequest, unwritable } from '@nightworksio/lunarlight-http';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
@@ -67,7 +68,7 @@ export class Sending {
         try {
             return new Sending({ ...this.#parts, order: order(names) });
         } catch (error) {
-            return this.#refused(error as Failure);
+            return this.#refused(thrownAs(error, Failure));
         }
     }
 
