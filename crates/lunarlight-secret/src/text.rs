@@ -311,13 +311,10 @@ pub fn without_secrets<'s, S: AsRef<str>>(
         };
         // Sorted longest first, the first value that starts here reaches
         // furthest and is the one to name.
-        let found = secrets
-            .iter()
-            .enumerate()
-            .find_map(|(rank, secret)| {
-                let after = rest.strip_prefix(secret.expose().as_str())?;
-                Some((after.len(), rank, *secret))
-            });
+        let found = secrets.iter().enumerate().find_map(|(rank, secret)| {
+            let after = rest.strip_prefix(secret.expose().as_str())?;
+            Some((after.len(), rank, *secret))
+        });
         open = match (open, found) {
             (None, None) => {
                 said.push(character);
