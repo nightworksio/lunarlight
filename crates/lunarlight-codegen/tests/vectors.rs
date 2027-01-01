@@ -475,6 +475,7 @@ mod runner {
                     }
                 }
                 Shape::Alias(ty) => self.ty(ty, at),
+                other => panic!("{other:?} is no shape the vectors know"),
             }
         }
 
