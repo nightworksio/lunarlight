@@ -93,6 +93,10 @@ pub enum Ddl {
     /// makes it. Its row is written before it runs, and finished after;
     /// one that fails is left begun, and no migration runs again until
     /// someone looks at what it left and [`repairs`](Migrator::repair) it.
+    /// A row begun does not say which of the two it is, so the lifetime of
+    /// the leases matters most here: one that lapses while its migration
+    /// runs lets a second runner find the migration begun, and tell it as
+    /// [`MigrationError::Unfinished`] while the first goes on.
     Kept,
 }
 
@@ -128,7 +132,9 @@ pub enum State {
     Done,
     /// It has not run, and runs next.
     Pending,
-    /// It was begun and did not finish, and waits to be repaired.
+    /// It was begun and is not recorded as done: the runner that began it
+    /// stopped halfway, and it waits to be repaired, or is running it
+    /// still.
     Unfinished,
     /// It ran, and its name or its text is not the program's.
     Changed,
@@ -384,6 +390,9 @@ impl<S: Sql, K: Kv, C: Clock, T: Timer> Migrator<S, K, C, T> {
     ///
     /// `holder` names this runner to the others, so it is one name for
     /// each copy of the program: a host's name, or the instance's.
+    ///
+    /// A lease of `leases` lives longer than the longest migration runs, as
+    /// it is renewed between two and not while one runs.
     #[must_use]
     pub fn new(sql: S, leases: Leases<K, C>, timer: T, holder: impl Into<String>) -> Self {
         Self {
@@ -488,6 +497,11 @@ impl<S: Sql, K: Kv, C: Clock, T: Timer> Migrator<S, K, C, T> {
     /// did not finish, as `repair` says, under the lease of its list, and
     /// answers whether it was one: `false` where the record holds no such
     /// migration, and nothing changed.
+    ///
+    /// It is called once it is known that no runner runs the migration
+    /// still. The lease tells so only where it outlives the longest
+    /// migration: a runner whose lease lapsed goes on with the one it is
+    /// in.
     ///
     /// # Errors
     ///

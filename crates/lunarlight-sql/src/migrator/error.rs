@@ -69,7 +69,9 @@ pub enum MigrationError {
         /// Its name.
         name: String,
     },
-    /// A migration was begun and did not finish.
+    /// A migration was begun and is not recorded as done: the runner that
+    /// began it stopped halfway, or is running it still, past a lease that
+    /// lapsed meanwhile. It is repaired once no runner runs it.
     Unfinished {
         /// Its version.
         version: i64,

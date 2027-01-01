@@ -185,6 +185,13 @@ records a migration as begun before it runs it, and one that fails
 stops every run until someone has looked at what it left and repaired
 it.
 
+Such a record says that a migration was begun, and not whether its runner
+stopped or is running it still. A runner renews its lease between two
+migrations and not while one runs, so the leases it is given live longer
+than the longest migration: past a lease that lapsed another runner finds
+the migration begun and says so, and it is repaired only once no runner
+runs it.
+
 What runs migrations is the program: as it starts, before it serves,
 and from a command an operator types. Both call `Migrator::run`,
 whose future is `Send`, as a port's is, on a clone of one runner, so the

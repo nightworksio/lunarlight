@@ -209,9 +209,9 @@ state = "reviewed"
 source = "25b85c76ce3a176d"
 
 [migration.unfinished]
-message = "migratie {$version :integer useGrouping=never}, \"{$name}\", is begonnen en niet afgemaakt; bekijk wat hij heeft achtergelaten, en herstel hem als ongedaan of gedaan"
+message = "migratie {$version :integer useGrouping=never}, \"{$name}\", is begonnen en staat niet als gedaan geregistreerd; misschien voert een ander proces hem nog uit, en als dat niet zo is: bekijk wat hij heeft achtergelaten, en herstel hem als ongedaan of gedaan"
 state = "reviewed"
-source = "f4e93ea4c580f146"
+source = "48873e1875c91f99"
 
 [migration.control]
 message = "migratie {$version :integer useGrouping=never}, \"{$name}\", begint of beëindigt een transactie; elke migratie loopt in de transactie die ze krijgt"
@@ -414,14 +414,14 @@ state = "reviewed"
 source = "2cebb15ff2fa9d8d"
 
 [explained.unfinished.what]
-message = "Een migratie is begonnen en niet afgemaakt."
+message = "Een migratie is begonnen en staat niet als gedaan geregistreerd: hij is halverwege gestopt, of een ander proces voert hem nog uit."
 state = "reviewed"
-source = "66cc8db58f39a5aa"
+source = "5974bd8201893537"
 
 [explained.unfinished.todo]
-message = "Bekijk wat hij heeft achtergelaten, en herstel hem als ongedaan of gedaan."
+message = "Zorg dat geen proces hem nog uitvoert, bekijk dan wat hij heeft achtergelaten, en herstel hem als ongedaan of gedaan."
 state = "reviewed"
-source = "d83194c50b39fffb"
+source = "797e5ae10c6ab264"
 
 [explained.foreign.what]
 message = "De registratie van uitgevoerde migraties bevat een rij die er geen is."
