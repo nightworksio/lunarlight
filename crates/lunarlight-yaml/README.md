@@ -23,12 +23,12 @@ takes the part every reader agrees on, and refuses the rest by name.
   `<<` key is, as `MergeKeys` says, and which readers an edit quotes
   a text for, as `Quoting` says.
 - A `Yaml` is a file read once and edited a value at a time, with
-  every other byte of the text as it was, comments and blank lines
-  among them: `Yaml::set` writes a `Scalar` at a path, `Yaml::put`
-  adds the keys on the way that a block mapping does not have, and
-  `Yaml::push`, `Yaml::insert_at` and `Yaml::remove_at` add an item
-  to a sequence and take one out, in a block or in brackets, with the
-  comments and the layout around it kept.
+  every other byte of the text as it was, comments and blank lines among
+  them: `Yaml::set` writes a `Scalar` at a path, `Yaml::put` adds
+  the keys on the way that a block mapping does not have, and
+  `Yaml::push`, `Yaml::insert_at` and `Yaml::remove_at` add an
+  item to a sequence and take one out, in a block or in brackets, with
+  the comments and the layout around it kept.
 - An `Error` says what is wrong, where, and on which line, and never
   quotes the document. With the `problem` feature, which is off by
   default, it explains itself as a `lunarlight_problem::Problem`.
@@ -94,13 +94,14 @@ program reads, as `password: !secret db_password` does. With
 the text it says, with its tag as written, which `Node::tag` answers;
 a tag is not followed, so `!!int 5` is the text `5`.
 
-A merge key is a type of YAML 1.1 that the core schema does not have: to
-a reader that merges, `<<: *base` copies the members of `base` in, and
-to one that does not, `<<` is a key like any other. With
-`MergeKeys::Plain`, which `Options::merge_keys` sets, a plain `<<`
-is read as the key it is written as, as GitHub reads a workflow; a
-key twice is refused still, and nothing is ever merged. Written in
-quotes, `"<<"` is the key `<<` whichever is set.
+A merge key is a type of YAML 1.1 that the core schema does not have: to a
+reader that merges, `<<: *base` copies the members of `base` in, and to one
+that does not, `<<` is a key like any other.
+
+With `MergeKeys::Plain`, which `Options::merge_keys` sets, a plain `<<`
+is read as the key it is written as, as GitHub reads a workflow; a key twice
+is refused still, and nothing is ever merged. Written in quotes, `"<<"` is
+the key `<<` whichever is set.
 
 The three bounds on what the text expands to are what refuse a "billion
 laughs": each value is counted where it is written and again wherever
@@ -165,6 +166,7 @@ What an edit refuses:
 | would add an item to what is no sequence | `Kind::Mismatch` |
 | takes out an item with an anchor in it | `Kind::Shared` |
 | cannot be edited with every other value as it is, as where a comment left behind would be read as a block's text | `Kind::Layout` |
+| would add a key written in more than 1024 characters, which a reader takes for no key on its line | `Kind::LongKey` |
 
 ```rust
 use lunarlight_yaml::{Options, Scalar, Yaml};
