@@ -84,17 +84,29 @@ async fn a_stop_names_the_work_a_handler_left_that_is_not_done_and_tells_it() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn work_a_handler_left_that_panics_is_noted_and_the_process_goes_on() {
-    let (undone, _told) = mpsc::unbounded_channel();
+async fn work_a_handler_left_that_panics_is_told_and_logged_and_the_process_goes_on() {
+    let (undone, mut told) = mpsc::unbounded_channel();
+    let (logged, mut log) = mpsc::unbounded_channel();
     let app = leaving(|| async { panic!("the delivery panicked") }, undone);
+    let app = app.log(move |line: &lunarlight_moth::Line| {
+        logged.send(line.text().to_owned()).ok();
+    });
     let (client, server) = connected(LEAVING).await;
     let listener = Given(VecDeque::from([Ok(server)]));
-    let (answered, said) = asked(app, listener, within(SECOND), answer(client)).await;
+    let asking = async { (answer(client).await, told.recv().await) };
+    let ((answered, why), said) = asked(app, listener, within(SECOND), asking).await;
     assert!(answered.ends_with("\r\n\r\nleft"), "{answered}");
+    assert_eq!(why, Some(Undone::Panicked));
+    let mut lines = Vec::new();
+    while let Ok(line) = log.try_recv() {
+        lines.push(line);
+    }
+    let panicked =
+        "the work `stuck` a handler left: the application panicked: the delivery panicked";
+    assert!(lines.iter().any(|line| line == panicked), "{lines:?}");
     assert!(
-        said.iter()
-            .any(|line| line.contains("the work a handler left stopped with a panic")),
-        "{said:?}"
+        !said.iter().any(|line| line.contains("not done")),
+        "it is not named again at the stop: {said:?}"
     );
 }
 

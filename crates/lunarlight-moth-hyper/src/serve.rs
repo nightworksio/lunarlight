@@ -145,11 +145,7 @@ pub(crate) async fn serve<C, K, L>(
         background.stopping.subscribe(),
         notes.clone(),
     ));
-    after.spawn(leftovers(
-        Arc::clone(&app),
-        background.stopping.subscribe(),
-        notes.clone(),
-    ));
+    after.spawn(leftovers(Arc::clone(&app), background.stopping.subscribe()));
     #[cfg(feature = "tls")]
     for door in &doors {
         if let Through::Tls(secured) = &door.through {
@@ -334,13 +330,12 @@ async fn afterwards<C: Send + Sync + 'static, K: Hold>(
 /// rather than at the next [`AFTERWARDS`], until `told` says the process
 /// stops: it is what a request was answered for, and is bounded by the
 /// places of the application's `Later`, not by [`ROUNDS`]. Each start is a
-/// task of its own, so a piece that panics ends that task alone, and is
-/// noted. Those under way as the process stops are finished within its
+/// task of its own, and a piece that panics ends alone within it, which the
+/// application logs. Those under way as the process stops are finished within its
 /// grace, and cut with this.
 async fn leftovers<C: Send + Sync + 'static, K: Hold>(
     app: Arc<App<C, K>>,
     told: watch::Receiver<bool>,
-    notes: Notes,
 ) {
     let mut stop = pin!(stopped(told));
     let mut started = JoinSet::new();
@@ -351,14 +346,7 @@ async fn leftovers<C: Send + Sync + 'static, K: Hold>(
         while started.try_join_next().is_some() {}
         // What waited is taken as it is started; where another took it
         // first, nothing is started and the loop waits again.
-        started.extend(app.leftover().map(|work| {
-            let notes = notes.clone();
-            async move {
-                if isolated(work).await.is_none() {
-                    notes.write(Level::Error, "the work a handler left stopped with a panic");
-                }
-            }
-        }));
+        started.extend(app.leftover());
     }
     while started.join_next().await.is_some() {}
 }
