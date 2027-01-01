@@ -5,6 +5,7 @@
 // text this makes of it too. Each state reads the character at the pointer, or the end, and may
 // step the pointer back to read a character again in another state.
 
+import { SecretText } from '@nightworksio/lunarlight-secret';
 import { longerThan } from '@nightworksio/lunarlight-shared';
 
 import { UrlError } from './error.ts';
@@ -30,7 +31,7 @@ export function defaultPort(scheme: string): number | undefined {
 export interface UrlRecord {
     scheme: string;
     username: string;
-    password: string;
+    password: SecretText;
     host: Host | undefined;
     port: number | undefined;
     path: string | string[];
@@ -117,7 +118,7 @@ class Parser {
     readonly #url: UrlRecord = {
         scheme: '',
         username: '',
-        password: '',
+        password: SecretText.empty(),
         host: undefined,
         port: undefined,
         path: [],
@@ -129,6 +130,8 @@ class Parser {
     #atSignSeen = false;
     #insideBrackets = false;
     #passwordTokenSeen = false;
+    /** What was read of the password. */
+    #word = '';
     #pointer = 0;
 
     constructor(input: readonly string[], base: UrlRecord | undefined) {
@@ -397,7 +400,7 @@ class Parser {
                 }
                 const written = encoded(character, 'userinfo');
                 if (this.#passwordTokenSeen) {
-                    this.#url.password += written;
+                    this.#word += written;
                 } else {
                     this.#url.username += written;
                 }
@@ -409,6 +412,7 @@ class Parser {
             if (this.#atSignSeen && this.#buffer === '') {
                 throw new UrlError('host_missing');
             }
+            this.#url.password = SecretText.of(this.#word);
             // Back to where the host starts, to read it again.
             this.#pointer = Math.max(this.#pointer - Array.from(this.#buffer).length, 0);
             this.#buffer = '';
