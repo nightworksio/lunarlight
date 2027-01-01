@@ -150,7 +150,8 @@ assert_eq!(response.body(), b"Buy milk");
   `App::fire`; `App::due` and `App::next_due` say which is due
   when, and `JobError` why a job was not added or did not run. An
   answer that leaves a job to be run later carries a `Wake`, its name
-  and its instant, which the host takes off and fires.
+  and its instant, which the host takes off and fires; a job leaves one
+  by answering it, as `Done` says.
 - `App::schedule_at`: a job that runs at the moment the application
   names each time its host looks, such as the earliest of what it holds
   back; a host lists them with `App::moments`, asks each with

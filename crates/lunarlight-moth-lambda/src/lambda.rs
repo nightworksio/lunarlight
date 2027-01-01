@@ -363,13 +363,13 @@ impl<C: Send + Sync + 'static> Events<C> {
             let moment = self.app.moment(name).await;
             match moment.filter(|moment| *moment <= scheduled.due) {
                 Some(moment) => self.app.fire(name, moment).await,
-                None => Ok(()),
+                None => Ok(None),
             }
         } else {
             self.app.fire(name, scheduled.due).await
         };
         match fired {
-            Ok(()) => Ok(SecretText::plain("{}")),
+            Ok(_) => Ok(SecretText::plain("{}")),
             Err(JobError::Unknown { .. }) => Err(unknown()),
             Err(failed) => Err(Failure::new(JOB_FAILED, failed.to_string())),
         }

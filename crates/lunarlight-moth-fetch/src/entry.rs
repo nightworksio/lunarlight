@@ -278,13 +278,13 @@ where
         let now = at_or_now(&JsValue::UNDEFINED)?;
         match app.moment(job).await.filter(|moment| *moment <= now) {
             Some(moment) => app.fire(job, moment).await,
-            None => Ok(()),
+            None => Ok(None),
         }
     } else {
         app.fire(job, due).await
     };
     afterwards(app, &Given::new(given));
-    ran.map_err(|failed| VOICE.thrown(&failed))
+    ran.map(drop).map_err(|failed| VOICE.thrown(&failed))
 }
 
 /// The jobs of the application that `build` makes with `ports`: an array of

@@ -11,8 +11,9 @@ use lunarlight_schedule::When;
 
 use super::App;
 use crate::held::Hold;
-use crate::jobs::{self, Fired, Job, JobError};
+use crate::jobs::{self, Done, Fired, Job, JobError};
 use crate::log::{Level, field};
+use crate::wake::Wake;
 use crate::watch::{self, Ended};
 
 impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
@@ -45,11 +46,14 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// is handed the context and what fired it, the instant it was due at
     /// among it.
     ///
+    /// A job answers what [`Done`] says: nothing, or the job it leaves to be
+    /// run later.
+    ///
     /// # Errors
     ///
     /// [`JobError::Repeated`] where the application has a job of the name
     /// already, which a host could not tell from it.
-    pub fn schedule<J, F, E>(
+    pub fn schedule<J, F, R, E>(
         mut self,
         name: impl Into<String>,
         when: impl Into<When>,
@@ -57,7 +61,8 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     ) -> Result<Self, JobError>
     where
         J: Fn(Arc<C>, Fired) -> F + Send + Sync + 'static,
-        F: Future<Output = Result<(), E>> + Send + 'static,
+        F: Future<Output = Result<R, E>> + Send + 'static,
+        R: Done,
         E: Error + Send + Sync + 'static,
     {
         let name = self.unrepeated(name.into())?;
@@ -113,7 +118,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     ///
     /// [`JobError::Repeated`] where the application has a job of the name
     /// already, of a schedule or of a moment.
-    pub fn schedule_at<M, G, D, J, F, E>(
+    pub fn schedule_at<M, G, D, J, F, R, E>(
         mut self,
         name: impl Into<String>,
         moment: M,
@@ -124,7 +129,8 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         G: Future<Output = Result<Option<SystemTime>, D>> + Send + 'static,
         D: Error + Send + Sync + 'static,
         J: Fn(Arc<C>, Fired) -> F + Send + Sync + 'static,
-        F: Future<Output = Result<(), E>> + Send + 'static,
+        F: Future<Output = Result<R, E>> + Send + 'static,
+        R: Done,
         E: Error + Send + Sync + 'static,
     {
         let name = self.unrepeated(name.into())?;
@@ -246,6 +252,9 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// that it failed. The run borrows nothing of the application, so a
     /// host can spawn it.
     ///
+    /// It answers the job the run leaves to be run later, where it leaves one,
+    /// which the host does with what it does with one an answer carries.
+    ///
     /// A host hands each run the instant it was due at, and not the one it
     /// runs at, so that a run that is late does the work of its own
     /// instant.
@@ -259,7 +268,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         &self,
         name: &str,
         due: SystemTime,
-    ) -> impl Future<Output = Result<(), JobError>> + Send + use<C, K> {
+    ) -> impl Future<Output = Result<Option<Wake>, JobError>> + Send + use<C, K> {
         let job = self.jobs.iter().find(|job| job.name == name);
         let running = job.map(|job| {
             let watching = self.pipeline.watching_job(name, due);
@@ -274,10 +283,10 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             };
             let named = field("moth.job.name", name.as_str()).said();
             match running.await {
-                Ok(()) => {
+                Ok(wake) => {
                     logger.write_own(Level::Info, &format!("the job `{name}` ran"), &[named]);
                     watch::ended(watching, &Ended::Ran);
-                    Ok(())
+                    Ok(wake)
                 }
                 Err(fault) => {
                     let failed = JobError::Failed { name, fault };
