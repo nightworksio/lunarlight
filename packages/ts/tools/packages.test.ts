@@ -139,8 +139,8 @@ test('the table is read with every component in its layer and at its rank', () =
     expect(placed.get('chat')).toEqual({ layer: 2, rank: 2 });
     expect(placed.get('cassette')).toEqual({ layer: 4, rank: 0 });
     expect(placed.get('testkit')).toEqual({ layer: 4, rank: 0 });
-    expect(placed.get('crypto')).toEqual({ layer: 1, rank: 1 });
-    expect(placed.get('crypto-rustcrypto')).toEqual({ layer: 1, rank: 2 });
+    expect(placed.get('crypto')).toEqual({ layer: 1, rank: 2 });
+    expect(placed.get('crypto-rustcrypto')).toEqual({ layer: 1, rank: 3 });
     expect(placed.get('store-fastly-kv')).toEqual({ layer: 3, rank: 1 });
     expect(placed.get('store-js')).toEqual({ layer: 3, rank: 2 });
     expect(placed.get('store-d1')).toEqual({ layer: 3, rank: 3 });
@@ -247,9 +247,9 @@ const requirements: readonly [string, string, string, unknown, string | undefine
     [
         'a component of its own layer at its own rank, above the lowest',
         'rand',
-        '@nightworksio/lunarlight-clock',
+        '@nightworksio/lunarlight-secret',
         WORKSPACE,
-        'clock is not placed below rand',
+        'secret is not placed below rand',
     ],
     [
         'a component of a lower layer at a higher rank',
