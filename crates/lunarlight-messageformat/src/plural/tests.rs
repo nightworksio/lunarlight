@@ -54,6 +54,13 @@ fn a_category_is_found_by_its_name() {
     assert_eq!(Category::named("none"), None);
 }
 
+#[test]
+fn categories_are_named_in_the_order_they_are_given() {
+    let named = Category::names(&[Category::Other, Category::One, Category::Other]);
+    assert_eq!(named, ["other", "one", "other"]);
+    assert_eq!(Category::names(&[]), [""; 0]);
+}
+
 fn texts(samples: &[Sample]) -> Vec<String> {
     samples.iter().map(Sample::to_string).collect()
 }

@@ -52,6 +52,12 @@ impl Category {
             Self::Other => "other",
         }
     }
+
+    /// The name of each of `categories`, in their order.
+    #[must_use]
+    pub fn names(categories: &[Self]) -> Vec<&'static str> {
+        categories.iter().map(|category| category.name()).collect()
+    }
 }
 
 /// The rules of a language for which form goes with a number.
