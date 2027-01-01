@@ -160,8 +160,10 @@ A push's mutants converge, however big the push is. Each push takes:
 - the mutants that push left unproven and no run has proven since.
 
 It takes the change's first, up to what the shards test in their time (16
-shards of about 150, or of `mutants-per-shard` where a project's mutants
-each take longer to build and test); the rest is carried to the next push.
+shards of about 150); the rest is carried to the next push. A project whose
+mutants each take longer to build and test sets a smaller
+`mutants-per-shard`, and one whose runners take more jobs at once a larger
+`mutants-most`, up to the 256 jobs GitHub makes of one matrix.
 
 A mutant is proven when a test caught it or it does not build. One that
 was missed, that timed out, that a cancelled shard never reported, or that

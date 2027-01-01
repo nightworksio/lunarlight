@@ -321,11 +321,11 @@ jobs:
         .github/scripts/advisories.sh --since "$BASE"
       # A pull request mutates what its diff touches, less what its earlier
       # runs proved where nothing since reaches it (affected.py --mutants). A
-      # push takes what changed since the last that kept a ledger and what
-      # that left unproven, over up to 16 shards of about 150, the rest
-      # carried to the next (kit-ledger.py, shards.py). `just mutants-count`
-      # says how many a push brings. The glue .cargo/mutants-wasm.toml lists
-      # is tested in its host: node, and what mutants.sh installs.
+      # push takes what changed since the last that kept a ledger and what that
+      # left unproven, over up to 128 shards of about 150, the rest carried to
+      # the next (kit-ledger.py, shards.py; `just mutants-count`). The glue in
+      # .cargo/mutants-wasm.toml is tested in node, and what mutants.sh installs.
+      mutants-most: 128
       mutants-setup: node
       mutants-tools: cargo-nextest cargo-mutants
       mutants-list: .github/scripts/mutants.sh --list

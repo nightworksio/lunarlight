@@ -250,7 +250,7 @@ jobs:
   # without it (Cargo.toml's `mutants` profile) and tested up to the first
   # failure, so these are the most a shard is estimated to take until a run
   # shows less. By them a shard of 60 ends in about 40 minutes, with room for
-  # mutants that run to their timeout; sixteen shards, the most, take 960 a
+  # mutants that run to their timeout; 128 shards, the most, take 7,680 a
   # push, and 112 a shard stay inside the 105 minutes it is given.
   # The skips are in bindings/php/.cargo/mutants.toml. Its jobs build the
   # extension with what kit-setup's `php-ext` installs, and keep no cache,
@@ -273,6 +273,7 @@ jobs:
       coverage-setup: php-ext
       coverage: ../../.github/scripts/php-ext.sh coverage
       mutants-setup: php-ext
+      mutants-most: 128
       mutants-per-shard: 60
       mutants-minutes: 105
       mutants-reached: .github/scripts/affected.py --mutants php "$BASE"
