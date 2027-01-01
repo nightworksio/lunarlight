@@ -2,7 +2,7 @@
   "component": "webauthn",
   "case": "configuration/models-not-a-list",
   "input": {
-    "configuration": "{\"formats\":[\"packed\"],\"id\":\"example.org\",\"models\":{},\"name\":\"Example\",\"origins\":[\"https://example.org\"]}"
+    "configuration": "{\"formats\":[\"packed\"],\"id\":\"example.org\",\"models\":{\"judging\":\"history\",\"overdue\":\"refused\"},\"name\":\"Example\",\"origins\":[\"https://example.org\"]}"
   },
   "expect": {
     "error": "models"
