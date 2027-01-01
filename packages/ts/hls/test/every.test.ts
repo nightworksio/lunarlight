@@ -24,7 +24,7 @@ test('each line that is no tag and no comment is an address', () => {
     ]);
 });
 
-test('a quoted URI of any tag is an address, and nothing else of one', () => {
+test('a URI of any tag is an address, and nothing else of one', () => {
     for (const [tag, one] of [
         ['#EXT-X-KEY:METHOD=AES-128,URI="k"', 'EXT-X-KEY URI k'],
         ['  #ext-x-new:uri="k"', 'EXT-X-NEW URI k'],
@@ -37,9 +37,13 @@ test('a quoted URI of any tag is an address, and nothing else of one', () => {
         expect(found(tag), tag).toEqual([`1 attribute ${one}`]);
     }
     for (const none of [
-        '#EXT-X-A:URI=k',
+        '#EXT-X-A:URI=',
+        '#EXT-X-A:URI= ,B=k',
         '#EXT-X-A:URI=""',
-        '#EXT-X-A:URI="k',
+        '#EXT-X-A:URI="',
+        '#EXT-X-A:"URI=k"',
+        '#EXT-X-A:X=URI=k',
+        '#EXT-X-A:X=https://a.example/?uri=k',
         '#EXT-X-A:URI"k"',
         '#EXT="k"',
         '#EXT-X-A:URI-X="k"',
@@ -48,6 +52,57 @@ test('a quoted URI of any tag is an address, and nothing else of one', () => {
     ]) {
         expect(found(none), none).toEqual([]);
     }
+});
+
+test('a value with no quotes runs to the next comma, and is written back in quotes', () => {
+    for (const [tag, reference, written] of [
+        ['#EXT-X-A:URI=k', 'k', '#EXT-X-A:URI="/1"'],
+        ['#EXT-X-A:uri = k l ,B=1', 'k l', '#EXT-X-A:uri = "/1" ,B=1'],
+        ['#EXT-X-A URI=k', 'k', '#EXT-X-A URI="/1"'],
+        ['#EXT-X-A:B=1\tURI=k', 'k', '#EXT-X-A:B=1\tURI="/1"'],
+        ['#EXT-X-A:B="1"URI=k', 'k', '#EXT-X-A:B="1"URI="/1"'],
+        ['#EXT-X-A:URI=k"l,B="1"', 'k"l', '#EXT-X-A:URI="/1",B="1"'],
+        ['#EXT-X-A:URI="k', 'k', '#EXT-X-A:URI="/1"'],
+        ['#EXT-X-A:URI="k,B="1"', 'k', '#EXT-X-A:URI="/1",B="1"'],
+        ['#EXT-X-A:B="1,URI="k"', 'k', '#EXT-X-A:B="1,URI="/1"'],
+        ['#EXT-X-A:URI=k?uri=l', 'k?uri=l', '#EXT-X-A:URI="/1"'],
+    ] as const) {
+        const every = readEvery(tag);
+        expect(
+            every.addresses.map((address) => address.reference),
+            tag,
+        ).toEqual([reference]);
+        expect(
+            every.rewrite((address) => `/${address.line}`),
+            tag,
+        ).toBe(written);
+        expect(
+            every.rewrite(() => undefined),
+            tag,
+        ).toBe(tag);
+        expect(readEvery(written).addresses.map((address) => address.reference)).toEqual(['/1']);
+    }
+    const refused = thrown(() => readEvery('#EXT-X-A:URI=k').rewrite(() => 'a"b'));
+    expect([refused.kind, refused.at]).toEqual(['bad_replacement', 13]);
+});
+
+test('the whole value of a tag may be an address', () => {
+    expect(found('#ext-x-new-prefetch : k.ts?uri=l ')).toEqual([
+        '1 attribute EXT-X-NEW-PREFETCH k.ts?uri=l',
+    ]);
+    expect(found('#EXT-X-PREFETCH:URI=k')).toEqual(['1 attribute EXT-X-PREFETCH URI k']);
+    expect(found('#EXT-X-A:x+1-.://k')).toEqual(['1 attribute EXT-X-A x+1-.://k']);
+    for (const none of [
+        '#EXT-X-PREFETCH',
+        '#EXT-X-PREFETCH: ',
+        '#EXT-X-A:k.ts',
+        '#EXT-X-A:1x://k',
+    ]) {
+        expect(found(none), none).toEqual([]);
+    }
+    const every = readEvery('#EXT-X-PREFETCH: k.ts ');
+    expect(every.rewrite(() => 'a"b')).toBe('#EXT-X-PREFETCH: a"b ');
+    expect(thrown(() => every.rewrite(() => ' a')).kind).toBe('bad_replacement');
 });
 
 test('an address of a tag is not found again where its text stands twice', () => {
@@ -101,7 +156,10 @@ test('what bounds the work is refused where it is passed', () => {
 });
 
 test('a line of many quotes is read in one pass', () => {
-    expect(found(`#EXT:${'a " = '.repeat(200_000)}URI="k"`)).toEqual(['1 attribute EXT URI k']);
+    expect(found(`#EXT:${'a " = '.repeat(50_000)}URI="k"`)).toEqual(['1 attribute EXT URI k']);
+    for (const part of ['a=', 'a="', '= ', 'a="b="c', '=', 'a =  ']) {
+        expect(found(`#EXT:${part.repeat(50_000)}`), part).toEqual([]);
+    }
 });
 
 test('what walks its own properties sees no address', () => {
