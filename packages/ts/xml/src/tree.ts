@@ -100,9 +100,6 @@ type Step = Outcome | 'again' | 'body';
  */
 const TABLE_SCOPE: readonly string[] = ['table', 'template'];
 
-/** The table sections, which a new one closes. */
-const SECTIONS: readonly string[] = ['tbody', 'thead', 'tfoot'];
-
 /** The headings, of which an end tag closes any. */
 const HEADINGS: readonly string[] = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'];
 
