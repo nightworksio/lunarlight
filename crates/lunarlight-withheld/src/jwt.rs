@@ -1,11 +1,12 @@
 //! The one rule a JWT is told by, as a pattern every engine reads alike and as
 //! the scanner the withholder reads it with.
 //!
-//! A service that refuses a bearer token says so with the token in its sentence,
-//! and a JWT turns up there bare, with no name in front of it to say what it is.
-//! Its shape says it alone, and [`JWT`] is that shape. `lunarlight-redact` takes
-//! it as its `jwt` shape, and the twins in other languages hold theirs to it
-//! through `tables.json`, so a token is the same token to every reader.
+//! A service that refuses a bearer token says so with the token in its
+//! sentence, and a JWT turns up there bare, with no name in front of it to say
+//! what it is. Its shape says it alone, and [`JWT`] is that shape.
+//! `lunarlight-redact` takes it as its `jwt` shape, and the twins in other
+//! languages hold theirs to it through `tables.json`, so a token is the same
+//! token to every reader.
 //!
 //! The withholder does not compile the pattern: this crate takes no regular
 //! expressions, so [`jwt_in`] reads the same rule by hand, and a test holds the
@@ -70,8 +71,8 @@ const SHORTEST_HEADER: usize = 14;
 /// `{0,3}` of [`JWT`].
 const MOST_GLUED: usize = 3;
 
-/// The fewest bytes of a token: a header, and a signed one's payload and signature at
-/// their shortest.
+/// The fewest bytes of a token: a header, and a signed one's payload and
+/// signature at their shortest.
 const SHORTEST_TOKEN: usize = SHORTEST_HEADER.saturating_add(".eyJ.".len());
 
 /// Where the first JWT in `text` at or after `from` is, as [`JWT`]'s first

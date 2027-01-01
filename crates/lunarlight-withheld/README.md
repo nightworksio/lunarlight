@@ -13,17 +13,18 @@ assert_eq!(withheld(said), shown);
 assert_eq!(Quoted::new(said).as_str(), shown);
 ```
 
-A service that fails while authenticating says so with the credential in hand, and
-that sentence becomes an error's detail, a condition, and a notification. So the
-withholding happens here, at the one place every such sentence can pass through,
-rather than at the dozens of call sites that produce them: a rule you have to
-remember at each of them is a rule that will be forgotten at one.
+A service that fails while authenticating says so with the credential in
+hand, and that sentence becomes an error's detail, a condition, and a
+notification. So the withholding happens here, at the one place every such
+sentence can pass through, rather than at the dozens of call sites that
+produce them: a rule you have to remember at each of them is a rule that
+will be forgotten at one.
 
-In the lowest layer rather than beside any error model or configuration file:
-whatever carries a service's own words outward is built above this crate, and it
-cannot reach up into a crate above itself to have them cleaned. `lunarlight-secret`,
-whose types hold a credential that is known to be one, stands above it too and
-hands it on as its `withheld`.
+In the lowest layer rather than beside any error model or configuration
+file: whatever carries a service's own words outward is built above this
+crate, and it cannot reach up into a crate above itself to have them
+cleaned. `lunarlight-secret`, whose types hold a credential that is known to
+be one, stands above it too and hands it on as its `withheld`.
 
 Two shapes arrive here and they are told apart by shape. A settings line is
 a name, a separator and a value, and its name is a name: one word, no
@@ -46,21 +47,24 @@ guess about somebody else's words: a guess that fires wrongly destroys the
 one sentence the operator needed, so `withheld` fires only the narrow
 rules that read as configuration wherever they appear.
 
-What a caller chooses is therefore the list and the marker, never the splitting: one
-line cannot be read as a setting on one surface and as a sentence on another. A rule
-each call site decides for itself is a rule most of them will decide differently.
+What a caller chooses is therefore the list and the marker, never the
+splitting: one line cannot be read as a setting on one surface and as a
+sentence on another. A rule each call site decides for itself is a rule most
+of them will decide differently.
 
-The marker shown in place of a value is `REDACTED` for the functions of this
-crate. A project that already shows another wording keeps it with a `Withholder`.
+The marker shown in place of a value is `REDACTED` for the functions of
+this crate. A project that already shows another wording keeps it with a
+`Withholder`.
 
-Where one credential shown costs more than a name lost, `Withholder::strict` withholds
-what only may be one as well: what follows a path segment that holds a credential's
-word anywhere, and every run of 20 letters and digits or more that holds both.
+Where one credential shown costs more than a name lost,
+`Withholder::strict` withholds what only may be one as well: what follows
+a path segment that holds a credential's word anywhere, and every run of 20
+letters and digits or more that holds both.
 
-An error that quotes another system holds its words in a `Quoted`, which can only
-be made by withholding them, so every such error withholds by the same rule. A
-message that is kept to be told in another language is a `QuotedSaid`, for the
-same reason.
+An error that quotes another system holds its words in a `Quoted`, which
+can only be made by withholding them, so every such error withholds by the
+same rule. A message that is kept to be told in another language is a
+`QuotedSaid`, for the same reason.
 
 ## Lunarlight
 

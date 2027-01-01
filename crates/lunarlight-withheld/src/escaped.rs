@@ -1,13 +1,14 @@
 //! What a percent-encoded text stands for.
 //!
-//! A rule of an address asks for ASCII alone, a `/`, a `:`, an `@` or the letters of a
-//! key, and each may be written as an escape, as `bot<id>%3A<token>` is. So a rule
-//! reads what the text stands for, and what it withholds is found again in the text as
-//! it is written.
+//! A rule of an address asks for ASCII alone, a `/`, a `:`, an `@` or the
+//! letters of a key, and each may be written as an escape, as
+//! `bot<id>%3A<token>` is. So a rule reads what the text stands for, and what
+//! it withholds is found again in the text as it is written.
 
 use std::borrow::Cow;
 
-/// The byte the escape at `at` of `text` stands for, or nothing where none stands there.
+/// The byte the escape at `at` of `text` stands for, or nothing where none
+/// stands there.
 fn byte(text: &[u8], at: usize) -> Option<u8> {
     let &[b'%', high, low] = text.get(at..)?.first_chunk()? else {
         return None;
@@ -16,8 +17,9 @@ fn byte(text: &[u8], at: usize) -> Option<u8> {
     u8::try_from(digit(high)?.saturating_mul(16).saturating_add(digit(low)?)).ok()
 }
 
-/// The ASCII character the escape at `at` of `text` stands for, or nothing where none
-/// stands there. A byte past ASCII is a part of a character, and stays an escape.
+/// The ASCII character the escape at `at` of `text` stands for, or nothing
+/// where none stands there. A byte past ASCII is a part of a character, and
+/// stays an escape.
 fn escape(text: &[u8], at: usize) -> Option<char> {
     byte(text, at).filter(u8::is_ascii).map(char::from)
 }
@@ -25,8 +27,9 @@ fn escape(text: &[u8], at: usize) -> Option<char> {
 /// The length of an escape.
 const ESCAPE: usize = "%3A".len();
 
-/// What `text` stands for: each percent-encoded ASCII character as the character, once,
-/// so `%253A` is `%3A`. Most texts hold no escape, and are what they stand for.
+/// What `text` stands for: each percent-encoded ASCII character as the
+/// character, once, so `%253A` is `%3A`. Most texts hold no escape, and are
+/// what they stand for.
 pub(super) fn read(text: &str) -> Cow<'_, str> {
     if !text.contains('%') {
         return Cow::Borrowed(text);
@@ -45,9 +48,9 @@ pub(super) fn read(text: &str) -> Cow<'_, str> {
     Cow::Owned(read)
 }
 
-/// `text`, which was read, with a space for each byte past ASCII that is written as an
-/// escape: it is a part of a letter, as in `Universit%C3%A9`, and its digits are none of
-/// the text's.
+/// `text`, which was read, with a space for each byte past ASCII that is
+/// written as an escape: it is a part of a letter, as in `Universit%C3%A9`, and
+/// its digits are none of the text's.
 pub(super) fn parted(text: &str) -> Cow<'_, str> {
     if !text.contains('%') {
         return Cow::Borrowed(text);
@@ -67,8 +70,8 @@ pub(super) fn parted(text: &str) -> Cow<'_, str> {
     Cow::Owned(parted)
 }
 
-/// Where in `text` the byte stands that is `read_at` past the one at `from`, in what
-/// the text stands for.
+/// Where in `text` the byte stands that is `read_at` past the one at `from`, in
+/// what the text stands for.
 pub(super) fn written_at(text: &str, read_at: usize, from: usize) -> usize {
     let text = text.as_bytes();
     (0..read_at).fold(from, |at, _| {

@@ -1,32 +1,37 @@
-//! What tells a key from a name where it stands in a path, by its letters alone.
+//! What tells a key from a name where it stands in a path, by its letters
+//! alone.
 //!
-//! A key is drawn at random, and a name is written by somebody: a title, a slug, a date
-//! and a version are made of words and numbers, parted by what parts words. So a text is
-//! read piece by piece, and what is a word or a number says nothing of a key.
+//! A key is drawn at random, and a name is written by somebody: a title, a
+//! slug, a date and a version are made of words and numbers, parted by what
+//! parts words. So a text is read piece by piece, and what is a word or a
+//! number says nothing of a key.
 
 use super::escaped::parted;
 use super::names::segment_words;
 
-/// The shortest run that reads as a key where it stands as a path segment of its own.
+/// The shortest run that reads as a key where it stands as a path segment of
+/// its own.
 ///
-/// Longer than any word or version a path is built from, and shorter than the keys
-/// and passkeys services put there: thirty-two hexadecimal digits is the usual shape.
+/// Longer than any word or version a path is built from, and shorter than the
+/// keys and passkeys services put there: thirty-two hexadecimal digits is the
+/// usual shape.
 pub const KEY_LENGTH: usize = 20;
 
-/// The most characters of a piece that says nothing of what it stands in: `Q4`, `v2`
-/// and `3D` are in titles, and a key is cut as short. The words of a name are as long
-/// on the average at the least.
+/// The most characters of a piece that says nothing of what it stands in: `Q4`,
+/// `v2` and `3D` are in titles, and a key is cut as short. The words of a name
+/// are as long on the average at the least.
 pub const SHORT: usize = 3;
 
-/// The most digits of a number that ends words written together, `getUserById2`.
+/// The most digits of a number that ends words written together,
+/// `getUserById2`.
 pub const MOST_NUMBER: usize = 4;
 
 /// The length of a commit's hash.
 pub const COMMIT: usize = 40;
 
-/// A prefix a vendor's keys open with, and what follows it: what tells a key from
-/// a name in a path, and the shape `lunarlight-redact` takes the vendor's keys out
-/// of a text by. The two read one table, so a vendor is added once.
+/// A prefix a vendor's keys open with, and what follows it: what tells a key
+/// from a name in a path, and the shape `lunarlight-redact` takes the vendor's
+/// keys out of a text by. The two read one table, so a vendor is added once.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct KeyPrefix {
     /// Whose keys open so: the name of the shape `lunarlight-redact` takes them
@@ -87,61 +92,64 @@ const fn key(
     }
 }
 
-/// What follows a prefix of Stripe's: base64, whose `/` parts the segment of a path,
-/// so the path rule counts letters and digits alone.
+/// What follows a prefix of Stripe's: base64, whose `/` parts the segment of a
+/// path, so the path rule counts letters and digits alone.
 const BASE64: &str = r"[A-Za-z0-9+/=]{10,}";
 
 /// What follows a prefix of AWS's: capitals and digits.
 const CAPITALS: &str = r"[A-Z0-9]{16,}";
 
-/// What the keys of each vendor open with, the characters beside letters and digits
-/// that may follow, and how many follow at the least: those make a key of it, though
-/// they read as words. Fewer are the rest of a name, as in `hf_transfer`. They stand
-/// in the order of their bytes.
+/// What the keys of each vendor open with, the characters beside letters and
+/// digits that may follow, and how many follow at the least: those make a key
+/// of it, though they read as words. Fewer are the rest of a name, as in
+/// `hf_transfer`. They stand in the order of their bytes.
 ///
-/// Each is as the rule named beside it has it, of gitleaks' `config/gitleaks.toml` at
-/// 5f6ec56cfa. Where `lunarlight-redact` takes a shorter one, its length stands here, so
-/// that no path shows what a redactor would take out: it builds its shape of each
-/// vendor from these rows, by [`key_pattern`].
+/// Each is as the rule named beside it has it, of gitleaks'
+/// `config/gitleaks.toml` at 5f6ec56cfa. Where `lunarlight-redact` takes a
+/// shorter one, its length stands here, so that no path shows what a redactor
+/// would take out: it builds its shape of each vendor from these rows, by
+/// [`key_pattern`].
 pub const KEY_PREFIXES: &[KeyPrefix] = &[
     // Google: gitleaks' `gcp-api-key` has 35, the redactor 30.
     key("google", "AIza", "_-", 30),
-    // AWS: gitleaks' `aws-access-token`, a key that lasts and one that does not.
+    // AWS: gitleaks' `aws-access-token`, a key that lasts and one that does
+    // not.
     key("aws", "AKIA", "", 16).followed_by(CAPITALS),
     key("aws", "ASIA", "", 16).followed_by(CAPITALS),
     // Atlassian: an API token, `ATATT`, a digit and the rest, as gitleaks'
-    // `atlassian-api-token` has it, and a Bitbucket app password; the redactor takes 41
-    // and 24. The digit is counted with the rest, or the shortest that is no key would
-    // read as one drawn at random.
+    // `atlassian-api-token` has it, and a Bitbucket app password; the redactor
+    // takes 41 and 24. The digit is counted with the rest, or the shortest that
+    // is no key would read as one drawn at random.
     key("atlassian", "ATATT", "_=-", 41).followed_by(r"[0-9][A-Za-z0-9_=-]{40,}"),
     key("atlassian", "ATBB", "", 24),
     // Google's client secrets, which the redactor names.
     key("google", "GOCSPX-", "_-", 10),
-    // SendGrid: the redactor's, an id of 20, a `.` and a secret of 40; gitleaks'
-    // `sendgrid-api-token` has 66.
+    // SendGrid: the redactor's, an id of 20, a `.` and a secret of 40;
+    // gitleaks' `sendgrid-api-token` has 66.
     key("sendgrid", "SG.", "._-", 61).followed_by(r"[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{40,}"),
     // Cloudflare: the redactor's, which names Cloudflare's page of its formats.
     key("cloudflare", "cfat_", "_-", 40),
     key("cloudflare", "cfk_", "_-", 40),
     key("cloudflare", "cfoat_", "._-", 20),
     key("cloudflare", "cfut_", "_-", 40),
-    // DigitalOcean: gitleaks' `digitalocean-access-token`, `digitalocean-pat` and
-    // `digitalocean-refresh-token`.
+    // DigitalOcean: gitleaks' `digitalocean-access-token`, `digitalocean-pat`
+    // and `digitalocean-refresh-token`.
     key("digitalocean", "doo_v1_", "", 64),
     key("digitalocean", "dop_v1_", "", 64),
     key("digitalocean", "dor_v1_", "", 64),
-    // GitHub: gitleaks' `github-pat` and its kin have 36, and `github-fine-grained-pat` 82
-    // with a `_`; the redactor takes 20 of each.
+    // GitHub: gitleaks' `github-pat` and its kin have 36, and
+    // `github-fine-grained-pat` 82 with a `_`; the redactor takes 20 of each.
     key("github", "gho_", "", 20),
     key("github", "ghp_", "", 20),
     key("github", "ghr_", "", 20),
     key("github", "ghs_", "", 20),
     key("github", "ghu_", "", 20),
     key("github", "github_pat_", "_", 20),
-    // GitLab: gitleaks' `gitlab-pat`, and `gitlab-pat-routable` for the `.`, and the
-    // other tokens GitLab's documentation of its token prefixes names, as long: of an
-    // agent, a CI/CD job, a deploy token, a feed, an incoming mail, an OAuth application,
-    // a pipeline trigger, a runner and a service account.
+    // GitLab: gitleaks' `gitlab-pat`, and `gitlab-pat-routable` for the `.`,
+    // and the other tokens GitLab's documentation of its token prefixes names,
+    // as long: of an agent, a CI/CD job, a deploy token, a feed, an incoming
+    // mail, an OAuth application, a pipeline trigger, a runner and a service
+    // account.
     key("gitlab", "glagent-", "._-", 20),
     key("gitlab", "glcbt-", "._-", 20),
     key("gitlab", "gldt-", "._-", 20),
@@ -157,32 +165,34 @@ pub const KEY_PREFIXES: &[KeyPrefix] = &[
     // Linear: the redactor's, and gitleaks' `linear-api-key`.
     key("linear", "lin_api_", "", 40),
     key("linear", "lin_oauth_", "", 40),
-    // Matrix: the redactor's, for the access tokens of Synapse, `syt_`, and of the
-    // Matrix Authentication Service, `mat_`, `mct_` and `mcr_`.
+    // Matrix: the redactor's, for the access tokens of Synapse, `syt_`, and of
+    // the Matrix Authentication Service, `mat_`, `mct_` and `mcr_`.
     key("matrix", "mat_", "_", 20),
     key("matrix", "mcr_", "_", 20),
     key("matrix", "mct_", "_", 20),
     // npm: gitleaks' `npm-access-token`, and GitHub's changelog of 2021-09-23.
     key("npm", "npm_", "", 36),
-    // PyPI: gitleaks' `pypi-upload-token`, from the first bytes every token opens with.
+    // PyPI: gitleaks' `pypi-upload-token`, from the first bytes every token
+    // opens with.
     key("pypi", "pypi-AgEI", "_-", 61),
     // Stripe: gitleaks' `stripe-access-token`.
     key("stripe", "rk_live_", "", 10).followed_by(BASE64),
     key("stripe", "rk_test_", "", 10).followed_by(BASE64),
-    // Shopify: gitleaks' `shopify-access-token` and `shopify-shared-secret`, and the
-    // redactor's for the others.
+    // Shopify: gitleaks' `shopify-access-token` and `shopify-shared-secret`,
+    // and the redactor's for the others.
     key("shopify", "shpat_", "", 32),
     key("shopify", "shpca_", "", 32),
     key("shopify", "shppa_", "", 32),
     key("shopify", "shprt_", "", 32),
     key("shopify", "shpss_", "", 32),
-    // OpenAI's older keys, and others' of that form: the redactor's, letters and digits
-    // alone.
+    // OpenAI's older keys, and others' of that form: the redactor's, letters
+    // and digits alone.
     key("openai", "sk-", "", 32),
     // OpenAI, as `sk-proj-` below.
     key("openai", "sk-admin-", "_-", 20),
-    // Anthropic: the redactor's, which has its source, 20 after a kind and a version, as
-    // `KEY_KINDED` says. gitleaks' `anthropic-api-key` has 95 after `api03-`.
+    // Anthropic: the redactor's, which has its source, 20 after a kind and a
+    // version, as `KEY_KINDED` says. gitleaks' `anthropic-api-key` has 95 after
+    // `api03-`.
     key("anthropic", "sk-ant-", "_-", 20),
     // OpenAI: gitleaks' `openai-api-key` has 124, the redactor 20.
     key("openai", "sk-proj-", "_-", 20),
@@ -193,11 +203,12 @@ pub const KEY_PREFIXES: &[KeyPrefix] = &[
     key("stripe", "sk_test_", "", 10).followed_by(BASE64),
     // Matrix, as above.
     key("matrix", "syt_", "_", 20),
-    // Standard Webhooks, and Stripe's: base64 of 24 bytes at the least; the redactor takes
+    // Standard Webhooks, and Stripe's: base64 of 24 bytes at the least; the
+    // redactor takes
     // 10. A `/` in it parts the segment.
     key("stripe", "whsec_", "+=", 10).followed_by(BASE64),
-    // Slack: gitleaks' `slack-app-token` and its kin, pieces joined by a `-`; the redactor
-    // takes 10.
+    // Slack: gitleaks' `slack-app-token` and its kin, pieces joined by a `-`;
+    // the redactor takes 10.
     key("slack", "xapp-", "-", 10).followed_by(r"[0-9]-[A-Za-z0-9-]{8,}"),
     key("slack", "xoxa-", "-", 10),
     key("slack", "xoxb-", "-", 10),
@@ -212,22 +223,25 @@ pub const KEY_PREFIXES: &[KeyPrefix] = &[
     key("google", "ya29.", "._-", 10),
 ];
 
-/// Those of [`KEY_PREFIXES`] after which a key says its kind and version, two to eight
-/// small letters, two digits and a `-`, before what is counted: `api03-`, `admin01-` and
-/// `oat01-` are three. Without them, `sk-ant-` opens a slug.
+/// Those of [`KEY_PREFIXES`] after which a key says its kind and version, two
+/// to eight small letters, two digits and a `-`, before what is counted:
+/// `api03-`, `admin01-` and `oat01-` are three. Without them, `sk-ant-` opens a
+/// slug.
 pub const KEY_KINDED: &[&str] = &["sk-ant-"];
 
-/// The characters of a prefix that a pattern reads as signs, written with a `\` before
-/// them so that it reads each as itself. Every other character of a prefix means itself
-/// to every engine.
+/// The characters of a prefix that a pattern reads as signs, written with a `\`
+/// before them so that it reads each as itself. Every other character of a
+/// prefix means itself to every engine.
 pub const ESCAPED: &str = r"\.+*?()|[]{}^$";
 
-/// The pattern the keys of `vendor` are written in, as every engine reads alike: each of
-/// its prefixes of [`KEY_PREFIXES`] and what follows it. The prefixes followed alike are
-/// read together, and what they open with alike is read once, so a search tries one
-/// letter at each place it may start. `None` where the table holds no key of `vendor`.
+/// The pattern the keys of `vendor` are written in, as every engine reads
+/// alike: each of its prefixes of [`KEY_PREFIXES`] and what follows it. The
+/// prefixes followed alike are read together, and what they open with alike is
+/// read once, so a search tries one letter at each place it may start. `None`
+/// where the table holds no key of `vendor`.
 ///
-/// No two of a vendor's keys open at one place, so which is tried first changes nothing.
+/// No two of a vendor's keys open at one place, so which is tried first changes
+/// nothing.
 #[must_use]
 pub fn key_pattern(vendor: &str) -> Option<String> {
     let mut alike: Vec<(String, Vec<&str>)> = Vec::new();
@@ -245,8 +259,8 @@ pub fn key_pattern(vendor: &str) -> Option<String> {
     (!patterns.is_empty()).then(|| patterns.join("|"))
 }
 
-/// `prefixes`, in the order of their bytes and none twice, as a pattern that can stand
-/// before another.
+/// `prefixes`, in the order of their bytes and none twice, as a pattern that
+/// can stand before another.
 fn grouped(prefixes: &[&str]) -> String {
     match either(prefixes) {
         (pattern, true) => format!("(?:{pattern})"),
@@ -254,8 +268,9 @@ fn grouped(prefixes: &[&str]) -> String {
     }
 }
 
-/// `prefixes`, in the order of their bytes and none twice, as a pattern that reads what
-/// they open with alike once, and whether it is of several alternatives.
+/// `prefixes`, in the order of their bytes and none twice, as a pattern that
+/// reads what they open with alike once, and whether it is of several
+/// alternatives.
 fn either(prefixes: &[&str]) -> (String, bool) {
     let [first, others @ ..] = prefixes else {
         return (String::new(), false);
@@ -277,8 +292,9 @@ fn either(prefixes: &[&str]) -> (String, bool) {
             .collect();
         return (format!("{}{}", literal(opening), grouped(&rests)), false);
     }
-    // As they stand in the order of their bytes, those that open with one byte stand
-    // together, and as no byte opens them all, there are two runs of them or more.
+    // As they stand in the order of their bytes, those that open with one byte
+    // stand together, and as no byte opens them all, there are two runs of them
+    // or more.
     let parts: Vec<String> = prefixes
         .chunk_by(|one, two| one.bytes().next() == two.bytes().next())
         .map(|alike| either(alike).0)
@@ -286,8 +302,8 @@ fn either(prefixes: &[&str]) -> (String, bool) {
     (parts.join("|"), true)
 }
 
-/// `prefix` as a pattern that reads it as written: with a `\` before each of its
-/// characters that are [`ESCAPED`].
+/// `prefix` as a pattern that reads it as written: with a `\` before each of
+/// its characters that are [`ESCAPED`].
 fn literal(prefix: &str) -> String {
     prefix
         .chars()
@@ -304,7 +320,8 @@ fn literal(prefix: &str) -> String {
 /// What parts the pieces of a name or of a key.
 pub const JOINTS: [char; 6] = ['_', ':', '.', '=', '+', '-'];
 
-/// The fewest and the most letters of a key's kind, and the digits of its version.
+/// The fewest and the most letters of a key's kind, and the digits of its
+/// version.
 const LEAST_KIND: usize = 2;
 const MOST_KIND: usize = 8;
 const VERSION: usize = 2;
@@ -347,13 +364,14 @@ fn joins(character: char) -> bool {
     JOINTS.contains(&character)
 }
 
-/// Whether `text` reads as a key rather than as a name: it opens a word with what a
-/// vendor's keys open with, or a run of ASCII letters and digits in it, with `-`, `_`,
-/// `:`, `.`, `=` and `+` between them, is drawn at random, or all its runs together are.
-/// Another character, a `!` or an `é`, percent-encoded or not, ends a run, and hides
-/// none.
+/// Whether `text` reads as a key rather than as a name: it opens a word with
+/// what a vendor's keys open with, or a run of ASCII letters and digits in it,
+/// with `-`, `_`, `:`, `.`, `=` and `+` between them, is drawn at random, or
+/// all its runs together are. Another character, a `!` or an `é`,
+/// percent-encoded or not, ends a run, and hides none.
 ///
-/// `after_a_commit_word` is whether forty hexadecimal digits in it are a commit's hash.
+/// `after_a_commit_word` is whether forty hexadecimal digits in it are a
+/// commit's hash.
 pub(super) fn reads_as_key(text: &str, after_a_commit_word: bool) -> bool {
     // Most segments are a word or two, and are let go by their length.
     if text.len() < SHORTEST {
@@ -364,7 +382,8 @@ pub(super) fn reads_as_key(text: &str, after_a_commit_word: bool) -> bool {
 }
 
 /// The fewest bytes of a text that reads as a key: those of the shortest of
-/// [`KEY_PREFIXES`] with what follows it, which a run drawn at random is longer than.
+/// [`KEY_PREFIXES`] with what follows it, which a run drawn at random is longer
+/// than.
 const SHORTEST: usize = 15;
 
 /// Whether a run of `text` is drawn at random, or all its runs together are.
@@ -388,14 +407,14 @@ fn holds_a_drawn_run(text: &str, after_a_commit_word: bool) -> bool {
     runs().nth(1).is_some() && is_drawn(together.saturating_sub(1), pieces, after_a_commit_word)
 }
 
-/// Whether a word of `text` opens with one of [`KEY_PREFIXES`], and goes on for as long as
-/// its keys do.
+/// Whether a word of `text` opens with one of [`KEY_PREFIXES`], and goes on for
+/// as long as its keys do.
 fn opens_as_a_key(text: &str) -> bool {
     let mut within = false;
     text.bytes().enumerate().any(|(at, byte)| {
         let starts = !std::mem::replace(&mut within, byte.is_ascii_alphanumeric());
-        // A text may open a word at every other byte, so the first letter is asked before a
-        // prefix is compared.
+        // A text may open a word at every other byte, so the first letter is
+        // asked before a prefix is compared.
         starts
             && KEY_PREFIXES
                 .iter()
@@ -407,7 +426,8 @@ fn opens_as_a_key(text: &str) -> bool {
     })
 }
 
-/// Whether `text` opens with `prefix` and `least` letters, digits or `joints` after it.
+/// Whether `text` opens with `prefix` and `least` letters, digits or `joints`
+/// after it.
 fn opens_with(text: &str, prefix: &str, joints: &str, least: usize) -> bool {
     text.strip_prefix(prefix)
         .and_then(|after| {
@@ -424,8 +444,8 @@ fn opens_with(text: &str, prefix: &str, joints: &str, least: usize) -> bool {
         })
 }
 
-/// What follows the kind and the version of a key that `text` opens with, or nothing
-/// where it opens with none.
+/// What follows the kind and the version of a key that `text` opens with, or
+/// nothing where it opens with none.
 fn after_a_kind(text: &str) -> Option<&str> {
     let letters = text
         .bytes()
@@ -444,8 +464,8 @@ fn after_a_kind(text: &str) -> Option<&str> {
 
 /// Whether a run of `length` bytes is long, and holds, of its `pieces`,
 ///
-/// - a piece that is long on its own, and mixes letters with digits or capitals with
-///   small letters, or
+/// - a piece that is long on its own, and mixes letters with digits or capitals
+///   with small letters, or
 /// - a capital, a small letter and a digit, in what is no word.
 ///
 /// A digest after the name of its hash, `sha256:…`, is a name.
@@ -493,8 +513,8 @@ fn names_a_hash(piece: &str) -> bool {
             })
 }
 
-/// The runs of `text`, in order, each of ASCII letters and digits alone or of anything
-/// else.
+/// The runs of `text`, in order, each of ASCII letters and digits alone or of
+/// anything else.
 pub(super) fn runs(text: &str) -> impl Iterator<Item = &str> {
     let mut rest = text;
     std::iter::from_fn(move || {
@@ -508,8 +528,8 @@ pub(super) fn runs(text: &str) -> impl Iterator<Item = &str> {
     })
 }
 
-/// Whether `run`, one of [`runs`], is as long as a key and holds both letters and
-/// digits. What a strict reading takes for one, whoever wrote it.
+/// Whether `run`, one of [`runs`], is as long as a key and holds both letters
+/// and digits. What a strict reading takes for one, whoever wrote it.
 pub(super) fn is_a_run(run: &str) -> bool {
     run.len() >= KEY_LENGTH
         && run.bytes().all(|byte| byte.is_ascii_alphanumeric())
@@ -534,9 +554,9 @@ fn is_hexadecimal(piece: &str) -> bool {
         .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-/// Whether `piece` is a number, a word in one case or with a capital first, or words
-/// written together, `getUserById2`: those are three letters long on the average at the
-/// least, and what is drawn at random changes case sooner.
+/// Whether `piece` is a number, a word in one case or with a capital first, or
+/// words written together, `getUserById2`: those are three letters long on the
+/// average at the least, and what is drawn at random changes case sooner.
 fn is_words(piece: &str) -> bool {
     let letters = piece.trim_end_matches(|character: char| character.is_ascii_digit());
     let digits = piece.len().saturating_sub(letters.len());
