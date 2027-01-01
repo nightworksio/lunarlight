@@ -33,7 +33,9 @@ test("the constants are the crate's", () => {
     const table = tables('schema');
     expect(table['DIALECT']).toBe(DIALECT);
     expect(table['KEYWORDS']).toEqual(KEYWORDS);
-    expect(table['KINDS']).toEqual(KINDS.map((kind) => [kind, says(kind)]));
+    expect(table['KINDS']).toEqual(KINDS);
+    expect(says('untaken')).toBe('the keyword is not one this reader takes');
+    expect(says('too_much', 5)).toBe('the check does more work than its limit of 5');
     expect(table['BOUNDS']).toEqual(BOUNDS);
     expect(table['LIMITS']).toEqual({
         bytes: BYTES,

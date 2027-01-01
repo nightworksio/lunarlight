@@ -115,8 +115,8 @@ test('a pointer written is work spent by its bytes', () => {
     const closed = '{"additionalProperties": false}';
     expect(spent(closed, '{"é": 1}', 5)).toBe('too_much');
     expect(spent(closed, '{"é": 1}', 6)).toBe(1);
-    expect(spent(closed, '{"a/b": 1}', 7)).toBe('too_much');
-    expect(spent(closed, '{"a/b": 1}', 8)).toBe(1);
+    expect(spent(closed, '{"a/b": 1}', 9)).toBe('too_much');
+    expect(spent(closed, '{"a/b": 1}', 10)).toBe(1);
     const twice = '{"items": {"type": "string", "allOf": [{"type": "boolean"}]}}';
     expect(spent(twice, '[1]', 6)).toBe('too_much');
     expect(spent(twice, '[1]', 7)).toBe(1);
