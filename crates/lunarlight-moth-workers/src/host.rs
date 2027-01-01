@@ -5,12 +5,12 @@ use std::fmt;
 use std::future::Future;
 use std::pin::Pin;
 use std::rc::Rc;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use http::request::Parts;
 use lunarlight_clock::{Clock, SystemClock};
-use lunarlight_moth::{App, Hold, JobError, Log as _, StartError, Unheld, note_panics};
+use lunarlight_moth::{App, Hold, JobError, Log as _, StartError, Unheld, Wake, note_panics};
 use lunarlight_moth_fetch_handler::{Build, Console, Erased, Gate, told};
 use lunarlight_moth_queue::AppQueues as _;
 use lunarlight_queue::{Backlog, Once};
@@ -198,8 +198,16 @@ impl<C: Send + Sync + 'static, K: Hold> Worker<C, K> {
     async fn start(self) -> Result<Host, StartError> {
         let app = self.app.start(runs()).await?;
         app.note_panics(|line| Console.write(line));
+        let left = Arc::new(Mutex::new(Vec::new()));
+        let keeps = Arc::clone(&left);
+        app.waking_left(move |wake| {
+            let mut keeps = keeps.lock().unwrap_or_else(PoisonError::into_inner);
+            keeps.push(wake);
+            Box::pin(std::future::ready(()))
+        });
         Ok(Host {
             app: Box::new(app),
+            left,
             every: self.every,
             crons: self.crons,
             once: self.once,
@@ -228,6 +236,8 @@ pub(crate) struct Forward {
 /// A started application, and what the Worker does beside it.
 pub(crate) struct Host {
     pub(crate) app: Box<dyn Application>,
+    /// The jobs the work its handlers left wakes, which no event took yet.
+    pub(crate) left: Arc<Mutex<Vec<Wake>>>,
     pub(crate) every: Duration,
     pub(crate) crons: Crons,
     pub(crate) once: Option<Box<dyn Marked>>,

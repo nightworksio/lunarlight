@@ -5,6 +5,7 @@
 //! which tests/workerd.mjs serves in workerd.
 
 use std::rc::Rc;
+use std::sync::PoisonError;
 
 use http::header::{CONNECTION, SEC_WEBSOCKET_ACCEPT, UPGRADE};
 use http::request::Parts;
@@ -81,35 +82,84 @@ where
     let mut wake = None;
     let seen = |answer: &mut Answer| wake = Wake::taken(answer);
     let answer = answered(host.app.as_ref(), head, request, None, seen, |_| {}).await;
-    afterwards(host.app.as_ref(), ctx);
+    let kept = Kept::by(ctx);
+    afterwards(&host, &kept);
     if let Some(wake) = wake {
-        woken(&host, wake, ctx);
+        woken(&host, wake, &kept);
     }
     answer
 }
 
-/// Runs the job an answer or a job woke at its instant, and then the work the
-/// application does once it has run, and so the job that one wakes in its turn, handed to `ctx`, which keeps the
-/// isolate running for it as for the work after an answer. A runtime keeps
+/// What keeps the isolate going for work no request waits for.
+enum Kept {
+    /// An event, whose `waitUntil` it is handed to.
+    Event(Context),
+    /// A Durable Object, which runs until the work it began is done.
+    Object,
+}
+
+impl Kept {
+    /// That of the event of `ctx`.
+    fn by(ctx: &Context) -> Self {
+        let ctx: &JsValue = ctx.as_ref();
+        Self::Event(ctx.clone().unchecked_into())
+    }
+
+    /// The same one again.
+    fn again(&self) -> Self {
+        match self {
+            Self::Event(ctx) => Self::by(ctx),
+            Self::Object => Self::Object,
+        }
+    }
+
+    /// Runs `work`, and has it waited for.
+    fn until(&self, work: impl Future<Output = ()> + 'static) {
+        match self {
+            Self::Event(ctx) => {
+                let promise = future_to_promise(async move {
+                    work.await;
+                    Ok(JsValue::UNDEFINED)
+                });
+                // The work runs from the moment the promise is made; a runtime
+                // that refuses to wait for it lets it run unwaited for, and an
+                // isolate evicted before it is done cuts it with no word.
+                ctx.wait_until(&promise).ok();
+            }
+            Self::Object => spawn_local(work),
+        }
+    }
+}
+
+/// Runs the job an answer, a job or left work woke at its instant, and then the
+/// work the application does once it has run, and so the job that one wakes in
+/// its turn, for as long as `kept` keeps the isolate going. A runtime keeps
 /// an isolate for a bounded time after its answer, so a job whose
 /// instant is further off is cut with no word; one that must run then is
 /// left to a Durable Object's alarm, which the handler sets itself.
-fn woken(host: &Rc<Host>, wake: Wake, ctx: &Context) {
+fn woken(host: &Rc<Host>, wake: Wake, kept: &Kept) {
     let host = Rc::clone(host);
-    let promise = future_to_promise(async move {
-        let app = host.app.as_ref();
+    let again = kept.again();
+    kept.until(async move {
         let mut next = Some(wake);
         while let Some(wake) = next {
-            next = woke(&OVER, app, &wake).await;
-            if let Some(work) = app.afterwards(Then::Stops) {
-                work.await;
-            }
+            next = woke(&OVER, host.app.as_ref(), &wake).await;
+            worked(&host, &again).await;
         }
-        Ok(JsValue::UNDEFINED)
     });
-    // As for the work after an answer: a runtime that refuses to wait for
-    // it lets it run unwaited for.
-    ctx.wait_until(&promise).ok();
+}
+
+/// Does the work the application of `host` does once it has answered, or a job
+/// has run, all that is held of it, and has each job the work its handlers left
+/// wakes run at its instant, as `kept` keeps the isolate going.
+async fn worked(host: &Rc<Host>, kept: &Kept) {
+    if let Some(work) = host.app.afterwards(Then::Stops) {
+        work.await;
+    }
+    let left = std::mem::take(&mut *host.left.lock().unwrap_or_else(PoisonError::into_inner));
+    for wake in left {
+        woken(host, wake, kept);
+    }
 }
 
 /// The Worker's `scheduled`: the jobs of the application that `build`
@@ -149,9 +199,10 @@ where
     let app = host.app.as_ref();
     let fired = fire(app, firing, &host.crons, host.every, &mut wakes).await;
     let polled = polled(&host).await;
-    afterwards(host.app.as_ref(), ctx);
+    let kept = Kept::by(ctx);
+    afterwards(&host, &kept);
     for wake in wakes {
-        woken(&host, wake, ctx);
+        woken(&host, wake, &kept);
     }
     fired.map_err(|unfired| thrown(&unfired))?;
     polled
@@ -247,7 +298,7 @@ where
         });
     }
     first.keep(set_aside(&host, &env, &messages, &settled).await);
-    afterwards(host.app.as_ref(), ctx);
+    afterwards(&host, &Kept::by(ctx));
     first.into_result()
 }
 
@@ -327,20 +378,12 @@ where
     })
 }
 
-/// Hands the work `app` does once it has answered to `ctx`, which keeps
-/// the isolate running until it is done, as all that is held: the
-/// platform may evict an isolate once its events are done.
-fn afterwards(app: &dyn Application, ctx: &Context) {
-    if let Some(work) = app.afterwards(Then::Stops) {
-        let promise = future_to_promise(async move {
-            work.await;
-            Ok(JsValue::UNDEFINED)
-        });
-        // The work runs from the moment the promise is made; a runtime
-        // that refuses to wait for it lets it run unwaited for, and an
-        // isolate evicted before it is done cuts it with no word.
-        ctx.wait_until(&promise).ok();
-    }
+/// Does the work the application of `host` does once it has answered, as
+/// [`worked`] says, as all that is held: the platform may evict an isolate once
+/// its events are done.
+fn afterwards(host: &Rc<Host>, kept: &Kept) {
+    let (host, again) = (Rc::clone(host), kept.again());
+    kept.until(async move { worked(&host, &again).await });
 }
 
 /// The body of a message as text: itself where it is one, nothing where it
@@ -674,7 +717,7 @@ impl Held {
                 Some(calls) => calls.answer(&object, &asked).await,
                 None => refused("the application takes no calls to its objects"),
             };
-            begin(host.app.as_ref());
+            afterwards(&host, &Kept::Object);
             Ok(answer.into())
         })
     }
@@ -705,7 +748,7 @@ impl Held {
             if let Some(line) = line {
                 said(app, line);
             }
-            begin(host.app.as_ref());
+            afterwards(&host, &Kept::Object);
             match then {
                 After::Rest => Ok(JsValue::UNDEFINED),
                 After::Throw => Err(thrown(&"the work of an object's alarm failed")),
@@ -757,6 +800,8 @@ async fn held_fetch(env: &Env, object: &Object, build: &dyn Starts, request: &Re
     // check is never sent from.
     let asked = SendWrapper::new(connections);
     let check = move |head: &Parts| asked.map_or(Ok(()), |connections| connections.admits(head));
+    let mut wake = None;
+    let seen = |answer: &mut Answer| wake = Wake::taken(answer);
     let answer = match opened {
         Opened::Socket { tags } => {
             // A socket the object holds is opened past the application's
@@ -783,18 +828,13 @@ async fn held_fetch(env: &Env, object: &Object, build: &dyn Starts, request: &Re
             let keep = |events: &Events| object.hold(tags, events.publisher());
             answered(app, head, request, Some(&check), |_| {}, keep).await
         }
-        Opened::Answer => answered(app, head, request, None, |_| {}, |_| {}).await,
+        Opened::Answer => answered(app, head, request, None, seen, |_| {}).await,
     };
-    begin(app);
-    answer
-}
-
-/// Begins the work `app` does once an object answered, beside the answer: an
-/// object runs until the work it began is done.
-fn begin(app: &dyn Application) {
-    if let Some(work) = app.afterwards(Then::Stops) {
-        spawn_local(work);
+    afterwards(&host, &Kept::Object);
+    if let Some(wake) = wake {
+        woken(&host, wake, &Kept::Object);
     }
+    answer
 }
 
 /// A WebSocket the object accepts with `tags`, and the `101` that hands its
