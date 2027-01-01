@@ -545,7 +545,7 @@ fn allowlist(allowed: &Allowed) -> String {
 /// `text`, printable ASCII, as a string of a structured field writes it: in
 /// quotes, a `"` and a `\` each after a `\`.
 fn quoted(text: &str) -> String {
-    let mut written = String::with_capacity(text.len() + 2);
+    let mut written = String::with_capacity(text.len().saturating_add(2));
     written.push('"');
     for character in text.chars() {
         if matches!(character, '"' | '\\') {
