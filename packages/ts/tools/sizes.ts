@@ -454,9 +454,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // A list with the sums of its rows' heights and what is drawn of it, tabs, a dialog, a field, a
     // notice, the plan of the focus, an answer asked for while a person types, and the guard over a
     // text that is not saved. Raised for the mark of a list: the rows that were in view read, and a
-    // list made anew brought back to them, once what was kept is found to be a mark. Raised for the
-    // id and the arguments of what each refusal says, and the rows walked over held by their places.
-    parts: 6_700,
+    // list made anew brought back to them, once what was kept is found to be a mark.
+    parts: 6_200,
     // With `Retry`, whose waits are `backoff`'s; the withholder it re-exports is `secret`'s. Raised
     // for a document's extension members: the names a document writes itself, a name, a count, a
     // length and a depth each held to its bound, and the sentence of each of the seven refusals,
@@ -611,8 +610,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Raised for how a value written without quotes is spelt, a number, a date or a time.
     // Raised for the id and the arguments of what each refusal says. Raised for a text of several
     // lines kept over lines in three quotes.
-    // Raised for a splice's refusal of the file it takes from.
-    toml: 12_600,
+    // Raised for a splice's refusal of the file it takes from. Raised for the id of each sentence
+    // that says how to put a file right.
+    toml: 12_900,
     // A tracer, a meter and a logger with their queues and limits, OTLP written in JSON and in
     // protobuf with gRPC's framing, Prometheus' text, and each attribute through the caller's
     // redactor; W3C Trace Context is `http`'s, the clock and the random bytes are `clock`'s and
