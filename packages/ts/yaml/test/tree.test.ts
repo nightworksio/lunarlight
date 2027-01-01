@@ -1,23 +1,10 @@
 import { describe, expect, test } from 'vitest';
 
 import { readsOf } from '../src/edit.ts';
-import { Options, Tagged, type Tree, Yaml, YamlError } from '../src/index.ts';
+import { Options, Tagged, type Tree, Yaml } from '../src/index.ts';
 import { layoutOf } from '../src/layout.ts';
 import { isTag } from '../src/spell.ts';
-import { push, put, set } from './edits.ts';
-
-/** Why `edit` is refused, and the byte it is refused at. */
-function refused(edit: () => unknown): [string, number] {
-    try {
-        edit();
-    } catch (error) {
-        if (error instanceof YamlError) {
-            return [error.kind, error.at];
-        }
-        throw error;
-    }
-    throw new Error('the edit was made');
-}
+import { push, put, refused, set } from './edits.ts';
 
 describe('a mapping', () => {
     test('is a Map or a plain object of its keys, in their order', () => {
@@ -135,13 +122,25 @@ test('a value under a wide margin is refused for its bytes', () => {
 test('a key put at an index is refused where that is no place', () => {
     const file = Yaml.read('a: 1\nb: 2\n');
     for (const index of [-1, 0.5, 3, Number.NaN]) {
-        expect(refused(() => file.putAt(['x'], index, 1n))).toEqual(['no_path', 0]);
+        expect(
+            refused(() => {
+                file.putAt(['x'], index, 1n);
+            }),
+        ).toEqual(['no_path', 0]);
     }
     file.putAt(['x'], 2, 1n);
     file.putAt(['y'], 0, 1n);
     expect(file.text).toBe('y: 1\na: 1\nb: 2\nx: 1\n');
-    expect(refused(() => Yaml.read('# none').putAt([], 0, 1n))).toEqual(['empty', 6]);
-    expect(refused(() => Yaml.read('a:\n').insertAt(['a'], 1, 1n))).toEqual(['no_path', 1]);
+    expect(
+        refused(() => {
+            Yaml.read('# none').putAt([], 0, 1n);
+        }),
+    ).toEqual(['empty', 6]);
+    expect(
+        refused(() => {
+            Yaml.read('a:\n').insertAt(['a'], 1, 1n);
+        }),
+    ).toEqual(['no_path', 1]);
 });
 
 test('a tag that is there is asked as it is written', () => {

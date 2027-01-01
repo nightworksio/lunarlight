@@ -15,7 +15,7 @@
 // old one did but for the one item. Where it does not, as where a comment left behind would be read
 // as a line of the block above it, the edit is refused as `layout`.
 
-import { stepIndex, utf8 } from '@nightworksio/lunarlight-shared';
+import { itemAt, stepIndex, utf8 } from '@nightworksio/lunarlight-shared';
 
 import {
     afterDash,
@@ -127,7 +127,10 @@ export function membersOf(chars: readonly string[], event: number): readonly Val
     let [, value] = tree(chars);
     while (value.first !== event) {
         // The event is that of a value, which every value around it holds.
-        value = value.held.findLast(({ first }) => first <= event) as Value;
+        value = itemAt(
+            value.held,
+            value.held.findLastIndex(({ first }) => first <= event),
+        );
     }
     return value.held;
 }

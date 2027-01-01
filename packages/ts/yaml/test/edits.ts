@@ -1,7 +1,7 @@
 // The edits of a whole text, each made on a `Yaml` read from it, for the tests that hold one edit
 // to the text it writes.
 
-import { Options, type Tree, Yaml } from '../src/index.ts';
+import { Options, type Tree, Yaml, YamlError } from '../src/index.ts';
 
 /** `text` with the scalar `path` names set to `value`, as a file read within `options` sets it. */
 export function set(
@@ -62,4 +62,17 @@ export function removeAt(
     const file = Yaml.read(text, options);
     file.removeAt(path, index);
     return file.text;
+}
+
+/** Why `edit` is refused, and the byte it is refused at. */
+export function refused(edit: () => unknown): [string, number] {
+    try {
+        edit();
+    } catch (error) {
+        if (error instanceof YamlError) {
+            return [error.kind, error.at];
+        }
+        throw error;
+    }
+    throw new Error('the edit was made');
 }

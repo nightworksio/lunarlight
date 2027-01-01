@@ -1,7 +1,7 @@
 // A YAML file, edited a value at a time with every other byte as it was, as the Rust crate's `Yaml`
 // edits one.
 
-import { stepIndex, wellFormed } from '@nightworksio/lunarlight-shared';
+import { stepIndex, wellFormedSteps } from '@nightworksio/lunarlight-shared';
 
 import { type Document, type Node, Sequence } from './document.ts';
 import { type Adds, edited, refusal } from './edit.ts';
@@ -9,14 +9,6 @@ import { YamlError } from './error.ts';
 import { addedItem, removedItem } from './items.ts';
 import { Options, read } from './read.ts';
 import type { Tree } from './tree.ts';
-
-/**
- * The steps of `path` as a text's UTF-8 holds them: half a character, which a string of JavaScript
- * may hold and no UTF-8 can, as U+FFFD.
- */
-function sound(path: readonly string[]): string[] {
-    return path.map((step) => wellFormed(step));
-}
 
 /**
  * A YAML file: its text, and the document it holds, edited one edit after another, each made on the
@@ -92,7 +84,7 @@ export class Yaml {
      */
     get(path: readonly string[]): Node | undefined {
         let node = this.#document?.root();
-        for (const step of sound(path)) {
+        for (const step of wellFormedSteps(path)) {
             if (node === undefined) {
                 return undefined;
             }
@@ -133,7 +125,9 @@ export class Yaml {
      */
     set(path: readonly string[], value: Tree): void {
         this.#held();
-        this.#made(edited(this.#text, true, sound(path), value, this.#options, 'nothing'));
+        this.#made(
+            edited(this.#text, true, wellFormedSteps(path), value, this.#options, 'nothing'),
+        );
     }
 
     /**
@@ -174,7 +168,7 @@ export class Yaml {
         if (path.length === 0) {
             this.#held();
         }
-        this.#made(edited(this.#text, held, sound(path), value, this.#options, adds));
+        this.#made(edited(this.#text, held, wellFormedSteps(path), value, this.#options, adds));
     }
 
     /**
@@ -191,7 +185,7 @@ export class Yaml {
      */
     push(path: readonly string[], value: Tree): void {
         this.#held();
-        this.#made(addedItem(this.#text, sound(path), undefined, value, this.#options));
+        this.#made(addedItem(this.#text, wellFormedSteps(path), undefined, value, this.#options));
     }
 
     /**
@@ -202,7 +196,7 @@ export class Yaml {
      */
     insertAt(path: readonly string[], index: number, value: Tree): void {
         this.#held();
-        this.#made(addedItem(this.#text, sound(path), index, value, this.#options));
+        this.#made(addedItem(this.#text, wellFormedSteps(path), index, value, this.#options));
     }
 
     /**
@@ -216,7 +210,7 @@ export class Yaml {
      */
     removeAt(path: readonly string[], index: number): void {
         this.#held();
-        this.#made(removedItem(this.#text, sound(path), index, this.#options));
+        this.#made(removedItem(this.#text, wellFormedSteps(path), index, this.#options));
     }
 
     /**
