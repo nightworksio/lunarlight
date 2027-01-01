@@ -1,10 +1,14 @@
 //! `token`: what the module exports of short signed tokens, one-time
 //! codes and TOTP codes, each a thin turn of what the bridge answers.
+//!
+//! The random bytes a token or a code is made of are as secret as it is, so
+//! each is taken whole and held as a secret, which wipes the module's copy.
 
+use js_sys::JsString;
 use lunarlight_bridge::token;
 use wasm_bindgen::prelude::*;
 
-use super::{answered, held, lent, thrown};
+use super::{Secret, answered, exposed, held, lent, thrown};
 
 /// The token `request` asks for, its `jti` drawn from `random`, as
 /// `{ json, secrets }`: its JSON, the token named by its place among the
@@ -14,9 +18,14 @@ use super::{answered, held, lent, thrown};
 ///
 /// An `Error` of the kind the engine refuses with, or of kind `request`.
 #[wasm_bindgen(js_name = tokenMint)]
-pub fn token_mint(request: &str, random: &[u8], secrets: Vec<String>) -> Result<JsValue, JsValue> {
+pub fn token_mint(
+    request: &str,
+    random: Vec<u8>,
+    secrets: Vec<String>,
+) -> Result<JsValue, JsValue> {
+    let random = Secret::owned(random, None);
     let secrets = held(secrets, Vec::new());
-    let minted = token::mint(request, random, &lent(&secrets)).map_err(thrown)?;
+    let minted = token::mint(request, random.expose(), &lent(&secrets)).map_err(thrown)?;
     Ok(answered(&minted))
 }
 
@@ -39,8 +48,9 @@ pub fn token_read(request: &str, secrets: Vec<String>) -> Result<String, JsValue
 ///
 /// An `Error` of kind `unrandom`.
 #[wasm_bindgen(js_name = tokenRandom)]
-pub fn token_random(random: &[u8]) -> Result<JsValue, JsValue> {
-    let drawn = token::random(random).map_err(thrown)?;
+pub fn token_random(random: Vec<u8>) -> Result<JsValue, JsValue> {
+    let random = Secret::owned(random, None);
+    let drawn = token::random(random.expose()).map_err(thrown)?;
     Ok(answered(&drawn))
 }
 
@@ -64,9 +74,10 @@ pub fn token_hash(request: &str, secrets: Vec<String>) -> Result<String, JsValue
 ///
 /// An `Error` of the kind the engine refuses with, or of kind `request`.
 #[wasm_bindgen(js_name = codeMint)]
-pub fn code_mint(request: &str, random: &[u8], secrets: Vec<String>) -> Result<JsValue, JsValue> {
+pub fn code_mint(request: &str, random: Vec<u8>, secrets: Vec<String>) -> Result<JsValue, JsValue> {
+    let random = Secret::owned(random, None);
     let secrets = held(secrets, Vec::new());
-    let minted = token::code_mint(request, random, &lent(&secrets)).map_err(thrown)?;
+    let minted = token::code_mint(request, random.expose(), &lent(&secrets)).map_err(thrown)?;
     Ok(answered(&minted))
 }
 
@@ -99,10 +110,10 @@ pub fn code_holds(request: &str, secrets: Vec<String>) -> Result<String, JsValue
 ///
 /// An `Error` of the kind the engine refuses with, or of kind `request`.
 #[wasm_bindgen(js_name = totpCode)]
-pub fn totp_code(request: &str, secrets: Vec<String>) -> Result<String, JsValue> {
+pub fn totp_code(request: &str, secrets: Vec<String>) -> Result<JsString, JsValue> {
     let secrets = held(secrets, Vec::new());
     let code = token::totp_code(request, &lent(&secrets)).map_err(thrown)?;
-    Ok(String::from_utf8_lossy(code.expose()).into_owned())
+    Ok(exposed(&code))
 }
 
 /// The step the TOTP code `request` presents holds at, or `null`, as JSON.

@@ -1,12 +1,12 @@
 //! `redact`: what the module exports of the engine that removes credentials
 //! from text, JSON and streams, each a thin turn of what the bridge answers.
 
-use js_sys::{Array, Date, Function, Reflect};
+use js_sys::{Array, Date, Function, JsString, Reflect};
 use lunarlight_bridge::redact;
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
 
-use super::{Secret, held, lent, named, texts, thrown};
+use super::{Secret, exposed, held, lent, named, texts, thrown};
 
 /// A redactor, made once from its rules and used for every text.
 #[wasm_bindgen]
@@ -344,10 +344,10 @@ fn read(clock: &JsValue) -> f64 {
 ///
 /// An `Error` of kind `request` for a spelling there is not.
 #[wasm_bindgen]
-pub fn spelled(spelling: &str, value: String, name: Option<String>) -> Result<String, JsValue> {
+pub fn spelled(spelling: &str, value: String, name: Option<String>) -> Result<JsString, JsValue> {
     let value = named(value, name);
     let spelled = redact::spelled(spelling, &value).map_err(thrown)?;
-    Ok(String::from_utf8_lossy(spelled.expose()).into_owned())
+    Ok(exposed(&spelled))
 }
 
 /// `value`, a secret under `name` where it is given one, in every
