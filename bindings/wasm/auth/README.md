@@ -25,8 +25,9 @@ const party = webauthn.RelyingParty.of({ id: 'example.org', name: 'Example', ori
 - `session`, `token`, `webauthn` and `webhook` are the packages
   `@nightworksio/lunarlight-session`, `-token`, `-webauthn` and `-webhook`,
   each whole, under its own name. Their READMEs say what each does.
-  `bytes`, `clock`, `crypto` and `secret` are the packages the values they
-  take are made of: random bytes, a clock, a key and a secret.
+  `shared`, `encoding`, `clock`, `crypto` and `secret` are the packages the
+  values they take are made of: random bytes, bytes written as text, a
+  clock, a key and a secret.
   `signing` holds the ports `crypto`'s `sign` and `verify` take, and
   `publicOf`, from `@nightworksio/lunarlight-crypto-rustcrypto`: with them
   `crypto`'s JWS, JWT and JWK sign a JWT, such as an OpenID Connect id

@@ -5,8 +5,19 @@
 
 import * as auth from '@nightworksio/lunarlight-auth';
 
-const { clock, crypto, requireModule, secret, session, shared, signing, token, webauthn, webhook } =
-    auth;
+const {
+    clock,
+    crypto,
+    encoding,
+    requireModule,
+    secret,
+    session,
+    shared,
+    signing,
+    token,
+    webauthn,
+    webhook,
+} = auth;
 
 /** A moment every check that reads a clock is stopped at. */
 const AT = new Date(Date.UTC(2026, 0, 2, 3, 4, 5));
@@ -49,7 +60,7 @@ export const checks: Readonly<Record<string, () => Promise<void> | void>> = {
         const names = namesOf(auth);
         holds(
             names ===
-                'ENGINES ModuleRequired clock crypto requireExports requireModule secret session shared signing token webauthn webhook whyNot',
+                'ENGINES ModuleRequired clock crypto encoding requireExports requireModule secret session shared signing token webauthn webhook whyNot',
             `it exports ${names}`,
         );
         holds(
@@ -208,7 +219,7 @@ export const checks: Readonly<Record<string, () => Promise<void> | void>> = {
         const jwt = await crypto.sign(signing.sign, 'RsaPkcs1Sha256', key, header, payload);
         const [first, second, third, ...rest] = jwt.expose().split('.');
         holds(third !== undefined && rest.length === 0, 'the token is not three parts');
-        const signature = crypto.fromBase64url(third ?? '');
+        const signature = encoding.fromBase64url(third ?? '');
         holds(signature !== undefined, 'the signature is not base64url');
         const half = await signing.publicOf(key);
         const held = await signing.verify(
