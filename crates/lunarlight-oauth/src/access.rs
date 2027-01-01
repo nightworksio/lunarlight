@@ -36,7 +36,7 @@ use crate::token_form::TokenForm;
 /// use lunarlight_crypto_rustcrypto::RustCrypto;
 /// use lunarlight_http::{Headers, Response};
 /// use lunarlight_oauth::{AccessTokens, Metadata, ProviderKeys, Refused};
-/// use lunarlight_testkit::{StoppedClock, ScriptedHttp, answered};
+/// use lunarlight_testkit::{ScriptedHttp, StoppedClock, answered};
 ///
 /// let document = r#"{"issuer":"https://id.example","jwks_uri":"https://id.example/keys"}"#;
 /// let document = Response::new(200, Headers::new(), document);
