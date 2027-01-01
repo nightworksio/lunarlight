@@ -37,6 +37,10 @@ mutants = ["cosmic-ray==8.9.0"]
 
 [tool.uv]
 default-groups = ["test", "lint"]
+# Cosmic Ray names yattag for its report in HTML, cr-html, which nothing here
+# runs, and yattag comes as source alone, which python.sh builds none of. So
+# it is taken for no Python there is.
+override-dependencies = ["yattag ; python_version < '0'"]
 
 [tool.pytest.ini_options]
 addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config"]

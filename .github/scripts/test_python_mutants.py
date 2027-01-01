@@ -1,6 +1,6 @@
 """What the Python packages' tests missed of their mutants
-(python-mutants.py), over sessions made for the test, and the shards
-python.yml deals their files over: python3 -m unittest discover .github/scripts"""
+(python-mutants.py), over sessions made for the test, what Cosmic Ray is
+installed from, and the shards python.yml deals their files over: python3 -m unittest discover .github/scripts"""
 import contextlib
 import enum
 import io
@@ -11,6 +11,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import tomllib
 import types
 import unittest
 import unittest.mock
@@ -135,6 +136,16 @@ class Verdict(unittest.TestCase):
     def test_the_packages_skips_are_each_of_a_line_that_is_there(self):
         with contextlib.chdir(ROOT / "packages/python"):
             mutants.skips(pathlib.Path("mutants.toml"))
+
+
+class Lock(unittest.TestCase):
+    def test_every_package_from_the_index_comes_as_a_wheel(self):
+        # python.sh installs with --no-build, so one that comes as source
+        # alone stops the step that takes it before it starts.
+        locked = tomllib.loads((ROOT / "packages/python/uv.lock").read_text())["package"]
+        taken = [package for package in locked if "registry" in package["source"]]
+        self.assertIn("cosmic-ray", [package["name"] for package in taken])
+        self.assertEqual([package["name"] for package in taken if not package.get("wheels")], [])
 
 
 class Shards(unittest.TestCase):
