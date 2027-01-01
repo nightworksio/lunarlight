@@ -725,8 +725,14 @@ fn moth_s_core_and_features_are_core_crates_and_its_hosts_are_hosts() {
     for row in moth() {
         assert!(TABLE.in_framework(row.name), "{}", row.name);
         // A test that has node start a host lifts the ban on starting a
-        // process for itself alone, and no crate of Moth lifts it.
-        assert_eq!(row.bans, Bans::Workspace, "{}", row.name);
+        // process for itself alone, and no crate of Moth lifts it. Azure's
+        // Functions host says the route prefix of its application in the
+        // environment, where that host crate alone reads it.
+        let bans = match row.name {
+            "lunarlight-moth-azure" => Bans::Lifts(&["std::env::vars_os"]),
+            _ => Bans::Workspace,
+        };
+        assert_eq!(row.bans, bans, "{}", row.name);
         assert!(!row.unsafe_allowed, "{}", row.name);
         assert!(!row.stops_allowed, "{}", row.name);
         assert_eq!(row.readme, Readme::CrateDoc, "{}", row.name);
