@@ -815,7 +815,8 @@ async fn a_store_given_a_nonce_is_refused_an_empty_one_and_a_count_past_its_last
 
 #[tokio::test]
 async fn a_nonce_is_held_to_what_fits_beside_the_longest_key() {
-    assert!(nonced(&"n".repeat(MOST_NONCE), &[]).is_ok());
+    let longest = nonced(&"n".repeat(MOST_NONCE), &[]).unwrap();
+    assert_eq!(longest.http.finish(), Ok(()));
     let longer = nonced(&"n".repeat(MOST_NONCE + 1), &[]).err();
     let refused = StoreError::refused("the nonce is longer than 256 bytes");
     assert_eq!(longer, Some(refused));
