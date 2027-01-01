@@ -71,6 +71,11 @@ test('the root’s own certificate is left off a chain, whichever of the roots i
     expect(await vouched([...unnamed, EARLIER])).toBe('out_of_date');
 });
 
+test('an authority of the root’s name with a key of its own is held to the root as any other', async () => {
+    const named = made({ subject: FACTORY, key: key(7), issuer: FACTORY, by: key(1), until: 2035 });
+    expect(await vouched([leaf(FACTORY, 7, 2035), named])).toBe('certified_expired');
+});
+
 test('a factory names the serial number of the certificate under the root', async () => {
     // Between the key's and that one is one of the maker's, which names none.
     const batch = authority(BATCH, 5, 2035);
