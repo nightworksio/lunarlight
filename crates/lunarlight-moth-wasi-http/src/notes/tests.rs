@@ -210,7 +210,7 @@ impl BodySource for Nothing {
 async fn stuck(leave: Leave) -> Result<&'static str, Refusal> {
     leave
         .place()?
-        .leave("stuck", std::future::pending(), |_| async {});
+        .leave("stuck", std::future::pending::<()>(), |_| async {});
     Ok("left")
 }
 
@@ -237,7 +237,9 @@ fn the_work_a_handler_left_that_the_end_leaves_undone_is_named_once() {
 async fn deaf(leave: Leave) -> Result<&'static str, Refusal> {
     leave
         .place()?
-        .leave("deaf", std::future::pending(), |_| std::future::pending());
+        .leave("deaf", std::future::pending::<()>(), |_| {
+            std::future::pending()
+        });
     Ok("left")
 }
 
