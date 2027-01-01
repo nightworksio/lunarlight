@@ -1,0 +1,16 @@
+{
+  "component": "daemon",
+  "case": "timer/description-with-a-line-end",
+  "input": {
+    "scope": "user",
+    "name": "nl.acme.agent",
+    "owner": "acme",
+    "program": "/opt/acme/agent",
+    "description": "a\nb",
+    "every": 60
+  },
+  "expect": {
+    "error": "unwritable",
+    "what": "description"
+  }
+}

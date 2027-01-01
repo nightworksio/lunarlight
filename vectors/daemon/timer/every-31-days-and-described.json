@@ -1,0 +1,15 @@
+{
+  "component": "daemon",
+  "case": "timer/every-31-days-and-described",
+  "input": {
+    "scope": "machine",
+    "name": "nl.acme.agent",
+    "owner": "acme",
+    "program": "/opt/acme/agent",
+    "description": "50% of Acme",
+    "every": 2678400
+  },
+  "expect": {
+    "ok": "# Written by acme; sha256 3adaf58465de65d644c13e50903a2276282e71144770061ef057358a9fdb1532\n[Unit]\nDescription=50%% of Acme\n\n[Timer]\nOnActiveSec=0\nOnUnitActiveSec=2678400\nAccuracySec=1\n\n[Install]\nWantedBy=timers.target\n"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "daemon",
+  "case": "systemd/given-a-time-to-stop",
+  "input": {
+    "scope": "user",
+    "name": "nl.acme.agent",
+    "owner": "acme",
+    "program": "/opt/acme/agent",
+    "stop": 30
+  },
+  "expect": {
+    "ok": "# Written by acme; sha256 fd0cd4888ef62222966ad306256814b839f26145ddafb957610bf01d9512ad08\n[Unit]\nDescription=nl.acme.agent\n\n[Service]\nType=exec\nExecStart=\"/opt/acme/agent\"\nRestart=on-failure\nRestartSec=5\nTimeoutStopSec=30\n\n[Install]\nWantedBy=default.target\n"
+  }
+}

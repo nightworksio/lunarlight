@@ -1,0 +1,16 @@
+{
+  "component": "daemon",
+  "case": "task/every-few-seconds",
+  "input": {
+    "scope": "user",
+    "name": "nl.acme.agent",
+    "owner": "acme",
+    "program": "C:\\Program Files\\Acme\\agent.exe",
+    "person": "ACME\\ann",
+    "every": 30
+  },
+  "expect": {
+    "error": "unwritable",
+    "what": "every"
+  }
+}
