@@ -1,6 +1,6 @@
 use lunarlight_http::Method;
-use lunarlight_secret::withheld::Quoted;
 use lunarlight_testkit::exchange::{self, response};
+use lunarlight_withheld::Quoted;
 use serde_json::json;
 
 use super::*;

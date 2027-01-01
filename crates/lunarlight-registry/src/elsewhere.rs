@@ -1,7 +1,7 @@
 //! A next page outside the API its listing was asked of.
 
 use lunarlight_http::base::origin_of;
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_withheld::Quoted;
 
 use crate::answer::MOST_SAID;
 

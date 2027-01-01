@@ -27,6 +27,8 @@ lunarlight-problem = { workspace = true, optional = true }
 lunarlight-said.workspace = true
 # The one word a login is written as where it is shown.
 lunarlight-secret.workspace = true
+# The rules a query, a fragment and a path are shown by.
+lunarlight-withheld.workspace = true
 
 [dev-dependencies]
 # Every vector answered, every wrong answer named at once, and the tables the

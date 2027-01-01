@@ -51,6 +51,8 @@ lunarlight-secret.workspace = true
 lunarlight-store.workspace = true
 # The signature of Standard Webhooks.
 lunarlight-webhook = { workspace = true, features = ["sign"] }
+# Another system's words, held with every credential in them withheld.
+lunarlight-withheld.workspace = true
 
 [dev-dependencies]
 # The verifier a receiver checks a delivery with.

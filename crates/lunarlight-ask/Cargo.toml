@@ -59,6 +59,8 @@ lunarlight-said.workspace = true
 # The credential, read from the environment or the standard input.
 lunarlight-secret.workspace = true
 lunarlight-version.workspace = true
+# A command's words, quoted with every credential in them withheld.
+lunarlight-withheld.workspace = true
 # Every answer is JSON.
 serde_json.workspace = true
 # The runtime the client sends on, and the time a question has.

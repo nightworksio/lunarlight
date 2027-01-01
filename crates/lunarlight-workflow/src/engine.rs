@@ -39,8 +39,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use lunarlight_clock::Clock;
 use lunarlight_rand::{Random, RandomError};
-use lunarlight_secret::withheld::Quoted;
 use lunarlight_store::{Current, Kv, Leases, NoLifetime, StoreError, Taken, Versionstamp};
+use lunarlight_withheld::Quoted;
 
 use crate::instances::{InstanceError, Instances, Started, Status};
 use crate::name::{InstanceId, WorkflowName};

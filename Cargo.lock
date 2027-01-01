@@ -1981,6 +1981,7 @@ dependencies = [
  "lunarlight-signature",
  "lunarlight-testkit",
  "lunarlight-url",
+ "lunarlight-withheld",
  "serde",
  "serde_json",
 ]
@@ -2016,6 +2017,7 @@ dependencies = [
  "lunarlight-secret",
  "lunarlight-testkit",
  "lunarlight-version",
+ "lunarlight-withheld",
  "serde_json",
  "tokio",
 ]
@@ -2057,6 +2059,7 @@ dependencies = [
  "lunarlight-secret",
  "lunarlight-testkit",
  "lunarlight-url",
+ "lunarlight-withheld",
  "lunarlight-xml",
  "serde",
  "serde_json",
@@ -2230,6 +2233,7 @@ dependencies = [
  "lunarlight-said",
  "lunarlight-secret",
  "lunarlight-testkit",
+ "lunarlight-withheld",
  "regex",
  "serde_json",
 ]
@@ -2283,6 +2287,7 @@ dependencies = [
  "lunarlight-slack",
  "lunarlight-testkit",
  "lunarlight-webhook",
+ "lunarlight-withheld",
  "serde",
  "serde_json",
 ]
@@ -2301,6 +2306,7 @@ dependencies = [
  "lunarlight-redact",
  "lunarlight-secret",
  "lunarlight-testkit",
+ "lunarlight-withheld",
  "serde_json",
 ]
 
@@ -2333,8 +2339,8 @@ dependencies = [
  "lunarlight-port",
  "lunarlight-problem",
  "lunarlight-said",
- "lunarlight-secret",
  "lunarlight-testkit",
+ "lunarlight-withheld",
  "serde",
  "serde_json",
 ]
@@ -2363,6 +2369,7 @@ dependencies = [
  "lunarlight-said",
  "lunarlight-secret",
  "lunarlight-testkit",
+ "lunarlight-withheld",
  "serde",
  "serde_json",
 ]
@@ -2613,8 +2620,8 @@ dependencies = [
  "lunarlight-port",
  "lunarlight-problem",
  "lunarlight-said",
- "lunarlight-secret",
  "lunarlight-testkit",
+ "lunarlight-withheld",
  "lunarlight-xml",
  "serde",
  "serde_json",
@@ -2628,8 +2635,8 @@ dependencies = [
  "lunarlight-daemon",
  "lunarlight-files-std",
  "lunarlight-said",
- "lunarlight-secret",
  "lunarlight-testkit",
+ "lunarlight-withheld",
  "rustix",
 ]
 
@@ -2699,6 +2706,7 @@ dependencies = [
  "lunarlight-socket",
  "lunarlight-testkit",
  "lunarlight-url",
+ "lunarlight-withheld",
  "serde",
  "serde_json",
 ]
@@ -2831,8 +2839,8 @@ dependencies = [
  "lunarlight-lines",
  "lunarlight-problem",
  "lunarlight-said",
- "lunarlight-secret",
  "lunarlight-testkit",
+ "lunarlight-withheld",
  "oxc_allocator",
  "oxc_ast",
  "oxc_ast_visit",
@@ -2880,6 +2888,7 @@ dependencies = [
  "lunarlight-said",
  "lunarlight-secret",
  "lunarlight-testkit",
+ "lunarlight-withheld",
  "serde",
  "serde_json",
 ]
@@ -2903,8 +2912,8 @@ version = "0.0.0"
 dependencies = [
  "js-sys",
  "lunarlight-files",
- "lunarlight-secret",
  "lunarlight-testkit",
+ "lunarlight-withheld",
  "send_wrapper",
  "wasm-bindgen",
  "wasm-bindgen-futures",
@@ -2957,6 +2966,7 @@ dependencies = [
  "lunarlight-said",
  "lunarlight-secret",
  "lunarlight-testkit",
+ "lunarlight-withheld",
  "serde",
  "serde_json",
 ]
@@ -2989,6 +2999,7 @@ dependencies = [
  "lunarlight-socket",
  "lunarlight-testkit",
  "lunarlight-url",
+ "lunarlight-withheld",
  "serde",
  "serde_json",
  "zeroize",
@@ -3062,6 +3073,7 @@ dependencies = [
  "lunarlight-secret",
  "lunarlight-testkit",
  "lunarlight-units",
+ "lunarlight-withheld",
  "serde",
  "serde_json",
 ]
@@ -3205,6 +3217,7 @@ dependencies = [
  "lunarlight-secret",
  "lunarlight-testkit",
  "lunarlight-vendors",
+ "lunarlight-withheld",
  "serde",
  "serde_json",
 ]
@@ -3286,6 +3299,7 @@ dependencies = [
  "lunarlight-socket",
  "lunarlight-testkit",
  "lunarlight-vendors",
+ "lunarlight-withheld",
  "serde",
  "serde_json",
  "zeroize",
@@ -3426,6 +3440,7 @@ dependencies = [
  "lunarlight-store",
  "lunarlight-testkit",
  "lunarlight-trace",
+ "lunarlight-withheld",
  "serde",
  "serde_json",
 ]
@@ -3687,6 +3702,7 @@ dependencies = [
  "lunarlight-token",
  "lunarlight-typed",
  "lunarlight-webhook-sender",
+ "lunarlight-withheld",
  "serde",
  "serde_json",
  "tokio",
@@ -4020,6 +4036,7 @@ dependencies = [
  "lunarlight-trace",
  "lunarlight-typed",
  "lunarlight-webhook-sender",
+ "lunarlight-withheld",
  "lunarlight-workflow",
  "send_wrapper",
  "serde",
@@ -4165,6 +4182,7 @@ dependencies = [
  "lunarlight-said",
  "lunarlight-secret",
  "lunarlight-testkit",
+ "lunarlight-withheld",
  "serde",
  "serde_json",
 ]
@@ -4175,9 +4193,9 @@ version = "0.0.0"
 dependencies = [
  "lunarlight-named",
  "lunarlight-problem",
- "lunarlight-secret",
  "lunarlight-testkit",
  "lunarlight-unicode",
+ "lunarlight-withheld",
  "serde",
  "serde_json",
 ]
@@ -4205,6 +4223,7 @@ dependencies = [
  "lunarlight-testkit",
  "lunarlight-textmark",
  "lunarlight-units",
+ "lunarlight-withheld",
  "schemars",
  "serde",
  "serde_json",
@@ -4273,11 +4292,11 @@ dependencies = [
  "lunarlight-problem",
  "lunarlight-rand",
  "lunarlight-said",
- "lunarlight-secret",
  "lunarlight-store",
  "lunarlight-store-spin",
  "lunarlight-store-sqlite",
  "lunarlight-testkit",
+ "lunarlight-withheld",
  "serde_json",
  "tokio",
 ]
@@ -4321,6 +4340,7 @@ dependencies = [
  "lunarlight-secret",
  "lunarlight-testkit",
  "lunarlight-trace",
+ "lunarlight-withheld",
  "regex",
  "regex-automata",
  "serde",
@@ -4340,6 +4360,7 @@ dependencies = [
  "lunarlight-secret",
  "lunarlight-testkit",
  "lunarlight-version",
+ "lunarlight-withheld",
  "lunarlight-xml",
  "serde",
  "serde_json",
@@ -4492,6 +4513,7 @@ dependencies = [
  "lunarlight-secret",
  "lunarlight-testkit",
  "lunarlight-url",
+ "lunarlight-withheld",
  "serde_json",
  "sha2",
 ]
@@ -4677,6 +4699,7 @@ dependencies = [
  "lunarlight-secret",
  "lunarlight-testkit",
  "lunarlight-webhook",
+ "lunarlight-withheld",
  "serde_json",
 ]
 
@@ -4884,6 +4907,7 @@ dependencies = [
  "lunarlight-trace",
  "lunarlight-webhook",
  "lunarlight-webhook-sender",
+ "lunarlight-withheld",
  "lunarlight-workflow",
  "serde",
  "serde_json",
@@ -4982,6 +5006,7 @@ dependencies = [
  "lunarlight-secret",
  "lunarlight-testkit",
  "lunarlight-vendors",
+ "lunarlight-withheld",
  "serde",
  "serde_json",
 ]
@@ -5051,6 +5076,7 @@ dependencies = [
  "lunarlight-said",
  "lunarlight-secret",
  "lunarlight-testkit",
+ "lunarlight-withheld",
  "serde_json",
 ]
 
@@ -5130,6 +5156,7 @@ dependencies = [
  "lunarlight-said",
  "lunarlight-secret",
  "lunarlight-testkit",
+ "lunarlight-withheld",
  "serde_json",
  "sha1",
  "sha2",
@@ -5158,6 +5185,7 @@ dependencies = [
  "lunarlight-store-sqlite",
  "lunarlight-testkit",
  "lunarlight-webhook",
+ "lunarlight-withheld",
  "tokio",
 ]
 
@@ -5231,9 +5259,9 @@ dependencies = [
  "lunarlight-problem",
  "lunarlight-rand",
  "lunarlight-said",
- "lunarlight-secret",
  "lunarlight-store",
  "lunarlight-testkit",
+ "lunarlight-withheld",
 ]
 
 [[package]]

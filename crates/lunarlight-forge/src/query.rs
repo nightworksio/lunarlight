@@ -17,7 +17,7 @@ use std::collections::BTreeMap;
 
 use jiff::Timestamp;
 use lunarlight_http::{Flow, Request, Response, Step};
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_withheld::Quoted;
 use serde::Deserialize;
 use serde_json::Value;
 

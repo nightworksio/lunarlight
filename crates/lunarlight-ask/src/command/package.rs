@@ -9,7 +9,8 @@ use lunarlight_registry::{
     Answered, Api, Elsewhere, Error, Kind, Limits, Listed, MOST_PAGE, Registry, Release, Releases,
 };
 use lunarlight_said::Sentence;
-use lunarlight_secret::{Secret, withheld::Quoted};
+use lunarlight_secret::Secret;
+use lunarlight_withheld::Quoted;
 use serde_json::{Value, json};
 
 use super::call::{

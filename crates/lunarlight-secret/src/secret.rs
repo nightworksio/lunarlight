@@ -11,7 +11,9 @@ use zeroize::{Zeroize, Zeroizing};
 
 use crate::bound::{Bound, BoundError, Carried, Misdirected};
 
-pub use lunarlight_withheld::REDACTED;
+/// What is shown in place of a secret's value: the one marker of the whole
+/// of Lunarlight, which [`lunarlight_withheld`] shows for what it takes out.
+pub const REDACTED: &str = lunarlight_withheld::REDACTED;
 
 /// What every redaction opens with, named or not: [`REDACTED`] without its
 /// closing bracket.

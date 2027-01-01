@@ -53,6 +53,8 @@ zeroize.workspace = true
 # What a driven session hands a bot or an app, declared as every port of
 # the kit is; and a session raced against a test's own deadline.
 lunarlight-port.workspace = true
+# Another system's words, held with every credential in them withheld.
+lunarlight-withheld.workspace = true
 
 [dev-dependencies]
 # Every vector answered, and every wrong answer named at once, random bytes

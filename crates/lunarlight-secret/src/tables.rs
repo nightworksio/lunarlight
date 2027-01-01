@@ -16,11 +16,11 @@ use serde_json::json;
 
 use crate::secret::{NAMED, REDACTED, REDACTED_PREFIX, STAND_IN};
 use crate::testing::JWT_PIECES;
-use crate::withheld::tables::{
+use lunarlight_withheld::tables::{
     COMMIT, COMMIT_WORDS, JOINTS, KEY_LENGTH, KEY_NAMES, MOST_NUMBER, SECRET_HEADERS,
     SEGMENT_WORDS, SHORT,
 };
-use crate::withheld::{
+use lunarlight_withheld::{
     ACCOUNT_WORDS, CREDENTIAL_WORDS, JWT, KEY_KINDED, KEY_PREFIXES, WHOLE_WORDS, key_pattern,
 };
 

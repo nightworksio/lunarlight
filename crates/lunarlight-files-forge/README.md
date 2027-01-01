@@ -156,7 +156,7 @@ and its commit, is still taken over.
 The token is `lunarlight-forge`'s to hold, as a secret. What a file
 holds may be one, and is handed back as bytes that this crate never
 prints: a `Held` and a `Stage` show it by its length alone, and a
-refusal quotes the forge through `lunarlight_secret::withheld::Quoted`.
+refusal quotes the forge through `lunarlight_withheld::Quoted`.
 
 With the `problem` feature, which is off by default, `Error` explains
 itself as a `lunarlight_problem::Problem`.

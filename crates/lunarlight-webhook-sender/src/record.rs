@@ -4,10 +4,10 @@
 use std::time::Duration;
 
 use lunarlight_queue::MessageId;
-use lunarlight_secret::withheld::Quoted;
 use lunarlight_store::{
     Answer, Dialect, MigrateError, Migration, Sql, Statement, StoreError, Value, migrate,
 };
+use lunarlight_withheld::Quoted;
 
 use crate::subscriber::{OffKind, SubscriberId};
 

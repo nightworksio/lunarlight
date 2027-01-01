@@ -79,6 +79,7 @@ lunarlight-unicode = { path = "../../crates/lunarlight-unicode" }
 lunarlight-units = { path = "../../crates/lunarlight-units" }
 lunarlight-webhook = { path = "../../crates/lunarlight-webhook" }
 lunarlight-webpush = { path = "../../crates/lunarlight-webpush" }
+lunarlight-withheld = { path = "../../crates/lunarlight-withheld" }
 lunarlight-yaml = { path = "../../crates/lunarlight-yaml" }
 
 # Without default features: `runtime` loads libclang at build time through
@@ -372,7 +373,7 @@ schedule = ["dep:lunarlight-schedule", "dep:jiff", "jiff/tzdb-bundle-always"]
 # told the time by PHP's clock.
 redact = ["dep:lunarlight-redact", "dep:lunarlight-clock", "dep:serde_json", "secret"]
 # A secret's expiry, read and written as PHP's dates.
-secret = ["dep:lunarlight-secret", "dep:jiff"]
+secret = ["dep:lunarlight-secret", "dep:lunarlight-withheld", "dep:jiff"]
 # Text from elsewhere, written so that a terminal or a log shows what it is.
 # A value shown as a terminal shows it, and the columns a text takes there,
 # which are `unicode`'s.
@@ -425,6 +426,8 @@ webhook = [
   # What holds a key, a URL, an email address and an issuer's keys, which
   # nothing shows, handed to the crate as its own.
   "dep:lunarlight-secret",
+  # A refusal's words, every credential in them withheld.
+  "dep:lunarlight-withheld",
   # The ids of an issuer's keys, which a dump shows.
   "dep:serde_json",
 ]
@@ -515,6 +518,7 @@ lunarlight-unicode = { workspace = true, optional = true }
 lunarlight-units = { workspace = true, optional = true }
 lunarlight-webhook = { workspace = true, optional = true }
 lunarlight-webpush = { workspace = true, optional = true }
+lunarlight-withheld = { workspace = true, optional = true }
 lunarlight-yaml = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }

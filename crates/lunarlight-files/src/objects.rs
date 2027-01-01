@@ -180,7 +180,7 @@ impl Keys {
 /// could not be reached, or the store's refusal, in its own words.
 ///
 /// It names no key, which may say whose a file is, and quotes the store's
-/// words as a [`Quoted`](lunarlight_secret::withheld::Quoted), so a
+/// words as a [`Quoted`](lunarlight_withheld::Quoted), so a
 /// credential that reached them is taken out.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ObjectsError {

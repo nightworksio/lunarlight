@@ -19,8 +19,8 @@ use lunarlight_gateway::discord::{self, Dispatch, Resumable};
 use lunarlight_gateway::{Error, Flow, Lost};
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
-use lunarlight_secret::withheld::Quoted;
 use lunarlight_socket::WebSockets;
+use lunarlight_withheld::Quoted;
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod held;

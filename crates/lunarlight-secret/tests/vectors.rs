@@ -115,12 +115,12 @@
 #[cfg(test)]
 mod runner {
     use jiff::Timestamp;
-    use lunarlight_secret::withheld::{
+    use lunarlight_secret::{Bound, REDACTED, Secret, SecretText, redaction, without_secrets};
+    use lunarlight_testkit::vectors::Vector;
+    use lunarlight_withheld::{
         Quoted, Withholder, is_secret, login, path_without_credentials, withheld, withheld_by,
         withheld_text, without_credentials, without_query,
     };
-    use lunarlight_secret::{Bound, REDACTED, Secret, SecretText, redaction, without_secrets};
-    use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 

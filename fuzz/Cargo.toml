@@ -134,6 +134,7 @@ lunarlight-version = { path = "../crates/lunarlight-version" }
 lunarlight-webhook = { path = "../crates/lunarlight-webhook", features = ["id-token", "sign"] }
 lunarlight-webauthn = { path = "../crates/lunarlight-webauthn" }
 lunarlight-webpush = { path = "../crates/lunarlight-webpush" }
+lunarlight-withheld = { path = "../crates/lunarlight-withheld" }
 # With `html`: the xml targets read every text as HTML too.
 lunarlight-xml = { path = "../crates/lunarlight-xml", features = ["html"] }
 lunarlight-yaml = { path = "../crates/lunarlight-yaml" }

@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use lunarlight_backoff::Backoff;
 use lunarlight_pace::{Failure, GivenUpKind, Tries};
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_withheld::Quoted;
 
 /// The tries a queue holds a message to unless it says otherwise: five,
 /// the second half a minute after the first and each later one after twice

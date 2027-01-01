@@ -32,8 +32,8 @@ use lunarlight_encoding::{decode_base64, encode_base64_onto, encoded_base64_leng
 use lunarlight_http::{Headers, Method, Response, Target, TargetError};
 use lunarlight_json::{Kind, Node, Options, Value, parse_unique, quote_into, quoted};
 use lunarlight_said::Message;
-use lunarlight_secret::withheld::path_without_credentials;
 use lunarlight_secret::{Secret, SecretText};
+use lunarlight_withheld::path_without_credentials;
 use zeroize::Zeroizing;
 
 use crate::json::member;

@@ -259,7 +259,7 @@ impl<C, K: Hold> fmt::Debug for TestRequest<'_, C, K> {
             .field("method", &self.method)
             .field(
                 "path",
-                &lunarlight_secret::withheld::path_without_credentials(&self.path),
+                &lunarlight_withheld::path_without_credentials(&self.path),
             )
             .finish_non_exhaustive()
     }

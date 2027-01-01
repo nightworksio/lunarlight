@@ -115,10 +115,10 @@ mod runner {
     use jiff::Timestamp;
     use lunarlight_gateway::{Backoff, Error, Limits, Lost, discord, slack};
     use lunarlight_http::{Headers, HostName, HttpError, Response, UnansweredKind};
-    use lunarlight_secret::withheld::Quoted;
     use lunarlight_secret::{Secret, SecretText};
     use lunarlight_testkit::FakeRandom;
     use lunarlight_testkit::vectors::{Bounds, Vector};
+    use lunarlight_withheld::Quoted;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 

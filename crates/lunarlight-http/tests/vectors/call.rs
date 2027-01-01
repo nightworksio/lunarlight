@@ -3,8 +3,8 @@
 //! of `vectors.rs` describes them.
 
 use lunarlight_http::{Headers, Method, Request, Response, UnansweredKind};
-use lunarlight_secret::withheld::Quoted;
 use lunarlight_secret::{Secret, SecretText};
+use lunarlight_withheld::Quoted;
 use serde_json::{Value as Json, json};
 
 use crate::runner::{Input, reading};

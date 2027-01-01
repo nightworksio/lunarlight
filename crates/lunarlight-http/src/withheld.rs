@@ -5,8 +5,8 @@
 //! text, and that is shown nowhere either: by its header's name it is known
 //! for a credential. What says how it is sent, such as `Bearer `, stays.
 
-use lunarlight_secret::withheld::{is_a_key_name, names_a_key, path_without_credentials};
 use lunarlight_secret::{REDACTED, REDACTED_PREFIX, SecretText};
+use lunarlight_withheld::{is_a_key_name, names_a_key, path_without_credentials};
 
 use crate::field::tchar;
 use crate::percent::decode_text;

@@ -64,8 +64,8 @@ mod runner {
         Release, Releases, Revisited, Step, TagOrder, VendorListing, Versions, normalized_project,
     };
     use lunarlight_secret::Secret;
-    use lunarlight_secret::withheld::Quoted;
     use lunarlight_testkit::vectors::Vector;
+    use lunarlight_withheld::Quoted;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 

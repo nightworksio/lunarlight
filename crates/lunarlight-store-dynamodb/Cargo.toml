@@ -24,7 +24,6 @@ lunarlight-http.workspace = true
 # object once.
 lunarlight-json = { workspace = true, features = ["serde"] }
 lunarlight-rand.workspace = true
-lunarlight-secret.workspace = true
 lunarlight-store.workspace = true
 serde_json.workspace = true
 
@@ -32,6 +31,8 @@ serde_json.workspace = true
 # The host's generator, which the tests draw versionstamps from, as an
 # application would.
 lunarlight-rand = { workspace = true, features = ["system"] }
+# The credentials the table is asked with.
+lunarlight-secret.workspace = true
 lunarlight-testkit = { workspace = true, features = ["aws", "clock", "http", "lease", "limit", "rand"] }
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt"] }
 

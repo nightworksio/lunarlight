@@ -11,7 +11,7 @@ use lunarlight_egress_reqwest::{BuildError, ReqwestHttp, SystemResolver, client}
 use lunarlight_http::Http;
 use lunarlight_moth::{Log as _, LogForm, LogLines, Then};
 use lunarlight_rand::SystemRandom;
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_withheld::Quoted;
 
 use crate::host::Host;
 use crate::lambda::Lambda;

@@ -196,7 +196,7 @@ gives, or one drawn for the process, which tells nothing once it ends.
   with the first `Difference` as a JSON Pointer, each key the rules
   that ship would change withheld in it.
 
-## This, or `lunarlight_secret::withheld`
+## This, or `lunarlight_withheld`
 
 Use a redactor for what a machine writes and a machine may read again: logs,
 recordings, request and response bodies. It removes the value and nothing

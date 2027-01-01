@@ -1,6 +1,6 @@
 //! The facts of one source, the same for every language.
 
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_withheld::Quoted;
 
 use crate::messages;
 use crate::{Comment, Location, Text, Value};

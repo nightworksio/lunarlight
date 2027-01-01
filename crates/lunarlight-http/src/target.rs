@@ -25,7 +25,7 @@
 use std::fmt;
 
 use lunarlight_encoding::percent;
-use lunarlight_secret::withheld::path_without_credentials;
+use lunarlight_withheld::path_without_credentials;
 
 /// The most bytes of a target that are read where the caller sets no
 /// other bound: what RFC 9112 asks every server to take (section 3).

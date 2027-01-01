@@ -15,8 +15,8 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use lunarlight_secret::withheld::without_credentials;
 use lunarlight_url::{Position, SPECIAL_SCHEMES, Url, default_port};
+use lunarlight_withheld::without_credentials;
 
 /// Every place in a URL's text, in the order they stand in it.
 const PLACES: [Position; 16] = [

@@ -4,7 +4,7 @@
 use http::StatusCode;
 use lunarlight_json::New;
 use lunarlight_said::{Said, Says as _, Sentence};
-use lunarlight_secret::withheld::{Quoted, QuotedSaid};
+use lunarlight_withheld::{Quoted, QuotedSaid};
 
 use crate::refusal::Refusal;
 use crate::titles;

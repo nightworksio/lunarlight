@@ -10,9 +10,9 @@
 use std::collections::BTreeMap;
 
 use lunarlight_secret::SecretText;
-use lunarlight_secret::withheld::path_without_credentials;
 use lunarlight_testkit::Seeded;
 use lunarlight_testkit::tables::Tables;
+use lunarlight_withheld::path_without_credentials;
 use serde::Deserialize;
 use serde_json::{Value, json};
 

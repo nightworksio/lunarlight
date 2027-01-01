@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use lunarlight_secret::withheld::KEY_PREFIXES;
+use lunarlight_withheld::KEY_PREFIXES;
 use regex_automata::nfa::thompson::{NFA, State};
 use regex_automata::util::{look::Look, primitives::StateID, syntax};
 

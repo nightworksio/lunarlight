@@ -140,9 +140,8 @@ assert_eq!(withheld(said), shown);
 assert_eq!(Quoted::new(said).as_str(), shown);
 ```
 
-`secret` hands all of it on as `lunarlight_secret::withheld`, and its
-TypeScript package and PHP class hold the same rules. See the
-[crate README](../../crates/lunarlight-withheld/README.md) and
+The TypeScript package and the PHP class of `secret` hold the same rules.
+See the [crate README](../../crates/lunarlight-withheld/README.md) and
 [the spec](../spec/l0.md).
 
 ## `settings`

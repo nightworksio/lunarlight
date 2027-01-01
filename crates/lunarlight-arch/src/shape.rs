@@ -25,10 +25,9 @@
 //!   boxed future of its own: a port written by hand is a port some caller
 //!   cannot use, and a second `Boxed` is a second type for one thing.
 //! - An error that quotes another system holds its words in a
-//!   `lunarlight_secret::withheld::Quoted`, and no code of an error outside
-//!   the secret crate and the one it hands on, `lunarlight-withheld`,
-//!   calls `withheld_text` itself: a type that withholds
-//!   as it is made cannot be handed a text that skipped it.
+//!   `lunarlight_withheld::Quoted`, and no code of an error outside
+//!   the secret crate and `lunarlight-withheld`, which holds the rules,
+//!   calls `withheld_text` itself: a type that withholds as it is made cannot be handed a text that skipped it.
 //! - Every public error of a core crate converts into a `Problem` behind a
 //!   feature, as the `explained` module says.
 //! - A header that carries a credential is written from `http`'s
@@ -735,7 +734,7 @@ fn quotes(all: &[Item]) -> Vec<Finding> {
     for item in code {
         for line in withholdings(&item.tokens) {
             found.push(item.finding_at(line, Rule::Quotes, format!(
-                "`{WITHHOLDS}` in an error's code; hold the other system's words as a `lunarlight_secret::withheld::Quoted`, which withholds them as it is made"
+                "`{WITHHOLDS}` in an error's code; hold the other system's words as a `lunarlight_withheld::Quoted`, which withholds them as it is made"
             )));
         }
     }

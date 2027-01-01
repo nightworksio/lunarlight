@@ -60,7 +60,7 @@ use lunarlight_forge::{
 };
 use lunarlight_http::{Flow, Method, Request, Response, Step};
 use lunarlight_secret::SecretText;
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_withheld::Quoted;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value as Json, json};

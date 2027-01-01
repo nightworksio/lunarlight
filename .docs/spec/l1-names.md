@@ -197,7 +197,7 @@ The other written forms are in [L1 formats](l1-formats.md).
   one: the parsed password is a `Secret`. A URL's `Debug` and `Display`
   write the whole login as `[REDACTED]`, and the query, a fragment of
   parameters and a key in the path, by
-  `secret::withheld::without_credentials`. The login is read by
+  `withheld::without_credentials`. The login is read by
   `expose_href`, `expose_slice` and `Userinfo`'s `expose_username` and
   `expose_password` alone, and `Userinfo`'s own `Debug` and `Display`
   redact it as well. `problem` explains the error behind its `problem`

@@ -5,7 +5,7 @@ use std::fmt;
 
 use lunarlight_http::{Credential, ServiceAnswer};
 use lunarlight_said::{Decimal, Message, Said, Says};
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_withheld::Quoted;
 
 use crate::messages;
 use crate::vendor::Vendor;

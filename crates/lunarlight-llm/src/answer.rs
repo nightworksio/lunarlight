@@ -2,7 +2,7 @@
 //! schema, the tokens it cost, and why it stopped.
 
 use lunarlight_json::strict::{self, Mark, Unread};
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_withheld::Quoted;
 use serde_json::Value;
 
 use crate::api::Limits;

@@ -19,7 +19,7 @@ lunarlight-files-std.workspace = true
 # What an error says: a message's id with its arguments.
 lunarlight-said.workspace = true
 # What the system said of a failure, with any credential it quoted taken out.
-lunarlight-secret.workspace = true
+lunarlight-withheld.workspace = true
 
 # The number of the person whose agents launchd keeps.
 [target.'cfg(unix)'.dependencies]

@@ -27,6 +27,8 @@ lunarlight-problem = { workspace = true, optional = true }
 lunarlight-said.workspace = true
 # The address asked and each header, which may carry a credential.
 lunarlight-secret.workspace = true
+# Another system's words, held with every credential in them withheld.
+lunarlight-withheld.workspace = true
 # The application's own types, written and read as JSON.
 serde.workspace = true
 serde_json.workspace = true

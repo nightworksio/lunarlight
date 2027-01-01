@@ -6,7 +6,7 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::Zval;
 use lunarlight_secret::REDACTED;
-use lunarlight_secret::withheld::{self, JWT};
+use lunarlight_withheld::JWT;
 
 use crate::asked::Asked;
 use crate::number::count;
@@ -57,7 +57,7 @@ impl Withholder {
     /// reads as a value that was never there, and a later pass could not
     /// tell what an earlier one had taken.
     pub fn marking(marker: String) -> Option<Self> {
-        withheld::Withholder::new(&marker)
+        lunarlight_withheld::Withholder::new(&marker)
             .is_some()
             .then_some(Self { marker })
     }
@@ -73,7 +73,7 @@ impl Withholder {
     /// account it belongs to anywhere, read without its `_`, `-` and spaces,
     /// or `SID` or `PHPSESSID` as a word of its own, without regard to case.
     pub fn is_secret(name: BinarySlice<u8>) -> bool {
-        withheld::is_secret(&lossy(name))
+        lunarlight_withheld::is_secret(&lossy(name))
     }
 
     /// `name` as a setting's name or a key is compared: in lower case,
@@ -81,14 +81,14 @@ impl Withholder {
     /// `to-ken` and `token` are one name.
     #[php(sensitive(name))]
     pub fn plain_name(name: BinarySlice<u8>) -> String {
-        withheld::plain_name(&lossy(name))
+        lunarlight_withheld::plain_name(&lossy(name))
     }
 
     /// Where a URL carries a login in front of its host: what stands before
     /// `://`, the login, and the rest of the value from its `@` on.
     #[php(sensitive(value))]
     pub fn login(value: BinarySlice<u8>) -> Option<Vec<String>> {
-        withheld::login(&lossy(value)).map(|(before, login, after)| {
+        lunarlight_withheld::login(&lossy(value)).map(|(before, login, after)| {
             vec![before.to_owned(), login.to_owned(), after.to_owned()]
         })
     }
@@ -167,11 +167,12 @@ impl Withholder {
 
 impl Withholder {
     /// The crate's rules, with this marker, which `marking` checked.
-    fn rules(&self) -> withheld::Withholder<'_> {
+    fn rules(&self) -> lunarlight_withheld::Withholder<'_> {
         // The crate's default is of a marker that lives for ever, which the
         // shorter-lived rules of this marker take only as a value of their
         // own type.
-        let standard: withheld::Withholder<'_> = withheld::Withholder::default();
-        withheld::Withholder::new(&self.marker).unwrap_or(standard)
+        let standard: lunarlight_withheld::Withholder<'_> =
+            lunarlight_withheld::Withholder::default();
+        lunarlight_withheld::Withholder::new(&self.marker).unwrap_or(standard)
     }
 }

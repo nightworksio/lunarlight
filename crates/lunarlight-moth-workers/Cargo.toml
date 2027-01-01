@@ -86,6 +86,8 @@ lunarlight-store.workspace = true
 # A meter's metrics, each point written to Analytics Engine as a data
 # point.
 lunarlight-trace.workspace = true
+# Another system's words, held with every credential in them withheld.
+lunarlight-withheld.workspace = true
 # The steps of a workflow recorded in the platform's, and the instances of
 # them a Workflow binding starts.
 lunarlight-workflow.workspace = true

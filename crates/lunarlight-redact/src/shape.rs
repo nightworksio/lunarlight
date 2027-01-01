@@ -3,7 +3,7 @@
 use std::ops::Range;
 use std::sync::LazyLock;
 
-use lunarlight_secret::withheld::key_pattern;
+use lunarlight_withheld::key_pattern;
 use regex::bytes::{Regex, RegexBuilder};
 
 use crate::block;
@@ -268,12 +268,7 @@ pub(crate) const WRITTEN: &[(&str, Written, Option<&str>, Option<Checksum>)] = &
     // A JWT, by the one rule every reader of one holds to, which the
     // withholder of `lunarlight-secret` keeps and says the reasons for. A
     // token of `lunarlight-token`'s is one.
-    (
-        "jwt",
-        Written::As(lunarlight_secret::withheld::JWT),
-        None,
-        None,
-    ),
+    ("jwt", Written::As(lunarlight_withheld::JWT), None, None),
     ("github", Written::Keys, None, None),
     // GitLab's tokens, by the prefixes its documentation of them names: of an
     // agent, a CI/CD job (the `CI_JOB_TOKEN` a pipeline carries), a deploy
@@ -400,7 +395,7 @@ pub(crate) const SEGMENT: &str =
 /// `\` before them so that it reads each as itself, as `lunarlight-secret`
 /// writes the prefixes of keys. Every other character of a prefix means itself
 /// to every engine.
-pub(crate) const ESCAPED: &str = lunarlight_secret::withheld::ESCAPED;
+pub(crate) const ESCAPED: &str = lunarlight_withheld::ESCAPED;
 
 /// What a random value has and a word does not: a digit beside a letter, or
 /// capitals inside it more than once. Once is how a product is spelled.

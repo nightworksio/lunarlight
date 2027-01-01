@@ -1,7 +1,7 @@
 //! What a problem says, in no language.
 
 use lunarlight_said::{Said, Sentence};
-use lunarlight_secret::withheld::QuotedSaid;
+use lunarlight_withheld::QuotedSaid;
 use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
 use serde_json::value::RawValue;

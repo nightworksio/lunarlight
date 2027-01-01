@@ -115,7 +115,7 @@ fn settings_are_secret_s_settings() {
     ] {
         assert_eq!(
             entry(&keys, name).is_some(),
-            lunarlight_secret::withheld::is_secret(name),
+            lunarlight_withheld::is_secret(name),
             "{name}"
         );
     }

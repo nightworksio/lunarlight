@@ -1,4 +1,4 @@
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_withheld::Quoted;
 
 use super::*;
 use crate::testing::{answered, first, shown};

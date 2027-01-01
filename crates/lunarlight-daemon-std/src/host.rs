@@ -7,7 +7,7 @@ use lunarlight_clock::Timer;
 use lunarlight_daemon::{Installer, Manager, Name, Scope};
 use lunarlight_files_std::Directory;
 use lunarlight_said::Message;
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_withheld::Quoted;
 
 use crate::messages;
 use crate::programs::Programs;

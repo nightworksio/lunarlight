@@ -135,7 +135,7 @@ socket = ["clock", "http", "dep:lunarlight-socket"]
 # that keep what their sessions hand them, which a test's session draws its
 # randomness for from the fake.
 gateway = ["dep:lunarlight-gateway", "rand", "socket"]
-store = ["dep:lunarlight-secret", "dep:lunarlight-store"]
+store = ["dep:lunarlight-store", "dep:lunarlight-withheld"]
 # A store over the fake bucket draws its versionstamps, so its test needs randomness.
 store-spin = ["dep:lunarlight-store-spin", "rand", "store"]
 # The file of a crate's constants is JSON.
@@ -194,6 +194,7 @@ lunarlight-store-spin = { workspace = true, optional = true }
 lunarlight-trace = { workspace = true, optional = true }
 lunarlight-webhook = { workspace = true, optional = true }
 lunarlight-webhook-sender = { workspace = true, optional = true }
+lunarlight-withheld = { workspace = true, optional = true }
 lunarlight-workflow = { workspace = true, optional = true }
 serde = { workspace = true, features = ["derive", "std"], optional = true }
 serde_json = { workspace = true, optional = true }

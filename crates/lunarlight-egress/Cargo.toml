@@ -47,6 +47,8 @@ lunarlight-socket.workspace = true
 # A URL read as a browser and every client read it, so what is judged is
 # where the request goes.
 lunarlight-url.workspace = true
+# Another system's words, held with every credential in them withheld.
+lunarlight-withheld.workspace = true
 
 [dev-dependencies]
 # Every vector answered, the fakes of both ports a policy stands between,

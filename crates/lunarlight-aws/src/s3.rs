@@ -26,7 +26,7 @@ use jiff::Timestamp;
 use lunarlight_http::{Method, Request, Response, ServiceAnswer, TooLong, http_date, status};
 use lunarlight_said::Message;
 use lunarlight_secret::SecretText;
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_withheld::Quoted;
 
 use crate::canonical::encoded;
 use crate::endpoint::Endpoint;

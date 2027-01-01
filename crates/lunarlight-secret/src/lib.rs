@@ -91,8 +91,10 @@
 //! - [`EnvSecrets`], the port over a process's environment and the files it
 //!   names. It is the one part of this crate that reads anything it is not
 //!   handed, and `environment.rs` says what, and what that means on wasm32.
-//! - [`withheld`], which takes credentials out of text that was never held
-//!   in one of these types: a service's own words, quoted in an error.
+//!
+//! Text that was never held in one of these types, as a service's own words
+//! quoted in an error, has its credentials taken out by
+//! `lunarlight-withheld`, which stands below this crate.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so each
@@ -119,9 +121,6 @@ mod testing;
 pub use bound::{Bound, BoundError, Carried, Host, HostFault, Misdirected, MisdirectedKind};
 pub use environment::EnvSecrets;
 pub use error::SecretError;
-/// The rules that take credentials out of text that was never held in one
-/// of this crate's types, a component of its own that stands below it.
-pub use lunarlight_withheld as withheld;
 pub use port::{DynSecrets, Secrets};
 pub use secret::{REDACTED, REDACTED_PREFIX, STAND_IN, Secret, redaction, same};
 pub use text::{SecretText, Segment, without_secrets};

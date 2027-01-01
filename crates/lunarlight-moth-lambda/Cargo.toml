@@ -51,6 +51,8 @@ lunarlight-secret.workspace = true
 lunarlight-store.workspace = true
 # The store, in a `DynamoDB` table.
 lunarlight-store-dynamodb.workspace = true
+# Another system's words, held with every credential in them withheld.
+lunarlight-withheld.workspace = true
 # The one thread the function runs on, which drives the requests of
 # `egress-reqwest`'s clients, and its timer, which cuts the work a handler
 # left at its deadline.

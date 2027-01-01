@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use lunarlight_http::Headers;
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_withheld::Quoted;
 use serde_json::json;
 
 use super::*;

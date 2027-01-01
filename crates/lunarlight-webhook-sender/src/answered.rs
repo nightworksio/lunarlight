@@ -3,7 +3,7 @@
 
 use lunarlight_http::{HttpError, Response};
 use lunarlight_pace::{Failure, Retry};
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_withheld::Quoted;
 
 /// The most bytes of an answer's body that are read. A longer one is not
 /// kept, and its status is judged all the same.

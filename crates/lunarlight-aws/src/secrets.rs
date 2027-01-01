@@ -20,7 +20,7 @@ use lunarlight_http::{Request, Response, ServiceAnswer, TooLong};
 use lunarlight_json::{Document, New, Node, Options, Value, parse_object};
 use lunarlight_said::Message;
 use lunarlight_secret::Secret;
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_withheld::Quoted;
 use zeroize::{Zeroize, Zeroizing};
 
 use crate::endpoint::Endpoint;

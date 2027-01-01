@@ -22,7 +22,7 @@ use std::fmt;
 use std::time::Duration;
 
 use lunarlight_said::{Message, Says};
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_withheld::Quoted;
 
 use crate::call::CallError;
 use crate::capped::TooLong;
@@ -357,7 +357,7 @@ macro_rules! answers {
         #[doc = ""]
         $(#[$more])*
         #[must_use]
-        pub fn said(&self) -> ::core::option::Option<&::lunarlight_secret::withheld::Quoted> {
+        pub fn said(&self) -> ::core::option::Option<&::lunarlight_withheld::Quoted> {
             self.$field.said()
         }
     };
@@ -422,7 +422,7 @@ macro_rules! answers {
                 status: u16,
                 code: ::core::option::Option<&str>,
                 retry_after: ::core::option::Option<::core::time::Duration>,
-                said: ::core::option::Option<::lunarlight_secret::withheld::Quoted>,
+                said: ::core::option::Option<::lunarlight_withheld::Quoted>,
             ) -> Self {
                 self.$field = $crate::ServiceAnswer::of(status)
                     .coded(code)

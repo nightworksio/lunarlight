@@ -67,6 +67,8 @@ zeroize.workspace = true
 # The tables the twins read, written, and the scripted connections and
 # fake time a conversation is held over.
 lunarlight-testkit = { workspace = true, features = ["socket", "tables", "vectors"] }
+# The rules a service's words are withheld by, which the tests ask too.
+lunarlight-withheld.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 

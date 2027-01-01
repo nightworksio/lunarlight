@@ -733,6 +733,7 @@ dependencies = [
  "lunarlight-redact",
  "lunarlight-said",
  "lunarlight-secret",
+ "lunarlight-withheld",
  "serde_json",
 ]
 
@@ -775,12 +776,11 @@ name = "lunarlight-cloudevents"
 version = "0.0.0"
 dependencies = [
  "jiff",
+ "lunarlight-calendar",
  "lunarlight-encoding",
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-said",
- "lunarlight-schema",
- "lunarlight-trace",
 ]
 
 [[package]]
@@ -789,6 +789,7 @@ version = "0.0.0"
 dependencies = [
  "hmac",
  "jiff",
+ "lunarlight-bytes",
  "lunarlight-cbor",
  "lunarlight-clock",
  "lunarlight-encoding",
@@ -843,6 +844,7 @@ dependencies = [
  "lunarlight-said",
  "lunarlight-secret",
  "lunarlight-shown",
+ "lunarlight-unicode",
  "serde",
  "serde_json",
 ]
@@ -863,6 +865,7 @@ dependencies = [
  "lunarlight-secret",
  "lunarlight-socket",
  "lunarlight-url",
+ "lunarlight-withheld",
 ]
 
 [[package]]
@@ -925,6 +928,7 @@ dependencies = [
  "lunarlight-said",
  "lunarlight-secret",
  "lunarlight-units",
+ "lunarlight-withheld",
 ]
 
 [[package]]
@@ -1033,6 +1037,7 @@ dependencies = [
  "lunarlight-lines",
  "lunarlight-said",
  "lunarlight-secret",
+ "lunarlight-withheld",
  "serde",
  "serde_json",
 ]
@@ -1073,6 +1078,7 @@ dependencies = [
  "lunarlight-rand",
  "lunarlight-secret",
  "lunarlight-trace",
+ "lunarlight-withheld",
  "regex",
  "serde",
  "serde_json",
@@ -1090,21 +1096,6 @@ dependencies = [
  "lunarlight-bytes",
  "lunarlight-clock",
  "lunarlight-said",
-]
-
-[[package]]
-name = "lunarlight-schema"
-version = "0.0.0"
-dependencies = [
- "lunarlight-bytes",
- "lunarlight-calendar",
- "lunarlight-http",
- "lunarlight-ident",
- "lunarlight-idna",
- "lunarlight-ip",
- "lunarlight-json",
- "lunarlight-said",
- "lunarlight-units",
 ]
 
 [[package]]
@@ -1218,6 +1209,7 @@ dependencies = [
  "lunarlight-idna",
  "lunarlight-said",
  "lunarlight-secret",
+ "lunarlight-withheld",
 ]
 
 [[package]]
@@ -1255,6 +1247,7 @@ dependencies = [
  "lunarlight-port",
  "lunarlight-said",
  "lunarlight-secret",
+ "lunarlight-withheld",
  "serde_json",
  "sha1",
  "sha2",

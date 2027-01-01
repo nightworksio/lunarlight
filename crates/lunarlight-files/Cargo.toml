@@ -44,6 +44,8 @@ lunarlight-problem = { workspace = true, optional = true }
 lunarlight-said.workspace = true
 # What the platform said of a failure, with any credential it quoted taken out.
 lunarlight-secret.workspace = true
+# Another system's words, held with every credential in them withheld.
+lunarlight-withheld.workspace = true
 # A grant's claims, behind `grants`.
 serde_json = { workspace = true, optional = true }
 

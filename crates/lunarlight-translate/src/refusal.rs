@@ -21,8 +21,8 @@
 //! still says what the service said.
 
 use lunarlight_http::{Refusal, Response};
-use lunarlight_secret::withheld::Quoted;
 use lunarlight_vendors::{Meaning, google};
+use lunarlight_withheld::Quoted;
 use serde_json::Value;
 
 use crate::api::{Limits, Service};

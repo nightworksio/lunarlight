@@ -3,7 +3,7 @@
 
 use lunarlight_http::HttpError;
 use lunarlight_said::Message;
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_withheld::Quoted;
 
 use crate::messages;
 

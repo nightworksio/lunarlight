@@ -4,7 +4,7 @@ use std::fmt;
 
 use lunarlight_said::Message;
 
-use crate::{messages, withheld};
+use crate::messages;
 
 /// Why a secret could not be read.
 ///
@@ -63,7 +63,7 @@ impl SecretError {
     pub fn unavailable(name: impl Into<String>, reason: impl fmt::Display) -> Self {
         Self::Unavailable {
             name: name.into(),
-            reason: withheld::withheld_text(&reason.to_string()),
+            reason: lunarlight_withheld::withheld_text(&reason.to_string()),
         }
     }
 

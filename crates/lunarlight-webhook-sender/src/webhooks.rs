@@ -14,8 +14,8 @@ use lunarlight_queue::{Aside, AsideKind, Delivery, MessageId, Outgoing, SqlQueue
 use lunarlight_rand::{Random, draw};
 use lunarlight_said::Message;
 use lunarlight_secret::SecretText;
-use lunarlight_secret::withheld::Quoted;
 use lunarlight_store::{MigrateError, Sql, Statement, StoreError};
+use lunarlight_withheld::Quoted;
 
 use crate::answered::{Answered, MOST_READ};
 use crate::messages;

@@ -77,7 +77,7 @@ impl Explain for DaemonError {
 mod tests {
     use lunarlight_files::{Below, FilesError, FilesErrorKind};
     use lunarlight_said::{Said, Says};
-    use lunarlight_secret::withheld::Quoted;
+    use lunarlight_withheld::Quoted;
 
     use super::*;
     use crate::commands::Program;
