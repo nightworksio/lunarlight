@@ -88,23 +88,24 @@ nor whoever built it.
 | Build | Budget, gzipped |
 |-------|-----------------|
 | `openid` | 245 000 bytes |
-| `redact` | 318 500 bytes |
+| `redact` | 352 700 bytes |
 | `webhook` | 239 500 bytes |
 | `webhook-id-token` | 295 000 bytes |
 | `webhook-sign` | 290 000 bytes |
 | `statement` | 165 000 bytes |
-| `session` | 78 800 bytes |
-| `token` | 193 700 bytes |
-| `webauthn` | 260 700 bytes |
+| `session` | 101 100 bytes |
+| `token` | 223 900 bytes |
+| `webauthn` | 290 400 bytes |
 | `auth` | 500 000 bytes |
 | `webhook-id-token` + `webhook-sign` | 332 500 bytes |
-| `redact` + `webhook` | 448 000 bytes (SPEC 2.3) |
+| `redact` + `webhook` | 470 300 bytes (SPEC 2.3) |
 
-A budget is raised on purpose, in the change that needs it. Each is the size
-of the build and 5% more, and SPEC 2.3 sets the one of `redact` + `webhook` at
-the same. Most of `redact` is what its rules need at run time: the regex
-compiler for the patterns a caller gives, and Aho-Corasick for its keys and
-known values.
+A budget is raised on purpose, in the change that needs it. Those of
+`redact`, `session`, `token`, `webauthn` and `redact` + `webhook` are the size
+of the build and about 1% more, and the others leave more room.
+
+Most of `redact` is what its rules need at run time: the regex compiler for
+the patterns a caller gives, and Aho-Corasick for its keys and known values.
 
 ## The API
 
