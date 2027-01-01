@@ -316,7 +316,7 @@ type Told = Arc<Mutex<Option<Undone>>>;
 /// done.
 fn failing(leave: &Leave, told: Told) -> Result<&'static str, Refusal> {
     let work = async {
-        panicking(black_box(false));
+        panicking::panicking(black_box(false));
     };
     leave
         .place()?
