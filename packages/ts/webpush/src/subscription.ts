@@ -86,7 +86,7 @@ export class Subscription {
      * refused before it is stored. It throws a {@link WebPushError} of `service` where the endpoint
      * is at no push service that is known.
      */
-    known(): Subscription {
+    known(): this {
         if (this.endpoint.service() === undefined) {
             throw new WebPushError('service');
         }
