@@ -55,8 +55,6 @@ fn every_setting_is_read_from_a_configuration() {
         .as_bytes(),
     )
     .unwrap();
-    // A member written twice is read as its last, as JSON is in every
-    // language.
     assert_eq!(party.origins(), ["http://localhost:3000"]);
     assert_eq!(party.top_origins, ["https://example.com"]);
     assert_eq!(party.user_verification, Requirement::Discouraged);
@@ -117,6 +115,9 @@ fn a_configuration_that_could_not_hold_is_refused_when_it_is_built() {
     for json in [
         "[]",
         "{",
+        // A member written twice is read as its first by some readers and as
+        // its last by others, so it is read as neither.
+        r#"{"id":"example.org","name":"Example","origins":["https://example.org"],"origins":["http://localhost:3000"]}"#,
         r#"{"name":"Example","origins":["https://example.org"]}"#,
         r#"{"id":"example.org","origins":["https://example.org"]}"#,
         r#"{"id":1,"name":"Example","origins":["https://example.org"]}"#,
