@@ -41,9 +41,12 @@ mod program;
 #[cfg(test)]
 mod written {
     use std::error::Error;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     use lunarlight_contract::{Contract, diff};
-    use lunarlight_store::MemoryKv;
+    use lunarlight_moth::TestHost;
+    use lunarlight_store::{Current, Kv, MemoryKv, Pair, Stamped, StoreError, Versionstamp};
+    use serde_json::json;
 
     /// The contract the project is written with.
     const RELEASED: &str = include_str!("starter/field-notes/openapi.json");
@@ -55,6 +58,69 @@ mod written {
         let (released, written) = (Contract::read(RELEASED)?, Contract::read(&document)?);
         let changed = diff(&released, &written);
         assert!(changed.differences().is_empty(), "{changed:?}");
+        Ok(())
+    }
+
+    /// A store in which another note takes the next number first, as often
+    /// as `races` says: a write held to what was read then writes nothing.
+    struct Raced {
+        kv: MemoryKv,
+        races: AtomicUsize,
+    }
+
+    impl Current for Raced {}
+
+    impl Kv for Raced {
+        async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+            self.kv.get(key).await
+        }
+
+        async fn set_if(
+            &self,
+            key: &[String],
+            value: Vec<u8>,
+            expected: Option<Versionstamp>,
+        ) -> Result<Option<Versionstamp>, StoreError> {
+            let fewer = |races: usize| races.checked_sub(1);
+            let raced = self
+                .races
+                .fetch_update(Ordering::SeqCst, Ordering::SeqCst, fewer);
+            if raced.is_ok() {
+                return Ok(None);
+            }
+            self.kv.set_if(key, value, expected).await
+        }
+
+        async fn delete_if(
+            &self,
+            key: &[String],
+            expected: Versionstamp,
+        ) -> Result<bool, StoreError> {
+            self.kv.delete_if(key, expected).await
+        }
+
+        async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
+            self.kv.list(prefix).await
+        }
+    }
+
+    /// A note asks for its number eight times, and no more.
+    #[tokio::test]
+    async fn a_note_whose_number_another_took_asks_again() -> Result<(), Box<dyn Error>> {
+        for (races, status) in [(7, 201), (8, 503)] {
+            let store = Raced {
+                kv: MemoryKv::new(),
+                races: AtomicUsize::new(races),
+            };
+            let host = TestHost::start(field_notes::app(store)?).await?;
+            let added = host
+                .post("/notes")
+                .header("x-api-version", "1")
+                .json(&json!({"text": "Buy milk"}))
+                .send()
+                .await?;
+            added.status(status)?;
+        }
         Ok(())
     }
 }
