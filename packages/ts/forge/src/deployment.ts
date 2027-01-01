@@ -105,8 +105,11 @@ export interface DeploymentFields {
     readonly id: number;
     readonly environment: string;
     readonly production: boolean;
+    readonly tier: string | undefined;
     readonly reference: string | undefined;
     readonly sha: string | undefined;
+    readonly shortSha: string | undefined;
+    readonly commitTitle: string | undefined;
     readonly task: string | undefined;
     readonly description: string | undefined;
     readonly creator: Account | undefined;
@@ -159,6 +162,14 @@ export class Deployment {
         return this.#of.production;
     }
 
+    /**
+     * The tier of the environment, in GitLab's own word: `production`, `staging`, `testing`,
+     * `development` or `other`. GitHub has none.
+     */
+    tier(): string | undefined {
+        return this.#of.tier;
+    }
+
     /** The branch, the tag or the sha it deployed, as it was asked for. */
     reference(): string | undefined {
         return this.#of.reference;
@@ -167,6 +178,20 @@ export class Deployment {
     /** The sha of the commit it deployed. */
     sha(): string | undefined {
         return this.#of.sha;
+    }
+
+    /**
+     * The start of that commit's sha, as GitLab's hook names it: what there is of the commit where
+     * the hook names no page of it, and {@link Deployment.sha} says nothing. It is to be shown, and
+     * is no name of one commit to ask a forge for.
+     */
+    shortSha(): string | undefined {
+        return this.#of.shortSha;
+    }
+
+    /** The first line of that commit's message, as GitLab's hook names it. */
+    commitTitle(): string | undefined {
+        return this.#of.commitTitle;
     }
 
     /** What it was asked to do, on GitHub, such as `deploy`. */
@@ -237,8 +262,11 @@ function hubDeployment(node: Node): DeploymentFields {
         id: read.id,
         environment: read.environment,
         production: read.production ?? read.environment === PRODUCTION,
+        tier: undefined,
         reference: given(read.reference),
         sha: given(read.sha),
+        shortSha: undefined,
+        commitTitle: undefined,
         task: given(read.task),
         description: given(read.description),
         creator: read.creator,
@@ -272,8 +300,11 @@ function labDeployment(node: Node): DeploymentFields {
         id: read.id,
         environment: read.name,
         production: read.tier === PRODUCTION,
+        tier: given(read.tier),
         reference: given(read.reference),
         sha: given(read.sha),
+        shortSha: undefined,
+        commitTitle: undefined,
         task: undefined,
         description: undefined,
         creator: read.user,
