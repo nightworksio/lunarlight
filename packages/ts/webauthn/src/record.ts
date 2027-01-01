@@ -15,6 +15,7 @@ import { I64, coseKey, fromUuid } from './encoding.ts';
 import { readOr } from './error.ts';
 import { JsonObject } from './object.ts';
 import { FORMATS, type Format } from './settings.ts';
+import { handed, recordOf } from './wasm.ts';
 import { base64url } from '@nightworksio/lunarlight-encoding';
 
 /**
@@ -195,6 +196,12 @@ export class CredentialRecord {
      * not a COSE key of its algorithm.
      */
     static fromJson(json: string | Uint8Array): CredentialRecord {
+        const asked = handed();
+        return CredentialRecord.read(asked === undefined ? json : recordOf(asked, json));
+    }
+
+    /** The same by the package's own code, which reads what the module answers. @internal */
+    static read(json: string | Uint8Array): CredentialRecord {
         const members = JsonObject.read(
             typeof json === 'string' ? utf8(json) : json,
             MOST_RECORD_BYTES,

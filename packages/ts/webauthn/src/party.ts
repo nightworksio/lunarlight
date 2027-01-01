@@ -26,6 +26,7 @@ import {
     begunAuthentication,
     begunRegistration,
     handed,
+    judged,
     registered,
 } from './wasm.ts';
 
@@ -37,11 +38,12 @@ import {
  * Its signatures are checked by `@nightworksio/lunarlight-crypto-rustcrypto`'s `verify` unless the
  * caller hands over another.
  *
- * Where `useWasm` was given the wasm module, every ceremony is begun and checked by it, with the
- * Rust crate's own verifier, and answers the same; a ceremony checked with a verifier of the
+ * Where `useWasm` was given the wasm module, every relying party is judged by it when it is built,
+ * and every ceremony is begun and checked by it, with the Rust crate's own verifier, and answers the
+ * same; a ceremony checked with a verifier of the
  * caller's own is checked by the package's own code, and refused with a `TypeError` where the
- * module is required. Where `requireWasm` was called and no module is in use, every ceremony throws
- * a `ModuleRequired`.
+ * module is required. Where `requireWasm` was called and no module is in use, building one throws a
+ * `ModuleRequired`, and so does every ceremony.
  */
 export class RelyingParty {
     readonly #settings: Settings;
@@ -62,11 +64,20 @@ export class RelyingParty {
      * keeps a frozen copy of each list it is given.
      */
     static of(configuration: Configuration): RelyingParty {
-        return new RelyingParty(built(configuration));
+        const party = new RelyingParty(built(configuration));
+        const asked = handed();
+        if (asked !== undefined) {
+            judged(asked, party.#written());
+        }
+        return party;
     }
 
     /** The relying party a configuration's JSON describes, as the Rust crate reads it. */
     static fromJson(json: string | Uint8Array): RelyingParty {
+        const asked = handed();
+        if (asked !== undefined) {
+            judged(asked, json);
+        }
         const settings = readConfiguration(json);
         return new RelyingParty(settings, typeof json === 'string' ? json : textOf(json));
     }

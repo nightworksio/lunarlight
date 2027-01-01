@@ -668,7 +668,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // by `bytes`.
     // Raised for the id of what each refusal says and is explained by; for a factory's certificates
     // past their end; and for Google's ML-DSA-87 root, whose key and signature are near 7,600 of it.
-    webauthn: 37_500,
+    // Raised near 150 for a configuration, a ceremony and a record the module reads.
+    webauthn: 37_700,
     // The request of a push, its endpoint and the JSON of a subscription read as the Rust crate
     // reads them, and the answer; the token and the seal are `crypto`'s and `crypto-rustcrypto`'s,
     // and the JSON is read by `bytes`. Raised for the id and the arguments of what each refusal says
