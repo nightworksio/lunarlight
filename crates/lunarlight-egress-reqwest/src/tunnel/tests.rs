@@ -156,8 +156,8 @@ async fn a_proxy_is_checked_against_the_policy_s_roots_and_never_the_host_s_pins
     let policy = pinning(through(port, &[&at]), &host);
     let refused = sent(policy, "https://service.example/").await.unwrap_err();
     assert_eq!(
-        refused.unanswered(),
-        UnansweredKind::Unconnected,
+        refused.unconnected(),
+        Some(UnconnectedKind::Untrusted),
         "a host behind the proxy that is not pinned is refused: {refused}"
     );
 }
@@ -265,7 +265,7 @@ async fn a_tunnel_is_given_the_policy_s_time_to_open_and_its_request_the_policy_
         ..through(port, &[&at])
     };
     let unopened = sent(policy, "https://service.example/").await.unwrap_err();
-    assert_eq!(unopened.unanswered(), UnansweredKind::Unconnected);
+    assert_eq!(unopened.unconnected(), Some(UnconnectedKind::TimedOut));
     assert!(unopened.to_string().contains("in the time"), "{unopened}");
     drop(silent);
 
@@ -304,7 +304,7 @@ async fn a_tunnel_opens_within_the_request_s_connect_where_it_is_shorter() {
     let http = ReqwestHttp::made(policy, |_| None).unwrap();
     let sent = tokio::time::timeout(Duration::from_secs(5), http.send(request)).await;
     let unopened = sent.unwrap().unwrap_err();
-    assert_eq!(unopened.unanswered(), UnansweredKind::Unconnected);
+    assert_eq!(unopened.unconnected(), Some(UnconnectedKind::TimedOut));
     // The time it was given is said, the caller's and not the policy's.
     assert!(unopened.to_string().contains("given, 200 ms"), "{unopened}");
     // The request was only built by a client: the kept one, and no other.

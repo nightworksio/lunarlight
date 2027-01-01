@@ -11,6 +11,10 @@
 //! halves it is made of are here as well, for an application that looks names
 //! up its own way: [`ReqwestHttp`], which sends, and [`SystemResolver`].
 //!
+//! Both clients are a `StreamedHttp` too: a body is read as it arrives under the
+//! same policy, and a whole body is a streamed one read to its end. A proxy
+//! the environment names without a scheme is an `http` one.
+//!
 //! Which certificates it accepts and shows, which proxy it reaches a host
 //! through, why it cannot be built, and how it looks names up, are
 //! `lunarlight-native`'s, which every native adapter shares.

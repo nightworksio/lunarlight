@@ -7,14 +7,17 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use lunarlight_egress::outward::literal;
-use lunarlight_egress::{Outward, Policy, Proxy, as_judged};
-use lunarlight_http::{Capped, Headers, Http, HttpError, Request, Response, UnansweredKind};
+use lunarlight_egress::{Outward, Policy, Proxy, Timeout, as_judged};
+use lunarlight_http::{
+    BodyPieces, Headers, Http, HttpError, Request, Response, Streamed, StreamedHttp, UnansweredKind,
+};
 use lunarlight_native::{BuildError, Carrying, Proxied, Proxies};
 use lunarlight_secret::SecretText;
 use lunarlight_url::{Host, Url};
 use reqwest::dns::{Addrs, Name, Resolve, Resolving};
 use reqwest::header::HeaderValue;
 use rustls::ClientConfig;
+use tokio::time::Instant;
 
 use crate::error::{Failure, failure, unmade};
 use crate::tls;
@@ -437,8 +440,15 @@ impl Resolve for Held {
     }
 }
 
+/// The whole of what is streamed, so that one path sends both.
 impl Http for ReqwestHttp {
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
+        self.stream(request).await?.whole().await
+    }
+}
+
+impl StreamedHttp for ReqwestHttp {
+    async fn stream(&self, request: Request) -> Result<Streamed, HttpError> {
         if let Some(refused) = request.unsendable() {
             return Err(refused);
         }
@@ -449,28 +459,86 @@ impl Http for ReqwestHttp {
         let client = self
             .client(&request, &judged, tunnelled.is_some())
             .map_err(refused)?;
+        let bodied = request.method.answered_with_body();
+        // reqwest's own clock is not on a tunnel's request, so this one is,
+        // over the whole of it, its body read included, where the policy has
+        // a total.
+        let mut until = None;
         let answered = match tunnelled {
-            None => exchange(client, request, sent, None, self.policy.idle.get()).await,
-            // reqwest's own clock is not on a tunnel's request, so this one
-            // is, over the whole of it, its body read included, where the
-            // policy has a total.
+            None => exchange(client, request, sent, None).await,
             Some(via) => {
                 let given = request.connect_within(self.policy.connect.get());
                 let tunnel = Some((&self.tunnels, via, given));
-                let sent = exchange(client, request, sent, tunnel, self.policy.idle.get());
-                match self.policy.total {
+                let sent = exchange(client, request, sent, tunnel);
+                // A total past the longest time there is never passes.
+                let total = self.policy.total.map(Timeout::get);
+                until = total.and_then(|total| Instant::now().checked_add(total));
+                match until {
                     None => sent.await,
-                    Some(total) => {
-                        let timed = tokio::time::timeout(total.get(), sent).await;
-                        timed.unwrap_or_else(|_| {
-                            let why = Policy::TOTAL_PASSED.to_owned();
-                            Err((UnansweredKind::TimedOut, why))
-                        })
+                    Some(until) => {
+                        let timed = tokio::time::timeout_at(until, sent).await;
+                        timed.unwrap_or_else(|_| Err(spent()))
                     }
                 }
             }
         };
-        answered.map_err(|(unanswered, why)| HttpError::new(unanswered, &url, why))
+        let (head, response) = answered.map_err(|failure| failure.of(&url))?;
+        if !bodied {
+            return Ok(Streamed::bare(head));
+        }
+        let idle = self.policy.idle.get();
+        Ok(Streamed::new(
+            head,
+            Arriving {
+                response,
+                idle,
+                until,
+                url,
+            },
+        ))
+    }
+}
+
+/// A body as reqwest reads it. Given up on as it is dropped, its connection
+/// is closed, and kept for the next request where it was read to its end.
+struct Arriving {
+    response: reqwest::Response,
+    /// How long each part is waited for: reqwest's own clock between reads is
+    /// not on a body that came through a tunnel, so this one is, on every
+    /// body alike.
+    idle: Duration,
+    /// When a tunnel's request has had all its time. reqwest keeps it for
+    /// every other.
+    until: Option<Instant>,
+    url: SecretText,
+}
+
+impl Arriving {
+    /// The next part of the body. reqwest's read is given up on where it
+    /// stands and loses nothing.
+    async fn part(&mut self) -> Result<Option<Vec<u8>>, Failure> {
+        // Asked before the part is, as a body that always has more ready
+        // would never come to its time.
+        if self.until.is_some_and(|until| Instant::now() >= until) {
+            return Err(spent());
+        }
+        let part = tokio::time::timeout(self.idle, self.response.chunk());
+        let part = match self.until {
+            None => part.await,
+            Some(until) => match tokio::time::timeout_at(until, part).await {
+                Ok(part) => part,
+                Err(_) => return Err(spent()),
+            },
+        };
+        let part = part.map_err(|_| quiet())?.map_err(failure)?;
+        Ok(part.map(|part| part.to_vec()))
+    }
+}
+
+impl BodyPieces for Arriving {
+    async fn piece(&mut self) -> Result<Option<Vec<u8>>, HttpError> {
+        let part = self.part().await;
+        part.map_err(|failure| failure.of(&self.url))
     }
 }
 
@@ -485,16 +553,15 @@ fn read(url: &SecretText) -> Result<(Url, reqwest::Url), &'static str> {
     Ok((judged, sent))
 }
 
-/// What `request`, to `url`, is answered with: by the client, or through a tunnel
-/// where `tunnelled` says so, the client building it alone. No part of the
-/// answer's body is waited for longer than `idle`.
+/// What `request`, to `url`, is answered with, its head as the port has it
+/// and reqwest's own answer to read the body from: by the client, or through
+/// a tunnel where `tunnelled` says so, the client building it alone.
 async fn exchange(
     client: reqwest::Result<reqwest::Client>,
     request: Request,
     url: reqwest::Url,
     tunnelled: Option<(&Tunnels, &Proxied, Duration)>,
-    idle: Duration,
-) -> Result<Response, Failure> {
+) -> Result<(Response, reqwest::Response), Failure> {
     let client = client.map_err(failure)?;
     let method = match request.method {
         lunarlight_http::Method::Get => reqwest::Method::GET,
@@ -510,11 +577,11 @@ async fn exchange(
         builder = builder.header(name, value.expose().as_str());
     }
     let built = builder.body(request.body).build().map_err(failure)?;
-    let mut response = match tunnelled {
+    let response = match tunnelled {
         None => client.execute(built).await.map_err(failure)?,
         Some((tunnels, via, given)) => tunnels.send(via, built, given).await?,
     };
-    let mut answer = Response::new(
+    let head = Response::new(
         response.status().as_u16(),
         // A value's bytes are read a character for each, as Fetch reads
         // them, so a byte past ASCII is read as every client reads it.
@@ -527,47 +594,18 @@ async fn exchange(
         Vec::new(),
     )
     .within(most);
-    if request.method.answered_with_body() {
-        let announced = answer.announced_length();
-        answer.body = body(&mut response, most, announced, idle).await?;
-    }
-    Ok(answer)
+    Ok((head, response))
 }
 
-/// The body of `response`, or nothing where it is longer than `most`: not
-/// read where its headers announce that, as every adapter reads them, and no
-/// further than `most` where they do not. Each part is waited for no longer
-/// than `idle`: reqwest's own clock between reads is not on a body that
-/// came through a tunnel, so this one is, on every body alike.
-async fn body(
-    response: &mut reqwest::Response,
-    most: usize,
-    announced: Option<u64>,
-    idle: Duration,
-) -> Result<Option<Vec<u8>>, Failure> {
-    let mut body = Capped::new(most);
-    if body.announced(announced).is_err() {
-        return Ok(None);
-    }
-    loop {
-        let part = tokio::time::timeout(idle, response.chunk()).await;
-        let Ok(part) = part else {
-            return Err(quiet());
-        };
-        let Some(chunk) = part.map_err(failure)? else {
-            break;
-        };
-        if body.push(&chunk).is_err() {
-            return Ok(None);
-        }
-    }
-    Ok(body.finish())
+/// The failure of a request through a tunnel that had all its time.
+fn spent() -> Failure {
+    Failure::Ended(UnansweredKind::TimedOut, Policy::TOTAL_PASSED.to_owned())
 }
 
 /// The failure of a request whose service went quiet for longer than the
 /// policy's idle.
 pub(crate) fn quiet() -> Failure {
-    (UnansweredKind::TimedOut, Policy::IDLE_PASSED.to_owned())
+    Failure::Ended(UnansweredKind::TimedOut, Policy::IDLE_PASSED.to_owned())
 }
 
 /// The policy alone: a client's own `Debug` shows the proxy it goes through.

@@ -3,8 +3,9 @@
 
 use std::error::Error as _;
 
-use lunarlight_http::UnansweredKind;
-use lunarlight_native::BuildError;
+use lunarlight_http::{HttpError, UnansweredKind, UnconnectedKind};
+use lunarlight_native::{BuildError, unconnected};
+use lunarlight_secret::SecretText;
 
 /// Why the client could not be built, as reqwest says it, without any URL.
 pub(crate) fn unmade(error: reqwest::Error) -> BuildError {
@@ -27,27 +28,47 @@ pub(crate) fn reason(error: reqwest::Error) -> String {
     reason
 }
 
-/// How far a request got that was not answered, and why.
-pub(crate) type Failure = (UnansweredKind, String);
-
-/// The failure `error` is, from reqwest's account of it.
-pub(crate) fn failure(error: reqwest::Error) -> Failure {
-    (unanswered(&error), reason(error))
+/// How far a request got that was not answered, and the client's account of
+/// it.
+#[derive(Debug)]
+pub(crate) enum Failure {
+    /// No connection was made, for why.
+    Unconnected(UnconnectedKind, String),
+    /// It ended otherwise.
+    Ended(UnansweredKind, String),
 }
 
-/// How far a request got that failed with `error`. Whether it connected is
-/// asked before whether it ran out of time, because a connection that took
-/// too long to open carried nothing.
-fn unanswered(error: &reqwest::Error) -> UnansweredKind {
-    if error.is_builder() {
+impl Failure {
+    /// The error of the request to `url` that failed so.
+    pub(crate) fn of(self, url: &SecretText) -> HttpError {
+        match self {
+            Self::Unconnected(why, reason) => HttpError::unconnecting(url, why, reason),
+            Self::Ended(unanswered, reason) => HttpError::new(unanswered, url, reason),
+        }
+    }
+}
+
+/// The failure `error` is, from reqwest's account of it. Whether it
+/// connected is asked before whether it ran out of time, because a
+/// connection that took too long to open carried nothing.
+pub(crate) fn failure(error: reqwest::Error) -> Failure {
+    if error.is_connect() {
+        // reqwest's own clock over a connection is no error of the system's.
+        let why = if error.is_timeout() {
+            UnconnectedKind::TimedOut
+        } else {
+            unconnected(&error)
+        };
+        return Failure::Unconnected(why, reason(error));
+    }
+    let unanswered = if error.is_builder() {
         UnansweredKind::Refused
-    } else if error.is_connect() {
-        UnansweredKind::Unconnected
     } else if error.is_timeout() {
         UnansweredKind::TimedOut
     } else {
         UnansweredKind::Broken
-    }
+    };
+    Failure::Ended(unanswered, reason(error))
 }
 
 #[cfg(test)]
