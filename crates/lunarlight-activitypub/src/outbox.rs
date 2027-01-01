@@ -198,11 +198,11 @@ pub fn sign_message<'a>(
                 }),
             )
             .await?;
-        let [(_, written), (_, signed)] = input.fields(LABEL, &signature)?;
-        let signed = SecretText::default().and_secret(Secret::new(signed));
+        let [(_, covered), (_, proof)] = input.fields(LABEL, &signature)?;
+        let proof = SecretText::default().and_secret(Secret::new(proof));
         Ok(request
-            .replacing("Signature-Input", SecretText::plain(written))
-            .replacing("Signature", signed))
+            .replacing("Signature-Input", SecretText::plain(covered))
+            .replacing("Signature", proof))
     }
 }
 
