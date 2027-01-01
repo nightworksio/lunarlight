@@ -65,6 +65,8 @@ mod lease;
 #[cfg(feature = "limit")]
 mod limit;
 #[cfg(feature = "files")]
+mod objects;
+#[cfg(feature = "files")]
 mod opened;
 #[cfg(feature = "queue")]
 mod queue;
@@ -96,6 +98,8 @@ pub use kv::{kv_conformance, reads_a_longer_key, reads_a_page_alone};
 pub use lease::lease_conformance;
 #[cfg(feature = "limit")]
 pub use limit::limit_conformance;
+#[cfg(feature = "files")]
+pub use objects::{objects_conformance, parted_conformance, ranged_conformance};
 #[cfg(feature = "files")]
 pub use opened::opened_conformance;
 #[cfg(feature = "queue")]
