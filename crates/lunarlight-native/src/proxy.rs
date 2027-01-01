@@ -101,7 +101,7 @@ impl Proxies {
                 let http = named(http).or_else(|| all.clone());
                 let https = named(&["HTTPS_PROXY", "https_proxy"]).or(all);
                 let proxied = |written: String| {
-                    let written = Secret::new(written);
+                    let written = Secret::<String>::new(written);
                     read(policy, &environment_proxy(written.expose()))
                 };
                 let bypassed = ["NO_PROXY", "no_proxy"]
