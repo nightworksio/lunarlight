@@ -350,6 +350,16 @@ fn a_recorder_asks_the_host_to_send_and_hands_over_no_secret_it_sent() {
 }
 
 #[test]
+fn a_clock_that_tells_no_time_leaves_the_recording_undated() {
+    let recorder = Recorder::new("{}", &[], || f64::NAN).unwrap();
+    let task = asked(recorder.send(&sent("https://api.example/"), &[]));
+    done(task.answer(r#"{ "ok": { "status": 204, "body": null } }"#)).unwrap();
+    let held = parsed(&recorder.cassette().unwrap().exchanges());
+    assert_eq!(held["recorded_at"], Value::Null);
+    assert_eq!(held["exchanges"].as_array().map(Vec::len), Some(1));
+}
+
+#[test]
 fn a_recorder_records_how_a_request_went_unanswered() {
     let recorder = recorder(&json!({}), &[]);
     let task = asked(recorder.send(&sent("https://api.example/"), &[]));
