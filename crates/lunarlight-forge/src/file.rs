@@ -973,7 +973,7 @@ fn checked_change<'c>(branch: &str, change: &'c Change) -> Result<&'c Changed, E
             return Err(Error::new(Kind::TooMany));
         }
         if let Some(revision) = file.revision()
-            && (revision.0.is_empty() || revision.0.len() > MOST_NAME)
+            && (revision.as_str().is_empty() || revision.as_str().len() > MOST_NAME)
         {
             return Err(Error::new(Kind::BadName));
         }
