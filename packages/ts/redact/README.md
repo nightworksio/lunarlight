@@ -157,8 +157,9 @@ reference.isReference('SERVER_TOKEN'); // true: a name a redactor leaves as a re
 ```
 
 - `Gate` looks for the secrets it is given in a text as it is, and as JSON,
-  URLs, forms, XML, Base64 and hexadecimal write one, `MOST_LAYERS` (3) deep.
-  It shares no code with the redactor, so a fault in one is not hidden by the
+  URLs, forms, XML, Base64, hexadecimal, quoted-printable and UTF-16 write one,
+  broken over lines or not, `MOST_LAYERS` (3) deep. It reads no other encoding,
+  such as Base32. It shares no code with the redactor, so a fault in one is not hidden by the
   other. `check` and `redacted` hand back a `Checked` text, which nothing but a
   gate makes, or throw a `Leak` of kind `leak`, which says neither which secret
   nor where.
