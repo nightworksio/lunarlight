@@ -1,8 +1,8 @@
 //! A report run over checks: what each found in the order they ran, a list
 //! of trait objects, a check that has not answered, what is added after,
-//! the counts, the exit code and an application's own object. The checks are testkit's fake, which implements
-//! this crate's `Check` as it is built for every caller; a unit test's would
-//! be another type.
+//! the counts, the exit code and an application's own object. The checks are
+//! testkit's fake, which implements this crate's `Check` as it is built for
+//! every caller; a unit test's would be another type.
 
 use std::sync::Arc;
 use std::task::Poll;
@@ -11,10 +11,10 @@ use std::time::Duration;
 use lunarlight_clock::Timer;
 use lunarlight_doctor::{Check, DynCheck, ExitCodes, Finding, Report, Status};
 use lunarlight_port::poll_once;
-use lunarlight_testkit::{FakeCheck, answered, sendable};
+use lunarlight_testkit::{FakeCheck, StillWaiting, answered, sendable};
 
-fn ran<C: Check>(checks: &[C]) -> Report {
-    answered(Report::run("doctor", checks)).unwrap()
+fn ran<C: Check>(checks: &[C]) -> Result<Report, StillWaiting> {
+    answered(Report::run("doctor", checks))
 }
 
 fn held() -> FakeCheck {
@@ -60,7 +60,7 @@ impl Timer for Ever {
 #[test]
 fn a_report_holds_what_each_check_found_in_the_order_they_ran() {
     let checks = [held(), failed(), skipped()];
-    let report = ran(&checks);
+    let report = ran(&checks).unwrap();
     assert_eq!(report.name(), "doctor");
     let listed: Vec<(&str, &str, &Finding)> = report
         .checks()
@@ -89,11 +89,11 @@ fn a_report_holds_what_each_check_found_in_the_order_they_ran() {
 fn a_report_runs_a_list_of_different_checks_as_trait_objects() {
     let (config, cache) = (held(), failed());
     let borrowed: [&dyn DynCheck; 2] = [&config, &cache];
-    assert_eq!(ran(&borrowed).checks().len(), 2);
+    assert_eq!(ran(&borrowed).unwrap().checks().len(), 2);
     let boxed: Vec<Box<dyn DynCheck + Send>> = vec![Box::new(held()), Box::new(failed())];
-    assert_eq!(ran(&boxed), ran(&borrowed));
+    assert_eq!(ran(&boxed).unwrap(), ran(&borrowed).unwrap());
     let shared: Vec<Arc<dyn DynCheck + Send>> = vec![Arc::new(held()), Arc::new(failed())];
-    assert_eq!(ran(&shared), ran(&borrowed));
+    assert_eq!(ran(&shared).unwrap(), ran(&borrowed).unwrap());
     assert_eq!((config.asked(), cache.asked()), (3, 3));
 }
 
@@ -117,7 +117,7 @@ fn a_report_is_run_in_a_future_another_thread_may_take() {
 
 #[test]
 fn what_was_found_some_other_way_is_added_after_what_is_there() {
-    let mut report = ran(&[held()]);
+    let mut report = ran(&[held()]).unwrap();
     report.push("disk.free", "A route's pin", Finding::skip("first"));
     report.push("disk.free", "A route's pin", Finding::skip("second"));
     let listed: Vec<(&str, &str)> = report
@@ -145,7 +145,8 @@ fn a_report_counts_its_checks_by_how_they_came_out() {
         warned(),
         held(),
         held(),
-    ]);
+    ])
+    .unwrap();
     let counted: Vec<(Status, usize)> = Status::ALL
         .iter()
         .map(|status| (*status, report.count(*status)))
@@ -172,15 +173,15 @@ fn the_exit_code_is_the_callers_for_a_warning_and_a_failure() {
         )
     };
     assert_eq!(codes(&Report::new("doctor")), (0, 0, 0));
-    assert_eq!(codes(&ran(&[skipped()])), (0, 0, 0));
-    assert_eq!(codes(&ran(&[held(), skipped()])), (0, 0, 0));
-    assert_eq!(codes(&ran(&[held(), warned()])), (0, 1, 7));
-    assert_eq!(codes(&ran(&[warned(), failed()])), (1, 2, 9));
+    assert_eq!(codes(&ran(&[skipped()]).unwrap()), (0, 0, 0));
+    assert_eq!(codes(&ran(&[held(), skipped()]).unwrap()), (0, 0, 0));
+    assert_eq!(codes(&ran(&[held(), warned()]).unwrap()), (0, 1, 7));
+    assert_eq!(codes(&ran(&[warned(), failed()]).unwrap()), (1, 2, 9));
 }
 
 #[test]
 fn an_application_s_object_is_kept_as_it_was_written_without_its_space() {
-    let mut report = ran(&[held()]);
+    let mut report = ran(&[held()]).unwrap();
     assert_eq!(report.extension(), None);
     report
         .set_extension(
@@ -235,7 +236,7 @@ fn a_check_that_gives_no_answer_in_time_fails_and_the_next_runs() {
 fn a_check_that_answers_in_time_is_reported_as_it_answered() {
     let checks = [held(), failed()];
     let report = answered(Report::run_within("doctor", &checks, &Now, Duration::ZERO)).unwrap();
-    assert_eq!(report, ran(&checks));
+    assert_eq!(report, ran(&checks).unwrap());
     let report = answered(Report::run_within(
         "doctor",
         &checks,
@@ -243,7 +244,7 @@ fn a_check_that_answers_in_time_is_reported_as_it_answered() {
         Duration::from_secs(1),
     ))
     .unwrap();
-    assert_eq!(report, ran(&checks));
+    assert_eq!(report, ran(&checks).unwrap());
 }
 
 #[test]
@@ -253,34 +254,4 @@ fn a_report_with_a_bound_waits_while_neither_answers() {
     let run = Report::run_within("doctor", &checks, &Ever, Duration::from_secs(1));
     assert_eq!(poll_once(sendable(run)), Poll::Pending);
     assert_eq!(last.asked(), 0);
-}
-
-#[test]
-fn a_report_is_run_in_a_future_another_thread_may_take() {
-    let checks: Vec<Box<dyn DynCheck + Send>> = vec![Box::new(held())];
-    let report = poll_once(sendable(Report::run(String::from("doctor"), &checks)));
-    assert_eq!(
-        report.map(|report| report.status()),
-        Poll::Ready(Status::Ok)
-    );
-}
-
-#[test]
-fn what_was_found_some_other_way_is_added_after_what_is_there() {
-    let mut report = ran(&[held()]);
-    report.push("disk.free", "A route's pin", Finding::skip("first"));
-    report.push("disk.free", "A route's pin", Finding::skip("second"));
-    let listed: Vec<(&str, &str)> = report
-        .checks()
-        .iter()
-        .map(|checked| (checked.id(), checked.finding().what()))
-        .collect();
-    assert_eq!(
-        listed,
-        [
-            ("config", "It reads."),
-            ("disk.free", "first"),
-            ("disk.free", "second"),
-        ]
-    );
 }
