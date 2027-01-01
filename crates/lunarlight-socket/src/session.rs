@@ -121,6 +121,11 @@ impl Session {
     /// A client's side of the socket to `place`, which takes messages of up to
     /// `most` bytes and masks each frame with a key drawn from `keys`. Its
     /// errors name `place`, without its credentials.
+    ///
+    /// A client closes and lets its connection go, without waiting for the
+    /// server's close: it closes a connection that fell silent as well, and a
+    /// wait for an answer that never comes would hold up its next one, and every
+    /// other socket the same loop carries.
     #[must_use]
     pub fn client(most: usize, place: SecretText, keys: impl Random + Send + 'static) -> Self {
         Self::of(Frames::new(most), place, Some(Box::new(keys)))
