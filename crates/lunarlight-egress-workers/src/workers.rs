@@ -4,8 +4,8 @@ use std::fmt;
 use std::future::Future;
 
 use js_sys::{Function, Object, Reflect};
-use lunarlight_egress::{Egress, NoResolver, Policy, Timeout, Unkept, timer_millis};
-use lunarlight_http::{HttpError, UnansweredKind, UnconnectedKind};
+use lunarlight_egress::{Egress, NoResolver, Policy, Timeout, Unkept, timer_millis, unopened};
+use lunarlight_http::{HttpError, UnansweredKind};
 use lunarlight_port::{Raced, first};
 use lunarlight_socket::{Dial, Dialer, DynStream, DynWebSocket, Guarded, Handshake, WebSockets};
 use send_wrapper::SendWrapper;
@@ -120,11 +120,7 @@ async fn dialed(
         }
         Raced::Other(()) => {
             let _ = socket.close();
-            return Err(HttpError::unconnecting(
-                &place,
-                UnconnectedKind::TimedOut,
-                Policy::CONNECT_PASSED,
-            ));
+            return Err(unopened(&place));
         }
     }
     let stream = WorkersStream::new(socket, &dial, within)?;
