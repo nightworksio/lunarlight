@@ -289,7 +289,7 @@ mod tests {
 
     #[test]
     fn a_moment_is_read_from_its_digits() {
-        for (text, moment) in [
+        for (text, millis) in [
             ("1.001", 1_001),
             ("-1.001", -1_001),
             ("+1.001", 1_001),
@@ -314,7 +314,7 @@ mod tests {
             ("-9223372036854775.808", i64::MIN),
             ("-9223372036854775.8089", i64::MIN),
         ] {
-            assert_eq!(moment(text), Some(moment), "{text}");
+            assert_eq!(moment(text), Some(millis), "{text}");
         }
         for text in [
             "",
