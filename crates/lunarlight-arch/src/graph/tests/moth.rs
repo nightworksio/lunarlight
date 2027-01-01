@@ -1,6 +1,7 @@
 //! Moth's crates against the table: the kit names none of them, Moth names
 //! the kit below it, and each crate of Moth keeps to its own row's list.
 
+use super::outside::unlisted_by_row;
 use super::*;
 
 /// The placed workspace with each dependency given, `(from, to)`, as a
