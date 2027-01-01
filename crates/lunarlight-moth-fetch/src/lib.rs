@@ -296,12 +296,13 @@
 //! # A job an answer wakes
 //!
 //! A handler that leaves a job to be run later puts a
-//! [`Wake`](lunarlight_moth::Wake) on its
-//! answer, a job answers one, and so may the work a handler left: the name of a
-//! job of the application's and the instant it is to run at. The host hands it to
-//! `given.wake(job, at)`. Where that answers a promise, the event is answered
-//! once it settled, so what a client was told of is kept; one that is refused is
-//! a line on the console. What left work wakes is kept within `given.waitUntil`.
+//! [`Wake`](lunarlight_moth::Wake) on its answer, a job answers one, and so may
+//! the work a handler left: the name of a job of the application's and the
+//! instant it is to run at. The host hands it to `given.wake(job, at)`.
+//!
+//! Where that answers a promise, the event is answered once it settled, so what
+//! a client was told of is kept; one that is refused is a line on the console.
+//! What left work wakes is kept within `given.waitUntil`.
 //!
 //! Where no `wake` is handed in, the host waits until that instant within
 //! `given.waitUntil`, and then fires the job, and so the one that wakes in its
@@ -369,8 +370,9 @@
 //! where there is none or a later one, and never clear it. `super.alarm(info)`
 //! runs what is due and answers `{ ran, next }`: each job it ran as `{ job, at,
 //! failed }`, none where the alarm was for something else, and when the next
-//! wake is due, where one waits. One that holds something every 60 seconds
-//! beside the wakes:
+//! wake is due, where one waits.
+//!
+//! One that holds something every 60 seconds beside the wakes:
 //!
 //! ```text
 //! export class Held extends object(DurableObject, app, portsOf) {
