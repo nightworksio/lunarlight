@@ -50,7 +50,7 @@ try {
   const send = overHttp(port);
   await listening(send, gone);
   const conforming = async () => [
-    ...(await conform(send, { streams: false, files: false, leave: false })),
+    ...(await conform(send, { streams: false, holds: false, files: false, leave: false })),
     ...(await panickedLater(send)),
     ...(await waking(send, () => log)),
     ...(await wakingLeft(send, () => log)),
