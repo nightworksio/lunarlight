@@ -55,6 +55,13 @@
 //!   in base64url, the app's package name, its version code as a decimal
 //!   text, since a code of 64 bits is past what a double holds exactly,
 //!   and the name of the security level.
+//! - `android-attest/description/`: `{ "chain" }`, as above, whose key's
+//!   description is read and nothing of it checked. `ok` is `{ "challenge",
+//!   "attestation_level", "key_level", "hardware_origin",
+//!   "software_origin", "for_all_applications", "booted_verified",
+//!   "packages", "signers" }`: the challenge and each signer in base64url,
+//!   an origin by its name or `null`, and each package `{ "name",
+//!   "version" }`, its version code as a decimal text.
 //!
 //! `expect` is `{ "ok": … }` or `{ "error": <kind> }`, the kinds of
 //! `lunarlight_webauthn::Kind`, in the order a ceremony is checked in, and
@@ -119,6 +126,9 @@
 //!   and in it the root of trust, a case needs; those of the most
 //!   certificates and one past it are under a second root of their own,
 //!   through as many authorities as each needs.
+//!   `android-attest/description/` are the chains of both, and some of them
+//!   with a byte or more of the key's certificate changed, which leaves it
+//!   with a signature that is nobody's.
 //! - `app-attest/attestation/made/` and `app-attest/assertion/` are made
 //!   for these vectors: a chain under a root of their own, which each
 //!   configuration gives, and a key that signs each assertion.
@@ -137,8 +147,9 @@ mod runner {
     use lunarlight_testkit::vectors::{self, Vector, unhex};
     use lunarlight_testkit::{FakeRandom, answered};
     use lunarlight_webauthn::{
-        AndroidAttest, AppAttest, AppKey, AuthenticationResponse, Ceremony, CredentialRecord,
-        Error, MetadataError, MetadataService, Models, RegistrationResponse, RelyingParty, User,
+        AndroidAttest, AndroidPackage, AppAttest, AppKey, AuthenticationResponse, Ceremony,
+        CredentialRecord, Error, KeyDescription, KeyOrigin, MetadataError, MetadataService, Models,
+        RegistrationResponse, RelyingParty, User,
     };
     use serde_json::{Value as Json, json};
 
@@ -296,6 +307,39 @@ mod runner {
         }))
     }
 
+    fn android_description(input: &Json) -> Result<Json, Error> {
+        let chain: Vec<Certificate> = input["chain"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|der| {
+                let der = lunarlight_crypto::decode_base64url(text(der)).unwrap();
+                Certificate::read(&der).unwrap()
+            })
+            .collect();
+        let described = KeyDescription::unverified(&chain)?;
+        let package = |package: &AndroidPackage| json!({ "name": package.name(), "version": package.version().to_string() });
+        assert_eq!(
+            described.security_level(),
+            described.attestation_level().min(described.key_level())
+        );
+        Ok(json!({
+            "challenge": lunarlight_crypto::encode_base64url(described.challenge()),
+            "attestation_level": described.attestation_level().name(),
+            "key_level": described.key_level().name(),
+            "hardware_origin": described.hardware_origin().map(KeyOrigin::name),
+            "software_origin": described.software_origin().map(KeyOrigin::name),
+            "for_all_applications": described.for_all_applications(),
+            "booted_verified": described.booted_verified(),
+            "packages": described.packages().iter().map(package).collect::<Vec<_>>(),
+            "signers": described
+                .signers()
+                .iter()
+                .map(|signer| lunarlight_crypto::encode_base64url(signer))
+                .collect::<Vec<_>>(),
+        }))
+    }
+
     fn android_attest_case(case: &str, input: &Json) -> Result<Json, Error> {
         match case.split('/').nth(1) {
             Some("configuration") => {
@@ -303,6 +347,7 @@ mod runner {
                     .map(|_| json!(true))
             }
             Some("attestation") => android_attestation(input),
+            Some("description") => android_description(input),
             _ => panic!("a case the runner does not know: {case}"),
         }
     }

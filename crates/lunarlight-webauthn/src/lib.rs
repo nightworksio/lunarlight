@@ -91,6 +91,11 @@
 //!   refused unless the check is told to trust one, built by
 //!   [`AndroidAttest::builder`] or read from JSON by
 //!   [`AndroidAttest::from_json`].
+//! - [`KeyDescription`], what an Android phone says of a key, read out of the
+//!   key's certificate by itself for a server that checks the chain its own
+//!   way: a claim, and no proof, until the chain, the status list, the
+//!   phone's boot and a signature of the key have been checked as its
+//!   documentation lists them. [`AndroidAttest`] checks all of it.
 //! - [`AuthenticatorData`], the authenticator's data read within bounds:
 //!   attested data and extensions only where the flags say, and nothing
 //!   after them.
@@ -227,6 +232,7 @@ mod error;
 #[cfg(feature = "problem")]
 #[rustfmt::skip]
 mod explained;
+mod key_description;
 mod metadata;
 mod models;
 // Written by the generator, and laid out as it lays a file out.
@@ -261,6 +267,7 @@ pub use ceremony::{
 pub use check::{Authenticated, Registered};
 pub use client_data::MOST_CLIENT_DATA_BYTES;
 pub use error::{Error, Kind};
+pub use key_description::{AndroidPackage, KeyDescription, KeyOrigin};
 pub use metadata::{
     METADATA_ROOT, METADATA_SIGNER, METADATA_URL, MOST_METADATA_BYTES, MetadataError, MetadataKind,
     MetadataService,
