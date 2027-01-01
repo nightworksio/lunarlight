@@ -66,3 +66,23 @@ message = "evidence"
 [root]
 note = "It describes, in a SARIF report, the folder the doctor looks at. SARIF is a format for the findings of a tool."
 message = "The root of what the doctor looks at, which every file is written from."
+
+[explained.unkept]
+note = "The object is JSON of the application's own, which a report holds beside its checks."
+message = "The object was not kept, and the report stays as it was."
+
+[explained.leak.what]
+note = "The object is JSON of the application's own, which a report holds beside its checks. A known secret is one the application handed over to be looked for."
+message = "The application's object holds a known secret."
+
+[explained.leak.todo]
+note = "The object is JSON of the application's own, which a report holds beside its checks."
+message = "Take the secret out of the object, and say that one is set in place of what it is."
+
+[explained.json.what]
+note = "The object is JSON of the application's own, which a report holds beside its checks. JSON is the name of a format, and stays as it is."
+message = "The application's object is not JSON a report keeps."
+
+[explained.json.todo]
+note = "The object is JSON of the application's own, which a report holds beside its checks. JSON is the name of a format, and a key the name of a value in it."
+message = "Hand over one JSON object with each key once, as the detail says where it is not."

@@ -66,3 +66,28 @@ source = "ee8250fb76e094b3"
 message = "De basis van waar de doctor naar kijkt, van waaruit elk bestand wordt geschreven."
 state = "draft"
 source = "7db19d034faf8724"
+
+[explained.unkept]
+message = "Het object is niet bewaard, en het rapport blijft zoals het was."
+state = "draft"
+source = "cc2961a5e591ff6c"
+
+[explained.leak.what]
+message = "Het object van de applicatie bevat een bekend geheim."
+state = "draft"
+source = "d9c0173a778e56b8"
+
+[explained.leak.todo]
+message = "Haal het geheim uit het object, en zeg dat er een is ingesteld in plaats van wat het is."
+state = "draft"
+source = "dd0056489ff6a77c"
+
+[explained.json.what]
+message = "Het object van de applicatie is geen JSON die een rapport bewaart."
+state = "draft"
+source = "25ea479740465178"
+
+[explained.json.todo]
+message = "Geef één JSON-object met elke sleutel één keer, zoals het detail zegt waar het dat niet is."
+state = "draft"
+source = "798062bfab5a0a11"
