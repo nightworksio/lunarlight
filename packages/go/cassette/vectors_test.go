@@ -139,8 +139,34 @@ func replayed(ctx context.Context, given map[string]any, held *cassette.Cassette
 	return map[string]any{"ok": map[string]any{"answers": answers, "unmatched": before, "unused": unused}}, nil
 }
 
+// rest is scrub with what given says it replaces, renumbers and keeps.
+func rest(scrub cassette.Scrub, given map[string]any) (cassette.Scrub, error) {
+	replacing, _ := given["replacing"].([]any)
+	for _, one := range replacing {
+		pair, ok := vectors.Texts(one)
+		if !ok || len(pair) != 2 {
+			return scrub, fmt.Errorf("%v is no pair", one)
+		}
+		scrub.Replacing = append(scrub.Replacing, cassette.Replacement{Secret: secret.New(pair[0]), With: pair[1]})
+	}
+	if ids, ok := given["renumbering"].(map[string]any); ok {
+		fewest, _ := vectors.Int(ids["fewest"])
+		most, _ := vectors.Int(ids["most"])
+		first, _ := vectors.Int(ids["first"])
+		scrub.Renumbering = &cassette.Renumbering{Fewest: int(fewest), Most: int(most), First: uint64(first)}
+	}
+	scrub.Keeping, _ = vectors.Texts(given["keeping"])
+	scrub.Showing, _ = vectors.Texts(given["showing"])
+	if most, ok := vectors.Int(given["at_most"]); ok {
+		bytes := uint64(most)
+		scrub.AtMost = &bytes
+	}
+	return scrub, nil
+}
+
 // scrubbed is what a scrub of the rules given makes of held: the shapes it
-// names beside those that ship, and the secrets it knows.
+// names beside those that ship, the secrets it knows, and what it replaces,
+// renumbers and keeps.
 func scrubbed(ctx context.Context, given map[string]any, held *cassette.Cassette) (any, error) {
 	shapes, err := redact.Standard(ctx)
 	if err != nil {
@@ -167,7 +193,11 @@ func scrubbed(ctx context.Context, given map[string]any, held *cassette.Cassette
 	for _, value := range known {
 		knowing = append(knowing, secret.New(value))
 	}
-	scrubbed, err := held.Scrubbed(ctx, cassette.Scrub{Shapes: shapes, Knowing: knowing})
+	scrub, err := rest(cassette.Scrub{Shapes: shapes, Knowing: knowing}, given)
+	if err != nil {
+		return nil, err
+	}
+	scrubbed, err := held.Scrubbed(ctx, scrub)
 	if found, ok := kind(err); ok {
 		return map[string]any{"error": found}, nil
 	}
