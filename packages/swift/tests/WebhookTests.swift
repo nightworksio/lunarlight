@@ -279,10 +279,11 @@ final class WebhookTests: XCTestCase {
     /// test's own keys, so the key that held is not the vector's to say.
     private static func keyless(_ answer: JSON) -> JSON {
         guard let members = answer.members else { return answer }
-        return .object(members.map { member in
-            guard member.name == "ok", let proven = member.value.members else { return member }
-            return JSON.Member("ok", .object(proven.filter { $0.name != "key" }))
-        })
+        return .object(
+            members.map { member in
+                guard member.name == "ok", let proven = member.value.members else { return member }
+                return JSON.Member("ok", .object(proven.filter { $0.name != "key" }))
+            })
     }
 
     private static func isPresented(_ vendor: String) -> Bool {

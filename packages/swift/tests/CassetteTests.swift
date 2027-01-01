@@ -24,7 +24,8 @@ final class CassetteTests: XCTestCase {
     func testACassetteAScrubFindsACredentialInIsALeakByItsPlaces() throws {
         let token = "not-a-real-" + "one-of-this-test"
         let hex = token.utf8.map { String(format: "%02x", $0) }.joined()
-        let text = #"{"version":1,"exchanges":[{"request":{"method":"GET","url":"https://api.example/"#
+        let text =
+            #"{"version":1,"exchanges":[{"request":{"method":"GET","url":"https://api.example/"#
             + hex + #"","headers":[],"body":{"text":[]}},"failure":"broken"}]}"#
         var scrub = Scrub()
         scrub.knowing = [Secret(token)]
