@@ -6,7 +6,7 @@ use lunarlight_bridge::doctor as bridge;
 use pyo3::prelude::*;
 use pyo3::types::PyList;
 
-use crate::failure::{answered, guarded};
+use crate::failure::{answered, guarded_over};
 use crate::secrets::{Lent, lent, named};
 
 /// Adds the class and the constant of `doctor` to `module`.
@@ -29,7 +29,9 @@ impl Report {
     #[pyo3(signature = (report, values = Vec::new(), names = None))]
     fn new(report: &str, values: Vec<Lent>, names: Option<&Bound<'_, PyList>>) -> PyResult<Self> {
         let secrets = named(values, names)?;
-        guarded(|| bridge::Report::new(report, &lent(&secrets)).map(Self))
+        guarded_over(report.len(), || {
+            bridge::Report::new(report, &lent(&secrets)).map(Self)
+        })
     }
 
     /// Its status, the worst of its checks'.

@@ -6,7 +6,7 @@
 use lunarlight_bridge::openid as bridge;
 use pyo3::prelude::*;
 
-use crate::failure::{answered, guarded};
+use crate::failure::{answered, guarded_over};
 use crate::secrets::{Lent, held, lent};
 
 /// Adds the classes and functions of `openid` to `module`.
@@ -61,7 +61,9 @@ impl IdToken {
 #[pyfunction]
 fn openid_check(request: &str, secrets: Vec<Lent>) -> PyResult<IdToken> {
     let secrets = held(secrets, &[]);
-    guarded(|| bridge::check(request, &lent(&secrets)).map(IdToken))
+    guarded_over(request.len(), || {
+        bridge::check(request, &lent(&secrets)).map(IdToken)
+    })
 }
 
 /// The ID token the JSON `request` presents held to the rules it states
@@ -70,7 +72,7 @@ fn openid_check(request: &str, secrets: Vec<Lent>) -> PyResult<IdToken> {
 #[pyfunction]
 fn openid_screen(request: &str, secrets: Vec<Lent>) -> PyResult<String> {
     let secrets = held(secrets, &[]);
-    guarded(|| bridge::screen(request, &lent(&secrets)))
+    guarded_over(request.len(), || bridge::screen(request, &lent(&secrets)))
 }
 
 /// Whether `name` names an algorithm an ID token is checked with, as JWS

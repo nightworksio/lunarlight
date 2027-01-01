@@ -7,7 +7,7 @@
 use lunarlight_bridge::messageformat as bridge;
 use pyo3::prelude::*;
 
-use crate::failure::{answered, guarded};
+use crate::failure::{answered, guarded, guarded_over};
 use crate::task::written;
 
 /// Adds the classes and functions of `messageformat` to `module`.
@@ -36,7 +36,9 @@ impl Message {
     /// The message `text` writes, in `syntax`: `mf1` or `mf2`.
     #[staticmethod]
     fn parse(text: &str, syntax: &str) -> PyResult<Self> {
-        guarded(|| bridge::Message::parse(text, syntax).map(Self))
+        guarded_over(text.len(), || {
+            bridge::Message::parse(text, syntax).map(Self)
+        })
     }
 
     /// Its arguments, by name, as JSON.
@@ -159,21 +161,21 @@ fn messageformat_is_function_error(kind: &str) -> PyResult<bool> {
 /// message in the same syntax, as the JSON `options` ask.
 #[pyfunction]
 fn messageformat_pseudo(text: &str, syntax: &str, options: &str) -> PyResult<String> {
-    guarded(|| bridge::pseudo(text, syntax, options))
+    guarded_over(text.len(), || bridge::pseudo(text, syntax, options))
 }
 
 /// The plain message of Laravel `text` writes, written as a
 /// pseudo-localised one, as the JSON `options` ask.
 #[pyfunction]
 fn messageformat_pseudo_laravel(text: &str, options: &str) -> PyResult<String> {
-    guarded(|| bridge::pseudo_laravel(text, options))
+    guarded_over(text.len(), || bridge::pseudo_laravel(text, options))
 }
 
 /// `text`, in a syntax of the caller's own, written as a pseudo-localised
 /// one around the ranges the JSON `keep` writes, as the JSON `options` ask.
 #[pyfunction]
 fn messageformat_pseudo_keeping(text: &str, keep: &str, options: &str) -> PyResult<String> {
-    guarded(|| bridge::pseudo_keeping(text, keep, options))
+    guarded_over(text.len(), || bridge::pseudo_keeping(text, keep, options))
 }
 
 /// The message `text` writes, in `syntax`, written as a pseudo-localised
@@ -186,7 +188,9 @@ fn messageformat_pseudo_write_keeping(
     keep: &str,
     options: &str,
 ) -> PyResult<String> {
-    guarded(|| bridge::pseudo_write_keeping(text, syntax, keep, options))
+    guarded_over(text.len(), || {
+        bridge::pseudo_write_keeping(text, syntax, keep, options)
+    })
 }
 
 /// The plain message of Laravel `text` writes, written as a
@@ -194,5 +198,7 @@ fn messageformat_pseudo_write_keeping(
 /// writes, as the JSON `options` ask.
 #[pyfunction]
 fn messageformat_pseudo_laravel_keeping(text: &str, keep: &str, options: &str) -> PyResult<String> {
-    guarded(|| bridge::pseudo_laravel_keeping(text, keep, options))
+    guarded_over(text.len(), || {
+        bridge::pseudo_laravel_keeping(text, keep, options)
+    })
 }

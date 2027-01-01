@@ -9,7 +9,7 @@ use pyo3::prelude::*;
 use pyo3::types::PyList;
 
 use crate::clock::Clock;
-use crate::failure::{answered, guarded};
+use crate::failure::{answered, guarded, guarded_over};
 use crate::secrets::{Lent, lent, named};
 use crate::task::written;
 
@@ -31,7 +31,9 @@ impl Cassette {
     /// `limits`.
     #[staticmethod]
     fn read(text: &str, limits: &str) -> PyResult<Self> {
-        guarded(|| bridge::Cassette::read(text, limits).map(Self))
+        guarded_over(text.len(), || {
+            bridge::Cassette::read(text, limits).map(Self)
+        })
     }
 
     /// What it holds, as JSON.
@@ -81,7 +83,7 @@ impl Replay {
         names: Option<&Bound<'_, PyList>>,
     ) -> PyResult<String> {
         let secrets = named(values, names)?;
-        guarded(|| self.0.send(request, &lent(&secrets)))
+        guarded_over(request.len(), || self.0.send(request, &lent(&secrets)))
     }
 
     /// Fails where a request was none the cassette holds, or an exchange

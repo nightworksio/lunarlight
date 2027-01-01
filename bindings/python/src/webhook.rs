@@ -8,7 +8,7 @@
 use lunarlight_bridge::webhook as bridge;
 use pyo3::prelude::*;
 
-use crate::failure::{answered, guarded};
+use crate::failure::{answered, guarded_over};
 #[cfg(feature = "webhook-id-token")]
 use crate::openid::IdToken;
 use crate::secrets::{Lent, held, lent};
@@ -77,7 +77,9 @@ fn webhook_vendors() -> PyResult<String> {
 #[pyfunction]
 fn webhook_verify(request: &str, body: &[u8], secrets: Vec<Lent>) -> PyResult<Verified> {
     let secrets = held(secrets, &[]);
-    guarded(|| bridge::verify(request, body, &lent(&secrets)).map(Verified))
+    guarded_over(body.len(), || {
+        bridge::verify(request, body, &lent(&secrets)).map(Verified)
+    })
 }
 
 /// Verifies the token pushed with the delivery the JSON `request`
@@ -86,13 +88,15 @@ fn webhook_verify(request: &str, body: &[u8], secrets: Vec<Lent>) -> PyResult<Ve
 #[pyfunction]
 fn webhook_verify_token(request: &str, secrets: Vec<Lent>) -> PyResult<Verified> {
     let secrets = held(secrets, &[]);
-    guarded(|| bridge::verify_token(request, &lent(&secrets)).map(Verified))
+    guarded_over(request.len(), || {
+        bridge::verify_token(request, &lent(&secrets)).map(Verified)
+    })
 }
 
 /// Checks the issuer's keys `jwks`, as they are published.
 #[pyfunction]
 fn webhook_check_jwks(jwks: &[u8]) -> PyResult<()> {
-    guarded(|| bridge::check_jwks(jwks))
+    guarded_over(jwks.len(), || bridge::check_jwks(jwks))
 }
 
 /// Checks the token Microsoft's Bot Framework sent with the delivery the
@@ -103,7 +107,9 @@ fn webhook_check_jwks(jwks: &[u8]) -> PyResult<()> {
 #[pyfunction]
 fn webhook_check_bot_framework(request: &str, secrets: Vec<Lent>) -> PyResult<IdToken> {
     let secrets = held(secrets, &[]);
-    guarded(|| bridge::check_bot_framework(request, &lent(&secrets)).map(IdToken))
+    guarded_over(request.len(), || {
+        bridge::check_bot_framework(request, &lent(&secrets)).map(IdToken)
+    })
 }
 
 /// The ids of the keys of the Bot Framework's key set `jwks`, as it
@@ -112,7 +118,9 @@ fn webhook_check_bot_framework(request: &str, secrets: Vec<Lent>) -> PyResult<Id
 #[cfg(feature = "webhook-id-token")]
 #[pyfunction]
 fn webhook_bot_framework_endorsement(jwks: &[u8], channel: &str) -> PyResult<String> {
-    guarded(|| bridge::bot_framework_endorsement(jwks, channel))
+    guarded_over(jwks.len(), || {
+        bridge::bot_framework_endorsement(jwks, channel)
+    })
 }
 
 /// The headers that sign the delivery the JSON `request` describes, whose
@@ -122,5 +130,5 @@ fn webhook_bot_framework_endorsement(jwks: &[u8], channel: &str) -> PyResult<Str
 #[pyfunction]
 fn webhook_sign(request: &str, body: &[u8], secrets: Vec<Lent>) -> PyResult<String> {
     let secrets = held(secrets, &[]);
-    guarded(|| bridge::sign(request, body, &lent(&secrets)))
+    guarded_over(body.len(), || bridge::sign(request, body, &lent(&secrets)))
 }

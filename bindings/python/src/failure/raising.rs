@@ -6,6 +6,19 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use lunarlight_bridge::Failure as Failed;
 use pyo3::PyErr;
+#[cfg(any(
+    feature = "cassette",
+    feature = "cloudevents",
+    feature = "doctor",
+    feature = "hls",
+    feature = "messageformat",
+    feature = "openid",
+    feature = "problem",
+    feature = "redact",
+    feature = "statement",
+    feature = "webhook"
+))]
+use pyo3::Python;
 
 use super::Failure;
 
@@ -43,4 +56,51 @@ pub(crate) fn guarded<T>(call: impl FnOnce() -> Result<T, Failed>) -> Result<T, 
 ))]
 pub(crate) fn answered<T>(call: impl FnOnce() -> T) -> Result<T, PyErr> {
     guarded(|| Ok(call()))
+}
+
+/// How many bytes a call reads before it lets go of the interpreter. What is
+/// less is read sooner than the interpreter is had back: a thread that works
+/// in Python hands it over only after the 5 ms of its switch interval, so a
+/// service that redacts each short line of its log would wait that long for
+/// each. It is the bound `hashlib` lets go at.
+#[cfg(any(
+    feature = "cassette",
+    feature = "cloudevents",
+    feature = "doctor",
+    feature = "hls",
+    feature = "messageformat",
+    feature = "openid",
+    feature = "problem",
+    feature = "redact",
+    feature = "statement",
+    feature = "webhook"
+))]
+const LARGE: usize = 2048;
+
+/// What `call`, which reads `size` bytes the host handed, comes to, told as
+/// [`guarded`] tells it. Where they are many, every other thread of Python's
+/// goes on while they are read.
+#[cfg(any(
+    feature = "cassette",
+    feature = "cloudevents",
+    feature = "doctor",
+    feature = "hls",
+    feature = "messageformat",
+    feature = "openid",
+    feature = "problem",
+    feature = "redact",
+    feature = "statement",
+    feature = "webhook"
+))]
+pub(crate) fn guarded_over<T: Send>(
+    size: usize,
+    call: impl FnOnce() -> Result<T, Failed> + Send,
+) -> Result<T, PyErr> {
+    guarded(|| {
+        if (LARGE..).contains(&size) {
+            Python::attach(|py| py.detach(call))
+        } else {
+            call()
+        }
+    })
 }
