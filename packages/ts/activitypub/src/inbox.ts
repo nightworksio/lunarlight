@@ -306,6 +306,7 @@ export class Signed {
     /** What its key signed: RFC 9421's signature base, or the draft's signing string. */
     readonly #signed: string;
 
+    /** @internal */
     constructor(shown: Shown, request: Target, body: Bytes, signed: string) {
         this.presented = shown.scheme === 'message' ? shown.presented : shown.met.presented;
         this.#shown = shown;

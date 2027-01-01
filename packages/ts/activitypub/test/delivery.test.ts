@@ -87,7 +87,7 @@ test('a delivery signed by the outbox is taken by the inbox as its sender’s', 
     const inbox = new Inbox('inbox.example');
     const signed = await inbox.check(received(await delivered()), clock);
     expect(signed.keyId()).toBe(KEY);
-    expect(signed.presented.covered).toEqual([...COVERED, 'digest', 'content-type']);
+    expect(signed.presented).toHaveProperty('covered', [...COVERED, 'digest', 'content-type']);
     const verified = await signed.verify(owned, rules());
     expect([verified.actor, verified.activity.kind]).toEqual([ACTOR, 'Follow']);
     expect(inbox.host()).toBe('inbox.example');
@@ -429,7 +429,7 @@ test('a delivery with no body is checked with no digest', async () => {
     const get = asked('GET', 'https://inbox.example/inbox');
     const signed = await outbox.sign(get, KEY, await signingJwk(Secret.of(JWK)), clock);
     const checked = await new Inbox('inbox.example').check(received(signed), clock);
-    expect(checked.presented.covered).toEqual([...COVERED]);
+    expect(checked.presented).toHaveProperty('covered', [...COVERED]);
 });
 
 test('a digest is read within its bounds and in its form', async () => {
