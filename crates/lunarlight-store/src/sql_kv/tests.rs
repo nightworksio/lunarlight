@@ -91,15 +91,11 @@ fn a_value_is_what_a_row_keeps_less_the_rest_of_the_row() {
         "{refused}"
     );
     let longer = vec!["k".repeat(MOST_KEY_BYTES)];
-    for refused in [
-        crate::testing::now(kv.get(&longer)).unwrap_err(),
-        crate::testing::now(kv.delete_if(&longer, Versionstamp("0.1".to_owned()))).unwrap_err(),
-    ] {
-        assert!(
-            refused.reason().starts_with("the key is longer than"),
-            "{refused}"
-        );
-    }
+    let refused = crate::testing::now(kv.set_if(&longer, Vec::new(), None)).unwrap_err();
+    assert!(
+        refused.reason().starts_with("the key is longer than"),
+        "{refused}"
+    );
     // A database whose type is forgotten says its own number.
     let forgotten = SqlKv::new(crate::CurrentSql::new(Rows), "notes");
     assert_eq!(forgotten.most_value(), kv.most_value());

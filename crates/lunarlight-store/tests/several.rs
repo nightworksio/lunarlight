@@ -357,14 +357,31 @@ mod several {
     }
 
     #[test]
-    fn a_key_the_store_cannot_keep_is_refused_before_anything_is_read_or_asked() {
-        for key in [vec!["k".repeat(MOST_KEY_BYTES)], Vec::new()] {
-            let records = shop([]);
-            let several = (At::<Count>::new(self::key("stock")), At::<Count>::new(key));
-            let refused = done(records.update_together(&several, |_| panic!("it was asked")));
-            assert_eq!(refused.unwrap_err().kind(), "refused");
-            assert_eq!(records.kv().calls(), [""; 0]);
-        }
+    fn a_key_of_no_parts_is_refused_before_anything_is_read_or_asked() {
+        let records = shop([]);
+        let none = At::<Count>::new(Vec::new());
+        let several = (At::<Count>::new(key("stock")), none);
+        let refused = done(records.update_together(&several, |_| panic!("it was asked")));
+        assert_eq!(refused.unwrap_err().kind(), "refused");
+        assert_eq!(records.kv().calls(), [""; 0]);
+    }
+
+    /// What is under a longer key is read, and may go: no record is written
+    /// there, and none of its batch.
+    #[test]
+    fn a_record_under_a_key_longer_than_the_store_writes_is_left_or_removed_and_not_kept() {
+        let records = Records::new(MemoryKv::new());
+        let longer = At::<Count>::new(vec!["k".repeat(MOST_KEY_BYTES)]);
+        let several = (At::<Count>::new(key("stock")), longer);
+        let kept = records.update_together(&several, |_| {
+            (Change::Keep(Count(1)), Change::Keep(Count(1)))
+        });
+        assert_eq!(done(kept).unwrap_err().kind(), "refused");
+        let gone = |held: (Option<Count>, Option<Count>)| {
+            assert_eq!(held, (None, None));
+            (Change::Keep(Count(1)), Change::Remove)
+        };
+        assert!(done(records.update_together(&several, gone)).is_ok());
     }
 
     /// The bytes of a batch are known only once it is asked for, so the

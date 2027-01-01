@@ -392,7 +392,6 @@ impl<K: Kv, R: Random> Kv for Pieced<K, R> {
         if key.is_empty() {
             return Err(StoreError::partless());
         }
-        key_held(key, self.most_key())?;
         self.value(key).await
     }
 
@@ -494,7 +493,6 @@ impl<K: Kv, R: Random> Kv for Pieced<K, R> {
         if key.is_empty() {
             return Err(StoreError::partless());
         }
-        key_held(key, self.most_key())?;
         let at = head(key);
         let Some(held) = self.kv.get(&at).await? else {
             return Ok(false);
