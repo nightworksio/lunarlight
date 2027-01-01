@@ -1,0 +1,43 @@
+{
+  "component": "socket",
+  "case": "session/a-server-that-gave-a-message-up-echoes-no-close",
+  "input": {
+    "role": "server",
+    "steps": [
+      {
+        "text": "long"
+      },
+      {
+        "writes": 2
+      },
+      {
+        "receives": "888237fa213d3412"
+      },
+      {
+        "step": null
+      },
+      {
+        "step": null
+      },
+      {
+        "torn": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      {
+        "written": "8104"
+      },
+      null,
+      {
+        "closed": 1000
+      },
+      {
+        "closed": 1000
+      },
+      true
+    ]
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "component": "socket",
+  "case": "session/a-fault-whose-close-cannot-be-written-is-received-as-the-fault",
+  "input": {
+    "role": "client",
+    "key": "37fa213d",
+    "steps": [
+      {
+        "receives": "8101ff"
+      },
+      {
+        "step": null
+      },
+      {
+        "unwritable": "the connection was reset"
+      },
+      {
+        "step": null
+      },
+      {
+        "step": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      "write",
+      {
+        "error": "the connection was reset"
+      },
+      {
+        "error": "the other side sent text that is not UTF-8"
+      },
+      {
+        "closed": 1007
+      }
+    ]
+  }
+}

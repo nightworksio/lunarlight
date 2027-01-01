@@ -1,0 +1,47 @@
+{
+  "component": "socket",
+  "case": "session/a-side-that-closed-waits-for-the-other-s-close",
+  "input": {
+    "role": "server",
+    "steps": [
+      {
+        "close": 1000
+      },
+      {
+        "writes": null
+      },
+      {
+        "settled": null
+      },
+      {
+        "receives": "818437fa213d5b9b5558898137fa213d47"
+      },
+      {
+        "settled": null
+      },
+      {
+        "receives": "888237fa213d3412"
+      },
+      {
+        "settled": null
+      },
+      {
+        "settled": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      {
+        "written": "880203e8"
+      },
+      false,
+      null,
+      false,
+      null,
+      true,
+      true
+    ]
+  }
+}

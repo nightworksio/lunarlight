@@ -303,7 +303,7 @@ validator, and is written from the row.
 | `signature` | the head of `crates/lunarlight-signature/tests/vectors.rs` | the directories: `message/base/`, `message/presented/`, `message/sign/`, `message/verify/`, `cavage/header/`, `cavage/presented/`, `cavage/sign/`, `cavage/verify/`, `cavage/digest/`, `digest/check/`, `digest/write/`, `multibase/decode/`, `multibase/encode/`, `proof/shown/`, `proof/unproved/`, `proof/sign/` or `proof/verify/` |
 | `sigstore` | the head of `crates/lunarlight-sigstore/tests/vectors.rs` | the directory: `message/`, `statement/`, `image/` or `attestation/` |
 | `slack` | the head of `crates/lunarlight-slack/tests/vectors.rs` | the directory: `refusal/` or `code/` |
-| `socket` | the head of `crates/lunarlight-socket/tests/vectors.rs` | the directory: `frames/`, `write/`, `close/`, `place/`, `at-web/`, `dial/`, `handshake/` or `unchosen/` |
+| `socket` | the head of `crates/lunarlight-socket/tests/vectors.rs` | the directory: `frames/`, `write/`, `close/`, `place/`, `at-web/`, `dial/`, `handshake/`, `unchosen/` or `session/` |
 | `spa` | the head of `crates/lunarlight-spa/tests/vectors.rs` | the directory: `serve/` or `list/` |
 | `sql` | the head of `crates/lunarlight-sql/tests/vectors.rs` | the directories: `cursor/made/`, `cursor/read/`, `checksum/`, `file/`, `statement/` or `plan/` |
 | `sse` | the head of `crates/lunarlight-sse/tests/vectors.rs` | the directory: `parse/` or `write/` |

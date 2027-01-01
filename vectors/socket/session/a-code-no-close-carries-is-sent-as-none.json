@@ -1,0 +1,29 @@
+{
+  "component": "socket",
+  "case": "session/a-code-no-close-carries-is-sent-as-none",
+  "input": {
+    "role": "server",
+    "steps": [
+      {
+        "close": 1005
+      },
+      {
+        "writes": null
+      },
+      {
+        "step": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      {
+        "written": "8800"
+      },
+      {
+        "closed": 1005
+      }
+    ]
+  }
+}

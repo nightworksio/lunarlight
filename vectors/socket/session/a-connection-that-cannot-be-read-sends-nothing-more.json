@@ -1,0 +1,49 @@
+{
+  "component": "socket",
+  "case": "session/a-connection-that-cannot-be-read-sends-nothing-more",
+  "input": {
+    "role": "server",
+    "steps": [
+      {
+        "step": null
+      },
+      {
+        "fails": "the connection was reset"
+      },
+      {
+        "step": null
+      },
+      {
+        "text": "late"
+      },
+      {
+        "close": 1000
+      },
+      {
+        "writes": null
+      },
+      {
+        "settled": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      "read",
+      {
+        "error": "the connection was reset"
+      },
+      {
+        "closed": null
+      },
+      {
+        "error": "it is closed"
+      },
+      null,
+      {
+        "written": ""
+      },
+      true
+    ]
+  }
+}

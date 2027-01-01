@@ -1,0 +1,37 @@
+{
+  "component": "socket",
+  "case": "session/a-server-answers-a-ping-too",
+  "input": {
+    "role": "server",
+    "steps": [
+      {
+        "receives": "898337fa213d569842"
+      },
+      {
+        "step": null
+      },
+      {
+        "writes": null
+      },
+      {
+        "step": null
+      },
+      {
+        "step": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      "write",
+      {
+        "written": "8a03616263"
+      },
+      {
+        "heard": null
+      },
+      "read"
+    ]
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "component": "socket",
+  "case": "session/what-arrives-is-received-in-turn",
+  "input": {
+    "role": "client",
+    "key": "37fa213d",
+    "steps": [
+      {
+        "receives": "81036f6e6582030102038a00"
+      },
+      {
+        "step": null
+      },
+      {
+        "step": null
+      },
+      {
+        "step": null
+      },
+      {
+        "step": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      {
+        "text": "one"
+      },
+      {
+        "binary": "010203"
+      },
+      {
+        "heard": null
+      },
+      "read"
+    ]
+  }
+}

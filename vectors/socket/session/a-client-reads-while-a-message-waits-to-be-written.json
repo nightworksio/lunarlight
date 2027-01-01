@@ -1,0 +1,50 @@
+{
+  "component": "socket",
+  "case": "session/a-client-reads-while-a-message-waits-to-be-written",
+  "input": {
+    "role": "client",
+    "key": "37fa213d",
+    "steps": [
+      {
+        "text": "long"
+      },
+      {
+        "writes": 2
+      },
+      {
+        "receives": "81036f6e65890170"
+      },
+      {
+        "step": null
+      },
+      {
+        "step": null
+      },
+      {
+        "writes": null
+      },
+      {
+        "step": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      {
+        "written": "8184"
+      },
+      null,
+      {
+        "text": "one"
+      },
+      "write",
+      {
+        "written": "37fa213d5b954f5a8a8137fa213d47"
+      },
+      {
+        "heard": null
+      }
+    ]
+  }
+}

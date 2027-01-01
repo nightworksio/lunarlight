@@ -1,0 +1,37 @@
+{
+  "component": "socket",
+  "case": "session/a-server-s-message-is-not-masked",
+  "input": {
+    "role": "server",
+    "steps": [
+      {
+        "text": "hi"
+      },
+      {
+        "writes": null
+      },
+      {
+        "binary": "0102"
+      },
+      {
+        "writes": null
+      },
+      {
+        "step": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      {
+        "written": "81026869"
+      },
+      null,
+      {
+        "written": "82020102"
+      },
+      "read"
+    ]
+  }
+}

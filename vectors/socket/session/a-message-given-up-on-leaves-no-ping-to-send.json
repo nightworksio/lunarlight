@@ -1,0 +1,35 @@
+{
+  "component": "socket",
+  "case": "session/a-message-given-up-on-leaves-no-ping-to-send",
+  "input": {
+    "role": "server",
+    "steps": [
+      {
+        "text": "long"
+      },
+      {
+        "writes": 2
+      },
+      {
+        "silent": null
+      },
+      {
+        "step": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      {
+        "written": "8104"
+      },
+      {
+        "error": "a frame was cut off as it was sent"
+      },
+      {
+        "closed": null
+      }
+    ]
+  }
+}

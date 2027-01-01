@@ -1,0 +1,43 @@
+{
+  "component": "socket",
+  "case": "session/a-side-heard-since-is-pinged-again",
+  "input": {
+    "role": "server",
+    "steps": [
+      {
+        "silent": null
+      },
+      {
+        "writes": null
+      },
+      {
+        "receives": "8a8037fa213d"
+      },
+      {
+        "step": null
+      },
+      {
+        "silent": null
+      },
+      {
+        "writes": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      {
+        "written": "8900"
+      },
+      null,
+      {
+        "heard": null
+      },
+      null,
+      {
+        "written": "8900"
+      }
+    ]
+  }
+}

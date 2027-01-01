@@ -1,0 +1,43 @@
+{
+  "component": "socket",
+  "case": "session/a-close-without-a-code-is-echoed-without-one",
+  "input": {
+    "role": "server",
+    "steps": [
+      {
+        "receives": "888037fa213d"
+      },
+      {
+        "step": null
+      },
+      {
+        "writes": null
+      },
+      {
+        "step": null
+      },
+      {
+        "step": null
+      },
+      {
+        "settled": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      "write",
+      {
+        "written": "8800"
+      },
+      {
+        "closed": null
+      },
+      {
+        "closed": null
+      },
+      true
+    ]
+  }
+}
