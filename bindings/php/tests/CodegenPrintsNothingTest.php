@@ -48,11 +48,11 @@ final class CodegenPrintsNothingTest extends TestCase
                 self::SHOWN,
             ],
             Codegen\Model::class => [
-                static fn(): object => new Codegen\Model(self::schema()),
+                static fn(): object => new Codegen\Model(self::schema(), secret: 'x-secret'),
                 self::SHOWN,
             ],
             Codegen\Opened::class => [
-                static fn(): object => new Codegen\Model(self::schema())->opened(),
+                static fn(): object => new Codegen\Model(self::schema(), secret: 'x-secret')->opened(),
                 self::SHOWN,
             ],
             Codegen\File::class => [
