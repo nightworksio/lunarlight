@@ -1,0 +1,21 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/title-with-a-blank-after-what-could-part-two-cells",
+  "input": {
+    "text": "[a](b \"c | \n-|-\nd\")",
+    "syntax": [
+      "gfm"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..19",
+        "  paragraph 0..19",
+        "    link 0..19",
+        "      text 1..2"
+      ]
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/title-that-is-none-ends-in-an-address",
+  "input": {
+    "text": "a](b \"https://c.d/e \nf\") a](b \"www.c.d \nf\") a](b \"c@d.e \nf\")",
+    "syntax": [
+      "gfm"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..60",
+        "  paragraph 0..60",
+        "    text 0..6",
+        "    link 6..19",
+        "      text 6..19",
+        "    text 20..50",
+        "    link 50..55",
+        "      text 50..55",
+        "    text 56..60"
+      ]
+    }
+  }
+}

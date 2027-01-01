@@ -1,0 +1,26 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/title-after-an-address-that-ends-in-a-backslash",
+  "input": {
+    "text": "[http://a/\\](b \"c \nd\") [www.a.b/\\](c \"d\t\ne\")",
+    "syntax": [
+      "gfm"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..44",
+        "  paragraph 0..44",
+        "    link 0..22",
+        "      link 1..11",
+        "        text 1..11",
+        "    text 22..23",
+        "    link 23..44",
+        "      link 24..33",
+        "        text 24..33"
+      ]
+    }
+  }
+}
