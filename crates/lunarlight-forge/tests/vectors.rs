@@ -273,7 +273,7 @@
 //! - a merge group's: `{ "repository", "source", "said", "actor",
 //!   "head_sha", "head_ref", "base_sha", "base", "reason" }`.
 //!
-//! `app/…` is a GitHub App's, in three kinds, each told by its second
+//! `app/…` is a GitHub App's, in four kinds, each told by its second
 //! directory:
 //!
 //! - `app/jwt/…`: `input` is `{ "issuer", "at", "lasts", "key" }`, the
@@ -292,6 +292,16 @@
 //!   "enterprise", "target", "selection", "permissions", "suspended" }`,
 //!   `enterprise` `{ "id", "slug", "name" }` or `null`, or `null` where it
 //!   is not there. Revoking a token finds `null`.
+//! - `app/minted/…`: the source of tokens a renewing client asks. `input`
+//!   is `{ "issuer", "at", "key", "minting", "answers" }`, the first three
+//!   as in `app/jwt/…`, `minting` `{ "installed", "repositories",
+//!   "permissions", "times" }`, `installed` as the call `installation`
+//!   takes it, the next two as `installation_token` does and `times` how
+//!   often the source is asked, and `answers` as in `flow/…`. `expect` is
+//!   `{ "ok": { "lent", "asked" } }`: for each asking `{ "token", "ends"
+//!   }`, or `{ "error" }`, a kind; and each request as `flow/…` writes one,
+//!   with `by` beside: `app` where it carries the app's JWT of `at`, and
+//!   otherwise the token it carries.
 //!
 //! The calls of an app are `installation`, an object of one key: `id`, a
 //! number, `repository`, a path, `organization`, `user` or `owner`, a login;
@@ -381,7 +391,7 @@ mod runner {
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
-    use crate::app::jwt;
+    use crate::app::{MintedOf, jwt, minted};
     use crate::call::{Call, asked_json, flow, url};
     use crate::event::event;
 
@@ -423,6 +433,14 @@ mod runner {
         pub(crate) at: Option<String>,
         pub(crate) lasts: Option<u64>,
         pub(crate) key: Option<Keyed>,
+        pub(crate) minting: Option<MintedOf>,
+    }
+
+    impl Input {
+        /// Its answers, in turn.
+        pub(crate) fn responses(&mut self) -> Vec<Response> {
+            linked(self.answers.take().unwrap_or_default())
+        }
     }
 
     #[derive(Deserialize)]
@@ -535,6 +553,7 @@ mod runner {
             // A GitHub App's cases are told by their second directory.
             Some("app") => match kinds.next() {
                 Some("jwt") => return Ok(jwt(input)?),
+                Some("minted") => return Ok(minted(input)?),
                 Some(kind @ ("request" | "flow")) => Some(kind),
                 _ => panic!("{case}: no such kind of case"),
             },
@@ -568,12 +587,8 @@ mod runner {
             Some("answer") => {
                 let repository = repository(&input)?;
                 let headers = Headers::received(input.headers.clone());
-                let response = answered(
-                    input.status.unwrap(),
-                    headers,
-                    input.body.clone(),
-                    input.most_bytes,
-                );
+                let status = input.status.unwrap();
+                let response = answered(status, headers, input.body.clone(), input.most_bytes);
                 Ok(flow(&repository, input.call.unwrap())?
                     .driven(vec![response])
                     .0?)
