@@ -172,6 +172,9 @@ mod cli;
 mod error;
 #[cfg(feature = "queue")]
 mod letters;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod outcome;
 #[cfg(feature = "problem")]
 mod problem;
@@ -187,3 +190,12 @@ pub use cli::Cli;
 pub use error::{CommandError, RESERVED};
 pub use outcome::Outcome;
 pub use starter::{MOST_NAME_BYTES, Starter, StarterError, StarterHost, moth};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application says in
+/// its reader's language why a command is not added, or a project not written.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

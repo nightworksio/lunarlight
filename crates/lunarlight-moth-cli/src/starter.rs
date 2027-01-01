@@ -2,14 +2,15 @@
 //! own.
 
 use std::ffi::OsString;
-use std::fmt;
 
 use clap::builder::PossibleValuesParser;
 use clap::{Arg, ArgMatches, Command};
 use lunarlight_files::{Below, Files, FilesError, Kept, Names};
 use lunarlight_redact::Redactor;
+use lunarlight_said::Message;
 
 use crate::cli::{failure, told};
+use crate::messages;
 use crate::outcome::Outcome;
 
 /// The most bytes a project's name holds: the longest name a registry of
@@ -462,39 +463,24 @@ impl StarterError {
     }
 }
 
-/// A name is quoted as Rust writes a string, so that what it holds that a
-/// terminal would act on is written out and not acted on.
-impl fmt::Display for StarterError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl StarterError {
+    /// A name is quoted as Rust writes a string, so that what it holds that a
+    /// terminal would act on is written out and not acted on.
+    fn message(&self) -> Message<'_> {
         match self {
-            Self::Empty => f.write_str("a project is named, and the name is empty"),
-            Self::Long { bytes } => write!(
-                f,
-                "the name is {bytes} bytes long, and a crate's name holds {MOST_NAME_BYTES} at most"
-            ),
-            Self::Start { name } => write!(
-                f,
-                "the name {name:?} does not start with one of `a` to `z`, as a crate's name does"
-            ),
-            Self::Character { name, at } => write!(
-                f,
-                "the name {name:?} holds, at byte {at}, something other than `a` to `z`, `0` to `9`, `-` and `_`"
-            ),
-            Self::Reserved { name } => write!(
-                f,
-                "the name {name:?} is a word of Rust's or of cargo's, or a crate the project depends on"
-            ),
-            Self::Unportable { name, .. } => {
-                write!(f, "the name {name:?} names no directory on every platform")
-            }
-            Self::Occupied { name } => write!(
-                f,
-                "the directory {name:?} is there and holds something, and a project is written into a directory of its own"
-            ),
-            Self::Unwritten(_) => f.write_str("a file of the project is not written"),
+            Self::Empty => messages::starter_empty(),
+            Self::Long { bytes } => messages::starter_long(*bytes, MOST_NAME_BYTES),
+            Self::Start { name } => messages::starter_start(name),
+            Self::Character { name, at } => messages::starter_character(name, *at),
+            Self::Reserved { name } => messages::starter_reserved(name),
+            Self::Unportable { name, .. } => messages::starter_unportable(name),
+            Self::Occupied { name } => messages::starter_occupied(name),
+            Self::Unwritten(_) => messages::starter_unwritten(),
         }
     }
 }
+
+lunarlight_said::says!(StarterError);
 
 impl std::error::Error for StarterError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {

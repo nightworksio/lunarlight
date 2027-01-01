@@ -1,7 +1,7 @@
 //! What this crate says to a person, each message a function of its arguments.
 //!
-//! Written from `messages/en.toml` by `lunarlight-check messages --write`, and never by hand: a test
-//! fails where the two differ.
+//! Written from `messages/en.toml` by `lunarlight-catalog`, and never by hand: a test fails
+//! where the two differ.
 
 use lunarlight_said::{Message, Whole};
 #[cfg(feature = "problem")]
@@ -39,7 +39,7 @@ pub(crate) fn starter_long(bytes: impl Into<Whole>, most: impl Into<Whole>) -> M
 
 /// The name is the one given, quoted as Rust writes a string. A crate is a Rust package.
 pub(crate) fn starter_start(name: &str) -> Message<'_> {
-    let english = format!("the name {name} does not start with one of `a` to `z`, as a crate's name does");
+    let english = format!("the name {name:?} does not start with one of `a` to `z`, as a crate's name does");
     Message::new("moth_cli.starter.start", english)
         .public("name", name)
 }
@@ -47,7 +47,7 @@ pub(crate) fn starter_start(name: &str) -> Message<'_> {
 /// The name is the one given, quoted as Rust writes a string. The byte is where in the name, counted from 0.
 pub(crate) fn starter_character(name: &str, at: impl Into<Whole>) -> Message<'_> {
     let at: Whole = at.into();
-    let english = format!("the name {name} holds, at byte {at}, something other than `a` to `z`, `0` to `9`, `-` and `_`");
+    let english = format!("the name {name:?} holds, at byte {at}, something other than `a` to `z`, `0` to `9`, `-` and `_`");
     Message::new("moth_cli.starter.character", english)
         .public("name", name)
         .public("at", at)
@@ -55,21 +55,21 @@ pub(crate) fn starter_character(name: &str, at: impl Into<Whole>) -> Message<'_>
 
 /// The name is the one given, quoted as Rust writes a string. cargo is Rust's build tool, and stays as it is.
 pub(crate) fn starter_reserved(name: &str) -> Message<'_> {
-    let english = format!("the name {name} is a word of Rust's or of cargo's, or a crate the project depends on");
+    let english = format!("the name {name:?} is a word of Rust's or of cargo's, or a crate the project depends on");
     Message::new("moth_cli.starter.reserved", english)
         .public("name", name)
 }
 
 /// The name is the one given, quoted as Rust writes a string.
 pub(crate) fn starter_unportable(name: &str) -> Message<'_> {
-    let english = format!("the name {name} names no directory on every platform");
+    let english = format!("the name {name:?} names no directory on every platform");
     Message::new("moth_cli.starter.unportable", english)
         .public("name", name)
 }
 
 /// The name is the one given, quoted as Rust writes a string. The directory is the one the project is written into.
 pub(crate) fn starter_occupied(name: &str) -> Message<'_> {
-    let english = format!("the directory {name} is there and holds something, and a project is written into a directory of its own");
+    let english = format!("the directory {name:?} is there and holds something, and a project is written into a directory of its own");
     Message::new("moth_cli.starter.occupied", english)
         .public("name", name)
 }

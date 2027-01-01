@@ -23,29 +23,29 @@ state = "draft"
 source = "8b15c5b61e8340d4"
 
 [starter.start]
-message = "de naam {$name} begint niet met een van `a` tot `z`, zoals de naam van een crate"
+message = "de naam {$name :lunarlight:quoted} begint niet met een van `a` tot `z`, zoals de naam van een crate"
 state = "draft"
-source = "6e2380793264a9eb"
+source = "6ec6303f4a4614ca"
 
 [starter.character]
-message = "de naam {$name} bevat, bij byte {$at :integer useGrouping=never}, iets anders dan `a` tot `z`, `0` tot `9`, `-` en `_`"
+message = "de naam {$name :lunarlight:quoted} bevat, bij byte {$at :integer useGrouping=never}, iets anders dan `a` tot `z`, `0` tot `9`, `-` en `_`"
 state = "draft"
-source = "4a03c2c631220338"
+source = "45bd3190ad694456"
 
 [starter.reserved]
-message = "de naam {$name} is een woord van Rust of van cargo, of een crate waarvan het project afhangt"
+message = "de naam {$name :lunarlight:quoted} is een woord van Rust of van cargo, of een crate waarvan het project afhangt"
 state = "draft"
-source = "4f518a9a11470880"
+source = "96fdd9522878935e"
 
 [starter.unportable]
-message = "de naam {$name} noemt geen map op elk platform"
+message = "de naam {$name :lunarlight:quoted} noemt geen map op elk platform"
 state = "draft"
-source = "e12a2274e0c2e6e5"
+source = "7b37f66a2b16aa55"
 
 [starter.occupied]
-message = "de map {$name} bestaat en bevat iets, en een project wordt in een eigen map geschreven"
+message = "de map {$name :lunarlight:quoted} bestaat en bevat iets, en een project wordt in een eigen map geschreven"
 state = "draft"
-source = "bc730854ee882fd6"
+source = "9d4592e7863d8225"
 
 [starter.unwritten]
 message = "een bestand van het project is niet geschreven"
