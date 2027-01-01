@@ -14,6 +14,7 @@ use super::{
 };
 use crate::canonical::encoded;
 use crate::endpoint::{Endpoint, configured, configured_region};
+use crate::xml::element;
 
 /// The variable naming the file the token is in, which the platform
 /// writes and rotates.
@@ -168,14 +169,6 @@ fn read(response: &Response) -> Result<Dated, CredentialsError> {
     let token = value("SessionToken")?;
     let credentials = answered(id, secret, Some(token)).ok_or_else(malformed)?;
     Ok(Dated::new(credentials, Some(until)))
-}
-
-/// The text between the first `<name>` of `text` and the `</name>` after
-/// it, as STS writes each element of its answer: with no attribute.
-fn element<'t>(text: &'t str, name: &str) -> Option<&'t str> {
-    let (_, after) = text.split_once(&format!("<{name}>"))?;
-    let (inside, _) = after.split_once(&format!("</{name}>"))?;
-    Some(inside)
 }
 
 /// The credentials STS answers for the token `S` holds under

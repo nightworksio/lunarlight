@@ -116,6 +116,7 @@ pub mod provide;
 pub mod s3;
 pub mod secrets;
 mod sign;
+mod xml;
 
 pub use credentials::{ACCESS_KEY_ID, Credentials, SECRET_ACCESS_KEY, SESSION_TOKEN};
 pub use endpoint::{

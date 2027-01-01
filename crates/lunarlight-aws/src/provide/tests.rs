@@ -9,6 +9,7 @@ use lunarlight_testkit::{FakeSecrets, ScriptedHttp, StoppedClock, answered};
 
 use super::*;
 use crate::Endpoint;
+use crate::endpoint::tests::vars;
 
 const NOW: &str = "2026-12-30T12:00:00Z";
 const LATER: &str = "2026-12-30T13:00:00Z";
@@ -41,13 +42,6 @@ fn shown(dated: &Dated) -> (String, String, Option<String>, Option<Timestamp>) {
             .map(|token| token.expose().clone()),
         dated.until(),
     )
-}
-
-fn vars(pairs: &'static [(&'static str, &'static str)]) -> impl Fn(&str) -> Option<String> {
-    move |name| {
-        let found = pairs.iter().find(|(key, _)| *key == name);
-        found.map(|(_, value)| (*value).to_owned())
-    }
 }
 
 #[test]
