@@ -65,7 +65,7 @@ namespace Lunarlight\Redact {
          * after its expiry where it has one, and {@see Learned::RETAINED} after it was last sent where
          * it was only sent.
          *
-         * @throws TypeError  where `clock` is no clock
+         * @throws TypeError where `clock` is no clock
          * @throws ValueError once a value is learned
          */
         public function timed(Clock|ClockInterface $clock): static

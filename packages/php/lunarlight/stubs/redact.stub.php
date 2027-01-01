@@ -208,7 +208,7 @@ namespace Lunarlight\Redact {
          *                                        in what would be removed
          *
          * @throws InvalidRule where a pattern cannot be read
-         * @throws TypeError   where a proof is no text
+         * @throws TypeError where a proof is no text
          */
         public function __construct(
             string $name,
