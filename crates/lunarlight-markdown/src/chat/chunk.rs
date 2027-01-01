@@ -712,9 +712,12 @@ fn places(piece: &Piece, level: Level) -> Vec<usize> {
     // the piece, where no cut is.
     let starts: Vec<usize> = match level {
         Level::Characters => text.char_indices().skip(1).map(|(at, _)| at).collect(),
-        _ => grapheme::ends(&text)
-            .filter(|&end| end < text.len())
-            .collect(),
+        _ => {
+            let mut ends: Vec<usize> = grapheme::ends(&text).collect();
+            // The last ends the piece, where no cut is either.
+            ends.pop();
+            ends
+        }
     };
     let starts = starts.into_iter().filter(|&at| {
         let before = bytes.get(at.saturating_sub(1)).copied();
