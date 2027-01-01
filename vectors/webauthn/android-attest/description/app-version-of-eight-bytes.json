@@ -1,0 +1,30 @@
+{
+  "component": "webauthn",
+  "case": "android-attest/description/app-version-of-eight-bytes",
+  "input": {
+    "chain": [
+      "MIICRDCCAeugAwIBAgICEB8wCgYIKoZIzj0EAwIwPjEfMB0GA1UEAwwWQW5kcm9pZCBrZXkgdmVjdG9ycyBDQTEbMBkGA1UECgwSTHVuYXJsaWdodCB2ZWN0b3JzMB4XDTI3MDEwMTAwMDAwMFoXDTI3MDIwMTAwMDAwMFowHzEdMBsGA1UEAwwUQW5kcm9pZCBLZXlzdG9yZSBLZXkwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAARJni60_jHRNB-uPBH-SWztixxQ83grPjyg_OPMH3THazUZHkpSVkvhIrLpfD3Yni1-MPch9Cv6ynC6X9luwOAso4H3MIH0MA4GA1UdDwEB_wQEAwIHgDCB4QYKKwYBBAHWeQIBEQSB0jCBzwICAMgKAQECAgDICgEBBBB2ZWN0b3IgY2hhbGxlbmdlBAAwS7-FRUcERTBDMR0wGwQPY29tLmV4YW1wbGUuYXBwAggBAgMEBQYHCDEiBCCBOlwrcQwxE15A0uRdFkpfjiwWsrCgJDJVfhsbcQswrTBeoQUxAwIBAr-FPgMCAQC_hUBMMEoEIPlE_mv3QDcD2WxYAkFrQlJSTLSg3SOAICO2dK5MuuI-AQH_CgEABCC0EIOuvoFQJG_xQmUtUhdT5LkUDFjnFu0bOh8k_lBDuTAKBggqhkjOPQQDAgNHADBEAiAsB4bxBZ5xYjIJ-A-y8zo2pKFggSzAWlZQ0xjTt_RHiQIgDpq83BT7Z8ioan1-U8L4JxYNivbMAUkY68duIrObSps",
+      "MIIBsTCCAVagAwIBAgICAqUwCgYIKoZIzj0EAwIwQDEhMB8GA1UEAwwYQW5kcm9pZCBrZXkgdmVjdG9ycyByb290MRswGQYDVQQKDBJMdW5hcmxpZ2h0IHZlY3RvcnMwHhcNMjYwMTAxMDAwMDAwWhcNMzYwMTAxMDAwMDAwWjA-MR8wHQYDVQQDDBZBbmRyb2lkIGtleSB2ZWN0b3JzIENBMRswGQYDVQQKDBJMdW5hcmxpZ2h0IHZlY3RvcnMwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAQ7kjrrKBcTMf0aXscnCaXFvDAWGM9Q2P6FohgQlR6I3BX69vDfY_P4NaFXKlhqYzQ6RVcfjogi_XRan86S2WoCo0IwQDAPBgNVHRMBAf8EBTADAQH_MA4GA1UdDwEB_wQEAwIBBjAdBgNVHQ4EFgQUCd7nTXVCHKsOOt6oRQ5MhID61SgwCgYIKoZIzj0EAwIDSQAwRgIhAKBIrlX9Eqnviu8XO1wv_OJhNBKocJLqCVdGrvKux-OJAiEApKwjWWBh4918VTB1cEU4c4mrVOw9AQ_h5svtEV3W1AM"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "challenge": "dmVjdG9yIGNoYWxsZW5nZQ",
+      "attestation_level": "trusted_environment",
+      "key_level": "trusted_environment",
+      "hardware_origin": "generated",
+      "software_origin": null,
+      "for_all_applications": false,
+      "booted_verified": true,
+      "packages": [
+        {
+          "name": "com.example.app",
+          "version": "72623859790382856"
+        }
+      ],
+      "signers": [
+        "gTpcK3EMMRNeQNLkXRZKX44sFrKwoCQyVX4bG3ELMK0"
+      ]
+    }
+  }
+}
