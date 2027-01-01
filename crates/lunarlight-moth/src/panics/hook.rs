@@ -202,3 +202,38 @@ fn heard(panicked: &PanicHookInfo<'_>) {
         one.write.iter().for_each(|write| write(&one.line(&text)));
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use lunarlight_secret::Secret;
+
+    use super::*;
+
+    /// One that stopped, whose rules know the value of the number `at`.
+    fn stopped(at: usize) -> Heeded {
+        Heeded {
+            logs: Weak::new(),
+            rules: Redactor::builder()
+                .known(vec![Secret::new(format!("value-{at:04}"))])
+                .build()
+                .ok(),
+            write: Some(Arc::new(|_: &Line| ())),
+            way: None,
+        }
+    }
+
+    #[test]
+    fn the_rules_of_the_last_that_stopped_are_kept_and_of_no_more() {
+        let shown = |kept: &[Heeded], at: usize| {
+            kept.iter()
+                .all(|one| one.line(&format!("value-{at:04}")).text() == format!("value-{at:04}"))
+        };
+        let most = (0..MOST_STOPPED).map(stopped).collect::<Vec<_>>();
+        assert_eq!(kept(&most).len(), MOST_STOPPED);
+        let over = (0..MOST_STOPPED + 2).map(stopped).collect::<Vec<_>>();
+        let kept = kept(&over);
+        assert_eq!(kept.len(), MOST_STOPPED);
+        assert!(kept.iter().all(|one| one.write.is_none()));
+        assert!(shown(&kept, 0) && shown(&kept, 1) && !shown(&kept, 2));
+    }
+}

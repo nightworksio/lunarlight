@@ -329,3 +329,5 @@ fn an_application_says_which_admissions_it_holds() {
     assert!(app.admits::<After>());
     assert!(!app.admits::<Named>());
 }
+
+mod grouped;
