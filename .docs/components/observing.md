@@ -196,7 +196,8 @@ assert_eq!(
 
 A field whose name is none, past the most or too long is left out or cut,
 and the line says so under the program's namespace. `LogLines` writes each
-line to any output. Moth writes every line of an application through it.
+line to any output, and `AtLeast` hands a sink the lines from a level up.
+`Level::named` and `LogForm::named` read each as a setting names it. Moth writes every line of an application through it.
 See the [crate README](../../crates/lunarlight-log/README.md) and
 [the spec](../spec/l1.md#l1-lunarlight-log-rust-only).
 

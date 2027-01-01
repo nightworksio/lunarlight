@@ -86,6 +86,16 @@ fn a_line_for_a_machine_is_one_object_of_json() {
 }
 
 #[test]
+fn each_form_is_found_by_its_name() {
+    assert_eq!(LogForm::ALL.map(LogForm::name), ["text", "json"]);
+    for form in LogForm::ALL {
+        assert_eq!(LogForm::named(form.name()), Some(form));
+    }
+    assert_eq!(LogForm::named("JSON"), None);
+    assert_eq!(LogForm::nearest("jsn"), Some(LogForm::Json));
+}
+
+#[test]
 fn a_sink_writes_each_line_whole_on_a_line_of_its_own() {
     let mut out = Vec::new();
     {

@@ -15,6 +15,8 @@ lunarlight-clock.workspace = true
 # The one way a string is quoted in JSON, which a line for a machine and a
 # field's text for a person are written with.
 lunarlight-json.workspace = true
+# A level and a form, each found by the name a setting writes.
+lunarlight-named.workspace = true
 # The characters that show as nothing, which a line for a person writes as
 # their escapes.
 lunarlight-shown.workspace = true

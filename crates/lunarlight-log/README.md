@@ -31,6 +31,9 @@ out and said to be, never written as it came.
   character that would begin a line or hide a part of one written as
   its escape, or as one object of JSON on a line, which a platform's
   log reads. Any `Log` takes lines, and a function of a line is one.
+- `AtLeast` hands a sink the lines of a level and those above it. A
+  `Level` and a `LogForm` are each found by the name a setting
+  writes, by `named`.
 
 ```rust
 use lunarlight_log::{Level, LogForm, Scribe, Told, field};
