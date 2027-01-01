@@ -168,6 +168,8 @@ export interface Opener {
     readonly header?: boolean;
     /** Whether a tag or an anchor may stand before what follows it. */
     readonly tagged?: boolean;
+    /** How far from there a word ends that begins as one of them does, and is a key of its own. */
+    readonly stop?: number | undefined;
 }
 
 /**
@@ -351,21 +353,33 @@ function separated(
     const header = hasColon && indent !== undefined && isHeader(line.subarray(from), place.ends);
     // With no blank before it, what looks like a tag begins the value, and may hold another key.
     const tagged = header || (hasColon && from > separator);
-    const { words, at: first } = tagged
-        ? propertiesAt(line, from, place.ends, header)
+    const isKeyed = (end: number) => endsInName(line, end, keys);
+    const {
+        words,
+        at: first,
+        stop,
+    } = tagged
+        ? propertiesAt(line, from, { ends: place.ends, isBlock: header }, isKeyed)
         : { words: [], at: from };
-    // A word between the key and its value is a tag or an anchor, or a password that looks like one.
-    const given = words
+    // A word between the key and its value is a tag or an anchor, or a password that looks like one. One
+    // that ends in the sign of a key is no name for an anchor, and goes. Of one that is a key its sign
+    // is left, and what is after that is the key's.
+    const isSure = written.as === 'quoted' || written.sure;
+    const stopped: readonly Range[] = stop === undefined ? [] : [[first + 1, stop - 1]];
+    const given = [...words, ...stopped]
         .filter((value) => isReal(line, value))
-        .filter((value) => written.as === 'quoted' || written.sure || isRandom(line, value))
+        .filter((value) => isSure || isKeySign(line[value[1] - 1]) || isRandom(line, value))
         .map((value): Found => ({ key, value }));
     // Before a flag that takes one, what looks like a tag or an anchor is the value: the name of the
     // command, or a password.
     const isCommand = first > from && place.takes(first);
-    const opener: Opener = { key, at: from, form, indent, header, tagged: tagged && !isCommand };
+    const opener: Opener = {
+        ...{ key, at: from, form, indent, header, tagged: tagged && !isCommand },
+        stop: stop && stop - from,
+    };
     // Nothing is given here, or a note alone. What is below may be the value.
     const isNoted = from > separator && isNote(line, first);
-    if (header || first === line.length || isNoted || isCommand) {
+    if (header || first === line.length || isNoted || isCommand || stop !== undefined) {
         return { found: given, opener };
     }
     const here = hereIn(line, first, siteOf(form, place.ends, place.last, from > separator));
@@ -379,6 +393,10 @@ function separated(
     if (unset || (written.as === 'colon' && isSentence(name, look))) {
         return { found: given, opener: isHash(line[first]) ? opener : undefined };
     }
+    const noted = hasColon ? notedAt(line, first, isKeyed) : undefined;
+    if (noted) {
+        return { found: [...given, { key, value: noted }], opener };
+    }
     // The quote that closes a quoted key says how many strings its JSON is written in, and so where
     // the string ends that all of it is in.
     const quote = written.as === 'quoted' ? quotedBy(line, [end, closed]) : undefined;
@@ -390,6 +408,34 @@ function separated(
     }
     const found = quotedFound(line, first, { key, value: value.range }, value.whole, quote);
     return { found: [...given, found], opener };
+}
+
+/** Whether what is before the sign of a key that ends at `end` ends in the name of one of `keys`. */
+function endsInName(line: Uint8Array, end: number, keys: readonly Entry[]): boolean {
+    const name = back(line, isClosing, end - 1);
+    return keyAt(line, [back(line, isName, name), name], keys) !== undefined;
+}
+
+/**
+ * The word at `from` that ends in the sign of a key, and the `#` after it to the end of the line, which
+ * is a note behind that word or the value of it: nothing says which. Where `isKeyed` says of its end
+ * that the rules know that key, it is the key's.
+ */
+function notedAt(
+    line: Uint8Array,
+    from: number,
+    isKeyed: (end: number) => boolean,
+): Range | undefined {
+    // What begins with either is read by what starts within it, and is not read for each.
+    if (isOpening(line[from]) || isOperator(line[from])) {
+        return undefined;
+    }
+    const end = run(line, isWord, from);
+    const isEither =
+        isKeySign(line[end - 1]) &&
+        isNote(line, run(line, isSpace, end), line[from]) &&
+        isReal(line, [from, end]);
+    return isEither && !isKeyed(end) ? [from, line.length] : undefined;
 }
 
 /**

@@ -777,7 +777,7 @@ function glue({ view, ends, slashes }: Line, from: number, key: number): Rest {
 function valueAt(
     line: Line,
     at: number,
-    { key, form, indent, header, tagged }: Opener,
+    { key, form, indent, header, tagged, stop }: Opener,
     apostrophe: boolean,
     glued: number,
 ): Opened {
@@ -795,7 +795,8 @@ function valueAt(
             values: [],
         };
     }
-    const from = tagged ? propertiesAt(view, start, true).at : start;
+    const isStop = (end: number) => end - start === stop;
+    const from = tagged ? propertiesAt(view, start, { ends: true }, isStop).at : start;
     const given = givenTo(line, from, key, false, siteOf(form, line.ends, line.last, tagged), glued);
     if (given) {
         return { ...given, since: from };
@@ -907,8 +908,25 @@ function opens(
         ticks > 0
             ? isLeft(raw[from + ticks] ?? GONE)
             : opener.form !== 'yaml' && !isApart(raw[from + 2]);
-    const isHidden = commandAt(raw, from) !== undefined || (isEmpty && isGlued);
-    return isHidden ? { ...opened, hidden: from } : opened;
+    if (commandAt(raw, from) !== undefined || (isEmpty && isGlued)) {
+        return { ...opened, hidden: from };
+    }
+    const next = opener.stop === undefined ? undefined : afterStop(line, at, opener.stop);
+    return next === undefined ? opened : { ...opened, hidden: opened.hidden ?? next };
+}
+
+/**
+ * Where what follows a key starts that stands in place of a tag or an anchor and ends `stop` after the
+ * value at `at` starts, where that is a key or a flag again, or has a `#` after it. Each of them may be
+ * the value of the one before, and what is after the last of any.
+ */
+function afterStop(line: Line, at: number, stop: number): number | undefined {
+    const { view, raw } = line;
+    const next = run(raw, isSpace, run(view, isSpace, at) + stop);
+    const end = run(raw, isGiven, next);
+    const isSigned = end > next && isKeySign(raw[end - 1]);
+    const isNoted = has(raw, '#', run(raw, isSpace, end));
+    return isSigned || isNoted || isNameAt(line, next) ? next : undefined;
 }
 
 /** `ranges` in order, with those that meet as one. */

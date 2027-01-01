@@ -19,6 +19,8 @@ const PIECES = [
     ...['"', "'", '\\', '$(', ')', '`', ' ', '  ', '\t', 'a', 'b1', '$X', '<<<', '|', ';', ':', '='],
     // What ends a word somewhere, or begins or ends a name, a list or a sentence.
     ...[',', ']', '}', '[', '{', '(', '&', '<', '>', '#', '!', '-', '--', '.', '/', '?', '%', '@', '_', 'n'],
+    // What may be an anchor, a tag or a key, and a note behind a word that may be one.
+    ...['&a:', '!x=', '&a=', ': # '],
 ];
 
 /** Numbers from 0 up to a bound, drawn from `seed`, the same each time. */
@@ -118,6 +120,33 @@ test('a flag is read behind what looks like an anchor, and glued to a list', () 
     }
     // And one that no flag is behind is an anchor.
     expect(redactor.text('password: &base -s3cret')).toBe('password: &base [REDACTED]');
+});
+
+/** What stands between a key and its value, and may be an anchor, a tag, a value or a key. */
+const SIGNED = ['&a: ', '!x= ', '&a= ', '&a:', '!x=', '!a &b: ', '&token: ', '!token= ', '&password: '];
+
+test('a word that begins as an anchor and ends as a key hides what is after it, and goes', () => {
+    const redactor = new Redactor();
+    for (const key of ['password: ', '"password": ', 'api_key: ', '- token: ', 'DB_PASSWORD: ']) {
+        for (const signed of SIGNED) {
+            for (const end of ['', ' # note', ': # note', '= # note']) {
+                const line = `${key}${signed}${SECRET}${end}`;
+                expect(redactor.text(line), line).not.toContain(SECRET);
+            }
+        }
+        for (const end of [': ', '= ']) {
+            for (const begin of ['', '&', '!']) {
+                const line = `${key}${begin}${SECRET}0${end}`;
+                expect(redactor.text(`${line}# ${SECRET}1`), line).not.toContain(SECRET);
+            }
+            const after = `${key}&${SECRET}0${end}${SECRET}1`;
+            expect(redactor.text(after), after).not.toContain(SECRET);
+        }
+        // Each of them may be the value of the one before.
+        const again = `${key}&token: --password ${SECRET}`;
+        expect(redactor.text(again), again).not.toContain(SECRET);
+    }
+    expect(redactor.text('password: &base: |')).toBe('password: &[REDACTED] |');
 });
 
 test('a key within what is hidden hides the value after it', () => {
