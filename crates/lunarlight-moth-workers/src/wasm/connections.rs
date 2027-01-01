@@ -145,10 +145,10 @@ impl Said {
 pub struct Object {
     state: DurableObjectState,
     streams: RefCell<Vec<Kept>>,
-    /// The serving of a bot's session the object holds, which an object
-    /// let go of and made again holds none of.
+    /// The servings of a bot's and an app's session the object holds, which
+    /// an object let go of and made again holds none of.
     #[cfg(feature = "gateway")]
-    live: std::sync::Arc<crate::pure::gateway::Live>,
+    lives: crate::pure::gateway::Lives,
 }
 
 /// A stream of events the object holds open: the publisher it keeps of
@@ -173,14 +173,14 @@ impl Object {
             state,
             streams: RefCell::new(Vec::new()),
             #[cfg(feature = "gateway")]
-            live: std::sync::Arc::default(),
+            lives: crate::pure::gateway::Lives::default(),
         }
     }
 
-    /// The serving of a bot's session the object holds.
+    /// The servings of a bot's and an app's session the object holds.
     #[cfg(feature = "gateway")]
-    pub(crate) fn live(&self) -> std::sync::Arc<crate::pure::gateway::Live> {
-        std::sync::Arc::clone(&self.live)
+    pub(crate) const fn lives(&self) -> &crate::pure::gateway::Lives {
+        &self.lives
     }
 
     /// The runtime's state of the object, which accepts a socket.
@@ -263,6 +263,23 @@ impl Object {
     pub async fn wake_after(&self, wait: Duration) -> Result<(), Unset> {
         let at = now().checked_add(wait).ok_or(Unset::Untimed)?;
         self.wake_at(at).await
+    }
+
+    /// Sets the object's alarm for `wait` from now, unless it is set for
+    /// sooner: what work that comes round sets its next by, where the one
+    /// alarm an object has is other work's too. [`wake_after`](Self::wake_after)
+    /// would put that off.
+    ///
+    /// # Errors
+    ///
+    /// As [`wake_at`](Self::wake_at), and where the storage did not say when
+    /// it is set for.
+    pub async fn wake_within(&self, wait: Duration) -> Result<(), Unset> {
+        let at = now().checked_add(wait).ok_or(Unset::Untimed)?;
+        match self.wakes_at().await? {
+            Some(set) if set <= at => Ok(()),
+            _ => self.wake_at(at).await,
+        }
     }
 
     /// The instant the object's alarm is set for, or none where it has none:

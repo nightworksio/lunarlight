@@ -760,6 +760,20 @@ runtime and the kit's Workers adapters.
   nothing. A session the handler stopped is suspended and kept; one that
   stopped, as where Discord refused the token, forgets its place and is
   said on the console.
+- **An app's session in an object.** `SlackGateway` is an `Alarm` as
+  `DiscordGateway` is, for Slack's Socket Mode, and takes no place up: Slack
+  keeps none. An envelope is marked in the object's SQLite database before
+  the app is handed it, an event by its `event_id`, and one marked already is
+  acknowledged and handed over no more for 25 hours. Work that was cut off is
+  therefore never done twice, nor taken up again.
+- **An envelope's three seconds.** One whose acknowledgement may carry an
+  answer waits two seconds for it. Any other is acknowledged at once, and the
+  app's work goes on beside the session, 32 pieces at most, and is finished
+  after a session that stopped.
+- **One alarm for both.** `(A, B)` is an `Alarm` where each is, the two done
+  one after the other whatever came of the first, and the failure done again
+  the soonest answered. `Object::wake_within` sets the alarm unless it is set
+  for sooner. An object knows the serving of each platform by itself.
 - **What it gives.** `store-d1`'s D1 and `store-durable-object`'s
   database of an object, `files-r2`'s files in an R2 bucket, a sender of
   Workers Queues, the instances of a Workflow, `egress-fetch`'s

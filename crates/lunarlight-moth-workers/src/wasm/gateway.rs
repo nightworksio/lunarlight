@@ -22,24 +22,37 @@ use wasm_bindgen_futures::spawn_local;
 use worker::worker_sys::DurableObjectStorage;
 
 use crate::pure::alarm::Woken;
-use crate::pure::gateway::{KEY, Keep, STALE, Stamped, Unkept, read, served};
+use crate::pure::gateway::{KEY, Keep, Live, STALE, Stamped, Unkept, read, served};
 use crate::wasm::connections::{Object, answered};
 use crate::wasm::console::said;
 use crate::wasm::objects::{Alarm, Working};
 use crate::wasm::timer::WorkersTimer;
 
+mod slack;
+
+pub use self::slack::SlackGateway;
+
 /// How often the alarm comes round unless told otherwise: a minute, so a
 /// session the platform cut off is taken up again within a minute and the
-/// grace [`STALE`] gives it, and Discord replays what it dispatched since.
+/// grace [`STALE`] gives it, and what happened since is delivered: Discord
+/// replays what it dispatched, and Slack delivers again what nobody
+/// acknowledged.
 pub const GATEWAY_EVERY: Duration = Duration::from_secs(60);
+
+/// Has the alarm of `object` come round within `every`, and answers whether
+/// a serving is to be begun: where `live` knows of none that runs.
+async fn lapsed(object: &Object, live: &Live, every: Duration) -> Result<bool, Failure> {
+    object.wake_within(every).await.map_err(Failure::again)?;
+    Ok(live.lapsed(SystemClock.now(), STALE))
+}
 
 /// A Discord bot's session held by a Durable Object of its class `Held`,
 /// as the work of the object's alarm, [`Worker::alarm`](crate::Worker::alarm).
 ///
 /// Each time the alarm fires it is set again for [`GATEWAY_EVERY`] from then,
-/// before anything else, so that it comes round whatever comes of the
-/// rest. Where the object holds a serving that runs, that is all. Where it
-/// holds none, as an object let go of and made again holds none, a serving
+/// or left where it is set for sooner, before anything else, so that it comes
+/// round whatever comes of the rest. Where the object holds a serving that
+/// runs, that is all. Where it holds none, as an object let go of and made again holds none, a serving
 /// is begun from the place the object kept, or afresh, and runs on beside
 /// the object's other work: each dispatch is handed to the bot's handler,
 /// and each place it moves the session on to is kept in the object's
@@ -53,7 +66,9 @@ pub const GATEWAY_EVERY: Duration = Duration::from_secs(60);
 /// runs until the object is let go of.
 ///
 /// The first alarm is set by the application, with `Object::wake_after`,
-/// in a call or a request it sends the object.
+/// in a call or a request it sends the object. An object has one alarm, and
+/// a pair of works is one of it, so an object holds an app's session of
+/// [`SlackGateway`](crate::SlackGateway) too as `(discord, slack)`.
 pub struct DiscordGateway<H> {
     token: Secret<String>,
     identify: Identify,
@@ -125,20 +140,15 @@ impl<H> fmt::Debug for DiscordGateway<H> {
 impl<H: discord::Handler + 'static> Alarm for DiscordGateway<H> {
     fn woken<'a>(&'a self, object: &'a Object, _woken: Woken) -> Working<'a> {
         Box::pin(async move {
-            object
-                .wake_after(self.every)
-                .await
-                .map_err(Failure::again)?;
-            let live = object.live();
-            let now = SystemClock.now();
-            if !live.lapsed(now, STALE) {
+            let live = Arc::clone(&object.lives().discord);
+            if !lapsed(object, &live, self.every).await? {
                 return Ok(());
             }
             let unread = |said| Failure::again(Unkept::Unread(said));
             let storage = object.reached().map_err(unread)?;
             let kept = answered(storage.get(KEY)).await.map_err(unread)?;
             let kept = kept.as_string().and_then(|kept| read(&kept));
-            let generation = live.begin(now);
+            let generation = live.begin(SystemClock.now());
             let timer = Stamped::new(SystemClock, WorkersTimer, Arc::clone(&live));
             let session = self.session(kept);
             let driven = discord::Driven::new(session, self.sockets.clone(), SystemClock, timer);
