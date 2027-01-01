@@ -130,6 +130,20 @@ fn a_key_is_kept_wherever_its_name_fits_and_refused_in_every_store_s_words_past_
     }
 }
 
+/// An empty part joined to the prefix adds nothing to it, so an item may have
+/// the prefix itself for its name, 1024 bytes long.
+#[test]
+fn a_prefix_as_long_as_a_name_may_be_is_the_name_of_the_key_it_ends() {
+    let memory = Memory::default();
+    let kv = laid_out(&memory);
+    let prefix = vec!["k".repeat(1023)];
+    let under = vec![prefix[0].clone(), String::new()];
+    done(kv.set_if(&under, b"1".to_vec(), None))
+        .unwrap()
+        .unwrap();
+    assert_eq!(done(kv.keys(&prefix)), Ok(vec![under]));
+}
+
 /// Fastly has no item of no name, which one empty part joined to none has.
 #[test]
 fn a_key_whose_parts_are_joined_to_no_name_is_refused_where_it_is_written() {
