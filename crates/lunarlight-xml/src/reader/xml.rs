@@ -249,13 +249,16 @@ impl<'t> Xml<'t> {
     }
 
     /// A comment at `outer`. XML keeps `--` out of one, so that it ends
-    /// where every reader says it does, and so one that ends in `--->`.
+    /// where every reader says it does, and so one that ends in `--->`,
+    /// unless the options let it.
     fn comment(&self, outer: Range<usize>) -> Result<Event<'t>, Error> {
         let comment = self.markup(outer, 4, 3);
         let dashed = self.markup(comment.outer(), 4, 2).as_str().find("--");
         match dashed {
-            Some(at) => Err(self.wrong(Kind::Syntax, comment.inner().start.saturating_add(at))),
-            None => Ok(Event::Comment(comment)),
+            Some(at) if !self.options.dashed_comments => {
+                Err(self.wrong(Kind::Syntax, comment.inner().start.saturating_add(at)))
+            }
+            _ => Ok(Event::Comment(comment)),
         }
     }
 
