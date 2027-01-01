@@ -21,7 +21,7 @@ mod typescript;
 /// The comment each file of the operations opens with, so that a reader
 /// knows where a change belongs.
 const HEADER: &str =
-    "Generated from a Moth application's contract. Edit the application, not this file.";
+    "Generated from an API's contract. Edit what describes the API, not this file.";
 
 /// The PHP namespace a client is written in where none is asked for.
 const NAMESPACE: &str = "Contract";
