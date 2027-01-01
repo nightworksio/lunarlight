@@ -415,8 +415,18 @@ pub struct Required {
     protected: bool,
     merge_queue: bool,
     merge_queue_method: Option<MergeMethod>,
-    /// Whether the rules were cut before their end.
-    cut: bool,
+    /// How far its rules were read.
+    rules: Extent,
+}
+
+/// How far the rules of a branch were read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum Extent {
+    /// To their end.
+    #[default]
+    Whole,
+    /// No further than the limits, before their end.
+    Cut,
 }
 
 impl Required {
@@ -427,7 +437,7 @@ impl Required {
     /// caller that merges by what is required merges nothing by this.
     #[must_use]
     pub const fn whole(&self) -> bool {
-        !self.cut
+        matches!(self.rules, Extent::Whole)
     }
 
     /// The names of the checks that must pass, each once, in the order the
@@ -748,7 +758,9 @@ impl Flow for Requiring {
                     Ok(Step::Send(request))
                 }
                 Step::Done(listed) => {
-                    self.required.cut = listed.as_ref().is_some_and(|rules| !rules.whole());
+                    if listed.as_ref().is_some_and(|rules| !rules.whole()) {
+                        self.required.rules = Extent::Cut;
+                    }
                     // A GitHub that keeps no rulesets has no such listing.
                     for rule in listed.map(Listed::into_items).unwrap_or_default() {
                         match rule {
