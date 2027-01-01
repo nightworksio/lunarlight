@@ -358,8 +358,21 @@ describe('the pull requests open across an owner', () => {
         ['https://api.github.com/acme/app', undefined],
     ])('name a repository GitHub names %s as %s', (url, path) => {
         const item = { ...PULL, repository_url: url, pull_request: {} };
-        const listing = found(openPulls(Api.github().user('ana')), answered({ items: [item] }));
+        const listing = found(openPulls(Api.github().user('acme')), answered({ items: [item] }));
         expect(where(listing)).toEqual({ found: [[path, undefined, false]], total: undefined });
+    });
+
+    test("leave out one GitHub's search finds in another owner's repository", () => {
+        const items = ['Acme', 'victim', 'acme-labs'].map((owner) => ({
+            ...PULL,
+            repository_url: `https://api.github.com/repos/${owner}/app`,
+            pull_request: {},
+        }));
+        const listing = found(openPulls(Api.github().organization('acme')), answered({ items }));
+        expect(where(listing)).toEqual({
+            found: [['Acme/app', undefined, false]],
+            total: undefined,
+        });
     });
 
     test('refuse a page with an issue of another shape than a pull request is read in', () => {
