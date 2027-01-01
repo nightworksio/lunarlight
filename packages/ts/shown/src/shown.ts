@@ -85,6 +85,51 @@ export const BLANK: readonly (readonly [number, number])[] = [
     [0xe0100, 0xe01ef],
 ];
 
+/**
+ * The characters Unicode gives the property `Default_Ignorable_Code_Point` (Unicode 16), by their
+ * first and last code points: a reader of text may pass over each, and a font that has no glyph for
+ * one draws nothing in its place. It is written out, and not asked of the regular expressions of the
+ * JavaScript it runs in, whose Unicode is another version in each. The Rust crate holds the same
+ * list.
+ */
+export const DEFAULT_IGNORABLE: readonly (readonly [number, number])[] = [
+    // The soft hyphen.
+    [0xad, 0xad],
+    // The combining grapheme joiner.
+    [0x34f, 0x34f],
+    // The Arabic letter mark.
+    [0x61c, 0x61c],
+    // The Hangul choseong and jungseong fillers.
+    [0x115f, 0x1160],
+    // The Khmer inherent vowels, which are in the text and never drawn.
+    [0x17b4, 0x17b5],
+    // The Mongolian free variation selectors and vowel separator.
+    [0x180b, 0x180f],
+    // Zero-width spaces and joiners, and the two marks of direction.
+    [0x200b, 0x200f],
+    // The embeddings and overrides of direction.
+    [0x202a, 0x202e],
+    // The word joiner, the invisible operators and the isolates.
+    [0x2060, 0x206f],
+    // The Hangul filler.
+    [0x3164, 0x3164],
+    // The variation selectors, the one that asks for a picture among them.
+    [0xfe00, 0xfe0f],
+    // The byte order mark.
+    [0xfeff, 0xfeff],
+    // The halfwidth Hangul filler.
+    [0xffa0, 0xffa0],
+    // Nine code points that no character has yet.
+    [0xfff0, 0xfff8],
+    // The format controls of shorthand.
+    [0x1bca0, 0x1bca3],
+    // The format controls of musical notation.
+    [0x1d173, 0x1d17a],
+    // The tag characters, the variation selectors supplement, and the rest
+    // of their plane's first block, which no character has yet.
+    [0xe0000, 0xe0fff],
+];
+
 /** The code point of the backslash, which every escape begins with. */
 const BACKSLASH = 0x5c;
 
@@ -137,6 +182,24 @@ export function isFormat(character: string): boolean {
  */
 export function isInvisible(character: string): boolean {
     return invisible(one(character));
+}
+
+/**
+ * Whether Unicode lets a reader pass over `character`, one character, as if it were not there, by its
+ * property `Default_Ignorable_Code_Point`: for a caller that refuses a name in which two readers
+ * could see two different texts.
+ *
+ * It is no wider form of {@link isInvisible} and no narrower one, and nothing here escapes a
+ * character by it: it holds every variation selector, U+FE0F in an ordinary emoji among them.
+ *
+ * ```ts
+ * isDefaultIgnorable('\ufe0f'); // true
+ * isDefaultIgnorable('\u2028'); // false
+ * ```
+ */
+export function isDefaultIgnorable(character: string): boolean {
+    const point = one(character);
+    return DEFAULT_IGNORABLE.some(([first, last]) => point >= first && point <= last);
 }
 
 /** Whether the character `point` is the backslash, a control character or an invisible one. */
