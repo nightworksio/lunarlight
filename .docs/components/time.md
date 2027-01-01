@@ -313,4 +313,4 @@ $file = new Calendar(self::PRODUCT)->withEvent($event)->withTimeZones()->write()
 ```
 
 See the [crate README](../../crates/lunarlight-ical/README.md),
-[the spec](../spec/l2.md) and [`vectors/ical`](../../vectors/ical).
+[the spec](../spec/l2-text.md) and [`vectors/ical`](../../vectors/ical).

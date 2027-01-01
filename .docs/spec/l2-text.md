@@ -3,8 +3,8 @@
 Part of [SPEC.md](../../SPEC.md), whose section 2.2 places every layer
 and says what a component of each may use. These are the engines that
 read and write what a person writes for others to read: a message in
-every language, source code, Markdown, a CODEOWNERS file, and the texts
-of a program told apart as prose and tokens.
+every language, source code, Markdown, a CODEOWNERS file, a calendar, and
+the texts of a program told apart as prose and tokens.
 
 The others are in [L2 engines](l2.md), [L2 engines that speak to
 services](l2-services.md) and [L2 engines that read the web](l2-web.md).
@@ -558,3 +558,84 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   thresholds: the same however often it is asked and for the bytes it
   reads alone, with and without the white space around them, and the
   thresholds decide between prose and other only.
+
+## L2 `lunarlight-ical` (Rust + TS, ext)
+
+- iCalendar (RFC 5545) files read within bounds and written. A file is
+  read from bytes, one calendar or a stream of several, within limits of
+  its bytes, a line once its folds are joined, its components, its
+  properties, its parameter values and how deep components nest. A line
+  ends at `\r\n`, `\n` or a lone `\r`; folds are joined before a line is
+  read as UTF-8, so a character a writer cut in two reads whole. A line is
+  read as RFC 5545's grammar writes it, a parameter's value with RFC
+  6868's `^n`, `^'` and `^^`, and one that is not, a component left open
+  or closed out of turn, and a property outside every component are each
+  refused with the line. Names are held in upper case; a component nothing
+  types is kept whole.
+- `Calendar::events` reads each `VEVENT`: its `UID`, `DTSTAMP`,
+  `SEQUENCE`, `DTSTART`, `DTEND` or `DURATION`, `SUMMARY`, `DESCRIPTION`,
+  `LOCATION`, `URL`, `STATUS`, `TRANSP`, `RRULE`, `RDATE` (a time or a
+  period), `EXDATE`, `RECURRENCE-ID` (with `RANGE=THISANDFUTURE`) and
+  its `VALARM`s, every other property and component kept as written. A time is a day, a moment in UTC,
+  a wall-clock time in the zone its `TZID` names, or one in no zone; a day
+  written without `VALUE=DATE` is a day, and a `TZID` on a time in UTC is
+  passed over. The times an event is placed by are refused where they
+  cannot be read, or where it has both an end and a duration; any other
+  property that cannot be read as its type is kept as written. A length
+  has one spelling.
+- A rule is all of RFC 5545's, read strictly (each part once, each value in
+  range, no combination RFC 5545 forbids) and written in one spelling; the
+  times an event recurs by are refused where they cannot be read, or are a
+  day on an event of times or the reverse. `Calendar::occurrences`
+  expands each event within a window of instants: on the wall clock of its
+  start, a time the clocks skip moved on by the gap and one they repeat
+  the first, its start the first time and counted, each time once,
+  `EXDATE`s taken out, overrides put in, `THISANDFUTURE` moving the later
+  times. A rule names at most 10,000 times, none before the earliest that
+  can reach the window, and examines at most a 400-year cycle of days, from
+  the window where it has no `COUNT`; the walks of one expansion, its
+  zones' among them, name at most 200,000 times and take at most 32
+  cycles' steps together (a day examined, or a time of day a rule lays
+  out), each `RDATE` a time and each `EXDATE` a step; an expansion answers the earliest 10,000 occurrences, holds no more
+  than one past them at once, and walks no rule past the latest it holds;
+  a bound met cuts the answer short and says so, rather than failing. A
+  `TZID` is the file's `VTIMEZONE`, else the caller's lookup, and a name
+  neither knows is refused (`zone`), as is one over 256 bytes (`value`).
+  `Calendar::with_time_zones` writes a `VTIMEZONE` from the database for
+  the years the events' times span, each change of offset as an `RDATE`.
+- An alarm is read strictly: an `ACTION` and a `TRIGGER` once each, a
+  `REPEAT` and a `DURATION` together or neither, a trigger a length from
+  the start or the end (`RELATED`) or a moment in UTC; one that cannot be
+  read refuses its event (`value`). `Calendar::alarms` lists the instants
+  the alarms fire at within a window: a length's days on the clock of the
+  event's times and its hours exact, an alarm set from a time for each
+  time the event happens (an override's own for the time it replaces), one
+  set at a moment once, each with its repeats, none for a cancelled event;
+  the events are expanded in the window widened by the furthest an alarm
+  reaches, repeats before the window are counted past rather than walked,
+  and at most 10,000 are answered, after at most 1,000,000 instants worked
+  out, cut short and said so; every firing shares its alarm.
+- `Calendar::free_busy` reads each `VFREEBUSY`, its times moments in UTC
+  (any other refused, `value`), an `FBTYPE` it does not know read as
+  `BUSY`, its stretches held sorted with those of one type that overlap or
+  touch merged; `with_free_busy` writes one `FREEBUSY` for each type.
+  `Calendar::busy` takes each time an event happens within a window, but
+  of a `TRANSPARENT` or `CANCELLED` one: `BUSY-TENTATIVE` where it is
+  `TENTATIVE`, else `BUSY`, cut to the window, merged as a `VFREEBUSY`
+  holds them, and cut short where the expansion is.
+- Writing escapes a text (`\\`, `\;`, `\,`, each line break as `\n`, other
+  control characters but the tab left out), writes a parameter's value
+  with RFC 6868 and quotes it where it must be, and refuses a name that is
+  not letters, digits and `-` and a value written as it is that holds a
+  control character, so no value starts a property of its own. Lines are
+  folded at 75 octets of UTF-8, never inside a character, and end in
+  `\r\n`. Nothing that holds a value prints it. Errors explain themselves
+  through `problem` behind a feature. Vectors under `vectors/ical/`.
+- The TS package reads and writes the same files with its own code and
+  answers the same vectors: a `When` holds a time's parts and its form, a
+  moment in UTC from a `Date`, and nothing that holds a value shows it
+  when it is logged.
+- What each refusal says is a message of the crate's catalog, and
+  `said()` its id with its arguments.
+- In PHP `Lunarlight\Ical\` is the extension's, over the crate: a value of
+  a calendar is behind a method, and an instant is to the microsecond.
