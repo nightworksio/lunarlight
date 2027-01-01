@@ -6,24 +6,24 @@ of all of them:
       $GITHUB_OUTPUT, or prints it where there is none: those <plan> lists,
       what the tier's `mutants-plan` command printed, or every one of
       <shards> where there is no plan
-      With LEDGER, the directory kit-ledger.sh fetched a proof of an earlier
-      run of the same pull request into, the shards that passed there are
-      left out, and `held=` names them
+      With LEDGER, the directory kit-ledger.sh fetched the proofs of earlier
+      runs of the same pull request into, the shards that passed there are
+      left out
   python3 kit-shards.py verdict <shards> <reported>
       how each shard of <shards>, a JSON list, ended, and whether all
       passed: each wrote `success` or `failure` to the file of its index in
       <reported>
-  python3 kit-shards.py passed <shards> <held> <reported> <count> <base>
-      what the run keeps for the pull request's next one, as JSON: the
-      shards of <shards> that passed and those of <held>, of <count>, over
-      the change since <base>
+  python3 kit-shards.py passed <shards> <reported> <count> <base>
+      what the run keeps for the pull request's next ones, as JSON: the
+      shards of <shards> that passed in it, of <count>, over the change since
+      <base>
 
 A shard that passed is not run again only where its answer must be the same:
 the proof was made over as many shards and from the same base (BASE), and
-what changed since reaches no mutant (`reached.txt`, by the caller's
-mutants-reached). Any other proof, or one that is not what `passed` writes,
-holds no shard. Where every shard a plan lists is held, none runs, `[]`, and
-`verdict` of none passes.
+what changed since reaches no mutant (an empty `reached.txt`, kit-reached.sh).
+Any other proof, or one that is not what `passed` writes, holds no shard.
+Where every shard a plan lists is held, none runs, `[]`, and `verdict` of none
+passes.
 
 A plan lists at least one shard, each once and below <shards>: a matrix
 of none fails the run before any job starts, and one past the count would
@@ -60,14 +60,11 @@ def indices(given: str, below: int | None = None) -> list[int]:
     return listed
 
 
-def written(listed: list[int]) -> str:
-    return json.dumps(listed, separators=(",", ":"))
-
-
 def passed_before(ledger: pathlib.Path, shards: int, base: str) -> set[int]:
-    """The shards that passed in the earlier run whose proof is in `ledger`,
-    where it was of as many `shards` from the same `base` and nothing since
-    reaches a mutant; none where any of that is not so, or not said."""
+    """The shards that passed in the earlier runs whose proofs are in `ledger`,
+    each where it was of as many `shards` from the same `base` and nothing
+    since reaches a mutant; none where any of that is not so, or not said."""
+    found: set[int] = set()
     for directory in sorted(ledger.glob("proven-*")):
         reached = directory / "reached.txt"
         if not base or not reached.is_file() or reached.read_text(encoding="utf-8").strip():
@@ -75,10 +72,10 @@ def passed_before(ledger: pathlib.Path, shards: int, base: str) -> set[int]:
         try:
             proof = json.loads((directory / "passed.json").read_text(encoding="utf-8"))
             if proof["shards"] == shards and proof["base"] == base and proof["passed"]:
-                return set(indices(json.dumps(proof["passed"]), shards))
+                found |= set(indices(json.dumps(proof["passed"]), shards))
         except (OSError, ValueError, KeyError, TypeError) as error:
             print(f"kit: the proof in {directory.name} cannot be read, so it holds no shard: {error!r}")
-    return set()
+    return found
 
 
 def plan(argv: list[str]) -> int:
@@ -86,14 +83,13 @@ def plan(argv: list[str]) -> int:
     planned = indices(argv[1], shards) if len(argv) > 1 else list(range(shards))
     ledger = os.environ.get("LEDGER")
     before = passed_before(pathlib.Path(ledger), shards, os.environ.get("BASE", "")) if ledger else set()
-    held = [shard for shard in planned if shard in before]
     taken = [shard for shard in planned if shard not in before]
-    lines = [f"shards={written(taken)}", f"held={written(held)}"]
+    line = f"shards={json.dumps(taken, separators=(',', ':'))}"
     output = os.environ.get("GITHUB_OUTPUT")
     if output:
         with open(output, "a", encoding="utf-8") as file:
-            file.write("".join(f"{line}\n" for line in lines))
-    print(f"kit: {len(taken)} of {shards} shards run, {lines[0]}; {len(held)} passed in an earlier run, {lines[1]}")
+            file.write(line + "\n")
+    print(f"kit: {len(taken)} of {shards} shards run, {line}; {len(planned) - len(taken)} passed in an earlier run")
     return 0
 
 
@@ -118,9 +114,9 @@ def below(given: str) -> pathlib.Path:
 
 
 def passed(argv: list[str]) -> int:
-    reported, shards = below(argv[2]), count(argv[3])
-    found = {shard for shard in listed(argv[0]) if said(reported, shard) == "success"} | set(listed(argv[1]))
-    print(json.dumps({"base": argv[4], "passed": sorted(found), "shards": shards}))
+    reported, shards = below(argv[1]), count(argv[2])
+    found = [shard for shard in listed(argv[0]) if said(reported, shard) == "success"]
+    print(json.dumps({"base": argv[3], "passed": found, "shards": shards}))
     return 0
 
 
@@ -148,10 +144,10 @@ def main(argv: list[str]) -> int:
                 return plan(argv[1:])
             case ["verdict", _, _]:
                 return verdict(argv[1:])
-            case ["passed", _, _, _, _, _]:
+            case ["passed", _, _, _, _]:
                 return passed(argv[1:])
         raise ValueError("usage: kit-shards.py plan <shards> [<plan>] | verdict <shards> <reported>"
-                         " | passed <shards> <held> <reported> <count> <base>")
+                         " | passed <shards> <reported> <count> <base>")
     except (OSError, ValueError) as error:
         print(f"kit-shards: {error}", file=sys.stderr)
         return 2

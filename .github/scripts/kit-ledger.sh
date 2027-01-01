@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Fetches the ledger a mutants tier plans from (kit-ledger.py plan): a push's,
-# and with PULL, a pull request's.
+# and with PULL_HEAD, a pull request's.
 #
 #   kit-ledger.sh <name> <directory>
 #
@@ -30,21 +30,23 @@
 # taken off the backlog when it was made, and a mutant missed since is not
 # proven by it.
 #
-# PULL is the number of the pull request the run is of. Its earlier runs each
-# kept what was proven of the whole change at the tree they checked, the merge
-# with the base, as <name>-pull-<PULL>, with that merge's commit in `checked`:
-# what the run proved and what it took over from the run before it. The newest
-# one that can be held to HEAD goes to <directory>/proven-<id>, and there is
-# no backlog. PULL_BRANCH is the pull request's own branch, and a fork's run
-# is never read. HEAD need not hold the commit, so a rebase and a base that
-# moved are judged as any change is, by the two trees, in the commit's place.
-# Beside it, in `reached.txt`, is what the difference of the two trees can
-# make a test answer otherwise: REACHED, the caller's command
-# (mutants-reached), run here with BASE that commit, prints the start of the
-# path of each file whose mutants that is, `.` for every one. Without a
-# REACHED any difference is taken to reach every one. Where the commit can no
-# longer be had, or REACHED fails, the proof is not taken, and where none is,
-# the run takes the change whole.
+# The runs of a pull request before its last each kept what their own shards
+# proved, at the merge with the base they checked, as <name>-pull, with that
+# merge's commit in `checked`. With PULL_HEAD, the head of the pull request the
+# run is of, those of its branch, PULL_BRANCH, are fetched and nothing else;
+# a push fetches those of every pull request, beside the rest, where they
+# count by the same rule of when they were made. Each is taken only where
+#
+# - its run was of a commit the history of PULL_HEAD, or of HEAD on a push,
+#   holds, so the code that wrote it is code that lands: what a forced push
+#   dropped proves nothing;
+# - `checked` is the merge that run tested, and not what the artifact says it
+#   is: the API answers that its parents are a commit of HEAD's history and the
+#   run's own head, and its tree is the one git makes of merging the two.
+#
+# It goes to <directory>/proven-<id> with that merge as its commit, and with a
+# file `pull`, by which kit-reached.sh judges it. A merge that can no longer be
+# had proves nothing. Where no run counts, the change is taken whole.
 #
 # It asks the API through `gh api`, or the command KIT_LEDGER_API names,
 # which takes `--paginate --slurp` before a path it reads every page of, and
@@ -76,12 +78,13 @@ ask() {
 
 # Each artifact of a name that is not expired, of a run on one of the
 # branches named, or on any where none is, of this repository rather than of
-# a fork, newest first: id, commit, made.
+# a fork, and not of the run $3 names, newest first: id, commit, made.
 listed() {
   ask --paginate --slurp "repos/${GITHUB_REPOSITORY:?}/actions/artifacts?name=${1}&per_page=100" |
-    jq -r --arg branches "${2-}" '[.[].artifacts[]
+    jq -r --arg branches "${2-}" --arg but "${3-}" '[.[].artifacts[]
       | select((.expired | not) and ($branches == "" or (.workflow_run.head_branch | IN($branches | splits(" +"))))
-               and .workflow_run.head_repository_id == .workflow_run.repository_id)]
+               and .workflow_run.head_repository_id == .workflow_run.repository_id
+               and (.workflow_run.id | tostring) != $but)]
       | sort_by(.created_at) | reverse | .[] | "\(.id)\t\(.workflow_run.head_sha)\t\(.created_at)"'
 }
 
@@ -93,6 +96,9 @@ fetch() {
   mkdir -p "$into"
   unzip -q -o "$zip" -d "$into"
   rm -f "$zip"
+  # What is said of a proof here is said by these scripts, never by what
+  # wrote the artifact.
+  rm -f "${into}/since.txt" "${into}/reached.txt" "${into}/pull"
   echo "$commit" > "${into}/commit"
 }
 
@@ -109,53 +115,56 @@ had() {
     git fetch --quiet --no-tags origin "$commit" && git cat-file -e "${commit}^{commit}" 2>/dev/null
 }
 
-# What the change since a commit can make a test answer otherwise.
-reached() {
-  local commit="$1"
-  if [[ -n "${REACHED:-}" ]]; then
-    BASE="$commit" bash -euo pipefail -c "$REACHED" < /dev/null
-  elif ! git diff --quiet --end-of-options "$commit" HEAD; then
-    echo .
-  fi
+# Whether the history of a commit, HEAD by default, holds another.
+held() {
+  local commit="$1" in="${2:-HEAD}"
+  git cat-file -e "${commit}^{commit}" 2>/dev/null && git merge-base --is-ancestor "$commit" "$in"
 }
 
-# Whether the proof of an earlier run of the pull request, unpacked into a
-# directory, can be held to HEAD, and what of it cannot.
-stands() {
-  local into="$1" checked=""
-  [[ ! -f "${into}/checked" ]] || checked="$(<"${into}/checked")"
-  if [[ ! "$checked" =~ ^[0-9a-f]{40,64}$ ]] || ! had "$checked"; then
-    echo "kit-ledger: the tree an earlier run checked, ${checked:-which it did not name}, cannot be had"
-    return 1
-  fi
-  if ! reached "$checked" > "${into}/reached.txt"; then
-    echo "::warning::kit-ledger: what changed since ${checked} could not be told, so what was proven there is not taken"
-    return 1
-  fi
-  echo "$checked" > "${into}/commit"
+# Whether a commit is the merge a pull request's run of `head` checked.
+merged() {
+  local commit="$1" head="$2" parents base second more tree
+  [[ "$commit" =~ ^[0-9a-f]{40,64}$ ]] || return 1
+  parents="$(ask "repos/${GITHUB_REPOSITORY}/git/commits/${commit}" | jq -r '[.parents[].sha] | join(" ")')" || return 1
+  read -r base second more <<<"$parents"
+  [[ -n "$base" && "$second" == "$head" && -z "$more" ]] && held "$base" && had "$commit" || return 1
+  tree="$(git merge-tree --write-tree "$base" "$head" 2>/dev/null)" || return 1
+  [[ "$tree" == "$(git rev-parse "${commit}^{tree}")" ]]
 }
 
-if [[ -n "${PULL:-}" ]]; then
-  found=""
-  while IFS=$'\t' read -r id commit created; do
-    [[ -n "$id" ]] || continue
-    into="${directory}/proven-${id}"
-    if fetch "$id" "$commit" "$into" && stands "$into"; then
-      found="$(<"${into}/commit")"
-      echo "kit-ledger: what earlier runs of #${PULL} proved, kept ${created} at ${found}; what changed since reaches $(grep -c . "${into}/reached.txt" || true) paths"
-      break
+# Fetches each proof of an earlier run of a pull request listed on stdin that
+# counts, the newest MOST of them, 20 by default.
+pulls() {
+  local id head created into checked taken=0
+  while IFS=$'\t' read -r id head created; do
+    [[ -n "$id" && "$taken" -lt "${MOST:-20}" ]] || continue
+    held "$head" "${PULL_HEAD:-HEAD}" || continue
+    if [[ -z "${PULL_HEAD:-}" ]] && ! { [[ -n "$made" && "$created" > "$made" ]] || follows "$head"; }; then
+      continue
     fi
-    rm -rf "$into"
-  done < <(listed "${name}-pull-${PULL}" "${PULL_BRANCH:?}" | sed -n "1,${MOST:-5}p")
-  [[ -n "$found" ]] || echo "kit-ledger: no earlier run of #${PULL} left a proof to take, so its change is taken whole"
+    into="${directory}/proven-${id}"
+    fetch "$id" "$head" "$into" || true
+    checked="$(cat "${into}/checked" 2>/dev/null || true)"
+    if merged "$checked" "$head"; then
+      echo "$checked" > "${into}/commit"
+      : > "${into}/pull"
+      taken=$((taken + 1))
+      echo "kit-ledger: what the run of ${head} proved at the merge ${checked}, kept ${created}"
+    else
+      echo "kit-ledger: the run of ${head} names no merge it is known to have checked, so what it proved is not taken"
+      rm -rf "$into"
+    fi
+  done
+  echo "kit-ledger: ${taken} earlier runs of a pull request are taken"
+}
+
+if [[ -n "${PULL_HEAD:-}" ]]; then
+  # Not what this very run kept when it was started before: started again
+  # whole, it proves its own again, in the place of what it kept.
+  pulls < <(listed "${name}-pull" "${PULL_BRANCH:?}" "${GITHUB_RUN_ID:-}")
   echo "base=" >> "${GITHUB_OUTPUT:-/dev/stdout}"
   exit 0
 fi
-
-held() {
-  local commit="$1"
-  git cat-file -e "${commit}^{commit}" 2>/dev/null && git merge-base --is-ancestor "$commit" HEAD
-}
 
 base="" made=""
 while IFS=$'\t' read -r id commit created; do
@@ -190,6 +199,7 @@ proofs() {
 
 proofs < <(listed "${name}-proven" "$branches")
 proofs < <(listed "${name}-checked")
+pulls < <(listed "${name}-pull")
 if [[ -n "$base" ]]; then
   echo "kit-ledger: the backlog of ${base}, kept ${made}"
 else

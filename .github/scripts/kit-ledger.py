@@ -3,7 +3,7 @@ mutants tier tests, and which it leaves unproven for the next run.
 
     python3 .github/scripts/kit-ledger.py plan <ledger> <own> <every> <out>
     python3 .github/scripts/kit-ledger.py settle <selection> <results> <out>
-    python3 .github/scripts/kit-ledger.py proven <results> <out> [<selection>]
+    python3 .github/scripts/kit-ledger.py proven <results> <out>
     python3 .github/scripts/kit-ledger.py regexes <list>
     python3 .github/scripts/kit-ledger.py lines <list>
 
@@ -32,12 +32,16 @@ dropped too where a proof names it and nothing changed it since the proof's
 commit: <ledger>/proven-*/since.txt lists the mutants of what changed since
 (kit-since.sh), as a line changed elsewhere in a function changes the mutant
 that replaces it whole, and a proof without that list proves none of the
-change's own. Where a proof has a <ledger>/proven-*/reached.txt, as that of
-an earlier run of the same pull request has, each of its lines is the start of
-the path of the files whose mutants the change since can make a test answer
-otherwise, `.` for every file, and the proof proves none of those: a test, a
-vector or a crate that changed leaves the mutant's own line as it was. Then it
-writes <out>/held.txt, the change's own that were dropped for a proof, and
+change's own.
+
+A proof with a file `pull` was made by an earlier run of a pull request. Each
+line of its reached.txt (kit-reached.sh) is the start of the path of the files
+whose mutants the change since can make a test answer otherwise, `.` for every
+file, and the proof proves none of those: a test, a vector or a crate that
+changed leaves the mutant's own line as it was. Without that file it proves
+nothing.
+
+`plan` then writes
 <out>/selected.txt, the change's mutants first and then the backlog's
 oldest, up to what the shards test in their time (MUTANTS_PER_SHARD, as
 shards.py reads it), which shards.py deals over the shards, and
@@ -64,8 +68,7 @@ baseline-said.txt (mutants.sh), each why a run was not tested, a tab and a
 mutant of it, so the mutants of one run are told once together.
 
 `proven` writes what the mutants.out directories under <results> proved, and
-with <selection> its held.txt too, so that what a pull request's run keeps is
-all that is proven of its change, and the next run reads one proof alone.
+nothing an earlier run did, which keeps its own.
 
 `regexes` writes the `--re` patterns that take exactly the names of <list>, a
 hundred to a line, so no argument is longer than a system takes
@@ -214,6 +217,8 @@ def plan(ledger: pathlib.Path, own: list[str], every: list[str], out: pathlib.Pa
     proven: set[str] = set()
     checked: set[str] = set()
     for directory in sorted(ledger.glob("proven-*")):
+        if (directory / "pull").is_file() and not (directory / "reached.txt").is_file():
+            continue
         reached = names(directory / "reached.txt")
         found = {name for name in at_head(directory, "proven.txt") if not within(name, reached)}
         proven |= found
@@ -224,7 +229,6 @@ def plan(ledger: pathlib.Path, own: list[str], every: list[str], out: pathlib.Pa
     left = [name for name in own if name not in checked]
     wanted = unique([*left, *carried])
     out.mkdir(parents=True, exist_ok=True)
-    (out / "held.txt").write_text("".join(f"{name}\n" for name in unique(own) if name in checked))
     (out / "selected.txt").write_text("".join(f"{name}\n" for name in wanted[:cap]))
     (out / "carried.txt").write_text("".join(f"{name}\n" for name in wanted[cap:]))
     before = len(names(ledger / "backlog" / "backlog.txt"))
@@ -386,12 +390,10 @@ def main(argv: list[str]) -> int:
             case ["settle", selection, results, out]:
                 return settle(pathlib.Path(selection), pathlib.Path(results), pathlib.Path(out),
                               sys.stdin.read().splitlines(), shards.per_shard() * shards.MOST)
-            case ["proven", results, out, *selection] if len(selection) <= 1:
+            case ["proven", results, out]:
                 found = outcomes(pathlib.Path(results))
                 pathlib.Path(out).parent.mkdir(parents=True, exist_ok=True)
-                held = {name for each in selection for name in names(pathlib.Path(each) / "held.txt")}
-                pathlib.Path(out).write_text("".join(f"{name}\n"
-                                                     for name in sorted(found["caught"] | found["unviable"] | held)))
+                pathlib.Path(out).write_text("".join(f"{name}\n" for name in sorted(found["caught"] | found["unviable"])))
                 return 0
             case ["regexes", listed]:
                 print("".join(f"{pattern}\n" for pattern in regexes(names(pathlib.Path(listed)))), end="")

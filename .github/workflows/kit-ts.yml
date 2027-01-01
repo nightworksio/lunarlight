@@ -237,8 +237,8 @@ jobs:
   # every file, so a pull request's earlier run is held to by the shard: one
   # that passed there is left out where the base is the same commit and what
   # changed since the tree that run checked reaches no mutant
-  # (kit-ledger.sh, by `mutants-reached`). Where that tree cannot be had,
-  # every shard of the change runs.
+  # (kit-ledger.sh, and kit-reached.sh by `mutants-reached`). Where that
+  # tree cannot be had, every shard of the change runs.
   bases:
     needs: kit
     if: ${{ contains(format(' {0} ', inputs.tiers), ' mutants ') || contains(format(' {0} ', inputs.tiers), ' vectors ') }}
@@ -252,7 +252,6 @@ jobs:
       mutants: ${{ steps.bases.outputs.mutants }}
       vectors: ${{ steps.bases.outputs.vectors }}
       shards: ${{ steps.shards.outputs.shards || '[0]' }}
-      held: ${{ steps.shards.outputs.held || '[]' }}
     steps:
       - &history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -288,10 +287,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BRANCHES: ${{ github.ref_name }} ${{ github.event.repository.default_branch }}
           NAME: ${{ inputs.caller }}-mutants-ledger
-          PULL: ${{ github.event.pull_request.number }}
+          PULL_HEAD: ${{ github.event.pull_request.head.sha }}
           PULL_BRANCH: ${{ github.head_ref }}
-          REACHED: ${{ inputs.mutants-reached }}
         run: '"${KIT}/.github/scripts/kit-ledger.sh" "$NAME" "${RUNNER_TEMP}/ledger"'
+      # The caller's own command, which the change may write, in a step that is
+      # given no token.
+      - if: ${{ contains(format(' {0} ', inputs.tiers), ' mutants ') }}
+        env:
+          REACHED: ${{ inputs.mutants-reached }}
+        run: '"${KIT}/.github/scripts/kit-reached.sh" "${RUNNER_TEMP}/ledger"'
       - id: shards
         if: ${{ contains(format(' {0} ', inputs.tiers), ' mutants ') }}
         working-directory: ${{ inputs.working-directory }}
@@ -470,8 +474,7 @@ jobs:
   # failed, or reported nothing, as one cancelled or timed out reports
   # nothing. Under `continue-on-error` a shard fails only at a step that is
   # no check, and so does this job then. A pull request's run keeps which
-  # shards passed, in it or in the run before it, for its next run, whatever
-  # the answer.
+  # of its own shards passed for its next runs, whatever the answer.
   mutants:
     needs: [kit, bases, mutants-shard]
     if: ${{ always() && contains(format(' {0} ', inputs.tiers), ' mutants ') }}
@@ -507,19 +510,18 @@ jobs:
         if: ${{ always() && github.event_name == 'pull_request' && !inputs.everything && needs.bases.result == 'success' }}
         env:
           SHARDS: ${{ needs.bases.outputs.shards }}
-          HELD: ${{ needs.bases.outputs.held }}
           COUNT: ${{ inputs.mutants-shards }}
           BASE: ${{ needs.bases.outputs.mutants }}
         working-directory: ${{ runner.temp }}
         run: |
           mkdir -p pull
-          python3 "${KIT}/.github/scripts/kit-shards.py" passed "$SHARDS" "$HELD" mutants-shards "$COUNT" "$BASE" > pull/passed.json
+          python3 "${KIT}/.github/scripts/kit-shards.py" passed "$SHARDS" mutants-shards "$COUNT" "$BASE" > pull/passed.json
           printf '%s\n' "$GITHUB_SHA" > pull/checked
       - if: ${{ always() && steps.passed.outcome == 'success' }}
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ inputs.caller }}-mutants-ledger-pull-${{ github.event.pull_request.number }}
+          name: ${{ inputs.caller }}-mutants-ledger-pull
           path: ${{ runner.temp }}/pull
           retention-days: 30
           overwrite: true

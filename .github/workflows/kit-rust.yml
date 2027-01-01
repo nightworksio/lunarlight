@@ -309,11 +309,12 @@ jobs:
   # A pull request takes its change whole, less what its own earlier runs
   # proved of it and nothing since can have altered: a mutant whose function
   # is as it was, in a file `mutants-reached` does not name, as told from the
-  # tree the last run checked, the merge with the base, to this one's. So a
-  # base that moved is a change like any other, and a rebase is judged by
-  # what it left different. Where that tree cannot be had, the change is
-  # taken whole. Every mutant of the change is proven by some run before the
-  # tier passes, and what the last run keeps names them all.
+  # tree that run checked, the merge with the base, to this one's. So a base
+  # that moved is a change like any other. A run counts only while its commit
+  # is in the pull request's history, and so a forced push that drops it
+  # leaves the change to be taken whole. Each run keeps what its own shards
+  # proved and no other's, and the push that lands the change judges each
+  # earlier run the same way.
   # They are listed without building, and dealt round-robin over a shard
   # for about every `mutants-per-shard`, 150 by default, each shard's names
   # to a file of its own (shards.py): cargo-mutants compiles every name a shard is handed into
@@ -361,6 +362,18 @@ jobs:
           for tier in mutants vectors; do
             "${KIT}/.github/scripts/kit-base.sh" "$tier" "${CALLER} / ${tier}"
           done
+      # Before anything of the caller's runs, its `before` among it, which could
+      # put a `gh` of its own on the PATH of a step that is given the token.
+      - id: ledger
+        if: ${{ contains(format(' {0} ', inputs.tiers), ' mutants ') && (needs.kit.outputs.event == 'push' || github.event_name == 'pull_request') && !inputs.everything }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCHES: ${{ github.ref_name }} ${{ github.event.repository.default_branch }}
+          NAME: ${{ inputs.caller }}-mutants-ledger
+          FALLBACK: ${{ steps.bases.outputs.mutants }}
+          PULL_HEAD: ${{ github.event.pull_request.head.sha }}
+          PULL_BRANCH: ${{ github.head_ref }}
+        run: '"${KIT}/.github/scripts/kit-ledger.sh" "$NAME" "${RUNNER_TEMP}/ledger"'
       - if: ${{ inputs.cache && contains(format(' {0} ', inputs.tiers), ' mutants ') }}
         uses: ./.lunarlight-kit/.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
@@ -372,17 +385,12 @@ jobs:
           tools: ${{ inputs.mutants-tools }}
           before: ${{ inputs.before }}
           working-directory: ${{ inputs.working-directory }}
-      - id: ledger
-        if: ${{ contains(format(' {0} ', inputs.tiers), ' mutants ') && (needs.kit.outputs.event == 'push' || github.event_name == 'pull_request') && !inputs.everything }}
+      # The caller's own command, which the change may write, in a step that is
+      # given no token.
+      - if: ${{ contains(format(' {0} ', inputs.tiers), ' mutants ') }}
         env:
-          GH_TOKEN: ${{ github.token }}
-          BRANCHES: ${{ github.ref_name }} ${{ github.event.repository.default_branch }}
-          NAME: ${{ inputs.caller }}-mutants-ledger
-          FALLBACK: ${{ steps.bases.outputs.mutants }}
-          PULL: ${{ github.event.pull_request.number }}
-          PULL_BRANCH: ${{ github.head_ref }}
           REACHED: ${{ inputs.mutants-reached }}
-        run: '"${KIT}/.github/scripts/kit-ledger.sh" "$NAME" "${RUNNER_TEMP}/ledger"'
+        run: '"${KIT}/.github/scripts/kit-reached.sh" "${RUNNER_TEMP}/ledger"'
       - id: shards
         if: ${{ contains(format(' {0} ', inputs.tiers), ' mutants ') }}
         working-directory: ${{ inputs.working-directory }}
@@ -726,16 +734,16 @@ jobs:
           path: ${{ runner.temp }}/ledger/backlog.txt
           if-no-files-found: error
           retention-days: 30
-      # All that is proven of a pull request's change, whatever the answer and
-      # even when the run is cancelled: what its shards proved, and what it
-      # took over from the run before it. Its next run reads it with the
-      # commit checked here, and, where that is the head's own tree, the push
-      # that lands it does too (kit-ledger.sh). One that is not kept is tested
-      # again, and fails nothing here.
+      # What a pull request's own shards proved, whatever the answer and even
+      # when the run is cancelled, and nothing it took from an earlier run.
+      # Its next runs read it with the merge checked here, as the push that
+      # lands it does (kit-ledger.sh), and, where that merge is the head's own
+      # tree, that push reads it as of the head. One that is not kept is
+      # tested again, and fails nothing here.
       - id: proven
         if: ${{ always() && github.event_name == 'pull_request' && !inputs.everything && needs.bases.result == 'success' }}
         run: |
-          python3 "${KIT}/.github/scripts/kit-ledger.py" proven "${RUNNER_TEMP}/mutants-results" "${RUNNER_TEMP}/ledger/proven.txt" "${RUNNER_TEMP}/mutants-selection"
+          python3 "${KIT}/.github/scripts/kit-ledger.py" proven "${RUNNER_TEMP}/mutants-results" "${RUNNER_TEMP}/ledger/proven.txt"
           mkdir -p "${RUNNER_TEMP}/pull"
           cp "${RUNNER_TEMP}/ledger/proven.txt" "${RUNNER_TEMP}/pull/proven.txt"
           printf '%s\n' "$GITHUB_SHA" > "${RUNNER_TEMP}/pull/checked"
@@ -743,7 +751,7 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ inputs.caller }}-mutants-ledger-pull-${{ github.event.pull_request.number }}
+          name: ${{ inputs.caller }}-mutants-ledger-pull
           path: ${{ runner.temp }}/pull
           retention-days: 30
           overwrite: true

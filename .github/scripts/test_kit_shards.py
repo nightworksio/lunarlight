@@ -39,13 +39,13 @@ class Plan(Scratch):
     def test_with_no_plan_every_shard_runs(self):
         run = self.planned("3")
         self.assertEqual(run.returncode, 0, run.stderr)
-        self.assertEqual((self.root / "outputs").read_text(), "shards=[0,1,2]\nheld=[]\n")
+        self.assertEqual((self.root / "outputs").read_text(), "shards=[0,1,2]\n")
         self.assertIn("3 of 3 shards run", run.stdout)
 
     def test_a_plan_runs_the_shards_it_lists(self):
         run = self.planned("40", "[3, 17,39]")
         self.assertEqual(run.returncode, 0, run.stderr)
-        self.assertEqual((self.root / "outputs").read_text(), "shards=[3,17,39]\nheld=[]\n")
+        self.assertEqual((self.root / "outputs").read_text(), "shards=[3,17,39]\n")
 
     def test_where_there_is_no_output_the_shards_are_printed(self):
         run = shards("plan", "2", cwd=self.root)
@@ -89,11 +89,11 @@ class Held(Scratch):
         return output.read_text()
 
     def test_a_shard_that_passed_is_left_out_and_one_that_did_not_runs(self):
-        self.assertEqual(self.planned(json.dumps(self.PROOF)), "shards=[1]\nheld=[0,2]\n")
-        self.assertEqual(self.planned(json.dumps(self.PROOF), plan="[0,2]"), "shards=[]\nheld=[0,2]\n")
+        self.assertEqual(self.planned(json.dumps(self.PROOF)), "shards=[1]\n")
+        self.assertEqual(self.planned(json.dumps(self.PROOF), plan="[0,2]"), "shards=[]\n")
 
     def test_a_proof_of_another_change_or_tree_holds_none(self):
-        whole = "shards=[0,1,2]\nheld=[]\n"
+        whole = "shards=[0,1,2]\n"
         proof = json.dumps(self.PROOF)
         self.assertEqual(self.planned(proof, reached=".\n"), whole)
         self.assertEqual(self.planned(proof, reached=None), whole)
@@ -106,17 +106,25 @@ class Held(Scratch):
             with self.subTest(unreadable=unreadable):
                 self.assertEqual(self.planned(unreadable), whole)
 
-    def test_what_a_run_keeps_is_what_passed_in_it_and_what_it_held(self):
+    def test_what_each_earlier_run_passed_is_held_together(self):
+        for index, passed in enumerate([[0], [2]], start=2):
+            directory = self.root / f"ledger/proven-{index}"
+            directory.mkdir(parents=True)
+            (directory / "passed.json").write_text(json.dumps({**self.PROOF, "passed": passed}))
+            (directory / "reached.txt").write_text("")
+        self.assertEqual(self.planned("{}"), "shards=[1]\n")
+
+    def test_what_a_run_keeps_is_what_passed_in_it_alone(self):
         (self.root / "reported").mkdir()
         (self.root / "reported/1").write_text("success\n")
         (self.root / "reported/3").write_text("failure\n")
-        run = shards("passed", "[1,2,3]", "[0]", "reported", "4", "b", cwd=self.root)
+        run = shards("passed", "[1,2,3]", "reported", "4", "b", cwd=self.root)
         self.assertEqual(run.returncode, 0, run.stderr)
-        self.assertEqual(json.loads(run.stdout), {"shards": 4, "base": "b", "passed": [0, 1]})
-        self.assertEqual(self.planned(run.stdout), "shards=[2]\nheld=[0,1]\n")
-        run = shards("passed", "[]", "[0,2]", "missing", "4", "b", cwd=self.root)
-        self.assertEqual(json.loads(run.stdout)["passed"], [0, 2])
-        self.assertEqual(shards("passed", "[0]", "[]", "..", "4", "b", cwd=self.root).returncode, 2)
+        self.assertEqual(json.loads(run.stdout), {"shards": 4, "base": "b", "passed": [1]})
+        self.assertEqual(self.planned(run.stdout), "shards=[0,2]\n")
+        run = shards("passed", "[]", "missing", "4", "b", cwd=self.root)
+        self.assertEqual(json.loads(run.stdout)["passed"], [])
+        self.assertEqual(shards("passed", "[0]", "..", "4", "b", cwd=self.root).returncode, 2)
 
 
 class Verdict(Scratch):
@@ -208,10 +216,16 @@ class Workflow(unittest.TestCase):
         bases, answer = job("bases"), job("mutants")
         self.assertLess(bases.index("kit-ledger.sh"), bases.index("      - id: shards\n"))
         self.assertIn('          export LEDGER="${RUNNER_TEMP}/ledger"\n', bases)
-        self.assertIn("      held: ${{ steps.shards.outputs.held || '[]' }}\n", bases)
-        self.assertIn('kit-shards.py" passed "$SHARDS" "$HELD" mutants-shards "$COUNT" "$BASE" > pull/passed.json\n',
+        self.assertIn('kit-shards.py" passed "$SHARDS" mutants-shards "$COUNT" "$BASE" > pull/passed.json\n',
                       answer)
         self.assertIn("          BASE: ${{ needs.bases.outputs.mutants }}\n", answer)
+
+    def test_the_php_tier_is_one_shard_that_is_left_out_where_it_passed(self):
+        text = (KIT_TS.parent / "kit-php.yml").read_text()
+        self.assertIn('kit-shards.py" plan 1\n', text)
+        self.assertIn("      - id: run\n        if: ${{ needs.bases.outputs.shards != '[]' }}\n", text)
+        self.assertIn("&& steps.run.outcome == 'success' }}\n", text)
+        self.assertIn('kit-shards.py" passed "[0]" reported 1 "$BASE" > pull/passed.json\n', text)
 
 
 if __name__ == "__main__":

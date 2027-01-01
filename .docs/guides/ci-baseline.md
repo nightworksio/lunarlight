@@ -248,17 +248,24 @@ reported nothing, as one cancelled or timed out reports nothing.
 
 ### A pull request pushed again
 
-Each run of a pull request keeps all that is proven of its change, by it and
-by the runs before it, as `<caller>-mutants-ledger-pull-<number>`, even when
-it is cancelled. The next run of the same pull request takes the rest: what
-was missed, what timed out, what a shard never reported, and what the change
-since can have altered.
+Each run of a pull request keeps what its own shards proved, as
+`<caller>-mutants-ledger-pull`, even when it is cancelled. The next run takes
+what no earlier one proved, which is what was missed, what timed out and what
+a shard never reported, and what the change since can have altered.
 
-That change is the difference between two trees: the one the earlier run
-checked, which is the merge with the base, and this run's. So a base that
-moved counts as a change, and a rebase or a forced push counts as what it left
-different. Where the earlier tree cannot be had, or what changed cannot be
-told, the whole change is taken. A fork's run is never read.
+An earlier run counts only where its code lands and its tree is known:
+
+- its commit is in the pull request's history, so a forced push that drops
+  the commit drops the proof, and a fork's run is never read;
+- the merge it says it checked is its own: GitHub answers that its parents
+  are a commit of the base and the run's head, and git makes the same tree of
+  merging the two.
+
+What changed is the difference between that merge and this run's, so a base
+that moved counts as a change. Where the merge cannot be had, or what changed
+cannot be told, the run proves nothing. With no run that counts, the whole
+change is taken. The push that lands the change judges each earlier run by the
+same rules, and no run hands on what another proved.
 
 A proof of a mutant counts where both of these hold:
 
@@ -268,7 +275,7 @@ A proof of a mutant counts where both of these hold:
   project's own `mutants-reached` says.
 
 `mutants-reached` is a command run at the repository's root with `BASE`, the
-earlier run's commit. It prints where the mutants are that are tested again,
+merge the earlier run checked, and with no token. It prints where the mutants are that are tested again,
 each line the start of a path as the mutants name their files, and `.` for all
 of them. With none given, any change at all takes the whole again.
 
@@ -287,7 +294,7 @@ change to a test lets through there, the nightly share of every mutant finds.
 The TypeScript tier tests lines and not named mutants, so it keeps which
 shards passed. Such a shard is passed over where the base is the same commit
 and `mutants-reached` prints nothing. Where every shard is, none starts, and
-`<caller> / mutants` passes. The PHP tier, one job, takes its change whole.
+`<caller> / mutants` passes. The PHP tier is held to the same as one shard.
 
 ### What a mutant of ext-lunarlight costs
 
@@ -311,7 +318,12 @@ estimate the shards are sized by:
   suite's own run still tells every failure;
 - one PHP answers for every version the extension registers.
 
-The linker is the toolchain's own `rust-lld`, its default for Linux on x86-64.
+The linker is the toolchain's own `lld`, its default on
+`x86_64-unknown-linux-gnu` since Rust 1.90, as that version's
+[release notes](https://github.com/rust-lang/rust/blob/main/RELEASES.md#version-1900-2025-09-18)
+say ([rust-lang/rust#140525](https://github.com/rust-lang/rust/pull/140525)).
+
+
 The library is built as an `rlib` beside the `cdylib` because cargo builds it
 before its tests only then.
 
