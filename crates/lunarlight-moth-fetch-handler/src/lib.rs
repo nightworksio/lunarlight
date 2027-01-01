@@ -89,6 +89,10 @@
 //! - **The rest**: `ai` and `streams`, and any other member by
 //!   `Ports::port`.
 //!
+//! With the `problem` feature, which is off by default, a port that was not
+//! handed in, a client that was not made of one and a `Told` explain themselves
+//! as a `lunarlight_problem::Problem`.
+//!
 //! `Given` is what is handed in with each event: `waitUntil(promise)`,
 //! which the work after an answer goes to, `wake(job, at)`, which a job an
 //! answer woke goes to, and `client`, who sent the request. `Given::lasting`
@@ -141,8 +145,12 @@ mod incoming;
 mod outgoing;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod ports;
+#[cfg(feature = "problem")]
+mod problem;
 mod time;
 mod told;
+#[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
+mod unbound;
 mod unserved;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod voice;
@@ -159,9 +167,11 @@ pub use crate::given::Given;
 pub use crate::incoming::{address, head};
 pub use crate::outgoing::{fetched, is_packed};
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub use crate::ports::{Ports, Unbound, Unported};
+pub use crate::ports::Ports;
 pub use crate::time::{instant, millis, span_millis};
 pub use crate::told::{Told, told};
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+pub use crate::unbound::{Unbound, Unported};
 pub use crate::unserved::Unserved;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use crate::voice::{Console, Voice};
