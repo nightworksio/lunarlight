@@ -121,7 +121,8 @@ writes a string one way.
 ```rust
 use lunarlight_toml::{Error, Kind, Limits, Reason, Toml, Value};
 
-let mut manifest = Toml::read("[package]\nversion = \"1.0.0\" # bumped by CI\n", Limits::new())?;
+let written = "[package]\nversion = \"1.0.0\" # bumped by CI\n";
+let mut manifest = Toml::read(written, Limits::new())?;
 manifest.set(&["package", "version"], &Value::Text("1.1.0".to_owned()))?;
 manifest.put(&["tool", "app", "strict"], &Value::Bool(true))?;
 assert_eq!(
@@ -334,7 +335,7 @@ assert_eq!(read(&packed, Limits::new())?, b"hello");
 // A bound on what comes out is held before the bytes are made.
 let small = read(&packed, Limits::new().output_bytes(4)).unwrap_err();
 assert_eq!(small.reason(), Kind::TooLarge { most: 4 });
-assert_eq!((small.kind(), small.place()), ("too_large", 15));
+assert_eq!((small.kind(), small.at()), ("too_large", 15));
 
 // What is written is read again, and is the same each time.
 assert_eq!(read(&write(b"hello"), Limits::new())?, b"hello");

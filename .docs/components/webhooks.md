@@ -100,6 +100,9 @@ expect(await verify(github, await delivery({ headers }))).toEqual({
     proof: 'signed',
     id: expect.stringMatching(/^X-Sig:[0-9a-f]{64}$/) as string,
     until: null,
+    key: null,
+    // The SHA-256 of the body.
+    digest: '037c9214eef74cc3887f3a4f085b4e17d76280dafd273b0ee160c09c4ba1cfd4',
 });
 ```
 
