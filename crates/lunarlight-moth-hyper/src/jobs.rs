@@ -77,6 +77,18 @@ pub trait Turns: Send + Sync + 'static {
     /// The line to note where they could not be read.
     fn kept(&self, by: Timestamp) -> impl Future<Output = Result<Kept, String>> + Send;
 
+    /// Lets go of the wakes that are kept of no job of `jobs`, the
+    /// application's, and came long enough before `now`, and answers how many.
+    ///
+    /// # Errors
+    ///
+    /// The line to note where they could not be let go of.
+    fn forget(
+        &self,
+        jobs: &[String],
+        now: Timestamp,
+    ) -> impl Future<Output = Result<u64, String>> + Send;
+
     /// Whether the wakes are kept where they outlast the process.
     fn lasts(&self) -> bool;
 }
@@ -140,6 +152,14 @@ impl Turns for Alone {
 
     fn kept(&self, _: Timestamp) -> impl Future<Output = Result<Kept, String>> + Send {
         std::future::ready(Ok(Kept::default()))
+    }
+
+    fn forget(
+        &self,
+        _: &[String],
+        _: Timestamp,
+    ) -> impl Future<Output = Result<u64, String>> + Send {
+        std::future::ready(Ok(0))
     }
 
     fn lasts(&self) -> bool {
@@ -256,7 +276,8 @@ fn tasks_of<C: Send + Sync + 'static, H: Hold, T: Turns>(
 ///
 /// Where they could not be read, that is noted, and they are read again a
 /// minute later. Those that were passed over as unreadable are noted once for
-/// each count of them.
+/// each count of them. Each look lets go of those of a job the application has
+/// not that came long ago, and notes how many.
 pub(crate) async fn gathered<K: Clock, T: Timer, U: Turns>(
     turns: &U,
     wakes: &Wakes,
@@ -278,6 +299,14 @@ pub(crate) async fn gathered<K: Clock, T: Timer, U: Turns>(
                         format!("wakes passed over, as they could not be read: {unreadable}");
                     notes.write(Level::Warning, &line);
                 }
+            }
+            Err(line) => notes.write(Level::Error, &line),
+        }
+        match turns.forget(&wakes.names(), clock.now()).await {
+            Ok(0) => {}
+            Ok(gone) => {
+                let line = format!("wakes let go of, as the application has no such job: {gone}");
+                notes.write(Level::Warning, &line);
             }
             Err(line) => notes.write(Level::Error, &line),
         }

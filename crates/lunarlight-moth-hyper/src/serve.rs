@@ -8,6 +8,7 @@ use std::pin::pin;
 use std::sync::Arc;
 use std::time::Duration;
 
+use lunarlight_clock::SystemClock;
 use lunarlight_moth::{App, Hold, Level, Then};
 use lunarlight_places::given_up;
 use lunarlight_port::{Raced, first};
@@ -139,6 +140,7 @@ pub(crate) async fn serve<C, K, L>(
         background.wakes.clone(),
         notes.clone(),
     ));
+    background.wakes.of_left_work(&app, SystemClock, notes);
     let mut after = JoinSet::new();
     after.spawn(afterwards(
         Arc::clone(&app),

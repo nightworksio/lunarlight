@@ -1,9 +1,12 @@
 use std::io;
+use std::num::NonZeroUsize;
 use std::sync::Mutex;
+use std::task::{Context, Poll};
 use std::time::Duration;
 
 use http::Request;
-use lunarlight_moth::{App, Fired, Response};
+use lunarlight_moth::handover::HostBody;
+use lunarlight_moth::{App, BodySource, Fired, Later, Leave, Refusal, Response, Taken, Unread};
 use lunarlight_testkit::schedule::utc;
 use lunarlight_testkit::{StoppedClock, StoppedTimer};
 
@@ -244,12 +247,36 @@ async fn a_job_woken_as_its_moment_comes_runs_once_for_its_moment() {
         turns: &Alone,
         wakes: &wakes,
     };
-    let (notes, _) = redacted();
+    let (lines, _) = redacted();
     let app = Arc::new(app.unwrap());
     timer
-        .run(run(&app, job, &clock, &timer, stopped(told), &notes))
+        .run(run(&app, job, &clock, &timer, stopped(told), &lines))
         .await;
     assert_eq!(*runs.lock().unwrap(), [(20, 20), (50, 50)]);
+}
+
+/// The body of a request, there whole.
+struct Sent(Vec<u8>);
+
+impl HostBody for Sent {
+    type Pieces = Nothing;
+
+    fn whole(self, taken: Taken) -> impl Future<Output = Result<Vec<u8>, Unread>> + Send {
+        taken.of_whole(&self.0)
+    }
+
+    fn pieces(self) -> Nothing {
+        Nothing
+    }
+}
+
+/// A body read piece by piece, which no route of these tests does.
+struct Nothing;
+
+impl BodySource for Nothing {
+    fn poll_piece(&mut self, _: &mut Context<'_>) -> Poll<Option<Result<Vec<u8>, Unread>>> {
+        Poll::Ready(None)
+    }
 }
 
 /// The clock of a test whose runtime lets time pass only where every task of it
@@ -274,9 +301,22 @@ struct Posting {
     runs: Arc<Mutex<Vec<(SystemTime, SystemTime)>>>,
 }
 
+/// An application whose handler leaves work that holds the post back, and
+/// wakes `post` for it.
+fn later(leave: &Leave, holds: Arc<Mutex<Option<SystemTime>>>) -> Result<&'static str, Refusal> {
+    let work = async move {
+        *holds.lock().unwrap() = Some(held_back());
+        Wake::at("post", held_back())
+    };
+    leave.place()?.leave("hold", work, |_| async {});
+    Ok("taken")
+}
+
 /// The post the tests hold back.
 fn held_back() -> SystemTime {
-    instant_at(25) + Duration::from_micros(300)
+    instant_at(25)
+        .checked_add(Duration::from_micros(300))
+        .unwrap()
 }
 
 impl Posting {
@@ -285,7 +325,7 @@ impl Posting {
         let runs = Arc::new(Mutex::new(Vec::new()));
         let held = Arc::new(Mutex::new(None));
         let (asked, posted) = (Arc::clone(&held), Arc::clone(&held));
-        let (holds, imports) = (Arc::clone(&held), held);
+        let (holds, leaves, imports) = (Arc::clone(&held), Arc::clone(&held), held);
         let (noted, seen) = (Arc::clone(&runs), clock);
         let app = App::new(())
             .post("/hold", move || {
@@ -295,6 +335,11 @@ impl Posting {
                     Wake::at("post", held_back()).on(&mut answer);
                     answer
                 }
+            })
+            .unwrap()
+            .later(Later::new(NonZeroUsize::MIN))
+            .post("/later", move |leave: Leave| {
+                std::future::ready(later(&leave, Arc::clone(&leaves)))
             })
             .unwrap()
             .schedule("import", utc(NEVER).unwrap(), move |_, _| {
@@ -374,7 +419,25 @@ async fn a_moment_named_sooner_runs_at_it_and_once_where_an_answer_wakes_its_job
         let now = crate::jobs::read(&posting.clock);
         posting.wakes.leave(&wake, now, &notes).await;
     };
-    is_once_and_in_time(&posting.run_beside(holding).await);
+    is_once_and_in_time(&Box::pin(posting.run_beside(holding)).await);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_moment_named_sooner_runs_at_it_and_once_where_left_work_wakes_its_job() {
+    let posting = Posting::new();
+    let (notes, _) = redacted();
+    posting
+        .wakes
+        .of_left_work(&posting.app, posting.clock, &notes);
+    let holding = async {
+        tokio::time::sleep(Duration::from_secs(10)).await;
+        let request = Request::post("/later").header("host", "notes.example");
+        let (head, body) = request.body(Vec::new()).unwrap().into_parts();
+        let answered = posting.app.answer_from(head, Sent(body), TokioTimer, None);
+        assert_eq!(answered.await.response.status(), 200);
+        posting.app.leftover().unwrap().await;
+    };
+    is_once_and_in_time(&Box::pin(posting.run_beside(holding)).await);
 }
 
 #[tokio::test(start_paused = true)]
@@ -473,6 +536,8 @@ struct Shared {
     refuses: bool,
     readings: Mutex<Vec<Result<Kept, String>>>,
     asked: Mutex<Vec<Timestamp>>,
+    /// What each letting go comes to, the last first, and then none.
+    gone: Mutex<Vec<Result<u64, String>>>,
 }
 
 impl Turns for Shared {
@@ -504,6 +569,16 @@ impl Turns for Shared {
         std::future::ready(self.readings.lock().unwrap().remove(0))
     }
 
+    fn forget(
+        &self,
+        jobs: &[String],
+        _: Timestamp,
+    ) -> impl Future<Output = Result<u64, String>> + Send {
+        assert_eq!(jobs, ["merge"]);
+        let mut gone = self.gone.lock().unwrap();
+        std::future::ready(gone.pop().unwrap_or(Ok(0)))
+    }
+
     fn lasts(&self) -> bool {
         true
     }
@@ -526,6 +601,53 @@ async fn a_wake_that_cannot_be_kept_is_said_and_not_run() {
     wakes.leave(&wake, instant_at(0), &notes).await;
     assert_eq!(said(&kept), ["error the disk is full"]);
     assert_eq!(wakes.taken("merge", at(10)), None);
+}
+
+#[tokio::test]
+async fn a_process_keeps_so_many_wakes_of_a_job_and_says_what_it_does_not() {
+    let wakes = Wakes::of(
+        ["merge", "tidy"].map(str::to_owned).into_iter(),
+        &Arc::new(Alone),
+    );
+    let (notes, kept) = redacted();
+    let last = i64::try_from(MOST).unwrap();
+    for seconds in 1..=last {
+        let wake = Wake::at("merge", instant_at(seconds));
+        wakes.leave(&wake, instant_at(0), &notes).await;
+    }
+    // One it has is kept, and so is one of another job.
+    for (job, seconds) in [("merge", 1), ("tidy", 5_000), ("merge", 5_000)] {
+        let wake = Wake::at(job, instant_at(seconds));
+        wakes.leave(&wake, instant_at(0), &notes).await;
+    }
+    let full =
+        "error the job `merge` is not woken at 2026-01-01T01:23:20Z: it has 1024 wakes already";
+    assert_eq!(said(&kept), [full]);
+    assert_eq!(wakes.taken("merge", at(9_000)), Some(at(last)));
+    assert_eq!(wakes.taken("tidy", at(9_000)), Some(at(5_000)));
+}
+
+#[tokio::test]
+async fn the_wakes_of_no_job_of_the_application_are_let_go_of_and_counted() {
+    let shared = Arc::new(Shared {
+        readings: Mutex::new((0..3).map(|_| Ok(Kept::default())).collect()),
+        gone: Mutex::new(vec![Err("the disk is full".to_owned()), Ok(2)]),
+        ..Shared::default()
+    });
+    let clock = StoppedClock::at(at(0));
+    let timer = StoppedTimer::new(&clock);
+    let (notes, kept) = redacted();
+    let stop = timer.sleep(Duration::from_secs(130));
+    let wakes = merges(&shared);
+    let gathering = gathered(&*shared, &wakes, &clock, &timer, stop, &notes);
+    timer.run(gathering).await;
+    assert_eq!(
+        said(&kept),
+        [
+            "warning wakes let go of, as the application has no such job: 2",
+            "error the disk is full"
+        ]
+    );
 }
 
 #[tokio::test]

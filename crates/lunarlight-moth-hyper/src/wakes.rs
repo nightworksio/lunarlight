@@ -8,16 +8,20 @@ use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use lunarlight_clock::{Clock, Timer, Timestamp};
-use lunarlight_moth::{Level, Wake};
+use lunarlight_moth::{App, Hold, Level, Wake};
 use lunarlight_port::{Boxed, Raced, first};
 use tokio::sync::watch;
 
-use crate::jobs::{Alone, Turns, until};
+use crate::jobs::{Alone, Turns, read, until};
 use crate::notes::Notes;
 
 /// Each job there is, by its name, and the instants it is woken for, each a
 /// whole millisecond.
 type Known = BTreeMap<String, BTreeSet<Timestamp>>;
+
+/// The most instants a process that keeps its wakes in its memory keeps of one
+/// job, as the ledger holds no more of one either.
+pub(crate) const MOST: usize = 1_024;
 
 /// What keeps that a job is woken at an instant, as [`Turns::keep`] does, its
 /// type forgotten.
@@ -75,8 +79,8 @@ impl Wakes {
     /// once where that has passed. It is done once the wake is kept.
     ///
     /// A wake of a job the application has not, one for an instant past the
-    /// last there is, and one that could not be kept are not run, and are
-    /// written to `notes`.
+    /// last there is, one of a job that has as many as are kept of one, and one
+    /// that could not be kept are not run, and are written to `notes`.
     pub async fn leave(&self, wake: &Wake, now: SystemTime, notes: &Notes) {
         let name = wake.job();
         if !self.knows(name) {
@@ -90,15 +94,51 @@ impl Wakes {
             notes.write(Level::Warning, &line);
             return;
         };
+        if !self.lasts && self.is_full(name, at) {
+            let line =
+                format!("the job `{name}` is not woken at {at}: it has {MOST} wakes already");
+            notes.write(Level::Error, &line);
+            return;
+        }
         match (self.keep)(name, at).await {
             Ok(()) => self.add([(name.to_owned(), at)]),
             Err(line) => notes.write(Level::Error, &line),
         }
     }
 
+    /// Has the job a piece of work that `app`'s handlers left wakes left here,
+    /// by `clock`, before that piece counts as done, and what is not run written
+    /// to `notes`.
+    pub(crate) fn of_left_work<C, K, T>(&self, app: &App<C, K>, clock: T, notes: &Notes)
+    where
+        C: Send + Sync + 'static,
+        K: Hold,
+        T: Clock + Clone + Send + 'static,
+    {
+        let (wakes, notes) = (self.clone(), notes.clone());
+        app.waking_left(move |wake| {
+            let (wakes, notes, clock) = (wakes.clone(), notes.clone(), clock.clone());
+            Box::pin(async move { wakes.leave(&wake, read(&clock), &notes).await })
+        });
+    }
+
     /// Whether the application has the job `name`.
     fn knows(&self, name: &str) -> bool {
         self.known.borrow().contains_key(name)
+    }
+
+    /// Whether the job `name` has as many instants as are kept of one, `at` none
+    /// of them.
+    fn is_full(&self, name: &str, at: Timestamp) -> bool {
+        let known = self.known.borrow();
+        let full =
+            |instants: &BTreeSet<Timestamp>| instants.len() >= MOST && !instants.contains(&at);
+        known.get(name).is_some_and(full)
+    }
+
+    /// The name of each job of the application.
+    pub(crate) fn names(&self) -> Vec<String> {
+        self.known.borrow().keys().cloned().collect()
     }
 
     /// Adds `kept`, each a job and an instant it is woken for. One of a job the
