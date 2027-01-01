@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from typing import Final
 
+from lunarlight.secret import Misdirected
 from lunarlight_native import Failed, Refusal, Refusing
 
 
@@ -48,6 +49,16 @@ class Unanswered(Refusal):
         super().__init__(kind, f"the collector did not answer ({kind})")
 
 
+class MisdirectedError(Refusal, ValueError):
+    """An :class:`Endpoint` that is not made, as its address or a header of
+    it is a secret bound to other hosts than the collector's, which
+    ``misdirected`` names. Its kind is ``misdirected``."""
+
+    def __init__(self, message: str, misdirected: Misdirected) -> None:
+        super().__init__("misdirected", message)
+        self.misdirected = misdirected
+
+
 _TRACEPARENT_KINDS: Final = ("malformed", "forbidden_version", "trailing", "zero_trace_id", "zero_parent_id")
 _TRACESTATE_KINDS: Final = ("member", "key", "value", "repeated", "too_many")
 
@@ -70,8 +81,13 @@ def _export(said: Failed) -> ExportError:
     )
 
 
+def _misdirected(said: Failed) -> MisdirectedError:
+    return MisdirectedError(said.message, Misdirected.read(said.detail))
+
+
 refusing: Final = Refusing(
     {
+        "misdirected": _misdirected,
         **dict.fromkeys(_TRACEPARENT_KINDS, _traceparent),
         **dict.fromkeys(_TRACESTATE_KINDS, _tracestate),
         **dict.fromkeys(("unanswered", "refused", "failed"), _export),

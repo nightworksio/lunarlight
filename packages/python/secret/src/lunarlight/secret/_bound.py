@@ -15,10 +15,10 @@ every language takes and refuses the same entries.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import NoReturn, final
+from typing import Any, NoReturn, final
 
 from lunarlight_native import Failed, Refusal, Refusing, shown, whole
 from lunarlight_native import _native as native
@@ -102,6 +102,13 @@ class Misdirected:
     """The host the request would have taken the secret to, in the form it
     is matched in, or ``None`` where the URL has none that can be read:
     what stands in a host's place there is not shown."""
+
+    @classmethod
+    def read(cls, detail: Mapping[str, Any]) -> Misdirected:
+        """The refusal ``detail`` says, as the engine writes one where it is
+        lent a secret for a connection: for the kit's packages, which hand it
+        on beside their own refusal."""
+        return cls(MisdirectedKind(detail["reason"]), detail["secret"], detail["host"])
 
     @property
     def kind(self) -> str:
