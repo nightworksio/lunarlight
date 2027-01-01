@@ -2170,8 +2170,9 @@ enum LunarlightStatus lunarlight_token_random(const uint8_t *random,
                                               struct LunarlightFailure *failure);
 
 // The hash of the token the JSON at `request` names among `secrets`, as a
-// JSON text, or, where it names a kept hash as `written`, whether the
-// token is the one it is of, as JSON's `true` or `false`.
+// JSON text, or, where it names a kept hash as `written`, or its digits
+// alone as `hex`, whether the token is the one it is of, as JSON's `true`
+// or `false`.
 //
 // # Safety
 //
