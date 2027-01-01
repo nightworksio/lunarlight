@@ -32,6 +32,7 @@ pub(super) const PROOF: &[Component] = &[
                 "std::fs::create_dir",
                 "std::fs::create_dir_all",
                 "std::fs::remove_dir_all",
+                "std::fs::File",
                 "std::net::TcpListener",
                 "std::process::Command",
             ],
