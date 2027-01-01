@@ -6,8 +6,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use lunarlight_egress::{Outward, Policy};
-use lunarlight_http::{HttpError, UnansweredKind, UnconnectedKind};
+use lunarlight_egress::{Outward, Policy, unopened};
+use lunarlight_http::{HttpError, UnansweredKind};
 use lunarlight_native::{Accepting, BuildError, Carrying, Link, Proxies, secure, unconnected};
 use lunarlight_rand::{Random, SystemRandom};
 use lunarlight_secret::SecretText;
@@ -113,7 +113,7 @@ impl Native {
     pub(crate) async fn wire(&self, dial: &Dial, carrying: Carrying) -> Result<Wire, HttpError> {
         let place = dial.place();
         let opened = tokio::time::timeout(self.connect, self.opened(dial, &place, carrying)).await;
-        opened.unwrap_or_else(|_| Err(late(&place)))
+        opened.unwrap_or_else(|_| Err(unopened(&place)))
     }
 
     async fn opened(
@@ -197,11 +197,6 @@ impl Native {
     }
 }
 
-/// That a connection to `place` did not open in time, so nothing was sent.
-fn late(place: &SecretText) -> HttpError {
-    HttpError::unconnecting(place, UnconnectedKind::TimedOut, Policy::CONNECT_PASSED)
-}
-
 /// A connection to each of `addresses`, in the order they are raced.
 fn connections(addresses: Vec<SocketAddr>) -> Vec<Attempt<'static, Link>> {
     interleaved(addresses)
@@ -250,7 +245,7 @@ impl WebSockets for Native {
                 let passed = Policy::CONNECT_PASSED;
                 HttpError::new(UnansweredKind::TimedOut, &handshake.url, passed)
             } else {
-                late(&handshake.url)
+                unopened(&handshake.url)
             })
         })?;
         Ok(Box::new(Guarded::socket(socket, &handshake)))
