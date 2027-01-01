@@ -239,7 +239,7 @@ fn a_request_with_a_credential_of_its_own_is_sent_with_it() {
 }
 
 /// A client that answers each request the next of `statuses`.
-fn statuses(statuses: &[u16]) -> ScriptedHttp {
+fn answered_with(statuses: &[u16]) -> ScriptedHttp {
     statuses
         .iter()
         .fold(ScriptedHttp::default(), |http, status| {
@@ -255,7 +255,7 @@ fn status_of<H: Http, T: Tokens>(renewing: &Renewing<H, T, At>) -> u16 {
 
 #[test]
 fn a_token_refused_is_asked_for_anew_once_and_the_request_sent_once_more() {
-    let (http, tokens) = (statuses(&[401, 200, 401, 403]), Hourly::default());
+    let (http, tokens) = (answered_with(&[401, 200, 401, 403]), Hourly::default());
     let renewing = Api::github().renewing(&http, &tokens, At::new());
     assert_eq!(status_of(&renewing), 200);
     assert_eq!(tokens.lent(), 2);
@@ -278,7 +278,7 @@ fn a_token_refused_is_asked_for_anew_once_and_the_request_sent_once_more() {
 #[test]
 fn a_refusal_that_is_not_of_the_token_makes_no_tokens_without_end() {
     let (http, tokens) = (
-        statuses(&[401, 401, 401, 401, 200, 401, 200]),
+        answered_with(&[401, 401, 401, 401, 200, 401, 200]),
         Hourly::default(),
     );
     let renewing = Api::github().renewing(&http, &tokens, At::new());
@@ -332,7 +332,7 @@ fn a_write_is_sent_once_more_after_a_401_alone() {
 
 #[test]
 fn a_token_lent_again_is_not_sent_again() {
-    let http = statuses(&[401]);
+    let http = answered_with(&[401]);
     let token = Token::Access(Secret::new("t0ken".to_owned()));
     let renewing = Api::github().renewing(&http, Fixed::new(token), At::new());
     assert_eq!(status_of(&renewing), 401);
@@ -356,7 +356,7 @@ impl Tokens for Once {
 
 #[test]
 fn a_token_refused_that_has_no_other_is_held_no_longer() {
-    let (http, tokens) = (statuses(&[401]), Once::default());
+    let (http, tokens) = (answered_with(&[401]), Once::default());
     let renewing = Api::github().renewing(&http, &tokens, At::new());
     assert_eq!(status_of(&renewing), 401);
     assert_eq!(tokens.0.lent(), 2);
@@ -414,7 +414,7 @@ fn at_once<H: Http, T: Tokens>(renewing: &Renewing<H, T, At>) -> [Result<Respons
 #[test]
 fn requests_that_need_a_token_at_once_ask_for_one() {
     // However soon the token ends: each ends within the hour asked for.
-    let (http, tokens) = (statuses(&[200, 200]), Slow(Hourly::default()));
+    let (http, tokens) = (answered_with(&[200, 200]), Slow(Hourly::default()));
     let renewing = Api::github()
         .renewing(&http, &tokens, At::new())
         .renewed_before(Duration::from_secs(7200));
@@ -424,7 +424,7 @@ fn requests_that_need_a_token_at_once_ask_for_one() {
     assert_eq!(tokens.0.lent(), 1);
     http.finish().unwrap();
     // A refusal is each one's answer, and the next asks again.
-    let (http, tokens) = (statuses(&[200]), Slow(Once::default()));
+    let (http, tokens) = (answered_with(&[200]), Slow(Once::default()));
     let renewing = Api::github()
         .renewing(&http, &tokens, At::new())
         .renewed_before(Duration::from_secs(7200));
@@ -440,7 +440,7 @@ fn requests_that_need_a_token_at_once_ask_for_one() {
 
 #[test]
 fn a_request_dropped_while_it_asks_leaves_the_next_to_ask() {
-    let (http, tokens) = (statuses(&[200]), Slow(Hourly::default()));
+    let (http, tokens) = (answered_with(&[200]), Slow(Hourly::default()));
     let renewing = Api::github().renewing(&http, &tokens, At::new());
     let request = || Api::github().asking(Method::Get, "/rate_limit").unwrap();
     let mut dropped = Box::pin(renewing.send(request()));
@@ -453,7 +453,7 @@ fn a_request_dropped_while_it_asks_leaves_the_next_to_ask() {
 
 #[test]
 fn requests_refused_with_one_token_ask_for_one_in_its_place() {
-    let http = Slow(statuses(&[401, 401, 200, 200]));
+    let http = Slow(answered_with(&[401, 401, 200, 200]));
     let tokens = Hourly::default();
     let renewing = Api::github().renewing(&http, &tokens, At::new());
     for answer in at_once(&renewing) {
