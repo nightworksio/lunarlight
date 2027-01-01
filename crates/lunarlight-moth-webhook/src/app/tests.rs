@@ -151,6 +151,8 @@ async fn a_host_that_runs_no_job_and_a_second_job_are_refused() {
     };
     let unrun = app().start(Runs::nothing()).await.err().unwrap();
     assert_eq!(unrun.kind(), "unrun");
+    // Its job is all a host is left with.
+    assert!(app().start(Runs::nothing().jobs()).await.is_ok());
     let twice = app().run_webhooks::<Hooks>(minute());
     assert!(matches!(twice.err(), Some(JobError::Repeated { name }) if name == JOB));
     http.finish().unwrap();
