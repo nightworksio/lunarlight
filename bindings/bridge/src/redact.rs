@@ -76,7 +76,7 @@ use lunarlight_clock::Clock;
 use lunarlight_redact::{
     Builder, Checksum, LearnedBuilder, MOST_DEPTH, MarkerKey, Report, RuleError, Shape,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use self::keys::{GivenKeys, keys};
@@ -392,16 +392,16 @@ impl Redactor {
     /// texts. It quotes nothing of them.
     pub fn texts(&self, texts: &str) -> Result<String, Failure> {
         let texts: Vec<String> = read(texts)?;
-        let answers: Vec<Value> = texts.iter().map(|text| self.answer(text)).collect();
+        let answers: Vec<Answered> = texts.iter().map(|text| self.answer(text)).collect();
         Ok(written(&answers))
     }
 
     /// `text` without what the rules match, and the report, as
     /// [`text`](Self::text) writes them.
-    fn answer(&self, text: &str) -> Value {
+    fn answer<'t>(&self, text: &'t str) -> Answered<'t> {
         let mut report = Report::default();
         let text = self.0.text_reported(text, &mut report);
-        json!({ "text": text, "report": report })
+        Answered { report, text }
     }
 
     /// The names of the known values that are not looked for, as each is
@@ -461,7 +461,7 @@ impl Redactor {
         self.0
             .value_reported(&mut value, &mut report)
             .map_err(|error| Failure::new(error.kind(), error))?;
-        Ok(written(&json!({ "value": value, "report": report })))
+        Ok(written(&Valued { report, value }))
     }
 
     /// A stream, which reads lines of up to `longest_line` bytes whole
@@ -474,6 +474,22 @@ impl Redactor {
             None => stream,
         })
     }
+}
+
+/// A text without what the rules match, and the report. It is written as it is
+/// held: `json!` would hold a second copy of it first.
+#[derive(Serialize)]
+struct Answered<'t> {
+    report: Report,
+    text: Cow<'t, str>,
+}
+
+/// A value without what the rules match, and the report. A second copy of one of a
+/// million values is most of what a host's memory is let hold.
+#[derive(Serialize)]
+struct Valued {
+    report: Report,
+    value: Value,
 }
 
 /// How deep in lists and objects a list or an object is that the redactor
