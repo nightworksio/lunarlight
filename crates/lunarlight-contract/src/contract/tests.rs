@@ -108,6 +108,11 @@ fn a_contract_of_no_type_has_no_model() {
     assert!(contract.model().is_none());
     assert_eq!(contract.types().count(), 0);
     assert_eq!(Contract::new(), Contract::default());
+    assert_ne!(
+        Contract::new(),
+        notes(),
+        "two that say other things are two"
+    );
 }
 
 #[test]

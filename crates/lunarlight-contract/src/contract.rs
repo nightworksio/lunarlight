@@ -79,11 +79,18 @@ pub struct Contract {
 /// written from. Which types are objects is what the model says.
 impl PartialEq for Contract {
     fn eq(&self, other: &Self) -> bool {
-        self.operations == other.operations
-            && self.deliveries == other.deliveries
-            && self.types == other.types
-            && self.model == other.model
-            && self.carrier == other.carrier
+        let Self {
+            operations,
+            deliveries,
+            types,
+            model,
+            objects: _,
+            carrier,
+            limits: _,
+        } = other;
+        let own = (&self.operations, &self.deliveries, &self.types);
+        let sent = (&self.model, &self.carrier);
+        (own, sent) == ((operations, deliveries, types), (model, carrier))
     }
 }
 
