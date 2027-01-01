@@ -141,7 +141,7 @@ test('a clock that does not know the time accepts nothing that is signed with on
         until: new Date('2027-01-15T08:05:00Z'),
     });
     await expect(
-        verify(scheme, await delivery({ headers, clock: new StoppedClock(new Date('soon')) })),
+        verify(scheme, await delivery({ headers, clock: { now: () => new Date('soon') } })),
     ).rejects.toMatchObject({ kind: 'outside_tolerance' });
 });
 

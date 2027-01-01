@@ -137,7 +137,7 @@ test('a setting that is missing is not a claim that is missing', async () => {
 });
 
 test('a clock that does not know the time accepts no token', async () => {
-    const given = await delivery({}, { clock: new StoppedClock(new Date('soon')) });
+    const given = await delivery({}, { clock: { now: () => new Date('soon') } });
     await expect(verifyToken(given)).rejects.toMatchObject({ kind: 'outside_tolerance' });
     for (const exp of [String(second + 60), second + 60.5, null]) {
         await expect(verifyToken(await delivery({ exp }))).rejects.toMatchObject({
@@ -155,7 +155,7 @@ test('a clock reads within the years there are, and in whole seconds', async () 
         verifyToken(await delivery(since, { clock: new StoppedClock(new Date(0)) })),
     ).resolves.toBeDefined();
     for (const at of [first, 569e15, Number.NaN]) {
-        const given = await delivery(since, { clock: new StoppedClock(new Date(at)) });
+        const given = await delivery(since, { clock: { now: () => new Date(at) } });
         await expect(verifyToken(given)).rejects.toMatchObject({ timing: 'issued_ahead' });
     }
     const before = await delivery(
