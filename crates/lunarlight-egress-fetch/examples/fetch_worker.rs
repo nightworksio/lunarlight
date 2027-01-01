@@ -5,7 +5,7 @@
 mod worker {
     use std::time::Duration;
 
-    use js_sys::{Array, Function, Object, Promise, Reflect, global};
+    use js_sys::{Array, Function, Object, Promise, Reflect, Uint8Array, global};
     use lunarlight_egress::{Outward, Policy, Timeout, Timer as _};
     use lunarlight_egress_fetch::{FetchTimer, client_through, page, page_origin};
     use lunarlight_http::{Http, Method, Request, StreamedHttp as _, UnansweredKind};
@@ -233,6 +233,53 @@ mod worker {
         wrong
     }
 
+    /// How long a body is that comes in one part, several times what is copied
+    /// in at once.
+    const LONG: u32 = 150_000;
+
+    /// What a `fetch` answers that hands its whole body over as one part.
+    fn answered_whole() -> JsValue {
+        let mut left = Some(JsValue::from(Uint8Array::new_with_length(LONG)));
+        let read = Closure::<dyn FnMut() -> Promise>::new(move || {
+            let part = left.take().unwrap_or(JsValue::UNDEFINED);
+            Promise::resolve(&JsValue::from(object(&[("value", part)])))
+        });
+        let reader = object(&[("read", read.into_js_value())]);
+        let reads = Closure::<dyn FnMut() -> JsValue>::new(move || JsValue::from(reader.clone()));
+        let body = object(&[("getReader", reads.into_js_value())]);
+        JsValue::from(object(&[
+            ("status", 200.into()),
+            ("headers", Array::new().into()),
+            ("body", body.into()),
+        ]))
+    }
+
+    /// What was wrong with how a body that comes in one part is read: whole
+    /// where the method is answered with one, and not at all where it is not,
+    /// though the `fetch` it is handed answers a `HEAD` with a body as well.
+    async fn parted(service: &str) -> Vec<String> {
+        let fetch = Closure::<dyn FnMut() -> JsValue>::new(answered_whole);
+        let handed: Function = fetch.as_ref().clone().unchecked_into();
+        let policy = Policy::STANDARD.outward(Outward::InternalAllowed);
+        let Ok(client) = client_through(policy, handed) else {
+            return vec!["no client is made to read one part through".to_owned()];
+        };
+        let mut wrong = Vec::new();
+        for (method, expected) in [(Method::Get, LONG), (Method::Head, 0)] {
+            let url = SecretText::plain(format!("{service}/said"));
+            let read = match client.send(Request::new(method, url)).await {
+                Ok(answer) => answer.body.unwrap_or_default().len().to_string(),
+                Err(error) => error.to_string(),
+            };
+            if read != expected.to_string() {
+                wrong.push(format!(
+                    "a body in one part, answered to {method}: {read}, not {expected}"
+                ));
+            }
+        }
+        wrong
+    }
+
     /// What the suite does not ask of a body read as it arrives: that a
     /// reader which rests longer than the policy's idle between two pieces is
     /// not given up on for it, and that a piece it gives up waiting for is
@@ -277,6 +324,7 @@ mod worker {
         failures.extend(aborted(&service).await.err());
         failures.extend(paged(&service).await);
         failures.extend(through(&service).await);
+        failures.extend(parted(&service).await);
         failures.extend(rested(&service).await.err());
         if streamed != CONFORMS {
             failures.insert(0, format!("streamed: {streamed}"));
