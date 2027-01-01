@@ -132,8 +132,9 @@
 //! # What a tool tells a client
 //!
 //! A tool that failed says that it did, `isError` in the protocol, and
-//! nothing of why unless it failed with [`ToolError::shown`]. Why goes to the
-//! application's log, past its redactor, with the tool's name as
+//! nothing of why unless it failed with
+//! [`ToolError::shown`](lunarlight_mcp::typed::ToolError::shown). Why goes
+//! to the application's log, past its redactor, with the tool's name as
 //! `gen_ai.tool.name`.
 //!
 //! Arguments off their schema are such a failure, one that names each place
