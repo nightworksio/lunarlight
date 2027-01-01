@@ -46,7 +46,7 @@ func TestAnInputPastTheMemorysCeilingIsAFault(t *testing.T) {
 
 func TestTheCeilingIsMemoryPages(t *testing.T) {
 	// The ceiling README.md names.
-	if memoryPages != MemoryPages || MemoryPages*page != 256<<20 {
+	if memoryPages != MemoryPages || MemoryPages*page != 384<<20 {
 		t.Fatalf("the ceiling is %d pages", memoryPages)
 	}
 }

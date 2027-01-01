@@ -17,10 +17,14 @@ func Start() error {
 }
 
 // MemoryPages is the most memory the engine's instance grows to, in pages
-// of 64 KiB: 256 MiB, so that one large untrusted input cannot grow the
+// of 64 KiB: 384 MiB, so that one large untrusted input cannot grow the
 // process toward the 4 GiB a module may address and keep it there. An input past it is a fault, and
 // the instance it was handed to answers the next call.
-const MemoryPages = 4096
+//
+// It holds the largest value a redactor reads, one of 999,999 values: as objects
+// of one field each within another, that takes 338 MiB, and where it does not fit
+// the engine breaks off.
+const MemoryPages = 6144
 
 // memoryPages is the ceiling an engine compiled from now on takes:
 // MemoryPages, which a test of an input past it lowers.
