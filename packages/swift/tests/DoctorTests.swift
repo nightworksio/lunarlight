@@ -35,6 +35,7 @@ final class DoctorTests: XCTestCase {
         var check = Check(
             try given.string("id"), title: try given.string("title"), status: status, what: try given.string("what"),
             means: given["means"]?.asText, todo: given["todo"]?.asText, location: location)
+        check.said = given["said"]?.asText
         check.evidence = try (given["evidence"]?.items ?? []).map {
             Check.Evidence(try $0.string("name"), try value($0["value"]))
         }
