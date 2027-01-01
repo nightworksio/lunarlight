@@ -88,6 +88,12 @@
 //!   where the store does not write the keys together, with the change
 //!   never asked for, and `contended` where another writer came first at
 //!   every try. In either, none of the records is changed.
+//! - `records/list/…`: the same, with `pairs` in place of `records`: a list
+//!   of any length, each of two such records, changed as one list. Where
+//!   `answered` is there, the change answers as many of the pairs as it
+//!   says, in place of all: the first of them, and the last once more for
+//!   each past the end. That is `{ "error": "unmatched" }`, with the change
+//!   asked for once and nothing changed.
 //!
 //! They hold as well the bodies a remote database is asked and answers
 //! with, as `remote::wire` writes and reads them. A value is written as the
@@ -404,8 +410,8 @@ mod runner {
         use std::sync::Mutex;
 
         use lunarlight_store::{
-            At, Attempts, Change, Kv, MemoryKv, Pair, Records, Stamped, StoreError, Together,
-            Versionstamp, Write,
+            At, Attempts, Change, Kv, MemoryKv, Pair, RecordError, Records, Stamped, StoreError,
+            Together, Versionstamp, Write,
         };
         use serde_json::{Value as Json, json};
 
@@ -494,19 +500,11 @@ mod runner {
             }
             let attempts = u32::try_from(number(input, "attempts")).unwrap();
             let records = Records::new(&kv).trying(Attempts::new(attempts).unwrap());
-            let [a, b, c] = input["records"].as_array().unwrap().as_slice() else {
-                panic!("a case is of three records");
+            let (asked, made) = if input.get("pairs").is_some() {
+                listed(&records, input)
+            } else {
+                three(&records, input)
             };
-            let at = |record: &Json| At::<String>::new(parts(&record["key"]));
-            let mut asked = 0;
-            let made = now(records.update_together(&(at(a), at(b), at(c)), |held| {
-                asked += 1;
-                (
-                    change(&a["change"], held.0),
-                    change(&b["change"], held.1),
-                    change(&c["change"], held.2),
-                )
-            }));
             let Err(error) = made else {
                 return json!({ "ok": { "asked": asked, "held": held(&kv.kv) } });
             };
@@ -523,6 +521,56 @@ mod runner {
             assert_eq!(held(&kv.kv), held(&others.kv));
             assert_eq!(asked == 0, error.kind() == "refused");
             json!({ "error": error.kind() })
+        }
+
+        /// How often a change was asked for, and what came of it.
+        type Came = (usize, Result<(), RecordError>);
+
+        fn at(record: &Json) -> At<String> {
+            At::new(parts(&record["key"]))
+        }
+
+        /// The pairs of `input`, changed as one list.
+        fn listed(records: &Records<&Raced>, input: &Json) -> Came {
+            let given = input["pairs"].as_array().unwrap();
+            let pairs: Vec<_> = given
+                .iter()
+                .map(|pair| (at(&pair[0]), at(&pair[1])))
+                .collect();
+            let mut asked = 0;
+            let made = now(records.update_together(&pairs, |held| {
+                asked += 1;
+                assert_eq!(held.len(), given.len());
+                let changes = given.iter().zip(held).map(|(pair, held)| {
+                    let first = change(&pair[0]["change"], held.0);
+                    (first, change(&pair[1]["change"], held.1))
+                });
+                let mut changes: Vec<_> = changes.collect();
+                if input.get("answered").is_some() {
+                    let answered = usize::try_from(number(input, "answered")).unwrap();
+                    let last = changes.last().unwrap().clone();
+                    changes.resize(answered, last);
+                }
+                changes
+            }));
+            (asked, made.map(drop))
+        }
+
+        /// The three records of `input`.
+        fn three(records: &Records<&Raced>, input: &Json) -> Came {
+            let [a, b, c] = input["records"].as_array().unwrap().as_slice() else {
+                panic!("a case is of three records");
+            };
+            let mut asked = 0;
+            let made = now(records.update_together(&(at(a), at(b), at(c)), |held| {
+                asked += 1;
+                (
+                    change(&a["change"], held.0),
+                    change(&b["change"], held.1),
+                    change(&c["change"], held.2),
+                )
+            }));
+            (asked, made.map(drop))
         }
     }
 
