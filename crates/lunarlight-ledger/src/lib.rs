@@ -262,13 +262,16 @@ pub fn due(when: &When, ran_to: i64, now: Timestamp) -> Option<Timestamp> {
 /// `moment` came, and either no run began since it did, or the last began
 /// before `now` and at least `again` ago, and left the moment where it was.
 ///
+/// A moment comes at a whole millisecond, rounded up, as a wake does: a job
+/// woken for its moment is then due both ways at one instant, and runs once.
+///
 /// An instant it ran at that is after `now`, written by a machine whose
 /// clock is ahead, leaves it not due until now reaches it. One that no
 /// [`Timestamp`] holds is no instant a job ran at, and now would never reach
 /// it, so the job counts as one that never ran.
 #[must_use]
 pub fn moment_due(moment: Timestamp, again: Duration, ran_to: Option<i64>, now: Timestamp) -> bool {
-    if moment > now {
+    if rounded_up(moment) > now.as_millisecond() {
         return false;
     }
     let ran_to = ran_to.filter(|ran_to| holds(*ran_to)).unwrap_or(NEVER);
