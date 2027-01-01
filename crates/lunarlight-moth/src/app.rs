@@ -374,7 +374,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// sent elsewhere is refused, a body longer than the limit is refused
     /// `413`, a browser's preflight is answered, and the rate limits are asked.
     /// What [`App::admitting_first`] takes, where the application takes
-    /// anything, is taken before its route is looked for.
+    /// anything, is taken before anything is told of its route.
     /// The route its method and its path find answers it, once each admission
     /// its handler reads has put beside it what it found, as [`App::admitting`]
     /// says, and each [`App::before`] and each guard of its group let it past;
@@ -390,7 +390,9 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         &self,
         request: Request<B>,
     ) -> impl Future<Output = Response> + Send + '_ {
-        self.answering(request.map(|body| Ok(Arrived::Whole(body.into()))), None)
+        let routed = self.routed(request.method(), request.uri());
+        let request = request.map(|body| Ok(Arrived::Whole(body.into())));
+        self.answering(request, None, routed)
     }
 
     /// The answer to `request`, which opens a connection its host holds for
@@ -409,10 +411,9 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         request: Request<B>,
         admits: &'a (dyn Fn(&Parts) -> Result<(), Refusal> + Sync),
     ) -> impl Future<Output = Response> + Send + 'a {
-        self.answering(
-            request.map(|body| Ok(Arrived::Whole(body.into()))),
-            Some(admits),
-        )
+        let routed = self.routed(request.method(), request.uri());
+        let request = request.map(|body| Ok(Arrived::Whole(body.into())));
+        self.answering(request, Some(admits), routed)
     }
 
     /// The answer to `request`, whose head a host received and whose body
@@ -434,7 +435,8 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         request: Request<()>,
         unread: Unread,
     ) -> impl Future<Output = Response> + Send + '_ {
-        self.answering(request.map(|()| Err(unread)), None)
+        let routed = self.routed(request.method(), request.uri());
+        self.answering(request.map(|()| Err(unread)), None, routed)
     }
 }
 
