@@ -34,10 +34,10 @@ import { Variables, isName, queryParameter, substituted } from './variables.ts';
 const HEADER = '#EXTM3U';
 
 /** The tag a variant is, whose address is the line after it. */
-const VARIANT = 'EXT-X-STREAM-INF';
+export const VARIANT = 'EXT-X-STREAM-INF';
 
 /** The tag a variable is defined with. */
-const DEFINE = 'EXT-X-DEFINE';
+export const DEFINE = 'EXT-X-DEFINE';
 
 /** The attributes of `EXT-X-DEFINE` that name its variable. They are names, which no reference is replaced in. */
 const NAMING = ['NAME', 'IMPORT', 'QUERYPARAM'];
@@ -73,12 +73,11 @@ function controlAt(bytes: Uint8Array): number {
 }
 
 /**
- * The text of `bytes`, before a line of it is read: within the limits' bytes, UTF-8 with no byte
- * order mark, and no control character but where a line may hold one.
+ * The text of `bytes`, within the bytes `limits` allow.
  *
- * @throws {PlaylistError} where it is not, as its kind says
+ * @throws {PlaylistError} where there are more, or they are not UTF-8
  */
-function opened(bytes: Uint8Array, limits: Limits): string {
+export function decoded(bytes: Uint8Array, limits: Limits): string {
     const most = limits.mostBytes();
     if (bytes.length > most) {
         throw new PlaylistError('too_large', bytes, most, most);
@@ -87,6 +86,30 @@ function opened(bytes: Uint8Array, limits: Limits): string {
     if (text === undefined) {
         throw new PlaylistError('encoding', bytes, validUpTo(bytes));
     }
+    return text;
+}
+
+/**
+ * The address `bytes` were fetched from, where `options` have one.
+ *
+ * @throws {PlaylistError} where nothing can be resolved against it
+ */
+export function based(options: Options, bytes: Uint8Array): string | undefined {
+    const base = options.address()?.expose();
+    if (base !== undefined && parts(base).scheme === undefined) {
+        throw new PlaylistError('relative_base', bytes, 0);
+    }
+    return base;
+}
+
+/**
+ * The text of `bytes`, before a line of it is read: within the limits' bytes, UTF-8 with no byte
+ * order mark, and no control character but where a line may hold one.
+ *
+ * @throws {PlaylistError} where it is not, as its kind says
+ */
+function opened(bytes: Uint8Array, limits: Limits): string {
+    const text = decoded(bytes, limits);
     if (text.startsWith('\uFEFF')) {
         throw new PlaylistError('byte_order_mark', bytes, 0);
     }
@@ -112,11 +135,7 @@ export function read(playlist: Uint8Array | string, options: Options = new Optio
     const bytes = typeof playlist === 'string' ? utf8(playlist) : playlist;
     const limits = options.limits();
     const text = opened(bytes, limits);
-    const base = options.address()?.expose();
-    if (base !== undefined && parts(base).scheme === undefined) {
-        throw new PlaylistError('relative_base', bytes, 0);
-    }
-    const reader = new Reader(bytes, options, base);
+    const reader = new Reader(bytes, options, based(options, bytes));
     // The lines are walked in the bytes held, so that a text given as a string is encoded once.
     for (const line of linesIn(bytes, 'newline')) {
         // The empty line after the last line end is no line of the playlist: RFC 8216 ends lines,

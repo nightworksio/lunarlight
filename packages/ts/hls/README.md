@@ -61,6 +61,11 @@ variables of the multivariant playlist it was reached from.
   replaces, such as a proxy's, and every other byte as it was read. A
   new address that would not read back as itself in its place is
   refused.
+- `readEvery` finds every address a player might, in a text that need not
+  be a playlist: each line that is no tag and no comment, and each quoted
+  `URI` or `…-URI` of a tag, known or not, in either case. It is for a
+  proxy whose player takes what the RFC refuses, and `Every.rewrite`
+  writes the text again.
 
 A playlist that breaks a rule of how it is written is refused with a
 `PlaylistError`, as §4 of the second edition asks a client to:
