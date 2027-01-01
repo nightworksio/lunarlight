@@ -5,7 +5,7 @@ and says what a component of each may use. These are the values of HTTP:
 a request, its answer and what travels in them, and the WebSocket a
 request opens. The other values are in [L1 values](l1.md).
 
-## L1 `lunarlight-http` (Rust + TS + Swift + JVM, ext + c)
+## L1 `lunarlight-http` (Rust + TS + Go + Swift + JVM, ext + c + python)
 
 - Values only: `Method`, `Headers`, `Request`, `Response`, status helpers. No
   client. A verifier takes `&Headers` without a `Request`, and headers received
