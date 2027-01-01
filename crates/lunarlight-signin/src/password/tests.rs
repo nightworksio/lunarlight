@@ -10,7 +10,7 @@ use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock, answered as polled};
 use super::*;
 use crate::account::{DynAccounts, Unkept};
 use crate::notice::{DynNotices, Notices, Unsent};
-use crate::testing::{Failing, Ports, Recorded, keys, loaded, run};
+use crate::testing::{Ports, Recorded, failing_kv, keys, loaded, run};
 
 mod links;
 mod signing;

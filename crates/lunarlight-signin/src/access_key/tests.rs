@@ -1,13 +1,14 @@
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_store::{FailedKind, StoreError};
-use lunarlight_testkit::FakeRandom;
+use lunarlight_testkit::{FakeRandom, KvCall};
 
 use super::*;
 use crate::account::Unkept;
 use crate::sealed::CookieKeys;
 use crate::session::IrrevocableSessions;
 use crate::testing::{
-    Counting, Crowded, NOW, Ports, Reached, Recorded, begun, headers, keys, run, session, shared,
+    NOW, Ports, Reached, Recorded, begun, counted_kv, crowded_kv, headers, keys, kinds, run,
+    session, shared,
 };
 
 /// The account most tests make keys for.
@@ -172,7 +173,7 @@ fn a_key_mistyped_is_told_without_the_store() {
         let other = if &text[at..=at] == "0" { "1" } else { "0" };
         [&text[..at], other, &text[at + 1..]].concat()
     };
-    let counted = Counting::over(&held.kv);
+    let counted = counted_kv(&held.kv);
     for wrong in [
         swapped(5),
         swapped(44),
@@ -191,7 +192,7 @@ fn a_key_mistyped_is_told_without_the_store() {
         let refused = run(access.check(&counted, &held.clock, &headers));
         assert_eq!(refused, Err(fault(KeyFault::Mistyped)));
     }
-    assert_eq!(counted.calls(), [] as [(&str, String); 0]);
+    assert!(counted.calls().is_empty());
 }
 
 #[test]
@@ -254,11 +255,14 @@ fn a_use_is_written_at_most_once_an_hour() {
     let made = made(&access, &held, &ada(), &reading()).unwrap();
     let used = || listed(&access, &held, ADA)[0].used();
     let ask = || {
-        let counted = Counting::over(&held.kv);
+        let counted = counted_kv(&held.kv);
         let bearer = format!("Bearer {}", made.secret().expose());
         let headers = headers(&[("authorization", bearer.as_str())]);
         let key = run(access.check(&counted, &held.clock, &headers)).unwrap();
-        let wrote = counted.calls().iter().any(|(call, _)| *call == "set_if");
+        let wrote = counted
+            .calls()
+            .iter()
+            .any(|(call, _)| *call == KvCall::SetIf);
         (key.used(), wrote)
     };
     assert_eq!(ask(), (Some(NOW), true));
@@ -279,7 +283,7 @@ fn a_use_another_request_wrote_first_is_let_be() {
     let held = Ports::seeded(1);
     let access = access_keys();
     let made = made(&access, &held, &ada(), &reading()).unwrap();
-    let crowded = Crowded::of(&held.kv, "access-key", 1);
+    let crowded = crowded_kv(&held.kv, "access-key", 1);
     let bearer = format!("Bearer {}", made.secret().expose());
     let headers = headers(&[("authorization", bearer.as_str())]);
     assert!(run(access.check(&crowded, &held.clock, &headers)).is_ok());
@@ -332,15 +336,18 @@ fn a_key_of_somebody_else_s_is_refused_as_one_that_is_not_there() {
     let access = access_keys();
     let adas = made(&access, &held, &ada(), &reading()).unwrap();
     let revoking = |id: &str| {
-        let counted = Counting::over(&held.kv);
+        let counted = counted_kv(&held.kv);
         let answered = run(access.revoke(&counted, "account-8", id));
-        (answered, counted.calls())
+        (answered, kinds(&counted))
     };
     let missing = Err(SignInRefusal::NotFound { hidden: None });
     let theirs = revoking(adas.entry().id());
     assert_eq!(
         theirs,
-        (missing.clone(), vec![("get", "access-key".to_owned())])
+        (
+            missing.clone(),
+            vec![(KvCall::Get, "access-key".to_owned())]
+        )
     );
     assert_eq!(theirs, revoking(&"0".repeat(64)));
     for id in ["", "no-id", &adas.entry().id().to_uppercase()] {
@@ -356,7 +363,7 @@ fn a_key_that_could_not_be_revoked_is_not_said_to_be() {
         let access = access_keys();
         let made = made(&access, &held, &ada(), &reading()).unwrap();
         // The first read says whose it is, and those after it take it away.
-        let crowded = Crowded::of(&held.kv, "access-key", busy + 1);
+        let crowded = crowded_kv(&held.kv, "access-key", busy + 1);
         let answered = run(access.revoke(&crowded, ADA, made.entry().id()));
         let refused = (!holds).then_some(SignInRefusal::Store {
             failed: FailedKind::Unavailable,

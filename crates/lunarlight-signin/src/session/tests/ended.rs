@@ -9,7 +9,7 @@ use lunarlight_token::{Keys, Mint, Signing};
 
 use super::*;
 use crate::Bearers;
-use crate::testing::{Failing, key};
+use crate::testing::{failing_kv, key, resetting, signing_out};
 
 /// The key a subject's epoch is kept at, below `auth`.
 fn epoch_key(subject: &str) -> Vec<String> {
@@ -86,7 +86,7 @@ fn every_session_of_a_subject_is_ended_at_once_and_no_other_s() {
 fn a_session_begun_as_its_subject_s_were_ended_is_ended_with_them() {
     let ports = Ports::seeded(1);
     let sessions = Sessions::new();
-    let between = Between::writing(&ports, "session", "account-7");
+    let between = resetting(&ports, "session", "account-7");
     let none = HeaderMap::new();
     let ada = proven(&ports, &sessions, "account-7");
     let begun = run(sessions.start(&between, &ports.random, &ports.clock, &none, &ada)).unwrap();
@@ -151,7 +151,7 @@ fn a_session_signed_out_of_as_it_is_begun_again_is_not() {
         let none = HeaderMap::new();
         let here = started(&ports, &sessions, &none, "account-7");
         let there = started(&ports, &sessions, &none, "account-7");
-        let between = Between::signing_out(&ports, kind, here.session());
+        let between = signing_out(&ports, kind, here.session());
         let (random, clock) = (&ports.random, &ports.clock);
         let kept = run(sessions.end_others(&between, random, clock, here.session()));
         assert_eq!(kept.unwrap_err(), SignInRefusal::NoSession, "{kind}");
@@ -165,7 +165,7 @@ fn a_session_signed_out_of_as_it_is_begun_again_is_not() {
     }
     let ports = Ports::seeded(1);
     let here = started(&ports, &Sessions::new(), &HeaderMap::new(), "account-7");
-    let between = Between::signing_out(&ports, "session", here.session());
+    let between = signing_out(&ports, "session", here.session());
     let kept = run(Sessions::new().rotate(&between, &ports.random, &ports.clock, here.session()));
     assert_eq!(kept.unwrap_err(), SignInRefusal::NoSession);
 }
@@ -199,7 +199,7 @@ fn a_store_that_takes_no_session_away_ends_every_one_or_begins_none() {
     let begun = run(sessions.start(&racing, &ports.random, &ports.clock, &browser, &ada));
     assert_eq!(begun.unwrap_err(), unavailable);
     assert!(loaded(&ports, &sessions, &browser).unwrap().is_some());
-    let failing = Failing::after(&ports.kv, "session", 0);
+    let failing = failing_kv(&ports.kv, "session", 0);
     let kept = run(sessions.end_others(&failing, &ports.random, &ports.clock, here.session()));
     assert_eq!(kept.unwrap_err(), unavailable);
     let found = loaded(&ports, &sessions, &browser);

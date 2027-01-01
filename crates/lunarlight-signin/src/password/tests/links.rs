@@ -1,8 +1,10 @@
 //! A password reset, and an address verified, by a link.
 
+use lunarlight_testkit::KvCall;
+
 use super::*;
 use crate::contacts::{AccountContacts, Contacts};
-use crate::testing::{Counting, NOW, carrying};
+use crate::testing::{Meddled, NOW, carrying, counted_kv, kinds};
 
 /// A reset asked for by `address`, and the token of the link it was sent,
 /// where it was sent one.
@@ -93,17 +95,17 @@ fn a_reset_s_link_sets_one_password_and_signs_nobody_in() {
 /// ports it is handed, over a store that held nothing.
 fn store_calls(
     book: &Book,
-    work: impl FnOnce(&PasswordPorts<'_, Book, Counting<'_>, FakeRandom, StoppedClock>),
-) -> Vec<(&'static str, String)> {
+    work: impl FnOnce(&PasswordPorts<'_, Book, Meddled<'_>, FakeRandom, StoppedClock>),
+) -> Vec<(KvCall, String)> {
     let held = Ports::seeded(1);
-    let counted = Counting::over(&held.kv);
+    let counted = counted_kv(&held.kv);
     work(&PasswordPorts {
         accounts: book,
         kv: &counted,
         random: &held.random,
         clock: &held.clock,
     });
-    counted.calls()
+    kinds(&counted)
 }
 
 #[test]
@@ -121,7 +123,7 @@ fn a_reset_asks_the_store_the_same_whether_its_address_has_an_account_or_not() {
     let (known, unknown) = (asked(ADA), asked("bo@example.test"));
     assert_eq!(known.0, unknown.0);
     // The token's record is the last of it, for either.
-    let last = ("set_if", "password-reset".to_owned());
+    let last = (KvCall::SetIf, "password-reset".to_owned());
     assert_eq!(unknown.0.last(), Some(&last));
     assert_eq!((known.1, unknown.1), (1, 0));
 }
@@ -140,7 +142,7 @@ fn an_account_asked_for_asks_the_store_the_same_whether_its_address_has_one_or_n
     };
     let (known, unknown) = (asked(ADA), asked("bo@example.test"));
     assert_eq!(known.0, unknown.0);
-    let last = ("set_if", "address-verify".to_owned());
+    let last = (KvCall::SetIf, "address-verify".to_owned());
     assert_eq!(known.0.last(), Some(&last));
     assert_eq!((known.1, unknown.1), ("taken", "verify"));
 }
@@ -156,7 +158,7 @@ fn a_verification_asks_the_store_nothing_for_an_account_verified_or_none() {
             let answer = run(passwords().verification(ports, &sender, subject));
             assert_eq!(answer, Ok(()), "{subject}");
         });
-        assert_eq!(calls, Vec::<(&str, String)>::new(), "{subject}");
+        assert_eq!(calls, Vec::<(KvCall, String)>::new(), "{subject}");
     }
     assert_eq!(sender.sent(), Vec::<Notice>::new());
 }
@@ -169,7 +171,7 @@ fn an_address_with_no_account_answers_the_same_where_no_token_is_drawn_or_kept()
         random: FakeRandom::of(Vec::new()),
         ..Ports::seeded(1)
     };
-    let failing = Failing::after(&held.kv, "password-reset", 0);
+    let failing = failing_kv(&held.kv, "password-reset", 0);
     let down = PasswordPorts {
         accounts: &book,
         kv: &failing,
@@ -571,12 +573,12 @@ fn a_reset_whose_sessions_could_not_be_ended_says_so() {
     registered(&book, &held, ADA, GOOD);
     // Before the password is kept: none is set, and the link goes back.
     let token = forgotten(&passwords(), &book, &held, ADA).unwrap();
-    let before = Failing::after(&held.kv, "session-epoch", 0);
+    let before = failing_kv(&held.kv, "session-epoch", 0);
     assert_eq!(reset_over(&book, &held, &before, &token), unavailable);
     assert!(signed_in(&passwords(), &book, &held, ADA, GOOD).is_ok());
     assert_eq!(keys(&held, &["auth", "password-reset"]).len(), 1);
     // Once it is kept: the password is the new one, and the link is spent.
-    let after = Failing::after(&held.kv, "session-epoch", 1);
+    let after = failing_kv(&held.kv, "session-epoch", 1);
     assert_eq!(reset_over(&book, &held, &after, &token), unavailable);
     assert!(signed_in(&passwords(), &book, &held, ADA, "a new password").is_ok());
     assert_eq!(
@@ -594,7 +596,7 @@ fn a_link_the_store_could_not_keep_is_not_sent() {
     let verifies = registered(&book, &held, ADA, GOOD);
     let sender = Recorded::new();
     for kind in ["password-reset", "address-verify"] {
-        let failing = Failing::after(&held.kv, kind, 0);
+        let failing = failing_kv(&held.kv, kind, 0);
         let ports = PasswordPorts {
             accounts: &book,
             kv: &failing,

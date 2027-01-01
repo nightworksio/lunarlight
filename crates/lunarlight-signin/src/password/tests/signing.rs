@@ -1,7 +1,7 @@
 //! Signing in, and a password changed.
 
 use super::*;
-use crate::testing::{Between, NOW, carrying};
+use crate::testing::{NOW, carrying, signing_out};
 
 /// What changing the password of the account `started` is of answers.
 fn changed(
@@ -553,7 +553,7 @@ fn a_changed_password_begins_no_session_that_was_signed_out_of_meanwhile() {
         registered(&book, &held, ADA, GOOD);
         let here = signed_in(&passwords(), &book, &held, ADA, GOOD).unwrap();
         let there = signed_in(&passwords(), &book, &held, ADA, GOOD).unwrap();
-        let between = Between::signing_out(&held, kind, here.session());
+        let between = signing_out(&held, kind, here.session());
         let ports = PasswordPorts {
             accounts: &book,
             kv: &between,
@@ -585,7 +585,7 @@ fn a_changed_password_whose_sessions_could_not_be_ended_says_so() {
     let (book, held) = fresh();
     registered(&book, &held, ADA, GOOD);
     let here = signed_in(&passwords(), &book, &held, ADA, GOOD).unwrap();
-    let failing = Failing::after(&held.kv, "session-epoch", 0);
+    let failing = failing_kv(&held.kv, "session-epoch", 0);
     let ports = PasswordPorts {
         accounts: &book,
         kv: &failing,

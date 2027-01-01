@@ -9,7 +9,7 @@ use lunarlight_store::PageSize;
 
 use super::super::renewed::{FOLLOWED, RENEWALS};
 use super::*;
-use crate::testing::{Failing, keys};
+use crate::testing::{failing_kv, keys};
 
 /// What another request does, whatever it answers.
 type Work<'a> = Pin<Box<dyn Future<Output = ()> + Send + 'a>>;
@@ -379,7 +379,7 @@ fn a_sign_out_follows_as_many_renewals_as_there_were_up_to_a_bound() {
 fn a_sign_out_the_store_did_not_answer_is_asked_again() {
     let (ports, here) = signed_in();
     let next = run(Renews::Rotate.run(&ports.kv, &ports, here.session())).unwrap();
-    let failing = Failing::after(&ports.kv, "session", 0);
+    let failing = failing_kv(&ports.kv, "session", 0);
     let failed = FailedKind::Unavailable;
     for leaves in LEAVES {
         let refused = run(leaves.run(&failing, &ports, &here));
@@ -517,7 +517,7 @@ fn a_session_read_as_it_was_is_neither_ended_nor_begun_again() {
 #[test]
 fn a_renewal_cut_short_leaves_the_session_and_a_record_that_ends_by_itself() {
     let (ports, here) = signed_in();
-    let failing = Failing::after(&ports.kv, "session", 1);
+    let failing = failing_kv(&ports.kv, "session", 1);
     let cut = run(Renews::Rotate.run(&failing, &ports, here.session()));
     let failed = FailedKind::Unavailable;
     assert_eq!(cut.unwrap_err(), SignInRefusal::Store { failed });

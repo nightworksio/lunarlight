@@ -3,8 +3,8 @@
 
 use std::future::{Future, ready};
 use std::ops::Deref;
+use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering::SeqCst;
-use std::sync::atomic::{AtomicBool, AtomicUsize};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
@@ -14,9 +14,12 @@ use jiff::Timestamp;
 use lunarlight_crypto::SharedKey;
 use lunarlight_http::SetCookie;
 use lunarlight_secret::Secret;
-use lunarlight_store::{Current, Kv, Pair, Stamped, StoreError, Versionstamp};
-use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock, answered as polled, sendable};
+use lunarlight_store::{Kv, Pair, StoreError};
+use lunarlight_testkit::{
+    FakeKv, FakeRandom, KvCall, MeddledKv, StoppedClock, answered as polled, sendable,
+};
 
+use crate::PREFIX;
 use crate::account::Unkept;
 use crate::contacts::{Contact, Contacts};
 use crate::notice::{Notice, Notices, Unsent};
@@ -62,288 +65,75 @@ impl Ports {
     }
 }
 
-/// A store that keeps what the store it wraps keeps, and does not answer
-/// a write or a removal of one kind of record once it has answered `pass`
-/// of them.
-pub(crate) struct Failing<'k> {
-    kv: &'k FakeKv,
-    kind: &'static str,
-    pass: AtomicUsize,
+/// A store over the one a test holds, which the test meddles with.
+pub(crate) type Meddled<'k> = MeddledKv<'k, &'k FakeKv>;
+
+/// The store `kv`, answering the first `pass` writes and removals of a record
+/// of `kind`, and no more.
+pub(crate) fn failing_kv<'k>(kv: &'k FakeKv, kind: &str, pass: usize) -> Meddled<'k> {
+    MeddledKv::over(kv).failing_writes(&[PREFIX, kind], pass)
 }
 
-impl<'k> Failing<'k> {
-    /// The store, answering the first `pass` writes and removals of `kind`.
-    pub(crate) fn after(kv: &'k FakeKv, kind: &'static str, pass: usize) -> Self {
-        Self {
-            kv,
-            kind,
-            pass: AtomicUsize::new(pass),
-        }
-    }
-
-    /// One more write or removal of what is at `key`, where it is answered.
-    fn spend(&self, key: &[String]) -> Result<(), StoreError> {
-        let spend = |left: usize| left.checked_sub(1);
-        let of_kind = key.get(1).is_some_and(|kind| kind == self.kind);
-        if of_kind && self.pass.try_update(SeqCst, SeqCst, spend).is_err() {
-            return Err(StoreError::unavailable("down"));
-        }
-        Ok(())
-    }
+/// The store `kv`, beside which another request writes a record of `kind`
+/// again each of the first `times` times one is read.
+pub(crate) fn crowded_kv<'k>(kv: &'k FakeKv, kind: &str, times: usize) -> Meddled<'k> {
+    MeddledKv::over(kv).crowded(&[PREFIX, kind], times)
 }
 
-impl Current for Failing<'_> {}
-
-impl Kv for Failing<'_> {
-    fn get(
-        &self,
-        key: &[String],
-    ) -> impl Future<Output = Result<Option<Stamped>, StoreError>> + Send {
-        self.kv.get(key)
-    }
-
-    async fn set_if(
-        &self,
-        key: &[String],
-        value: Vec<u8>,
-        expected: Option<Versionstamp>,
-    ) -> Result<Option<Versionstamp>, StoreError> {
-        self.spend(key)?;
-        self.kv.set_if(key, value, expected).await
-    }
-
-    async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
-        self.spend(key)?;
-        self.kv.delete_if(key, expected).await
-    }
-
-    fn list(
-        &self,
-        prefix: &[String],
-    ) -> impl Future<Output = Result<Vec<Pair>, StoreError>> + Send {
-        self.kv.list(prefix)
-    }
-}
-
-/// A store that keeps what the store it wraps keeps, beside which another
-/// request writes a record of one kind again each of the first `left` times
-/// it is read.
-pub(crate) struct Crowded<'k> {
-    kv: &'k FakeKv,
-    kind: &'static str,
-    left: AtomicUsize,
-}
-
-impl<'k> Crowded<'k> {
-    /// The store, whose records of `kind` are written again `left` times.
-    pub(crate) fn of(kv: &'k FakeKv, kind: &'static str, left: usize) -> Self {
-        Self {
-            kv,
-            kind,
-            left: AtomicUsize::new(left),
-        }
-    }
-}
-
-impl Current for Crowded<'_> {}
-
-impl Kv for Crowded<'_> {
-    async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
-        let read = self.kv.get(key).await?;
-        let of_kind = key.get(1).is_some_and(|kind| kind == self.kind);
-        let spend = |left: usize| left.checked_sub(1);
-        if let Some(stamped) = &read
-            && of_kind
-            && self.left.try_update(SeqCst, SeqCst, spend).is_ok()
-        {
-            let stamp = Some(stamped.versionstamp.clone());
-            self.kv.set_if(key, stamped.value.clone(), stamp).await?;
-        }
-        Ok(read)
-    }
-
-    fn set_if(
-        &self,
-        key: &[String],
-        value: Vec<u8>,
-        expected: Option<Versionstamp>,
-    ) -> impl Future<Output = Result<Option<Versionstamp>, StoreError>> + Send {
-        self.kv.set_if(key, value, expected)
-    }
-
-    fn delete_if(
-        &self,
-        key: &[String],
-        expected: Versionstamp,
-    ) -> impl Future<Output = Result<bool, StoreError>> + Send {
-        self.kv.delete_if(key, expected)
-    }
-
-    fn list(
-        &self,
-        prefix: &[String],
-    ) -> impl Future<Output = Result<Vec<Pair>, StoreError>> + Send {
-        self.kv.list(prefix)
-    }
-}
-
-/// What somebody else does while a request is under way.
-enum Meanwhile<'p> {
-    /// Resets the password of a subject, whose sessions are all ended.
-    Resets(&'static str),
-    /// Signs out of a session.
-    SignsOut(&'p Session),
-}
-
-/// A store that keeps what the store it wraps keeps, in which somebody else
-/// ends sessions just before a record of one kind is first written or
-/// removed: a password reset while a sign-in is judged, or a sign-out while
-/// another request of the session is under way.
-pub(crate) struct Between<'p> {
+/// The store of `held`, in which `meanwhile` is done just before a record of
+/// `kind` is first written or removed.
+fn between<'p>(
     held: &'p Ports,
     kind: &'static str,
-    meanwhile: Meanwhile<'p>,
-    done: AtomicBool,
-}
-
-impl<'p> Between<'p> {
-    /// The store of `held`, in which the sessions of `subject` are ended
-    /// before a record of `kind` is written or removed.
-    pub(crate) fn writing(held: &'p Ports, kind: &'static str, subject: &'static str) -> Self {
-        Self {
-            held,
-            kind,
-            meanwhile: Meanwhile::Resets(subject),
-            done: AtomicBool::new(false),
-        }
-    }
-
-    /// The store of `held`, in which somebody signs out of `session` before a
-    /// record of `kind` is written or removed.
-    pub(crate) fn signing_out(held: &'p Ports, kind: &'static str, session: &'p Session) -> Self {
-        Self {
-            held,
-            kind,
-            meanwhile: Meanwhile::SignsOut(session),
-            done: AtomicBool::new(false),
-        }
-    }
-
-    /// The sessions ended, where `key` is the first of its kind that is
-    /// written or removed.
-    async fn reached(&self, key: &[String]) -> Result<(), StoreError> {
-        let of_kind = key.get(1).is_some_and(|kind| kind == self.kind);
-        if of_kind && !self.done.swap(true, SeqCst) {
-            let Ports { kv, clock, .. } = self.held;
-            let sessions = Sessions::new();
-            let ended = match self.meanwhile {
-                Meanwhile::Resets(subject) => sessions.end_all(&**kv, clock, subject).await,
-                Meanwhile::SignsOut(session) => sessions.end(&**kv, session).await.map(|_| ()),
-            };
-            ended.map_err(|_| StoreError::unavailable("down"))?;
+    meanwhile: impl Fn() -> Result<(), SignInRefusal> + Send + Sync + 'p,
+) -> Meddled<'p> {
+    let done = AtomicBool::new(false);
+    MeddledKv::over(&*held.kv).before(move |_, call, key| {
+        let of_kind = key.get(1).is_some_and(|one| one == kind);
+        if call.writes() && of_kind && !done.swap(true, SeqCst) {
+            meanwhile().map_err(|_| StoreError::unavailable("down"))?;
         }
         Ok(())
-    }
+    })
 }
 
-impl Current for Between<'_> {}
-
-impl Kv for Between<'_> {
-    fn get(
-        &self,
-        key: &[String],
-    ) -> impl Future<Output = Result<Option<Stamped>, StoreError>> + Send {
-        self.held.kv.get(key)
-    }
-
-    async fn set_if(
-        &self,
-        key: &[String],
-        value: Vec<u8>,
-        expected: Option<Versionstamp>,
-    ) -> Result<Option<Versionstamp>, StoreError> {
-        self.reached(key).await?;
-        self.held.kv.set_if(key, value, expected).await
-    }
-
-    async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
-        self.reached(key).await?;
-        self.held.kv.delete_if(key, expected).await
-    }
-
-    fn list(
-        &self,
-        prefix: &[String],
-    ) -> impl Future<Output = Result<Vec<Pair>, StoreError>> + Send {
-        self.held.kv.list(prefix)
-    }
+/// The store of `held`, in which the sessions of `subject` are ended just
+/// before a record of `kind` is written or removed: a password reset while a
+/// sign-in is judged.
+pub(crate) fn resetting<'p>(
+    held: &'p Ports,
+    kind: &'static str,
+    subject: &'static str,
+) -> Meddled<'p> {
+    between(held, kind, move || {
+        run(Sessions::new().end_all(&*held.kv, &held.clock, subject))
+    })
 }
 
-/// A store that keeps what the store it wraps keeps, and what it was asked
-/// for: each call, by its name and the kind of record it was of.
-pub(crate) struct Counting<'k> {
-    kv: &'k FakeKv,
-    calls: Mutex<Vec<(&'static str, String)>>,
+/// The store of `held`, in which somebody signs out of `session` just before a
+/// record of `kind` is written or removed: a sign-out while another request of
+/// the session is under way.
+pub(crate) fn signing_out<'p>(
+    held: &'p Ports,
+    kind: &'static str,
+    session: &'p Session,
+) -> Meddled<'p> {
+    between(held, kind, move || {
+        run(Sessions::new().end(&*held.kv, session)).map(drop)
+    })
 }
 
-impl<'k> Counting<'k> {
-    /// The store over `kv`, asked for nothing.
-    pub(crate) fn over(kv: &'k FakeKv) -> Self {
-        Self {
-            kv,
-            calls: Mutex::default(),
-        }
-    }
-
-    /// Every call it was asked, the first first.
-    pub(crate) fn calls(&self) -> Vec<(&'static str, String)> {
-        self.calls.lock().unwrap().clone()
-    }
-
-    /// Keeps that `call` was asked of the record at `key`.
-    fn asked(&self, call: &'static str, key: &[String]) {
-        let kind = key.get(1).cloned().unwrap_or_default();
-        self.calls.lock().unwrap().push((call, kind));
-    }
+/// The store `kv`, which keeps what it is asked.
+pub(crate) fn counted_kv(kv: &FakeKv) -> Meddled<'_> {
+    MeddledKv::over(kv)
 }
 
-impl Current for Counting<'_> {}
-
-impl Kv for Counting<'_> {
-    fn get(
-        &self,
-        key: &[String],
-    ) -> impl Future<Output = Result<Option<Stamped>, StoreError>> + Send {
-        self.asked("get", key);
-        self.kv.get(key)
-    }
-
-    fn set_if(
-        &self,
-        key: &[String],
-        value: Vec<u8>,
-        expected: Option<Versionstamp>,
-    ) -> impl Future<Output = Result<Option<Versionstamp>, StoreError>> + Send {
-        self.asked("set_if", key);
-        self.kv.set_if(key, value, expected)
-    }
-
-    fn delete_if(
-        &self,
-        key: &[String],
-        expected: Versionstamp,
-    ) -> impl Future<Output = Result<bool, StoreError>> + Send {
-        self.asked("delete_if", key);
-        self.kv.delete_if(key, expected)
-    }
-
-    fn list(
-        &self,
-        prefix: &[String],
-    ) -> impl Future<Output = Result<Vec<Pair>, StoreError>> + Send {
-        self.asked("list", prefix);
-        self.kv.list(prefix)
-    }
+/// Every call `kv` was asked, the first first, each with the kind of record it
+/// was of.
+pub(crate) fn kinds(kv: &Meddled<'_>) -> Vec<(KvCall, String)> {
+    let kind = |key: Vec<String>| key.into_iter().nth(1).unwrap_or_default();
+    let calls = kv.calls().into_iter();
+    calls.map(|(call, key)| (call, kind(key))).collect()
 }
 
 /// What sends nothing and keeps every notice it is handed, in their

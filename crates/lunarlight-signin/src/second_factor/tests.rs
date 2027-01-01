@@ -9,7 +9,7 @@ use super::*;
 use crate::account::Unkept;
 use crate::contacts::Contact;
 use crate::testing::{
-    Crowded, NOW, Ports, Reached, Recorded, carrying, headers, keys, loaded, proven, run,
+    NOW, Ports, Reached, Recorded, carrying, crowded_kv, headers, keys, loaded, proven, run,
     shared as key, written,
 };
 
@@ -457,7 +457,7 @@ fn a_factor_another_request_wrote_is_judged_again_a_few_times() {
     for (busy, holds) in [(2, true), (3, false)] {
         let (desk, totp, _) = Desk::enrolled();
         let browser = desk.half();
-        let crowded = Crowded::of(&desk.held.kv, "second-factor", busy);
+        let crowded = crowded_kv(&desk.held.kv, "second-factor", busy);
         let ports = desk.over(&crowded);
         let code = desk.code(&totp, 0);
         let answered = run(desk.factor.answer(&ports, &browser, &code));

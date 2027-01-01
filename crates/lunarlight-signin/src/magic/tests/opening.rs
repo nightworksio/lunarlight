@@ -1,7 +1,7 @@
 //! A link followed: what opens, what is refused, and what is kept of it.
 
 use super::*;
-use crate::testing::Between;
+use crate::testing::resetting;
 
 #[test]
 fn a_link_that_can_no_longer_be_used_is_refused_by_its_reason_for_the_log() {
@@ -300,12 +300,12 @@ fn a_link_whose_session_could_not_be_begun_is_given_back() {
         failed: FailedKind::Unavailable,
     });
     // The store fails as the link is spent: nothing is spent.
-    let failing = Failing::after(&held.kv, "magic-link", 0);
+    let failing = failing_kv(&held.kv, "magic-link", 0);
     let ports = over(&who, &failing, &crypto, &held);
     let answer = run(links().open(&ports, &sessions, &followed));
     assert_eq!(answer.map(|_| ()), down);
     // The store fails as the session is written: the link is given back.
-    let failing = Failing::after(&held.kv, "session", 0);
+    let failing = failing_kv(&held.kv, "session", 0);
     let ports = over(&who, &failing, &crypto, &held);
     let answer = run(links().open(&ports, &sessions, &followed));
     assert_eq!(answer.map(|_| ()), down);
@@ -374,7 +374,7 @@ fn a_session_whose_password_was_reset_while_its_link_was_judged_is_ended() {
     let token = sent(&links(), &held);
     let (who, crypto, sessions) = (listed(), crypto(), Sessions::new());
     // Whether the link stands was read, and it is about to be spent.
-    let between = Between::writing(&held, "magic-link", ACCOUNT);
+    let between = resetting(&held, "magic-link", ACCOUNT);
     let ports = over(&who, &between, &crypto, &held);
     let opened = run(links().open(&ports, &sessions, &following(&token))).unwrap();
     let found = loaded(&held, &carrying(opened.cookie()));
@@ -382,7 +382,7 @@ fn a_session_whose_password_was_reset_while_its_link_was_judged_is_ended() {
     // And so it is where the link is proven alone.
     held.later(1);
     let token = sent(&links(), &held);
-    let between = Between::writing(&held, "magic-link", ACCOUNT);
+    let between = resetting(&held, "magic-link", ACCOUNT);
     let ports = over(&who, &between, &crypto, &held);
     let proven = run(links().prove(&ports, &sessions, &following(&token))).unwrap();
     let (kv, none) = (&*held.kv, HeaderMap::new());
