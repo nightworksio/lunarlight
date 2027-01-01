@@ -399,15 +399,15 @@ mod tests {
 
     #[test]
     fn a_value_larger_than_all_it_holds_is_refused_before_anything_is_read() {
-        let kv = MemoryKv::holding(3);
-        assert_eq!(kv.most_value(), 3);
+        let kv = MemoryKv::holding(200);
+        assert_eq!(kv.most_value(), 200);
         set(&kv, "a", "1", None).unwrap();
         // The bound is told before the versionstamp is compared.
-        let refused = now(kv.set_if(&at("a"), b"1234".to_vec(), None)).unwrap_err();
+        let refused = now(kv.set_if(&at("a"), vec![b'1'; 201], None)).unwrap_err();
         assert_eq!(refused.failed(), crate::FailedKind::Refused);
         assert_eq!(
             refused.reason(),
-            "the value is larger than the 3 bytes the store keeps"
+            "the value is larger than the 200 bytes the store keeps"
         );
         assert_eq!(MemoryKv::new().most_value(), MemoryKv::MOST);
     }
