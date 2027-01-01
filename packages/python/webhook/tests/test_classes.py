@@ -9,13 +9,16 @@ from typing import Any
 
 import pytest
 
+from lunarlight.secret import Secret
 from lunarlight.webhook import (
+    Key,
     Reason,
     Refused,
     Scheme,
     Verified,
     bot_framework_endorsement,
     check_jwks,
+    verify,
     verify_token,
 )
 from lunarlight_native import _native
@@ -48,3 +51,16 @@ def test_a_build_without_the_framework_s_check_says_so(monkeypatch: pytest.Monke
     monkeypatch.delattr(_native, "webhook_bot_framework_endorsement")
     with pytest.raises(NotImplementedError, match="carries no webhook_bot_framework_endorsement"):
         bot_framework_endorsement(NONE, "msteams")
+
+
+@pytest.mark.parametrize(
+    ("headers", "kind", "what"),
+    [([], "missing", "x-gitlab-token"), ([("X-Gitlab-Token", "another")], "wrong_signature", None)],
+)
+def test_a_refusal_names_the_header_it_is_about_or_none(
+    headers: list[tuple[str, str]], kind: str, what: str | None
+) -> None:
+    keys = [Key(Secret("a-token-made-for-this-test"))]
+    with pytest.raises(Refused) as refused:
+        verify(body=b"{}", headers=headers, keys=keys, clock=lambda: "2027-01-15T08:00:00Z", vendor="gitlab_token")
+    assert (refused.value.kind, refused.value.what) == (kind, what)

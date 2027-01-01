@@ -466,19 +466,20 @@ def _stored(start: Callable[[], Any], call: Callable[[dict[str, Any]], Any]) -> 
 
     :raises Refused: as the module refuses.
     """
-    failed: list[BaseException] = []
+    failed: BaseException | None = None
 
     def answer(question: dict[str, Any]) -> dict[str, Any]:
+        nonlocal failed
         try:
             return {"ok": call(question)}
         except Exception as error:  # noqa: BLE001 - what a store says of its failure is never quoted
-            failed.append(error)
+            failed = error
             return {"error": "unkept"}
 
     try:
         return lunarlight_native.asked(start(), answer)
     except Failure as failure:
-        raise _refused(failure) from (failed[0] if failed else None)
+        raise _refused(failure) from failed
 
 
 def _lent(secret: Secret, secrets: list[Secret]) -> int:
