@@ -15,7 +15,7 @@
 // old one did but for the one item. Where it does not, as where a comment left behind would be read
 // as a line of the block above it, the edit is refused as `layout`.
 
-import { itemAt, stepIndex, utf8 } from '@nightworksio/lunarlight-shared';
+import { itemAt, longerThan, stepIndex } from '@nightworksio/lunarlight-shared';
 
 import {
     afterDash,
@@ -83,7 +83,7 @@ export function addedItem(
     const chars = Array.from(text);
     const [events, whole] = tree(chars);
     const held = valueAt(chars, whole, path);
-    if (events.slice(held.first, held.first + 1).some(({ event }) => isNull(event))) {
+    if (isNull(itemAt(events, held.first).event)) {
         return intoNothing(text, held, path, index, value, options);
     }
     const list = new List(text, path, options);
@@ -386,7 +386,7 @@ class List {
     ): [string, Document] {
         const text = applied(this.chars, cuts);
         // What is written stops past the bytes, and is refused for them.
-        if (utf8(text).length <= this.#options.limits().mostBytes()) {
+        if (!longerThan(text, this.#options.limits().mostBytes())) {
             checked(this.chars, this.events, text, { from, to, at: this.#value.start, fresh });
         }
         return [text, read(text, this.#options)];

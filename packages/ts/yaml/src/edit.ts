@@ -10,7 +10,7 @@
 // events are those of the old text but for the ones the edit says it writes. A slip in where its
 // characters are placed, which would change another value with it, is refused as `layout`.
 
-import { stepIndex, utf8, wellFormed } from '@nightworksio/lunarlight-shared';
+import { itemAt, stepIndex, utf8, wellFormed } from '@nightworksio/lunarlight-shared';
 
 import { block } from './block.ts';
 import type { Document } from './document.ts';
@@ -276,9 +276,7 @@ export function writes(
 ): boolean {
     return (
         events.length === written.length &&
-        events.every((one, at) =>
-            written.slice(at, at + 1).every((piece) => saysPiece(one, chars, piece, quoting)),
-        )
+        events.every((one, at) => saysPiece(one, chars, itemAt(written, at), quoting))
     );
 }
 
@@ -292,11 +290,13 @@ function saysPiece(
     if (piece.kind === 'close') {
         return event.kind === (piece.mapping ? 'MappingEnd' : 'SequenceEnd');
     }
-    if (!('anchor' in event) || event.kind === 'Alias' || event.anchor !== 0) {
+    // The anchor of an alias is the one it names.
+    if (!('anchor' in event) || event.anchor !== 0) {
         return false;
     }
     if (piece.kind === 'open') {
-        return event.kind === (piece.mapping ? 'MappingStart' : 'SequenceStart') && !event.tagged;
+        const kind = piece.mapping ? 'MappingStart' : 'SequenceStart';
+        return event.kind === kind && !event.tagged;
     }
     if (event.kind !== 'Scalar') {
         return false;

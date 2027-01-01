@@ -36,24 +36,24 @@ export interface Layout {
 export function layoutOf(chars: readonly string[], reads: readonly Read[]): Layout {
     let step: number | undefined;
     let dash: number | undefined;
-    // Each open collection: whether it is in brackets, and the column of its keys where it is a
-    // block mapping.
-    const open: { readonly flow: boolean; readonly keys: number | undefined }[] = [];
+    // The column of the keys of each open collection that is a mapping in no braces: a block one, or
+    // a pair alone in a sequence's brackets, in which every collection is in brackets of its own.
+    const open: (number | undefined)[] = [];
     // Where the last scalar ends, which is the key of a collection under one.
     let key = 0;
     for (const { event, start, end } of reads) {
         if (event.kind === 'MappingStart' || event.kind === 'SequenceStart') {
             const around = open.at(-1);
-            const flow = around?.flow === true || opensFlow(chars, start, end);
+            const flow = opensFlow(chars, start, end);
             const keys = event.kind === 'MappingStart' && !flow ? column(chars, end) : undefined;
-            if (around?.keys !== undefined && !flow) {
+            if (around !== undefined && !flow) {
                 if (keys === undefined) {
-                    dash ??= dashed(chars, key, around.keys);
+                    dash ??= dashed(chars, key, around);
                 } else {
-                    step ??= keys - around.keys;
+                    step ??= keys - around;
                 }
             }
-            open.push({ flow, keys });
+            open.push(keys);
         } else if (event.kind === 'MappingEnd' || event.kind === 'SequenceEnd') {
             open.pop();
         } else if (event.kind === 'Scalar') {
@@ -145,7 +145,7 @@ export function flowOf(pieces: readonly Piece[], quoting: Quoting): string {
     let written = '';
     const open: boolean[] = [];
     // Whether the next entry is the first of what holds it.
-    let first = true;
+    let first: boolean | undefined;
     for (const piece of pieces) {
         if (piece.kind === 'close') {
             written += piece.mapping ? '}' : ']';
@@ -154,7 +154,7 @@ export function flowOf(pieces: readonly Piece[], quoting: Quoting): string {
             continue;
         }
         if (piece.kind === 'key' || open.at(-1) === false) {
-            written += first ? '' : ', ';
+            written += first === true ? '' : ', ';
             first = false;
         }
         if (piece.kind === 'key') {

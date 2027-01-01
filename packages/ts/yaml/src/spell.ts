@@ -110,10 +110,7 @@ const NAME = String.raw`(?:[-\w#;/?:@&=+$.~*'()]|%[\dA-Fa-f]{2})`;
  * A tag as YAML writes one: `!name`, `!!name` or `!handle!name`, `!` alone, or a verbatim `!<name>`,
  * which alone may hold `!`, `,`, `[` and `]`, as they end any other, or part it.
  */
-const TAG = new RegExp(
-    String.raw`^!(?:${NAME}*|[-\dA-Za-z]*!${NAME}+|<(?:${NAME}|[!,[\]])+>)$`,
-    'u',
-);
+const TAG = new RegExp(String.raw`^!(?:${NAME}*|[-\dA-Za-z]*!${NAME}+|<(?:${NAME}|[!,[\]])+>)$`);
 
 /** Whether `tag` is a tag as YAML writes one. */
 export function isTag(tag: string): boolean {
