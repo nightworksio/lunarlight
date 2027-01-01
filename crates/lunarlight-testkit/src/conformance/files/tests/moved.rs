@@ -266,6 +266,21 @@ fn each_turn_that_is_wrong_fails_the_case_that_is_about_it() {
     }
 }
 
+/// A run that was cut off once it had moved a directory, and before it moved
+/// it back, left it at its new name.
+#[test]
+fn a_directory_a_run_before_left_at_its_new_name_fails_no_later_run() {
+    for turn in [Turn::IsToldNoTime, Turn::RefusesDirectories] {
+        let files = Turned::new(turn);
+        for rest in ["inside", "deeper/inside"] {
+            let at = path("moved-whole", &format!("deep/new/{rest}")).unwrap();
+            finished(files.write(&at, rest.as_bytes().to_vec(), Kept::PRIVATE)).unwrap();
+        }
+        let ran = finished(files_conformance().run(&files));
+        assert_eq!(ran, Ok(()), "{turn:?}");
+    }
+}
+
 /// What the port lets an implementation leave out, or tell no better, is no
 /// fault of it.
 #[test]

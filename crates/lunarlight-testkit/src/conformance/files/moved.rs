@@ -1,7 +1,7 @@
 //! What a move of files below a directory does: of a file, of a directory with
 //! all it holds, where a file or nothing is on the way, and by several at once.
 
-use lunarlight_files::{Files, FilesErrorKind, Kept};
+use lunarlight_files::{Below, Files, FilesErrorKind, Kept};
 
 use super::{Failure, cleared, ensure, held, path, refused, together, written};
 
@@ -67,6 +67,28 @@ async fn whole<F: Files>(files: &F, directory: &str) -> Result<bool, Failure> {
     Ok(true)
 }
 
+/// Takes away the directory at the new name of the case about a directory
+/// moved, which a run before left there where it was cut off once it had
+/// moved it and before it moved it back.
+async fn moved_by_a_run_before<F: Files>(files: &F, new: &Below) -> Result<(), Failure> {
+    if !files.exists(new).await? {
+        return Ok(());
+    }
+    for rest in INSIDE {
+        let at = path("moved-whole", &format!("deep/new/{rest}"))?;
+        cleared(files, &[&at]).await?;
+    }
+    let deeper = path("moved-whole", "deep/new/deeper")?;
+    for directory in [&deeper, new] {
+        let taken = files.remove_directory(directory).await;
+        // Files that take no directory away may hold none apart from a file.
+        if !refused(&taken, FilesErrorKind::Unsupported) {
+            taken?;
+        }
+    }
+    Ok(())
+}
+
 /// A directory copied a file at a time is in two places meanwhile, and
 /// loses what is written to the one that goes.
 pub(super) async fn a_move_takes_a_directory_with_all_it_holds_and_never_into_itself<F: Files>(
@@ -74,6 +96,7 @@ pub(super) async fn a_move_takes_a_directory_with_all_it_holds_and_never_into_it
 ) -> Result<(), Failure> {
     let old = path("moved-whole", "old")?;
     let new = path("moved-whole", "deep/new")?;
+    moved_by_a_run_before(files, &new).await?;
     for rest in INSIDE {
         let at = path("moved-whole", &format!("old/{rest}"))?;
         written(files, &at, rest.as_bytes()).await?;
