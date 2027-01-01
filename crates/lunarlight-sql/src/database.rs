@@ -394,8 +394,7 @@ impl<S: Sql> Database<S> {
         let bound = Bound::rows(sql, params).statement(self.dialect());
         async move {
             let Answer { names, rows, .. } = self.alone(bound).await?;
-            let rows = rows.into_iter();
-            rows.map(|row| named::read(&names, row)).collect()
+            named::read_all(&names, rows)
         }
     }
 
