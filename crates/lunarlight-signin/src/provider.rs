@@ -713,11 +713,15 @@ pub(crate) struct Asking {
 impl Asking {
     /// The members of its record, as [`Provider::answered`] reads them.
     pub(crate) fn kept(&self) -> Vec<(&'static str, New<'_>)> {
-        vec![
-            ("state", New::String(self.state.secret().expose())),
-            ("verifier", New::String(self.verifier.secret().expose())),
-            ("nonce", New::String(self.nonce.expose())),
-        ]
+        let held: [&str; 3] = [
+            self.state.secret().expose(),
+            self.verifier.secret().expose(),
+            self.nonce.expose(),
+        ];
+        ["state", "verifier", "nonce"]
+            .into_iter()
+            .zip(held.map(New::String))
+            .collect()
     }
 }
 
