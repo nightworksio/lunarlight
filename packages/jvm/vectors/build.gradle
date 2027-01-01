@@ -111,6 +111,9 @@ def modular = tasks.register('modular', Exec) {
         executable = java.get().executablePath.asFile.path
         args = [
             '--module-path', jars.asPath,
+            // Each jar of ours is an automatic module, which says of no other
+            // that it needs it, so Endive's are asked for here.
+            '--add-modules', 'ALL-MODULE-PATH',
             '--module', 'io.nightworks.lunarlight.vectors/io.nightworks.lunarlight.vectors.Modular',
         ]
     }
