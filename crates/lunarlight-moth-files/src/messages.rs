@@ -7,138 +7,87 @@ use lunarlight_said::Sentence;
 
 /// The link is one the application made for one file, and holds a grant that lets a request read or write it.
 pub(crate) const fn refused_ungranted() -> Sentence<'static> {
-    Sentence::plain(
-        "moth_files.refused.ungranted",
-        "the request has no grant that lets it",
-    )
+    Sentence::plain("moth_files.refused.ungranted", "the request has no grant that lets it")
 }
 
 /// The upload is a file a request sends.
 pub(crate) const fn refused_too_large() -> Sentence<'static> {
-    Sentence::plain(
-        "moth_files.refused.too_large",
-        "the upload is larger than it may be",
-    )
+    Sentence::plain("moth_files.refused.too_large", "the upload is larger than it may be")
 }
 
 /// The upload is a file a request sends; its media type is such as image/png.
 pub(crate) const fn refused_media_type() -> Sentence<'static> {
-    Sentence::plain(
-        "moth_files.refused.media_type",
-        "the upload was not sent as the media type it is held to",
-    )
+    Sentence::plain("moth_files.refused.media_type", "the upload was not sent as the media type it is held to")
 }
 
 /// The upload is a file a request sends; its checksum is a number made of its bytes.
 pub(crate) const fn refused_checksum() -> Sentence<'static> {
-    Sentence::plain(
-        "moth_files.refused.checksum",
-        "the upload is not the bytes its checksum is of",
-    )
+    Sentence::plain("moth_files.refused.checksum", "the upload is not the bytes its checksum is of")
 }
 
 /// The files are uploads of several people at the same time.
 pub(crate) const fn refused_crowded() -> Sentence<'static> {
-    Sentence::plain(
-        "moth_files.refused.crowded",
-        "too many files are being sent at once",
-    )
+    Sentence::plain("moth_files.refused.crowded", "too many files are being sent at once")
 }
 
 /// The disk or the bucket the file is kept in refused it.
 pub(crate) const fn refused_failed() -> Sentence<'static> {
-    Sentence::plain(
-        "moth_files.refused.failed",
-        "the file could not be read or written",
-    )
+    Sentence::plain("moth_files.refused.failed", "the file could not be read or written")
 }
 
 /// The link is one the application made for one file, and holds a grant that lets a request read or write it.
 pub(crate) const fn explained_ungranted_what() -> Sentence<'static> {
-    Sentence::plain(
-        "moth_files.explained.ungranted.what",
-        "The link does not let this request read or write the file.",
-    )
+    Sentence::plain("moth_files.explained.ungranted.what", "The link does not let this request read or write the file.")
 }
 
 /// The link is one the application made for one file, and holds a grant that lets a request read or write it.
 pub(crate) const fn explained_ungranted_means() -> Sentence<'static> {
-    Sentence::plain(
-        "moth_files.explained.ungranted.means",
-        "Nothing was read or written.",
-    )
+    Sentence::plain("moth_files.explained.ungranted.means", "Nothing was read or written.")
 }
 
 /// A method is how a request asks, such as GET or PUT.
 pub(crate) const fn explained_ungranted_todo() -> Sentence<'static> {
-    Sentence::plain(
-        "moth_files.explained.ungranted.todo",
-        "Ask for a new link: one is for one file, one method and a short time.",
-    )
+    Sentence::plain("moth_files.explained.ungranted.todo", "Ask for a new link: one is for one file, one method and a short time.")
 }
 
 /// The link is one the application made for one file, and holds a grant that lets a request read or write it.
 pub(crate) const fn explained_upload_what() -> Sentence<'static> {
-    Sentence::plain(
-        "moth_files.explained.upload.what",
-        "The file is not the one its link is for.",
-    )
+    Sentence::plain("moth_files.explained.upload.what", "The file is not the one its link is for.")
 }
 
 /// The file is an upload.
 pub(crate) const fn explained_upload_means() -> Sentence<'static> {
-    Sentence::plain(
-        "moth_files.explained.upload.means",
-        "It was not kept, and a file that was there is there still.",
-    )
+    Sentence::plain("moth_files.explained.upload.means", "It was not kept, and a file that was there is there still.")
 }
 
 /// Content-Type is the name of a header, and stays as it is.
 pub(crate) const fn explained_upload_todo() -> Sentence<'static> {
-    Sentence::plain(
-        "moth_files.explained.upload.todo",
-        "Send the file the link was asked for, with the Content-Type it names.",
-    )
+    Sentence::plain("moth_files.explained.upload.todo", "Send the file the link was asked for, with the Content-Type it names.")
 }
 
 /// The files are uploads of several people at the same time.
 pub(crate) const fn explained_crowded_what() -> Sentence<'static> {
-    Sentence::plain(
-        "moth_files.explained.crowded.what",
-        "Too many files are being sent at once.",
-    )
+    Sentence::plain("moth_files.explained.crowded.what", "Too many files are being sent at once.")
 }
 
 /// The file is an upload.
 pub(crate) const fn explained_crowded_means() -> Sentence<'static> {
-    Sentence::plain(
-        "moth_files.explained.crowded.means",
-        "This one was not kept, and a file that was there is there still.",
-    )
+    Sentence::plain("moth_files.explained.crowded.means", "This one was not kept, and a file that was there is there still.")
 }
 
 /// The answer says in a header how long to wait.
 pub(crate) const fn explained_crowded_todo() -> Sentence<'static> {
-    Sentence::plain(
-        "moth_files.explained.crowded.todo",
-        "Send it again after the wait the answer names.",
-    )
+    Sentence::plain("moth_files.explained.crowded.todo", "Send it again after the wait the answer names.")
 }
 
 /// The disk or the bucket the file is kept in refused it.
 pub(crate) const fn explained_failed_what() -> Sentence<'static> {
-    Sentence::plain(
-        "moth_files.explained.failed.what",
-        "The file could not be read or written.",
-    )
+    Sentence::plain("moth_files.explained.failed.what", "The file could not be read or written.")
 }
 
 /// A file is written whole or not at all.
 pub(crate) const fn explained_failed_means() -> Sentence<'static> {
-    Sentence::plain(
-        "moth_files.explained.failed.means",
-        "The file at its place is whole: the one that was there, or the new one.",
-    )
+    Sentence::plain("moth_files.explained.failed.means", "The file at its place is whole: the one that was there, or the new one.")
 }
 
 /// The disk or the bucket the file is kept in refused it.
