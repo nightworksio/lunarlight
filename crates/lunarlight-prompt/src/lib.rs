@@ -44,6 +44,8 @@
 //! - [`Prompt::secret`], a secret typed with the echo off.
 //! - [`PromptError`], why a question has no answer. None holds what was
 //!   typed.
+//! - With the `problem` feature, which is off by default, a `PromptError`
+//!   explains itself as a `lunarlight_problem::Problem`.
 //!
 //! # Where the input is no terminal
 //!
@@ -80,6 +82,8 @@
 
 mod echo;
 mod error;
+#[cfg(feature = "problem")]
+mod problem;
 mod prompt;
 
 pub use error::PromptError;

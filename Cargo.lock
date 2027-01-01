@@ -4275,6 +4275,7 @@ dependencies = [
 name = "lunarlight-prompt"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-problem",
  "lunarlight-secret",
  "lunarlight-shown",
  "rustix",
