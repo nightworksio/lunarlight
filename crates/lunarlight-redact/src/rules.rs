@@ -230,6 +230,7 @@ impl Rules {
         references: Option<Keys>,
         key: Option<MarkerKey>,
     ) -> Result<Self, RuleError> {
+        let by_name = showing.by_name;
         let known: Vec<(&Secret<String>, Option<&str>)> = known
             .iter()
             .zip(showing.replacements())
