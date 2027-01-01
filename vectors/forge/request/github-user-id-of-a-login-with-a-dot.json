@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/github-user-id-of-a-login-with-a-dot",
+  "input": {
+    "forge": "github",
+    "call": {
+      "user_id": "octo.cat"
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

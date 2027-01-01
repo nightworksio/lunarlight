@@ -147,8 +147,8 @@ impl Api {
     ///
     /// [`Kind::Unsupported`] on GitHub and Forgejo, whose organizations are
     /// no groups; and [`Kind::BadName`] where `path` is longer than is
-    /// read, or holds a name that is empty, `.` or `..`, or more names
-    /// than a group's path.
+    /// read, or holds a name that is empty, `.` or `..` or has a character
+    /// no GitLab name has, or more names than a group's path.
     pub fn group(&self, path: &str) -> Result<Get<Group>, Error> {
         if self.forge() != Forge::GitLab {
             return Err(Error::new(Kind::Unsupported));
@@ -172,8 +172,8 @@ impl Api {
     ///
     /// [`Kind::Unsupported`] on GitHub and Forgejo, whose owners have no
     /// namespaces; and [`Kind::BadName`] where `path` is longer than is
-    /// read, or holds a name that is empty, `.` or `..`, or more names
-    /// than a group's path.
+    /// read, or holds a name that is empty, `.` or `..` or has a character
+    /// no GitLab name has, or more names than a group's path.
     pub fn namespace(&self, path: &str) -> Result<Get<NamespaceKind>, Error> {
         if self.forge() != Forge::GitLab {
             return Err(Error::new(Kind::Unsupported));

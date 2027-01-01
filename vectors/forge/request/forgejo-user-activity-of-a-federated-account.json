@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-user-activity-of-a-federated-account",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "activity": {
+        "user": "@zoë@example.com:8443"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://codeberg.org/api/v1/users/%40zo%C3%AB%40example.com%3A8443/activities/feeds?limit=50",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

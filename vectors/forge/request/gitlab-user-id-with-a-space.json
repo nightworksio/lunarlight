@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-user-id-with-a-space",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "user_id": "some one"
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

@@ -321,9 +321,10 @@ impl Api {
     /// # Errors
     ///
     /// [`Kind::BadName`] where `login` is empty, `.` or `..`, longer than
-    /// is read, or holds a `/`.
+    /// is read, or holds a character no login of the forge has, as
+    /// [`user`](Self::user) says.
     pub fn account(&self, login: &str) -> Result<ReadingAccount, Error> {
-        let named = login_segment(login)?;
+        let named = login_segment(self.forge(), login)?;
         let tail = match self.forge() {
             Forge::GitLab => format!("/users?username={}", queried(login)?),
             Forge::GitHub | Forge::Forgejo => format!("/users/{named}"),
