@@ -592,12 +592,12 @@ pub const TABLE: Table<Layer> = Table {
     // What one carrier has no form of, which every other one answers. The
     // bridge's hosts dial and make their TLS themselves, its problem says no
     // message, and it carries the passkey ceremonies alone. PHP's
-    // extension is asked a dial and a handshake where its own socket opens,
-    // holds no buffer a caller lends, nor the lenient reader of base64, nor
-    // a spelling of base64 or hexadecimal its `crypto` and `http` do not
-    // hand on, its problem takes texts and says no message, and it writes a
-    // job's log through `LogLine`, without the pieces of a line. No
-    // TypeScript package carries the sealed box or a router's templates.
+    // extension is asked a handshake where its own socket opens, holds no
+    // buffer a caller lends, nor the lenient reader of base64, nor a
+    // spelling of base64 or hexadecimal its `crypto` and `http` do not hand
+    // on, its problem takes texts and says no message, and it writes a job's
+    // log through `LogLine`, without the pieces of a line. No TypeScript
+    // package carries the sealed box or a router's templates.
     passed_over: &[
         ("egress/pins", "BRIDGE"),
         ("egress/proxy", "BRIDGE"),
@@ -609,7 +609,6 @@ pub const TABLE: Table<Layer> = Table {
         ("ci/continuing", "PHP"),
         ("ci/inert", "PHP"),
         ("ci/inline", "PHP"),
-        ("egress/dial", "PHP"),
         ("egress/handshake", "PHP"),
         ("encoding/base64/decode-into", "PHP"),
         ("encoding/base64/decode/bcrypt", "PHP"),

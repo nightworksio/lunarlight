@@ -584,6 +584,14 @@ namespace Lunarlight\Socket {
         /** The address the host is written as, or `null` where it is a name. */
         public readonly ?Address $address;
 
+        /**
+         * The addresses the connection is held to, as a policy judged them, or `null` where it is
+         * held to none.
+         *
+         * @var list<Address>|null
+         */
+        public readonly ?array $addresses;
+
         /** The port, never 0. */
         public readonly int $port;
 
@@ -651,6 +659,18 @@ namespace Lunarlight\Socket {
          * writes a secret, and says whether TLS is on by then.
          */
         public function misdirected(Secret $secret, bool $secured): ?Misdirected
+        {
+        }
+
+        /**
+         * The same dial, held to `addresses`: the only ones the connection may be made to, which a
+         * policy judges in place of looking the host up.
+         *
+         * @param list<Address> $addresses
+         *
+         * @throws TypeError where an entry is no address
+         */
+        public function heldTo(array $addresses): self
         {
         }
 

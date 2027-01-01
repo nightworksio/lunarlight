@@ -230,7 +230,24 @@ $policy = new Policy()->outward(Outward::InternalAllowed)->idle(30_000);
 $socket = WebSocket::open($handshake, $policy);
 ```
 
-An internal address is refused before anything is dialled, as an
+An application's own client is held to the policy by `dialing()`: the name
+is looked up once, and the client connects to the addresses that were
+judged, here as cURL's `CURLOPT_RESOLVE` takes them:
+
+<!-- from: bindings/php/tests/EgressDialingTest.php -->
+
+```php
+$dial = Dial::tls('hooks.example.com', 443);
+$judged = new Policy()->dialing($dial, $lookup);
+$addresses = implode(',', $judged->addresses ?? []);
+$pinned = "{$judged->host}:{$judged->port}:{$addresses}";
+```
+
+Where no lookup is given, PHP's `gethostbynamel()` is asked. A dial that may
+not be made is an `Inward`. The client follows no redirect of its own, as
+each leads to a host that is to be judged too.
+
+An internal address is refused before a WebSocket is dialled, as an
 `HttpError` whose `unanswered` is `Refused`.
 [WebSockets in PHP](../guides/websockets-in-php.md) shows sending,
 receiving, timeouts and what is refused, and

@@ -1,5 +1,5 @@
 //! What PHP handed a call, lent to the crate the call runs: a randomizer to
-//! draw from, or a callable to send with.
+//! draw from, or a callable to send with or to look a name up.
 //!
 //! A crate reaches either through a port that is `Sync`, which no value of
 //! PHP's is, so the value is kept for the thread the call runs on, and the
@@ -43,6 +43,7 @@ impl At {
 /// The `T` lent last of those whose calls still run, or none: for a port
 /// that outlives the call it is made in, and cannot hold where each later
 /// call lends.
+#[cfg(feature = "crypto")]
 pub(crate) fn last<T: 'static>() -> Option<Rc<T>> {
     LENT.with_borrow(|lent| {
         let mut newest = lent.values().rev().cloned();

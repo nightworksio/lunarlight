@@ -17,6 +17,8 @@ mod received;
 use ext_php_rs::builders::ModuleBuilder;
 
 pub(crate) use dial::Dial;
+#[cfg(feature = "egress")]
+pub(crate) use dial::listed;
 pub(crate) use errors::{
     FrameError, FrameFault, NotADial, NotADialKind, NotASocket, NotASocketKind, Opcode,
 };

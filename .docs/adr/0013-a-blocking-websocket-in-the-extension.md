@@ -56,9 +56,10 @@ the call.
    program takes, so a URL is judged, a name looked up once, a private
    address refused, a proxy reached and TLS checked as they are in Rust,
    by the same code. The extension's PHP runner answers `egress`'s
-   `pins/` and `proxy/` vectors; its `dial/`, `handshake/` and `tunnel/`
-   ask for a resolver the policy calls, which the socket holds, and are
-   passed over by name.
+   `dial/`, `pins/`, `proxy/` and `ranges/` vectors, a dial being judged
+   with the caller's lookup by `Policy::dialing()`; its `handshake/` asks
+   for a resolver the policy calls, which the socket holds, and is passed
+   over by name.
 
 3. **A WebSocket owns a runtime of its own, driven only in its calls.**
    Each `WebSocket` builds a current-thread tokio runtime as it opens,
