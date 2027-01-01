@@ -55,14 +55,15 @@
 //!   `{ "ok": { "text" } }`, what was written.
 //! - `generate/<language>/…`: `input` is `{ "language", "documents" }`,
 //!   with `entry`, `root`, `namespace`, `numbered`, `open`, `shapes`,
-//!   `live_markdown`, `secret`, `defaults`, `single_option` and
+//!   `shapes_with_secrets`, `live_markdown`, `secret`, `defaults`, `single_option` and
 //!   `fields_in_place`. `documents`
 //!   is a list of `[name, text]` pairs, the schema's documents as
 //!   `lunarlight-schema`'s vectors give them, read from `entry`, or from the
 //!   first where it is left out; `root` and `namespace` are the generator's,
 //!   its own where they are left out. `numbered` has it number a name taken
 //!   twice, `open` write open types, and `shapes` write PHP as phpstan's types
-//!   of arrays and Python as `TypedDict`s, `live_markdown` write each
+//!   of arrays and Python as `TypedDict`s, `shapes_with_secrets` write
+//!   Python's also where one holds a secret, `live_markdown` write each
 //!   description as the Markdown it is, `defaults` write a field as what its
 //!   schema's `default` says, and `single_option` and `fields_in_place` are
 //!   Rust's, each `false` where it is left out. `secret` is the keyword that
@@ -226,6 +227,8 @@ mod runner {
         open: Option<bool>,
         #[serde(default)]
         shapes: Option<bool>,
+        #[serde(default)]
+        shapes_with_secrets: Option<bool>,
         #[serde(default)]
         live_markdown: Option<bool>,
         #[serde(default)]
@@ -580,6 +583,9 @@ mod runner {
         }
         if input.shapes == Some(true) {
             generator = generator.shapes();
+        }
+        if input.shapes_with_secrets == Some(true) {
+            generator = generator.shapes_with_secrets();
         }
         if input.live_markdown == Some(true) {
             generator = generator.live_markdown();

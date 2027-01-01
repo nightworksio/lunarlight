@@ -41,7 +41,7 @@ impl Explain for Shown {
             code,
             "A type that holds a secret would print it.",
             "No file was written.",
-            "Generate classes rather than shapes, or read the schema without marking secrets.",
+            "Generate classes, or ask for Python's shapes with secrets, which say what not to print.",
         )
         .with_detail(&self.to_string())
     }
@@ -144,7 +144,7 @@ mod tests {
         assert_eq!(problem.means(), "No file was written.");
         assert_eq!(
             problem.todo(),
-            "Generate classes rather than shapes, or read the schema without marking secrets."
+            "Generate classes, or ask for Python's shapes with secrets, which say what not to print."
         );
         assert_eq!(
             problem.detail(),

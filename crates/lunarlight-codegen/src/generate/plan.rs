@@ -63,11 +63,23 @@ pub(super) struct Asked {
     pub(super) open: bool,
     /// As what a JSON reader gives: phpstan's types of arrays, or Python's
     /// of dicts.
-    pub(super) shapes: bool,
+    pub(super) shapes: Shapes,
     /// A field that may be left out as what its schema's `default` says.
     pub(super) defaults: bool,
     /// What a description of the schema is written as.
     pub(super) descriptions: Descriptions,
+}
+
+/// Whether the types are asked for as shapes, the later the more is asked.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum Shapes {
+    /// As classes.
+    #[default]
+    Unasked,
+    /// As shapes, of a model that holds no secret.
+    Safe,
+    /// As shapes, also where one holds a secret, which it prints.
+    WithSecrets,
 }
 
 /// What a description of the schema is written into a doc comment as.
@@ -308,10 +320,10 @@ impl Plan {
     ) -> (Self, Sources<'m>) {
         let mut planner = Planner {
             language,
-            shapes: asked.shapes && language == Language::Php,
+            shapes: asked.shapes > Shapes::Unasked && language == Language::Php,
             // A shape is the JSON as it came, whose field that is left out is
             // not there.
-            defaults: asked.defaults && !asked.shapes,
+            defaults: asked.defaults && asked.shapes == Shapes::Unasked,
             secret: false,
             within: 0,
             descriptions: asked.descriptions,
@@ -352,7 +364,7 @@ impl Plan {
             planner.open();
         }
         // A shape writes a field and a word as the JSON does, by no name.
-        if asked.shapes {
+        if asked.shapes > Shapes::Unasked {
             planner.collisions.retain(|found| found.within().is_none());
         }
         let plan = Self {
