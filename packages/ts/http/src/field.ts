@@ -13,6 +13,15 @@ export function tokenAt(text: string, at: number): readonly [string, number] | u
     return found === undefined ? undefined : [found, at + found.length];
 }
 
+/** Where the spaces and tabs from `at` of `text` end. */
+export function blanksPast(text: string, at: number): number {
+    let end = at;
+    while (text[end] === ' ' || text[end] === '\t') {
+        end += 1;
+    }
+    return end;
+}
+
 /** Whether `text` is a token, whole. */
 export function isToken(text: string): boolean {
     return tokenAt(text, 0)?.[1] === text.length;

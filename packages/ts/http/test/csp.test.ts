@@ -86,9 +86,10 @@ test('what a page asks over TLS, its Trusted Types and where it reports follow t
 });
 
 test('a name is held to its grammar', () => {
-    const refused = new RangeError(
-        'the name is empty or holds a character its header has no place for',
-    );
+    const refused = expect.objectContaining({
+        kind: 'name',
+        message: 'the name is empty or holds a character its header has no place for',
+    }) as Error;
     for (const kept of ['a', '*', 'csp-endpoint', 'a.b_c-d*0', '*a']) {
         expect(Csp.empty().reportTo(kept).write()).toBe(`report-to ${kept}`);
     }

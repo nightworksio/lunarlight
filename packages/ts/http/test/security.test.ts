@@ -186,9 +186,10 @@ test('each opener and resource policy is written by its name', () => {
 });
 
 test('a feature and a report group are held to the grammar of a key', () => {
-    const refused = new RangeError(
-        'the name is empty or holds a character its header has no place for',
-    );
+    const refused = expect.objectContaining({
+        kind: 'name',
+        message: 'the name is empty or holds a character its header has no place for',
+    }) as Error;
     for (const kept of ['camera', '*', 'a.b_c-d*0']) {
         expect(over(strict.allowingAnyone(kept))['permissions-policy']).toBe(`${kept}=*`);
     }
