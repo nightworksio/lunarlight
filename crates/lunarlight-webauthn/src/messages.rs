@@ -3,7 +3,7 @@
 //! Written from `messages/en.toml` by `lunarlight-catalog`, and never by hand: a test fails
 //! where the two differ.
 
-use lunarlight_said::{Message, Says, Whole};
+use lunarlight_said::Message;
 
 /// The configuration is what the application is set up with.
 pub(crate) const fn kind_configuration() -> Message<'static> {
@@ -393,26 +393,4 @@ pub(crate) const fn metadata_older() -> Message<'static> {
 /// The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes. It names the day its next issue is due.
 pub(crate) const fn metadata_expired() -> Message<'static> {
     Message::plain("webauthn.metadata.expired", "the metadata's next issue is overdue")
-}
-
-/// The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes. It follows one of the messages under `metadata`. The answer was longer than this many bytes.
-pub(crate) fn part_limit(what: &dyn Says, most: impl Into<Whole>) -> Message<'_> {
-    let most: Whole = most.into();
-    let english = if most.get() == 1 {
-        format!("{what}, which is {most} byte")
-    } else {
-        format!("{what}, which is {most} bytes")
-    };
-    Message::new("webauthn.part.limit", english)
-        .public("what", what.said())
-        .public("most", most)
-}
-
-/// The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes. It follows one of the messages under `metadata`. The status is the number of an HTTP answer, such as 404.
-pub(crate) fn part_status(what: &dyn Says, status: impl Into<Whole>) -> Message<'_> {
-    let status: Whole = status.into();
-    let english = format!("{what} ({status})");
-    Message::new("webauthn.part.status", english)
-        .public("what", what.said())
-        .public("status", status)
 }

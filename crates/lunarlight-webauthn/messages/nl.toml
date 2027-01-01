@@ -388,21 +388,6 @@ message = "de volgende uitgave van de metadata is over tijd"
 state = "reviewed"
 source = "082ed910b5a047b1"
 
-[part.limit]
-message = """
-.input {$most :integer useGrouping=never}
-.match $most
-1 {{{$what}, namelijk {$most :integer useGrouping=never} byte}}
-* {{{$what}, namelijk {$most :integer useGrouping=never} bytes}}
-"""
-state = "reviewed"
-source = "15d8fbfb4626907e"
-
-[part.status]
-message = "{$what} ({$status :integer useGrouping=never})"
-state = "reviewed"
-source = "75a70cf555337a5e"
-
 [explained.unbuilt]
 message = "De relying party is niet gebouwd, dus er kan geen ceremonie beginnen."
 state = "reviewed"

@@ -1,6 +1,7 @@
 // Why the FIDO Metadata Service's metadata was not taken, by the same kinds as in Rust.
 
 import type { x509 } from '@nightworksio/lunarlight-crypto';
+import { aroundAnswer } from '@nightworksio/lunarlight-http';
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
 import {
     KindedError,
@@ -78,14 +79,12 @@ interface Told {
 /** What `kind` says, with what `told` adds, as the Rust crate's error says it. */
 function saying(kind: MetadataKind, { status, mostBytes, chain, cause }: Told): Message {
     const reason = SAID[kind]();
-    const answered = mostBytes === undefined ? reason : messages.partLimit(reason, mostBytes);
-    if (status !== undefined) {
-        return messages.partStatus(answered, status);
-    }
     if (chain !== undefined) {
-        return joined.becauseWithheld(answered, messageOf(chain));
+        return joined.becauseWithheld(reason, messageOf(chain));
     }
-    return cause instanceof Error ? joined.becauseWords(answered, cause.message) : answered;
+    return cause instanceof Error
+        ? joined.becauseWords(reason, cause.message)
+        : aroundAnswer(reason, { status, mostBytes });
 }
 
 /**

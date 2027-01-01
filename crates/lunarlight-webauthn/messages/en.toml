@@ -324,23 +324,6 @@ message = "the metadata's next issue is overdue"
 
 # begins with the one before.
 
-[part.limit]
-note = "The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes. It follows one of the messages under `metadata`. The answer was longer than this many bytes."
-message = """
-.input {$most :integer useGrouping=never}
-.match $most
-1 {{{$what}, which is {$most :integer useGrouping=never} byte}}
-* {{{$what}, which is {$most :integer useGrouping=never} bytes}}
-"""
-arguments.what = { kind = "message", shown = "public" }
-arguments.most = { kind = "whole", shown = "public" }
-
-[part.status]
-note = "The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes. It follows one of the messages under `metadata`. The status is the number of an HTTP answer, such as 404."
-message = "{$what} ({$status :integer useGrouping=never})"
-arguments.what = { kind = "message", shown = "public" }
-arguments.status = { kind = "whole", shown = "public" }
-
 # In three sentences: what happened, what it means and what to do. A person is shown one
 # refusal whatever the reason.
 
