@@ -137,9 +137,8 @@ host.get("/me").answer()?.status(401)?;
 - `account.session().csrf()` is the token a form sends back.
 - The feature is off by default. Take it among the dev-dependencies:
 
-```toml
-[dev-dependencies]
-lunarlight-moth-auth = { version = "0.1", features = ["testing"] }
+```sh
+cargo add --dev lunarlight-moth-auth --features testing
 ```
 
 An actor of your own is a type with one method, `signs`, such as one

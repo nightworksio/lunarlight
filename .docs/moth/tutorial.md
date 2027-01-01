@@ -49,9 +49,10 @@ It writes eight files:
 
 ## The crates it takes
 
-Nothing is published before 0.1, so the manifest takes the crates from
-git: Moth's core, the host, the contract, the store's port, and the
-environment its settings are read from.
+Moth's core, the host, the contract, the store's port, and the environment
+its settings are read from. The project is written with the crates from git.
+To stay on a release, name each by its version on crates.io instead, as
+`cargo add` does, every Lunarlight crate at the same one.
 
 <!-- from: crates/lunarlight-moth-tokio/tests/starter/field-notes/Cargo.toml.txt -->
 
