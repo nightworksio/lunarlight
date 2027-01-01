@@ -99,7 +99,7 @@ fn a_device_s_sign_in_is_counted_against_the_same_limit() {
 #[test]
 fn a_store_that_cannot_count_lets_no_sign_in_begin() {
     let ports = Ports::seeded(1);
-    let failing = crate::testing::Failing::after(&ports.kv, "limit", 0);
+    let failing = crate::testing::failing_kv(&ports.kv, "limit", 0);
     let provider = provider();
     let refused = provider.begin(&failing, &ports.random, &ports.clock, Some(CLIENTS[0]));
     assert!(matches!(run(refused), Err(SignInRefusal::Store { .. })));

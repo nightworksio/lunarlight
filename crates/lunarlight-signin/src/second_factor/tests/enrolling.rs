@@ -115,7 +115,7 @@ fn of_two_first_codes_at_once_one_is_shown_the_recovery_codes() {
     let desk = Desk::fresh();
     let started = desk.session(ADA);
     let totp = shown(&desk, started.session());
-    let crowded = Crowded::of(&desk.held.kv, "second-factor-enrolment", 1);
+    let crowded = crowded_kv(&desk.held.kv, "second-factor-enrolment", 1);
     let ports = desk.over(&crowded);
     let code = desk.code(&totp, 0);
     let lost = desk.factor.confirm(&ports, started.session(), &code);
@@ -218,7 +218,7 @@ fn what_other_requests_keep_writing_is_refused_and_never_said_to_be_done() {
         let session = started.session();
         shown(&desk, session);
         let refused = (!holds).then_some(DOWN);
-        let crowding = |kind, reads| Crowded::of(&desk.held.kv, kind, reads);
+        let crowding = |kind, reads| crowded_kv(&desk.held.kv, kind, reads);
         let kv = crowding("second-factor-enrolment", busy);
         let enrolled = run(desk.factor.enrol(&desk.over(&kv), session, "ada"));
         assert_eq!(enrolled.err(), refused, "{busy}");

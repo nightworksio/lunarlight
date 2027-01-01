@@ -4,7 +4,7 @@ use lunarlight_store::{Current, Kv, Pair, Stamped, StoreError, Versionstamp};
 use lunarlight_testkit::{FakeKv, FakeRandom, FalselyCurrent, LaggingKv};
 
 use super::*;
-use crate::testing::{Between, NOW, Ports, carrying, headers, proven, run, written};
+use crate::testing::{NOW, Ports, carrying, headers, proven, run, written};
 
 mod ended;
 mod renewed;

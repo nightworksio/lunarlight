@@ -5,12 +5,14 @@ use jiff::Timestamp;
 use lunarlight_crypto::{Algorithm, CryptoError, PrivateKey, PublicKey, SigningKey, VerifyingKey};
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_store::{FailedKind, StoreError};
-use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock, answered as polled};
+use lunarlight_testkit::{FakeKv, FakeRandom, KvCall, StoppedClock, answered as polled};
 use lunarlight_token::Hash;
 
 use super::*;
 use crate::account::Unkept;
-use crate::testing::{Counting, Failing, NOW, Ports, Recorded, carrying, key, keys, loaded, run};
+use crate::testing::{
+    NOW, Ports, Recorded, carrying, counted_kv, failing_kv, key, keys, kinds, loaded, run,
+};
 
 mod opening;
 
@@ -346,47 +348,21 @@ fn an_address_nobody_signs_in_by_is_answered_the_same_after_the_same_work() {
 }
 
 #[test]
-fn a_store_that_counts_does_what_the_store_it_counts_for_does() {
-    let kv = FakeKv::default();
-    let counted = Counting::over(&kv);
-    let key = ["auth".to_owned(), "sign-in".to_owned()];
-    let kept = run(counted.set_if(&key, b"held".to_vec(), None)).unwrap();
-    assert_eq!(run(counted.list(&key[..1])).unwrap().len(), 1);
-    assert!(run(counted.get(&key)).unwrap().is_some());
-    assert!(run(counted.delete_if(&key, kept.unwrap())).unwrap());
-    assert!(run(kv.get(&key)).unwrap().is_none());
-    let calls = counted.calls();
-    let calls: Vec<(&str, &str)> = calls
-        .iter()
-        .map(|(call, of)| (*call, of.as_str()))
-        .collect();
-    assert_eq!(
-        calls,
-        [
-            ("set_if", "sign-in"),
-            ("list", ""),
-            ("get", "sign-in"),
-            ("delete_if", "sign-in")
-        ]
-    );
-}
-
-#[test]
 fn a_link_asks_the_store_the_same_whether_its_address_signs_somebody_in_or_not() {
     let (who, crypto) = (listed(), crypto());
     let asked = |address: &str| {
         let (held, sender) = (fresh(), Recorded::new());
-        let counted = Counting::over(&held.kv);
+        let counted = counted_kv(&held.kv);
         let ports = over(&who, &counted, &crypto, &held);
         let answer = run(links().ask(&ports, &sender, address, Some(CLIENTS[1])));
         assert_eq!(answer, Ok(()), "{address}");
-        (counted.calls(), sender.sent().len())
+        (kinds(&counted), sender.sent().len())
     };
     let (known, unknown) = (asked(ADA), asked(EVE));
     assert_eq!(known.0, unknown.0);
     // Its two limits are counted, and then what is kept of the link.
     let (kept, limits) = known.0.split_last().unwrap();
-    assert_eq!(kept, &("set_if", "magic-link".to_owned()));
+    assert_eq!(kept, &(KvCall::SetIf, "magic-link".to_owned()));
     assert!(limits.iter().all(|(_, kind)| kind == "limit"), "{known:?}");
     assert_eq!((known.1, unknown.1), (1, 0));
 }
@@ -620,7 +596,7 @@ fn a_store_or_accounts_that_do_not_answer_send_nothing() {
     // Nor is a link sent that could not be kept, whoever it was asked for.
     let (who, crypto, sender) = (listed(), crypto(), Recorded::new());
     for address in [ADA, EVE] {
-        let failing = Failing::after(&held.kv, "magic-link", 0);
+        let failing = failing_kv(&held.kv, "magic-link", 0);
         let ports = over(&who, &failing, &crypto, &held);
         let unkept = run(links().ask(&ports, &sender, address, None));
         assert_eq!(unkept, answer, "{address}");
