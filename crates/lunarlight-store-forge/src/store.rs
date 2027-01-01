@@ -15,7 +15,7 @@ use lunarlight_store::{
 };
 
 use crate::error::store_error;
-use crate::key::{mark, path, taken};
+use crate::key::{mark, path, path_kept, taken};
 use crate::no_branch::NoBranch;
 use crate::remembered::Remembered;
 use crate::stored::{STAMP, drawn, foreign, read, too_long, written};
@@ -593,8 +593,9 @@ impl<H, R> fmt::Debug for BranchKv<H, R> {
 
 impl<H: Http, R: Random> Kv for BranchKv<H, R> {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
-        key_held(key, MOST_KEY_BYTES)?;
-        let path = path(&self.root, key)?;
+        let Some(path) = path_kept(&self.root, key)? else {
+            return Ok(None);
+        };
         Ok(self.held(&path).await?.map(|(stamped, _)| stamped))
     }
 
@@ -662,8 +663,9 @@ impl<H: Http, R: Random> Kv for BranchKv<H, R> {
     }
 
     async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
-        key_held(key, MOST_KEY_BYTES)?;
-        let path = path(&self.root, key)?;
+        let Some(path) = path_kept(&self.root, key)? else {
+            return Ok(false);
+        };
         let message = self.message_of(key)?;
         let deleted = self
             .tried(&path, true, |held| {

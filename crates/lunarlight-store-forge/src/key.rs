@@ -129,13 +129,32 @@ pub(crate) fn path(root: &str, key: &[String]) -> Result<String, StoreError> {
     if key.is_empty() {
         return Err(StoreError::partless());
     }
-    let path = format!("{}/{VALUE}", directory(root, key));
-    if mark(&path, &"0".repeat(STAMP)).len() > MOST_FILE_PATH {
-        return Err(StoreError::refused(format_args!(
+    named_within(root, key).ok_or_else(|| {
+        StoreError::refused(format_args!(
             "the key is written in more than the {MOST_FILE_PATH} bytes a file's path takes"
-        )));
+        ))
+    })
+}
+
+/// The path of the file the value of `key` is kept in, below `root`, or
+/// nothing where a forge is asked for none so long, and so keeps none.
+///
+/// # Errors
+///
+/// Where `key` has no part.
+pub(crate) fn path_kept(root: &str, key: &[String]) -> Result<Option<String>, StoreError> {
+    if key.is_empty() {
+        return Err(StoreError::partless());
     }
-    Ok(path)
+    Ok(named_within(root, key))
+}
+
+/// The path of the value of `key`, where it and its mark's are no longer than
+/// a file's path is.
+fn named_within(root: &str, key: &[String]) -> Option<String> {
+    let path = format!("{}/{VALUE}", directory(root, key));
+    let longest = mark(&path, &"0".repeat(STAMP)).len();
+    (longest <= MOST_FILE_PATH).then_some(path)
 }
 
 /// The path of the mark of `stamp` beside the file at `path`, a value's,
