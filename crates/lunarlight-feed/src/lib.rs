@@ -44,6 +44,9 @@
 //! its title and link as its first page says them, and the first page's
 //! `Date`.
 //!
+//! How deep an entry's markup nests is its author's: one past the limits is
+//! passed over and counted ([`Feed::unreadable`]), and costs no other.
+//!
 //! A feed is a stranger's text, so [`Limits`] bound its size and its depth,
 //! [`Options::entries`] how many entries it holds, and no entity a document
 //! declares is ever expanded. HTML's named references, which feeds write as

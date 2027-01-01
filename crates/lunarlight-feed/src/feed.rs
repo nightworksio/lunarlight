@@ -248,6 +248,7 @@ pub struct Feed {
     pub(crate) link: Option<String>,
     pub(crate) next: Option<String>,
     pub(crate) entries: Vec<Entry>,
+    pub(crate) unreadable: usize,
 }
 
 impl Feed {
@@ -286,6 +287,14 @@ impl Feed {
     #[must_use]
     pub fn entries(&self) -> &[Entry] {
         &self.entries
+    }
+
+    /// How many of its entries nest deeper than [`Limits`](crate::Limits)
+    /// allow and are passed over: how deep an entry's markup is is its
+    /// author's, and one that is too deep costs no other entry of the feed.
+    #[must_use]
+    pub const fn unreadable(&self) -> usize {
+        self.unreadable
     }
 
     /// Its entries, without the rest.
@@ -351,13 +360,15 @@ impl fmt::Debug for Head {
 }
 
 impl fmt::Debug for Feed {
-    /// Its format, its title as that prints and how many entries it has,
-    /// and not its link, which carries a private feed's credential.
+    /// Its format, its title as that prints and how many entries it has and
+    /// how many are passed over, and not its link, which carries a private
+    /// feed's credential.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Feed")
             .field("format", &self.format)
             .field("title", &self.title)
             .field("entries", &self.entries.len())
+            .field("unreadable", &self.unreadable)
             .finish_non_exhaustive()
     }
 }

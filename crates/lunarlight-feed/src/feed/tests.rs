@@ -86,6 +86,7 @@ fn a_feed_gives_its_parts() {
         link: Some("https://example.org/".to_owned()),
         next: Some("https://example.org/?page=2".to_owned()),
         entries: vec![entry.clone()],
+        unreadable: 0,
     };
     assert_eq!(feed.format(), Format::Atom);
     assert_eq!(feed.title().map(Text::as_str), Some("Notes"));
@@ -114,13 +115,14 @@ fn nothing_a_feed_says_is_printed() {
         link: Some(link.to_owned()),
         next: Some(link.to_owned()),
         entries: vec![entry.clone(), Entry::default()],
+        unreadable: 3,
     };
     let printers: [&dyn fmt::Debug; 3] = [&feed, &entry, &entry.summary];
     let printed = printers.map(|one| format!("{one:?}"));
     assert_eq!(
         printed,
         [
-            "Feed { format: Rss, title: Some(Text { markup: Plain, bytes: 7 }), entries: 2, .. }",
+            "Feed { format: Rss, title: Some(Text { markup: Plain, bytes: 7 }), entries: 2, unreadable: 3, .. }",
             "Entry { title: Some(Text { markup: Plain, bytes: 7 }), \
              summary: Some(Text { markup: Html, bytes: 14 }), content: None, \
              published: Some(2026-01-02T00:00:00Z), updated: None, .. }",

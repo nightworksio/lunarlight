@@ -6,24 +6,28 @@
 //! `id` written as a number is the one exception JSON Feed makes, and it
 //! reads as it is written.
 
-use lunarlight_json::{Object, Value};
+use lunarlight_json::{Document, Node, Object, Value};
 
 use crate::error::{Error, Kind, from_json};
 use crate::feed::{Draft, Entry, Feed, Format, Markup, Text};
 use crate::link::{self, Bases, Written};
-use crate::options::Options;
+use crate::options::{Limits, Options};
 use crate::when::when;
 
 /// What the `version` of every JSON Feed starts with.
 const VERSION: &str = "https://jsonfeed.org/version/";
 
+/// The object of a JSON Feed and its list of items, which are around each of
+/// its entries.
+const AROUND: usize = 2;
+
 /// Reads `text`, which starts as JSON, as a feed.
 pub(crate) fn read(text: &str, options: &Options) -> Result<Feed, Error> {
-    let limits = lunarlight_json::Limits::default()
-        .bytes(options.limits.most_bytes())
-        .depth(options.limits.most_depth());
-    let json = lunarlight_json::Options::new().limits(limits);
-    let document = lunarlight_json::parse(text, &json).map_err(|error| from_json(error, text))?;
+    let most = options.limits.most_depth();
+    let (document, deep) = match parse(text, options.limits, most) {
+        Ok(document) => (document, false),
+        Err(error) => (around(text, options.limits, error)?, true),
+    };
     let root = document.root();
     let feed = match root.value() {
         Value::Object(feed) if string(&feed, "version").is_some_and(|v| v.starts_with(VERSION)) => {
@@ -32,17 +36,23 @@ pub(crate) fn read(text: &str, options: &Options) -> Result<Feed, Error> {
         _ => return Err(Error::new(Kind::NotAFeed, text, root.span().start)),
     };
     let mut drafts = Vec::new();
+    let mut unreadable = 0_usize;
     let items = feed.get("items").map(|items| items.value());
     if let Some(Value::Array(items)) = items {
         for item in items.items() {
             let Value::Object(item) = item.value() else {
                 continue;
             };
-            if drafts.len() >= options.entries {
+            if drafts.len().saturating_add(unreadable) >= options.entries {
                 let kind = Kind::TooMany {
                     limit: options.entries,
                 };
                 return Err(Error::new(kind, text, item.node().span().start));
+            }
+            let within = most.saturating_sub(AROUND);
+            if deep && parse(item.node().raw(), options.limits, within).is_err() {
+                unreadable = unreadable.saturating_add(1);
+                continue;
             }
             drafts.push(draft(&item));
         }
@@ -62,7 +72,46 @@ pub(crate) fn read(text: &str, options: &Options) -> Result<Feed, Error> {
             .into_iter()
             .map(|draft| draft.finish(&resolved))
             .collect(),
+        unreadable,
     })
+}
+
+/// `text` read as JSON, `depth` deep.
+fn parse(text: &str, limits: Limits, depth: usize) -> Result<Document<'_>, lunarlight_json::Error> {
+    let limits = lunarlight_json::Limits::default()
+        .bytes(limits.most_bytes())
+        .depth(depth);
+    lunarlight_json::parse(text, &lunarlight_json::Options::new().limits(limits))
+}
+
+/// `text`, which `refused` was read no further than, read however deep its
+/// entries nest: one entry's is its author's, and costs no other entry. The
+/// reader makes no call for a level, so none costs the stack anything.
+///
+/// # Errors
+///
+/// `refused`, where it is not of the depth or what nests too deep is around
+/// the entries or a list of them alone, and the refusal of a text that is not
+/// whole past it.
+fn around(
+    text: &str,
+    limits: Limits,
+    refused: lunarlight_json::Error,
+) -> Result<Document<'_>, Error> {
+    let most = limits.most_depth();
+    let refused = from_json(refused, text);
+    if !matches!(refused.reason(), Kind::TooDeep { .. }) || most <= AROUND {
+        return Err(refused);
+    }
+    let document = parse(text, limits, usize::MAX).map_err(|error| from_json(error, text))?;
+    let root = document.root();
+    let items = root.get("items".into()).map(|items| items.span());
+    let within = |node: &Node<'_>| parse(node.raw(), limits, most.saturating_sub(1)).is_ok();
+    let held = root.children().all(|member| {
+        let listed = Some(member.span()) == items && matches!(member.value(), Value::Array(_));
+        listed || within(&member)
+    });
+    if held { Ok(document) } else { Err(refused) }
 }
 
 /// The entry `item` is, with its link as it is written.

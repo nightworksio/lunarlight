@@ -33,7 +33,9 @@ const WINDOWS_1252: [&[u8]; 3] = [b"iso-8859-1", b"windows-1252", b"us-ascii"];
 /// encodings, and for JSON that is not UTF-8. [`Kind::NotAFeed`] for a
 /// text that starts as neither, or whose root element or object is no
 /// feed's. [`Kind::Xml`] and [`Kind::Json`] for a text that is not whole,
-/// [`Kind::TooDeep`] for one that nests deeper than the limits allow, and
+/// [`Kind::TooDeep`] for one that nests deeper than the limits allow around
+/// its entries, as an entry that does is passed over and
+/// [counted](Feed::unreadable), and
 /// [`Kind::TooMany`] for a feed with more entries than the options allow.
 pub fn read(bytes: &[u8], options: &Options) -> Result<Feed, Error> {
     let decoded = decode(bytes, options.limits.most_bytes())?;
