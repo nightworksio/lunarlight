@@ -59,10 +59,10 @@ fn what_the_registry_answered_follows_the_reason() {
     assert_eq!(
         Says::said(&error).json(),
         concat!(
-            r#"{"id":"registry.part.words","arguments":{"what":{"id":"registry.part.resets","#,
+            r#"{"id":"http.answer.said","arguments":{"fault":{"id":"registry.part.resets","#,
             r#""arguments":{"what":{"id":"http.answer.status","arguments":{"fault":"#,
             r#"{"id":"registry.kind.rate_limited","arguments":{}},"status":429}},"#,
-            r#""seconds":30}},"words":null}}"#
+            r#""seconds":30}},"said":null}}"#
         )
     );
     let bare = Error::new(Kind::Malformed);
