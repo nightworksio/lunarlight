@@ -462,10 +462,15 @@ fn as_many_pieces_run_at_once_as_later_says_and_a_deadline_is_counted_from_a_tur
     let (store, leave) = leave(later, timer.clone());
     let (told, done) = (Told::default(), Wrote::default());
     let gates = [Gate::default(), Gate::default()];
-    for (gate, name) in gates.iter().zip(["first", "second"]) {
-        let (gate, done) = (gate.clone(), Arc::clone(&done));
+    // The second goes on waiting once it has its turn, as its deadline is
+    // asked of the timer only where the work does not end at once.
+    let ends = [Gate::default(), Gate::default()];
+    ends[0].open();
+    for ((gate, end), name) in gates.iter().zip(&ends).zip(["first", "second"]) {
+        let (gate, end, done) = (gate.clone(), end.clone(), Arc::clone(&done));
         let work = async move {
             gate.passed().await;
+            end.passed().await;
             done.lock().unwrap().push(name);
         };
         left(&leave, name, work, &told);
@@ -484,6 +489,10 @@ fn as_many_pieces_run_at_once_as_later_says_and_a_deadline_is_counted_from_a_tur
     assert!(leave.place().is_err(), "one that waits holds its place");
     drop(third);
     gates[0].open();
+    assert!(poll_once(running.as_mut()).is_pending());
+    assert_eq!(*done.lock().unwrap(), ["first"]);
+    assert_eq!(*timer.0.lock().unwrap(), 2);
+    ends[1].open();
     assert!(poll_once(running.as_mut()).is_ready());
     assert_eq!(*done.lock().unwrap(), ["first", "second"]);
     assert_eq!(*timer.0.lock().unwrap(), 2);
