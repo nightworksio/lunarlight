@@ -314,17 +314,17 @@ state = "reviewed"
 source = "8ca25cfaf6d61610"
 
 [clock.detail.untimed]
-message = "een time-out is meer dan geen tijd"
+message = "een time-out duurt langer dan geen tijd"
 state = "draft"
 source = "817471dff40f37c0"
 
 [clock.detail.millis]
-message = "een time-out is meer dan geen tijd en ten hoogste {$most :integer useGrouping=never} ms"
+message = "een time-out duurt langer dan geen tijd en hoogstens {$most :integer useGrouping=never} ms"
 state = "draft"
 source = "21c7a8330a69dc67"
 
 [clock.detail.lasting]
-message = "een time-out is meer dan geen tijd en ten hoogste {$most}"
+message = "een time-out duurt langer dan geen tijd en hoogstens {$most}"
 state = "draft"
 source = "bc5d2f70cff657d5"
 
