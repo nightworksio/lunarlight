@@ -180,7 +180,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 A handler leaves a job to be run at an instant by putting a
 `Wake` on its answer, and a job by answering one,
-as `Done` says.
+as `Done` says. Work left through a `Leave` wakes one
+alike.
 
 - **Every instant is kept.** A job woken for two is run at each, the soonest
   first, however far off. The clock is read again once a minute while it
