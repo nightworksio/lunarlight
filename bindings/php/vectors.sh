@@ -11,6 +11,9 @@
 # tests of the group `slow`, which take minutes where the others take a
 # moment, are left out, and with `--slow` they are run alone, so that a run
 # for each mutant can leave them out: what they hold a quick test holds too.
+# With `--first`, the quick tests are run up to the first that fails, which
+# is the answer for a mutant; without it every test is run, and each that
+# fails is told.
 # Beside the quick tests run those of nightworksio/lunarlight's adapters,
 # with the frameworks they adapt to, which tests/tools.sh installs from the
 # package's composer.lock.
@@ -18,13 +21,20 @@
 # It needs what library.sh needs: PHP 8.4 or later with php-config, and
 # libclang; and Composer.
 #
-# usage: vectors.sh [--slow]
+# usage: vectors.sh [--first | --slow]
 set -euo pipefail
 
+until=()
 case "${1:-}" in
   "") picked=(--exclude-group=slow) ;;
+  # PHPUnit's defects are an error, a failure, a warning and a risky test;
+  # the other three fail the suite by its configuration, so they end it too.
+  --first)
+    picked=(--exclude-group=slow)
+    until=(--stop-on-defect --stop-on-deprecation --stop-on-notice --stop-on-skipped)
+    ;;
   --slow) picked=(--group=slow) ;;
-  *) echo "usage: vectors.sh [--slow]" >&2; exit 2 ;;
+  *) echo "usage: vectors.sh [--first | --slow]" >&2; exit 2 ;;
 esac
 
 cd "$(dirname "$0")/../.."
@@ -42,20 +52,29 @@ parts() {
     *) ;;
   esac
 }
+carried=()
 for component in activitypub backoff cassette cbor ci clock cloudevents codegen codeowners config crawl crypto crypto-rustcrypto csv doctor egress gateway glob http ical ident ip json jsonld locale mail merge messageformat named oauth openid problem prose redact schedule secret shown socket sse statement token toml trace units webhook webpush yaml; do
   if ! grep -q '^version.workspace = true' "crates/lunarlight-${component}/Cargo.toml"; then
     echo "php: crates/lunarlight-${component} has a version of its own, and the extension registers the workspace's" >&2
     failed=1
   fi
   for registered_as in "$component" $(parts "$component"); do
-    constant="LUNARLIGHT_$(echo "$registered_as" | tr '[:lower:]' '[:upper:]' | tr - _)_VERSION"
-    registered="$(php -n -d "extension=${library}" -r "echo extension_loaded('lunarlight') && defined('${constant}') ? constant('${constant}') : 'nothing';")"
-    if [[ "$registered" != "$version" ]]; then
-      echo "php: ${constant} is ${registered}, and the workspace is at ${version}" >&2
-      failed=1
-    fi
+    carried+=("LUNARLIGHT_$(tr '[:lower:]-' '[:upper:]_' <<<"$registered_as")_VERSION")
   done
 done
+# One PHP answers for all of them, a line to each: this runs for every mutant.
+# shellcheck disable=SC2016 # PHP's variables
+answers="$(php -n -d "extension=${library}" -r '
+  foreach (array_slice($argv, 1) as $constant) {
+      $registered = extension_loaded("lunarlight") && defined($constant) ? constant($constant) : "nothing";
+      echo $constant, " ", $registered, "\n";
+  }' -- "${carried[@]}")"
+while read -r constant registered; do
+  if [[ "$registered" != "$version" ]]; then
+    echo "php: ${constant:-the extension} is ${registered:-nothing}, and the workspace is at ${version}" >&2
+    failed=1
+  fi
+done <<<"$answers"
 [[ "$failed" == 0 ]] || exit "$failed"
 
 tests="${PWD}/bindings/php/tests"
@@ -88,12 +107,12 @@ XML
 # below it, every case of a component's vectors among them, past the memory
 # the tests are given. A test that reads the arguments turns them on itself.
 settings=(-d "extension=${library}" -d zend.exception_ignore_args=1)
-php "${settings[@]}" "${tools}/phpunit" -c "${build}/phpunit.xml" "${picked[@]}"
+php "${settings[@]}" "${tools}/phpunit" -c "${build}/phpunit.xml" "${picked[@]}" ${until[@]+"${until[@]}"}
 
 # The adapters of nightworksio/lunarlight, with the frameworks they adapt to,
 # over the same library. They are quick, so they run beside the quick tests.
-if [[ "${1:-}" == "" ]]; then
+if [[ "${1:-}" != --slow ]]; then
   package="${PWD}/packages/php/lunarlight"
   adapters="$(bindings/php/tests/tools.sh "$package")"
-  php "${settings[@]}" "${adapters}/phpunit" -c "${package}/phpunit.xml.dist"
+  php "${settings[@]}" "${adapters}/phpunit" -c "${package}/phpunit.xml.dist" ${until[@]+"${until[@]}"}
 fi

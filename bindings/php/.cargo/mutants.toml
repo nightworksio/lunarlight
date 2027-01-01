@@ -7,9 +7,14 @@
 #
 # Every skip is written here with its reason beside it.
 
-# The PHP tests of the group `slow` are a test of their own in
-# tests/suite.rs, which takes minutes where the rest of the suite takes a
-# moment, and every mutant is run against the suite. What they hold a quick
-# test holds too (tests/FailuresTest.php), so a mutant is not run against
-# them.
-additional_cargo_test_args = ["--", "--skip", "slow"]
+# The one test of tests/suite.rs a mutant is run against, which is ignored
+# unless it is asked for: the PHP suite up to its first failure, which is a
+# mutant's answer. It leaves out the PHP tests of the group `slow`, which
+# take minutes where the rest of the suite takes a moment. What they hold a
+# quick test holds too (tests/FailuresTest.php). The unmutated tree is asked
+# the same here, and php-ext.sh's vectors and coverage run every test.
+additional_cargo_test_args = ["--", "--ignored", "--exact", "php_passes_the_suite_up_to_its_first_failure"]
+
+# The profile of Cargo.toml a mutant is built with: dev, without the debug
+# information, which only slows the link each mutant makes.
+profile = "mutants"
