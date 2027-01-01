@@ -195,8 +195,10 @@ fn an_answer_that_says_no_store_is_kept_in_memory_where_its_group_says_so() {
     for given in 0..2 {
         let answer = answered(&app, payment());
         assert_eq!(answer.body(), b"1");
-        assert_eq!(answer.headers()[CACHE_CONTROL], "no-store");
-        assert_eq!(answer.headers().contains_key("set-cookie"), given == 0);
+        // An answer with a cookie is its one client's besides.
+        let (kept, cookie) = [("private, no-store", true), ("no-store", false)][given];
+        assert_eq!(answer.headers()[CACHE_CONTROL], kept);
+        assert_eq!(answer.headers().contains_key("set-cookie"), cookie);
     }
 }
 
