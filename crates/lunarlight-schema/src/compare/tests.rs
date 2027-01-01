@@ -684,6 +684,26 @@ fn who_may_see_a_value_is_no_change_of_what_it_is() {
 }
 
 #[test]
+fn members_of_any_value_are_the_same_whether_or_not_each_is_a_secret() {
+    let of = |mark: &str, rest: &str| {
+        marked(&format!(
+            r#"{{"oneOf": [{{"type": "object", "properties": {{"kind": {{"const": "a"}}}}, "required": ["kind"]{mark}{rest}}}]}}"#
+        ))
+    };
+    let mark = r#", "x-secret": true"#;
+    let (open, secret) = (of("", ""), of(mark, ""));
+    assert_ne!(open, secret);
+    assert_eq!(compare(&open, &secret), []);
+    assert_eq!(compare(&secret, &open), []);
+    // One of a type is not any, marked or not.
+    let typed = of(mark, r#", "additionalProperties": {"type": "string"}"#);
+    assert_ne!(compare(&open, &typed), []);
+    assert_ne!(compare(&typed, &open), []);
+    let plain = of("", r#", "additionalProperties": {"type": "string"}"#);
+    assert_ne!(compare(&open, &plain), []);
+}
+
+#[test]
 fn what_a_secret_is_changes_as_any_value_does() {
     let of = |ty: &str| {
         marked(&format!(

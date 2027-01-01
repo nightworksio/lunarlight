@@ -262,6 +262,9 @@ impl Comparer<'_> {
             }
         }
         match (&before.rest, &after.rest) {
+            // Members a secret keeps are any, as those an open object has are.
+            (Rest::Open, now) if secret_any(now) => {}
+            (was, Rest::Open) if secret_any(was) => {}
             (Rest::Typed(was), Rest::Typed(now)) => self.ty(&format!("{at}{{}}"), was, now),
             (Rest::Closed, Rest::Closed) | (Rest::Open, Rest::Open) => {}
             (_, Rest::Closed) => self.push(at, What::Closed, false, true),
@@ -492,6 +495,11 @@ fn bare(shape: &Shape) -> &Shape {
         },
         other => other,
     }
+}
+
+/// Whether `rest` lets an object have members of any value, each a secret.
+fn secret_any(rest: &Rest) -> bool {
+    matches!(rest, Rest::Typed(one) if matches!(**one, Type::Secret(_)) && *one.plain() == Type::Any)
 }
 
 /// Whether two values of a closed set are one: numbers as numbers.

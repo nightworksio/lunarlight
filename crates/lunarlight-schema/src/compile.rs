@@ -80,6 +80,9 @@ pub(crate) struct Keywords {
     pub(crate) then: Option<usize>,
     pub(crate) otherwise: Option<usize>,
     pub(crate) definitions: Vec<(String, usize)>,
+    /// `contentSchema`, what a text holds as it is read, which asserts
+    /// nothing.
+    pub(crate) content: Option<usize>,
     pub(crate) title: Option<String>,
     pub(crate) description: Option<String>,
     pub(crate) format: Option<String>,
@@ -654,6 +657,7 @@ impl Reader<'_, '_, '_> {
                 }
             }
             "$defs" => self.keywords.definitions = self.schemas(key, member)?,
+            "contentSchema" => self.keywords.content = Some(self.schema(key, member)?),
             _ => {}
         }
         Ok(())
