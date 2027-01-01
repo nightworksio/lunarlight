@@ -55,6 +55,16 @@ public final class Check {
     }
 
     /**
+     * With the messages its sentences are said by: the JSON text of an object with an {@code id}
+     * and its {@code arguments} under {@code title}, {@code what}, {@code means} or {@code todo}.
+     * The JSON of a report writes them, for a reader that has their catalog.
+     */
+    public Check said(String said) {
+        Given.here(said, "said");
+        return with("said", said);
+    }
+
+    /**
      * With where it points: a file, its line and its column, each counted from one. A line of 0 is
      * the file as a whole, and a column of 0 the whole line.
      */
