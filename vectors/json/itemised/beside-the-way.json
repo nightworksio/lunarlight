@@ -1,0 +1,21 @@
+{
+  "component": "json",
+  "case": "itemised/beside-the-way",
+  "input": {
+    "text": "{\"n\":1,\"other\":[[{\"a\":}]],\"kept\":{\"x\":[1]},\"list\":[{}],\"s\":\"t\"}",
+    "way": [
+      "list"
+    ],
+    "beside": [
+      "kept"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "outer": "{\"n\":1,\"other\":0,\"kept\":{\"x\":[1]},\"list\":[[0]],\"s\":\"t\"}",
+      "items": [
+        "{}"
+      ]
+    }
+  }
+}

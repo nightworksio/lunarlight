@@ -1,0 +1,16 @@
+{
+  "component": "json",
+  "case": "itemised/what-is-kept-has-a-key-twice",
+  "input": {
+    "text": "{\"list\":[],\"kept\":{\"a\":1,\"a\":2}}",
+    "way": [
+      "list"
+    ],
+    "beside": [
+      "kept"
+    ]
+  },
+  "expect": {
+    "error": "repeated"
+  }
+}

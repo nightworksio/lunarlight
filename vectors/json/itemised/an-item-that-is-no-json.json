@@ -1,0 +1,22 @@
+{
+  "component": "json",
+  "case": "itemised/an-item-that-is-no-json",
+  "input": {
+    "text": "{\"list\":[{\"a\":},{\"b\":1}]}",
+    "way": [
+      "list"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "outer": "{\"list\":[[0],[1]]}",
+      "items": [
+        {
+          "error": "unexpected",
+          "at": 5
+        },
+        "{\"b\":1}"
+      ]
+    }
+  }
+}

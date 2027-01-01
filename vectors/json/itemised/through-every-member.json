@@ -1,0 +1,24 @@
+{
+  "component": "json",
+  "case": "itemised/through-every-member",
+  "input": {
+    "text": "{\"rooms\":{\"a\":{\"list\":[{\"x\":1}],\"kept\":{}},\"b\":{\"list\":[{}]}},\"list\":[1]}",
+    "way": [
+      "rooms",
+      null,
+      "list"
+    ],
+    "beside": [
+      "kept"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "outer": "{\"rooms\":{\"a\":{\"list\":[[0]],\"kept\":0},\"b\":{\"list\":[[1]]}},\"list\":0}",
+      "items": [
+        "{\"x\":1}",
+        "{}"
+      ]
+    }
+  }
+}

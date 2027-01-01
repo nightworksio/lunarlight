@@ -1,0 +1,22 @@
+{
+  "component": "json",
+  "case": "itemised/an-item-that-is-no-utf-8",
+  "input": {
+    "base64": "eyJsaXN0IjpbeyJhIjoi/yJ9LHt9XX0=",
+    "way": [
+      "list"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "outer": "{\"list\":[[0],[1]]}",
+      "items": [
+        {
+          "error": "unexpected",
+          "at": 6
+        },
+        "{}"
+      ]
+    }
+  }
+}
