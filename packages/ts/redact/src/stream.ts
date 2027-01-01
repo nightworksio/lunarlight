@@ -1,11 +1,14 @@
 import { joined, same } from '@nightworksio/lunarlight-shared';
 
+import { Looked } from './above.ts';
 import { lastLine, lineEnd, lines } from './breaks.ts';
 import type { Stream as Public } from './engine.ts';
 import { type Report, inOrder } from './report.ts';
-import { type Carried, type Span, Looked, OVERLONG, READINGS, Rules, meets } from './rules.ts';
+import { type Carried, READINGS, Rules } from './rules.ts';
 import { type Range, firstOf } from './scan.ts';
+import { OVERLONG, type Span } from './span.ts';
 import type { LeftOpen, Places } from './taken.ts';
+import { meets } from './whole.ts';
 
 /** The longest line that is read whole, in bytes, unless the caller says otherwise. */
 export const LONGEST: number = 64 * 1024;

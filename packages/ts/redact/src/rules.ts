@@ -1,32 +1,24 @@
 // Where in a text the rules match, and writing it without what they matched.
 
-import {
-    append,
-    debugQuoted,
-    isWellFormed,
-    joined,
-    same,
-    utf8,
-} from '@nightworksio/lunarlight-shared';
+import { append, debugQuoted, joined, utf8 } from '@nightworksio/lunarlight-shared';
 
+import { Looked, aboveHeld } from './above.ts';
 import {
     type Open,
     FULL,
     LONGEST_EDGE,
     RUN,
-    bodyEnd,
     bodyIn,
     bodyStart,
     firstEnd,
-    keepsKey,
     keysIn,
     lineOf,
     passed,
     wordCount,
 } from './block.ts';
-import { afterKey, previous, runStart } from './body.ts';
+import { afterKey, runStart } from './body.ts';
 import { isBreak, isWithinLine, lines } from './breaks.ts';
-import { anyOf, isBlank, noneOf } from './bytes.ts';
+import { anyOf, isBlank } from './bytes.ts';
 import { LONGEST_ESCAPE, MOST_PER_BYTE, quiet, readings } from './decoded.ts';
 import { DRAWN, DRAWN_LENGTH, type MarkerKey, drawnAt } from './drawn.ts';
 import { RuleError } from './error.ts';
@@ -34,33 +26,16 @@ import { Exact } from './exact.ts';
 import { type Below, fieldsIn, partOf, took } from './fields.ts';
 import { Filter } from './filter.ts';
 import { type Entry, isSetting, position } from './keys.ts';
+import { type Marked, leftOpen, marked } from './marked.ts';
+import { SHORTEST_MARKER, beginsWithin, standsAlone } from './marker.ts';
 import { shownBy } from './named.ts';
 import { type Report, count } from './report.ts';
-import { type Range, back, firstOf } from './scan.ts';
+import { type Range, back } from './scan.ts';
 import type { Compiled } from './shape.ts';
+import { MARKER, OVERLONG, type Span } from './span.ts';
 import { Places as Held, Spared } from './spared.ts';
-import {
-    type LeftOpen,
-    type Mark,
-    Places,
-    type Shown,
-    type Taken,
-    type Value,
-    longest,
-    shownWith,
-} from './taken.ts';
-
-/**
- * The order of the rule for a line too long to be read whole. Before every other, so that where
- * such a line begins nothing else is counted for it.
- */
-export const OVERLONG = 0;
-
-/**
- * The order of the marker, which is found like a known value and written back as it was. The known
- * values follow it, then the keys, then the shapes.
- */
-const MARKER = 1;
+import { type LeftOpen, type Mark, Places, type Shown, type Taken, longest } from './taken.ts';
+import { holdsWhole, meets, together, wholeLines } from './whole.ts';
 
 /**
  * How many times a text is read. A reading that removes something may leave something for the next,
@@ -82,32 +57,7 @@ const MOST_HELD = 2 * RUN;
  */
 export const MOST_HELD_BYTES = 65_536;
 
-/**
- * The fewest bytes a marker has. A shorter one is a sign text is full of, `*` or `-`, which a known
- * value holds more often than not, and a reader searching a log for it finds everywhere.
- */
-export const SHORTEST_MARKER = 3;
-
 const isSpace = anyOf(' \t');
-const isWord = noneOf(' \t');
-
-/** Something a rule matched, and the order of the rule. */
-export interface Span {
-    readonly start: number;
-    readonly end: number;
-    readonly order: number;
-    /**
-     * Whether it goes on from a span that ends where it starts, and needs no marker of its own.
-     */
-    readonly joins?: boolean;
-    /** The quote its marker is written between, where it stands for exactly this span. */
-    readonly quote?: Range;
-    /**
-     * Whether it is a part of a value alone: the line a private key goes on past, or one that is left
-     * after the last reading. No marker is drawn from it.
-     */
-    readonly part?: boolean;
-}
 
 /** What a line leaves to the next one, which is all that is remembered of it. */
 export interface Carried {
@@ -120,63 +70,6 @@ export interface Carried {
      * read again may start within a line.
      */
     readonly again?: boolean;
-}
-
-/**
- * What a stream has looked for in what it holds, so that what arrives is looked through once, and
- * not again for each line let go of while it is held. A whole text is looked through once, and
- * starts with nothing.
- */
-export class Looked {
-    /** Each text the automaton found, and where. */
-    found: { readonly which: number; readonly range: Range }[] = [];
-    /** How much of what is held the automaton has read. */
-    read = 0;
-    /** Where the first line begins that is not known yet to end no private key. */
-    ended = 0;
-    /** What each line read for a body still to come is to it, by where the line after it begins. */
-    above: [number, Above][] = [];
-
-    /**
-     * Forgets the first `length` bytes of what is held, as they are let go of: what starts within
-     * them, and where the rest is moves up by them.
-     */
-    forget(length: number): void {
-        this.found = this.found
-            .filter(({ range: [start] }) => start >= length)
-            .map(({ which, range: [start, end] }) => ({
-                which,
-                range: [start - length, end - length],
-            }));
-        this.above = this.above
-            .filter(([, { start }]) => start >= length)
-            .map(([next, above]) => [next - length, { ...above, start: above.start - length }]);
-        this.read = Math.max(this.read - length, 0);
-        this.ended = Math.max(this.ended - length, 0);
-    }
-}
-
-/**
- * What a line above an end still to come is to the body the end may run back over: where it begins,
- * and its last word where the line can be one of a body.
- */
-interface Above {
-    readonly start: number;
-    readonly word?: {
-        /**
-         * How long it is, with a byte more where a word stands right before it: a marker may be
-         * written between quotes, and the one after it is of the word then.
-         */
-        readonly length: number;
-        /** Where it begins in its line. */
-        readonly at: number;
-        /** Whether a word stands right before it, with no space between. */
-        readonly isTop: boolean;
-        /** Whether the end of a key stands before it. */
-        readonly isEnd: boolean;
-        /** Whether a key begins in the line and goes on past it. */
-        readonly keeps: boolean;
-    };
 }
 
 /** A secret that this process holds, its value and name written out, as a `Secret` holds them. */
@@ -993,148 +886,6 @@ export class Rules {
     }
 }
 
-/** The markers that spans are written as. */
-interface Marked {
-    /**
-     * Where the text starts to be written: past what a span that began before the part covers, as a
-     * marker written earlier answers for it.
-     */
-    from: number;
-    readonly marks: Mark[];
-    /** How far the last mark, or a span before the part, stands for. */
-    covered: number;
-    /**
-     * Whether the last mark goes on over the lines of a private key after the one the key begins on.
-     * What is in those names it no more.
-     */
-    joined: boolean;
-}
-
-/**
- * Takes out the last mark of `found` where it goes on past `end` and is named, and so is not written
- * yet: a value of another name that starts further on and overlaps it would make it the plain marker.
- */
-function leftOpen(found: Marked, end: number): (Mark & { readonly shown: Uint8Array }) | undefined {
-    const last = found.marks.at(-1);
-    if (
-        found.covered <= end ||
-        found.joined ||
-        last === undefined ||
-        typeof last.shown === 'string'
-    ) {
-        return undefined;
-    }
-    found.marks.pop();
-    return { ...last, shown: last.shown };
-}
-
-/**
- * The markers `spans` are written as, in a part that starts at `from`. Spans that overlap, or that
- * join the one before, are one marker, shown as each span of it is by `shown`, the order of its rule,
- * but for what is on the lines of a private key after the one it begins on: a stream has written the
- * marker by then. A mark that the text before left `open` goes on from `from`.
- *
- * A marker is written between the quote of a span that asks for one where it stands for exactly that
- * span. Where it stands for more, what is around the span is gone with it, and so is what the quotes
- * were for.
- */
-function marked(
-    spans: readonly Span[],
-    from: number,
-    shown: (order: number) => Shown,
-    open?: LeftOpen,
-): Marked {
-    // What follows the last break of a text is a line of nothing. Whether the key goes on there is
-    // said by what comes after it.
-    const sorted = spans
-        .filter(({ start, end, joins }) => joins !== true || start !== end)
-        .toSorted((one, other) => one.start - other.start || one.order - other.order);
-    const marks: Mark[] = open === undefined ? [] : [{ ...open, start: from, end: from }];
-    const found: Marked = { from, marks, covered: from, joined: false };
-    // Where in this text the last mark starts: one left open, nowhere.
-    let begun: number | undefined;
-    // The quote that a span asks the last mark to be written between, and where that span ends.
-    let quoted: Quoted | undefined;
-    for (const span of sorted) {
-        const { start, end, order, joins } = span;
-        const taken = order !== MARKER;
-        const starts = start > found.covered || (start === found.covered && joins !== true);
-        if (found.marks.length === 0 && starts) {
-            found.from = found.covered;
-        }
-        found.covered = Math.max(found.covered, end);
-        const last = found.marks.at(-1);
-        if (starts) {
-            quoteLast(found.marks, quoted);
-            quoted = asked(span);
-            found.joined = false;
-            begun = start;
-            found.marks.push({
-                start,
-                end: found.covered,
-                order,
-                taken,
-                shown: shown(order),
-                value: valueOf(span),
-            });
-        } else if (last !== undefined) {
-            if (start === begun) {
-                last.value = longest(last.value, valueOf(span));
-                quoted = asked(span) ?? quoted;
-            }
-            goesOn(found, last, span, shown);
-        }
-    }
-    quoteLast(found.marks, quoted);
-    if (found.marks.length === 0) {
-        found.from = found.covered;
-    }
-    return found;
-}
-
-/**
- * What a marker of `span` is drawn from. What is of a line too long to be read, or of the lines after
- * the one a private key begins on, is a part alone.
- */
-function valueOf({ end, order, part }: Span): Value {
-    return { end, part: part === true || order === OVERLONG };
-}
-
-/** The quote a span asks its mark to be written between, and where the span ends. */
-interface Quoted {
-    readonly end: number;
-    readonly quote: Range;
-}
-
-/**
- * Has `last`, the last mark of `found`, stand for `span` as well. A known value that holds a marker
- * from its first byte is what the mark is written and counted for.
- */
-function goesOn(found: Marked, last: Mark, span: Span, shown: (order: number) => Shown): void {
-    last.end = found.covered;
-    if (span.order !== MARKER && !last.taken) {
-        last.order = span.order;
-        last.taken = true;
-    }
-    found.joined ||= span.joins === true;
-    if (!found.joined) {
-        last.shown = shownWith(last.shown, shown(span.order));
-    }
-}
-
-/** The quote `span` asks its mark to be written between, where it asks for one. */
-function asked({ end, quote }: Span): Quoted | undefined {
-    return quote && { end, quote };
-}
-
-/** Writes the last of `marks` between `quoted`'s quote, where it stands for exactly what ends there. */
-function quoteLast(marks: Mark[], quoted: Quoted | undefined): void {
-    const last = marks.at(-1);
-    if (last !== undefined && quoted?.end === last.end) {
-        last.quote = quoted.quote;
-    }
-}
-
 /** Adds what of a line belongs to the private key that is open, and answers whether any of it does. */
 function goOn(
     line: Uint8Array,
@@ -1157,122 +908,3 @@ function goOn(
     return true;
 }
 
-/** `markers`, in the order they start, those that share text made one. */
-function together(markers: readonly Range[]): Range[] {
-    const sorted = markers.toSorted(([one], [other]) => one - other);
-    const apart: [number, number][] = [];
-    let last: [number, number] | undefined;
-    for (const [start, end] of sorted) {
-        if (last !== undefined && start < last[1]) {
-            last[1] = Math.max(last[1], end);
-        } else {
-            last = [start, end];
-            apart.push(last);
-        }
-    }
-    return apart;
-}
-
-/** The lines of `text` in which one of `spans` starts, and the markers of the others. */
-function wholeLines(text: Uint8Array, spans: readonly Span[]): Span[] {
-    const sorted = spans.toSorted((one, other) => one.start - other.start);
-    const whole: Span[] = [];
-    let next = 0;
-    for (const [start, end] of lines(text, 0, text.length)) {
-        const first = next;
-        while ((sorted[next]?.start ?? Infinity) <= end) {
-            next++;
-        }
-        const found = sorted.slice(first, next);
-        const span = found.find(({ order }) => order !== MARKER);
-        append(whole, span ? [{ start, end, order: span.order, part: true }] : found);
-    }
-    return whole;
-}
-
-/**
- * Whether `start` to `end` holds whole each of `markers`, which are in order and apart, that it
- * shares text with, and is none of them. It is written as one marker with those it holds, in which
- * no reading after finds it again; one that is a marker itself would be found by every reading.
- */
-function holdsWhole(markers: readonly Range[], start: number, end: number): boolean {
-    const first = firstOf(markers, ([, last]) => last > start);
-    return markers
-        .slice(first)
-        .filter(([from]) => from < end)
-        .every(([from, to]) => start <= from && to <= end && !(start === from && end === to));
-}
-
-/**
- * The line before the one that starts at `next`, where it starts at `floor` or after it, as
- * `looked` has it where it was read before.
- *
- * What is kept is the whole line: the same for every floor at its start or before it, as no break
- * stands within it. A line read from a floor within it is read again.
- */
-function aboveHeld(text: Uint8Array, floor: number, next: number, looked: Looked): Above {
-    const at = firstOf(looked.above, ([end]) => end >= next);
-    const [end, kept] = looked.above[at] ?? [];
-    let whole = end === next ? kept : undefined;
-    if (whole === undefined) {
-        whole = above(text, 0, next);
-        looked.above.splice(at, 0, [next, whole]);
-    }
-    return whole.start >= floor ? whole : above(text, floor, next);
-}
-
-/** What the line before the one that starts at `next`, from `floor` on, is to a body. */
-function above(text: Uint8Array, floor: number, next: number): Above {
-    const [start, end] = previous(text, floor, next);
-    const line = text.subarray(start, end);
-    const found = bodyEnd(line);
-    if (found === undefined) {
-        return { start };
-    }
-    const ahead = line.subarray(0, found[0]);
-    const isTop = isWord(ahead.at(-1));
-    const isEnd = firstEnd(ahead) !== undefined;
-    // The lines after a key that begins in a line are its own. Holding them is no fault, so it is
-    // asked only of a line that would be held for the end of its word.
-    const keeps = isTop && !isEnd && keepsKey(line);
-    const word = { length: found[1] - found[0] + Number(isTop), at: found[0], isTop, isEnd, keeps };
-    return { start, word };
-}
-
-/** Whether one of `ranges`, which are in order and apart, shares text with `start` to `end`. */
-export function meets(ranges: readonly Range[], start: number, end: number): boolean {
-    const next = ranges[firstOf(ranges, ([, last]) => last > start)];
-    return (next?.[0] ?? Infinity) < end;
-}
-
-/**
- * Whether `marker` can be told from what is around it: one line of at least
- * {@link SHORTEST_MARKER} bytes, not blank, and not ending the way it begins. `***` beside an
- * asterisk could be found in two places, and a second pass would read another text than the first
- * wrote.
- *
- * It is text, with no half of a pair of surrogates, as it is in every language: a marker is what a
- * reader searches a log for.
- */
-function standsAlone(marker: string): boolean {
-    const bytes = utf8(marker);
-    return (
-        bytes.length >= SHORTEST_MARKER &&
-        isWellFormed(marker) &&
-        !isBlank(marker) &&
-        !/[\n\r]/.test(marker) &&
-        !beginsWithin(bytes, bytes)
-    );
-}
-
-/**
- * Whether `other` begins within `marker`, past its start, so that the end of `marker` may be the
- * beginning of `other`. Of a marker `x[`, an `x` before `[REDACTED:DB]` would be found as one, and be
- * kept from the rules that take it out where another marker follows.
- */
-function beginsWithin(marker: Uint8Array, other: Uint8Array): boolean {
-    return marker.some((_, at) => {
-        const end = marker.subarray(at, at + other.length);
-        return at > 0 && same(end, other.subarray(0, end.length));
-    });
-}
