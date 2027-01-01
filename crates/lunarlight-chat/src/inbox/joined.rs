@@ -14,16 +14,15 @@
 //! known.
 
 use lunarlight_http::Request;
-use lunarlight_json::Node;
+use lunarlight_json::{Node, Toward};
 
-use super::matrix::{Own, apart, said};
+use super::matrix::{Own, itemised, said};
 use super::sync::{
     MOST_BESIDE_BYTES, MOST_MESSAGE_BYTES, SYNC_MESSAGES, Synced, Syncing, sync_url, timeline,
     timeline_events,
 };
 use super::{CommandRules, Inbox, Interaction, Taking, user_id};
 use crate::answer::MOST_ID_BYTES;
-use crate::apart::Step;
 use crate::error::{Error, Kind};
 use crate::history::{Account, Cursor, at, text_at};
 use crate::target::{Target, room_id};
@@ -151,8 +150,8 @@ impl Inbox {
         let word = rules.word(prefix);
         let unread = || Error::of(Kind::Unread, Vendor::Matrix);
         let most = asked.most_bytes(MOST_JOINED_BYTES);
-        let apart = apart(body, most, &timeline(Step::Each)).ok_or_else(unread)?;
-        let read = apart.outer().ok_or_else(unread)?;
+        let page = itemised(body, most, &timeline(Toward::Each)).ok_or_else(unread)?;
+        let read = page.outer().map_err(|_| unread())?;
         let answer = read.root();
         let next = text_at(&answer, "next_batch")
             .filter(|next| !next.is_empty())
@@ -166,7 +165,7 @@ impl Inbox {
                 interactions.extend(
                     given
                         .iter()
-                        .filter_map(|event| said(word, own, Some(name), &apart, event)),
+                        .filter_map(|event| said(word, own, Some(name), &page, event)),
                 );
             }
         }

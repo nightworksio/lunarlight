@@ -12,12 +12,11 @@
 use std::time::Duration;
 
 use lunarlight_http::Request;
-use lunarlight_json::{New, Node};
+use lunarlight_json::{New, Node, Toward};
 
-use super::matrix::{MOST_EVENT_BYTES, apart, said};
+use super::matrix::{MOST_EVENT_BYTES, itemised, said};
 use super::{Inbox, Interaction, Taking};
 use crate::act::escaped;
-use crate::apart::Step;
 use crate::error::{Error, Kind};
 use crate::history::{Cursor, at, optional_list_at, text_at};
 use crate::request::MATRIX_MESSAGE;
@@ -291,8 +290,8 @@ impl Inbox {
         }
         let unread = || Error::of(Kind::Unread, Vendor::Matrix);
         let most = asked.most_bytes(MOST_SYNC_BYTES);
-        let apart = apart(body, most, &timeline(Step::Named(room))).ok_or_else(unread)?;
-        let read = apart.outer().ok_or_else(unread)?;
+        let page = itemised(body, most, &timeline(Toward::Named(room))).ok_or_else(unread)?;
+        let read = page.outer().map_err(|_| unread())?;
         let answer = read.root();
         let next = text_at(&answer, "next_batch")
             .filter(|next| !next.is_empty())
@@ -305,7 +304,7 @@ impl Inbox {
         let interactions = match asked.begins() {
             Some(_) => events
                 .iter()
-                .filter_map(|event| said(word, own, Some(room), &apart, event))
+                .filter_map(|event| said(word, own, Some(room), &page, event))
                 .collect(),
             None => Vec::new(),
         };
@@ -318,13 +317,13 @@ impl Inbox {
 
 /// The way from a sync's answer to the events of the timeline of `room`, a
 /// room joined, or of each.
-pub(super) const fn timeline(room: Step<'_>) -> [Step<'_>; 5] {
+pub(super) const fn timeline(room: Toward<'_>) -> [Toward<'_>; 5] {
     [
-        Step::Named("rooms"),
-        Step::Named("join"),
+        Toward::Named("rooms"),
+        Toward::Named("join"),
         room,
-        Step::Named("timeline"),
-        Step::Named("events"),
+        Toward::Named("timeline"),
+        Toward::Named("events"),
     ]
 }
 

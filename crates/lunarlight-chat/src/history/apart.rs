@@ -12,10 +12,9 @@
 //! their pages are read as they are.
 
 use lunarlight_http::Response;
-use lunarlight_json::Node;
+use lunarlight_json::{Itemised, Limits, Node, Options, Toward};
 
 use super::{Account, Back, Cursor, MOST_PAGE_DEPTH, Page};
-use crate::apart::{Apart, Step};
 use crate::error::Error;
 use crate::members::list_at;
 use crate::target::Target;
@@ -47,12 +46,14 @@ impl Target {
     ) -> Result<Page, Error> {
         let body = self.page_body(response)?;
         let read = || {
-            let apart = Apart::of(body, MOST_PAGE_DEPTH, &[Step::Named(list)], beside)?;
-            let outer = apart.outer()?;
+            let limits = Limits::default().bytes(body.len()).depth(MOST_PAGE_DEPTH);
+            let options = Options::new().limits(limits);
+            let page = Itemised::of(body, &options, &[Toward::Named(list)], beside).ok()?;
+            let outer = page.outer().ok()?;
             let root = outer.root();
             let (mut found, mut unreadable) = (Vec::new(), 0_usize);
             for message in list_at(&root, list)? {
-                match apart.item(&message) {
+                match page.item(&message).and_then(|item| item.read().ok()) {
                     Some(read) => found.extend(self.found(back, account, &read.root())),
                     None => unreadable = unreadable.saturating_add(1),
                 }
