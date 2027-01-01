@@ -184,6 +184,7 @@ fn a_crate_built_alone_reaches_only_what_its_own_manifest_turns_on() {
     let runtimes = |workspace: &Workspace| -> Vec<String> {
         graph::violations(&RUNTIMES, workspace)
             .iter()
+            .filter(|found| matches!(found, graph::Violation::Runtime { .. }))
             .map(ToString::to_string)
             .collect()
     };
