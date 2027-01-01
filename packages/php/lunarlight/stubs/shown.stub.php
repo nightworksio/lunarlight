@@ -87,13 +87,19 @@ namespace Lunarlight\Shown {
 
         /**
          * One value, written as `bytes` writes it and held to `columns` of a terminal: as it is
-         * where it fits, and otherwise cut, with `…` after what is kept, counted in `columns`. The
-         * cut is never within a character a reader sees as one or within an escape.
+         * where it fits, and otherwise cut, with `mark` after what is kept, `…` where it is null,
+         * counted in `columns`. Where `middle` is true, its start and its end are kept, with the mark
+         * between them. The cut is never within a character a reader sees as one or within an escape.
          *
          * @throws ValueError where `columns` is below zero
          */
-        public static function within(#[SensitiveParameter] string $value, int $columns): string
-        {
+        public static function within(
+            #[SensitiveParameter]
+            string $value,
+            int $columns,
+            bool $middle = false,
+            ?string $mark = null,
+        ): string {
         }
 
         /**
@@ -101,13 +107,18 @@ namespace Lunarlight\Shown {
          * a terminal, two at the least, each written as `bytes` writes a value. A line is broken at
          * the last space that leaves it within them, and a word wider than a line within it. A line
          * that goes on is not told from a line of the text: a caller that has to, indents each.
+         * Where `whole` is true, a word wider than a line is left whole on a line of its own.
          *
          * @return list<string>
          *
          * @throws ValueError where `columns` is below zero
          */
-        public static function wrapped(#[SensitiveParameter] string $text, int $columns): array
-        {
+        public static function wrapped(
+            #[SensitiveParameter]
+            string $text,
+            int $columns,
+            bool $whole = false,
+        ): array {
         }
 
         /**

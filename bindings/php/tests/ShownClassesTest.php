@@ -77,6 +77,9 @@ final class ShownClassesTest extends TestCase
         self::assertSame('caf\xe9\n', Shown::bytes("caf\xE9\n"));
         self::assertSame('a\xff…', Shown::within("a\xFF\xFF", 8));
         self::assertSame(['a\xff', 'b'], Shown::wrapped("a\xFF\nb", 9));
+        self::assertSame('a…cd', Shown::within("a\xFFbcd", 6, true));
+        self::assertSame('ab...g', Shown::within('abcdefg', 6, middle: true, mark: '...'));
+        self::assertSame(['a/path', 'b'], Shown::wrapped('a/path b', 3, true));
         self::assertSame(2, Shown::columns("a\xFF"));
     }
 

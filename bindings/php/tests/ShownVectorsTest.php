@@ -25,9 +25,14 @@ final class ShownVectorsTest extends VectorsTestCase
                 $held = $input->object($asked);
                 $columns = $held->number('columns');
 
-                return self::answers($held->texts('texts'), match ($asked) {
-                    'within' => static fn(string $text): string => Shown::within($text, $columns),
-                    'wrapped' => static fn(string $text): array => Shown::wrapped($text, $columns),
+                $texts = $held->texts('texts');
+                $middle = $held->any('middle') === true;
+                $whole = $held->any('whole') === true;
+                $mark = $held->maybe('mark');
+
+                return self::answers($texts, match ($asked) {
+                    'within' => static fn(string $text): string => Shown::within($text, $columns, $middle, $mark),
+                    'wrapped' => static fn(string $text): array => Shown::wrapped($text, $columns, $whole),
                 });
             }
         }
