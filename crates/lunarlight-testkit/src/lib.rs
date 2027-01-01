@@ -152,6 +152,7 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 #[cfg(any(
+    feature = "aws",
     feature = "claim",
     feature = "crypto",
     feature = "daemon",
