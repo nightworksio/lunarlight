@@ -626,10 +626,25 @@ fn left_work_that_is_late_panics_or_is_stopped_wakes_nothing() {
     gate.open();
     assert!(poll_once(running.as_mut()).is_ready());
     assert!(kept.lock().unwrap().is_empty());
+    // So does one that breaks after it was told, which it is told once.
+    let (breaking, leave_breaking) = leave(places(1), Never);
+    let gate = Gate::default();
+    let passing = gate.clone();
+    let work = async move {
+        passing.passed().await;
+        broken(true).await;
+    };
+    left(&leave_breaking, "breaking", work, &told);
+    let mut running = breaking.started(&silent()).unwrap();
+    assert!(poll_once(running.as_mut()).is_pending());
+    answered(breaking.undone().telling().unwrap()).unwrap();
+    gate.open();
+    assert!(poll_once(running.as_mut()).is_ready());
     let whys = [
         ("late", Undone::Late),
         ("broke", Undone::Panicked),
         ("stopped", Undone::Stopped),
+        ("breaking", Undone::Stopped),
     ];
     assert_eq!(*told.lock().unwrap(), whys);
 }

@@ -469,6 +469,22 @@ fn a_start_refused_names_what_is_not_wired_or_not_run() {
             "the application's contract does not name the refusal of whom it admits first: GET /notes"
         )
     );
+    let unlistened = StartError::Unlistened {
+        routes: vec!["GET /live".to_owned()],
+    }
+    .explain(REFUSED);
+    assert_eq!(unlistened.what(), "The application did not start.");
+    assert!(
+        unlistened
+            .todo()
+            .starts_with("Say where the application listens")
+    );
+    assert_eq!(
+        unlistened.detail(),
+        Some(
+            "the application holds connections a page of any site may open, and checks no origin: GET /live"
+        )
+    );
     let need = Need::parameter("id");
     let unwired = Unwired::of("GET /notes", None, vec![need]).collect();
     let refused = StartError::Unwired { unwired }.explain(REFUSED);
