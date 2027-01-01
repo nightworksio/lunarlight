@@ -40,12 +40,12 @@ func TestATokenProvesADeliveryOfItsIDAndItsUntil(t *testing.T) {
 	}
 	issuers, _ := vectors.Texts(given["issuers"])
 	audiences, _ := vectors.Texts(given["audiences"])
-	token, err := openid.Check(secret.New(text(given, "token")), keys,
+	token, err := openid.Check(t.Context(), secret.New(text(given, "token")), keys,
 		openid.Rules{Issuers: issuers, Audiences: audiences}, stopped(at))
 	if err != nil {
 		t.Fatal(err)
 	}
-	verified, err := webhook.FromIDToken(token)
+	verified, err := webhook.FromIDToken(t.Context(), token)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func TestATokenProvesADeliveryOfItsIDAndItsUntil(t *testing.T) {
 		t.Fatalf("the token proves %s, %s, %q, %v", verified.Scheme(), verified.Proof(), id, until)
 	}
 	token.Close()
-	if _, err := webhook.FromIDToken(token); !errors.Is(err, lunarlight.ErrRequest) {
+	if _, err := webhook.FromIDToken(t.Context(), token); !errors.Is(err, lunarlight.ErrRequest) {
 		t.Fatalf("a closed token proves a delivery, with %v", err)
 	}
 }

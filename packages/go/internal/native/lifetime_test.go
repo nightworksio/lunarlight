@@ -97,9 +97,9 @@ func current() *instance {
 	return engine.current
 }
 
-// state is what h holds, and how many operations it is lent to, read under
-// the engine's lock.
-func state(h *Handle) (ptr uint32, uses int, closing bool) {
+// standing is what h holds, how many operations it is lent to, and whether a
+// Close waits for the last of them, read under the engine's lock.
+func standing(h *Handle) (ptr uint32, uses int, closing bool) {
 	engine.mu.Lock()
 	defer engine.mu.Unlock()
 	return h.held.ptr, h.held.lent, h.held.closing
@@ -109,11 +109,10 @@ func state(h *Handle) (ptr uint32, uses int, closing bool) {
 // cleanup of the garbage collector may hold it a moment, and no longer.
 func free(t *testing.T) {
 	t.Helper()
-	for deadline := time.Now().Add(5 * time.Second); !engine.mu.TryLock(); {
-		if time.Now().After(deadline) {
-			t.Fatal("the engine is still held")
-		}
-		time.Sleep(time.Millisecond)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := engine.mu.LockIn(ctx); err != nil {
+		t.Fatalf("the engine is still held: %v", err)
 	}
 	engine.mu.Unlock()
 }
@@ -155,7 +154,7 @@ func TestATrapStartsTheEngineAfreshAndLosesWhatTheOldOneHeld(t *testing.T) {
 		t.Fatalf("the instance started afresh writes %q: %v", text, err)
 	}
 	message.Close()
-	if ptr, _, _ := state(message); ptr != 0 {
+	if ptr, _, _ := standing(message); ptr != 0 {
 		t.Fatal("a handle of an instance that broke off still holds what it held")
 	}
 }
@@ -178,11 +177,15 @@ func TestAFunctionTheEngineLacksLosesNothing(t *testing.T) {
 
 func TestAHandleClosedIsRefused(t *testing.T) {
 	message := parsed(t)
+	before := current()
 	message.Close()
 	message.Close()
 	var none *Handle
 	none.Close()
-	if ptr, uses, closing := state(message); ptr != 0 || uses != 0 || closing {
+	if current() != before {
+		t.Fatal("closing a handle twice, or none, broke the instance off")
+	}
+	if ptr, uses, closing := standing(message); ptr != 0 || uses != 0 || closing {
 		t.Fatalf("a handle closed holds %d, lent to %d, closing %v", ptr, uses, closing)
 	}
 	_, err := formatted(message, answers("y"))
@@ -207,7 +210,7 @@ func TestAHandleClosedWhileLentIsFreedByTheLastToEnd(t *testing.T) {
 		text, err = formatted(message, func([]byte) ([]byte, error) {
 			close(asked)
 			<-closedNow
-			heldDuring, lentDuring, closingDuring = state(message)
+			heldDuring, lentDuring, closingDuring = standing(message)
 			_, during = formatted(message, answers("z"))
 			return Marshal(map[string]string{"ok": "y"})
 		})
@@ -223,7 +226,7 @@ func TestAHandleClosedWhileLentIsFreedByTheLastToEnd(t *testing.T) {
 		t.Fatalf("a Close while lent held %d, lent to %d, closing %v", heldDuring, lentDuring, closingDuring)
 	}
 	said(t, during, lunarlight.Request, closed)
-	if ptr, uses, _ := state(message); ptr != 0 || uses != 0 {
+	if ptr, uses, _ := standing(message); ptr != 0 || uses != 0 {
 		t.Fatalf("the last operation to end left %d held, lent to %d", ptr, uses)
 	}
 	_, err = formatted(message, answers("y"))
@@ -256,7 +259,7 @@ func TestAnAskThatRefusesGivesTheOperationUp(t *testing.T) {
 		t.Fatalf("an ask that refuses answers %v", err)
 	}
 	free(t)
-	if _, uses, _ := state(message); uses != 0 {
+	if _, uses, _ := standing(message); uses != 0 {
 		t.Fatalf("the handle is lent to %d after the operation ended", uses)
 	}
 	if text, err := formatted(message, answers("y")); err != nil || text != "y" {
@@ -278,7 +281,7 @@ func TestAnAskThatPanicsLetsGoOfTheEngine(t *testing.T) {
 		t.Fatalf("the panic of ask goes on as %v", panicked)
 	}
 	free(t)
-	if _, uses, _ := state(message); uses != 0 {
+	if _, uses, _ := standing(message); uses != 0 {
 		t.Fatalf("the handle is lent to %d after the operation ended", uses)
 	}
 	if current() != before {
@@ -300,7 +303,7 @@ func TestAnInstanceThatBreaksOffWhileTheHostAnswersIsGone(t *testing.T) {
 	said(t, trap, lunarlight.Fault, lunarlight.FaultSaid)
 	said(t, err, lunarlight.Fault, brokeOff)
 	free(t)
-	if _, uses, _ := state(message); uses != 0 {
+	if _, uses, _ := standing(message); uses != 0 {
 		t.Fatalf("the handle is lent to %d after the operation ended", uses)
 	}
 	again := parsed(t)
@@ -365,11 +368,11 @@ func TestTheEngineIsUsedFromManyGoroutinesAtOnce(t *testing.T) {
 	}
 	wg.Wait()
 	free(t)
-	if ptr, uses, _ := state(shared); ptr == 0 || uses != 0 {
+	if ptr, uses, _ := standing(shared); ptr == 0 || uses != 0 {
 		t.Fatalf("the shared message holds %d, lent to %d, once every goroutine is done", ptr, uses)
 	}
 	shared.Close()
-	if ptr, _, _ := state(shared); ptr != 0 {
+	if ptr, _, _ := standing(shared); ptr != 0 {
 		t.Fatal("the shared message is not freed by its Close")
 	}
 }
