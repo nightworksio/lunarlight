@@ -43,7 +43,7 @@ impl TooMany {
     /// The kind of the error, in `snake_case`: the name it has in every
     /// language, which every refusal answers.
     pub fn kind(&self) -> &'static str {
-        Self::KIND
+        self.kind
     }
 }
 
@@ -224,7 +224,7 @@ impl Leak {
     /// The kind of the error, in `snake_case`: the name it has in every
     /// language, which every refusal answers.
     pub fn kind(&self) -> &'static str {
-        Self::KIND
+        self.kind
     }
 }
 

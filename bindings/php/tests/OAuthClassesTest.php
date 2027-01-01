@@ -469,7 +469,8 @@ final class OAuthClassesTest extends TestCase
         $api = new Introspector(self::INTROSPECTED, $bound);
         $refused = Printing::thrown(static fn(): mixed => $api->check($client, Secret::of('opaque'), self::at(0)));
         self::assertInstanceOf(Refused::class, $refused);
-        self::assertSame([RefusedKind::Unchecked, Reason::Unanswered], [$refused->reason, $refused->unchecked?->reason]);
+        self::assertSame(RefusedKind::Unchecked, $refused->reason);
+        self::assertSame(Reason::Unanswered, $refused->unchecked?->reason);
         self::assertFalse($client->asked());
     }
 

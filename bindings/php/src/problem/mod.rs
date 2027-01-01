@@ -73,6 +73,10 @@ pub trait Refusal {
     fn kind(&self) -> String;
 }
 
+/// The name of what is wrong, as the interface asks for it, which names the
+/// trait in every build, as no type of Rust does.
+const _: fn(&(dyn Refusal + 'static)) -> String = <dyn Refusal>::kind;
+
 /// How the extension asks an error to explain itself. A build that carries
 /// no other component whose crate explains its errors still declares the
 /// interface, for an application's own, and this is where the trait is

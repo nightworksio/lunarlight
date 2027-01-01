@@ -227,7 +227,7 @@ impl Strayed {
     /// The kind of the error, in `snake_case`: the name it has in every
     /// language, which every refusal answers.
     pub fn kind(&self) -> &'static str {
-        "strayed"
+        self.kind
     }
 }
 
