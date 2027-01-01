@@ -24,13 +24,15 @@ const BUILD: &str = "{build}";
 
 /// How a builder writes its tags: `{version}` for numbers joined by dots,
 /// `{build}` for one number, and every other character for itself, in its
-/// own case. A form names each as often as its tags hold one, and two tags
-/// of it are ordered by their numbers from the left: the first that differs
+/// own case. A form is that of a whole tag, and not of its end alone, so it
+/// names a `{version}`, and each of the two as often as its tags hold one.
+/// Two tags of it are ordered by their numbers from the left: the first that differs
 /// says which is the later.
 ///
 /// - `V{version}` is the form of `V3.1.4`, and `release-{version}` that of
 ///   `release-0.15.2`.
 /// - `{version}-ls{build}` is that of `4.0.15-ls123`.
+/// - `b{version}` is that of `b4567`, a tag of builds alone.
 /// - `{version}_v{version}-ls{build}` is that of `5.3.2_v2.1.3-ls496`, and
 ///   `{version}-r{build}-ls{build}` that of `4.1.5-r0-ls377`.
 ///
@@ -77,7 +79,9 @@ impl TagForm {
     /// from its start, of a character no tag has, which a `{` that opens
     /// neither placeholder is too, [`TagFormError::Syntax`], and of two
     /// numbers nothing parts, [`TagFormError::Ambiguous`]; and last
-    /// [`TagFormError::NoNumber`] where it holds no placeholder.
+    /// [`TagFormError::NoVersion`] where it holds no `{version}`, as
+    /// `ls{build}` does: it is the form of a suffix, which no whole tag is
+    /// of, so every build would stay unordered and nothing would say why.
     pub fn new(written: &str) -> Result<Self, TagFormError> {
         if written.len() > MOST_TAG_BYTES {
             return Err(TagFormError::TooLong {
@@ -106,8 +110,8 @@ impl TagForm {
             parts.push(part);
             rest = after;
         }
-        if !parts.iter().any(Part::is_number) {
-            return Err(TagFormError::NoNumber);
+        if !parts.contains(&Part::Version) {
+            return Err(TagFormError::NoVersion);
         }
         Ok(Self {
             written: written.to_owned(),
@@ -226,9 +230,9 @@ pub enum TagFormError {
         /// The most bytes a form may have.
         limit: usize,
     },
-    /// It holds neither `{version}` nor `{build}`, so nothing says where a
-    /// number is.
-    NoNumber,
+    /// It holds no `{version}`, so it is the form of no whole tag: that of a
+    /// suffix, as `ls{build}` is, or of none.
+    NoVersion,
     /// What meets at byte `at` are two numbers, or a number and a digit or
     /// a dot, with nothing between them that says where the first ends.
     Ambiguous {
@@ -250,7 +254,7 @@ impl TagFormError {
     pub const fn kind(self) -> &'static str {
         match self {
             Self::TooLong { .. } => "too_long",
-            Self::NoNumber => "no_number",
+            Self::NoVersion => "no_version",
             Self::Ambiguous { .. } => "ambiguous",
             Self::Syntax { .. } => "syntax",
         }
@@ -261,7 +265,7 @@ impl TagFormError {
     fn message(self) -> Message<'static> {
         match self {
             Self::TooLong { limit } => messages::form_too_long(limit),
-            Self::NoNumber => messages::form_no_number(),
+            Self::NoVersion => messages::form_no_version(),
             Self::Ambiguous { at } => messages::form_ambiguous(at),
             Self::Syntax { at } => messages::form_syntax(at),
         }

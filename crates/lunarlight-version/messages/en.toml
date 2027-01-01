@@ -65,9 +65,9 @@ note = "A tag names one version of an image, such as 1.2.3-ls45, and its form sa
 message = "the form of a tag is longer than {$limit :integer useGrouping=never} bytes"
 arguments.limit = { kind = "whole", shown = "public" }
 
-[form.no_number]
+[form.no_version]
 note = "A tag names one version of an image, such as 1.2.3-ls45, and its form says where the numbers stand in it, as {version}-ls{build}. The names between braces stay as they are."
-message = "the form of a tag names no \\{version\\} and no \\{build\\}"
+message = "the form of a tag names no \\{version\\}"
 
 [form.ambiguous]
 note = "A tag names one version of an image, such as 1.2.3-ls45, and its form says where the numbers stand in it, as {version}-ls{build}. The byte is where in the form it is, counted from 0."
@@ -149,9 +149,9 @@ message = "No two tags were ordered by it."
 note = "A tag names one version of an image, such as 1.2.3-ls45, and its form says where the numbers stand in it, as {version}-ls{build}."
 message = "Write the form of one tag, which is no longer than the tag."
 
-[explained.form.no_number]
+[explained.form.no_version]
 note = "A tag names one version of an image, such as 1.2.3-ls45, and its form says where the numbers stand in it, as {version}-ls{build}. The names between braces stay as they are."
-message = "Write \\{version\\} where the version stands and \\{build\\} where a single number does, as in \\{version\\}-ls\\{build\\}."
+message = "Write the form of the whole tag, with \\{version\\} where its version stands, as in \\{version\\}-ls\\{build\\}."
 
 [explained.form.ambiguous]
 note = "A tag names one version of an image, such as 1.2.3-ls45, and its form says where the numbers stand in it, as {version}-ls{build}."
