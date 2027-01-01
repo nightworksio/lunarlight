@@ -21,7 +21,7 @@ use super::sync::{
     MOST_BESIDE_BYTES, MOST_MESSAGE_BYTES, SYNC_MESSAGES, Synced, Syncing, sync_url, timeline,
     timeline_events,
 };
-use super::{Inbox, Interaction, Taking, user_id};
+use super::{CommandRules, Inbox, Interaction, Taking, user_id};
 use crate::answer::MOST_ID_BYTES;
 use crate::apart::Step;
 use crate::error::{Error, Kind};
@@ -78,7 +78,22 @@ impl Inbox {
     /// [`MOST_ID_BYTES`], or holds a `:` or a byte that is not printable
     /// ASCII.
     pub fn matrix_local(prefix: &str, localpart: &str) -> Result<Self, Error> {
-        let inbox = Self::matrix_of(prefix, Own::Local(localpart.to_owned()))?;
+        Self::matrix_local_with(prefix, localpart, CommandRules::new())
+    }
+
+    /// The same messages as [`matrix_local`](Self::matrix_local), read as
+    /// `rules` say.
+    ///
+    /// # Errors
+    ///
+    /// As [`matrix_local`](Self::matrix_local), a prefix held to the length
+    /// of `rules`.
+    pub fn matrix_local_with(
+        prefix: &str,
+        localpart: &str,
+        rules: CommandRules,
+    ) -> Result<Self, Error> {
+        let inbox = Self::matrix_of(prefix, Own::Local(localpart.to_owned()), rules)?;
         let named = (1..=MOST_ID_BYTES).contains(&localpart.len())
             && localpart
                 .bytes()
@@ -100,7 +115,7 @@ impl Inbox {
     /// Matrix user's id, or is not the user the inbox was made for.
     pub fn owned_by(self, account: &Account) -> Result<Self, Error> {
         let vendor = self.vendor();
-        let Taking::Matrix { prefix, own } = self.taking else {
+        let Taking::Matrix { prefix, own, rules } = self.taking else {
             return Err(Error::of(Kind::Unsupported, vendor));
         };
         let id = account
@@ -109,7 +124,7 @@ impl Inbox {
             .ok_or_else(|| Error::of(Kind::BadId, Vendor::Matrix))?;
         let own = Own::Id(id.to_owned());
         Ok(Self {
-            taking: Taking::Matrix { prefix, own },
+            taking: Taking::Matrix { prefix, own, rules },
             key: self.key,
         })
     }
@@ -130,9 +145,10 @@ impl Inbox {
     /// [`Kind::Unread`] where `body` is longer than
     /// [`sync_joined`](Target::sync_joined) reads, or is no sync's answer.
     pub fn read_joined(&self, asked: &Syncing, body: &[u8]) -> Result<Synced, Error> {
-        let Taking::Matrix { prefix, own } = &self.taking else {
+        let Taking::Matrix { prefix, own, rules } = &self.taking else {
             return Err(Error::of(Kind::Unsupported, self.vendor()));
         };
+        let word = rules.word(prefix);
         let unread = || Error::of(Kind::Unread, Vendor::Matrix);
         let most = asked.most_bytes(MOST_JOINED_BYTES);
         let apart = apart(body, most, &timeline(Step::Each)).ok_or_else(unread)?;
@@ -150,7 +166,7 @@ impl Inbox {
                 interactions.extend(
                     given
                         .iter()
-                        .filter_map(|event| said(prefix, own, Some(name), &apart, event)),
+                        .filter_map(|event| said(word, own, Some(name), &apart, event)),
                 );
             }
         }

@@ -6,9 +6,10 @@
 use jiff::Timestamp;
 use lunarlight_json::{Node, Value};
 
+use super::rules::Word;
 use super::{
-    Command, Context, Inbox, Interaction, MOST_DELIVERY_BYTES, MOST_DELIVERY_DEPTH, Reply, Taking,
-    To, user_id,
+    Command, CommandRules, Context, Inbox, Interaction, MOST_DELIVERY_BYTES, MOST_DELIVERY_DEPTH,
+    Reply, Taking, To, user_id,
 };
 use crate::answer::shaped;
 use crate::apart::{Apart, Step};
@@ -21,7 +22,8 @@ use crate::write::{MATRIX_REPLACE, MATRIX_THREAD};
 /// The most bytes of an event, as Matrix bounds one
 /// (<https://spec.matrix.org/latest/client-server-api/#size-limits>).
 pub(super) const MOST_EVENT_BYTES: usize = 65_536;
-/// The most bytes of a Matrix transaction that is read, 16 MiB. A homeserver
+/// The most bytes of a Matrix transaction that is read, 16 MiB, unless the
+/// inbox's [`CommandRules`] say another number. A homeserver
 /// names no bound of one, and sends one that is refused again as it was, so
 /// one too long to read would stop every command for good.
 ///
@@ -68,7 +70,8 @@ impl Own {
 
 impl Inbox {
     /// The most bytes of a delivery it reads: [`MOST_TRANSACTION_BYTES`]
-    /// from a homeserver, and [`MOST_DELIVERY_BYTES`] from any other service.
+    /// from a homeserver, or what its
+    /// [`CommandRules`](super::CommandRules) say, and [`MOST_DELIVERY_BYTES`] from any other service.
     /// What stands in front of the application, a proxy or its host's own
     /// bound of a body, has to let as many through.
     ///
@@ -111,7 +114,7 @@ impl Inbox {
     #[must_use]
     pub const fn most_bytes(&self) -> usize {
         match self.taking {
-            Taking::Matrix { .. } => MOST_TRANSACTION_BYTES,
+            Taking::Matrix { rules, .. } => rules.most_transaction(),
             Taking::Slack { .. } | Taking::Discord { .. } | Taking::Teams { .. } => {
                 MOST_DELIVERY_BYTES
             }
@@ -123,12 +126,19 @@ impl Inbox {
 /// with the word `prefix`, sent by anyone but `own`, in the order they were
 /// sent. An edit is passed over, so a command is not given again by
 /// correcting a typo in it. An event that cannot be read is
-/// [`Interaction::Unreadable`] in its place. None where it is no transaction.
-pub(super) fn read(prefix: &str, own: &Own, body: &[u8]) -> Option<Vec<Interaction>> {
-    let apart = apart(body, MOST_TRANSACTION_BYTES, &[Step::Named("events")])?;
+/// [`Interaction::Unreadable`] in its place. None where it is no transaction,
+/// or longer than `rules` say.
+pub(super) fn read(
+    prefix: &str,
+    own: &Own,
+    rules: CommandRules,
+    body: &[u8],
+) -> Option<Vec<Interaction>> {
+    let apart = apart(body, rules.most_transaction(), &[Step::Named("events")])?;
+    let word = rules.word(prefix);
     let outer = apart.outer()?;
     let said = list_at(&outer.root(), "events")?
-        .filter_map(|event| said(prefix, own, None, &apart, &event))
+        .filter_map(|event| said(word, own, None, &apart, &event))
         .collect();
     Some(said)
 }
@@ -148,7 +158,7 @@ pub(super) fn apart<'b>(body: &'b [u8], most: usize, way: &[Step<'_>]) -> Option
 /// room `room`, or in the one it names where the list is of many, and
 /// [`Interaction::Unreadable`] where it cannot be read.
 pub(super) fn said(
-    prefix: &str,
+    word: Word<'_>,
     own: &Own,
     room: Option<&str>,
     apart: &Apart<'_>,
@@ -159,12 +169,12 @@ pub(super) fn said(
     };
     let event = read.root();
     let room = room.or_else(|| text_at(&event, "room_id"))?;
-    command(prefix, own, room, &event)
+    command(word, own, room, &event)
 }
 
 /// The command the event `event` in the room `room` gives, where it is
 /// one.
-fn command(prefix: &str, own: &Own, room: &str, event: &Node<'_>) -> Option<Interaction> {
+fn command(word: Word<'_>, own: &Own, room: &str, event: &Node<'_>) -> Option<Interaction> {
     if text_at(event, "type") != Some(MATRIX_MESSAGE) {
         return None;
     }
@@ -182,10 +192,7 @@ fn command(prefix: &str, own: &Own, room: &str, event: &Node<'_>) -> Option<Inte
     if kind == Some(MATRIX_REPLACE) {
         return None;
     }
-    let rest = text_at(&content, "body")?.strip_prefix(prefix)?;
-    if !(rest.is_empty() || rest.starts_with(char::is_whitespace)) {
-        return None;
-    }
+    let rest = word.rest(text_at(&content, "body")?)?;
     let thread = relation
         .as_ref()
         .filter(|_| kind == Some(MATRIX_THREAD))
@@ -210,7 +217,7 @@ fn command(prefix: &str, own: &Own, room: &str, event: &Node<'_>) -> Option<Inte
         _ => None,
     });
     Some(Interaction::Command(Command {
-        name: Some(prefix.to_owned()),
+        name: Some(word.prefix().to_owned()),
         text: rest.trim().to_owned(),
         options: Vec::new(),
         place: room.to_owned(),

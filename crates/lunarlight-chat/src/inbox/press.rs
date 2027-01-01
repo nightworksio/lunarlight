@@ -123,6 +123,72 @@ impl Target {
         );
         Ok(self.reading(url, MOST_PAGE_BYTES))
     }
+
+    /// The press `pressing` is, as [`Inbox::read_press`] reads it, for a
+    /// caller that has no inbox, as it takes its commands some other way:
+    /// where the message it replies to is an answer that `own` sent, the id
+    /// of the user this target posts as, which
+    /// [`read_whoami`](Self::read_whoami) reads.
+    ///
+    /// An action is believed on that user's word alone, so `own` is never
+    /// one a message names: anybody can send a message that carries an
+    /// action.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] where the target is not a Matrix room's;
+    /// [`Kind::BadId`] where `own` is not written as a user's id is; and as
+    /// [`Inbox::read_press`] for the answer.
+    pub fn read_pressed(
+        &self,
+        own: &str,
+        pressing: &Pressing,
+        response: &Response,
+    ) -> Result<Option<Press>, Error> {
+        if self.vendor != Vendor::Matrix {
+            return Err(Error::of(Kind::Unsupported, self.vendor));
+        }
+        if !user_id(own) {
+            return Err(Error::of(Kind::BadId, Vendor::Matrix));
+        }
+        let Pressing {
+            room,
+            event,
+            answer,
+            user,
+        } = pressing;
+        if !response.succeeded()
+            && self
+                .refusal(response)
+                .is_some_and(|refused| matrix_absent(&refused))
+        {
+            return Ok(None);
+        }
+        let member = format!("{}.button", self.marking);
+        let pressed = self.listing(response, |found| {
+            if text_at(found, "event_id") != Some(answer.as_str())
+                || text_at(found, "room_id").is_some_and(|named| named != room)
+            {
+                return None;
+            }
+            Some(carried(found, own, &member))
+        })?;
+        Ok(pressed.map(|(action, thread)| Press {
+            action,
+            value: None,
+            message: Some(answer.clone()),
+            place: room.clone(),
+            user: user.clone(),
+            reply: Reply {
+                to: To::Matrix {
+                    room: room.clone(),
+                    event: event.clone(),
+                    thread: Some(thread.unwrap_or_else(|| answer.clone())),
+                },
+            },
+            context: Context::default(),
+        }))
+    }
 }
 
 impl Inbox {
@@ -155,49 +221,8 @@ impl Inbox {
         let Taking::Matrix { own, .. } = &self.taking else {
             return Err(Error::of(Kind::Unsupported, self.vendor()));
         };
-        if target.vendor != Vendor::Matrix {
-            return Err(Error::of(Kind::Unsupported, target.vendor));
-        }
-        let own = own
-            .id()
-            .ok_or_else(|| Error::of(Kind::BadId, Vendor::Matrix))?;
-        let Pressing {
-            room,
-            event,
-            answer,
-            user,
-        } = pressing;
-        if !response.succeeded()
-            && target
-                .refusal(response)
-                .is_some_and(|refused| matrix_absent(&refused))
-        {
-            return Ok(None);
-        }
-        let member = format!("{}.button", target.marking);
-        let pressed = target.listing(response, |found| {
-            if text_at(found, "event_id") != Some(answer.as_str())
-                || text_at(found, "room_id").is_some_and(|named| named != room)
-            {
-                return None;
-            }
-            Some(carried(found, own, &member))
-        })?;
-        Ok(pressed.map(|(action, thread)| Press {
-            action,
-            value: None,
-            message: Some(answer.clone()),
-            place: room.clone(),
-            user: user.clone(),
-            reply: Reply {
-                to: To::Matrix {
-                    room: room.clone(),
-                    event: event.clone(),
-                    thread: Some(thread.unwrap_or_else(|| answer.clone())),
-                },
-            },
-            context: Context::default(),
-        }))
+        // A localpart alone is no id, and none is refused as one is.
+        target.read_pressed(own.id().unwrap_or_default(), pressing, response)
     }
 }
 

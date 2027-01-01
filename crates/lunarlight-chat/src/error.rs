@@ -82,7 +82,8 @@ pub enum Kind {
     /// the message names none.
     Unthreaded,
     /// A Matrix message is asked for and the post has no key, from which
-    /// its transaction id is drawn.
+    /// its transaction id is drawn, or two messages of an answer are to be
+    /// sent under one.
     NoKey,
     /// The target holds no token, and what is asked of it needs one: it is
     /// [`signed`](crate::Target::signed) with one first. It is told apart

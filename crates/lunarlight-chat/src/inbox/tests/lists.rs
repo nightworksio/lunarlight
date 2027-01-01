@@ -4,7 +4,7 @@
 use serde_json::{Value as Json, json};
 
 use super::{APPLICATION, SERVICE, activity, bot, command, form, public, slack_one};
-use crate::inbox::{Interaction, discord, matrix, teams};
+use crate::inbox::{CommandRules, Interaction, discord, matrix, teams};
 use crate::testing::no_lists;
 
 #[test]
@@ -66,7 +66,7 @@ fn a_matrix_transaction_whose_events_are_no_list_is_not_read() {
     });
     let read = |events: &Json| {
         let body = json!({ "events": events }).to_string();
-        matrix::read("!deploy", &bot(), body.as_bytes())
+        matrix::read("!deploy", &bot(), CommandRules::new(), body.as_bytes())
     };
     assert_eq!(read(&json!([event])).map(|read| read.len()), Some(1));
     for garbled in no_lists(&event) {

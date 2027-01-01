@@ -99,7 +99,7 @@ pub(crate) const fn reason_unthreaded() -> Message<'static> {
 
 /// It is said of a post to a chat, and the vendor is the one that runs the chat.
 pub(crate) const fn reason_no_key() -> Message<'static> {
-    Message::plain("chat.reason.no_key", "a Matrix message needs the post's key, and the post has none")
+    Message::plain("chat.reason.no_key", "a Matrix message needs a key of its own, and has none")
 }
 
 /// It is said of what a chat is asked. The target is the chat, as the program reaches it, and a token what the chat knows the program by.

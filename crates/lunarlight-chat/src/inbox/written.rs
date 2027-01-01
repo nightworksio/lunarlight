@@ -14,12 +14,15 @@
 //! keeps the room, the event and the thread, and makes the reply of them
 //! again.
 
-use lunarlight_http::Request;
+use std::collections::BTreeSet;
+
+use lunarlight_http::{IdempotencyKey, Request};
 use lunarlight_lines::Measure;
 use lunarlight_markdown::chat::Message;
 
 use super::reply::{Carried, matrix, matrix_buttons, teams};
 use super::{Reply, Seen, To};
+use crate::act::segment;
 use crate::answer::shaped;
 use crate::bot::MOST_TEAMS_BOT_BYTES;
 use crate::button::Button;
@@ -156,10 +159,73 @@ impl Target {
         buttons: &[Button],
     ) -> Result<Vec<Request>, Error> {
         let vendor = self.vendor;
-        let unsupported = || Error::of(Kind::Unsupported, vendor);
         if reply.vendor() == vendor && vendor != Vendor::Matrix {
             return self.lines_answer(&reply.to, parts, seen, buttons);
         }
+        let (room, event, bodies) = self.matrix_bodies(&reply.to, parts, seen, buttons)?;
+        Ok(bodies
+            .into_iter()
+            .enumerate()
+            .map(|(index, body)| self.matrix_answer(&room, event, index, body))
+            .collect())
+    }
+
+    /// The requests that answer `reply` in a Matrix room as
+    /// [`answer_written_with`](Self::answer_written_with) does, each part
+    /// under the transaction id beside it, which the caller keeps for that
+    /// one message, percent-encoded, as a [`note_written`](Self::note_written)
+    /// is sent under one: a caller that names each thing it does by a key
+    /// of its own names its answers so too.
+    ///
+    /// A homeserver takes two messages under one transaction id as one sent
+    /// twice, and the second would be lost, so each part has a key of its
+    /// own.
+    ///
+    /// # Errors
+    ///
+    /// As [`answer_written_with`](Self::answer_written_with)'s;
+    /// [`Kind::Unsupported`] for every other service, which takes no key
+    /// for an answer; [`Kind::NoKey`] where two parts name one key;
+    /// [`Kind::BadId`] where a key is `.` or `..`, which a URL's path reads
+    /// as a step.
+    pub fn answer_written_keyed(
+        &self,
+        reply: &Reply,
+        parts: &[(Written<'_>, &IdempotencyKey)],
+        seen: Seen,
+        buttons: &[Button],
+    ) -> Result<Vec<Request>, Error> {
+        let (lines, keys): (Vec<Written<'_>>, Vec<&str>) = parts
+            .iter()
+            .map(|(line, key)| (*line, key.as_str()))
+            .unzip();
+        let (room, _, bodies) = self.matrix_bodies(&reply.to, &lines, seen, buttons)?;
+        let mut named = BTreeSet::new();
+        if !keys.iter().all(|key| named.insert(*key)) {
+            return Err(Error::of(Kind::NoKey, self.vendor));
+        }
+        bodies
+            .into_iter()
+            .zip(keys)
+            .map(|(body, key)| Ok(self.matrix_sent(&room, &segment(self.vendor, key)?, body)))
+            .collect()
+    }
+
+    /// The URL of the Matrix room `to` names, the event it answers, and the
+    /// content of each of `parts` as its message, in order.
+    ///
+    /// # Errors
+    ///
+    /// As [`answer_written_with`](Self::answer_written_with)'s for a Matrix
+    /// room, and [`Kind::Unsupported`] where either is no Matrix room's.
+    fn matrix_bodies<'t>(
+        &self,
+        to: &'t To,
+        parts: &[Written<'_>],
+        seen: Seen,
+        buttons: &[Button],
+    ) -> Result<(String, &'t str, Vec<String>), Error> {
+        let vendor = self.vendor;
         let (
             Some(base),
             Vendor::Matrix,
@@ -168,13 +234,13 @@ impl Target {
                 event,
                 thread,
             },
-        ) = (self.api_base(), vendor, &reply.to)
+        ) = (self.api_base(), vendor, to)
         else {
-            return Err(unsupported());
+            return Err(Error::of(Kind::Unsupported, vendor));
         };
         let (action, links) = matrix_buttons(buttons)?;
         if !links.is_empty() {
-            return Err(unsupported());
+            return Err(Error::of(Kind::Unsupported, vendor));
         }
         self.few(parts.len())?;
         let member = format!("{}.button", self.marking);
@@ -184,18 +250,18 @@ impl Target {
             .most_message()
             .unwrap_or(MOST_MATRIX_CONTENT_BYTES);
         let room = room_url(base, room)?;
-        parts
+        let bodies = parts
             .iter()
-            .enumerate()
-            .map(|(index, part)| {
+            .map(|part| {
                 let line = (part.text(), part.html());
                 let body = matrix(line, event, thread.as_deref(), seen, pressed);
                 if body.len() > most {
                     return Err(Error::of(Kind::TooNarrow, vendor).sized(body.len(), most));
                 }
-                Ok(self.matrix_answer(&room, event, index, body))
+                Ok(body)
             })
-            .collect()
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok((room, event, bodies))
     }
 
     /// The requests that answer where `to` names, on a service whose markup

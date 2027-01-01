@@ -52,7 +52,8 @@ pub const SYNC_MESSAGES: usize = 20;
 /// one unless its administrator sets another
 /// (<https://element-hq.github.io/synapse/latest/usage/configuration/config_documentation.html#filter_timeline_limit>).
 pub const MOST_SYNC_MESSAGES: usize = 100;
-/// The longest a sync waits for a message, in milliseconds: within the
+/// The longest a sync waits for a message, in milliseconds, unless its
+/// caller says otherwise by [`Syncing::wait_as_asked`]: within the
 /// minute a proxy commonly holds an idle connection open, so that a wait
 /// that finds nothing is answered, and not cut.
 pub const MOST_SYNC_WAIT_MS: u64 = 30_000;
@@ -118,6 +119,16 @@ impl Syncing {
             wait: wait.min(Duration::from_millis(MOST_SYNC_WAIT_MS)),
             ..self
         }
+    }
+
+    /// The same, waiting up to `wait` for a message however long that is,
+    /// past [`MOST_SYNC_WAIT_MS`] too: for a caller who knows that nothing
+    /// between it and its homeserver cuts an idle connection sooner, and
+    /// whose client waits as long for an answer. A homeserver may answer
+    /// sooner by a bound of its own.
+    #[must_use]
+    pub fn wait_as_asked(self, wait: Duration) -> Self {
+        Self { wait, ..self }
     }
 
     /// The same, for the latest `messages` messages of each room: one at
@@ -271,9 +282,10 @@ impl Inbox {
     /// where `room` is not a room's id; [`Kind::Unread`] where `body` is
     /// longer than [`sync`](Target::sync) reads, or is no sync's answer.
     pub fn read_sync(&self, room: &str, asked: &Syncing, body: &[u8]) -> Result<Synced, Error> {
-        let Taking::Matrix { prefix, own } = &self.taking else {
+        let Taking::Matrix { prefix, own, rules } = &self.taking else {
             return Err(Error::of(Kind::Unsupported, self.vendor()));
         };
+        let word = rules.word(prefix);
         if !room_id(room) {
             return Err(Error::of(Kind::BadPlace, Vendor::Matrix));
         }
@@ -293,7 +305,7 @@ impl Inbox {
         let interactions = match asked.begins() {
             Some(_) => events
                 .iter()
-                .filter_map(|event| said(prefix, own, Some(room), &apart, event))
+                .filter_map(|event| said(word, own, Some(room), &apart, event))
                 .collect(),
             None => Vec::new(),
         };

@@ -93,9 +93,9 @@ state = "draft"
 source = "7c8a7dd9977acea1"
 
 [reason.no_key]
-message = "een Matrix-bericht heeft de sleutel van de post nodig, en de post heeft er geen"
-state = "draft"
-source = "734341f81eead5bf"
+message = "een Matrix-bericht heeft een eigen sleutel nodig, en heeft er geen"
+state = "reviewed"
+source = "c3c2f1a4967567c2"
 
 [reason.no_token]
 message = "het verzoek heeft een token nodig, en het doel heeft er geen"

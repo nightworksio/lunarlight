@@ -186,6 +186,41 @@ fn an_answer_written_carries_its_one_action_on_each_part() {
 }
 
 #[test]
+fn an_answer_written_is_sent_under_the_keys_its_caller_keeps() {
+    let [first, second] = ["answer:1 of 2", "b"].map(|key| IdempotencyKey::new(key).unwrap());
+    let parts = [Written::new("Ready"), Written::new("Deploy?")];
+    let keyed = [(parts[0], &first), (parts[1], &second)];
+    let action = [Button::unlabelled("deploy").unwrap()];
+    let target = room();
+    let requests = target
+        .answer_written_keyed(&reply(None), &keyed, Seen::Asker, &action)
+        .unwrap();
+    assert_eq!(
+        urls(&requests),
+        [format!("{SEND}answer%3A1%20of%202"), format!("{SEND}b")]
+    );
+    assert!(requests.iter().all(|request| request.repeatable));
+    // All but the transaction is as it is under none.
+    let drawn = target
+        .answer_written_with(&reply(None), &parts, Seen::Asker, &action)
+        .unwrap();
+    assert_eq!(bodies(&requests), bodies(&drawn));
+    assert_eq!(bodies(&requests)[0]["lunarlight.button"], "deploy");
+
+    let under = |keyed: &[(Written<'_>, &IdempotencyKey)]| {
+        refused(target.answer_written_keyed(&reply(None), keyed, Seen::Asker, &[]))
+    };
+    let twice = [(parts[0], &first), (parts[1], &first)];
+    assert_eq!(under(&twice), (Kind::NoKey, None));
+    let step = IdempotencyKey::new("..").unwrap();
+    assert_eq!(under(&[(parts[0], &step)]), (Kind::BadId, None));
+    let slack = slack()
+        .answer_written_keyed(&hooked(), &keyed, Seen::Asker, &[])
+        .unwrap_err();
+    assert_eq!(slack.reason(), Kind::Unsupported);
+}
+
+#[test]
 fn an_answer_written_is_held_to_the_parts_and_the_bytes_an_answer_may_be() {
     let done = Written::new("Done");
     let answer = |target: &Target, parts: &[Written<'_>]| {

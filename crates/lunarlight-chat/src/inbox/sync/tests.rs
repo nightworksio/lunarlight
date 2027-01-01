@@ -209,8 +209,16 @@ fn a_sync_says_where_it_begins_and_how_long_it_waits() {
     assert_eq!(later.begins(), Some(&Cursor::new("s1")));
     assert_eq!(later.waits(), Duration::from_millis(MOST_SYNC_WAIT_MS));
     assert_eq!(
-        later.wait(Duration::from_secs(5)).waits(),
+        later.clone().wait(Duration::from_secs(5)).waits(),
         Duration::from_secs(5)
+    );
+    // A caller who knows its connection is not cut has its own word taken.
+    let long = Duration::from_secs(600);
+    assert_eq!(later.wait_as_asked(long).waits(), long);
+    assert_eq!(
+        Syncing::new().wait_as_asked(long).waits(),
+        Duration::ZERO,
+        "the first sync waits for nothing"
     );
 }
 

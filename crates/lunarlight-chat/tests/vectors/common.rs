@@ -169,7 +169,7 @@ pub(crate) struct Said {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Pressed {
-    label: String,
+    label: Option<String>,
     url: Option<String>,
     id: Option<String>,
     style: Option<String>,
@@ -190,15 +190,17 @@ pub(crate) struct Confirming {
 
 /// The button `pressed` names.
 pub(crate) fn button(pressed: &Pressed) -> Result<Button, Error> {
+    let label = pressed.label.as_deref();
     let button = match (&pressed.url, &pressed.id) {
-        (Some(url), None) => Button::link(&pressed.label, url)?,
+        (Some(url), None) => Button::link(label.expect("a link has a label"), url)?,
+        (None, Some(id)) if label.is_none() => Button::unlabelled(id)?,
         (None, Some(id)) => {
             let name = pressed.style.as_deref().unwrap_or("secondary");
             let style = Style::ALL
                 .into_iter()
                 .find(|style| style.name() == name)
                 .unwrap_or_else(|| panic!("no style {name}"));
-            Button::action(&pressed.label, id, style)?
+            Button::action(label.unwrap_or_default(), id, style)?
         }
         _ => panic!("a button names a url or an id"),
     };
