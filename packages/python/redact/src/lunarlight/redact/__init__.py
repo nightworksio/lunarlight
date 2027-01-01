@@ -732,7 +732,8 @@ class Learned:
         """The same, letting go of a value by ``clock``, which is read before
         each call that may need the time, while nothing of the values is
         locked: a clock may call back into this ``Learned``. A clock that
-        raises, or tells no instant, is not raised: it reads as the first
+        raises, tells no instant, or tells one past the last the engine
+        reads, late in the year 9999, is not raised: it reads as the first
         instant there is, at which no value is let go."""
         with _refusing:
             return self._with(self._native.timed(lambda: _millis(clock())))
@@ -744,12 +745,18 @@ class Learned:
             return self._with(self._native.for_good())
 
     def margin(self, seconds: float) -> Learned:
-        """The same, holding a value ``seconds`` past its expiry."""
+        """The same, holding a value ``seconds`` past its expiry.
+
+        :raises ValueError: where ``seconds`` is below none, or is no
+            number."""
         with _refusing:
             return self._with(self._native.margin(seconds))
 
     def retained(self, seconds: float) -> Learned:
-        """The same, holding a value that was only sent for ``seconds``."""
+        """The same, holding a value that was only sent for ``seconds``.
+
+        :raises ValueError: where ``seconds`` is below none, or is no
+            number."""
         with _refusing:
             return self._with(self._native.retained(seconds))
 
