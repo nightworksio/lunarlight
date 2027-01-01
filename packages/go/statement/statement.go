@@ -52,10 +52,7 @@ func Detect(ctx context.Context, data []byte) (string, bool, error) {
 		found bool
 	}
 	found, err := native.Run(ctx, component, func(f *native.Frame) (detected, error) {
-		if _, err := f.Call("lunarlight_statement_detect", f.Bytes(data), f.OutBuffer()); err != nil {
-			return detected{}, err
-		}
-		name, ok, err := f.TakeOptional()
+		name, ok, err := f.OptionalOf("lunarlight_statement_detect", f.Bytes(data))
 		return detected{name: name, found: ok}, err
 	})
 	return found.name, found.found, raised(err)
@@ -64,11 +61,7 @@ func Detect(ctx context.Context, data []byte) (string, bool, error) {
 // Formats is the name of every format, in the order [Detect] tries them.
 func Formats(ctx context.Context) ([]string, error) {
 	names, err := native.Run(ctx, component, func(f *native.Frame) ([]string, error) {
-		if _, err := f.Call("lunarlight_statement_formats", f.OutBuffer()); err != nil {
-			return nil, err
-		}
-		var names []string
-		return names, f.TakeJSON(&names)
+		return native.JSONOf[[]string](f, "lunarlight_statement_formats")
 	})
 	return names, raised(err)
 }
@@ -78,10 +71,7 @@ func Formats(ctx context.Context) ([]string, error) {
 // [lunarlight.Request], in the words the crate refuses it in.
 func Format(ctx context.Context, name string) (string, error) {
 	format, err := native.Run(ctx, component, func(f *native.Frame) (string, error) {
-		if _, err := f.Call("lunarlight_statement_format", f.Text(name), f.OutBuffer()); err != nil {
-			return "", err
-		}
-		return f.TakeText()
+		return f.TextOf("lunarlight_statement_format", f.Text(name))
 	})
 	return format, raised(err)
 }
@@ -110,10 +100,8 @@ func NewOptions(ctx context.Context, year int, limits Limits, format string) (Op
 	if format != "" {
 		written["format"] = format
 	}
-	given, err := native.Marshal(written)
-	if err != nil {
-		return Options{}, err
-	}
+	// Numbers and a text, which there is always JSON for.
+	given, _ := native.Marshal(written)
 	return OptionsFromJSON(ctx, given)
 }
 
@@ -160,17 +148,13 @@ type Statements struct {
 // an [*UnreadableError].
 func Read(ctx context.Context, data []byte, options Options) (Statements, error) {
 	read, err := native.Run(ctx, component, func(f *native.Frame) (Statements, error) {
-		var read Statements
-		if _, err := f.Call("lunarlight_statement_read", f.Bytes(data), f.Bytes(options.json()), f.OutBuffer()); err != nil {
+		read, err := native.JSONOf[Statements](f, "lunarlight_statement_read", f.Bytes(data), f.Bytes(options.json()))
+		if err != nil {
 			return read, err
 		}
-		if err := f.TakeJSON(&read); err != nil {
-			return read, err
-		}
-		if len(read.Checks) != len(read.Statements) {
-			return read, native.Fault("the engine checked another number of statements than it read")
-		}
-		return read, nil
+		// Each statement has its check.
+		_, err = native.Sized(read.Checks, len(read.Statements))
+		return read, err
 	})
 	return read, raised(err)
 }
