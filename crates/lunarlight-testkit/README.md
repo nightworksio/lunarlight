@@ -117,7 +117,9 @@ What is here:
 - `schedule`, the schedule a test's jobs run on, on UTC's wall clock.
 - `Scratch`, a directory of one test's own, under a name drawn for it
   and made where nothing stood, so nothing an earlier run left is read
-  as this one's, and removed when the test ends.
+  as this one's, and removed when its last holder is dropped. It stands for
+  a path within it or for one where nothing exists yet, and sweeps what
+  processes that were killed left behind.
 
 Each component has a feature with its fakes. All of them are on by default, and
 a project that tests one port turns the others off.
