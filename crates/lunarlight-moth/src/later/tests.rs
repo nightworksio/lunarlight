@@ -8,7 +8,8 @@ use lunarlight_port::poll_once;
 use lunarlight_testkit::{Counted, answered, poll_with};
 
 use super::*;
-use crate::{App, StartError, TestHost, Then};
+use crate::log::{self, Logs};
+use crate::{App, Line, StartError, TestHost, Then};
 
 /// A timer no wait of which ends.
 struct Never;
@@ -34,7 +35,12 @@ type Told = Arc<Mutex<Vec<(&'static str, Undone)>>>;
 /// Where work is left, as `later` bounds it, cut by `timer`.
 fn leave(later: Later, timer: impl Timer + Send + 'static) -> (Arc<Leftovers>, Leave) {
     let left = Arc::new(Leftovers::new(later));
-    (Arc::clone(&left), Leave::new(left, Arc::new(timer)))
+    (Arc::clone(&left), Leave::within(left, Arc::new(timer)))
+}
+
+/// A logger of lines written nowhere.
+fn silent() -> Logger {
+    Logger::new(Arc::new(Logs::new()), None, None)
 }
 
 /// A bound of `places`.
@@ -70,8 +76,11 @@ fn a_place_is_held_until_it_is_filled_and_its_work_done_or_it_is_dropped() {
     drop(first);
     let again = leave.place().unwrap();
     drop(again);
-    answered(store.started().unwrap()).unwrap();
-    assert!(store.started().is_none(), "nothing is started twice");
+    answered(store.started(&silent()).unwrap()).unwrap();
+    assert!(
+        store.started(&silent()).is_none(),
+        "nothing is started twice"
+    );
     assert!(told.lock().unwrap().is_empty(), "work done is not undone");
     drop((leave.place().unwrap(), leave.place().unwrap()));
 }
@@ -135,7 +144,7 @@ fn work_that_runs_for_its_deadline_is_cut_and_told_so() {
     let (store, leave) = leave(places(1).deadline(Duration::from_secs(1)), Over);
     let told = Told::default();
     left(&leave, "announce", pending(), &told);
-    answered(store.started().unwrap()).unwrap();
+    answered(store.started(&silent()).unwrap()).unwrap();
     assert_eq!(*told.lock().unwrap(), [("announce", Undone::Late)]);
     drop(leave.place().expect("its place is let go of"));
 }
@@ -145,7 +154,7 @@ fn a_stop_names_the_work_that_waited_and_that_ran_and_tells_each() {
     let (store, leave) = leave(places(3), Never);
     let told = Told::default();
     left(&leave, "running", pending(), &told);
-    let mut running = store.started().unwrap();
+    let mut running = store.started(&silent()).unwrap();
     assert!(poll_once(running.as_mut()).is_pending());
     left(&leave, "waiting", async {}, &told);
     let unfinished = store.undone();
@@ -159,13 +168,17 @@ fn a_stop_names_the_work_that_waited_and_that_ran_and_tells_each() {
         *told.lock().unwrap(),
         [("running", Undone::Stopped), ("waiting", Undone::Stopped)]
     );
-    assert!(store.started().is_none(), "what waited is not started");
+    assert!(
+        store.started(&silent()).is_none(),
+        "what waited is not started"
+    );
     let again = store.undone();
     assert!(again.names().is_empty(), "each is named once");
     assert!(again.telling().is_none(), "and told once");
     drop(running);
-    // The one that waited let its place go; the one that ran holds its own.
-    let kept = (leave.place().unwrap(), leave.place().unwrap());
+    // The one that waited let its place go, and so did the one that ran, as
+    // it was dropped.
+    let kept = [(); 3].map(|()| leave.place().unwrap());
     assert!(leave.place().is_err());
     drop(kept);
 }
@@ -211,6 +224,8 @@ fn a_store_a_place_and_what_is_unfinished_say_what_they_hold() {
 fn each_undone_names_itself() {
     assert_eq!(Undone::Late.kind(), "late");
     assert_eq!(Undone::Stopped.kind(), "stopped");
+    assert_eq!(Undone::Panicked.kind(), "panicked");
+    assert_eq!(Undone::Panicked.to_string(), "it panicked");
     assert_eq!(
         Undone::Late.to_string(),
         "it ran for its deadline and was cut"
@@ -223,6 +238,8 @@ fn each_undone_names_itself() {
         .deadline(Duration::from_secs(3))
         .retry_after(Duration::from_secs(9));
     assert_eq!(later.places().get(), 4);
+    assert_eq!(later.most_running().get(), 4, "as many as there are places");
+    assert_eq!(later.at_once(NonZeroUsize::MIN).most_running().get(), 1);
     assert_eq!(later.within(), Duration::from_secs(3));
     assert_eq!(later.wait(), Duration::from_secs(9));
     assert_eq!(Later::new(NonZeroUsize::MIN).within(), Later::DEADLINE);
@@ -315,4 +332,214 @@ fn an_application_that_leaves_work_and_was_handed_no_later_does_not_start() {
         .unwrap()
         .unwrap_err();
     assert!(matches!(refused, StartError::Unwired { .. }), "{refused}");
+}
+
+/// Work that panics, saying a password.
+async fn broken(fails: bool) {
+    assert!(!fails, "the mail broke, password=hunter2");
+}
+
+#[test]
+fn work_that_panics_ends_alone_lets_go_of_its_place_and_is_told_so() {
+    let (store, leave) = leave(places(3), Never);
+    let told = Told::default();
+    let done = Done::default();
+    left(&leave, "mail", broken(true), &told);
+    let after = Arc::clone(&done);
+    left(
+        &leave,
+        "announce",
+        async move { after.lock().unwrap().push("announced") },
+        &told,
+    );
+    let (lines, sink) = log::kept();
+    let logger = Logger::new(Arc::new(Logs::new().to(sink)), None, None);
+    answered(store.started(&logger).unwrap()).unwrap();
+    assert_eq!(*told.lock().unwrap(), [("mail", Undone::Panicked)]);
+    assert_eq!(*done.lock().unwrap(), ["announced"], "the next one runs");
+    let free = [(); 3].map(|()| leave.place().unwrap());
+    drop(free);
+    assert!(store.undone().names().is_empty(), "it is not named again");
+    let lines = lines.lock().unwrap();
+    let said: Vec<&str> = lines.iter().map(Line::text).collect();
+    assert_eq!(said.len(), 1, "{said:?}");
+    let begins = "the work `mail` a handler left: the application panicked: the mail broke";
+    assert!(said[0].starts_with(begins), "{said:?}");
+    assert!(!said[0].contains("hunter2"), "{said:?}");
+}
+
+#[test]
+fn what_work_is_told_that_panics_ends_alone_and_is_logged() {
+    let (store, leave) = leave(places(1), Over);
+    let place = leave.place().unwrap();
+    place.leave("mail", pending(), |_| broken(true));
+    let (lines, sink) = log::kept();
+    let logger = Logger::new(Arc::new(Logs::new().to(sink)), None, None);
+    answered(store.started(&logger).unwrap()).unwrap();
+    drop(leave.place().expect("its place is let go of"));
+    let lines = lines.lock().unwrap();
+    let begins = "what the work `mail` a handler left does where it is not done: ";
+    assert!(lines[0].text().starts_with(begins), "{lines:?}");
+}
+
+/// Panics as it is dropped, unless it is dropped by a panic.
+struct Brittle;
+
+impl Drop for Brittle {
+    fn drop(&mut self) {
+        assert!(std::thread::panicking(), "it broke as it was let go of");
+    }
+}
+
+#[test]
+fn work_cut_that_panics_as_it_is_dropped_ends_alone() {
+    let (store, leave) = leave(places(1), Over);
+    let told = Told::default();
+    let held = Brittle;
+    let work = async move {
+        let _held = held;
+        pending::<()>().await;
+    };
+    left(&leave, "mail", work, &told);
+    answered(store.started(&silent()).unwrap()).unwrap();
+    assert_eq!(*told.lock().unwrap(), [("mail", Undone::Panicked)]);
+    drop(leave.place().expect("its place is let go of"));
+}
+
+#[test]
+fn work_dropped_as_it_runs_lets_go_of_its_place_and_is_named_by_the_stop() {
+    let (store, leave) = leave(places(1), Never);
+    let told = Told::default();
+    left(&leave, "mail", pending(), &told);
+    let mut running = store.started(&silent()).unwrap();
+    assert!(poll_once(running.as_mut()).is_pending());
+    drop(running);
+    drop(leave.place().expect("its place is let go of"));
+    let unfinished = store.undone();
+    assert_eq!(unfinished.names(), ["mail"]);
+    answered(unfinished.telling().unwrap()).unwrap();
+    assert_eq!(*told.lock().unwrap(), [("mail", Undone::Stopped)]);
+}
+
+/// What ends a piece of work once the test lets it.
+#[derive(Clone, Default)]
+struct Gate(Arc<Mutex<bool>>);
+
+impl Gate {
+    /// Done once it is open. It is polled by hand, so it wakes nothing.
+    async fn passed(self) {
+        poll_fn(|_| match *self.0.lock().unwrap() {
+            true => Poll::Ready(()),
+            false => Poll::Pending,
+        })
+        .await;
+    }
+
+    fn open(&self) {
+        *self.0.lock().unwrap() = true;
+    }
+}
+
+/// A timer that counts the waits asked of it, none of which ends.
+#[derive(Clone, Default)]
+struct Asked(Arc<Mutex<u32>>);
+
+impl Timer for Asked {
+    fn sleep(&self, _: Duration) -> impl Future<Output = ()> + Send {
+        *self.0.lock().unwrap() += 1;
+        pending()
+    }
+}
+
+#[test]
+fn as_many_pieces_run_at_once_as_later_says_and_a_deadline_is_counted_from_a_turn() {
+    let timer = Asked::default();
+    let later = places(3).at_once(NonZeroUsize::MIN);
+    let (store, leave) = leave(later, timer.clone());
+    let (told, done) = (Told::default(), Done::default());
+    let gates = [Gate::default(), Gate::default()];
+    // The second goes on waiting once it has its turn, as its deadline is
+    // asked of the timer only where the work does not end at once.
+    let ends = [Gate::default(), Gate::default()];
+    ends[0].open();
+    for ((gate, end), name) in gates.iter().zip(&ends).zip(["first", "second"]) {
+        let (gate, end, done) = (gate.clone(), end.clone(), Arc::clone(&done));
+        let work = async move {
+            gate.passed().await;
+            end.passed().await;
+            done.lock().unwrap().push(name);
+        };
+        left(&leave, name, work, &told);
+    }
+    let mut running = store.started(&silent()).unwrap();
+    assert!(poll_once(running.as_mut()).is_pending());
+    assert_eq!(
+        *timer.0.lock().unwrap(),
+        1,
+        "the one that waits has no deadline"
+    );
+    gates[1].open();
+    assert!(poll_once(running.as_mut()).is_pending());
+    assert!(done.lock().unwrap().is_empty(), "it waits for its turn");
+    let third = leave.place().unwrap();
+    assert!(leave.place().is_err(), "one that waits holds its place");
+    drop(third);
+    gates[0].open();
+    assert!(poll_once(running.as_mut()).is_pending());
+    assert_eq!(*done.lock().unwrap(), ["first"]);
+    assert_eq!(*timer.0.lock().unwrap(), 2);
+    ends[1].open();
+    assert!(poll_once(running.as_mut()).is_ready());
+    assert_eq!(*done.lock().unwrap(), ["first", "second"]);
+    assert_eq!(*timer.0.lock().unwrap(), 2);
+    assert!(told.lock().unwrap().is_empty());
+}
+
+#[test]
+fn a_piece_that_waits_for_its_turn_at_the_stop_is_told_and_never_runs() {
+    let (store, leave) = leave(places(2).at_once(NonZeroUsize::MIN), Never);
+    let (told, done) = (Told::default(), Done::default());
+    let gate = Gate::default();
+    left(&leave, "first", gate.clone().passed(), &told);
+    let ran = Arc::clone(&done);
+    let work = async move { ran.lock().unwrap().push("second") };
+    left(&leave, "second", work, &told);
+    let mut running = store.started(&silent()).unwrap();
+    assert!(poll_once(running.as_mut()).is_pending());
+    let unfinished = store.undone();
+    assert_eq!(unfinished.names(), ["first", "second"]);
+    gate.open();
+    assert!(poll_once(running.as_mut()).is_ready());
+    assert!(done.lock().unwrap().is_empty());
+    answered(unfinished.telling().unwrap()).unwrap();
+    assert_eq!(
+        *told.lock().unwrap(),
+        [("first", Undone::Stopped), ("second", Undone::Stopped)]
+    );
+}
+
+#[test]
+fn work_left_outside_a_request_is_the_application_s_and_held_to_the_same_places() {
+    let done = Done::default();
+    let leave = Leave::new(places(1), Never);
+    let app = App::new(Arc::clone(&done)).leaving(&leave);
+    let app = app.post("/deliveries", deliveries).unwrap();
+    let told = Told::default();
+    let session = Arc::clone(&done);
+    let work = async move { session.lock().unwrap().push("session") };
+    left(&leave, "command", work, &told);
+    assert!(leave.place().is_err());
+    answered(app.leftover().unwrap()).unwrap();
+    assert_eq!(*done.lock().unwrap(), ["session"]);
+    // A handler leaves its work in the same places.
+    let held = leave.place().unwrap();
+    let host = answered(TestHost::start(app)).unwrap().unwrap();
+    let request = || {
+        let request = Request::post("/deliveries").header("host", "localhost");
+        request.body(Vec::new()).unwrap()
+    };
+    assert_eq!(answered(host.answer(request())).unwrap().status(), 503);
+    drop(held);
+    assert_eq!(answered(host.answer(request())).unwrap().status(), 200);
+    assert_eq!(*done.lock().unwrap(), ["session", "done"]);
 }

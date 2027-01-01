@@ -33,7 +33,7 @@ use crate::ids::{RequestId, RequestIds};
 use crate::incoming::Incoming;
 #[cfg(feature = "schedule")]
 use crate::jobs::Job;
-use crate::later::{Later, Leftovers, Unfinished};
+use crate::later::{Later, Leave, Leftovers, Unfinished};
 #[cfg(feature = "limit")]
 use crate::limit::RateLimits;
 use crate::log::{Level, Line, Log};
@@ -402,9 +402,23 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         self
     }
 
-    /// The work its handlers left that no host started yet, started now,
-    /// each piece beside the others and each cut at its deadline, or `None`
-    /// where there is none.
+    /// The application, doing the work left through `leave`, and through what
+    /// its handlers take of it, held to the [`Later`] that was made with: what
+    /// [`later`](Self::later) does, for an application part of whose work is
+    /// left outside a request, by a job or a chat session.
+    #[must_use]
+    pub fn leaving(mut self, leave: &Leave) -> Self {
+        self.later = Some(leave.leftovers());
+        self
+    }
+
+    /// The work its handlers left that no host started yet, started now, as
+    /// many pieces beside each other as [`Later::most_running`] says and each
+    /// cut at its deadline, or `None` where there is none.
+    ///
+    /// A piece that panics, where the process unwinds, ends alone: the
+    /// application logs what it said, it lets go of its place, and is told
+    /// [`Undone::Panicked`](crate::Undone::Panicked).
     ///
     /// [`afterwards`](Self::afterwards) starts it too. A host that asks for
     /// that work at a pace of its own, a native process each second, starts
@@ -413,7 +427,8 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// does not wait.
     #[must_use]
     pub fn leftover(&self) -> Option<Boxed<'static, ()>> {
-        self.later.as_ref().and_then(Leftovers::started)
+        let later = self.later.as_ref()?;
+        later.started(&self.pipeline.logger(None, None))
     }
 
     /// Done once a handler left work that no host started yet: at once

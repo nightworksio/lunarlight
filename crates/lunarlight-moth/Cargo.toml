@@ -93,6 +93,9 @@ lunarlight-json = { workspace = true, features = ["serde"] }
 # a line passed through the redactor, held to its bounds, and written as
 # words or as JSON lines.
 lunarlight-log.workspace = true
+# The turns of the pieces of work a handler left, as many at once as the
+# application says.
+lunarlight-lock.workspace = true
 # The future a handler's answer is boxed as, which every port's twin
 # answers.
 lunarlight-port.workspace = true
