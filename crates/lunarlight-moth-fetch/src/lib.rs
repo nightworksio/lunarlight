@@ -362,8 +362,7 @@
 //! and is not asked of this one.
 //!
 //! What the panic said is a line on the console first, through the rules of
-//! every application that started and is still served, as which of them
-//! panicked is not known. It is said where each of them would write the same
+//! every application that started, as which of them panicked is not known. It is said where each of them would write the same
 //! of it, and withheld where they would not. An application that keeps a
 //! panic hook of its own, by `App::keeping_panic_hook`, sets it in its build,
 //! and no application that starts after it takes it away.
@@ -381,8 +380,6 @@ mod entry;
 mod host;
 #[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
 mod outward;
-#[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
-mod panics;
 
 pub use crate::host::{Fetch, Host, HostLimits};
 pub use lunarlight_clock::SystemClock;

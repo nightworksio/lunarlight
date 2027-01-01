@@ -34,9 +34,6 @@ lunarlight-rand = { workspace = true, features = ["js"] }
 lunarlight-egress.workspace = true
 # The runtime's `setTimeout`, which a job an answer woke waits on.
 lunarlight-egress-fetch.workspace = true
-# The rules that ship, which a panic passes through before an application
-# started.
-lunarlight-redact.workspace = true
 # The runtime's values, its request and its response, which the functions
 # `serve!` writes take and answer.
 js-sys.workspace = true

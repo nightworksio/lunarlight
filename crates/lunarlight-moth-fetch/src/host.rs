@@ -140,13 +140,19 @@ impl<C: Send + Sync + 'static, K: Hold> Fetch<C, K> {
     /// The [`StartError`] of a start step that failed, or of a part of the
     /// application this host does not run.
     pub async fn start(self) -> Result<Host, StartError> {
-        self.started(false).await
+        self.started(false, |_| {}).await
     }
 
-    /// The same, started, packing nothing where the runtime `packs`.
-    pub(crate) async fn started(self, packs: bool) -> Result<Host, StartError> {
+    /// The same, started, packing nothing where the runtime `packs`, and `noted`
+    /// once it is: what has the module's panics pass through its rules.
+    pub(crate) async fn started(
+        self,
+        packs: bool,
+        noted: impl FnOnce(&App<C, K>),
+    ) -> Result<Host, StartError> {
         let limits = self.limits();
         let app = self.app.start(runs(packs)).await?;
+        noted(&app);
         let left = Arc::new(Mutex::new(Vec::new()));
         let keeps = Arc::clone(&left);
         app.waking_left(move |wake| {

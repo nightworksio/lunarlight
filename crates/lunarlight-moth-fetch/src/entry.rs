@@ -13,7 +13,7 @@ use std::time::SystemTime;
 use js_sys::{Array, Object, Promise, Reflect};
 use lunarlight_clock::{Clock as _, SystemClock};
 use lunarlight_egress_fetch::FetchTimer;
-use lunarlight_moth::{Hold, Log as _, StartError, Then, Wake, next_look};
+use lunarlight_moth::{Hold, Line, Log as _, StartError, Then, Wake, next_look, note_panics};
 use lunarlight_moth_fetch_handler::{
     Answered, Answering, Build, Carried, Console, Erased, Gate, Given, Over, Ports, Unserved,
     Voice, answered, head_of, instant, millis, respond, span_millis, told, woke,
@@ -23,7 +23,6 @@ use wasm_bindgen_futures::future_to_promise;
 use web_sys::Request;
 
 use crate::host::{Fetch, Host};
-use crate::panics;
 
 /// Who speaks for this host.
 const VOICE: Voice = Voice::of("lunarlight-moth-fetch");
@@ -78,6 +77,12 @@ impl fmt::Display for Unstarted {
     }
 }
 
+/// Writes `line` on the console: one function, so that a panic of a module that
+/// serves several applications is written once.
+fn console(line: &Line) {
+    Console.write(line);
+}
+
 /// A start under way, its context's type forgotten.
 type Starting<'a> = Pin<Box<dyn Future<Output = Result<Host, Unstarted>> + 'a>>;
 
@@ -104,7 +109,7 @@ where
                 .await
                 .map_err(|failed| Unstarted::Unbuilt(told(&failed)))?;
             fetch
-                .started(ports.packs())
+                .started(ports.packs(), |app| app.note_panics(console))
                 .await
                 .map_err(Unstarted::Failed)
         })
@@ -156,13 +161,10 @@ impl Served {
     async fn started(&self) -> Option<Rc<Host>> {
         self.gate
             .started(|| async {
-                panics::note(|line| Console.write(line));
+                // The rules of each application that started take this over.
+                note_panics(console);
                 match self.build.starting(&self.ports).await {
-                    Ok(host) => {
-                        let host = Rc::new(host);
-                        panics::heed(&host);
-                        Some(host)
-                    }
+                    Ok(host) => Some(Rc::new(host)),
                     Err(unstarted) => {
                         VOICE.said(None, unstarted);
                         None
