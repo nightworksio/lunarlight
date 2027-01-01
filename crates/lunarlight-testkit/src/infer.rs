@@ -1,10 +1,9 @@
 //! A host that runs models beside its caller, answering what a test
 //! scripted.
 
-use std::future::{Future, ready};
-
 use lunarlight_llm::{Answer, Error, Infer, Inference, Kind, Usage};
 
+use crate::awaited::awaited;
 use crate::script::{Script, Strayed};
 
 /// An [`Infer`] that answers the inferences a test scripted, each once, and
@@ -15,6 +14,9 @@ use crate::script::{Script, Strayed};
 /// an adapter reads them, so the answer is bounded and held to the schema
 /// as a real host's is; throw words, which the inference tells the kind of;
 /// or fail with an error the test made whole.
+///
+/// An inference nobody waits for is not asked, as with a real host, and is not
+/// kept.
 ///
 /// An inference that was not scripted is refused with
 /// [`Kind::Unsupported`], as a host refuses a model it does not run, and the
@@ -123,8 +125,8 @@ impl ScriptedInfer {
 }
 
 impl Infer for ScriptedInfer {
-    fn infer(&self, inference: &Inference) -> impl Future<Output = Result<Answer, Error>> + Send {
-        ready(self.answer(inference))
+    async fn infer(&self, inference: &Inference) -> Result<Answer, Error> {
+        awaited(|| self.answer(inference)).await
     }
 }
 
@@ -158,6 +160,8 @@ mod tests {
         let host = ScriptedInfer::default()
             .answering("m", r#"{"response":{"priority":"high"}}"#)
             .answering("m", r#"{"response":{"priority":"soon"}}"#);
+        // One nobody waits for takes no answer.
+        drop(host.infer(&workers));
         let answer = asked(&host, &workers).unwrap();
         assert_eq!(answer.value(), &json!({ "priority": "high" }));
         assert_eq!(answer.usage(), None);

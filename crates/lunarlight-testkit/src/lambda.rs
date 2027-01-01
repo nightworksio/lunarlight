@@ -2,13 +2,13 @@
 //! test says.
 
 use std::fmt;
-use std::future::{Future, ready};
 
 use lunarlight_aws::lambda::RequestPayload;
 use lunarlight_aws_lambda::{Context, Failure, Function, Invocation, Serve};
 use lunarlight_http::Response;
 use lunarlight_secret::SecretText;
 
+use crate::awaited::awaited;
 use crate::held::Held;
 
 /// How a [`FakeFunction`] answers an invocation.
@@ -18,7 +18,8 @@ type Answer = Box<dyn Fn(&Invocation) -> Result<SecretText, Failure> + Send + Sy
 type Served = Box<dyn Fn(&RequestPayload, &Context) -> Response + Send + Sync>;
 
 /// A [`Function`] that answers each invocation as the test's `answer`
-/// says, at once, and keeps each event it was handed, in order.
+/// says, at once, and keeps each event it was handed, in order. One that is
+/// not awaited was handed nothing.
 pub struct FakeFunction {
     answer: Answer,
     events: Held<Vec<Vec<u8>>>,
@@ -55,17 +56,18 @@ impl fmt::Debug for FakeFunction {
 }
 
 impl Function for FakeFunction {
-    fn invoked(
-        &self,
-        invocation: Invocation,
-    ) -> impl Future<Output = Result<SecretText, Failure>> + Send {
-        self.events.lock().push(invocation.event().to_vec());
-        ready((self.answer)(&invocation))
+    async fn invoked(&self, invocation: Invocation) -> Result<SecretText, Failure> {
+        awaited(|| {
+            self.events.lock().push(invocation.event().to_vec());
+            (self.answer)(&invocation)
+        })
+        .await
     }
 }
 
 /// A [`Serve`] that answers each request as the test's `answer` says, at
-/// once, and keeps the path of each request it was handed, in order.
+/// once, and keeps the path of each request it was handed, in order. One that
+/// is not awaited was handed nothing.
 pub struct FakeServe {
     answer: Served,
     paths: Held<Vec<String>>,
@@ -101,13 +103,12 @@ impl fmt::Debug for FakeServe {
 }
 
 impl Serve for FakeServe {
-    fn serve(
-        &self,
-        request: RequestPayload,
-        context: Context,
-    ) -> impl Future<Output = Response> + Send {
-        self.paths.lock().push(request.path().to_owned());
-        ready((self.answer)(&request, &context))
+    async fn serve(&self, request: RequestPayload, context: Context) -> Response {
+        awaited(|| {
+            self.paths.lock().push(request.path().to_owned());
+            (self.answer)(&request, &context)
+        })
+        .await
     }
 }
 
@@ -131,6 +132,7 @@ mod tests {
         let answer = answered(function.invoked(Invocation::new(context(), "{}"))).unwrap();
         assert_eq!(answer.map(|text| text.expose().to_string()), Ok("2".into()));
         let failing = FakeFunction::new(|_| Err(Failure::new("Oops", "it failed")));
+        drop(failing.invoked(Invocation::new(context(), "token-0")));
         let refused = answered(failing.invoked(Invocation::new(context(), "token-1")));
         assert!(refused.unwrap().is_err());
         assert_eq!(failing.events(), [b"token-1".to_vec()]);
@@ -146,6 +148,7 @@ mod tests {
         });
         let event = br#"{"version": "2.0", "rawPath": "/notes", "requestContext": {"http": {"method": "GET", "path": "/notes"}}}"#;
         let request = RequestPayload::read(event).unwrap();
+        drop(server.serve(request.clone(), context()));
         let response = answered(server.serve(request, context())).unwrap();
         assert_eq!(response.body.as_deref(), Some(&b"request-1 /notes"[..]));
         assert_eq!(server.paths(), ["/notes"]);
