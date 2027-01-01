@@ -93,7 +93,7 @@ pub fn unit(daemon: &Daemon, owner: &Name, scope: Scope) -> Result<String, Error
 
 /// The timer that has systemd run `daemon` [every](Daemon::every) so long,
 /// marked as `owner`'s: the text of `<name>.timer`, which goes beside the
-/// [`unit`]. There is none for a program that is kept running.
+/// [`unit()`]. There is none for a program that is kept running.
 ///
 /// The first turn is as the timer starts, and each after it as long after the
 /// last one began. Unless it is told, systemd moves a turn by up to a minute
