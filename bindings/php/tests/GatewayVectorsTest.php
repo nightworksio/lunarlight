@@ -38,7 +38,8 @@ use RuntimeException;
  * @phpstan-type Step array{at: DateTimeImmutable, call: string, link: ?int, given: mixed}
  * @phpstan-type Settings array{
  *     token: ?string, gateway: ?string, api: ?string, agent: ?string, os: ?string, browser: ?string,
- *     device: ?string, hello_ms: ?int, renew_before_ms: ?int, intents: ?int, caller_waits: bool,
+ *     device: ?string, hello_ms: ?int, renew_before_ms: ?int, lasts_at_most_ms: ?int, intents: ?int,
+ *     caller_waits: bool,
  *     shard: array{int, int}|null, domains: list<string>|null, backoff: ?Backoff, limits: Limits,
  *     resume_from: array{string, int, ?string}|null,
  * }
@@ -103,6 +104,7 @@ final class GatewayVectorsTest extends VectorsTestCase
             'api' => $settings->maybe('api'), 'agent' => $settings->maybe('agent'), 'os' => $settings->maybe('os'),
             'browser' => $settings->maybe('browser'), 'device' => $settings->maybe('device'),
             'hello_ms' => $number('hello_ms'), 'renew_before_ms' => $number('renew_before_ms'),
+            'lasts_at_most_ms' => $number('lasts_at_most_ms'),
             'intents' => $number('intents'), 'caller_waits' => $settings->any('caller_waits') === true,
             'shard' => $shard === null ? null : [$shard[0] ?? 0, $shard[1] ?? 0],
             'domains' => $settings->has('domains') ? $settings->texts('domains') : null,
@@ -374,6 +376,8 @@ final class GatewayVectorsTest extends VectorsTestCase
         $chosen = $settings['domains'] === null ? $chosen : $chosen->domains($settings['domains']);
         $renew = $settings['renew_before_ms'];
         $chosen = $renew === null ? $chosen : $chosen->renewBefore($renew);
+        $lasts = $settings['lasts_at_most_ms'];
+        $chosen = $lasts === null ? $chosen : $chosen->lastsAtMost($lasts);
         $chosen = $settings['api'] === null ? $chosen : $chosen->api($settings['api']);
         $chosen = $settings['agent'] === null ? $chosen : $chosen->agent($settings['agent']);
         $session = new Slack\Session(Secret::of($settings['token'] ?? 'slack-app-token'), $chosen, $random);

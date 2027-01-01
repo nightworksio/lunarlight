@@ -84,8 +84,8 @@ impl Settings {
     }
 
     /// The same, asking for the connection that is to take over
-    /// `milliseconds` before Slack said the one held ends, and never sooner
-    /// than halfway through its lifetime.
+    /// `milliseconds` before the one held ends, and never sooner than
+    /// halfway through its lifetime.
     ///
     /// # Errors
     ///
@@ -93,6 +93,17 @@ impl Settings {
     pub fn renew_before(&self, milliseconds: i64) -> Result<Self, PhpException> {
         let renew = millis(milliseconds, "the margin before a connection ends")?;
         Ok(Self(self.0.clone().renew_before(renew)))
+    }
+
+    /// The same, holding a connection for `milliseconds` at most, and for
+    /// that long where Slack did not say. Less than ten minutes is those ten.
+    ///
+    /// # Errors
+    ///
+    /// A `ValueError` where `milliseconds` is below 0.
+    pub fn lasts_at_most(&self, milliseconds: i64) -> Result<Self, PhpException> {
+        let lasts = millis(milliseconds, "the longest a connection is held")?;
+        Ok(Self(self.0.clone().lasts_at_most(lasts)))
     }
 
     /// The same, reading each frame within `limits`.
@@ -141,6 +152,10 @@ impl Session {
     /// How long before a connection ends a session asks for the next unless
     /// its settings say otherwise, in milliseconds.
     const RENEW_BEFORE: u64 = slack::RENEW_BEFORE.as_secs() * 1000;
+
+    /// How long a session holds a connection at most unless its settings
+    /// say otherwise, in milliseconds.
+    const LONGEST_LIFETIME: u64 = slack::LONGEST_LIFETIME.as_secs() * 1000;
 
     /// A session of the app whose app-level token is `token`, under
     /// `settings`, its waits spread by draws from `random`, a
