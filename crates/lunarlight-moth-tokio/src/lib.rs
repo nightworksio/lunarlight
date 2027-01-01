@@ -153,7 +153,8 @@
 //!   that one error tells of both; [`Backend`], its database, and
 //!   `lunarlight-store`'s
 //!   [`Unaddressed`](lunarlight_store::address::Unaddressed), why an address
-//!   names none; [`Polling`], how its queues are polled.
+//!   names none; [`Polling`], how its queues are polled, their messages
+//!   claimed as `lunarlight-queue`'s [`Claims`](lunarlight_queue::Claims) says.
 //! - [`Connections`], how the connections of its clients are held,
 //!   [`Full`], what becomes of one that finds no place,
 //!   `lunarlight-native`'s `PerClient`, how many places one may take,

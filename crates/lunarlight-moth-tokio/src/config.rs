@@ -10,21 +10,16 @@ use std::time::Duration;
 use lunarlight_egress::Policy;
 use lunarlight_moth::TrustedProxies;
 use lunarlight_moth_hyper::{Connections, GRACE};
+use lunarlight_queue::Claims;
 use lunarlight_said::Message;
 use lunarlight_secret::{Secret, Secrets};
 use lunarlight_settings::{Error, Fault, Reader, Setting};
-use lunarlight_store::address::Address;
-
-use crate::messages;
-use lunarlight_store::address::{DATABASE_URL, Unaddressed};
+use lunarlight_store::address::{Address, BUSY, DATABASE_URL, Unaddressed};
 use lunarlight_store_postgres::Options;
 
 use crate::listen::{LOCAL, listen_address};
+use crate::messages;
 use crate::proxies::trusted_proxies;
-
-/// How long a SQLite file is waited for while another process writes to
-/// it, unless the configuration says otherwise.
-const BUSY: Duration = Duration::from_secs(5);
 
 /// How a native process is run.
 ///
@@ -232,18 +227,9 @@ pub struct Polling {
     /// before the next: a second unless it is set. A poll that found a
     /// whole batch polls again at once.
     pub pause: Duration,
-    /// How long a message is claimed for: five minutes unless it is set,
-    /// well beyond a handler's longest run and the difference between two
-    /// machines' clocks. A message whose consumer stopped is due again once
-    /// it is over.
-    pub visibility: Duration,
-    /// How long the id of a message that is done is remembered, so that one
-    /// sent again under it is not done again: a day unless it is set. The
-    /// queue lets go of older ones as it is polled.
-    pub remembered: Duration,
-    /// How many messages of a queue one poll claims at most: ten unless it
-    /// is set.
-    pub batch: u32,
+    /// How its messages are claimed, as every host's queue claims them unless
+    /// it is set.
+    pub claims: Claims,
 }
 
 impl Polling {
@@ -252,9 +238,7 @@ impl Polling {
     pub const fn new() -> Self {
         Self {
             pause: Duration::from_secs(1),
-            visibility: Duration::from_secs(300),
-            remembered: Duration::from_hours(24),
-            batch: 10,
+            claims: Claims::new(),
         }
     }
 }
