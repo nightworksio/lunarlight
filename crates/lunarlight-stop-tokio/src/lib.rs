@@ -30,6 +30,9 @@
 //! crate names it, and nothing of it is of use on a wasm32 target.
 
 #![forbid(unsafe_code)]
+// An overflow panics in a debug build and wraps in a release one, so each
+// sum is checked or saturating, and says why it cannot pass its bound.
+#![deny(clippy::arithmetic_side_effects)]
 
 use std::future::Future;
 use std::io;
