@@ -28,16 +28,6 @@ message = "{$what}: {$answer}"
 state = "reviewed"
 source = "e8d8db50aac3ff51"
 
-[part.fault]
-message = "{$what}: {$fault}"
-state = "reviewed"
-source = "e6f9d3564fe3ea37"
-
-[part.unanswered]
-message = "{$what}: {$reason}"
-state = "reviewed"
-source = "48b30790ef6a87d7"
-
 [part.limit]
 message = """
 .input {$most :integer useGrouping=never}
