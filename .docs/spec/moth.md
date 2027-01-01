@@ -155,8 +155,11 @@ the application.
 - The router is a tree of segments in which each node is the child of
   one alone, so a search visits each node once at most: it takes no more
   steps than twice the nodes of the table, whatever the path, and none
-  for a path with more segments than the deepest route. Its tests count
-  the steps.
+  for a path with more segments than the deepest route, where no route
+  takes the rest of one. Its tests count the steps.
+- A route of `/files/{+path}` takes the rest of a path and is tried last:
+  after the text and the parameters of its segment, and where those lead to
+  no route of the method.
 - A handler is an `async fn` or a closure whose arguments, up to eight,
   are extractors, and whose future is `Send`. Its arguments are taken in
   their order, and the first that cannot be is answered in its place.
@@ -691,8 +694,7 @@ instance is known there by its workflow's name and its id joined by
 
 `moth-files` has an application serve files with `app.serve_files(prefix,
 Served::new(files, grants))`, to a client that holds a link of the kit's
-`GrantedLinks`: a `GET` and a `PUT` of each path up to 16 segments below the
-prefix. A bucket checks its own links; this is for files that have no server.
+`GrantedLinks`: a `GET` and a `PUT` of each path below the prefix. A bucket checks its own links; this is for files that have no server.
 
 - **A grant is the whole of who may.** It is checked before anything else, and
   a request without one that holds is `403`, `file_ungranted`. Which reason it
