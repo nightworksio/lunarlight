@@ -6,7 +6,7 @@
 // from the caller's random or the host's, and handed beside the request, so the module draws nothing
 // of its own.
 
-import { HOST_RANDOM, type Random, secondsOf } from '@nightworksio/lunarlight-shared';
+import { HOST_RANDOM, type Random, secondsOf, textOf } from '@nightworksio/lunarlight-shared';
 import {
     type Exports,
     type RequireWasm,
@@ -36,6 +36,9 @@ export const VERSION = '0.0.0';
  * once, since the module verifies with its own code, and is awaited all the same.
  */
 export interface Module extends Exports {
+    readonly webauthnConfiguration: (configuration: string) => void;
+    readonly webauthnCeremony: (json: string) => string;
+    readonly webauthnRecord: (json: string) => string;
     readonly webauthnBeginRegistration: (request: string, random: Uint8Array) => string;
     readonly webauthnBeginAuthentication: (request: string, random: Uint8Array) => string;
     readonly webauthnFinishRegistration: (request: string) => string | Promise<string>;
@@ -43,6 +46,9 @@ export interface Module extends Exports {
 }
 
 const taken = handoff<Module>('webauthn', VERSION, [
+    'webauthnConfiguration',
+    'webauthnCeremony',
+    'webauthnRecord',
     'webauthnBeginRegistration',
     'webauthnBeginAuthentication',
     'webauthnFinishRegistration',
@@ -50,8 +56,9 @@ const taken = handoff<Module>('webauthn', VERSION, [
 ]);
 
 /**
- * Makes every `RelyingParty` begin and check its ceremonies through the wasm module from now on,
- * where it carries them at this package's version, and answers whether it does.
+ * Makes every `RelyingParty` be judged, and begin and check its ceremonies, and every ceremony and
+ * record be read, through the wasm module from now on, where it carries them at this package's
+ * version, and answers whether it does.
  *
  * Give it the module's exports once the module is started, or a promise of them, such as
  * `import('@nightworksio/lunarlight-wasm')`. A module that is missing, not started, built without
@@ -92,6 +99,38 @@ export function handed(verify?: unknown, ours?: unknown): Module | undefined {
         );
     }
     return undefined;
+}
+
+/**
+ * `json` as the module is handed it. Bytes that are no UTF-8 are no text of its, and are handed as
+ * none, which is refused as they are.
+ */
+function handable(json: string | Uint8Array): string {
+    return typeof json === 'string' ? json : (textOf(json) ?? '');
+}
+
+/**
+ * Refuses a configuration no relying party can hold, its JSON `json`, through the module, as
+ * `RelyingParty.fromJson` says. @internal
+ */
+export function judged(asked: Module, json: string | Uint8Array): void {
+    through(
+        asked,
+        () => {
+            asked.webauthnConfiguration(handable(json));
+        },
+        refusal,
+    );
+}
+
+/** The ceremony `json` writes, as the module writes it again, for `Ceremony.fromJson`. @internal */
+export function ceremonyOf(asked: Module, json: string | Uint8Array): string {
+    return through(asked, () => asked.webauthnCeremony(handable(json)), refusal);
+}
+
+/** The record `json` writes, as the module writes it again, for `CredentialRecord.fromJson`. @internal */
+export function recordOf(asked: Module, json: string | Uint8Array): string {
+    return through(asked, () => asked.webauthnRecord(handable(json)), refusal);
 }
 
 /** Begins registering a passkey through the module, as `RelyingParty.beginRegistration` says. @internal */
@@ -168,7 +207,7 @@ export async function registered(
         asked.webauthnFinishRegistration(JSON.stringify(request)),
     )) as Finished;
     return {
-        record: CredentialRecord.fromJson(answer.record),
+        record: CredentialRecord.read(answer.record),
         userVerified: answer.user_verified,
         extensions: bytesOr(answer.extensions),
     };
@@ -199,7 +238,7 @@ export async function authenticated(
         asked.webauthnFinishAuthentication(JSON.stringify(request)),
     )) as Finished & { readonly counter_regressed: boolean };
     return {
-        record: CredentialRecord.fromJson(answer.record),
+        record: CredentialRecord.read(answer.record),
         userVerified: answer.user_verified,
         counterRegressed: answer.counter_regressed,
         extensions: bytesOr(answer.extensions),
@@ -249,7 +288,7 @@ function begun(answer: string): Begun {
         readonly options: string;
         readonly ceremony: string;
     };
-    return new Begun(options, Ceremony.fromJson(ceremony));
+    return new Begun(options, Ceremony.read(ceremony));
 }
 
 /**

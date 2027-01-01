@@ -4,6 +4,7 @@ import { expect, test } from 'vitest';
 
 import {
     Ceremony,
+    CredentialRecord,
     ModuleRequired,
     RegistrationResponse,
     RelyingParty,
@@ -31,12 +32,17 @@ function registration() {
 }
 
 test('a module that is refused where one is required is thrown at, and so is every ceremony', async () => {
-    await expect(requireWasm(fake('0.0.0-other'))).rejects.toThrow(ModuleRequired);
+    // What is built and read before a module is required is held, and asks for nothing by itself.
     const party = RelyingParty.of(PARTY);
+    const { party: registering, ceremony, response, now } = registration();
+    await expect(requireWasm(fake('0.0.0-other'))).rejects.toThrow(ModuleRequired);
     expect(() => party.beginAuthentication(NOW)).toThrow(
         'the module is required for webauthn, and the module carries webauthn 0.0.0-other, and this package is 0.0.0',
     );
-    const { party: registering, ceremony, response, now } = registration();
+    expect(() => RelyingParty.of(PARTY)).toThrow(ModuleRequired);
+    expect(() => RelyingParty.fromJson(JSON.stringify(PARTY))).toThrow(ModuleRequired);
+    expect(() => Ceremony.fromJson(ceremony.toJson())).toThrow(ModuleRequired);
+    expect(() => CredentialRecord.fromJson('{}')).toThrow(ModuleRequired);
     await expect(registering.register(ceremony, response, now)).rejects.toThrow(ModuleRequired);
 });
 

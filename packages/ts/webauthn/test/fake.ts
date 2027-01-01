@@ -22,6 +22,9 @@ import { VERSION } from '../src/wasm.ts';
 /** What the fake was asked, each request as it was handed over. */
 export interface Fake {
     readonly versions: () => string;
+    readonly webauthnConfiguration: (configuration: string) => void;
+    readonly webauthnCeremony: (json: string) => string;
+    readonly webauthnRecord: (json: string) => string;
     readonly webauthnBeginRegistration: (request: string, random: Uint8Array) => string;
     readonly webauthnBeginAuthentication: (request: string, random: Uint8Array) => string;
     readonly webauthnFinishRegistration: (request: string) => Promise<string>;
@@ -74,6 +77,12 @@ export function fake(version: string = VERSION): Fake {
     return {
         asked,
         versions: () => JSON.stringify({ webauthn: version }),
+        // What is read alone is no request: the vectors that reach each show it is asked.
+        webauthnConfiguration(configuration) {
+            answering(() => readConfiguration(configuration));
+        },
+        webauthnCeremony: (json) => answering(() => Ceremony.read(json).toJson()),
+        webauthnRecord: (json) => answering(() => CredentialRecord.read(json).toJson()),
         webauthnBeginRegistration(request, random) {
             const { configuration, now, user, excluded } = read(request) as {
                 configuration: string;
@@ -90,7 +99,7 @@ export function fake(version: string = VERSION): Fake {
                         name: user.name,
                         displayName: user.display_name,
                     },
-                    excluded.map((record) => CredentialRecord.fromJson(record)),
+                    excluded.map((record) => CredentialRecord.read(record)),
                     from(random),
                 );
                 return JSON.stringify({
@@ -109,7 +118,7 @@ export function fake(version: string = VERSION): Fake {
                 const begun = beginAuthentication(
                     readConfiguration(configuration),
                     new Date(now),
-                    allowed.map((record) => CredentialRecord.fromJson(record)),
+                    allowed.map((record) => CredentialRecord.read(record)),
                     from(random),
                 );
                 return JSON.stringify({
@@ -129,7 +138,7 @@ export function fake(version: string = VERSION): Fake {
                 const done = await register(
                     readConfiguration(configuration),
                     verify,
-                    Ceremony.fromJson(ceremony),
+                    Ceremony.read(ceremony),
                     RegistrationResponse.fromJson(response),
                     new Date(now),
                 );
@@ -154,9 +163,9 @@ export function fake(version: string = VERSION): Fake {
                 const done = await authenticate(
                     readConfiguration(configuration),
                     verify,
-                    Ceremony.fromJson(ceremony),
+                    Ceremony.read(ceremony),
                     AuthenticationResponse.fromJson(response),
-                    CredentialRecord.fromJson(record),
+                    CredentialRecord.read(record),
                     new Date(now),
                 );
                 return JSON.stringify({

@@ -19,8 +19,16 @@ import { configured } from './fake.ts';
 
 const module = await built('webauthn');
 
-/** The kinds of case whose answers a relying party asks the module for. */
-const HANDED = ['registration-options', 'authentication-options', 'registration', 'authentication'];
+/** The kinds of case the module answers, each of which reaches it. */
+const HANDED = [
+    'configuration',
+    'ceremony',
+    'record',
+    'registration-options',
+    'authentication-options',
+    'registration',
+    'authentication',
+];
 
 test('every ceremony of the vectors is answered through the module, and each reaches it', async () => {
     const count = counted(module);

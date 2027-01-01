@@ -172,7 +172,9 @@ await requireWasm(import('@nightworksio/lunarlight-wasm'));
 
 From then on every `RelyingParty` begins and checks its passkey ceremonies
 through the module: `beginRegistration`, `beginAuthentication`, `register` and
-`authenticate`, with the same arguments, answers and refusals.
+`authenticate`, with the same arguments, answers and refusals. The module
+judges the relying party too, when it is built, and reads what the caller kept:
+`Ceremony.fromJson` and `CredentialRecord.fromJson`.
 
 The relying party's configuration, the ceremony, the records and the browser's
 response cross as the JSON the crate reads and writes; the challenge is drawn
@@ -190,8 +192,10 @@ every later one throws an error of the kind `fault`, until a module started
 anew is handed over, and `whyNot()` says so.
 
 `requireWasm(module)`, or `useWasm(module, { required: true })`, requires the
-module from then on, for as long as the package is loaded: a module that is
-refused rejects with a `ModuleRequired`, every ceremony that finds no module
-in use throws one, and a check given a verifier of the caller's own throws a
-`TypeError`. Its `kind` is `module_required`, and its message says why no
-module is in use.
+module from then on, for as long as the package is loaded, and rejects with a
+`ModuleRequired` where it is refused. Its `kind` is `module_required`, and its
+message says why no module is in use.
+
+A relying party built, a record or a ceremony read and every ceremony begun or
+checked then throws one where it finds no module in use, and a check given a
+verifier of the caller's own throws a `TypeError`.
