@@ -1,0 +1,42 @@
+{
+  "component": "redact",
+  "case": "setting/a-header-with-a-tag-that-a-marker-follows-opens-no-block-in-pieces",
+  "input": {
+    "pieces": [
+      "pas",
+      "sword",
+      ": ",
+      "!s3c",
+      "r3t",
+      " |[RE",
+      "DA",
+      "CTED",
+      "]\n ",
+      " show",
+      "n\n",
+      "pass",
+      "wor",
+      "d: &h",
+      "4n",
+      "ter2",
+      "x |",
+      "- [RE",
+      "DA",
+      "CTED",
+      "]\n ",
+      " show",
+      "n\n",
+      "next",
+      ": s",
+      "hown"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "password: ![REDACTED] |[REDACTED]\n  shown\npassword: &[REDACTED] |- [REDACTED]\n  shown\nnext: shown",
+      "report": {
+        "key:password": 2
+      }
+    }
+  }
+}

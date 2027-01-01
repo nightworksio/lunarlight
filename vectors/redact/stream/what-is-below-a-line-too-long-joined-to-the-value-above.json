@@ -1,0 +1,26 @@
+{
+  "component": "redact",
+  "case": "stream/what-is-below-a-line-too-long-joined-to-the-value-above",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "one\ntwo"
+        }
+      ]
+    },
+    "longest_line": 18,
+    "pieces": [
+      "pass=one\ntwopi_key: &h4nter2x a\n -pass E\nend"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "pass=[REDACTED]\n [REDACTED]\nend",
+      "report": {
+        "key:pass": 1,
+        "known": 1
+      }
+    }
+  }
+}

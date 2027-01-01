@@ -1,0 +1,52 @@
+{
+  "component": "redact",
+  "case": "setting/what-starts-below-a-key-and-is-no-value-in-pieces",
+  "input": {
+    "pieces": [
+      "pas",
+      "sword",
+      ":\n",
+      "show",
+      "n\np",
+      "asswo",
+      "rd",
+      ":\n  ",
+      "nam",
+      "e: sh",
+      "ow",
+      "n\npa",
+      "ssw",
+      "ord:\n",
+      "  ",
+      "\"nam",
+      "e\" ",
+      ": sho",
+      "wn",
+      "\npas",
+      "swo",
+      "rd:\n ",
+      " n",
+      "ame:",
+      "\n  ",
+      "  sho",
+      "wn",
+      "\npas",
+      "swo",
+      "rd:\n ",
+      " ?",
+      " sho",
+      "wn\n",
+      "passw",
+      "or",
+      "d:\n-",
+      "sho",
+      "wn\n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "password:\nshown\npassword:\n  name: shown\npassword:\n  \"name\" : shown\npassword:\n  name:\n    shown\npassword:\n  ? shown\npassword:\n-shown\n",
+      "report": {}
+    }
+  }
+}

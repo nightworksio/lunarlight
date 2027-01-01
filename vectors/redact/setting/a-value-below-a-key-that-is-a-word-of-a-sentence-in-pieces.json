@@ -1,0 +1,38 @@
+{
+  "component": "redact",
+  "case": "setting/a-value-below-a-key-that-is-a-word-of-a-sentence-in-pieces",
+  "input": {
+    "pieces": [
+      "pas",
+      "s:\n  ",
+      "on",
+      "e\nne",
+      "xt:",
+      " show",
+      "n\n",
+      "kek:",
+      " # ",
+      "note\n",
+      "  ",
+      "two\n",
+      "nex",
+      "t: sh",
+      "ow",
+      "n\npa",
+      "ss:",
+      " the\n",
+      "  ",
+      "show",
+      "n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "pass:\n  [REDACTED]\nnext: shown\nkek: # note\n  [REDACTED]\nnext: shown\npass: the\n  shown",
+      "report": {
+        "key:kek": 1,
+        "key:pass": 1
+      }
+    }
+  }
+}

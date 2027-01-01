@@ -1,0 +1,54 @@
+{
+  "component": "redact",
+  "case": "setting/a-line-that-ends-in-a-backslash-goes-on-in-pieces",
+  "input": {
+    "pieces": [
+      "pas",
+      "sword",
+      "=o",
+      "ne\\\n",
+      "  t",
+      "wo th",
+      "re",
+      "e\\\n\n",
+      "  f",
+      "our\nn",
+      "ex",
+      "t=sh",
+      "own",
+      "\ntoke",
+      "n ",
+      "= \\\n",
+      "  f",
+      "ive\nn",
+      "ex",
+      "t=sh",
+      "own",
+      "\npass",
+      "wo",
+      "rd=s",
+      "ix\\",
+      "\\\nnex",
+      "t=",
+      "show",
+      "n\np",
+      "asswo",
+      "rd",
+      "=sev",
+      "en ",
+      "shown",
+      "\\\n",
+      "show",
+      "n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "password=[REDACTED]\\\n  [REDACTED]\n\n  [REDACTED]\nnext=shown\ntoken = \\\n  [REDACTED]\nnext=shown\npassword=[REDACTED]\\\\\nnext=shown\npassword=[REDACTED] shown\\\nshown",
+      "report": {
+        "key:password": 5,
+        "key:token": 1
+      }
+    }
+  }
+}

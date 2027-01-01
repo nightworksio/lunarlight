@@ -1,0 +1,46 @@
+{
+  "component": "redact",
+  "case": "setting/a-string-between-three-quotes-is-one-value-in-pieces",
+  "input": {
+    "pieces": [
+      "pas",
+      "sword",
+      " =",
+      " \"\"\"",
+      "hun",
+      "ter\"2",
+      " \"",
+      "\" on",
+      "e\"\"",
+      "\"\npas",
+      "sw",
+      "ord:",
+      " ''",
+      "'it's",
+      " o",
+      "ne''",
+      "'\np",
+      "asswo",
+      "rd",
+      " = \"",
+      "\"\"\"",
+      "\"\"\npa",
+      "ss",
+      "word",
+      " = ",
+      "\"\"\nne",
+      "xt",
+      " = \"",
+      "sho",
+      "wn\""
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "password = \"\"\"[REDACTED]\"\"\"\npassword: '''[REDACTED]'''\npassword = \"\"\"\"\"\"\npassword = \"\"\nnext = \"shown\"",
+      "report": {
+        "key:password": 2
+      }
+    }
+  }
+}

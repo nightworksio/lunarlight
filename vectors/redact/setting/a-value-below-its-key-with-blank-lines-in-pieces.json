@@ -1,0 +1,26 @@
+{
+  "component": "redact",
+  "case": "setting/a-value-below-its-key-with-blank-lines-in-pieces",
+  "input": {
+    "pieces": [
+      "token: |\n",
+      "\n  on",
+      "e\n",
+      "\n",
+      "\n  two\n \t",
+      " \n  three\r",
+      "\n",
+      "\r\n  four",
+      "\n\nnext: ",
+      "shown"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "token: |\n\n  [REDACTED]\n\n\n  [REDACTED]\n \t \n  [REDACTED]\r\n\r\n  [REDACTED]\n\nnext: shown",
+      "report": {
+        "key:token": 4
+      }
+    }
+  }
+}

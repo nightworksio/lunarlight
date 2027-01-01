@@ -1,0 +1,45 @@
+{
+  "component": "redact",
+  "case": "setting/a-list-or-an-object-over-lines-goes-where-it-is-further-in-than-its-key-in-pieces",
+  "input": {
+    "pieces": [
+      "{\n ",
+      " \"pas",
+      "sw",
+      "ord\"",
+      ": {",
+      "\n    ",
+      "\"o",
+      "ne\":",
+      " 2\n",
+      "  },\n",
+      "  ",
+      "\"tok",
+      "en\"",
+      ": [\n ",
+      "  ",
+      " \"th",
+      "ree",
+      "\",\n  ",
+      "  ",
+      "\"fou",
+      "r\"\n",
+      "  ],\n",
+      "  ",
+      "\"nex",
+      "t\":",
+      " \"sho",
+      "wn",
+      "\"\n}"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "{\n  \"password\": [REDACTED]\n    [REDACTED]\n  },\n  \"token\": [REDACTED]\n    [REDACTED]\n    [REDACTED]\n  ],\n  \"next\": \"shown\"\n}",
+      "report": {
+        "key:password": 2,
+        "key:token": 3
+      }
+    }
+  }
+}

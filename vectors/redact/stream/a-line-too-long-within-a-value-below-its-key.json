@@ -1,0 +1,22 @@
+{
+  "component": "redact",
+  "case": "stream/a-line-too-long-within-a-value-below-its-key",
+  "input": {
+    "longest_line": 16,
+    "pieces": [
+      "token: |\n  one\n  0123",
+      "456789012345",
+      "6789\n  tw",
+      "o\nnext: shown"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "token: |\n  [REDACTED]\n[REDACTED]\n  [REDACTED]\nnext: shown",
+      "report": {
+        "key:token": 2,
+        "overlong": 1
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/an-escaped-quote-below-in-a-here-string-of-a-command-does-not-end-it",
+  "input": {
+    "text": "PASSWORD=$(cat <<<\"one\nab\\\" zqx\")"
+  },
+  "expect": {
+    "ok": {
+      "text": "PASSWORD=[REDACTED]\n[REDACTED]",
+      "report": {
+        "key:password": 2
+      }
+    }
+  }
+}

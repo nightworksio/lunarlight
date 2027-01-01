@@ -1,0 +1,16 @@
+{
+  "component": "redact",
+  "case": "setting/a-here-document-goes-to-its-word",
+  "input": {
+    "text": "password = <<EOT\none\n  EOT\nEOT;\n  two\nEOT\nshown\npassword=<<-EOT\n\tthree\n  EOT\n\tEOT\nshown\ntoken: <<~'END_KEY'\n  four\n  END_KEY\nshown\npassword = <<-\"eof\"\nfive\n  eof\nshown\npassword = <<\\EOT\nsix\nEOT\nshown"
+  },
+  "expect": {
+    "ok": {
+      "text": "password = <<EOT\n[REDACTED]\n  [REDACTED]\n[REDACTED]\n  [REDACTED]\nEOT\nshown\npassword=<<-EOT\n\t[REDACTED]\n  [REDACTED]\n\tEOT\nshown\ntoken: <<~'END_KEY'\n  [REDACTED]\n  END_KEY\nshown\npassword = <<-\"eof\"\n[REDACTED]\n  eof\nshown\npassword = <<\\EOT\n[REDACTED]\nEOT\nshown",
+      "report": {
+        "key:password": 8,
+        "key:token": 1
+      }
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "redact",
+  "case": "setting/a-plain-word-is-no-proof-for-the-one-after-it",
+  "input": {
+    "text": "password=<<<\"one\";token=<<<two\" three four\"\nshown"
+  },
+  "expect": {
+    "ok": {
+      "text": "password=<<<\"[REDACTED]\";token=<<<[REDACTED]\nshown",
+      "report": {
+        "key:password": 1,
+        "key:token": 1
+      }
+    }
+  }
+}

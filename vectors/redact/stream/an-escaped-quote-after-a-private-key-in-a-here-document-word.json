@@ -1,0 +1,19 @@
+{
+  "component": "redact",
+  "case": "stream/an-escaped-quote-after-a-private-key-in-a-here-document-word",
+  "input": {
+    "pieces": [
+      "password: <<<\"",
+      "-----BEGIN PRIVATE KEY-----\n",
+      "|12\\\" zqx\" x: y z\nzqx"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "password: <<<[REDACTED][REDACTED]\n[REDACTED]",
+      "report": {
+        "key:password": 3
+      }
+    }
+  }
+}

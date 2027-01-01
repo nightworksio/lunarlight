@@ -1,0 +1,35 @@
+{
+  "component": "redact",
+  "case": "setting/a-value-that-begins-with-a-dash-is-no-flag-in-pieces",
+  "input": {
+    "pieces": [
+      "mys",
+      "ql -p-o",
+      "ne",
+      " shown\n[\"--",
+      "passw",
+      "ord",
+      "\", \"-tw",
+      "o\"",
+      "], shown\n[\"",
+      "--pas",
+      "swo",
+      "rd\", \"-",
+      "-h",
+      "ost\", \"show",
+      "n\"]\nm",
+      "ysq",
+      "l -p -h",
+      " s",
+      "hown"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "mysql -p[REDACTED] shown\n[\"--password\", \"[REDACTED]\"], shown\n[\"--password\", \"--host\", \"shown\"]\nmysql -p -h shown",
+      "report": {
+        "key:password": 2
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/what-has-a-command-in-it-hides-the-line-it-is-on",
+  "input": {
+    "text": "password=$(echo one two) three\nshown\nmysql -p$(echo one) two\nshown\nmysql -p\"$(echo one two)\" three\nshown\nmysql -pone\"two three\"four five\nshown\nsh -c \"mysql -pone\" two\nshown"
+  },
+  "expect": {
+    "ok": {
+      "text": "password=[REDACTED]\nshown\nmysql -p[REDACTED]\nshown\nmysql -p[REDACTED]\nshown\nmysql -p[REDACTED]\nshown\nsh -c \"mysql -p[REDACTED]\nshown",
+      "report": {
+        "key:password": 5
+      }
+    }
+  }
+}

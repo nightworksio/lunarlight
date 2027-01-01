@@ -1,0 +1,16 @@
+{
+  "component": "redact",
+  "case": "setting/a-tag-and-an-anchor-are-skipped-before-a-value",
+  "input": {
+    "text": "password: &anchor hunter2\npassword: !local \"hunter two\"\npassword: &h4nter2x !!str hunter2\napi_key: !local &anchor hunter2\n\"password\": !local 1234\npassword: !Passw0rd\npassword:!x y\nnext: shown"
+  },
+  "expect": {
+    "ok": {
+      "text": "password: &anchor [REDACTED]\npassword: !local \"[REDACTED]\"\npassword: &[REDACTED] !!str [REDACTED]\napi_key: ![REDACTED] &[REDACTED] [REDACTED]\n\"password\": ![REDACTED] \"[REDACTED]\"\npassword: [REDACTED]\npassword:[REDACTED] y\nnext: shown",
+      "report": {
+        "key:api_key": 3,
+        "key:password": 8
+      }
+    }
+  }
+}

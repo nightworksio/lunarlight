@@ -1,0 +1,20 @@
+{
+  "component": "redact",
+  "case": "setting/a-private-key-with-no-end-in-a-value-below-its-key-in-pieces",
+  "input": {
+    "pieces": [
+      "token: |\n  a\n  -----BEGIN PRIV<>ATE KEY-----\n",
+      "  QUJDRA==\n",
+      "b c\n  d\nne",
+      "xt: shown"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "token: |\n  [REDACTED]\n  [REDACTED][REDACTED]\n  [REDACTED]\nnext: shown",
+      "report": {
+        "key:token": 4
+      }
+    }
+  }
+}

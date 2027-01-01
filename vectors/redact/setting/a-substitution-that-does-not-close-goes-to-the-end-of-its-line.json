@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-substitution-that-does-not-close-goes-to-the-end-of-its-line",
+  "input": {
+    "text": "--password-stdin <<<$(echo one two\nshown\n--password-stdin <<<`echo one two\nshown\n--password-stdin <<<${A:-one two\nshown"
+  },
+  "expect": {
+    "ok": {
+      "text": "--password-stdin <<<[REDACTED]\nshown\n--password-stdin <<<[REDACTED]\nshown\n--password-stdin <<<[REDACTED]\nshown",
+      "report": {
+        "key:password": 3
+      }
+    }
+  }
+}

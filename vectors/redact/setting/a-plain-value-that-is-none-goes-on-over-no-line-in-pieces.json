@@ -1,0 +1,51 @@
+{
+  "component": "redact",
+  "case": "setting/a-plain-value-that-is-none-goes-on-over-no-line-in-pieces",
+  "input": {
+    "pieces": [
+      "pas",
+      "sword",
+      ": ",
+      "null",
+      "\n  ",
+      "shown",
+      "\np",
+      "assw",
+      "ord",
+      ": $TO",
+      "KE",
+      "N\n  ",
+      "sho",
+      "wn\npa",
+      "ss",
+      "word",
+      ": t",
+      "he qu",
+      "ic",
+      "k\n  ",
+      "sho",
+      "wn\npa",
+      "ss",
+      ": th",
+      "e\n ",
+      " show",
+      "n\n",
+      "a pa",
+      "ssw",
+      "ord: ",
+      "hu",
+      "nter",
+      "2\n ",
+      " show",
+      "n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "password: null\n  shown\npassword: $TOKEN\n  shown\npassword: the quick\n  shown\npass: the\n  shown\na password: [REDACTED]\n  shown",
+      "report": {
+        "key:password": 1
+      }
+    }
+  }
+}

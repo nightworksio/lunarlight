@@ -1,0 +1,16 @@
+{
+  "component": "redact",
+  "case": "setting/a-value-that-starts-below-its-key",
+  "input": {
+    "text": "password:\n  hunter2\n  one: two\nnext: shown\ntoken: # note\n\n  \"one\n  two\"\nnext: shown\n- password: !!str\n    hunter2\n  next: shown"
+  },
+  "expect": {
+    "ok": {
+      "text": "password:\n  [REDACTED]\n  [REDACTED]\nnext: shown\ntoken: # note\n\n  [REDACTED]\n  [REDACTED]\nnext: shown\n- password: !!str\n    [REDACTED]\n  next: shown",
+      "report": {
+        "key:password": 3,
+        "key:token": 2
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/what-ends-a-word-ends-what-is-glued-to-a-value",
+  "input": {
+    "text": "{\"password\":\"one\",\"a\":\"shown\"}\nlogin(password=\"one\")shown\npassword=\"one\"; shown\n?password=[REDACTED]&a=shown\n<a password=\"one\"/>shown\npassword=\"one\". Shown\nsh -c \"a --password='one'\" && shown\n\"a\":\"PASSWORD='one'\\nA=shown\""
+  },
+  "expect": {
+    "ok": {
+      "text": "{\"password\":\"[REDACTED]\",\"a\":\"shown\"}\nlogin(password=\"[REDACTED]\")shown\npassword=\"[REDACTED]\"; shown\n?password=[REDACTED]&a=shown\n<a password=\"[REDACTED]\"/>shown\npassword=\"[REDACTED]\". Shown\nsh -c \"a --password='[REDACTED]'\" && shown\n\"a\":\"PASSWORD='[REDACTED]'\\nA=shown\"",
+      "report": {
+        "key:password": 7
+      }
+    }
+  }
+}

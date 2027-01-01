@@ -1,0 +1,28 @@
+{
+  "component": "redact",
+  "case": "setting/what-a-shell-puts-in-place-of-a-command-is-glued-to-a-value-in-pieces",
+  "input": {
+    "pieces": [
+      "pas",
+      "sword=\"",
+      "on",
+      "e\"$(echo tw",
+      "o) sh",
+      "own",
+      "\npasswo",
+      "rd",
+      "=\"one\"two\\ ",
+      "three",
+      " sh",
+      "own"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "password=\"[REDACTED]\"[REDACTED]\npassword=\"[REDACTED]\"[REDACTED]",
+      "report": {
+        "key:password": 4
+      }
+    }
+  }
+}

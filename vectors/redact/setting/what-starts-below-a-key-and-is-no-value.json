@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "setting/what-starts-below-a-key-and-is-no-value",
+  "input": {
+    "text": "password:\nshown\npassword:\n  name: shown\npassword:\n  \"name\" : shown\npassword:\n  name:\n    shown\npassword:\n  ? shown\npassword:\n-shown\n"
+  },
+  "expect": {
+    "ok": {
+      "text": "password:\nshown\npassword:\n  name: shown\npassword:\n  \"name\" : shown\npassword:\n  name:\n    shown\npassword:\n  ? shown\npassword:\n-shown\n",
+      "report": {}
+    }
+  }
+}

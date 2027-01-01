@@ -18,10 +18,10 @@
   },
   "expect": {
     "ok": {
+      "text": " -pToken [REDACTED]",
       "report": {
         "key:_token": 1
-      },
-      "text": " -pToken '[REDACTED]"
+      }
     }
   }
 }

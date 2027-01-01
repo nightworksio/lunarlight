@@ -1,0 +1,16 @@
+{
+  "component": "redact",
+  "case": "setting/a-value-below-a-key-that-is-a-word-of-a-sentence",
+  "input": {
+    "text": "pass:\n  one\nnext: shown\nkek: # note\n  two\nnext: shown\npass: the\n  shown"
+  },
+  "expect": {
+    "ok": {
+      "text": "pass:\n  [REDACTED]\nnext: shown\nkek: # note\n  [REDACTED]\nnext: shown\npass: the\n  shown",
+      "report": {
+        "key:kek": 1,
+        "key:pass": 1
+      }
+    }
+  }
+}

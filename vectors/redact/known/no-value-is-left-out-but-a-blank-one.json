@@ -1,0 +1,34 @@
+{
+  "component": "redact",
+  "case": "known/no-value-is-left-out-but-a-blank-one",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "ONE",
+          "value": "a"
+        },
+        {
+          "value": "bc"
+        },
+        {
+          "name": "BLANK",
+          "value": " "
+        },
+        {
+          "name": "LONG",
+          "value": "def"
+        },
+        {
+          "name": "OWN",
+          "value": "éé",
+          "replacement": "<gone>"
+        }
+      ]
+    },
+    "left_out": true
+  },
+  "expect": {
+    "ok": []
+  }
+}

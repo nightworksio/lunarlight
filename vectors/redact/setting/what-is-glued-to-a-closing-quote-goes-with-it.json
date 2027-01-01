@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/what-is-glued-to-a-closing-quote-goes-with-it",
+  "input": {
+    "text": "password=\"one\"two shown\npassword=\"one\"\"two\" shown\npassword=\"one\"'two three' shown\n--password \"one\"two shown\n--password-stdin <<<\"one\"two shown"
+  },
+  "expect": {
+    "ok": {
+      "text": "password=\"[REDACTED]\"[REDACTED] shown\npassword=\"[REDACTED]\"[REDACTED]\" shown\npassword=\"[REDACTED]\"[REDACTED]' shown\n--password [REDACTED]\n--password-stdin <<<[REDACTED]",
+      "report": {
+        "key:password": 8
+      }
+    }
+  }
+}

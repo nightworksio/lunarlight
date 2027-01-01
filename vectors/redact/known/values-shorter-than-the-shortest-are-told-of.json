@@ -1,0 +1,39 @@
+{
+  "component": "redact",
+  "case": "known/values-shorter-than-the-shortest-are-told-of",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "ONE",
+          "value": "a"
+        },
+        {
+          "value": "bc"
+        },
+        {
+          "name": "BLANK",
+          "value": " "
+        },
+        {
+          "name": "LONG",
+          "value": "def"
+        },
+        {
+          "name": "OWN",
+          "value": "éé",
+          "replacement": "<gone>"
+        }
+      ],
+      "shortest_known": 3
+    },
+    "left_out": true
+  },
+  "expect": {
+    "ok": [
+      "ONE",
+      null,
+      "OWN"
+    ]
+  }
+}

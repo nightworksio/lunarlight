@@ -1,0 +1,31 @@
+{
+  "component": "redact",
+  "case": "setting/a-string-that-no-quote-closes-hides-the-rest-in-pieces",
+  "input": {
+    "pieces": [
+      "say",
+      " pass",
+      "wo",
+      "rd: ",
+      "\"\no",
+      "ne\n\n\n",
+      "tw",
+      "o\n  ",
+      "it'",
+      "s `th",
+      "re",
+      "e`\nn",
+      "ext",
+      ": fou",
+      "r"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "say password: \"\n[REDACTED]\n\n\n[REDACTED]\n  [REDACTED]\n[REDACTED]",
+      "report": {
+        "key:password": 4
+      }
+    }
+  }
+}

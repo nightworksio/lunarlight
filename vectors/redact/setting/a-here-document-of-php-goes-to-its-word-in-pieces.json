@@ -1,0 +1,53 @@
+{
+  "component": "redact",
+  "case": "setting/a-here-document-of-php-goes-to-its-word-in-pieces",
+  "input": {
+    "pieces": [
+      "$pa",
+      "sswor",
+      "d ",
+      "= <<",
+      "<EO",
+      "T\n  o",
+      "ne",
+      "\n  E",
+      "OTX",
+      "\n  EO",
+      "T;",
+      "\nsho",
+      "wn\n",
+      "$toke",
+      "n ",
+      "= <<",
+      "<'E",
+      "ND'\nt",
+      "wo",
+      "\nEND",
+      ", '",
+      "shown",
+      "'\n",
+      "['pa",
+      "ssw",
+      "ord' ",
+      "=>",
+      " <<<",
+      "\"SQ",
+      "L\"\n  ",
+      "th",
+      "ree\n",
+      "  S",
+      "QL]\ns",
+      "ho",
+      "wn"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "$password = <<<EOT\n  [REDACTED]\n  [REDACTED]\n  EOT;\nshown\n$token = <<<'END'\n[REDACTED]\nEND, 'shown'\n['password' => <<<\"SQL\"\n  [REDACTED]\n  SQL]\nshown",
+      "report": {
+        "key:password": 3,
+        "key:token": 1
+      }
+    }
+  }
+}

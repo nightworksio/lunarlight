@@ -6,9 +6,9 @@
   },
   "expect": {
     "ok": {
-      "text": "password=\"[REDACTED]\" x {\"password\":\"[REDACTED]\"} y",
+      "text": "password=[REDACTED]",
       "report": {
-        "key:password": 2
+        "key:password": 1
       }
     }
   }

@@ -1,0 +1,18 @@
+{
+  "component": "redact",
+  "case": "stream/the-quote-closes-after-a-private-key-in-a-here-document-word",
+  "input": {
+    "pieces": [
+      "password: <<<\"-----BEGIN PRIVATE KEY-----\n",
+      "|1234\" x: y z\none"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "password: <<<[REDACTED][REDACTED]\n[REDACTED]",
+      "report": {
+        "key:password": 3
+      }
+    }
+  }
+}

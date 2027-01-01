@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/below-its-key-after-every-header-of-a-block",
+  "input": {
+    "text": "  password: | # note\n      one\n      two\n  next: shown\n  password: |2-\t# note\n      one\n      two\n  next: shown\n  password: >-2\n      one\n      two\n  next: shown\n  password: |+\n      one\n      two\n  next: shown\n  password: !!str |\n      one\n      two\n  next: shown\n  password: ! >\n      one\n      two\n  next: shown\n  password: !<tag:yaml.org,2002:str> >1\n      one\n      two\n  next: shown\n  password: &a |\n      one\n      two\n  next: shown\n  password: &a !!str >-\n      one\n      two\n  next: shown\n  password: !local  &b\t|9+ # note\n      one\n      two\n  next: shown\n  \"password\": !!str |\n      one\n      two\n  next: shown\n  'password' : | # \"note\"\n      one\n      two\n  next: shown\n  - password: !!str | # note\n      one\n      two\n  next: shown\n  ? password: |\n      one\n      two\n  next: shown\n"
+  },
+  "expect": {
+    "ok": {
+      "text": "  password: | # note\n      [REDACTED]\n      [REDACTED]\n  next: shown\n  password: |2-\t# note\n      [REDACTED]\n      [REDACTED]\n  next: shown\n  password: >-2\n      [REDACTED]\n      [REDACTED]\n  next: shown\n  password: |+\n      [REDACTED]\n      [REDACTED]\n  next: shown\n  password: !!str |\n      [REDACTED]\n      [REDACTED]\n  next: shown\n  password: ! >\n      [REDACTED]\n      [REDACTED]\n  next: shown\n  password: !<tag:yaml.org,2002:str> >1\n      [REDACTED]\n      [REDACTED]\n  next: shown\n  password: &a |\n      [REDACTED]\n      [REDACTED]\n  next: shown\n  password: &a !!str >-\n      [REDACTED]\n      [REDACTED]\n  next: shown\n  password: !local  &b\t|9+ # note\n      [REDACTED]\n      [REDACTED]\n  next: shown\n  \"password\": !!str |\n      [REDACTED]\n      [REDACTED]\n  next: shown\n  'password' : | # \"note\"\n      [REDACTED]\n      [REDACTED]\n  next: shown\n  - password: !!str | # note\n      [REDACTED]\n      [REDACTED]\n  next: shown\n  ? password: |\n      [REDACTED]\n      [REDACTED]\n  next: shown\n",
+      "report": {
+        "key:password": 28
+      }
+    }
+  }
+}

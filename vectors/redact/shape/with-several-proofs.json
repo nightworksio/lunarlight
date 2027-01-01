@@ -1,0 +1,27 @@
+{
+  "component": "redact",
+  "case": "shape/with-several-proofs",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "id",
+          "pattern": "id ([0-9A-Za-z]+)",
+          "proof": [
+            "[0-9]",
+            "[A-Z]"
+          ]
+        }
+      ]
+    },
+    "text": "id a1 id Ab id A1 id 1A"
+  },
+  "expect": {
+    "ok": {
+      "text": "id a1 id Ab id [REDACTED] id [REDACTED]",
+      "report": {
+        "shape:id": 2
+      }
+    }
+  }
+}

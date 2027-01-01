@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-here-string-goes-on-after-a-backslash",
+  "input": {
+    "text": "--password-stdin <<<one\\\ntwo three\nshown\n--password-stdin <<<$(echo \\\none) two\nshown"
+  },
+  "expect": {
+    "ok": {
+      "text": "--password-stdin <<<[REDACTED]\n[REDACTED]\nshown\n--password-stdin <<<[REDACTED]\n[REDACTED]\nshown",
+      "report": {
+        "key:password": 4
+      }
+    }
+  }
+}

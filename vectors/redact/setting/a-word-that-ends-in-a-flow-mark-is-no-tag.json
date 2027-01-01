@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-word-that-ends-in-a-flow-mark-is-no-tag",
+  "input": {
+    "text": "password: !letmein, user: bob\npassword: &letmein; next\npassword: &letmein} next\npassword: !letmein] next\npassword: &letmein) next"
+  },
+  "expect": {
+    "ok": {
+      "text": "password: [REDACTED], user: bob\npassword: [REDACTED]; next\npassword: [REDACTED]} next\npassword: [REDACTED]] next\npassword: [REDACTED]) next",
+      "report": {
+        "key:password": 5
+      }
+    }
+  }
+}

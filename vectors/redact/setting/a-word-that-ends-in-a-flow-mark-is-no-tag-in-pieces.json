@@ -1,0 +1,53 @@
+{
+  "component": "redact",
+  "case": "setting/a-word-that-ends-in-a-flow-mark-is-no-tag-in-pieces",
+  "input": {
+    "pieces": [
+      "pas",
+      "sword",
+      ": ",
+      "!let",
+      "mei",
+      "n, us",
+      "er",
+      ": bo",
+      "b\np",
+      "asswo",
+      "rd",
+      ": &l",
+      "etm",
+      "ein; ",
+      "ne",
+      "xt\np",
+      "ass",
+      "word:",
+      " &",
+      "letm",
+      "ein",
+      "} nex",
+      "t\n",
+      "pass",
+      "wor",
+      "d: !l",
+      "et",
+      "mein",
+      "] n",
+      "ext\np",
+      "as",
+      "swor",
+      "d: ",
+      "&letm",
+      "ei",
+      "n) n",
+      "ext"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "password: [REDACTED], user: bob\npassword: [REDACTED]; next\npassword: [REDACTED]} next\npassword: [REDACTED]] next\npassword: [REDACTED]) next",
+      "report": {
+        "key:password": 5
+      }
+    }
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "component": "redact",
+  "case": "setting/a-tag-and-an-anchor-are-skipped-before-a-value-in-pieces",
+  "input": {
+    "pieces": [
+      "pas",
+      "sword",
+      ": ",
+      "&anc",
+      "hor",
+      " hunt",
+      "er",
+      "2\npa",
+      "ssw",
+      "ord: ",
+      "!l",
+      "ocal",
+      " \"h",
+      "unter",
+      " t",
+      "wo\"\n",
+      "pas",
+      "sword",
+      ": ",
+      "&h4n",
+      "ter",
+      "2x !!",
+      "st",
+      "r hu",
+      "nte",
+      "r2\nap",
+      "i_",
+      "key:",
+      " !l",
+      "ocal ",
+      "&a",
+      "ncho",
+      "r h",
+      "unter",
+      "2\n",
+      "\"pas",
+      "swo",
+      "rd\": ",
+      "!l",
+      "ocal",
+      " 12",
+      "34\npa",
+      "ss",
+      "word",
+      ": !",
+      "Passw",
+      "0r",
+      "d\npa",
+      "ssw",
+      "ord:!",
+      "x ",
+      "y\nne",
+      "xt:",
+      " show",
+      "n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "password: &anchor [REDACTED]\npassword: !local \"[REDACTED]\"\npassword: &[REDACTED] !!str [REDACTED]\napi_key: ![REDACTED] &[REDACTED] [REDACTED]\n\"password\": ![REDACTED] \"[REDACTED]\"\npassword: [REDACTED]\npassword:[REDACTED] y\nnext: shown",
+      "report": {
+        "key:api_key": 3,
+        "key:password": 8
+      }
+    }
+  }
+}

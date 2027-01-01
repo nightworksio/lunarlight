@@ -1,0 +1,38 @@
+{
+  "component": "redact",
+  "case": "setting/a-known-value-over-the-end-of-a-line-below-its-key-in-pieces",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "one\ntwo"
+        }
+      ]
+    },
+    "pieces": [
+      "tok",
+      "en:",
+      " |\n",
+      "  a",
+      "\n  ",
+      "one",
+      "\ntw",
+      "o c",
+      "\n  ",
+      "b\nn",
+      "ext",
+      ": s",
+      "how",
+      "n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "token: |\n  [REDACTED]\n  [REDACTED]\n  [REDACTED]\nnext: shown",
+      "report": {
+        "key:token": 2,
+        "known": 1
+      }
+    }
+  }
+}
