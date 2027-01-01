@@ -5,6 +5,11 @@
 //! silence would kill every long tier. So each line a tool writes is told
 //! as it ends, with every credential in it withheld and no command of a
 //! CI's log in it, as a report shows it.
+//!
+//! A tool may write a line that never ends. The [`Stream`] that withholds the
+//! credentials reads a line of 64 KiB whole at most: of a longer one it
+//! answers a marker and forgets the rest, whatever is in it. So a line is
+//! bounded there, and by nothing here.
 
 use std::sync::mpsc::SyncSender;
 
@@ -19,7 +24,9 @@ pub(crate) const MOST_WAITING: usize = 64;
 /// One stream of a tool, told line by line.
 pub(crate) struct Live {
     stream: Stream,
-    /// The start of a line whose end is not written yet.
+    /// The start of a line whose end is not written yet. The stream holds
+    /// a line back until it ends, so this is the marker of one that is too
+    /// long, or nothing, and is looked through for each piece at little cost.
     open: Vec<u8>,
     to: SyncSender<String>,
 }
@@ -74,9 +81,12 @@ impl Live {
 mod tests {
     use std::sync::mpsc::sync_channel;
 
+    use lunarlight_ci::Variables;
     use lunarlight_redact::Redactor;
+    use lunarlight_secret::REDACTED;
 
     use super::*;
+    use crate::output::Withholder;
 
     /// Each piece told of a stream that arrives in `pieces`.
     fn told(pieces: &[&str]) -> Vec<String> {
@@ -114,6 +124,45 @@ mod tests {
             assert!(!all.contains("\n::add-mask"), "{at}: {all}");
             assert!(!all.contains("##vso["), "{at}: {all}");
             assert!(all.contains("forged"), "{at}: {all}");
+        }
+    }
+
+    /// The stream each tool is told by, in a job whose own secret is
+    /// `hunter2hunter2`.
+    fn withheld() -> Stream {
+        let job: Variables<'_> = [("API_TOKEN", "hunter2hunter2")].into_iter().collect();
+        Withholder::new(&job).stream().unwrap()
+    }
+
+    #[test]
+    fn of_a_line_that_never_ends_no_more_is_held_than_the_marker_it_is_told_as() {
+        let (to, from) = sync_channel(MOST_WAITING);
+        let mut live = Live::new(withheld(), to);
+        let piece = "a word ".repeat(1024);
+        for _ in 0..64 {
+            live.wrote(piece.as_bytes());
+            assert!(live.open.len() <= REDACTED.len(), "{}", live.open.len());
+        }
+        live.ended();
+        let told: Vec<String> = from.iter().collect();
+        assert_eq!(told, [format!("{REDACTED}\n")]);
+    }
+
+    #[test]
+    fn a_secret_over_the_place_where_a_line_grows_too_long_is_not_told() {
+        let secret = "hunter2hunter2";
+        // It begins six bytes before the 64 KiB a line is read whole for.
+        let before = "a ".repeat(32 * 1024 - 3);
+        for at in 0..=secret.len() {
+            let (one, other) = secret.split_at(at);
+            let (to, from) = sync_channel(MOST_WAITING);
+            let mut live = Live::new(withheld(), to);
+            for piece in [before.as_str(), one, other, " b", "\nafter\n"] {
+                live.wrote(piece.as_bytes());
+            }
+            live.ended();
+            let told: String = from.iter().collect();
+            assert_eq!(told, format!("{REDACTED}\nafter\n"), "{at}");
         }
     }
 
