@@ -4,8 +4,10 @@
 use std::fmt;
 
 use lunarlight_http::{Credential, ServiceAnswer};
+use lunarlight_said::{Decimal, Message, Said, Says};
 use lunarlight_secret::withheld::Quoted;
 
+use crate::messages;
 use crate::vendor::Vendor;
 
 /// What went wrong, before a request was sent or in what the vendor
@@ -187,61 +189,50 @@ impl Kind {
     }
 }
 
-impl fmt::Display for Kind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::NoTitle => "the post has no title",
-            Self::BadLink => {
-                "the post's link is not https:// or http:// followed by printable ASCII with no \
-                 angle bracket"
-            }
-            Self::BadUrl => {
-                "the URL is not https, or plain http to this machine, or has a login or a fragment"
-            }
-            Self::BadPlace => "the channel, the room or the topic is not one the vendor names",
-            Self::BadToken => Credential::REFUSED,
-            Self::BadLanguage => "the language is not two or three lower-case letters",
-            Self::BadPriority => "the priority is not one the vendor takes",
-            Self::BadTag => "a tag is not one the vendor takes, or there are too many",
-            Self::BadMarker => {
-                "the marker or the name posts are marked under is not written as one is"
-            }
-            Self::BadCommand => "the command's prefix is not one word",
-            Self::BadId => "an id is not one the vendor gives or writes",
-            Self::Unsupported => "the target cannot do what is asked of it",
-            Self::BadMention => "a mention is not one the vendor writes",
-            Self::TooManyMentions => "the post names more mentions than a message takes",
-            Self::Markdown => "the Markdown cannot be read",
-            Self::TooNarrow => {
-                "a piece of the post that is never cut is longer than a message may be"
-            }
-            Self::TooManyParts => "the post is cut into more messages than the limits allow",
-            Self::NoPart => "the thread has no message of that index",
-            Self::Unthreaded => {
-                "the id of the message it replies to, or of its thread, is not given"
-            }
-            Self::NoKey => "a Matrix message needs the post's key, and the post has none",
-            Self::NoToken => "the request needs a token, and the target holds none",
-            Self::RateLimited => "the vendor refused for its rate limit",
-            Self::AuthFailed => "the vendor did not take the credential, or it may not post there",
-            Self::Gone => "the webhook or the channel is gone",
-            Self::TooLarge => "the vendor answered that the message is too large",
-            Self::Down => "the vendor failed on its side",
-            Self::Refused => "the vendor refused the request",
-            Self::Unvouched => "the delivery is not vouched for as its service vouches for one",
-            Self::Unread => "the delivery is not one its service sends in",
-            Self::BadButton => "a button is not one the vendor shows",
-            Self::TooManyButtons => "the message carries more buttons than the vendor shows",
-            Self::BadName => "the name is not one the vendor takes",
-            Self::TooManyChoices => {
-                "more choices, options or commands are given than the vendor takes"
-            }
-            Self::BadProfile => "the profile does not keep what the vendor's own profile keeps",
-            Self::BadPayload => "the body is not JSON that says one thing within its bounds",
-            Self::BadReason => "the reason is blank, too long or not written on one line",
-        })
+impl Kind {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::NoTitle => messages::reason_no_title(),
+            Self::BadLink => messages::reason_bad_link(),
+            Self::BadUrl => messages::reason_bad_url(),
+            Self::BadPlace => messages::reason_bad_place(),
+            Self::BadToken => Credential::refused(),
+            Self::BadLanguage => messages::reason_bad_language(),
+            Self::BadPriority => messages::reason_bad_priority(),
+            Self::BadTag => messages::reason_bad_tag(),
+            Self::BadMarker => messages::reason_bad_marker(),
+            Self::BadCommand => messages::reason_bad_command(),
+            Self::BadId => messages::reason_bad_id(),
+            Self::Unsupported => messages::reason_unsupported(),
+            Self::BadMention => messages::reason_bad_mention(),
+            Self::TooManyMentions => messages::reason_too_many_mentions(),
+            Self::Markdown => messages::reason_markdown(),
+            Self::TooNarrow => messages::reason_too_narrow(),
+            Self::TooManyParts => messages::reason_too_many_parts(),
+            Self::NoPart => messages::reason_no_part(),
+            Self::Unthreaded => messages::reason_unthreaded(),
+            Self::NoKey => messages::reason_no_key(),
+            Self::NoToken => messages::reason_no_token(),
+            Self::RateLimited => messages::reason_rate_limited(),
+            Self::AuthFailed => messages::reason_auth_failed(),
+            Self::Gone => messages::reason_gone(),
+            Self::TooLarge => messages::reason_too_large(),
+            Self::Down => messages::reason_down(),
+            Self::Refused => messages::reason_refused(),
+            Self::Unvouched => messages::reason_unvouched(),
+            Self::Unread => messages::reason_unread(),
+            Self::BadButton => messages::reason_bad_button(),
+            Self::TooManyButtons => messages::reason_too_many_buttons(),
+            Self::BadName => messages::reason_bad_name(),
+            Self::TooManyChoices => messages::reason_too_many_choices(),
+            Self::BadProfile => messages::reason_bad_profile(),
+            Self::BadPayload => messages::reason_bad_payload(),
+            Self::BadReason => messages::reason_bad_reason(),
+        }
     }
 }
+
+lunarlight_said::says!(Kind);
 
 /// The vendor's own sentence for a refusal and the scopes it says are
 /// needed, kept apart from the rest of an error: most errors hold neither,
@@ -410,41 +401,66 @@ impl Error {
     }
 }
 
-/// The vendor, the reason, then the status and the vendor's code, the
-/// scopes it said are needed, the wait it asked for and the sizes, where
-/// there are any; never what the vendor said.
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Error {
+    /// The vendor, the reason, then the status and the vendor's code, the
+    /// scopes it said are needed, the wait it asked for and the sizes, where
+    /// there are any; never what the vendor said, which
+    /// [`message`](Self::message) and [`said`](Self::said) hold.
+    fn told(&self) -> Message<'static> {
+        let mut told = self.kind.message();
         if let Some(vendor) = self.vendor {
-            write!(f, "{vendor}: ")?;
+            told = match vendor {
+                Vendor::Webhook => messages::part_webhook(&told).into_owned(),
+                named => messages::part_vendor(&named.to_string(), &told).into_owned(),
+            };
         }
-        write!(f, "{}", self.kind)?;
         if let Some(markdown) = self.markdown {
-            write!(f, " ({})", markdown.name())?;
+            told = messages::part_markdown(&told, markdown.name()).into_owned();
         }
-        match (self.answered.status(), self.answered.code()) {
-            (Some(status), Some(code)) => write!(f, " ({status} {code})")?,
-            (Some(status), None) => write!(f, " ({status})")?,
-            _ => {}
-        }
+        told = match (self.answered.status(), self.answered.code()) {
+            (Some(status), Some(code)) => {
+                messages::part_status_code(&told, status, code).into_owned()
+            }
+            (Some(status), None) => messages::part_status(&told, status).into_owned(),
+            _ => told,
+        };
         if let Some(needed) = self.needed() {
-            write!(f, ", needing {needed}")?;
+            told = messages::part_needed(&told, needed).into_owned();
         }
-        if let Some(wait) = self.answered.retry_after() {
-            write!(f, ", and asked to wait {} s", wait.as_secs_f64())?;
+        // A length of time in seconds is digits, a point and digits, which
+        // every decimal is.
+        if let Some(wait) = self.answered.retry_after()
+            && let Some(seconds) = Decimal::written(&wait.as_secs_f64().to_string())
+        {
+            told = messages::part_wait(&told, seconds).into_owned();
         }
         if let Some((count, most)) = self.sizes {
             // A count is of what its kind names, and a length is in what
             // the vendor counts the bound in, which the error does not hold.
-            let what = match self.kind {
-                Kind::TooManyMentions => " mentions",
-                Kind::TooManyParts => " messages",
-                Kind::TooManyButtons => " buttons",
-                _ => "",
+            let sized = match self.kind {
+                Kind::TooManyMentions => messages::part_mentions(&told, count, most),
+                Kind::TooManyParts => messages::part_messages(&told, count, most),
+                Kind::TooManyButtons => messages::part_buttons(&told, count, most),
+                _ => messages::part_sizes(&told, count, most),
             };
-            write!(f, ": it is {count}{what}, and may be {most}")?;
+            told = sized.into_owned();
         }
-        Ok(())
+        told
+    }
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(&self.told(), f)
+    }
+}
+
+/// What it says, in no language. An error's own [`said`](Error::said) is the
+/// vendor's words, so this is asked for by the trait's name:
+/// `Says::said(&error)`.
+impl Says for Error {
+    fn said(&self) -> Said<'_> {
+        self.told().into()
     }
 }
 
