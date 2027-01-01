@@ -14,7 +14,7 @@ export function after(runs: readonly Run[], code: number): number {
     let low = 0;
     let high = runs.length;
     while (low < high) {
-        const middle = (low + high) >>> 1;
+        const middle = Math.floor((low + high) / 2);
         if (Number(runs[middle]?.[1]) < code) {
             low = middle + 1;
         } else {
