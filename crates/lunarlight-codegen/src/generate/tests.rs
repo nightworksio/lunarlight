@@ -9,6 +9,7 @@ mod described;
 mod edges;
 mod fenced;
 mod fieldless;
+mod named;
 
 /// The model of the schema `text`.
 fn model(text: &str) -> Model {
