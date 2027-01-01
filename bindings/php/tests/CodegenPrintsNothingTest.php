@@ -29,14 +29,14 @@ final class CodegenPrintsNothingTest extends TestCase
      * credential wherever it can hold one, with the text it holds that nothing may show; or `null`
      * for a class that has static methods alone, of which no object is made.
      *
-     * @return array<string, array{(Closure(): object)|null, string}>
+     * @return array<string, array{0: (Closure(): object)|null, 1?: string}>
      */
     public static function made(): array
     {
         return [
             // What a writer wrote and what a file says are behind a method
-            Codegen\Style::class => [static fn(): object => new Codegen\Style(), self::SHOWN],
-            Codegen\Indent::class => [static fn(): object => Codegen\Indent::tab(), self::SHOWN],
+            Codegen\Style::class => [static fn(): object => new Codegen\Style()],
+            Codegen\Indent::class => [static fn(): object => Codegen\Indent::tab()],
             Codegen\Writer::class => [
                 static fn(): object => new Codegen\Writer(Codegen\Language::Php)
                     ->doc(self::SECRET)
@@ -104,9 +104,9 @@ final class CodegenPrintsNothingTest extends TestCase
 
     /** @param (Closure(): object)|null $made */
     #[DataProvider('made')]
-    public function testNoPrintingShowsWhatItHolds(?Closure $made, string $held): void
+    public function testNoPrintingShowsWhatItHolds(?Closure $made, string ...$held): void
     {
-        Printing::showsNothing((string) $this->dataName(), $made, $held);
+        Printing::showsNothing((string) $this->dataName(), $made, ...$held);
     }
 
     /**

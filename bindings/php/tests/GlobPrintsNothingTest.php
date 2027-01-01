@@ -34,15 +34,15 @@ final class GlobPrintsNothingTest extends TestCase
      * credential wherever it can hold one, with the text it holds that nothing may show; or `null`
      * for a class that has static methods alone, of which no object is made.
      *
-     * @return array<string, array{(Closure(): object)|null, string}>
+     * @return array<string, array{0: (Closure(): object)|null, 1?: string}>
      */
     public static function made(): array
     {
         return [
             // A glob may be written with any text, which it shows by `__toString()` alone; what
             // it took of a path names a file, never a secret
-            GlobLimits::class => [static fn(): object => new GlobLimits(), self::SHOWN],
-            GlobOptions::class => [static fn(): object => new GlobOptions(), self::SHOWN],
+            GlobLimits::class => [static fn(): object => new GlobLimits()],
+            GlobOptions::class => [static fn(): object => new GlobOptions()],
             Glob::class => [static fn(): object => new Glob('docs/' . self::SECRET . '/**'), self::SHOWN],
             Captures::class => [
                 static fn(): object => Printing::present(new Glob('*/*')->captures('a/b')),
@@ -62,9 +62,9 @@ final class GlobPrintsNothingTest extends TestCase
 
     /** @param (Closure(): object)|null $made */
     #[DataProvider('made')]
-    public function testNoPrintingShowsWhatItHolds(?Closure $made, string $held): void
+    public function testNoPrintingShowsWhatItHolds(?Closure $made, string ...$held): void
     {
-        Printing::showsNothing((string) $this->dataName(), $made, $held);
+        Printing::showsNothing((string) $this->dataName(), $made, ...$held);
     }
 
     /** The first candidate a glob's predicate is asked of. */

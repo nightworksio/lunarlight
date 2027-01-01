@@ -28,7 +28,7 @@ final class MergePrintsNothingTest extends TestCase
      * credential wherever it can hold one, with the text it holds that nothing may show; or `null`
      * for a class that has static methods alone, of which no object is made.
      *
-     * @return array<string, array{(Closure(): object)|null, string}>
+     * @return array<string, array{0: (Closure(): object)|null, 1?: string}>
      */
     public static function made(): array
     {
@@ -45,7 +45,7 @@ final class MergePrintsNothingTest extends TestCase
                 ),
                 self::SHOWN,
             ],
-            Merge\Limits::class => [static fn(): object => new Merge\Limits(), self::SHOWN],
+            Merge\Limits::class => [static fn(): object => new Merge\Limits()],
             Merge\Keyed::class => [null, self::SHOWN],
             Merge\Merged::class => [
                 static fn(): object => Merge\Keyed::merge(
@@ -80,8 +80,8 @@ final class MergePrintsNothingTest extends TestCase
 
     /** @param (Closure(): object)|null $made */
     #[DataProvider('made')]
-    public function testNoPrintingShowsWhatItHolds(?Closure $made, string $held): void
+    public function testNoPrintingShowsWhatItHolds(?Closure $made, string ...$held): void
     {
-        Printing::showsNothing((string) $this->dataName(), $made, $held);
+        Printing::showsNothing((string) $this->dataName(), $made, ...$held);
     }
 }

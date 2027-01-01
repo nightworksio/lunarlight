@@ -15,6 +15,7 @@ use Lunarlight\OAuth;
 use Lunarlight\OAuth\Vendors;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Tests\Support\Printing;
+use Lunarlight\Tests\Support\Shown;
 use Lunarlight\Tests\Support\Scripted;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -62,7 +63,7 @@ final class OAuthPrintsNothingTest extends TestCase
      * Every class of oauth the extension registers, as each other component's `made()` lists its
      * own.
      *
-     * @return array<class-string, non-empty-list<(Closure(): object)|string|null>>
+     * @return array<class-string, non-empty-list<(Closure(): object)|Shown|string|null>>
      */
     public static function made(): array
     {
@@ -129,7 +130,7 @@ final class OAuthPrintsNothingTest extends TestCase
             OAuth\ProviderKeys::class => [static fn(): object => self::keys(), ...$held],
             OAuth\ProviderMetadata::class => [
                 static fn(): object => new OAuth\ProviderMetadata('https://id.example'),
-                ...$held,
+                new Shown('https://id.example'),
             ],
             OAuth\TokenForm::class => [static fn(): object => OAuth\TokenForm::plain('azp'), ...$held],
             OAuth\AccessTokens::class => [
@@ -144,13 +145,13 @@ final class OAuthPrintsNothingTest extends TestCase
             OAuth\Introspector::class => [static fn(): object => self::introspector(), ...$held],
             OAuth\ProtectedResource::class => [
                 static fn(): object => new OAuth\ProtectedResource('https://api.example'),
-                ...$held,
+                new Shown('https://api.example'),
             ],
             OAuth\BearerChallenge::class => [
                 static fn(): object => new OAuth\BearerChallenge()->realm('notes'),
                 ...$held,
             ],
-            Vendors\Tenant::class => [static fn(): object => new Vendors\Tenant('common'), ...$held],
+            Vendors\Tenant::class => [static fn(): object => new Vendors\Tenant('common'), new Shown('common')],
             Vendors\Microsoft::class => [null, ...$held],
             Vendors\Google::class => [null, ...$held],
             Vendors\Keycloak::class => [null, ...$held],
@@ -174,7 +175,7 @@ final class OAuthPrintsNothingTest extends TestCase
 
     /** @param (Closure(): object)|null $made */
     #[DataProvider('made')]
-    public function testNoPrintingShowsWhatItHolds(?Closure $made, string ...$held): void
+    public function testNoPrintingShowsWhatItHolds(?Closure $made, Shown|string ...$held): void
     {
         Printing::showsNothing((string) $this->dataName(), $made, ...$held);
     }

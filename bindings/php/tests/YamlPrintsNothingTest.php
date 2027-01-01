@@ -29,7 +29,7 @@ final class YamlPrintsNothingTest extends TestCase
      * credential wherever it can hold one, with the text it holds that nothing may show; or `null`
      * for a class that has static methods alone, of which no object is made.
      *
-     * @return array<string, array{(Closure(): object)|null, string}>
+     * @return array<string, array{0: (Closure(): object)|null, 1?: string}>
      */
     public static function made(): array
     {
@@ -39,8 +39,8 @@ final class YamlPrintsNothingTest extends TestCase
                 static fn(): object => Printing::thrown(static fn(): mixed => Yaml\Yaml::read('[' . self::SECRET)),
                 self::SHOWN,
             ],
-            Yaml\Limits::class => [static fn(): object => new Yaml\Limits(), self::SHOWN],
-            Yaml\Options::class => [static fn(): object => new Yaml\Options(), self::SHOWN],
+            Yaml\Limits::class => [static fn(): object => new Yaml\Limits()],
+            Yaml\Options::class => [static fn(): object => new Yaml\Options()],
             Yaml\Yaml::class => [null, self::SHOWN],
             Yaml\Edit::class => [static fn(): object => Yaml\Edit::read('a: ' . self::SECRET), self::SHOWN],
             Yaml\Tree::class => [
@@ -60,9 +60,9 @@ final class YamlPrintsNothingTest extends TestCase
 
     /** @param (Closure(): object)|null $made */
     #[DataProvider('made')]
-    public function testNoPrintingShowsWhatItHolds(?Closure $made, string $held): void
+    public function testNoPrintingShowsWhatItHolds(?Closure $made, string ...$held): void
     {
-        Printing::showsNothing((string) $this->dataName(), $made, $held);
+        Printing::showsNothing((string) $this->dataName(), $made, ...$held);
     }
 
     /** A document whose one key and its value are the credential. */

@@ -30,7 +30,7 @@ final class DoctorPrintsNothingTest extends TestCase
      * credential wherever it can hold one, with the text it holds that nothing may show; or `null`
      * for a class that has static methods alone, of which no object is made.
      *
-     * @return array<string, array{(Closure(): object)|null, string}>
+     * @return array<string, array{0: (Closure(): object)|null, 1?: string}>
      */
     public static function made(): array
     {
@@ -40,7 +40,7 @@ final class DoctorPrintsNothingTest extends TestCase
             Doctor\Location::class => [static fn(): object => new Doctor\Location('app.toml', 9), self::SHOWN],
             Doctor\Evidence::class => [static fn(): object => self::seen(), self::SHOWN],
             Doctor\Check::class => [static fn(): object => self::checked(), self::SHOWN],
-            Doctor\ExitCodes::class => [static fn(): object => Doctor\ExitCodes::graded(), self::SHOWN],
+            Doctor\ExitCodes::class => [static fn(): object => Doctor\ExitCodes::graded()],
             Doctor\Report::class => [
                 static fn(): object => new Doctor\Report(
                     'doctor',
@@ -54,9 +54,9 @@ final class DoctorPrintsNothingTest extends TestCase
 
     /** @param (Closure(): object)|null $made */
     #[DataProvider('made')]
-    public function testNoPrintingShowsWhatItHolds(?Closure $made, string $held): void
+    public function testNoPrintingShowsWhatItHolds(?Closure $made, string ...$held): void
     {
-        Printing::showsNothing((string) $this->dataName(), $made, $held);
+        Printing::showsNothing((string) $this->dataName(), $made, ...$held);
     }
 
     /** What a check saw: {@see self::SECRET} in a text. */
