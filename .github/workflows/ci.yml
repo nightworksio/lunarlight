@@ -294,13 +294,10 @@ jobs:
         .github/scripts/over.sh --if lunarlight-markdown cargo nextest run --locked --profile ci -p lunarlight-markdown --no-default-features --features html --all-targets
         # Giving a file away is root's alone, so its tests run as root, and the rest of the suite as nobody does.
         .github/scripts/over.sh --if lunarlight-files-std .github/scripts/files-root.sh
-      # Every line of the workspace, the architecture tooling and its binary
-      # included. Nothing is excluded: a crate that is a stub has no line to
-      # miss. A line counts as run when any instance of its function runs it.
-      # The script names each line no instance runs when the floor is not
-      # met, and leaves the whole report in coverage.txt. A pull request is
-      # held to it over every crate its change reaches, as a crate built on
-      # the changed one can lose a line of its own.
+      # Every line the host compiles. coverage.sh says how a line counts and
+      # what holds the glue for wasm32 alone. A pull request is held to it
+      # over every crate its change reaches, as a crate built on the changed
+      # one can lose a line of its own.
       coverage-tools: cargo-nextest cargo-llvm-cov
       coverage: .github/scripts/over.sh .github/scripts/coverage.sh --workspace
       # The instrumented build of every dependency is the largest cache the
@@ -943,13 +940,13 @@ jobs:
           BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || needs.bases.outputs.age }}
         run: .github/scripts/package-age.py "$BASE"
 
-  # The scripts' tests, pins.py's reading among them, site.json written,
-  # checked and kept (site_json.py), and the flags the scripts pass to
-  # cargo-mutants and cargo-hack, asked of the pinned tools without building
-  # (flags.py). `just scripts`, `just site` and `just flags` run the same.
+  # The scripts' tests, site.json written, checked and kept (site_json.py),
+  # and, asked of the pinned tools without building, the flags the scripts pass
+  # to cargo-mutants and cargo-hack (flags.py) and the functions of the glue that
+  # have no mutant. `just scripts`, `site`, `flags` and `unmutated` are the same.
   scripts:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -978,6 +975,8 @@ jobs:
         run: .github/scripts/install-tool.sh cargo-hack
       - if: ${{ !cancelled() }}
         run: python3 .github/scripts/flags.py
+      - if: ${{ !cancelled() }}
+        run: python3 .github/scripts/mutants-wasm.py unmutated
 
   # Every job's result, as a table in the run's summary and as ci-report.json,
   # kept for a month (report.py). It fails where a job failed.

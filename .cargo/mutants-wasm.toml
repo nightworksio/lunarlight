@@ -36,6 +36,13 @@
 # beside the crate's own: a crate of glue that others build on, which may
 # hold no test of its own that is ignored unless asked for. mutants.sh
 # names them to cargo for the unmutated tree and every mutant alike.
+#
+# `unmutated`, where it is given, names the functions of the crate's files
+# that cargo-mutants makes no mutant of, as `<file>:<function>`, with what
+# runs them: one that is `unsafe`, that a macro writes, or that answers an
+# `impl Future` and holds no operator to change. The host compiles none of
+# these files, so none is in the coverage of the suite either, and a function
+# with no mutant would be held by nothing (mutants-wasm.py).
 
 # Its calls into the host's WebCrypto. Node's `crypto.subtle` is one, so its
 # tests in Node run every suite of the ports and crypto's vectors of them,
@@ -50,6 +57,22 @@ files = [
     "crates/lunarlight-crypto-webcrypto/src/signing.rs",
     "crates/lunarlight-crypto-webcrypto/src/subtle.rs",
     "crates/lunarlight-crypto-webcrypto/src/webcrypto.rs",
+]
+unmutated = [
+    { why = "the suites of the crypto ports ask each of `examples/webcrypto_worker.rs`", functions = [
+        "crates/lunarlight-crypto-webcrypto/src/agreement.rs:agree",
+        "crates/lunarlight-crypto-webcrypto/src/agreement.rs:agreement_public",
+        "crates/lunarlight-crypto-webcrypto/src/push.rs:seal_push",
+        "crates/lunarlight-crypto-webcrypto/src/push.rs:open_push",
+        "crates/lunarlight-crypto-webcrypto/src/push.rs:seal_coded",
+        "crates/lunarlight-crypto-webcrypto/src/push.rs:open_coded",
+        "crates/lunarlight-crypto-webcrypto/src/sealing.rs:seal",
+        "crates/lunarlight-crypto-webcrypto/src/sealing.rs:open",
+        "crates/lunarlight-crypto-webcrypto/src/sealing.rs:open_earlier",
+        "crates/lunarlight-crypto-webcrypto/src/signing.rs:sign",
+        "crates/lunarlight-crypto-webcrypto/src/signing.rs:public",
+        "crates/lunarlight-crypto-webcrypto/src/signing.rs:verify",
+    ] },
 ]
 
 # A page's events and elements. Node has the events of a browser, and the
@@ -68,6 +91,11 @@ files = [
     "crates/lunarlight-dom/src/timer.rs",
     "crates/lunarlight-dom/src/words.rs",
 ]
+unmutated = [
+    { why = "`tests/node.rs` copies through a clipboard and a field", functions = [
+        "crates/lunarlight-dom/src/copying.rs:copy",
+    ] },
+]
 
 # The page joined to Leptos, whose signals run anywhere.
 [[crate]]
@@ -77,6 +105,11 @@ files = [
     "crates/lunarlight-leptos/src/keys.rs",
     "crates/lunarlight-leptos/src/typed.rs",
     "crates/lunarlight-leptos/src/unsaved.rs",
+]
+unmutated = [
+    { why = "`tests/node.rs` types into what it answers", functions = [
+        "crates/lunarlight-leptos/src/typed.rs:use_asking",
+    ] },
 ]
 
 # Egress through `fetch`.
@@ -88,6 +121,12 @@ files = [
     "crates/lunarlight-egress-fetch/src/page.rs",
     "crates/lunarlight-egress-fetch/src/timer.rs",
 ]
+unmutated = [
+    { why = "`examples/fetch_worker.rs` streams an answer and sleeps past its idle time", functions = [
+        "crates/lunarlight-egress-fetch/src/fetch.rs:stream",
+        "crates/lunarlight-egress-fetch/src/timer.rs:sleep",
+    ] },
+]
 
 # Egress through a component host's `wasi:http`.
 [[crate]]
@@ -95,6 +134,12 @@ package = "lunarlight-egress-wasi"
 tests = "wasmtime"
 files = [
     "crates/lunarlight-egress-wasi/src/http.rs",
+]
+unmutated = [
+    { why = "the suite of an egress client reads an answer in pieces (testkit's `hosted/egress.rs`)", functions = [
+        "crates/lunarlight-egress-wasi/src/http.rs:stream",
+        "crates/lunarlight-egress-wasi/src/http.rs:piece",
+    ] },
 ]
 
 # Egress through `fetch` and `cloudflare:sockets`, against servers on
@@ -108,6 +153,21 @@ files = [
     "crates/lunarlight-egress-workers/src/stream.rs",
     "crates/lunarlight-egress-workers/src/workers.rs",
 ]
+unmutated = [
+    { why = "the suites of a stream and a WebSocket ask each of `examples/workers_worker.rs`", functions = [
+        "crates/lunarlight-egress-workers/src/socket.rs:send",
+        "crates/lunarlight-egress-workers/src/socket.rs:send_binary",
+        "crates/lunarlight-egress-workers/src/socket.rs:receive",
+        "crates/lunarlight-egress-workers/src/socket.rs:ping",
+        "crates/lunarlight-egress-workers/src/socket.rs:close",
+        "crates/lunarlight-egress-workers/src/stream.rs:read",
+        "crates/lunarlight-egress-workers/src/stream.rs:write",
+        "crates/lunarlight-egress-workers/src/stream.rs:start_tls",
+        "crates/lunarlight-egress-workers/src/stream.rs:close",
+        "crates/lunarlight-egress-workers/src/workers.rs:dial",
+        "crates/lunarlight-egress-workers/src/workers.rs:open",
+    ] },
+]
 
 # The files port in an R2 bucket, through its binding. Its suites run in
 # Node over a bucket kept in memory, and inside workerd over R2 too
@@ -118,6 +178,20 @@ tests = "node"
 files = [
     "crates/lunarlight-files-r2/src/binding.rs",
 ]
+unmutated = [
+    { why = "the suites of a store of objects and of files ask each of `examples/r2_worker.rs`, whose sweep is refused by `unfinished`", functions = [
+        "crates/lunarlight-files-r2/src/binding.rs:exists",
+        "crates/lunarlight-files-r2/src/binding.rs:put",
+        "crates/lunarlight-files-r2/src/binding.rs:delete",
+        "crates/lunarlight-files-r2/src/binding.rs:put_absent",
+        "crates/lunarlight-files-r2/src/binding.rs:list",
+        "crates/lunarlight-files-r2/src/binding.rs:begin",
+        "crates/lunarlight-files-r2/src/binding.rs:put_part",
+        "crates/lunarlight-files-r2/src/binding.rs:join",
+        "crates/lunarlight-files-r2/src/binding.rs:let_go",
+        "crates/lunarlight-files-r2/src/binding.rs:unfinished",
+    ] },
+]
 
 # The llm port through Spin's LLM interface, whose models a fake
 # `remote_http` server answers.
@@ -127,6 +201,11 @@ tests = "spin"
 files = [
     "crates/lunarlight-llm-spin/src/spin.rs",
 ]
+unmutated = [
+    { why = "`examples/llm_spin_component.rs` asks a model", functions = [
+        "crates/lunarlight-llm-spin/src/spin.rs:infer",
+    ] },
+]
 
 # The llm port through a Worker's Workers AI binding.
 [[crate]]
@@ -134,6 +213,11 @@ package = "lunarlight-llm-workers"
 tests = "workerd"
 files = [
     "crates/lunarlight-llm-workers/src/binding.rs",
+]
+unmutated = [
+    { why = "`examples/llm_worker.rs` asks a model", functions = [
+        "crates/lunarlight-llm-workers/src/binding.rs:infer",
+    ] },
 ]
 
 # What every host of `wasi:http` components does with a request: the
@@ -150,6 +234,11 @@ files = [
     "crates/lunarlight-moth-wasi-http/src/exchange.rs",
     "crates/lunarlight-moth-wasi-http/src/until.rs",
 ]
+unmutated = [
+    { why = "the hosts' suite sends bodies a handler takes whole", functions = [
+        "crates/lunarlight-moth-wasi-http/src/exchange.rs:whole",
+    ] },
+]
 
 # Moth served by a component of `wasi:http` alone: its entry and the host,
 # which the hosts' suite asks under `wasmtime serve`.
@@ -159,6 +248,11 @@ tests = "wasmtime"
 files = [
     "crates/lunarlight-moth-wasi/src/component.rs",
     "crates/lunarlight-moth-wasi/src/host.rs",
+]
+unmutated = [
+    { why = "`examples/conformance_wasi.rs` hands it to its application, whose lines `wasmtime.mjs` reads", functions = [
+        "crates/lunarlight-moth-wasi/src/host.rs:log",
+    ] },
 ]
 
 # The turns of a request in an isolate of Workers, which the suites of Moth's
@@ -183,6 +277,12 @@ files = [
     "crates/lunarlight-moth-fetch-handler/src/voice.rs",
     "crates/lunarlight-moth-fetch-handler/src/written.rs",
 ]
+unmutated = [
+    { why = "every request and every event of the hosts' suites runs inside one of them", functions = [
+        "crates/lunarlight-moth-fetch-handler/src/turns.rs:apart",
+        "crates/lunarlight-moth-fetch-handler/src/turns.rs:apart_in_object",
+    ] },
+]
 
 # Moth over Fetch: the entry points, which its example module exercises in
 # Node and inside workerd.
@@ -201,6 +301,12 @@ files = [
     "crates/lunarlight-moth-spin/src/component.rs",
     "crates/lunarlight-moth-spin/src/host.rs",
     "crates/lunarlight-moth-spin/src/spin_variables.rs",
+]
+unmutated = [
+    { why = "`examples/moth_spin_component.rs` hands its application the log, and reads a variable", functions = [
+        "crates/lunarlight-moth-spin/src/host.rs:log",
+        "crates/lunarlight-moth-spin/src/spin_variables.rs:get",
+    ] },
 ]
 
 # Its glue to a Worker's runtime: the entry points, the bindings, the
@@ -231,6 +337,24 @@ files = [
     "crates/lunarlight-moth-workers/src/wasm/timer.rs",
     "crates/lunarlight-moth-workers/src/wasm/workflows.rs",
 ]
+unmutated = [
+    { why = "`examples/moth_worker.rs` and `examples/gateway_worker.rs` ask each, whose answers `workerd.mjs` and `gateway.mjs` read", functions = [
+        "crates/lunarlight-moth-workers/src/gateway/held.rs:keep",
+        "crates/lunarlight-moth-workers/src/objects.rs:call",
+        "crates/lunarlight-moth-workers/src/timer.rs:sleep",
+        "crates/lunarlight-moth-workers/src/workflows.rs:create",
+        "crates/lunarlight-moth-workers/src/workflows.rs:status",
+        "crates/lunarlight-moth-workers/src/workflows.rs:record",
+        "crates/lunarlight-moth-workers/src/workflows.rs:sleep",
+        "crates/lunarlight-moth-workers/src/workflows.rs:unread",
+    ] },
+    { why = "no test in its host: it is told where a body ends its run while a step waits, which `lunarlight-workflow` tests over a journal of its own", functions = [
+        "crates/lunarlight-moth-workers/src/workflows.rs:note",
+    ] },
+    { why = "no test in its host, as every application's own takes its place there: it is `Ok(())`, which no mutant differs from", functions = [
+        "crates/lunarlight-moth-workers/src/connections.rs:admits",
+    ] },
+]
 
 # SQL in D1, through its binding. Its suites run in Node over a D1 made of
 # Node's own SQLite, and inside workerd over D1 too (workerd.sh).
@@ -240,6 +364,11 @@ tests = "node"
 files = [
     "crates/lunarlight-store-d1/src/binding.rs",
 ]
+unmutated = [
+    { why = "the suites of SQL stores ask it of `examples/d1_worker.rs`", functions = [
+        "crates/lunarlight-store-d1/src/binding.rs:transaction",
+    ] },
+]
 
 # The key-value store of Deno.
 [[crate]]
@@ -247,6 +376,13 @@ package = "lunarlight-store-deno-kv"
 tests = "deno"
 files = [
     "crates/lunarlight-store-deno-kv/src/binding.rs",
+]
+unmutated = [
+    { why = "`examples/deno_kv_suite.rs` asks each", functions = [
+        "crates/lunarlight-store-deno-kv/src/binding.rs:set_if",
+        "crates/lunarlight-store-deno-kv/src/binding.rs:list",
+        "crates/lunarlight-store-deno-kv/src/binding.rs:keys",
+    ] },
 ]
 
 # A Durable Object's storage and the crossing into it. Its suites run in
@@ -259,6 +395,12 @@ files = [
     "crates/lunarlight-store-durable-object/src/crossing.rs",
     "crates/lunarlight-store-durable-object/src/reached.rs",
     "crates/lunarlight-store-durable-object/src/storage.rs",
+]
+unmutated = [
+    { why = "the suites of SQL stores ask each of its example modules", functions = [
+        "crates/lunarlight-store-durable-object/src/reached.rs:transaction",
+        "crates/lunarlight-store-durable-object/src/storage.rs:transaction",
+    ] },
 ]
 
 # A member of a JavaScript value and what the runtime threw, which the
@@ -341,6 +483,11 @@ files = [
     "bindings/wit/src/webauthn.rs",
     "bindings/wit/src/webhook.rs",
 ]
+unmutated = [
+    { why = "`refused!` writes it for each interface's failure, and every vector that expects a refusal reads one", functions = [
+        "bindings/wit/src/crossing.rs:from",
+    ] },
+]
 
 # The export of `secret.expose` written by hand, which every vector that
 # reads a secret's value calls through the component under wasmtime.
@@ -350,4 +497,9 @@ tests = "wasmtime"
 test-packages = ["lunarlight-wit"]
 files = [
     "bindings/wit/component/src/expose.rs",
+]
+unmutated = [
+    { why = "it is `unsafe`, and every vector that reads a secret's value calls it", functions = [
+        "bindings/wit/component/src/expose.rs:expose",
+    ] },
 ]

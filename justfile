@@ -29,7 +29,7 @@ default:
 # `ci` starts with `smoke`, the checks that need no build.
 
 # Everything CI's gate holds but those, stopping at the first failure.
-ci: smoke clippy test coverage msrv wasm docs unused deny advisories links secrets flags vectors
+ci: smoke clippy test coverage msrv wasm docs unused deny advisories links secrets flags unmutated vectors
 
 # Every commit after BASE builds on its own, as CI's `commits` job asks.
 commits BASE='origin/main':
@@ -114,8 +114,9 @@ test:
 arch:
     cargo nextest run --all-features --locked --profile ci -p lunarlight-arch
 
-# The floor is 100% of lines over every crate, the architecture tooling and
-# its binary included; nothing is excluded. When it fails it names each line
+# The floor is 100% of the lines the host compiles, over every crate, the
+# architecture tooling and its binary included; the glue for wasm32 alone is
+# held by its mutants (`unmutated`). When it fails it names each line
 # an instance misses and leaves the whole report in coverage.txt. Arguments
 # go to cargo llvm-cov: `just coverage -p lunarlight-http` measures one crate.
 
@@ -325,6 +326,12 @@ scripts:
 # The flags the scripts pass to cargo-mutants and cargo-hack, asked of each.
 flags:
     python3 .github/scripts/flags.py
+
+# It needs cargo-mutants installed. It builds nothing.
+
+# Names each function of the glue for wasm32 that has no mutant.
+unmutated:
+    python3 .github/scripts/mutants-wasm.py unmutated
 
 # Not part of `ci`, and part of CI: see the note above `ci`. A crate with
 # nothing to mutate passes. `just mutants lunarlight-redact` takes one
