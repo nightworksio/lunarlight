@@ -390,15 +390,26 @@ def package_of(shown: str) -> str | None:
 
 
 def names(listed: str) -> list[str]:
-    """The names a `{ … }` of an import or an export gives: each `as` name,
-    without `type`."""
+    """The names a `{ … }` of an export gives: each `as` name, without
+    `type`."""
+    return [words[-1] for words in listings(listed)]
+
+
+def taken(listed: str) -> list[str]:
+    """The names a `{ … }` of an import takes of its module: each as the
+    module names it, before its `as`."""
+    return [words[0] for words in listings(listed)]
+
+
+def listings(listed: str) -> list[list[str]]:
+    """The words of each name a `{ … }` lists, without `type`."""
     found = []
     for item in listed.split(","):
         words = re.sub(r"//.*|/\*.*?\*/", "", item, flags=re.S).split()
         if words and words[0] == "type":
             words = words[1:]
         if words:
-            found.append(words[-1])
+            found.append(words)
     return found
 
 
@@ -454,7 +465,7 @@ def import_findings(shown: str, number: int, body: list[str], root: pathlib.Path
         if not source.is_file():
             findings.append(f"{shown}:{number}: {module} has no source at {source.relative_to(root)}")
             continue
-        missing = [one for one in names(listed) if one not in exported(source)]
+        missing = [one for one in taken(listed) if one not in exported(source)]
         findings.extend(f"{shown}:{number}: {module} exports no {one}" for one in missing)
     return findings
 

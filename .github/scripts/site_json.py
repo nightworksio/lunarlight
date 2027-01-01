@@ -147,7 +147,7 @@ def items(body: str) -> list[str]:
     return [item for item in found if item.strip()]
 
 
-ROW = re.compile(r'(core|ambient|adapter|harness|Row::new)\(\s*("lunarlight[a-z0-9-]*"|[A-Z_]+)'
+ROW = re.compile(r'(core|ambient|adapter|backend|harness|Row::new)\(\s*("lunarlight[a-z0-9-]*"|[A-Z_]+)'
                  r'(?:\s*,\s*Layer::(\w+))?(?:\s*,\s*(Role::\w+|"lunarlight[a-z0-9-]*"))?', re.S)
 
 
@@ -181,15 +181,17 @@ def table_row(item: str, names: dict[str, str]) -> dict | None:
 
 
 def row_role(row: re.Match, item: str, names: dict[str, str]) -> tuple[str, str | None]:
-    """A row's role and the crate it adapts, by the constructor that wrote it."""
+    """A row's role and the crate it adapts, by the constructor that wrote
+    it. A backend carries out a crate's port as an adapter does, so it is
+    one here."""
     kind = row.group(1)
-    if kind == "adapter":
+    if kind in ("adapter", "backend"):
         return "adapter", row.group(4).strip('"')
     if kind == "harness":
         return "host", None
     if kind != "Row::new":
         return "core", None
-    adapted = re.search(r'Role::Adapter\s*\{\s*of:\s*(?:"([^"]+)"|([A-Z_]+))', item)
+    adapted = re.search(r'Role::(?:Adapter|Backend)\s*\{\s*of:\s*(?:"([^"]+)"|([A-Z_]+))', item)
     if adapted:
         return "adapter", adapted.group(1) or names.get(adapted.group(2))
     return ("tooling" if "Role::Tooling" in item else "host"), None
@@ -776,15 +778,21 @@ def breaking(log: str, names: set[str]) -> list[dict]:
 
 def agree(src: dict, problems: Problems) -> None:
     """The rows as read here against `tables.json`, which the arch tests
-    write from the same table: a row this reading gets wrong fails here."""
+    write from the same table: a row this reading gets wrong fails here, and
+    so does one it does not see. An adapter of a lower layer's crate is
+    written there by its layer, as a core crate is."""
     tables = src["tables"]
+    layers = {row["crate"]: row["layer"] for row in src["rows"]}
+    seen = {short(crate) for crate in layers}
+    problems.extend(f"{name}: tables.json ranks it, and no row is read for it"
+                    for name in sorted(tables["RANKS"]) if name not in seen)
     for row in src["rows"]:
         name = short(row["crate"])
         if row["layer"] not in src["arch"]["kit"] or row["role"] not in ("core", "adapter"):
             continue
         said = (tables["COMPONENTS"].get(name), tables["ADAPTERS"].get(name), tables["RANKS"].get(name))
-        read = (row["layer"] if row["role"] == "core" else None,
-                short(row["of"]) if row["role"] == "adapter" else None, row["rank"])
+        beside = row["role"] == "adapter" and layers.get(row["of"]) == row["layer"]
+        read = (None if beside else row["layer"], short(row["of"]) if beside else None, row["rank"])
         if said != read:
             problems.append(f"{name}: the rows read as {read}, and tables.json says {said}")
 
