@@ -180,10 +180,9 @@ impl Limits {
     /// the less of the bound on one and that on an entry.
     #[must_use]
     pub const fn most_header_bytes(self) -> u64 {
-        if self.header_bytes < self.entry_bytes {
-            self.header_bytes
-        } else {
-            self.entry_bytes
+        match self.entry_bytes.checked_sub(self.header_bytes) {
+            Some(_) => self.header_bytes,
+            None => self.entry_bytes,
         }
     }
 
