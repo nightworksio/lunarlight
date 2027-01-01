@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { conform, leaving, listening, Lost, onFreePort, overHttp, said, waking, wakingLeft } from "../../lunarlight-moth/tests/hosts.mjs";
+import { finished, waitedFor } from "./keys.mjs";
 
 const { Miniflare } = createRequire(join(process.env.LUNARLIGHT_MINIFLARE, "from.js"))("miniflare");
 
@@ -58,11 +59,14 @@ let served;
 export default {
   fetch: (request, env, ctx) => {
     served ??= host(app, portsOf(env));
-    return served.fetch(request, {
+    const answer = served.fetch(request, {
       waitUntil: (work) => ctx.waitUntil(work),
       wake: waker(env.WAKES),
       client: request.headers.get("cf-connecting-ip") ?? undefined,
     });
+    // The work of this one goes on where its client hangs up.
+    if (new URL(request.url).pathname === "/finished") ctx.waitUntil(answer);
+    return answer;
   },
 };
 `;
@@ -123,6 +127,9 @@ try {
     const probed = await get("/ports");
     const told = "Ports { .. }\npacks true\nunbound ai unbound: no port `ai` was handed in\nunbound streams unbound: no port `streams` was handed in\nunbound sql(d1) unbound: no port `sql(d1)` was handed in\nunbound sql(pg) unbound: no port `sql(pg)` was handed in\nunbound kv(deno) unbound: no port `kv(deno)` was handed in\nunported unbound true: no port `connect` was handed in\nunported unbound true: no port `checked` was handed in\nunported unbound true: no port `dialled` was handed in\nunbound secret(LATER) unbound: no port `secret(LATER)` was handed in\nunbound secret(REFUSED) unbound: no port `secret(REFUSED)` was handed in";
     if (probed.body !== told) failures.push(`each other port a Worker hands in: ${probed.status} ${JSON.stringify(probed.body)}`);
+    // One sent again waits for the first of its key, and the work of one whose client
+    // hung up goes on, as the Worker hands its answer to `waitUntil`.
+    failures.push(...(await waitedFor(send)), ...(await finished(send, port)));
     // The jobs an answer and a job wake, kept by the object and run by its alarm.
     failures.push(...(await waking(send, () => log)), ...(await wakingLeft(send, () => log)));
     if (!log.includes("the alarm ran tick false, next undefined")) failures.push("the class that extends the object's is told what its alarm did");

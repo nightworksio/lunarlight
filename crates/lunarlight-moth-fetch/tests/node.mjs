@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { conform, leaving, listening, overHttp, said, waking, wakingLeft } from "../../lunarlight-moth/tests/hosts.mjs";
+import { finished, waitedFor } from "./keys.mjs";
 
 const crate = join(import.meta.dirname, "..");
 const built = execFileSync(
@@ -77,6 +78,10 @@ try {
     await listening(send);
     // A panic traps, and Node answers nothing in the application's place.
     failures.push(...(await conform(send, { unwinds: false, files: false, leave: leaving(port, () => log) })));
+
+    // One sent again waits for the first of its key, and the work of one whose client
+    // hung up goes on.
+    failures.push(...(await waitedFor(send)), ...(await finished(send, port)));
 
     // The ports handed in.
     const get = (path) => send({ method: "GET", path, headers: [["host", "localhost"]], body: "" });
