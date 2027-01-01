@@ -641,8 +641,14 @@ those that come in, and signs these.
 - **What the file says.** `Record` is text of six lines: `lunarlight-claim
   1`, `state`, `beat`, `lifetime-ms`, `presence` and `holder`. It is read
   within 1024 bytes, to the byte as it is written. Any other file at a
-  number is refused `foreign`, and neither written nor removed. An empty file
-  is nobody's claim: its number is passed, and the next holder takes it away.
+  number is refused `foreign`, and neither written nor removed. What
+  is left of a claim's file is not foreign: nothing, or its beginning, with
+  the NULs a disk fills a file with after it.
+- **Somebody unknown.** What is left of a claim's file, at the highest number,
+  is held: `Taken::Unread` says under which number, and `standing` answers
+  that with no record. No look, wait, lifetime or `seize` gets past it, only
+  `seize_unread` with its number, for a person who says that nobody is at it.
+  Below a higher number it is nobody's, and is cleared away.
 - **Who is gone.** The host is asked first, through `Presence`: a holder
   that lives keeps its claim however silent it is, and one that is gone
   loses it at once. Where the host cannot say, `Watch` judges by silence: a
@@ -684,10 +690,16 @@ those that come in, and signs these.
   where none is. On NFS under Linux `files-std` makes it by a hard link, which
   the server decides, and sees by the file itself whether a link whose answer
   was lost was made. Where a file system has neither that rename nor hard
-  links a claim is refused as unsupported: its name would be taken by an empty
-  file first, which another holder would take for nobody's.
+  links, as exFAT on a Mac, a claim is refused as unsupported: its name is
+  taken by an empty file first, and a crash then would hold everybody off.
+- `Claim::reserving` takes that file for a reserved number, by the caller's
+  choice. Every claimant reads it as held, with the choice or without, so the
+  two never both hold. One who was let past finds a maker that was slow and
+  not gone give way, as its number is the lower. A renewal and a release are
+  a rename over the file, which exFAT and FAT32 both have.
 - What each refusal says is a message of the crate's catalog. A file's path
   and a host's words are private in it.
 - Vectors under `vectors/claim/`, fuzz target `claim_read`. `testkit`'s
   `FakePresence` stands in for a host. `claim-std` runs processes against
   each other on Linux and on Windows, and kills one that holds the claim.
+  `disks.sh` runs claims on images of exFAT and FAT32 on macOS.

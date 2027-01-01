@@ -815,6 +815,8 @@ under one prefix, at the instant the host's clock reads.
   first by an empty one and is renamed over that. A reader may find it empty
   in between, and a crash leaves it so. Nothing that stood there is replaced
   by any of them; the crate's README says what a race between the steps costs.
+- An empty file has another number after each move on Apple's FAT and exFAT. So
+  a moved one is known by its owner, mode and time, and any other by its number.
 - `files-std` gives ownership away through the handle of what it just made,
   before a file has its name, and never by path. The owner is that of the
   directory it is made in, which is opened with no link followed.
