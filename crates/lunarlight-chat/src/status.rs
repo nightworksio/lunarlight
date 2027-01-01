@@ -13,7 +13,7 @@ use std::borrow::Cow;
 use lunarlight_http::{IdempotencyKey, Method, Request};
 use lunarlight_json::New;
 
-use crate::act::{segment, under};
+use crate::act::{mastodon_status, under};
 use crate::answer::Posted;
 use crate::error::{Error, Kind};
 use crate::target::{Statuses, Target};
@@ -153,10 +153,10 @@ impl Target {
         status: &WrittenStatus<'_>,
     ) -> Result<Request, Error> {
         let base = self.mastodon_server()?;
-        let id = segment(self.vendor, self.aimed(message)?)?;
+        let path = mastodon_status(self.aimed(message)?)?;
         let text = self.held_status(status)?;
         let body = edit_body(status.shown, &text, None);
-        let request = under(Method::Put, base, &format!("api/v1/statuses/{id}"));
+        let request = under(Method::Put, base, &path);
         Ok(self.sent(request, Some(body)))
     }
 
