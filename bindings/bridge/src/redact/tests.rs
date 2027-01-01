@@ -489,7 +489,7 @@ fn a_value_is_spelled_by_the_name_of_its_spelling() {
             .collect()
     };
     assert_eq!(texts("a b", false), ["a b", "YSBi"]);
-    assert!(texts(" ", true).is_empty());
+    assert_eq!(texts(" ", true), [""; 0]);
     let cased = texts("é", true);
     assert!(cased.contains(&"w6k=".to_owned()) && cased.contains(&"W6K=".to_owned()));
     assert_eq!(spellings(&bytes, false).unwrap_err().kind, "request");
@@ -793,7 +793,7 @@ fn what_is_taken_is_a_list_of_handles() {
     let taken = redactor.taken("[REDACTED] swordfish password=hunter2");
     let texts: Vec<&str> = taken.iter().map(crate::testing::text).collect();
     assert_eq!(texts, ["swordfish", "hunter2"]);
-    assert!(redactor.taken("an ordinary line").is_empty());
+    assert_eq!(redactor.taken("an ordinary line").len(), 0);
 }
 
 #[test]
