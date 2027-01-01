@@ -84,7 +84,7 @@ fn time(value: &[u8]) -> Option<Time> {
             for (digit, said) in digits.iter_mut().zip(part) {
                 *digit = *said;
             }
-            u32::try_from(decimal(&digits, u64::MAX)?).ok()?
+            u32::try_from(decimal(digits, u64::MAX)?).ok()?
         }
     };
     if back {

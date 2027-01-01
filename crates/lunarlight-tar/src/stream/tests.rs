@@ -12,7 +12,7 @@ fn streamed(archive: &[u8], cut: usize, limits: Limits) -> Result<Vec<(Head, Vec
             match part {
                 Part::Entry(head) => entries.push((head, Vec::new())),
                 Part::Bytes(bytes) => {
-                    assert!(!bytes.is_empty());
+                    assert_ne!(bytes.len(), 0);
                     entries.last_mut().unwrap().1.extend_from_slice(bytes);
                 }
             }
@@ -108,7 +108,8 @@ fn a_bound_is_held_before_the_bytes_it_speaks_of_come() {
     for (flag, most) in [(b'0', most), (b'x', 64), (b'L', 64), (b'K', most)] {
         let size = usize::try_from(most).unwrap() + 1;
         let mut unpacker = Unpacker::new(limits);
-        let refused = unpacker.push(&header(USTAR, b"a", flag, size));
+        let header = header(USTAR, b"a", flag, size);
+        let refused = unpacker.push(&header);
         assert_eq!(
             refused.unwrap_err(),
             Error::new(Kind::EntryTooLarge { most }, 1)

@@ -60,13 +60,13 @@ fn size_field(size: u64) -> Vec<u8> {
 /// `size` bytes follow it. An owner or a time its field does not hold is
 /// written there as none: a pax record before it says it.
 fn header(name: &[u8], flag: u8, mode: u32, size: u64, owner: Owner, time: Time) -> Vec<u8> {
-    let owned = |number: u64| if number > MOST_OWNER { 0 } else { number };
+    let held = |number: u64| if number > MOST_OWNER { 0 } else { number };
     let seconds = plain(time).unwrap_or_default();
     let mut block = Vec::with_capacity(BLOCK);
     put(&mut block, name, NAME);
     put(&mut block, format!("{mode:07o}\0").as_bytes(), 8);
     for number in [owner.user, owner.group] {
-        put(&mut block, format!("{:07o}\0", owned(number)).as_bytes(), 8);
+        put(&mut block, format!("{:07o}\0", held(number)).as_bytes(), 8);
     }
     put(&mut block, &size_field(size), 12);
     put(&mut block, format!("{seconds:011o}\0").as_bytes(), 12);
