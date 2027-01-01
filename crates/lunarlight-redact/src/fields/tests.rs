@@ -373,7 +373,7 @@ fn a_header_is_at_the_margin_or_none() {
     let (found, openers) = Fields::new()
         .unwrap()
         .found(b"token: |", &keys, None, place);
-    assert!(found.is_empty());
+    assert_eq!(found.len(), 0);
     let indents: Vec<_> = openers.iter().map(|opener| opener.indent).collect();
     assert_eq!(indents, [None]);
 }
@@ -412,9 +412,12 @@ fn a_tag_and_an_anchor_stand_before_a_value() {
         ("!a) b", true, vec![], 0),
         ("!a] b", true, vec![], 0),
         ("!a &b} c", true, vec!["a"], 3),
+        // Nor in what ends a key.
+        ("&a: b", true, vec![], 0),
+        ("!a= b", true, vec![], 0),
         ("", true, vec![], 0),
     ] {
-        let (found, start) = fields.properties(text.as_bytes(), ends);
+        let (found, start) = fields.properties(text.as_bytes(), ends, false);
         let found: Vec<_> = found.into_iter().map(|word| &text[word]).collect();
         assert_eq!((found, start), (words, at), "{text}");
     }

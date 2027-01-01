@@ -307,9 +307,10 @@ impl<'r> Showing<'r> {
         Self { replaced, ..self }
     }
 
-    /// The text of its own that the value at `place` is replaced by.
-    pub(super) fn replacement(&self, place: usize) -> Option<&'r str> {
-        self.replaced.get(place).copied().flatten()
+    /// The text of its own that each value is replaced by, in the order of
+    /// the values, and none for every one past those it was told of.
+    pub(super) fn replacements(self) -> impl Iterator<Item = Option<&'r str>> {
+        self.replaced.into_iter().chain(std::iter::repeat(None))
     }
 }
 

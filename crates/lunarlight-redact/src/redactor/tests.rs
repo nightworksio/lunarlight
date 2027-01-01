@@ -308,7 +308,7 @@ fn a_secret_in_what_is_handed_over_never_shows_however_a_shell_reads_it() {
         let mut rest = String::new();
         some(&mut rest);
         // A line that ends in one backslash goes on.
-        if rest.len() % 3 == 0 {
+        if rest.len().is_multiple_of(3) {
             text.truncate(text.trim_end_matches('\\').len());
             text.push_str("\\\n");
             some(&mut text);
@@ -368,16 +368,106 @@ fn each_secret_of_a_line_goes_that_goes_on_a_line_of_its_own() {
                 for second in HANDED {
                     let one = format!("{first}{}", one.replace('@', "zqxjkv0"));
                     let two = format!("{second}{}", two.replace('@', "zqxjkv1"));
-                    let line = format!("{one} ; {two}");
-                    let shown = redactor.text(&line);
-                    for (part, secret) in [(&one, "zqxjkv0"), (&two, "zqxjkv1")] {
-                        let left = redactor.text(part).contains(secret);
-                        assert!(left || !shown.contains(secret), "{line}\n{shown}");
+                    let left = [(&one, "zqxjkv0"), (&two, "zqxjkv1")]
+                        .map(|(part, secret)| redactor.text(part).contains(secret));
+                    for sign in [";", "&&", "|", "&", " ; "] {
+                        let line = format!("{one}{sign}{two}");
+                        let shown = redactor.text(&line);
+                        for (left, secret) in left.iter().zip(["zqxjkv0", "zqxjkv1"]) {
+                            assert!(*left || !shown.contains(secret), "{line}\n{shown}");
+                        }
                     }
                 }
             }
         }
     }
+}
+
+/// A flag's name ends where a command does, so what is glued to the flag is its own
+/// whatever the next command is called.
+#[test]
+fn a_secret_is_read_as_one_whatever_the_command_that_is_glued_to_it_is_called() {
+    let redactor = standard();
+    for first in [
+        "mysql -p@",
+        "mysql -p-@",
+        "curl -un:@",
+        "curl -u n:@",
+        "tool --password @",
+        "mysql -p\"@\"",
+    ] {
+        for second in [
+            "sshpass -p \"#\"",
+            "dbpassword=#",
+            "gh-token --token #",
+            "mysql -p#",
+            "passwd",
+            "ls",
+        ] {
+            for sign in [";", "|", "||", "&", "&&", " ; "] {
+                let line = format!("{first}{sign}{second}")
+                    .replace('@', "zqxjkv0")
+                    .replace('#', "zqxjkv1");
+                let shown = redactor.text(&line);
+                assert!(!shown.contains("zqxjkv"), "{line}\n{shown}");
+            }
+        }
+    }
+}
+
+/// Before a flag that takes a credential, what looks like an anchor or a tag is the
+/// value, and what is glued to a list is a word of its own.
+#[test]
+fn a_flag_is_read_behind_what_looks_like_an_anchor_and_glued_to_a_list() {
+    let redactor = standard();
+    for line in [
+        r#""password": &curl -u n:@"#,
+        r#""password": !tool --token @"#,
+        r#""password": &sshpass -p @"#,
+        r#""password": !!str --token @"#,
+        r#""password": &curl -un:@"#,
+        "password: [token=]--password @ --host -",
+        "password: [token=]mysql -p@",
+        "password: [token=]--password @x=--password -",
+        r#""password": [1]--token @"#,
+        r#""a": {"b": 1}--token @"#,
+    ] {
+        let shown = redactor.text(&line.replace('@', "zqxjkv")).into_owned();
+        assert!(!shown.contains("zqxjkv"), "{line}\n{shown}");
+    }
+    // And one that no flag is behind is an anchor.
+    assert_eq!(
+        redactor.text("password: &base -s3cret"),
+        "password: &base [REDACTED]"
+    );
+}
+
+/// What is hidden may be what names the value after it.
+#[test]
+fn a_key_within_what_is_hidden_hides_the_value_after_it() {
+    let redactor = standard();
+    for line in [
+        "--token <<EOTpassword: @",
+        "--token <<EOTpassword= @",
+        "--token <<EOT}token= @",
+        "password = <<EOT\"token\": @",
+        "token=<<<!password = @",
+        "Authorization: &&Authorization: #@",
+        "password=`a`)@",
+        "\"password\": `a`&@",
+        "--token password = @:|token=[",
+        "token=<<<token={ '@",
+        "password= ```@",
+        "password = `a password: `;@",
+        "password = Xyztoken=`@",
+        "password: &token: @",
+    ] {
+        let shown = redactor.text(&line.replace('@', "zqxjkv")).into_owned();
+        assert!(!shown.contains("zqxjkv"), "{line}\n{shown}");
+    }
+    // What begins a value and has nothing of it left gives the setting before it none.
+    let shown = redactor.text("password= Hunter=`[REDACTED]").into_owned();
+    assert!(!shown.contains("Hunter"), "{shown}");
 }
 
 /// A dash may begin what is given right after a flag of a letter, and in a string of
@@ -1154,7 +1244,7 @@ fn replacing(known: &[(&str, &[(&str, &str)])]) -> Result<Redactor, RuleError> {
     let secrets = |known: &[(&str, &str)]| -> Vec<Secret<String>> {
         known
             .iter()
-            .map(|(name, value)| Secret::named(name, *value))
+            .map(|(name, value)| Secret::named(*name, *value))
             .collect()
     };
     known
@@ -1276,7 +1366,7 @@ fn a_known_value_too_short_is_shown_and_told_of() {
             .unwrap()
     };
     let out = |shortest| -> Vec<Option<String>> { short(shortest).left_out().to_vec() };
-    assert!(out(1).is_empty());
+    assert_eq!(out(1).len(), 0);
     assert_eq!(out(2), [Some("ONE".to_owned())]);
     let all = [Some("ONE".to_owned()), None, Some("OWN".to_owned())];
     assert_eq!(out(3), all);

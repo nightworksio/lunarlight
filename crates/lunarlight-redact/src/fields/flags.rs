@@ -102,12 +102,14 @@ enum Given {
 /// it. So each word is looked at for itself and for the flag before it.
 pub(super) struct Flags<'l> {
     fields: &'l Fields,
-    line: &'l [u8],
-    keys: &'l Keys,
+    pub(super) line: &'l [u8],
+    pub(super) keys: &'l Keys,
     /// The keys under which a name is a reference, where they are read.
-    references: Option<&'l Keys>,
+    pub(super) references: Option<&'l Keys>,
     /// What a here-document that is an argument of the line is read by.
     site: Site,
+    /// The word that a flag was read in last.
+    read: Range<usize>,
     /// Once a flag has made them matter.
     commands: Option<Commands>,
 }
@@ -126,35 +128,74 @@ impl<'l> Flags<'l> {
             keys,
             references,
             site,
+            read: 0..0,
             commands: None,
         }
     }
 
     /// What the flag says that starts at `at`, where it is one that has a
-    /// credential.
-    pub(super) fn read(&mut self, at: usize) -> Option<Read> {
-        let (before, from) = self.line.split_at_checked(at)?;
-        if before.last().is_some_and(|byte| is_word(*byte)) {
-            return None;
+    /// credential: by what it is known for, and by its name.
+    pub(super) fn read(&mut self, at: usize) -> [Option<Read>; 2] {
+        let (before, from) = self.line.split_at_checked(at).unwrap_or_default();
+        // What is glued to a list or an object is read as a word of its own.
+        if before
+            .last()
+            .is_some_and(|byte| is_word(*byte) && !b"]}".contains(byte))
+        {
+            return [None, None];
+        }
+        // A word may have a list end at every byte, and is read for a flag once.
+        if self.read.start < at && at < self.read.end {
+            return [None, None];
         }
         let length = scan::run(from, |byte| is_word(byte) && !b"=,".contains(&byte));
-        let flag = from.get(..length)?;
+        let flag = from.get(..length).unwrap_or_default();
         let end = at.saturating_add(length);
+        self.read = at..end;
+        // `-ps3cret;sshpass` ends as a key does, and that is the name of the next
+        // command: what is glued to the flag is its own all the same, and what the
+        // name takes is read as well.
+        let joined = scan::run(flag, |byte| !b";|&".contains(&byte)) < length;
         // A key is compared without its dashes.
-        if let Some((key, name)) = position(flag, 0, self.keys) {
-            let (line, references) = (self.line, self.references);
-            let named = |value: &Range<usize>| {
-                let value = line.get(value.clone()).unwrap_or_default();
-                spared::named(references, name, value)
-            };
-            return self.given(key, end, |flags, argument| {
-                flags.named(end, argument).filter(|value| !named(value))
-            });
-        }
-        if let Some(read) = self.unnamed(at, flag) {
-            return Some(read);
-        }
-        // `--password-stdin <<EOF` is given the password by what it reads.
+        let key = position(flag, 0, self.keys);
+        let known = if joined || key.is_none() {
+            self.unnamed(at, flag)
+        } else {
+            None
+        };
+        let named = match key {
+            Some((key, name)) => self.keyed(end, key, name),
+            None if known.is_none() => self.input(end, flag),
+            None => None,
+        };
+        [known, named]
+    }
+
+    /// Whether a flag is at `at` that is given a credential.
+    pub(super) fn takes(&mut self, at: usize) -> bool {
+        self.line.get(at) == Some(&b'-')
+            && self
+                .read(at)
+                .iter()
+                .flatten()
+                .any(|read| !read.found.is_empty())
+    }
+
+    /// What the flag says that ends at `end` and is named `name`, for a `key`.
+    fn keyed(&mut self, end: usize, key: usize, name: &[u8]) -> Option<Read> {
+        let (line, references) = (self.line, self.references);
+        let named = |value: &Range<usize>| {
+            let value = line.get(value.clone()).unwrap_or_default();
+            spared::named(references, name, value)
+        };
+        self.given(key, end, |flags, argument| {
+            flags.named(end, argument).filter(|value| !named(value))
+        })
+    }
+
+    /// What the `flag` that ends at `end` says where its command reads a
+    /// credential: `--password-stdin <<EOF` is given the password by that.
+    fn input(&mut self, end: usize, flag: &[u8]) -> Option<Read> {
         let name = flag.strip_suffix(STDIN)?;
         let (key, _) = position(name, 0, self.keys)?;
         let argument = self.argument(end)?;
@@ -360,7 +401,7 @@ impl<'l> Flags<'l> {
         *self.commands.get_or_insert_with(|| {
             scan::run(line, |_| true);
             let has = |commands: &[&str]| {
-                line.split(|byte| !is_word(*byte) || b"/;|&($`".contains(byte))
+                line.split(|byte| !is_word(*byte) || b"/;|&($`]}".contains(byte))
                     .any(|word| is_one_of(commands, word))
             };
             Commands {

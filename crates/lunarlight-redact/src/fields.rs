@@ -60,8 +60,9 @@ pub(crate) const NESTED: &str = r#"^[\[{][\[{ \t]*(?:\\*["']|:?[A-Za-z0-9_.-]+[:
 pub(crate) const PLACE: &str =
     r"^(?:\$\{?[A-Z_][A-Z0-9_]*\}?|\{+[A-Za-z_. ]*\}*|<[A-Za-z_ -]+>|%s|\*+|[|>][+-]?)$";
 
-/// The setting after one that has no value.
-pub(crate) const NEXT: &str = r"^[A-Za-z0-9_.-]+=[^= \t]";
+/// The setting after one that has no value. What begins a value, with nothing of it
+/// left, gives it none.
+pub(crate) const NEXT: &str = r"^[A-Za-z0-9_.-]+=(?:[^= \t`<]|[`<]+[^`<({\[])";
 
 /// A number as JSON writes one, which goes as a quoted marker after a quoted
 /// key.
@@ -269,7 +270,7 @@ impl Fields {
             if at < answered {
                 continue;
             }
-            let read = match byte {
+            let reads = match byte {
                 b'=' | b':' => {
                     let behind = Behind {
                         here: last,
@@ -280,38 +281,41 @@ impl Fields {
                         },
                         apostrophe,
                     };
-                    self.separated(line, at, keys, references, place, behind)
+                    [self.separated(&mut flags, at, place, behind), None]
                 }
                 b'-' => flags.read(at),
-                b'%' | b'\\' => self.escaped(line, at, keys, references).map(Read::from),
-                _ => None,
-            }
-            .unwrap_or_default();
-            openers.extend(read.opener);
-            for value in read.found {
-                let (first, rest) = value.parts(line);
-                answered = rest
-                    .as_ref()
-                    .map_or(first.value.end, |rest| rest.value.start);
-                let parts = std::iter::once(first).chain(rest);
-                found.extend(parts.filter(|part| !part.value.is_empty()));
+                b'%' | b'\\' => {
+                    let escaped = self.escaped(line, at, keys, references);
+                    [escaped.map(Read::from), None]
+                }
+                _ => [None, None],
+            };
+            for read in reads.into_iter().flatten() {
+                openers.extend(read.opener);
+                for value in read.found {
+                    let (first, rest) = value.parts(line);
+                    answered = rest
+                        .as_ref()
+                        .map_or(first.value.end, |rest| rest.value.start);
+                    let parts = std::iter::once(first).chain(rest);
+                    found.extend(parts.filter(|part| !part.value.is_empty()));
+                }
             }
         }
         found.extend(tags.unfinished(self, line));
         (found, openers)
     }
 
-    /// What is said by the separator at `at`, where the name of a key is before
-    /// it, and what is `behind` that.
+    /// What is said by the separator at `at` of the line of `flags`, where the name
+    /// of a key is before it, and what is `behind` that.
     fn separated(
         &self,
-        line: &[u8],
+        flags: &mut flags::Flags<'_>,
         at: usize,
-        keys: &Keys,
-        references: Option<&Keys>,
         place: Place,
         behind: Behind,
     ) -> Option<Read> {
+        let (line, keys, references) = (flags.line, flags.keys, flags.references);
         let (before, from) = line.split_at_checked(at)?;
         let arrow = from.starts_with(b"=>");
         let assigned = from.starts_with(b"=") && !arrow;
@@ -347,7 +351,7 @@ impl Fields {
         // may hold another key.
         let tagged = header || (colon && after > 0);
         let (words, first) = if tagged {
-            self.properties(rest, place.ends)
+            self.properties(rest, place.ends, header)
         } else {
             (Vec::new(), 0)
         };
@@ -358,6 +362,9 @@ impl Fields {
             self.real(rest, word.clone()).is_some()
                 && (sure || self.is_random(rest.get(word.clone()).unwrap_or_default()))
         });
+        // Before a flag that takes one, what looks like a tag or an anchor is the
+        // value: the name of the command, or a password.
+        let command = first > 0 && flags.takes(from.saturating_add(first));
         let placed =
             |range: &Range<usize>| from.saturating_add(range.start)..from.saturating_add(range.end);
         let mut read = Read {
@@ -368,13 +375,13 @@ impl Fields {
                 form,
                 indent,
                 header,
-                tagged,
+                tagged: tagged && !command,
             }),
         };
         let value = rest.get(first..)?;
         // Nothing is given here, or a note alone. What is below may be the
         // value.
-        if header || value.is_empty() || (after > 0 && is_note(value, false)) {
+        if header || command || value.is_empty() || (after > 0 && is_note(value, false)) {
             return Some(read);
         }
         let start = from.saturating_add(first);
@@ -464,10 +471,11 @@ impl Fields {
         level: Option<usize>,
     ) -> Option<(Range<usize>, bool)> {
         // Prose writes a word between backticks after a colon. One that none
-        // closes on the line is a string that goes on.
+        // closes on the line is a string that goes on. No string begins with more than
+        // one.
         let around = Around {
             apostrophe,
-            backtick: true,
+            backtick: !rest.starts_with(b"``"),
             short: false,
         };
         if let Some((quote, start)) = scan::opening(rest, around) {
@@ -549,9 +557,10 @@ impl Fields {
         let parameters = if one_word { None } else { parameters(rest) };
         let value = match (parameters, written) {
             (Some(end), _) => Some(0..end),
-            (None, Written::Assigned) => self.word(rest, known, written),
             (None, Written::Colon { sure }) => self.word(rest, known || sure, written),
-            (None, Written::Quoted | Written::Joined { .. }) => self.word(rest, known, written),
+            (None, Written::Assigned | Written::Quoted | Written::Joined { .. }) => {
+                self.word(rest, known, written)
+            }
         }?;
         Some(0..start.saturating_add(value.end))
     }
@@ -575,13 +584,16 @@ impl Fields {
         }
         // A line is read without the spaces it ends with, so a space is always
         // before something. In YAML that is a note where a `#` begins it, and
-        // prose has one for a number, `see #12`.
+        // prose has one for a number, `see #12`. After a key it may begin the value of
+        // that.
         let spaced = rest.get(end).copied().is_some_and(is_space);
         let noted = || {
             let next = rest.get(end..).unwrap_or_default();
             let next = next.get(scan::run(next, is_space)..).unwrap_or_default();
             let property = matches!(text.first(), Some(b'!' | b'&'));
-            matches!(written, Written::Colon { .. }) && is_note(next, property)
+            matches!(written, Written::Colon { .. })
+                && !matches!(text.last(), Some(b':' | b'='))
+                && is_note(next, property)
         };
         let last = !after.is_empty() || !spaced || noted();
         (sure || last || self.is_random(word))
