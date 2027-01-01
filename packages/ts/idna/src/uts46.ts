@@ -27,7 +27,7 @@ const DOT = 0x2e;
 const HYPHEN = 0x2d;
 
 /** The ASCII STD3 does not take in a label: all but letters in lower case, digits and the hyphen. */
-const NOT_STD3 = /[\u0000-,./:-`{-\u007f]/u;
+const NOT_STD3 = /[^-0-9a-z\u0080-\u{10ffff}]/u;
 
 /** What an A-label starts with, as code points. */
 const ACE_POINTS: readonly number[] = points(ACE);
