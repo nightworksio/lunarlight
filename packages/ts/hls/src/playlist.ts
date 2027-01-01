@@ -153,15 +153,21 @@ export class Address {
     readonly line: number;
     /**
      * Where it is written in the bytes of the text: a line's address without the spaces around it,
-     * an attribute's within its quotes. This is what {@link Playlist.rewrite} replaces.
+     * an attribute's within its quotes, or, of one `readEvery` finds with no quotes around it, all
+     * that is written. This is what {@link Playlist.rewrite} replaces.
      */
     readonly span: Range;
     /** What it is. */
     readonly role: Role;
-    /** The tag it is an attribute of, without the `#`. */
+    /** The tag it is an attribute of, or the whole value of, without the `#`. */
     readonly tag: string | undefined;
     /** The attribute it is the value of. */
     readonly attribute: string | undefined;
+    /**
+     * @internal Whether it is an attribute's value with no quotes of its own, which a new one is
+     * written in the place of with them.
+     */
+    readonly unquoted: boolean;
     readonly #reference: string;
     readonly #resolved: string | undefined;
 
@@ -170,14 +176,16 @@ export class Address {
         line: number,
         span: Range,
         role: Role,
-        named: readonly [tag: string, attribute: string] | undefined,
+        named: readonly [tag: string, attribute: string | undefined] | undefined,
         reference: string,
         resolved: string | undefined,
+        unquoted = false,
     ) {
         this.line = line;
         this.span = span;
         this.role = role;
         [this.tag, this.attribute] = named ?? [];
+        this.unquoted = unquoted;
         this.#reference = reference;
         this.#resolved = resolved;
     }

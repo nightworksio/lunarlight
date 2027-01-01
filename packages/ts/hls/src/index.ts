@@ -29,8 +29,8 @@
  * - {@link Playlist.rewrite} writes the text again with the addresses a caller replaces, such as a
  *   proxy's, and every other byte as it was read.
  * - {@link readEvery} finds every address a player might, in a text that need not be a playlist: each
- *   line, and each quoted `URI` of a tag, known or not. {@link Every.rewrite} writes the text again,
- *   for a proxy whose player takes what the RFC refuses.
+ *   line, and each `URI` of a tag, known or not, in quotes or not. {@link Every.rewrite} writes the
+ *   text again, for a proxy whose player takes what the RFC refuses.
  *
  * Every place is a range of bytes of the text's UTF-8, as in Rust, and its bytes, its lines and
  * what its variables add are bounded by {@link Limits}. A {@link PlaylistError} names its kind and
