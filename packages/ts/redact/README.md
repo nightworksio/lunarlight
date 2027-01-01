@@ -37,6 +37,11 @@ A name is shown where it is 1 to 64 ASCII letters, digits, `-`, `.` and `_`;
 any other, or none, is written as the marker, and so is one marker for values
 of different names.
 
+A known value with a `replacement`, `{ value, name, replacement: '<host>' }`, is
+written as that text and not as the marker. One that is shorter than
+`shortestKnown` characters is not looked for, and is shown: `redactor.leftOut`
+names each of them, and never a value.
+
 With `references: { named: ['secret'] }`, a secret's name under one of those
 keys (`secret = "API_TOKEN"`) is left, and so is a marker `[REDACTED:API_TOKEN]`
 standing alone, a name being words of capitals and digits joined by `_`.
@@ -174,7 +179,10 @@ reference.isReference('SERVER_TOKEN'); // true: a name a redactor leaves as a re
   `crowdedPast` (`Learned.MANY_VALUES`, 4 096) values, `crowded()` says how many once,
   and `many()` says that count, for a caller to warn as it nears it.
   A time past the last one the Rust crate's clock holds, the year 9999, is for
-  good.
+  good. `timed`, `margin`, `retained`, `crowdedPast` and `spelled` say how the
+  values are held before there are any: once one is learned, or anything but
+  `many()` is asked, each is a `TypeError`, as it would change what the values
+  already held are let go by.
 - `Alike` says whether a recorded JSON value holds what is taken again, holding
   a UUID, 32 hexadecimal digits and an RFC 3339 moment to their shapes, also in
   a string that holds JSON, and names the first `Difference` as JSON Pointers,

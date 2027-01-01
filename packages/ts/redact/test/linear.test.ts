@@ -29,8 +29,13 @@ vi.mock(import('../src/scan.ts'), async (original): Promise<typeof scanning> => 
             count(0, window.length);
             return window;
         },
-        quoted: (text, from) => {
-            const range = scan.quoted(text, from);
+        closing: (text, from, quote) => {
+            const range = scan.closing(text, from, quote);
+            count(from, range?.[1] ?? text.length);
+            return range;
+        },
+        quoted: (text, from, around) => {
+            const range = scan.quoted(text, from, around);
             count(from, range?.[1] ?? from);
             return range;
         },
@@ -227,4 +232,21 @@ test('a line the filter says no to is searched for no shape', () => {
     expect(new Redactor().text('. , .\n; ;\n')).toBe('. , .\n; ;\n');
     expect(found).not.toHaveBeenCalled();
     found.mockRestore();
+});
+
+test('a word with many keys in it is measured once, and a run of one sign', () => {
+    const keys = new Redactor({ shapes: [] });
+    for (const [front, part] of [
+        ['', 'password=a=b&'],
+        ['', 'password="a"b'],
+        ['', 'password=`a`'],
+        ['', 'password=<<<a;'],
+        ['--token <<<', '\\'],
+        ['--token <<<$(', '\\'],
+        ['mysql -p', '\\'],
+        ['password=$(', '\\'],
+    ] as const) {
+        const work = (length: number) => looks(() => keys.text(front + repeated(part, length)));
+        expect(work(6000) / work(3000), front + part).toBeLessThan(2.5);
+    }
 });

@@ -8,6 +8,9 @@
 // long as the process runs where none does. However many there are, none is let go before its
 // time: a value forgotten to save memory is a value that is written. Past a count the caller
 // chose, that is said once instead.
+//
+// How they are held is set before there are any, and is settled from then on: a margin or a clock
+// changed later would change what whoever else holds them has let go.
 
 import {
     EARLIEST_TIMESTAMP_MILLIS,
@@ -41,6 +44,10 @@ type Crowded = 'not' | 'unsaid' | 'said';
 /**
  * Every value learned while the process runs.
  *
+ * How they are held is set by {@link Learned.timed}, {@link Learned.margin}, {@link Learned.retained},
+ * {@link Learned.crowdedPast} and {@link Learned.spelled}, until the first value is learned or
+ * anything but {@link Learned.many} is asked of them. From then on each of those is a `TypeError`.
+ *
  * Nothing about it shows a value: what it holds is in fields of its own, which no inspection and no
  * JSON reaches.
  */
@@ -71,6 +78,8 @@ export class Learned {
     #retained: number = Learned.RETAINED * 1000;
     #spelled = false;
     #clock: Clock | undefined = systemClock;
+    /** Whether how the values are held may no longer be set. */
+    #settled = false;
     /**
      * Each value held, by the value, in the order it was first held. Many may be held, and one is
      * looked for each time one is learned.
@@ -101,26 +110,44 @@ export class Learned {
      * The same, letting go by `clock` of a value once it can no longer be valid: {@link MARGIN}
      * after its expiry where it has one, and {@link RETAINED} after it was last sent where it was
      * only sent.
+     *
+     * @throws TypeError where how the values are held is settled.
      */
     timed(clock: Clock): this {
+        this.#set();
         this.#clock = clock;
         return this;
     }
 
-    /** The same without a clock, so no value is let go, whenever it expires. */
+    /**
+     * The same without a clock, so no value is let go, whenever it expires.
+     *
+     * @throws TypeError where how the values are held is settled.
+     */
     forGood(): this {
+        this.#set();
         this.#clock = undefined;
         return this;
     }
 
-    /** The same, holding a value `seconds` past its expiry. */
+    /**
+     * The same, holding a value `seconds` past its expiry.
+     *
+     * @throws TypeError where how the values are held is settled.
+     */
     margin(seconds: number): this {
+        this.#set();
         this.#margin = seconds * 1000;
         return this;
     }
 
-    /** The same, holding a value that was only sent for `seconds` after it was last sent. */
+    /**
+     * The same, holding a value that was only sent for `seconds` after it was last sent.
+     *
+     * @throws TypeError where how the values are held is settled.
+     */
     retained(seconds: number): this {
+        this.#set();
         this.#retained = seconds * 1000;
         return this;
     }
@@ -129,16 +156,22 @@ export class Learned {
      * The same, taking `many` values for many.
      *
      * @throws RangeError where `many` is not a whole number above 0.
+     * @throws TypeError where how the values are held is settled.
      */
     crowdedPast(many: number): this {
+        this.#set();
         this.#many = counted(many, 'how many are many');
         return this;
     }
 
-    /** The same, removing each value in every spelling as well as as it is. */
+    /**
+     * The same, removing each value in every spelling as well as as it is.
+     *
+     * @throws TypeError where how the values are held is settled.
+     */
     spelled(): this {
+        this.#set();
         this.#spelled = true;
-        this.#built = undefined;
         return this;
     }
 
@@ -204,7 +237,8 @@ export class Learned {
     /**
      * How many values are many: {@link Learned.MANY_VALUES}, or what {@link Learned.crowdedPast} set. A
      * caller that reads its own count of what it handed over warns as it nears this, before
-     * {@link Learned.crowded} says it is past.
+     * {@link Learned.crowded} says it is past. It settles nothing, as it asks of how the values are
+     * held alone.
      */
     many(): number {
         return this.#many;
@@ -243,6 +277,13 @@ export class Learned {
     gate(): Gate {
         this.#prune();
         return new Gate(this.#known());
+    }
+
+    /** Refuses to set how the values are held where that is settled. */
+    #set(): void {
+        if (this.#settled) {
+            throw new TypeError('how the values are held is set before the first is learned');
+        }
     }
 
     #now(): number | undefined {
@@ -299,8 +340,12 @@ export class Learned {
      * Every value held until a time already past let go, where there is a clock: a value is held
      * through its time. Until the earliest time a value is held to has passed, nothing is let go,
      * and the redactor made stays.
+     *
+     * Everything that learns a value or asks of those held begins with it, so how they are held is
+     * settled here.
      */
     #prune(): void {
+        this.#settled = true;
         const now = this.#now();
         if (now === undefined || this.#next >= now) {
             return;

@@ -19,7 +19,7 @@ import { held } from '../src/json.ts';
 import { Own } from '../src/own.ts';
 import { READINGS, Rules } from '../src/rules.ts';
 import { Spared } from '../src/spared.ts';
-import { joined, known, utf8 } from './texts.ts';
+import { chunks, joined, known, streamed, utf8, whole } from './texts.ts';
 
 /** Rules that spare nothing. */
 const unspared = new Spared(undefined, []);
@@ -75,7 +75,8 @@ test('a known value is a Secret, as in every language, or its value and name wri
 });
 
 test('a known value of any other shape is refused, and nothing of it is said', () => {
-    const expected = 'a known value is a Secret or a { value, name? } whose value is a text';
+    const expected =
+        'a known value is a Secret or a { value, name?, replacement? } whose value is a text or a Secret';
     const cases: [unknown, string][] = [
         [Secret.of('hunter2'), `the known values are a list, and this is an object; ${expected}`],
         ['hunter2', `the known values are a list, and this is a string; ${expected}`],
@@ -580,6 +581,32 @@ test('a value below its key ends at the first line that is not further in', () =
     ]);
 });
 
+test('neither a marker nor a blank line ends a value below its key', () => {
+    const redactor = new Redactor({ keys: { named: ['password'] } });
+    for (const [text, expected, count] of [
+        [
+            'password: |\n  a [REDACTED] c\n  b',
+            'password: |\n  [REDACTED] [REDACTED] [REDACTED]\n  [REDACTED]',
+            3,
+        ],
+        [
+            'password: |\n  [REDACTED]\n  a[REDACTED]\n  b\nnext: 1',
+            'password: |\n  [REDACTED]\n  [REDACTED][REDACTED]\n  [REDACTED]\nnext: 1',
+            2,
+        ],
+        // A line no further in than the key ends it, one that begins with a marker too.
+        [
+            'x: [REDACTED]\n password: |\n  a\n [REDACTED] b\n  c',
+            'x: [REDACTED]\n password: |\n  [REDACTED]\n [REDACTED] b\n  c',
+            1,
+        ],
+        ['password: |\n  a\n   \n  b', 'password: |\n  [REDACTED]\n   \n  [REDACTED]', 2],
+    ] as const) {
+        expect(whole(redactor, text), text).toEqual([expected, { 'key:password': count }]);
+        expect(redactor.text(expected), text).toBe(expected);
+    }
+});
+
 test('a marker is not the end of a line', () => {
     for (const [text, expected] of [
         ['password: password: password: b \t', 'password: password: password: [REDACTED] \t'],
@@ -919,4 +946,97 @@ test('a scalar after a quoted key keeps the JSON JSON', () => {
     expect(again.text('{"pin":12} axx')).toBe('{"pin":"[REDACTED]"} a[REDACTED][REDACTED]');
     const taken = (text: string) => again.taken(text).map((secret) => secret.expose());
     expect(taken('{"pin":12} axx')).toEqual(['12', 'x', 'x']);
+});
+
+/** A redactor of a plain value and of `known`, each replaced by the text beside it. */
+const replacing = (...known: readonly [string, string, string][]) =>
+    new Redactor({
+        known: [
+            { name: 'PLAIN', value: 'abcd' },
+            ...known.map(([replacement, name, value]) => ({ replacement, name, value })),
+        ],
+    });
+
+test('a known value is replaced by a text of its own', () => {
+    const redactor = replacing(
+        ['<gone>', 'A', 'hunter2'],
+        ['<gone>', 'B', 'cdef'],
+        ['<host>', 'C', 'fghi'],
+        ['<host>', 'D', 'x\ny'],
+    );
+    for (const [text, expected] of [
+        ['a hunter2 b', 'a <gone> b'],
+        ['a hunter%32 b', 'a <gone> b'],
+        ['abcd fghi cdef', '[REDACTED] <host> <gone>'],
+        ['x\ny', '<host>'],
+        // What a key takes beside one changes nothing.
+        ['password=hunter2x', 'password=<gone>'],
+        // Values that are written otherwise overlap: the marker.
+        ['abcdef', '[REDACTED]'],
+        ['cdefghi', '[REDACTED]'],
+        ['password=<gone> <host>', 'password=<gone> <host>'],
+    ] as const) {
+        expect(redactor.text(text)).toBe(expected);
+        expect(redactor.text(expected)).toBe(expected);
+        for (let size = 1; size <= text.length; size++) {
+            const [out] = streamed(redactor.stream(), chunks(utf8(text), size));
+            expect(out, `${text} by ${size}`).toBe(expected);
+        }
+    }
+    expect(whole(redactor, 'hunter2')[1]).toEqual({ 'known:A': 1 });
+    const value = { password: '<gone>', note: 'hunter2' };
+    expect(redactor.value(value)).toEqual({ password: '<gone>', note: '<gone>' });
+});
+
+test('a value with a text of its own is written so whatever else is asked', () => {
+    const secret = new Secret('hunter2', 'A');
+    const redactor = new Redactor({
+        namedKnown: true,
+        markerKey: 'k'.repeat(32),
+        known: [secret, { value: secret, replacement: '<gone>' }],
+    });
+    expect(whole(redactor, 'hunter2')).toEqual(['<gone>', { 'known:A': 1 }]);
+    // The marker itself is a text like any other, and says nothing of its own.
+    const same = replacing(['[REDACTED]', 'A', 'hunter2']);
+    expect(same.text('hunter2 abcd')).toBe('[REDACTED] [REDACTED]');
+});
+
+test('a text that cannot replace a value is refused and not told', () => {
+    for (const text of [
+        ...['', '  ', 'ab', '***', 'a\nb', 'xyx'],
+        // As the marker begins or ends, or as another replacement does.
+        ...['x[RED', ']abc', '[REDACTED', '[REDACTED]x', '<gone>x', 'x<gone>', 'x<go', 'ne>x'],
+        // One that holds a known value, its own, another's, or one escaped.
+        ...['<hunter2>', '<second>', '<abcd>', '<hunter%32>'],
+    ]) {
+        const error = thrown(() => replacing(['<gone>', 'A', 'hunter2'], [text, 'B', 'second']));
+        expect(error, text).toBeInstanceOf(RuleError);
+        expect((error as RuleError).kind, text).toBe('replacement');
+        expect(String(error)).not.toContain('hunter');
+    }
+    const wrong = thrown(() => new Redactor({ known: [{ value: 'a', replacement: 1 } as never] }));
+    expect(String(wrong)).toContain('whose replacement is a number');
+});
+
+test('a known value too short is shown and told of', () => {
+    const redactor = (shortestKnown?: number) =>
+        new Redactor({
+            shortestKnown,
+            known: [
+                { name: 'OWN', value: '\u{1F600}\u{1F600}', replacement: '<gone>' },
+                { name: 'ONE', value: 'a' },
+                new Secret('bc'),
+                { name: 'BLANK', value: ' ' },
+                { name: 'LONG', value: 'def' },
+            ],
+        });
+    expect(redactor().leftOut).toEqual([]);
+    expect(redactor(2).leftOut).toEqual(['ONE']);
+    expect(redactor(2).text('a \u{1F600}\u{1F600}')).toBe('a <gone>');
+    expect(redactor(3).leftOut).toEqual(['ONE', undefined, 'OWN']);
+    expect(redactor(3).handing([]).leftOut).toHaveLength(3);
+    expect(redactor(3).text('a bc def')).toBe('a bc [REDACTED]');
+    for (const wrong of [0, -1, 1.5, Number.NaN]) {
+        expect(() => redactor(wrong), String(wrong)).toThrow(RangeError);
+    }
 });

@@ -4,13 +4,18 @@ import { vectorsOf } from '../../tools/files.ts';
 import { quick } from '../../tools/quick.ts';
 import { fields } from '../../tools/vectors.ts';
 import { Redactor } from '../src/index.ts';
+import { LONGEST } from '../src/stream.ts';
 import { cut } from './answer.ts';
 import { numbers } from './numbers.ts';
 import { chunks, joined, known, streamed, utf8, whole } from './texts.ts';
 
 test('the text of a vector is answered the same wherever it is cut', () => {
+    // A stream stands a marker for a line too long to hold, which a whole text is read past.
     const vectors = vectorsOf('redact').filter(
-        ({ input, expect }) => 'text' in input && 'ok' in fields(expect),
+        ({ input, expect }) =>
+            'text' in input &&
+            String(input['text']).length <= LONGEST &&
+            'ok' in fields(expect),
     );
     expect(vectors.length).toBeGreaterThan(0);
     vectors.forEach(({ input }) => {
@@ -57,6 +62,8 @@ test('keys and private keys are redacted the same whole, twice and in pieces', (
         ...['password', 'api_key', '"token"', '=', ': ', ':', '"', '\\"', '&', ';', '{', ']'],
         ...['one\ntwo', 'Version: 1', 'Authorization: ', 'Token', 'a="b', 'dek', '<token>'],
         ...['</token>', ' --password ', 'curl -u a:b', 'secret: |\n  ', '\n    '],
+        ...['password:\n  ', 'password: "', 'password = ', "'", '"""', '`', '\\\n', '!s3cr3t '],
+        ...['&a ', '# ', '<<EOT\n', "$(cat <<'EOT'\n", '\nEOT'],
     ];
     const redactor = new Redactor({ known: known('one\ntwo', 'QUJD') });
     for (let turn = 0; turn < quick(500, 100); turn++) {

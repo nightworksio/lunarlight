@@ -178,6 +178,21 @@ test('only the rules the package reads are handed over', async () => {
         ['k', 'l', 'm', 'n', 'o', 'p'.repeat(32)],
         ['DB', undefined, undefined, undefined, undefined, undefined],
     ]);
+    // One with a text of its own is named beside that, and one too short is told of and not handed.
+    const redactor = new Redactor({
+        shortestKnown: 2,
+        known: [
+            { value: Secret.named('DB', 'kk'), replacement: '<gone>' },
+            { value: 'l', name: 'SHORT' },
+            { value: 'mm' },
+        ],
+    });
+    expect(JSON.parse(given)).toEqual({ known: [0], replaced: [{ text: '<gone>', known: [1] }] });
+    expect(lent).toEqual([
+        ['mm', 'kk'],
+        [undefined, 'DB'],
+    ]);
+    expect(redactor.leftOut).toEqual(['SHORT']);
 });
 
 test('a secret of no shape the package reads is refused before a module is asked', async () => {

@@ -15,7 +15,7 @@ export const LONGEST: number = 64 * 1024;
 
 /** What each reading after the first starts a text with. */
 function afresh(): Carried[] {
-    return Array.from({ length: READINGS }, () => ({ again: true }));
+    return Array.from({ length: READINGS }, () => ({}));
 }
 
 /**
@@ -183,11 +183,16 @@ export class Stream implements Public {
             if (line <= this.#longest) {
                 return;
             }
+            const marker: Uint8Array[] = [];
             if (this.#open !== undefined) {
-                this.#rules.close(this.#open, out, this.report);
+                this.#rules.close(this.#open, marker, this.report);
                 this.#open = undefined;
             } else if (this.#covered === 0) {
-                this.#rules.mark(OVERLONG, out, this.report);
+                this.#rules.mark(OVERLONG, marker, this.report);
+            }
+            // The readings after the first read it too: a value that goes on goes on past it.
+            if (marker.length > 0) {
+                out.push(this.#readAgain(joined(marker)));
             }
         }
         this.#overlong = true;
@@ -243,6 +248,7 @@ export class Stream implements Public {
      */
     #release(most: number, out: Uint8Array[]): void {
         const unread = this.#unread();
+        this.#carried.covered = this.#covered;
         const overlong = unread
             .filter(([start]) => meets([[0, most]], start, start + 1))
             .map(([start, end]): Span => ({ start, end, order: OVERLONG }));
@@ -332,9 +338,9 @@ export class Stream implements Public {
      * What the first reading `written` comes to once it is read again as often as the whole text is.
      *
      * Each reading after the first goes on from what the last line it read left, as reading the whole
-     * text does, which is a private key that is open: nothing else goes past a line when a text is
-     * read again. A reading that is handed nothing new, as the one before it changed nothing, and
-     * that has no key open, would read nothing either, and is passed over.
+     * text does: a private key or a value that is open. A reading that is handed nothing new, as the
+     * one before it changed nothing, and that goes on from what that one went on from, would read and
+     * leave the same, and is not made.
      *
      * Nothing written is held for it. Where lines are read, what is let go of ends where a line of the
      * text does, and what a reading writes of it ends with a break or a marker, as a break that a
@@ -344,14 +350,21 @@ export class Stream implements Public {
      */
     #readAgain(written: Uint8Array, places?: Places): Uint8Array {
         // What the first reading wrote is new to the second.
-        let changed = true;
+        let isNew = true;
         let text = written;
+        let before = '';
+        let after: Carried = {};
         for (const [index, carried] of this.#again.entries()) {
-            if (changed || carried.open !== undefined) {
-                const read = this.#rules.reading(text, index + 1, carried, this.report, places);
-                changed = read !== undefined;
-                text = read ?? text;
+            const from = JSON.stringify(carried);
+            if (!isNew && from === before) {
+                this.#again[index] = { ...after };
+                continue;
             }
+            before = from;
+            const read = this.#rules.reading(text, index + 1, carried, this.report, places);
+            isNew = read !== undefined;
+            text = read ?? text;
+            after = carried;
         }
         return text;
     }
