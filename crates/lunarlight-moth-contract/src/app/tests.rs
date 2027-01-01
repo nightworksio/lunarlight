@@ -10,7 +10,7 @@ use lunarlight_moth::{
 };
 use lunarlight_store::Once;
 use lunarlight_testkit::answered as came;
-use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom};
+use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock};
 use serde_json::Value;
 
 use super::*;
@@ -303,7 +303,7 @@ fn an_application_that_left_a_refusal_unnamed_does_not_start_whatever_was_said_f
 fn paying() -> App<()> {
     let once = Once::new(
         FakeKv::default(),
-        FakeClock::default(),
+        StoppedClock::default(),
         FakeRandom::seeded(1),
         Vec::new(),
     );
