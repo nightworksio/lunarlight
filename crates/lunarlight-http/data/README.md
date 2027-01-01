@@ -42,6 +42,6 @@ Unicode and all, with the list's comments and blank lines left out.
 
 Never edit it. Take a newer list with the same command at the top of
 [`regenerate.py`](regenerate.py), which takes the list from
-publicsuffix.org, and run the vectors. The TypeScript package holds a copy
-in `packages/ts/http/src/psl.ts`, which a test holds to this file: copy the
-file in there whole.
+publicsuffix.org, and run the vectors. The script writes the TypeScript
+package's copy too, `packages/ts/http/src/suffix-list.ts`, which a test holds
+to this file; with `copy` it writes that alone, from the list that is here.
