@@ -146,11 +146,7 @@ export function open(key: SharedKey, sealing: Sealing, sealed: Bytes): Promise<S
  * It throws the `CryptoError` of `unsealed` that {@link open} throws, which tells no reason from
  * another, and throws it for a value {@link seal} wrote.
  */
-export function openEarlier(
-    key: SharedKey,
-    sealing: Sealing,
-    sealed: Bytes,
-): Promise<SecretBytes> {
+export function openEarlier(key: SharedKey, sealing: Sealing, sealed: Bytes): Promise<SecretBytes> {
     return opened(key, sealing, 0, sealed);
 }
 
