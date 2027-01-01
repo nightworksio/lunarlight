@@ -62,10 +62,11 @@ impl Http for WasiHttp {
 }
 
 impl StreamedHttp for WasiHttp {
-    async fn stream(&self, request: Request) -> Result<Streamed, HttpError> {
-        let asked = Asked::of(&request)?;
-        self.exchange(&request, &asked)
-            .map_err(|failed| failed.of(&request.url))
+    fn stream(&self, request: Request) -> impl Future<Output = Result<Streamed, HttpError>> + Send {
+        ready(Asked::of(&request).and_then(|asked| {
+            self.exchange(&request, &asked)
+                .map_err(|failed| failed.of(&request.url))
+        }))
     }
 }
 
@@ -316,7 +317,8 @@ impl Arriving {
 }
 
 impl BodyPieces for Arriving {
-    async fn piece(&mut self) -> Result<Option<Vec<u8>>, HttpError> {
-        self.part().map_err(|failed| failed.of(&self.url))
+    fn piece(&mut self) -> impl Future<Output = Result<Option<Vec<u8>>, HttpError>> + Send {
+        let part = self.part();
+        ready(part.map_err(|failed| failed.of(&self.url)))
     }
 }
