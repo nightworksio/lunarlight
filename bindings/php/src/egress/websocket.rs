@@ -100,7 +100,9 @@ impl WebSocket {
     }
 
     /// Sends `text`, a text, a `Secret` or a `SecretText`, as a text
-    /// message, each secret in it as its value.
+    /// message, each secret in it as its value. One that took longer than the
+    /// policy's `idle` may still arrive, so the same message sent again may come
+    /// twice.
     ///
     /// # Errors
     ///

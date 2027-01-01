@@ -63,7 +63,8 @@ A receive waits as long as its caller says, or the policy's `idle`. A
 receive that gives up loses nothing, and the socket stays open.
 
 A send that passes the `idle` throws a `Lunarlight\Http\HttpError` whose
-`unanswered` is `TimedOut`.
+`unanswered` is `TimedOut`. The message may still arrive, as what was written
+of it is finished first, so the same one sent again may come twice.
 
 ## What is refused
 
