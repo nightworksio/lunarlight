@@ -91,7 +91,7 @@ async fn a_database_that_cannot_be_reached_is_refused_without_its_password() {
 #[tokio::test]
 async fn a_queue_whose_messages_are_claimed_for_no_time_is_refused() {
     let mut config = Config::new(Backend::Memory);
-    config.polling.visibility = Duration::from_micros(999);
+    config.polling.claims.visibility = Duration::from_micros(999);
     let refused = Host::open(config).await.unwrap_err();
     assert_eq!(refused.kind(), "visibility");
 }
@@ -99,8 +99,8 @@ async fn a_queue_whose_messages_are_claimed_for_no_time_is_refused() {
 #[tokio::test]
 async fn the_queue_is_made_as_the_polling_says() {
     let mut config = Config::new(Backend::Memory);
-    config.polling.batch = 3;
-    config.polling.remembered = Duration::from_secs(7);
+    config.polling.claims.batch = 3;
+    config.polling.claims.remembered = Duration::from_secs(7);
     let host = Host::open(config).await.unwrap();
     assert_eq!(
         format!("{:?}", host.queue()),

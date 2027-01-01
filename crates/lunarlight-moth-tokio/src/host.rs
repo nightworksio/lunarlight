@@ -96,11 +96,11 @@ impl Host {
         let store = Store::open(&config.backend)
             .await
             .map_err(HostError::Store)?;
-        let polling = config.polling;
-        let queue = SqlQueue::new(store.clone(), SystemClock, polling.visibility)
+        let claims = config.polling.claims;
+        let queue = SqlQueue::new(store.clone(), SystemClock, claims.visibility)
             .map_err(HostError::Visibility)?
-            .batch(polling.batch)
-            .remembering(polling.remembered);
+            .batch(claims.batch)
+            .remembering(claims.remembered);
         Ok(Self {
             config,
             store,
