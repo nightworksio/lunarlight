@@ -63,6 +63,10 @@ const ACCEPTED: &str = "application/jwk-set+json, application/json";
 /// handed over with each call. A call that is dropped, as its request goes
 /// away, leaves the next to ask.
 ///
+/// One that several requests of a Cloudflare Worker share is waited for inside
+/// `apart` of `lunarlight-apart`: the runtime ends a request that waits for
+/// another alone, and never drops what one it cut still held.
+///
 /// ```
 /// use lunarlight_crypto::Algorithm;
 /// use lunarlight_http::{Headers, Method, Response};
