@@ -258,9 +258,7 @@ export function isWhole(text: string): boolean {
  * largest that is held exactly is that one, as no list has an item at either.
  */
 export function stepIndex(step: string): number | undefined {
-    return isWhole(step)
-        ? Math.min(Number(step), Number.MAX_SAFE_INTEGER)
-        : undefined;
+    return isWhole(step) ? Math.min(Number(step), Number.MAX_SAFE_INTEGER) : undefined;
 }
 
 /**

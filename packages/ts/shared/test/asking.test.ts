@@ -4,7 +4,11 @@ import { rejected } from '../../tools/thrown.ts';
 import { Asking } from '../src/index.ts';
 
 /** Work that ends as the test says. */
-function held(): { promise: Promise<number>; end: (value: number) => void; fail: (why: Error) => void } {
+function held(): {
+    promise: Promise<number>;
+    end: (value: number) => void;
+    fail: (why: Error) => void;
+} {
     const { promise, resolve, reject } = Promise.withResolvers<number>();
     return { promise, end: resolve, fail: reject };
 }
