@@ -308,7 +308,8 @@ export function read(bytes: Uint8Array, { limits }: Told): Open[] {
     if (!trimStart(text).startsWith('<')) {
         throw notThisFormat();
     }
-    const reading = new Reading(limits, text, new Reader(text, limits.depth));
+    // A statement is written by any bank's own software, so the reader is lenient.
+    const reading = new Reading(limits, text, new Reader(text, limits.depth, true));
     // How many of `Document` and its message element are open.
     let depth = 0;
     let found = false;
