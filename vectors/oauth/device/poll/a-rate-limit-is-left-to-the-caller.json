@@ -1,6 +1,6 @@
 {
   "component": "oauth",
-  "case": "device/poll/busy-is-left-to-the-caller",
+  "case": "device/poll/a-rate-limit-is-left-to-the-caller",
   "input": {
     "steps": [
       {
@@ -30,7 +30,7 @@
     "ok": [
       {
         "failed": {
-          "kind": "busy",
+          "kind": "rate_limited",
           "status": 429,
           "code": null,
           "number": null,
