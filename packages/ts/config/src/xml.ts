@@ -134,9 +134,7 @@ function asked(path: readonly string[]): readonly [readonly string[], string | u
 /** The root element of `text`, whole, each place in it counted from the start of `text`. */
 function read(text: string, limits: Limits): XmlElement {
     linesOf(text, limits);
-    // The reader leaves a byte order mark to its caller. A space in its place keeps every place, and
-    // is no part of the document.
-    const reader = new XmlReader(text.replace(/^\ufeff/u, ' '), XML_MOST_DEPTH);
+    const reader = new XmlReader(text, XML_MOST_DEPTH);
     try {
         let event: XmlEvent = reader.read();
         // A document that ends before its root is refused, so one is found.
