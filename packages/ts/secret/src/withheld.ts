@@ -24,7 +24,6 @@ import {
     parts,
     readsAsName,
     readsAsSetting,
-    words,
 } from './login.ts';
 
 /**
@@ -193,7 +192,7 @@ export class Withholder {
         }
         const [name, separator, value] = [line.slice(0, at), line.charAt(at), line.slice(at + 1)];
         // A name with nothing after it opens a block, and a value an earlier pass withheld has
-        // nothing left to take. Both are the front of the marker: nothing is the front of any.
+        // nothing left to take.
         if (this.alreadyWithheld(value)) {
             return line;
         }
@@ -375,7 +374,6 @@ export class Withholder {
 
     /** `piece` of a path, a credential, withheld, or as it is where an earlier pass withheld it. */
     private withheldPiece(piece: string): string {
-        // An empty piece is the front of the marker, so it stays empty.
         return this.alreadyWithheld(read(piece)) ? piece : this.marker;
     }
 
@@ -420,11 +418,41 @@ export class Withholder {
     }
 
     /**
-     * Whether what stands after a separator is the front of the marker, left by an earlier pass:
-     * text is withheld more than once, and a marker of several words must not be cut in half.
+     * Whether `value` holds nothing left to withhold: it is the marker, left by an earlier pass over
+     * the same text, or nothing at all.
+     *
+     * It is the whole marker and never a front of it. A project words its own, and a front of one
+     * made of letters is a password somebody has: under a marker of `hidden`, `password: hid` holds
+     * one. A marker an excerpt cut short is written whole again.
      */
     private alreadyWithheld(value: string): boolean {
-        return this.marker.startsWith(trimmedWhite(value));
+        const shown = trimmedWhite(value);
+        return shown === '' || shown === trimmedWhite(this.marker);
+    }
+
+    /**
+     * The words of `line`, where the marker is part of one word, white space and all: read word by
+     * word, a marker of several words is withheld in half, and grows on every pass.
+     */
+    private words(line: string): string[] {
+        const marker = trimmedWhite(this.marker);
+        const words: string[] = [];
+        let start = 0;
+        let at = 0;
+        while (at < line.length) {
+            if (line.startsWith(marker, at)) {
+                at += marker.length;
+                continue;
+            }
+            // Every white space is one unit of UTF-16.
+            if (isWhite(line.charAt(at))) {
+                words.push(line.slice(start, at));
+                start = at + 1;
+            }
+            at += 1;
+        }
+        words.push(line.slice(start));
+        return words.filter((word) => word !== '');
     }
 
     /**
@@ -444,7 +472,7 @@ export class Withholder {
     private withheldWithin(line: string): string {
         const safe: string[] = [];
         let redactNext = false;
-        for (const token of words(line)) {
+        for (const token of this.words(line)) {
             if (redactNext) {
                 redactNext = false;
                 safe.push(this.alreadyWithheld(token) ? token : this.marker);
@@ -487,7 +515,6 @@ export class Withholder {
         if (at === undefined) {
             return undefined;
         }
-        // A setting with nothing after it is the front of the marker, and is left as it is.
         return !this.alreadyWithheld(token.slice(at + 1))
             ? `${token.slice(0, at + 1)}${this.marker}`
             : undefined;
