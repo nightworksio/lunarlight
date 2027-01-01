@@ -436,7 +436,7 @@ fn a_refusal_is_answered_as_a_problem_document_until_problems_are_taken_out() {
 #[test]
 fn an_application_writes_its_refusals_and_cannot_lose_what_its_pipeline_adds() {
     let writing = |said: &'static str| {
-        move |refusal: &Refusal, _: Option<&dyn crate::Reader>| {
+        move |refusal: &Refusal, _: &Parts, _: Option<&dyn crate::Reader>| {
             let answer = http::Response::builder()
                 .status(refusal.status())
                 .header("access-control-allow-origin", "https://evil.example");

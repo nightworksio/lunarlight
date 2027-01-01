@@ -14,6 +14,7 @@ fn written_as(answer: impl Answer) -> Response {
         logger: &pipeline.logger(None, None),
         began: None,
         reader: None,
+        head: None,
     };
     pipeline.finish(answer.answer(), &said)
 }

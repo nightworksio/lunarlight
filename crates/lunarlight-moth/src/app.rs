@@ -523,8 +523,16 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// A refusal `write` answers `None` for is answered as [`App::codes`]
     /// and [`Stage::Problems`] say. `write` is asked whether or not that
     /// stage is on, of every refusal: the core's, a handler's and a feature
-    /// crate's. It is handed the refusal, who reads its answer where the
-    /// application finds their language, and not the request.
+    /// crate's. It is handed the refusal, the head of the request it refuses,
+    /// and who reads its answer where the application finds their language.
+    ///
+    /// The head is the request's as far as it came, so that a refusal may be
+    /// worded by who asks. Beside it is what each admission that ran put there:
+    /// those of [`admitting_first`](Self::admitting_first) for a path that no
+    /// route answers or not by its method, and those of its route for a refusal
+    /// of the route's handler. A guard and a rate limit refuse before either.
+    /// What it holds of the client is the client's word, and its path and its
+    /// headers may hold a secret, which an answer does not repeat.
     ///
     /// What it answers is sent as it is, its status with it, but for what a
     /// client needs whoever writes the refusal, which the pipeline puts in
@@ -544,11 +552,13 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// use std::task::Poll;
     ///
     /// use http::Response;
+    /// use http::request::Parts;
     /// use lunarlight_moth::{App, Reader, Refusal};
     ///
-    /// /// The page of an address that leads nowhere.
-    /// fn page(refusal: &Refusal, _: Option<&dyn Reader>) -> Option<Response<Vec<u8>>> {
-    ///     if !matches!(refusal, Refusal::NotFound) {
+    /// /// The page of an address that leads nowhere, for whoever reads pages.
+    /// fn page(refusal: &Refusal, asked: &Parts, _: Option<&dyn Reader>) -> Option<Response<Vec<u8>>> {
+    ///     let api = asked.uri.path().starts_with("/api/");
+    ///     if api || !matches!(refusal, Refusal::NotFound) {
     ///         return None;
     ///     }
     ///     Response::builder()
@@ -572,7 +582,10 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     #[must_use]
     pub fn refusals(
         mut self,
-        write: impl Fn(&Refusal, Option<&dyn Reader>) -> Option<Response> + Send + Sync + 'static,
+        write: impl Fn(&Refusal, &Parts, Option<&dyn Reader>) -> Option<Response>
+        + Send
+        + Sync
+        + 'static,
     ) -> Self {
         self.pipeline.writer = Some(Box::new(write));
         self
@@ -961,6 +974,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
                     logger: &logger,
                     began,
                     reader,
+                    head: Some(&*request),
                 };
                 let response = pipeline.finish(answered, &said);
                 return Err(Self::sent(response, &method, crossing, &carried));
@@ -996,6 +1010,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             logger: &self.pipeline.logger(id, None),
             began: None,
             reader: Reading::of(request),
+            head: Some(request),
         };
         let response = self.pipeline.finish(refusal.answer(), &said);
         let own = || self.carried(None);

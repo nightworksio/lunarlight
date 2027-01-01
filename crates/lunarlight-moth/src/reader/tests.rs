@@ -169,7 +169,7 @@ fn an_answer_varies_by_all_it_was_chosen_by() {
 
 #[test]
 fn a_page_of_the_application_s_is_told_who_reads_it() {
-    let page = |refusal: &Refusal, reader: Option<&dyn Reader>| {
+    let page = |refusal: &Refusal, _: &Parts, reader: Option<&dyn Reader>| {
         let sentence = refusal.sentence()?;
         let told = super::told(reader?, &sentence.said())?;
         Some(Response::new(told.text.into_bytes()))

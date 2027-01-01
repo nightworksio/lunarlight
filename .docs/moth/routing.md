@@ -317,9 +317,10 @@ person, and leaves to the problem document any it answers `None` for:
 <!-- from: crates/lunarlight-moth/src/app.rs -->
 
 ```rust
-/// The page of an address that leads nowhere.
-fn page(refusal: &Refusal, _: Option<&dyn Reader>) -> Option<Response<Vec<u8>>> {
-    if !matches!(refusal, Refusal::NotFound) {
+/// The page of an address that leads nowhere, for whoever reads pages.
+fn page(refusal: &Refusal, asked: &Parts, _: Option<&dyn Reader>) -> Option<Response<Vec<u8>>> {
+    let api = asked.uri.path().starts_with("/api/");
+    if api || !matches!(refusal, Refusal::NotFound) {
         return None;
     }
     Response::builder()
@@ -331,6 +332,10 @@ fn page(refusal: &Refusal, _: Option<&dyn Reader>) -> Option<Response<Vec<u8>>> 
 
 let app = App::new(()).refusals(page);
 ```
+
+It is handed the request's head, so an answer may be worded by who asks. What an
+admission of `App::admitting_first` found is beside it for every path, and what
+a route's own found once they ran.
 
 The pipeline still adds what a client needs: the `Allow` of a `405`, a
 `Retry-After`, a challenge, the request's id and the CORS headers. The
