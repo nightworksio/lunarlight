@@ -148,11 +148,6 @@ message = "{$what} ({$status :integer useGrouping=never})"
 state = "reviewed"
 source = "75a70cf555337a5e"
 
-[part.signature]
-message = "{$what}: {$reason}"
-state = "reviewed"
-source = "48b30790ef6a87d7"
-
 [signature.crypto]
 message = "de implementatie heeft de sleutel geweigerd"
 state = "reviewed"
