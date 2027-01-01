@@ -56,6 +56,9 @@ interface Entry {
  * `General`. A key and a section are read as Qt reads them: `\` is the `/` that parts a group from a
  * key, and `%XX` and `%UXXXX` are characters. A value is an {@link IniValue}. A key, a section and a
  * value are written as Qt writes them.
+ *
+ * An edit reads the whole file again, within its limits, so that the place of everything after it
+ * is right. Each takes as long as `read` does, however little it changes.
  */
 export class Ini {
     readonly #limits: Limits;
