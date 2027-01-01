@@ -33,7 +33,7 @@ lunarlight/
     lunarlight-directive/ -prose/ -queue/ -sql/ -workflow/ -mailer/ -signin/ -signin-mailer/
     lunarlight-settings/ -webhook-sender/ -spa/ -client/ -shortcuts/ -parts/ -dom/ -leptos/
     lunarlight-promql/ -tuf/ -openid/ -typed/ -contract/ -log/ -wrangler/ -audit/ -ledger/
-    lunarlight-catalog/
+    lunarlight-catalog/ -forges/ -vendors/ -places/
     lunarlight-check/     `check`, the quality baseline a project's CI runs
     lunarlight-shots/     `shots`, a local browser shooting pages' marked elements
     lunarlight-bundle/    `bundle`, a crate for the browser made into served files
