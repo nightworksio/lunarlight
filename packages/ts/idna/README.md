@@ -37,8 +37,9 @@ The tables are the files of the Rust crate `lunarlight-unicode`,
 `@nightworksio/lunarlight-unicode`, each set by its `Runs`.
 
 Punycode and the grammar of a host's name in ASCII are `shared`'. This
-package answers the grammar's vectors in `vectors/idna/host/` through it,
-and `url` answers the hosts of `vectors/url/wpt/host/` through `toAscii`.
+package answers every vector of `vectors/idna/`, those of the grammar and of
+Punycode through it, and `url` answers the hosts of `vectors/url/wpt/host/`
+through `toAscii`.
 
 ## Lunarlight
 

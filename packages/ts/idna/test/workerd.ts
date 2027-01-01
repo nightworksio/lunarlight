@@ -1,6 +1,6 @@
-// The cases `tools/workerd.ts` runs inside workerd, since `vectors/idna/` holds the grammar of a
-// host's name alone, which `bytes` answers: names UTS #46 keeps and does not, by each of its
-// checks, and labels IDNA2008 takes and does not, so that the tables are read there as here.
+// The cases `tools/workerd.ts` runs inside workerd, which the vectors of `vectors/idna/` do not ask:
+// names UTS #46 keeps and does not, by each of its checks, with labels IDNA2008 takes and does not,
+// so that the tables are read there as here.
 import type { Vector } from '../../tools/vectors.ts';
 
 /** Each case, and what it answers. */
