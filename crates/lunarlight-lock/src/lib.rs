@@ -46,6 +46,15 @@
 //! next in its place, so a wait given up on at a deadline never leaves
 //! the others waiting for a turn nobody holds.
 //!
+//! # Between the requests of a Worker
+//!
+//! An isolate of Cloudflare Workers takes many requests at once, and its runtime
+//! ends one that waits for another alone as code that hangs, lets none run in
+//! another's turn, and drops nothing of one it cuts, a guard among it. So a lock
+//! that several requests share is waited for inside `apart` of
+//! `lunarlight-moth-fetch-handler`, which the hosts of `lunarlight-moth` run every
+//! event through.
+//!
 //! # No poisoning
 //!
 //! A holder that panics lets go as its guard is dropped, and the next
