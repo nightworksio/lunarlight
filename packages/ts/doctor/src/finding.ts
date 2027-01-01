@@ -1,4 +1,7 @@
+import type { Message, Said } from '@nightworksio/lunarlight-said';
 import { REDACTED, SecretText, type SecretTextLike } from '@nightworksio/lunarlight-secret';
+
+import type { Say } from './words.ts';
 
 /**
  * How a check came out, in the four words every renderer and every language spells the same way: a
@@ -160,8 +163,44 @@ export class Evidence {
     }
 }
 
+/**
+ * What a check says in one sentence, or what it is titled: a text, or a message a catalog holds in
+ * the languages of its readers. A text is said as it is, whoever reads the report. A message is said
+ * in English, and in the language of a reader where a report is put in one; and the JSON report
+ * writes its id and its public arguments beside the English.
+ *
+ * The English is written whole, a private argument with it, as the person who runs a doctor may read
+ * all it found. So what no report may hold goes in no sentence: it is a finding's evidence.
+ */
+export type Words = string | Message;
+
+/** A sentence, its English, and what it says in no language where a message says it. */
+export interface Sentence {
+    readonly text: string;
+    readonly english: string;
+    readonly said: Said | undefined;
+}
+
+/** `words` as a report keeps them. */
+export function sentenceOf(words: Words): Sentence {
+    return typeof words === 'string'
+        ? { text: words, english: words, said: undefined }
+        : { text: words.english, english: words.english, said: words.said };
+}
+
+/** `sentence` as `say` puts it, and as it is where it is a text or `say` has no words for it. */
+export function toldIn(sentence: Sentence, say: Say): Sentence {
+    const text = sentence.said === undefined ? undefined : say(sentence.said);
+    return text === undefined ? sentence : { ...sentence, text };
+}
+
 /** What a finding may tell beside what was found, each given where it is known. */
-type Told = 'means' | 'todo' | 'location' | 'evidence';
+interface More {
+    readonly means?: Sentence | undefined;
+    readonly todo?: Sentence | undefined;
+    readonly location?: Location | undefined;
+    readonly evidence?: readonly Evidence[];
+}
 
 /**
  * What one check found: how it came out, what was found, what that means and what to do about it.
@@ -171,6 +210,8 @@ type Told = 'means' | 'todo' | 'location' | 'evidence';
  * problem that does not say what to do is a dead end; a check that already says each finding in
  * one sentence, the fact with its consequence and its repair, makes it with {@link Finding.said}.
  * A finding is never changed: each `with…` gives a new one.
+ *
+ * Each sentence is a text or a message of a catalog, as {@link Words} says.
  */
 export class Finding {
     readonly status: Status;
@@ -180,23 +221,30 @@ export class Finding {
     readonly location: Location | undefined;
     readonly evidence: readonly Evidence[];
 
-    private constructor(status: Status, what: string, more: Partial<Pick<Finding, Told>> = {}) {
+    readonly #what: Sentence;
+    readonly #means: Sentence | undefined;
+    readonly #todo: Sentence | undefined;
+
+    private constructor(status: Status, what: Sentence, more: More = {}) {
         this.status = status;
-        this.what = what;
-        this.means = more.means;
-        this.todo = more.todo;
+        this.#what = what;
+        this.#means = more.means;
+        this.#todo = more.todo;
+        this.what = what.text;
+        this.means = more.means?.text;
+        this.todo = more.todo?.text;
         this.location = more.location;
         this.evidence = Object.freeze([...(more.evidence ?? [])]);
     }
 
     /** What was checked holds, and `what` says what that was. */
-    static ok(what: string): Finding {
-        return new Finding('ok', what);
+    static ok(what: Words): Finding {
+        return Finding.said('ok', what);
     }
 
     /** The check did not run, and `what` says why, so its silence is not taken for a pass. */
-    static skip(what: string): Finding {
-        return new Finding('skip', what);
+    static skip(what: Words): Finding {
+        return Finding.said('skip', what);
     }
 
     /**
@@ -206,37 +254,71 @@ export class Finding {
      * renderer writes it as the finding's `what`. It is for checks written as sentences and for a
      * status the caller works out; `said('ok', what)` is `ok(what)`, and so for a skip.
      */
-    static said(status: Status, sentence: string): Finding {
-        return new Finding(status, sentence);
+    static said(status: Status, sentence: Words): Finding {
+        return new Finding(status, sentenceOf(sentence));
     }
 
     /** It holds, at a cost or a risk worth knowing. */
-    static warn(what: string, means: string, todo: string): Finding {
-        return new Finding('warn', what, { means, todo });
+    static warn(what: Words, means: Words, todo: Words): Finding {
+        return Finding.said('warn', what).withMeans(means).withTodo(todo);
     }
 
     /** It does not hold, and something will not work until `todo` is done. */
-    static fail(what: string, means: string, todo: string): Finding {
-        return new Finding('fail', what, { means, todo });
+    static fail(what: Words, means: Words, todo: Words): Finding {
+        return Finding.said('fail', what).withMeans(means).withTodo(todo);
     }
 
-    #with(more: Partial<Pick<Finding, 'means' | 'todo' | 'location' | 'evidence'>>): Finding {
-        return new Finding(this.status, this.what, { ...this.#more(), ...more });
+    #with(more: More): Finding {
+        const { location, evidence } = this;
+        const held = { means: this.#means, todo: this.#todo, location, evidence };
+        return new Finding(this.status, this.#what, { ...held, ...more });
     }
 
-    #more(): Pick<Finding, 'means' | 'todo' | 'location' | 'evidence'> {
-        const { means, todo, location, evidence } = this;
-        return { means, todo, location, evidence };
+    /** What was found, in no language, where a message says it. */
+    get whatSaid(): Said | undefined {
+        return this.#what.said;
+    }
+
+    /** What that means, in no language, where a message says it. */
+    get meansSaid(): Said | undefined {
+        return this.#means?.said;
+    }
+
+    /** What to do about it, in no language, where a message says it. */
+    get todoSaid(): Said | undefined {
+        return this.#todo?.said;
+    }
+
+    /**
+     * The English of what was found, whatever language the finding was put in: what it is known by
+     * from one run to the next.
+     */
+    get english(): string {
+        return this.#what.english;
+    }
+
+    /**
+     * The finding, each sentence a message says as `say` puts it. One that is a text, or that `say`
+     * has no words for, stays as it is.
+     */
+    translated(say: Say): Finding {
+        const { location, evidence } = this;
+        return new Finding(this.status, toldIn(this.#what, say), {
+            means: this.#means && toldIn(this.#means, say),
+            todo: this.#todo && toldIn(this.#todo, say),
+            location,
+            evidence,
+        });
     }
 
     /** The finding, saying also what it means. */
-    withMeans(means: string): Finding {
-        return this.#with({ means });
+    withMeans(means: Words): Finding {
+        return this.#with({ means: sentenceOf(means) });
     }
 
     /** The finding, saying also what to do: what would let a skipped check run, for one. */
-    withTodo(todo: string): Finding {
-        return this.#with({ todo });
+    withTodo(todo: Words): Finding {
+        return this.#with({ todo: sentenceOf(todo) });
     }
 
     /** The finding, pointing at `location`, where the repair is made. */
@@ -264,7 +346,10 @@ export class Finding {
         return this.with(Evidence.withheld(name));
     }
 
-    /** Every key, in the order of the format, with `null` for what is not known. */
+    /**
+     * Every key, in the order of the format, with `null` for what is not known. The messages that
+     * say its sentences are written by the report it is in.
+     */
     toJSON(): object {
         return {
             status: this.status,

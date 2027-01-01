@@ -79,21 +79,21 @@ const TAG = 'lunarlight-doctor/fingerprint/1';
  * The fingerprint of each check of `report`: the crypto package's digest of the doctor's name, the
  * check's id, its file, what it found and how many checks before it said the same with that id
  * about that file, framed as netstrings under the tag, so that it stays while lines are added above
- * the finding. A service keeps the fingerprints it has seen, so the framing and the tag stay as
- * they are.
+ * the finding, and where the report is put in another language, as it is made of the English. A
+ * service keeps the fingerprints it has seen, so the framing and the tag stay as they are.
  */
 export function fingerprints(report: Report): string[] {
     const seen = new Map<string, number>();
     return report.checks.map(({ id, finding }) => {
         const file = finding.location?.file ?? '';
-        const key = JSON.stringify([id, file, finding.what]);
+        const key = JSON.stringify([id, file, finding.english]);
         const occurrence = seen.get(key) ?? 0;
         seen.set(key, occurrence + 1);
         return new Parts('netstring', TAG)
             .part(report.name)
             .part(id)
             .part(file)
-            .part(finding.what)
+            .part(finding.english)
             .part(String(occurrence))
             .digest()
             .hex();

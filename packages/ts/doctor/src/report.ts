@@ -1,9 +1,10 @@
 import { MOST_STEP_SUMMARY_BYTES as STEP_SUMMARY } from '@nightworksio/lunarlight-ci';
 import { utf8 } from '@nightworksio/lunarlight-shared';
 import { parseObject } from '@nightworksio/lunarlight-json';
+import type { Said } from '@nightworksio/lunarlight-said';
 
 import { type Annotated, annotated, annotations } from './annotated.ts';
-import { Finding, type Status, worst } from './finding.ts';
+import { Finding, type Status, type Words, sentenceOf, worst } from './finding.ts';
 import { codeQuality, markdown, sarif, unplacedChecks } from './ci.ts';
 import * as messages from './messages.ts';
 import { github, text } from './render.ts';
@@ -44,11 +45,7 @@ export interface Timer {
 function late(milliseconds: number): Finding {
     // A message holds a whole number that a number writes exactly.
     const whole = Math.min(Math.max(Math.trunc(milliseconds) || 0, 0), Number.MAX_SAFE_INTEGER);
-    return Finding.fail(
-        messages.lateWhat(whole).english,
-        messages.lateMeans().english,
-        messages.lateTodo().english,
-    );
+    return Finding.fail(messages.lateWhat(whole), messages.lateMeans(), messages.lateTodo());
 }
 
 /** One line of a report: a check, named, and what it found. */
@@ -56,7 +53,21 @@ export interface Checked {
     /** What names the check. A check that looks at several things answers once for each. */
     readonly id: string;
     readonly title: string;
+    /** What the title says in no language, where a message says it. */
+    readonly titleSaid?: Said | undefined;
     readonly finding: Finding;
+}
+
+/** The message each sentence of `checked` is said by, or nothing where each is words alone. */
+function saidBy({ titleSaid, finding }: Checked): { readonly said?: object } {
+    const { whatSaid, meansSaid, todoSaid } = finding;
+    const said = Object.entries({
+        title: titleSaid,
+        what: whatSaid,
+        means: meansSaid,
+        todo: todoSaid,
+    }).filter(([, one]) => one !== undefined);
+    return said.length === 0 ? {} : { said: Object.fromEntries(said) };
 }
 
 /**
@@ -144,8 +155,36 @@ export class Report {
     }
 
     /** Adds what was found under the check `id`, titled `title`, after everything in the report. */
-    push(id: string, title: string, finding: Finding): void {
-        this.#checks.push(Object.freeze({ id, title, finding }));
+    push(id: string, title: Words, finding: Finding): void {
+        const { text, said } = sentenceOf(title);
+        this.#checks.push(Object.freeze({ id, title: text, titleSaid: said, finding }));
+    }
+
+    /**
+     * The same report, each sentence a message says in the language `say` puts it into: a check's
+     * title, and what a finding says. One that is words alone, or that `say` has no words for, stays
+     * as it is.
+     *
+     * Every renderer of the report it answers says the findings so. What a program reads is the same
+     * in both: an id, a status, the message in the JSON report, and a finding's fingerprint, which is
+     * made of its English. What a renderer says around the findings is put in a language by the
+     * `say` of {@link Report.text} and {@link Report.markdown}, which put the findings in it too.
+     */
+    translated(say: Say): Report {
+        const told = new Report(this.name);
+        told.#extension = this.#extension;
+        for (const { id, title, titleSaid, finding } of this.#checks) {
+            const words = titleSaid === undefined ? undefined : say(titleSaid);
+            told.#checks.push(
+                Object.freeze({
+                    id,
+                    title: words ?? title,
+                    titleSaid,
+                    finding: finding.translated(say),
+                }),
+            );
+        }
+        return told;
     }
 
     /**
@@ -228,11 +267,11 @@ export class Report {
     /**
      * The report as lines for a person to read. The words around the findings, the name of each
      * part of one and the count, are as `say` puts each message of the crate's catalog, and in
-     * English where it is left out or has no words for one. What a check found stays in the words
-     * it was written in.
+     * English where it is left out or has no words for one. What a check found is said in it too, as
+     * {@link Report.translated} says it.
      */
     text(say?: Say): string {
-        return text(this, say);
+        return text(this.#in(say), say);
     }
 
     /**
@@ -266,7 +305,7 @@ export class Report {
      * made inert too: it puts the words around the findings as {@link Report.text} has it do.
      */
     markdown(within: number = STEP_SUMMARY, say?: Say): string {
-        return markdown(this, within, say);
+        return markdown(this.#in(say), within, say);
     }
 
     /**
@@ -338,12 +377,18 @@ export class Report {
             version: VERSION,
             name: this.name,
             status: this.status,
-            checks: this.#checks.map(({ id, title, finding }) => ({
-                id,
-                title,
-                ...finding.toJSON(),
+            checks: this.#checks.map((checked) => ({
+                id: checked.id,
+                title: checked.title,
+                ...checked.finding.toJSON(),
+                ...saidBy(checked),
             })),
         };
+    }
+
+    /** The report as `say` puts it, where there is one. */
+    #in(say: Say | undefined): Report {
+        return say === undefined ? this : this.translated(say);
     }
 }
 

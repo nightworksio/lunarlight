@@ -52,7 +52,12 @@ process.exitCode = report.exitCode(FAILURES);
 - `text(say)` and `markdown(within, say)` put the words around the findings,
   such as the name of each part and the count, into a reader's language.
   `say` is handed the id and the arguments of each, and one it answers
-  nothing for stays in English, as what a check found does.
+  nothing for stays in English.
+- Each sentence of a `Finding`, and a check's title, is a text or a `Message`
+  of `@nightworksio/lunarlight-said`. `say` puts a message in the reader's
+  language too, `translated(say)` does so for every rendering, and `json()`
+  writes its id and its public arguments as `said`. A text stays as it was
+  written.
 - `markdown()` is the summary of a CI step, such as the file
   `$GITHUB_STEP_SUMMARY` names: failures first, and never more bytes than a
   step takes (`STEP_SUMMARY`, 1 MiB, or the limit it is given), with a last
