@@ -352,6 +352,12 @@ pub use trace_context::{
     TraceparentError, read_traceparent,
 };
 
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
+/// What a service said, every credential in it withheld, as
+/// [`ServiceAnswer::said`] answers it.
+pub use lunarlight_withheld::Quoted;
+
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts
 /// why a form was refused into its reader's language.

@@ -4,7 +4,7 @@
 //!
 //! The two headers are values of HTTP's, as a cookie or a link is: a
 //! tracer reads and writes them, and so does a message that carries a
-//! trace without making one, as a CloudEvent and a queue's message do,
+//! trace without making one, as one of CloudEvents and of a queue do,
 //! which need no tracer for it.
 
 use std::fmt;
