@@ -84,6 +84,7 @@ assert_eq!((first, second), (Taken::Run(at(60)), Taken::Elsewhere));
 - A job the table does not know is met, and runs from its next instant on.
 - An instant from a clock that is ahead is not due until now reaches it.
 - A job of a moment its program names runs once that came, by `take_moment`.
+- A job woken at an instant, by `wake`, runs once that came, by `take_wake`.
 
 Moth's native and Spin hosts run their jobs by it. See the
 [crate README](../../crates/lunarlight-ledger/README.md) and

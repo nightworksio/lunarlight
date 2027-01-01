@@ -52,8 +52,8 @@ async fn run_sql(sqlite: &Sqlite, text: &str) {
 /// A ledger over SQLite in memory, laid out.
 async fn laid_out() -> Ledger<Sqlite> {
     let ledger = Ledger::new(Sqlite::in_memory().unwrap());
-    assert_eq!(ledger.lay_out().await.unwrap(), 1);
-    // Once it is made, it is made.
+    assert_eq!(ledger.lay_out().await.unwrap(), 2);
+    // Once they are made, they are made.
     assert_eq!(ledger.lay_out().await.unwrap(), 0);
     ledger
 }
@@ -197,6 +197,116 @@ async fn of_two_callers_that_find_one_moment_come_one_claims_the_run() {
     assert_eq!(rows(&ledger.sql).await, [("post".to_owned(), ms(50))]);
 }
 
+/// The wakes `ledger` holds, each its job and its seconds after [`MIDNIGHT`].
+async fn woken(ledger: &Ledger<Sqlite>) -> Vec<(String, i64)> {
+    let wakes = ledger.wakes().await.unwrap();
+    let after = |at: Timestamp| at.as_second().checked_sub(MIDNIGHT).unwrap();
+    let rows = wakes.all().map(|(job, at)| (job.to_owned(), after(at)));
+    rows.collect()
+}
+
+#[tokio::test]
+async fn a_wake_is_held_once_for_an_instant_and_read_the_soonest_first() {
+    let ledger = laid_out().await;
+    for (job, seconds) in [("post", 60), ("post", 30), ("sweep", 30), ("post", 60)] {
+        ledger.wake(job, at(seconds)).await.unwrap();
+    }
+    let named = |job: &str, seconds| (job.to_owned(), seconds);
+    let held = [named("post", 30), named("sweep", 30), named("post", 60)];
+    assert_eq!(woken(&ledger).await, held);
+    let wakes = ledger.wakes().await.unwrap();
+    assert_eq!(wakes.due("post", at(29)), None);
+    assert_eq!(wakes.due("post", at(30)), Some(at(30)));
+    assert_eq!(wakes.due("post", at(90)), Some(at(60)));
+    assert_eq!(wakes.due("report", at(90)), None);
+}
+
+#[tokio::test]
+async fn a_wake_is_held_for_a_whole_millisecond_no_sooner_than_its_instant() {
+    let ledger = laid_out().await;
+    let part = at(30).checked_add(Duration::from_nanos(1)).unwrap();
+    ledger.wake("post", part).await.unwrap();
+    let wakes = ledger.wakes().await.unwrap();
+    let next = at(30).checked_add(Duration::from_millis(1)).unwrap();
+    assert_eq!(wakes.all().collect::<Vec<_>>(), [("post", next)]);
+    assert_eq!(rounded_up(at(30)), ms(30));
+}
+
+#[tokio::test]
+async fn of_two_callers_that_find_a_wake_come_one_runs_what_every_wake_by_then_asked() {
+    let ledger = laid_out().await;
+    for seconds in [30, 40, 60] {
+        ledger.wake("post", at(seconds)).await.unwrap();
+    }
+    ledger.wake("sweep", at(40)).await.unwrap();
+    let take = |at_, now| ledger.take_wake("post", at(at_), at(now));
+    assert_eq!(take(30, 29).await.unwrap(), Taken::NotDue);
+    assert_eq!(woken(&ledger).await.len(), 4);
+    assert_eq!(take(40, 40).await.unwrap(), Taken::Run(at(40)));
+    assert_eq!(take(30, 41).await.unwrap(), Taken::Elsewhere);
+    // One that has not come is left, and another job's are its own.
+    let left = [("sweep".to_owned(), 40), ("post".to_owned(), 60)];
+    assert_eq!(woken(&ledger).await, left);
+    assert!(rows(&ledger.sql).await.is_empty(), "no schedule is read");
+}
+
+#[tokio::test]
+async fn a_run_its_own_trigger_claims_takes_the_wakes_that_have_come_away() {
+    let ledger = laid_out().await;
+    ledger.meet(&["sweep"], at(30)).await.unwrap();
+    for (job, seconds) in [("sweep", 60), ("sweep", 71), ("post", 45), ("post", 51)] {
+        ledger.wake(job, at(seconds)).await.unwrap();
+    }
+    let run = taken(&ledger, "sweep", &minutely(), at(70)).await;
+    assert_eq!(run, Taken::Run(at(60)));
+    assert_eq!(posted(&ledger, at(45), at(50)).await, Taken::Run(at(45)));
+    let left = [("post".to_owned(), 51), ("sweep".to_owned(), 71)];
+    assert_eq!(woken(&ledger).await, left);
+}
+
+#[tokio::test]
+async fn a_run_another_caller_claimed_leaves_the_wakes_that_came_after_it_began() {
+    let ledger = laid_out().await;
+    ledger.meet(&["sweep"], at(30)).await.unwrap();
+    let (one, other) = (ledger.read().await.unwrap(), ledger.read().await.unwrap());
+    let when = minutely();
+    ledger.take(&one, "sweep", &when, at(70)).await.unwrap();
+    // Left once that run began, which may not have seen what it is for.
+    ledger.wake("sweep", at(70)).await.unwrap();
+    let second = ledger.take(&other, "sweep", &when, at(71)).await.unwrap();
+    assert_eq!(second, Taken::Elsewhere);
+    assert_eq!(woken(&ledger).await, [("sweep".to_owned(), 70)]);
+    let wake = ledger.take_wake("sweep", at(70), at(71)).await.unwrap();
+    assert_eq!(wake, Taken::Run(at(70)));
+}
+
+#[tokio::test]
+async fn a_wake_that_cannot_be_written_read_or_claimed_is_refused_and_still_due() {
+    let ledger = laid_out().await;
+    ledger.wake("post", at(30)).await.unwrap();
+    for when in ["INSERT", "DELETE"] {
+        let refuse = format!(
+            "CREATE TRIGGER refused BEFORE {when} ON lunarlight_wakes BEGIN SELECT RAISE(ABORT, 'refused'); END"
+        );
+        run_sql(&ledger.sql, &refuse).await;
+        let refused = match when {
+            "INSERT" => ledger.wake("post", at(40)).await.unwrap_err(),
+            _ => ledger.take_wake("post", at(30), at(30)).await.unwrap_err(),
+        };
+        assert!(matches!(refused, LedgerError::Store(_)), "{when}");
+        run_sql(&ledger.sql, "DROP TRIGGER refused").await;
+    }
+    assert_eq!(woken(&ledger).await, [("post".to_owned(), 30)]);
+    let soon = "INSERT INTO lunarlight_wakes (job, due) VALUES ('post', 'soon')";
+    run_sql(&ledger.sql, soon).await;
+    assert!(matches!(ledger.wakes().await, Err(LedgerError::Row)));
+    // An instant no timestamp holds is none the ledger writes either.
+    let never = vec![Value::from("post"), Value::from(i64::MAX)];
+    assert_eq!(wake_of(never), None);
+    run_sql(&ledger.sql, "DROP TABLE lunarlight_wakes").await;
+    assert!(matches!(ledger.wakes().await, Err(LedgerError::Store(_))));
+}
+
 #[tokio::test]
 async fn a_row_the_ledger_does_not_write_is_refused() {
     let ledger = laid_out().await;
@@ -295,9 +405,15 @@ async fn the_statements_bind_each_value_where_the_dialect_says() {
     const MET: &str =
         "INSERT INTO lunarlight_cron (job, ran_to) VALUES ($1, $2) ON CONFLICT (job) DO NOTHING";
     const CLAIM: &str = "UPDATE lunarlight_cron SET ran_to = $1 WHERE job = $2 AND ran_to = $3";
+    const SERVED: &str = "DELETE FROM lunarlight_wakes WHERE job = $1 AND due <= $2 AND EXISTS (SELECT 1 FROM lunarlight_cron WHERE job = $3 AND ran_to = $4)";
+    const WOKEN: &str =
+        "INSERT INTO lunarlight_wakes (job, due) VALUES ($1, $2) ON CONFLICT (job, due) DO NOTHING";
+    const TAKEN: &str = "DELETE FROM lunarlight_wakes WHERE job = $1 AND due <= $2";
     let sql = ScriptedSql::new(Dialect::Postgres)
         .answering([(MET, Answer::changed(1))])
-        .answering([(CLAIM, Answer::changed(1))]);
+        .answering([(CLAIM, Answer::changed(1)), (SERVED, Answer::changed(0))])
+        .answering([(WOKEN, Answer::changed(1))])
+        .answering([(TAKEN, Answer::changed(1))]);
     let ledger = Ledger::new(&sql);
     let when = minutely();
     let met = ledger
@@ -309,11 +425,15 @@ async fn the_statements_bind_each_value_where_the_dialect_says() {
     };
     let run = ledger.take(&entries, "sweep", &when, at(70)).await;
     assert_eq!(run.unwrap(), Taken::Run(at(60)));
+    ledger.wake("sweep", at(80)).await.unwrap();
+    let woken = ledger.take_wake("sweep", at(80), at(90)).await;
+    assert_eq!(woken.unwrap(), Taken::Run(at(80)));
     sql.finish().unwrap();
     let sent = sql.sent();
     let values: Vec<Vec<Value>> = sent
         .iter()
-        .map(|statements| statements[0].params.clone())
+        .flatten()
+        .map(|statement| statement.params.clone())
         .collect();
     assert_eq!(
         values,
@@ -324,6 +444,14 @@ async fn the_statements_bind_each_value_where_the_dialect_says() {
                 Value::from("sweep"),
                 Value::from(ms(30))
             ],
+            vec![
+                Value::from("sweep"),
+                Value::from(ms(70)),
+                Value::from("sweep"),
+                Value::from(ms(70))
+            ],
+            vec![Value::from("sweep"), Value::from(ms(80))],
+            vec![Value::from("sweep"), Value::from(ms(90))],
         ]
     );
 }

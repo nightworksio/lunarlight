@@ -24,6 +24,11 @@
 //!   was is due again, and the instants the job is taken at, in turn, over
 //!   one ledger that starts empty. `expect` is what each take came to, as
 //!   in `takes/`, and none is `met`.
+//! - `wakes/…`: `input` is `{ "woken", "at" }`: the instants a job is woken
+//!   for, all before the first take, and the instants it is taken at, in
+//!   turn, by the last wake that has come by each. `expect` is what each take
+//!   came to, as in `takes/`: `not_due` where no wake is left that has come,
+//!   and none is `met`.
 //!
 //! # Where the cases come from
 //!
@@ -83,6 +88,13 @@ mod runner {
         at: Vec<String>,
     }
 
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Woken {
+        woken: Vec<String>,
+        at: Vec<String>,
+    }
+
     fn instant(text: &str) -> Timestamp {
         text.parse().unwrap()
     }
@@ -130,6 +142,24 @@ mod runner {
         json!({ "ok": answers })
     }
 
+    async fn woken(input: Json) -> Json {
+        let case: Woken = serde_json::from_value(input).unwrap();
+        let ledger = Ledger::new(Sqlite::in_memory().unwrap());
+        ledger.lay_out().await.unwrap();
+        for at in &case.woken {
+            ledger.wake("job", instant(at)).await.unwrap();
+        }
+        let mut answers = Vec::new();
+        for now in case.at.iter().map(|now| instant(now)) {
+            let taken = match ledger.wakes().await.unwrap().due("job", now) {
+                Some(at) => ledger.take_wake("job", at, now).await.unwrap(),
+                None => Taken::NotDue,
+            };
+            answers.push(came_to(taken));
+        }
+        json!({ "ok": answers })
+    }
+
     /// What `takes` comes to, on a runtime of its own: the database answers
     /// each transaction on one of its blocking threads.
     fn now(takes: impl Future<Output = Json>) -> Json {
@@ -149,6 +179,7 @@ mod runner {
                     Some("due") => dued(vector.input),
                     Some("moments") => now(moments(vector.input)),
                     Some("takes") => now(taken(vector.input)),
+                    Some("wakes") => now(woken(vector.input)),
                     _ => panic!("{}: no such kind of case", vector.case),
                 };
                 (vector.expect, answer)

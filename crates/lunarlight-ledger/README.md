@@ -26,6 +26,14 @@ holds the instant it last ran at, claimed as the run of a schedule is.
 A moment a run left where it was is due again once the caller's pause
 since that run has passed, and not each time a process looks.
 
+A job may also be woken, asked to run at an instant beside those of its own
+trigger. The table `lunarlight_wakes` holds each job and instant until a
+process claims it by deleting the row, which one of those that find it
+come does. Whoever claims any run of a job takes away the wakes of it that
+have come with the same claim, as that run does what they asked for: so a
+job woken many times, or woken as its moment comes, runs once. A process
+that ends leaves its wakes to the others, and to the next that starts.
+
 An instant the table holds that is after now, written by a machine whose
 clock is ahead, is not due until now reaches it: a process whose clock
 is behind runs nothing another already ran.

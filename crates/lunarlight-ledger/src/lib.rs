@@ -24,6 +24,14 @@
 //! A moment a run left where it was is due again once the caller's pause
 //! since that run has passed, and not each time a process looks.
 //!
+//! A job may also be woken, asked to run at an instant beside those of its own
+//! trigger. The table `lunarlight_wakes` holds each job and instant until a
+//! process claims it by deleting the row, which one of those that find it
+//! come does. Whoever claims any run of a job takes away the wakes of it that
+//! have come with the same claim, as that run does what they asked for: so a
+//! job woken many times, or woken as its moment comes, runs once. A process
+//! that ends leaves its wakes to the others, and to the next that starts.
+//!
 //! An instant the table holds that is after now, written by a machine whose
 //! clock is ahead, is not due until now reaches it: a process whose clock
 //! is behind runs nothing another already ran.
@@ -51,13 +59,21 @@ use lunarlight_store::{
 /// that is part of the ledger's stored form, the same whoever runs it.
 pub const TABLE: &str = "lunarlight_cron";
 
-/// The name of the list the table's layout is migrated by.
+/// The table of the jobs that are woken, each with the instant it is to run
+/// at, until a run took it.
+pub const WAKES: &str = "lunarlight_wakes";
+
+/// The name of the list the tables' layout is migrated by.
 pub const HISTORY: &str = "lunarlight-cron";
 
 /// The table, by the job's name, each instant in milliseconds since the
 /// Unix epoch.
 const LAYOUT: &str =
     "CREATE TABLE lunarlight_cron (job TEXT NOT NULL PRIMARY KEY, ran_to BIGINT NOT NULL)";
+
+/// The table of the wakes, a row for each job and instant, in milliseconds
+/// since the Unix epoch.
+const WAKES_LAYOUT: &str = "CREATE TABLE lunarlight_wakes (job TEXT NOT NULL, due BIGINT NOT NULL, PRIMARY KEY (job, due))";
 
 /// What the row of a job of a moment holds before it ran: an instant
 /// before every other.
@@ -67,11 +83,11 @@ const NEVER: i64 = i64::MIN;
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum LedgerError {
-    /// The table could not be made.
+    /// The tables could not be made.
     Layout(MigrateError),
-    /// The table could not be read or written.
+    /// A table could not be read or written.
     Store(StoreError),
-    /// The table held a row the ledger does not write.
+    /// A table held a row the ledger does not write.
     Row,
 }
 
@@ -129,11 +145,11 @@ pub enum Taken {
     /// The ledger did not know the job: it is written in as read up to now,
     /// and runs from its next instant on.
     Met,
-    /// No instant of its schedule is due, nor its moment.
+    /// No instant of its schedule is due, nor its moment, nor a wake of it.
     NotDue,
     /// The caller claimed the run for this instant, the last its schedule
-    /// fired at since it last ran or the moment its program named: the
-    /// caller runs it, and no other does.
+    /// fired at since it last ran, the moment its program named, or the
+    /// instant it was woken for: the caller runs it, and no other does.
     Run(Timestamp),
     /// Another caller claimed the run first, after this one read the
     /// ledger.
@@ -171,6 +187,28 @@ impl Entries {
     }
 }
 
+/// The wakes the ledger holds as it was read: each job and an instant it is
+/// woken for, the soonest first.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Wakes {
+    rows: Vec<(String, Timestamp)>,
+}
+
+impl Wakes {
+    /// Each job and an instant it is woken for, the soonest first.
+    pub fn all(&self) -> impl Iterator<Item = (&str, Timestamp)> {
+        self.rows.iter().map(|(job, at)| (job.as_str(), *at))
+    }
+
+    /// The last instant `job` is woken for that has come by `now`: the one a
+    /// run that does what every wake by then asked for is handed.
+    #[must_use]
+    pub fn due(&self, job: &str, now: Timestamp) -> Option<Timestamp> {
+        let of = |(name, at): &(&str, Timestamp)| *name == job && *at <= now;
+        self.all().filter(of).map(|(_, at)| at).last()
+    }
+}
+
 /// The last instant `when` fires at after `ran_to`, in milliseconds since
 /// the Unix epoch, and no later than `now`: the instant a run that is due
 /// is handed. Nothing where none is, and where `ran_to` is after `now`.
@@ -200,8 +238,9 @@ pub fn moment_due(moment: Timestamp, again: Duration, ran_to: Option<i64>, now: 
     since > 0 && (ran_to < moment.as_millisecond() || paused)
 }
 
-/// The ledger of a program's scheduled jobs, kept in the table
-/// `lunarlight_cron` of `sql`, which every process of the program shares.
+/// The ledger of a program's scheduled jobs, kept in the tables
+/// `lunarlight_cron` and `lunarlight_wakes` of `sql`, which every process of
+/// the program shares.
 #[derive(Debug, Clone)]
 pub struct Ledger<S> {
     sql: S,
@@ -216,16 +255,17 @@ impl<S> Ledger<S> {
 }
 
 impl<S: Sql> Ledger<S> {
-    /// Makes the table where it is not made, through the store's
+    /// Makes the tables where they are not made, through the store's
     /// [`migrate`], under the history `lunarlight-cron`, and answers how
-    /// many migrations ran. Once it is made, a call costs one read.
+    /// many migrations ran. Once they are made, a call costs one read.
     ///
     /// # Errors
     ///
-    /// [`LedgerError::Layout`] where the table could not be made.
+    /// [`LedgerError::Layout`] where a table could not be made.
     pub async fn lay_out(&self) -> Result<usize, LedgerError> {
         let layout = Migration::new("the table of the scheduled jobs", [LAYOUT]);
-        let ran = migrate(&self.sql, HISTORY, &[layout]).await;
+        let wakes = Migration::new("the table of the wakes", [WAKES_LAYOUT]);
+        let ran = migrate(&self.sql, HISTORY, &[layout, wakes]).await;
         ran.map_err(LedgerError::Layout)
     }
 
@@ -345,9 +385,90 @@ impl<S: Sql> Ledger<S> {
         })
     }
 
+    /// Holds that `job` is woken at `at`, in whole milliseconds, rounded up, so
+    /// that no run is before it. A job woken twice for one instant is woken
+    /// once.
+    ///
+    /// An instant that has passed is due at once. What a caller wakes a job
+    /// for is done, or written, before it is asked, as a run another process
+    /// begins meanwhile takes the wake.
+    ///
+    /// # Errors
+    ///
+    /// [`LedgerError::Store`] where the table could not be written: the job is
+    /// not woken.
+    pub async fn wake(&self, job: &str, at: Timestamp) -> Result<(), LedgerError> {
+        let dialect = self.sql.dialect();
+        let text = format!(
+            "INSERT INTO lunarlight_wakes (job, due) VALUES ({}, {}) ON CONFLICT (job, due) DO NOTHING",
+            dialect.at(1),
+            dialect.at(2)
+        );
+        let held = Statement::change(text, vec![job.into(), rounded_up(at).into()]);
+        let answers = self.sql.transaction(vec![held]).await;
+        answers.map(drop).map_err(LedgerError::Store)
+    }
+
+    /// Reads the wakes the ledger holds, which [`take_wake`](Self::take_wake)
+    /// then claims each run by.
+    ///
+    /// # Errors
+    ///
+    /// [`LedgerError::Store`] where the table could not be read, and
+    /// [`LedgerError::Row`] where it holds a row the ledger does not write.
+    pub async fn wakes(&self) -> Result<Wakes, LedgerError> {
+        let text = "SELECT job, due FROM lunarlight_wakes ORDER BY due, job";
+        let answers = self
+            .sql
+            .transaction(vec![Statement::query(text, vec![])])
+            .await;
+        let rows = Answer::first(answers.map_err(LedgerError::Store)?).rows;
+        let rows: Option<Vec<(String, Timestamp)>> = rows.into_iter().map(wake_of).collect();
+        rows.map(|rows| Wakes { rows }).ok_or(LedgerError::Row)
+    }
+
+    /// Takes `job`, woken at `at`, at `now`: where that has come, claims the
+    /// run by taking away every wake of the job that has come by now, which
+    /// the run does what they asked for of. The run is handed `at`.
+    ///
+    /// A job whose own trigger is due as well is taken by that first, with
+    /// [`take`](Self::take) or [`take_moment`](Self::take_moment), whose claim
+    /// takes the wakes that have come away with it: this then answers
+    /// [`Taken::Elsewhere`], and the job ran once.
+    ///
+    /// # Errors
+    ///
+    /// [`LedgerError::Store`] where the table could not be written: the run is
+    /// not claimed, and is due again at the next take.
+    pub async fn take_wake(
+        &self,
+        job: &str,
+        at: Timestamp,
+        now: Timestamp,
+    ) -> Result<Taken, LedgerError> {
+        if at > now {
+            return Ok(Taken::NotDue);
+        }
+        let dialect = self.sql.dialect();
+        let text = format!(
+            "DELETE FROM lunarlight_wakes WHERE job = {} AND due <= {}",
+            dialect.at(1),
+            dialect.at(2)
+        );
+        let taken = Statement::change(text, vec![job.into(), now.as_millisecond().into()]);
+        let answers = self.sql.transaction(vec![taken]).await;
+        let claimed = Answer::first(answers.map_err(LedgerError::Store)?).changed > 0;
+        Ok(if claimed {
+            Taken::Run(at)
+        } else {
+            Taken::Elsewhere
+        })
+    }
+
     /// Moves the instant of `job` from `ran_to`, the one its caller read,
     /// to `at`, and answers whether it moved it, which no other caller
-    /// then can.
+    /// then can. The wakes of the job that have come by `at` are taken away in
+    /// the same transaction where it moved it, and left where it did not.
     async fn claim(&self, job: &str, ran_to: i64, at: i64) -> Result<bool, LedgerError> {
         let dialect = self.sql.dialect();
         let text = format!(
@@ -357,7 +478,16 @@ impl<S: Sql> Ledger<S> {
             dialect.at(3)
         );
         let moved = Statement::change(text, vec![at.into(), job.into(), ran_to.into()]);
-        let answers = self.sql.transaction(vec![moved]).await;
+        let text = format!(
+            "DELETE FROM lunarlight_wakes WHERE job = {} AND due <= {} AND EXISTS (SELECT 1 FROM lunarlight_cron WHERE job = {} AND ran_to = {})",
+            dialect.at(1),
+            dialect.at(2),
+            dialect.at(3),
+            dialect.at(4)
+        );
+        let of = || -> [Value; 2] { [job.into(), at.into()] };
+        let served = Statement::change(text, of().into_iter().chain(of()).collect());
+        let answers = self.sql.transaction(vec![moved, served]).await;
         Ok(Answer::first(answers.map_err(LedgerError::Store)?).changed > 0)
     }
 }
@@ -368,6 +498,21 @@ fn row_of(row: Vec<Value>) -> Option<(String, i64)> {
     match <[Value; 2]>::try_from(row).ok()? {
         [Value::Text(name), Value::Integer(ran_to)] => Some((name, ran_to)),
         _ => None,
+    }
+}
+
+/// A row of the wakes: a job's name and the instant it is woken for.
+fn wake_of(row: Vec<Value>) -> Option<(String, Timestamp)> {
+    let (job, due) = row_of(row)?;
+    Some((job, Timestamp::from_millisecond(due).ok()?))
+}
+
+/// The millisecond since the Unix epoch `at` is, rounded up.
+fn rounded_up(at: Timestamp) -> i64 {
+    let whole = at.as_millisecond();
+    match Timestamp::from_millisecond(whole) {
+        Ok(before) if before < at => whole.saturating_add(1),
+        _ => whole,
     }
 }
 
