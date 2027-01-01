@@ -328,6 +328,11 @@ request opens. The other values are in [L1 values](l1.md).
   `encode_segment` writes, below a base it cannot climb out of. `cassette`
   matches paths with it. `is_segment_value` says whether a value can fill
   a whole segment: not empty, `.` or `..`.
+- The last segment of a `PathTemplate` may be `{+path}`, as RFC 6570 writes a
+  value whose `/`s stay: it takes one segment or more, none empty but the
+  last, and `.` and `..` never. Anywhere else it is refused as `rest`, and
+  `PathTemplate::rest` names it. An `OpenAPI` path has no such parameter, so
+  `contract` takes no template with one.
 - `Capped` reads a body a piece at a time and refuses it once it is longer
   than the request reads, for the adapter that reads a stream, with a
   `TooLong` that names the limit; every adapter names the request's

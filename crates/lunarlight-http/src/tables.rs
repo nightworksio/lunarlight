@@ -489,6 +489,7 @@ fn template() -> Value {
         Name,
         Repeated,
         Adjacent,
+        Rest,
     )
     .map(TemplateError::kind);
     let name = || String::from("id");

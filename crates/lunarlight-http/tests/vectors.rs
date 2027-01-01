@@ -503,7 +503,7 @@
 //!
 //! An error is its kind. A template is refused as `too_long`, `relative`,
 //! `character`, `empty_segment`, `dot_segment`, `unclosed`, `unopened`,
-//! `nested`, `name`, `repeated` or `adjacent`; it is not filled as
+//! `nested`, `name`, `repeated`, `adjacent` or `rest`; it is not filled as
 //! `missing`, `unknown`, `repeated`, `empty`, `dot` or `base`. A host name
 //! is refused as `empty`, `too_long`, `empty_label`, `label_too_long`,
 //! `character`, `hyphen` or `numeric`.

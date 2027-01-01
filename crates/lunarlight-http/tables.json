@@ -503,7 +503,8 @@
       "nested",
       "name",
       "repeated",
-      "adjacent"
+      "adjacent",
+      "rest"
     ],
     "MOST_BYTES": 2048
   },

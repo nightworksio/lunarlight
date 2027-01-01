@@ -17,6 +17,8 @@ const SLASH: char = '/';
 const OPEN: char = '{';
 /// What closes one.
 const CLOSE: char = '}';
+/// What stands before the name of a parameter that takes the rest of a path.
+const REST: char = '+';
 
 /// A path template, such as `/channels/{id}/messages`.
 ///
@@ -36,6 +38,11 @@ const CLOSE: char = '}';
 /// are always closed, a name is there once, and two parameters are parted
 /// by text, since where one would end and the next begin cannot be told. A
 /// parameter may be a whole segment or part of one, as `/v1/{name}:cancel`.
+///
+/// The last segment may be a parameter that takes the rest of a path, however
+/// many segments it has: `/files/{+path}`, as RFC 6570 writes a value whose
+/// `/`s stay as they are. It is the whole of its segment, and takes one
+/// segment or more, none empty but the last, as no segment of a template is.
 /// The template is kept as written: whether two templates are the same
 /// endpoint is decided by comparing the text.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -52,6 +59,8 @@ pub struct PathTemplate {
 struct Segment {
     texts: Vec<String>,
     names: Vec<String>,
+    /// Whether it is one parameter, which takes the rest of a path.
+    rest: bool,
 }
 
 /// Why a text is not a path template.
@@ -84,6 +93,9 @@ pub enum TemplateError {
     Repeated,
     /// Two parameters follow each other with no text between them.
     Adjacent,
+    /// A parameter that takes the rest of a path is not the whole of the last
+    /// segment.
+    Rest,
 }
 
 impl TemplateError {
@@ -103,6 +115,7 @@ impl TemplateError {
             Self::Name => "name",
             Self::Repeated => "repeated",
             Self::Adjacent => "adjacent",
+            Self::Rest => "rest",
         }
     }
 }
@@ -125,6 +138,7 @@ impl fmt::Display for TemplateError {
             }
             Self::Repeated => "a parameter is named once",
             Self::Adjacent => "two parameters are parted by text",
+            Self::Rest => "a parameter that takes the rest of a path is the whole last segment",
         })
     }
 }
@@ -154,7 +168,8 @@ pub enum FillError {
         name: String,
     },
     /// The parameter `name` was given an empty value, which would address
-    /// another resource: `/notes/` for `/notes/{id}`.
+    /// another resource: `/notes/` for `/notes/{id}`; or, where it takes the
+    /// rest of a path, a value with an empty segment that is not the last.
     Empty {
         /// The parameter.
         name: String,
@@ -206,7 +221,9 @@ impl fmt::Display for FillError {
             Self::Missing { name } => write!(f, "the parameter `{name}` has no value"),
             Self::Unknown { name } => write!(f, "the template has no parameter `{name}`"),
             Self::Repeated { name } => write!(f, "the parameter `{name}` has two values"),
-            Self::Empty { name } => write!(f, "the value of `{name}` is empty"),
+            Self::Empty { name } => {
+                write!(f, "the value of `{name}` is empty or has an empty segment")
+            }
             Self::Dot { name } => write!(f, "the value of `{name}` makes a `.` or `..` segment"),
             Self::Base => f.write_str("the base holds a query or a fragment"),
         }
@@ -240,6 +257,9 @@ impl PathTemplate {
                 return Err(TemplateError::DotSegment);
             }
             let read = read_segment(segment)?;
+            if read.rest && at != last {
+                return Err(TemplateError::Rest);
+            }
             if read.names.iter().any(|name| names.contains(name)) {
                 return Err(TemplateError::Repeated);
             }
@@ -265,13 +285,23 @@ impl PathTemplate {
             .flat_map(|segment| segment.names.iter().map(String::as_str))
     }
 
+    /// The name of the parameter that takes the rest of a path, where the
+    /// template ends in one: for a caller whose own paths know no such
+    /// parameter, as those of `OpenAPI` do not.
+    #[must_use]
+    pub fn rest(&self) -> Option<&str> {
+        let last = self.segments.last().filter(|segment| segment.rest)?;
+        last.names.first().map(String::as_str)
+    }
+
     /// The value of each parameter, by its name in the order they appear,
     /// where `path` is one of the template's; `None` where it is not.
     ///
     /// The path is the path alone, as a request writes it: a path with a
     /// `?` or a `#` is none of the template's. It has as many segments as
     /// the template, each text of the template is in it as written, and
-    /// each parameter takes one character or more and no `/`. Where a
+    /// each parameter takes one character or more and no `/`, but for one
+    /// that takes the rest of the path, with its `/`s. Where a
     /// segment could be read more than one way, `{a}-{b}` of `x-y-z`, each
     /// parameter takes as little as the rest of the segment lets it: `a` is
     /// `x` and `b` is `y-z`. A value is as the path writes it, encoded. A
@@ -287,8 +317,14 @@ impl PathTemplate {
             return None;
         }
         let rest = path.strip_prefix(SLASH)?;
-        let parts: Vec<&str> = rest.split(SLASH).collect();
-        if parts.len() != self.segments.len() || parts.iter().any(|part| is_dot(part)) {
+        if rest.split(SLASH).any(is_dot) {
+            return None;
+        }
+        // What is left after the segments before it is one part, for a
+        // parameter that takes the rest, and for no other.
+        let most = self.rest().map_or(usize::MAX, |_| self.segments.len());
+        let parts: Vec<&str> = rest.splitn(most, SLASH).collect();
+        if parts.len() != self.segments.len() {
             return None;
         }
         let mut values = Vec::new();
@@ -303,12 +339,14 @@ impl PathTemplate {
     ///
     /// Each value is encoded as [`encode_segment`] does, so it can be no
     /// more than text within its segment: a `/`, a `?` or a `%` in it is
-    /// written escaped.
+    /// written escaped. That of a parameter that takes the rest of a path is
+    /// segments with a `/` between them, each encoded so.
     ///
     /// # Errors
     ///
     /// [`FillError`] where a parameter has no value or two, a value is given
-    /// for a parameter the template does not have, a value is empty, or a
+    /// for a parameter the template does not have, a value is empty, or has
+    /// an empty segment that is not its last where it has several, or a
     /// value makes its segment `.` or `..`.
     pub fn fill<I, K, V>(&self, values: I) -> Result<String, FillError>
     where
@@ -331,7 +369,7 @@ impl PathTemplate {
                 });
             }
         }
-        let value = |name: &str| -> Result<String, FillError> {
+        let value = |name: &str| -> Result<&str, FillError> {
             let found = given.iter().find(|(given, _)| given.as_ref() == name);
             let Some((_, value)) = found else {
                 return Err(FillError::Missing {
@@ -343,16 +381,20 @@ impl PathTemplate {
                     name: name.to_owned(),
                 });
             }
-            Ok(encode_segment(value.as_ref()))
+            Ok(value.as_ref())
         };
         let mut path = String::new();
         for segment in &self.segments {
             path.push(SLASH);
+            if let (true, Some(name)) = (segment.rest, segment.names.first()) {
+                path.push_str(&rest_written(name, value(name)?)?);
+                continue;
+            }
             let mut filled = String::new();
             for (at, text) in segment.texts.iter().enumerate() {
                 filled.push_str(text);
                 if let Some(name) = segment.names.get(at) {
-                    filled.push_str(&value(name)?);
+                    filled.push_str(&encode_segment(value(name)?));
                 }
             }
             if let (true, Some(name)) = (is_dot(&filled), segment.names.first()) {
@@ -399,6 +441,9 @@ impl Segment {
     /// text after it is first found: where some reading matches, this one
     /// does too, as a parameter that ends earlier leaves the rest more room.
     fn read<'t, 'p>(&'t self, part: &'p str, values: &mut Vec<(&'t str, &'p str)>) -> Option<()> {
+        if self.rest && !is_rest(part) {
+            return None;
+        }
         let first = self.texts.first().map_or("", String::as_str);
         let rest = part.strip_prefix(first)?;
         if self.names.is_empty() {
@@ -433,6 +478,7 @@ fn read_segment(segment: &str) -> Result<Segment, TemplateError> {
     let mut texts = vec![String::new()];
     let mut names: Vec<String> = Vec::new();
     let mut parameter: Option<String> = None;
+    let mut rest = false;
     for character in segment.chars() {
         match (&mut parameter, character) {
             (None, OPEN) => {
@@ -451,6 +497,10 @@ fn read_segment(segment: &str) -> Result<Segment, TemplateError> {
             (None, _) => return Err(TemplateError::Character),
             (Some(_), OPEN) => return Err(TemplateError::Nested),
             (Some(name), CLOSE) => {
+                if let Some(bare) = name.strip_prefix(REST) {
+                    *name = bare.to_owned();
+                    rest = true;
+                }
                 if !is_parameter_name(name) {
                     return Err(TemplateError::Name);
                 }
@@ -467,7 +517,36 @@ fn read_segment(segment: &str) -> Result<Segment, TemplateError> {
     if parameter.is_some() {
         return Err(TemplateError::Unclosed);
     }
-    Ok(Segment { texts, names })
+    // Written `{+name}`, a segment that is one parameter and no text.
+    // Two parameters have text between them.
+    if rest && texts.iter().any(|text| !text.is_empty()) {
+        return Err(TemplateError::Rest);
+    }
+    Ok(Segment { texts, names, rest })
+}
+
+/// Whether `part` is what a parameter that takes the rest of a path takes:
+/// a segment or more, none empty but the last. That it is not empty itself is
+/// asked as it is of every parameter.
+fn is_rest(part: &str) -> bool {
+    !part.starts_with(SLASH) && !part.contains("//")
+}
+
+/// `value`, of the parameter `name`, which takes the rest of a path, with
+/// each of its segments encoded.
+fn rest_written(name: &str, value: &str) -> Result<String, FillError> {
+    if !is_rest(value) {
+        return Err(FillError::Empty {
+            name: name.to_owned(),
+        });
+    }
+    let segments: Vec<String> = value.split(SLASH).map(encode_segment).collect();
+    if segments.iter().any(|segment| is_dot(segment)) {
+        return Err(FillError::Dot {
+            name: name.to_owned(),
+        });
+    }
+    Ok(segments.join("/"))
 }
 
 /// Whether a path segment holds `character` as it is: RFC 3986's `pchar`,
