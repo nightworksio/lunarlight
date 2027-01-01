@@ -22,7 +22,8 @@ use wasm_bindgen_futures::spawn_local;
 
 use super::{GATEWAY_EVERY, lapsed};
 use crate::pure::alarm::Woken;
-use crate::pure::gateway::slack::{Marks, Reads, Serving, Unfinished, WORK_WITHIN, marked, served};
+use crate::pure::gateway::WORK_WITHIN;
+use crate::pure::gateway::slack::{Marks, Reads, Serving, Unfinished, marked, served};
 use crate::wasm::connections::Object;
 use crate::wasm::console::said;
 use crate::wasm::objects::{Alarm, Working};

@@ -1,5 +1,3 @@
-use std::sync::Mutex;
-
 use lunarlight_gateway::Reason;
 use lunarlight_gateway::discord::Handler as _;
 use lunarlight_gateway::discord::{GATEWAY, Identify, RESUMING_CLOSE, Session, Settings};
@@ -104,20 +102,31 @@ fn a_serving_lapses_where_none_runs_or_it_has_not_waited_for_long() {
 }
 
 /// Every place the object was told to keep, or none where it was told to
-/// forget the one it kept.
+/// forget the one it kept, and what the console was told was dropped.
 #[derive(Default)]
-struct Noted(Mutex<Vec<Option<String>>>);
+struct Noted {
+    places: Mutex<Vec<Option<String>>>,
+    told: Mutex<Vec<Dropped>>,
+}
 
 impl Noted {
     fn kept(&self) -> Vec<Option<String>> {
-        self.0.lock().unwrap().clone()
+        self.places.lock().unwrap().clone()
+    }
+
+    fn told(&self) -> Vec<Dropped> {
+        self.told.lock().unwrap().clone()
     }
 }
 
 impl Keep for Noted {
     async fn keep(&self, place: Option<Secret<String>>) {
         let place = place.map(|place| place.expose().clone());
-        self.0.lock().unwrap().push(place);
+        self.places.lock().unwrap().push(place);
+    }
+
+    fn dropped(&self, dropped: &Dropped) {
+        self.told.lock().unwrap().push(dropped.clone());
     }
 }
 
@@ -138,6 +147,14 @@ type Under<'a> = discord::Driven<
     &'a StoppedClock,
     Stamped<&'a StoppedClock, &'a StoppedTimer>,
 >;
+
+/// The time a bot has for its work, by the time of the test.
+fn limit<'a>(
+    clock: &'a StoppedClock,
+    timer: &'a StoppedTimer,
+) -> Limit<&'a StoppedClock, &'a StoppedTimer> {
+    Limit::new(clock, timer, WORK_WITHIN)
+}
 
 fn carried<'a>(
     sockets: &'a ScriptedWebSockets,
@@ -162,7 +179,14 @@ fn a_serving_keeps_each_place_and_the_last_as_the_bot_stops_it() {
     let generation = live.begin(clock.now());
     let driven = carried(&sockets, &clock, &timer, &live, generation);
     let bot = Bot { stops: true };
-    let served = timer.ran(served(driven, &bot, &keep, &live, generation));
+    let served = timer.ran(served(
+        driven,
+        &bot,
+        &keep,
+        &live,
+        generation,
+        &limit(&clock, &timer),
+    ));
     assert_eq!(served.unwrap(), Ok(()));
     let kept = Some(KEPT.to_owned());
     assert_eq!(keep.kept(), [kept.clone(), kept]);
@@ -181,7 +205,14 @@ fn a_serving_another_took_the_place_of_stops_and_keeps_nothing() {
     let driven = carried(&sockets, &clock, &timer, &live, outdone);
     live.begin(clock.now());
     let bot = Bot { stops: false };
-    let served = timer.ran(served(driven, &bot, &keep, &live, outdone));
+    let served = timer.ran(served(
+        driven,
+        &bot,
+        &keep,
+        &live,
+        outdone,
+        &limit(&clock, &timer),
+    ));
     assert_eq!(served.unwrap(), Ok(()));
     assert_eq!(keep.kept(), Vec::<Option<String>>::new());
     let closed = format!("CLOSE {RESUMING_CLOSE}");
@@ -200,7 +231,14 @@ fn a_session_that_stops_forgets_its_place() {
     let generation = live.begin(clock.now());
     let driven = carried(&sockets, &clock, &timer, &live, generation);
     let bot = Bot { stops: false };
-    let served = timer.ran(served(driven, &bot, &keep, &live, generation));
+    let served = timer.ran(served(
+        driven,
+        &bot,
+        &keep,
+        &live,
+        generation,
+        &limit(&clock, &timer),
+    ));
     let stopped = served.unwrap().unwrap_err();
     assert_eq!(
         (stopped.reason(), stopped.code()),
@@ -224,14 +262,24 @@ fn a_current_serving_hands_its_bot_each_loss_and_unreadable_frame_and_an_outdone
     let generation = live.begin(clock.now());
     let driven = carried(&sockets, &clock, &timer, &live, generation);
     let bot = Bot { stops: false };
-    let served = timer.ran(served(driven, &bot, &keep, &live, generation));
+    let served = timer.ran(served(
+        driven,
+        &bot,
+        &keep,
+        &live,
+        generation,
+        &limit(&clock, &timer),
+    ));
     let error = served.unwrap().unwrap_err();
 
+    let limit = limit(&clock, &timer);
     let current = Watched {
         handler: &bot,
         keep: &keep,
         live: &live,
         generation: live.begin(clock.now()),
+        limit: &limit,
+        session: Mutex::default(),
     };
     let wait = Duration::from_secs(1);
     assert_eq!(
@@ -257,7 +305,14 @@ fn a_session_that_stops_after_another_took_its_place_forgets_nothing() {
     let driven = carried(&sockets, &clock, &timer, &live, outdone);
     live.begin(clock.now());
     let bot = Bot { stops: false };
-    let served = timer.ran(served(driven, &bot, &keep, &live, outdone));
+    let served = timer.ran(served(
+        driven,
+        &bot,
+        &keep,
+        &live,
+        outdone,
+        &limit(&clock, &timer),
+    ));
     let refused = served.unwrap().unwrap_err();
     assert_eq!((refused.kind(), refused.code()), ("closed", Some(4004)));
     assert_eq!(keep.kept(), Vec::<Option<String>>::new());
@@ -266,3 +321,5 @@ fn a_session_that_stops_after_another_took_its_place_forgets_nothing() {
         "the serving that took its place runs on"
     );
 }
+
+mod stuck;

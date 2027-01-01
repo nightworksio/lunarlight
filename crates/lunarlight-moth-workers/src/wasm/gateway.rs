@@ -22,7 +22,9 @@ use wasm_bindgen_futures::spawn_local;
 use worker::worker_sys::DurableObjectStorage;
 
 use crate::pure::alarm::Woken;
-use crate::pure::gateway::{KEY, Keep, Live, STALE, Stamped, Unkept, read, served};
+use crate::pure::gateway::{
+    Dropped, KEY, Keep, Limit, Live, STALE, Stamped, Unkept, WORK_WITHIN, read, served,
+};
 use crate::wasm::connections::{Object, answered};
 use crate::wasm::console::said;
 use crate::wasm::objects::{Alarm, Working};
@@ -38,6 +40,11 @@ pub use self::slack::{SLACK_WORK_WITHIN, SlackGateway};
 /// replays what it dispatched, and Slack delivers again what nobody
 /// acknowledged.
 pub const GATEWAY_EVERY: Duration = Duration::from_secs(60);
+
+/// How long the bot has for a dispatch unless told otherwise: fifteen
+/// minutes, as long as the platform has the work of a queue, a cron trigger
+/// or an alarm run.
+pub const DISCORD_WORK_WITHIN: Duration = WORK_WITHIN;
 
 /// Has the alarm of `object` come round within `every`, and answers whether
 /// a serving is to be begun: where `live` knows of none that runs.
@@ -65,6 +72,25 @@ async fn lapsed(object: &Object, live: &Live, every: Duration) -> Result<bool, F
 /// `Object::wake_never`, stops one coming round; the serving under way
 /// runs until the object is let go of.
 ///
+/// # How long a dispatch may take
+///
+/// The session reads nothing while the bot works on a dispatch, so its beats
+/// stop and Discord closes the connection. **A dispatch that takes longer than
+/// some 100 seconds may come twice**: the serving is taken as cut off, and the
+/// next is delivered the dispatch again, beside the work that goes on. A third
+/// serving does not hand it over, and waits for the two. An object let go of
+/// in the midst of it knows nothing of this, and hands it over anew.
+///
+/// The bot has [`DISCORD_WORK_WITHIN`] for it, or what
+/// [`work_within`](Self::work_within) says, from when it was first handed
+/// over. Past it the work is **dropped where it stands**, a line on the console
+/// says so with the dispatch's name and sequence number, and the dispatch
+/// counts as handled: it is delivered no more. So work that takes longer is a
+/// queue's or a workflow's, and work that must not be done twice is known by
+/// what it is about, as an interaction by its id.
+///
+/// # The object's alarm
+///
 /// The first alarm is set by the application, with `Object::wake_after`,
 /// in a call or a request it sends the object. An object has one alarm, and
 /// a pair of works is one of it, so an object holds an app's session of
@@ -76,6 +102,7 @@ pub struct DiscordGateway<H> {
     sockets: Egress<Workers, NoResolver>,
     handler: Rc<H>,
     every: Duration,
+    within: Duration,
 }
 
 impl<H> DiscordGateway<H> {
@@ -99,6 +126,7 @@ impl<H> DiscordGateway<H> {
             sockets,
             handler: Rc::new(handler),
             every: GATEWAY_EVERY,
+            within: DISCORD_WORK_WITHIN,
         }
     }
 
@@ -113,6 +141,15 @@ impl<H> DiscordGateway<H> {
     #[must_use]
     pub const fn every(mut self, every: Duration) -> Self {
         self.every = every;
+        self
+    }
+
+    /// The same, the bot's work on a dispatch dropped where it is not done
+    /// `within` of the bot first being handed it, and so is what it does as it
+    /// is told of a loss, a frame not read or its session's place.
+    #[must_use]
+    pub const fn work_within(mut self, within: Duration) -> Self {
+        self.within = within;
         self
     }
 
@@ -154,8 +191,9 @@ impl<H: discord::Handler + 'static> Alarm for DiscordGateway<H> {
             let driven = discord::Driven::new(session, self.sockets.clone(), SystemClock, timer);
             let handler = Rc::clone(&self.handler);
             let keep = Stored(SendWrapper::new(storage));
+            let limit = Limit::new(SystemClock, WorkersTimer, self.within);
             spawn_local(apart_in_object(async move {
-                let served = served(driven, &*handler, &keep, &live, generation).await;
+                let served = served(driven, &*handler, &keep, &live, generation, &limit).await;
                 if let Err(stopped) = served {
                     let told = "a bot's session stopped, and the next alarm begins one afresh";
                     said(None, format_args!("{told}: {stopped}"));
@@ -183,5 +221,9 @@ impl Keep for Stored {
                 said(None, Unkept::Unwritten(withheld));
             }
         })
+    }
+
+    fn dropped(&self, dropped: &Dropped) {
+        said(None, dropped);
     }
 }

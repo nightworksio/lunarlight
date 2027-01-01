@@ -10,20 +10,32 @@
 //! place it kept where it was let go of, or where the serving stopped.
 
 use std::fmt;
-use std::future::Future;
-use std::sync::Arc;
+use std::future::{Future, pending};
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use lunarlight_clock::{Clock, Timer, Timestamp, later};
 use lunarlight_gateway::discord::{self, Dispatch, Resumable};
 use lunarlight_gateway::{Error, Flow, Lost};
+use lunarlight_port::{Raced, first};
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
 use lunarlight_socket::WebSockets;
 use lunarlight_withheld::Quoted;
 
+mod handing;
 pub mod slack;
+
+use self::handing::Handing;
+pub(crate) use self::handing::{Dropped, Limit};
+
+/// How long the application has for a piece of its work in a session, unless
+/// it is told otherwise: as long as Cloudflare has the work of a queue, a cron
+/// trigger or an alarm run
+/// (<https://developers.cloudflare.com/workers/platform/limits/#duration>).
+/// It is minutes more than an answer to a person should take.
+pub(crate) const WORK_WITHIN: Duration = Duration::from_mins(15);
 
 /// How long past the end of the last wait its driver asked for a serving
 /// may go before an alarm takes it as gone. A driver that runs asks its
@@ -87,6 +99,8 @@ pub(crate) struct Live {
     running: AtomicBool,
     /// The millisecond the driver's last wait ends at.
     until: AtomicI64,
+    /// The dispatch a bot's servings were delivered last.
+    handing: Mutex<Option<Arc<Handing>>>,
 }
 
 impl Live {
@@ -170,6 +184,10 @@ pub(crate) trait Keep: Sync {
     /// was not kept is said where the host says what it does: the session
     /// is taken up from the place kept before, or begun afresh.
     fn keep(&self, place: Option<Secret<String>>) -> impl Future<Output = ()> + Send;
+
+    /// What the bot did not finish was dropped, which is said where the host
+    /// says what it does.
+    fn dropped(&self, dropped: &Dropped);
 }
 
 /// `resumable` as the object keeps it: its version, its sequence number,
@@ -195,48 +213,119 @@ pub(crate) fn read(kept: &str) -> Option<Resumable> {
     Resumable::new(Secret::new(id.to_owned()), sequence, url).ok()
 }
 
-/// The bot's handler, held to the serving of `generation`: one no longer
-/// current stops at its next event, and keeps no place.
-struct Watched<'a, H, K> {
+/// The bot's handler, held to the serving of `generation`, and its work to
+/// `limit`: a serving no longer current stops at its next event, and keeps no
+/// place.
+struct Watched<'a, H, K, C, T> {
     handler: &'a H,
     keep: &'a K,
     live: &'a Live,
     generation: u64,
+    limit: &'a Limit<C, T>,
+    /// The session, where Discord took it up.
+    session: Mutex<Option<Secret<String>>>,
 }
 
-impl<H: discord::Handler, K: Keep> discord::Handler for Watched<'_, H, K> {
+impl<H, K: Keep, C: Clock, T: Timer> Watched<'_, H, K, C, T> {
+    /// The session, where Discord took it up.
+    fn known(&self) -> Option<Secret<String>> {
+        let session = self.session.lock();
+        session.unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    /// What the bot answers to `told`, or `otherwise` where it did not in the
+    /// time a piece of work has.
+    async fn bounded<O: Send>(&self, told: impl Future<Output = O> + Send, otherwise: O) -> O {
+        let over = self.limit.timer.sleep(self.limit.within);
+        match first(told, over).await {
+            Raced::One(answered) => answered,
+            Raced::Other(()) => {
+                self.keep.dropped(&Dropped::Told);
+                otherwise
+            }
+        }
+    }
+}
+
+impl<H: discord::Handler, K: Keep, C: Clock, T: Timer> discord::Handler
+    for Watched<'_, H, K, C, T>
+{
+    /// The bot is handed `dispatch`, and dropped where it is not done with it
+    /// in time, from when the first serving was delivered it. Either way the
+    /// serving that is current then keeps the place after it.
     async fn dispatched(&self, dispatch: Dispatch) -> Flow {
         if !self.live.current(self.generation) {
             return Flow::Stop;
         }
-        self.handler.dispatched(dispatch).await
+        let Limit {
+            clock,
+            timer,
+            within,
+        } = self.limit;
+        let now = clock.now();
+        let session = self.known();
+        let handing = self.live.hands(session, &dispatch, now, *within);
+        if let Some(flow) = handing.ended() {
+            return flow;
+        }
+        let dropped = Dropped::of(&dispatch, *within);
+        let handed = handing.handed();
+        let work = async {
+            if handed {
+                self.handler.dispatched(dispatch).await
+            } else {
+                pending().await
+            }
+        };
+        let over = first(handing.over(), timer.sleep(handing.left(now)));
+        let flow = match first(work, over).await {
+            Raced::One(flow) => {
+                handing.ends(flow);
+                flow
+            }
+            Raced::Other(Raced::One(flow)) => flow,
+            Raced::Other(Raced::Other(())) => {
+                if handing.ends(Flow::On) {
+                    self.keep.dropped(&dropped);
+                }
+                Flow::On
+            }
+        };
+        if self.live.current(self.generation) {
+            flow
+        } else {
+            Flow::Stop
+        }
     }
 
     async fn lost(&self, cause: &Lost, wait: Duration) -> Flow {
         if !self.live.current(self.generation) {
             return Flow::Stop;
         }
-        self.handler.lost(cause, wait).await
+        self.bounded(self.handler.lost(cause, wait), Flow::On).await
     }
 
     async fn unreadable(&self, error: &Error) -> Flow {
         if !self.live.current(self.generation) {
             return Flow::Stop;
         }
-        self.handler.unreadable(error).await
+        self.bounded(self.handler.unreadable(error), Flow::On).await
     }
 
     async fn resumable(&self, resumable: &Resumable) {
         if self.live.current(self.generation) {
+            let id = resumable.session_id().clone();
+            *self.session.lock().unwrap_or_else(PoisonError::into_inner) = Some(id);
             self.keep.keep(Some(written(resumable))).await;
-            self.handler.resumable(resumable).await;
+            self.bounded(self.handler.resumable(resumable), ()).await;
         }
     }
 }
 
 /// Serves `driven` to `handler` as the serving of `generation`, keeping
 /// each place a handled dispatch moves the session on to, until the
-/// handler stops it or a later serving takes its place.
+/// handler stops it or a later serving takes its place. Each piece of the
+/// bot's work is dropped past `limit`.
 ///
 /// Then the session is suspended, and the place it is taken up from kept,
 /// where this serving is still current. A session that stopped keeps none,
@@ -245,12 +334,13 @@ impl<H: discord::Handler, K: Keep> discord::Handler for Watched<'_, H, K> {
 /// # Errors
 ///
 /// Where the session stopped, as `discord::Driven::next` says.
-pub(crate) async fn served<R, W, C, T, H, K>(
+pub(crate) async fn served<R, W, C, T, H, K, D, U>(
     mut driven: discord::Driven<R, W, C, T>,
     handler: &H,
     keep: &K,
     live: &Live,
     generation: u64,
+    limit: &Limit<D, U>,
 ) -> Result<(), Error>
 where
     R: Random,
@@ -259,12 +349,17 @@ where
     T: Timer,
     H: discord::Handler,
     K: Keep,
+    D: Clock,
+    U: Timer,
 {
+    let taken_up = driven.session().resumable();
     let watched = Watched {
         handler,
         keep,
         live,
         generation,
+        limit,
+        session: Mutex::new(taken_up.map(|place| place.session_id().clone())),
     };
     let served = driven.serve(&watched).await;
     let current = live.current(generation);

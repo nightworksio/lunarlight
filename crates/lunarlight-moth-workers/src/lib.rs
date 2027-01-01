@@ -495,6 +495,12 @@
 //! taken as cut off. The application sets the first alarm; clearing it
 //! stops the session being taken up again.
 //!
+//! **A dispatch that takes longer than some 100 seconds may come twice**, as
+//! its serving reads nothing meanwhile and is taken as cut off. The bot has
+//! fifteen minutes for it from the first time, `DISCORD_WORK_WITHIN`, or
+//! what `work_within` says. Past it the work is dropped, the console is
+//! told its name and sequence number, and it counts as handled.
+//!
 //! # An app's session in an object
 //!
 //! `SlackGateway`, behind the same feature, is a Slack app's session in
@@ -543,7 +549,9 @@ pub use crate::wasm::{
     WorkersTimer, WorkersWorkflows, Working, Written, d1, durable_object, files_r2, http, sockets,
 };
 #[cfg(all(feature = "gateway", target_family = "wasm", target_os = "unknown"))]
-pub use crate::wasm::{DiscordGateway, GATEWAY_EVERY, SLACK_WORK_WITHIN, SlackGateway};
+pub use crate::wasm::{
+    DISCORD_WORK_WITHIN, DiscordGateway, GATEWAY_EVERY, SLACK_WORK_WITHIN, SlackGateway,
+};
 pub use lunarlight_moth_fetch_handler::Told;
 
 /// The Worker's main module: the class of its Durable Object, the class of
