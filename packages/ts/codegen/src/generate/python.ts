@@ -24,6 +24,7 @@ import {
     whole,
 } from './plan.ts';
 import { Hidden } from './hidden.ts';
+import { HIDING } from './hiding.ts';
 import { type Given, given } from './preset.ts';
 import { reaches } from './secret.ts';
 
@@ -51,74 +52,6 @@ const HIDDEN_DOC =
     'tuple. `?kind=a` goes on where the member `kind` is `a`, and `?kind!a` where it is not.\n' +
     '`@Node` goes on with the paths of the type `Node`. A path of no part is the value itself. In\n' +
     'a name, `~0` to `~7` are `~/*?!#=@`.';
-
-/** What of `_hidden.py` is the same whatever the types are: a copy of a value with no secret in it. */
-const REDACTING = [
-    'def _redacted(shape: str, value: object) -> _typing.Any:',
-    '    """A copy of `value`, which is of the type named `shape`, to print: each secret is `[REDACTED]`.',
-    '',
-    '    Where a secret may be in a value and no path fits what the value is, all of it is',
-    '    `[REDACTED]`. What no type names, as an unknown member, is copied as it is. A `shape` that',
-    '    `_HIDDEN` has no paths of is a `KeyError`.',
-    '    """',
-    '    return _copy(value, _paths(shape))',
-    '',
-    '',
-    'def _paths(shape: str) -> list[list[str]]:',
-    '    return [path.split("/")[1:] for path in _HIDDEN[shape]]',
-    '',
-    '',
-    'def _copy(value: object, paths: list[list[str]]) -> _typing.Any:',
-    '    found: list[list[str]] = []',
-    '    named: set[str] = set()',
-    '    while paths:',
-    '        path = paths.pop()',
-    '        if not path:',
-    '            return "[REDACTED]"',
-    '        part = path[0]',
-    '        if part.startswith("@"):',
-    '            if part not in named:',
-    '                named.add(part)',
-    '                paths += _paths(part[1:])',
-    '        elif part.startswith("?"):',
-    '            if value is not None and _told(value, part[1:]):',
-    '                paths.append(path[1:])',
-    '        else:',
-    '            found.append(path)',
-    '    items = [path for path in found if path[0].startswith("#")]',
-    '    if isinstance(value, dict) and (not found or len(items) < len(found)):',
-    '        return {',
-    '            key: _copy(held, [path[1:] for path in found if _names(path[0], _part(key))])',
-    '            for key, held in value.items()',
-    '        }',
-    '    if isinstance(value, (list, tuple)) and (not found or items):',
-    '        return [',
-    '            _copy(held, [path[1:] for path in items if path[0] in ("#", f"#{at}")])',
-    '            for at, held in enumerate(value)',
-    '        ]',
-    '    return "[REDACTED]" if found and value is not None else value',
-    '',
-    '',
-    'def _names(part: str, name: str) -> bool:',
-    '    if part.startswith("*"):',
-    '        return name not in part.split("!")[1:]',
-    '    return part == name',
-    '',
-    '',
-    'def _told(value: object, asked: str) -> bool:',
-    '    tag, *others = asked.split("!")',
-    '    tag, *wanted = tag.split("=")',
-    '    held = value if isinstance(value, dict) else {}',
-    '    said = [_part(one) for name, one in held.items() if _part(name) == tag]',
-    '    return said == wanted if wanted else not said or said[0] not in others',
-    '',
-    '',
-    'def _part(name: object) -> str:',
-    '    return str(name).translate(_ESCAPED)',
-    '',
-    '',
-    '_ESCAPED: _typing.Final = {ord(one): f"~{at}" for at, one in enumerate("~/*?!#=@")}',
-];
 
 /**
  * The files of `plan`: a module for each type, `__init__.py`, and `_unset.py` where needed. As
@@ -162,6 +95,7 @@ function init(plan: Plan, unset: boolean, hidden: boolean): string {
     }
     if (hidden) {
         writer.line('from ._hidden import _HIDDEN as _HIDDEN');
+        writer.line('from ._hidden import _hiding as _hiding');
         writer.line('from ._hidden import _redacted as _redacted');
     }
     for (const item of items) {
@@ -170,13 +104,14 @@ function init(plan: Plan, unset: boolean, hidden: boolean): string {
     return writer.text;
 }
 
-/** `_hidden.py`: where each type of `plan` holds a secret, and what answers a copy without one. */
+/** `_hidden.py`: where each type of `plan` holds a secret, and what prints a value without. */
 function table(plan: Plan, hidden: Hidden): string {
     const writer = new Writer('python');
     writer.comment(HEADER);
     writer.blank();
     writer.line('from __future__ import annotations');
     writer.blank();
+    writer.line('import copy as _copy');
     writer.line('import types as _types');
     writer.line('import typing as _typing');
     writer.line('from collections import abc as _abc');
@@ -205,7 +140,7 @@ function table(plan: Plan, hidden: Hidden): string {
     writer.doc(HIDDEN_DOC);
     writer.blank();
     writer.blank();
-    for (const line of REDACTING) {
+    for (const line of HIDING) {
         writer.line(line);
     }
     return writer.text;
@@ -216,9 +151,12 @@ function warned(item: Item, hidden: Hidden): string | undefined {
     if (hidden.of(item).length === 0) {
         return item.doc;
     }
+    const hiding = span(`_hiding(${quoted(item.name)}, value)`);
     const copy = span(`_redacted(${quoted(item.name)}, value)`);
     const { body } = item;
-    let said = `It holds a secret, and prints whole: print ${copy} of it.`;
+    let said =
+        `It holds a secret, and prints whole: hold a dict or a list of it as ${hiding}, ` +
+        `or print ${copy} of it.`;
     if (item.secret !== true && (body.kind === 'struct' || body.kind === 'variant')) {
         const { fields, rest } = body.fields;
         const held = fields
@@ -228,8 +166,8 @@ function warned(item: Item, hidden: Hidden): string | undefined {
             held.push('every member not named here');
         }
         said =
-            `It holds a secret, and a dict prints whole: print ${copy} of it, or leave out ` +
-            `${held.join(', ')}.`;
+            `It holds a secret, and a dict prints whole: hold it as ${hiding}, print ${copy} of it, ` +
+            `or leave out ${held.join(', ')}.`;
     }
     return item.doc === undefined ? said : `${item.doc}\n\n${said}`;
 }

@@ -87,8 +87,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Prettier spells one.
     // Raised near 4,600 for a type that holds a secret, which no printed form of
     // it shows in any language, a field's default, Python's shapes, and what a caller writes files of
-    // its own with.
-    codegen: 24_800,
+    // its own with. Raised near 3,400 for the dict and the list Python's shapes are held in, which
+    // print without their secrets: their text as it is written beside the types.
+    codegen: 28_200,
     // A robots.txt read line by line, its groups gathered for a crawler, a path and a rule
     // percent-encoded alike and matched with one place to go back to, its steps counted; a sitemap
     // read through the XML reader and written with its escapes. UTF-8, the XML reader and a

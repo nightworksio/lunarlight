@@ -70,9 +70,10 @@ export interface Options {
     /**
      * Whether Python's shapes are written of a model that holds a secret too, for a client whose every
      * answer is a dict: each such type says so in its doc, and beside them are `_HIDDEN`, the paths of
-     * the secrets in each type by its name, and `_redacted(name, value)`, a copy of a value to print
-     * with `[REDACTED]` in place of each. A dict still prints whole, so what prints one is to ask for
-     * the copy. It asks for `shapes`; PHP's have no such table, and are refused all the same.
+     * the secrets in each type by its name, `_redacted(name, value)`, a copy of a value to print with
+     * `[REDACTED]` in place of each, and `_hiding(name, value)`, the value in a dict that prints as
+     * that copy does and is else the dict it is. It asks for `shapes`; PHP's have no such table, and
+     * are refused all the same.
      */
     readonly shapesWithSecrets?: boolean;
     /**
