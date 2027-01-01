@@ -139,6 +139,20 @@ test('a refusal says what it says as the catalog’s message', () => {
     });
 });
 
+test('white space before the declaration and dashes in a comment are read', () => {
+    for (const text of [
+        '\n <?xml version="1.0"?><urlset><url><loc>/a</loc></url></urlset>',
+        '\ufeff\r\n<?xml version="1.0"?><urlset><url><loc>/a</loc></url></urlset>',
+        '<!-- by x -- y --><urlset><url><loc>/a</loc><!----- --></url></urlset>',
+    ]) {
+        expect(read(text).entries, text).toEqual([new Entry('/a')]);
+    }
+    // A place is counted in the text as it is given, its byte order mark with it.
+    const error = refused(utf8('\ufeff\n<?xml version="1.0"?><rss/>'));
+    expect([error.kind, error.at, error.line]).toEqual(['not_a_sitemap', 25, 2]);
+    expect(refused(utf8('<!-- a --><?xml version="1.0"?><urlset/>')).kind).toBe('xml');
+});
+
 test('what is no sitemap is refused by what it is', () => {
     const kind = (text: string): string => refused(utf8(text)).kind;
     expect(kind('<rss><channel/></rss>')).toBe('not_a_sitemap');
