@@ -71,7 +71,8 @@ export const checks: Readonly<Record<string, () => Promise<void> | void>> = {
 
     'ip, url and webpush answer before the module is started'() {
         holds(ip.Address.read('2001:DB8:0:0:0:0:0:1').toString() === '2001:db8::1', 'RFC 5952');
-        holds(url.Url.parse('https://example.org/a').origin() === 'https://example.org', 'origin');
+        const origin = url.Url.parse('https://example.org/a').origin();
+        holds(origin.toString() === 'https://example.org', `an origin is ${origin}`);
         holds(webpush.Message.wake(60).payload() === undefined, 'a wake carries a payload');
     },
 
