@@ -248,7 +248,7 @@ state = "draft"
 source = "5bb8e7142a7b4077"
 
 [explained.secrets.malformed.means]
-message = "Er is niets uit gehaald."
+message = "Er is niets uit overgenomen."
 state = "draft"
 source = "63c2f298d94e5235"
 
@@ -293,7 +293,7 @@ state = "draft"
 source = "026f13cf6944b114"
 
 [explained.s3.media_type.what]
-message = "Het mediatype waaraan een upload gehouden wordt is er geen."
+message = "Het mediatype waaraan een upload wordt gehouden, is er geen."
 state = "draft"
 source = "be8584071c5568cb"
 
