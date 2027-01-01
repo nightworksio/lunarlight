@@ -58,10 +58,11 @@ A crate of Moth re-exports nothing of a component, which
 `lunarlight-arch` holds: an application names `lunarlight-queue` for a
 `Consumer` and `lunarlight-moth-queue` for `app.queue(consumer)`.
 
-A host is the one exception: it may hand on an adapter or a backend it
-is built on, as `moth-fastly` hands on `store-fastly-kv` as `kv` and the
-backend `files-s3` as `files`, so that an
-application on that host names one crate for its backends.
+A host is the one exception: it may hand on what it is built on. An adapter
+or a backend is, as `moth-fastly` hands on `store-fastly-kv` as `kv` and the
+backend `files-s3` as `files`, and so is the crate the hosts of its runtime
+share, as `moth-tokio` hands on `moth-hyper`'s `Server`. An application on
+that host then names one crate for it.
 
 An engine hands on of a crate below it only what its own signatures
 name, as `queue` does `Failure`, listed once in its `lib.rs`.
