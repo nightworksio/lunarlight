@@ -11,6 +11,7 @@ use crate::testing::finished;
 mod flaws;
 mod longer;
 mod odd;
+mod unread;
 
 use flaws::{BATCHED, FLAWS, WHOLE};
 
