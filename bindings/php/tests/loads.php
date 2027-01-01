@@ -14,7 +14,8 @@ if (!extension_loaded('lunarlight')) {
     echo "php: the extension does not load\n";
     exit(1);
 }
-$said = new Redactor(new Rules(marker: '<gone>', known: ['DOOR' => 'opensesame']))->text('say opensesame', new Report());
+$rules = new Rules(marker: '<gone>', known: ['DOOR' => 'opensesame']);
+$said = new Redactor($rules)->text('say opensesame', new Report());
 if ($said !== 'say <gone>') {
     echo "php: the extension loads, and answers otherwise\n";
     exit(1);
