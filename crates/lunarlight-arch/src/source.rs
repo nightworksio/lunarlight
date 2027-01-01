@@ -32,10 +32,15 @@ use std::ffi::OsStr;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-use proc_macro2::{Delimiter, Spacing, TokenStream, TokenTree};
+use proc_macro2::{Delimiter, TokenStream, TokenTree};
 
 use crate::layout::{Facts, Table};
 use crate::workspace::{Package, ReadError, Workspace, entries, inherits_lints};
+
+pub(crate) use tokens::{
+    Attribute, after_prelude, group, is_cfg_test, is_ident, is_punct, item_end, line, trees,
+};
+use tokens::{declared_module, derived, lone_colon, suppresses, type_end};
 
 /// Which rule a finding breaks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -186,27 +191,6 @@ pub const READ_PAST_JSON: &[ReadsPastJson] = &[
         name: "lunarlight-testkit",
         why: "it reads the vectors of the workspace, which the workspace writes and the schema of `vectors/` holds",
     },
-];
-
-/// The keywords an item starts with. `#[cfg(test)]` marks test code only on
-/// an item: on an expression or a match arm it does not say where the test
-/// code ends, so what follows it is judged as shipped code.
-const ITEM_KEYWORDS: &[&str] = &[
-    "async",
-    "const",
-    "enum",
-    "extern",
-    "fn",
-    "impl",
-    "macro_rules",
-    "mod",
-    "static",
-    "struct",
-    "trait",
-    "type",
-    "union",
-    "unsafe",
-    "use",
 ];
 
 /// Judges one file's text.
@@ -904,184 +888,6 @@ impl Scanner<'_> {
     }
 }
 
-/// An attribute: `#[…]` or `#![…]`.
-pub(crate) struct Attribute {
-    /// Whether it is written `#![…]`, and so applies to what encloses it.
-    pub(crate) inner: bool,
-    /// What is between the brackets.
-    pub(crate) body: Vec<TokenTree>,
-    /// The index of the token after it.
-    pub(crate) next: usize,
-    /// The line its `#` is on.
-    pub(crate) line: usize,
-}
-
-impl Attribute {
-    pub(crate) fn at(tokens: &[TokenTree], at: usize) -> Option<Self> {
-        let hash = tokens.get(at)?;
-        if !is_punct(Some(hash), '#') {
-            return None;
-        }
-        let inner = is_punct(tokens.get(at + 1), '!');
-        let bracket = at + 1 + usize::from(inner);
-        let body = group(tokens.get(bracket), Delimiter::Bracket)?;
-        Some(Self {
-            inner,
-            body,
-            next: bracket + 1,
-            line: line(hash),
-        })
-    }
-}
-
-pub(crate) fn trees(stream: TokenStream) -> Vec<TokenTree> {
-    stream.into_iter().collect()
-}
-
-pub(crate) fn line(tree: &TokenTree) -> usize {
-    tree.span().start().line
-}
-
-pub(crate) fn is_ident(tree: Option<&TokenTree>, name: &str) -> bool {
-    matches!(tree, Some(TokenTree::Ident(ident)) if ident == name)
-}
-
-pub(crate) fn is_punct(tree: Option<&TokenTree>, character: char) -> bool {
-    matches!(tree, Some(TokenTree::Punct(punct)) if punct.as_char() == character)
-}
-
-/// A `:` that is not half of a `::`.
-fn lone_colon(tree: Option<&TokenTree>) -> bool {
-    matches!(tree, Some(TokenTree::Punct(punct)) if punct.as_char() == ':' && punct.spacing() == Spacing::Alone)
-}
-
-/// The tokens inside `tree`, when it is a group of the given delimiter.
-pub(crate) fn group(tree: Option<&TokenTree>, delimiter: Delimiter) -> Option<Vec<TokenTree>> {
-    match tree {
-        Some(TokenTree::Group(inner)) if inner.delimiter() == delimiter => {
-            Some(trees(inner.stream()))
-        }
-        _ => None,
-    }
-}
-
-/// Whether an attribute's body suppresses a lint: `allow(…)`, `expect(…)`,
-/// or a `cfg_attr` that applies either.
-fn suppresses(body: &[TokenTree]) -> bool {
-    let first = body.first();
-    if is_ident(first, "allow") || is_ident(first, "expect") {
-        return true;
-    }
-    is_ident(first, "cfg_attr")
-        && group(body.get(1), Delimiter::Parenthesis).is_some_and(|inner| {
-            inner
-                .split(|tree| is_punct(Some(tree), ','))
-                .skip(1)
-                .any(suppresses)
-        })
-}
-
-/// Whether an attribute's body is `cfg(test)`, exactly.
-pub(crate) fn is_cfg_test(body: &[TokenTree]) -> bool {
-    body.len() == 2
-        && is_ident(body.first(), "cfg")
-        && group(body.get(1), Delimiter::Parenthesis)
-            .is_some_and(|inner| inner.len() == 1 && is_ident(inner.first(), "test"))
-}
-
-/// The names an attribute derives, wherever in it `derive(…)` is written.
-fn derived(body: &[TokenTree]) -> Vec<String> {
-    let mut names = Vec::new();
-    for (at, tree) in body.iter().enumerate() {
-        let Some(inner) = group(Some(tree), Delimiter::Parenthesis) else {
-            continue;
-        };
-        if is_ident(
-            at.checked_sub(1).and_then(|before| body.get(before)),
-            "derive",
-        ) {
-            names.extend(
-                inner
-                    .iter()
-                    .filter(|tree| matches!(tree, TokenTree::Ident(_)))
-                    .map(ToString::to_string),
-            );
-        } else {
-            names.extend(derived(&inner));
-        }
-    }
-    names
-}
-
-/// The index after an item's further attributes and its visibility. Each
-/// attribute is two tokens at least, so the tokens bound the turns, as in
-/// `Scanner::level`.
-pub(crate) fn after_prelude(tokens: &[TokenTree], from: usize) -> usize {
-    let mut at = from;
-    for _ in 0..tokens.len() {
-        let Some(attribute) = Attribute::at(tokens, at) else {
-            break;
-        };
-        at = attribute.next;
-    }
-    if is_ident(tokens.get(at), "pub") {
-        at += 1;
-        if group(tokens.get(at), Delimiter::Parenthesis).is_some() {
-            at += 1;
-        }
-    }
-    at
-}
-
-/// The index after the item that starts at `from`: after its body, or after
-/// the `;` that ends it. `None` when what starts there is not an item.
-pub(crate) fn item_end(tokens: &[TokenTree], from: usize) -> Option<usize> {
-    let start = after_prelude(tokens, from);
-    let keyword = tokens.get(start)?;
-    if !ITEM_KEYWORDS
-        .iter()
-        .any(|word| is_ident(Some(keyword), word))
-    {
-        return None;
-    }
-    let rest = tokens.get(start..).unwrap_or_default();
-    let length = rest
-        .iter()
-        .position(|tree| is_punct(Some(tree), ';') || group(Some(tree), Delimiter::Brace).is_some())
-        .map_or(rest.len(), |last| last + 1);
-    Some(start + length)
-}
-
-/// The name of the module an item declares without a body: `mod name;`.
-fn declared_module(item: &[TokenTree]) -> Option<String> {
-    let start = after_prelude(item, 0);
-    let declared = is_ident(item.get(start), "mod") && is_punct(item.get(start + 2), ';');
-    match item.get(start + 1) {
-        Some(TokenTree::Ident(name)) if declared => Some(name.to_string()),
-        _ => None,
-    }
-}
-
-/// The index of the comma that ends the type starting at `from`, or the end
-/// of the tokens. A comma between `<` and `>` belongs to the type.
-fn type_end(tokens: &[TokenTree], from: usize) -> usize {
-    let mut depth = 0_usize;
-    for (at, tree) in tokens.iter().enumerate().skip(from) {
-        let arrow = at
-            .checked_sub(1)
-            .and_then(|before| tokens.get(before))
-            .is_some_and(|before| is_punct(Some(before), '-'));
-        if is_punct(Some(tree), '<') {
-            depth += 1;
-        } else if is_punct(Some(tree), '>') && !arrow {
-            depth = depth.saturating_sub(1);
-        } else if is_punct(Some(tree), ',') && depth == 0 {
-            return at;
-        }
-    }
-    tokens.len().max(from)
-}
-
 /// Whether the name of a field or of a variant says it may hold a
 /// credential: `api_key` and `ApiKey` alike, and not `token_type`.
 pub(crate) fn credential(name: &str) -> bool {
@@ -1153,6 +959,7 @@ fn holds_secret(kept: &[TokenTree], built: bool) -> bool {
 
 mod address;
 mod plain;
+mod tokens;
 
 #[cfg(test)]
 mod tests;
