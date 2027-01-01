@@ -390,11 +390,15 @@ fn step(connect: Duration) -> Duration {
     let Some(power) = millis.checked_ilog2() else {
         return Duration::ZERO;
     };
-    let doubling = 1_u64 << power;
+    // The power is below 64, so no bit is shifted out.
+    let doubling = 1_u64.wrapping_shl(power);
     // Below 4 ms a quarter of the doubling is less than one, and each
     // millisecond is a step.
     let quarter = (doubling / 4).max(1);
-    let steps = millis.saturating_sub(doubling) / quarter;
+    let steps = millis
+        .saturating_sub(doubling)
+        .checked_div(quarter)
+        .unwrap_or_default();
     Duration::from_millis(doubling.saturating_add(steps.saturating_mul(quarter)))
 }
 
