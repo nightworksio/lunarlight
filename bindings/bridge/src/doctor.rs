@@ -8,7 +8,8 @@
 //!                 "location": { "file": "app.toml", "line": 9, "column": 1 },
 //!                 "evidence": [ { "name": "cache.url",
 //!                                 "value": [{ "plain": "redis://cache:" },
-//!                                           { "secret": 0 }] } ] } ],
+//!                                           { "secret": 0 }] } ],
+//!                 "said": "{\"what\":{\"id\":\"acme.cache.plain\",\"arguments\":{}}}" } ],
 //!   "extension": "{\"zone\":\"eu-west\"}" }
 //! ```
 //!
@@ -23,6 +24,10 @@
 //! secret handle at its place among those the report is made with. No
 //! rendering shows a secret's value: it is written as its redaction, and a
 //! value that is a credential and nothing else is `null` in the JSON.
+//! `said`, which may be `null` or left out, is the JSON text of the messages
+//! the check's sentences are said by, each an `id` and its `arguments` under
+//! the name of its sentence, `title`, `what`, `means` or `todo`. The JSON
+//! writes them beside the sentences, for a reader that has their catalog.
 //! `extension`, which may be `null` or left out, is the JSON text of the
 //! application's own object, kept beside the checks, which the JSON and the
 //! SARIF renderings write with the space between its tokens taken out.
@@ -63,6 +68,8 @@ struct Checked {
     location: Option<Place>,
     #[serde(default)]
     evidence: Vec<Seen>,
+    #[serde(default)]
+    said: Option<String>,
 }
 
 /// How a check came out, as every language spells it.
@@ -106,14 +113,25 @@ impl Report {
     ///
     /// A [`Failure`] of kind `request` where `report` is not JSON of that
     /// shape, a piece of evidence names a secret it was not handed
-    /// or one whose value is not UTF-8, or the extension is not one JSON
+    /// or one whose value is not UTF-8, what a check's `said` holds is not a
+    /// message for a sentence the check has, or the extension is not one JSON
     /// object with each key once. It quotes nothing of what it was handed.
     pub fn new(report: &str, secrets: &[&Secret]) -> Result<Self, Failure> {
         let given: Given = read(report)?;
         let mut made = lunarlight_doctor::Report::new(given.name);
         for checked in given.checks {
             let (id, title) = (checked.id.clone(), checked.title.clone());
-            made.push(id, title, finding(checked, secrets)?);
+            let said = checked.said.clone();
+            let found = finding(checked, secrets)?;
+            match said {
+                Some(said) => made.push_said(id, title, found, &said).map_err(|refused| {
+                    Failure::new(
+                        Failure::REQUEST,
+                        format_args!("what a check is said by is not its messages: {refused}"),
+                    )
+                })?,
+                None => made.push(id, title, found),
+            }
         }
         if let Some(object) = given.extension {
             made.set_extension(&object).map_err(|refused| {
@@ -355,6 +373,24 @@ mod tests {
         assert!(at(json!({ "file": "a.toml", "line": 2 })).contains("a.toml:2\n"));
         assert!(at(json!({ "file": "a.toml", "line": 0, "column": 4 })).contains("a.toml\n"));
         assert!(at(json!({ "file": "a.toml", "line": 2, "column": 4 })).contains("a.toml:2:4\n"));
+    }
+
+    #[test]
+    fn the_messages_of_a_check_are_written_and_what_is_no_message_refused() {
+        let given = |said: Value| {
+            let mut told = checked("warn");
+            told["said"] = said;
+            report(&json!([told]), &[])
+        };
+        let said = r#"{"what":{"id":"acme.plain","arguments":{"keys":2}}}"#;
+        let report = given(json!(said)).unwrap();
+        assert!(report.json().contains(&format!(r#""said":{said}"#)));
+        assert!(!given(Value::Null).unwrap().json().contains("said"));
+        for refused in [r#"{"what":"n0t-a-message"}"#, r#"{"other":{}}"#, "[]"] {
+            let refused = given(json!(refused)).unwrap_err();
+            assert_eq!(refused.kind, "request");
+            assert!(!refused.message.contains("n0t-a-message"));
+        }
     }
 
     #[test]
