@@ -158,7 +158,7 @@ impl Outbox {
         made(request, keyId, key, clock, Scheme::Draft)
     }
 
-    /// `request` signed by RFC 9421 with `key`, whose id is `key_id`, made
+    /// `request` signed by RFC 9421 with `key`, whose id is `keyId`, made
     /// at the time `clock` tells, or PHP's own clock: with the
     /// `Content-Digest` of its body where it has one, and with its
     /// `Signature-Input` and its `Signature` under `LABEL`, over its method
@@ -172,11 +172,11 @@ impl Outbox {
     #[php(sensitive(key))]
     pub fn sign_message(
         request: &Request,
-        key_id: &str,
+        keyId: &str,
         key: &PrivateKey,
         clock: Option<&Zval>,
     ) -> Result<Request, PhpException> {
-        made(request, key_id, key, clock, Scheme::Message)
+        made(request, keyId, key, clock, Scheme::Message)
     }
 
     /// What `response`, an inbox's answer to a delivery, means: a success is
