@@ -134,6 +134,6 @@ test('an error carries the id and the arguments of what it says', () => {
         '{"id":"socket.dial.port","arguments":{}}',
     );
     expect(refused(() => Dial.plain('a..b', 25))).toBe(
-        '{"id":"socket.dial.host","arguments":{"reason":{"id":"http.host.at_byte","arguments":{"fault":{"id":"idna.host.empty_label","arguments":{}},"at":2}}}}',
+        '{"id":"socket.dial.host","arguments":{"reason":{"id":"said.joined.at_byte","arguments":{"what":{"id":"idna.host.empty_label","arguments":{}},"at":2}}}}',
     );
 });
