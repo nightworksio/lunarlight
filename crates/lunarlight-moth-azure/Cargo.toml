@@ -11,6 +11,12 @@ publish.workspace = true
 keywords = ["azure", "azure-functions", "serverless", "web", "framework"]
 categories = ["web-programming::http-server", "asynchronous"]
 
+[features]
+# `Exposed` converts into a `lunarlight_problem::Problem`, and so does a
+# `HostError` of `moth-hyper`, which an application holds it in. Off by
+# default, so that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem", "lunarlight-moth-hyper/problem"]
+
 [dependencies]
 # The invocations of the functions, as `hyper` hands them over, and their
 # answers.
@@ -33,6 +39,7 @@ lunarlight-moth-hyper.workspace = true
 lunarlight-moth-queue.workspace = true
 # The future an invocation's answer is.
 lunarlight-port.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
 # The deliveries a queue's trigger hands over, and the letters of those set
 # aside.
 lunarlight-queue.workspace = true
