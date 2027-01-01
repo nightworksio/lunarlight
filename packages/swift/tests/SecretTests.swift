@@ -485,6 +485,13 @@ final class WithholderTests: XCTestCase {
         XCTAssertEqual(worded.excerpt(word, most: 300), "(set, not shown)")
     }
 
+    func testAFrontOfAProjectsOwnMarkerIsAValue() throws {
+        let hidden = try XCTUnwrap(Withholder(marker: "hidden"))
+        XCTAssertEqual(hidden.withheld("password: hid"), "password: hidden")
+        XCTAssertEqual(hidden.withheld("refused: api_key=h"), "refused: api_key=hidden")
+        XCTAssertEqual(hidden.withheld("password: hidden"), "password: hidden")
+    }
+
     func testWhatTheRulesWithholdAStrictReadingWithholdsToo() {
         let plain = Withholder.standard
         let strict = plain.strict()
