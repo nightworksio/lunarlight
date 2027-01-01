@@ -56,7 +56,7 @@ test('an input this runner does not know is refused', () => {
     expect(() => answer({ kind: 'opened', documents: [], language: 'rust' })).toThrow(
         'does not know how to answer language',
     );
-    expect(() => answer({ kind: 'names', language: 'go', documents: [['', '{}']] })).toThrow(
-        'no language go',
+    expect(() => answer({ kind: 'names', language: 'perl', documents: [['', '{}']] })).toThrow(
+        'no language perl',
     );
 });
