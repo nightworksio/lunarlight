@@ -814,7 +814,7 @@ fn a_text_that_says_anything_but_what_the_edit_writes_is_refused_where_that_goes
             events: value.clone(),
             at: 3,
         };
-        let edited = checked(text, &old, made, true, &Options::new());
+        let edited = checked(text, &old, made, &Options::new());
         let edited = edited.map(|(written, _)| written);
         edited.map_err(|error| (error.reason(), error.at()))
     };

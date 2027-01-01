@@ -121,11 +121,12 @@ pub(crate) fn added(
         .with(index, &pieces, options)
         .map(|cuts| applied(text, &cuts))
         .ok_or_else(|| list.refused(Kind::Layout))?;
-    // What is written stops past the bytes, and is refused for them.
-    if written.len() > options.limits.most_bytes() {
-        return read(&written, options).map(|document| (written, document));
+    if written.len() <= options.limits.most_bytes() {
+        list.checked(written, at, &pieces, options)
+    } else {
+        // What is written stops past the bytes, and is refused for them.
+        read(&written, options).map(|document| (written, document))
     }
-    list.checked(written, at, &pieces, options)
 }
 
 /// `text`, which reads as `events`, with the members of the mapping `pieces`

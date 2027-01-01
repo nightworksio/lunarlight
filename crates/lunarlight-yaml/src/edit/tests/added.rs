@@ -147,8 +147,7 @@ fn a_written_text_that_says_more_than_the_edit_is_not_kept() {
             events: at,
             at: 0,
         };
-        let document = text.starts_with('a');
-        kept(&events(text), &made, document, Quoting::Core)
+        kept(&events(text), &made, Quoting::Core)
     };
     let text = "a: 1\nb: 2\n";
     // Of `a`'s value, the fifth event.

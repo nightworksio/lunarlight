@@ -205,7 +205,7 @@ pub(crate) fn edited(
         asked.whole(&old)
     };
     let made = made.map_err(|(kind, at): Fault| Error::new(kind, text, at))?;
-    checked(text, &old, made, document, options)
+    checked(text, &old, made, options)
 }
 
 /// The text `made` writes and the document it reads as, where that says what
@@ -219,11 +219,10 @@ fn checked(
     text: &str,
     old: &[Read<'_>],
     made: Made<'_>,
-    document: bool,
     options: &Options,
 ) -> Result<(String, Document), Error> {
     let now = read(&made.written, options)?;
-    if kept(old, &made, document, options.quoting) {
+    if kept(old, &made, options.quoting) {
         Ok((made.written, now))
     } else {
         Err(Error::new(Kind::Layout, text, made.at))
@@ -231,9 +230,10 @@ fn checked(
 }
 
 /// Whether the text `made` writes says what `old`, the events of the old
-/// one, which held a document where `document` says so, did but for what
-/// `made` says it writes.
-fn kept(old: &[Read<'_>], made: &Made<'_>, document: bool, quoting: Quoting) -> bool {
+/// one, did but for what `made` says it writes: with a document around that
+/// where the old one held none, as the events in place of others begin none
+/// where it held one.
+fn kept(old: &[Read<'_>], made: &Made<'_>, quoting: Quoting) -> bool {
     but(old, &events(&made.written), &made.events, |fresh| {
         let fresh = match fresh {
             [
@@ -246,7 +246,7 @@ fn kept(old: &[Read<'_>], made: &Made<'_>, document: bool, quoting: Quoting) -> 
                     event: Event::DocumentEnd,
                     ..
                 },
-            ] if !document => inside,
+            ] => inside,
             _ => fresh,
         };
         writes(fresh, &made.written, &made.pieces, quoting)
@@ -486,8 +486,8 @@ struct Frame {
     key: Option<String>,
     /// For a sequence, the index of the next item.
     index: usize,
-    /// The column its keys start at, for a block mapping.
-    column: Option<usize>,
+    /// The column what it holds starts at.
+    column: usize,
     /// Where its last value ends.
     end: usize,
 }
@@ -558,7 +558,7 @@ impl Walker<'_, '_> {
                     None => Around::Document,
                 };
                 let holder = match self.open.last() {
-                    Some(frame) if frame.mapping => frame.column,
+                    Some(frame) if frame.mapping => Some(frame.column),
                     Some(_) => dash(self.text, start),
                     None => None,
                 };
@@ -615,7 +615,7 @@ impl Walker<'_, '_> {
     /// key after `?` on a line before it, has indentation alone before it,
     /// or nothing. What stands less deep is the line after the mapping.
     fn last(&self, start: usize, end: usize) -> usize {
-        let keys = self.open.last().and_then(|frame| frame.column);
+        let keys = self.open.last().map(|frame| frame.column);
         let own = start == end && keys.is_some_and(|keys| column(self.text, end) >= keys);
         if !own {
             return unindented(self.text, end);
@@ -663,8 +663,8 @@ impl Walker<'_, '_> {
         let flow = inside || opens_flow(self.text, start, end);
         // A block mapping's event ends where its first entry starts, at its
         // key or at the `?` before it, past any anchor: the column its keys
-        // are written at.
-        let column = (mapping && !flow).then(|| column(self.text, end));
+        // are written at. Of any other collection nothing is placed by it.
+        let column = column(self.text, end);
         self.open.push(Frame {
             mapping,
             flow,
@@ -690,7 +690,7 @@ impl Walker<'_, '_> {
         // closes does not have it.
         if let Some(depth) = closed.depth {
             let place = (closed.mapping && !closed.flow).then(|| Place {
-                column: closed.column.unwrap_or_default(),
+                column: closed.column,
                 end: last,
             });
             return Some(Found::Missing(Missing {
