@@ -31,6 +31,10 @@ all three in the one sentence of `What` from a check written as
 sentences, with the `Location` it points at and the `Evidence` it saw,
 each value a `secret.Text`.
 
+Its `Said` is the JSON text of the messages its sentences are said by, each
+an `id` and its `arguments` under `title`, `what`, `means` or `todo`, which
+the JSON of the report writes for a reader that has their catalog.
+
 No rendering shows a secret's value: it is written as its redaction, and
 a value that is a credential and nothing else is `null` in the JSON. The
 report's `Status` is the worst of its checks', and `ExitCode` the code a

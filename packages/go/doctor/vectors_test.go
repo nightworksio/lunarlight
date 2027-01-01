@@ -62,7 +62,7 @@ func checks(given any) ([]doctor.Check, error) {
 		held := vectors.Object(one)
 		check := doctor.Check{
 			ID: text(held, "id"), Title: text(held, "title"), Status: doctor.Status(text(held, "status")),
-			What: text(held, "what"), Means: text(held, "means"), Todo: text(held, "todo"),
+			What: text(held, "what"), Means: text(held, "means"), Todo: text(held, "todo"), Said: text(held, "said"),
 		}
 		if place, ok := held["location"].(map[string]any); ok {
 			line, _ := vectors.Int(place["line"])
