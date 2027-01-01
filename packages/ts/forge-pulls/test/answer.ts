@@ -17,7 +17,14 @@ import {
 
 import { answerWith, written as coreWritten } from '../../forge/test/answer.ts';
 import { counted } from '../../forge/test/extra/core.ts';
-import { comment, identified as account, person, review, time, whichOf } from '../../forge/test/item.ts';
+import {
+    comment,
+    identified as account,
+    person,
+    review,
+    time,
+    whichOf,
+} from '../../forge/test/item.ts';
 import { restWritten } from '../../forge/test/rest.ts';
 import { type Answer, fields, number, text } from '../../tools/vectors.ts';
 import {
