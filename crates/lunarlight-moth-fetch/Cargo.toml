@@ -17,6 +17,12 @@ categories = ["web-programming::http-server", "wasm"]
 name = "conformance_fetch"
 crate-type = ["cdylib"]
 
+[features]
+# The errors of the ports, `lunarlight-moth-fetch-handler`'s, convert into a
+# `lunarlight_problem::Problem`. Off by default, so that taking this crate
+# never brings in more of the error model than the application does.
+problem = ["lunarlight-moth-fetch-handler/problem"]
+
 [dependencies]
 # The time and random bytes the application is handed, which each request's
 # id is drawn from as well; on wasm each reaches the JavaScript host.

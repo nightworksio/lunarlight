@@ -164,6 +164,10 @@ The application's lines are written where it names a sink with
 runtime's console, each an object, with its level, its message, its trace
 and its fields.
 
+With the `problem` feature, which is off by default, a port that was not
+handed in, and a client that was not made of one, explain themselves as a
+`lunarlight_problem::Problem`.
+
 ## A request sent again
 
 A group with an `Idempotency-Key` has all of it here. One sent again waits
