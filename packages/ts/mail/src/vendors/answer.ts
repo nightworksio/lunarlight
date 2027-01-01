@@ -9,6 +9,7 @@ import {
     type HttpResponse,
     headerOf,
     jsonBodyOf,
+    rateLimited,
     retryAfterOf,
     succeeded,
 } from '@nightworksio/lunarlight-http';
@@ -111,7 +112,7 @@ export function refusal(
     readBack: boolean,
 ): VendorError {
     const code = coded(provider, document, response);
-    const kind = classified(provider, response.status, code);
+    const kind = classified(provider, response, code);
     let said: string | undefined;
     try {
         jsonBodyOf(response);
@@ -298,8 +299,16 @@ const GMAIL: Readonly<Record<Meaning, VendorKind>> = {
     failed: 'provider_down',
 };
 
-/** The kind of refusal `status` and the provider's `code` name. */
-function classified(provider: Provider, status: number, code: string | undefined): VendorKind {
+/**
+ * The kind of refusal `response` is, by the provider's `code` where it says one, or else by its
+ * status and headers: a `403` that asks for a wait is a rate limit, and not a credential refused.
+ */
+function classified(
+    provider: Provider,
+    response: HttpResponse,
+    code: string | undefined,
+): VendorKind {
+    const { status } = response;
     if (provider === 'resend' && code === 'validation_error' && status === 403) {
         return 'refused';
     }
@@ -315,6 +324,9 @@ function classified(provider: Provider, status: number, code: string | undefined
     if (meaning !== undefined) {
         return GMAIL[meaning];
     }
+    if (rateLimited(response) || (provider === 'mailgun' && status === MAILGUN_LIMITED)) {
+        return 'rate_limited';
+    }
     if (status === 401 || status === 403) {
         return 'auth_failed';
     }
@@ -323,9 +335,6 @@ function classified(provider: Provider, status: number, code: string | undefined
     }
     if (status === 413) {
         return 'too_large';
-    }
-    if (status === 429 || (provider === 'mailgun' && status === MAILGUN_LIMITED)) {
-        return 'rate_limited';
     }
     return status >= 500 ? 'provider_down' : 'refused';
 }
