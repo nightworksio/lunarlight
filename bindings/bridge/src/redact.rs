@@ -71,7 +71,6 @@ use std::borrow::Cow;
 use std::num::NonZeroUsize;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use jiff::Timestamp;
 use lunarlight_redact::{
     Builder, Checksum, LearnedBuilder, MOST_DEPTH, MarkerKey, Report, RuleError, Shape,
 };
@@ -83,7 +82,7 @@ use self::timed::{counted, seconds};
 use crate::failure::{Failure, read, written};
 use crate::given::never_null;
 use crate::object::read_object;
-use crate::secret::{Secret, Written, handed, instant, text, whole};
+use crate::secret::{Secret, Written, expiry, handed, text, whole};
 
 /// What stands in place of what is removed, unless the rules name another:
 /// the marker of `lunarlight-secret`, as the engine's own default is.
@@ -802,8 +801,9 @@ impl Learned {
 
     /// The same, letting go of a value by the host's clock, which `now`
     /// reads: the milliseconds since the Unix epoch, as a host's date gives
-    /// them. A clock that cannot be read answers `NaN`, which is the first
-    /// instant there is, at which no value is let go.
+    /// them. A clock that cannot be read answers `NaN`. That, and a time no
+    /// timestamp holds, is the first instant there is, at which no value is
+    /// let go.
     ///
     /// # Errors
     ///
@@ -827,8 +827,8 @@ impl Learned {
     ///
     /// # Errors
     ///
-    /// A [`Failure`] of kind `request` where `seconds` is no duration, or
-    /// how they are held is settled.
+    /// A [`Failure`] of kind `request` where `seconds` is no duration, one
+    /// below none among them, or how they are held is settled.
     pub fn margin(&self, seconds: f64) -> Result<Self, Failure> {
         let margin = self::seconds(seconds)?;
         self.set(|held| held.margin(margin))
@@ -838,8 +838,8 @@ impl Learned {
     ///
     /// # Errors
     ///
-    /// A [`Failure`] of kind `request` where `seconds` is no duration, or
-    /// how they are held is settled.
+    /// A [`Failure`] of kind `request` where `seconds` is no duration, one
+    /// below none among them, or how they are held is settled.
     pub fn retained(&self, seconds: f64) -> Result<Self, Failure> {
         let retained = self::seconds(seconds)?;
         self.set(|held| held.retained(retained))
@@ -888,8 +888,7 @@ impl Learned {
     /// A [`Failure`] of kind `request` where its value is not UTF-8.
     pub fn keep_until(&self, secret: &Secret, expires: f64) -> Result<(), Failure> {
         let secret = secret.text()?;
-        self.learning()
-            .keep_until(&secret, instant(expires, Timestamp::MAX));
+        self.learning().keep_until(&secret, expiry(expires));
         Ok(())
     }
 

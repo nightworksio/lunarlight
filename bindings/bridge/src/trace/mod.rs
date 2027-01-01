@@ -588,7 +588,9 @@ impl Host {
         // Nothing that holds the lock can panic, so a poisoned lock holds
         // what it held.
         let _turn = self.turn.lock().unwrap_or_else(PoisonError::into_inner);
-        self.told.set(now);
+        // A time no clock tells is told as none, which a record is dated at
+        // as one before 1970 is.
+        drop(self.told.set(now));
         work()
     }
 

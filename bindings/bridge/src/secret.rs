@@ -95,7 +95,7 @@ impl Secret {
     /// that stopped being good by a date that cannot be read.
     #[must_use]
     pub fn with_expires(self, expires: f64) -> Self {
-        Self(self.0.with_expires(instant(expires, Timestamp::MAX)))
+        Self(self.0.with_expires(expiry(expires)))
     }
 
     /// The same secret, which expires as [`Secret::with_expires`] reads
@@ -325,22 +325,26 @@ impl From<Secret> for lunarlight_secret::Secret<Vec<u8>> {
 }
 
 /// The instant `millis` milliseconds after the Unix epoch, as a host's
-/// date gives it, or the first or the last there is where it is before or
-/// after every one. An invalid date's time, `NaN`, is `unread`: what is safe
-/// depends on what the instant is for.
+/// date gives it, or none where a timestamp holds no such instant: before
+/// the first there is, past the last, or an invalid date's `NaN`.
 #[must_use]
-pub(crate) fn instant(millis: f64, unread: Timestamp) -> Timestamp {
-    if millis.is_nan() {
-        return unread;
-    }
+pub(crate) fn instant(millis: f64) -> Option<Timestamp> {
     SignedDuration::try_from_secs_f64(millis / 1000.0)
         .ok()
         .and_then(|since| Timestamp::UNIX_EPOCH.checked_add(since).ok())
-        .unwrap_or(if millis.is_sign_negative() {
-            Timestamp::MIN
-        } else {
-            Timestamp::MAX
-        })
+}
+
+/// The instant `millis` names as an expiry: one before the first instant
+/// there is has passed, and one past the last never comes. `NaN` never comes
+/// either, as a secret is not taken for one that stopped being good by a
+/// date that cannot be read.
+#[must_use]
+pub(crate) fn expiry(millis: f64) -> Timestamp {
+    instant(millis).unwrap_or(if millis < 0.0 {
+        Timestamp::MIN
+    } else {
+        Timestamp::MAX
+    })
 }
 
 /// The redaction, as the secret's own `Debug` writes it.
