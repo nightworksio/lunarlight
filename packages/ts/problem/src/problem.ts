@@ -580,11 +580,12 @@ export class Repeated {
     }
 
     /**
-     * How the count is said, or nothing where there is nothing to say: once is just the problem,
-     * and "1 time" reads as a mistake in whatever shows it.
+     * How the count is said, a message, so that it is put into the language the problem beside it is
+     * read in; or nothing where there is nothing to say: once is just the problem, and "1 time"
+     * reads as a mistake in whatever shows it.
      */
-    said(): string | undefined {
-        return this.times > 1 ? messages.foldedTimes(this.times).english : undefined;
+    timesSaid(): Message | undefined {
+        return this.times > 1 ? messages.foldedTimes(this.times) : undefined;
     }
 }
 

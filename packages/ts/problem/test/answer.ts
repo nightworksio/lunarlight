@@ -51,7 +51,7 @@ export function answer(input: Fields): unknown {
             code: one.problem.code.toString(),
             what: one.problem.what,
             times: one.times,
-            said: one.said() ?? null,
+            said: one.timesSaid()?.english ?? null,
         }));
     }
     const { code, status, title, docs, exit, means } = fields(input, [
@@ -98,7 +98,7 @@ function retried(input: Fields): unknown {
         }
         throw refused;
     }
-    return { wait_ms: wait ?? null, said: tried.said(attempt as number) ?? null };
+    return { wait_ms: wait ?? null, said: tried.stillFailing(attempt as number)?.english ?? null };
 }
 
 /** The problem a vector writes. */

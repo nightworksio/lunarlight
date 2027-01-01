@@ -11,6 +11,7 @@
 // and less often. Nothing here waits; the caller does, through whatever timer it has.
 
 import { Backoff, MOST_FAILURES, MOST_WAIT } from '@nightworksio/lunarlight-backoff';
+import type { Message } from '@nightworksio/lunarlight-said';
 
 import * as messages from './messages.ts';
 
@@ -50,18 +51,18 @@ export class Retry {
      * How a failure that survived `attempts` reads, as {@link stillFailing} words it; nothing where
      * it gave up before its attempts were spent.
      */
-    said(attempts: number): string | undefined {
+    stillFailing(attempts: number): Message | undefined {
         return attempts >= this.attempts ? stillFailing(attempts) : undefined;
     }
 }
 
 /**
- * How a failure reads that was still there after `attempts` in all, the first among them, so every
- * surface says it the same way.
+ * How a failure reads that was still there after `attempts` in all, the first among them: a message,
+ * so every surface says it the same way, and each in its reader's language.
  *
  * Nothing where it was tried once: claiming persistence for something nobody tried again is an
  * overstatement in the other direction.
  */
-export function stillFailing(attempts: number): string | undefined {
-    return attempts >= 2 ? messages.triedStillFailing(attempts).english : undefined;
+export function stillFailing(attempts: number): Message | undefined {
+    return attempts >= 2 ? messages.triedStillFailing(attempts) : undefined;
 }
