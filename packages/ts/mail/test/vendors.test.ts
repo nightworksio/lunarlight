@@ -671,7 +671,7 @@ test('a header that names nothing is not passed over for the body of a refusal o
     const headed = answered('ses', 400, '{"__type":"ThrottlingException"}', [
         ['X-Amzn-ErrorType', 'Not_A_Name'],
     ]) as VendorError;
-    expect([headed.kind, headed.answered.code]).toEqual(['refused', undefined]);
+    expect([headed.kind, headed.answer.code]).toEqual(['refused', undefined]);
 });
 
 test('Google words mean what lunarlight-vendors says they mean', () => {
