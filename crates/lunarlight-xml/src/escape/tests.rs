@@ -155,7 +155,8 @@ fn ends(text: &str) -> Vec<Option<usize>> {
 fn searched(text: &str) -> Option<usize> {
     for (open, close) in [("<!--", "-->"), ("<?", "?>")] {
         if let Some(rest) = text.strip_prefix(open) {
-            return Some(open.len() + rest.find(close)? + close.len());
+            let inside = rest.find(close)?;
+            return Some([open.len(), inside, close.len()].iter().sum());
         }
     }
     let mut quote = None;
@@ -163,7 +164,7 @@ fn searched(text: &str) -> Option<usize> {
         match (quote, char) {
             (None, '"' | '\'') => quote = Some(char),
             (Some(open), _) if open == char => quote = None,
-            (None, '>') => return Some(at + 1),
+            (None, '>') => return Some(at.saturating_add(1)),
             _ => {}
         }
     }
@@ -193,7 +194,7 @@ fn a_tag_ends_at_the_first_unquoted_greater_than() {
 
 #[test]
 fn every_end_is_where_a_search_from_its_lt_finds_it() {
-    let bytes = [b'<', b'>', b'"', b'\'', b'!', b'-', b'?', b'a'];
+    let bytes = b"<>\"'!-?a";
     let mut text = Vec::new();
     for length in 0..=6_u32 {
         for mut number in 0..bytes.len().pow(length) {
