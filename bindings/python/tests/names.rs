@@ -165,6 +165,7 @@ mod held {
 
     /// The functions of the bridge no glue calls, each with why.
     const APART: &[(&str, &str, &str)] = &[
+        ("cloudevents", "judged", "it is `each`, as JSON"),
         ("openid", "refused", FAILURE),
         ("openid", "timing", FAILURE),
         (
