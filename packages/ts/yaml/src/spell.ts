@@ -15,8 +15,33 @@ import { plain } from './scalar.ts';
 import type { ScalarStyle } from './tokens.ts';
 import { typed } from './yaml11.ts';
 
-/** A value written at a path: `null`, a boolean, an integer as a `bigint`, or text. */
-export type Scalar = null | boolean | bigint | string;
+/**
+ * Text with a tag, as `!secret db_password` is: the tag as it is written, with its `!`, and the text
+ * it is before. An edit writes one only where its options take tags, as the text it writes is read
+ * again. What it says may be a credential, so neither an inspector nor `JSON.stringify` shows it.
+ */
+export class Tagged {
+    readonly #tag: string;
+    readonly #text: string;
+
+    constructor(tag: string, text: string) {
+        this.#tag = tag;
+        this.#text = text;
+    }
+
+    /** The tag, as it is written. */
+    get tag(): string {
+        return this.#tag;
+    }
+
+    /** What the scalar says. */
+    get text(): string {
+        return this.#text;
+    }
+}
+
+/** A scalar written at a path: `null`, a boolean, an integer as a `bigint`, text, or a {@link Tagged}. */
+export type Scalar = null | boolean | bigint | string | Tagged;
 
 /**
  * The characters that stand in a line as themselves in every reader: what YAML prints, but for
@@ -59,6 +84,9 @@ export function scalar(
     flow: boolean,
     quoting: Quoting,
 ): string {
+    if (value instanceof Tagged) {
+        return `${value.tag} ${scalar(value.text, old, flow, quoting)}`;
+    }
     if (typeof value !== 'string') {
         // `null`, `true`, `false` or the integer's digits, as the core schema reads them back.
         return String(value);
@@ -75,12 +103,29 @@ export function scalar(
     return STANDS.test(value) ? single(value) : double(value);
 }
 
+/** A name of a tag: the characters of a URI but for `!`, `,`, `[` and `]`, or a `%` and two digits. */
+const NAME = String.raw`(?:[-\w#;/?:@&=+$.~*'()]|%[\dA-Fa-f]{2})`;
+
 /**
- * `name` as a key of a block mapping is written: plainly where it reads back as itself, to the
- * readers `quoting` names.
+ * A tag as YAML writes one: `!name`, `!!name` or `!handle!name`, `!` alone, or a verbatim `!<name>`,
+ * which alone may hold `!`, `,`, `[` and `]`, as they end any other, or part it.
  */
-export function key(name: string, quoting: Quoting): string {
-    if (name !== '<<' && plainFits(name, false, quoting)) {
+const TAG = new RegExp(
+    String.raw`^!(?:${NAME}*|[-\dA-Za-z]*!${NAME}+|<(?:${NAME}|[!,[\]])+>)$`,
+    'u',
+);
+
+/** Whether `tag` is a tag as YAML writes one. */
+export function isTag(tag: string): boolean {
+    return TAG.test(tag);
+}
+
+/**
+ * `name` as a mapping's key is written, one in braces where `flow` says so: plainly where it reads
+ * back as itself, to the readers `quoting` names.
+ */
+export function key(name: string, flow: boolean, quoting: Quoting): string {
+    if (name !== '<<' && plainFits(name, flow, quoting)) {
         return name;
     }
     return STANDS.test(name) ? single(name) : double(name);

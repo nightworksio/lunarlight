@@ -13,14 +13,14 @@
  *   which readers an edit quotes a text for, as {@link Quoting} says.
  * - A {@link Yaml} is a file read once and edited a value at a time, with every other byte of the
  *   text as it was, comments and blank lines among them: {@link Yaml.set} writes a {@link Scalar} at
- *   a path, {@link Yaml.put} adds the keys on the way that a block mapping does not have, and
+ *   a path, or a {@link Tree} of sequences and mappings of them, {@link Yaml.put} adds the keys on the
+ *   way that a block mapping does not have, {@link Yaml.putAt} before a member it names, and
  *   {@link Yaml.push}, {@link Yaml.insertAt} and {@link Yaml.removeAt} add an item to a sequence and
  *   take one out in the same way.
  * - A {@link YamlError} names its reason by the word every language uses, with the byte and the
  *   line it is at, and never quotes the document.
  */
 
-export type { Scalar } from './edit.ts';
 export {
     Document,
     Key,
@@ -46,3 +46,5 @@ export {
     readAll,
     VALUES,
 } from './read.ts';
+export { type Scalar, Tagged } from './spell.ts';
+export type { Tree } from './tree.ts';

@@ -25,7 +25,9 @@ describe('a Yaml file', () => {
         file.removeAt(['hosts'], 1);
         file.put(['service', 'url'], 'http://b');
 
-        expect(file.text).toBe('# kept\nhosts:\n  - z\n  - b\nport: 81\nservice:\n  url: http://b\n');
+        expect(file.text).toBe(
+            '# kept\nhosts:\n  - z\n  - b\nport: 81\nservice:\n  url: http://b\n',
+        );
         expect(file.original).toBe(text);
         // The document is the one the edits left.
         expect(file.get(['hosts', '1'])?.asString()).toBe('b');

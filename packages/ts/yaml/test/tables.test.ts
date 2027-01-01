@@ -4,7 +4,7 @@
 import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
-import { LONGEST_KEY } from '../src/edit.ts';
+import { LONGEST_KEY } from '../src/tree.ts';
 import { BYTES, DEPTH, Limits, MERGE_KEYS, QUOTING, VALUES } from '../src/index.ts';
 
 test('the default limits are the Rust crate’s', () => {

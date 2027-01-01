@@ -1,13 +1,13 @@
 // The edits of a whole text, each made on a `Yaml` read from it, for the tests that hold one edit
 // to the text it writes.
 
-import { Options, type Scalar, Yaml } from '../src/index.ts';
+import { Options, type Tree, Yaml } from '../src/index.ts';
 
 /** `text` with the scalar `path` names set to `value`, as a file read within `options` sets it. */
 export function set(
     text: string,
     path: readonly string[],
-    value: Scalar,
+    value: Tree,
     options: Options = new Options(),
 ): string {
     const file = Yaml.read(text, options);
@@ -19,7 +19,7 @@ export function set(
 export function put(
     text: string,
     path: readonly string[],
-    value: Scalar,
+    value: Tree,
     options: Options = new Options(),
 ): string {
     const file = Yaml.read(text, options);
@@ -31,7 +31,7 @@ export function put(
 export function push(
     text: string,
     path: readonly string[],
-    value: Scalar,
+    value: Tree,
     options: Options = new Options(),
 ): string {
     const file = Yaml.read(text, options);
@@ -44,7 +44,7 @@ export function insertAt(
     text: string,
     path: readonly string[],
     index: number,
-    value: Scalar,
+    value: Tree,
     options: Options = new Options(),
 ): string {
     const file = Yaml.read(text, options);

@@ -4,11 +4,11 @@
 import { stepIndex, wellFormed } from '@nightworksio/lunarlight-shared';
 
 import { type Document, type Node, Sequence } from './document.ts';
-import { edited, refusal } from './edit.ts';
+import { type Adds, edited, refusal } from './edit.ts';
 import { YamlError } from './error.ts';
 import { addedItem, removedItem } from './items.ts';
 import { Options, read } from './read.ts';
-import type { Scalar } from './spell.ts';
+import type { Tree } from './tree.ts';
 
 /**
  * The steps of `path` as a text's UTF-8 holds them: half a character, which a string of JavaScript
@@ -16,11 +16,6 @@ import type { Scalar } from './spell.ts';
  */
 function sound(path: readonly string[]): string[] {
     return path.map((step) => wellFormed(step));
-}
-
-/** `value`, half a character of a text as U+FFFD, the character its UTF-8 holds in its place. */
-function soundly(value: Scalar): Scalar {
-    return typeof value === 'string' ? wellFormed(value) : value;
 }
 
 /**
@@ -35,9 +30,10 @@ function soundly(value: Scalar): Scalar {
  * the item at an index written in decimal digits, from 0, without a leading zero. The empty path
  * names the document's own value.
  *
- * {@link Yaml.set} writes a scalar the file has, {@link Yaml.put} one with the keys on the way that a
- * block mapping does not have added, {@link Yaml.push} and {@link Yaml.insertAt} add an item to a
- * sequence, and {@link Yaml.removeAt} takes one out.
+ * {@link Yaml.set} writes over a scalar the file has, {@link Yaml.put} does so with the keys on the
+ * way that a block mapping does not have added, and {@link Yaml.putAt} adds them before a member it
+ * names. {@link Yaml.push} and {@link Yaml.insertAt} add an item to a sequence, and
+ * {@link Yaml.removeAt} takes one out. Each writes a scalar, or a {@link Tree} of them.
  *
  * A string of JavaScript may hold half a character, which no UTF-8 can: in a step or a text to
  * write it is U+FFFD, the character the file's UTF-8 holds in its place, as it is in a file read.
@@ -123,22 +119,29 @@ export class Yaml {
      * would join two. Where no block can hold the text, it is written as a text over any other
      * scalar is, in double quotes where it holds a line end.
      *
+     * A sequence or a mapping is written over it as a block, below its key or after its `-`, or in
+     * brackets where the scalar stands in some. A comment beside the scalar stays where it is.
+     *
      * @throws {YamlError} `empty` for a file that holds no document; `no_path` where a key or an
      * index on the path is not there, `mismatch` where the path steps into a scalar or names an item
      * by what is no index, `not_scalar` where it names a sequence or a mapping, and `shared` where it
-     * reaches its value through an alias or an anchor; the bounds over the text that would be
-     * written; and `layout` at the old value where that text says anything else but the new value
+     * reaches its value through an alias or an anchor; at the old value too, `long_key` where a key
+     * of `value` would be written in more than 1024 characters, and `tag` where a {@link Tagged} in
+     * it has a tag that is none, or the options take no tags; the bounds over the text that would be
+     * written, and `duplicate_key` for a mapping with a key twice; and `layout` at the old value where
+     * that text says anything else but the new value
      */
-    set(path: readonly string[], value: Scalar): void {
+    set(path: readonly string[], value: Tree): void {
         this.#held();
-        this.#made(edited(this.#text, true, sound(path), soundly(value), this.#options, false));
+        this.#made(edited(this.#text, true, sound(path), value, this.#options, 'nothing'));
     }
 
     /**
      * Writes the scalar `path` names as `value`, as {@link Yaml.set} writes it, and adds the keys on
      * the way that a block mapping does not have, each in a line of its own after the mapping's last
      * member, at the column of its keys and with the text's own line end. A file that holds no
-     * document is an empty mapping.
+     * document is an empty mapping, and so is a null the path steps into, as the value of `a:` is
+     * where nothing is written after it.
      *
      * @throws {YamlError} as {@link Yaml.set}, but for a key that is not there, and for a file that
      * holds no document, which is refused only for the empty path; `flow` where the key would be
@@ -149,27 +152,46 @@ export class Yaml {
      * to; and `layout` there where the text that would be written says anything else but the keys
      * added
      */
-    put(path: readonly string[], value: Scalar): void {
+    put(path: readonly string[], value: Tree): void {
+        this.#added(path, value, 'last');
+    }
+
+    /**
+     * Writes `value` at `path` as {@link Yaml.put} does, but for where the first key it adds goes:
+     * before the member at `index`, from 0, of the block mapping that lacks it, and above the
+     * comments right above that member. The number of its members is the place {@link Yaml.put}
+     * writes at. A key that is there is set where it stands, whatever `index` is.
+     *
+     * @throws {YamlError} as {@link Yaml.put}, and `no_path` where `index` is no place of the mapping
+     */
+    putAt(path: readonly string[], index: number, value: Tree): void {
+        this.#added(path, value, index);
+    }
+
+    /** Writes `value` at `path`, with the keys on the way added as `adds` says. */
+    #added(path: readonly string[], value: Tree, adds: Adds): void {
         const held = this.#document !== undefined;
         if (path.length === 0) {
             this.#held();
         }
-        this.#made(edited(this.#text, held, sound(path), soundly(value), this.#options, true));
+        this.#made(edited(this.#text, held, sound(path), value, this.#options, adds));
     }
 
     /**
      * Adds `value` as an item after the last of the sequence at `path`: a line of its own at the
-     * column of the others, or in the brackets they stand in.
+     * column of the others, or in the brackets they stand in. A null there, as the value of `hosts:`
+     * is where nothing is written after it, is made a sequence of the one item.
      *
      * @throws {YamlError} `empty` for a file that holds no document; `no_path` where a key or an
      * index on the path is not there, `mismatch` where the path steps into a scalar, names an item by
-     * what is no index or names what is no sequence, `shared` where it reaches the sequence through
-     * an alias or an anchor, and `layout` where the item cannot be written there with every other
-     * value as it is; and the bounds over the text that would be written
+     * what is no index or names what is no sequence and no null, `shared` where it reaches the
+     * sequence through an alias or an anchor, `long_key` and `tag` as {@link Yaml.set} says, and
+     * `layout` where the item cannot be written there with every other value as it is; and the bounds
+     * over the text that would be written
      */
-    push(path: readonly string[], value: Scalar): void {
+    push(path: readonly string[], value: Tree): void {
         this.#held();
-        this.#made(addedItem(this.#text, sound(path), undefined, soundly(value), this.#options));
+        this.#made(addedItem(this.#text, sound(path), undefined, value, this.#options));
     }
 
     /**
@@ -178,9 +200,9 @@ export class Yaml {
      *
      * @throws {YamlError} as {@link Yaml.push}, and `no_path` where `index` is none of those
      */
-    insertAt(path: readonly string[], index: number, value: Scalar): void {
+    insertAt(path: readonly string[], index: number, value: Tree): void {
         this.#held();
-        this.#made(addedItem(this.#text, sound(path), index, soundly(value), this.#options));
+        this.#made(addedItem(this.#text, sound(path), index, value, this.#options));
     }
 
     /**
