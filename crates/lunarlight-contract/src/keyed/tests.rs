@@ -150,7 +150,7 @@ fn a_refusal_of_no_code_is_unread_where_no_key_is_asked() {
     assert_eq!(read.operations()[0].asks_a_key(), None);
     let mut at: Vec<&str> = skipped.iter().map(crate::Skipped::at).collect();
     at.sort_unstable();
-    let refused = ["400", "403", "409", "422", "503"];
+    let refused = ["400", "403", "409", "422", "429", "503"];
     assert_eq!(at, refused.map(|status| format!("{RESPONSES}/{status}")));
 }
 
