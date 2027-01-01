@@ -533,10 +533,22 @@ namespace Lunarlight\Codegen {
          * value is, and types that name one another in a circle are `mixed` where it closes.
          *
          * Python is written as a `TypedDict` for each object, as `json.loads` makes its dict. The other
-         * languages write what they do without it. A schema that holds a secret has no shapes, and is
-         * refused as {@see Shown}.
+         * languages write what they do without it. A schema that holds a secret is refused as
+         * {@see Shown}, unless {@see shapesWithSecrets()} asks for it in Python.
          */
         public function shapes(): self
+        {
+        }
+
+        /**
+         * This generator, writing {@see shapes()}, in Python also of a schema that holds a secret. A dict
+         * prints whole, so each such type says so in its doc, with the fields to leave out. Beside them
+         * `_HIDDEN` has the paths of the secrets in each type, at any depth, by the type's name, a union's
+         * and each of its variants', and `_redacted(name, value)` is a copy of a value to print, with
+         * `[REDACTED]` in place of each secret. PHP's shapes have no such copy, and are refused all the
+         * same.
+         */
+        public function shapesWithSecrets(): self
         {
         }
 

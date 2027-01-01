@@ -303,6 +303,9 @@ final class CodegenVectorsTest extends VectorsTestCase
         if (self::asked($input, 'shapes')) {
             $generator = $generator->shapes();
         }
+        if (self::asked($input, 'shapes_with_secrets')) {
+            $generator = $generator->shapesWithSecrets();
+        }
         if (self::asked($input, 'live_markdown')) {
             $generator = $generator->liveMarkdown();
         }

@@ -683,6 +683,19 @@ final class CodegenClassesTest extends TestCase
         ));
         self::assertSame(['Shapes.php'], self::paths($shapes->files($documents)));
 
+        // Asked for by name, Python's say where the secrets are, and PHP's are refused all the same.
+        $asked = $shapes->shapesWithSecrets();
+        self::assertNotSame($shapes, $asked);
+        self::assertEquals($refused, self::thrown(
+            static fn(): array => $asked->files($documents, null, 'x-secret'),
+        ));
+        $python = new Generator(Language::Python);
+        self::assertInstanceOf(Shown::class, self::thrown(
+            static fn(): array => $python->shapes()->files($documents, null, 'x-secret'),
+        ));
+        $files = $python->shapesWithSecrets()->files($documents, null, 'x-secret');
+        self::assertContains('_hidden.py', self::paths($files));
+
         $code = Code::declare('ACME_E0023', 500, 'Not generated', 'Ask for classes.', 'https://acme.example/errors');
         self::assertInstanceOf(Explain::class, $refused);
         $problem = $refused->explain($code);

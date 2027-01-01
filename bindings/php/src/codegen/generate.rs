@@ -107,6 +107,15 @@ impl Generator {
         }
     }
 
+    /// This generator, writing shapes, in Python also of a schema that holds
+    /// a secret, as `lunarlight-codegen`'s `shapes_with_secrets` says it.
+    pub fn shapes_with_secrets(&self) -> Self {
+        Self {
+            language: self.language,
+            generator: self.generator.clone().shapes_with_secrets(),
+        }
+    }
+
     /// This generator, writing a field that may be left out as what its
     /// schema's `default` says, as `lunarlight-codegen`'s `defaults` says it.
     pub fn defaults(&self) -> Self {
