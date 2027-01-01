@@ -544,10 +544,10 @@ pub(crate) fn derive(input: TokenStream) -> syn::Result<TokenStream> {
             (!required.is_empty()).then(|| New::strings(&required)),
         ),
     ];
-    let written = document
+    let given = document
         .into_iter()
         .filter_map(|(keyword, value)| Some((keyword, value?)));
-    let schema = New::Object(written.collect()).compact();
+    let schema = New::Object(given.collect()).compact();
     let ident = &shape.ident;
     let name = ident.unraw().to_string();
     // An application of Moth names the contract, which hands the trait on.
