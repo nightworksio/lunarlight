@@ -1,0 +1,75 @@
+{
+  "component": "toml",
+  "case": "set/a-table-of-lines-between-its-sections",
+  "input": {
+    "text": "# head\n[t]\nold = 1 # gone\n\n[t.sub]\nc = 1\n\n# of u\n[u]\nb = 2\n",
+    "path": [
+      "t"
+    ],
+    "typed": {
+      "table": [
+        {
+          "key": "s",
+          "value": {
+            "table": [
+              {
+                "key": "a",
+                "value": {
+                  "integer": 1
+                }
+              }
+            ]
+          }
+        },
+        {
+          "key": "x",
+          "value": {
+            "text": "one\ntwo\n"
+          }
+        },
+        {
+          "key": "l",
+          "value": {
+            "list": [
+              {
+                "table": [
+                  {
+                    "key": "n",
+                    "value": {
+                      "integer": 1
+                    }
+                  }
+                ]
+              },
+              {
+                "table": []
+              }
+            ]
+          }
+        },
+        {
+          "key": "y",
+          "value": {
+            "inline": [
+              {
+                "key": "k",
+                "value": {
+                  "bool": true
+                }
+              }
+            ]
+          }
+        },
+        {
+          "key": "z",
+          "value": {
+            "list": []
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": "# head\n[t]\nx = \"\"\"\none\ntwo\n\"\"\"\ny = { k = true }\nz = []\n\n[t.s]\na = 1\n\n[[t.l]]\nn = 1\n\n[[t.l]]\n\n\n# of u\n[u]\nb = 2\n"
+  }
+}

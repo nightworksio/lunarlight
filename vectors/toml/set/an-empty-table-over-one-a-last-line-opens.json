@@ -1,0 +1,16 @@
+{
+  "component": "toml",
+  "case": "set/an-empty-table-over-one-a-last-line-opens",
+  "input": {
+    "text": "[t.x]\na = 1\n[t]",
+    "path": [
+      "t"
+    ],
+    "typed": {
+      "table": []
+    }
+  },
+  "expect": {
+    "ok": "[t]"
+  }
+}

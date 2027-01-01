@@ -183,7 +183,7 @@ impl Value {
             out.push_str(&dotted(keys));
             out.push(']');
             out.push_str(end);
-            body(entries, keys, end, most, out);
+            body(entries, keys, end, most, Scalar::Basic, out);
         }
         for (index, entries) in self
             .items_tables()
@@ -201,7 +201,25 @@ impl Value {
             out.push_str(&dotted(keys));
             out.push_str("]]");
             out.push_str(end);
-            body(entries, keys, end, most, out);
+            body(entries, keys, end, most, Scalar::Basic, out);
+        }
+    }
+
+    /// What a table says, written below its header, which names it by the
+    /// key path `keys`: the lines of its keys, a text on a line of its own as
+    /// `texts` spells one, and its sections, as
+    /// [`sections_within`](Self::sections_within) writes them and as far.
+    /// Any other value writes nothing.
+    pub(crate) fn lines_within(
+        &self,
+        keys: &mut Vec<String>,
+        end: &str,
+        most: usize,
+        texts: Scalar,
+        out: &mut String,
+    ) {
+        if let Self::Table(entries) = self {
+            body(entries, keys, end, most, texts, out);
         }
     }
 
@@ -258,19 +276,21 @@ impl Value {
 }
 
 /// The lines of the keys of a table's `entries` at the key path `keys`,
-/// and after them the sections of its own tables and arrays of tables,
-/// written only until `out` passes `most` bytes.
+/// each text as `texts` spells one, and after them the sections of its own
+/// tables and arrays of tables, written only until `out` passes `most`
+/// bytes.
 fn body(
     entries: &[(String, Value)],
     keys: &mut Vec<String>,
     end: &str,
     most: usize,
+    texts: Scalar,
     out: &mut String,
 ) {
     for (step, item) in entries.iter().filter(|(_, item)| !item.sectioned()) {
         out.push_str(&key(step));
         out.push_str(" = ");
-        item.write(Scalar::Basic, out);
+        item.write(texts, out);
         out.push_str(end);
     }
     for (step, item) in entries.iter().filter(|(_, item)| item.sectioned()) {
