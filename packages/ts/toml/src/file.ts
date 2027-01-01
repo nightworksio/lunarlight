@@ -12,6 +12,7 @@ import {
     spliced,
     utf8,
     wellFormed,
+    wellFormedSteps,
 } from '@nightworksio/lunarlight-shared';
 import { without } from '@nightworksio/lunarlight-lines';
 
@@ -20,7 +21,7 @@ import { type Bounds, Limits } from './limits.ts';
 import { lineOf, renamed } from './header.ts';
 import { bounded } from './lines.ts';
 import { read, Refusal, type Scalar } from './document.ts';
-import { type Missed, PATH, reached, shallow, sound, SOURCE } from './path.ts';
+import { type Missed, PATH, reached, shallow, SOURCE } from './path.ts';
 import { spelt } from './spelt.ts';
 import { dottedKey, TomlValue } from './value.ts';
 import type { Document } from './walk.ts';
@@ -125,7 +126,7 @@ export class Toml {
      * nested more than `MOST_DEPTH` deep, and a path that names nothing.
      */
     get(path: readonly string[]): TomlValue | undefined {
-        path = sound(path);
+        path = wellFormedSteps(path);
         const walk = this.#document.walk(path);
         return 'found' in walk ? this.#document.valueOf(this.#text, walk.found) : undefined;
     }
@@ -144,7 +145,7 @@ export class Toml {
      * of an array of tables. Nothing for a path that names no table.
      */
     keys(path: readonly string[]): string[] | undefined {
-        path = sound(path);
+        path = wellFormedSteps(path);
         const walk = this.#document.walk(path);
         const table = 'found' in walk ? this.#document.table(walk.found) : undefined;
         return table === undefined ? undefined : [...table.keys.keys()];
@@ -155,7 +156,7 @@ export class Toml {
      * names neither: a caller reaches each item by its index, from `0`, as a step.
      */
     len(path: readonly string[]): number | undefined {
-        path = sound(path);
+        path = wellFormedSteps(path);
         const walk = this.#document.walk(path);
         if (!('found' in walk)) {
             return undefined;
@@ -172,7 +173,7 @@ export class Toml {
      * table the empty span at its start. Nothing for a path that names nothing.
      */
     span(path: readonly string[]): { start: number; end: number } | undefined {
-        path = sound(path);
+        path = wellFormedSteps(path);
         const walk = this.#document.walk(path);
         if (!('found' in walk)) {
             return undefined;
@@ -231,7 +232,7 @@ export class Toml {
      * at its place in that text.
      */
     set(path: readonly string[], value: TomlValue): void {
-        path = sound(path);
+        path = wellFormedSteps(path);
         const index = this.#found(path);
         this.#unique(path, value);
         this.#written(index, path, value);
@@ -245,7 +246,7 @@ export class Toml {
      * added to an array.
      */
     put(path: readonly string[], value: TomlValue): void {
-        path = sound(path);
+        path = wellFormedSteps(path);
         this.#unique(path, value);
         const walk = this.#document.walk(path);
         if ('missing' in walk) {
@@ -263,7 +264,7 @@ export class Toml {
      * `key_exists` where that table has `key`.
      */
     insert(path: readonly string[], key: string, value: TomlValue): void {
-        path = sound(path);
+        path = wellFormedSteps(path);
         key = wellFormed(key);
         const table = this.#tableNamed(path);
         const steps = [...path, key];
@@ -295,7 +296,7 @@ export class Toml {
      * before. At the first character that names the member in the way.
      */
     insertAt(path: readonly string[], index: number, key: string, value: TomlValue): void {
-        path = sound(path);
+        path = wellFormedSteps(path);
         key = wellFormed(key);
         const document = this.#document;
         const table = this.#tableNamed(path);
@@ -404,7 +405,7 @@ export class Toml {
      * @throws {TomlError} `no_path` and `mismatch` as for {@link Toml.set}
      */
     remove(path: readonly string[]): void {
-        path = sound(path);
+        path = wellFormedSteps(path);
         this.#cut([this.#found(path)]);
     }
 
@@ -416,7 +417,7 @@ export class Toml {
      * of an array, which has no key, and `key_exists` where its table has `key` for another.
      */
     rename(path: readonly string[], key: string): void {
-        path = sound(path);
+        path = wellFormedSteps(path);
         key = wellFormed(key);
         const document = this.#document;
         const index = this.#found(path);
@@ -458,7 +459,7 @@ export class Toml {
      * value at `path`, and `mismatch` where what it names is no table.
      */
     clear(path: readonly string[]): void {
-        path = sound(path);
+        path = wellFormedSteps(path);
         const document = this.#document;
         const index = this.#tableNamed(path);
         const how = document.table(index)?.how;
@@ -490,7 +491,7 @@ export class Toml {
      * no `table`, an `inline` one among them, which no array of tables holds.
      */
     push(path: readonly string[], value: TomlValue): void {
-        path = sound(path);
+        path = wellFormedSteps(path);
         const document = this.#document;
         if ('missing' in document.walk(path)) {
             this.put(path, TomlValue.list([value]));
@@ -531,7 +532,7 @@ export class Toml {
      * comment among it, at its place in that text.
      */
     comment(path: readonly string[], comment: string): void {
-        path = sound(path);
+        path = wellFormedSteps(path);
         comment = wellFormed(comment);
         const index = this.#found(path);
         if (this.#braced(index)) {
@@ -574,7 +575,7 @@ export class Toml {
      * takes a section {@link Toml.splice}d onto it.
      */
     sectioned(path: readonly string[]): boolean | undefined {
-        path = sound(path);
+        path = wellFormedSteps(path);
         const walk = this.#document.walk(path);
         if (!('found' in walk) || path.length === 0) {
             return undefined;
@@ -680,8 +681,8 @@ export class Toml {
      * that text.
      */
     splice(path: readonly string[], from: Toml, fromPath: readonly string[]): void {
-        path = sound(path);
-        fromPath = sound(fromPath);
+        path = wellFormedSteps(path);
+        fromPath = wellFormedSteps(fromPath);
         const source = from.#found(fromPath, SOURCE);
         const fromHow = from.#document.table(source)?.how;
         if (fromHow !== 'header' && fromHow !== 'item') {

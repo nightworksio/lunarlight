@@ -1,5 +1,4 @@
 // What a path of steps names in a file, and how one that names nothing is refused.
-import { wellFormed } from '@nightworksio/lunarlight-shared';
 
 import { MOST_DEPTH, type Walk } from './document.ts';
 import { TomlError } from './error.ts';
@@ -16,14 +15,6 @@ export const PATH: Missed = ['no_path', 'mismatch'];
 
 /** Those of a path of the file a section is spliced from, whose place is in that file's text. */
 export const SOURCE: Missed = ['no_source', 'source_mismatch'];
-
-/**
- * The steps of `path` as the file's UTF-8 holds them: half a character, which a string of
- * JavaScript may hold and no UTF-8 can, as U+FFFD.
- */
-export function sound(path: readonly string[]): string[] {
-    return path.map((step) => wellFormed(step));
-}
 
 /**
  * The node `walk` stops at: the one it found, the table that lacks the key, or the value or array
