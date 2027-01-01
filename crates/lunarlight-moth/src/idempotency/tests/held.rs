@@ -8,7 +8,7 @@ use lunarlight_port::{all, poll_once};
 use lunarlight_store::Fleeting;
 
 use super::*;
-use crate::Later;
+use crate::{Later, Reader};
 
 /// A second, and less than the work of a slow application takes.
 const SECOND: Duration = Duration::from_secs(1);
