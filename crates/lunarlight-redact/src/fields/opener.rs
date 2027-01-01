@@ -123,8 +123,14 @@ impl Fields {
     /// something follows them, or nothing does and it is a tag that is known:
     /// each word that may be a password that begins with their sign, without
     /// it, and where what they stand before starts. The line `ends` where
-    /// `text` does, or a marker follows.
-    pub(crate) fn properties(&self, text: &[u8], ends: bool) -> (Vec<Range<usize>>, usize) {
+    /// `text` does, or a marker follows. Before the `header` of a block, each is one
+    /// whatever it ends with.
+    pub(crate) fn properties(
+        &self,
+        text: &[u8],
+        ends: bool,
+        header: bool,
+    ) -> (Vec<Range<usize>>, usize) {
         let mut words = Vec::new();
         let mut at = 0_usize;
         let signs = if text.starts_with(b"&") { b"&!" } else { b"!&" };
@@ -141,10 +147,10 @@ impl Fields {
             // Where the line does not end with it, a marker follows, which
             // the word may go on with.
             let last = after.get(blank).map_or(ends, |next| *next == b'#');
-            // No tag and no anchor ends in what ends a word between brackets,
-            // or a statement.
-            let flow = word.last().is_some_and(|byte| b",;)]}".contains(byte));
-            if !known && (last || flow) {
+            // No tag and no anchor ends in what ends a word between brackets, a
+            // statement, or a key before its value.
+            let other = word.last().is_some_and(|byte| b",;)]}:=".contains(byte));
+            if !known && (last || (!header && other)) {
                 break;
             }
             if !known {

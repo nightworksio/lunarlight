@@ -222,6 +222,8 @@ struct Seen {
     /// Whether its word up to the next blank ends as a key does before its value, as
     /// was told last, so that a word with many keys in it is read once.
     key: Cell<Verdict>,
+    /// Whether that word is what names the value after it, as was told last.
+    name: Cell<Verdict>,
     /// Whether what is up to the next byte that is odd in a word is a plain one, as was
     /// told last.
     plain: Cell<Verdict>,
@@ -253,6 +255,20 @@ impl Seen {
         asked(&self.key, from, || {
             let word = word_at(&self.raw, from);
             (word.end, ends_in_key(&self.raw, word))
+        })
+    }
+
+    /// Whether the word that `from` is in is what names the value after it: it ends as a
+    /// key does, the sign of one follows it, or it opens a list or an object.
+    fn is_name_at(&self, from: usize) -> bool {
+        asked(&self.name, from, || {
+            let word = word_at(&self.raw, from);
+            let after = self.raw.get(word.end..).unwrap_or_default();
+            let next = after.get(scan::run(after, is_space));
+            let signed = next.copied().is_some_and(is_key_sign);
+            let last = self.raw.get(word.clone()).and_then(<[u8]>::last);
+            let opens = matches!(last, Some(b'[' | b'{'));
+            (word.end, opens || signed || ends_in_key(&self.raw, word))
         })
     }
 
@@ -372,6 +388,27 @@ struct Rest {
     hidden: Option<usize>,
 }
 
+impl Rest {
+    /// The same from `from` up to the blank, or to the comma in `yaml` and in JSON, where
+    /// it ends before that: what does not read backticks as a string has the value go on
+    /// so far.
+    fn whole(self, seen: &Seen, from: usize, yaml: bool) -> Self {
+        let rest = seen.view.get(from..).unwrap_or_default();
+        let length = scan::run(rest, |byte| {
+            !is_space(byte) && byte != GONE && !(yaml && byte == b',')
+        });
+        let end = from.saturating_add(length);
+        if self.hidden.is_some() || end <= self.end {
+            return self;
+        }
+        Self {
+            values: vec![trimmed(&seen.view, from..end)],
+            end,
+            ..self
+        }
+    }
+}
+
 /// What a value goes on to that is `glued` to the next line or not, where what
 /// is glued to it goes on to `rest`.
 fn either(rest: Option<Until>, glued: Option<Until>) -> Option<Until> {
@@ -473,6 +510,7 @@ impl Rules {
                 slashes: scan::back(&view, |byte| byte == b'\\'),
                 short: false,
                 key: Cell::default(),
+                name: Cell::default(),
                 plain: Cell::default(),
                 view,
                 raw,
@@ -777,12 +815,17 @@ fn given_to(seen: &Seen, from: usize, site: Site, within: bool, glued: usize) ->
         here.open.map_or(Until::Never, Until::Opened)
     });
     opened.tail = Some(Tail::Shut);
-    // What is glued to the word may be a value that looks like one.
+    // What is glued to the word may be a value that looks like one, or a key with the
+    // next for its own.
     if !within {
         let rest = seen.view.get(here.after..).unwrap_or_default();
         let length = scan::run(rest, |byte| !is_space(byte) && byte != GONE);
         let end = here.after.saturating_add(length);
         opened.values.extend((length > 0).then(|| here.after..end));
+        let last = seen.raw.get(here.after..end).and_then(<[u8]>::last);
+        if last.copied().is_some_and(is_key_sign) {
+            opened.hidden = opened.hidden.or(Some(here.after));
+        }
     }
     Some(opened)
 }
@@ -793,9 +836,27 @@ impl Here {
     /// value.
     fn hidden(&self, seen: &Seen) -> Option<usize> {
         let string = matches!(self.ends, None | Some(Ending::Php));
-        let more = || !seen.is_plain_at(self.from) || seen.is_key_at(self.from);
-        (string && more()).then_some(self.from)
+        // What withholds the word of lines that names a value takes the name from it.
+        let hidden = (string && !seen.is_plain_at(self.from))
+            || ((string || !self.usual) && self.names_next(seen));
+        hidden.then_some(self.from)
     }
+
+    /// Whether its word in the line `seen` is what names the value after it. No Base64
+    /// ends the lines of a here-document.
+    fn names_next(&self, seen: &Seen) -> bool {
+        let last = self.word.end.checked_sub(1);
+        let signed = last
+            .and_then(|last| seen.raw.get(last))
+            .copied()
+            .is_some_and(is_key_sign);
+        seen.is_name_at(self.from) || (self.ends.is_some() && signed)
+    }
+}
+
+/// Whether `byte` is the sign of a key before its value.
+fn is_key_sign(byte: u8) -> bool {
+    matches!(byte, b':' | b'=')
 }
 
 /// Where the word is in `text` that starts at `from` and ends before a blank.
@@ -813,7 +874,8 @@ fn is_padded(word: &[u8]) -> bool {
     let first = scan::back(content, of_base64);
     let part = matches!(
         first.checked_sub(1).and_then(|at| content.get(at)),
-        Some(b'_' | b'-')
+        // What joins the words of a name, and what begins that of a here-document.
+        Some(b'_' | b'-' | b'<')
     );
     let written = word.len().saturating_sub(first).is_multiple_of(4);
     word.len().saturating_sub(last) <= 2 && first < last && written && !part
@@ -844,13 +906,17 @@ fn holds_key(seen: &Seen, from: usize, tagged: bool) -> bool {
     let all = from..from.saturating_add(gone);
     let raw = seen.raw.get(from..).unwrap_or_default();
     let value = raw.get(..gone).unwrap_or_default();
-    scan::looked(value.len());
     let long = tagged || scan::plain_word(value) != Some(gone);
-    let named = value.iter().any(|byte| matches!(byte, b':' | b'='))
+    (long && names_more(value)) || seen.is_key_at(from) || ends_in_key(&seen.raw, all)
+}
+
+/// Whether the sign of a key, or a flag after a blank, is in `value`.
+fn names_more(value: &[u8]) -> bool {
+    scan::looked(value.len());
+    value.iter().copied().any(is_key_sign)
         || value
             .windows(2)
-            .any(|two| matches!(two, [b' ' | b'\t', b'-']));
-    (long && named) || seen.is_key_at(from) || ends_in_key(&seen.raw, all)
+            .any(|two| matches!(two, [b' ' | b'\t', b'-']))
 }
 
 /// The `glued` of `view` without what a sentence or the string around it all
@@ -950,8 +1016,12 @@ fn opens(
 ) -> Opened {
     let mut opened = value_at(fields, seen, at, opener, apostrophe, glued);
     let raw = seen.raw.get(opened.since..).unwrap_or_default();
+    // No string begins with three backticks, so any more than one hold nothing.
+    let ticks = scan::run(raw, |byte| byte == b'`');
     let left = match raw {
-        [b'`', b'`', next, ..] => !matches!(*next, b'`' | GONE) && !is_space(*next),
+        [b'`', b'`', ..] => raw
+            .get(ticks)
+            .is_some_and(|next| *next != GONE && !is_space(*next)),
         [one @ (b'"' | b'\''), other, next, ..] => {
             one == other && next != one && opener.form != Form::Yaml && !is_apart(Some(next))
         }
@@ -999,7 +1069,7 @@ fn value_at(
         };
     }
     let skipped = if opener.tagged {
-        fields.properties(rest, true).1
+        fields.properties(rest, true, false).1
     } else {
         0
     };
@@ -1022,7 +1092,7 @@ fn value_at(
         short: seen.short,
     };
     if let Some((quote, start)) = scan::opening(rest, around) {
-        let mut opened = string(seen, from.saturating_add(start), quote, glued);
+        let mut opened = string(seen, from.saturating_add(start), quote, glued, yaml);
         opened.since = from;
         // A backslash in a string that is handed over may say more than one thing.
         let closed = !matches!(
@@ -1032,7 +1102,10 @@ fn value_at(
         let content = opened.values.first().cloned().filter(|_| closed);
         let content = content.unwrap_or_default();
         let content = seen.raw.get(content).unwrap_or_default();
-        if form == Form::Joined && quote.is_outer() && content.contains(&b'\\') {
+        let escaped = form == Form::Joined && quote.is_outer() && content.contains(&b'\\');
+        // Nor is one between backticks a string to all that read it: what is after it
+        // may be of a key within it.
+        if escaped || (quote.is_backtick() && names_more(content)) {
             opened.hidden = Some(from);
         }
         return opened;
@@ -1101,7 +1174,8 @@ where
     let keyed = !yaml || skipped > 0;
     let on = (read || (!gone && seen.slashes == from)).then(|| seen.glued(from, argument, keyed));
     let mut opened = opened.with(read.then(|| glue(seen, from)), on.flatten());
-    if read && keyed && holds_key(seen, from, skipped > 0) {
+    let named = form == Form::Flag && read && seen.is_name_at(from);
+    if named || (read && keyed && holds_key(seen, from, skipped > 0)) {
         opened.hidden = Some(from);
     }
     if word > 0 {
@@ -1151,8 +1225,8 @@ fn handed(fields: &Fields, seen: &Seen, from: usize) -> Option<Opened> {
 }
 
 /// What goes on past the line `seen` of the string that `quote` began, and what
-/// is in which starts at `start`.
-fn string(seen: &Seen, start: usize, quote: Quote, glued: usize) -> Opened {
+/// is in which starts at `start`, as a value of `yaml` or JSON or of another.
+fn string(seen: &Seen, start: usize, quote: Quote, glued: usize, yaml: bool) -> Opened {
     let content = seen.view.get(start..).unwrap_or_default();
     let Some(closing) = scan::closing(content, quote) else {
         return Opened {
@@ -1177,7 +1251,15 @@ fn string(seen: &Seen, start: usize, quote: Quote, glued: usize) -> Opened {
         values: vec![value],
         ..opened
     };
-    opened.with((after >= glued).then(|| glue(seen, after)), None)
+    let rest = (after >= glued).then(|| glue(seen, after));
+    let rest = rest.map(|rest| {
+        if quote.is_backtick() {
+            rest.whole(seen, after, yaml)
+        } else {
+            rest
+        }
+    });
+    opened.with(rest, None)
 }
 
 /// `ranges` in order, with those that meet as one.
