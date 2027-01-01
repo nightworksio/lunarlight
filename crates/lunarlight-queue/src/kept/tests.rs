@@ -1162,7 +1162,7 @@ fn a_verdict_moves_its_message_s_entry_to_where_it_is_due_or_lets_go_of_it() {
 
 #[test]
 fn a_queue_is_named_in_the_index_before_its_first_message_is_kept() {
-    let (kv, clock) = (FakeKv::default(), FakeClock::default());
+    let (kv, clock) = (FakeKv::default(), StoppedClock::default());
     let queue = queue(&kv, &clock, 2);
     now(queue.send(&mail(), Vec::new())).unwrap();
     assert_eq!(now(kv.keys(&[])).unwrap(), Vec::<Vec<String>>::new());
@@ -1192,7 +1192,7 @@ fn a_queue_is_named_in_the_index_before_its_first_message_is_kept() {
 
 #[test]
 fn every_queue_is_named_from_every_page_of_the_index_and_nothing_else() {
-    let (kv, clock) = (FakeKv::default(), FakeClock::default());
+    let (kv, clock) = (FakeKv::default(), StoppedClock::default());
     let queue = queue(&kv, &clock, 2);
     let names: Vec<QueueName> = (0..=PAGE)
         .map(|n| QueueName::new(&format!("q{n:03}")).unwrap())
