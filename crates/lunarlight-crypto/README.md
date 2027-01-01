@@ -61,6 +61,8 @@ What is here:
   ChaCha20-Poly1305 for a host without AES in its instructions, each a
   value kept with its own salt and nonce, and sealed under a key of its
   own.
+  `Sealer::open_earlier` reads, by name alone, a value kept in the
+  earlier form, which has no salt and which nothing writes.
 - `SealingKey`, a 32-byte key of the caller's that values are sealed
   under through `Sealer`, with associated data, a nonce no caller hands
   over, and the version of the form as the first byte.

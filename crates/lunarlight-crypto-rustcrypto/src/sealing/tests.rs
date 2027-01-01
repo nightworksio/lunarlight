@@ -216,3 +216,84 @@ fn chacha20_poly1305_is_rfc_8439_s() {
     );
     assert_eq!(hex(&tag), "1ae10b594f09e26a7e902ecbd0600691");
 }
+
+/// `ghs_minted` sealed in the earlier form by Web Crypto under the key `the
+/// App's key` for `token`, bound to `bound`, its nonce the bytes 0 to 11.
+const EARLIER: &str =
+    "000102030405060708090a0b47ec349fd84f0dda1c482d086372fa4ec7df8ddeac7f830d93c1";
+
+/// The same with ChaCha20-Poly1305, by Node's OpenSSL.
+const EARLIER_WITH_CHACHA: &str =
+    "000102030405060708090a0b2331508903256f5fb85b5c636dc3de7b469c366cbebcb3b0f60f";
+
+#[test]
+fn a_value_of_the_earlier_form_opens_by_name_alone_and_as_it_was_sealed() {
+    let pure = pure();
+    let key = key("the App's key");
+    let aes = Sealing::new("token", b"bound");
+    let chacha = aes.with_cipher(Cipher::ChaCha20Poly1305);
+    let refused = CryptoError::Unsealed {
+        name: Some("APP".to_owned()),
+    };
+    for (with, other, earlier) in [(aes, chacha, EARLIER), (chacha, aes, EARLIER_WITH_CHACHA)] {
+        let earlier = unhex(earlier).unwrap();
+        let opened = pure.opened_earlier(&key, with, &earlier).unwrap();
+        assert_eq!(opened.expose().as_slice(), b"ghs_minted");
+        assert_eq!(opened.name(), None);
+        assert_eq!(pure.opened(&key, with, &earlier).unwrap_err(), refused);
+        let sealed = pure.sealed(&key, with, b"ghs_minted").unwrap();
+        let mut unopened = vec![
+            (with, sealed),
+            (other, earlier.clone()),
+            (
+                Sealing {
+                    purpose: "other",
+                    ..with
+                },
+                earlier.clone(),
+            ),
+            (
+                Sealing {
+                    bound: b"other",
+                    ..with
+                },
+                earlier.clone(),
+            ),
+            (with, earlier[..earlier.len() - 1].to_vec()),
+            (with, earlier[..NONCE_LENGTH + TAG_LENGTH - 1].to_vec()),
+            (with, earlier[..NONCE_LENGTH - 1].to_vec()),
+            (with, Vec::new()),
+        ];
+        for at in [0, NONCE_LENGTH, earlier.len() - 1] {
+            let mut changed = earlier.clone();
+            changed[at] ^= 1;
+            unopened.push((with, changed));
+        }
+        // Each is refused alike, so a refusal says nothing of what failed.
+        for (sealing, value) in unopened {
+            let error = pure.opened_earlier(&key, sealing, &value).unwrap_err();
+            assert_eq!(error, refused, "{}", hex(&value));
+        }
+        let another = self::key("another key");
+        assert_eq!(
+            pure.opened_earlier(&another, with, &earlier).unwrap_err(),
+            refused
+        );
+        let port = answered(pure.open_earlier(&key, with, &earlier)).unwrap();
+        assert_eq!(port.unwrap().expose().as_slice(), b"ghs_minted");
+    }
+}
+
+/// HMAC fills a short key with zeros, so HKDF derives with a salt of zeros
+/// what it derives with none: the port says so of itself.
+#[test]
+fn a_value_of_the_earlier_form_behind_a_salt_of_zeros_opens_as_what_it_was_sealed_for() {
+    let pure = pure();
+    let key = key("the App's key");
+    let token = Sealing::new("token", b"bound");
+    let salted = [vec![0; SEALED_SALT_LENGTH], unhex(EARLIER).unwrap()].concat();
+    let opened = pure.opened(&key, token, &salted).unwrap();
+    assert_eq!(opened.expose().as_slice(), b"ghs_minted");
+    let other = Sealing::new("token", b"other");
+    assert!(pure.opened(&key, other, &salted).is_err());
+}

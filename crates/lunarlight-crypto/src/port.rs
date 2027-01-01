@@ -242,6 +242,44 @@ lunarlight_port::port! {
         /// changed since, and where an implementation over the host's own
         /// library finds none to open it with.
         fn open(&self, key: &SharedKey, sealing: Sealing<'_>, sealed: &[u8]) -> impl Future<Output = Result<Secret<Vec<u8>>, CryptoError>> + Send => open_boxed;
+
+        /// What `sealed` holds, sealed under `key` as `sealing` says in the
+        /// earlier form, which is only read: [`seal`](Self::seal) writes
+        /// none, and [`open`](Self::open) is not asked for one.
+        ///
+        /// The earlier form has no salt. It is the nonce, the ciphertext and
+        /// the tag, under the 32 bytes HKDF-SHA256 derives with no salt and
+        /// the same [`Sealing::info`], and bound to the same data.
+        ///
+        /// It is for an application whose store holds values in that form.
+        /// It asks for it by name once [`open`](Self::open) refused a value,
+        /// and seals what it held with [`seal`](Self::seal) when next it
+        /// writes it, until none is left. A build that reads the earlier
+        /// form alone opens nothing [`seal`](Self::seal) wrote, so going
+        /// back to one costs what was written since.
+        ///
+        /// Whoever makes a value that opens here holds the key, and could
+        /// seal one that [`open`](Self::open) takes: its tag holds only
+        /// under the key derived from the same shared key for the same
+        /// purpose and cipher, over the same bound data. So taking this
+        /// form lets nobody in who was kept out, and one value is as little
+        /// another record's or another purpose's as in the other form. What
+        /// it lacks is a key for each value: all those of one purpose are
+        /// under one, which NIST SP 800-38D holds to 2^32 random nonces, as
+        /// a nonce drawn twice lets whoever sees both forge in this form.
+        /// That is why it is asked for, and let go of.
+        ///
+        /// A value of this form behind [`SEALED_SALT_LENGTH`] zero bytes is
+        /// one [`open`](Self::open) takes, as HMAC fills a short key with
+        /// zeros, so a salt of zeros derives what none does. It was sealed
+        /// under the same key for the same purpose and data all the same.
+        ///
+        /// # Errors
+        ///
+        /// [`CryptoError::Unsealed`], as [`open`](Self::open) answers it and
+        /// for the same reasons, which it does not tell apart; and for a
+        /// value [`seal`](Self::seal) wrote.
+        fn open_earlier(&self, key: &SharedKey, sealing: Sealing<'_>, sealed: &[u8]) -> impl Future<Output = Result<Secret<Vec<u8>>, CryptoError>> + Send => open_earlier_boxed;
     }
 
     /// [`Sealer`] as a trait object: every `Sealer` is one, and a

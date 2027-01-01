@@ -23,7 +23,8 @@ const TAG_BITS: usize = TAG_LENGTH.saturating_mul(8);
 const DRAWN: usize = SEALED_SALT_LENGTH.saturating_add(NONCE_LENGTH);
 
 /// The AES-256-GCM key HKDF-SHA256 derives from `key` with the value's
-/// `salt` and the sealing's info, for `usage`. WebCrypto keeps the derived
+/// `salt` and the sealing's info, for `usage`. An empty salt is the salt of
+/// zeros RFC 5869 takes where none is given. WebCrypto keeps the derived
 /// key, which no script reads.
 async fn aes_key(
     subtle: &Subtle,
@@ -47,6 +48,38 @@ fn gcm(nonce: &[u8], bound: &[u8]) -> JsValue {
         ("additionalData", Uint8Array::from(bound).into()),
         ("tagLength", TAG_BITS.into()),
     ])
+}
+
+/// The refusal of a value that does not open under `key`, whichever part of
+/// it did not hold and in whichever form it was read.
+fn unsealed(key: &SharedKey) -> CryptoError {
+    CryptoError::Unsealed {
+        name: key.name().map(str::to_owned),
+    }
+}
+
+/// What `sealed`, a nonce, a ciphertext and a tag, holds, sealed with
+/// AES-256-GCM under the key `key` derives with the salt as the sealing
+/// says; nothing where it is too short, its tag does not hold, or the host
+/// has no WebCrypto.
+async fn aes_opened(
+    key: &SharedKey,
+    (sealing, salt): (Sealing<'_>, &[u8]),
+    sealed: &[u8],
+) -> Option<Secret<Vec<u8>>> {
+    let (nonce, body) = sealed.split_at_checked(NONCE_LENGTH)?;
+    if body.len() < TAG_LENGTH {
+        return None;
+    }
+    let subtle = Subtle::of_host()?;
+    let made = aes_key(&subtle, key, (sealing, salt), "decrypt")
+        .await
+        .ok()?;
+    let mut plain = subtle
+        .decrypted(&gcm(nonce, sealing.bound), &made, body)
+        .await
+        .ok()?;
+    Some(Secret::new(std::mem::take(&mut *plain)))
 }
 
 impl<R: Random> WebCrypto<R> {
@@ -91,25 +124,28 @@ impl<R: Random> WebCrypto<R> {
         if sealing.cipher == Cipher::ChaCha20Poly1305 {
             return self.rest.opened(key, sealing, sealed);
         }
-        let unsealed = || CryptoError::Unsealed {
-            name: key.name().map(str::to_owned),
+        let opened = match sealed.split_at_checked(SEALED_SALT_LENGTH) {
+            Some((salt, rest)) => aes_opened(key, (sealing, salt), rest).await,
+            None => None,
         };
-        let (salt, rest) = sealed
-            .split_at_checked(SEALED_SALT_LENGTH)
-            .ok_or_else(unsealed)?;
-        let (nonce, body) = rest.split_at_checked(NONCE_LENGTH).ok_or_else(unsealed)?;
-        if body.len() < TAG_LENGTH {
-            return Err(unsealed());
+        opened.ok_or_else(|| unsealed(key))
+    }
+
+    /// What `sealed` holds, sealed under `key` as `sealing` says in the
+    /// earlier form, which has no salt, as [`Sealer::open_earlier`] answers
+    /// it. [`opened`](Self::opened) asks for none.
+    async fn opened_earlier(
+        &self,
+        key: &SharedKey,
+        sealing: Sealing<'_>,
+        sealed: &[u8],
+    ) -> Result<Secret<Vec<u8>>, CryptoError> {
+        if sealing.cipher == Cipher::ChaCha20Poly1305 {
+            return self.rest.opened_earlier(key, sealing, sealed);
         }
-        let subtle = Subtle::of_host().ok_or_else(unsealed)?;
-        let made = aes_key(&subtle, key, (sealing, salt), "decrypt")
+        aes_opened(key, (sealing, &[]), sealed)
             .await
-            .map_err(|_| unsealed())?;
-        let mut plain = subtle
-            .decrypted(&gcm(nonce, sealing.bound), &made, body)
-            .await
-            .map_err(|_| unsealed())?;
-        Ok(Secret::new(std::mem::take(&mut *plain)))
+            .ok_or_else(|| unsealed(key))
     }
 }
 
@@ -130,5 +166,14 @@ impl<R: Random> Sealer for WebCrypto<R> {
         sealed: &[u8],
     ) -> impl Future<Output = Result<Secret<Vec<u8>>, CryptoError>> + Send {
         SendWrapper::new(self.opened(key, sealing, sealed))
+    }
+
+    fn open_earlier(
+        &self,
+        key: &SharedKey,
+        sealing: Sealing<'_>,
+        sealed: &[u8],
+    ) -> impl Future<Output = Result<Secret<Vec<u8>>, CryptoError>> + Send {
+        SendWrapper::new(self.opened_earlier(key, sealing, sealed))
     }
 }

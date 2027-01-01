@@ -56,6 +56,12 @@ enum Flaw {
     OpensTheCut,
     /// It refuses to open without naming the key.
     NamesNoKey,
+    /// It opens a value of the earlier form without being asked for one.
+    OpensTheEarlier,
+    /// It opens a value of today's form as one of the earlier.
+    OpensEitherAsEarlier,
+    /// It opens a value of the earlier form too short to be one as nothing.
+    OpensTheCutEarlier,
     /// It boxes with the key pair it boxed with before.
     BoxesAlike,
     /// It writes a byte after a box.
@@ -256,6 +262,9 @@ impl Sealer for Flawed {
         if self.is(Flaw::OpensTheCut) && sealed.len() == cut {
             return Ok(Secret::new(vec![]));
         }
+        if self.is(Flaw::OpensTheEarlier) && EARLIER.iter().any(|(_, one)| one == sealed) {
+            return Ok(Secret::new(b"ghs_minted".to_vec()));
+        }
         let sealing = if self.is(Flaw::IgnoresTheSealing) {
             super::sealing(sealing.cipher)
         } else if self.is(Flaw::IgnoresTheCipher) {
@@ -277,6 +286,21 @@ impl Sealer for Flawed {
             opened => opened,
         };
         longer(opened, self.is(Flaw::OpensLonger))
+    }
+
+    async fn open_earlier(
+        &self,
+        key: &SharedKey,
+        sealing: Sealing<'_>,
+        sealed: &[u8],
+    ) -> Result<Secret<Vec<u8>>, CryptoError> {
+        if self.is(Flaw::OpensEitherAsEarlier) {
+            return self.0.open(key, sealing, sealed).await;
+        }
+        if self.is(Flaw::OpensTheCutEarlier) && sealed.len() < NONCE_LENGTH + TAG_LENGTH {
+            return Ok(Secret::new(vec![]));
+        }
+        self.0.open_earlier(key, sealing, sealed).await
     }
 }
 
@@ -539,6 +563,7 @@ fn the_fake_passes_every_suite_again_and_again() {
 }
 
 const WRONG_KEY: &str = "a key of another kind than the algorithm takes is a wrong key";
+const OTHER_FORM: &str = "a value of one form does not open as one of the other";
 const CHANGED_VALUE: &str = "a changed or cut sealed value does not open";
 const CHANGED_BOX: &str = "a changed or cut box does not open";
 
@@ -630,6 +655,9 @@ const EXPECTED: &[(Flaw, &[&str])] = &[
             CHANGED_VALUE,
         ],
     ),
+    (Flaw::OpensTheEarlier, &[OTHER_FORM]),
+    (Flaw::OpensEitherAsEarlier, &[OTHER_FORM]),
+    (Flaw::OpensTheCutEarlier, &[OTHER_FORM]),
     (Flaw::BoxesAlike, &["a value boxed twice is boxed two ways"]),
     (
         Flaw::BoxesLonger,
@@ -782,6 +810,14 @@ const SAID: &[(Flaw, &str)] = &[
     (Flaw::SignsPrivateShort, "a signature is of another length"),
     (Flaw::SealsInTheClear, "a sealed value shows the value"),
     (Flaw::OpensLonger, "a sealed value opened as another"),
+    (
+        Flaw::OpensTheEarlier,
+        "a value of the earlier form opened without being asked for",
+    ),
+    (
+        Flaw::OpensTheCutEarlier,
+        "what is not of the earlier form opened as one that is",
+    ),
     (Flaw::BoxOpensLonger, "a box opened as another value"),
     (Flaw::OneHalf, "two keys have one public half"),
     (

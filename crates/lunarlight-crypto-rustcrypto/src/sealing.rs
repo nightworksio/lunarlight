@@ -30,7 +30,8 @@ const DRAWN: usize = SEALED_SALT_LENGTH + NONCE_LENGTH;
 
 /// The cipher `C` under the key HKDF-SHA256 derives from `key` for
 /// `sealing` with the value's `salt` and the sealing's info, which names
-/// the cipher where it is not AES-256-GCM. The derived bytes are zeroed
+/// the cipher where it is not AES-256-GCM. An empty salt is the salt of
+/// zeros RFC 5869 takes where none is given. The derived bytes are zeroed
 /// once the cipher holds them, and the cipher zeroes its own when it is
 /// dropped.
 fn derived<C: KeyInit>(key: &SharedKey, sealing: Sealing<'_>, salt: &[u8]) -> Option<C> {
@@ -41,15 +42,16 @@ fn derived<C: KeyInit>(key: &SharedKey, sealing: Sealing<'_>, salt: &[u8]) -> Op
     C::new_from_slice(bytes.as_slice()).ok()
 }
 
-/// What `sealed` holds, sealed with `C` under `key` as `sealing` says,
-/// opened in a buffer that is moved into the secret it is answered as.
+/// What `sealed`, a nonce, a ciphertext and a tag, holds, sealed with `C`
+/// under the key `key` derives with `salt` as `sealing` says, opened in a
+/// buffer that is moved into the secret it is answered as.
 fn opened_with<C: AeadInOut + KeyInit>(
     key: &SharedKey,
     sealing: Sealing<'_>,
+    salt: &[u8],
     sealed: &[u8],
 ) -> Option<Secret<Vec<u8>>> {
-    let (salt, rest) = sealed.split_at_checked(SEALED_SALT_LENGTH)?;
-    let (nonce, rest) = rest.split_at_checked(NONCE_LENGTH)?;
+    let (nonce, rest) = sealed.split_at_checked(NONCE_LENGTH)?;
     let (held, tag) = rest.split_at_checked(rest.len().checked_sub(TAG_LENGTH)?)?;
     let nonce: &Nonce<C> = nonce.try_into().ok()?;
     let tag: &Tag<C> = tag.try_into().ok()?;
@@ -65,15 +67,29 @@ fn opened_with<C: AeadInOut + KeyInit>(
     Some(Secret::new(std::mem::take(&mut *held)))
 }
 
-/// What `sealed` holds, opened with the cipher `sealing` names: nothing
-/// sealed with AES-256-GCM in a build without `seal`.
-fn opened(key: &SharedKey, sealing: Sealing<'_>, sealed: &[u8]) -> Option<Secret<Vec<u8>>> {
+/// What `sealed` holds under the key derived with `salt`, opened with the
+/// cipher `sealing` names: nothing sealed with AES-256-GCM in a build
+/// without `seal`.
+fn opened(
+    key: &SharedKey,
+    sealing: Sealing<'_>,
+    salt: &[u8],
+    sealed: &[u8],
+) -> Option<Secret<Vec<u8>>> {
     match sealing.cipher {
         #[cfg(feature = "seal")]
-        Cipher::Aes256Gcm => opened_with::<Aes256Gcm>(key, sealing, sealed),
+        Cipher::Aes256Gcm => opened_with::<Aes256Gcm>(key, sealing, salt, sealed),
         #[cfg(not(feature = "seal"))]
         Cipher::Aes256Gcm => None,
-        Cipher::ChaCha20Poly1305 => opened_with::<ChaCha20Poly1305>(key, sealing, sealed),
+        Cipher::ChaCha20Poly1305 => opened_with::<ChaCha20Poly1305>(key, sealing, salt, sealed),
+    }
+}
+
+/// The refusal of a value that does not open under `key`, whichever part of
+/// it did not hold and in whichever form it was read.
+fn unsealed(key: &SharedKey) -> CryptoError {
+    CryptoError::Unsealed {
+        name: key.name().map(str::to_owned),
     }
 }
 
@@ -160,9 +176,28 @@ impl<R: Random> RustCrypto<R> {
         sealing: Sealing<'_>,
         sealed: &[u8],
     ) -> Result<Secret<Vec<u8>>, CryptoError> {
-        opened(key, sealing, sealed).ok_or_else(|| CryptoError::Unsealed {
-            name: key.name().map(str::to_owned),
-        })
+        sealed
+            .split_at_checked(SEALED_SALT_LENGTH)
+            .and_then(|(salt, rest)| opened(key, sealing, salt, rest))
+            .ok_or_else(|| unsealed(key))
+    }
+
+    /// What `sealed` holds, sealed under `key` as `sealing` says in the
+    /// earlier form, which has no salt, as
+    /// [`Sealer::open_earlier`](lunarlight_crypto::Sealer::open_earlier) answers it, at once.
+    /// [`opened`](Self::opened) asks for none.
+    ///
+    /// # Errors
+    ///
+    /// As [`Sealer::open_earlier`](lunarlight_crypto::Sealer::open_earlier), and in a build without
+    /// `seal`, where the cipher is AES-256-GCM.
+    pub fn opened_earlier(
+        &self,
+        key: &SharedKey,
+        sealing: Sealing<'_>,
+        sealed: &[u8],
+    ) -> Result<Secret<Vec<u8>>, CryptoError> {
+        opened(key, sealing, &[], sealed).ok_or_else(|| unsealed(key))
     }
 }
 
@@ -184,6 +219,15 @@ impl<R: Random> lunarlight_crypto::Sealer for RustCrypto<R> {
         sealed: &[u8],
     ) -> impl Future<Output = Result<Secret<Vec<u8>>, CryptoError>> + Send {
         ready(self.opened(key, sealing, sealed))
+    }
+
+    fn open_earlier(
+        &self,
+        key: &SharedKey,
+        sealing: Sealing<'_>,
+        sealed: &[u8],
+    ) -> impl Future<Output = Result<Secret<Vec<u8>>, CryptoError>> + Send {
+        ready(self.opened_earlier(key, sealing, sealed))
     }
 }
 
