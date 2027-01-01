@@ -11,6 +11,7 @@
 //! infinity.
 
 use std::future::{Future, ready};
+use std::ops::Mul as _;
 
 use lunarlight_crypto::{
     AGREED_LENGTH, AGREEMENT_PUBLIC_LENGTH, AgreementPrivateKey, AgreementPublicKey, CryptoError,
@@ -39,7 +40,9 @@ pub(crate) fn agreed(
     scalar: &SecretKey,
     point: &PublicKey,
 ) -> Option<Zeroizing<[u8; AGREED_LENGTH]>> {
-    let shared = (point.to_projective() * *scalar.to_nonzero_scalar()).to_affine();
+    // A point times a scalar is a point of the curve, whatever they are.
+    let shared = point.to_projective().mul(*scalar.to_nonzero_scalar());
+    let shared = shared.to_affine();
     let x = Zeroizing::new(shared.x());
     let bytes: [u8; AGREED_LENGTH] = x.as_slice().try_into().ok()?;
     Some(Zeroizing::new(bytes))

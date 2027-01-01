@@ -98,7 +98,8 @@ fn sealed_with<C: AeadInOut + KeyInit>(
     let (salt, nonce) = drawn.split_at(SEALED_SALT_LENGTH);
     let cipher = derived::<C>(key, sealing, salt)?;
     let nonce: &Nonce<C> = nonce.try_into().ok()?;
-    let mut out = Zeroizing::new(Vec::with_capacity(DRAWN + plain.len() + TAG_LENGTH));
+    let room = plain.len().saturating_add(DRAWN).saturating_add(TAG_LENGTH);
+    let mut out = Zeroizing::new(Vec::with_capacity(room));
     out.extend_from_slice(drawn);
     out.extend_from_slice(plain);
     let tag = cipher
