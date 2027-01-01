@@ -3,6 +3,9 @@
 //! sealed by another does not open.
 
 #[cfg(test)]
+mod brief;
+
+#[cfg(test)]
 mod sealed {
     use std::future::{Future, ready};
 
@@ -14,8 +17,10 @@ mod sealed {
         Change, Cursor, FailedKind, Kv, MemoryKv, Page, PageSize, Pair, Record, Records, Sealed,
         Stamped, StoreError, Together, Versionstamp, Write,
     };
-    use lunarlight_testkit::conformance::kv_conformance;
+    use lunarlight_testkit::conformance::{kv_conformance, reads_a_longer_key};
     use lunarlight_testkit::{FakeCrypto, FakeKv, answered};
+
+    use crate::brief::Brief;
 
     const PURPOSE: &str = "sessions";
     const PLAIN: &[u8] = b"what the application keeps";
@@ -60,6 +65,19 @@ mod sealed {
         StoreError::refused(CryptoError::Unsealed {
             name: Some("STORE_KEY".to_owned()),
         })
+    }
+
+    #[test]
+    fn a_value_sealed_under_a_longer_key_is_read_moved_and_deleted() {
+        let kv = FakeKv::default();
+        let longer = vec!["sessions".to_owned(), "k".repeat(200)];
+        done(sealed(&kv).set_if(&longer, PLAIN.to_vec(), None)).unwrap();
+        let brief = Sealed::new(Brief(&kv), FakeCrypto::new(), shared(7), PURPOSE);
+        assert_eq!(
+            brief.keeps(&longer).err(),
+            lunarlight_store::key_held(&longer, 128).err()
+        );
+        assert_eq!(done(reads_a_longer_key(&brief, &longer, PLAIN)), Ok(()));
     }
 
     #[test]

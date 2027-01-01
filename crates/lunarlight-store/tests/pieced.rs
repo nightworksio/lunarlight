@@ -4,6 +4,9 @@
 //! that was replaced is left beneath.
 
 #[cfg(test)]
+mod brief;
+
+#[cfg(test)]
 mod pieced {
     use std::future::Future;
     use std::sync::{Arc, Mutex};
@@ -12,8 +15,10 @@ mod pieced {
         Cursor, FailedKind, Kv, MOST_KEY_BYTES, NoRoom, Page, PageSize, Pair, Pieced, Stamped,
         StoreError, Together, Versionstamp, Write,
     };
-    use lunarlight_testkit::conformance::kv_conformance;
+    use lunarlight_testkit::conformance::{kv_conformance, reads_a_longer_key};
     use lunarlight_testkit::{FakeKv, FakeRandom, answered};
+
+    use crate::brief::Brief;
 
     /// The most bytes a value of the store beneath holds.
     const PIECE: usize = 16;
@@ -200,6 +205,20 @@ mod pieced {
         let mut head = vec![1, 1, 2, 3, 4, 5, 6, 7, 8];
         head.extend(count.to_be_bytes());
         head
+    }
+
+    #[test]
+    fn a_value_in_pieces_under_a_longer_key_is_read_moved_and_deleted() {
+        let kv = FakeKv::default();
+        let longer = vec!["notes".to_owned(), "k".repeat(200)];
+        let value = long(3);
+        let whole = pieced(&kv, FakeRandom::seeded(7));
+        done(whole.set_if(&longer, value.clone(), None)).unwrap();
+        let brief = Pieced::new(Brief(&kv), FakeRandom::seeded(8), PIECE, MOST).unwrap();
+        assert_eq!(brief.most_key(), 100);
+        assert_eq!(done(reads_a_longer_key(&brief, &longer, &value)), Ok(()));
+        // Its pieces went with it.
+        assert_eq!(done(kv.keys(&[])), Ok(Vec::new()));
     }
 
     #[test]
