@@ -11,11 +11,8 @@ use syn::visit::Visit;
 use syn::{Attribute, Block, Stmt};
 
 use super::{Reader, depth};
+use crate::place::FOLLOWED;
 use crate::{Error, ErrorKind, Reason};
-
-/// How many blocks an error is followed into. Each one reads what is in it
-/// again, and an error deeper than this says no more than where it is.
-const FOLLOWED: usize = 8;
 
 impl Reader<'_> {
     /// Reads the source, with whatever errors it has.

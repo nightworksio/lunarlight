@@ -12,52 +12,49 @@ use oxc_parser::Parser;
 use oxc_span::SourceType;
 
 use super::element::quoted;
+use super::parts::{Component, Template, Top, Within, unquoted};
 use super::{Dialect, Reader};
-use crate::markup::{Attribute, Tag, opening};
+use crate::markup::{Attribute, Tag};
 use crate::place::Place;
 use crate::{Argument, CallKind, CommentKind, Error, ErrorKind, Kind, Position, Reason, Value};
 
 impl<'source> Reader<'source, '_> {
     /// Reads a component.
     pub(super) fn component(&mut self) {
-        let mut at = 0;
-        while let Some(open) = self.next(at, "<") {
-            let end = if self.follows(open, "<!--") {
-                self.markup(open)
-            } else if let Some(tag) = self.tag(open) {
-                self.block(&tag)
-            } else {
-                open
-            };
-            // A comment and a block end past their `<`. The walk steps past
-            // it whatever one answers, so it ends.
-            at = end.max(open.saturating_add(1));
+        let source = self.source;
+        for part in (Component { source, at: 0 }) {
+            if !part.closed {
+                self.unclosed(part.bytes.start);
+            }
+            match part.what {
+                Top::Comment => self.markup(part.bytes),
+                Top::Block {
+                    tag,
+                    language,
+                    inside,
+                    closed,
+                } => {
+                    if tag.name == "template" && !tag.empty {
+                        self.template_block(language, inside, closed);
+                        continue;
+                    }
+                    if !closed {
+                        self.unclosed(inside.start);
+                    }
+                    if tag.name == "script" && !tag.empty {
+                        self.script_block(language, inside);
+                    }
+                }
+            }
         }
     }
 
-    /// Reads a block and answers the byte after what is in it.
-    fn block(&mut self, tag: &Tag<'source>) -> usize {
-        let start = tag.end;
-        if tag.empty {
-            return start;
+    /// Reads what is `inside` a script in `language`.
+    fn script_block(&mut self, language: Option<&str>, inside: Range<usize>) {
+        match Dialect::of(&format!(".{}", language.unwrap_or("js"))) {
+            Some(dialect) => self.script(inside, dialect.kind()),
+            None => self.unknown(inside.start),
         }
-        let source = self.source;
-        let mut attributes = tag.attributes.iter();
-        let language = attributes.find(|held| held.name(source) == "lang");
-        let language = language.and_then(|language| self.inside(language.value.as_ref()?));
-        match (tag.name, language) {
-            ("template", None | Some("html")) => return self.template_block(start),
-            ("template", Some(_)) => self.unknown(start),
-            _ => {}
-        }
-        let end = self.close(start, tag.name);
-        if tag.name == "script" {
-            match Dialect::of(&format!(".{}", language.unwrap_or("js"))) {
-                Some(dialect) => self.script(start..end, dialect.kind()),
-                None => self.unknown(start),
-            }
-        }
-        end
     }
 
     /// Keeps that the block before `at` is in a language that is not read.
@@ -67,63 +64,44 @@ impl<'source> Reader<'source, '_> {
         self.facts.errors.push(error);
     }
 
-    /// Where the block called `name` ends, whose inside starts at `start`.
-    fn close(&mut self, start: usize, name: &str) -> usize {
-        let end = format!("</{name}");
-        self.next(start, &end)
-            .unwrap_or_else(|| self.unclosed(start))
+    /// Reads what is `inside` a template in `language`, which a tag closes
+    /// where `closed` says so.
+    fn template_block(&mut self, language: Option<&str>, inside: Range<usize>, closed: bool) {
+        if language.is_none_or(|language| language == "html") {
+            self.template(inside.clone());
+        } else {
+            self.unknown(inside.start);
+        }
+        if !closed {
+            self.unclosed(inside.start);
+        }
     }
 
-    /// Reads a template from `start`, and answers where it ends.
-    fn template_block(&mut self, start: usize) -> usize {
-        let mut at = start;
-        // The text that is being read.
-        let mut text = start;
-        // The templates inside it.
-        let mut inner = 0_usize;
-        while let Some(next) = self.mark(at) {
-            let end = if self.follows(next, "{{") {
-                self.shown(text, next);
-                let start = next.saturating_add(2);
-                match self.next(start, "}}") {
-                    Some(end) => {
-                        let place = Place::of(Position::Output);
-                        self.template_expression(start..end, place, false);
-                        end.saturating_add(2)
-                    }
-                    None => self.unclosed(next),
+    /// Reads the text, the expressions and the elements `inside` a template.
+    fn template(&mut self, inside: Range<usize>) {
+        // Where the text starts that is being read.
+        let mut text = inside.start;
+        for part in Template::new(self.source, inside.start) {
+            let Range { start, end } = part.bytes;
+            if matches!(part.what, Within::End) {
+                break;
+            }
+            self.shown(text, start);
+            if !part.closed {
+                self.unclosed(start);
+            }
+            match part.what {
+                Within::Comment => self.markup(start..end),
+                Within::Echo if part.closed => {
+                    let held = start.saturating_add(2)..end.saturating_sub(2);
+                    self.template_expression(held, Place::of(Position::Output), false);
                 }
-            } else if self.follows(next, "<!--") {
-                self.shown(text, next);
-                self.markup(next)
-            } else if self.follows(next, "</") {
-                self.shown(text, next);
-                if self.follows(next, "</template") {
-                    if inner == 0 {
-                        return next;
-                    }
-                    inner = inner.saturating_sub(1);
-                }
-                self.after(next, ">")
-            } else if let Some(tag) = self.tag(next) {
-                self.shown(text, next);
-                if tag.name == "template" && !tag.empty {
-                    inner = inner.saturating_add(1);
-                }
-                self.tagged(next, &tag);
-                tag.end
-            } else {
-                // A `<` or a `{` that opens nothing is text.
-                at = next.saturating_add(1);
-                continue;
-            };
-            // Each of them ends past its mark. The walk steps past it
-            // whatever one answers, so it ends.
-            let end = end.max(next.saturating_add(1));
-            (at, text) = (end, end);
+                Within::Element(tag) => self.tagged(start, &tag),
+                Within::Echo | Within::Closing | Within::End => {}
+            }
+            text = end;
         }
-        self.shown(text, self.source.len());
-        self.unclosed(start)
+        self.shown(text, inside.end);
     }
 
     /// Keeps an element as a call, and reads its attributes.
@@ -171,7 +149,7 @@ impl<'source> Reader<'source, '_> {
                 kind: Kind::Other,
             },
             kind => {
-                let mut held = self.unquoted(value);
+                let mut held = unquoted(self.source, value);
                 if matches!(kind, Directive::Each) {
                     held.start = self.each(held.clone());
                 }
@@ -251,77 +229,19 @@ impl<'source> Reader<'source, '_> {
         self.comments(&parsed.program);
     }
 
-    /// The opening tag at `open`, if one is there. One that is never closed
-    /// is an error.
-    fn tag(&mut self, open: usize) -> Option<Tag<'source>> {
-        let tag = opening(self.source, open)?;
-        if !tag.closed {
-            self.unclosed(open);
-        }
-        Some(tag)
-    }
-
-    /// The text of a value without its quotes.
-    fn inside(&self, value: &Range<usize>) -> Option<&'source str> {
-        self.source.get(self.unquoted(value.clone()))
-    }
-
-    /// The bytes of a value without its quotes.
-    fn unquoted(&self, value: Range<usize>) -> Range<usize> {
-        match self.source.as_bytes().get(value.start) {
-            Some(b'"' | b'\'') => {
-                value.start.saturating_add(1)
-                    ..value
-                        .end
-                        .saturating_sub(1)
-                        .max(value.start.saturating_add(1))
-            }
-            _ => value,
-        }
-    }
-
-    /// Where `text` is next, from `at`.
-    fn next(&self, at: usize, text: &str) -> Option<usize> {
-        crate::location::next(self.source, at, text)
-    }
-
-    /// Where a tag or an expression may start next, from `at`.
-    fn mark(&self, at: usize) -> Option<usize> {
-        Some(at.saturating_add(self.source.get(at..)?.find(['<', '{'])?))
-    }
-
-    /// Whether `text` is at `at`.
-    fn follows(&self, at: usize, text: &str) -> bool {
-        let rest = self.source.get(at..);
-        rest.is_some_and(|rest| rest.starts_with(text))
-    }
-
-    /// The byte after the next `text`, which ends what starts at `start`.
-    fn after(&mut self, start: usize, text: &str) -> usize {
-        match self.next(start, text) {
-            Some(at) => at.saturating_add(text.len()),
-            None => self.unclosed(start),
-        }
-    }
-
-    /// Keeps the comment of markup at `open`, and answers the byte after it.
-    /// One that is never closed runs to the end of the source.
-    fn markup(&mut self, open: usize) -> usize {
-        let end = self.after(open, "-->");
-        let whole = self.source.get(open..end).unwrap_or_default();
-        let at = self.lines.locate(open..end);
+    /// Keeps the comment of markup at `bytes`.
+    fn markup(&mut self, bytes: Range<usize>) {
+        let whole = self.source.get(bytes.clone()).unwrap_or_default();
+        let at = self.lines.locate(bytes);
         self.facts
             .comment(CommentKind::Markup, whole, ("<!--", "-->"), at);
-        end
     }
 
-    /// Keeps that what starts at `start` does not end, and answers the end of
-    /// the source.
-    fn unclosed(&mut self, start: usize) -> usize {
+    /// Keeps that what starts at `start` does not end.
+    fn unclosed(&mut self, start: usize) {
         let at = self.lines.locate(start..start);
         let error = Error::new(ErrorKind::Syntax, Reason::Unclosed, at);
         self.facts.errors.push(error);
-        self.source.len()
     }
 }
 

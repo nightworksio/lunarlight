@@ -11,9 +11,7 @@ use oxc_span::SourceType;
 
 use super::Reader;
 use crate::Error;
-
-/// How many steps an error is followed in. Each one reads what is in it again.
-const FOLLOWED: usize = 8;
+use crate::place::FOLLOWED;
 
 /// What closes something.
 const CLOSING: [char; 3] = ['}', ')', ']'];
