@@ -83,7 +83,7 @@ pub const MOST_WAKES: i64 = 1_024;
 /// How long after its instant a wake is forgotten where no program has its job:
 /// a day, as another version of the program, which has it, may be starting
 /// beside this one, or come back.
-pub const FORGOTTEN_AFTER: Duration = Duration::from_secs(86_400);
+pub const FORGOTTEN_AFTER: Duration = Duration::from_hours(24);
 
 /// The name of the list the tables' layout is migrated by.
 pub const HISTORY: &str = "lunarlight-cron";
@@ -542,15 +542,15 @@ impl<S: Sql> Ledger<S> {
         let dialect = self.sql.dialect();
         let ago = i64::try_from(FORGOTTEN_AFTER.as_millis()).unwrap_or(i64::MAX);
         let before = now.as_millisecond().saturating_sub(ago);
-        let mut text = format!(
-            "DELETE FROM lunarlight_wakes WHERE due <= {}",
-            dialect.at(1)
+        let values: Vec<Value> = std::iter::once(before.into())
+            .chain(jobs.iter().map(|job| (*job).into()))
+            .collect();
+        let kept = (2..=values.len()).map(|at| format!(" AND job <> {}", dialect.at(at)));
+        let text = format!(
+            "DELETE FROM lunarlight_wakes WHERE due <= {}{}",
+            dialect.at(1),
+            kept.collect::<Vec<_>>().concat()
         );
-        let mut values: Vec<Value> = vec![before.into()];
-        for job in jobs {
-            values.push((*job).into());
-            text.push_str(&format!(" AND job <> {}", dialect.at(values.len())));
-        }
         let forgotten = self.sql.transaction(vec![Statement::change(text, values)]);
         let answers = forgotten.await.map_err(LedgerError::Store)?;
         Ok(Answer::first(answers).changed)
