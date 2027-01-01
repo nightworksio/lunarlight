@@ -1,0 +1,18 @@
+{
+  "component": "redact",
+  "case": "setting/a-word-that-begins-as-an-anchor-and-ends-as-a-key-goes-with-what-is-after-it",
+  "input": {
+    "text": "password: &base: one\n\"password\": &base: two, \"shown\": 1\napi_key: !x= three\npassword: &token: four\n\"password\": &token: five\nDB_PASSWORD: !a &token: --password six\npassword: !token= seven # note\npassword: &base eight"
+  },
+  "expect": {
+    "ok": {
+      "text": "password: &[REDACTED] [REDACTED]\n\"password\": &[REDACTED] [REDACTED], \"shown\": 1\napi_key: ![REDACTED] [REDACTED]\npassword: &token: [REDACTED]\n\"password\": &[REDACTED]: [REDACTED]\nDB_PASSWORD: ![REDACTED] [REDACTED]\npassword: !token= [REDACTED]\npassword: &base [REDACTED]",
+      "report": {
+        "key:_password": 2,
+        "key:api_key": 2,
+        "key:password": 7,
+        "key:token": 2
+      }
+    }
+  }
+}
