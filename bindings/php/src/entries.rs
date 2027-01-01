@@ -129,6 +129,7 @@ unsafe extern "C" {
         feature = "schedule",
         feature = "secret",
         feature = "sse",
+        feature = "toml",
         feature = "units",
         feature = "yaml"
     ))]
