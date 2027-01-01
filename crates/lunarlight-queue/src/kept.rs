@@ -89,7 +89,6 @@ use lunarlight_store::{
 use crate::backlog::{Backlog, Claim};
 use crate::consumer::Delivery;
 use crate::message::DeadLetter;
-use crate::messages;
 use crate::name::{MessageId, QueueName};
 use crate::sender::{Outgoing, Sender, SenderError};
 use crate::table::{NoVisibility, later, millis};
