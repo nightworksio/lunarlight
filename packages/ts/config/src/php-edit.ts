@@ -2,7 +2,7 @@
 // characters it is about rewritten, and every other character as it was. A key and a value are
 // written as the file writes its own.
 
-import { largest } from '@nightworksio/lunarlight-shared';
+import { append, largest } from '@nightworksio/lunarlight-shared';
 
 import { chars, type Layout, type Style } from './php-layout.ts';
 import { changed, type Quote, quoted, said } from './php-literal.ts';
@@ -503,7 +503,7 @@ export class Edit {
         } else {
             all.push([spot.start, spot.end, `${spot.before}${element}${spot.after}`]);
         }
-        all.push(...this.#kept(items.slice(0, index), key, items.slice(index)));
+        append(all, this.#kept(items.slice(0, index), key, items.slice(index)));
         return spliced(this.#layout.text, all);
     }
 
@@ -680,7 +680,7 @@ export class Edit {
         // An element written with no key is taken out of a list, which closes up behind it as PHP
         // numbers a list; the elements after one written with a key keep theirs.
         if (item.key !== undefined) {
-            splices.push(...this.#kept(items.slice(0, index), undefined, items.slice(index + 1)));
+            append(splices, this.#kept(items.slice(0, index), undefined, items.slice(index + 1)));
         }
         return spliced(text, splices);
     }
@@ -719,7 +719,7 @@ export class Edit {
         } else {
             splices.push([item.key.start, item.key.end, written]);
         }
-        splices.push(...this.#kept(array.items.slice(0, index), key, array.items.slice(index + 1)));
+        append(splices, this.#kept(array.items.slice(0, index), key, array.items.slice(index + 1)));
         return spliced(text, splices);
     }
 }
