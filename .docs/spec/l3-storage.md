@@ -25,20 +25,24 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   expect the same, one wins. Every store says so but `store-fastly-kv`, whose
   host does not promise it, and `Sealed` and `Pieced` say what the store
   beneath them does. A queue whose messages are claimed asks it as it is made.
-- `Kv`'s `write_together` makes a batch of `Write`s, sets and deletes each
-  held to the versionstamp it read, all or none, and answers `Together`:
-  each set's new versionstamp, or the first write whose key had moved. A
-  key is written once in a batch. `together` says how many writes a store
-  makes in one step of its host's, and is none where the host has no such
-  step: that store refuses every batch, and none writes one in turn.
-  `MemoryKv` makes a batch under its lock, and `SqlKv` in one transaction
-  whose every write fails where its key moved. `DynamoDb` makes up to 100
-  in one `TransactWriteItems` once it is told the table is in one region,
-  as a table with multi-Region strong consistency refuses transactions.
+- `Kv`'s `write_together` makes a batch of `Write`s, sets and deletes
+  each held to the versionstamp it read, all or none, and answers
+  `Together`: each set's new versionstamp, or the first write whose key
+  had moved. A `Write::Check` writes nothing and holds the batch to a
+  key it only read, at a versionstamp or absent: of two batches that
+  each write what the other checks, one is written. A key is named once
+  in a batch. `together` says how many writes a store makes in one step
+  of its host's, and is none where the host has no such step: that store
+  refuses every batch, and none writes one in turn. `MemoryKv` makes a
+  batch under its lock, and `SqlKv` in one transaction whose every write
+  fails where its key moved, and which holds a key that is checked as it
+  holds one it writes. `DynamoDb` makes up to 100 in one
+  `TransactWriteItems` once it is told the table is in one region, as a
+  table with multi-Region strong consistency refuses transactions.
   `DenoKv` makes up to 100 in one atomic operation, and reads each key
-  after a failed check to name the one that moved. `Sealed` and `Pieced` say what
-  the store beneath them does; Spin's store and a forge's branch write
-  nothing together.
+  after a failed check to name the one that moved. `Sealed` and `Pieced`
+  say what the store beneath them does; Spin's store and a forge's
+  branch write nothing together.
 - `Kv` names `MOST_KEY_BYTES`, 512, the longest key every store keeps, its
   parts' bytes and one for each part, and a store's `most_key` and
   `most_value` say its own bounds: `MOST_KEY_BYTES` on every store but
@@ -175,6 +179,17 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   may be another's, as two that count write alike. So a change is made once
   or not at all. A `Limiter` counts such a request again and gives nothing
   back twice, which errs on the side of the limit.
+- `Records`' `update_together` does the same for `Several` records, each an
+  `At` of a type of its own: each is read with its versionstamp, one
+  function decides on all of them, and all are written in one batch or none.
+  Each is held to what was read, one that is left or was not there by a
+  `Write::Check`, so a decision to leave them all is held too. Nothing of
+  it is tried over a store whose `together` is less than the records, or
+  with two at one key: that is refused before any is read.
+- After a batch the store did not answer, the records are read back, and it
+  is made again only where each is as it was and the batch replaces or
+  removes one that was there, as then one of the two lands at most.
+  Anything else is `Unsettled`. An error does not say which record it is of.
 - `Lease` (the `lease` feature, off by default) is a lock held for a
   while at one key of a `Kv`, for work that outlives a process, written
   only through its conditional write, so of the runners that ask at once
