@@ -296,6 +296,9 @@ fn a_push_s_paths_are_each_named_once_in_the_order_they_first_are() {
         (commit.sha(), commit.message(), commit.login(), commit.url()),
         ("a", "change a", Some("ana"), Some("https://x.example/a"))
     );
+    let tied = |account: Option<&crate::Account>| account.map(|one| one.login().to_owned());
+    assert_eq!(tied(commit.author_account()).as_deref(), Some("ana"));
+    assert_eq!(tied(commit.committer_account()).as_deref(), Some("bo"));
     let author = commit.author().unwrap();
     assert_eq!(author.name(), "Ana");
     assert_eq!(author.at().unwrap().to_string(), "2026-01-02T02:04:05Z");

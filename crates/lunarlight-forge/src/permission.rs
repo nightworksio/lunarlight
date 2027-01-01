@@ -379,16 +379,21 @@ struct LabToken {
     expires_at: Option<String>,
 }
 
+/// The token `body` holds, found.
+fn token(_: Forge, body: &[u8]) -> Result<Option<TokenInfo>, Error> {
+    itself(body).map(Some)
+}
+
 /// The token `body` holds.
 ///
 /// # Errors
 ///
 /// [`Kind::Malformed`] where it is no token, or the day it expires is not
 /// one.
-fn token(_: Forge, body: &[u8]) -> Result<Option<TokenInfo>, Error> {
+fn itself(body: &[u8]) -> Result<TokenInfo, Error> {
     let read: LabToken = json(body)?;
     let expires = read.expires_at.as_deref().map(day).transpose()?;
-    Ok(Some(TokenInfo {
+    Ok(TokenInfo {
         name: read.name,
         user: read.user_id.map(|Counted(id)| id),
         active: read.active,
@@ -405,7 +410,7 @@ fn token(_: Forge, body: &[u8]) -> Result<Option<TokenInfo>, Error> {
             })
             .collect(),
         expires,
-    }))
+    })
 }
 
 /// The scopes of the GitLab token `body` holds, where they say what it may
@@ -413,11 +418,8 @@ fn token(_: Forge, body: &[u8]) -> Result<Option<TokenInfo>, Error> {
 /// that names none, as GitLab gives a token one or the other and an older
 /// one does not name the granular ones to the token itself.
 pub(crate) fn token_scopes(body: &[u8]) -> Result<Option<Vec<String>>, Error> {
-    let read: LabToken = json(body)?;
-    let granular = read
-        .granular_scopes
-        .is_some_and(|scopes| !scopes.is_empty());
-    Ok(Some(read.scopes).filter(|scopes| !granular && !scopes.is_empty()))
+    let read = itself(body)?;
+    Ok(Some(read.scopes).filter(|scopes| read.granular.is_empty() && !scopes.is_empty()))
 }
 
 impl Repository {
