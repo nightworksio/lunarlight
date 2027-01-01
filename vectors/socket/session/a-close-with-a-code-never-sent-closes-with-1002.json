@@ -1,0 +1,40 @@
+{
+  "component": "socket",
+  "case": "session/a-close-with-a-code-never-sent-closes-with-1002",
+  "input": {
+    "role": "client",
+    "key": "37fa213d",
+    "steps": [
+      {
+        "receives": "880203ed"
+      },
+      {
+        "step": null
+      },
+      {
+        "writes": null
+      },
+      {
+        "step": null
+      },
+      {
+        "step": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      "write",
+      {
+        "written": "888237fa213d3410"
+      },
+      {
+        "error": "the other side broke the WebSocket protocol: a close carries a code that is never sent"
+      },
+      {
+        "closed": 1002
+      }
+    ]
+  }
+}

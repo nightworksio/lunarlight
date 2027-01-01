@@ -1,0 +1,40 @@
+{
+  "component": "socket",
+  "case": "session/a-close-with-half-a-code-closes-with-1002",
+  "input": {
+    "role": "client",
+    "key": "37fa213d",
+    "steps": [
+      {
+        "receives": "880103"
+      },
+      {
+        "step": null
+      },
+      {
+        "writes": null
+      },
+      {
+        "step": null
+      },
+      {
+        "step": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      "write",
+      {
+        "written": "888237fa213d3410"
+      },
+      {
+        "error": "the other side broke the WebSocket protocol: a close's code is cut short"
+      },
+      {
+        "closed": 1002
+      }
+    ]
+  }
+}

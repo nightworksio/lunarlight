@@ -1,0 +1,51 @@
+{
+  "component": "socket",
+  "case": "session/a-message-is-refused-where-too-much-waits-before-it",
+  "input": {
+    "role": "client",
+    "most": 8,
+    "key": "37fa213d",
+    "steps": [
+      {
+        "text": "a"
+      },
+      {
+        "text": "ab"
+      },
+      {
+        "text": "a"
+      },
+      {
+        "ping": null
+      },
+      {
+        "writes": null
+      },
+      {
+        "text": "nine byte"
+      },
+      {
+        "writes": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      {
+        "error": "what was sent before it still waits to be written"
+      },
+      null,
+      {
+        "error": "what was sent before it still waits to be written"
+      },
+      {
+        "written": "818137fa213d56818137fa213d56"
+      },
+      null,
+      {
+        "written": "818937fa213d59934f581798584952"
+      }
+    ]
+  }
+}
