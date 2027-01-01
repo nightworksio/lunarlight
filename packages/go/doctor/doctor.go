@@ -47,6 +47,11 @@ type Evidence struct {
 // means and what to do, or, from a check written as sentences, says all
 // three in the one sentence of What and leaves the other two empty; any
 // check may say either or neither, empty where it says none.
+//
+// Said is the JSON text of the messages its sentences are said by, each an
+// `id` and its `arguments` under `title`, `what`, `means` or `todo`, or
+// empty. The JSON rendering writes them, for a reader that has their
+// catalog.
 type Check struct {
 	ID       string
 	Title    string
@@ -56,6 +61,7 @@ type Check struct {
 	Todo     string
 	Location *Location
 	Evidence []Evidence
+	Said     string
 }
 
 // Report is what a doctor found, made once and rendered as often as it is
@@ -69,8 +75,8 @@ type Report struct {
 // is empty. The JSON and the SARIF renderings write the object as the
 // application wrote it, with the space between its tokens taken out. It
 // refuses, with an error of kind `request`, an extension that is not one
-// JSON object with each key once, and quotes nothing of what it was
-// handed.
+// JSON object with each key once and a check whose Said holds no message for
+// a sentence it has, and quotes nothing of what it was handed.
 func NewReport(ctx context.Context, name string, checks []Check, extension string) (*Report, error) {
 	var secrets []secret.Secret
 	written := make([]map[string]any, 0, len(checks))
@@ -81,6 +87,9 @@ func NewReport(ctx context.Context, name string, checks []Check, extension strin
 		}
 		if check.Todo != "" {
 			one["todo"] = check.Todo
+		}
+		if check.Said != "" {
+			one["said"] = check.Said
 		}
 		if check.Location != nil {
 			one["location"] = map[string]any{"file": check.Location.File, "line": check.Location.Line, "column": check.Location.Column}
