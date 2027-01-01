@@ -35,9 +35,68 @@ pub(crate) unsafe fn wiped(answered: *mut Answered) -> Box<[u8]> {
     value
 }
 
+/// What the host hands back once it has copied what [`answer`] left. It is
+/// taken back and wiped as it is dropped, so a post-return that takes one
+/// is an empty body.
+#[repr(transparent)]
+pub(crate) struct Copied(*mut Answered);
+
+impl Drop for Copied {
+    fn drop(&mut self) {
+        // SAFETY: the host hands back what `answer` answered, once, and one
+        // value is dropped once.
+        drop(unsafe { wiped(self.0) });
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use std::alloc::{GlobalAlloc, Layout, System};
+    use std::cell::Cell;
+
     use super::*;
+
+    thread_local! {
+        /// How many bytes this thread holds. It is set up without
+        /// allocating, so the allocator can read it.
+        static HELD: Cell<usize> = const { Cell::new(0) };
+    }
+
+    /// Moves this thread's count. A thread that is ending has no count to
+    /// move, and what it frees then is no test's.
+    fn count(moved: impl FnOnce(usize) -> usize) {
+        let _ = HELD.try_with(|held| held.set(moved(held.get())));
+    }
+
+    /// The system's allocator, counting what each thread holds.
+    struct Counting;
+
+    // SAFETY: every call is the system allocator's, handed on as it came.
+    unsafe impl GlobalAlloc for Counting {
+        unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+            count(|held| held.wrapping_add(layout.size()));
+            // SAFETY: the caller keeps what the system's allocator asks.
+            unsafe { System.alloc(layout) }
+        }
+
+        unsafe fn dealloc(&self, block: *mut u8, layout: Layout) {
+            count(|held| held.wrapping_sub(layout.size()));
+            // SAFETY: the caller keeps what the system's allocator asks.
+            unsafe { System.dealloc(block, layout) }
+        }
+    }
+
+    #[global_allocator]
+    static ALLOCATOR: Counting = Counting;
+
+    #[test]
+    fn what_the_host_has_copied_is_given_back_as_it_is_dropped() {
+        let before = HELD.get();
+        let copied = Copied(answer(Box::from(&b"hunter2"[..])));
+        assert!(HELD.get() >= before + 7, "the answer holds its bytes");
+        drop(copied);
+        assert_eq!(HELD.get(), before, "every byte is given back");
+    }
 
     #[test]
     fn an_answer_is_left_whole_and_taken_back_as_zeros() {
