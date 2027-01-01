@@ -149,7 +149,7 @@ impl Jar {
         };
         let jar = jar.public_suffixes(suffixes);
         Ok(Self {
-            kept: RefCell::new(Some(Keeping::Own(jar))),
+            kept: RefCell::new(Some(Keeping::Own(Box::new(jar)))),
             clock: clock.map(Zval::shallow_clone),
         })
     }
