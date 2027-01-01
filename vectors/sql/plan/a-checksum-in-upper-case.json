@@ -1,0 +1,30 @@
+{
+  "component": "sql",
+  "case": "plan/a-checksum-in-upper-case",
+  "input": {
+    "migrations": [
+      {
+        "version": 1,
+        "name": "notes",
+        "text": "CREATE TABLE notes (id INTEGER);"
+      }
+    ],
+    "recorded": [
+      {
+        "version": 1,
+        "name": "notes",
+        "checksum": "9FA55A418BE3DE443DDF5E8662E2ED30390EDE5115BDA7780B8B8B57AC83C826",
+        "state": "done"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "version": 1,
+        "name": "notes",
+        "state": "changed"
+      }
+    ]
+  }
+}

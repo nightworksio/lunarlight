@@ -1,0 +1,10 @@
+{
+  "component": "sql",
+  "case": "file/more-digits-than-an-integer",
+  "input": {
+    "file": "99999999999999999999_a.sql"
+  },
+  "expect": {
+    "error": "file"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "sql",
+  "case": "file/another-extension",
+  "input": {
+    "file": "0001_notes.txt"
+  },
+  "expect": {
+    "error": "file"
+  }
+}

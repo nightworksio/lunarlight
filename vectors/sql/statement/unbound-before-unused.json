@@ -1,0 +1,17 @@
+{
+  "component": "sql",
+  "case": "statement/unbound-before-unused",
+  "input": {
+    "dialect": "sqlite",
+    "sql": "SELECT $3",
+    "params": [
+      {
+        "integer": "1"
+      }
+    ]
+  },
+  "expect": {
+    "error": "unbound",
+    "number": 3
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "component": "sql",
+  "case": "plan/none-ran",
+  "input": {
+    "migrations": [
+      {
+        "version": 1,
+        "name": "notes",
+        "text": "CREATE TABLE notes (id INTEGER);"
+      },
+      {
+        "version": 2,
+        "name": "tags",
+        "text": "CREATE TABLE tags (id INTEGER);"
+      },
+      {
+        "version": 4,
+        "name": "links",
+        "text": "CREATE TABLE links (id INTEGER);"
+      }
+    ],
+    "recorded": []
+  },
+  "expect": {
+    "ok": [
+      {
+        "version": 1,
+        "name": "notes",
+        "state": "pending"
+      },
+      {
+        "version": 2,
+        "name": "tags",
+        "state": "pending"
+      },
+      {
+        "version": 4,
+        "name": "links",
+        "state": "pending"
+      }
+    ]
+  }
+}

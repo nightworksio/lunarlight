@@ -1,0 +1,10 @@
+{
+  "component": "sql",
+  "case": "checksum/beyond-ascii",
+  "input": {
+    "text": "INSERT INTO notes (body) VALUES ('café ✓ 😀');\n"
+  },
+  "expect": {
+    "ok": "1f25b093d7af935f3b23f1db326d006550690ceea31ef43fcfc69e1d11dd96ef"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "component": "sql",
+  "case": "plan/line-ends-changed",
+  "input": {
+    "migrations": [
+      {
+        "version": 1,
+        "name": "notes",
+        "text": "SELECT 1;\r\n"
+      }
+    ],
+    "recorded": [
+      {
+        "version": 1,
+        "name": "notes",
+        "checksum": "b4e0497804e46e0a0b0b8c31975b062152d551bac49c3c2e80932567b4085dcd",
+        "state": "done"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "version": 1,
+        "name": "notes",
+        "state": "done"
+      }
+    ]
+  }
+}

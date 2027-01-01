@@ -1,0 +1,23 @@
+{
+  "component": "sql",
+  "case": "statement/a-value-with-no-parameter",
+  "input": {
+    "dialect": "postgres",
+    "sql": "SELECT $1, $3",
+    "params": [
+      {
+        "integer": "1"
+      },
+      {
+        "integer": "2"
+      },
+      {
+        "integer": "3"
+      }
+    ]
+  },
+  "expect": {
+    "error": "unused",
+    "number": 2
+  }
+}

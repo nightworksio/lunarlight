@@ -1,0 +1,10 @@
+{
+  "component": "sql",
+  "case": "file/a-sign",
+  "input": {
+    "file": "-1_notes.sql"
+  },
+  "expect": {
+    "error": "file"
+  }
+}

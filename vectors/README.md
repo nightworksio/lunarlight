@@ -304,7 +304,7 @@ validator, and is written from the row.
 | `slack` | the head of `crates/lunarlight-slack/tests/vectors.rs` | the directory: `refusal/` or `code/` |
 | `socket` | the head of `crates/lunarlight-socket/tests/vectors.rs` | the directory: `frames/`, `write/`, `close/`, `place/`, `at-web/`, `dial/`, `handshake/` or `unchosen/` |
 | `spa` | the head of `crates/lunarlight-spa/tests/vectors.rs` | the directory: `serve/` or `list/` |
-| `sql` | the head of `crates/lunarlight-sql/tests/vectors.rs` | the directories: `cursor/made/` or `cursor/read/` |
+| `sql` | the head of `crates/lunarlight-sql/tests/vectors.rs` | the directories: `cursor/made/`, `cursor/read/`, `checksum/`, `file/`, `statement/` or `plan/` |
 | `sse` | the head of `crates/lunarlight-sse/tests/vectors.rs` | the directory: `parse/` or `write/` |
 | `statement` | [`statement/README.md`](statement/README.md) | `input.op`: `detect`, `read`, `check` or `options` |
 | `store` | the head of `crates/lunarlight-store/tests/vectors.rs` | the directories: `limit/take/`, `limit/kept/`, `page/cursor/`, `page/cut/`, `together/`, `records/`, `remote/request/`, `remote/read/`, `remote/answers/`, `remote/answered/`, `remote/error/` or `remote/failed/` |

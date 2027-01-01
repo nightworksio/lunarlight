@@ -1,0 +1,10 @@
+{
+  "component": "sql",
+  "case": "file/no-underscore",
+  "input": {
+    "file": "0001.sql"
+  },
+  "expect": {
+    "error": "file"
+  }
+}

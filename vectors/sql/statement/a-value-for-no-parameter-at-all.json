@@ -1,0 +1,17 @@
+{
+  "component": "sql",
+  "case": "statement/a-value-for-no-parameter-at-all",
+  "input": {
+    "dialect": "sqlite",
+    "sql": "SELECT 1",
+    "params": [
+      {
+        "text": "ada"
+      }
+    ]
+  },
+  "expect": {
+    "error": "unused",
+    "number": 1
+  }
+}

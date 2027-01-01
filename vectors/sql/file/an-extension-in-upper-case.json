@@ -1,0 +1,10 @@
+{
+  "component": "sql",
+  "case": "file/an-extension-in-upper-case",
+  "input": {
+    "file": "0001_notes.SQL"
+  },
+  "expect": {
+    "error": "file"
+  }
+}

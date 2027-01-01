@@ -1,0 +1,13 @@
+{
+  "component": "sql",
+  "case": "file/a-name-that-is-an-underscore",
+  "input": {
+    "file": "1__.sql"
+  },
+  "expect": {
+    "ok": {
+      "version": 1,
+      "name": "_"
+    }
+  }
+}

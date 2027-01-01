@@ -1,0 +1,13 @@
+{
+  "component": "sql",
+  "case": "file/the-largest-version",
+  "input": {
+    "file": "9007199254740991_a.sql"
+  },
+  "expect": {
+    "ok": {
+      "version": 9007199254740991,
+      "name": "a"
+    }
+  }
+}

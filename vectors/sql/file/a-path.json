@@ -1,0 +1,10 @@
+{
+  "component": "sql",
+  "case": "file/a-path",
+  "input": {
+    "file": "migrations/0001_notes.sql"
+  },
+  "expect": {
+    "error": "file"
+  }
+}
