@@ -10,7 +10,7 @@ use lunarlight_aws_lambda::{Context, Failure, Function, Invocation, Serve, Serve
 use lunarlight_clock::{Clock, SystemClock};
 use lunarlight_http::{Http, Response};
 use lunarlight_moth::handover::{Received, Target, TrustedHeaders};
-use lunarlight_moth::{App, JobError, Runs, StartError, Unserved};
+use lunarlight_moth::{App, JobError, Runs, StartError, Unserved, Wake};
 use lunarlight_rand::SystemRandom;
 use lunarlight_secret::SecretText;
 
@@ -263,12 +263,19 @@ impl<C: Send + Sync + 'static> Serve for Answering<C> {
     /// it does not take or a header that is none, is answered `400` with
     /// no body before the application sees it, as every host answers a
     /// request it cannot hand over (`Unserved::Unread`).
+    ///
+    /// A job the answer wakes is not run, and the application logs so: Lambda
+    /// freezes the function once it has answered.
     async fn serve(&self, request: RequestPayload, _: Context) -> Response {
         match incoming(&request) {
             Some(incoming) => {
                 let (head, body) = incoming.into_parts();
                 let handed = self.app.answer_from(head, Whole(body), Waited, None);
-                Response::from(handed.await.response)
+                let mut response = handed.await.response;
+                if let Some(wake) = Wake::taken(&mut response) {
+                    self.app.unwoken(&wake);
+                }
+                Response::from(response)
             }
             None => Response::from(Unserved::Unread.response()),
         }
@@ -348,6 +355,8 @@ impl<C: Send + Sync + 'static> Events<C> {
     /// The rule of a job of a moment is a look: the job runs for the moment
     /// the application names where that has come by the instant the rule
     /// fired at, and not at all otherwise, which is `{}` too.
+    ///
+    /// A job it wakes is not run, and the application logs so.
     async fn fire(&self, scheduled: Scheduled) -> Result<SecretText, Failure> {
         let unknown = || {
             let said = format!(
@@ -369,7 +378,12 @@ impl<C: Send + Sync + 'static> Events<C> {
             self.app.fire(name, scheduled.due).await
         };
         match fired {
-            Ok(_) => Ok(SecretText::plain("{}")),
+            Ok(wake) => {
+                if let Some(wake) = wake {
+                    self.app.unwoken(&wake);
+                }
+                Ok(SecretText::plain("{}"))
+            }
             Err(JobError::Unknown { .. }) => Err(unknown()),
             Err(failed) => Err(Failure::new(JOB_FAILED, failed.to_string())),
         }
