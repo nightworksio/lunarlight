@@ -35,6 +35,16 @@ fn each_kind_has_a_name_and_a_message() {
             "whether an image's description holds a link that starts with an image cannot be told",
         ),
         (
+            Kind::TooManyLines { limit: 9 },
+            "too_many_lines",
+            "the text has more lines than 9",
+        ),
+        (
+            Kind::TooManyMarks,
+            "too_many_marks",
+            "a paragraph or a table has too many marks for its length",
+        ),
+        (
             Kind::FrontMatter,
             "front_matter",
             "the front matter is not written in its language",

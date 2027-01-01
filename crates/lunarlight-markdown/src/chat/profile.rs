@@ -541,8 +541,10 @@ impl<'a> Profile<'a> {
     ///
     /// # Errors
     ///
-    /// [`Kind::TooLarge`](crate::Kind::TooLarge) and
-    /// [`Kind::TooDeep`](crate::Kind::TooDeep) for Markdown past the
+    /// [`Kind::TooLarge`](crate::Kind::TooLarge),
+    /// [`Kind::TooDeep`](crate::Kind::TooDeep),
+    /// [`Kind::TooManyLines`](crate::Kind::TooManyLines) and
+    /// [`Kind::TooManyMarks`](crate::Kind::TooManyMarks) for Markdown past the
     /// profile's [`Limits`], and [`Kind::OpenBlock`](crate::Kind::OpenBlock),
     /// [`Kind::LooseUnderline`](crate::Kind::LooseUnderline) and
     /// [`Kind::UnclearTitle`](crate::Kind::UnclearTitle) for the three
