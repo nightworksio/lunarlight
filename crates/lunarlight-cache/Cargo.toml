@@ -24,6 +24,8 @@ jiff.workspace = true
 lunarlight-backoff.workspace = true
 # Whether an entry's time has passed, and the wait between two looks.
 lunarlight-clock.workspace = true
+# The digest a key too long for its store is kept under.
+lunarlight-crypto.workspace = true
 # One turn at a time for a key within the process.
 lunarlight-lock.workspace = true
 lunarlight-problem = { workspace = true, optional = true }

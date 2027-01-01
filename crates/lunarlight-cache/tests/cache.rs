@@ -16,7 +16,8 @@ mod cache {
 
     use jiff::Timestamp;
     use lunarlight_cache::{
-        Cache, Everyone, How, Kept, Key, Kind, Lifetimes, Limits, Look, Refreshed, Subject, Swept,
+        Cache, Everyone, How, Kept, Key, Kind, Lifetimes, Limits, Look, MOST_KEY_BYTES, Refreshed,
+        Subject, Swept,
     };
     use lunarlight_lock::MOST_KEYS;
     use lunarlight_port::poll_once;
@@ -25,7 +26,7 @@ mod cache {
         FakeKv, FakeRandom, LaggingKv, StoppedClock, StoppedTimer, answered, sendable,
     };
 
-    use crate::store::{Trouble, Troubled};
+    use crate::store::{Brief, Trouble, Troubled};
 
     const SECOND: Duration = Duration::from_secs(1);
 
@@ -677,6 +678,60 @@ mod cache {
         assert_eq!(served.how, How::Worked(Kept::Kept));
         let served = done(cache.get(&stale, unasked)).unwrap();
         assert_eq!(served.how, How::Stale);
+    }
+
+    /// A key as long as the cache takes is kept in a store that writes no key
+    /// so long, and is read back as its own alone.
+    #[test]
+    fn a_key_too_long_for_its_store_is_kept_under_a_digest_of_it() {
+        const OWN: Kind<Subject, String> = Kind::new("page", PLAIN);
+        let (kv, clock) = (Brief::default(), StoppedClock::default());
+        let cache = process(&kv, &clock, 1);
+        let long = |last: &str| "n".repeat(MOST_KEY_BYTES - 5 - last.len()) + last;
+        let ada = Subject::new("a").unwrap();
+        let keys = [
+            PAGE.key(&long("1")).unwrap(),
+            PAGE.key(&long("2")).unwrap(),
+            OWN.key(&ada, &long("1")).unwrap(),
+            OWN.key(&Subject::new("b").unwrap(), &long("1")).unwrap(),
+            PAGE.key("short").unwrap(),
+        ];
+        for (place, key) in keys.iter().enumerate() {
+            let value = place.to_string();
+            let served = done(cache.get(key, || says(&value))).unwrap();
+            assert_eq!(served.how, How::Worked(Kept::Kept));
+        }
+        for (place, key) in keys.iter().enumerate() {
+            let served = done(cache.get(key, unasked)).unwrap();
+            assert_eq!(
+                (served.value, served.how),
+                (place.to_string(), How::Fresh),
+                "{place}"
+            );
+        }
+        let mut words: Vec<_> = done(kv.list(&["cache".to_owned()]))
+            .unwrap()
+            .into_iter()
+            .map(|pair| (pair.key[1].clone(), pair.key[2].clone(), pair.key.len()))
+            .collect();
+        words.sort();
+        let entry = |word: &str, parts| ("entry".to_owned(), word.to_owned(), parts);
+        let digested = entry("long", 4);
+        assert_eq!(
+            words,
+            [
+                entry("everyone", 5),
+                digested.clone(),
+                digested.clone(),
+                digested.clone(),
+                digested,
+            ]
+        );
+        done(cache.forget(&keys[0])).unwrap();
+        assert!(matches!(done(cache.look(&keys[0])), Look::Miss));
+        clock.advance(100 * SECOND);
+        let swept = done(cache.sweep(PageSize::new(100).unwrap(), None)).unwrap();
+        assert_eq!((swept.removed, swept.foreign), (5, 0));
     }
 
     #[test]

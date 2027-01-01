@@ -145,7 +145,7 @@ impl<K: Kv, C: Clock, T: Timer, R: Random> Cache<K, C, T, R> {
     /// one takes it as. There is none where a turn lasts no time.
     fn lease<V>(&self, key: &Key<V>) -> Option<(Lease<&K, &C>, &str)> {
         let holder = self.holder.as_deref()?;
-        let at = key.parts(&self.prefix, TURN);
+        let at = key.within(&self.kv, &self.prefix, TURN);
         let lease = Lease::new(&self.kv, &self.clock, at, self.limits.longest_turn()).ok()?;
         Some((lease, holder))
     }
