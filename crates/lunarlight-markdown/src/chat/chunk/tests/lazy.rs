@@ -2,6 +2,7 @@
 //! place does.
 
 use super::*;
+use crate::chat::chunk::cut as places;
 
 /// What `chunk` answers where each piece that does not fit is cut at every
 /// place of the coarsest level that splits it, and each piece that fits is
@@ -35,7 +36,7 @@ fn eager(profile: &Profile, markdown: &str, test: Fits<'_>) -> Result<Vec<Messag
         }
         let finer = LEVELS
             .into_iter()
-            .map(|level| apart(&piece, &cut(&piece, level)))
+            .map(|level| apart(&piece, &places(&piece, level)))
             .find(|finer| finer.len() > 1);
         if let Some(finer) = finer {
             pending.extend(finer.into_iter().rev());
@@ -77,7 +78,7 @@ fn a_lazy_cut_answers_as_a_cut_at_every_place_does() {
         let paragraphs = paragraphs(&mut seed);
         let first = usize::try_from(seed.number() % 120 + 8).unwrap();
         let rest = usize::try_from(seed.number() % 120 + 8).unwrap();
-        let quoted = seed.number() % 2 == 0;
+        let quoted = seed.number().is_multiple_of(2);
         let markdown = paragraphs
             .iter()
             .map(|words| {
