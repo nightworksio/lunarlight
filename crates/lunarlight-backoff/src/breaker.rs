@@ -63,8 +63,10 @@ pub const MOST_INSTANT_MS: u64 = (1 << 53) - 1;
 ///   breaker as it is, handing on the trial it was.
 /// - A failure that comes in while it is open, from a request let through
 ///   before it opened, is passed over, since the breaker already acts on
-///   what it says; a late refusal for a rate limit still extends the
-///   pause.
+///   what it says. A late refusal for a rate limit extends the pause where
+///   the wait it names ends later, and says nothing more: requests that
+///   went together and are refused together open it once, so the next
+///   pause is the second and not the longest.
 /// - A request that was never sent says nothing of the service, and gives
 ///   back the trial it held.
 ///
@@ -170,11 +172,13 @@ impl Breaker {
             // handed on.
             Outcome::Throttled(Some(named)) if millis(named) == 0 => self.give_back(trial),
             Outcome::Throttled(named) => {
-                let pause = named.map_or_else(
-                    || trip.pause.wait(self.trips, draw),
-                    |named| named.min(trip.longest()),
-                );
-                self.open(now, pause, trial);
+                let named = named.map(|named| named.min(trip.longest()));
+                if trial || self.open_until.is_none() {
+                    let pause = named.unwrap_or_else(|| trip.pause.wait(self.trips, draw));
+                    self.open(now, pause);
+                } else if let Some(named) = named {
+                    self.extend(now, named);
+                }
             }
             Outcome::Failed(target) => {
                 // A breaker that is open acts on what a late failure says
@@ -189,7 +193,7 @@ impl Breaker {
                 self.failures = self.failures.saturating_add(1);
                 self.target = target;
                 if trial || self.failures >= trip.failures.max(1) {
-                    self.open(now, trip.pause.wait(self.trips, draw), trial);
+                    self.open(now, trip.pause.wait(self.trips, draw));
                 }
             }
         }
@@ -262,20 +266,22 @@ impl Breaker {
         }
     }
 
-    /// Opens it for `pause` from `now`, or for the pause it is in where
-    /// that ends later: a pause is never cut short.
-    ///
-    /// The trial that came to this, where `trial` says it did, holds it no
-    /// longer. Another trial that is out keeps holding it, so that no
-    /// second goes while its answer may still come; a closed breaker holds
-    /// none.
-    fn open(&mut self, now: u64, pause: Duration, trial: bool) {
-        let until = now.saturating_add(millis(pause)).min(MOST_INSTANT_MS);
-        if trial || self.open_until.is_none() {
-            self.trial_until = None;
-        }
-        self.open_until = Some(self.open_until.map_or(until, |was| was.max(until)));
+    /// Opens it for `pause` from `now`, where it was closed or its trial
+    /// came to this: a trial that did holds it no longer, and a closed
+    /// breaker holds none.
+    fn open(&mut self, now: u64, pause: Duration) {
+        self.trial_until = None;
+        self.extend(now, pause);
         self.trips = self.trips.saturating_add(1);
+    }
+
+    /// Keeps it open for `pause` from `now`, or for the pause it is in
+    /// where that ends later: a pause is never cut short. A trial that is
+    /// out keeps holding it, so that no second goes while its answer may
+    /// still come.
+    fn extend(&mut self, now: u64, pause: Duration) {
+        let until = now.saturating_add(millis(pause)).min(MOST_INSTANT_MS);
+        self.open_until = Some(self.open_until.map_or(until, |was| was.max(until)));
     }
 }
 
