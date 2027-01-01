@@ -16,6 +16,7 @@ export * as webpush from '@nightworksio/lunarlight-webpush';
 export * as shared from '@nightworksio/lunarlight-shared';
 export * as clock from '@nightworksio/lunarlight-clock';
 export * as crypto from '@nightworksio/lunarlight-crypto';
+export * as encoding from '@nightworksio/lunarlight-encoding';
 export * as http from '@nightworksio/lunarlight-http';
 export * as secret from '@nightworksio/lunarlight-secret';
 // The ports webpush signs and seals through, and a private key's public half (signing.ts).

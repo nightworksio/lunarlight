@@ -8,6 +8,7 @@ import * as web from '@nightworksio/lunarlight-web';
 const {
     clock,
     crypto,
+    encoding,
     http,
     ip,
     openid,
@@ -60,7 +61,7 @@ export const checks: Readonly<Record<string, () => Promise<void> | void>> = {
         const names = namesOf(web);
         holds(
             names ===
-                'ENGINES ModuleRequired clock crypto http ip openid requireExports requireModule secret shared signing url webhook webpush whyNot',
+                'ENGINES ModuleRequired clock crypto encoding http ip openid requireExports requireModule secret shared signing url webhook webpush whyNot',
             `it exports ${names}`,
         );
         holds(
@@ -176,7 +177,7 @@ export const checks: Readonly<Record<string, () => Promise<void> | void>> = {
         // The same key as the pair a Web Push library hands out.
         const paired = crypto.VapidKey.fromBase64url(
             POINT,
-            new secret.Secret(crypto.base64url(unhex(SCALAR)), 'PUSH_SECRET'),
+            new secret.Secret(encoding.base64url(unhex(SCALAR)), 'PUSH_SECRET'),
         );
         holds(paired.public().equals(key.public()), 'the pair is another key');
         holds(!String(key).includes(SCALAR) && !JSON.stringify(key).includes('"d"'), 'it is shown');
@@ -200,7 +201,7 @@ export const checks: Readonly<Record<string, () => Promise<void> | void>> = {
                 endpoint: 'https://push.example.net/send/abc123',
                 keys: {
                     p256dh: POINT,
-                    auth: crypto.base64url(new Uint8Array(16).fill(7)),
+                    auth: encoding.base64url(new Uint8Array(16).fill(7)),
                 },
             }),
         );
@@ -226,7 +227,7 @@ export const checks: Readonly<Record<string, () => Promise<void> | void>> = {
         holds(match !== null && match[4] === POINT, 'the authorization does not name the key');
         const [, first = '', second = '', third = ''] = match ?? [];
         const claims = JSON.parse(
-            new TextDecoder().decode(crypto.fromBase64url(second) ?? new Uint8Array()),
+            new TextDecoder().decode(encoding.fromBase64url(second) ?? new Uint8Array()),
         ) as {
             aud?: unknown;
             exp?: unknown;
@@ -242,7 +243,7 @@ export const checks: Readonly<Record<string, () => Promise<void> | void>> = {
             'EcdsaP256Sha256',
             key.public(),
             shared.utf8(`${first}.${second}`),
-            crypto.fromBase64url(third) ?? new Uint8Array(),
+            encoding.fromBase64url(third) ?? new Uint8Array(),
         );
         holds(held, "the token does not hold under the key's public half");
         const answer = webpush.Answer.read({
