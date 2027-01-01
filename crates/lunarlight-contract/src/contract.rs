@@ -152,7 +152,7 @@ impl Contract {
     /// one as types; [`Kind::TooLarge`] where the types together are more
     /// than [`Limits`] take; [`Kind::Shape`] where its body or its answer, or each
     /// item of one that is a list, is not
-    /// an object, or one of a few as [`objects`] finds them, each named or
+    /// an object, or one of a few, each named or
     /// written in place as an object of one member that is always there, no
     /// two of one member; and [`Kind::Body`] where it reads a body with
     /// `GET`, `HEAD` or `TRACE`, or answers with one to `HEAD` or on `204`
