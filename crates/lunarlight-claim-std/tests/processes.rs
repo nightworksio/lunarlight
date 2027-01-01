@@ -184,4 +184,74 @@ mod processes {
         assert!(living.wait().unwrap().success(), "{rest:?}");
         assert_eq!(answered(claim.holds(&next)).unwrap(), Ok(true));
     }
+
+    /// What stands in the claim's directory after a crash, each made of
+    /// `record`, what the file of a holder that died says.
+    fn crashed(directory: &Path, step: usize, record: &[u8]) -> u64 {
+        std::fs::remove_dir_all(directory).unwrap();
+        std::fs::create_dir(directory).unwrap();
+        let hidden = directory.join(".1._.7.0.writing");
+        let named = directory.join("1");
+        match step {
+            // It has both its names: the link was made, and the hidden one
+            // was not taken away.
+            0 => {
+                std::fs::write(&hidden, record).unwrap();
+                std::fs::hard_link(&hidden, &named).unwrap();
+                2
+            }
+            // Written in part, and whole, and not named yet.
+            1 => {
+                std::fs::write(&hidden, &record[..9]).unwrap();
+                1
+            }
+            2 => {
+                std::fs::write(&hidden, record).unwrap();
+                1
+            }
+            // Empty at its name, which no claim makes.
+            _ => {
+                std::fs::write(&named, b"").unwrap();
+                2
+            }
+        }
+    }
+
+    #[test]
+    fn a_crash_at_any_step_locks_nobody_out_and_lets_no_two_in() {
+        let test = "a_crash_at_any_step_locks_nobody_out_and_lets_no_two_in";
+        if let Some(root) = contends() {
+            let _held = taken(&claim(&root), "the one that dies");
+            writeln!(std::io::stdout(), "{HOLDS}").unwrap();
+            std::io::stdin().read_line(&mut String::new()).unwrap();
+            return;
+        }
+        let made = Scratch::new("lunarlight-claim-std-crashed").unwrap();
+        let mut dies = process(test, made.path());
+        let said = BufReader::new(dies.stdout.take().unwrap()).lines();
+        let holds = said.map_while(Result::ok).any(|line| line.ends_with(HOLDS));
+        assert!(holds, "the process ended before it had the claim");
+        dies.kill().unwrap();
+        dies.wait().unwrap();
+        let directory = made.path().join("claims/count");
+        let record = std::fs::read(directory.join("1")).unwrap();
+
+        // The one step whose file names the holder is first: whoever takes the
+        // claim from it forgets its mark.
+        for step in 0..4 {
+            let number = crashed(&directory, step, &record);
+            let (one, other) = (claim(made.path()), claim(made.path()));
+            let first = answered(one.take("the next")).unwrap();
+            let Ok(Taken::Held(first)) = first else {
+                panic!("step {step} locks the next one out: {first:?}");
+            };
+            assert_eq!(first.fence().get(), number, "{step}");
+            let second = answered(other.take("another")).unwrap();
+            assert!(
+                matches!(second, Ok(Taken::Busy { .. })),
+                "{step}: {second:?}"
+            );
+            assert_eq!(answered(one.holds(&first)).unwrap(), Ok(true), "{step}");
+        }
+    }
 }
