@@ -1,3 +1,5 @@
+use std::sync::Mutex;
+
 use lunarlight_clock::{Clock as _, SystemClock};
 use lunarlight_testkit::Scratch;
 use lunarlight_testkit::conformance::{files_conformance, opened_conformance, staged_conformance};
@@ -82,8 +84,22 @@ async fn the_rest_of_the_port_is_done_as_the_directory_does_it() {
     assert_eq!(paths(&rest.unwrap().unwrap()), ["state/kept.json"]);
     // The names it passes over go to the thread that walks.
     let passing = walk.passing_over(&["moved"]);
-    let passed = files.walk(Place::Root, passing, &Cursor::start()).await;
-    assert_eq!(paths(&passed.unwrap().unwrap()), ["state/kept.json"]);
+    let others = files.walk(Place::Root, passing, &Cursor::start()).await;
+    assert_eq!(paths(&others.unwrap().unwrap()), ["state/kept.json"]);
+    // It asks its caller about each directory where the caller has a rule,
+    // which may hold what the caller borrows.
+    let (left_out, asked) = ("moved".to_owned(), Mutex::new(Vec::new()));
+    let passes = |name: &str| {
+        asked.lock().unwrap().push(name.to_owned());
+        name == left_out
+    };
+    let ruled = Walk::deep().passing_over_by(PassingRule::new("left out", &passes));
+    let kept = files.walk(Place::Root, ruled, &Cursor::start()).await;
+    assert_eq!(paths(&kept.unwrap().unwrap()), ["state/kept.json"]);
+    let mut asked = asked.into_inner().unwrap();
+    asked.sort_unstable();
+    asked.dedup();
+    assert_eq!(asked, ["moved", "state"]);
     let moved = below("moved");
     let inside = files
         .walk(Place::Below(&moved), Walk::shallow(), &Cursor::start())
