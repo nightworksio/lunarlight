@@ -1,0 +1,28 @@
+{
+  "component": "schema",
+  "case": "compare/union/one-option-gains-another",
+  "input": {
+    "before": [
+      [
+        "",
+        "{\"properties\": {\"a\": {\"type\": \"string\"}}, \"required\": [\"a\"]}"
+      ]
+    ],
+    "after": [
+      [
+        "",
+        "{\"oneOf\": [{\"properties\": {\"a\": {\"type\": \"string\"}}, \"required\": [\"a\"]}, {\"properties\": {\"b\": {\"type\": \"string\"}}, \"required\": [\"b\"]}]}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "at": "#|b",
+        "what": "added",
+        "reader": false,
+        "writer": false
+      }
+    ]
+  }
+}
