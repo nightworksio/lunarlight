@@ -20,13 +20,19 @@
 //! which prints as redacted, and is read with [`Secret::expose`].
 //!
 //! The log names no request and no application: a program that is no web
-//! application keeps one as well, over the same store. Moth's core answers
-//! an [`AuditError`] as a problem document, behind its `audit` feature.
+//! application keeps one as well, over the same store.
+//!
+//! With the `problem` feature, which is off by default, an [`AuditError`]
+//! explains itself as a `lunarlight_problem::Problem`, which Moth's core
+//! answers as a problem document.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so each
 // sum is checked or saturating.
 #![deny(clippy::arithmetic_side_effects)]
+
+#[cfg(feature = "problem")]
+mod problem;
 
 use std::error::Error;
 use std::fmt;

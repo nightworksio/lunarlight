@@ -2025,6 +2025,7 @@ dependencies = [
  "lunarlight-clock",
  "lunarlight-encoding",
  "lunarlight-json",
+ "lunarlight-problem",
  "lunarlight-rand",
  "lunarlight-secret",
  "lunarlight-shown",

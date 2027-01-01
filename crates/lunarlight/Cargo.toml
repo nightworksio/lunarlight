@@ -339,6 +339,7 @@ problem = [
   "lunarlight-problem/textmark",
   "lunarlight-problem/units",
   "lunarlight-activitypub?/problem",
+  "lunarlight-audit?/problem",
   "lunarlight-aws?/problem",
   "lunarlight-browser?/problem",
   "lunarlight-cache?/problem",
