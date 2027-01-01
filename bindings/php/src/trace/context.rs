@@ -27,6 +27,7 @@ impl TraceState {
     /// A `TraceStateError` where a member cannot be read, a key is given
     /// twice, or there are more than `MOST_MEMBERS`.
     pub fn read(values: Vec<String>) -> Result<Self, PhpException> {
+        let values = values.into_boxed_slice();
         let read = lunarlight_trace::TraceState::read(values.iter().map(String::as_str));
         read.map(Self).map_err(TraceStateError::thrown)
     }
