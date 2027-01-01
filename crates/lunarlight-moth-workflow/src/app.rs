@@ -28,7 +28,7 @@ pub const JOB: &str = "workflows";
 /// use lunarlight_moth::App;
 /// use lunarlight_moth_workflow::AppWorkflows;
 /// use lunarlight_testkit::schedule::utc;
-/// use lunarlight_testkit::{StoppedClock, FakeKv, FakeRandom};
+/// use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock};
 /// use lunarlight_workflow::{
 ///     Attempt, Engine, Failure, Flow, LIFETIME, STANDARD_TRIES, Steps, Stop, Workflow,
 ///     WorkflowName, Workflows,
