@@ -239,7 +239,10 @@ final class TokenClassesTest extends TestCase
         $drawn = $reason === Reason::Unrandom ? 'no bytes are left to draw' : null;
         self::assertSame($drawn, $refused->getPrevious()?->getMessage());
         $ids = Said::ids($refused->said());
-        $named = array_filter($ids, static fn(string $id): bool => str_ends_with($id, '.' . $reason->value));
+        // That no random bytes were drawn is said in the words every component shares.
+        $named = $reason === Reason::Unrandom
+            ? array_intersect($ids, ['said.unrandom.because'])
+            : array_filter($ids, static fn(string $id): bool => str_ends_with($id, '.' . $reason->value));
         self::assertNotSame([], $named, implode(', ', $ids));
         $code = Problem\Code::declare('TOK-1', 400, 'No token', 'Ask for another.', 'https://acme.example/errors');
         self::assertStringContainsString($refused->getMessage(), (string) $refused->explain($code)->detail());

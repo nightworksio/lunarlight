@@ -120,7 +120,7 @@ final class JsonClassesTest extends TestCase
                     'id' => 'lines.on_line',
                     'arguments' => [
                         'line' => 1,
-                        'fault' => ['id' => 'json.kind.too_deep', 'arguments' => ['limit' => 1]],
+                        'fault' => ['id' => 'said.refused.too_deep', 'arguments' => ['limit' => 1]],
                     ],
                 ],
                 $refused->said(),
@@ -254,8 +254,8 @@ final class JsonClassesTest extends TestCase
             self::assertSame(PointerKind::Rooted, $refused->reason());
             self::assertSame(
                 [
-                    'id' => 'json.placed.pointer',
-                    'arguments' => ['fault' => ['id' => 'json.pointer.rooted', 'arguments' => []], 'at' => 0],
+                    'id' => 'said.joined.at_byte',
+                    'arguments' => ['what' => ['id' => 'json.pointer.rooted', 'arguments' => []], 'at' => 0],
                 ],
                 $refused->said(),
             );
