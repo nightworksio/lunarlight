@@ -151,7 +151,8 @@ fn the_files_are_in_an_s3_bucket_in_the_functions_region() {
     let token = sent[0].headers.get("X-Amz-Security-Token").unwrap();
     assert_eq!(token.expose().as_str(), "a-session-token");
     host.http().finish().unwrap();
-    assert!(host.files("Not a bucket").is_err());
+    let misnamed = host.files("Not a bucket").map(drop);
+    assert_eq!(misnamed.unwrap_err().kind(), "refused");
 }
 
 #[test]
@@ -171,9 +172,12 @@ fn each_service_is_reached_where_a_variable_names_it() {
     assert!(shown.contains("http://localhost:4566"), "{shown}");
     assert!(host.one_region_or_mrsc("notes").is_ok());
     let elsewhere = hosted(&vars(&[("AWS_REGION", "not a region")]), &http).unwrap();
-    assert!(elsewhere.one_region_or_mrsc("notes").is_err());
-    assert!(elsewhere.sqs().is_err());
-    assert!(elsewhere.files("notes").is_err());
+    let store = elsewhere.one_region_or_mrsc("notes").map(drop);
+    assert_eq!(store.unwrap_err().kind(), "refused");
+    let queues = elsewhere.sqs().map(drop);
+    assert_eq!(queues.unwrap_err().kind(), "bad_name");
+    let files = elsewhere.files("notes").map(drop);
+    assert_eq!(files.unwrap_err().kind(), "refused");
     http.finish().unwrap();
 }
 
