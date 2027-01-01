@@ -27,12 +27,7 @@ cp lcov/{report}.info "$last""#
 fn a_suite_that_runs_every_line_meets_the_floor() {
     let project = measured("coverage-whole", "whole");
     let answer = project.run(&["coverage"], &[]);
-    assert_eq!(
-        (answer.code, answer.err.as_str()),
-        (0, ""),
-        "{}",
-        answer.out
-    );
+    assert_eq!(answer.code, 0, "{}", answer.out);
     assert!(
         answer
             .out

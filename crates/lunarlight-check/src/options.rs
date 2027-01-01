@@ -1,6 +1,7 @@
 //! What the command line asks for.
 
 use std::fmt;
+use std::time::Duration;
 
 use lunarlight_named::{Budget, nearest};
 
@@ -9,7 +10,7 @@ use crate::{Cassettes, Coverage, Fuzz, History, Install, Messages, Mutants, Smok
 /// How the command is written: the options every tier takes, then each
 /// tier's own.
 pub const USAGE: &str =
-    "usage: lunarlight-check <tier> [--manifest <file>] [--sarif <file>] [--code-quality <file>] [<option>...]
+    "usage: lunarlight-check <tier> [--manifest <file>] [--sarif <file>] [--code-quality <file>] [--timeout <seconds>] [<option>...]
   smoke [--no-typos] [--no-workflows] [-- <command>...]
   test [-- <command>...]
   coverage [--floor <percent>] [--report <file>] [-- <command>...]
@@ -38,7 +39,7 @@ const TIERS: [&str; 11] = [
 ];
 
 /// The options every tier takes.
-const COMMON: [&str; 3] = ["--manifest", "--sarif", "--code-quality"];
+const COMMON: [&str; 4] = ["--manifest", "--sarif", "--code-quality", "--timeout"];
 
 /// What one run is asked to do.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -52,6 +53,8 @@ pub struct Options {
     /// Where GitLab's Code Quality report is written, relative to the
     /// directory checked, if anywhere.
     pub code_quality: Option<String>,
+    /// How long each tool may run before it is ended, if it has a bound.
+    pub timeout: Option<Duration>,
     /// The tier run, with what it is asked to run.
     pub tier: Tier,
 }
@@ -389,6 +392,7 @@ pub fn options<S: AsRef<str>>(arguments: &[S]) -> Result<Options, OptionsError> 
         manifest: None,
         sarif: None,
         code_quality: None,
+        timeout: None,
         tier,
     };
     while let Some(word) = words.next() {
@@ -397,6 +401,10 @@ pub fn options<S: AsRef<str>>(arguments: &[S]) -> Result<Options, OptionsError> 
             "--sarif" => options.sarif = Some(file("--sarif", words.next())?),
             "--code-quality" => {
                 options.code_quality = Some(file("--code-quality", words.next())?);
+            }
+            "--timeout" => {
+                let most = seconds("--timeout", words.next())?;
+                options.timeout = Some(Duration::from_secs(u64::from(most)));
             }
             "--" => options
                 .tier

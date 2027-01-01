@@ -40,12 +40,7 @@ esac"#
 fn every_target_that_holds_its_time_passes() {
     let project = fuzzed("fuzz-held", r#"echo "Done 1200 runs in 60 second(s)""#);
     let answer = project.run(&["fuzz", "--seconds", "5"], &[]);
-    assert_eq!(
-        (answer.code, answer.err.as_str()),
-        (0, ""),
-        "{}",
-        answer.out
-    );
+    assert_eq!(answer.code, 0, "{}", answer.out);
     assert!(
         answer
             .out

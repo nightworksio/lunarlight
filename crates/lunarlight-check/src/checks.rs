@@ -54,6 +54,9 @@ pub(crate) fn unfit(tools: &Tools, manifest: &Manifest, tool: &Tool) -> Option<F
     let Some(said) = tools.run(program, words) else {
         return Some(missing(program, tool.title));
     };
+    if said.ended_after().is_some() {
+        return late(&said);
+    }
     let pinned = said
         .output()
         .split_whitespace()
@@ -99,7 +102,24 @@ pub(crate) fn missing(program: &str, title: &str) -> Finding {
     )
 }
 
-/// A failure, with what the tool said.
+/// What is found of a tool that had not ended in the time it was given, or
+/// nothing where it ended by itself.
+fn late(ran: &Ran) -> Option<Finding> {
+    let longest = ran.ended_after()?;
+    Some(Finding::fail(
+        format!(
+            "it had not ended after {} s, and was ended",
+            longest.as_secs()
+        ),
+        "what it checks is not known: it hangs, or takes longer than it was given",
+        "read what it wrote last, and mend what hangs or hand --timeout more seconds",
+    ))
+}
+
+/// A failure, with what the tool said: `finding`, unless the tool was ended
+/// before it could find anything.
 pub(crate) fn failed(finding: Finding, ran: &Ran) -> Finding {
-    finding.shown("output", ran.output().to_owned())
+    late(ran)
+        .unwrap_or(finding)
+        .shown("output", ran.output().to_owned())
 }

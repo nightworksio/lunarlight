@@ -3,7 +3,7 @@
 //! kit's reusable workflows by the same name, run as the kit runs it.
 //!
 //! ```text
-//! lunarlight-check <tier> [--manifest <file>] [--sarif <file>] [--code-quality <file>] [<option>...]
+//! lunarlight-check <tier> [--manifest <file>] [--sarif <file>] [--code-quality <file>] [--timeout <seconds>] [<option>...]
 //! ```
 //!
 //! # smoke
@@ -294,6 +294,15 @@
 //! its standard output, for the check that reads it: a test that writes
 //! without end holds no more than that in memory.
 //!
+//! What a check's tool writes is told to the standard error as well, each
+//! line as it ends, with the same credentials withheld and no command of a
+//! CI's log in it. So a job that is killed leaves what ran in its log, and one
+//! that is killed for its silence is not silent while a tool writes.
+//!
+//! A tool is waited for until it ends. `--timeout <seconds>` ends each that
+//! has not by then, with the processes it started, and its check fails as one
+//! that had not ended, whatever it would have found.
+//!
 //! The lines on the standard output start no command of a CI's log, by
 //! `lunarlight_ci::inert`: no line starts a workflow command of GitHub
 //! Actions, Forgejo or Gitea, and no `##[`, `##vso[` or `##teamcity[` in a
@@ -318,6 +327,7 @@ mod coverage;
 mod fuzz;
 mod install;
 mod kit;
+mod live;
 mod manifest;
 mod messages;
 mod mutants;
@@ -335,9 +345,12 @@ use std::fmt::Display;
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::Path;
+use std::sync::mpsc::sync_channel;
 
 use lunarlight_ci::{Ci, Job, Variables, inert};
-use lunarlight_doctor::ExitCodes;
+use lunarlight_doctor::{ExitCodes, Report};
+
+use live::MOST_WAITING;
 
 pub use cassettes::{Cassettes, cassettes};
 pub use coverage::{Coverage, coverage};
@@ -363,8 +376,8 @@ pub const UNREAD: u8 = 2;
 /// One run of the command: `arguments` after the program's name, read in
 /// the job `variables` describe, over the project in `directory`, where a
 /// file an argument names is resolved too. The report goes to `out`, and
-/// why nothing could be checked to `err`. It answers the code the process
-/// exits with.
+/// what each tool writes, as it writes it, to `err`, and why nothing could
+/// be checked. It answers the code the process exits with.
 pub fn run<S: AsRef<str>>(
     arguments: &[S],
     variables: &Variables,
@@ -372,7 +385,7 @@ pub fn run<S: AsRef<str>>(
     out: &mut impl Write,
     err: &mut impl Write,
 ) -> u8 {
-    match checked(arguments, variables, directory, out) {
+    match checked(arguments, variables, directory, out, err) {
         Ok(code) => code,
         Err(why) => {
             // Where even this cannot be written there is nowhere left to say
@@ -389,6 +402,7 @@ fn checked<S: AsRef<str>>(
     variables: &Variables,
     directory: &Path,
     out: &mut impl Write,
+    err: &mut impl Write,
 ) -> Result<u8, String> {
     let options = options(arguments).map_err(|error| format!("{error}\n{USAGE}"))?;
     let (name, text) = match &options.manifest {
@@ -401,25 +415,33 @@ fn checked<S: AsRef<str>>(
         }
     };
     let manifest = Manifest::parse(&text).map_err(|error| format!("{name}: {error}"))?;
-    let kit = || unpacked(variables, &text);
+    let (log, told) = sync_channel(MOST_WAITING);
     let tools = Tools::new(
         OsStr::new(variables.get("PATH").unwrap_or_default()),
         directory,
     )
-    .withholding(variables);
-    let report = match &options.tier {
-        Tier::Smoke(asked) => smoke(&tools, &manifest, asked),
-        Tier::Test(asked) => test(&tools, asked),
-        Tier::Coverage(asked) => coverage(&tools, &manifest, &kit()?, asked),
-        Tier::Mutants(asked) => mutants(&tools, &manifest, &kit()?, asked),
-        Tier::Fuzz(asked) => fuzz(&tools, &manifest, &kit()?, asked),
-        Tier::SupplyChain => supply_chain(&tools, &manifest, &kit()?),
-        Tier::History(asked) => secrets(&tools, &manifest, &kit()?, asked),
-        Tier::Vectors(asked) => vectors(&tools, &kit()?, asked),
-        Tier::Messages(asked) => messages(&tools, asked),
-        Tier::Cassettes(asked) => cassettes(&tools, variables, asked),
-        Tier::Install(asked) => install(&tools, &kit()?, variables.get("HOME"), asked),
+    .withholding(variables)
+    .telling(log);
+    let tools = match options.timeout {
+        Some(longest) => tools.ending_after(longest),
+        None => tools,
     };
+    // The tier runs beside this, which tells the log what its tools write
+    // until the tier lets go of them.
+    let report = std::thread::scope(|scope| {
+        let tier = scope.spawn(|| {
+            let found = found(&options.tier, &tools, &manifest, variables, &text);
+            drop(tools);
+            found
+        });
+        for lines in told {
+            // Where the log cannot be written, the report still says what
+            // was found.
+            let _ = err.write_all(lines.as_bytes()).and_then(|()| err.flush());
+        }
+        let stopped = "the checks stopped before they were done".to_owned();
+        tier.join().unwrap_or(Err(stopped))
+    })?;
     // The report quotes what tools wrote, and the log of a CI runs a line
     // that reads as one of its commands; its own commands are written past
     // this, as annotations.
@@ -459,6 +481,31 @@ fn checked<S: AsRef<str>>(
             .map_err(|error| format!("{} cannot be written: {error}", file.display()))?;
     }
     Ok(report.exit_code(ExitCodes::FAILURES))
+}
+
+/// What `tier` finds with `tools`, or why it could not look. `text` is the
+/// manifest's.
+fn found(
+    tier: &Tier,
+    tools: &Tools,
+    manifest: &Manifest,
+    variables: &Variables,
+    text: &str,
+) -> Result<Report, String> {
+    let kit = || unpacked(variables, text);
+    Ok(match tier {
+        Tier::Smoke(asked) => smoke(tools, manifest, asked),
+        Tier::Test(asked) => test(tools, asked),
+        Tier::Coverage(asked) => coverage(tools, manifest, &kit()?, asked),
+        Tier::Mutants(asked) => mutants(tools, manifest, &kit()?, asked),
+        Tier::Fuzz(asked) => fuzz(tools, manifest, &kit()?, asked),
+        Tier::SupplyChain => supply_chain(tools, manifest, &kit()?),
+        Tier::History(asked) => secrets(tools, manifest, &kit()?, asked),
+        Tier::Vectors(asked) => vectors(tools, &kit()?, asked),
+        Tier::Messages(asked) => messages(tools, asked),
+        Tier::Cassettes(asked) => cassettes(tools, variables, asked),
+        Tier::Install(asked) => install(tools, &kit()?, variables.get("HOME"), asked),
+    })
 }
 
 /// The kit's scripts, unpacked for this run into the job's directory of

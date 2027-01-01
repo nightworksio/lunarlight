@@ -73,12 +73,7 @@ fn a_tool_is_installed_at_its_pin_into_the_home_s_cargo() {
         &["install", "--manifest", "tools.json", "--", "fake"],
         &[("HOME", &home)],
     );
-    assert_eq!(
-        (answer.code, answer.err.as_str()),
-        (0, ""),
-        "{}",
-        answer.out
-    );
+    assert_eq!(answer.code, 0, "{}", answer.out);
     assert!(
         answer.out.contains("fake is installed at its pin"),
         "{}",

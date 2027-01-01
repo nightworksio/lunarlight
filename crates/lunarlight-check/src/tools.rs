@@ -5,16 +5,20 @@
 //! What a tool writes is read as it writes it and is not all kept: a
 //! report shows the end of it, and a check reads what it answers on its
 //! standard output, which is kept whole up to [`MOST_ANSWER`] bytes. A
-//! test that writes without end holds no more than that in memory.
+//! test that writes without end holds no more than that in memory. What a
+//! check's tool writes is told to the job's log as well, as it is written.
 
 use std::ffi::{OsStr, OsString};
 use std::fmt;
 use std::io::{ErrorKind, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::mpsc::{RecvTimeoutError, SyncSender, channel};
+use std::time::Duration;
 
 use lunarlight_ci::Variables;
 
+use crate::live::Live;
 use crate::output::{TAIL_BYTES, Withholder};
 
 /// The most bytes of a tool's standard output kept whole, for the check
@@ -33,6 +37,8 @@ pub struct Tools {
     path: Vec<PathBuf>,
     directory: PathBuf,
     withholder: Withholder,
+    log: Option<SyncSender<String>>,
+    longest: Option<Duration>,
 }
 
 /// How a tool ended: whether it passed, and what it said.
@@ -49,6 +55,7 @@ pub struct Ran {
     passed: bool,
     output: String,
     answer: Option<String>,
+    ended_after: Option<Duration>,
 }
 
 impl Tools {
@@ -61,6 +68,8 @@ impl Tools {
             path: std::env::split_paths(path).collect(),
             directory: directory.into(),
             withholder: Withholder::new(&Variables::default()),
+            log: None,
+            longest: None,
         }
     }
 
@@ -72,6 +81,27 @@ impl Tools {
     #[must_use]
     pub fn withholding(mut self, variables: &Variables) -> Self {
         self.withholder = Withholder::new(variables);
+        self
+    }
+
+    /// The same tools, each of which tells `log` what it writes as it writes
+    /// it: whole lines, with every credential withheld and no command of a
+    /// CI's log among them. A tool waits where the log is slower than it.
+    ///
+    /// What [`Tools::run`] runs is not told: a check reads what it answers,
+    /// such as git's list of a project's files.
+    #[must_use]
+    pub fn telling(mut self, log: SyncSender<String>) -> Self {
+        self.log = Some(log);
+        self
+    }
+
+    /// The same tools, each ended where it has not ended by itself after
+    /// `longest`, with every process it started that is still in its group.
+    /// Without this a tool that hangs is waited for for ever.
+    #[must_use]
+    pub const fn ending_after(mut self, longest: Duration) -> Self {
+        self.longest = Some(longest);
         self
     }
 
@@ -104,11 +134,12 @@ impl Tools {
     /// output says why.
     #[must_use]
     pub fn run<S: AsRef<OsStr>>(&self, program: &str, arguments: &[S]) -> Option<Ran> {
-        self.run_with(program, arguments, &[])
+        self.started(program, arguments, &[], None)
     }
 
     /// [`Tools::run`], with each of `variables` set in the tool's
-    /// environment beside the PATH it was found on.
+    /// environment beside the PATH it was found on, and what it writes told
+    /// to the log as [`Tools::telling`] says.
     ///
     /// Both of its streams are read as it writes them, at once, so that a
     /// tool that fills one while the other is read does not wait for ever.
@@ -121,9 +152,21 @@ impl Tools {
         arguments: &[S],
         variables: &[(&str, &OsStr)],
     ) -> Option<Ran> {
+        self.started(program, arguments, variables, self.log.as_ref())
+    }
+
+    /// How `program` ended, or nothing where no directory of the PATH holds
+    /// it, with what it writes told to `log`.
+    fn started<S: AsRef<OsStr>>(
+        &self,
+        program: &str,
+        arguments: &[S],
+        variables: &[(&str, &OsStr)],
+        log: Option<&SyncSender<String>>,
+    ) -> Option<Ran> {
         let file = self.find(program)?;
         Some(
-            self.ran(&file, arguments, variables)
+            self.ran(&file, arguments, variables, log)
                 .unwrap_or_else(|error| self.unrun(&file, &error)),
         )
     }
@@ -135,36 +178,66 @@ impl Tools {
         file: &Path,
         arguments: &[S],
         variables: &[(&str, &OsStr)],
+        log: Option<&SyncSender<String>>,
     ) -> std::io::Result<Ran> {
-        let mut child = Command::new(file)
+        let mut command = Command::new(file);
+        command
             .args(arguments)
             .current_dir(&self.directory)
             .env("PATH", &self.variable)
             .envs(variables.iter().copied())
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()?;
+            .stderr(Stdio::piped());
+        // Only a tool that is ended leads a group, so that one a person
+        // started ends with the rest where they stop the command.
+        if self.longest.is_some() {
+            leading(&mut command);
+        }
+        let mut child = command.spawn()?;
+        let group = child.id();
+        let live = || Some(Live::new(self.withholder.stream()?, log?.clone()));
+        let (told, told_beside) = (live(), live());
+        let (running, ended) = channel::<()>();
         let (stdout, stderr) = (child.stdout.take(), child.stderr.take());
-        let (out, err) = std::thread::scope(|scope| {
-            let err = scope.spawn(move || Stream::read(stderr, 0));
-            let out = Stream::read(stdout, MOST_ANSWER);
+        let (out, err, status, late) = std::thread::scope(|scope| {
+            let watch = self.longest.map(|longest| {
+                scope.spawn(move || {
+                    let late = ended.recv_timeout(longest) == Err(RecvTimeoutError::Timeout);
+                    if late {
+                        end(group);
+                    }
+                    late
+                })
+            });
+            let err = scope.spawn(move || Stream::read(stderr, 0, told_beside));
+            let out = Stream::read(stdout, MOST_ANSWER, told);
             let stopped = std::io::Error::other("the reader of its standard error stopped");
-            (out, err.join().unwrap_or(Err(stopped)))
+            let err = err.join().unwrap_or(Err(stopped));
+            // Its streams are closed once read, so a tool still writing to
+            // one ends, and is waited for.
+            let status = child.wait();
+            drop(running);
+            let late = watch.is_some_and(|watch| watch.join().unwrap_or_default());
+            (out, err, status, late)
         });
-        // Its streams are closed once read, so a tool still writing to one
-        // ends, and is waited for.
-        let status = child.wait()?;
-        let (out, err) = (out?, err?);
-        Ok(Ran {
-            passed: status.success(),
-            output: self.shown(
-                &String::from_utf8_lossy(out.tail()),
-                &String::from_utf8_lossy(err.tail()),
+        let (out, err, status) = (out?, err?, status?);
+        let ended_after = self.longest.filter(|_| late);
+        let said = String::from_utf8_lossy(err.tail());
+        let said = match ended_after {
+            None => said.into_owned(),
+            Some(longest) => format!(
+                "{said}\nit had not ended after {} s, and was ended",
+                longest.as_secs()
             ),
+        };
+        Ok(Ran {
+            passed: status.success() && !late,
+            output: self.shown(&String::from_utf8_lossy(out.tail()), &said),
             answer: out
                 .whole()
                 .map(|whole| String::from_utf8_lossy(whole).into_owned()),
+            ended_after,
         })
     }
 
@@ -174,8 +247,33 @@ impl Tools {
             passed: false,
             output: self.shown(&format!("{} could not be run: {error}", file.display()), ""),
             answer: None,
+            ended_after: None,
         }
     }
+}
+
+/// `command` made the leader of a group of processes, which those it starts
+/// are in, so that all of them can be ended together.
+#[cfg(unix)]
+fn leading(command: &mut Command) {
+    std::os::unix::process::CommandExt::process_group(command, 0);
+}
+
+/// Elsewhere there is no such group.
+#[cfg(not(unix))]
+const fn leading(_: &mut Command) {}
+
+/// Ends every process of `group`. A test a shell started holds the shell's
+/// streams open, so ending the shell alone would leave them read for ever.
+/// The shell is asked to, as the standard library ends no group; where it
+/// cannot be, the tool is waited for.
+fn end(group: u32) {
+    let _ = Command::new("/bin/sh")
+        .args(["-c", r#"kill -KILL "-$1""#, "sh", &group.to_string()])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
 }
 
 /// What is kept of one stream of a tool: its start, while it is no longer
@@ -189,8 +287,13 @@ struct Stream {
 
 impl Stream {
     /// `from` read to its end, kept whole where it is `whole` bytes or
-    /// fewer; nothing where there is no stream.
-    fn read(from: Option<impl Read>, whole: usize) -> std::io::Result<Self> {
+    /// fewer, and told to `live` as it comes; nothing where there is no
+    /// stream.
+    fn read(
+        from: Option<impl Read>,
+        whole: usize,
+        mut live: Option<Live>,
+    ) -> std::io::Result<Self> {
         let mut stream = Self {
             first: Vec::new(),
             last: Vec::new(),
@@ -203,8 +306,19 @@ impl Stream {
         let mut chunk = vec![0; CHUNK];
         loop {
             match from.read(&mut chunk) {
-                Ok(0) => return Ok(stream),
-                Ok(count) => stream.keep(chunk.get(..count).unwrap_or_default()),
+                Ok(0) => {
+                    if let Some(live) = live {
+                        live.ended();
+                    }
+                    return Ok(stream);
+                }
+                Ok(count) => {
+                    let read = chunk.get(..count).unwrap_or_default();
+                    stream.keep(read);
+                    if let Some(live) = &mut live {
+                        live.wrote(read);
+                    }
+                }
                 Err(error) if error.kind() == ErrorKind::Interrupted => {}
                 Err(error) => return Err(error),
             }
@@ -249,6 +363,7 @@ impl fmt::Debug for Ran {
             .field("passed", &self.passed)
             .field("output_bytes", &self.output.len())
             .field("answer_bytes", &self.answer.as_ref().map(String::len))
+            .field("ended_after", &self.ended_after)
             .finish()
     }
 }
@@ -258,6 +373,13 @@ impl Ran {
     #[must_use]
     pub const fn passed(&self) -> bool {
         self.passed
+    }
+
+    /// How long the tool ran before it was ended, where
+    /// [`Tools::ending_after`] ended it.
+    #[must_use]
+    pub const fn ended_after(&self) -> Option<Duration> {
+        self.ended_after
     }
 
     /// What the tool wrote, its standard output and then its standard
@@ -290,10 +412,11 @@ mod tests {
             passed: false,
             output: format!("failed with {token}"),
             answer: Some(format!("GITHUB_TOKEN={token}\n")),
+            ended_after: None,
         };
         assert_eq!(
             format!("{ran:?}"),
-            "Ran { passed: false, output_bytes: 30, answer_bytes: Some(32) }"
+            "Ran { passed: false, output_bytes: 30, answer_bytes: Some(32), ended_after: None }"
         );
         assert!(!format!("{ran:#?}").contains(token));
     }
@@ -304,6 +427,7 @@ mod tests {
             passed,
             output: String::new(),
             answer: Some("listed".to_owned()),
+            ended_after: None,
         };
         assert_eq!(ran(true).answer(), Some("listed"));
         assert_eq!(ran(false).answer(), None);
@@ -346,21 +470,21 @@ mod tests {
     #[test]
     fn a_stream_as_long_as_is_kept_whole_is_kept_whole_and_one_byte_more_is_not() {
         let text = bytes(5000);
-        let kept = Stream::read(Some(slow(&text)), 5000).unwrap();
+        let kept = Stream::read(Some(slow(&text)), 5000, None).unwrap();
         assert_eq!(kept.whole(), Some(text.as_slice()));
         assert_eq!(kept.tail(), text.as_slice());
-        let kept = Stream::read(Some(slow(&text)), 4999).unwrap();
+        let kept = Stream::read(Some(slow(&text)), 4999, None).unwrap();
         assert_eq!(kept.whole(), None);
         assert!(kept.first.is_empty(), "what is not whole is let go of");
         assert_eq!(kept.tail(), text.as_slice());
-        let none = Stream::read(None::<Slow>, 10).unwrap();
+        let none = Stream::read(None::<Slow>, 10, None).unwrap();
         assert_eq!((none.whole(), none.tail()), (Some(&[][..]), &[][..]));
     }
 
     #[test]
     fn of_a_long_stream_the_last_bytes_alone_are_kept() {
         let text = bytes(TAIL_BYTES * 5 + 7);
-        let kept = Stream::read(Some(slow(&text)), 0).unwrap();
+        let kept = Stream::read(Some(slow(&text)), 0, None).unwrap();
         assert_eq!(kept.read, text.len());
         assert_eq!(kept.whole(), None);
         assert_eq!(kept.tail(), &text[text.len() - TAIL_BYTES..]);
@@ -368,7 +492,7 @@ mod tests {
         assert_eq!(kept.first.len(), 0);
         // One no longer than is held is never cut.
         let text = bytes(TAIL_BYTES * 2);
-        let kept = Stream::read(Some(slow(&text)), 0).unwrap();
+        let kept = Stream::read(Some(slow(&text)), 0, None).unwrap();
         assert_eq!(kept.last, text);
     }
 
@@ -383,7 +507,7 @@ mod tests {
 
     #[test]
     fn a_stream_that_cannot_be_read_says_why() {
-        let error = Stream::read(Some(Broken), 10).err().unwrap();
+        let error = Stream::read(Some(Broken), 10, None).err().unwrap();
         assert_eq!(error.to_string(), "the pipe broke");
     }
 }

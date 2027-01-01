@@ -17,7 +17,7 @@
 use std::fmt;
 
 use lunarlight_ci::Variables;
-use lunarlight_redact::{Redactor, spellings};
+use lunarlight_redact::{Redactor, Stream, spellings};
 use lunarlight_secret::{REDACTED, Secret};
 use lunarlight_withheld::is_secret;
 
@@ -75,6 +75,12 @@ impl Withholder {
             redactor: Redactor::builder().known(spelled).build().ok(),
             known: known.len(),
         }
+    }
+
+    /// A stream that withholds the same of what a tool writes as it writes
+    /// it, or nothing where the rules cannot be made.
+    pub(crate) fn stream(&self) -> Option<Stream> {
+        self.redactor.as_ref().map(Redactor::stream)
     }
 
     /// What `first` and then `then` hold, as a report shows it: at most
