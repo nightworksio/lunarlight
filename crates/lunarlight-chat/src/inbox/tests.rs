@@ -807,38 +807,24 @@ fn a_url_lies_under_a_base_past_a_slash_and_in_printable_ascii() {
     assert_eq!(under("https://a.example/a b", base), None);
     assert_eq!(under("https://a.example/\u{e9}", base), None);
     assert_eq!(under("https://b.example/x", base), None);
+    let own = "http://127.0.0.1:8080";
+    assert_eq!(under("http://127.0.0.1:8080/x", own), Some("/x"));
 }
 
-/// Which URL lies under a base decides which delivery is read, and the two
-/// rules part at each of these: one in place of the other would refuse a
-/// delivery that is taken, or take one that is refused.
+/// Which URL lies under a base decides which delivery is read. It asks the
+/// base's own rule past the base alone, as the two part at each of these.
 #[test]
 fn a_url_under_a_base_is_not_told_as_the_base_s_own_rule_tells_one() {
     for (base, url, rest, holds) in [
         ("https://a.example", "https://a.example", Some(""), false),
         ("https://a.example", "https://a.example/", Some("/"), true),
-        (
-            "https://a.example",
-            "https://a.example/x/..",
-            Some("/x/.."),
-            false,
-        ),
-        (
-            "https://a.example",
-            "https://a.example/%2E./x",
-            Some("/%2E./x"),
-            false,
-        ),
-        (
-            "https://a.example",
-            r"https://a.example/\x",
-            Some(r"/\x"),
-            false,
-        ),
+        ("https://a.example", "https://a.example/x/..", None, false),
+        ("https://a.example", "https://a.example/%2E./x", None, false),
+        ("https://a.example", r"https://a.example/\x", None, false),
         (
             "https://a.example/hooks",
             "https://a.example/hooks/../x",
-            Some("/../x"),
+            None,
             false,
         ),
         ("https://a.example", "HTTPS://a.example/x", None, true),
@@ -886,8 +872,9 @@ fn a_url_under_a_base_is_not_told_as_the_base_s_own_rule_tells_one() {
 fn a_slash_command_is_read_by_where_its_response_url_lies() {
     for (url, read) in [
         ("https://hooks.slack.com/c", true),
-        ("https://hooks.slack.com/c/../d", true),
-        (r"https://hooks.slack.com/c\d", true),
+        ("https://hooks.slack.com/c/../d", false),
+        ("https://hooks.slack.com/c/%2e%2E/d", false),
+        (r"https://hooks.slack.com/c\d", false),
         ("https://hooks.slack.com", false),
         ("https://hooks.slack.com/", false),
         ("https://Hooks.slack.com/c", false),
@@ -915,8 +902,9 @@ fn a_teams_activity_is_read_by_where_its_service_lies() {
         ("", true),
         ("/", true),
         ("/emea", true),
-        ("/emea/../amer", true),
-        (r"/emea\amer", true),
+        ("/emea/../amer", false),
+        ("/emea/%2e%2E/amer", false),
+        (r"/emea\amer", false),
         (":443/emea", false),
         ("?emea", false),
         ("@evil.example/emea", false),

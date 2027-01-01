@@ -578,6 +578,9 @@ fn a_teams_answer_goes_where_its_service_lies_on_the_bot_s_origin() {
         "https://smba.example:443/emea",
         "https://smba.example@evil.example/emea",
         "http://smba.example/emea",
+        "https://smba.example/emea/../amer",
+        "https://smba.example/emea/%2e%2E/amer",
+        r"https://smba.example/emea\amer",
     ] {
         assert_eq!(went(service), Err(Kind::BadUrl), "{service}");
     }
