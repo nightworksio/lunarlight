@@ -303,6 +303,11 @@ class Stepping:
                 self.breaker["trial_until_ms"] = None
         elif outcome == "throttled":
             named = step.get("after_ms")
+            if named is not None and whole(named) == 0:
+                # It names no time to wait, so it says nothing of when.
+                if is_trial:
+                    self.breaker["trial_until_ms"] = None
+                return
             limit = max(self.pause["first_ms"], self.pause["longest_ms"])
             pause_ms = self.paused(self.breaker["trips"], draw) if named is None else min(whole(named), limit)
             self.opened(now, pause_ms, is_trial)
@@ -397,6 +402,15 @@ def peeked(every: int, burst: int, full_at: int, now: int, cost: int) -> tuple[d
     }, full_at
 
 
+def turned(every: int, burst: int, full_at: int, now: int) -> tuple[int, int]:
+    """How long the next turn from `now` waits, and the instant the bucket is
+    full at after it: a cost of one that is always taken."""
+    if every == 0:
+        return 0, full_at
+    following = min(max(full_at, now) + every, MOST_INSTANT)
+    return max(following - now - every * (burst or 1), 0), following
+
+
 def filling(given) -> tuple[int, int, int]:
     """The rate a bucket is paced by, as its interval and its burst, and the
     instant it is full at before its first step: 1970 where none is kept."""
@@ -410,10 +424,11 @@ def filling(given) -> tuple[int, int, int]:
 
 
 def taken_at(number: int, step: dict) -> int:
-    """The instant step `number`, a take or a peek, is at. An instant before
-    1970 is 1970 to the bucket."""
-    if step["event"] not in ("take", "peek") or set(step) != {"at_ms", "event", "cost"}:
-        raise Unrunnable(f"step {number} is not a take, a peek or a giving back")
+    """The instant step `number`, a take, a peek or a turn, is at. An instant
+    before 1970 is 1970 to the bucket."""
+    keys = {"take": {"cost"}, "peek": {"cost"}, "turn": set()}.get(step["event"])
+    if keys is None or set(step) != {"at_ms", "event", *keys}:
+        raise Unrunnable(f"step {number} is not a take, a peek, a turn or a giving back")
     at = step["at_ms"]
     if isinstance(at, bool) or not isinstance(at, int):
         raise Unrunnable(f"step {number}'s at_ms is no whole number")
@@ -421,12 +436,17 @@ def taken_at(number: int, step: dict) -> int:
 
 
 def filled(given) -> dict:
-    """A bucket taken from, peeked at and given back to, step by step."""
+    """A bucket taken from, peeked at, given back to and asked for turns,
+    step by step."""
     every, burst, full_at = filling(given)
     answers = []
     for number, step in enumerate(given["steps"]):
         if not isinstance(step, dict) or "event" not in step:
             raise Unrunnable(f"step {number} is not a step")
+        if step["event"] == "turn":
+            wait_ms, full_at = turned(every, burst, full_at, taken_at(number, step))
+            answers.append({"turn": {"wait_ms": wait_ms}, "bucket": {"full_at_ms": full_at}})
+            continue
         cost = whole(step.get("cost"))
         if step["event"] == "give_back":
             if set(step) != {"event", "cost"}:

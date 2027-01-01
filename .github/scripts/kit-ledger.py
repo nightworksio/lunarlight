@@ -51,7 +51,7 @@ timeout, unreported and carried, joined by `+`, `carried=` how many the
 cap carried and `backlog=` how many the new backlog holds. It exits 1
 naming the backlog where it is not empty, so a carried mutant keeps the
 tier red until a run proves it. Its first line, in the log, the summary
-and the errors red.py lists, is how many are carried and how many the
+and the errors the `ci-red` issue lists, is how many are carried and how many the
 backlog holds of what one push's shards test (MUTANTS_PER_SHARD, as for
 `plan`); a backlog larger than that is an error of its own, as no single
 push can prove it, and it grows where pushes bring more than they prove. Its standard input is the lines of every
