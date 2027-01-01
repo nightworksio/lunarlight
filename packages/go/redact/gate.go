@@ -22,10 +22,11 @@ func (c Checked) Text() string { return c.text }
 func (c Checked) String() string { return c.text }
 
 // Gate looks for known secrets in a text before it is written, however the
-// text writes them: as it is, and as JSON, URLs, forms, XML, Base64 and
-// hexadecimal write one. It shares no code with the redactor, so a fault in
-// one is not hidden by the other. A blank secret is left out: it is in every
-// text.
+// text writes them: as it is, and as JSON, URLs, forms, XML, Base64,
+// hexadecimal, quoted-printable and UTF-16 write one, broken over lines or
+// not. It reads no other encoding, such as Base32. It shares no code with the
+// redactor, so a fault in one is not hidden by the other. A blank secret is
+// left out: it is in every text.
 type Gate struct {
 	handle *native.Handle
 }
