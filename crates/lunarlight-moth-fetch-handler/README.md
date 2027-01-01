@@ -108,7 +108,9 @@ belongs to another, and never drops what a request it cut still held.
 `apart` runs a future of an event so that none of that is felt: in the turn
 of its own request, with a beat of its own, and dropped by another's beat,
 some two seconds later, where its request is gone. The hosts over this crate
-run everything through it. A Worker that serves no application of Moth, and
+run everything through it.
+
+A Worker that serves no application of Moth, and
 holds a `lunarlight_lock::Lock` or a `lunarlight_pace::AtOnce` across its
 requests, hands it each of its events' futures. `apart_in_object` is for the
 calls of a Durable Object.
