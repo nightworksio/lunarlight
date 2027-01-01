@@ -3,7 +3,8 @@
 //! expects it. An `answer/` case's `ok` names `thread` beside `id` and
 //! `permalink`: the thread the message is in, apart from the channel it
 //! was posted to, `null` where there is none, and `channel`, the channel
-//! Slack answered with by its id, where it did.
+//! Slack answered with by its id, where it did, and `unusual_id`, the id a
+//! Mastodon server gave in a shape of its own, where it did.
 //!
 //! An `act/` case's `input` may name `thread`, the thread the message is
 //! in or opened, as the vendor gave it, for `edit` `edit_key`, the key
@@ -47,8 +48,17 @@
 //!   `written` in place of `markdown`, the note is a line already in the
 //!   vendor's markup, sent as it is written, with `html` the HTML beside
 //!   it where it has any.
+//! - `status`: `input` is `{ "call", "target", "text" }`, a Mastodon
+//!   status already written, with `statuses` as the target has it, how the
+//!   status is shown, whose warning may be `warning_written`, as it is;
+//!   `replying_to`, the id of the status it replies to; `key`, its
+//!   `Idempotency-Key`; and `vouched`, whether its links are the caller's
+//!   own word. `expect` is the request that posts it, or, with `message`,
+//!   the one that makes that status say it.
 
-use lunarlight_chat::{Act, Choice, Error, Noting, Posted, Registered, Role, Target, Written};
+use lunarlight_chat::{
+    Act, Choice, Error, Noting, Posted, Registered, Role, Target, Written, WrittenStatus,
+};
 use lunarlight_http::IdempotencyKey;
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
@@ -112,6 +122,21 @@ struct Noted {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct Status {
+    #[serde(rename = "call")]
+    _call: String,
+    target: Aimed,
+    text: String,
+    statuses: Option<common::Written>,
+    replying_to: Option<String>,
+    key: Option<String>,
+    #[serde(default)]
+    vouched: bool,
+    message: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Done {
     target: Aimed,
     act: String,
@@ -140,6 +165,9 @@ pub(crate) fn answering(input: Json) -> Result<Json, Error> {
     });
     if let Some(channel) = posted.channel() {
         read["channel"] = json!(channel);
+    }
+    if let Some(unusual) = posted.unusual_id() {
+        read["unusual_id"] = json!(unusual);
     }
     Ok(read)
 }
@@ -440,6 +468,32 @@ fn noting(input: &Json) -> Result<Json, Error> {
     Ok(written(&request))
 }
 
+/// A `status` call's request.
+fn stating(input: &Json) -> Result<Json, Error> {
+    let input = Status::deserialize(input).unwrap();
+    let target = target(input.target)?;
+    let shown = common::statuses(input.statuses)?;
+    let kept = |id: &String| Posted::kept(target.vendor(), id);
+    let before = input.replying_to.as_ref().map(kept).transpose()?;
+    let mut status = WrittenStatus::new(&input.text, &shown);
+    if let Some(before) = &before {
+        status = status.replying_to(before);
+    }
+    if input.vouched {
+        status = status.vouching_for_its_links();
+    }
+    let request = if let Some(message) = &input.message {
+        target.status_rewritten(&kept(message)?, &status)?
+    } else {
+        let key = input
+            .key
+            .as_deref()
+            .map(|key| IdempotencyKey::new(key).unwrap());
+        target.status_written(&status, key.as_ref())?
+    };
+    Ok(written(&request))
+}
+
 /// The answer to the call `name` asked with `input`, where it is one this
 /// module answers.
 pub(crate) fn call(name: &str, input: &Json) -> Option<Json> {
@@ -448,6 +502,7 @@ pub(crate) fn call(name: &str, input: &Json) -> Option<Json> {
         "commands" => Some(outcome(commands(input))),
         "role" => Some(outcome(roling(input))),
         "note" => Some(outcome(noting(input))),
+        "status" => Some(outcome(stating(input))),
         _ => None,
     }
 }

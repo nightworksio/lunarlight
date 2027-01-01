@@ -217,6 +217,16 @@ others are in [L2 engines](l2.md).
   Matrix, a Teams bot, Mastodon), in its thread and its channel (Slack),
   or quoting it (a Discord bot, Matrix). A Slack or Matrix reply is noted
   under its thread's root; a Teams reply chain opens none of its own.
+- A Mastodon status already written is a `WrittenStatus`, posted or a
+  reply by `status_written`, under the caller's own `Idempotency-Key`, and
+  edited by `status_rewritten`, one status and never cut. Its language,
+  warning and visibility are its own `Statuses`, a warning kept as it is by
+  `warning_written`, and an edit without one says nothing of it. A link
+  that reads as a post's marker is rewritten unless the caller vouches for
+  its links by name.
+- A status id of another shape than Mastodon's is no `id`:
+  `Posted::unusual_id` gives it as the server wrote it, within
+  `MOST_ID_BYTES`, and no request is written by it.
 - A line already written is said as it is written, by the one call: by
   a Discord bot in Discord's markup, in the thread or as a reply, to a
   Matrix room as the notice a note is, a plain body with its HTML beside

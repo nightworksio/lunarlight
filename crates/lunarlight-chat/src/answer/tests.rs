@@ -951,3 +951,4 @@ fn slack_s_needed_scopes_are_kept_where_they_are_written_as_scopes() {
 mod landed;
 mod relay;
 mod threaded;
+mod unusual;

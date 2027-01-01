@@ -121,6 +121,9 @@ them:
   or quoting it, as `Noting` says, and `Target::note_written` a
   line already `Written` as Slack, a Discord bot or a Matrix room
   shows one, as it is written.
+- A Mastodon status whose text is written already is a
+  `WrittenStatus`, posted or a reply (`Target::status_written`) and
+  edited (`Target::status_rewritten`) as it is written.
 - A Discord webhook writes a post's marker on its link where it is
   asked to (`Target::marking_links`), for a bot that reads the
   channel to find.

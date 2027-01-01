@@ -96,6 +96,8 @@ pub struct Posted {
     thread: Option<String>,
     /// The Slack channel the message is in, by the id Slack answered with.
     channel: Option<String>,
+    /// The id a Mastodon server gave in a shape of its own.
+    unusual: Option<String>,
 }
 
 impl Posted {
@@ -117,6 +119,7 @@ impl Posted {
             permalink: None,
             thread: None,
             channel: None,
+            unusual: None,
         })
     }
 
@@ -153,6 +156,7 @@ impl Posted {
             permalink,
             thread: None,
             channel: None,
+            unusual: None,
         }
     }
 
@@ -178,6 +182,23 @@ impl Posted {
     #[must_use]
     pub fn id(&self) -> Option<&str> {
         self.id.as_deref()
+    }
+
+    /// The id a Mastodon server gave a status that landed, as the server
+    /// wrote it, where that is not how Mastodon writes one: a number, or a
+    /// text with other characters than [`id`](Self::id) may have, `.` and
+    /// `..` among them. Nothing where there is an id, where the server gave
+    /// none or an empty one, and where it is longer than
+    /// [`MOST_ID_BYTES`].
+    ///
+    /// The status is posted, and a caller that keeps what a server answered
+    /// keeps this. It is a stranger's text of any characters, so nothing
+    /// here takes it: no edit, deletion or reply is written by it, as
+    /// [`kept`](Self::kept) refuses it too. A caller that writes it into an
+    /// address or shows it to anybody escapes it first.
+    #[must_use]
+    pub fn unusual_id(&self) -> Option<&str> {
+        self.unusual.as_deref()
     }
 
     /// Where the message can be read: a Matrix message's `matrix.to` link,
@@ -217,7 +238,8 @@ impl Target {
     /// false`, as it answers every refusal, and an Apprise API `204`, as an
     /// older one says it keeps no configuration under the key. The message was taken whatever
     /// its id is, so an id that is not written as the vendor writes one is
-    /// not kept, and a later message that replies to it cannot be written.
+    /// not kept, and a later message that replies to it cannot be written. A
+    /// Mastodon server's is told apart, by [`Posted::unusual_id`].
     ///
     /// Slack repeats the message in its answer, so an answer may be longer
     /// than is read, [`MOST_ANSWER_BYTES`] or what the client that sent the
@@ -286,8 +308,13 @@ impl Target {
                 .filter(|_| slack_api)
                 .and_then(|read| text(read, "channel"))
                 .filter(|channel| slack_id(channel, &['C', 'D', 'G']));
+            let unusual = document
+                .as_ref()
+                .filter(|_| vendor == Vendor::Mastodon && id.is_none())
+                .and_then(unusual_id);
             return Ok(Posted {
                 vendor,
+                unusual: unusual.map(ToOwned::to_owned),
                 channel: channel.map(ToOwned::to_owned),
                 permalink: self.answered_link(document.as_ref(), id.as_deref()),
                 id,
@@ -359,6 +386,18 @@ fn given_id<'d>(read: &'d Document<'_>, vendor: Vendor) -> Option<&'d str> {
         (Vendor::Gotify, _) => None,
         _ => named.as_str(),
     }
+}
+
+/// The id a success `read` names the message by where that is no id its
+/// vendor writes: a number as it is written, or a text, of at least one
+/// byte and at most [`MOST_ID_BYTES`].
+fn unusual_id<'d>(read: &'d Document<'_>) -> Option<&'d str> {
+    let named = member(read, "id")?;
+    let id = match named.value() {
+        Value::Number(number) => number,
+        _ => named.as_str()?,
+    };
+    (1..=MOST_ID_BYTES).contains(&id.len()).then_some(id)
 }
 
 /// The id of the message a Discord answer `read` names, and the thread it
