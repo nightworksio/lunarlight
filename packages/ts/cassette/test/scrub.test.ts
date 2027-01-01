@@ -565,3 +565,15 @@ test('what is taken from a URL is taken around its markers', () => {
     expect(made?.request.url).toBe(`${URL}[REDACTED:KEY]/token/[REDACTED]`);
     expect(bodyOf(made?.answer)).toBe('[REDACTED] [REDACTED:KEY]');
 });
+
+test('a header whose name announces a secret to the redactor alone is withheld as well', () => {
+    const recording = (value: string): Cassette =>
+        new Cassette([
+            exchange(asked(URL, headers(`Code_Verifier: ${value}`)), answered(200, 'ok')),
+        ]);
+    const kept = (scrub: Scrub, value: string) =>
+        scrub.scrubbed(recording(value)).exchanges[0]?.request.headers[0]?.[1];
+    const value = 'a value of some length';
+    expect(kept(new Scrub(), value)).toBe('[REDACTED]');
+    expect(kept(new Scrub().showing('code_verifier'), value)).toBe(value);
+});

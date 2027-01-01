@@ -339,7 +339,7 @@ inspectedAs(Scrub, 'Scrub', (scrub) => scrub.toJSON());
 
 /** Whether the media type `value` of a `Content-Type` is that of a compressed container. */
 function compressedType(value: string): boolean {
-    const essence = (value.split(';')[0] ?? '').trim();
+    const essence = String(value.split(';')[0]).trim();
     return COMPRESSED_TYPES.some((one) => sameAscii(one, essence));
 }
 
