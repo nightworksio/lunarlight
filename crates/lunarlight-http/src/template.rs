@@ -506,11 +506,9 @@ fn is_parameter_name(name: &str) -> bool {
 /// Whether `segment` is `.` or `..`, as a URL reads it: a `.` may be
 /// written `%2e`, in either case.
 fn is_dot(segment: &str) -> bool {
-    let lowered = segment.to_ascii_lowercase();
-    matches!(
-        lowered.as_str(),
-        "." | "%2e" | ".." | ".%2e" | "%2e." | "%2e%2e"
-    )
+    [".", "%2e", "..", ".%2e", "%2e.", "%2e%2e"]
+        .iter()
+        .any(|dot| segment.eq_ignore_ascii_case(dot))
 }
 
 /// `value` written so that a path segment holds it as text: every byte of
