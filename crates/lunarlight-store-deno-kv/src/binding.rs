@@ -94,17 +94,22 @@ impl DenoKv {
         value: Option<Vec<u8>>,
         expected: Option<Versionstamp>,
     ) -> impl Future<Output = Result<Option<Versionstamp>, StoreError>> + Send + use<> {
-        let held = named(key).and_then(|()| {
-            value
-                .as_deref()
-                .map_or(Ok(()), |value| value_held(value, MOST_VALUE))
+        // A delete is of a key of any length.
+        let held = parted(key).and_then(|()| match &value {
+            Some(value) => {
+                key_held(key, MOST_KEY_BYTES)?;
+                value_held(value, MOST_VALUE)
+            }
+            None => Ok(()),
         });
+        let named = named(key);
         let store = self.store.clone();
         let key = SendWrapper::new(parts(key));
         SendWrapper::new(async move {
             held?;
             // Deno would hold it, and no key's versionstamp is that text.
-            if expected.as_ref().is_some_and(|stamp| respelled(&stamp.0)) {
+            let respelt = expected.as_ref().is_some_and(|stamp| respelled(&stamp.0));
+            if respelt || !named {
                 return Ok(None);
             }
             let expected = expected.map_or(JsValue::NULL, |stamp| stamp.0.into());
@@ -138,6 +143,7 @@ impl DenoKv {
         let store = self.store.clone();
         let asked: Vec<_> = writes
             .iter()
+            .filter(|write| named(write.key()))
             .map(|write| {
                 let expected = write
                     .expected()
@@ -191,23 +197,29 @@ impl DenoKv {
         })
     }
 
-    /// What `each` makes of every entry Deno lists for `selector`, in Deno's
-    /// order, and of no more than `most` of them where that is given.
+    /// What `each` makes of every entry Deno lists under `prefix`, or of those
+    /// after the key `after` alone, in Deno's order, and of no more than `most`
+    /// of them where that is given.
     fn listed<T: 'static>(
         &self,
-        selector: Object,
+        prefix: &[String],
+        after: Option<&[String]>,
         most: Option<u32>,
         each: fn(&JsValue) -> Result<T, StoreError>,
     ) -> impl Future<Output = Result<Vec<T>, StoreError>> + Send + use<T> {
         let store = self.store.clone();
+        let (selector, named) = (under(prefix, after), named(prefix));
         let options = strong();
         if let Some(most) = most {
             let limit = object(&[("limit", &most.into())]);
             Object::assign(&options, &limit);
         }
         SendWrapper::new(async move {
-            let entries = store.list(&selector, &options).map_err(failed)?;
             let mut listed = Vec::new();
+            if !named {
+                return Ok(listed);
+            }
+            let entries = store.list(&selector, &options).map_err(failed)?;
             loop {
                 let next = entries.next().await.map_err(failed)?;
                 if member(&next, "done").is_truthy() {
@@ -219,13 +231,31 @@ impl DenoKv {
     }
 }
 
-/// `key`, held to what every store holds one to: Deno answers that nothing is
-/// at a key of no parts, and is not asked.
-fn named(key: &[String]) -> Result<(), StoreError> {
+/// The most bytes of a key Deno takes, as it writes one.
+const MOST_WRITTEN: usize = 2048;
+
+/// Whether Deno has an entry at `key`, or may have some under it. A key a store
+/// writes always is one; a longer one holds nothing, and Deno refuses to be
+/// asked of it.
+///
+/// Deno writes a part of text as a byte that says what it is, its bytes with one
+/// more after each that is zero, and a zero.
+fn named(key: &[String]) -> bool {
+    let parts = key.iter().map(|part| {
+        let zeros = part.bytes().filter(|byte| *byte == 0).count();
+        part.len().saturating_add(zeros).saturating_add(2)
+    });
+    parts.fold(0, usize::saturating_add) <= MOST_WRITTEN
+}
+
+/// Refuses `key` where it has no parts: Deno answers that nothing is at such a
+/// key, and is not asked.
+fn parted(key: &[String]) -> Result<(), StoreError> {
     if key.is_empty() {
-        return Err(StoreError::partless());
+        Err(StoreError::partless())
+    } else {
+        Ok(())
     }
-    key_held(key, MOST_KEY_BYTES)
 }
 
 impl fmt::Debug for DenoKv {
@@ -243,11 +273,14 @@ impl Kv for DenoKv {
         &self,
         key: &[String],
     ) -> impl Future<Output = Result<Option<Stamped>, StoreError>> + Send {
-        let held = named(key);
+        let (held, named) = (parted(key), named(key));
         let store = self.store.clone();
         let key = SendWrapper::new(parts(key));
         SendWrapper::new(async move {
             held?;
+            if !named {
+                return Ok(None);
+            }
             let entry = store.get(&key, &strong()).await.map_err(failed)?;
             let Some(versionstamp) = stamp(&entry) else {
                 return Ok(None);
@@ -293,6 +326,15 @@ impl Kv for DenoKv {
         if let Some(moved) = respelt.and_then(|place| Together::moved(&writes, place)) {
             return Ok(moved);
         }
+        // Nothing is at a key Deno has no entry of, so a write that expects
+        // something there is at odds with it. A check that expects nothing
+        // there holds, and is not sent.
+        let unnamed = writes
+            .iter()
+            .position(|write| write.expected().is_some() && !named(write.key()));
+        if let Some(moved) = unnamed.and_then(|place| Together::moved(&writes, place)) {
+            return Ok(moved);
+        }
         let Some(committed) = self.committed(&writes).await? else {
             return self.moved(&writes).await;
         };
@@ -312,7 +354,7 @@ impl Kv for DenoKv {
         &self,
         prefix: &[String],
     ) -> impl Future<Output = Result<Vec<Pair>, StoreError>> + Send {
-        self.listed(under(prefix, None), None, |entry| {
+        self.listed(prefix, None, None, |entry| {
             let (key, value) = (key(entry)?, value(entry)?);
             Ok(Pair { key, value })
         })
@@ -324,7 +366,7 @@ impl Kv for DenoKv {
         &self,
         prefix: &[String],
     ) -> impl Future<Output = Result<Vec<Vec<String>>, StoreError>> + Send {
-        self.listed(under(prefix, None), None, key)
+        self.listed(prefix, None, None, key)
     }
 
     /// Deno lists from the first key there can be after the cursor's, whether that
@@ -342,9 +384,9 @@ impl Kv for DenoKv {
     ) -> Result<Page, StoreError> {
         let left = {
             let after = after.as_ref().map(|cursor| cursor.under(prefix));
-            let selector = under(prefix, after.transpose()?);
+            let after = after.transpose()?;
             let most = u32::try_from(size.get()).map_or(u32::MAX, |most| most.saturating_add(1));
-            self.listed(selector, Some(most), key)
+            self.listed(prefix, after, Some(most), key)
         };
         Page::taken(prefix, left.await?, size)
     }
