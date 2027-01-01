@@ -46,14 +46,14 @@ impl Rule {
     ///
     /// A name serde gives no rule.
     fn read(text: &LitStr) -> syn::Result<Self> {
-        let named = text.value();
-        let found = RULES.iter().find(|(name, _)| *name == named);
+        let given = text.value();
+        let found = RULES.iter().find(|(name, _)| *name == given);
         found.map(|(_, rule)| *rule).ok_or_else(|| {
             let names: Vec<&str> = RULES.iter().map(|(name, _)| *name).collect();
             Error::new(
                 text.span(),
                 format!(
-                    "`{named}` is no rule of serde's `rename_all`: write one of `{}`",
+                    "`{given}` is no rule of serde's `rename_all`: write one of `{}`",
                     names.join("`, `")
                 ),
             )

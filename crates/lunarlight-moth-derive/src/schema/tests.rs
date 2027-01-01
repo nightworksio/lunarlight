@@ -74,7 +74,7 @@ fn the_derive_writes_the_impl_a_hand_writes() {
             r#type: i64,
         }
     "#;
-    let by_hand = r##"
+    let by_hand = r#"
         #[automatically_derived]
         impl ::lunarlight_moth_contract::Typed for NewNote {
             const NAME: &'static str = "NewNote";
@@ -94,7 +94,7 @@ fn the_derive_writes_the_impl_a_hand_writes() {
                 types.add::<Seen>();
             }
         }
-    "##;
+    "#;
     let written = derive(tokens(source)).expect("the struct is derived");
     assert_eq!(flat(&written), flat(&tokens(by_hand)));
     assert_eq!(flat(&handed(derive(tokens(source)))), flat(&written));
@@ -120,7 +120,7 @@ fn a_struct_that_says_its_crate_is_typed_by_that_one() {
         #[schema(crate = "lunarlight::typed")]
         struct Note { owner: Owner }
     "#;
-    let by_hand = r##"
+    let by_hand = r#"
         #[automatically_derived]
         impl lunarlight::typed::Typed for Note {
             const NAME: &'static str = "Note";
@@ -137,7 +137,7 @@ fn a_struct_that_says_its_crate_is_typed_by_that_one() {
                 types.add::<Owner>();
             }
         }
-    "##;
+    "#;
     let written = derive(tokens(source)).expect("the struct is derived");
     assert_eq!(flat(&written), flat(&tokens(by_hand)));
 }
@@ -658,7 +658,7 @@ fn the_derive_names_and_leaves_out_members_as_serde_reads_them() {
     let written = flat(&derive(tokens(source)).unwrap());
     let schema = r#"{\"type\":\"object\",\"properties\":{\"firstSeen\":{\"type\":\"string\"},\"by\":{\"type\":\"string\"},\"times\":{\"type\":\"integer\",\"format\":\"uint8\",\"minimum\":0,\"maximum\":255},\"tags\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}},\"required\":[\"firstSeen\",\"by\"]}"#;
     assert!(written.contains(schema), "{written}");
-    let defaulted = r#"#[serde(default)] struct Seen { first: String }"#;
+    let defaulted = r"#[serde(default)] struct Seen { first: String }";
     let written = flat(&derive(tokens(defaulted)).unwrap());
     assert!(!written.contains("required"), "{written}");
 }
