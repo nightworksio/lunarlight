@@ -187,7 +187,7 @@ class Finder extends Reading {
         while (AROUND.has(content[first])) {
             first += 1;
         }
-        while (last > first && AROUND.has(content[last - 1])) {
+        while (AROUND.has(content[last - 1])) {
             last -= 1;
         }
         const written = content.slice(first, last);
@@ -207,8 +207,7 @@ class Finder extends Reading {
 
     /** The tag at `span`, which is `written`, and whose first character is its `#`. */
     #tag(line: number, span: Range, written: string): void {
-        const length = written.search(/[: \t]/u);
-        const named = length === -1 ? written : written.slice(0, length);
+        const named = String(written.split(/[: \t]/u)[0]);
         const tag = upper(named.slice(1));
         if (tag === VARIANT) {
             this.#variant = true;
@@ -243,9 +242,9 @@ class Finder extends Reading {
 
     /** Where the whole value of a tag is, whose name ends at `start` and which ends at `end`. */
     #valueFrom(start: number, end: number): Range {
-        const after = blanksPast(this.bytes, start, end);
-        const colon = after < end && this.bytes[after] === COLON;
-        return [colon ? blanksPast(this.bytes, after + 1, end) : after, end];
+        // What the line ends with is neither a colon nor an address.
+        const after = blanksPast(this.bytes, start);
+        return [this.bytes[after] === COLON ? blanksPast(this.bytes, after + 1) : after, end];
     }
 
     /** Keeps the address `written`, of `role`, in the tag and the attribute of `named`. */
@@ -315,8 +314,8 @@ function isAddress(name: string): boolean {
 }
 
 /**
- * The value of every attribute in `list` from `start` on whose name, in capitals, `takes` says is asked
- * for.
+ * The value of every attribute in `list` from `start` on that is in quotes, or whose name, in
+ * capitals, `takes` says is asked for.
  *
  * What a quoted value holds is never read for another attribute, whatever the name of its own. What a
  * value with no quotes holds is, where its name is not asked for, since only who knows that attribute
@@ -330,21 +329,19 @@ function valuesIn(list: Uint8Array, start: number, takes: (name: string) => bool
         if (equals === -1) {
             return values;
         }
-        const named = nameBefore(list, place, equals);
+        const named = nameBefore(list, equals);
         const name = upper(lossy(list.subarray(...named)));
-        const opens = blanksPast(list, equals + 1, list.length);
+        const opens = blanksPast(list, equals + 1);
         const quoted = list[opens] === QUOTE;
         const inside = quoted ? opens + 1 : opens;
         const close = quoted && name !== '' ? closing(list, inside) : undefined;
         if (close !== undefined) {
-            if (takes(name)) {
-                values.push({ name, ...whole([inside, close]) });
-            }
+            values.push({ name, ...whole([inside, close]) });
             place = close + 1;
         } else if (takes(name) && isParted(list, place, named[0])) {
             const comma = list.indexOf(COMMA, opens);
             place = comma === -1 ? list.length : comma;
-            const ends = blankless(list, opens, place);
+            const ends = Math.max(blankless(list, place), opens);
             values.push({
                 name,
                 span: [opens, ends],
@@ -358,13 +355,13 @@ function valuesIn(list: Uint8Array, start: number, takes: (name: string) => bool
 }
 
 /**
- * Where the attribute's name right before the `=` at `equals` is, from `start` on, which is nowhere
- * where there is none.
+ * Where the attribute's name right before the `=` at `equals` is, which is nowhere where there is
+ * none. What stands before a name, a tag's `:` if nothing else, is in none.
  */
-function nameBefore(list: Uint8Array, start: number, equals: number): Range {
-    const ended = blankless(list, start, equals);
+function nameBefore(list: Uint8Array, equals: number): Range {
+    const ended = blankless(list, equals);
     let named = ended;
-    while (named > start && NAMING.has(Number(list[named - 1]))) {
+    while (NAMING.has(Number(list[named - 1]))) {
         named -= 1;
     }
     return [named, ended];
@@ -396,23 +393,23 @@ function closing(list: Uint8Array, inside: number): number | undefined {
     }
     const next = list[close + 1];
     const ended = next === undefined || next === COMMA || isBlank(next);
-    const held = blankless(list, inside, close);
-    return ended || held === inside || list[held - 1] !== EQUALS ? close : undefined;
+    // The quote that opens the value, where it holds nothing but blanks.
+    return ended || list[blankless(list, close) - 1] !== EQUALS ? close : undefined;
 }
 
-/** Where `list` goes on after the spaces and the tabs at `start`, up to `end`. */
-function blanksPast(list: Uint8Array, start: number, end: number): number {
+/** Where `list` goes on after the spaces and the tabs at `start`. */
+function blanksPast(list: Uint8Array, start: number): number {
     let at = start;
-    while (at < end && isBlank(list[at])) {
+    while (isBlank(list[at])) {
         at += 1;
     }
     return at;
 }
 
-/** Where `list` ends before `end`, without the spaces and the tabs there, from `start` on. */
-function blankless(list: Uint8Array, start: number, end: number): number {
+/** Where `list` ends before `end`, without the spaces and the tabs there. */
+function blankless(list: Uint8Array, end: number): number {
     let at = end;
-    while (at > start && isBlank(list[at - 1])) {
+    while (isBlank(list[at - 1])) {
         at -= 1;
     }
     return at;
