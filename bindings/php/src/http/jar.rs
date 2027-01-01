@@ -79,7 +79,7 @@ pub struct Jar {
 /// to, which keeps the crate's jar.
 enum Keeping {
     /// The jar's own.
-    Own(jar::Jar<Told>),
+    Own(Box<jar::Jar<Told>>),
     /// The session's.
     Session(Rc<lunarlight_http::Session<Told>>),
 }
@@ -261,7 +261,7 @@ impl Jar {
         let read = "a jar that is being read opens no session";
         let mut kept = kept.ok_or(read).map_err(failure::value_error)?;
         let session = match kept.take().ok_or_else(crate::thrown::unmade_object)? {
-            Keeping::Own(jar) => Rc::new(open(jar)),
+            Keeping::Own(jar) => Rc::new(open(*jar)),
             Keeping::Session(session) => {
                 *kept = Some(Keeping::Session(session));
                 return Err(failure::value_error(
