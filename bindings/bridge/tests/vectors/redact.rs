@@ -13,6 +13,7 @@ use crate::surface::redact::{
 };
 use crate::surface::secret::Secret;
 use jiff::Timestamp;
+use lunarlight_clock::{Clock as _, SystemClock};
 use lunarlight_testkit::vectors::{answer_every, described};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -151,10 +152,7 @@ fn compared(given: &Value) -> Result<Value, Failure> {
 
 /// The host's clock, in milliseconds after the Unix epoch.
 fn system_millis() -> f64 {
-    let since = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap();
-    since.as_secs_f64() * 1000.0
+    SystemClock.now().as_duration().as_secs_f64() * 1000.0
 }
 
 /// The answer of each step to values learned as `input` says.

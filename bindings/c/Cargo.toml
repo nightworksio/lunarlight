@@ -114,6 +114,7 @@ zeroize.workspace = true
 # files, which cargo-machete does not read as this crate's.
 [dev-dependencies]
 jiff.workspace = true
+lunarlight-clock.workspace = true
 lunarlight-encoding.workspace = true
 lunarlight-testkit = { workspace = true, features = ["described", "vectors"] }
 lunarlight-token.workspace = true
@@ -122,6 +123,7 @@ serde = { workspace = true, features = ["derive", "std"] }
 [package.metadata.cargo-machete]
 ignored = [
   "jiff",
+  "lunarlight-clock",
   "lunarlight-encoding",
   "lunarlight-testkit",
   "lunarlight-token",
