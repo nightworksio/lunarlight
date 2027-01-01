@@ -250,6 +250,9 @@ pub struct Address {
     pub(crate) role: Role,
     pub(crate) tag: Option<String>,
     pub(crate) attribute: Option<String>,
+    /// Whether it is an attribute's value with no quotes of its own, which a
+    /// new one is written in the place of with them.
+    pub(crate) unquoted: bool,
     pub(crate) reference: String,
     pub(crate) resolved: Option<String>,
 }
@@ -262,8 +265,9 @@ impl Address {
     }
 
     /// Where it is written in the text, in bytes: a line's address without
-    /// the spaces around it, an attribute's within its quotes. This is what
-    /// [`Playlist::rewrite`] replaces.
+    /// the spaces around it, an attribute's within its quotes, or, of one
+    /// [`read_every`](crate::read_every) finds with no quotes around it, all
+    /// that is written. This is what [`Playlist::rewrite`] replaces.
     #[must_use]
     pub fn span(&self) -> Range<usize> {
         self.span.clone()
@@ -275,7 +279,7 @@ impl Address {
         self.role
     }
 
-    /// The tag it is an attribute of, without the `#`.
+    /// The tag it is an attribute of, or the whole value of, without the `#`.
     #[must_use]
     pub fn tag(&self) -> Option<&str> {
         self.tag.as_deref()

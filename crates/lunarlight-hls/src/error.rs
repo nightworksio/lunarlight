@@ -87,8 +87,8 @@ pub enum Kind {
     /// An address handed to [`rewrite`](crate::Playlist::rewrite) would not
     /// read back as itself in its place: it is empty, holds a control
     /// character or a variable reference, holds a double quote inside a
-    /// quoted string, or as a line of its own starts with `#` or with or
-    /// ends in a space.
+    /// quoted string, or as a line of its own or the whole value of a tag
+    /// starts with `#` or with or ends in a space.
     BadReplacement,
 }
 

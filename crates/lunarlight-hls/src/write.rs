@@ -16,7 +16,7 @@
 
 use crate::error::{Error, Kind};
 use crate::options::Limits;
-use crate::playlist::{Address, Playlist, Role};
+use crate::playlist::{Address, Playlist};
 use crate::variables::first_reference;
 
 impl Playlist<'_> {
@@ -76,18 +76,22 @@ pub(crate) fn written(
             continue;
         };
         let span = address.span();
-        if !readable(&new, address.role) {
+        if !readable(&new, address.attribute.is_some()) {
             return Err(Error::new(Kind::BadReplacement, text, span.start));
         }
+        let quote = if address.unquoted { "\"" } else { "" };
         let length = written
             .len()
             .saturating_add(span.start.saturating_sub(copied))
-            .saturating_add(new.len());
+            .saturating_add(new.len())
+            .saturating_add(quote.len().saturating_mul(2));
         if length > limit {
             return Err(Error::new(Kind::TooLarge { limit }, text, span.start));
         }
         written.push_str(text.get(copied..span.start).unwrap_or_default());
+        written.push_str(quote);
         written.push_str(&new);
+        written.push_str(quote);
         copied = span.end;
     }
     let rest = text.get(copied..).unwrap_or_default();
@@ -98,15 +102,16 @@ pub(crate) fn written(
     Ok(written)
 }
 
-/// Whether `new`, written in the place of an address of `role`, reads back
-/// as itself.
-fn readable(new: &str, role: Role) -> bool {
+/// Whether `new` reads back as itself, written in the place of an attribute's
+/// value, in quotes, or of a line or the whole value of a tag, in none.
+fn readable(new: &str, quoted: bool) -> bool {
     let plain =
         !new.is_empty() && !new.chars().any(char::is_control) && first_reference(new).is_none();
     plain
-        && match role {
-            Role::Attribute => !new.contains('"'),
-            Role::Segment | Role::Variant => !new.starts_with(['#', ' ']) && !new.ends_with(' '),
+        && if quoted {
+            !new.contains('"')
+        } else {
+            !new.starts_with(['#', ' ']) && !new.ends_with(' ')
         }
 }
 

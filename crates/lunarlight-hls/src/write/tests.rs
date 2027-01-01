@@ -1,5 +1,5 @@
 use super::*;
-use crate::{Limits, Options, read};
+use crate::{Options, Role, read};
 
 const PROXY: &str = "https://proxy.example/fetch?u=";
 
@@ -132,11 +132,10 @@ fn a_rewrite_is_held_to_the_bytes_it_was_read_within() {
 
 #[test]
 fn readable_is_judged_by_where_the_address_stands() {
-    assert!(readable("a", Role::Segment));
-    assert!(readable("a", Role::Variant));
-    assert!(readable("a", Role::Attribute));
-    assert!(!readable("#a", Role::Variant));
-    assert!(readable("#a", Role::Attribute));
-    assert!(!readable("\"", Role::Attribute));
-    assert!(readable("\"", Role::Segment));
+    assert!(readable("a", false));
+    assert!(readable("a", true));
+    assert!(!readable("#a", false));
+    assert!(readable("#a", true));
+    assert!(!readable("\"", true));
+    assert!(readable("\"", false));
 }
