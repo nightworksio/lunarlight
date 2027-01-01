@@ -5,6 +5,8 @@
     "text": "<!DOCTYPE rss [<!ENTITY big \"big\">]><rss><channel><title>&big;</title></channel></rss>"
   },
   "expect": {
-    "error": "xml"
+    "error": "xml",
+    "at": 0,
+    "line": 1
   }
 }

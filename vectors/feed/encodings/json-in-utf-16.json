@@ -5,6 +5,8 @@
     "text_base64": "//57ACIAdgBlAHIAcwBpAG8AbgAiADoAIAAiAGgAdAB0AHAAcwA6AC8ALwBqAHMAbwBuAGYAZQBlAGQALgBvAHIAZwAvAHYAZQByAHMAaQBvAG4ALwAxAC4AMQAiACwAIAAiAHQAaQB0AGwAZQAiADoAIAAiAEMAYQBmAOkAIgAsACAAIgBpAHQAZQBtAHMAIgA6ACAAWwBdAH0A"
   },
   "expect": {
-    "error": "encoding"
+    "error": "encoding",
+    "at": 2,
+    "line": 1
   }
 }

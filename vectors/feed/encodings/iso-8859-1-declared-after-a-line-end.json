@@ -1,0 +1,30 @@
+{
+  "component": "feed",
+  "case": "encodings/iso-8859-1-declared-after-a-line-end",
+  "input": {
+    "text_base64": "Cjw/eG1sIHZlcnNpb249IjEuMCIgZW5jb2Rpbmc9IklTTy04ODU5LTEiPz4KPHJzcyB2ZXJzaW9uPSIyLjAiPjxjaGFubmVsPjx0aXRsZT5DYWbpPC90aXRsZT48aXRlbT48Z3VpZD5hPC9ndWlkPjwvaXRlbT48L2NoYW5uZWw+PC9yc3M+Cg=="
+  },
+  "expect": {
+    "ok": {
+      "format": "rss",
+      "title": {
+        "markup": "plain",
+        "value": "Caf\u00e9"
+      },
+      "link": null,
+      "next": null,
+      "entries": [
+        {
+          "id": "a",
+          "link": null,
+          "written_link": null,
+          "title": null,
+          "summary": null,
+          "content": null,
+          "published": null,
+          "updated": null
+        }
+      ]
+    }
+  }
+}

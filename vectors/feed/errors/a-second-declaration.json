@@ -1,0 +1,12 @@
+{
+  "component": "feed",
+  "case": "errors/a-second-declaration",
+  "input": {
+    "text": "\n<?xml version=\"1.0\"?>\n<?xml version=\"1.0\"?><rss/>"
+  },
+  "expect": {
+    "error": "xml",
+    "at": 23,
+    "line": 3
+  }
+}

@@ -5,6 +5,8 @@
     "text": "{\"version\": \"1.0\", \"items\": []}"
   },
   "expect": {
-    "error": "not_a_feed"
+    "error": "not_a_feed",
+    "at": 0,
+    "line": 1
   }
 }
