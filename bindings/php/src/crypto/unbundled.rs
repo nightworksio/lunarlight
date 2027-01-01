@@ -21,7 +21,7 @@ use crate::entries::invalid_argument_exception;
 use crate::failure;
 use crate::number::{count, whole};
 use crate::secret::Secret;
-use crate::thrown::{Made, made_by_factories, thrown_by_factories, unmade_object};
+use crate::thrown::{Made, held, made_by_factories, thrown_by_factories};
 
 /// An algorithm older bundles are written under, which is read only where
 /// the caller allows it by its name.
@@ -143,7 +143,7 @@ impl Unbundling {
 impl Unbundling {
     /// What it holds.
     fn held(&self) -> Result<&Held, PhpException> {
-        self.0.as_ref().ok_or_else(unmade_object)
+        held(self.0.as_ref())
     }
 
     /// What `bundle` holds, read as this says.
@@ -214,7 +214,7 @@ impl Unbundled {
 impl Unbundled {
     /// What it holds.
     fn held(&self) -> Result<&rustcrypto::Unbundled, PhpException> {
-        self.0.as_ref().ok_or_else(unmade_object)
+        held(self.0.as_ref())
     }
 }
 

@@ -55,3 +55,15 @@ pub(crate) fn never_made<T>() -> Result<T, PhpException> {
 pub(crate) fn unmade_object() -> PhpException {
     crate::failure::failed("the object is not made", "only the extension makes one")
 }
+
+#[cfg(feature = "secret")]
+/// The value an object PHP made with no constructor would not hold, which
+/// PHP never makes of a final class of an extension: each class keeps what
+/// it holds as an `Option`, none in such an object, and reads it here.
+///
+/// # Errors
+///
+/// An `Error` where it holds none.
+pub(crate) fn held<T>(value: Option<&T>) -> Result<&T, PhpException> {
+    value.ok_or_else(unmade_object)
+}

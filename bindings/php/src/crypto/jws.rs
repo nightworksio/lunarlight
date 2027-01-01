@@ -24,7 +24,7 @@ use super::private::signing;
 use super::{Algorithm, Certificate, Check, Jwk, JwkSet, JwsError};
 use crate::number::count;
 use crate::secret::Secret;
-use crate::thrown::{made_by_factories, unmade_object};
+use crate::thrown::{held, made_by_factories};
 
 /// What a token signs, and how it is written and signed. Only its static
 /// methods are called.
@@ -308,7 +308,7 @@ impl Compact {
     /// no constructor does, and PHP makes none of a final class of the
     /// extension.
     fn token(&self) -> Result<jws::Compact<'_>, PhpException> {
-        let token = self.0.as_ref().ok_or_else(unmade_object)?;
+        let token = held(self.0.as_ref())?;
         jws::Compact::read_within(token.expose(), usize::MAX).map_err(JwsError::thrown)
     }
 }

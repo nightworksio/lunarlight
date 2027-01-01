@@ -17,7 +17,7 @@ use lunarlight_crypto_native::AwsLc;
 use super::drawn::drawing_or;
 use super::jws::at_once;
 use super::{Certificate, MadeError, PrivateKey, PublicKey, SelfSigned};
-use crate::thrown::{made_by_factories, unmade_object};
+use crate::thrown::{held, made_by_factories};
 
 /// An authority the caller holds. It is made by `of()` alone.
 #[php_class]
@@ -107,6 +107,6 @@ impl Authority {
 impl Authority {
     /// What it holds.
     fn held(&self) -> Result<&Held, PhpException> {
-        self.0.as_ref().ok_or_else(unmade_object)
+        held(self.0.as_ref())
     }
 }

@@ -14,7 +14,7 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
 
 use crate::entries::runtime_exception;
-use crate::thrown::{Made, made_by_factories, thrown_by_factories, unmade_object};
+use crate::thrown::{Made, held, made_by_factories, thrown_by_factories};
 use crate::{enumeration, failure, number, php};
 
 /// What is wrong with a text that is no host on a list, by the name it has
@@ -264,16 +264,6 @@ fn host(value: &Zval) -> Result<String, PhpException> {
     let bytes = php::bytes(value)
         .ok_or_else(|| failure::type_error("a host a secret is bound to is a string"))?;
     Ok(String::from_utf8_lossy(bytes).into_owned())
-}
-
-/// The value an object PHP made with no constructor would hold, which PHP
-/// never makes of a final class of an extension.
-///
-/// # Errors
-///
-/// An `Error` where it holds none.
-fn held<T>(value: Option<&T>) -> Result<&T, PhpException> {
-    value.ok_or_else(unmade_object)
 }
 
 /// A bound secret that something carries, by its name and its hosts alone:

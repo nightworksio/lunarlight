@@ -13,7 +13,7 @@ use lunarlight_crypto::x509;
 
 use super::{Certificate, Name, X509Error};
 use crate::failure;
-use crate::thrown::{made_by_factories, unmade_object};
+use crate::thrown::{held, made_by_factories};
 use crate::time::instant;
 
 /// A certificate revocation list, read. It is made by `read()` alone, and
@@ -130,7 +130,7 @@ impl RevocationList {
 impl RevocationList {
     /// The list it holds.
     fn held(&self) -> Result<&x509::RevocationList, PhpException> {
-        self.0.as_ref().ok_or_else(unmade_object)
+        held(self.0.as_ref())
     }
 
     /// The lists `list` holds, in its order.

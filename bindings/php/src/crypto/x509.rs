@@ -25,7 +25,7 @@ use super::{
     X509Error,
 };
 use crate::failure;
-use crate::thrown::{made_by_factories, unmade_object};
+use crate::thrown::{held, made_by_factories};
 use crate::time::instant;
 
 /// How a certificate is read: leniently by default, as RFC 5280 asks of a
@@ -323,7 +323,7 @@ impl Certificate {
     /// An `Error` where it holds none, which only an object PHP made with
     /// no constructor does.
     pub(crate) fn held(&self) -> Result<&x509::Certificate, PhpException> {
-        self.0.as_ref().ok_or_else(unmade_object)
+        held(self.0.as_ref())
     }
 }
 
@@ -414,7 +414,7 @@ impl Name {
 
     /// The name it holds.
     fn held(&self) -> Result<&x509::Name, PhpException> {
-        self.0.as_ref().ok_or_else(unmade_object)
+        held(self.0.as_ref())
     }
 }
 
@@ -469,7 +469,7 @@ impl Attribute {
 impl Attribute {
     /// The attribute it holds.
     fn held(&self) -> Result<&x509::Attribute, PhpException> {
-        self.0.as_ref().ok_or_else(unmade_object)
+        held(self.0.as_ref())
     }
 }
 
@@ -515,7 +515,7 @@ impl Extension {
 impl Extension {
     /// The extension it holds.
     fn held(&self) -> Result<&x509::Extension, PhpException> {
-        self.0.as_ref().ok_or_else(unmade_object)
+        held(self.0.as_ref())
     }
 }
 

@@ -47,27 +47,13 @@ pub(crate) use unmade::never_made;
 #[cfg(any(
     feature = "secret",
     feature = "yaml",
-    all(
-        feature = "problem",
-        any(
-            feature = "activitypub",
-            feature = "ci",
-            feature = "codeowners",
-            feature = "config",
-            feature = "gateway",
-            feature = "ical",
-            feature = "mail",
-            feature = "messageformat",
-            feature = "oauth",
-            feature = "openid",
-            feature = "statement",
-            feature = "token",
-            feature = "toml",
-            feature = "webpush"
-        )
-    )
+    all(feature = "problem", problem_made)
 ))]
 pub(crate) use unmade::unmade_object;
+// What reads what such an object holds: `secret`, with every component that
+// turns it on.
+#[cfg(feature = "secret")]
+pub(crate) use unmade::held;
 
 mod saying;
 pub(crate) use saying::saying;

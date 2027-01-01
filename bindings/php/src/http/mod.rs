@@ -124,6 +124,8 @@ pub(crate) use unanswered::HttpError;
 pub(crate) use unanswered::UnansweredKind;
 pub(crate) use unanswered::UnconnectedKind;
 
+pub(crate) use crate::thrown::held;
+
 use crate::cases;
 use crate::failure;
 use crate::identity::Classes;
@@ -274,16 +276,6 @@ pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
         flow::startup,
     ];
     steps.iter().try_for_each(|step| step())
-}
-
-/// The value an object PHP made with no constructor would hold, which
-/// PHP never makes of a final class of an extension.
-///
-/// # Errors
-///
-/// An `Error` where it holds none.
-pub(crate) fn held<T>(value: Option<&T>) -> Result<&T, PhpException> {
-    value.ok_or_else(crate::thrown::unmade_object)
 }
 
 /// A copy of `value` that `change` made, for an object each of whose
