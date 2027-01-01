@@ -241,7 +241,7 @@ mod tests {
 
     #[test]
     fn a_document_of_too_many_marks_is_larger_than_is_read() {
-        for text in ["\n".repeat(12_288), "[".repeat(8_193)] {
+        for text in ["\n".repeat(10_240), "[".repeat(8_193)] {
             let problem = error(&text, &Options::new()).explain(NO_PAGE);
             assert_eq!(problem.means(), LARGER);
         }

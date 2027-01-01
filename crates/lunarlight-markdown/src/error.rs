@@ -108,7 +108,7 @@ pub enum Kind {
         limit: usize,
     },
     /// The document has more lines than the parser reads in time: by
-    /// default 12,288, and more where the caller allows more bytes than by
+    /// default 10,240, and more where the caller allows more bytes than by
     /// default. A line that opens more than one list item or block quote
     /// counts once for each.
     TooManyLines {
@@ -119,7 +119,7 @@ pub enum Kind {
     /// more marks for its length than the parser reads in time: brackets
     /// that open, asterisks, underscores, tildes, backticks, `<`s, line
     /// ends, and the `|`s of a table. By default a paragraph of 64 KiB may
-    /// have 1,024, and a table 8,192 `|`s, and more where the caller allows
+    /// have 1,024, and all tables together 6,144 `|`s and rows, and more where the caller allows
     /// more bytes than by default. An MDX document with more than 2,048
     /// tags open at once is refused as this too.
     TooManyMarks,

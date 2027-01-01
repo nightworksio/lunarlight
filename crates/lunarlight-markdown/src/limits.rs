@@ -22,7 +22,7 @@
 ///
 /// By default 256 KiB, nested 128 deep. A page written by hand is a few
 /// tens of kilobytes, and nests a dozen deep. 256 KiB takes the parser well
-/// under a second for prose, and about two seconds for the slowest shape
-/// that is read, thousands of definitions. 128 holds every document written by
+/// under a second for prose, and up to two seconds for the slowest shape
+/// that is read, thousands of small tables. 128 holds every document written by
 /// hand or by a tool, and takes little of a thread's stack.
 pub type Limits = lunarlight_lines::Limits<{ 256 * 1024 }, 128>;
