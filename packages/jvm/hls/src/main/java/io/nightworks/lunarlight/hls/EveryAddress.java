@@ -12,7 +12,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Every address a player might find in a text, whether or not it is a playlist: each line that is
- * no tag and no comment, and each quoted {@code URI} of a tag, known or not.
+ * no tag and no comment, and each {@code URI} of a tag, known or not, in quotes or not. One that is
+ * the whole value of a tag names the tag and no attribute.
  *
  * <p>It is for a proxy whose player takes what {@link Playlist#read} refuses. It is a value: nothing
  * of it is held in the engine, so there is nothing to close, and any number of threads may read one.
