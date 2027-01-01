@@ -35,6 +35,7 @@ where a scheme gives no order none is guessed.
 Who runs the image knows how its builder writes a tag. With the
 `TagForm` they name, `{version}-ls{build}`, `Version::against_by` puts
 two builds of one release in order: `4.0.15-ls123` before `4.0.15-ls124`.
+
 A form may start with text of its own, `release-{version}`, and hold
 several numbers, `{version}_v{version}-ls{build}`, ordered from the left;
 `Version::step_by` is the size of the step between two such tags. A tag
