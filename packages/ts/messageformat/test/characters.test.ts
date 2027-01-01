@@ -51,7 +51,11 @@ test('a tag whose `>` is after a placeholder is found there', () => {
 });
 
 test('what is within a tag is no tag of its own', () => {
-    expect(unpaired('<b<i>')).toEqual(['unpaired_markup b']);
+    expect(unpaired('<b <i>')).toEqual(['unpaired_markup b']);
+});
+
+test('a name that a `<` follows is no tag of its own', () => {
+    expect(unpaired('<b<i>')).toEqual(['unpaired_markup i']);
 });
 
 test('a tag’s name starts with a letter', () => {
