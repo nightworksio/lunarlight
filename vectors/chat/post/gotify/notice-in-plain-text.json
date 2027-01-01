@@ -1,0 +1,49 @@
+{
+  "component": "chat",
+  "case": "post/gotify/notice-in-plain-text",
+  "input": {
+    "target": {
+      "vendor": "gotify",
+      "base": "https://gotify.example",
+      "token": "AbCdEf.123",
+      "priority": 8,
+      "plain_text": true
+    },
+    "post": {
+      "title": "Deploy done",
+      "markdown": "The **build** of [main](https://ci.example/main) passed.",
+      "link": "https://ci.example/run/1"
+    }
+  },
+  "expect": {
+    "ok": {
+      "title": "Deploy done",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://gotify.example/message",
+          "headers": [
+            "X-Gotify-Key: AbCdEf.123",
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "body": {
+            "title": "Deploy done",
+            "message": "The build of main (https://ci.example/main) passed.\n\nhttps://ci.example/run/1",
+            "priority": 8,
+            "extras": {
+              "client::display": {
+                "contentType": "text/plain"
+              },
+              "client::notification": {
+                "click": {
+                  "url": "https://ci.example/run/1"
+                }
+              }
+            }
+          },
+          "repeatable": false
+        }
+      ]
+    }
+  }
+}

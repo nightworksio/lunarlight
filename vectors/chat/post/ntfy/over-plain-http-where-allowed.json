@@ -1,0 +1,44 @@
+{
+  "component": "chat",
+  "case": "post/ntfy/over-plain-http-where-allowed",
+  "input": {
+    "target": {
+      "vendor": "ntfy",
+      "base": "http://ntfy.lan:2586",
+      "place": "deploys_42",
+      "token": "tk_test",
+      "priority": 4,
+      "agent": "Notifier/1.0",
+      "allowing_http": true
+    },
+    "post": {
+      "title": "Deploy done",
+      "markdown": "The **build** of [main](https://ci.example/main) passed.",
+      "link": "https://ci.example/run/1"
+    }
+  },
+  "expect": {
+    "ok": {
+      "title": "Deploy done",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "http://ntfy.lan:2586/",
+          "headers": [
+            "Content-Type: application/json; charset=utf-8",
+            "Authorization: Bearer tk_test",
+            "User-Agent: Notifier/1.0"
+          ],
+          "body": {
+            "topic": "deploys_42",
+            "title": "Deploy done",
+            "message": "The build of main (https://ci.example/main) passed.\n\nhttps://ci.example/run/1",
+            "click": "https://ci.example/run/1",
+            "priority": 4
+          },
+          "repeatable": false
+        }
+      ]
+    }
+  }
+}
