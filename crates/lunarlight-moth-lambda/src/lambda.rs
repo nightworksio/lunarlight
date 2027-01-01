@@ -186,7 +186,8 @@ impl<C: Send + Sync + 'static> Lambda<C> {
 
     /// The same, every event that is none of Lambda's own this function knows,
     /// an event of the program's, handed to `otherwise`: what a function that
-    /// invokes itself, or is invoked by another, does with what it is sent.
+    /// invokes itself, or is invoked by another, does with what it is sent. It is
+    /// handed the event as it came, to the byte.
     ///
     /// It answers the invocation with the text of a JSON document, or the
     /// failure Lambda hands over in its place, as every
