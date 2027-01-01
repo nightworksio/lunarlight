@@ -255,6 +255,9 @@ behaviour in what the unsafe blocks read and free.
 own, whose one test is all that sets the process's hook. Miri runs it
 too.
 
+`tests/names` holds the library to what the bridge has: a function of the
+bridge's that no function here calls is listed there, with why.
+
 ## Lunarlight
 
 One of [Lunarlight](../../README.md)'s independent components: take it alone,
