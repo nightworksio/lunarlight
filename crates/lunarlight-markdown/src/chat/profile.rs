@@ -548,9 +548,10 @@ impl<'a> Profile<'a> {
     /// [`Kind::TooManyLines`](crate::Kind::TooManyLines) and
     /// [`Kind::TooManyMarks`](crate::Kind::TooManyMarks) for Markdown past the
     /// profile's [`Limits`], and [`Kind::OpenBlock`](crate::Kind::OpenBlock),
-    /// [`Kind::LooseUnderline`](crate::Kind::LooseUnderline) and
-    /// [`Kind::UnclearTitle`](crate::Kind::UnclearTitle) for the three
-    /// shapes of Markdown that [`parse`](crate::parse) refuses.
+    /// [`Kind::LooseUnderline`](crate::Kind::LooseUnderline),
+    /// [`Kind::UnclearTitle`](crate::Kind::UnclearTitle) and
+    /// [`Kind::Unfinished`](crate::Kind::Unfinished) for the four shapes of
+    /// Markdown that [`parse`](crate::parse) refuses.
     pub fn convert(&self, markdown: &str) -> Result<Message, Error> {
         let blocks = super::events::read(markdown, self)?;
         Ok(super::write(

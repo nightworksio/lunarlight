@@ -33,6 +33,11 @@ message = "of in de beschrijving van een afbeelding een link staat die met een a
 state = "draft"
 source = "e6ad4b98b73dfe30"
 
+[kind.unfinished]
+message = "het document begint een tekenverwijzing of een CDATA-sectie en maakt die niet af"
+state = "draft"
+source = "eeca37128b7fcac7"
+
 [kind.front_matter]
 message = "de front matter is niet in de eigen taal ervan geschreven"
 state = "reviewed"
@@ -207,6 +212,11 @@ source = "4a2fb4bd0f55d52d"
 message = "Haal het teken `^` of de link uit de beschrijving van de afbeelding op die plek."
 state = "draft"
 source = "0845815856dc7276"
+
+[explained.todo.unfinished]
+message = "Sluit de tekenverwijzing op die plek af met een `;`, schrijf de `&` ervan als `&amp;`, of zet een backslash voor de `<` waarmee de sectie begint."
+state = "draft"
+source = "1dbca842aea26e19"
 
 [explained.todo.front_matter]
 message = "Controleer de front matter op die regel, of vraag om een exemplaar dat heel is."

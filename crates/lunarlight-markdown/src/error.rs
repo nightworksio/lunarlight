@@ -45,6 +45,12 @@ pub enum Kind {
     /// a link, and whether it is one cannot be told there. Every other such
     /// link is read.
     UnclearLink,
+    /// Something is begun and not written whole, and the parser stops the
+    /// process on it. In MDX it is a character reference with no `;` at the
+    /// end of an attribute's value between quotes, as in `<a b="?c&d">`.
+    /// Without MDX it is the opening mark of a `CDATA` section that breaks
+    /// off, as in `<![CDA`, with no backslash before it.
+    Unfinished,
     /// A line of `=` or `-` that may underline nothing, because a
     /// definition or another such line is straight before it, is followed
     /// by lines of text that end at an underline of their own, as in
@@ -150,6 +156,7 @@ impl Kind {
             Self::UnendedTable => "unended_table",
             Self::UnclearTitle => "unclear_title",
             Self::UnclearLink => "unclear_link",
+            Self::Unfinished => "unfinished",
             Self::FrontMatter => "front_matter",
             #[cfg(feature = "parse")]
             Self::Yaml(kind) => kind.name(),
@@ -177,6 +184,7 @@ impl Kind {
             Self::UnendedTable => messages::kind_unended_table(),
             Self::UnclearTitle => messages::kind_unclear_title(),
             Self::UnclearLink => messages::kind_unclear_link(),
+            Self::Unfinished => messages::kind_unfinished(),
             Self::FrontMatter => messages::kind_front_matter(),
             #[cfg(feature = "parse")]
             Self::Yaml(kind) => kind.message(),

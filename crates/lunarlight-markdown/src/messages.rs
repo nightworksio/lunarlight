@@ -42,6 +42,11 @@ pub(crate) const fn kind_unclear_link() -> Message<'static> {
     Message::plain("markdown.kind.unclear_link", "whether an image's description holds a link that starts with an image cannot be told")
 }
 
+/// A character reference writes a character by its name or number, as `&amp;` does for an ampersand. A CDATA section is a part of a web page that is read as plain text.
+pub(crate) const fn kind_unfinished() -> Message<'static> {
+    Message::plain("markdown.kind.unfinished", "the document begins a character reference or a CDATA section and does not finish it")
+}
+
 /// The front matter is a part above the text that holds settings, such as its title.
 pub(crate) const fn kind_front_matter() -> Message<'static> {
     Message::plain("markdown.kind.front_matter", "the front matter is not written in its language")
@@ -251,6 +256,12 @@ pub(crate) const fn explained_todo_unclear_title() -> Sentence<'static> {
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_todo_unclear_link() -> Sentence<'static> {
     Sentence::plain("markdown.explained.todo.unclear_link", "Take the `^` or the link out of the image's description at that place.")
+}
+
+/// A character reference writes a character by its name or number, as `&amp;` does for an ampersand. A CDATA section is a part of a web page that is read as plain text. What is in backquotes is written so and stays as it is.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_todo_unfinished() -> Sentence<'static> {
+    Sentence::plain("markdown.explained.todo.unfinished", "End the character reference at that place with a `;`, write its `&` as `&amp;`, or write a backslash before the `<` that begins the section.")
 }
 
 /// The front matter is a part above the text that holds settings, such as its title.

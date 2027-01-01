@@ -15,6 +15,7 @@ mod crowd;
 mod heading;
 mod open;
 mod table;
+mod unfinished;
 
 use std::ops::Range;
 
@@ -33,8 +34,10 @@ use crate::{Error, Kind, Options};
 /// as: an underline that underlines nothing before text with an underline
 /// of its own, as [`Kind::LooseUnderline`], a line that opens a container
 /// straight after a table and that the parser reads on past the end of, as
-/// [`Kind::UnendedTable`], and a list item that ends an open block of an
-/// item of the other kind of list, as [`Kind::OpenBlock`].
+/// [`Kind::UnendedTable`], a list item that ends an open block of an item
+/// of the other kind of list, as [`Kind::OpenBlock`], and a character
+/// reference in an attribute's value or a `CDATA` section that is begun and
+/// not written whole, as [`Kind::Unfinished`].
 ///
 /// Every text handed to the parser is held to this first, the texts the
 /// other guards make for their cheaper parses too. `parser` builds the
@@ -42,6 +45,7 @@ use crate::{Error, Kind, Options};
 /// copied.
 pub(crate) fn stops(text: &str, parser: &dyn Fn() -> ParseOptions) -> Result<(), Error> {
     let parser = parser();
+    unfinished::unfinished(text, &parser.constructs)?;
     line::underline(text, parser.constructs.gfm_footnote_definition)?;
     table::unended(text, &parser.constructs)?;
     open::open(text, parser)

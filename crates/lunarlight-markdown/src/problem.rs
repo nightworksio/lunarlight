@@ -44,6 +44,11 @@ impl Explain for Error {
                 said::unread(),
                 messages::explained_todo_unclear_link(),
             ),
+            Kind::Unfinished => (
+                messages::explained_what_document(),
+                said::unread(),
+                messages::explained_todo_unfinished(),
+            ),
             Kind::FrontMatter => (
                 messages::explained_what_front_matter(),
                 said::unread(),
@@ -228,6 +233,15 @@ mod tests {
         assert_eq!(problem.what(), "The document cannot be read.");
         assert_eq!(problem.means(), UNREAD);
         let todo = "Write the title or the label after that place on one line";
+        assert!(problem.todo().starts_with(todo));
+    }
+
+    #[test]
+    fn what_is_begun_is_to_be_finished() {
+        let problem = error("a <![CDA", &Options::new()).explain(NO_PAGE);
+        assert_eq!(problem.what(), "The document cannot be read.");
+        assert_eq!(problem.means(), UNREAD);
+        let todo = "End the character reference at that place with a `;`";
         assert!(problem.todo().starts_with(todo));
     }
 

@@ -466,7 +466,7 @@ fn before_label(bytes: &[u8], span: &Range<usize>) -> Option<usize> {
 /// Whether the byte at `at` is behind a backslash that escapes it: an odd
 /// number of them is straight before it, each two before the last being a
 /// backslash written as itself.
-fn escaped(bytes: &[u8], at: usize) -> bool {
+pub(crate) fn escaped(bytes: &[u8], at: usize) -> bool {
     let before = bytes.get(..at).unwrap_or_default();
     let backslashes = before.iter().rev().take_while(|byte| **byte == b'\\');
     backslashes.count() & 1 == 1

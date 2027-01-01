@@ -35,6 +35,11 @@ fn each_kind_has_a_name_and_a_message() {
             "whether an image's description holds a link that starts with an image cannot be told",
         ),
         (
+            Kind::Unfinished,
+            "unfinished",
+            "the document begins a character reference or a CDATA section and does not finish it",
+        ),
+        (
             Kind::TooManyLines { limit: 9 },
             "too_many_lines",
             "the text has more lines than 9",

@@ -32,6 +32,10 @@ message = "whether a text after a link is its title or its label cannot be told 
 note = "An image's description is the text shown where the image is not."
 message = "whether an image's description holds a link that starts with an image cannot be told"
 
+[kind.unfinished]
+note = "A character reference writes a character by its name or number, as `&amp;` does for an ampersand. A CDATA section is a part of a web page that is read as plain text."
+message = "the document begins a character reference or a CDATA section and does not finish it"
+
 [kind.front_matter]
 note = "The front matter is a part above the text that holds settings, such as its title."
 message = "the front matter is not written in its language"
@@ -181,6 +185,10 @@ message = "Write the title or the label after that place on one line, or take th
 [explained.todo.unclear_link]
 note = "An image's description is the text shown where the image is not. What is in backquotes is written so and stays as it is."
 message = "Take the `^` or the link out of the image's description at that place."
+
+[explained.todo.unfinished]
+note = "A character reference writes a character by its name or number, as `&amp;` does for an ampersand. A CDATA section is a part of a web page that is read as plain text. What is in backquotes is written so and stays as it is."
+message = "End the character reference at that place with a `;`, write its `&` as `&amp;`, or write a backslash before the `<` that begins the section."
 
 [explained.todo.front_matter]
 note = "The front matter is a part above the text that holds settings, such as its title."
