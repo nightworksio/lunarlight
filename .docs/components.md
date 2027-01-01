@@ -16,7 +16,7 @@ component.
 |---|---|
 | base | `secret` · `withheld` · `clock` · `rand` · `lines` · `glob` · `port` · `shown` · `backoff` · `named` · `number` · `forges` · `ip` · `cbor` · `units` · `bytes` · `calendar` · `idna` · `encoding` · `unicode` · `lock` · `places` · `said` · `textmark` |
 | values | `http` · `socket` · `problem` · `locale` · `xml` · `json` · `yaml` · `toml` · `sse` · `version` · `schedule` · `codegen` · `csv` · `ident` · `gitconfig` · `re2` · `tar` · `gzip` · `schema` · `typed` · `url` · `exposition` · `trace` · `cloudevents` · `log` · `wrangler` · `vendors` · `merge` · `directive` · `settings` · `crypto` (+ three adapters) |
-| engines | `slack` · `redact` · `webhook` · `statement` · `messageformat` · `facts` · `markdown` · `aws` (+ Lambda's runtime API) · `feed` · `signature` · `oauth` · `codeowners` · `hls` · `ci` · `oci` · `sigstore` · `mail` · `gateway` · `forge` · `config` · `llm` · `token` · `webpush` · `ical` · `webauthn` · `session` · `registry` · `crawl` · `jsonld` · `translate` · `mcp` · `browser` · `prose` · `spa` · `client` · `shortcuts` (+ a page's DOM, and Leptos) · `parts` · `promql` · `contract` · `activitypub` · `catalog` · `chat` |
+| engines | `slack` · `redact` · `openid` · `webhook` · `statement` · `messageformat` · `facts` · `markdown` · `aws` (+ Lambda's runtime API) · `feed` · `signature` · `oauth` · `codeowners` · `hls` · `ci` · `oci` · `sigstore` · `mail` · `gateway` · `forge` · `config` · `llm` · `token` · `webpush` · `ical` · `webauthn` · `session` · `registry` · `crawl` · `jsonld` · `translate` · `mcp` · `browser` · `prose` · `spa` · `client` · `shortcuts` (+ a page's DOM, and Leptos) · `parts` · `promql` · `contract` · `activitypub` · `catalog` · `chat` |
 | edges | `egress` (+ reqwest, tokio connections, Workers fetch, Workers connections, Spin and Fastly adapters) · `pace` · `store` (+ an adapter per backend) · `cache` · `audit` · `files` (+ the host's file system) · `claim` (+ who lives on a machine) · `daemon` (+ the managers of a machine) · `queue` · `sql` · `ledger` · `workflow` · `mailer` · `signin` · `signin-mailer` · `tuf` · `webhook-sender` · `native` · `trace-grpc` · `stop-tokio` · `mcp-tokio` · `open` · `prompt` |
 | proof | `testkit` · `cassette` · `doctor` |
 
@@ -30,7 +30,7 @@ how the extension, the module and the packages carry them.
 
 | Component | PHP | TypeScript |
 |---|---|---|
-| `redact` · `webhook` · `statement` · `token` | extension | package, module |
+| `redact` · `openid` · `webhook` · `statement` · `token` | extension | package, module |
 | `webauthn` · `session` | | package, module |
 | `webpush` · `toml` · `activitypub` · `gateway` · `mail` · `oauth` | extension | package |
 | `locale` · `messageformat` · `secret` · `clock` · `cbor` · `named` · `shown` · `backoff` · `glob` · `ip` · `units` · `json` · `sse` · `problem` · `csv` · `yaml` · `schedule` · `codegen` · `crypto` · `crypto-rustcrypto` · `crawl` · `jsonld` · `http` · `ident` · `trace` · `socket` · `merge` · `prose` · `cloudevents` · `cassette` · `doctor` · `ical` · `config` · `ci` | extension | package |
