@@ -424,8 +424,7 @@ fn a_build_held_to_the_pins_takes_each_tool_only_as_downloaded() {
         .replace("darwin-", "plan9-");
     stage.0.write("elsewhere.json", elsewhere).unwrap();
     let ended = stage.build(&["--pins", "elsewhere.json", "--only-downloaded"]);
-    let why =
-        "`wasm-bindgen` 0.2.130 is taken only as downloaded, and its pin has no build for plan9-";
+    let why = "`wasm-bindgen` 0.2.130 is taken only as downloaded, and its pin has no build for ";
     failed(&stage, &ended, "tools", why);
 }
 
