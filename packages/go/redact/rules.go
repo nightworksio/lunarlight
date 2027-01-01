@@ -172,10 +172,7 @@ func (k Keys) And(others Keys) Keys {
 // them compares a key. The value is not asked.
 func (k Keys) Holds(ctx context.Context, name string) (bool, error) {
 	is, err := native.Run(ctx, component, func(f *native.Frame) (bool, error) {
-		if _, err := f.Call("lunarlight_redact_holds", f.JSON(k.written()), f.Text(name), f.OutBool()); err != nil {
-			return false, err
-		}
-		return f.ReadBool()
+		return f.BoolOf("lunarlight_redact_holds", f.JSON(k.written()), f.Text(name))
 	})
 	return is, raised(err)
 }
@@ -238,11 +235,7 @@ func SegmentAfter(ctx context.Context, name, prefix string) (Shape, error) {
 // them or leaves some out starts from these.
 func Standard(ctx context.Context) ([]Shape, error) {
 	names, err := native.Run(ctx, component, func(f *native.Frame) ([]string, error) {
-		if _, err := f.Call("lunarlight_redact_standard", f.OutBuffer()); err != nil {
-			return nil, err
-		}
-		var names []string
-		return names, f.TakeJSON(&names)
+		return native.JSONOf[[]string](f, "lunarlight_redact_standard")
 	})
 	if err != nil {
 		return nil, raised(err)

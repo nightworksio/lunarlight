@@ -24,10 +24,7 @@ const ReferenceMostWordBytes = 15
 // take. A name that is not UTF-8 is none.
 func IsReference(ctx context.Context, name string) (bool, error) {
 	is, err := native.Run(ctx, component, func(f *native.Frame) (bool, error) {
-		if _, err := f.Call("lunarlight_redact_is_reference", f.Text(name), f.OutBool()); err != nil {
-			return false, err
-		}
-		return f.ReadBool()
+		return f.BoolOf("lunarlight_redact_is_reference", f.Text(name))
 	})
 	return is, raised(err)
 }

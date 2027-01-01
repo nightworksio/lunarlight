@@ -34,10 +34,7 @@ type Gate struct {
 // [KindKnown] secrets too many, or too long, to be looked for at once.
 func NewGate(ctx context.Context, secrets []secret.Secret) (*Gate, error) {
 	handle, err := native.Run(ctx, component, func(f *native.Frame) (*native.Handle, error) {
-		if _, err := f.Call("lunarlight_gate_new", lend.Secrets(f, secrets), f.OutHandle()); err != nil {
-			return nil, err
-		}
-		return f.TakeHandle("lunarlight_gate_free")
+		return f.Made("lunarlight_gate_new", "lunarlight_gate_free", lend.Secrets(f, secrets))
 	})
 	if err != nil {
 		return nil, raised(err)
@@ -51,10 +48,7 @@ func (g *Gate) Close() { g.handle.Close() }
 // Finds answers whether text holds a secret, however it is written in it.
 func (g *Gate) Finds(ctx context.Context, text []byte) (bool, error) {
 	found, err := native.Run(ctx, component, func(f *native.Frame) (bool, error) {
-		if _, err := f.Call("lunarlight_gate_finds", f.Handle(g.handle), f.Bytes(text), f.OutBool()); err != nil {
-			return false, err
-		}
-		return f.ReadBool()
+		return f.BoolOf("lunarlight_gate_finds", f.Handle(g.handle), f.Bytes(text))
 	})
 	return found, raised(err)
 }
@@ -72,10 +66,7 @@ func checkedBy(ctx context.Context, work func(f *native.Frame) (string, error)) 
 // that holds one.
 func (g *Gate) Check(ctx context.Context, text string) (Checked, error) {
 	return checkedBy(ctx, func(f *native.Frame) (string, error) {
-		if _, err := f.Call("lunarlight_gate_check", f.Handle(g.handle), f.Text(text), f.OutBuffer()); err != nil {
-			return "", err
-		}
-		return f.TakeText()
+		return f.TextOf("lunarlight_gate_check", f.Handle(g.handle), f.Text(text))
 	})
 }
 
@@ -83,10 +74,7 @@ func (g *Gate) Check(ctx context.Context, text string) (Checked, error) {
 // secret. It refuses with [ErrLeak] one that holds one all the same.
 func (g *Gate) Redacted(ctx context.Context, redactor *Redactor, text string) (Checked, error) {
 	return checkedBy(ctx, func(f *native.Frame) (string, error) {
-		if _, err := f.Call("lunarlight_gate_redacted", f.Handle(g.handle), f.Handle(redactor.handle), f.Text(text), f.OutBuffer()); err != nil {
-			return "", err
-		}
-		return f.TakeText()
+		return f.TextOf("lunarlight_gate_redacted", f.Handle(g.handle), f.Handle(redactor.handle), f.Text(text))
 	})
 }
 
@@ -117,10 +105,7 @@ type Alike struct {
 // shape.
 func NewAlike(ctx context.Context, fresh Fresh) (*Alike, error) {
 	handle, err := native.Run(ctx, component, func(f *native.Frame) (*native.Handle, error) {
-		if _, err := f.Call("lunarlight_alike_new", f.Bool(fresh.UUIDs), f.Numbers(fresh.Hex), f.Bool(fresh.Moments), f.OutHandle()); err != nil {
-			return nil, err
-		}
-		return f.TakeHandle("lunarlight_alike_free")
+		return f.Made("lunarlight_alike_new", "lunarlight_alike_free", f.Bool(fresh.UUIDs), f.Numbers(fresh.Hex), f.Bool(fresh.Moments))
 	})
 	if err != nil {
 		return nil, raised(err)
@@ -149,12 +134,7 @@ func (a *Alike) Difference(ctx context.Context, held, taken any) ([]string, erro
 // DifferenceJSON is [Alike.Difference] of two values written as JSON.
 func (a *Alike) DifferenceJSON(ctx context.Context, held, taken []byte) ([]string, error) {
 	pointers, err := native.Run(ctx, component, func(f *native.Frame) (*[]string, error) {
-		if _, err := f.Call("lunarlight_alike_difference", f.Handle(a.handle), f.Bytes(held), f.Bytes(taken), f.OutBuffer()); err != nil {
-			return nil, err
-		}
-		var pointers *[]string
-		err := f.TakeJSON(&pointers)
-		return pointers, err
+		return native.JSONOf[*[]string](f, "lunarlight_alike_difference", f.Handle(a.handle), f.Bytes(held), f.Bytes(taken))
 	})
 	if err != nil || pointers == nil {
 		return nil, raised(err)

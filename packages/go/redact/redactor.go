@@ -34,10 +34,7 @@ func init() {
 func New(ctx context.Context, options ...Option) (*Redactor, error) {
 	rules, secrets := written(options)
 	handle, err := native.Run(ctx, component, func(f *native.Frame) (*native.Handle, error) {
-		if _, err := f.Call("lunarlight_redactor_new", f.JSON(rules), lend.Secrets(f, secrets), f.OutHandle()); err != nil {
-			return nil, err
-		}
-		return f.TakeHandle("lunarlight_redactor_free")
+		return f.Made("lunarlight_redactor_new", "lunarlight_redactor_free", f.JSON(rules), lend.Secrets(f, secrets))
 	})
 	if err != nil {
 		return nil, raised(err)
@@ -54,12 +51,7 @@ func (r *Redactor) Close() { r.handle.Close() }
 // any here warns of it, or refuses to go on.
 func (r *Redactor) LeftOut(ctx context.Context) ([]*string, error) {
 	names, err := native.Run(ctx, component, func(f *native.Frame) ([]*string, error) {
-		if _, err := f.Call("lunarlight_redactor_left_out", f.Handle(r.handle), f.OutBuffer()); err != nil {
-			return nil, err
-		}
-		names := []*string{}
-		err := f.TakeJSON(&names)
-		return names, err
+		return native.JSONOf[[]*string](f, "lunarlight_redactor_left_out", f.Handle(r.handle))
 	})
 	return names, raised(err)
 }
@@ -74,11 +66,7 @@ type answer struct {
 // counted into report, which may be nil.
 func (r *Redactor) Text(ctx context.Context, text string, report Report) (string, error) {
 	said, err := native.Run(ctx, component, func(f *native.Frame) (answer, error) {
-		var said answer
-		if _, err := f.Call("lunarlight_redactor_text", f.Handle(r.handle), f.Text(text), f.OutBuffer()); err != nil {
-			return said, err
-		}
-		return said, f.TakeJSON(&said)
+		return native.JSONOf[answer](f, "lunarlight_redactor_text", f.Handle(r.handle), f.Text(text))
 	})
 	if err != nil {
 		return "", raised(err)
@@ -92,17 +80,14 @@ func (r *Redactor) Text(ctx context.Context, text string, report Report) (string
 func (r *Redactor) Texts(ctx context.Context, texts []string, report Report) ([]string, error) {
 	listed := append([]string{}, texts...)
 	said, err := native.Run(ctx, component, func(f *native.Frame) ([]answer, error) {
-		var said []answer
-		if _, err := f.Call("lunarlight_redactor_texts", f.Handle(r.handle), f.JSON(listed), f.OutBuffer()); err != nil {
+		said, err := native.JSONOf[[]answer](f, "lunarlight_redactor_texts", f.Handle(r.handle), f.JSON(listed))
+		if err != nil {
 			return nil, err
 		}
-		return said, f.TakeJSON(&said)
+		return native.Sized(said, len(texts))
 	})
 	if err != nil {
 		return nil, raised(err)
-	}
-	if len(said) != len(texts) {
-		return nil, native.Fault("the engine answered another number of texts than it was handed")
 	}
 	redacted := make([]string, 0, len(said))
 	for _, one := range said {
@@ -150,11 +135,7 @@ type Sighting struct {
 // A marker already in text is no secret.
 func (r *Redactor) Scan(ctx context.Context, text string) ([]Sighting, error) {
 	found, err := native.Run(ctx, component, func(f *native.Frame) ([]Sighting, error) {
-		var found []Sighting
-		if _, err := f.Call("lunarlight_redactor_scan", f.Handle(r.handle), f.Text(text), f.OutBuffer()); err != nil {
-			return nil, err
-		}
-		return found, f.TakeJSON(&found)
+		return native.JSONOf[[]Sighting](f, "lunarlight_redactor_scan", f.Handle(r.handle), f.Text(text))
 	})
 	if err != nil {
 		return nil, raised(err)
@@ -175,11 +156,7 @@ type valued struct {
 // values.
 func (r *Redactor) ValueJSON(ctx context.Context, value []byte, report Report) ([]byte, error) {
 	said, err := native.Run(ctx, component, func(f *native.Frame) (valued, error) {
-		var said valued
-		if _, err := f.Call("lunarlight_redactor_value", f.Handle(r.handle), f.Bytes(value), f.OutBuffer()); err != nil {
-			return said, err
-		}
-		return said, f.TakeJSON(&said)
+		return native.JSONOf[valued](f, "lunarlight_redactor_value", f.Handle(r.handle), f.Bytes(value))
 	})
 	if err != nil {
 		return nil, raised(err)
@@ -197,14 +174,11 @@ func (r *Redactor) Value(ctx context.Context, value any, report Report) (any, er
 		return nil, err
 	}
 	redacted, err := r.ValueJSON(ctx, given, report)
-	if err != nil {
-		return nil, err
-	}
 	var read any
-	if err := native.Unmarshal(redacted, &read); err != nil {
-		return nil, err
+	if err == nil {
+		err = native.Unmarshal(redacted, &read)
 	}
-	return read, nil
+	return read, err
 }
 
 // Stream is a stream, which answers as [Redactor.Text] does wherever its
@@ -227,10 +201,7 @@ func (r *Redactor) stream(ctx context.Context, longest *uint32) (*Stream, error)
 		if longest != nil {
 			limit = f.Size(*longest)
 		}
-		if _, err := f.Call("lunarlight_redactor_stream", f.Handle(r.handle), limit, f.OutHandle()); err != nil {
-			return nil, err
-		}
-		return f.TakeHandle("lunarlight_stream_free")
+		return f.Made("lunarlight_redactor_stream", "lunarlight_stream_free", f.Handle(r.handle), limit)
 	})
 	if err != nil {
 		return nil, raised(err)
@@ -259,10 +230,7 @@ func (s *Stream) bytesOf(ctx context.Context, name string, piece []byte, lends b
 		if lends {
 			args = append(args, f.Bytes(piece))
 		}
-		if _, err := f.Call(name, append(args, f.OutBuffer())...); err != nil {
-			return nil, err
-		}
-		return f.TakeWhole()
+		return f.BytesOf(name, args...)
 	})
 	if err != nil {
 		return nil, raised(err)
@@ -284,11 +252,7 @@ func (s *Stream) Finish(ctx context.Context) ([]byte, error) {
 // Report is what was removed so far, by rule.
 func (s *Stream) Report(ctx context.Context) (Report, error) {
 	report, err := native.Run(ctx, component, func(f *native.Frame) (Report, error) {
-		report := Report{}
-		if _, err := f.Call("lunarlight_stream_report", f.Handle(s.handle), f.OutBuffer()); err != nil {
-			return nil, err
-		}
-		return report, f.TakeJSON(&report)
+		return native.JSONOf[Report](f, "lunarlight_stream_report", f.Handle(s.handle))
 	})
 	if err != nil {
 		return nil, raised(err)

@@ -49,16 +49,17 @@ type clock struct {
 // gives another clock, and [Learned.ForGood] none.
 func NewLearned(ctx context.Context, shortest uint32, options ...Option) (*Learned, error) {
 	rules, secrets := written(options)
-	handle, err := native.Run(ctx, component, func(f *native.Frame) (*native.Handle, error) {
-		if _, err := f.Call("lunarlight_learned_new", f.JSON(rules), f.U32(shortest), lend.Secrets(f, secrets), f.OutHandle()); err != nil {
-			return nil, err
+	made := &Learned{clock: &clock{}}
+	_, err := native.Run(ctx, component, func(f *native.Frame) (struct{}, error) {
+		var err error
+		if made.told, err = f.Made("lunarlight_told_new", "lunarlight_told_free"); err == nil {
+			made.handle, err = f.Made("lunarlight_learned_new", "lunarlight_learned_free", f.JSON(rules), f.U32(shortest), lend.Secrets(f, secrets))
 		}
-		return f.TakeHandle("lunarlight_learned_free")
+		return struct{}{}, err
 	})
 	if err != nil {
 		return nil, raised(err)
 	}
-	made := &Learned{handle: handle, clock: &clock{}}
 	return made.Timed(ctx, time.Now)
 }
 
@@ -82,11 +83,7 @@ func (l *Learned) run(ctx context.Context, work func(f *native.Frame) error) err
 		now = millis(l.clock.read())
 	}
 	_, err := native.Run(ctx, component, func(f *native.Frame) (struct{}, error) {
-		if l.told != nil {
-			if _, err := f.Call("lunarlight_told_set", f.Handle(l.told), f.F64(now)); err != nil {
-				return struct{}{}, err
-			}
-		}
+		f.Do("lunarlight_told_set", f.Handle(l.told), f.F64(now))
 		return struct{}{}, work(f)
 	})
 	return raised(err)
@@ -97,12 +94,8 @@ func (l *Learned) run(ctx context.Context, work func(f *native.Frame) error) err
 func (l *Learned) derived(ctx context.Context, name string, args func(f *native.Frame) []native.Arg) (*Learned, error) {
 	var handle *native.Handle
 	err := l.run(ctx, func(f *native.Frame) error {
-		given := append([]native.Arg{f.Handle(l.handle)}, args(f)...)
-		if _, err := f.Call(name, append(given, f.OutHandle())...); err != nil {
-			return err
-		}
 		var err error
-		handle, err = f.TakeHandle("lunarlight_learned_free")
+		handle, err = f.Made(name, "lunarlight_learned_free", append([]native.Arg{f.Handle(l.handle)}, args(f)...)...)
 		return err
 	})
 	if err != nil {
@@ -114,34 +107,15 @@ func (l *Learned) derived(ctx context.Context, name string, args func(f *native.
 // Timed is the same, letting go of a value by read, which is read before
 // each call that may let one go. A read that is nil is [Learned.ForGood].
 func (l *Learned) Timed(ctx context.Context, read func() time.Time) (*Learned, error) {
-	if l.told != nil {
-		// The engine says whether that may still be set.
-		timed, err := l.toldBy(ctx, l.told)
-		if err != nil {
-			return nil, err
-		}
-		l.clock.read = read
-		return timed, nil
-	}
-	told, err := native.Run(ctx, component, func(f *native.Frame) (*native.Handle, error) {
-		if _, err := f.Call("lunarlight_told_new", f.OutHandle()); err != nil {
-			return nil, err
-		}
-		return f.TakeHandle("lunarlight_told_free")
+	// The engine says whether that may still be set.
+	timed, err := l.derived(ctx, "lunarlight_learned_told", func(f *native.Frame) []native.Arg {
+		return []native.Arg{f.Handle(l.told)}
 	})
 	if err != nil {
-		return nil, raised(err)
+		return nil, err
 	}
 	l.clock.read = read
-	timed := &Learned{handle: l.handle, told: told, clock: l.clock}
-	return timed.toldBy(ctx, told)
-}
-
-// toldBy is the same, told the time by told.
-func (l *Learned) toldBy(ctx context.Context, told *native.Handle) (*Learned, error) {
-	return l.derived(ctx, "lunarlight_learned_told", func(f *native.Frame) []native.Arg {
-		return []native.Arg{f.Handle(told)}
-	})
+	return timed, nil
 }
 
 // ForGood is the same without a clock, so no value is let go, whenever it
@@ -211,11 +185,8 @@ func (l *Learned) Sent(ctx context.Context, text secret.Text) error {
 func (l *Learned) Many(ctx context.Context) (int, error) {
 	var many uint32
 	err := l.run(ctx, func(f *native.Frame) error {
-		if _, err := f.Call("lunarlight_learned_many", f.Handle(l.handle), f.OutSize()); err != nil {
-			return err
-		}
 		var err error
-		many, err = f.ReadSize()
+		many, err = f.SizeOf("lunarlight_learned_many", f.Handle(l.handle))
 		return err
 	})
 	return int(many), err
@@ -227,14 +198,10 @@ func (l *Learned) Crowded(ctx context.Context) (int, bool, error) {
 	var count uint32
 	var crowded bool
 	err := l.run(ctx, func(f *native.Frame) error {
-		if _, err := f.Call("lunarlight_learned_crowded", f.Handle(l.handle), f.OutBool(), f.OutSize()); err != nil {
-			return err
+		held, err := f.SizeOf("lunarlight_learned_crowded", f.Handle(l.handle), f.OutBool())
+		if crowded = err == nil && f.Flag(); crowded {
+			count = held
 		}
-		var err error
-		if crowded, err = f.ReadBool(); err != nil || !crowded {
-			return err
-		}
-		count, err = f.ReadSize()
 		return err
 	})
 	return int(count), crowded, err
@@ -244,11 +211,8 @@ func (l *Learned) Crowded(ctx context.Context) (int, bool, error) {
 func (l *Learned) Redactor(ctx context.Context) (*Redactor, error) {
 	var handle *native.Handle
 	err := l.run(ctx, func(f *native.Frame) error {
-		if _, err := f.Call("lunarlight_learned_redactor", f.Handle(l.handle), f.OutHandle()); err != nil {
-			return err
-		}
 		var err error
-		handle, err = f.TakeHandle("lunarlight_redactor_free")
+		handle, err = f.Made("lunarlight_learned_redactor", "lunarlight_redactor_free", f.Handle(l.handle))
 		return err
 	})
 	if err != nil {
@@ -261,11 +225,8 @@ func (l *Learned) Redactor(ctx context.Context) (*Redactor, error) {
 func (l *Learned) Gate(ctx context.Context) (*Gate, error) {
 	var handle *native.Handle
 	err := l.run(ctx, func(f *native.Frame) error {
-		if _, err := f.Call("lunarlight_learned_gate", f.Handle(l.handle), f.OutHandle()); err != nil {
-			return err
-		}
 		var err error
-		handle, err = f.TakeHandle("lunarlight_gate_free")
+		handle, err = f.Made("lunarlight_learned_gate", "lunarlight_gate_free", f.Handle(l.handle))
 		return err
 	})
 	if err != nil {
