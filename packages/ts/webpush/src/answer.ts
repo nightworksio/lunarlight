@@ -1,6 +1,11 @@
 // A push service's answer to a push, read.
 
-import { type HttpResponse, retryAfterOf } from '@nightworksio/lunarlight-http';
+import {
+    type HttpResponse,
+    rateLimited,
+    retryAfterOf,
+    succeeded,
+} from '@nightworksio/lunarlight-http';
 
 /**
  * What a push service's answer says of a push, by its name in every language:
@@ -9,9 +14,10 @@ import { type HttpResponse, retryAfterOf } from '@nightworksio/lunarlight-http';
  * - `gone`: the subscription is no more, `404` or `410`, and is to be dropped and never pushed to
  *   again;
  * - `too_large`: the message is longer than the push service takes, `413`;
- * - `rate_limited`: too many pushes, `429`: wait, as long as it says where it says;
- * - `unauthorized`: the VAPID authorization was refused, `401` or `403`: the key is not the one
- *   the browser subscribed with, or the token is wrong;
+ * - `rate_limited`: too many pushes, `429` or a `403` that asks for a wait or says no push is left:
+ *   wait, as long as it says where it says;
+ * - `unauthorized`: the VAPID authorization was refused, `401` or any other `403`: the key is not
+ *   the one the browser subscribed with, or the token is wrong;
  * - `other`: another status, which a push service answers for a request it cannot take or a
  *   failure of its own.
  */
@@ -52,7 +58,7 @@ export class Answer {
     /** The answer `response`. */
     static read(response: HttpResponse): Answer {
         const { status } = response;
-        const kind = kindOf(status);
+        const kind = kindOf(response);
         const waits = kind === 'rate_limited' || kind === 'other';
         return new Answer(kind, status, waits ? retryAfterOf(response) : undefined);
     }
@@ -63,19 +69,20 @@ export class Answer {
     }
 }
 
-/** What the status `status` says of a push. */
-function kindOf(status: number): AnswerKind {
-    if (status >= 200 && status <= 299) {
+/** What `response` says of a push, by its status and headers. */
+function kindOf(response: HttpResponse): AnswerKind {
+    if (succeeded(response)) {
         return 'created';
     }
-    switch (status) {
+    if (rateLimited(response)) {
+        return 'rate_limited';
+    }
+    switch (response.status) {
         case 404:
         case 410:
             return 'gone';
         case 413:
             return 'too_large';
-        case 429:
-            return 'rate_limited';
         case 401:
         case 403:
             return 'unauthorized';
