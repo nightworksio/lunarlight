@@ -1,6 +1,13 @@
 // Where a text's lines are, one after another, without an index.
 
-import { firstLineEnd, joined, lineAt, lossy, utf8 } from '@nightworksio/lunarlight-shared';
+import {
+    counted,
+    firstLineEnd,
+    joined,
+    lineAt,
+    lossy,
+    utf8,
+} from '@nightworksio/lunarlight-shared';
 
 import { LinesError } from './error.ts';
 import { continues } from './position.ts';
@@ -157,9 +164,11 @@ export function lineIn(bytes: Uint8Array, ends: Ends, offset: number): number {
  * offset past the end of the text is on the last line, where the text ends: an error found where a
  * text stops short is shown there. It reads the text up to the offset, so it is for one question
  * about a text; `Lines.lineOf` answers many.
+ *
+ * @throws {RangeError} where `offset` is no offset: not a whole number, or below 0
  */
 export function lineOf(text: string, ends: Ends, offset: number): number {
-    return lineIn(utf8(text), ends, offset);
+    return lineIn(utf8(text), ends, counted(offset, 'an offset'));
 }
 
 /**
