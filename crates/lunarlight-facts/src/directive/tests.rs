@@ -1,7 +1,8 @@
 //! Directives put on the facts they cover.
 
+use lunarlight_directive::{Form, Nothing};
+
 use super::*;
-use crate::{Form, Nothing};
 
 /// What each directive for `lint` in `source` covers, and the fact it is
 /// on, read by `read`.
