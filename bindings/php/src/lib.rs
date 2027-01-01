@@ -103,7 +103,7 @@ mod json;
 mod jsonld;
 #[cfg(any(feature = "merge", feature = "redact"))]
 mod keys;
-#[cfg(feature = "crypto")]
+#[cfg(any(feature = "crypto", feature = "egress"))]
 mod lent;
 #[cfg(feature = "locale")]
 mod locale;
@@ -125,7 +125,7 @@ mod oauth;
 mod openid;
 #[cfg(php)]
 mod php;
-#[cfg(feature = "crypto")]
+#[cfg(any(feature = "crypto", feature = "egress"))]
 mod polled;
 #[cfg(feature = "problem")]
 mod problem;

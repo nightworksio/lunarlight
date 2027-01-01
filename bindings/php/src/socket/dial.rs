@@ -1,8 +1,11 @@
 //! `Lunarlight\Socket\Dial`: where a connection goes, and how it is
 //! secured as it opens.
 
+use std::net::IpAddr;
+
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
+use ext_php_rs::types::{ClassRef, ZendHashTable};
 
 use super::NotADial;
 use crate::failure;
@@ -112,6 +115,18 @@ impl Dial {
         Ok(self.at()?.address().map(Address))
     }
 
+    /// The addresses the connection is held to, as a policy judged them,
+    /// or `null` where it is held to none.
+    ///
+    /// # Errors
+    ///
+    /// As `cleartextAllowed()`.
+    #[php(getter)]
+    pub fn get_addresses(&self) -> Result<Option<Vec<Address>>, PhpException> {
+        let addresses = self.at()?.addresses.as_ref();
+        Ok(addresses.map(|held| held.iter().copied().map(Address).collect()))
+    }
+
     /// The port, never 0.
     ///
     /// # Errors
@@ -161,6 +176,20 @@ impl Dial {
         Ok(refused.map(Misdirected::of))
     }
 
+    /// The same dial, held to `addresses`, a list of `Address`: the only
+    /// ones the connection may be made to, which a policy judges in place
+    /// of looking the host up.
+    ///
+    /// # Errors
+    ///
+    /// As `cleartextAllowed()`, and a `TypeError` where an entry is no
+    /// address.
+    pub fn held_to(&self, addresses: &ZendHashTable) -> Result<Self, PhpException> {
+        let mut dial = self.at()?.clone();
+        dial.addresses = Some(listed(addresses)?);
+        Ok(Self(Some(dial)))
+    }
+
     /// Where it goes, as an error names it: the host and the port, an IPv6
     /// address in brackets.
     ///
@@ -183,13 +212,34 @@ fn port_of(port: i64) -> Result<u16, PhpException> {
         .map_err(failure::value_error)
 }
 
+/// The addresses `addresses`, a list of `Address`, holds.
+///
+/// # Errors
+///
+/// A `TypeError` where an entry is no address.
+pub(crate) fn listed(addresses: &ZendHashTable) -> Result<Vec<IpAddr>, PhpException> {
+    let listed = addresses.values().map(|address| {
+        let address = address.extract::<ClassRef<Address>>();
+        address
+            .map(|address| address.0)
+            .ok_or_else(|| failure::type_error("each is a Lunarlight\\Ip\\Address"))
+    });
+    listed.collect()
+}
+
 impl Dial {
+    /// `dial`, as PHP holds it.
+    #[cfg(feature = "egress")]
+    pub(crate) const fn of(dial: lunarlight_socket::Dial) -> Self {
+        Self(Some(dial))
+    }
+
     /// The crate's value it holds.
     ///
     /// # Errors
     ///
     /// An `Error` where PHP made it with no constructor.
-    fn at(&self) -> Result<&lunarlight_socket::Dial, PhpException> {
+    pub(crate) fn at(&self) -> Result<&lunarlight_socket::Dial, PhpException> {
         held(self.0.as_ref())
     }
 }

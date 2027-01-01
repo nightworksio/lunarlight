@@ -211,11 +211,12 @@ csv = ["dep:lunarlight-csv"]
 # held as `secret`'s texts.
 doctor = ["dep:lunarlight-doctor", "secret"]
 # The policy every connection is held to, over `http`'s addresses and
-# `ip`'s ranges.
-egress = ["dep:lunarlight-egress", "http", "ip"]
+# `ip`'s ranges, which judges `socket`'s dials for the application's own
+# client, each of its questions answered at once.
+egress = ["dep:lunarlight-egress", "dep:lunarlight-port", "http", "ip", "socket"]
 # A WebSocket opened through the egress policy, which blocks each call on a
 # runtime of the thread PHP runs on (ADR-0013).
-egress-tokio = ["dep:lunarlight-egress-tokio", "egress", "socket"]
+egress-tokio = ["dep:lunarlight-egress-tokio", "egress"]
 # Discord's Gateway and Slack's Socket Mode as sessions that do no I/O, told
 # the time as PHP's dates, waiting as `backoff`'s backoffs say, their waits
 # spread by draws from the caller's randomizer as `crypto` draws, and
