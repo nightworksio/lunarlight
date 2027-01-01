@@ -73,7 +73,9 @@ pub enum FilesErrorKind {
     /// What was asked was done, and stands in its place whole, and the
     /// platform did not say that its directory reached the disk: it may not
     /// survive a power cut. A reader sees it, and asking for it again would
-    /// find it there.
+    /// find it there. Of a removal, what was taken away may stand there again
+    /// after one; and a directory made on the way to a file is part of what was
+    /// asked, so it is said of that too.
     Unflushed,
     /// A file written over where it stands was written in part, or whole and
     /// not flushed, so it may be neither the old file nor the new one. No

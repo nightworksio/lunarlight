@@ -7,8 +7,8 @@ const PERMISSION_BITS: u32 = 0o777;
 
 /// What a write makes: the mode of the file, the mode of each directory it
 /// makes on the way, whether it makes those at all, whether every
-/// directory below the root on the way must be the writer's own, and whose
-/// what it makes is.
+/// directory below the root on the way must be the writer's own, whose what
+/// it makes is, and whether a file made new may take its name empty first.
 ///
 /// A mode is the Unix permission bits, and holds none beyond `0o777`. The
 /// file is given its mode exactly, whatever the process's umask, so a file
@@ -24,6 +24,7 @@ pub struct Kept {
     owned: bool,
     modes: Modes,
     owner: Owner,
+    naming: Naming,
 }
 
 /// What a mode is given as.
@@ -33,6 +34,16 @@ enum Modes {
     Exact,
     /// As the system makes a file: without the bits of the umask.
     Narrowed,
+}
+
+/// How a file made only where none is may take its name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum Naming {
+    /// In as few steps as the file system has, of which the first may leave
+    /// an empty file at the name.
+    AnyWay,
+    /// In one step alone, with all it holds.
+    Whole,
 }
 
 /// Whose what a write makes is.
@@ -56,6 +67,7 @@ impl Kept {
         owned: true,
         modes: Modes::Exact,
         owner: Owner::Writer,
+        naming: Naming::AnyWay,
     };
 
     /// Readable by its owner alone, in directories that may be anybody's:
@@ -149,6 +161,28 @@ impl Kept {
         Self { owner, ..self }
     }
 
+    /// The same, a file that [`Files::create`](crate::Files::create) makes
+    /// taking its name with all it holds, in one step, where `whole` says so.
+    /// An implementation that has no such step on the file system it is over
+    /// refuses the file as
+    /// [`FilesErrorKind::Unsupported`](crate::FilesErrorKind::Unsupported),
+    /// with nothing made. Unless it is asked, the name may be taken by an
+    /// empty file first, which a crash in that moment leaves.
+    ///
+    /// It is for a file whose standing there means something before it is
+    /// read, as a lock's does.
+    #[must_use]
+    pub const fn named_whole(self, whole: bool) -> Self {
+        let naming = if whole { Naming::Whole } else { Naming::AnyWay };
+        Self { naming, ..self }
+    }
+
+    /// Whether a file made new takes its name in one step or not at all.
+    #[must_use]
+    pub const fn is_named_whole(self) -> bool {
+        matches!(self.naming, Naming::Whole)
+    }
+
     /// Whether the umask narrows the modes.
     #[must_use]
     pub const fn is_narrowed_by_umask(self) -> bool {
@@ -240,6 +274,10 @@ mod tests {
             assert!(inherited.inherits_owner() && !inherited.is_narrowed_by_umask());
             assert_eq!(inherited.file_mode(), kept.file_mode());
             assert_eq!(inherited.inheriting_owner(false), kept);
+            assert!(!kept.is_named_whole());
+            let whole = kept.named_whole(true);
+            assert!(whole.is_named_whole() && !whole.inherits_owner());
+            assert_eq!(whole.named_whole(false), kept);
         }
     }
 }
