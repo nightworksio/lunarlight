@@ -38,17 +38,33 @@ final class CloudEventsVectorsTest extends VectorsTestCase
                     self::parts(...),
                     Event::batchFromJson(self::bytes($input, 'document'), self::limits($input)),
                 ),
+                str_starts_with($case, 'json/each/') => array_map(
+                    static fn(Event|CloudEventError $read): array => $read instanceof Event
+                        ? ['ok' => self::parts($read)]
+                        : self::told($read),
+                    Event::eachOfBatch(self::bytes($input, 'document'), self::limits($input)),
+                ),
                 str_starts_with($case, 'json/write/') => self::event($input->object('event'))->toJson(),
                 str_starts_with($case, 'http/read/') => self::read($input),
                 str_starts_with($case, 'http/write/') => self::written($input),
                 default => throw new RuntimeException("no kind of case {$case}"),
             }];
         } catch (CloudEventError $refused) {
-            return array_filter(
-                ['error' => $refused->kind(), 'attribute' => $refused->attribute, 'event' => $refused->event],
-                static fn(string|int|null $said): bool => $said !== null,
-            );
+            return self::told($refused);
         }
+    }
+
+    /**
+     * `refused` as a vector writes it.
+     *
+     * @return array<string, string|int>
+     */
+    private static function told(CloudEventError $refused): array
+    {
+        return array_filter(
+            ['error' => $refused->kind(), 'attribute' => $refused->attribute, 'event' => $refused->event],
+            static fn(string|int|null $said): bool => $said !== null,
+        );
     }
 
     /** What the input holds under `name` as a text, or in base64 under the same name and `_base64`. */

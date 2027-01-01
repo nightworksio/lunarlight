@@ -233,6 +233,21 @@ final class CloudEventsClassesTest extends TestCase
         self::assertSame(['1', '2'], array_column(Event::batchFromJson($batch), 'id'));
     }
 
+    public function testAnEventThatIsNoneCostsNoOtherOfItsBatch(): void
+    {
+        $read = Event::eachOfBatch('[1,{"specversion":"1.0","id":"2","source":"/s","type":"t"}]');
+
+        self::assertCount(2, $read);
+        [$refused, $event] = $read;
+        self::assertInstanceOf(CloudEventError::class, $refused);
+        self::assertSame([Reason::NotAnEvent, 0], [$refused->reason, $refused->event]);
+        self::assertSame('event 0: the document is no JSON object', $refused->getMessage());
+        self::assertInstanceOf(Event::class, $event);
+        self::assertSame('2', $event->id);
+        $none = self::refused(static fn(): mixed => Event::eachOfBatch('{}'));
+        self::assertSame(Reason::NotABatch, $none->reason);
+    }
+
     public function testARefusalNamesItsAttributeAndItsEvent(): void
     {
         $refused = self::refused(static fn(): mixed => Event::batchFromJson(
