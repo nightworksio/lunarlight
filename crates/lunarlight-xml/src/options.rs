@@ -159,12 +159,6 @@ impl Options {
         }
     }
 
-    /// The same as [`lenient`](Self::lenient).
-    #[must_use]
-    pub const fn dashed_comments(self) -> Self {
-        self.lenient()
-    }
-
     /// The text is read as HTML, as WHATWG's tokenizer reads it, rather
     /// than as XML. The depth and the text an element holds are limited as
     /// they are for XML. Memory and time are linear in the text: the
