@@ -25,28 +25,28 @@ arguments.most = { kind = "whole", shown = "public" }
 
 [starter.start]
 note = "The name is the one given, quoted as Rust writes a string. A crate is a Rust package."
-message = "the name {$name} does not start with one of `a` to `z`, as a crate's name does"
+message = "the name {$name :lunarlight:quoted} does not start with one of `a` to `z`, as a crate's name does"
 arguments.name = { kind = "text", shown = "public", holds = "name" }
 
 [starter.character]
 note = "The name is the one given, quoted as Rust writes a string. The byte is where in the name, counted from 0."
-message = "the name {$name} holds, at byte {$at :integer useGrouping=never}, something other than `a` to `z`, `0` to `9`, `-` and `_`"
+message = "the name {$name :lunarlight:quoted} holds, at byte {$at :integer useGrouping=never}, something other than `a` to `z`, `0` to `9`, `-` and `_`"
 arguments.name = { kind = "text", shown = "public", holds = "name" }
 arguments.at = { kind = "whole", shown = "public" }
 
 [starter.reserved]
 note = "The name is the one given, quoted as Rust writes a string. cargo is Rust's build tool, and stays as it is."
-message = "the name {$name} is a word of Rust's or of cargo's, or a crate the project depends on"
+message = "the name {$name :lunarlight:quoted} is a word of Rust's or of cargo's, or a crate the project depends on"
 arguments.name = { kind = "text", shown = "public", holds = "name" }
 
 [starter.unportable]
 note = "The name is the one given, quoted as Rust writes a string."
-message = "the name {$name} names no directory on every platform"
+message = "the name {$name :lunarlight:quoted} names no directory on every platform"
 arguments.name = { kind = "text", shown = "public", holds = "name" }
 
 [starter.occupied]
 note = "The name is the one given, quoted as Rust writes a string. The directory is the one the project is written into."
-message = "the directory {$name} is there and holds something, and a project is written into a directory of its own"
+message = "the directory {$name :lunarlight:quoted} is there and holds something, and a project is written into a directory of its own"
 arguments.name = { kind = "text", shown = "public", holds = "name" }
 
 [starter.unwritten]

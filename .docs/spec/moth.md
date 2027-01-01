@@ -506,6 +506,10 @@ process's own, runs the command they name, and answers what the command
 came to as text and a code, which `main` writes and ends with. So it
 reaches no runtime, and builds for both wasm32 targets.
 
+Why a command is not added and why a project is not written are messages of
+the crate's catalog, and `said()` is each one's id with its arguments. What
+a command prints is English.
+
 - **Its commands.** Each is offered where it has something to act on:
   `serve`, where the program was given a host's serving, which it hands
   the application to, and which runs where the program is named no

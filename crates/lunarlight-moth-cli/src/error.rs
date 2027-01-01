@@ -1,6 +1,8 @@
 //! Why a command cannot be added to a program.
 
-use std::fmt;
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// The names of the commands the program has of its own, whether it offers
 /// each or not, which no command of the application's takes: a command of
@@ -39,23 +41,25 @@ impl CommandError {
     }
 }
 
-impl fmt::Display for CommandError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl CommandError {
+    fn message(&self) -> Message<'_> {
         match self {
-            Self::Reserved { name } => write!(
-                f,
-                "the name `{name}` is one of the program's own commands: {}",
-                RESERVED.join(", ")
-            ),
-            Self::Repeated { name } => write!(f, "the program has a command `{name}` already"),
+            Self::Reserved { name } => {
+                messages::command_reserved(name, &RESERVED.join(", ")).into_owned()
+            }
+            Self::Repeated { name } => messages::command_repeated(name),
         }
     }
 }
+
+lunarlight_said::says!(CommandError);
 
 impl std::error::Error for CommandError {}
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_said::Says as _;
+
     use super::*;
 
     #[test]
@@ -79,6 +83,7 @@ mod tests {
         for (error, kind, said) in errors {
             assert_eq!(error.kind(), kind);
             assert_eq!(error.to_string(), said);
+            assert_eq!(error.said().id(), format!("moth_cli.command.{kind}"));
         }
     }
 }

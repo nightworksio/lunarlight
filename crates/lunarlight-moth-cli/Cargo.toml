@@ -59,6 +59,8 @@ lunarlight-problem = { workspace = true, optional = true }
 lunarlight-queue = { workspace = true, optional = true }
 # What every line of a failure passes through before it is said.
 lunarlight-redact.workspace = true
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # How a migration left begun is repaired.
 lunarlight-sql = { workspace = true, optional = true }
 
