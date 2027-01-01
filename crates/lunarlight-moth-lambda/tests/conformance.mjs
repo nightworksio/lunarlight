@@ -12,7 +12,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 
-import { ANSWERED, conform, heard, hello, panicked, said, started, text } from "../../lunarlight-moth/tests/hosts.mjs";
+import { ANSWERED, conform, heard, hello, panicked, panickedLater, said, started, text } from "../../lunarlight-moth/tests/hosts.mjs";
 
 const dynamodb = process.env.LUNARLIGHT_TEST_DYNAMODB;
 if (!dynamodb) throw new Error("LUNARLIGHT_TEST_DYNAMODB is not set");
@@ -129,7 +129,7 @@ const through = (port) => async (request) => {
 // The shared suite, and after it a panic, whose line Lambda keeps with the function's log.
 const asked = async (port, held) => {
   const send = through(port);
-  return [...(await conform(send, held)), ...(await panicked(send, log))];
+  return [...(await conform(send, held)), ...(await panicked(send, log)), ...(await panickedLater(send))];
 };
 
 // The emulator on a free port, started again on another where it ends before the
