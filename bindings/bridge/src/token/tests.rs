@@ -36,6 +36,21 @@ fn a_token_minted_is_read_back_and_its_hash_holds_it() {
 }
 
 #[test]
+fn a_kept_hash_is_named_one_way() {
+    let token = Secret::new(b"store-reader", None);
+    let written = answered(&hash(r#"{ "token": { "secret": 0 } }"#, &[&token]).unwrap());
+    let written = written.as_str().unwrap();
+    let hex = written.strip_prefix("sha256:").unwrap();
+    let asked = |named: &str| {
+        let request = format!(r#"{{ "token": {{ "secret": 0 }}, {named} }}"#);
+        hash(&request, &[&token]).map_err(|failure| failure.kind)
+    };
+    assert_eq!(asked(&format!(r#""hex": "{hex}""#)).unwrap(), "true");
+    let both = format!(r#""hex": "{hex}", "written": "{written}""#);
+    assert_eq!(asked(&both).unwrap_err(), "request");
+}
+
+#[test]
 fn a_token_is_read_by_whom_it_is_for_as_made_by_its_issuer() {
     let key = Secret::new(SHARED.as_bytes(), None);
     let request = r#"{ "signing": { "id": "k1", "jwk": { "secret": 0 } }, "purpose": "invite", "lasts": 60, "issuer": "id", "audience": "notes", "now": 1800000000000 }"#;

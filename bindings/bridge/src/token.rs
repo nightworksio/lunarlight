@@ -7,7 +7,7 @@
 //! read        { "keys", "purpose", "leeway"?, "issuer"?, "audience"?, "now", "token", "written"? } → { "key_id", "purpose", "issued", "expires", "subject", "issuer", "hash", "until" }
 //! random      random                                                    → { "token": { "secret": 0 }, "hash" }
 //! hash        { "token" }                                               → "sha256:…"
-//! holds       { "token", "written" }                                    → true | false
+//! holds       { "token", "written" | "hex" }                            → true | false
 //! code_mint   { "key", "digits"?, "purpose", "subject" }, random       → { "code": { "secret": 0 }, "kept" }
 //! code_kept   { "key", "digits"?, "purpose", "subject", "code" }        → "hmac-sha256:…"
 //! code_holds  { "key", "digits"?, "purpose", "subject", "kept", "presented" } → true | false
@@ -119,6 +119,9 @@ struct Hashing {
     token: Place,
     #[serde(default, deserialize_with = "never_null")]
     written: Option<String>,
+    /// A kept hash's digits alone.
+    #[serde(default, deserialize_with = "never_null")]
+    hex: Option<String>,
 }
 
 /// One-time codes: their key, their digits, and what a code is for.
@@ -328,7 +331,7 @@ pub fn random(random: &[u8]) -> Result<Answer, Failure> {
 }
 
 /// The hash of the token `request` names, or whether it is the token a
-/// kept hash is of.
+/// kept hash is of, `written` with its prefix or `hex` without it.
 ///
 /// # Errors
 ///
@@ -337,14 +340,19 @@ pub fn random(random: &[u8]) -> Result<Answer, Failure> {
 pub fn hash(request: &str, secrets: &[&Secret]) -> Result<String, Failure> {
     let hashing: Hashing = read(request)?;
     let token = whole(secrets, hashing.token.secret)?;
-    let answer = match hashing.written {
-        None => Value::from(Hash::of(token.expose()).to_string()),
-        Some(written) => {
-            let kept = Hash::read(&written).map_err(|error| Failure::of(&error))?;
-            Value::from(kept.holds(token.expose()))
+    let kept = match (hashing.written, hashing.hex) {
+        (None, None) => return Ok(written(&Hash::of(token.expose()).to_string())),
+        (Some(kept), None) => Hash::read(&kept),
+        (None, Some(hex)) => Hash::read_hex(&hex),
+        (Some(_), Some(_)) => {
+            return Err(Failure::new(
+                Failure::REQUEST,
+                "a kept hash is named as `written` or as `hex`",
+            ));
         }
     };
-    Ok(written(&answer))
+    let kept = kept.map_err(|error| Failure::of(&error))?;
+    Ok(written(&kept.holds(token.expose())))
 }
 
 /// The codes `coding` names.
