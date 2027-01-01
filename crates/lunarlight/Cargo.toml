@@ -584,6 +584,7 @@ problem = [
   "lunarlight-feed?/problem",
   "lunarlight-files?/problem",
   "lunarlight-files-forge?/problem",
+  "lunarlight-files-std?/problem",
   "lunarlight-forge?/problem",
   "lunarlight-gateway?/problem",
   "lunarlight-gitconfig?/problem",

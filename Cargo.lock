@@ -2955,6 +2955,7 @@ dependencies = [
  "lunarlight-crypto",
  "lunarlight-files",
  "lunarlight-gzip",
+ "lunarlight-problem",
  "lunarlight-tar",
  "lunarlight-testkit",
  "rustix",
