@@ -12,7 +12,7 @@ use quick_xml::events::Event as Tokens;
 
 use crate::decode::{Mode, decode, is_char, literal};
 use crate::error::{Error, Kind};
-use crate::name::is_space;
+use crate::name::{is_name, is_space};
 use crate::node::{Markup, Text};
 use crate::options::{Doctype, Options};
 use crate::reader::Event;
@@ -146,8 +146,8 @@ impl<'t> Xml<'t> {
             }
             Tokens::Text(_) | Tokens::GeneralRef(_) => self.characters(before),
             Tokens::CData(_) => self.cdata(outer),
-            Tokens::Comment(_) => Ok(Event::Comment(self.markup(outer, 4, 3))),
-            Tokens::PI(_) | Tokens::Decl(_) => Ok(Event::Instruction(self.markup(outer, 2, 2))),
+            Tokens::Comment(_) => self.comment(outer),
+            Tokens::PI(_) | Tokens::Decl(_) => self.instruction(outer),
             Tokens::DocType(content) => self.doctype(outer, content.len()),
             Tokens::Eof => self.end(),
         }
@@ -248,6 +248,30 @@ impl<'t> Xml<'t> {
         }))
     }
 
+    /// A comment at `outer`. XML keeps `--` out of one, so that it ends
+    /// where every reader says it does, and so one that ends in `--->`.
+    fn comment(&self, outer: Range<usize>) -> Result<Event<'t>, Error> {
+        let comment = self.markup(outer, 4, 3);
+        let dashed = self.markup(comment.outer(), 4, 2).as_str().find("--");
+        match dashed {
+            Some(at) => Err(self.wrong(Kind::Syntax, comment.inner().start.saturating_add(at))),
+            None => Ok(Event::Comment(comment)),
+        }
+    }
+
+    /// An instruction at `outer`, whose target is a name, or the document's
+    /// declaration, which is at its very start or is none. XML keeps the
+    /// name `xml`, in any case, for the declaration.
+    fn instruction(&self, outer: Range<usize>) -> Result<Event<'t>, Error> {
+        let declares = outer.start == self.skip;
+        let instruction = self.markup(outer, 2, 2);
+        let target = first_word(instruction.as_str());
+        if is_name(target) && (!target.eq_ignore_ascii_case("xml") || declares && target == "xml") {
+            return Ok(Event::Instruction(instruction));
+        }
+        Err(self.wrong(Kind::Syntax, instruction.outer().start))
+    }
+
     /// A comment, an instruction or a declaration at `outer`, whose opening
     /// and closing are `open` and `close` bytes long.
     fn markup(&self, outer: Range<usize>, open: usize, close: usize) -> Markup<'t> {
@@ -271,6 +295,15 @@ impl<'t> Xml<'t> {
         if !named {
             return Err(self.wrong(Kind::Doctype, outer.start));
         }
+        // The tokens take the keyword in any case, as HTML does, and with no
+        // space or no name after it, as XML does not.
+        let keyword = self.text.get(outer.start..at).unwrap_or_default();
+        if !keyword.starts_with("<!DOCTYPE")
+            || !keyword.ends_with(is_space)
+            || !is_name(first_word(raw))
+        {
+            return Err(self.wrong(Kind::Syntax, outer.start));
+        }
         self.begun = true;
         Ok(Event::Doctype(Markup { outer, at, raw }))
     }
@@ -284,6 +317,11 @@ impl<'t> Xml<'t> {
         }
         Ok(Event::Eof)
     }
+}
+
+/// What `raw` holds before its first space.
+fn first_word(raw: &str) -> &str {
+    raw.split(is_space).next().unwrap_or_default()
 }
 
 /// Whether the content of a document type declares anything: an internal
