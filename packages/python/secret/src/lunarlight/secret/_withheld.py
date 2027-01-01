@@ -550,6 +550,9 @@ class _Announced(NamedTuple):
 
     name: bool
     """That it is a credential."""
+    suspect: bool
+    """That a strict reading takes it for one, which is kept apart: what the
+    rules withhold without that reading, they withhold with it."""
     commit: bool
     """That forty hexadecimal digits in it are a commit's hash."""
     owned: bool
@@ -557,7 +560,20 @@ class _Announced(NamedTuple):
     owner's does."""
 
 
-_NOTHING: Final = _Announced(name=False, commit=False, owned=False)
+_NOTHING: Final = _Announced(name=False, suspect=False, commit=False, owned=False)
+
+_RUN: Final = re.compile(r"[0-9A-Za-z]{20,}")
+
+
+def _without_runs(text: str, marker: str) -> str:
+    """``text`` with each run of 20 ASCII letters and digits or more that
+    holds both as ``marker``."""
+
+    def shown(run: re.Match[str]) -> str:
+        written = run.group(0)
+        return written if written.isdigit() or written.isalpha() else marker
+
+    return _RUN.sub(shown, text)
 
 
 class Withholder:
@@ -568,12 +584,14 @@ class Withholder:
     in one place and as a sentence in another.
     """
 
-    __slots__ = ("_marker",)
+    __slots__ = ("_marker", "_strict")
 
     _marker: str
+    _strict: bool
 
     def __init__(self) -> None:
         self._marker = REDACTED
+        self._strict = False
 
     @classmethod
     def of(cls, marker: str = REDACTED) -> Withholder | None:
@@ -590,6 +608,27 @@ class Withholder:
     def marker(self) -> str:
         """What is shown in place of a value."""
         return self._marker
+
+    @property
+    def is_strict(self) -> bool:
+        """Whether what only may be a credential is withheld too, as
+        :meth:`strict` says."""
+        return self._strict
+
+    def strict(self) -> Withholder:
+        """The same rules, withholding what only may be a credential as well,
+        for a surface where one shown costs more than a name lost:
+
+        - a path segment that holds a credential's word anywhere names the
+          next one: ``/rsskey/<key>``, and so ``/keyboard/layout`` too;
+        - every run of 20 ASCII letters and digits or more that holds both is
+          withheld wherever it stands, in a path with its whole segment.
+
+        Whatever the rules withhold without this, they withhold with it."""
+        held = Withholder()
+        held._marker = self._marker
+        held._strict = True
+        return held
 
     def withheld(self, line: str) -> str:
         """One line of prose as it is safe to show, with the marker words
@@ -644,6 +683,22 @@ class Withholder:
         a name only where it is one and what follows is a value rather than
         a clause; a sentence is read for the credentials inside it instead.
         """
+        return self._without_runs(self._withheld_line(given, vouched_for))
+
+    def _without_runs(self, shown: str) -> str:
+        """``shown``, what the rules left of a text, without the runs that only
+        may be a key, where the reading is strict."""
+        if not self._strict:
+            return shown
+        return self._marker.join(_without_runs(part, self._marker) for part in shown.split(self._marker))
+
+    def _holds_a_run(self, piece: str) -> bool:
+        """Whether ``piece`` holds a run that a strict reading takes for a
+        key."""
+        return self._strict and _without_runs(piece, "") != piece
+
+    def _withheld_line(self, given: str, vouched_for: Callable[[str], bool]) -> str:
+        """:meth:`withheld_by`, but for the runs a strict reading withholds."""
         # A JWT is known by its shape wherever it stands, before the line is
         # read for a name: no list vouches for one.
         line = self._without_tokens(given)
@@ -674,7 +729,7 @@ class Withholder:
         withheld: the query, a fragment of parameters, the login in front of
         each host, and a path segment that is a key."""
         shown = _within_path(self._addressed(value), self._without_given)
-        return self._without_fragment(self.without_query(shown))
+        return self._without_runs(self._without_fragment(self.without_query(shown)))
 
     def path_without_credentials(self, path: str) -> str:
         """A path held without the address it is of, such as a request's
@@ -685,7 +740,7 @@ class Withholder:
         rest = _login_without_scheme(path)
         login = "" if rest is None else self._marker
         shown = self._without_given(self._without_keys(self._without_logins(path if rest is None else rest)))
-        return f"{login}{self._without_parameters(self.without_query(shown))}"
+        return self._without_runs(f"{login}{self._without_parameters(self.without_query(shown))}")
 
     def _without_fragment(self, value: str) -> str:
         """A value with a fragment of parameters withheld wholesale, as a
@@ -699,7 +754,7 @@ class Withholder:
         parameter or a key."""
         address, _, fragment = value.partition("#")
         fragment = _read(fragment)
-        if "=" in fragment or _reads_as_key(fragment):
+        if "=" in fragment or _reads_as_key(fragment) or self._holds_a_run(fragment):
             return f"{address}#{self._marker}"
         return value
 
@@ -752,9 +807,14 @@ class Withholder:
             # whatever it says, but for another name. In any other name, a `/`
             # that is percent-encoded parts it as one does a path.
             whole = announced.name and not names.is_a_key_name(name)
+            suspect = announced.suspect and not names.is_a_key_name(name)
             pieces = [name] if whole else _SLASH.split(name)
             for at in range(0, len(pieces), 2):
                 pieces[at], announced = self._piece(pieces[at], announced, whole)
+            if suspect and not whole:
+                # It goes whole, and what it says of the next is what it says to
+                # every reading.
+                pieces, announced = [self._hidden(name)], announced._replace(suspect=False)
             segments.append(f"{''.join(pieces)}{opener}{given}")
         return f"{'/'.join(segments)}{path[ends:]}"
 
@@ -765,10 +825,22 @@ class Withholder:
         piece = _read(written)
         if not whole and piece in _PASSED_OVER:
             return written, announced
-        named = whole or (announced.name and not names.is_a_key_name(piece))
-        if named or self._holds_key(piece, announced):
-            return (written if self._already_withheld(piece) else self._marker), _NOTHING
-        return written, _Announced(names.names_a_key(piece), names.names_a_commit(piece), owned=True)
+        named = not names.is_a_key_name(piece)
+        if whole or (announced.name and named) or self._holds_key(piece, announced):
+            return self._hidden(written), _NOTHING
+        keyed = (announced.suspect and named) or self._holds_a_run(piece)
+        says = _Announced(
+            names.names_a_key(piece),
+            self._strict and not keyed and names.holds_a_credential_word(piece),
+            names.names_a_commit(piece),
+            owned=True,
+        )
+        return (self._hidden(written) if keyed else written), says
+
+    def _hidden(self, written: str) -> str:
+        """A piece of a path that is a credential, as it is shown: as it is
+        where an earlier pass withheld it."""
+        return written if self._already_withheld(_read(written)) else self._marker
 
     def _holds_key(self, name: str, announced: _Announced) -> bool:
         """Whether ``name`` reads as a key, or holds a JWT."""
