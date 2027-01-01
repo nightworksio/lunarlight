@@ -60,10 +60,18 @@ interface cloudevents {
 
   record failure { kind: refusal, message: string, said: option<said> }
 
+  /// What is answered for one event of a batch: the event, or why it is
+  /// none.
+  variant judged { event(event), refused(failure) }
+
   /// The events of a message. Its headers are those of the event alone, each
   /// that starts with `ce-` and `Content-Type`: another is passed over, and
   /// may carry a credential.
   received: func(headers: list<tuple<string, string>>, body: list<u8>, limits: limits) -> result<arrived, failure>;
+
+  /// What is answered for each event of the batch `document` writes in
+  /// JSON, in their order, so that one that is none costs no other.
+  each: func(document: list<u8>, limits: limits) -> result<list<judged>, failure>;
 
   /// The event, each part held to its rule.
   checked: func(event: event) -> result<event, failure>;

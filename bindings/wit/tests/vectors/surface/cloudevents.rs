@@ -30,6 +30,21 @@ pub fn received(headers: &str, body: &[u8], limits: &str) -> Result<String, Fail
     Ok(json!({ "mode": arrived.mode, "events": events }).to_string())
 }
 
+pub fn each(document: &[u8], limits: &str) -> Result<String, Failure> {
+    let limits: wit::Limits = typed(limits, &[]).unwrap();
+    let judged: Vec<Value> = wit::each(document, limits)?
+        .into_iter()
+        .map(|event| match event {
+            wit::Judged::Event(event) => json!({ "event": parts(&event) }),
+            wit::Judged::Refused(refused) => {
+                let refused: Value = serde_json::from_str(&Failure::from(refused).json()).unwrap();
+                json!({ "refused": refused })
+            }
+        })
+        .collect();
+    Ok(json!({ "events": judged }).to_string())
+}
+
 pub fn message(mode: &str, events: &str) -> Result<String, Failure> {
     let mode: wit::Mode = serde_json::from_value(mode.into()).unwrap();
     let events: Vec<wit::Event> = typed(events, &[]).unwrap();
