@@ -6,13 +6,14 @@
 #[cfg(test)]
 mod once {
     use std::future::Future;
+    use std::num::NonZeroUsize;
     use std::sync::Mutex;
     use std::time::Duration;
 
     use jiff::Timestamp;
     use lunarlight_store::{
         Begun, Claim, Done, FailedKind, Kv, Once, OnceBounds, PageSize, Pair, Stamped, StoreError,
-        Swept, Versionstamp,
+        Swept, Versionstamp, Waited,
     };
     use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock, answered};
 
@@ -36,9 +37,22 @@ mod once {
         Once::new(kv, clock, FakeRandom::seeded(1), prefix())
     }
 
+    /// The same of another process, whose attempts `seed` tells from this one's.
+    fn other<K: Kv>(kv: K, clock: &StoppedClock, seed: u64) -> Once<K, &StoppedClock, FakeRandom> {
+        Once::new(kv, clock, FakeRandom::seeded(seed), prefix())
+    }
+
     /// What asking for the payment of `account-7` by the key `a` comes to.
     fn asked<K: Kv>(once: &Once<K, &StoppedClock, FakeRandom>) -> Begun {
         done(once.begin("account-7", "a", PAY)).unwrap()
+    }
+
+    /// How long what is asked for is told to be under way still.
+    fn under_way(begun: Begun) -> (Duration, Waited) {
+        match begun {
+            Begun::Busy { wait, first } => (wait, first),
+            other => panic!("nobody does the work: {other:?}"),
+        }
     }
 
     fn claimed(begun: Begun) -> Claim {
@@ -59,7 +73,7 @@ mod once {
         let once = once(&kv, &clock);
         let claim = claimed(asked(&once));
         clock.advance(MINUTE / 2);
-        assert_eq!(asked(&once), Begun::Busy { wait: MINUTE / 2 });
+        assert_eq!(under_way(asked(&once)).0, MINUTE / 2);
         // An answer is bytes, line feeds among them.
         let answer = b"paid\n\n\xff".to_vec();
         assert!(done(once.settle(claim, Done::Answered(answer.clone()))).unwrap());
@@ -150,13 +164,15 @@ mod once {
     #[test]
     fn a_key_is_kept_no_shorter_than_its_work_is_thought_to_take() {
         let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
-        let once = once(&kv, &clock).keeping(Duration::ZERO);
+        let once = |seed| other(&kv, &clock, seed).keeping(Duration::ZERO);
+        let (once, other) = (once(1), once(2));
         let first = claimed(asked(&once));
         clock.advance(Duration::from_secs(59));
         let wait = Duration::from_secs(1);
-        assert_eq!(asked(&once), Begun::Busy { wait });
+        assert_eq!(under_way(asked(&once)).0, wait);
         clock.advance(wait);
-        let second = claimed(asked(&once));
+        // Another process does not know that it runs still, and was not told.
+        let second = claimed(asked(&other));
         // The first settles nothing of the second's.
         for said in [Done::Undone, Done::Answered(b"first".to_vec())] {
             assert!(!done(once.settle(first.clone(), said)).unwrap());
@@ -175,15 +191,172 @@ mod once {
         let own = || done(once.begin_within("account-7", "b", PAY, bounds)).unwrap();
         let claim = claimed(own());
         clock.advance(MINUTE);
-        assert_eq!(own(), Begun::Busy { wait: MINUTE });
+        assert_eq!(under_way(own()).0, MINUTE);
         // Whoever asks with no bounds of its own is told the same.
         let asked = done(once.begin("account-7", "b", PAY)).unwrap();
-        assert_eq!(asked, Begun::Busy { wait: MINUTE });
+        assert_eq!(under_way(asked).0, MINUTE);
         let long = Done::Answered(b"12345".to_vec());
         assert!(done(once.settle(claim, long)).unwrap());
         assert_eq!(own(), Begun::Unkept, "past four bytes");
         clock.advance(2 * MINUTE);
         claimed(own());
+    }
+
+    #[test]
+    fn work_that_runs_keeps_its_key_past_its_end_in_the_process_that_does_it() {
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
+        let once = once(&kv, &clock).keeping(Duration::ZERO);
+        let claim = claimed(asked(&once));
+        clock.advance(2 * DAY);
+        assert_eq!(asked(&once), Begun::Unsettled);
+        let swept = done(once.sweep(None, PageSize::new(9).unwrap())).unwrap();
+        assert_eq!(swept.removed, 0);
+        assert!(done(once.settle(claim, Done::Answered(b"paid".to_vec()))).unwrap());
+        // Its answer is kept as long as it would have been had it been answered at once.
+        assert_eq!(asked(&once), Begun::Answered(b"paid".to_vec()));
+        clock.advance(MINUTE);
+        claimed(asked(&once));
+    }
+
+    #[test]
+    fn work_that_is_renewed_keeps_its_key_over_every_process() {
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
+        let (one, two) = (once(&kv, &clock), other(&kv, &clock, 2));
+        let (one, two) = (one.keeping(3 * MINUTE), two.keeping(3 * MINUTE));
+        let claim = claimed(asked(&one));
+        assert_eq!(claim.renewed_within(), MINUTE);
+        for _ in 0..9 {
+            clock.advance(MINUTE);
+            assert!(done(one.renew(&claim)).unwrap());
+            assert_eq!(asked(&two), Begun::Unsettled);
+        }
+        assert!(done(one.settle(claim.clone(), Done::Answered(b"paid".to_vec()))).unwrap());
+        assert_eq!(asked(&two), Begun::Answered(b"paid".to_vec()));
+        // Once another holds the key, it renews nothing.
+        clock.advance(3 * MINUTE);
+        let _second = claimed(asked(&two));
+        assert!(!done(one.renew(&claim)).unwrap());
+        let short = once(&kv, &clock);
+        let bounds = OnceBounds::new()
+            .keeping(Duration::ZERO)
+            .working(Duration::ZERO);
+        let short = claimed(done(short.begin_within("account-8", "a", PAY, bounds)).unwrap());
+        assert_eq!(short.renewed_within(), Duration::from_secs(1));
+        let long = OnceBounds::new().keeping(90 * DAY);
+        let long = claimed(done(one.begin_within("account-9", "a", PAY, long)).unwrap());
+        assert_eq!(long.renewed_within(), DAY);
+    }
+
+    #[test]
+    fn work_that_broke_off_is_told_to_who_waits_and_done_by_the_next_that_asks() {
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
+        let freeing = OnceBounds::new().freeing().most(5);
+        let once = once(&kv, &clock).within(freeing);
+        assert_eq!(once.bounds(), freeing);
+        let after = |first: &Waited| {
+            done(once.begin_after(first, "account-7", "a", PAY, once.bounds())).unwrap()
+        };
+        for (broke, told) in [
+            (Some(b"broke".to_vec()), b"broke".to_vec()),
+            (Some(b"broken".to_vec()), Vec::new()),
+            (None, Vec::new()),
+        ] {
+            let claim = claimed(asked(&once));
+            let (_, first) = under_way(asked(&once));
+            assert_eq!(under_way(after(&first)).0, MINUTE);
+            match broke {
+                Some(said) => {
+                    assert!(done(once.settle(claim, Done::Broke(said))).unwrap());
+                }
+                None => drop(claim),
+            }
+            assert_eq!(after(&first), Begun::Broke(told));
+            // The next does it, another request of the key's too, and who waited is
+            // told all the same.
+            let next = claimed(done(once.begin("account-7", "a", &[b"other"])).unwrap());
+            assert_eq!(after(&first), Begun::Broke(Vec::new()));
+            assert!(done(once.settle(next, Done::Undone)).unwrap());
+        }
+        // What broke off is swept a minute after.
+        let claim = claimed(asked(&once));
+        done(once.settle(claim, Done::Broke(Vec::new()))).unwrap();
+        clock.advance(MINUTE);
+        let swept = done(once.sweep(None, PageSize::new(9).unwrap())).unwrap();
+        assert_eq!(swept.removed, 1);
+    }
+
+    #[test]
+    fn a_claim_that_is_dropped_frees_nothing_unless_its_caller_says_so() {
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
+        let (held, two) = (once(&kv, &clock), other(&kv, &clock, 2));
+        drop(claimed(asked(&held)));
+        let (wait, _) = under_way(asked(&held));
+        assert_eq!(wait, MINUTE);
+        // Nor does one that another process dropped.
+        let two = two.within(OnceBounds::new().freeing());
+        under_way(asked(&two));
+        let freeing = OnceBounds::new().freeing();
+        claimed(done(held.begin_within("account-7", "a", PAY, freeing)).unwrap());
+    }
+
+    #[test]
+    fn a_caller_makes_room_of_its_own_answered_keys_alone_the_oldest_first() {
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
+        let once = once(&kv, &clock);
+        let two = OnceBounds::new().attempts(NonZeroUsize::new(2).unwrap());
+        let ask = |caller: &str, key: &str| {
+            let begun = done(once.begin_within(caller, key, PAY, two)).unwrap();
+            clock.advance(Duration::from_secs(1));
+            begun
+        };
+        let answer = |caller: &str, key: &str| {
+            let paid = Done::Answered(key.as_bytes().to_vec());
+            assert!(done(once.settle(claimed(ask(caller, key)), paid)).unwrap());
+        };
+        let given = |key: &str| Begun::Answered(key.as_bytes().to_vec());
+        answer("account-8", "a");
+        answer("account-7", "a");
+        answer("account-7", "b");
+        assert_eq!(
+            ask("account-7", "a"),
+            given("a"),
+            "asking again takes no room"
+        );
+        answer("account-7", "c");
+        assert_eq!(ask("account-7", "b"), given("b"));
+        assert_eq!(
+            ask("account-8", "a"),
+            given("a"),
+            "another's is never taken"
+        );
+        // What is under way and what is not known are never taken.
+        let running = claimed(ask("account-7", "d"));
+        assert_eq!(ask("account-7", "c"), given("c"));
+        let unknown = claimed(ask("account-7", "e"));
+        assert!(done(once.settle(unknown, Done::Unsettled)).unwrap());
+        assert_eq!(ask("account-7", "f"), Begun::Full);
+        assert_eq!(ask("account-7", "e"), Begun::Unsettled);
+        under_way(ask("account-7", "d"));
+        // One that ended is taken before any that was answered.
+        assert!(done(once.settle(running, Done::Unkept)).unwrap());
+        clock.advance(DAY);
+        answer("account-7", "g");
+        answer("account-7", "h");
+        assert_eq!(ask("account-7", "g"), given("g"));
+    }
+
+    #[test]
+    fn a_caller_whose_keys_cannot_be_read_has_no_room_made_of_them() {
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
+        let once = once(&kv, &clock);
+        let bounds = OnceBounds::new().attempts(NonZeroUsize::MIN);
+        let claim = claimed(asked(&once));
+        assert!(done(once.settle(claim, Done::Unkept)).unwrap());
+        let held = kept(&kv).remove(0).key;
+        let stamped = done(kv.get(&held)).unwrap().unwrap();
+        done(kv.set_if(&held, b"another's".to_vec(), Some(stamped.versionstamp))).unwrap();
+        let begun = done(once.begin_within("account-7", "b", PAY, bounds)).unwrap();
+        assert_eq!(begun, Begun::Full);
     }
 
     #[test]
@@ -215,16 +388,27 @@ mod once {
         };
         assert_eq!(pair.key.first(), prefix().first());
         assert_eq!(pair.key[1].len(), 64);
+        assert_eq!(pair.key[2].len(), 64);
+        assert_ne!(pair.key[1], pair.key[2]);
         let value = String::from_utf8(pair.value.clone()).unwrap();
-        assert!(value.starts_with("lunarlight-once 1\n"), "{value}");
+        assert!(value.starts_with("lunarlight-once 2\n"), "{value}");
         assert!(!value.contains("account-7") && !value.contains("5 EUR"));
+        let busy = claimed(done(once.begin("account-7", "b", PAY)).unwrap());
+        let (_, first) = under_way(done(once.begin("account-7", "b", PAY)).unwrap());
+        drop(busy);
+        assert_eq!(format!("{first:?}"), "Waited { .. }");
         let shown: Vec<String> = [
             asked(&once),
             Begun::First(claim),
             Begun::Unkept,
-            Begun::Busy { wait: MINUTE },
+            Begun::Busy {
+                wait: MINUTE,
+                first,
+            },
+            Begun::Broke(b"hunter2".to_vec()),
             Begun::Unsettled,
             Begun::Other,
+            Begun::Full,
         ]
         .iter()
         .map(|begun| format!("{begun:?}"))
@@ -235,15 +419,18 @@ mod once {
                 "Answered([REDACTED])",
                 "First",
                 "Unkept",
-                "Busy { wait: 60s }",
+                "Busy { wait: 60s, .. }",
+                "Broke([REDACTED])",
                 "Unsettled",
                 "Other",
+                "Full",
             ]
         );
         let shown: Vec<String> = [
             Done::Answered(b"hunter2".to_vec()),
             Done::Unkept,
             Done::Unsettled,
+            Done::Broke(b"hunter2".to_vec()),
             Done::Undone,
         ]
         .iter()
@@ -251,7 +438,13 @@ mod once {
         .collect();
         assert_eq!(
             shown,
-            ["Answered([REDACTED])", "Unkept", "Unsettled", "Undone"]
+            [
+                "Answered([REDACTED])",
+                "Unkept",
+                "Unsettled",
+                "Broke([REDACTED])",
+                "Undone"
+            ]
         );
     }
 
@@ -267,7 +460,7 @@ mod once {
         let whole = String::from_utf8(pair.value.clone()).unwrap();
         for value in [
             "something else".to_owned(),
-            whole.replace("once 1", "once 2"),
+            whole.replace("once 2", "once 1"),
             whole.replace("working", "asleep"),
             whole.replace("2023-", "then-"),
             whole.trim_end_matches(|kept: char| kept != '\n').to_owned(),
@@ -369,7 +562,7 @@ mod once {
             let kv = FakeKv::default();
             let once = once(Unsteady { kv, writes }, &clock);
             let claim = claimed(asked(&once));
-            assert_eq!(asked(&once), Begun::Busy { wait: MINUTE });
+            assert_eq!(under_way(asked(&once)).0, MINUTE);
             assert!(done(once.settle(claim, Done::Unkept)).unwrap());
         }
     }

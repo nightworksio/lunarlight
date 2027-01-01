@@ -26,6 +26,7 @@ use lunarlight_secret::Secret;
 
 use crate::current::Current;
 use crate::error::StoreError;
+use crate::fleeting::Fleeting;
 use crate::kv::{Kv, Pair, Stamped, Versionstamp};
 use crate::page::{Cursor, Page, PageSize};
 use crate::together::{Together, Write};
@@ -114,6 +115,9 @@ impl<K: Kv, S: Sealer> Sealed<K, S> {
 
 /// As current as the store beneath.
 impl<K: Current, S> Current for Sealed<K, S> {}
+
+/// What is sealed is where the store beneath is.
+impl<K: Fleeting, S> Fleeting for Sealed<K, S> {}
 
 impl<K: Kv, S: Sealer> Kv for Sealed<K, S> {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {

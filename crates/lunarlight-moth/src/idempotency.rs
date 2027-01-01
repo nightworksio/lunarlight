@@ -15,12 +15,12 @@ use http::{HeaderMap, HeaderValue, StatusCode};
 use lunarlight_clock::{Clock, DynTimer, Timer};
 use lunarlight_http::idempotency::HEADER;
 use lunarlight_http::{Headers, IdempotencyKey, Keyed};
-use lunarlight_port::Boxed;
+use lunarlight_port::{Boxed, Raced, first};
 #[cfg(feature = "problem")]
 use lunarlight_problem::Problem;
 use lunarlight_rand::Random;
 use lunarlight_said::Sentence;
-use lunarlight_store::{Begun, Claim, Done, Kv, Once, OnceBounds, StoreError};
+use lunarlight_store::{Begun, Claim, Done, Fleeting, Kv, Once, OnceBounds, StoreError, Waited};
 
 use self::finishing::Finishing;
 use crate::answer::{Answer, Answered, Outcome, Response};
@@ -36,6 +36,7 @@ use crate::later::{Leave, Place, need};
 use crate::messages;
 #[cfg(feature = "compression")]
 use crate::packed::left_plain;
+use crate::panics::{Panicked, caught};
 use crate::reader::{Reader, Reading};
 use crate::refusal::{Refusal, whole_seconds};
 use crate::stream::write::Streamed;
@@ -84,15 +85,17 @@ type Caller = Box<dyn Fn(&Incoming) -> Result<Option<String>, Answered> + Send +
 /// A store's [`Once`] with its store, its clock and its source forgotten,
 /// as a group keeps it.
 trait Repeating: Send + Sync {
-    /// What asking for the work of `caller` and `key` came to, the key held to
-    /// `bounds`, or to the store's own where there are none.
+    /// What asking as `asked` says for the work of `request` came to, by one that
+    /// waited for `waited`, where it did.
     fn ask<'a>(
         &'a self,
-        caller: &'a str,
-        key: &'a str,
+        asked: &'a Asked,
         request: &'a [&'a [u8]],
-        bounds: Option<OnceBounds>,
+        waited: Option<&'a Waited>,
     ) -> Boxed<'a, Result<Begun, StoreError>>;
+
+    /// Holds the key of `claim` for longer, as its work runs still.
+    fn renew<'a>(&'a self, claim: &'a Claim) -> Boxed<'a, Result<bool, StoreError>>;
 
     /// Says what became of the work of `claim`.
     fn say(&self, claim: Claim, done: Done) -> Boxed<'_, Result<bool, StoreError>>;
@@ -101,17 +104,27 @@ trait Repeating: Send + Sync {
 impl<K: Kv + Send, C: Clock + Send, R: Random + Send> Repeating for Once<K, C, R> {
     fn ask<'a>(
         &'a self,
-        caller: &'a str,
-        key: &'a str,
+        asked: &'a Asked,
         request: &'a [&'a [u8]],
-        bounds: Option<OnceBounds>,
+        waited: Option<&'a Waited>,
     ) -> Boxed<'a, Result<Begun, StoreError>> {
+        let bounds = asked.bounds.unwrap_or(self.bounds());
+        let bounds = if asked.frees {
+            bounds.freeing()
+        } else {
+            bounds
+        };
+        let (caller, key) = (asked.caller.as_str(), asked.key.as_str());
         Box::pin(async move {
-            match bounds {
-                Some(bounds) => self.begin_within(caller, key, request, bounds).await,
-                None => self.begin(caller, key, request).await,
+            match waited {
+                Some(first) => self.begin_after(first, caller, key, request, bounds).await,
+                None => self.begin_within(caller, key, request, bounds).await,
             }
         })
+    }
+
+    fn renew<'a>(&'a self, claim: &'a Claim) -> Boxed<'a, Result<bool, StoreError>> {
+        Box::pin(Self::renew(self, claim))
     }
 
     fn say(&self, claim: Claim, done: Done) -> Boxed<'_, Result<bool, StoreError>> {
@@ -207,9 +220,17 @@ impl IdempotencyBounds {
 ///
 /// An answer that says the work was done, a `2xx` or a `3xx`, is kept with
 /// its headers, for as long as the [`Once`] keeps a key, a day unless it is
-/// told otherwise. Left out are its cookies, any header marked sensitive,
-/// and what says of the connection. Security headers, limits and a request's
-/// id are each answer's own.
+/// told otherwise. Security headers, limits and a request's id are each
+/// answer's own.
+///
+/// # What is never kept
+///
+/// Of an answer that is kept, whatever the group says: `Set-Cookie`, which is one
+/// browser's once; each header whose value its handler marked sensitive, with
+/// `HeaderValue::set_sensitive`, such as one that hands out a token; and what says of one
+/// connection or one moment, `Connection`, `Content-Length`, `Date`, `Trailer`,
+/// `Transfer-Encoding` and `Upgrade`. Its body is kept as it is, so a secret in it is kept
+/// too.
 ///
 /// What is kept is the plain answer, whether or not the first was packed for
 /// its client, and one given again is never packed: what its handler said of
@@ -219,7 +240,8 @@ impl IdempotencyBounds {
 /// again learns that the work was done: one longer than the [`Once`] keeps,
 /// one whose handler wrote `Cache-Control: no-store` or one that cannot be
 /// read, and one with a `Nonce`. A handler whose answer holds a secret shown
-/// once writes `no-store`.
+/// once writes `no-store`. [`keeping_no_store`](Self::keeping_no_store) keeps such an
+/// answer in this process's memory alone.
 ///
 /// The answers are in the store as they were sent, a refusal's page among them
 /// where those are kept, so a store others read is wrapped in
@@ -240,7 +262,12 @@ impl IdempotencyBounds {
 /// - A handler that panics, a client that goes away and a process that ends
 ///   leave the key held as well, whatever the group says: nobody was there
 ///   to say what was done. [`finishing`](Self::finishing) has the work go on
-///   where the client goes away.
+///   where the client goes away, and [`freeing_broken`](Self::freeing_broken)
+///   frees the key of what broke off.
+/// - Work that runs still holds its key however long it takes, past its end too, and
+///   is never done beside itself: one sent again is `409`, `idempotency_key_unsettled`,
+///   once it takes longer than [`Once::working`] says. Over another process it is held
+///   by the request's timer, so by every host's.
 /// - A store that fails as the answer is written leaves it held too. The
 ///   client has its answer, and the log says why it is not given again.
 ///
@@ -310,6 +337,10 @@ pub struct Idempotent {
     optional: bool,
     rolls_back: bool,
     finishing: bool,
+    /// Whether work that broke off frees its key.
+    frees: bool,
+    /// Whether an answer that says `no-store` is kept.
+    keeps_no_store: bool,
     /// How long one sent again waits for the first.
     waiting: Duration,
     again: Option<Again>,
@@ -357,10 +388,42 @@ impl Idempotent {
             optional: false,
             rolls_back: false,
             finishing: false,
+            frees: false,
+            keeps_no_store: false,
             waiting: Duration::ZERO,
             again: None,
             fingerprint: None,
             bounds: None,
+        }
+    }
+
+    /// The same, an answer that says `Cache-Control: no-store` kept and given again as
+    /// any other is: for an application that writes it on every answer, for browsers and
+    /// proxies, and whose own record of what it answered is another matter.
+    ///
+    /// The header asks that nothing of the answer be written to a disk, so it takes a
+    /// [`Once`] over a store that is [`Fleeting`] alone, as `lunarlight-store`'s `MemoryKv`
+    /// is: what it holds is this process's, and gone with it. In a store that outlives the
+    /// process the body would be at rest as it was sent, for as long as its key is kept: a
+    /// token shown once, or whatever a handler wrote the header for. An application over
+    /// such a store does not compile, a `Sealed` one on a disk too.
+    ///
+    /// It is given again with the header, to whoever sent the first alone. What is
+    /// [never kept](Self#what-is-never-kept) is not kept here either.
+    #[must_use]
+    pub fn keeping_no_store<K, C, R, E>(
+        once: Once<K, C, R>,
+        caller: impl Fn(E) -> Option<String> + Send + Sync + 'static,
+    ) -> Self
+    where
+        K: Kv + Fleeting + Send + 'static,
+        C: Clock + Send + 'static,
+        R: Random + Send + 'static,
+        E: Extract<()> + 'static,
+    {
+        Self {
+            keeps_no_store: true,
+            ..Self::new(once, caller)
         }
     }
 
@@ -381,6 +444,23 @@ impl Idempotent {
     #[must_use]
     pub fn rolling_back(mut self) -> Self {
         self.rolls_back = true;
+        self
+    }
+
+    /// The same, work that broke off before it was answered freeing its key: a handler
+    /// that panicked, and work that was let go of as its client went away, its deadline
+    /// passed or its host stopped. Whoever waits for it is answered as it was, with the
+    /// `500` of a panic or a `409`, and the next that is sent is carried out.
+    ///
+    /// It is for handlers that do nothing by halves, or whose callers would rather do a
+    /// thing twice than not at all: nobody was there to say how far it came. Work that
+    /// runs still frees nothing, however long it takes.
+    ///
+    /// Work that was let go of is known to be by the process that did it. To another over
+    /// the same store, and once the process ended, its key is held until its end.
+    #[must_use]
+    pub const fn freeing_broken(mut self) -> Self {
+        self.frees = true;
         self
     }
 
@@ -478,7 +558,7 @@ impl Idempotent {
     /// request, in place of what the [`Once`] and [`waiting`](Self::waiting) say.
     ///
     /// It is read at each request, so an application may change them as it runs, for
-    /// one caller alone. A key that is held keeps the end it was begun with.
+    /// one caller alone. A key that is held keeps the bounds it was begun with.
     ///
     /// ```
     /// use std::time::Duration;
@@ -570,9 +650,11 @@ impl Idempotent {
         let asked = Arc::new(Asked {
             request: told_by.map(|told_by| told_by(&caller, &incoming)),
             bounds: own.map(|own| own.once),
+            frees: self.frees,
             caller,
             key,
         });
+        let mut waited = None;
         let waits = incoming.extensions().get::<Waits>().cloned();
         let mut pause = FIRST_PAUSE;
         loop {
@@ -585,7 +667,8 @@ impl Idempotent {
             // while it is.
             let lasting = incoming.extensions().get::<Lasting>();
             let lasts = lasting.filter(|_| place.is_some()).map(Lasting::lasts);
-            let attempt = Arc::clone(self).attempt(Arc::clone(&asked), incoming, Arc::clone(&run));
+            let attempt =
+                Arc::clone(self).attempt(Arc::clone(&asked), incoming, Arc::clone(&run), waited);
             let came = match place {
                 Some(place) => Finishing::new(attempt, place, lasts, logger).await,
                 None => attempt.await,
@@ -594,10 +677,12 @@ impl Idempotent {
                 Ok(answered) => return answered,
                 Err(back) => *back,
             };
-            let (Begun::Busy { wait }, Some(Waits(timer)), false) = (&told, &waits, left.is_zero())
+            let (Begun::Busy { wait, first }, Some(Waits(timer)), false) =
+                (&told, &waits, left.is_zero())
             else {
                 return again(told);
             };
+            waited = Some(first.clone());
             let length = pause.min(left).min(*wait);
             timer.sleep(length).await;
             left = left.saturating_sub(length);
@@ -618,10 +703,16 @@ impl Idempotent {
 
     /// Asks for the work of `incoming` as `asked` names it, and does it with
     /// `run` where it is the first: its answer, or what became of the first,
-    /// and the request, which nothing was done for.
-    async fn attempt(self: Arc<Self>, asked: Arc<Asked>, incoming: Incoming, run: Run) -> Came {
+    /// and the request, which nothing was done for. `waited` is the first it waited for.
+    async fn attempt(
+        self: Arc<Self>,
+        asked: Arc<Asked>,
+        incoming: Incoming,
+        run: Run,
+        waited: Option<Waited>,
+    ) -> Came {
         let logger = incoming.logger().clone();
-        let claim = match self.begun(&asked, &incoming).await {
+        let claim = match self.begun(&asked, &incoming, waited.as_ref()).await {
             Ok(Begun::First(claim)) => claim,
             Ok(told) => return Err(Box::new((told, incoming))),
             Err(error) => {
@@ -632,12 +723,22 @@ impl Idempotent {
             }
         };
         let carried = Carried::of(incoming.parts()).cloned();
-        let writing = self
-            .again
-            .as_ref()
-            .and_then(|_| Writing::of(incoming.parts()));
-        let answered = run(incoming).await;
-        let done = self.done(&answered, carried.as_ref(), writing.as_ref());
+        let writes = self.again.is_some() || self.frees;
+        let writing = writes.then(|| Writing::of(incoming.parts())).flatten();
+        let waits = incoming.extensions().get::<Waits>().cloned();
+        let work = async { self.held(run(incoming), &claim, waits, &logger).await };
+        let (answered, done) = match caught(work).await {
+            Ok(answered) => {
+                let done = self.done(&answered, carried.as_ref(), writing.as_ref());
+                (answered, done)
+            }
+            Err(panic) => {
+                logger.error(&panic.line());
+                let answered = Refusal::from(Panicked).answer();
+                let done = self.broke(&answered, carried.as_ref(), writing.as_ref());
+                (answered, done)
+            }
+        };
         match self.once.say(claim, done).await {
             Ok(true) => {}
             Ok(false) => logger.warning(
@@ -666,15 +767,41 @@ impl Idempotent {
         key.map(Some).ok_or(IdempotencyRefused::Unread)
     }
 
+    /// What `work` answers, the key of `claim` held for longer by `waits` for as long as
+    /// it runs, so that no other process does it beside this one.
+    async fn held(
+        &self,
+        mut work: Answering,
+        claim: &Claim,
+        waits: Option<Waits>,
+        logger: &Logger,
+    ) -> Answered {
+        let Some(Waits(timer)) = waits else {
+            return work.await;
+        };
+        loop {
+            let holding = async {
+                timer.sleep(claim.renewed_within()).await;
+                self.once.renew(claim).await
+            };
+            match first(&mut work, holding).await {
+                Raced::One(answered) => return answered,
+                Raced::Other(Ok(_)) => {}
+                Raced::Other(Err(error)) => logger.warning(&format!(
+                    "an idempotency key whose request runs still could not be held for longer: {error}"
+                )),
+            }
+        }
+    }
+
     /// What asking the store for the work of `incoming` came to, as `asked`
-    /// names it.
-    async fn begun(&self, asked: &Asked, incoming: &Incoming) -> Result<Begun, StoreError> {
-        let Asked {
-            caller,
-            key,
-            request,
-            bounds,
-        } = asked;
+    /// names it, by one that waited for `waited`.
+    async fn begun(
+        &self,
+        asked: &Asked,
+        incoming: &Incoming,
+        waited: Option<&Waited>,
+    ) -> Result<Begun, StoreError> {
         let uri = incoming.uri();
         // A query that is empty is not one that is not there.
         let query = uri.query().map(|query| format!("?{query}"));
@@ -684,11 +811,12 @@ impl Idempotent {
             query.as_deref().unwrap_or_default().as_bytes(),
             incoming.body(),
         ];
-        let own: Option<Vec<&[u8]>> = request
+        let own: Option<Vec<&[u8]>> = asked
+            .request
             .as_ref()
             .map(|parts| parts.iter().map(Vec::as_slice).collect());
         let request = own.as_deref().unwrap_or(&whole);
-        self.once.ask(caller, key.as_str(), request, *bounds).await
+        self.once.ask(asked, request, waited).await
     }
 
     /// What `answered` says became of the work. A refusal and a problem that are
@@ -711,24 +839,59 @@ impl Idempotent {
         let given = status.is_success()
             || status.is_redirection()
             || (failed && self.again.as_ref().is_some_and(|again| again(status)));
-        let response = match (&answered.0, writing.filter(|_| given)) {
-            (Outcome::Response(response), _) => given.then_some(Cow::Borrowed(response)),
-            (_, None) => None,
-            (Outcome::Refused(refusal), Some(writing)) => {
-                Some(Cow::Owned(writing.refusal(refusal)))
-            }
-            #[cfg(feature = "problem")]
-            (Outcome::Problem(problem), Some(writing)) => {
-                Some(Cow::Owned(writing.problem(problem)))
-            }
-        };
+        let response = written_as(answered, writing).filter(|_| given);
         if let Some(response) = response {
-            kept(&response, carried)
+            if self.keeps(&response, carried) {
+                Done::Answered(written(&response))
+            } else {
+                Done::Unkept
+            }
         } else if status.is_client_error() || (self.rolls_back && status.is_server_error()) {
             Done::Undone
         } else {
             Done::Unsettled
         }
+    }
+
+    /// What became of work that panicked, and was `answered` so: nobody can tell, or,
+    /// where its key is freed, that it broke off, and its answer for whoever waits.
+    fn broke(
+        &self,
+        answered: &Answered,
+        carried: Option<&Carried>,
+        writing: Option<&Writing>,
+    ) -> Done {
+        if !self.frees {
+            return Done::Unsettled;
+        }
+        let response = written_as(answered, writing);
+        let response = response.filter(|response| self.keeps(response, carried));
+        Done::Broke(
+            response
+                .map(|response| written(&response))
+                .unwrap_or_default(),
+        )
+    }
+
+    /// Whether `response` may be kept to be given twice.
+    fn keeps(&self, response: &Response, carried: Option<&Carried>) -> bool {
+        let headers = response.headers();
+        // A `Cache-Control` that cannot be read may say `no-store`.
+        let shown_once = headers.contains_key(CACHE_CONTROL)
+            && cache_control(headers).is_none_or(|said| said.holds("no-store"));
+        (self.keeps_no_store || !shown_once) && !carried.is_some_and(Carried::has_nonce)
+    }
+}
+
+/// The response `answered` is, or is written as by `writing`: none of a refusal and a
+/// problem where that is not known.
+fn written_as<'a>(answered: &'a Answered, writing: Option<&Writing>) -> Option<Cow<'a, Response>> {
+    match (&answered.0, writing) {
+        (Outcome::Response(response), _) => Some(Cow::Borrowed(response)),
+        (_, None) => None,
+        (Outcome::Refused(refusal), Some(writing)) => Some(Cow::Owned(writing.refusal(refusal))),
+        #[cfg(feature = "problem")]
+        (Outcome::Problem(problem), Some(writing)) => Some(Cow::Owned(writing.problem(problem))),
     }
 }
 
@@ -742,6 +905,8 @@ struct Asked {
     request: Option<Vec<Vec<u8>>>,
     /// What its key is held to, where that is its caller's own.
     bounds: Option<OnceBounds>,
+    /// Whether work that broke off frees its key.
+    frees: bool,
 }
 
 /// What an attempt at a request's work came to: its answer, or what became of the
@@ -782,19 +947,6 @@ impl Writing {
     #[cfg(feature = "problem")]
     fn problem(&self, problem: &Problem) -> Response {
         self.forms.problem(problem, self.reader()).0
-    }
-}
-
-/// `response` as it is kept, or that it is not to be given twice.
-fn kept(response: &Response, carried: Option<&Carried>) -> Done {
-    let headers = response.headers();
-    // A `Cache-Control` that cannot be read may say `no-store`.
-    let unkept = headers.contains_key(CACHE_CONTROL)
-        && cache_control(headers).is_none_or(|said| said.holds("no-store"));
-    if unkept || carried.is_some_and(Carried::has_nonce) {
-        Done::Unkept
-    } else {
-        Done::Answered(written(response))
     }
 }
 
@@ -840,17 +992,16 @@ fn read(bytes: &[u8]) -> Option<Response> {
 /// The answer to a request that is not the first of its key, whose first
 /// came to `told`.
 fn again(told: Begun) -> Answered {
-    let refused = match told {
-        Begun::Answered(bytes) => match read(&bytes) {
-            Some(response) => return response.answer(),
-            None => IdempotencyRefused::Unkept,
-        },
-        Begun::Busy { wait } => IdempotencyRefused::Busy { wait },
-        Begun::Other => IdempotencyRefused::Reused,
-        Begun::Unkept => IdempotencyRefused::Unkept,
-        Begun::First(_) | Begun::Unsettled => IdempotencyRefused::Unsettled,
+    let (said, refused) = match told {
+        Begun::Answered(said) => (said, IdempotencyRefused::Unkept),
+        Begun::Broke(said) => (said, IdempotencyRefused::Broken),
+        Begun::Busy { wait, .. } => return IdempotencyRefused::Busy { wait }.answer(),
+        Begun::Other => return IdempotencyRefused::Reused.answer(),
+        Begun::Full => return IdempotencyRefused::Full.answer(),
+        Begun::Unkept => return IdempotencyRefused::Unkept.answer(),
+        Begun::First(_) | Begun::Unsettled => return IdempotencyRefused::Unsettled.answer(),
     };
-    refused.answer()
+    read(&said).map_or_else(|| refused.answer(), Answer::answer)
 }
 
 /// Why [`Idempotent`] refused a request, which the application's refusal is
@@ -877,6 +1028,12 @@ pub enum IdempotencyRefused {
     /// The first of its key was carried out, and its answer is not given
     /// again: `409`.
     Unkept,
+    /// The first of its key, which it waited for, broke off before it was answered, and
+    /// the next that is sent is carried out: `409`.
+    Broken,
+    /// Whoever sent it holds as many keys as
+    /// [`OnceBounds::attempts`] lets it, and none that may be forgotten: `429`.
+    Full,
     /// The store did not say whether its key was used: `503`.
     Unavailable,
 }
@@ -894,6 +1051,8 @@ impl IdempotencyRefused {
             Self::Busy { .. } => "idempotency_key_busy",
             Self::Unsettled => "idempotency_key_unsettled",
             Self::Unkept => "idempotency_key_unkept",
+            Self::Broken => "idempotency_key_broken",
+            Self::Full => "idempotency_key_full",
             Self::Unavailable => "idempotency_key_unavailable",
         }
     }
@@ -905,7 +1064,10 @@ impl IdempotencyRefused {
             Self::Missing | Self::Unread => StatusCode::BAD_REQUEST,
             Self::Callerless => StatusCode::FORBIDDEN,
             Self::Reused => StatusCode::UNPROCESSABLE_ENTITY,
-            Self::Busy { .. } | Self::Unsettled | Self::Unkept => StatusCode::CONFLICT,
+            Self::Busy { .. } | Self::Unsettled | Self::Unkept | Self::Broken => {
+                StatusCode::CONFLICT
+            }
+            Self::Full => StatusCode::TOO_MANY_REQUESTS,
             Self::Unavailable => StatusCode::SERVICE_UNAVAILABLE,
         }
     }
@@ -948,6 +1110,16 @@ impl IdempotencyRefused {
                 messages::not_twice(),
                 messages::feature_idempotency_unkept_todo(),
             ],
+            Self::Broken => [
+                messages::feature_idempotency_broken_what(),
+                messages::feature_idempotency_broken_means(),
+                messages::feature_idempotency_broken_todo(),
+            ],
+            Self::Full => [
+                messages::feature_idempotency_full_what(),
+                messages::nothing_done(),
+                messages::feature_idempotency_full_todo(),
+            ],
             Self::Unavailable => [
                 messages::feature_idempotency_unavailable_what(),
                 messages::nothing_done(),
@@ -966,6 +1138,8 @@ impl IdempotencyRefused {
             Self::Busy { .. } => messages::feature_idempotency_busy_detail(),
             Self::Unsettled => messages::feature_idempotency_unsettled_detail(),
             Self::Unkept => messages::feature_idempotency_unkept_detail(),
+            Self::Broken => messages::feature_idempotency_broken_detail(),
+            Self::Full => messages::feature_idempotency_full_detail(),
             Self::Unavailable => messages::feature_idempotency_unavailable_detail(),
         }
     }

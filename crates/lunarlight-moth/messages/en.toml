@@ -584,6 +584,34 @@ message = "A request with this Idempotency-Key was carried out, and its answer i
 note = "A key is a text sent with a request so that the request is carried out once, however often it is sent. Idempotency-Key is the name of a header, and stays as it is."
 message = "Read what it made from where it is kept."
 
+[feature.idempotency.broken.detail]
+note = "A key is a text sent with a request so that the request is carried out once, however often it is sent. Idempotency-Key is the name of a header, and stays as it is."
+message = "the request with this idempotency key broke off"
+
+[feature.idempotency.broken.what]
+note = "A key is a text sent with a request so that the request is carried out once, however often it is sent. Idempotency-Key is the name of a header, and stays as it is."
+message = "A request with this Idempotency-Key broke off before it was answered."
+
+[feature.idempotency.broken.means]
+note = "A key is a text sent with a request so that the request is carried out once, however often it is sent. Idempotency-Key is the name of a header, and stays as it is."
+message = "Part of what it asked for may have been done."
+
+[feature.idempotency.broken.todo]
+note = "A key is a text sent with a request so that the request is carried out once, however often it is sent. Idempotency-Key is the name of a header, and stays as it is."
+message = "Send the same request again to have it carried out."
+
+[feature.idempotency.full.detail]
+note = "A key is a text sent with a request so that the request is carried out once, however often it is sent. Idempotency-Key is the name of a header, and stays as it is."
+message = "whoever sent the request has as many idempotency keys as it may"
+
+[feature.idempotency.full.what]
+note = "A key is a text sent with a request so that the request is carried out once, however often it is sent. Idempotency-Key is the name of a header, and stays as it is."
+message = "Whoever sent the request has as many Idempotency-Keys in use as it may."
+
+[feature.idempotency.full.todo]
+note = "A key is a text sent with a request so that the request is carried out once, however often it is sent. Idempotency-Key is the name of a header, and stays as it is."
+message = "Wait until one of the requests under way is answered, and send it again."
+
 [feature.idempotency.unavailable.detail]
 note = "A key is a text sent with a request so that the request is carried out once, however often it is sent. Idempotency-Key is the name of a header, and stays as it is."
 message = "the idempotency key could not be looked up"

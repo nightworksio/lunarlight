@@ -16,12 +16,12 @@ const TAKES: Duration = Duration::from_secs(3);
 
 impl Bench {
     /// A timer that waits for the bench's clock.
-    fn timer(&self) -> StoppedTimer {
+    pub(super) fn timer(&self) -> StoppedTimer {
         StoppedTimer::new(&self.clock)
     }
 
     /// The payment, with the timer its host hands it over with.
-    fn timed(&self) -> Request<Vec<u8>> {
+    pub(super) fn timed(&self) -> Request<Vec<u8>> {
         let mut request = payment();
         let waits = Waits(Arc::new(self.timer()));
         request.extensions_mut().insert(waits);
@@ -30,7 +30,7 @@ impl Bench {
 
     /// An application whose `/work` takes [`TAKES`] and then answers as
     /// `answer` does, told how often the work was begun.
-    fn slow<A: Answer + Send + 'static>(
+    pub(super) fn slow<A: Answer + Send + 'static>(
         &self,
         idempotent: Idempotent,
         answer: fn(usize) -> A,
@@ -50,7 +50,7 @@ impl Bench {
 
     /// What each of `apps` answers to the payment, sent to each in turn and all
     /// under way together.
-    fn together(&self, apps: &[&App<()>]) -> Vec<Response> {
+    pub(super) fn together(&self, apps: &[&App<()>]) -> Vec<Response> {
         let answers = Mutex::new(Vec::new());
         let sent = apps.iter().enumerate().map(|(at, app)| {
             let (answers, request) = (&answers, self.timed());
@@ -121,8 +121,9 @@ fn one_sent_again_waits_no_longer_than_its_group_says() {
         .iter()
         .map(Duration::as_millis)
         .collect();
-    // The first is the work's own, and the last is what was left.
-    assert_eq!(waits, [3_000, 50, 100, 200, 400, 800, 450]);
+    // The first two are the work's own and that of its key, which is held for longer
+    // after a third of a day; and the last is what was left.
+    assert_eq!(waits, [3_000, 28_800_000, 50, 100, 200, 400, 800, 450]);
 }
 
 #[test]
@@ -156,7 +157,9 @@ fn a_first_that_never_ends_is_waited_for_as_long_as_its_work_may_take() {
     let answers = bench.together(&[&app]);
     assert_eq!(refusal(&answers[0]), refused(409, "unsettled"));
     assert_eq!(bench.times(), 0);
-    let waited: Duration = bench.timer().waits().iter().sum();
+    // But for the wait of the first's own key.
+    let waits = bench.timer().waits();
+    let waited: Duration = waits.iter().filter(|wait| **wait < WORKING).sum();
     assert_eq!(waited, WORKING);
 }
 
@@ -361,7 +364,7 @@ fn work_that_panics_is_answered_as_a_panic_and_is_not_gone_on_with() {
     assert_eq!(kind(&broken), "panicked");
     assert!(app.afterwards(Then::Runs).is_none());
     let held = answered(&app, leaving(&leave));
-    assert_eq!(refusal(&held), refused(409, "busy"));
+    assert_eq!(refusal(&held), refused(409, "unsettled"));
     let lines = lines.lock().unwrap();
     let panicked = "the application panicked: the payment broke";
     assert!(lines.iter().any(|line| line.text() == panicked));
