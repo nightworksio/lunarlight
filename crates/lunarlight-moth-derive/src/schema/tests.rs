@@ -488,7 +488,8 @@ fn a_rule_is_of_the_kinds_it_holds_and_refused_of_every_other() {
     }
     // The words that are no rule are of every kind.
     for (ty, _) in KINDS {
-        let field = format!("#[schema(name = \"other\", optional)] it: {ty}");
+        let field =
+            format!("#[serde(rename = \"other\")] #[schema(name = \"other\", optional)] it: {ty}");
         assert!(refused(&field).is_empty(), "{ty}");
     }
     // The first rule that is off is the one named, after one that is not.
@@ -569,7 +570,10 @@ fn a_member_is_named_by_its_word_or_its_field() {
     };
     assert_eq!(named("it: bool"), "it");
     assert_eq!(named("r#type: bool"), "type");
-    assert_eq!(named("#[schema(name = \"Its Name\")] it: bool"), "Its Name");
+    assert_eq!(
+        named("#[serde(rename = \"Its Name\")] it: bool"),
+        "Its Name"
+    );
     assert_eq!(
         refused("#[schema(name = \"\")] it: bool"),
         one(
@@ -593,14 +597,16 @@ fn a_member_is_named_by_its_word_or_its_field() {
 #[test]
 fn two_fields_of_one_members_name_are_refused_at_the_second() {
     assert_eq!(
-        refuses("struct Note { text: String, #[schema(name = \"text\")] body: String }"),
+        refuses(
+            "struct Note { text: String, #[serde(rename = \"text\")] #[schema(name = \"text\")] body: String }"
+        ),
         one(
             "the member `text` is written by a field above: give one of the two another `name`",
             "\"text\""
         )
     );
     assert_eq!(
-        refuses("struct Note { #[schema(name = \"body\")] text: String, body: String }"),
+        refuses("struct Note { #[serde(rename = \"body\")] text: String, body: String }"),
         one(
             "the member `body` is written by a field above: give one of the two another `name`",
             "body"
@@ -608,14 +614,14 @@ fn two_fields_of_one_members_name_are_refused_at_the_second() {
     );
     // A member's name is told from another by every letter's case.
     assert_eq!(
-        refuses("struct Note { text: String, #[schema(name = \"Text\")] body: String }"),
+        refuses("struct Note { text: String, #[serde(rename = \"Text\")] body: String }"),
         Vec::<(String, String)>::new()
     );
 }
 
 #[test]
 fn every_fault_of_a_struct_is_said_at_once_in_the_order_of_its_fields() {
-    let source = "struct Note {\n#[schema(minimum = 1)] text: String,\nfine: bool,\n#[schema(maximum = 300)] stars: u8,\n#[schema(name = \"fine\")] other: char,\n#[schema(name = \"fine\")] last: bool,\n}";
+    let source = "struct Note {\n#[schema(minimum = 1)] text: String,\nfine: bool,\n#[schema(maximum = 300)] stars: u8,\n#[serde(rename = \"fine\")] other: char,\n#[serde(rename = \"fine\")] #[schema(name = \"fine\")] last: bool,\n}";
     let found: Vec<String> = refuses(source).into_iter().map(|(_, at)| at).collect();
     assert_eq!(found, ["minimum", "300", "char", "\"fine\""]);
 }
