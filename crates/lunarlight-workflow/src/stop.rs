@@ -8,6 +8,14 @@ use lunarlight_withheld::Quoted;
 
 use crate::messages;
 
+/// The most characters of a stop's words that are kept: a reason is kept with
+/// its instance, in one value of a store with its input, and a service's answer
+/// may be as long as it likes.
+///
+/// The cut is made once the credentials are withheld, and what it leaves is
+/// withheld again, which may make it a few characters longer.
+pub const MOST_REASON_CHARS: usize = 2048;
+
 /// Why a run of an instance stopped before its end, by kind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -61,7 +69,8 @@ impl StopKind {
 ///
 /// A workflow that fails its instance on its own account answers
 /// [`Stop::failed`]. Its words are kept with the failed instance, so every
-/// credential in them is withheld when it is made.
+/// credential in them is withheld when it is made, and no more than
+/// [`MOST_REASON_CHARS`] of them are kept.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Stop {
     reason: StopKind,
@@ -74,7 +83,7 @@ impl Stop {
     fn of(reason: StopKind, said: impl fmt::Display) -> Self {
         Self {
             reason,
-            said: Quoted::new(said),
+            said: Quoted::excerpt(&said.to_string(), MOST_REASON_CHARS),
             until: None,
         }
     }
@@ -241,5 +250,12 @@ mod tests {
         let stop = Stop::failed("connect failed: postgres://app:hunter2@db/app");
         assert!(!stop.said().contains("hunter2"));
         assert!(!format!("{stop:?}").contains("hunter2"));
+    }
+
+    #[test]
+    fn a_stop_keeps_no_more_of_its_words_than_are_kept_of_a_reason() {
+        let whole = "\u{e9}".repeat(MOST_REASON_CHARS);
+        assert_eq!(Stop::failed(&whole).said(), whole);
+        assert_eq!(Stop::failed(format!("{whole}b")).said(), whole);
     }
 }

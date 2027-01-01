@@ -4,7 +4,8 @@
 //! fails its instance; the lease that has one runner run an instance is in
 //! `leases`, how an instance's end is written, taken back and forgotten in
 //! `ends`, the index a pass finds what is due by in `due`, what a record
-//! holds, and what is refused of one, in `records`, an instance another
+//! holds, and what is refused of one, in `records`, a store whose largest
+//! value is near an instance's in `room`, an instance another
 //! version of the application wrote in `unread`, and steps asked for at once,
 //! and what a body makes of a stop, in `stops`.
 
@@ -28,6 +29,7 @@ mod due;
 mod ends;
 mod leases;
 mod records;
+mod room;
 mod stops;
 mod unread;
 

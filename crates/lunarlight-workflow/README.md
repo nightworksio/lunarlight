@@ -193,6 +193,15 @@ A run reads what the steps before it recorded, so the store is one that is
 step that was done would be done again. A Fastly KV store is none, and does
 not compile here.
 
+`Engine` keeps an instance's input and why it failed in one value of its
+store. It refuses an input that leaves less than 512 bytes of the store's
+largest value, as `InstanceErrorKind::Unfit`, and cuts the reason to what is
+left, of the 2048 characters a `Stop` keeps.
+
+An instance started before with less room keeps why it failed, and its input
+is let go of where the two do not fit: no run reads the input of one that
+failed.
+
 The engine keeps every key below `lunarlight-workflow`, and reads no
 other. Instances kept below another first part are brought there before
 a program runs, or it takes none of them up. Where the store is a table
