@@ -23,11 +23,11 @@ use lunarlight_crypto::vapid;
 use lunarlight_crypto_native::AwsLc;
 
 use super::drawn::drawing;
-use super::jws::at_once;
 use super::{KeyError, PrivateKey, PublicKey};
 use crate::entries::invalid_argument_exception;
 use crate::failure;
 use crate::number::count;
+use crate::polled::at_once;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem, explained};
 use crate::secret::{Secret, SecretText};

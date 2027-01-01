@@ -23,6 +23,7 @@ use super::drawn::drawing;
 use super::private::signing;
 use super::{Algorithm, Certificate, Check, Jwk, JwkSet, JwsError};
 use crate::number::count;
+use crate::polled::at_once;
 use crate::secret::Secret;
 use crate::thrown::{held, made_by_factories};
 
@@ -311,23 +312,4 @@ impl Compact {
         let token = held(self.0.as_ref())?;
         jws::Compact::read_within(token.expose(), usize::MAX).map_err(JwsError::thrown)
     }
-}
-
-/// What `future` answers when it is polled once. The native backend
-/// answers every question at once, so a future that waits would wait for
-/// ever; it is answered as `waiting`, a refusal the caller names by a value
-/// of the crate's that costs nothing to hold.
-///
-/// # Errors
-///
-/// The refusal the future answers.
-pub(crate) fn at_once<T, E>(
-    future: impl Future<Output = Result<T, E>>,
-    waiting: E,
-) -> Result<T, E> {
-    let mut answered = Err(waiting);
-    if let std::task::Poll::Ready(answer) = lunarlight_port::poll_once(future) {
-        answered = answer;
-    }
-    answered
 }

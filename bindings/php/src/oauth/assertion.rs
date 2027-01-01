@@ -9,8 +9,9 @@ use ext_php_rs::types::Zval;
 use lunarlight_crypto_native::AwsLc;
 
 use super::OAuthError;
-use crate::crypto::{Algorithm, at_once, drawing_or, signing};
+use crate::crypto::{Algorithm, drawing_or, signing};
 use crate::number::count;
+use crate::polled::at_once;
 use crate::secret::Secret;
 use crate::steps::Steps;
 use crate::time::given;

@@ -19,12 +19,12 @@ use jiff::Timestamp;
 use lunarlight_crypto::x509;
 use lunarlight_crypto_native::AwsLc;
 
-use super::jws::at_once;
 use super::{
     Algorithm, AlternativeName, ChainError, NameConstraints, PublicKey, RevocationList, Tag,
     X509Error,
 };
 use crate::failure;
+use crate::polled::at_once;
 use crate::thrown::{held, made_by_factories};
 use crate::time::instant;
 

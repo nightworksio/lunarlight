@@ -13,10 +13,10 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ClassRef, ZendHashTable};
 use lunarlight_crypto::x509;
 
-use super::jws::at_once;
 use super::made::{address_of, or_thrown, purposes_of, signed};
 use super::{Algorithm, Certificate, MadeError, PrivateKey};
 use crate::failure;
+use crate::polled::at_once;
 use crate::thrown::{made_by_factories, unmade_object};
 
 /// A network an authority may vouch for the addresses of: an address, and

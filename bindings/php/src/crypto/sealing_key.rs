@@ -16,8 +16,8 @@ use lunarlight_crypto_native::AwsLc;
 
 use super::KeyError;
 use super::drawn::drawing;
-use super::jws::at_once;
 use super::key::{dumped, exposed};
+use crate::polled::at_once;
 use crate::secret::Secret;
 
 /// A key of the caller's own, 32 bytes drawn at random, that seals values

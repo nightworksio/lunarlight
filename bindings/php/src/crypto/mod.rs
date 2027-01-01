@@ -89,8 +89,6 @@ pub(crate) use encoding::Encoding;
 pub(crate) use error::{CryptoError, Failure, KeyError, Reason};
 pub(crate) use jwk::Jwk;
 pub(crate) use jwk_set::{JwkSet, Limits};
-#[cfg(signed_at)]
-pub(crate) use jws::at_once;
 pub(crate) use jws::{Compact, Jws};
 pub(crate) use jws_error::{JwsError, JwsReason};
 pub(crate) use key::SharedKey;
