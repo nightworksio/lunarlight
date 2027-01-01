@@ -216,9 +216,9 @@ pub enum Type {
     Inline(Box<Shape>),
 }
 
-/// A value of a closed set.
+/// A value of a closed set: one of the four kinds of value JSON has that hold
+/// no other, so there is no fifth, and whoever writes one answers each.
 #[derive(Debug, Clone, PartialEq, Eq)]
-#[non_exhaustive]
 pub enum Constant {
     /// `null`.
     Null,
@@ -228,6 +228,17 @@ pub enum Constant {
     Number(String),
     /// A string.
     String(String),
+}
+
+impl Shape {
+    /// The type it is another name of, where it is one.
+    #[must_use]
+    pub const fn alias(&self) -> Option<&Type> {
+        match self {
+            Self::Alias(ty) => Some(ty),
+            Self::Struct(_) | Self::Tagged(_) | Self::Untagged(_) => None,
+        }
+    }
 }
 
 impl Struct {
@@ -257,7 +268,15 @@ impl Constant {
     /// Whether it is a string.
     #[must_use]
     pub const fn is_string(&self) -> bool {
-        matches!(self, Self::String(_))
+        self.as_string().is_some()
+    }
+
+    /// The string it is, where it is one.
+    pub(crate) const fn as_string(&self) -> Option<&str> {
+        match self {
+            Self::String(text) => Some(text.as_str()),
+            Self::Null | Self::Bool(_) | Self::Number(_) => None,
+        }
     }
 }
 
@@ -276,5 +295,36 @@ impl Type {
     #[must_use]
     pub fn is_strings(&self) -> bool {
         matches!(self, Self::Enum(values) if !values.is_empty() && values.iter().all(Constant::is_string))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_shape_is_another_name_where_it_is_an_alias_alone() {
+        let named = Type::Named("Note".to_owned());
+        assert_eq!(Shape::Alias(named.clone()).alias(), Some(&named));
+        let note = Struct::new(Vec::new(), Rest::Closed);
+        assert_eq!(Shape::Struct(note).alias(), None);
+        assert_eq!(Shape::Untagged(vec![named]).alias(), None);
+    }
+
+    #[test]
+    fn a_set_is_one_of_strings_where_each_of_it_is_one() {
+        let text = Constant::String("a".to_owned());
+        assert_eq!(text.as_string(), Some("a"));
+        let others = [
+            Constant::Null,
+            Constant::Bool(true),
+            Constant::Number("1".to_owned()),
+        ];
+        for other in others {
+            assert_eq!(other.as_string(), None, "{other:?}");
+            assert!(!Type::Enum(vec![text.clone(), other]).is_strings());
+        }
+        assert!(Type::Enum(vec![text]).is_strings());
+        assert!(!Type::Enum(Vec::new()).is_strings());
     }
 }

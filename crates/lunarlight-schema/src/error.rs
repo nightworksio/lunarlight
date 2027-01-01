@@ -365,10 +365,7 @@ mod tests {
 
     /// The JSON reader's refusal of `text`, within `options`.
     fn refused(text: &str, options: &Options) -> lunarlight_json::Error {
-        let Err(refused) = parse(text, options) else {
-            panic!("{text:?} is read");
-        };
-        refused
+        parse(text, options).err().unwrap()
     }
 
     #[test]

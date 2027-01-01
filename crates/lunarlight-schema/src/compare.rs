@@ -461,10 +461,7 @@ fn reach<'m>(model: &'m Model, ty: &'m Type) -> Option<Reached<'m>> {
         Type::Inline(shape) => shape.as_ref(),
         Type::Named(name) => &model.definition(name)?.shape,
         Type::Enum(values) if ty.is_strings() => {
-            let words = values.iter().filter_map(|value| match value {
-                Constant::String(word) => Some(word.as_str()),
-                _ => None,
-            });
+            let words = values.iter().filter_map(Constant::as_string);
             return Some(Reached::Words(words.collect()));
         }
         _ => return None,

@@ -947,3 +947,37 @@ fn a_type_weighs_each_type_field_variant_and_constant_and_each_character() {
     );
     assert_eq!(weight(&inline(Shape::Alias(Type::Boolean))), 2);
 }
+
+/// A property another schema's stands in the place of is secret where what it
+/// stood for holds a secret anywhere, however that names itself.
+#[test]
+fn what_a_property_stood_for_is_looked_through_once_though_it_holds_itself() {
+    let of = |leaf: &str| {
+        let text = format!(
+            r##"{{"$defs": {{
+                "Tree": {{"type": "object", "properties": {{
+                    "left": {{"$ref": "#/$defs/Tree"}},
+                    "right": {{"$ref": "#/$defs/Tree"}},
+                    "leaf": {{"$ref": "#/$defs/{leaf}"}}
+                }}}},
+                "Key": {{"type": "string", "x-secret": true}},
+                "Text": {{"type": "string"}},
+                "Own": {{
+                    "type": "object",
+                    "properties": {{"at": {{"$ref": "#/$defs/Tree"}}}},
+                    "oneOf": [
+                        {{"properties": {{"at": {{"type": "string"}}, "one": {{}}}}, "required": ["one"]}},
+                        {{"properties": {{"two": {{}}}}, "required": ["two"]}}
+                    ]
+                }}
+            }}}}"##
+        );
+        let schema = Schema::read_marking("", &[("", &text)], Limits::new(), "x-secret").unwrap();
+        let model = schema.model().unwrap();
+        format!("{:?}", model.definition("Own").unwrap().shape)
+    };
+    let (text, key) = (of("Text"), of("Key"));
+    assert!(text.contains("ty: String(None)"), "{text}");
+    assert!(!text.contains("Secret("), "{text}");
+    assert!(key.contains("ty: Secret(String(None))"), "{key}");
+}

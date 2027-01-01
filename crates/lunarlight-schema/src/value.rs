@@ -354,12 +354,11 @@ mod tests {
         assert_eq!(Text::of("").characters(), 0);
         assert_eq!(Text::of("").cost(), 1);
         let value = read(r#"{"\u00e9\u00e9": "\ud83d\udc09x"}"#);
-        let Value::Object(members) = &value.value else {
-            panic!("an object");
+        let of_two = |member: &Member| {
+            member.key.characters() == 2
+                && matches!(&member.value.value, Value::String(text) if text.characters() == 2)
         };
-        let member = members.list.first().unwrap();
-        assert_eq!(member.key.characters(), 2);
-        assert!(matches!(&member.value.value, Value::String(text) if text.characters() == 2));
+        assert!(matches!(&value.value, Value::Object(members) if members.list.iter().all(of_two)));
     }
 
     #[test]

@@ -361,12 +361,10 @@ impl<'s> Reader<'s> {
         let schema: &'s Schema = self.schema;
         let mut seen = BTreeSet::new();
         while let Some(id) = ids.pop() {
-            let Some(keywords) = schema.keywords(id) else {
+            let unseen = schema.keywords(id).filter(|_| seen.insert(id));
+            let Some(keywords) = unseen else {
                 continue;
             };
-            if !seen.insert(id) {
-                continue;
-            }
             self.budget.spend(1)?;
             if keywords.secret {
                 return Ok(true);

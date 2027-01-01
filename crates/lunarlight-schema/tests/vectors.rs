@@ -318,7 +318,6 @@ mod runner {
             Constant::Bool(one) => json!(one),
             Constant::Number(written) => json!({ "number": written }),
             Constant::String(text) => json!(text),
-            other => panic!("no vector writes the constant {other:?}"),
         }
     }
 
