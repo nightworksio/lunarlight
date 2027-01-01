@@ -31,10 +31,17 @@ use crate::api::{Api, Token};
 use crate::error::{Error, Kind};
 use crate::tokens::{Lent, Tokens};
 
-/// Where an app's installation is looked up, held: as [`Installed`] names it.
+/// An app's installation, held: as [`Installed`] names it.
 #[derive(Debug, Clone)]
 enum Place {
+    /// By its id, so that it is looked up nowhere.
     Id(u64),
+    At(Account),
+}
+
+/// Where an app's installation is looked up.
+#[derive(Debug, Clone)]
+enum Account {
     Repository(String),
     Organization(String),
     User(String),
@@ -43,18 +50,19 @@ enum Place {
 
 impl Place {
     fn of(installed: Installed<'_>) -> Self {
-        match installed {
-            Installed::Id(id) => Self::Id(id),
-            Installed::Repository(path) => Self::Repository(path.to_owned()),
-            Installed::Organization(login) => Self::Organization(login.to_owned()),
-            Installed::User(login) => Self::User(login.to_owned()),
-            Installed::Owner(login) => Self::Owner(login.to_owned()),
-        }
+        Self::At(match installed {
+            Installed::Id(id) => return Self::Id(id),
+            Installed::Repository(path) => Account::Repository(path.to_owned()),
+            Installed::Organization(login) => Account::Organization(login.to_owned()),
+            Installed::User(login) => Account::User(login.to_owned()),
+            Installed::Owner(login) => Account::Owner(login.to_owned()),
+        })
     }
+}
 
+impl Account {
     fn installed(&self) -> Installed<'_> {
         match self {
-            Self::Id(id) => Installed::Id(*id),
             Self::Repository(path) => Installed::Repository(path),
             Self::Organization(login) => Installed::Organization(login),
             Self::User(login) => Installed::User(login),
@@ -186,19 +194,25 @@ impl<H, S, C> InstallationTokens<H, S, C> {
 }
 
 impl<H: Http, S: Signer, C: Clock> InstallationTokens<H, S, C> {
-    /// The id of the installation, looked up by `asserted`, the API that
-    /// carries the app's JWT, and kept.
+    /// The id of the installation of `account`, looked up by `asserted`, the
+    /// API that carries the app's JWT, and kept.
     ///
     /// # Errors
     ///
     /// [`Kind::Missing`] where the app is not installed there, and as
     /// GitHub refuses the lookup.
-    async fn found(&self, asserted: &Api) -> Result<u64, Error> {
-        let finding = asserted.installation(self.minting.place.installed())?;
+    async fn found(&self, asserted: &Api, account: &Account) -> Result<u64, Error> {
+        let finding = asserted.installation(account.installed())?;
         let found = run(finding, &self.http).await?;
         let id = found.ok_or_else(|| Error::new(Kind::Missing))?.id();
         *self.installation() = Some(id);
         Ok(id)
+    }
+
+    /// A token of the installation `id`, asked for by `asserted`.
+    async fn token_of(&self, asserted: &Api, id: u64) -> Result<InstallationToken, Error> {
+        let asked = asserted.installation_token(id, &self.minting.narrowing)?;
+        run(asked, &self.http).await
     }
 
     /// A token GitHub made, of the installation as it is known or looked up.
@@ -211,25 +225,24 @@ impl<H: Http, S: Signer, C: Clock> InstallationTokens<H, S, C> {
             .await?
             .bound_to(minting.bound.clone());
         let asserted = minting.api.clone().token(Token::Access(jwt))?;
-        let known = match minting.place {
-            Place::Id(id) => Some(id),
-            _ => *self.installation(),
+        let account = match &minting.place {
+            Place::Id(id) => return self.token_of(&asserted, *id).await,
+            Place::At(account) => account,
         };
+        let known = *self.installation();
         let id = match known {
             Some(id) => id,
-            None => self.found(&asserted).await?,
+            None => self.found(&asserted, account).await?,
         };
-        let asked = asserted.installation_token(id, &minting.narrowing)?;
-        let made = run(asked, &self.http).await;
+        let made = self.token_of(&asserted, id).await;
         let gone = made
             .as_ref()
             .is_err_and(|error| error.status() == Some(status::NOT_FOUND));
-        if !gone || known.is_none() || matches!(minting.place, Place::Id(_)) {
+        if !gone || known.is_none() {
             return made;
         }
-        let id = self.found(&asserted).await?;
-        let asked = asserted.installation_token(id, &minting.narrowing)?;
-        run(asked, &self.http).await
+        let id = self.found(&asserted, account).await?;
+        self.token_of(&asserted, id).await
     }
 }
 

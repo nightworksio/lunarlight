@@ -439,6 +439,30 @@ fn requests_that_need_a_token_at_once_ask_for_one() {
 }
 
 #[test]
+fn a_token_forgotten_while_another_waits_for_it_is_asked_for_anew() {
+    let (http, tokens) = (answered_with(&[200, 200]), Slow(Hourly::default()));
+    let renewing = Api::github().renewing(&http, &tokens, At::new());
+    let sending = || {
+        let request = Api::github().asking(Method::Get, "/rate_limit").unwrap();
+        Box::pin(renewing.send(request))
+    };
+    let (mut one, mut other) = (sending(), sending());
+    assert!(poll_with(one.as_mut(), Waker::noop()).is_pending());
+    assert!(poll_with(other.as_mut(), Waker::noop()).is_pending());
+    lunarlight_testkit::waited(one).unwrap();
+    // Its caller revoked it, so it is lent to nobody who waited for it.
+    renewing.forget();
+    lunarlight_testkit::waited(other).unwrap();
+    assert_eq!(tokens.0.lent(), 2);
+    let sent: Vec<_> = http.sent().iter().flat_map(authorization).collect();
+    assert_eq!(
+        sent,
+        ["Authorization: Bearer t1", "Authorization: Bearer t2"]
+    );
+    http.finish().unwrap();
+}
+
+#[test]
 fn a_request_dropped_while_it_asks_leaves_the_next_to_ask() {
     let (http, tokens) = (answered_with(&[200]), Slow(Hourly::default()));
     let renewing = Api::github().renewing(&http, &tokens, At::new());
