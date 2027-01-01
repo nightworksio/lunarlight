@@ -17,6 +17,7 @@ categories = ["development-tools::testing"]
 #   lunarlight-testkit = { …, default-features = false, features = ["clock"] }
 [features]
 default = [
+    "aws",
     "aws-lambda",
     "claim",
     "clock",
@@ -50,6 +51,8 @@ default = [
     "webhook-sender",
     "workflow",
 ]
+# Where the credentials a request is signed with come from, as a test says.
+aws = ["dep:lunarlight-aws"]
 # A Lambda function and a server of its HTTP requests, which answer as a
 # test says.
 aws-lambda = [

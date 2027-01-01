@@ -31,7 +31,9 @@ What is here:
   an application is told of them. `FakeSamples` selects from the series
   a test gives it, fails, or answers late or never. `FakeFunction` and
   `FakeServe` answer an invocation and a request as the test says,
-  and keep what they were handed. `FakeCrypto` signs, verifies, seals
+  and keep what they were handed. `FakeProvide` answers what it is told
+  when credentials are asked of it, and `FakePieces` is a body that
+  arrives in the pieces it is given. `FakeCrypto` signs, verifies, seals
   and agrees keys with no cryptography in it, for the test of what
   stands around a signature, a sealed value or a push message.
   `FakeScrub` takes a credential out of a trace's attributes as the
@@ -137,8 +139,8 @@ the port there is another type than the one the fake implements.
 
 A port is a public trait that asks for `Sync`, or for `Send` where it is a
 connection (ADR-0002). One that is added to the layers below comes with
-its fake here, called `Fake…` or `Scripted…`: `tests/ports.rs` fails for
-each that has none.
+its fake here, called `Fake…`, `Scripted…` or `Stopped…`: `tests/ports.rs`
+fails for each that has none.
 
 ## Lunarlight
 

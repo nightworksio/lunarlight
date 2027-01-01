@@ -29,7 +29,9 @@
 //!   an application is told of them. [`FakeSamples`] selects from the series
 //!   a test gives it, fails, or answers late or never. [`FakeFunction`] and
 //!   [`FakeServe`] answer an invocation and a request as the test says,
-//!   and keep what they were handed. [`FakeCrypto`] signs, verifies, seals
+//!   and keep what they were handed. [`FakeProvide`] answers what it is told
+//!   when credentials are asked of it, and [`FakePieces`] is a body that
+//!   arrives in the pieces it is given. [`FakeCrypto`] signs, verifies, seals
 //!   and agrees keys with no cryptography in it, for the test of what
 //!   stands around a signature, a sealed value or a push message.
 //!   [`FakeScrub`] takes a credential out of a trace's attributes as the
@@ -135,8 +137,8 @@
 //!
 //! A port is a public trait that asks for `Sync`, or for `Send` where it is a
 //! connection (ADR-0002). One that is added to the layers below comes with
-//! its fake here, called `Fake…` or `Scripted…`: `tests/ports.rs` fails for
-//! each that has none.
+//! its fake here, called `Fake…`, `Scripted…` or `Stopped…`: `tests/ports.rs`
+//! fails for each that has none.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so each
@@ -144,6 +146,7 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 #[cfg(any(
+    feature = "aws",
     feature = "claim",
     feature = "crypto",
     feature = "daemon",
@@ -182,6 +185,7 @@ mod files;
 pub mod gateway;
 pub mod golden;
 #[cfg(any(
+    feature = "aws",
     feature = "aws-lambda",
     feature = "claim",
     feature = "clock",
@@ -209,6 +213,8 @@ mod held;
 pub mod hosted;
 #[cfg(feature = "http")]
 mod http;
+#[cfg(any(feature = "aws", feature = "forge"))]
+mod in_turn;
 #[cfg(feature = "llm")]
 mod infer;
 #[cfg(feature = "pace")]
@@ -229,11 +235,15 @@ mod mix;
 pub mod mutate;
 #[cfg(feature = "files")]
 mod objects;
+#[cfg(feature = "http")]
+mod pieces;
 mod polled;
 #[cfg(feature = "claim")]
 mod presence;
 #[cfg(feature = "program")]
 mod program;
+#[cfg(feature = "aws")]
+mod provide;
 #[cfg(feature = "queue")]
 mod queue;
 #[cfg(feature = "rand")]
@@ -319,11 +329,15 @@ pub use mailer::FakeTransport;
 pub use mix::Seeded;
 #[cfg(feature = "files")]
 pub use objects::FakeObjects;
+#[cfg(feature = "http")]
+pub use pieces::FakePieces;
 pub use polled::{Counted, StillWaiting, a_turn, answered, poll_once, poll_with, waited};
 #[cfg(feature = "claim")]
 pub use presence::FakePresence;
 #[cfg(feature = "program")]
 pub use program::Program;
+#[cfg(feature = "aws")]
+pub use provide::FakeProvide;
 #[cfg(feature = "queue")]
 pub use queue::{FakeBacklog, FakeSender};
 #[cfg(feature = "rand")]
