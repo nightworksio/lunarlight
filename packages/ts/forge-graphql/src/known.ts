@@ -473,8 +473,10 @@ type Founded =
  * holds no commit: the repository read to know it, and the one request of the first commit, which
  * makes the branch.
  *
- * Of two flows that make one branch, one alone makes it. Its requests are not said to be repeatable:
- * sent twice, the branch is there the second time.
+ * Of two flows that make one branch on GitHub, one alone makes it, and the other is refused. On
+ * GitLab and Forgejo a second that read the repository before the first made its commit writes its
+ * own on the branch then there, and is refused where that holds a file it makes. Its requests are
+ * not said to be repeatable: sent twice, the branch is there the second time.
  */
 export class Founding implements Flow<Committed> {
     readonly #repository: Repository;
@@ -715,6 +717,12 @@ export function replaceTree(
  * make a branch with no history only as the first commit of a repository that holds none, and
  * there every file goes in the one request of that commit, as a second would publish the first
  * half alone: what one request takes is the operator's to say.
+ *
+ * The commit names the token's account as its author and its committer, or whom {@link Files.by} and
+ * {@link Files.committedBy} name. GitHub signs it only for an app's token, and only where it names
+ * neither, where it signs every commit of {@link commitAt}, which names no one but the token's
+ * account. GitLab, Forgejo and Gitea sign it with their instance's key where that is set up, and
+ * GitLab then refuses an author who is not the token's account.
  *
  * @throws {ForgeError} `bad_name` where `name` is no name git gives a branch; `bad_path` where a path
  *   is not a file's; `empty` where the message is blank or `files` holds none; `too_many` where one
