@@ -233,7 +233,7 @@ export function either(prefixes: readonly string[]): readonly [string, boolean] 
 
 /** `prefix` as a pattern that reads it as written: with a `\` before each of its {@link ESCAPED}. */
 export function literal(prefix: string): string {
-    return [...prefix]
+    return Array.from(prefix)
         .map((character) => (ESCAPED.includes(character) ? `\\${character}` : character))
         .join('');
 }
