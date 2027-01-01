@@ -96,51 +96,51 @@ message = "the refusal of whom the application admits first is not named, or it 
 # Why a part of a document is not in the contract read from it.
 
 [reason.unheld]
-note = "It is said of a part of an OpenAPI document that the contract read from it leaves out or keeps as less."
+note = "It is said of a part of an `OpenAPI` document that the contract read from it leaves out or keeps as less."
 message = "a contract holds no such part"
 
 [reason.operation]
-note = "It is said of a part of an OpenAPI document that the contract read from it leaves out or keeps as less."
+note = "It is said of a part of an `OpenAPI` document that the contract read from it leaves out or keeps as less."
 message = "the operation is not one a contract holds"
 
 [reason.parameter]
-note = "It is said of a part of an OpenAPI document that the contract read from it leaves out or keeps as less."
+note = "It is said of a part of an `OpenAPI` document that the contract read from it leaves out or keeps as less."
 message = "the parameter is of no path and no query"
 
 [reason.parameter_schema]
-note = "It is said of a part of an OpenAPI document that the contract read from it leaves out or keeps as less."
+note = "It is said of a part of an `OpenAPI` document that the contract read from it leaves out or keeps as less."
 message = "the parameter is kept as text"
 
 [reason.optional_body]
-note = "It is said of a part of an OpenAPI document that the contract read from it leaves out or keeps as less."
+note = "It is said of a part of an `OpenAPI` document that the contract read from it leaves out or keeps as less."
 message = "the body is kept as one every request sends"
 
 [reason.media_type]
-note = "It is said of a part of an OpenAPI document that the contract read from it leaves out or keeps as less."
+note = "It is said of a part of an `OpenAPI` document that the contract read from it leaves out or keeps as less."
 message = "the media type is not the one read"
 
 [reason.sent_as_json]
-note = "It is said of a part of an OpenAPI document that the contract read from it leaves out or keeps as less."
+note = "It is said of a part of an `OpenAPI` document that the contract read from it leaves out or keeps as less."
 message = "the media type is sent and asked for as application/json"
 
 [reason.response]
-note = "It is said of a part of an OpenAPI document that the contract read from it leaves out or keeps as less."
+note = "It is said of a part of an `OpenAPI` document that the contract read from it leaves out or keeps as less."
 message = "the response names no problem by its code"
 
 [reason.security]
-note = "It is said of a part of an OpenAPI document that the contract read from it leaves out or keeps as less."
+note = "It is said of a part of an `OpenAPI` document that the contract read from it leaves out or keeps as less."
 message = "the security is not one credential of a contract"
 
 [reason.reference]
-note = "It is said of a part of an OpenAPI document that the contract read from it leaves out or keeps as less."
+note = "It is said of a part of an `OpenAPI` document that the contract read from it leaves out or keeps as less."
 message = "the reference is not followed"
 
 [reason.keyword]
-note = "It is said of a part of an OpenAPI document that the contract read from it leaves out or keeps as less."
+note = "It is said of a part of an `OpenAPI` document that the contract read from it leaves out or keeps as less."
 message = "the keyword is none of JSON Schema 2020-12"
 
 [reason.unsaid]
-note = "It is said of a part of an OpenAPI document that the contract read from it leaves out or keeps as less."
+note = "It is said of a part of an `OpenAPI` document that the contract read from it leaves out or keeps as less."
 message = "the version of OpenAPI has no word for it"
 
 # What more is known, around what it says.
@@ -180,7 +180,7 @@ note = "It is said of an API's contract: its operations, each a request an appli
 message = "It is not compared, and no client is written from it."
 
 [explained.unread.todo]
-note = "OpenAPI is the name of a format, and stays as it is."
+note = "`OpenAPI` is the name of a format, and stays as it is."
 message = "Keep the contract released as the OpenAPI document this crate wrote of it."
 
 [explained.document.what]
@@ -192,7 +192,7 @@ note = "It is said of an API's contract: its operations, each a request an appli
 message = "No contract is read from it, and no client is written."
 
 [explained.document.todo]
-note = "OpenAPI is the name of a format, and stays as it is."
+note = "`OpenAPI` is the name of a format, and stays as it is."
 message = "Hand over an OpenAPI 3.2, 3.1 or 3.0 document within what the reader takes."
 
 [explained.namespace.what]
@@ -220,7 +220,7 @@ note = "It is said of an API's contract: its operations, each a request an appli
 message = "The route is not added, or not described."
 
 [explained.rule.todo]
-note = "snake_case is words in lower case with `_` between them."
+note = "`snake_case` is words in lower case with `_` between them."
 message = "Name the rule by a word in snake_case that is no keyword of a schema."
 
 [explained.operation.what]

@@ -122,62 +122,62 @@ pub(crate) const fn kind_admitted_first() -> Message<'static> {
     Message::plain("contract.kind.admitted_first", "the refusal of whom the application admits first is not named, or it admits nobody")
 }
 
-/// It is said of a part of an OpenAPI document that the contract read from it leaves out or keeps as less.
+/// It is said of a part of an `OpenAPI` document that the contract read from it leaves out or keeps as less.
 pub(crate) const fn reason_unheld() -> Message<'static> {
     Message::plain("contract.reason.unheld", "a contract holds no such part")
 }
 
-/// It is said of a part of an OpenAPI document that the contract read from it leaves out or keeps as less.
+/// It is said of a part of an `OpenAPI` document that the contract read from it leaves out or keeps as less.
 pub(crate) const fn reason_operation() -> Message<'static> {
     Message::plain("contract.reason.operation", "the operation is not one a contract holds")
 }
 
-/// It is said of a part of an OpenAPI document that the contract read from it leaves out or keeps as less.
+/// It is said of a part of an `OpenAPI` document that the contract read from it leaves out or keeps as less.
 pub(crate) const fn reason_parameter() -> Message<'static> {
     Message::plain("contract.reason.parameter", "the parameter is of no path and no query")
 }
 
-/// It is said of a part of an OpenAPI document that the contract read from it leaves out or keeps as less.
+/// It is said of a part of an `OpenAPI` document that the contract read from it leaves out or keeps as less.
 pub(crate) const fn reason_parameter_schema() -> Message<'static> {
     Message::plain("contract.reason.parameter_schema", "the parameter is kept as text")
 }
 
-/// It is said of a part of an OpenAPI document that the contract read from it leaves out or keeps as less.
+/// It is said of a part of an `OpenAPI` document that the contract read from it leaves out or keeps as less.
 pub(crate) const fn reason_optional_body() -> Message<'static> {
     Message::plain("contract.reason.optional_body", "the body is kept as one every request sends")
 }
 
-/// It is said of a part of an OpenAPI document that the contract read from it leaves out or keeps as less.
+/// It is said of a part of an `OpenAPI` document that the contract read from it leaves out or keeps as less.
 pub(crate) const fn reason_media_type() -> Message<'static> {
     Message::plain("contract.reason.media_type", "the media type is not the one read")
 }
 
-/// It is said of a part of an OpenAPI document that the contract read from it leaves out or keeps as less.
+/// It is said of a part of an `OpenAPI` document that the contract read from it leaves out or keeps as less.
 pub(crate) const fn reason_sent_as_json() -> Message<'static> {
     Message::plain("contract.reason.sent_as_json", "the media type is sent and asked for as application/json")
 }
 
-/// It is said of a part of an OpenAPI document that the contract read from it leaves out or keeps as less.
+/// It is said of a part of an `OpenAPI` document that the contract read from it leaves out or keeps as less.
 pub(crate) const fn reason_response() -> Message<'static> {
     Message::plain("contract.reason.response", "the response names no problem by its code")
 }
 
-/// It is said of a part of an OpenAPI document that the contract read from it leaves out or keeps as less.
+/// It is said of a part of an `OpenAPI` document that the contract read from it leaves out or keeps as less.
 pub(crate) const fn reason_security() -> Message<'static> {
     Message::plain("contract.reason.security", "the security is not one credential of a contract")
 }
 
-/// It is said of a part of an OpenAPI document that the contract read from it leaves out or keeps as less.
+/// It is said of a part of an `OpenAPI` document that the contract read from it leaves out or keeps as less.
 pub(crate) const fn reason_reference() -> Message<'static> {
     Message::plain("contract.reason.reference", "the reference is not followed")
 }
 
-/// It is said of a part of an OpenAPI document that the contract read from it leaves out or keeps as less.
+/// It is said of a part of an `OpenAPI` document that the contract read from it leaves out or keeps as less.
 pub(crate) const fn reason_keyword() -> Message<'static> {
     Message::plain("contract.reason.keyword", "the keyword is none of JSON Schema 2020-12")
 }
 
-/// It is said of a part of an OpenAPI document that the contract read from it leaves out or keeps as less.
+/// It is said of a part of an `OpenAPI` document that the contract read from it leaves out or keeps as less.
 pub(crate) const fn reason_unsaid() -> Message<'static> {
     Message::plain("contract.reason.unsaid", "the version of OpenAPI has no word for it")
 }
@@ -225,7 +225,7 @@ pub(crate) const fn explained_unread_means() -> Sentence<'static> {
     Sentence::plain("contract.explained.unread.means", "It is not compared, and no client is written from it.")
 }
 
-/// OpenAPI is the name of a format, and stays as it is.
+/// `OpenAPI` is the name of a format, and stays as it is.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_unread_todo() -> Sentence<'static> {
     Sentence::plain("contract.explained.unread.todo", "Keep the contract released as the OpenAPI document this crate wrote of it.")
@@ -243,7 +243,7 @@ pub(crate) const fn explained_document_means() -> Sentence<'static> {
     Sentence::plain("contract.explained.document.means", "No contract is read from it, and no client is written.")
 }
 
-/// OpenAPI is the name of a format, and stays as it is.
+/// `OpenAPI` is the name of a format, and stays as it is.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_document_todo() -> Sentence<'static> {
     Sentence::plain("contract.explained.document.todo", "Hand over an OpenAPI 3.2, 3.1 or 3.0 document within what the reader takes.")
@@ -285,7 +285,7 @@ pub(crate) const fn explained_rule_means() -> Sentence<'static> {
     Sentence::plain("contract.explained.rule.means", "The route is not added, or not described.")
 }
 
-/// snake_case is words in lower case with `_` between them.
+/// `snake_case` is words in lower case with `_` between them.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_rule_todo() -> Sentence<'static> {
     Sentence::plain("contract.explained.rule.todo", "Name the rule by a word in snake_case that is no keyword of a schema.")
