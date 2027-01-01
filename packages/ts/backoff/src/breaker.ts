@@ -202,7 +202,8 @@ const KEPT: ReadonlySet<string> = new Set([
  *   longest pause, or for the next pause where it named no wait. A wait it names of no time says to
  *   ask again at once, and leaves the breaker as it is, handing on the trial it was.
  * - A failure that comes in while it is open, from a request let through before it opened, is
- *   passed over; a late refusal for a rate limit still extends the pause.
+ *   passed over. A late refusal for a rate limit extends the pause where the wait it names ends
+ *   later, and says nothing more: requests that went together and are refused together open it once.
  * - A request that was never sent says nothing of the service, and gives back the trial it held.
  */
 export class Breaker {
@@ -321,11 +322,16 @@ export class Breaker {
                 if (named === 0) {
                     return trial ? this.#givenBack() : this;
                 }
-                const pause =
-                    named === undefined
-                        ? trip.pause.wait(this.#trips, drawn)
-                        : Math.min(named, trip.longest());
-                return this.#opened(at, pause, trial, this.#failures, this.#target);
+                const pause = named === undefined ? undefined : Math.min(named, trip.longest());
+                if (trial || this.#openUntil === undefined) {
+                    return this.#opened(
+                        at,
+                        pause ?? trip.pause.wait(this.#trips, drawn),
+                        this.#failures,
+                        this.#target,
+                    );
+                }
+                return pause === undefined ? this : this.#extended(at, pause);
             }
             case 'failed':
                 return this.#failed(trip, outcome.target, trial, at, drawn);
@@ -376,7 +382,7 @@ export class Breaker {
         if (!trial && failures < Math.max(trip.failures, 1)) {
             return new Breaker(failures, this.#trips, this.#openUntil, this.#trialUntil, target);
         }
-        return this.#opened(at, trip.pause.wait(this.#trips, drawn), trial, failures, target);
+        return this.#opened(at, trip.pause.wait(this.#trips, drawn), failures, target);
     }
 
     /** The same breaker, the hold of its trial given back: the next request goes as the trial. */
@@ -385,27 +391,42 @@ export class Breaker {
     }
 
     /**
-     * Opened for `pause` milliseconds from `at`, or for the pause it is in where that ends later.
-     * The trial that came to this holds it no longer; another that is out keeps holding it, so that
-     * no second goes while its answer may still come.
+     * Opened for `pause` milliseconds from `at`, where it was closed or its trial came to this: a
+     * trial that did holds it no longer, and a closed breaker holds none.
      */
-    #opened(
-        at: number,
-        pause: number,
-        trial: boolean,
-        failures: number,
-        target: Target | undefined,
-    ): Breaker {
-        // Their sum may pass what a number holds exactly, and is then past the latest instant, which
-        // it is held to.
-        const until = Math.min(at + pause, MOST_INSTANT);
+    #opened(at: number, pause: number, failures: number, target: Target | undefined): Breaker {
         return new Breaker(
             failures,
             Math.min(this.#trips + 1, MOST_FAILURES),
-            Math.max(this.#openUntil ?? until, until),
-            trial || this.#openUntil === undefined ? undefined : this.#trialUntil,
+            this.#until(at, pause),
+            undefined,
             target,
         );
+    }
+
+    /**
+     * The same breaker, open for `pause` milliseconds from `at` where that ends later than the pause
+     * it is in. A trial that is out keeps holding it, so that no second goes while its answer may
+     * still come.
+     */
+    #extended(at: number, pause: number): Breaker {
+        return new Breaker(
+            this.#failures,
+            this.#trips,
+            this.#until(at, pause),
+            this.#trialUntil,
+            this.#target,
+        );
+    }
+
+    /**
+     * When a pause of `pause` milliseconds from `at` ends, or the pause it is in where that ends
+     * later: a pause is never cut short. The sum may pass what a number holds exactly, and is then
+     * past the latest instant, which it is held to.
+     */
+    #until(at: number, pause: number): number {
+        const until = Math.min(at + pause, MOST_INSTANT);
+        return Math.max(this.#openUntil ?? until, until);
     }
 }
 
