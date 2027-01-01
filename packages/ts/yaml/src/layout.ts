@@ -31,7 +31,7 @@ export interface Layout {
 /**
  * How `chars`, which reads as `reads`, lays out the first block mapping within another and the first
  * block sequence under a key. A text that has none indents a mapping by two spaces, and a sequence as
- * it does a mapping.
+ * it does a mapping. @internal
  */
 export function layoutOf(chars: readonly string[], reads: readonly Read[]): Layout {
     let step: number | undefined;
@@ -74,7 +74,7 @@ function dashed(chars: readonly string[], key: number, keys: number): number | u
     return chars[at] === '-' ? column(chars, at) - keys : undefined;
 }
 
-/** Whether `pieces`, one whole value, is a collection that holds something. */
+/** Whether `pieces`, one whole value, is a collection that holds something. @internal */
 export function holdsSome(pieces: readonly Piece[]): boolean {
     const [first] = pieces;
     return first?.kind === 'open' && !first.empty;
@@ -87,7 +87,7 @@ export function holdsSome(pieces: readonly Piece[]): boolean {
  *
  * A line is indented by as much as the text indents, so what is written can be far more than what it
  * says: it stops once it is longer than `room`. The whole is refused for its bytes once it is read
- * back, at the same byte, as what comes before that byte is written all the same.
+ * back, at the same byte, as what comes before that byte is written all the same. @internal
  */
 export function blockOf(
     pieces: readonly Piece[],
@@ -139,7 +139,7 @@ export function blockOf(
 
 /**
  * `pieces`, one whole value, on one line, its collections in brackets and braces, as it is written
- * inside some or where it holds nothing.
+ * inside some or where it holds nothing. @internal
  */
 export function flowOf(pieces: readonly Piece[], quoting: Quoting): string {
     let written = '';
