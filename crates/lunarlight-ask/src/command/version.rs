@@ -5,11 +5,11 @@ use std::io::Read;
 
 use lunarlight_problem::Problem;
 use lunarlight_version::{
-    BuildForm, Bumps, Limits, MOST_MESSAGE_BYTES, Scheme, Step, Update, Version,
+    Bumps, Limits, MOST_MESSAGE_BYTES, Scheme, Step, TagForm, Update, Version,
 };
 use serde_json::{Value, json};
 
-use super::call::{BUILD, Call, OfVersion, SCHEME};
+use super::call::{Call, FORM, OfVersion, SCHEME};
 use super::credential;
 use super::explain::{missing, unasked, usage};
 
@@ -27,7 +27,7 @@ const SCHEMES: [Scheme; 4] = [
 ///
 /// # Errors
 ///
-/// Where a version, its scheme or the form of a build is not written as one
+/// Where a version, its scheme or the form of a tag is not written as one
 /// is, and where a message is no bot's.
 pub(super) fn answer(
     call: &Call,
@@ -47,17 +47,17 @@ pub(super) fn answer(
         OfVersion::Compare => {
             let scheme = scheme(call.word(0))?;
             let (one, other) = (read(scheme, call.word(1))?, read(scheme, call.word(2))?);
-            let standing = match call.one(BUILD) {
-                None => one.against(&other),
+            let (standing, step) = match call.one(FORM) {
+                None => (one.against(&other), one.step(&other)),
                 Some(form) => {
-                    let form = BuildForm::new(form).map_err(|error| unasked(&error))?;
-                    one.against_built(&other, &form)
+                    let form = TagForm::new(form).map_err(|error| unasked(&error))?;
+                    (one.against_by(&other, &form), one.step_by(&other, &form))
                 }
             };
             Ok(json!({
                 "scheme": scheme.name(),
                 "standing": standing.name(),
-                "step": one.step(&other).name(),
+                "step": step.name(),
             }))
         }
         OfVersion::Bump => {

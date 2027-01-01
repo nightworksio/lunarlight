@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use crate::{BuildForm, Composer, Error, Pep440, SemVer, Standing, Step, Tag};
+use crate::{Composer, Error, Pep440, SemVer, Standing, Step, Tag, TagForm};
 
 /// How a version is written, which is what says how it is ordered.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -137,15 +137,26 @@ impl Version {
         }
     }
 
-    /// How it stands against `other`, two image tags that are builds of one
-    /// release ordered as [`Tag::against_built`] orders them by `form`. A
-    /// version of any other scheme stands as [`against`](Self::against)
-    /// says: its scheme says what orders it.
+    /// How it stands against `other`, two image tags ordered as
+    /// [`Tag::against_by`] orders them by `form`. A version of any other
+    /// scheme stands as [`against`](Self::against) says: its scheme says
+    /// what orders it.
     #[must_use]
-    pub fn against_built(&self, other: &Self, form: &BuildForm) -> Standing {
+    pub fn against_by(&self, other: &Self, form: &TagForm) -> Standing {
         match (self, other) {
-            (Self::Tag(one), Self::Tag(two)) => one.against_built(two, form),
+            (Self::Tag(one), Self::Tag(two)) => one.against_by(two, form),
             _ => self.against(other),
+        }
+    }
+
+    /// How large the step to `other` is, two image tags measured as
+    /// [`Tag::step_by`] measures them by `form`, and any other version as
+    /// [`step`](Self::step) does.
+    #[must_use]
+    pub fn step_by(&self, other: &Self, form: &TagForm) -> Step {
+        match (self, other) {
+            (Self::Tag(one), Self::Tag(two)) => one.step_by(two, form),
+            _ => self.step(other),
         }
     }
 

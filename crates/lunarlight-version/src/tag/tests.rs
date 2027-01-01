@@ -25,8 +25,8 @@ fn two_tags_of_one_release_with_different_suffixes_are_not_ordered() {
 
 #[test]
 fn two_builds_of_one_release_are_ordered_by_the_form_the_caller_names() {
-    let form = BuildForm::new("ls{build}").unwrap();
-    let built = |one: &str, two: &str| tag(one).against_built(&tag(two), &form);
+    let form = TagForm::new("{version}-ls{build}").unwrap();
+    let built = |one: &str, two: &str| tag(one).against_by(&tag(two), &form);
     assert_eq!(built("4.0.15-ls123", "4.0.15-ls124"), Standing::Earlier);
     assert_eq!(built("4.0.15-ls100", "4.0.15-ls99"), Standing::Later);
     assert_eq!(built("4.0.15-ls0123", "4.0.15-ls123"), Standing::Same);
@@ -42,6 +42,50 @@ fn two_builds_of_one_release_are_ordered_by_the_form_the_caller_names() {
     assert_eq!(built("4.0.15-r1", "4.0.15-r1"), Standing::Same);
     assert_eq!(built("v4.0.15-r1", "4.0.15-r1"), Standing::Same);
     assert_eq!(built("latest-ls1", "latest-ls2"), Standing::Untellable);
+}
+
+#[test]
+fn a_form_of_several_numbers_orders_by_the_first_that_differs() {
+    let form = TagForm::new("{version}_v{version}-ls{build}").unwrap();
+    let by = |one: &str, two: &str| {
+        let (one, two) = (tag(one), tag(two));
+        (one.against_by(&two, &form), one.step_by(&two, &form))
+    };
+    let held = "5.3.2_v2.1.3-ls496";
+    for (two, standing, step) in [
+        (held, Standing::Same, Step::Same),
+        ("v5.3.2.0_v2.1.3-ls0496", Standing::Same, Step::Same),
+        ("6.0.0_v1.0.0-ls1", Standing::Earlier, Step::Major),
+        ("5.4.0_v1.0.0-ls1", Standing::Earlier, Step::Minor),
+        ("5.3.1_v3.0.0-ls999", Standing::Later, Step::Patch),
+        // The second version and the build are no step of the first.
+        ("5.3.2_v3.0.0-ls1", Standing::Earlier, Step::Build),
+        ("5.3.2_v2.0.15-ls999", Standing::Later, Step::Build),
+        ("5.3.2_v2.1.3-ls497", Standing::Earlier, Step::Build),
+        ("5.3.2-ls497", Standing::Untellable, Step::Untellable),
+    ] {
+        assert_eq!(by(held, two), (standing, step), "{two}");
+        assert_eq!(by(two, held), (standing.reversed(), step), "{two}");
+    }
+    // A number before the version is no step of it either.
+    let form = TagForm::new("b{build}-{version}").unwrap();
+    let step = |one: &str, two: &str| tag(one).step_by(&tag(two), &form);
+    assert_eq!(step("b1-2.0", "b2-3.0"), Step::Build);
+    assert_eq!(step("b1-2.0", "b1-3.0"), Step::Major);
+    // A tag of no form at all is measured by its release.
+    assert_eq!(step("2.0-r1", "2.1-r1"), Step::Minor);
+}
+
+#[test]
+fn a_literal_prefix_makes_a_version_of_a_tag() {
+    for (written, one, two) in [
+        ("V{version}", "V3.1.4", "V3.1.10"),
+        ("release-{version}", "release-0.15.2", "release-0.16.0"),
+    ] {
+        let form = TagForm::new(written).unwrap();
+        assert_eq!(against(one, two), Standing::Untellable);
+        assert_eq!(tag(one).against_by(&tag(two), &form), Standing::Earlier);
+    }
 }
 
 #[test]

@@ -31,8 +31,8 @@ pub(super) const PLATFORM: &str = "--platform";
 pub(super) const TYPE: &str = "--type";
 /// Whether the highest version may be a pre-release.
 pub(super) const PRE_RELEASES: &str = "--pre-releases";
-/// The form of a build's suffix.
-pub(super) const BUILD: &str = "--build";
+/// The form the tags are written in.
+pub(super) const FORM: &str = "--form";
 /// The scheme the versions of a bump are read in.
 pub(super) const SCHEME: &str = "--scheme";
 /// Whether the credential is a CI job's own.
@@ -55,7 +55,7 @@ usage: lunarlight-ask QUESTION WORD... [OPTION...]
   registry versions REGISTRY PACKAGE [--pre-releases]
   registry packages REGISTRY NAMESPACE
   version read SCHEME VERSION
-  version compare SCHEME ONE OTHER [--build FORM]
+  version compare SCHEME ONE OTHER [--form FORM]
   version bump MESSAGE [--scheme SCHEME]
   forge releases FORGE REPOSITORY
   forge release FORGE REPOSITORY TAG
@@ -156,7 +156,7 @@ const fn options() -> [Given; 17] {
         valued(PLATFORM),
         valued(TYPE),
         flag(PRE_RELEASES),
-        valued(BUILD),
+        valued(FORM),
         valued(SCHEME),
         flag(JOB_TOKEN),
         valued(REF),
@@ -290,7 +290,7 @@ const fn questions() -> [Question; 21] {
             Ask::Version(OfVersion::Compare),
             ["version", "compare"],
             3,
-            &[BUILD],
+            &[FORM],
         ),
         question(
             Ask::Version(OfVersion::Bump),
