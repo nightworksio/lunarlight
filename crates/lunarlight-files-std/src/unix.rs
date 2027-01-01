@@ -1,6 +1,7 @@
 //! The files below a directory on Unix: every step opened through the handle
 //! of the one above it, refusing a link and refusing to wait.
 
+use std::ffi::OsStr;
 use std::fs::File;
 use std::io::Read as _;
 
@@ -15,6 +16,7 @@ use rustix::io::Errno;
 use crate::hidden::writer_of;
 use crate::{ATTEMPTS, Directory, added, failed, found, larger, overwritten, unflushed, unready};
 
+pub(crate) mod aside;
 mod made;
 mod placed;
 mod seen;
@@ -198,10 +200,10 @@ pub(crate) fn read(
 struct Calls<'a> {
     /// Makes a file where nothing stands, in the directory given, with the
     /// mode given.
-    create: &'a dyn Fn(&OwnedFd, &str, Mode) -> rustix::io::Result<OwnedFd>,
+    create: &'a dyn Fn(&OwnedFd, &OsStr, Mode) -> rustix::io::Result<OwnedFd>,
     /// Makes a directory where nothing stands, in the one given, with the
     /// mode given.
-    make: &'a dyn Fn(&OwnedFd, &str, Mode) -> rustix::io::Result<()>,
+    make: &'a dyn Fn(&OwnedFd, &OsStr, Mode) -> rustix::io::Result<()>,
     /// Who the program writes as.
     writer: &'a dyn Fn() -> Uid,
     /// Gives a file the owner and the group given.
@@ -219,7 +221,7 @@ struct Calls<'a> {
 }
 
 /// A call that is handed a name in a directory and another in another.
-type Names<'a> = dyn Fn(&OwnedFd, &str, &OwnedFd, &str) -> rustix::io::Result<()> + 'a;
+type Names<'a> = dyn Fn(&OwnedFd, &OsStr, &OwnedFd, &OsStr) -> rustix::io::Result<()> + 'a;
 
 /// The calls as the platform makes them.
 ///
@@ -257,6 +259,13 @@ impl Making<'_> {
     /// is asked for, and the program is root, which alone may.
     fn gives(self) -> bool {
         self.kept.inherits_owner() && (self.calls.writer)().is_root()
+    }
+
+    /// Whether a directory of `owner`'s is the writer's own, below a root that
+    /// is `root`'s: theirs, or that of who owns the root, which is beside it,
+    /// where the writer gives what it makes away.
+    fn trusts(self, owner: Uid, root: Uid) -> bool {
+        owner == (self.calls.writer)() || (self.gives() && owner == root)
     }
 
     /// Gives `made`, which was made new in `here`, the owner it is to have,
@@ -406,7 +415,7 @@ fn created(
     let mut attempt = 0;
     loop {
         let staged = directory.staging(path.name());
-        match (making.calls.create)(here, staged.as_str(), mode(bits)) {
+        match (making.calls.create)(here, OsStr::new(&staged), mode(bits)) {
             Ok(file) => {
                 if let Err(error) = making.settle(here, &file, bits) {
                     let _ = unlinkat(here, staged.as_str(), AtFlags::empty());
@@ -542,7 +551,8 @@ fn step(
 ) -> Result<(OwnedFd, Option<Flushed>), FilesError> {
     let made = match making {
         Some((making, _)) if makes => {
-            match (making.calls.make)(here, name, mode(making.kept.directory_mode())) {
+            let bits = mode(making.kept.directory_mode());
+            match (making.calls.make)(here, OsStr::new(name), bits) {
                 Ok(()) => true,
                 Err(Errno::EXIST) => false,
                 Err(error) => return Err(refused_at(place, error)),
@@ -573,8 +583,7 @@ fn step(
         }
         if making.kept.owned() {
             let owner = owner(&below, place)?;
-            let trusted = owner == (making.calls.writer)() || (making.gives() && owner == root);
-            if !trusted {
+            if !making.trusts(owner, root) {
                 return Err(FilesError::at(FilesErrorKind::NotOwned, place, ""));
             }
         }

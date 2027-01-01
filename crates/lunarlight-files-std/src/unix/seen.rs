@@ -88,6 +88,12 @@ fn at(seconds: Option<i64>, nanos: Option<u32>) -> Option<SystemTime> {
     second.checked_add(Duration::new(0, nanos))
 }
 
+/// When what was `looked` at was last changed; nothing where that is a time
+/// no clock holds.
+pub(super) fn changed(looked: &Stat) -> Option<SystemTime> {
+    at(whole(looked.st_mtime), whole(looked.st_mtime_nsec))
+}
+
 /// The names `place` below `directory` holds and what stands at each, as
 /// `Files::list` says, with `meanwhile` run between reaching the directory
 /// and reading it.

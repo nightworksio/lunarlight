@@ -1,8 +1,9 @@
 use std::error::Error as _;
 use std::path::Path;
+use std::time::{Duration, SystemTime};
 
 use lunarlight_files::{Below, FilesErrorKind, Kept, Names, Place, Reading, Separators};
-use lunarlight_tar::{Entry, EntryKind, Kind, Limits};
+use lunarlight_tar::{Entry, EntryKind, Kind, Limits, Time};
 use lunarlight_testkit::crc32;
 
 use super::*;
@@ -135,12 +136,7 @@ fn a_name_that_is_taken_ends_the_unpacking_and_is_left_as_it_is() {
 
     assert_eq!(refused, UnpackError::Taken(below("b")));
     assert_eq!(text(&dir.path().join("b")), "kept");
-    assert_eq!(
-        text(&dir.path().join("a")),
-        "new",
-        "made before it, and stays"
-    );
-    assert_eq!(names(dir.path()), ["a", "b"], "nothing after it is made");
+    assert_eq!(names(dir.path()), ["b"], "nothing else is made");
 }
 
 #[test]
@@ -167,7 +163,7 @@ fn a_path_named_twice_is_refused_at_the_second_unless_files_are_replaced() {
     let files = Directory::new(dir.path());
     let refused = files.unpack(&packed, Place::Root, Unpack::new());
     assert_eq!(refused, Err(UnpackError::Taken(below("a"))));
-    assert_eq!(text(&dir.path().join("a")), "first");
+    assert_eq!(names(dir.path()), Vec::<String>::new());
 
     let dir = scratch("unpack-twice-replaced");
     let files = Directory::new(dir.path());
@@ -227,7 +223,7 @@ fn a_link_a_device_and_a_pipe_are_passed_over_and_told_where_the_caller_says_so(
     let told: Vec<(&str, EntryKind)> = unpacked
         .passed_over()
         .iter()
-        .map(|passed| (passed.path(), passed.kind()))
+        .map(|passed| (passed.path().unwrap(), passed.kind()))
         .collect();
     assert_eq!(
         told,
@@ -311,7 +307,7 @@ fn the_first_segments_of_every_path_are_left_out_where_the_caller_says_so() {
     let told: Vec<(&str, EntryKind)> = unpacked
         .passed_over()
         .iter()
-        .map(|passed| (passed.path(), passed.kind()))
+        .map(|passed| (passed.path().unwrap(), passed.kind()))
         .collect();
     assert_eq!(told, [("top", EntryKind::File)]);
     assert_eq!(names(dir.path()), ["a", "d"]);
@@ -475,13 +471,13 @@ fn two_names_the_disk_holds_to_be_one_file_never_leave_the_second_over_the_first
                 assert_eq!(made.files(), each_below(&[first, second]));
                 assert_eq!(names(dir.path()).len(), 2, "{first}");
                 assert_eq!(text(&dir.path().join(second)), "second");
+                assert_eq!(text(&dir.path().join(first)), "first", "{first}");
             }
             Err(error) => {
                 assert_eq!(error, UnpackError::Taken(below(second)));
-                assert_eq!(names(dir.path()), [first]);
+                assert_eq!(names(dir.path()), Vec::<String>::new());
             }
         }
-        assert_eq!(text(&dir.path().join(first)), "first", "{first}");
 
         // Where the caller has files replaced, the last one named is
         // what its own name reads, on either disk.
@@ -623,7 +619,7 @@ fn the_tar_limits_bound_what_is_read_out_of_gzip_and_hold_again_after() {
 }
 
 #[test]
-fn a_directory_named_where_a_file_stands_is_refused_and_what_was_made_stays() {
+fn a_directory_named_where_a_file_stands_is_refused_and_nothing_is_made() {
     let dir = scratch("unpack-file-in-the-way");
     let files = Directory::new(dir.path());
     let packed = archive(&[file("a", b"a"), directory("a/"), file("b", b"b")]);
@@ -638,8 +634,7 @@ fn a_directory_named_where_a_file_stands_is_refused_and_what_was_made_stays() {
     };
     assert_eq!(error.reason(), FilesErrorKind::Escaped);
     assert_eq!(error.path(), "a");
-    assert_eq!(names(dir.path()), ["a"]);
-    assert_eq!(text(&dir.path().join("a")), "a");
+    assert_eq!(names(dir.path()), Vec::<String>::new());
 }
 
 #[test]
@@ -696,6 +691,14 @@ fn an_error_says_its_kind_what_it_is_about_and_what_it_comes_from() {
             Some(name_error.to_string()),
         ),
         (
+            UnpackError::NoText {
+                path: "caf\u{fffd}".to_owned(),
+            },
+            "no_text",
+            "`caf\u{fffd}` is no text, as every name here is".to_owned(),
+            None,
+        ),
+        (
             UnpackError::Taken(below("a/b")),
             "taken",
             "something stands at `a/b`".to_owned(),
@@ -730,11 +733,18 @@ fn unpacking_is_as_careful_as_it_gets_unless_the_caller_says_otherwise() {
     let gzip = lunarlight_gzip::Limits::new().members(1);
     assert_eq!(own.gzipped(gzip).gzip, Some(gzip));
     assert_eq!(
-        (own.replaces, own.passes, own.strips, own.runs),
-        (false, false, 0, true)
+        (own.replaces, own.passes, own.strips, own.modes),
+        (false, false, 0, Modes::Runs)
     );
     assert_eq!(own.kept(Kept::OWNER).kept, Kept::OWNER);
-    assert!(!own.executables(false).runs);
+    assert_eq!(own.executables(false).modes, Modes::Kept);
+    assert_eq!(own.executables(true), own);
+    assert_eq!(own.permissions(true).modes, Modes::Permissions);
+    assert_eq!(own.permissions(false), own);
+    assert_eq!(own.no_text, NoTextNames::Refused);
+    assert!(!own.restores.owners && !own.restores.times);
+    let given = own.owners(true).times(true).restores;
+    assert!(given.owners && given.times);
     assert!(own.replacing(true).replaces && own.passing_over_others(true).passes);
     assert_eq!(own.stripping(2).strips, 2);
     assert_eq!(own.names(Names::Any).names, Names::Any);
@@ -769,9 +779,269 @@ fn only_whether_a_file_is_run_is_taken_from_an_archives_mode() {
     }
 }
 
+/// `archive` unpacked below `into` in pieces of `cut` bytes.
+fn streamed(
+    files: &Directory,
+    archive: &[u8],
+    cut: usize,
+    into: Place<'_>,
+    how: Unpack,
+) -> Result<Unpacked, UnpackError> {
+    let mut unpacking = files.unpacking(into, how);
+    for piece in archive.chunks(cut) {
+        unpacking.push(piece)?;
+    }
+    unpacking.finish()
+}
+
+#[test]
+fn an_archive_that_arrives_in_pieces_is_unpacked_as_a_whole_one_is() {
+    let long = vec![b'x'; 40_000];
+    let tar = archive(&[
+        directory("d/"),
+        file("d/a", b"first"),
+        file("big", &long),
+        file("empty", b""),
+        other("link", EntryKind::SymbolicLink),
+        file("top/in", b"in"),
+    ]);
+    let gzip = lunarlight_gzip::Limits::new();
+    let into = below("one/two");
+    let passing = Unpack::new().passing_over_others(true);
+    for (at, (packed, how)) in [
+        (tar.clone(), passing),
+        (gzipped(&tar), passing.gzipped(gzip)),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let dir = scratch(&format!("unpack-streamed-{at}"));
+        let files = Directory::new(dir.path());
+        for (cut, name) in [(1000, "a"), (1 << 20, "b"), (packed.len(), "whole")] {
+            let into = below(&format!("{name}/two"));
+            let place = Place::Below(&into);
+            let whole = if name == "whole" {
+                files.unpack(&packed, place, how)
+            } else {
+                streamed(&files, &packed, cut, place, how)
+            };
+            let whole = whole.unwrap();
+            let expected = ["d/a", "big", "empty", "top/in"].map(|it| format!("{name}/two/{it}"));
+            assert_eq!(whole.files(), expected.map(|path| below(&path)));
+            assert_eq!(whole.directories(), [below(&format!("{name}/two/d"))]);
+            assert_eq!(whole.passed_over().len(), 1);
+            let root = dir.path().join(name).join("two");
+            assert_eq!(names(&root), ["big", "d", "empty", "top"]);
+            assert_eq!(std::fs::read(root.join("big")).unwrap(), long);
+            assert_eq!(text(&root.join("top/in")), "in");
+        }
+        assert_eq!(names(dir.path()), ["a", "b", "whole"]);
+        // Each refusal is the same too.
+        for refusing in [
+            how.passing_over_others(false),
+            how.limits(Limits::new().depth(1)),
+        ] {
+            let whole = files.unpack(&packed, Place::Below(&into), refusing);
+            let pieces = streamed(&files, &packed, 700, Place::Below(&into), refusing);
+            assert!(whole.is_err());
+            assert_eq!(pieces, whole);
+        }
+        assert_eq!(names(dir.path()), ["a", "b", "whole"]);
+    }
+}
+
+#[test]
+fn nothing_is_at_its_place_before_the_archive_ended_and_nothing_is_left_where_it_does_not() {
+    let dir = scratch("unpack-unfinished");
+    std::fs::create_dir(dir.path().join("d")).unwrap();
+    let files = Directory::new(dir.path()).writing_as("notes").unwrap();
+    let packed = archive(&[file("d/a", b"a"), file("b", b"b")]);
+    let cut = packed.len() - 600;
+    let begun = || {
+        let mut unpacking = files.unpacking(Place::Root, Unpack::new());
+        unpacking.push(&packed[..cut]).unwrap();
+        // All of it is under one hidden name that a sweep knows.
+        let standing = names(dir.path());
+        assert_eq!(standing.len(), 2, "{standing:?}");
+        assert!(standing[0].ends_with(".writing") && standing[0].contains(".notes."));
+        assert_eq!(names(&dir.path().join("d")), Vec::<String>::new());
+        unpacking
+    };
+    let UnpackError::Archive(error) = begun().finish().unwrap_err() else {
+        panic!("the archive was cut short");
+    };
+    assert_eq!(error.reason(), Kind::Truncated);
+    assert_eq!(names(dir.path()), ["d"]);
+
+    drop(begun());
+    assert_eq!(names(dir.path()), ["d"]);
+
+    // What was refused is refused again, and by then nothing is left.
+    let mut refused = begun();
+    let shown = format!("{refused:?}");
+    assert!(shown.ends_with("refused: false, .. }"), "{shown}");
+    let error = refused.push(&[1; 1024]).unwrap_err();
+    assert_eq!(names(dir.path()), ["d"]);
+    assert_eq!(refused.push(b"").unwrap_err(), error);
+    assert_eq!(refused.finish().unwrap_err(), error);
+
+    let mut whole = begun();
+    whole.push(&packed[cut..]).unwrap();
+    assert_eq!(names(&dir.path().join("d")), Vec::<String>::new());
+    assert_eq!(whole.finish().unwrap().files(), each_below(&["d/a", "b"]));
+    assert_eq!(names(dir.path()), ["b", "d"]);
+}
+
+#[test]
+fn a_name_taken_deep_in_what_is_there_puts_back_all_that_was_moved() {
+    for streams in [false, true] {
+        let dir = scratch(&format!("unpack-all-or-none-{streams}"));
+        let files = Directory::new(dir.path());
+        std::fs::create_dir_all(dir.path().join("z/in")).unwrap();
+        std::fs::write(dir.path().join("z/in/kept"), "kept").unwrap();
+        let packed = archive(&[
+            file("a", b"a"),
+            directory("new/"),
+            file("z/b", b"b"),
+            file("z/in/kept", b"over"),
+        ]);
+        let refused = if streams {
+            streamed(&files, &packed, 512, Place::Root, Unpack::new())
+        } else {
+            files.unpack(&packed, Place::Root, Unpack::new())
+        };
+        assert_eq!(refused, Err(UnpackError::Taken(below("z/in/kept"))));
+        assert_eq!(names(dir.path()), ["z"]);
+        assert_eq!(names(&dir.path().join("z")), ["in"]);
+        assert_eq!(text(&dir.path().join("z/in/kept")), "kept");
+    }
+}
+
+#[test]
+fn an_archive_larger_than_the_bound_on_all_of_it_leaves_nothing() {
+    let dir = scratch("unpack-bound");
+    let files = Directory::new(dir.path());
+    let packed = archive(&[file("a", &[1; 600]), file("b", &[2; 401])]);
+    let most = |most| Unpack::new().limits(Limits::new().total_bytes(most));
+    let whole = files.unpack(&packed, Place::Root, most(1000)).unwrap_err();
+    let pieces = streamed(&files, &packed, 100, Place::Root, most(1000)).unwrap_err();
+    assert_eq!(pieces, whole);
+    let UnpackError::Archive(error) = whole else {
+        panic!("{whole:?}");
+    };
+    assert_eq!(error.reason(), Kind::TooLarge { most: 1000 });
+    assert_eq!(names(dir.path()), Vec::<String>::new());
+    assert!(streamed(&files, &packed, 100, Place::Root, most(1001)).is_ok());
+}
+
+#[test]
+fn an_entry_that_is_not_made_is_told_by_its_name_and_its_kind() {
+    let dir = scratch("unpack-told");
+    let files = Directory::new(dir.path());
+    // A type of the writer's own, made of a pipe's header.
+    let mut packed = archive(&[other("own", EntryKind::Fifo), file("a", b"a")]);
+    packed[156] = b'Z';
+    let packed = named(packed, 0, b"own");
+    for how in [Unpack::new(), Unpack::new().passing_over_others(true)] {
+        let whole = files.unpack(&packed, Place::Root, how);
+        if how.passes {
+            let whole = whole.unwrap();
+            let [told] = whole.passed_over() else {
+                panic!("{whole:?}");
+            };
+            assert_eq!((told.path(), told.kind()), (Some("own"), EntryKind::Other));
+            assert_eq!(told.path_bytes(), b"own");
+        } else {
+            let refused = UnpackError::Other {
+                path: "own".to_owned(),
+                kind: EntryKind::Other,
+            };
+            assert_eq!(whole, Err(refused));
+            assert_eq!(names(dir.path()), Vec::<String>::new());
+        }
+    }
+    // One whose path leaves the directory refuses the archive either way.
+    let climbs = named(packed, 0, b"../");
+    let passing = Unpack::new().passing_over_others(true);
+    let refused = files.unpack(&climbs, Place::Root, passing).unwrap_err();
+    assert_eq!(refused.kind(), "archive");
+}
+
+#[test]
+fn a_file_and_a_directory_have_the_time_the_archive_says_where_that_is_asked_for() {
+    let time = Time::new(1_000_000_000, 0).unwrap();
+    let at = SystemTime::try_from(time).unwrap();
+    let packed = archive(&[
+        directory("d/").modified_at(time),
+        directory("d/in/").modified_at(time),
+        file("d/in/a", b"a").modified_at(time),
+        directory("there/").modified_at(time),
+        file("there/b", b"b").modified_at(time),
+    ]);
+    for asked in [true, false] {
+        let dir = scratch(&format!("unpack-times-{asked}"));
+        std::fs::create_dir(dir.path().join("there")).unwrap();
+        let files = Directory::new(dir.path());
+        let how = Unpack::new().times(asked);
+        files.unpack(&packed, Place::Root, how).unwrap();
+        for path in ["d", "d/in", "d/in/a", "there/b"] {
+            let changed = std::fs::metadata(dir.path().join(path)).unwrap();
+            assert_eq!(changed.modified().unwrap() == at, asked, "{path}");
+        }
+        // A directory that was there keeps its own.
+        let there = std::fs::metadata(dir.path().join("there")).unwrap();
+        assert_ne!(there.modified().unwrap(), at);
+    }
+}
+
+#[test]
+fn what_a_process_that_died_was_unpacking_is_swept_once_all_of_it_is_old() {
+    let dir = scratch("unpack-swept");
+    let files = Directory::new(dir.path()).writing_as("notes").unwrap();
+    let aside = dir.path().join(".unpacked.notes.1.2.writing");
+    std::fs::create_dir_all(aside.join("d")).unwrap();
+    std::fs::write(aside.join("d/a"), "a").unwrap();
+    let old = SystemTime::now() - Duration::from_hours(2);
+    let hour = SystemTime::now() - Duration::from_hours(1);
+    let later = SystemTime::now() + Duration::from_hours(1);
+    let held = std::fs::File::options().write(true).open(aside.join("d/a"));
+    let times = std::fs::FileTimes::new().set_modified(old);
+    held.unwrap().set_times(times).unwrap();
+    // The directories are new, though the file says an old time.
+    assert_eq!(files.sweep_blocking(hour, 9), Ok(0));
+    let others = Directory::new(dir.path()).writing_as("other").unwrap();
+    assert_eq!(others.sweep_blocking(later, 9), Ok(0));
+    assert_eq!(files.sweep_blocking(later, 9), Ok(1));
+    assert_eq!(names(dir.path()), Vec::<String>::new());
+}
+
+#[test]
+fn a_directory_that_is_to_be_there_is_held_to_be_where_none_is_made_for_a_file() {
+    let dir = scratch("unpack-unmade");
+    std::fs::create_dir(dir.path().join("there")).unwrap();
+    let files = Directory::new(dir.path());
+    let how = Unpack::new().kept(Kept::SHARED.making(false));
+    let unpacked = |entries: &[Entry<'_>]| files.unpack(&archive(entries), Place::Root, how);
+    let refused = unpacked(&[file("missing/a", b"a")]).unwrap_err();
+    let UnpackError::Files(error) = refused else {
+        panic!("{refused:?}");
+    };
+    assert_eq!(error.reason(), FilesErrorKind::Absent);
+    assert_eq!(names(dir.path()), ["there"]);
+    let made = [
+        file("there/a", b"a"),
+        directory("new/"),
+        file("new/b", b"b"),
+    ];
+    assert!(unpacked(&made).is_ok());
+    assert_eq!(names(&dir.path().join("there")), ["a"]);
+}
+
 #[cfg(unix)]
 mod unix {
     use std::os::unix::fs::{MetadataExt as _, symlink};
+
+    use lunarlight_tar::Owner;
 
     use super::*;
 
@@ -875,5 +1145,188 @@ mod unix {
         assert_eq!(text(&elsewhere.join("kept")), "kept");
         assert!(root.join("a").symlink_metadata().unwrap().is_file());
         assert_eq!(text(&root.join("a")), "new");
+    }
+
+    #[test]
+    fn the_archive_s_permissions_are_taken_where_that_is_asked_for_and_no_other_bit_ever() {
+        let sticky = Entry::of("open/", EntryKind::Directory, 0o7777).unwrap();
+        let shut = Entry::of("shut/", EntryKind::Directory, 0o500).unwrap();
+        let packed = archive(&[
+            sticky,
+            file_as("open/suid", 0o7755, b"#!"),
+            file_as("open/own", 0o600, b"own"),
+            file_as("shut/in", 0o440, b"in"),
+            shut,
+        ]);
+        let dir = scratch("unpack-permissions");
+        let files = Directory::new(dir.path());
+        for (into, asked, modes) in [
+            ("taken", true, [0o777, 0o755, 0o600, 0o440, 0o500]),
+            ("kept", false, [0o755, 0o755, 0o644, 0o644, 0o755]),
+        ] {
+            let place = below(into);
+            let how = Unpack::new().permissions(asked);
+            files.unpack(&packed, Place::Below(&place), how).unwrap();
+            let paths = ["open", "open/suid", "open/own", "shut/in", "shut"];
+            let found = paths.map(|path| mode(&dir.path().join(into).join(path)));
+            assert_eq!(found, modes, "{into}");
+        }
+        // Another may take it away again.
+        let shut = dir.path().join("taken/shut");
+        let open = std::os::unix::fs::PermissionsExt::from_mode(0o700);
+        std::fs::set_permissions(shut, open).unwrap();
+    }
+
+    #[test]
+    fn a_name_that_is_no_text_is_made_as_it_is_where_the_caller_asks_and_the_disk_takes_it() {
+        use std::ffi::OsStr;
+        use std::os::unix::ffi::OsStrExt as _;
+
+        let raw = |path: &[u8], holds: &'static [u8]| Entry::file(path, 0o644, holds).unwrap();
+        let packed = archive(&[
+            raw(b"d\xe9/in\xff", b"one"),
+            raw(b"d\xe9/two", b"two"),
+            file("text", b"text"),
+        ]);
+        let dir = scratch("unpack-no-text");
+        let files = Directory::new(dir.path());
+        let refused = files.unpack(&packed, Place::Root, Unpack::new());
+        assert_eq!(refused.unwrap_err().kind(), "archive");
+
+        let into = below("passed");
+        let passing = Unpack::new().no_text(NoTextNames::PassedOver);
+        let unpacked = files.unpack(&packed, Place::Below(&into), passing);
+        let unpacked = unpacked.unwrap();
+        let told: Vec<_> = unpacked
+            .passed_over()
+            .iter()
+            .map(PassedOver::path_bytes)
+            .collect();
+        assert_eq!(told, [&b"d\xe9/in\xff"[..], b"d\xe9/two"]);
+        assert_eq!(unpacked.passed_over()[0].path(), None);
+        assert_eq!(names(&dir.path().join("passed")), ["text"]);
+
+        // Apple's disk takes no name that is no text, and nothing is left then.
+        let takes = std::fs::write(dir.path().join(OsStr::from_bytes(b"\xe9")), "").is_ok();
+        if takes {
+            std::fs::remove_file(dir.path().join(OsStr::from_bytes(b"\xe9"))).unwrap();
+        }
+        let into = below("made");
+        let making = Unpack::new().no_text(NoTextNames::Made);
+        // The second time it goes into what the first made.
+        for again in [false, true] {
+            let how = making.replacing(again);
+            let unpacked = files.unpack(&packed, Place::Below(&into), how);
+            if !takes {
+                assert_eq!(unpacked.unwrap_err().kind(), "files");
+                assert_eq!(names(dir.path()), ["passed"]);
+                continue;
+            }
+            let unpacked = unpacked.unwrap();
+            assert_eq!(unpacked.files(), [below("made/text")]);
+            assert_eq!(
+                unpacked.no_text(),
+                [&b"made/d\xe9/in\xff"[..], b"made/d\xe9/two"]
+            );
+            let root = dir.path().join("made").join(OsStr::from_bytes(b"d\xe9"));
+            assert_eq!(
+                std::fs::read(root.join(OsStr::from_bytes(b"in\xff"))).unwrap(),
+                b"one"
+            );
+            assert_eq!(text(&root.join("two")), "two");
+            assert_eq!(std::fs::read_dir(&root).unwrap().count(), 2);
+        }
+        if takes {
+            let taken = files.unpack(&packed, Place::Below(&into), making);
+            let shown = below("made/d\u{fffd}/in\u{fffd}");
+            assert_eq!(taken, Err(UnpackError::Taken(shown)));
+        }
+    }
+
+    #[test]
+    fn a_name_that_is_no_text_is_held_to_every_rule_of_a_name() {
+        let dir = scratch("unpack-no-text-rules");
+        let files = Directory::new(dir.path());
+        let how = Unpack::new().no_text(NoTextNames::Made);
+        for path in [&b"\xe9."[..], b"\xe9:x", b"a/\xe9 ", b"a\x01\xe9"] {
+            let packed = archive(&[Entry::file(path, 0o644, b"x").unwrap()]);
+            let refused = files.unpack(&packed, Place::Root, how).unwrap_err();
+            assert_eq!(refused.kind(), "name", "{refused}");
+        }
+        assert_eq!(names(dir.path()), Vec::<String>::new());
+    }
+
+    /// Run by root alone, by `.github/scripts/files-root.sh`: nobody else
+    /// gives a file away, and a test that passes for them proves nothing.
+    #[test]
+    #[ignore = "only root gives a file away: .github/scripts/files-root.sh runs it"]
+    fn root_gives_each_entry_to_whom_the_archive_says() {
+        assert_eq!(rustix::process::geteuid(), rustix::fs::Uid::ROOT);
+        let of = |user, group| Owner { user, group };
+        let packed = archive(&[
+            directory("d/").owned_by(of(1001, 1002)),
+            file_as("d/a", 0o4755, b"#!").owned_by(of(1003, 1004)),
+            file("loose/b", b"b").owned_by(of(1005, 1006)),
+        ]);
+        let dir = scratch("unpack-owners");
+        let files = Directory::new(dir.path());
+        for asked in [true, false] {
+            let into = below(if asked { "given" } else { "root" });
+            let how = Unpack::new().owners(asked).permissions(true);
+            files.unpack(&packed, Place::Below(&into), how).unwrap();
+            let owner = |path: &str| {
+                let looked = std::fs::metadata(dir.path().join(into.as_str()).join(path));
+                let looked = looked.unwrap();
+                (looked.uid(), looked.gid())
+            };
+            let expected = if asked {
+                [(1001, 1002), (1003, 1004), (1005, 1006)]
+            } else {
+                [(0, 0); 3]
+            };
+            assert_eq!(["d", "d/a", "loose/b"].map(owner), expected);
+            // A directory the archive does not name is its maker's, and no
+            // file runs as whom it was given to.
+            assert_eq!(owner("loose"), (0, 0));
+            assert_eq!(mode(&dir.path().join(into.as_str()).join("d/a")), 0o755);
+        }
+        // A number that means nobody is no owner.
+        let nobody = archive(&[file("x", b"x").owned_by(of(u64::from(u32::MAX), 0))]);
+        let how = Unpack::new().owners(true);
+        let refused = files.unpack(&nobody, Place::Root, how).unwrap_err();
+        assert_eq!(refused.kind(), "files");
+        assert_eq!(names(dir.path()), ["given", "root"]);
+    }
+
+    /// Run by root alone, as the test above is.
+    #[test]
+    #[ignore = "only root gives a file away: .github/scripts/files-root.sh runs it"]
+    fn root_gives_what_it_makes_to_the_owner_of_the_directory_it_is_in() {
+        assert_eq!(rustix::process::geteuid(), rustix::fs::Uid::ROOT);
+        let dir = scratch("root-inherits");
+        let root = dir.path().join("theirs");
+        std::fs::create_dir(&root).unwrap();
+        std::os::unix::fs::chown(&root, Some(1001), Some(1002)).unwrap();
+        let files = Directory::new(&root);
+        let kept = Kept::OWNER.inheriting_owner(true);
+        files.write_blocking(&below("made/a"), b"a", kept).unwrap();
+        files.create_blocking(&below("made/b"), b"b", kept).unwrap();
+        let packed = archive(&[file("c", b"c")]);
+        let how = Unpack::new().kept(kept);
+        files
+            .unpack(&packed, Place::Below(&below("made")), how)
+            .unwrap();
+        for path in ["made", "made/a", "made/b", "made/c"] {
+            let looked = std::fs::metadata(root.join(path)).unwrap();
+            assert_eq!((looked.uid(), looked.gid()), (1001, 1002), "{path}");
+        }
+        // A link somebody puts at a name is not given away, nor what it
+        // points at.
+        std::fs::write(dir.path().join("roots"), "root").unwrap();
+        symlink(dir.path().join("roots"), root.join("link")).unwrap();
+        files.write_blocking(&below("link"), b"x", kept).unwrap();
+        let roots = std::fs::metadata(dir.path().join("roots")).unwrap();
+        assert_eq!((roots.uid(), roots.gid()), (0, 0));
+        assert_eq!(text(&dir.path().join("roots")), "root");
     }
 }

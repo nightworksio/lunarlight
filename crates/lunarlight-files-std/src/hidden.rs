@@ -40,18 +40,20 @@ pub(crate) fn writer_of(name: &str) -> Option<&str> {
     (written && (writer == NOBODY || is_writer(writer))).then_some(writer)
 }
 
-/// Nothing, where the name of `path` is not one a file being written may have:
-/// a file put at such a name would be taken for one, and swept.
+/// Nothing, where no name on `path` is one a file being written may have: a
+/// file put at such a name would be taken for one, and a directory of one
+/// would be swept with all it holds.
 ///
 /// It is read in either case, as `.WRITING` is `.writing` on a disk that tells
 /// no case apart: a file put there would take the place of one being written,
 /// and land as it.
 pub(crate) fn unhidden(path: &Below) -> Result<(), FilesError> {
-    if writer_of(&path.name().to_ascii_lowercase()).is_some() {
+    let hidden = |name: &String| writer_of(&name.to_ascii_lowercase()).is_some();
+    if path.segments().iter().any(hidden) {
         return Err(failed(
             FilesErrorKind::Refused,
             path,
-            "its name is one a file is given while it is written",
+            "a name on it is one a file is given while it is written",
         ));
     }
     Ok(())
@@ -218,12 +220,17 @@ mod tests {
             files.overwrite_blocking(&hidden, b"").err(),
             files.stage_blocking(&hidden, Kept::PRIVATE).err(),
             files.rename_blocking(&kept, &hidden, Kept::PRIVATE).err(),
+            files.make_directory_blocking(&hidden, Kept::PRIVATE).err(),
         ];
         for refused in refused {
             let refused = refused.unwrap();
             assert_eq!(refused.reason(), FilesErrorKind::Refused);
             assert_eq!(refused.path(), hidden.as_str());
         }
+        // Nor in a directory of one.
+        let inside = below(".a.notes.1.2.writing/b");
+        let refused = files.write_blocking(&inside, b"", Kept::PRIVATE);
+        assert_eq!(refused.unwrap_err().reason(), FilesErrorKind::Refused);
         assert_eq!(names(made.path()), ["a"]);
     }
 }

@@ -1,6 +1,7 @@
 //! What is made below a directory on Unix only where nothing stands: a
 //! file, a directory, and a name for what is moved.
 
+use std::ffi::OsStr;
 use std::fs::File;
 use std::io::Write as _;
 
@@ -58,7 +59,10 @@ pub(super) fn created_new(
         .and_then(|()| file.sync_all())
         .map_err(|error| unready(path, error))
         .and_then(|()| {
-            let (from, to) = ((&here, staged.as_str()), (&here, path.name()));
+            let (from, to) = (
+                (&here, OsStr::new(&staged)),
+                (&here, OsStr::new(path.name())),
+            );
             let hollow = if kept.is_named_whole() {
                 Hollow::Refused
             } else {
@@ -107,7 +111,7 @@ pub(super) fn opened_new(
     meanwhile();
     // Made new, refusing a link: whatever stands at the name is left.
     let bits = kept.file_mode();
-    let file = match (calls.create)(&here, path.name(), mode(bits)) {
+    let file = match (calls.create)(&here, OsStr::new(path.name()), mode(bits)) {
         Ok(file) => file,
         Err(Errno::EXIST) => return Ok(None),
         Err(error) => return Err(opened(path, error)),
@@ -215,7 +219,10 @@ pub(super) fn renamed(
         here: target, way, ..
     } = making_way(directory, to, Making { kept, calls })?;
     meanwhile();
-    let (old, new) = ((&source, from.name()), (&target, to.name()));
+    let (old, new) = (
+        (&source, OsStr::new(from.name())),
+        (&target, OsStr::new(to.name())),
+    );
     // An empty file that takes the new name first is its mover's alone.
     let hollow = Hollow::Taken(mode(Kept::OWNER.file_mode()));
     let Some(how) = taken(from, placed(old, new, &looked, hollow, calls))? else {

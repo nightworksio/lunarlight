@@ -3,9 +3,10 @@
 use std::fmt;
 
 use lunarlight_files::{Below, FilesError, Kept, Names, Place, Reading, Separators};
-use lunarlight_tar::{Entry, EntryKind, Limits};
+use lunarlight_tar::{EntryKind, Limits, Others, Part};
 
 use crate::Directory;
+use crate::aside::Aside;
 
 /// The bits of a mode that let a file be read, by its owner, its group and
 /// anybody.
@@ -20,19 +21,56 @@ const PER_ENTRY: u64 = 2048;
 /// last record GNU tar writes.
 const END: u64 = 10_240;
 
+/// How many bytes of gzip are read out at once, so that what they hold is
+/// never much in memory, however large a piece the caller hands over.
+const PIECE: usize = 16 * 1024;
+
 /// The bits of a mode that let a file be run.
 const RUN: u32 = 0o111;
 
 /// What parts the segments of an archive's path: `/` alone on Unix, where
 /// any other character is part of a name.
 #[cfg(unix)]
-const SEPARATORS: Separators = Separators::Slash;
+pub(crate) const SEPARATORS: Separators = Separators::Slash;
 
 /// What parts the segments of an archive's path: `/` and `\`, as Windows
 /// reads a path, so each segment is a name Windows takes as a file's
 /// whatever names are asked for.
 #[cfg(not(unix))]
-const SEPARATORS: Separators = Separators::Both;
+pub(crate) const SEPARATORS: Separators = Separators::Both;
+
+/// What of an archive's modes is taken.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Modes {
+    /// Nothing.
+    Kept,
+    /// Whether a file is run.
+    Runs,
+    /// Every permission bit, of files and directories.
+    Permissions,
+}
+
+/// What an archive says of an entry that is given to what is made of it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Restores {
+    pub(crate) owners: bool,
+    pub(crate) times: bool,
+}
+
+/// What is done with an entry whose name is no text, as a name on a Unix disk
+/// need not be.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum NoTextNames {
+    /// It refuses the archive.
+    #[default]
+    Refused,
+    /// It is passed over, and told in [`Unpacked::passed_over`].
+    PassedOver,
+    /// It is made under the bytes it has, and told in [`Unpacked::no_text`].
+    /// A platform whose names are text refuses the archive, as
+    /// [`UnpackError::NoText`].
+    Made,
+}
 
 /// How an archive is unpacked: within which limits it is read, what its
 /// files and directories are made as, and what is done with a name that is
@@ -47,14 +85,16 @@ const SEPARATORS: Separators = Separators::Both;
 /// anything is made.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Unpack {
-    limits: Limits,
-    kept: Kept,
-    names: Names,
-    replaces: bool,
-    passes: bool,
-    strips: usize,
-    runs: bool,
-    gzip: Option<lunarlight_gzip::Limits>,
+    pub(crate) limits: Limits,
+    pub(crate) kept: Kept,
+    pub(crate) names: Names,
+    pub(crate) no_text: NoTextNames,
+    pub(crate) replaces: bool,
+    pub(crate) passes: bool,
+    pub(crate) strips: usize,
+    pub(crate) modes: Modes,
+    pub(crate) restores: Restores,
+    pub(crate) gzip: Option<lunarlight_gzip::Limits>,
 }
 
 impl Unpack {
@@ -65,10 +105,15 @@ impl Unpack {
             limits: Limits::new(),
             kept: Kept::SHARED,
             names: Names::Everywhere,
+            no_text: NoTextNames::Refused,
             replaces: false,
             passes: false,
             strips: 0,
-            runs: true,
+            modes: Modes::Runs,
+            restores: Restores {
+                owners: false,
+                times: false,
+            },
             gzip: None,
         }
     }
@@ -76,6 +121,10 @@ impl Unpack {
     /// The same, with the archive read within `limits`: how many entries
     /// it holds, how large one is and all are together, and how long and
     /// how deep a path is.
+    ///
+    /// What they say of names and of entries that are neither a file nor a
+    /// directory is not read: [`no_text`](Self::no_text) and
+    /// [`passing_over_others`](Self::passing_over_others) say it here.
     #[must_use]
     pub const fn limits(self, limits: Limits) -> Self {
         Self { limits, ..self }
@@ -111,11 +160,20 @@ impl Unpack {
         Self { names, ..self }
     }
 
+    /// The same, doing what `no_text` says with an entry whose name is no
+    /// text. One that is made is held to every rule of a name that
+    /// [`names`](Self::names) asks for, each byte that is no text read as a
+    /// `_`.
+    #[must_use]
+    pub const fn no_text(self, no_text: NoTextNames) -> Self {
+        Self { no_text, ..self }
+    }
+
     /// The same, writing a file over whatever stands at its name where
     /// `replaces` says so. Unless it does, a file is made only where
     /// nothing stands, and the first name that is taken ends the
-    /// unpacking: an archive unpacked into a directory that holds files
-    /// changes none of them, and an archive that names one path twice is
+    /// unpacking with nothing made: an archive unpacked into a directory that
+    /// holds files changes none of them, and an archive that names one path twice is
     /// refused at the second.
     ///
     /// Two names that the disk holds to be one file are one path named
@@ -126,6 +184,9 @@ impl Unpack {
     /// refuses the second, as [`UnpackError::Taken`]. Where `replaces`
     /// says so, the second is written over the first, as it is for one
     /// path named twice.
+    ///
+    /// A file that went over another is not put back where a later step is
+    /// refused.
     #[must_use]
     pub const fn replacing(self, replaces: bool) -> Self {
         Self { replaces, ..self }
@@ -158,7 +219,57 @@ impl Unpack {
     /// bit of an archive's mode is taken, its setuid bit least of all.
     #[must_use]
     pub const fn executables(self, runs: bool) -> Self {
-        Self { runs, ..self }
+        let modes = if runs { Modes::Runs } else { Modes::Kept };
+        Self { modes, ..self }
+    }
+
+    /// The same, giving each file and each directory the archive names the
+    /// permission bits it says, where `taken` says so, whatever
+    /// [`kept`](Self::kept) and the umask say: for an archive of the caller's
+    /// own, as a backup. The set-user, set-group and sticky bits are taken
+    /// from no archive.
+    ///
+    /// A directory the archive does not name is made as `kept` says, and one
+    /// that was there keeps its mode. Where `taken` is `false`, whether a file
+    /// is run is taken, as it is unless the caller says otherwise.
+    #[must_use]
+    pub const fn permissions(self, taken: bool) -> Self {
+        let modes = if taken {
+            Modes::Permissions
+        } else {
+            Modes::Runs
+        };
+        Self { modes, ..self }
+    }
+
+    /// The same, giving each file and each directory the archive names to the
+    /// person and the group it says, by their numbers, where `given` says so:
+    /// by its own handle, before it is at its place.
+    ///
+    /// Root alone gives anything away. To any other program it makes no
+    /// difference, and what is made is its own, as it is on a platform that
+    /// numbers nobody. An entry that says no number is left its maker's. So is
+    /// a directory that was there left whose it was.
+    #[must_use]
+    pub const fn owners(self, given: bool) -> Self {
+        let restores = Restores {
+            owners: given,
+            ..self.restores
+        };
+        Self { restores, ..self }
+    }
+
+    /// The same, giving each file and each directory the archive names the
+    /// time it says it was last changed, where `given` says so. An entry that
+    /// says none keeps that of its making, and a directory that was there its
+    /// own.
+    #[must_use]
+    pub const fn times(self, given: bool) -> Self {
+        let restores = Restores {
+            times: given,
+            ..self.restores
+        };
+        Self { restores, ..self }
     }
 
     /// The same, with the bytes read as gzip first, within `limits`, and
@@ -193,19 +304,51 @@ impl Unpack {
     /// How a path is read: by the names asked for, and on a platform that
     /// is not Unix by what Windows takes as a file's name whatever is
     /// asked for.
-    fn reading(self) -> Reading {
+    pub(crate) fn reading(self) -> Reading {
         Reading::new().names(self.names).separators(SEPARATORS)
     }
 
+    /// The limits tar is read within: those asked for, each entry told that is
+    /// passed over or refused here by its name.
+    fn reads(self) -> Limits {
+        let names = if self.no_text == NoTextNames::Refused {
+            lunarlight_tar::Names::Text
+        } else {
+            lunarlight_tar::Names::Bytes
+        };
+        self.limits.names(names).others(Others::Told)
+    }
+
+    /// What is made on the way to an entry is made as: aside, where every
+    /// directory on the way is made.
+    pub(crate) fn keeps(self) -> Kept {
+        self.kept.making(true)
+    }
+
     /// What a file the archive gives `mode` is made as.
-    fn file(self, mode: u32) -> Kept {
-        if !self.runs || mode & RUN == 0 {
-            return self.kept;
+    pub(crate) fn file(self, mode: u32) -> Kept {
+        let kept = self.keeps();
+        match self.modes {
+            // Of a mode `Kept` holds the permission bits alone.
+            Modes::Permissions => kept.with_file_mode(mode).narrowed_by_umask(false),
+            Modes::Runs if mode & RUN != 0 => {
+                let own = kept.file_mode();
+                // A read bit stands two places above the run bit of the same
+                // reader, so a quarter of the read bits is their run bits.
+                kept.with_file_mode(own | ((own & READ) / 4))
+            }
+            Modes::Runs | Modes::Kept => kept,
         }
-        let own = self.kept.file_mode();
-        // A read bit stands two places above the run bit of the same
-        // reader, so a quarter of the read bits is their run bits.
-        self.kept.with_file_mode(own | ((own & READ) / 4))
+    }
+
+    /// What a directory the archive gives `mode` is made as.
+    pub(crate) fn directory(self, mode: u32) -> Kept {
+        let kept = self.keeps();
+        if self.modes == Modes::Permissions {
+            kept.with_directory_mode(mode).narrowed_by_umask(false)
+        } else {
+            kept
+        }
     }
 }
 
@@ -215,18 +358,25 @@ impl Default for Unpack {
     }
 }
 
-/// An entry of an archive that was not made: a link, a device or a pipe,
-/// or an entry with no segment left of its path.
+/// An entry of an archive that was not made: a link, a device, a pipe or
+/// another that is not read, one whose name is no text, or one with no segment
+/// left of its path.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PassedOver {
-    path: String,
-    kind: EntryKind,
+    pub(crate) path: Vec<u8>,
+    pub(crate) kind: EntryKind,
 }
 
 impl PassedOver {
-    /// Its path, as the archive names it.
+    /// Its path, as the archive names it; nothing where that is no text.
     #[must_use]
-    pub fn path(&self) -> &str {
+    pub fn path(&self) -> Option<&str> {
+        str::from_utf8(&self.path).ok()
+    }
+
+    /// The bytes of its path, as the archive names it.
+    #[must_use]
+    pub fn path_bytes(&self) -> &[u8] {
         &self.path
     }
 
@@ -240,9 +390,10 @@ impl PassedOver {
 /// What unpacking an archive made, each in the order of the archive.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Unpacked {
-    files: Vec<Below>,
-    directories: Vec<Below>,
-    passed_over: Vec<PassedOver>,
+    pub(crate) files: Vec<Below>,
+    pub(crate) directories: Vec<Below>,
+    pub(crate) no_text: Vec<Vec<u8>>,
+    pub(crate) passed_over: Vec<PassedOver>,
 }
 
 impl Unpacked {
@@ -258,6 +409,13 @@ impl Unpacked {
         &self.directories
     }
 
+    /// The files and the directories whose path is no text, by its bytes, each
+    /// below the root as the others are.
+    #[must_use]
+    pub fn no_text(&self) -> &[Vec<u8>] {
+        &self.no_text
+    }
+
     /// The entries that were not made.
     #[must_use]
     pub fn passed_over(&self) -> &[PassedOver] {
@@ -265,35 +423,42 @@ impl Unpacked {
     }
 }
 
-/// Why an archive was not unpacked, or not all of it.
+/// Why an archive was not unpacked.
+///
+/// Nothing of it is at its place then, but where [`Files`](Self::Files) is of
+/// the kind [`Unflushed`](lunarlight_files::FilesErrorKind::Unflushed): all of
+/// it is, and may not survive a power cut.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum UnpackError {
     /// The bytes are not gzip that is read, where gzip was asked for.
-    /// Nothing was made.
     Gzip(lunarlight_gzip::Error),
-    /// The archive is not one that is read. Nothing was made.
+    /// The archive is not one that is read.
     Archive(lunarlight_tar::Error),
-    /// The archive holds a link, a device or a pipe, and none is passed
-    /// over. Nothing was made.
+    /// The archive holds a link, a device, a pipe or another entry that is
+    /// neither a file nor a directory, and none is passed over.
     Other {
         /// The entry's path, as the archive names it.
         path: String,
         /// What the entry is.
         kind: EntryKind,
     },
-    /// A path is not one the names asked for take. Nothing was made.
+    /// A path is not one the names asked for take.
     Name {
         /// The entry's path, as the archive names it.
         path: String,
         /// Why it is refused.
         error: lunarlight_files::Error,
     },
+    /// A path is no text, and was to be made on a platform whose names are.
+    NoText {
+        /// The entry's path, with a U+FFFD for what is no text.
+        path: String,
+    },
     /// Something stands where a file was to be made, and is left as it
-    /// is. What was made before it stays.
+    /// is.
     Taken(Below),
-    /// The file system refused a file or a directory. What was made before
-    /// it stays.
+    /// The file system refused a file or a directory.
     Files(FilesError),
 }
 
@@ -307,6 +472,7 @@ impl UnpackError {
             Self::Archive(_) => "archive",
             Self::Other { .. } => "other",
             Self::Name { .. } => "name",
+            Self::NoText { .. } => "no_text",
             Self::Taken(_) => "taken",
             Self::Files(_) => "files",
         }
@@ -324,6 +490,9 @@ impl fmt::Display for UnpackError {
                 kind.name()
             ),
             Self::Name { path, error } => write!(f, "`{path}` is not unpacked: {error}"),
+            Self::NoText { path } => {
+                write!(f, "`{path}` is no text, as every name here is")
+            }
             Self::Taken(path) => write!(f, "something stands at `{path}`"),
             Self::Files(error) => write!(f, "{error}"),
         }
@@ -337,7 +506,7 @@ impl std::error::Error for UnpackError {
             Self::Archive(error) => Some(error),
             Self::Name { error, .. } => Some(error),
             Self::Files(error) => Some(error),
-            Self::Other { .. } | Self::Taken(_) => None,
+            Self::Other { .. } | Self::NoText { .. } | Self::Taken(_) => None,
         }
     }
 }
@@ -360,91 +529,127 @@ impl From<FilesError> for UnpackError {
     }
 }
 
-/// What is made for one entry.
-enum Step<'a> {
-    Directory(Below),
-    File(Below, &'a [u8], Kept),
+/// An archive unpacked as it arrives, which
+/// [`Directory::unpacking`] begins: bytes go in by [`push`](Self::push), and
+/// [`finish`](Self::finish) puts what they held in its place.
+///
+/// Let go of before that, it leaves nothing.
+pub struct Unpacking {
+    gzip: Option<lunarlight_gzip::Unpacker>,
+    tar: lunarlight_tar::Unpacker,
+    aside: Aside,
+    /// What was refused, which is refused again.
+    refused: Option<UnpackError>,
 }
 
-/// What is made for each entry of an archive, worked out before any of it
-/// is, so that an archive refused for one entry leaves nothing of the
-/// others.
-fn plan<'a>(
-    entries: &[Entry<'a>],
-    into: Place<'_>,
-    how: Unpack,
-) -> Result<(Vec<Step<'a>>, Vec<PassedOver>), UnpackError> {
-    let mut steps = Vec::new();
-    let mut passed_over = Vec::new();
-    for entry in entries {
-        // Every name is text: the archive was read so.
-        let path = entry.path().unwrap_or_default();
-        let kind = entry.kind();
-        let made = matches!(kind, EntryKind::File | EntryKind::Directory);
-        if !made && !how.passes {
-            return Err(UnpackError::Other {
-                path: path.to_owned(),
-                kind,
-            });
-        }
-        let left: Vec<&str> = path.split('/').skip(how.strips).collect();
-        if left.is_empty() && kind == EntryKind::Directory {
-            continue;
-        }
-        if left.is_empty() || !made {
-            passed_over.push(PassedOver {
-                path: path.to_owned(),
-                kind,
-            });
-            continue;
-        }
-        let mut segments: Vec<&str> = into.segments().iter().map(String::as_str).collect();
-        segments.extend(left);
-        let at =
-            Below::with(&segments.join("/"), how.reading()).map_err(|error| UnpackError::Name {
-                path: path.to_owned(),
-                error,
-            })?;
-        steps.push(if kind == EntryKind::Directory {
-            Step::Directory(at)
-        } else {
-            Step::File(at, entry.bytes(), how.file(entry.mode()))
-        });
+/// Nothing of the archive is shown.
+impl fmt::Debug for Unpacking {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Unpacking")
+            .field("tar", &self.tar)
+            .field("refused", &self.refused.is_some())
+            .finish_non_exhaustive()
     }
-    Ok((steps, passed_over))
+}
+
+/// Makes what the next `bytes` of an archive hold, `aside`.
+fn read(
+    tar: &mut lunarlight_tar::Unpacker,
+    aside: &mut Aside,
+    bytes: &[u8],
+) -> Result<(), UnpackError> {
+    for part in tar.push(bytes)? {
+        match part {
+            Part::Entry(head) => aside.entry(&head)?,
+            Part::Bytes(bytes) => aside.bytes(bytes)?,
+        }
+    }
+    Ok(())
+}
+
+impl Unpacking {
+    /// Takes the next `piece` of the archive, of any length, and makes aside
+    /// what it holds the whole of.
+    ///
+    /// # Errors
+    ///
+    /// As [`Directory::unpack`] refuses the archive, with nothing left of it,
+    /// and that again for every call after. What stands in the way at its place
+    /// is told by [`finish`](Self::finish).
+    pub fn push(&mut self, piece: &[u8]) -> Result<(), UnpackError> {
+        if let Some(error) = &self.refused {
+            return Err(error.clone());
+        }
+        let taken = self.taken(piece);
+        if let Err(error) = &taken {
+            self.refused = Some(error.clone());
+            self.aside.given_up();
+        }
+        taken
+    }
+
+    fn taken(&mut self, piece: &[u8]) -> Result<(), UnpackError> {
+        let Some(gzip) = &mut self.gzip else {
+            return read(&mut self.tar, &mut self.aside, piece);
+        };
+        for piece in piece.chunks(PIECE) {
+            let held = gzip.push(piece)?;
+            read(&mut self.tar, &mut self.aside, &held)?;
+        }
+        Ok(())
+    }
+
+    /// Holds that the archive ended, puts all it held in its place, and
+    /// answers what that is.
+    ///
+    /// # Errors
+    ///
+    /// As [`Directory::unpack`] says, and what [`push`](Self::push) refused.
+    pub fn finish(self) -> Result<Unpacked, UnpackError> {
+        if let Some(error) = self.refused {
+            return Err(error);
+        }
+        if let Some(gzip) = self.gzip {
+            gzip.finish()?;
+        }
+        self.tar.finish()?;
+        self.aside.placed()
+    }
 }
 
 impl Directory {
     /// Unpacks the tar archive `archive` below `into`, on this thread, and
-    /// answers what it made.
+    /// answers what it made: all of it, or nothing.
     ///
     /// The archive is read whole first, by `lunarlight-tar` and within the
     /// limits `how` names: one with a path that leaves its directory, a
     /// header that does not hold, a size it does not have or more than a
-    /// limit lets through is refused before anything is made, and so is one
+    /// limit lets through is refused before anything is made. So is one
     /// with a link, a device or a pipe unless `how` passes those over.
     ///
-    /// Then each entry is made in the archive's order, through the calls
-    /// every write here goes through, so no step on the way is a link: a
-    /// directory as [`Files::make_directory`](lunarlight_files::Files::make_directory)
-    /// makes one, and a file as [`Files::create`](lunarlight_files::Files::create)
-    /// makes one, whole or not at all and only where nothing stands, or as
-    /// [`Files::write`](lunarlight_files::Files::write) does where `how`
-    /// replaces. No link is made and none is followed.
+    /// Then each entry is made under a hidden directory, where nobody else
+    /// reads it, through the calls every write here goes through, so no step
+    /// on the way is a link. No link is made and none is followed. Once every
+    /// entry is there, every name is looked at where it is to go, and then
+    /// each is moved there: a directory that is not there whole, in one step,
+    /// and one that is there gone into. So an archive unpacked into a
+    /// directory that is not there yet appears in one step.
     ///
-    /// Unpacking stops at the first entry that is refused, and what was
-    /// made before it stays. A caller that wants all of an archive or none
-    /// unpacks into a directory of its own and moves that into place.
+    /// Where a step is refused, what was moved is moved back and the hidden
+    /// directory is taken away. A process that dies leaves the hidden
+    /// directory to a [sweep](Self::sweep_blocking), and what it had moved. A
+    /// disk below the directory, mounted there, takes nothing by a move, so
+    /// an archive that goes into one is refused.
     ///
     /// The bytes are a tar archive's, or gzip that holds one where `how`
     /// says so, read out within bounds before tar reads it.
     ///
     /// Every path is held to the names `how` asks for, ones every
-    /// platform takes unless it says otherwise, before anything is made.
+    /// platform takes unless it says otherwise.
     ///
     /// # Errors
     ///
-    /// As [`UnpackError`] says, each kind with whether anything was made.
+    /// As [`UnpackError`] says.
     pub fn unpack(
         &self,
         archive: &[u8],
@@ -459,34 +664,50 @@ impl Directory {
             }
             None => archive,
         };
-        // No path names what is no text, whatever the limits let through.
-        let limits = how
-            .limits
-            .names(lunarlight_tar::Names::Text)
-            .others(lunarlight_tar::Others::Told);
-        let entries = lunarlight_tar::read(archive, limits)?;
-        let (steps, passed_over) = plan(&entries, into, how)?;
-        let mut unpacked = Unpacked {
-            passed_over,
-            ..Unpacked::default()
-        };
-        for step in steps {
-            match step {
-                Step::Directory(at) => {
-                    self.make_directory_blocking(&at, how.kept)?;
-                    unpacked.directories.push(at);
-                }
-                Step::File(at, bytes, kept) => {
-                    if how.replaces {
-                        self.write_blocking(&at, bytes, kept)?;
-                    } else if !self.create_blocking(&at, bytes, kept)? {
-                        return Err(UnpackError::Taken(at));
-                    }
-                    unpacked.files.push(at);
-                }
-            }
+        let mut aside = Aside::new(self, into, how);
+        for entry in lunarlight_tar::read(archive, how.reads())? {
+            aside.entry(entry.head())?;
+            aside.bytes(entry.bytes())?;
         }
-        Ok(unpacked)
+        aside.placed()
+    }
+
+    /// Begins to unpack an archive below `into` as it arrives, as
+    /// [`unpack`](Self::unpack) unpacks a whole one and by the same rules: for
+    /// one too large to hold, which comes over a network or off a disk.
+    ///
+    /// A piece is made aside as it comes, and nothing is at its place before
+    /// [`Unpacking::finish`] has seen the archive's end. So it takes as much
+    /// of the disk as the archive holds, and of memory what one header says
+    /// and the paths of what it made.
+    ///
+    /// ```
+    /// use lunarlight_files::{Below, Place};
+    /// use lunarlight_files_std::{Directory, Unpack};
+    /// use lunarlight_tar::{Entry, write};
+    ///
+    /// # let made = lunarlight_testkit::Scratch::new("lunarlight-unpacking")?;
+    /// # let root = made.path();
+    /// let archive = write(&[Entry::file("notes.txt", 0o644, b"one line")?]);
+    /// let into = Below::new("restored")?;
+    /// let mut unpacking = Directory::new(root).unpacking(Place::Below(&into), Unpack::new());
+    /// for piece in archive.chunks(100) {
+    ///     unpacking.push(piece)?;
+    /// }
+    /// let unpacked = unpacking.finish()?;
+    /// assert_eq!(unpacked.files(), [Below::new("restored/notes.txt")?]);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    #[must_use]
+    pub fn unpacking(&self, into: Place<'_>, how: Unpack) -> Unpacking {
+        Unpacking {
+            gzip: how
+                .gzip
+                .map(|limits| lunarlight_gzip::Unpacker::new(how.inflating(limits))),
+            tar: lunarlight_tar::Unpacker::new(how.reads()),
+            aside: Aside::new(self, into, how),
+            refused: None,
+        }
     }
 }
 

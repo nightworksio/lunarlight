@@ -15,6 +15,7 @@ use lunarlight_files::{Below, FilesError, FilesErrorKind, Kept, Place, Separator
 
 use crate::{ATTEMPTS, Directory, added, failed, found, larger, overwritten, unready};
 
+pub(crate) mod aside;
 mod more;
 
 // On Unix this module is built for its tests alone, which reach each call
