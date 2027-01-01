@@ -11,7 +11,15 @@
 // A count and a value are 64-bit unsigned numbers, as C's `unsigned long` is where it has 64 bits:
 // `+`, `-` and `*` wrap around.
 import type { Tag } from '@nightworksio/lunarlight-locale';
-import { isBlank, isDigit, lineAt, lossy, lower, MOST_U64 } from '@nightworksio/lunarlight-shared';
+import {
+    isBlank,
+    isDigit,
+    lineAt,
+    lossy,
+    lower,
+    MOST_U64,
+    thrownAs,
+} from '@nightworksio/lunarlight-shared';
 import { Place } from '@nightworksio/lunarlight-lines';
 
 import { EVALUATED_DEPTH, MOST_FORMS, MOST_FORMS_BYTES, MOST_NODES, MOST_OPEN } from './bounds.ts';
@@ -260,7 +268,7 @@ function placed<T>(text: Uint8Array, read: () => T): T {
         return read();
     } catch (thrown) {
         // What reads a header throws a `Fault` alone.
-        const { kind, start, end, expected } = thrown as Fault;
+        const { kind, start, end, expected } = thrownAs(thrown, Fault);
         const place = new Place(start, lineAt(text, start, false));
         throw new Unreadable({ kind, place, start, end, expected });
     }
