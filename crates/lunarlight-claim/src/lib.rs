@@ -20,7 +20,7 @@
 //!
 //! - [`Claim`], one claim in a directory of its own. [`Claim::take`] asks
 //!   once and [`Claim::wait`] for a bounded time; [`Taken`] says who holds
-//!   it otherwise. [`Claim::renew`] keeps it, [`Claim::during`] does so
+//!   it otherwise, or that somebody unknown does. [`Claim::renew`] keeps it, [`Claim::during`] does so
 //!   beside a piece of work, and [`Claim::release`] lets it go, each by the
 //!   [`Held`] only its holder has.
 //! - [`Fence`], the number a claim is held under, higher each time it is
@@ -69,13 +69,21 @@
 //! system for the step that makes it, and for a hard link where it has none,
 //! as on NFS.
 //!
-//! A file system with neither, as FAT, could have the name taken by an empty
-//! file before it is filled. Another holder would take that for nobody's while
-//! its maker still writes it. So a claim there is refused, as
+//! A file system with neither, as exFAT on a Mac, can have the name taken by an
+//! empty file alone, which is filled after it. A crash between the two would
+//! hold everybody off, so a claim there is refused, as
 //! `FilesErrorKind::Unsupported` with the reason, before anybody holds it.
 //!
-//! An empty file that stands at a number all the same, as a disk may leave
-//! one, is nobody's claim: its number is passed, so it locks nobody out.
+//! [`Claim::reserving`] takes it there all the same, for a caller who prefers a
+//! claim that a person may have to free to none at all.
+//!
+//! An empty file at the highest number, or one that holds a part of a claim, is
+//! held by somebody unknown: [`Taken::Unread`]. Everybody reads it so, with
+//! `reserving` or without, so the two never both hold a claim. It is somebody
+//! who is making a claim this moment, or who crashed while they were.
+//!
+//! No time and no silence frees it. A person who knows that nobody is at it says
+//! so by [`Claim::seize_unread`] and the number the file has.
 //!
 //! What another machine wrote is seen once the disk's cache lets it be, a
 //! minute on some, so the lifetime is chosen well above that. Holders on other
