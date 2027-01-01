@@ -151,13 +151,15 @@ fn the_text_s_own_lines_end_as_they_are_shown_to() {
 fn nothing_a_line_holds_acts_on_the_terminal_and_none_is_too_wide() {
     let text =
         "red\u{1b}[31m \u{9b}2J \u{202e}drow \u{540d}\u{524d}\t\u{7} e\u{301}\u{301} \u{200d}x";
+    // The `\\` an escape is written with stands for itself.
+    let acts = |character: char| character != '\\' && escaped(character);
     for width in 2..40 {
         for line in wrapped(text, width) {
-            assert!(!line.contains(escaped), "{line:?}");
+            assert!(!line.contains(acts), "{line:?}");
             assert!(columns(&line) <= width, "{line:?} {width}");
         }
         let cut = shown_within(text, width);
-        assert!(!cut.contains(escaped), "{cut:?}");
+        assert!(!cut.contains(acts), "{cut:?}");
         assert!(columns(&cut) <= width, "{cut:?} {width}");
     }
 }
