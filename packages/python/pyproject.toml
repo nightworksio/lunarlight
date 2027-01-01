@@ -60,7 +60,7 @@ skip_covered = true
 python_version = "3.11"
 strict = true
 explicit_package_bases = true
-mypy_path = ["secret/src", "redact/src", "statement/src", "locale/src", "messageformat/src", "openid/src", "webhook/src", "trace/src", "cloudevents/src", "doctor/src", "egress/src", "cassette/src", "problem/src", "testing"]
+mypy_path = ["secret/src", "redact/src", "statement/src", "locale/src", "messageformat/src", "openid/src", "webhook/src", "trace/src", "cloudevents/src", "doctor/src", "egress/src", "cassette/src", "problem/src", "http/src", "schedule/src", "hls/src", "session/src", "token/src", "webauthn/src", "testing"]
 
 [tool.ruff]
 line-length = 120
