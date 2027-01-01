@@ -75,6 +75,67 @@ const MOST: usize = 60_000;
 /// that fails in between.
 const TRIES: usize = 3;
 
+/// What a key is held to: how long it is kept, how long its work is thought to
+/// take and the most bytes of an answer that are kept. [`Once`] holds every key
+/// to its own, and [`Once::begin_within`] is handed those of one.
+///
+/// ```
+/// use std::time::Duration;
+///
+/// use lunarlight_store::OnceBounds;
+///
+/// let bounds = OnceBounds::new().keeping(Duration::from_secs(3_600)).most(1_000);
+/// assert_ne!(bounds, OnceBounds::new());
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OnceBounds {
+    keeping: SignedDuration,
+    working: SignedDuration,
+    most: usize,
+}
+
+impl Default for OnceBounds {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl OnceBounds {
+    /// A key kept for a day, its work thought to be under way for a minute, and
+    /// an answer kept of at most 60,000 bytes.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self {
+            keeping: KEEPING,
+            working: WORKING,
+            most: MOST,
+        }
+    }
+
+    /// The same, a key kept for `keeping`, as [`Once::keeping`] says.
+    #[must_use]
+    pub fn keeping(mut self, keeping: Duration) -> Self {
+        self.keeping = signed(keeping);
+        self
+    }
+
+    /// The same, the work of a key thought to be under way for `working`, as
+    /// [`Once::working`] says.
+    #[must_use]
+    pub fn working(mut self, working: Duration) -> Self {
+        self.working = signed(working);
+        self
+    }
+
+    /// The same, keeping an answer of at most `most` bytes, as [`Once::most`]
+    /// says.
+    #[must_use]
+    pub const fn most(mut self, most: usize) -> Self {
+        self.most = most;
+        self
+    }
+}
+
 /// Work asked for by a key and done once: the store its keys are kept in,
 /// under a prefix, the clock they end by, and the source each attempt is
 /// told from another by.
@@ -112,9 +173,7 @@ pub struct Once<K, C, R> {
     clock: C,
     random: R,
     prefix: Vec<String>,
-    keeping: SignedDuration,
-    working: SignedDuration,
-    most: usize,
+    bounds: OnceBounds,
 }
 
 /// Its bounds alone: the store, the clock and the source show nothing, and
@@ -122,9 +181,9 @@ pub struct Once<K, C, R> {
 impl<K, C, R> fmt::Debug for Once<K, C, R> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Once")
-            .field("keeping", &self.keeping)
-            .field("working", &self.working)
-            .field("most", &self.most)
+            .field("keeping", &self.bounds.keeping)
+            .field("working", &self.bounds.working)
+            .field("most", &self.bounds.most)
             .finish_non_exhaustive()
     }
 }
@@ -175,6 +234,8 @@ pub struct Claim {
     at: Vec<String>,
     kept: Kept,
     versionstamp: Versionstamp,
+    /// The most bytes of its answer that are kept.
+    most: usize,
 }
 
 /// Nothing of it is shown: it is a caller's.
@@ -329,9 +390,7 @@ impl<K: Kv, C: Clock, R: Random> Once<K, C, R> {
             clock,
             random,
             prefix,
-            keeping: KEEPING,
-            working: WORKING,
-            most: MOST,
+            bounds: OnceBounds::new(),
         }
     }
 
@@ -342,7 +401,7 @@ impl<K: Kv, C: Clock, R: Random> Once<K, C, R> {
     /// longer than any caller goes on asking.
     #[must_use]
     pub fn keeping(mut self, keeping: Duration) -> Self {
-        self.keeping = signed(keeping);
+        self.bounds = self.bounds.keeping(keeping);
         self
     }
 
@@ -352,7 +411,7 @@ impl<K: Kv, C: Clock, R: Random> Once<K, C, R> {
     /// ends later still is settled then.
     #[must_use]
     pub fn working(mut self, working: Duration) -> Self {
-        self.working = signed(working);
+        self.bounds = self.bounds.working(working);
         self
     }
 
@@ -361,7 +420,7 @@ impl<K: Kv, C: Clock, R: Random> Once<K, C, R> {
     /// before it.
     #[must_use]
     pub const fn most(mut self, most: usize) -> Self {
-        self.most = most;
+        self.bounds = self.bounds.most(most);
         self
     }
 
@@ -385,6 +444,28 @@ impl<K: Kv, C: Clock, R: Random> Once<K, C, R> {
         key: &str,
         request: &[&[u8]],
     ) -> Result<Begun, StoreError> {
+        self.begin_within(caller, key, request, self.bounds).await
+    }
+
+    /// The same, the key held to `bounds` in place of the store's own: for a
+    /// caller that has bounds of its own, read as it asks. They are those of the
+    /// work this begins, and change nothing of a key that is held.
+    ///
+    /// # Errors
+    ///
+    /// As [`begin`](Self::begin) says.
+    pub async fn begin_within(
+        &self,
+        caller: &str,
+        key: &str,
+        request: &[&[u8]],
+        bounds: OnceBounds,
+    ) -> Result<Begun, StoreError> {
+        let OnceBounds {
+            keeping,
+            working,
+            most,
+        } = bounds;
         let mut at = self.prefix.clone();
         at.push(digest(KEY_TAG, &[caller.as_bytes(), key.as_bytes()]));
         let request = digest(REQUEST_TAG, request);
@@ -407,6 +488,7 @@ impl<K: Kv, C: Clock, R: Random> Once<K, C, R> {
                         at,
                         kept,
                         versionstamp,
+                        most,
                     }));
                 }
                 if kept.end > now {
@@ -419,8 +501,8 @@ impl<K: Kv, C: Clock, R: Random> Once<K, C, R> {
             let kept = Kept {
                 attempt: attempt.clone(),
                 request: request.clone(),
-                end: after(now, self.keeping.max(self.working))?,
-                state: State::Working(after(now, self.working)?),
+                end: after(now, keeping.max(working))?,
+                state: State::Working(after(now, working)?),
             };
             match self.kv.set_if(&at, kept.written(), expected).await {
                 Ok(Some(versionstamp)) => {
@@ -428,6 +510,7 @@ impl<K: Kv, C: Clock, R: Random> Once<K, C, R> {
                         at,
                         kept,
                         versionstamp,
+                        most,
                     }));
                 }
                 Ok(None) => {}
@@ -454,10 +537,11 @@ impl<K: Kv, C: Clock, R: Random> Once<K, C, R> {
             at,
             mut kept,
             versionstamp,
+            most,
         } = claim;
         kept.state = match done {
             Done::Undone => return self.kv.delete_if(&at, versionstamp).await,
-            Done::Answered(answer) if answer.len() <= self.most => State::Answered(answer),
+            Done::Answered(answer) if answer.len() <= most => State::Answered(answer),
             Done::Answered(_) | Done::Unkept => State::Unkept,
             Done::Unsettled => State::Unsettled,
         };
