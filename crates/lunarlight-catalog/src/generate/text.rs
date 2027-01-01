@@ -7,10 +7,10 @@
 //! with commas are written by `lunarlight-said`, and a text is quoted by it,
 //! so a message with one is refused here and not written some other way.
 
-use lunarlight_codegen::{Language, Style, Writer};
+use lunarlight_codegen::Writer;
 
+use super::Told;
 use super::sentence::{How, Piece, Sentence, When};
-use super::{Told, camel};
 use crate::{ArgumentKind, Entry};
 
 /// The comment at the head of a file, in the form Go's tools know a file
@@ -72,32 +72,6 @@ const fn is_plain(kind: ArgumentKind) -> bool {
     )
 }
 
-/// `text` as a literal in double quotes, on one line that shows what it holds.
-///
-/// The languages that write one so have the quote of Rust's literal and its
-/// `\\`, `\"`, `\n`, `\r` and `\t`. The escape of any other code point is each
-/// language's own, which `escaped` writes.
-pub(super) fn literal(text: &str, escaped: fn(char) -> String) -> String {
-    format!("\"{}\"", within(text, escaped))
-}
-
-/// `text` as it is written between the quotes of a [`literal`].
-pub(super) fn within(text: &str, escaped: fn(char) -> String) -> String {
-    text.chars()
-        .map(|character| written(character, escaped))
-        .collect()
-}
-
-/// `character` as it is written within a literal.
-fn written(character: char, escaped: fn(char) -> String) -> String {
-    let rust = Language::Rust.literal(character.encode_utf8(&mut [0; 4]), Style::default());
-    if rust.starts_with("\"\\u{") {
-        return escaped(character);
-    }
-    let end = rust.len().saturating_sub(1);
-    rust.get(1..end).unwrap_or_default().to_owned()
-}
-
 /// The name of the type that holds the functions of `file`, which is named
 /// after it: the file's own without `.` and `extension`, where it begins with
 /// a capital and has ASCII letters and digits alone. None of `taken` is one,
@@ -145,16 +119,6 @@ pub(super) fn parameters<'e>(
         };
         (ty, argument.name())
     })
-}
-
-/// `name` in camel case, with a `_` after it where it is one of `kept`.
-pub(super) fn unkept(name: &str, kept: &[&str]) -> String {
-    let cased = camel(name);
-    if kept.contains(&cased.as_str()) {
-        format!("{cased}_")
-    } else {
-        cased
-    }
 }
 
 /// All of `when` as a condition of a language that writes one with `&&` and
