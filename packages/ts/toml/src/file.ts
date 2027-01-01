@@ -44,8 +44,7 @@ import type { Document } from './walk.ts';
  * already says what the new one says, however it is written, is left as it is.
  *
  * A string of JavaScript may hold half a character, which no UTF-8 can: in a step, a key or a
- * comment, as in a {@link TomlValue}, it is U+FFFD, the character the file's UTF-8 holds in its
- * place.
+ * comment, as in a {@link TomlValue}, it is U+FFFD, as the file's UTF-8 holds it.
  *
  * A `table` {@link TomlValue} is a table, and a list of tables an array of tables: where a header
  * can open it, set or added as a section of its own, and in braces anywhere else, as
