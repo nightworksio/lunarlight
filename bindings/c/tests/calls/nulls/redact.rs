@@ -104,6 +104,41 @@ fn a_redactor_s_calls_refuse_a_null_and_free_one() {
         // SAFETY: nothing is lent.
         unsafe { lunarlight_alike_difference(None, NOTHING, 0, NOTHING, 0, out, failure) }
     });
+
+    lunarlight_redactor_free(None);
+    lunarlight_stream_free(None);
+    lunarlight_alike_free(None);
+}
+
+#[cfg(feature = "redact")]
+#[test]
+fn a_spelling_and_a_name_s_calls_refuse_a_null() {
+    use lunarlight_c::redact::{
+        lunarlight_redact_holds, lunarlight_redact_is_reference, lunarlight_redact_refused,
+        lunarlight_redact_spelled, lunarlight_redact_spellings,
+    };
+
+    use super::super::surface::secret::Secret;
+
+    let value = Secret::new(b"a", None);
+    unplaced(|failure| {
+        // SAFETY: the spelling is lent for the call.
+        unsafe { lunarlight_redact_spelled(b"base64".as_ptr(), 6, value.0.lent(), None, failure) }
+    });
+    unplaced(|failure| lunarlight_redact_spellings(value.0.lent(), false, None, failure));
+    unplaced(|failure| {
+        // SAFETY: both are lent for the call.
+        unsafe { lunarlight_redact_refused(b"leak".as_ptr(), 4, b"{}".as_ptr(), 2, None, failure) }
+    });
+    unplaced(|failure| {
+        // SAFETY: the name is lent for the call.
+        unsafe { lunarlight_redact_is_reference(b"A".as_ptr(), 1, None, failure) }
+    });
+    unplaced(|failure| {
+        // SAFETY: both are lent for the call.
+        unsafe { lunarlight_redact_holds(b"[]".as_ptr(), 2, b"a".as_ptr(), 1, None, failure) }
+    });
+
     unheld("the value", |out, failure| {
         // SAFETY: the spelling is lent for the call.
         unsafe { lunarlight_redact_spelled(b"url".as_ptr(), 3, None, out, failure) }
@@ -111,10 +146,6 @@ fn a_redactor_s_calls_refuse_a_null_and_free_one() {
     unheld("the value", |out, failure| {
         lunarlight_redact_spellings(None, false, out, failure)
     });
-
-    lunarlight_redactor_free(None);
-    lunarlight_stream_free(None);
-    lunarlight_alike_free(None);
 }
 
 #[cfg(feature = "redact")]
