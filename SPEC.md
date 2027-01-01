@@ -310,6 +310,7 @@ moth derive  moth-derive
 umbrella     lunarlight
 bindings     .0 bridge
              .1 php (ext-lunarlight) · c (lunarlight.h) · python (lunarlight-native) · wasm (@nightworksio/lunarlight-wasm) · wit
+             .2 wit-component
 harnesses    fuzz · redact-probe
 tools        check · shots · bundle · ask
 ```

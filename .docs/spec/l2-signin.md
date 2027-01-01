@@ -12,7 +12,7 @@ The others are in [L2 engines](l2.md),
 [L2 engines that read the web](l2-web.md) and
 [L2 engines that read what people write](l2-text.md).
 
-## L2 `lunarlight-token` (Rust + TS, ext + wasm)
+## L2 `lunarlight-token` (Rust + TS + Go, ext + wasm + c + python)
 
 - Short signed tokens for a purpose, with an expiry, for a magic link, an
   invite or a consent value: a JWT (RFC 7519) held to RFC 8725, which
@@ -77,7 +77,7 @@ The others are in [L2 engines](l2.md),
   PHP's own. A token or a code it is handed is a `Secret`, as a
   `SensitiveParameter`, and one that is not UTF-8 is a `ValueError`.
 
-## L2 `lunarlight-session` (Rust + TS, wasm)
+## L2 `lunarlight-session` (Rust + TS + Go, wasm + c + python)
 
 - A cookie session's core, with no store and no cookie, so every
   language and framework that keeps a session answers alike; `signin`
@@ -117,7 +117,7 @@ The others are in [L2 engines](l2.md),
   SHA-256 through the bytes package, the random bytes from the
   platform's.
 
-## L2 `lunarlight-webauthn` (Rust + TS, wasm)
+## L2 `lunarlight-webauthn` (Rust + TS + Go, wasm + c + python)
 
 - Passkeys on the server, sans I/O: Web Authentication Level 3's
   registration and authentication checked by a relying party, in the order

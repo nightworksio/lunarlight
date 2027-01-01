@@ -7,7 +7,7 @@ events or a name in code. Versions, identifiers and URLs are
 in [L1 names](l1-names.md), the readers of archives in
 [L1 archives](l1-archives.md), and the others in [L1 values](l1.md).
 
-## L1 `lunarlight-xml` (Rust; TypeScript for its HTML reader)
+## L1 `lunarlight-xml` (Rust + TS)
 
 - XML a stranger wrote, read over `quick-xml` with the bytes of every part:
   an element's name, start tag, end tag, inside and whole; an attribute's
