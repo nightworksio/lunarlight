@@ -19,7 +19,7 @@ import type { Piece } from './tree.ts';
 
 /**
  * The text with the characters `from` up to `to` of the scalar `target`, or the place where one
- * written as nothing would be, as `pieces`, a mapping or a sequence that holds something.
+ * written as nothing would be, as `pieces`, a mapping or a sequence that holds something. @internal
  */
 export function planted(
     chars: readonly string[],
