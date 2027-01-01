@@ -25,7 +25,7 @@ in it.
 | [A page in a browser](page.md) | `shortcuts` · `parts` · `dom` · `leptos` |
 | [Talking to services](services.md) | `oauth` · `aws` · `aws-lambda` · `llm` · `mail` · `chat` · `slack` · `gateway` · `mcp` · `mcp-tokio` · `forge` · `forges` · `registry` · `oci` · `ask` · `translate` · `vendors` |
 | [Keeping state](storage.md) | `store` and its backends · `cache` · `audit` · `sql` · `files` and its backends · `claim` |
-| [Work in the background](work.md) | `queue` · `ledger` · `workflow` · `mailer` · `signin` · `signin-mailer` · `webhook-sender` · `daemon` · `stop-tokio` |
+| [Work in the background](work.md) | `queue` · `ledger` · `workflow` · `mailer` · `signin` · `signin-mailer` · `webhook-sender` · `daemon` · `stop-tokio` · `apart` |
 | [Code and repositories](code.md) | `facts` · `directive` · `codeowners` · `ci` · `version` · `check` |
 | [Errors, health and traces](observing.md) | `problem` · `doctor` · `trace` · `trace-grpc` · `log` · `exposition` · `promql` |
 | [Testing](testing.md) | `testkit` · `cassette` · the vectors |

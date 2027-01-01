@@ -69,7 +69,8 @@ pub enum Layer {
     /// native adapters share; above those the adapters that name `native`
     /// or a database's crate, `store-js`, the glue of the backends behind a
     /// JavaScript binding, `trace-grpc`, the native client `trace` sends
-    /// gRPC through, `signin-mailer`, over `signin` and `mailer`, and
+    /// gRPC through, `apart`, a future run by its own request in an isolate
+    /// of Workers, `signin-mailer`, over `signin` and `mailer`, and
     /// `webhook-sender`, over `queue`; and above those the three backends
     /// written with `store-js`. The tests of `queue`, `sql`,
     /// `ledger` and `webhook-sender` run over SQLite, which their ranks are

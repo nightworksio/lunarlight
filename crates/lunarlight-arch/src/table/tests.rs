@@ -223,6 +223,7 @@ fn the_tooling_and_only_the_tooling_is_outside_the_layers() {
         [
             "lunarlight-native",
             "lunarlight-stop-tokio",
+            "lunarlight-apart",
             "lunarlight-open",
             "lunarlight-prompt",
             "lunarlight-moth-wasi-http",
@@ -620,6 +621,7 @@ fn every_rank_above_the_engines_is_the_one_spec_2_2_writes() {
             ("egress-fastly", 1),
             ("trace-grpc", 2),
             ("native", 1),
+            ("apart", 2),
             ("mcp-tokio", 1),
             ("cache", 1),
             ("audit", 1),

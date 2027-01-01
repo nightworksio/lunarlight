@@ -31,6 +31,8 @@ lunarlight-schedule.workspace = true
 # What only a runtime of Fetch reaches: its `Request`, its `Response`, its
 # streams and its console.
 [target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
+# A future of an event run by its own request.
+lunarlight-apart.workspace = true
 lunarlight-clock = { workspace = true, features = ["js"] }
 # The ports handed in: egress through the `fetch` handed in and through the
 # socket opener handed in, each held to an egress policy.
@@ -64,8 +66,6 @@ web-sys = { workspace = true, features = [
 [dev-dependencies]
 # The zone the tests' schedules are read in.
 jiff.workspace = true
-# A line that one request holds a turn at while others wait for it.
-lunarlight-lock.workspace = true
 # The application the tests answer with, its answer packed as a host over
 # Fetch has the application pack it.
 lunarlight-moth = { workspace = true, features = ["compression"] }

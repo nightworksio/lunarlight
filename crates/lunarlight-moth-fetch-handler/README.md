@@ -105,15 +105,12 @@ the whole application shares, for a token another is asking for. The runtime
 cancels one that has nothing of its own under way, lets none use what
 belongs to another, and never drops what a request it cut still held.
 
-`apart` runs a future of an event so that none of that is felt: in the turn
-of its own request, with a beat of its own, and dropped by another's beat,
-some two seconds later, where its request is gone. The hosts over this crate
-run everything through it.
-
-A Worker that serves no application of Moth, and
-holds a `lunarlight_lock::Lock` or a `lunarlight_pace::AtOnce` across its
-requests, hands it each of its events' futures. `apart_in_object` is for the
-calls of a Durable Object.
+`apart`, which is `lunarlight-apart`'s, runs a future of an event so that none
+of that is felt: in the turn of its own request, with a beat of its own, and
+dropped by another's beat where its request is gone. The hosts over this crate
+run everything through it, and a Durable Object's calls through
+`apart_in_object`. A Worker that serves no application of Moth takes that crate
+alone.
 
 It needs a compatibility date of 2024-10-14 or later. A text, a token, a key
 or a row one request fetched may be kept for the others; a body, a socket, a

@@ -11,6 +11,7 @@ fn a_core_crate_names_a_host_crate_only_for_its_tests() {
         "lunarlight-open",
         "lunarlight-native",
         "lunarlight-stop-tokio",
+        "lunarlight-apart",
     ];
     for from in [
         "lunarlight-doctor",
@@ -68,6 +69,7 @@ fn an_adapter_and_a_host_may_name_a_host_crate() {
         ("lunarlight-mcp-tokio", "lunarlight-stop-tokio"),
         ("lunarlight-trace-grpc", "lunarlight-native"),
         ("lunarlight-moth-tokio", "lunarlight-stop-tokio"),
+        ("lunarlight-moth-fetch-handler", "lunarlight-apart"),
         ("lunarlight", "lunarlight-open"),
     ] {
         let workspace = with(from, dependency(to, Kind::Normal));

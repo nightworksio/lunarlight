@@ -569,7 +569,7 @@ in from JavaScript.
   in no `waitUntil` is told so once, by an error on the console.
 - **One request among others**, in an isolate of Workers, whatever one waits
   for another with, `lunarlight-lock`, a start or a stream. `apart` of
-  `lunarlight-moth-fetch-handler` runs each event's work, here and in
+  `lunarlight-apart` runs each event's work, here and in
   `moth-workers`:
   - It is polled in the turn of its own request. What wakes it resolves a
     promise that request made, so nothing of it runs in another's turn, where it

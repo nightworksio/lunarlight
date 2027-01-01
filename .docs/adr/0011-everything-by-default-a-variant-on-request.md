@@ -153,7 +153,7 @@ hand.
 
 **What the `lunarlight` crate leaves out.** It carries every component of
 the root workspace but `testkit`, which is never shipped, and none of the
-host crates `native`, `stop-tokio` and `open`. A host crate reaches its
+host crates `native`, `stop-tokio`, `apart` and `open`. A host crate reaches its
 host for itself and carries out no component's port: the adapters that
 need one name it, and a program that wants one takes it alone.
 

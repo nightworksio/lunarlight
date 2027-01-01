@@ -37,6 +37,7 @@ publish = true
 # rather than drifts.
 [workspace.dependencies]
 lunarlight-activitypub = { path = "crates/lunarlight-activitypub", version = "0.0.0" }
+lunarlight-apart = { path = "crates/lunarlight-apart", version = "0.0.0" }
 lunarlight-audit = { path = "crates/lunarlight-audit", version = "0.0.0" }
 lunarlight-aws = { path = "crates/lunarlight-aws", version = "0.0.0" }
 lunarlight-aws-lambda = { path = "crates/lunarlight-aws-lambda", version = "0.0.0" }

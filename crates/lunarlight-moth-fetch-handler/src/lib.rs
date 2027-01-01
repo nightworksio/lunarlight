@@ -103,15 +103,12 @@
 //! cancels one that has nothing of its own under way, lets none use what
 //! belongs to another, and never drops what a request it cut still held.
 //!
-//! `apart` runs a future of an event so that none of that is felt: in the turn
-//! of its own request, with a beat of its own, and dropped by another's beat,
-//! some two seconds later, where its request is gone. The hosts over this crate
-//! run everything through it.
-//!
-//! A Worker that serves no application of Moth, and
-//! holds a `lunarlight_lock::Lock` or a `lunarlight_pace::AtOnce` across its
-//! requests, hands it each of its events' futures. `apart_in_object` is for the
-//! calls of a Durable Object.
+//! `apart`, which is `lunarlight-apart`'s, runs a future of an event so that none
+//! of that is felt: in the turn of its own request, with a beat of its own, and
+//! dropped by another's beat where its request is gone. The hosts over this crate
+//! run everything through it, and a Durable Object's calls through
+//! `apart_in_object`. A Worker that serves no application of Moth takes that crate
+//! alone.
 //!
 //! It needs a compatibility date of 2024-10-14 or later. A text, a token, a key
 //! or a row one request fetched may be kept for the others; a body, a socket, a
@@ -134,8 +131,6 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 mod answering;
-#[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
-mod apart;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod asked;
 mod build;
@@ -148,8 +143,6 @@ mod outgoing;
 mod ports;
 mod time;
 mod told;
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-mod turns;
 mod unserved;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod voice;
@@ -169,8 +162,6 @@ pub use crate::outgoing::{fetched, is_packed};
 pub use crate::ports::{Ports, Unbound, Unported};
 pub use crate::time::{instant, millis, span_millis};
 pub use crate::told::{Told, told};
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub use crate::turns::{apart, apart_in_object};
 pub use crate::unserved::Unserved;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use crate::voice::{Console, Voice};
@@ -178,3 +169,5 @@ pub use crate::voice::{Console, Voice};
 pub use crate::written::{
     Answered, Carried, Over, Pipe, Piping, answered, head_of, init, respond, transform, woke,
 };
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+pub use lunarlight_apart::{apart, apart_in_object};

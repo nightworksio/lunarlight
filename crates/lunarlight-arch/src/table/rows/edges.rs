@@ -83,6 +83,12 @@ pub(super) const EDGES: &[Component] = &[
     // the operating system's, so it is a host's and no core crate's, and it
     // adapts no component. Whatever serves on tokio waits for them by it.
     Row::new("lunarlight-stop-tokio", Layer::Edges, Role::Host),
+    // A future run by its own request among the others of an isolate of
+    // Workers, for whoever waits there on `lock`, `pace`, `cache` or
+    // `oauth`'s keys. It reaches the runtime's promises, and its timer by
+    // `egress-fetch`, a rank below it, so it is a host's and no core crate's,
+    // and it adapts no component.
+    at(2, Row::new("lunarlight-apart", Layer::Edges, Role::Host)),
     // A program that is a server of the Model Context Protocol: `mcp`'s
     // session, in a layer below, served on the program's own streams until
     // `stop-tokio`, a rank below, says to stop. It takes the streams for
