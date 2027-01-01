@@ -31,8 +31,16 @@ pub const MOST_OPTIONS: usize = 25;
 /// (<https://discord.com/developers/docs/interactions/application-commands#registering-a-command>).
 pub const MOST_COMMANDS: usize = 100;
 /// The most characters of the reason a server's audit log keeps for what a
-/// bot did
+/// bot did, counted as the reason is written and not as it is encoded.
+///
+/// Discord gives the entry's `reason` 1 to 512 characters, and the header it
+/// is read from "1-512 URL-encoded UTF-8 characters"
 /// (<https://discord.com/developers/docs/resources/audit-log#audit-log-entry-object>).
+/// It does not say outright whether the header is counted before its encoding
+/// or after. This is the first, which is the entry's own bound. A reason
+/// whose encoding is longer, as one in another script soon is, may therefore
+/// be refused by Discord, as [`Kind::Refused`], and the act with it: a caller
+/// that cannot have that keeps its reason short.
 pub const MOST_REASON_CHARS: usize = 512;
 /// The header Discord reads that reason from (same page).
 const AUDIT_REASON: &str = "X-Audit-Log-Reason";
@@ -485,6 +493,8 @@ impl Target {
     ///
     /// It is percent-encoded, as Discord asks, so a reason of any script is
     /// kept as it is written, and takes the place of one the request named.
+    /// One whose encoding is past [`MOST_REASON_CHARS`] may be refused by
+    /// Discord, as that says, and the act is then not done.
     ///
     /// ```
     /// use lunarlight_chat::Target;
