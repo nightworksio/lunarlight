@@ -172,8 +172,8 @@ func doubleOf(given any) (float64, error) {
 	return number.Float64()
 }
 
-// context is the context a vector says a span or a record was received in.
-func context(told map[string]any) (*trace.SpanContext, error) {
+// receivedIn is the context a vector says a span or a record was received in.
+func receivedIn(told map[string]any) (*trace.SpanContext, error) {
 	parent, _ := told["traceparent"].(string)
 	read, err := trace.ReadTraceparent(context.Background(), parent)
 	if err != nil {
@@ -228,7 +228,7 @@ func parented(span map[string]any, begun []trace.SpanContext) (*trace.SpanContex
 	if place, ok := vectors.Int(above["span"]); ok {
 		return &begun[place], nil
 	}
-	return context(above)
+	return receivedIn(above)
 }
 
 // settled is the status a span of a vector ends with, where it says one.
@@ -478,7 +478,7 @@ func logs(name string, given map[string]any) (any, error) {
 		}
 		var within *trace.SpanContext
 		if told, ok := record["context"].(map[string]any); ok {
-			if within, err = context(told); err != nil {
+			if within, err = receivedIn(told); err != nil {
 				return nil, err
 			}
 		}

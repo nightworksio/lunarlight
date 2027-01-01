@@ -35,7 +35,7 @@ func TestATokenIsNeitherLentNorTakenBeforeOpenIDIsLoaded(t *testing.T) {
 	if native.IDToken("a token") != nil {
 		t.Fatal("a token is lent before openid is loaded")
 	}
-	_, err := native.Run("secret", func(f *native.Frame) (any, error) { return native.TakeIDToken(f) })
+	_, err := native.Run(context.Background(), "secret", func(f *native.Frame) (any, error) { return native.TakeIDToken(f) })
 	if !errors.Is(err, lunarlight.ErrFault) {
 		t.Fatalf("a token taken before openid is loaded answers %v", err)
 	}
