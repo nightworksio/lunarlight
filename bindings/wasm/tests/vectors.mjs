@@ -139,6 +139,12 @@ function learnedBy(glue) {
     const refused = thrownBy(() => set(learned));
     if (refused?.kind !== "request") failures.push(`${name} after the first value is ${JSON.stringify(refused?.kind)}`);
   }
+  for (const seconds of [-1, NaN]) {
+    for (const name of ["margin", "retained"]) {
+      const refused = thrownBy(() => new glue.Learned("{}", 8, [], [])[name](seconds));
+      if (refused?.kind !== "request") failures.push(`${name} of ${seconds} is ${JSON.stringify(refused?.kind)}`);
+    }
+  }
   return failures;
 }
 
