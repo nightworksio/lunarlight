@@ -2,9 +2,7 @@
 
 use lunarlight_rand::{SystemRandom, Undrawn};
 use lunarlight_secret::Secret;
-use lunarlight_store::{
-    Cursor, FailedKind, Kv as _, MOST_KEY_BYTES, PageSize, StoreError, Together, Write,
-};
+use lunarlight_store::{Cursor, FailedKind, Kv as _, MOST_KEY_BYTES, PageSize, Together, Write};
 use lunarlight_store_dynamodb::{Credentials, DynamoDb, Table};
 use lunarlight_testkit::conformance::{
     kv_conformance, lease_conformance, limit_conformance, reads_a_page_alone,
