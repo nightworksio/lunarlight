@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { createInterface } from "node:readline";
 import { join } from "node:path";
 
-import { conform, leaving, listening, overHttp, panickedLater, said, waking, wakingLeft } from "../../lunarlight-moth/tests/hosts.mjs";
+import { conform, leaving, listening, overHttp, panickedLater, said, talking, waking, wakingLeft } from "../../lunarlight-moth/tests/hosts.mjs";
 
 const crate = join(import.meta.dirname, "..");
 const built = execFileSync("cargo", ["build", "--locked", "--example", "conformance", "--message-format", "json"], {
@@ -51,6 +51,7 @@ try {
   await listening(send, gone);
   const conforming = async () => [
     ...(await conform(send, { leave: leaving(port, () => log) })),
+    ...(await talking(port)),
     ...(await panickedLater(send)),
     ...(await waking(send, () => log)),
     ...(await wakingLeft(send, () => log)),
