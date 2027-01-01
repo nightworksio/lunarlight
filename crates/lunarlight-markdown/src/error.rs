@@ -39,6 +39,12 @@ pub enum Kind {
     /// that starts a list item where a block may be open, which is the
     /// item itself where the document has one such line.
     OpenBlock,
+    /// What may be a link whose text starts with a `^` and an image, as in
+    /// `[^![a](b)](c)`, is in an image's description, which is read as text
+    /// alone. With GitHub's additions the parser stops the process on such
+    /// a link, and whether it is one cannot be told there. Every other such
+    /// link is read.
+    UnclearLink,
     /// A line of `=` or `-` that may underline nothing, because a
     /// definition or another such line is straight before it, is followed
     /// by lines of text that end at an underline of their own, as in
@@ -126,6 +132,7 @@ impl Kind {
             Self::LooseUnderline => "loose_underline",
             Self::UnendedTable => "unended_table",
             Self::UnclearTitle => "unclear_title",
+            Self::UnclearLink => "unclear_link",
             Self::FrontMatter => "front_matter",
             #[cfg(feature = "parse")]
             Self::Yaml(kind) => kind.name(),
@@ -150,6 +157,7 @@ impl Kind {
             Self::LooseUnderline => messages::kind_loose_underline(),
             Self::UnendedTable => messages::kind_unended_table(),
             Self::UnclearTitle => messages::kind_unclear_title(),
+            Self::UnclearLink => messages::kind_unclear_link(),
             Self::FrontMatter => messages::kind_front_matter(),
             #[cfg(feature = "parse")]
             Self::Yaml(kind) => kind.message(),

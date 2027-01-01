@@ -39,6 +39,11 @@ impl Explain for Error {
                 said::unread(),
                 messages::explained_todo_unclear_title(),
             ),
+            Kind::UnclearLink => (
+                messages::explained_what_document(),
+                said::unread(),
+                messages::explained_todo_unclear_link(),
+            ),
             Kind::FrontMatter => (
                 messages::explained_what_front_matter(),
                 said::unread(),
@@ -221,6 +226,14 @@ mod tests {
         assert_eq!(problem.means(), UNREAD);
         let todo = "Write the title after that place on one line";
         assert!(problem.todo().starts_with(todo));
+    }
+
+    #[test]
+    fn a_link_no_one_can_tell_is_to_be_taken_out_of_the_description() {
+        let problem = error("![[^![a](b)](c)](d)", &Options::new().gfm()).explain(NO_PAGE);
+        assert_eq!(problem.what(), "The document cannot be read.");
+        assert_eq!(problem.means(), UNREAD);
+        assert!(problem.todo().starts_with("Take the `^` or the link out"));
     }
 
     #[test]

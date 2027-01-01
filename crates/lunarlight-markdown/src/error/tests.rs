@@ -30,6 +30,11 @@ fn each_kind_has_a_name_and_a_message() {
             "whether a text after a link's address is its title cannot be told here",
         ),
         (
+            Kind::UnclearLink,
+            "unclear_link",
+            "whether an image's description holds a link that starts with an image cannot be told",
+        ),
+        (
             Kind::FrontMatter,
             "front_matter",
             "the front matter is not written in its language",

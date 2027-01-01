@@ -28,6 +28,11 @@ message = "of een tekst na het adres van een link de titel ervan is, valt hier n
 state = "draft"
 source = "5ad4ad63b6a0eb1a"
 
+[kind.unclear_link]
+message = "of in de beschrijving van een afbeelding een link staat die met een afbeelding begint, valt niet te zeggen"
+state = "draft"
+source = "e6ad4b98b73dfe30"
+
 [kind.front_matter]
 message = "de front matter is niet in de eigen taal ervan geschreven"
 state = "reviewed"
@@ -187,6 +192,11 @@ source = "72233f0ff8abdd0c"
 message = "Schrijf de titel na die plek op één regel, of haal de link uit de beschrijving van de afbeelding."
 state = "draft"
 source = "911362a23de6fcd7"
+
+[explained.todo.unclear_link]
+message = "Haal het teken `^` of de link uit de beschrijving van de afbeelding op die plek."
+state = "draft"
+source = "0845815856dc7276"
 
 [explained.todo.front_matter]
 message = "Controleer de front matter op die regel, of vraag om een exemplaar dat heel is."

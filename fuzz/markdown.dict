@@ -54,7 +54,9 @@
 "\"\"\""
 # The shapes the parser stops the process on, which `parse` refuses: a list
 # item that ends an open block of an item of the other kind of list, and an
-# underline that underlines nothing before text with one of its own.
+# underline that underlines nothing before text with one of its own. And
+# those it is handed in another form: a title over more than one line, and a
+# link that starts with a `^` and an image.
 "1. ~~~\x0a-"
 "- ```\x0a1. "
 "1. <!--\x0a- "
@@ -111,3 +113,10 @@
 "</>"
 "/>"
 "// \x0d"
+"](b \"c \x0ad\")"
+"](b (c \x0ad))"
+"\\](b \"c \x0ad\")"
+"[^!["
+"[^![a](b)](c)"
+"[^![a](b)]["
+"![^![a](b)](c)"
