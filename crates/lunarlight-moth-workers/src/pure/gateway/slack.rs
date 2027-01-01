@@ -36,13 +36,6 @@ use super::Live;
 /// as undelivered, and the acknowledgement has a way to go.
 pub(crate) const ANSWER_WITHIN: Duration = Duration::from_secs(2);
 
-/// How long the app has for a piece of its work, unless it is told
-/// otherwise: as long as Cloudflare has the work of a queue, a cron trigger or
-/// an alarm run
-/// (<https://developers.cloudflare.com/workers/platform/limits/#duration>).
-/// It is minutes more than an answer to a person should take.
-pub(crate) const WORK_WITHIN: Duration = Duration::from_mins(15);
-
 /// How many envelopes the app works on beside the session at most. The next
 /// is handed over once one of them is done or dropped, and Slack waits with
 /// it.

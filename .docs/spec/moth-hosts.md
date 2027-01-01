@@ -760,6 +760,15 @@ runtime and the kit's Workers adapters.
   nothing. A session the handler stopped is suspended and kept; one that
   stopped, as where Discord refused the token, forgets its place and is
   said on the console.
+- **A bot that does not end.** A dispatch has fifteen minutes from when the
+  first serving was delivered it, `DISCORD_WORK_WITHIN`, or what
+  `work_within` says. Past it the work is dropped and said on the console by
+  the dispatch's name and sequence number, and the serving that is current
+  keeps the place after it, so it counts as handled.
+- **A dispatch that may come twice.** One that takes longer than some 100
+  seconds has its serving lapse, and the next hands it over again. A third
+  does not, and waits: whichever serving's bot is done with it is done with
+  it for all. An object let go of knows nothing of this, and begins anew.
 - **An app's session in an object.** `SlackGateway` is an `Alarm` as
   `DiscordGateway` is, for Slack's Socket Mode, and takes no place up: Slack
   keeps none. An envelope is marked in the object's SQLite database before

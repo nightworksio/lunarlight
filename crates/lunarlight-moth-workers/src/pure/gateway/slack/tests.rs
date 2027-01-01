@@ -15,7 +15,7 @@ use lunarlight_testkit::{
 };
 
 use super::*;
-use crate::pure::gateway::STALE;
+use crate::pure::gateway::{STALE, WORK_WITHIN};
 
 const HELLO: &str = r#"{"type":"hello","num_connections":1}"#;
 
