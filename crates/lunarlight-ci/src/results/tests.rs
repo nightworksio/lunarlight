@@ -651,7 +651,7 @@ fn a_refusal_keeps_its_status_and_what_was_said_withheld() {
     assert!(
         error
             .to_string()
-            .starts_with("the results service refused the request with 401: ")
+            .starts_with("the results service refused the request (401): ")
     );
     // The call's refusal is beneath, and no client's account of a silence.
     let beneath = std::error::Error::source(&error);
@@ -671,7 +671,7 @@ fn a_refusal_keeps_its_status_and_what_was_said_withheld() {
     );
     assert_eq!(
         refused.to_string(),
-        "the results service answered with more than is read, which is 4 bytes"
+        "the results service answered with more than is read, which is 4 bytes (200)"
     );
     let mut html = answer(200, "{}");
     html.headers

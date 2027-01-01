@@ -128,11 +128,11 @@ test('an answer too long names the limit that held, and none where it names none
         kind: 'too_long',
         mostBytes: 1,
         message:
-            'GitHub Actions answered the request for an ID token with more than is read, which is 1 byte',
+            'GitHub Actions answered the request for an ID token with more than is read, which is 1 byte (200)',
     });
     expect(refused().mostBytes).toBeUndefined();
     expect(refused().message).toBe(
-        'GitHub Actions answered the request for an ID token with more than is read',
+        'GitHub Actions answered the request for an ID token with more than is read (200)',
     );
 });
 
@@ -146,7 +146,7 @@ test('a refusal that said nothing is said without a colon', () => {
     expect(thrown).toBeInstanceOf(IdTokenError);
     expect((thrown as IdTokenError).answered).toBe('');
     expect((thrown as IdTokenError).message).toBe(
-        'GitHub Actions refused the request for an ID token with 403',
+        'GitHub Actions refused the request for an ID token (403)',
     );
 });
 
@@ -168,7 +168,7 @@ test('a refusal keeps its status and what was said, withheld', () => {
     expect(thrown?.status).toBe(401);
     expect(thrown?.answered).not.toContain(token);
     expect(
-        thrown?.message.startsWith('GitHub Actions refused the request for an ID token with 401: '),
+        thrown?.message.startsWith('GitHub Actions refused the request for an ID token (401): '),
     ).toBe(true);
     expect(thrown?.cause).toBeDefined();
 });

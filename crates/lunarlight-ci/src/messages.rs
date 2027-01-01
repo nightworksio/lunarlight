@@ -29,36 +29,6 @@ pub(crate) fn unset(name: &str) -> Message<'_> {
         .public("name", name)
 }
 
-/// What says that a request was refused. The status is the number a service answers with.
-pub(crate) fn part_status(what: &dyn Says, status: impl Into<Whole>) -> Message<'_> {
-    let status: Whole = status.into();
-    let english = format!("{what} with {status}");
-    Message::new("ci.part.status", english)
-        .public("what", what.said())
-        .public("status", status)
-}
-
-/// What says that a request was refused. The answer is what the service said of it, in its own words.
-pub(crate) fn part_said<'m>(what: &'m dyn Says, answer: &'m str) -> Message<'m> {
-    let english = format!("{what}: {answer}");
-    Message::new("ci.part.said", english)
-        .public("what", what.said())
-        .private("answer", answer)
-}
-
-/// What says that an answer is longer than is read.
-pub(crate) fn part_limit(what: &dyn Says, most: impl Into<Whole>) -> Message<'_> {
-    let most: Whole = most.into();
-    let english = if most.get() == 1 {
-        format!("{what}, which is 1 byte")
-    } else {
-        format!("{what}, which is {most} bytes")
-    };
-    Message::new("ci.part.limit", english)
-        .public("what", what.said())
-        .public("most", most)
-}
-
 /// A CI is a service that runs the jobs of a project.
 pub(crate) const fn id_token_no_ci() -> Message<'static> {
     Message::plain("ci.id_token.no_ci", "no CI known here runs this job, so it has no ID token")
