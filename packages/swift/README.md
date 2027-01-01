@@ -6,7 +6,7 @@ library. It takes SwiftPM 6.2 or later. Name the package, and the product of
 each module a target uses:
 
 ```swift
-.package(url: "https://github.com/nightworksio/lunarlight-swift", .upToNextMinor(from: "0.1.0"))
+.package(url: "https://github.com/nightworksio/lunarlight-swift", .upToNextMinor(from: "0.0.0"))
 ```
 
 ```swift
