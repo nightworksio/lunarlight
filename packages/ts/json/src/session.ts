@@ -241,9 +241,7 @@ export class Session {
             const last = runs.at(-1);
             const goesOn =
                 last !== undefined &&
-                (last[1] === undefined
-                    ? at === undefined
-                    : at !== undefined && last[1] + (length - last[0]) === at);
+                (last[1] === undefined ? at === undefined : last[1] + (length - last[0]) === at);
             if (!goesOn) {
                 runs.push([length, at]);
             }
