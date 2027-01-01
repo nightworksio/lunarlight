@@ -381,9 +381,6 @@ export function sameAscii(one: string, other: string): boolean {
     return lower(one) === lower(other);
 }
 
-// Half a character, which a string of Rust cannot hold.
-const HALF = /\p{Cs}/gu;
-
 /**
  * The runs of the characters Rust's `{:?}` writes as their escape, each its first and last code
  * point, read of `ESCAPED` the first time a text is quoted.
@@ -436,7 +433,7 @@ function escaped(code: number): boolean {
  * terminal as Rust's `escape_default` does, unquoted and by other rules.
  */
 export function debugQuoted(text: string): string {
-    return `"${Array.from(text.replace(HALF, '\ufffd'), escape).join('')}"`;
+    return `"${Array.from(wellFormed(text), escape).join('')}"`;
 }
 
 function escape(character: string): string {
