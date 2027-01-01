@@ -10,9 +10,7 @@
 // line of one that is too wide is written under `IGNORE`, which tells
 // Prettier to leave it.
 
-import { cut, lower } from '@nightworksio/lunarlight-shared';
-
-import { width } from './layout.ts';
+import { characters, cut, lower } from '@nightworksio/lunarlight-shared';
 
 /** The columns Prettier keeps a line within. */
 export const WIDTH = 80;
@@ -172,7 +170,7 @@ export function ignored(line: string): string[] {
  */
 export function either(lead: string, held: string): string[] {
     const one = `${lead} ${held};`;
-    return width(one) <= WIDTH ? [one] : [lead, deeper(`${held};`)];
+    return characters(one) <= WIDTH ? [one] : [lead, deeper(`${held};`)];
 }
 
 /** `member` as one of a union written a member to a line, then `suffix`. */
@@ -196,7 +194,7 @@ function braced(lead: string, value: Type, indent: number, closed: string): stri
  */
 function lines(lead: string, type: Type, indent: number, stated: Stated): string[] | undefined {
     const one = `${lead} ${flat(type)};`;
-    if (indent + width(one) <= WIDTH) {
+    if (indent + characters(one) <= WIDTH) {
         return [one];
     }
     if (stated === 'computed') {
@@ -241,7 +239,9 @@ function listed(
     }
     const inner = deeper(flat(item));
     const within =
-        indent + width(inner) <= WIDTH ? [inner] : item.members.map((member) => barred(member, ''));
+        indent + characters(inner) <= WIDTH
+            ? [inner]
+            : item.members.map((member) => barred(member, ''));
     return [`${lead} (`, ...within, ')[];'];
 }
 
@@ -300,13 +300,13 @@ function united(
     if (!members.every(inline)) {
         return undefined;
     }
-    if (indent + width(below) <= WIDTH) {
+    if (indent + characters(below) <= WIDTH) {
         return [lead, below];
     }
     const last = members.length - 1;
     const each = members.map((member, at) => barred(member, at === last ? ';' : ''));
     // A member too wide for its line is broken within, which is nothing
     // where every member is simple.
-    const wide = each.some((line) => indent + width(line) > WIDTH);
+    const wide = each.some((line) => indent + characters(line) > WIDTH);
     return wide && !members.every(simple) ? undefined : [lead, ...each];
 }

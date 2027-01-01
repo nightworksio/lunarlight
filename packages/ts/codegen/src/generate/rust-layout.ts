@@ -10,9 +10,7 @@
 // counted in characters, which is what rustfmt counts for every character
 // a terminal shows one column wide.
 
-import { append, byUnits } from '@nightworksio/lunarlight-shared';
-
-import { width } from './layout.ts';
+import { append, byUnits, characters } from '@nightworksio/lunarlight-shared';
 
 /** The columns rustfmt keeps a line within. */
 export const WIDTH = 100;
@@ -88,7 +86,7 @@ function partsOf(type: Type): readonly Type[] {
 /** Whether no tuple in `type` is wider than rustfmt writes one on a line. */
 function tight(type: Type): boolean {
     const wide =
-        type.kind === 'tuple' && type.parts.length > 1 && width(joined(type.parts)) > TUPLE;
+        type.kind === 'tuple' && type.parts.length > 1 && characters(joined(type.parts)) > TUPLE;
     return !wide && partsOf(type).every(tight);
 }
 
@@ -131,7 +129,7 @@ export class Layout {
      */
     #lines(type: Type, indent: number, offset: number, suffix: string): string[] {
         const whole = flat(type);
-        const fits = offset + width(whole) + width(suffix) <= WIDTH;
+        const fits = offset + characters(whole) + characters(suffix) <= WIDTH;
         if ((fits && tight(type)) || partsOf(type).length === 0) {
             return [`${whole}${suffix}`];
         }
@@ -167,7 +165,9 @@ export class Layout {
      * starting at the column `offset`.
      */
     #fits(lines: readonly string[], offset: number): boolean {
-        return lines.every((line, at) => (at === 0 ? offset : this.#depth) + width(line) <= WIDTH);
+        return lines.every(
+            (line, at) => (at === 0 ? offset : this.#depth) + characters(line) <= WIDTH,
+        );
     }
 
     /**
@@ -181,7 +181,7 @@ export class Layout {
      * within the width is left on its line, as rustfmt leaves it.
      */
     assigned(lead: string, type: Type, suffix: string): string[] {
-        const after = this.#depth + width(lead) + 1;
+        const after = this.#depth + characters(lead) + 1;
         const beside = this.#lines(type, 0, after, suffix);
         const besideFits = this.#fits(beside, after);
         if (beside.length === 1 && besideFits) {
@@ -207,7 +207,7 @@ export class Layout {
      */
     variant(name: string, type: Type): string[] {
         const whole = `${name}(${flat(type)}),`;
-        if (this.#depth + width(whole) <= WIDTH && tight(type)) {
+        if (this.#depth + characters(whole) <= WIDTH && tight(type)) {
             return [whole];
         }
         const under = this.#depth + STEP;
@@ -225,7 +225,7 @@ export class Layout {
      */
     wrapped(name: string, type: Type): string[] {
         const whole = `pub struct ${name}(pub ${flat(type)});`;
-        if (this.#depth + width(whole) <= WIDTH && tight(type)) {
+        if (this.#depth + characters(whole) <= WIDTH && tight(type)) {
             return [whole];
         }
         const under = this.#depth + STEP;
@@ -234,7 +234,7 @@ export class Layout {
         // The one line the field may be: a column wider than the width. A
         // type broken there is broken the same after two spaces, since the
         // column it starts at says only whether it is broken.
-        const roomy = under + width(field) - 1;
+        const roomy = under + characters(field) - 1;
         const held = this.#lines(type, STEP, roomy, ',');
         if (held.length === 1) {
             return this.#fits(held, roomy)
@@ -254,7 +254,7 @@ export class Layout {
     attribute(said: string, kind: Attributed): string[] {
         const whole = `#[serde(${said})]`;
         const most = kind === 'item' ? WIDTH : WIDTH - 1;
-        if (this.#depth + width(whole) <= most) {
+        if (this.#depth + characters(whole) <= most) {
             return [whole];
         }
         return ['#[serde(', `${spaces(STEP)}${said}`, ')]'];
@@ -270,10 +270,10 @@ export class Layout {
 export function derive(traits: readonly string[]): string[] {
     const together = traits.join(', ');
     const whole = `#[derive(${together})]`;
-    if (width(whole) <= DERIVE) {
+    if (characters(whole) <= DERIVE) {
         return [whole];
     }
-    if (STEP + width(together) <= WIDTH) {
+    if (STEP + characters(together) <= WIDTH) {
         return ['#[derive(', `${spaces(STEP)}${together},`, ')]'];
     }
     return ['#[derive(', ...traits.map((name) => `${spaces(STEP)}${name},`), ')]'];

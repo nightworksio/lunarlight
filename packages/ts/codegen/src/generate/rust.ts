@@ -486,9 +486,7 @@ function variantsOf(
 
 /** The fields of `item`, which is a struct or a variant of a tagged union. */
 function fieldsOf({ body }: Item): Fields {
-    return body.kind === 'struct' || body.kind === 'variant'
-        ? body.fields
-        : { fields: [], rest: { kind: 'open' } };
+    return (body as Extract<Body, { readonly fields: Fields }>).fields;
 }
 
 /**
@@ -673,7 +671,7 @@ function member(writer: Writer, field: Member, within: Within): boolean {
  */
 function presetOf(planned: Planned, said: Given): string | undefined {
     if (planned.kind === 'nullable') {
-        const inner = said.kind === 'null' ? undefined : presetOf(planned.inner, said);
+        const inner = presetOf(planned.inner, said);
         return inner === undefined ? undefined : `::std::option::Option::Some(${inner})`;
     }
     if (planned.kind === 'item' && planned.item.body.kind === 'alias') {

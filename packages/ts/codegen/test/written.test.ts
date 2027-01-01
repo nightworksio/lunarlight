@@ -1,8 +1,11 @@
 // What each language writes of each kind of type, line for line, as the Rust crate writes it.
 
-import { Schema } from '@nightworksio/lunarlight-schema';
+import { type Constant, Schema } from '@nightworksio/lunarlight-schema';
 import { expect, test } from 'vitest';
 
+import { given } from '../src/generate/preset.ts';
+import { keys } from '../src/generate/open.ts';
+import type { Item, Planned } from '../src/generate/plan.ts';
 import { Generator, inert, type Language } from '../src/index.ts';
 import { described, documented, HOSTILE, INFOS } from './hostile.ts';
 
@@ -427,4 +430,23 @@ test('a type in place in a typed rest or a map is named by its value', () => {
         'r-value.ts',
         'r.ts',
     ]);
+});
+
+test('an option is known by its keys through a secret, and a word by no default that is none', () => {
+    const word = { value: 'on', name: 'On' } as unknown as Extract<
+        Item['body'],
+        { kind: 'words' }
+    >['words'][number];
+    const words: Item = {
+        name: 'Power',
+        stem: 'power',
+        doc: undefined,
+        body: { kind: 'words', words: [word] },
+    };
+    const item: Planned = { kind: 'item', item: words };
+    expect(keys([{ kind: 'secret', inner: item }])).toEqual([['on']]);
+    const field = { json: 'a', name: 'a', type: item, required: false, doc: undefined };
+    const constant = (value: Constant) => given({ ...field, preset: { kind: 'constant', value } });
+    expect(constant({ kind: 'string', text: 'on' })).toEqual({ kind: 'word', set: 'Power', word });
+    expect(constant({ kind: 'bool', value: true })).toBeUndefined();
 });
