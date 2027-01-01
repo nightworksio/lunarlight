@@ -65,11 +65,11 @@ export const PYTHON_BUILT_INS: readonly string[] = [
 /** How the types are asked to be written. */
 export interface Asked {
     /** Each open where a value the schema does not say can be told apart. */
-    readonly open: boolean;
+    readonly open?: boolean;
     /** As what a JSON reader gives: phpstan's types of arrays, or Python's of dicts. */
-    readonly shapes: boolean;
+    readonly shapes?: boolean;
     /** Each description as the Markdown its schema has, and not as plain text. */
-    readonly live: boolean;
+    readonly live?: boolean;
     /** A field that may be left out as what its schema's `default` says. */
     readonly defaults?: boolean;
 }
@@ -211,10 +211,10 @@ export class Plan {
     }
 
     /**
-     * The types of `model` to write in `language`, the document's type named `root`, as they are
-     * `asked`.
+     * The types of `model` to write in `language`, the document's type named `root` and left out
+     * where that is nothing, as they are `asked`.
      */
-    static of(model: Model, language: Language, root: string, asked: Asked): Plan {
+    static of(model: Model, language: Language, root: string | undefined, asked: Asked = {}): Plan {
         const planner = new Planner(language, asked);
         const defined = model
             .definitions()
@@ -228,7 +228,9 @@ export class Plan {
         // A document of `$defs` alone says nothing of its own value, and is its named types.
         const entry = model.entry();
         const rooted =
-            entry.kind === 'named' || (entry.kind === 'any' && defined.length > 0)
+            root === undefined ||
+            entry.kind === 'named' ||
+            (entry.kind === 'any' && defined.length > 0)
                 ? undefined
                 : planner.take(root, undefined);
         for (const [definition, item] of defined) {
@@ -239,14 +241,15 @@ export class Plan {
                 entry.kind === 'inline' ? entry.shape : { kind: 'alias', type: entry };
             rooted.body = planner.shape(shape, rooted);
         }
-        if (asked.open) {
+        if (asked.open === true) {
             planner.open();
         }
         // A shape writes a field and a word as the JSON does, by no name.
         const { collisions } = planner;
-        const named = asked.shapes
-            ? collisions.filter(({ within }) => within === undefined)
-            : collisions;
+        const named =
+            asked.shapes === true
+                ? collisions.filter(({ within }) => within === undefined)
+                : collisions;
         return new Plan(planner.items, named, planner.byName, planner.sources, planner.secret);
     }
 }
@@ -390,7 +393,7 @@ class Planner {
     /** Whether a name is one of phpstan's types and not a class. */
     readonly #shapes: boolean;
     /** Whether a description is the Markdown its schema has. */
-    readonly #live: boolean;
+    readonly #live: boolean | undefined;
     /** Whether a field holds what its schema's `default` says. */
     readonly #defaults: boolean;
     /** Whether a secret was planned. */
@@ -408,9 +411,9 @@ class Planner {
 
     constructor(language: Language, { shapes, live, defaults }: Asked) {
         this.language = language;
-        this.#shapes = shapes && language === 'php';
+        this.#shapes = shapes === true && language === 'php';
         this.#live = live;
-        this.#defaults = defaults === true && !shapes;
+        this.#defaults = defaults === true && shapes !== true;
     }
 
     /**
@@ -422,7 +425,7 @@ class Planner {
         if (doc === undefined) {
             return undefined;
         }
-        if (!this.#live) {
+        if (this.#live !== true) {
             return inert(doc);
         }
         return this.language === 'rust' ? blockless(doc) : doc;

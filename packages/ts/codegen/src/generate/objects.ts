@@ -7,9 +7,6 @@ import { type Model, plain } from '@nightworksio/lunarlight-schema';
 import type { Language } from '../escape.ts';
 import { type Item, keyed, Plan, refers } from './plan.ts';
 
-/** How the types are planned for these: as the generator writes them where it is asked nothing. */
-const ASKED = { open: false, shapes: false, live: false };
-
 /**
  * The name `language` writes each object a value of the model's type `name` is one of by, each
  * once: a struct or a tagged union, and of a union, each of its options, which are each a type named
@@ -20,7 +17,7 @@ const ASKED = { open: false, shapes: false, live: false };
  * class when it runs, as PHP does, it names each.
  */
 export function objects(model: Model, language: Language, name: string): string[] | undefined {
-    const plan = Plan.of(model, language, '', ASKED);
+    const plan = Plan.of(model, language, undefined);
     const found: string[] = [];
     return reach(model, plan, name, new Set(), found) ? found : undefined;
 }
@@ -34,7 +31,7 @@ export function objects(model: Model, language: Language, name: string): string[
  * contract by the name it was given.
  */
 export function names(model: Model, language: Language): ReadonlyMap<string, string> {
-    const { named } = Plan.of(model, language, '', ASKED);
+    const { named } = Plan.of(model, language, undefined);
     return new Map([...named].map(([given, item]) => [given, item.name]));
 }
 

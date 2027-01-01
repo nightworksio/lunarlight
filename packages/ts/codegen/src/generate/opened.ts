@@ -4,6 +4,7 @@
 
 import type { Model, Shape, Type } from '@nightworksio/lunarlight-schema';
 
+import { ROOT } from './file.ts';
 import { Plan, toldApart } from './plan.ts';
 
 /**
@@ -25,8 +26,7 @@ export class Opened {
 
     /** Which types of `model` are opened, the same in every language. */
     static of(model: Model): Opened {
-        const asked = { open: true, shapes: false, live: false };
-        const { sources } = Plan.of(model, 'rust', '', asked);
+        const { sources } = Plan.of(model, 'rust', ROOT, { open: true });
         const words = sources.words.filter(([item]) => item.open === true).map(([, type]) => type);
         const unions = new Map<Shape, readonly string[]>();
         for (const [item, shape] of sources.unions) {

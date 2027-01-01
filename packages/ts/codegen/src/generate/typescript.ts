@@ -141,14 +141,7 @@ function secret(): string {
         `A value nothing prints: a log, a string it is written into and JSON have \`${REDACTED}\` in its\n` +
             'place. What reads the JSON of a type makes one of each value the type says is one.',
     );
-    for (const line of SECRET_LINES) {
-        if (line === '') {
-            writer.blank();
-        } else {
-            writer.line(line);
-        }
-    }
-    return writer.text;
+    return writer.line(SECRET_LINES.join('\n')).text;
 }
 
 /** The module `item` is written in, as an import names it: by the file it is compiled to. */

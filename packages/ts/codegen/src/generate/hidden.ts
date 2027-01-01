@@ -79,9 +79,6 @@ export class Hidden {
 
     /** The paths of `item` where another type holds it. */
     #nested(item: Item): readonly string[] {
-        if (!this.#holding.has(item)) {
-            return [];
-        }
         const own = this.of(item);
         const long = own.length > MOST_PATHS || own.some((path) => characters(path) > LONGEST);
         return long || this.#circular.has(item) ? [`/@${item.name}`] : own;
