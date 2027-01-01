@@ -280,6 +280,23 @@ describe('a file of settings', () => {
         expect(ini.text).toBe('[s]\n[t]\nk=0\n[s]\n');
     });
 
+    test('takes the last setting of a key out, which brings back the one it hid', () => {
+        const env = Dotenv.read('# é\nA=1\nB=2\nA="3\n4" # é\nC=5');
+        env.removeLast('A');
+        expect(env.text).toBe('# é\nA=1\nB=2\nC=5');
+        expect(env.get('A')?.text).toBe('1');
+        env.removeLast('A');
+        env.removeLast('C');
+        expect(env.text).toBe('# é\nB=2');
+        const missing = refusal(() => {
+            env.removeLast('A');
+        });
+        const unread = refusal(() => {
+            env.removeLast('A B');
+        });
+        expect([missing.kind, unread.kind, env.text]).toEqual(['no_path', 'key', '# é\nB=2']);
+    });
+
     test('takes lines out by their bytes, and the line end before the last with them', () => {
         const env = Dotenv.read('# é€😀\nA=1\nB=2 # é\nA=3');
         env.remove('A');

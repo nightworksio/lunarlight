@@ -95,6 +95,8 @@ Each of the four is edited with the edits of the json package's
 
 - `set` a value the file has, `put` one with what is missing on the way
   added, `insert` a key the file or its table lacks, `remove` and `rename`;
+- in an environment file, `removeLast` the setting of a key that is read, where
+  it is set more than once, which brings back the one it hid;
 - in TOML and PHP, `insertAt` an index among a table's or an array's
   members;
 - in TOML, `push` an item onto
