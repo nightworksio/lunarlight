@@ -169,7 +169,7 @@ class Plan(Scratch):
         self.assertEqual(self.selection(), (
             [*own, "src/a.rs:2:1: replace a with 0", "src/a.rs:6:1: replace b with 0"],
             ["src/b.rs:9:1: replace d with 0"]))
-        self.assertIn("2 mutants of the change, 0 of them proven at the commit that brought them, "
+        self.assertIn("2 mutants of the change, 0 of them proven by an earlier run, "
                       "and 3 of the 4 left unproven before", said)
         self.assertIn("4 taken, 1 carried", said)
 
@@ -222,7 +222,7 @@ class Plan(Scratch):
         self.assertIn("2400 taken, 2154 carried", said)
         self.prove(directory, "2", self.second, own, [])
         said = ledger.plan(directory, own, own, self.root / "out")
-        self.assertIn("4554 mutants of the change, 4554 of them proven at the commit that brought them", said)
+        self.assertIn("4554 mutants of the change, 4554 of them proven by an earlier run", said)
         self.assertIn("0 taken, 0 carried", said)
 
     def test_a_proof_is_no_proof_of_a_mutant_changed_since_or_with_nothing_said_of_what_changed(self):
@@ -236,6 +236,27 @@ class Plan(Scratch):
         (directory / "proven-1/since.txt").unlink()
         ledger.plan(directory, [kept, body, missed], [kept, body, missed], self.root / "out")
         self.assertEqual(self.selection(), ([kept, body, missed], []))
+
+    def test_a_proof_proves_no_mutant_what_changed_since_reaches(self):
+        kept, other = "src/a.rs:1:1: replace f with 0", "src/b.rs:1:1: replace g with 0"
+        directory = self.ledger_of([])
+        self.prove(directory, "1", self.first, [kept, other], [])
+        for reached, selected, held in [(["src/b"], [other], [kept]), (["."], [kept, other], []),
+                                        (["tests/"], [], [kept, other]), ([], [], [kept, other])]:
+            with self.subTest(reached=reached):
+                write(directory / "proven-1/reached.txt", reached)
+                ledger.plan(directory, [kept, other], [kept, other], self.root / "out")
+                self.assertEqual(self.selection(), (selected, []))
+                self.assertEqual(ledger.names(self.root / "out/held.txt"), held)
+
+    def test_what_is_held_is_of_the_change_alone_and_named_at_head(self):
+        # Line 5 of the first commit is line 6 of the second.
+        directory = self.ledger_of([])
+        self.prove(directory, "1", self.first, ["src/a.rs:5:1: replace f with 0", "src/b.rs:2:1: replace g with 0"], [])
+        own = ["src/a.rs:6:1: replace f with 0", "src/a.rs:4:1: replace new with 0"]
+        ledger.plan(directory, own, [], self.root / "out")
+        self.assertEqual(self.selection(), (own[1:], []))
+        self.assertEqual(ledger.names(self.root / "out/held.txt"), own[:1])
 
     def test_what_one_proof_says_nothing_of_another_proves(self):
         first, second = "src/a.rs:1:1: replace f with 0", "src/a.rs:4:1: replace new with 0"
@@ -423,6 +444,17 @@ class Settle(Scratch):
         self.assertEqual(ledger.main(["proven", str(self.root / "results"), str(out)]), 0)
         self.assertEqual(ledger.names(out), ["a:1:1: x", "a:3:1: z"])
 
+    def test_proven_with_a_selection_is_what_was_held_too_and_what_was_left_is_not(self):
+        self.results(0, caught=["a:1:1: x"], missed=["a:2:1: y"], timeout=["a:4:1: w"])
+        write(self.root / "selection/selected.txt", ["a:1:1: x", "a:2:1: y", "a:4:1: w", "a:5:1: v"])
+        write(self.root / "selection/held.txt", [THIRD])
+        out = self.root / "proven/proven.txt"
+        call = ["proven", str(self.root / "results"), str(out), str(self.root / "selection")]
+        self.assertEqual(ledger.main(call), 0)
+        self.assertEqual(ledger.names(out), ["a:1:1: x", THIRD])
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(ledger.main([*call, "more"]), 2)
+
     def test_a_wrong_call_says_how_to_call_it(self):
         with unittest.mock.patch("sys.stderr", new_callable=io.StringIO) as said:
             self.assertEqual(ledger.main(["settle"]), 2)
@@ -534,7 +566,7 @@ class Mutants(Scratch):
         self.assertEqual(self.run_with().returncode, 2)
 
 
-class Fetch(Scratch):
+class Api(Scratch):
     """kit-ledger.sh over a fake API, which answers the listing of each name
     and the zip of each artifact."""
 
@@ -589,6 +621,13 @@ class Fetch(Scratch):
     def base(self) -> str:
         return (self.root / "output").read_text().strip()
 
+    def proofs(self) -> list[str]:
+        return sorted(path.name for path in (self.root / "ledger").glob("proven-*"))
+
+
+class Fetch(Api):
+    """kit-ledger.sh over the ledgers of pushes."""
+
     def test_the_newest_backlog_head_holds_and_what_was_proven_after_it(self):
         self.listing("rust-mutants-ledger", [
             self.artifact(1, self.old, "2026-12-01T00:00:00Z", {"backlog.txt": "old\n"}),
@@ -632,9 +671,6 @@ class Fetch(Scratch):
         (self.root / "down").write_text("2")
         self.assertEqual(self.fetch().returncode, 0)
         self.assertEqual((self.root / "ledger/backlog/backlog.txt").read_text(), "kept\n")
-
-    def proofs(self) -> list[str]:
-        return sorted(path.name for path in (self.root / "ledger").glob("proven-*"))
 
     def test_a_pull_request_s_proof_of_a_commit_after_the_backlog_s_counts_whenever_it_was_made(self):
         """Runs 51979504522 and 51991295045: the pull requests' runs proved every mutant of their heads before
@@ -691,6 +727,79 @@ class Fetch(Scratch):
         self.assertEqual(self.base(), "base=")
         self.assertIn("no push to main kept a ledger", run.stdout)
         self.assertFalse((self.root / "ledger/backlog").exists())
+
+
+class Pull(Api):
+    """kit-ledger.sh over the earlier runs of a pull request."""
+
+    NAME = "rust-mutants-ledger-pull-7"
+
+    def proof(self, id_: int, created: str, checked: str | None, **more) -> dict:
+        files = {"proven.txt": "a:1:1: x\n", **({} if checked is None else {"checked": checked + "\n"})}
+        return self.artifact(id_, "e" * 40, created, files, **{"branch": "topic", **more})
+
+    def pull(self, **more) -> subprocess.CompletedProcess:
+        run = self.fetch(**{"PULL": "7", "PULL_BRANCH": "topic", "GIT_TERMINAL_PROMPT": "0", **more})
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(self.base(), "base=")
+        return run
+
+    def read(self, id_: int, name: str) -> str:
+        return (self.root / f"ledger/proven-{id_}/{name}").read_text()
+
+    def test_the_newest_run_of_the_pull_request_is_taken_at_the_tree_it_checked(self):
+        self.listing(self.NAME, [
+            self.proof(1, "2026-12-01T00:00:00Z", self.old),
+            self.proof(2, "2026-12-02T00:00:00Z", self.old),
+            self.proof(3, "2026-12-03T00:00:00Z", self.old, fork=True),
+            self.proof(4, "2026-12-03T00:00:00Z", self.old, branch="other"),
+            self.proof(5, "2026-12-03T00:00:00Z", self.old, expired=True)])
+        self.pull(REACHED='echo "crates/a/"; echo "$BASE"')
+        self.assertEqual(self.proofs(), ["proven-2"])
+        self.assertEqual(self.read(2, "commit"), self.old + "\n")
+        self.assertEqual(self.read(2, "reached.txt"), f"crates/a/\n{self.old}\n")
+
+    def test_without_a_command_any_change_reaches_everything_and_none_nothing(self):
+        for checked, reached in [(self.old, ".\n"), (self.new, "")]:
+            with self.subTest(checked=checked):
+                self.listing(self.NAME, [self.proof(1, "2026-12-01T00:00:00Z", checked)])
+                self.pull()
+                self.assertEqual(self.read(1, "reached.txt"), reached)
+
+    def test_a_tree_that_is_no_part_of_the_history_is_asked_of_the_remote(self):
+        # The merge an earlier run checked, which a forced push leaves on no branch.
+        remote = self.root / "remote"
+        subprocess.run(["git", "clone", "-q", str(self.repository), str(remote)], check=True,
+                       env={**os.environ, **ISOLATED})
+        merge = commit(remote, {"b": "1"})
+        git(remote, "reset", "-q", "--hard", "HEAD^")
+        git(self.repository, "remote", "add", "origin", str(remote))
+        self.listing(self.NAME, [self.proof(1, "2026-12-01T00:00:00Z", merge)])
+        self.pull()
+        self.assertEqual((self.read(1, "commit"), self.read(1, "reached.txt")), (merge + "\n", ".\n"))
+
+    def test_a_tree_that_cannot_be_had_or_is_not_named_leaves_an_older_proof(self):
+        self.listing(self.NAME, [
+            self.proof(1, "2026-12-01T00:00:00Z", self.old),
+            self.proof(2, "2026-12-02T00:00:00Z", "f" * 40),
+            self.proof(3, "2026-12-03T00:00:00Z", "--upload-pack=x"),
+            self.proof(4, "2026-12-04T00:00:00Z", None)])
+        run = self.pull()
+        self.assertEqual(self.proofs(), ["proven-1"])
+        self.assertIn("f" * 40 + ", cannot be had", run.stdout)
+
+    def test_where_what_changed_cannot_be_told_the_change_is_taken_whole(self):
+        self.listing(self.NAME, [self.proof(1, "2026-12-01T00:00:00Z", self.old)])
+        run = self.pull(REACHED="echo half; exit 3")
+        self.assertEqual(self.proofs(), [])
+        self.assertIn("::warning::kit-ledger: what changed since", run.stdout)
+        self.assertIn("its change is taken whole", run.stdout)
+
+    def test_with_no_earlier_run_or_no_answer_the_change_is_taken_whole(self):
+        self.listing(self.NAME, [])
+        self.assertIn("its change is taken whole", self.pull().stdout)
+        del self.answers[f"repos/o/r/actions/artifacts?name={self.NAME}&per_page=100"]
+        self.assertIn("its change is taken whole", self.pull().stdout)
 
 
 class Since(Scratch):
@@ -776,6 +885,32 @@ class Workflows(unittest.TestCase):
         self.assertIn("          FALLBACK: ${{ steps.bases.outputs.mutants }}\n", kit)
         # Listed before the plan reads what the lists say.
         self.assertLess(kit.index('kit-since.sh" "${RUNNER_TEMP}/ledger"'), kit.index('kit-ledger.py" plan '))
+
+    def test_a_pull_request_s_run_keeps_what_its_next_one_reads(self):
+        kit, script = self.read("workflows/kit-rust.yml"), (HERE / "kit-ledger.sh").read_text()
+        self.assertIn('listed "${name}-pull-${PULL}"', script)
+        for name in ("kit-rust", "kit-ts"):
+            with self.subTest(workflow=name):
+                text = self.read(f"workflows/{name}.yml")
+                self.assertIn("          name: ${{ inputs.caller }}-mutants-ledger-pull-"
+                              "${{ github.event.pull_request.number }}\n", text)
+                self.assertIn("          NAME: ${{ inputs.caller }}-mutants-ledger\n", text)
+                self.assertIn("          PULL: ${{ github.event.pull_request.number }}\n", text)
+                self.assertIn("          PULL_BRANCH: ${{ github.head_ref }}\n", text)
+                self.assertIn("          REACHED: ${{ inputs.mutants-reached }}\n", text)
+                self.assertIn("always() && github.event_name == 'pull_request' && !inputs.everything && "
+                              "needs.bases.result == 'success' }}\n", text)
+                self.assertRegex(text, r"printf '%s\\n' \"\$GITHUB_SHA\" > \S*pull/checked")
+        self.assertIn('proven "${RUNNER_TEMP}/mutants-results" "${RUNNER_TEMP}/ledger/proven.txt" '
+                      '"${RUNNER_TEMP}/mutants-selection"\n', kit)
+        # What lands is checked against all that was proven, made before it is kept.
+        self.assertLess(kit.index("      - id: proven\n"), kit.index("-mutants-ledger-checked\n"))
+
+    def test_each_caller_says_what_a_change_reaches(self):
+        for workflow, tier in [("ci", "rust"), ("ci", "ts"), ("php", "php")]:
+            with self.subTest(tier=tier):
+                self.assertIn(f'      mutants-reached: .github/scripts/affected.py --mutants {tier} "$BASE"\n',
+                              self.read(f"workflows/{workflow}.yml"))
 
     def test_whole_keeps_its_proofs_under_the_name_the_gate_s_ledger_reads(self):
         self.assertRegex(self.read("workflows/ci.yml"),

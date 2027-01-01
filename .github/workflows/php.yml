@@ -238,13 +238,20 @@ jobs:
   # suite run with it (tests/suite.rs), on the oldest PHP. A push's mutants
   # converge as the workspace's do, through the ledger
   # `extension-mutants-ledger`, and whole.yml mutates every one over a week
-  # and keeps what it proved for the next push. A mutant takes about
-  # thirty-five seconds, the library built again incrementally and the
-  # suite run, and a shard's baseline, a whole build, about six minutes, so
-  # a shard takes 60 of them and ends in about 41 minutes, with room for
-  # those that run to their timeout. Sixteen shards, the most, take 960 a
-  # push. A pull request takes its change whole, so its shards take more:
-  # 112 of them end in about 80 minutes, inside the 105 a shard is given.
+  # and keeps what it proved for the next push. A pull request takes its
+  # change whole, less what its own earlier runs proved, which count where
+  # nothing since reaches the extension's suite (affected.py --mutants).
+  #
+  # Run 52971812947 measured 1,794 mutants over sixteen shards, 112 each: a
+  # baseline of 6 minutes, then a median of 31 seconds to build a mutant and
+  # 17 to test one that is caught, and 8 for one that does not build, so 68
+  # minutes a shard, about 45 of them builds and 22 tests. Its mutants were
+  # built with debug information and each ran the whole suite; they are built
+  # without it (Cargo.toml's `mutants` profile) and tested up to the first
+  # failure, so these are the most a shard is estimated to take until a run
+  # shows less. By them a shard of 60 ends in about 40 minutes, with room for
+  # mutants that run to their timeout; sixteen shards, the most, take 960 a
+  # push, and 112 a shard stay inside the 105 minutes it is given.
   # The skips are in bindings/php/.cargo/mutants.toml. Its jobs build the
   # extension with what kit-setup's `php-ext` installs, and keep no cache,
   # since the kit's caches are those of the main workspace's lockfile.
@@ -268,6 +275,7 @@ jobs:
       mutants-setup: php-ext
       mutants-per-shard: 60
       mutants-minutes: 105
+      mutants-reached: .github/scripts/affected.py --mutants php "$BASE"
 
   # nightworksio/lunarlight's adapters held to the bar of the rest, by the
   # kit's PHP tiers (kit-php.yml), `package / <tier>` in a run: every line

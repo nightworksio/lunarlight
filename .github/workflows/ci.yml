@@ -319,19 +319,18 @@ jobs:
       supply-chain: |
         cargo deny --locked check bans licenses sources
         .github/scripts/advisories.sh --since "$BASE"
-      # A pull request mutates what its diff touches, and a push what changed
-      # since the last push that kept a ledger, with what that push left
-      # unproven, up to 16 shards of about 150 each, carrying the rest to the
-      # next push (kit-ledger.py). The bases job deals the names over the
-      # shards, and each shard takes its own (shards.py). `just
-      # mutants-count` says before a push how many it brings. The glue
-      # .cargo/mutants-wasm.toml lists is mutated for its wasm target by a
-      # run of its crate's own, tested in its host, so a shard has node, and
-      # mutants.sh installs the other hosts' tools where a mutant is taken.
+      # A pull request mutates what its diff touches, less what its earlier
+      # runs proved where nothing since reaches it (affected.py --mutants). A
+      # push takes what changed since the last that kept a ledger and what
+      # that left unproven, over up to 16 shards of about 150, the rest
+      # carried to the next (kit-ledger.py, shards.py). `just mutants-count`
+      # says how many a push brings. The glue .cargo/mutants-wasm.toml lists
+      # is tested in its host: node, and what mutants.sh installs.
       mutants-setup: node
       mutants-tools: cargo-nextest cargo-mutants
       mutants-list: .github/scripts/mutants.sh --list
       mutants: .github/scripts/mutants.sh --in-place
+      mutants-reached: .github/scripts/affected.py --mutants rust "$BASE"
       # The shared vectors through every implementation that exists
       # (vectors/README.md), so Node and pnpm are here too, and an engine
       # changed without its vectors fails, against the last commit where
@@ -361,18 +360,17 @@ jobs:
     with:
       suites: ${{ needs.reach.outputs.suites }}
 
-  # The TypeScript packages through the kit (kit-ts.yml), called as any
-  # project calls it. The test tier runs the types, what each package would
-  # publish, whether each loads as built, lint, format, the tests of the
-  # packages the change reaches, their source held to the floor, the sizes
-  # and the vectors inside workerd, each whatever the one before said;
-  # `just ts` and `just ts workerd` run the same. The mutants tier is
-  # Stryker, with the type checker on, over the lines changed since the last
-  # commit where `ts / mutants` passed or a pull request's base
-  # (ts-mutants.sh), in 63 shards (ts-shards.py) of about 50 minutes each and
-  # some 75 at the slowest, inside the 110 its command is given; every
-  # package's are whole.yml's, a seventh a night, in the same shards. `just
-  # ts mutants` runs the whole.
+  # The TypeScript packages through the kit (kit-ts.yml). The test tier runs
+  # the types, what each package would publish, whether each loads as built,
+  # lint, format, the tests of the packages the change reaches, the sizes and
+  # the vectors inside workerd; `just ts` and `just ts workerd` run the same.
+  # The mutants tier is Stryker, with the type checker on, over the lines
+  # changed since the last commit where `ts / mutants` passed or a pull
+  # request's base (ts-mutants.sh), in 63 shards (ts-shards.py) of 75 minutes
+  # at most, inside the 110 its command is given. A change runs the shards
+  # that hold a line of it, and a pull request pushed again those no run of
+  # it passed, where nothing since reaches the packages. whole.yml runs a
+  # seventh a night, and `just ts mutants` the whole.
   ts:
     needs: [bases, reach]
     if: ${{ contains(fromJSON(needs.reach.outputs.suites), 'ts') }}
@@ -406,6 +404,7 @@ jobs:
       mutants: .github/scripts/ts-mutants.sh "$BASE"
       mutants-shards: 63
       mutants-plan: .github/scripts/ts-mutants.sh --plan "$BASE"
+      mutants-reached: .github/scripts/affected.py --mutants ts "$BASE"
 
   # The tests that need `Temporal`, on Node 26: Node 24, which the packages
   # promise and the ts job tests them on, has none, and those tests skip
