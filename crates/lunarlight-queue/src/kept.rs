@@ -93,6 +93,7 @@ use lunarlight_store::{
 };
 
 use crate::backlog::{Backlog, Claim};
+use crate::claims::Claims;
 use crate::consumer::Delivery;
 use crate::message::DeadLetter;
 use crate::name::{MessageId, QueueName};
@@ -295,8 +296,8 @@ impl<K: Kv, C: Clock> KvQueue<K, C> {
             clock,
             prefix: vec!["lunarlight-queue".to_owned()],
             visibility,
-            remembered: millis(Duration::from_hours(24)),
-            batch: 10,
+            remembered: millis(Claims::new().remembered),
+            batch: Claims::new().batch,
             lasts: true,
         })
     }

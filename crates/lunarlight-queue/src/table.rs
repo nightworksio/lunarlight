@@ -54,6 +54,7 @@ use lunarlight_store::{
 };
 
 use crate::backlog::{Backlog, Claim, Polled};
+use crate::claims::Claims;
 use crate::consumer::Delivery;
 use crate::message::DeadLetter;
 use crate::messages;
@@ -269,8 +270,8 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
             sql,
             clock,
             visibility,
-            remembered: millis(Duration::from_hours(24)),
-            batch: 10,
+            remembered: millis(Claims::new().remembered),
+            batch: Claims::new().batch,
         })
     }
 
