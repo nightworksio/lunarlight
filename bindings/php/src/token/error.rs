@@ -83,7 +83,8 @@ pub enum Reason {
     /// The clock reads a time no token is written at.
     #[php(value = "bad_time")]
     BadTime,
-    /// A kept hash is not `sha256:` and 64 lowercase hex digits.
+    /// A kept hash is not `sha256:` and 64 lowercase hex digits, or, read by
+    /// `Hash::readHex()`, not those digits alone.
     #[php(value = "bad_hash")]
     BadHash,
     /// The codes are asked to have fewer or more digits than codes have.

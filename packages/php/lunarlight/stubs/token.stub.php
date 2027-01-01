@@ -95,7 +95,10 @@ namespace Lunarlight\Token {
         /** The clock reads a time no token is written at. */
         case BadTime = 'bad_time';
 
-        /** A kept hash is not `sha256:` and 64 lowercase hex digits. */
+        /**
+         * A kept hash is not `sha256:` and 64 lowercase hex digits, or, read by `Hash::readHex()`, not
+         * those digits alone.
+         */
         case BadHash = 'bad_hash';
 
         /** The codes are asked to have fewer or more digits than codes have. */
@@ -301,6 +304,17 @@ namespace Lunarlight\Token {
          * @throws TokenError where it is not `sha256:` and 64 lowercase hex digits
          */
         public static function read(string $written): self
+        {
+        }
+
+        /**
+         * The hash whose digits alone are `hex`, as the property `hex` is: for a store that keeps the
+         * SHA-256 of a token and no name of what worked it out. Its caller vouches that they are a
+         * SHA-256.
+         *
+         * @throws TokenError where it is not 64 lowercase hex digits
+         */
+        public static function readHex(string $hex): self
         {
         }
 
