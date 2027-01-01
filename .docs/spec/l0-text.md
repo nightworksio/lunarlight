@@ -31,7 +31,7 @@ the tables of Unicode. The rest of the layer is in [L0 base](l0.md).
   and the byte it is at; `Rules::new()` is the grammar alone,
   `rooted()` takes one dot of the root, and `wildcard()` a first label
   `*` with another after it. `is_host_name` is `check` by `Rules::new()`.
-  Its TypeScript copy is `hostNameFault` in the internal `bytes` package.
+  Its TypeScript copy is `hostNameFault` in the internal `shared` package.
 - Every property is read at Unicode 17.0.0 (`UNICODE`, which is
   `unicode`'s), by `unicode`'s tables: IDNA2008's derived property, the
   joining types, the Bidi classes and the compositions of NFC, and
@@ -116,7 +116,7 @@ the tables of Unicode. The rest of the layer is in [L0 base](l0.md).
   `fromBase64Into` and `fromBase64urlInto`, `fromLenientBase64`, `hex`,
   `hexUpper`, `fromHex`, `fromLowerHex`, `hexDigit`, `percentEncode`,
   `percentForm`, `percentDecode`, `percentEscape` and `unescaped`. It
-  is below every layer, as `bytes` is, and needs no package.
+  is below every layer, as `shared` is, and needs no package.
   The helpers that count or lend memory (`encode_base64_onto`,
   `encoded_base64_length`, `decoded_base64_room`,
   `decode_hex_lower_into`) are Rust's alone.

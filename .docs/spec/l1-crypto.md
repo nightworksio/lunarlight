@@ -455,7 +455,7 @@ and its implementations; the other values are in [L1 values](l1.md) and
   crate's bounds; the algorithms under Rust's names, with their JWS and
   HTTP Message Signatures names; base64url; an ECDSA signature turned
   between DER and the fixed length; `takes`; and `Parts`, `Digest`,
-  `bucket` and `rollout`, whose SHA-256 is the `bytes` package's; and a
+  `bucket` and `rollout`, whose SHA-256 is the `shared` package's; and a
   password's hash read, written, made and checked (`password`). Every
   signature, Ed25519's as strictly as the Rust adapter checks it, is made
   and checked in the `crypto-rustcrypto` package, the one place that asks
