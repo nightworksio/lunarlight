@@ -152,12 +152,6 @@ test.each([
         { what: WITHIN, seconds: 8 },
     ],
     [
-        messages.partSaid(within, 'x-said'),
-        'within: x-said',
-        'forge.part.said',
-        { what: WITHIN, said: null },
-    ],
-    [
         messages.unansweredUnsendable(within),
         'within: the forge cannot be sent as it is written',
         'forge.unanswered.unsendable',
@@ -186,13 +180,6 @@ test.each([
         'within: the forge did not answer in time',
         'forge.unanswered.timed_out',
         { what: WITHIN },
-    ],
-    [messages.explainedUnasked(), 'Nothing was asked of the forge.', 'forge.explained.unasked', {}],
-    [
-        messages.explainedRefused(),
-        'Nothing the forge answered was used.',
-        'forge.explained.refused',
-        {},
     ],
     [messages.explainedUnwritten(), 'Nothing was written.', 'forge.explained.unwritten', {}],
     [
@@ -345,36 +332,6 @@ test.each([
         messages.explainedUnsignedTodo(),
         "Give the app's private key, as GitHub wrote it, to a signer that signs RS256 with it, and sign at the time it is now.",
         'forge.explained.unsigned.todo',
-        {},
-    ],
-    [
-        messages.explainedUnansweredWhat(),
-        'The forge did not answer.',
-        'forge.explained.unanswered.what',
-        {},
-    ],
-    [
-        messages.explainedUnansweredMeans(),
-        'The request may or may not have reached it.',
-        'forge.explained.unanswered.means',
-        {},
-    ],
-    [
-        messages.explainedUnansweredTodo(),
-        'Check that the forge can be reached from here, then try again.',
-        'forge.explained.unanswered.todo',
-        {},
-    ],
-    [
-        messages.explainedUnreadWhat(),
-        "The forge's answer cannot be read.",
-        'forge.explained.unread.what',
-        {},
-    ],
-    [
-        messages.explainedUnreadTodo(),
-        'Try again later, and report the forge if it answers the same.',
-        'forge.explained.unread.todo',
         {},
     ],
 ])('%s', (message, english, id, given) => {

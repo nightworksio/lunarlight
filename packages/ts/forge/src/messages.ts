@@ -144,14 +144,6 @@ export function partReset(what: said.Message, seconds: number | bigint): said.Me
     ]);
 }
 
-/** What is one of the messages under `reason`, or one around it. What was said is the forge's own reason, in its own words. */
-export function partSaid(what: said.Message, said_: string): said.Message {
-    return new said.Message('forge.part.said', `${what.english}: ${said_}`, [
-        said.publicly('what', said.nested(what.said)),
-        said.privately('said', said.text(said_)),
-    ]);
-}
-
 /** What is one of the messages under `reason`. A forge is a service that holds repositories. */
 export function unansweredUnsendable(what: said.Message): said.Message {
     return new said.Message('forge.unanswered.unsendable', `${what.english}: the forge cannot be sent as it is written`, [
@@ -185,16 +177,6 @@ export function unansweredTimedOut(what: said.Message): said.Message {
     return new said.Message('forge.unanswered.timed_out', `${what.english}: the forge did not answer in time`, [
         said.publicly('what', said.nested(what.said)),
     ]);
-}
-
-/** A forge is a service that holds repositories, such as GitHub, GitLab or Forgejo. */
-export function explainedUnasked(): said.Sentence {
-    return new said.Sentence('forge.explained.unasked', 'Nothing was asked of the forge.');
-}
-
-/** A forge is a service that holds repositories, such as GitHub, GitLab or Forgejo. */
-export function explainedRefused(): said.Sentence {
-    return new said.Sentence('forge.explained.refused', 'Nothing the forge answered was used.');
 }
 
 /** It is said of a write to a repository. */
@@ -335,29 +317,4 @@ export function explainedUnsignedWhat(): said.Sentence {
 /** RS256 is a way to sign, and GitHub a forge; both stay as they are. */
 export function explainedUnsignedTodo(): said.Sentence {
     return new said.Sentence('forge.explained.unsigned.todo', "Give the app's private key, as GitHub wrote it, to a signer that signs RS256 with it, and sign at the time it is now.");
-}
-
-/** A forge is a service that holds repositories, such as GitHub, GitLab or Forgejo. */
-export function explainedUnansweredWhat(): said.Sentence {
-    return new said.Sentence('forge.explained.unanswered.what', 'The forge did not answer.');
-}
-
-/** The request is the one sent to the forge. */
-export function explainedUnansweredMeans(): said.Sentence {
-    return new said.Sentence('forge.explained.unanswered.means', 'The request may or may not have reached it.');
-}
-
-/** Here is where the request is sent from. */
-export function explainedUnansweredTodo(): said.Sentence {
-    return new said.Sentence('forge.explained.unanswered.todo', 'Check that the forge can be reached from here, then try again.');
-}
-
-/** A forge is a service that holds repositories, such as GitHub, GitLab or Forgejo. */
-export function explainedUnreadWhat(): said.Sentence {
-    return new said.Sentence('forge.explained.unread.what', "The forge's answer cannot be read.");
-}
-
-/** To report it is to tell whoever runs the forge. */
-export function explainedUnreadTodo(): said.Sentence {
-    return new said.Sentence('forge.explained.unread.todo', 'Try again later, and report the forge if it answers the same.');
 }

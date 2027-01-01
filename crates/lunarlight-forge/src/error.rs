@@ -358,10 +358,7 @@ impl Error {
         if let Some(wait) = self.answered.retry_after() {
             told = messages::part_reset(&told, wait.as_secs()).into_owned();
         }
-        if let Some(said) = self.answered.said() {
-            told = messages::part_said(&told, said.as_str()).into_owned();
-        }
-        told
+        self.answered.quoted_after(&told)
     }
 }
 
@@ -566,7 +563,7 @@ mod tests {
         assert_eq!(
             Says::said(&limited).json(),
             concat!(
-                r#"{"id":"forge.part.said","arguments":{"what":{"id":"forge.part.reset","#,
+                r#"{"id":"http.answer.said","arguments":{"fault":{"id":"forge.part.reset","#,
                 r#""arguments":{"what":{"id":"http.answer.status","arguments":{"#,
                 r#""fault":{"id":"forge.reason.rate_limited","arguments":{}},"status":403}},"#,
                 r#""seconds":60}},"said":null}}"#

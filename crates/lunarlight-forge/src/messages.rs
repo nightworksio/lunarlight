@@ -147,14 +147,6 @@ pub(crate) fn part_reset(what: &dyn Says, seconds: impl Into<Whole>) -> Message<
         .public("seconds", seconds)
 }
 
-/// What is one of the messages under `reason`, or one around it. What was said is the forge's own reason, in its own words.
-pub(crate) fn part_said<'m>(what: &'m dyn Says, said: &'m str) -> Message<'m> {
-    let english = format!("{what}: {said}");
-    Message::new("forge.part.said", english)
-        .public("what", what.said())
-        .private("said", said)
-}
-
 /// A function says what each file of a write holds, and failed for the one at the path.
 #[cfg(feature = "contents")]
 pub(crate) fn write_untold(path: &str) -> Message<'_> {
@@ -181,18 +173,6 @@ pub(crate) fn annotated_refused(error: &dyn Says, sent: impl Into<Whole>) -> Mes
     Message::new("forge.annotated.refused", english)
         .public("error", error.said())
         .public("sent", sent)
-}
-
-/// A forge is a service that holds repositories, such as GitHub, GitLab or Forgejo.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_unasked() -> Sentence<'static> {
-    Sentence::plain("forge.explained.unasked", "Nothing was asked of the forge.")
-}
-
-/// A forge is a service that holds repositories, such as GitHub, GitLab or Forgejo.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_refused() -> Sentence<'static> {
-    Sentence::plain("forge.explained.refused", "Nothing the forge answered was used.")
 }
 
 /// It is said of a write to a repository.
@@ -361,36 +341,6 @@ pub(crate) const fn explained_unsigned_what() -> Sentence<'static> {
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_unsigned_todo() -> Sentence<'static> {
     Sentence::plain("forge.explained.unsigned.todo", "Give the app's private key, as GitHub wrote it, to a signer that signs RS256 with it, and sign at the time it is now.")
-}
-
-/// A forge is a service that holds repositories, such as GitHub, GitLab or Forgejo.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_unanswered_what() -> Sentence<'static> {
-    Sentence::plain("forge.explained.unanswered.what", "The forge did not answer.")
-}
-
-/// The request is the one sent to the forge.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_unanswered_means() -> Sentence<'static> {
-    Sentence::plain("forge.explained.unanswered.means", "The request may or may not have reached it.")
-}
-
-/// Here is where the request is sent from.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_unanswered_todo() -> Sentence<'static> {
-    Sentence::plain("forge.explained.unanswered.todo", "Check that the forge can be reached from here, then try again.")
-}
-
-/// A forge is a service that holds repositories, such as GitHub, GitLab or Forgejo.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_unread_what() -> Sentence<'static> {
-    Sentence::plain("forge.explained.unread.what", "The forge's answer cannot be read.")
-}
-
-/// To report it is to tell whoever runs the forge.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_unread_todo() -> Sentence<'static> {
-    Sentence::plain("forge.explained.unread.todo", "Try again later, and report the forge if it answers the same.")
 }
 
 /// A function says what each file of a write holds.
