@@ -123,7 +123,8 @@ pub(super) const VALUES: &[Component] = &[
     // `trace` names by a trait of its own, a rank below it, so that `redact`,
     // above the layer, is one; written as words or as JSON lines, each text
     // quoted as `json` quotes one and each character that shows as nothing
-    // escaped as `shown` names it. It has no error, and names nothing else.
+    // escaped as `shown` names it. Its levels and its forms are found by
+    // their names through `named`. It has no error.
     at(4, core("lunarlight-log", Layer::Values)),
     // JSON Schema: a document checked against a schema, the schema read
     // into a model of types, and two models compared. It converts its error
