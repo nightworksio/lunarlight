@@ -12,29 +12,34 @@ use lunarlight_trace::Value;
 use crate::Log;
 use crate::line::Line;
 
-/// How a line is written.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub enum LogForm {
-    /// For a person: its level, its id, its text, and each field its text
-    /// does not say as `name=value`, with the trace and the span it belongs
-    /// to last.
+lunarlight_named::set! {
+    /// How a line is written.
     ///
-    /// A control character, and one that shows as nothing, such as a line
-    /// separator or a bidi override, is written as its escape, so that no
-    /// text begins a line of its own or hides a part of one.
-    Text,
-    /// For a machine: one object of JSON on one line, as
-    /// [JSON Lines](https://jsonlines.org) has it.
-    ///
-    /// Its members are `timestamp` in RFC 3339, where the program has a
-    /// clock; `level`, the severity's text as OpenTelemetry writes it, such
-    /// as `WARN`; `message`; `trace_id`, `span_id` and `trace_flags`, where
-    /// the line belongs to a trace, named as OpenTelemetry's "Trace Context
-    /// in non-OTLP Log Formats" names them; and `attributes`, an object of
-    /// its fields, its id among them under the name it was given with, so
-    /// that no field takes the place of a member of the line's own.
-    Json,
+    /// Its name is what a setting writes it as, and [`LogForm::named`] reads
+    /// that back.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+    #[non_exhaustive]
+    pub enum LogForm {
+        /// For a person: its level, its id, its text, and each field its text
+        /// does not say as `name=value`, with the trace and the span it belongs
+        /// to last.
+        ///
+        /// A control character, and one that shows as nothing, such as a line
+        /// separator or a bidi override, is written as its escape, so that no
+        /// text begins a line of its own or hides a part of one.
+        Text = "text",
+        /// For a machine: one object of JSON on one line, as
+        /// [JSON Lines](https://jsonlines.org) has it.
+        ///
+        /// Its members are `timestamp` in RFC 3339, where the program has a
+        /// clock; `level`, the severity's text as OpenTelemetry writes it, such
+        /// as `WARN`; `message`; `trace_id`, `span_id` and `trace_flags`, where
+        /// the line belongs to a trace, named as OpenTelemetry's "Trace Context
+        /// in non-OTLP Log Formats" names them; and `attributes`, an object of
+        /// its fields, its id among them under the name it was given with, so
+        /// that no field takes the place of a member of the line's own.
+        Json = "json",
+    }
 }
 
 impl Line {

@@ -3233,6 +3233,7 @@ version = "0.0.0"
 dependencies = [
  "lunarlight-clock",
  "lunarlight-json",
+ "lunarlight-named",
  "lunarlight-secret",
  "lunarlight-shown",
  "lunarlight-testkit",
