@@ -145,7 +145,8 @@ written form are in [L1 formats](l1-formats.md).
   `problem`.
 - `write` packs bytes as one member, and a `Packer` those of a stream:
   `push` takes a piece, `flush` packs what was held back for a reader that
-  waits, and `finish` ends the member. It holds at most 64 KiB.
+  waits, and `finish` ends the member. It holds at most 96 KiB, and looks
+  at each byte once, however often it is flushed.
 - What is written is the same on every host and at every time. The header
   says no time, no name and no system, and a block is 32 KiB of the bytes
   wherever the pieces were cut, unless a flush ends it sooner.

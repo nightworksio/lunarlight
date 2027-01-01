@@ -2,7 +2,7 @@
 //! by a code of its own, whichever is the fewest bits.
 
 use super::code::{Written, lengths};
-use super::matches::{Token, tokens};
+use super::matches::{Places, Token};
 use super::put::Put;
 use crate::huffman::MOST_BITS;
 use crate::inflate::{
@@ -202,12 +202,14 @@ pub(super) fn stored(put: &mut Put, bytes: &[u8], last: bool) {
 }
 
 /// Writes the bytes of `window` from `from` on as one block, the `last` one
-/// or not, whose matches reach back into those before.
+/// or not, whose matches reach back into those before, found by `places`,
+/// which are the window's.
 ///
 /// Where two ways to write it are as many bits, the plainer is taken: a
 /// stored block, then the code every reader knows.
-pub(super) fn write(put: &mut Put, window: &[u8], from: usize, last: bool) {
-    let steps: Vec<(Step, Option<Step>)> = tokens(window, from)
+pub(super) fn write(put: &mut Put, places: &mut Places, window: &[u8], from: usize, last: bool) {
+    let steps: Vec<(Step, Option<Step>)> = places
+        .tokens(window, from)
         .into_iter()
         .map(|token| match token {
             Token::Literal(byte) => (Step::alone(usize::from(byte)), None),
