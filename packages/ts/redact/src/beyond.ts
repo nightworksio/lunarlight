@@ -30,6 +30,7 @@ import { isBreak, lines } from './breaks.ts';
 import { type Opener, isHeader, siteOf } from './fields.ts';
 import {
     type Ending,
+    type Here,
     type Site,
     commandAt,
     hereEnd,
@@ -67,6 +68,7 @@ const isApostrophe = anyOf("'");
 const isProperty = anyOf('!&');
 const isGiven = noneOf(' \t');
 const isDash = anyOf('-');
+const isOpener = anyOf('[{');
 const isBacktick = anyOf('`');
 const isKeySign = anyOf(':=');
 const isNoKeySign = noneOf(':=');
@@ -80,10 +82,11 @@ const isEscape = anyOf('"\'nrt\\');
 const GONE = 0;
 const isPad = anyOf('=');
 const isOfBase64 = members((byte) => /[A-Za-z0-9+/]/.test(String.fromCodePoint(byte)));
-/** What joins the words of a name, as in `api_key`. */
-const isJoint = anyOf('_-');
+/** What joins the words of a name, as in `api_key`, and what begins the word of a here-document. */
+const isJoint = anyOf('_-<');
 const isGoneByte = members((byte) => byte === GONE);
 const isLeft = members((byte) => byte !== GONE && isGiven(byte));
+const isOfItem = members((byte) => isLeft(byte) && byte !== 0x2c);
 
 /** What a value goes on to. */
 type Until =
@@ -205,6 +208,8 @@ interface Verdict {
 interface Told {
     /** Whether the word up to the next blank ends as a key does before its value. */
     readonly key: Verdict;
+    /** Whether that word is what names the value after it. */
+    readonly name: Verdict;
     /** Whether what is up to the next byte that is odd in a word is a plain one. */
     readonly plain: Verdict;
 }
@@ -221,6 +226,18 @@ function asked(
         Object.assign(verdict, tell(), { from });
     }
     return verdict.is;
+}
+
+/**
+ * Whether the word of `line` that `from` is in is what names the value after it: it ends as a key does,
+ * the sign of one follows it, or it opens a list or an object.
+ */
+function isNameAt({ raw, told }: Line, from: number): boolean {
+    return asked(told.name, from, () => {
+        const stop = run(raw, isGiven, from);
+        const isNamed = isOpener(raw[stop - 1]) || isKeySign(raw[run(raw, isSpace, stop)]);
+        return { stop, is: isNamed || endsInKey(raw, from, stop) };
+    });
 }
 
 /** Whether the word of `line` that `from` is in ends as a key does before its value. */
@@ -317,7 +334,7 @@ export function beyond(
         const word = back(view, isGiven, view.length);
         const slashes = back(view, isBackslash, view.length);
         const last = lastHere(view);
-        const told: Told = { key: untold(), plain: untold() };
+        const told: Told = { key: untold(), name: untold(), plain: untold() };
         const place = { start, joined, ends, word, last, slashes };
         const line: Line = { ...place, view, raw, isShort: false, told };
         if (isUnread(start)) {
@@ -600,7 +617,10 @@ function givenTo(
     const { word, after, ends, isUsual, inQuotes, open } = here;
     const isCut = view.subarray(...word).includes(GONE);
     const isString = ends === undefined || ends === 'php';
-    const isMore = isString && (!isPlainAt(line, here.from) || isKeyAt(line, here.from));
+    // What withholds the word of lines that ends in a key takes that from the value after it.
+    const isMore =
+        (isString && !isPlainAt(line, here.from)) ||
+        ((isString || !isUsual) && namesNext(line, here));
     const hidden = isMore ? here.from : undefined;
     if (ends === undefined && open !== undefined) {
         const until: Until = { is: 'quote', key, quote: open };
@@ -622,14 +642,22 @@ function givenTo(
     const unusual: Until =
         open === undefined ? { is: 'never', key } : { is: 'opened', key, quote: open };
     const until: Until = isUsual ? { is: 'word', key, word: view.slice(...word), ends } : unusual;
-    // What is glued to the word may be a value that looks like one.
+    // What is glued to the word may be a value that looks like one, or a key with the next for its own.
     const last = isCommand ? after : run(view, isLeft, after);
+    const isKey = last > after && isKeySign(line.raw[last - 1]);
     return {
         beyond: { until, tail: 'shut' },
         from: end + 1,
-        hidden,
+        hidden: hidden ?? (isKey ? after : undefined),
         values: last > after ? [...values, [after, last]] : values,
     };
+}
+
+/**
+ * Whether the word of `here` is what names the value after it. No Base64 ends the lines of a here-document.
+ */
+function namesNext(line: Line, { from, word, ends }: Here): boolean {
+    return isNameAt(line, from) || (ends !== undefined && isKeySign(line.raw[word[1] - 1]));
 }
 
 /** What is glued to a value, and what that goes on to past its line. */
@@ -802,23 +830,36 @@ function valueAt(
             };
         }
         const rest = isCut && closed[1] >= glued ? glue(line, closed[1], key) : undefined;
+        // What does not read backticks as a string has the value go on to the blank, or in JSON to
+        // the comma.
+        const isWhole = isBacktick(quote.byte) && rest !== undefined && rest.hidden === undefined;
+        const stop = isWhole ? run(view, isYaml ? isOfItem : isLeft, closed[1]) : 0;
+        const word: Range = [closed[1], back(view, isLast, stop, closed[1])];
         // A backslash in a string that is handed over may say more than one thing.
         const isEscaped = form === 'joined' && quote.level === 0 && isCut;
-        const isHidden = isEscaped && line.raw.subarray(first, closed[0]).some(isBackslash);
+        // Nor is one between backticks a string to all that read it: what is after it may be of a key
+        // within it.
+        const isHidden =
+            (isEscaped && line.raw.subarray(first, closed[0]).some(isBackslash)) ||
+            (isCut && isBacktick(quote.byte) && namesMore(line.raw, first, closed[0]));
         return {
             beyond: goingOn(rest?.until),
             from: past(rest, closed[1], end),
             since: from,
             hidden: isHidden ? from : rest?.hidden,
-            glued: rest?.end,
-            values: [...(isCut ? [[first, closed[0]] as const] : []), ...(rest?.values ?? [])],
+            glued: rest && Math.max(rest.end, stop),
+            values: [
+                ...(isCut ? [[first, closed[0]] as const] : []),
+                ...(stop > (rest?.end ?? stop) ? [word] : (rest?.values ?? [])),
+            ],
         };
     }
     const isGone = view[from + Number(tagged === true && isProperty(view[from]))] === GONE;
     // A value that ends as a key does has the next word for that, but where a colon may end a sentence.
     const isRead = isGone && from >= glued;
     const mayHoldKey = !isYaml || from > start;
-    const isKey = isRead && mayHoldKey && holdsKey(line, from, from > start);
+    const isNamed = form === 'flag' && isRead && isNameAt(line, from);
+    const isKey = isNamed || (isRead && mayHoldKey && holdsKey(line, from, from > start));
     const rest = isRead ? glue(line, from, key) : undefined;
     const isNothing = from === end || has(view, '#', from);
     // What a flag is given is all of its word.
@@ -858,11 +899,14 @@ function opens(
     const opened = valueAt(line, at, opener, apostrophe, glued);
     const from = opened.since ?? at;
     const { raw } = line;
-    const isString = isQuote(raw[from]) || isBacktick(raw[from]);
-    const isEmpty = isString && raw[from + 1] === raw[from] && raw[from + 2] !== raw[from];
-    const isGlued = isBacktick(raw[from])
-        ? isLeft(raw[from + 2] ?? GONE)
-        : opener.form !== 'yaml' && !isApart(raw[from + 2]);
+    // No string begins with three backticks, so any more than one hold nothing.
+    const ticks = run(raw, isBacktick, from) - from;
+    const isNone = raw[from + 1] === raw[from] && raw[from + 2] !== raw[from];
+    const isEmpty = ticks > 1 || (isQuote(raw[from]) && isNone);
+    const isGlued =
+        ticks > 0
+            ? isLeft(raw[from + ticks] ?? GONE)
+            : opener.form !== 'yaml' && !isApart(raw[from + 2]);
     const isHidden = commandAt(raw, from) !== undefined || (isEmpty && isGlued);
     return isHidden ? { ...opened, hidden: from } : opened;
 }

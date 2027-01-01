@@ -54,8 +54,8 @@ import {
  */
 export const NESTED: string = String.raw`^[\[{][\[{ \t]*(?:\\*["']|:?[A-Za-z0-9_.-]+[:=])`;
 
-/** The setting after one that has no value. */
-export const NEXT: string = String.raw`^[A-Za-z0-9_.-]+=[^= \t]`;
+/** The setting after one that has no value. What begins a value, with nothing of it left, gives it none. */
+export const NEXT: string = '^[A-Za-z0-9_.-]+=(?:[^= \\t`<]|[`<]+[^`<({\\[])';
 
 /** A number as JSON writes one, which goes as a quoted marker after a quoted key. */
 export const NUMBER: string = String.raw`^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?$`;
@@ -141,6 +141,7 @@ const isHash = anyOf('#');
 /** What a tag and an anchor each begin with. */
 const isProperty = anyOf('!&');
 const isSeparator = anyOf(', \t');
+const isKeySign = anyOf(':=');
 const isEnding = anyOf(',;)}]');
 const isKeyQuote = anyOf('"\'\\');
 const isKeyBody = members((byte) => /[A-Za-z0-9+/=_-]/.test(String.fromCodePoint(byte)));
@@ -252,6 +253,8 @@ export function fieldsIn(
     const tags = new Tags(line, keys, references);
     const last = lastHere(line);
     const flags = new Flags(line, keys, references, { ends: place.ends, last });
+    const takes = (at: number) =>
+        has(line, '-', at) && flags.read(at).some((read) => read.found.length > 0);
     // Where the query starts that every key after it is in, and the first quote of each kind, if
     // there is one.
     const query = run(line, isBeforeQuery, 0);
@@ -270,20 +273,23 @@ export function fieldsIn(
         if (at < answered) {
             continue;
         }
-        const read = has(line, '-', at)
+        const reads = has(line, '-', at)
             ? flags.read(at)
             : isEscapeSign(byte)
-              ? { found: [escaped(line, at, keys, references)] }
-              : separated(line, at, keys, references, { ...place, last }, {
-                    query: query < at,
-                    double: double < at,
-                    single: single < at,
-                    apostrophe,
-                });
-        if (read.opener) {
-            openers.push(read.opener);
-        }
-        for (const value of read.found) {
+              ? [{ found: [escaped(line, at, keys, references)] }]
+              : [
+                    separated(line, at, keys, references, { ...place, last, takes }, {
+                        query: query < at,
+                        double: double < at,
+                        single: single < at,
+                        apostrophe,
+                    }),
+                ];
+        append(
+            openers,
+            reads.flatMap(({ opener }) => (opener ? [opener] : [])),
+        );
+        for (const value of reads.flatMap((read) => read.found)) {
             if (value) {
                 const [first, rest] = partsOf(line, value);
                 answered = rest?.value[0] ?? first.value[1];
@@ -322,7 +328,7 @@ function separated(
     at: number,
     keys: readonly Entry[],
     references: readonly Entry[] | undefined,
-    place: Place & { readonly last: number },
+    place: Place & { readonly last: number; readonly takes: (at: number) => boolean },
     behind: Behind,
 ): Read {
     const isAssigned = has(line, '=', at) && !has(line, '=>', at);
@@ -346,17 +352,20 @@ function separated(
     // With no blank before it, what looks like a tag begins the value, and may hold another key.
     const tagged = header || (hasColon && from > separator);
     const { words, at: first } = tagged
-        ? propertiesAt(line, from, place.ends)
+        ? propertiesAt(line, from, place.ends, header)
         : { words: [], at: from };
     // A word between the key and its value is a tag or an anchor, or a password that looks like one.
     const given = words
         .filter((value) => isReal(line, value))
         .filter((value) => written.as === 'quoted' || written.sure || isRandom(line, value))
         .map((value): Found => ({ key, value }));
-    const opener: Opener = { key, at: from, form, indent, header, tagged };
+    // Before a flag that takes one, what looks like a tag or an anchor is the value: the name of the
+    // command, or a password.
+    const isCommand = first > from && place.takes(first);
+    const opener: Opener = { key, at: from, form, indent, header, tagged: tagged && !isCommand };
     // Nothing is given here, or a note alone. What is below may be the value.
     const isNoted = from > separator && isNote(line, first);
-    if (header || first === line.length || isNoted) {
+    if (header || first === line.length || isNoted || isCommand) {
         return { found: given, opener };
     }
     const here = hereIn(line, first, siteOf(form, place.ends, place.last, from > separator));
@@ -509,7 +518,9 @@ function valueAt(
     level: number | undefined,
 ): Value | undefined {
     const { apostrophe } = written.behind;
-    const string = opening(line, from, { apostrophe, backtick: !isMarkdown(line, from, written) });
+    // No string begins with more than one backtick.
+    const backtick = !has(line, '``', from) && !isMarkdown(line, from, written);
+    const string = opening(line, from, { apostrophe, backtick });
     if (string) {
         const [end] = closing(line, string.start, string.quote) ?? [line.length];
         return end > string.start ? plain([string.start, end]) : undefined;
@@ -588,8 +599,12 @@ function wordAt(
         return undefined;
     }
     // A line is read without the spaces it ends with, so a space is always before something. In YAML
-    // that is a note where a `#` begins it, and prose has one for a number, `see #12`.
-    const isNoted = written.as === 'colon' && isNote(line, run(line, isSpace, end), line[from]);
+    // that is a note where a `#` begins it, and prose has one for a number, `see #12`. After a key it
+    // may begin the value of that.
+    const isNoted =
+        written.as === 'colon' &&
+        !isKeySign(line[end - 1]) &&
+        isNote(line, run(line, isSpace, end), line[from]);
     const isLast = end > stop || !isSpace(line[end]) || isNoted;
     const value: Range = [from, stop];
     return (sure || isLast || isRandom(line, value)) && isReal(line, value) ? value : undefined;
