@@ -25,6 +25,8 @@
 //!   its link;
 //! - `user` and `password`: what an ntfy or an Apprise target is logged in
 //!   with;
+//! - `gathering_sections`: whether its answers to Slack are gathered into as
+//!   few messages as hold their sections;
 //! - `client`: the client's token a Gotify server's notices are read back
 //!   with;
 //! - `tags`: what each ntfy notice is tagged with, or which services an
@@ -92,6 +94,7 @@ pub(crate) struct Aimed {
     #[serde(default)]
     replacing_fragments: bool,
     marking_links: Option<bool>,
+    gathering_sections: Option<bool>,
     threaded: Option<bool>,
 }
 
@@ -390,6 +393,9 @@ pub(crate) fn target(mut aimed: Aimed) -> Result<Target, Error> {
     }
     if aimed.marking_links == Some(true) {
         target = target.marking_links()?;
+    }
+    if aimed.gathering_sections == Some(true) {
+        target = target.gathering_sections()?;
     }
     if aimed.threaded == Some(true) {
         target = target.threaded()?;

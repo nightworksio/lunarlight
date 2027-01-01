@@ -11,6 +11,7 @@ use lunarlight_markdown::chat::{Measure, Message, Part};
 use lunarlight_markdown::escaped;
 use lunarlight_secret::{Secret, SecretText};
 
+use super::at_once::most_sections;
 use super::discord::TOKEN;
 use super::slack::RESPONSE_URL;
 use super::{DISCORD_EPHEMERAL, Reply, Seen, To, under};
@@ -20,7 +21,7 @@ use crate::bot::MOST_TEAMS_BOT_BYTES;
 use crate::button::{self, Button, MOST_BUTTONS};
 use crate::error::{Error, Kind};
 use crate::request::{JSON, MATRIX_MESSAGE, activities_url, room_url};
-use crate::target::{DISCORD_API, Target, Way};
+use crate::target::{DISCORD_API, Sections, Target, Way};
 use crate::vendor::{
     MOST_DISCORD_CONTENT_CHARS, MOST_MATRIX_CONTENT_BYTES, MOST_SLACK_SECTION_CHARS, Vendor,
 };
@@ -45,7 +46,9 @@ impl Target {
     /// is, and cut into the fewest messages that fit, at most as many as the
     /// target's [`Limits::answer_parts`](crate::Limits::answer_parts), and
     /// on Slack [`MOST_SLACK_ANSWERS`]. Slack's go to the response URL, which needs
-    /// no token, each a message of its own that replaces none. Discord's first takes the place of the word that the app
+    /// no token, each a message of its own that replaces none, or a section
+    /// of one where the target is
+    /// [`gathering_sections`](Self::gathering_sections). Discord's first takes the place of the word that the app
     /// is working, and each other follows it, through the interaction's
     /// webhook, which needs none either. A Matrix answer is a notice in
     /// reply to the command, in its thread where it was given in one, under
@@ -155,12 +158,16 @@ impl Target {
                 let most = self.limits.most_message().unwrap_or(MOST_TEAMS_BOT_BYTES);
                 self.chunked(&profile, markdown, |message: &Message, _: Part| {
                     Measure::Utf16
-                        .count(&teams(message, activity, &buttons))
+                        .count(&teams(message.body(), activity, &buttons))
                         .saturating_mul(2)
                         <= most
                 })
             }
         }?;
+        if let (To::Slack { url }, Sections::Blocks) = (&reply.to, self.sections) {
+            let sections: Vec<&str> = parts.iter().map(Message::body).collect();
+            return self.gathered(url, &sections, seen, &buttons);
+        }
         self.few(parts.len())?;
         let last = parts.len().saturating_sub(1);
         parts
@@ -278,9 +285,68 @@ impl Target {
                     segment(activity)
                 );
                 let request = Request::new(Method::Post, SecretText::plain(url));
-                Ok(self.sent(request, Some(teams(part, activity, carried.buttons))))
+                Ok(self.sent(request, Some(teams(part.body(), activity, carried.buttons))))
             }
         }
+    }
+
+    /// The requests that answer through the Slack response URL `url` with
+    /// `sections` gathered into messages, each of as many as one holds
+    /// beside `buttons`, which are under the last.
+    ///
+    /// # Errors
+    ///
+    /// As [`few`](Self::few), for the messages.
+    pub(super) fn gathered(
+        &self,
+        url: &Secret<String>,
+        sections: &[&str],
+        seen: Seen,
+        buttons: &[Button],
+    ) -> Result<Vec<Request>, Error> {
+        let messages: Vec<&[&str]> = sections.chunks(most_sections(buttons)).collect();
+        self.few(messages.len())?;
+        let last = messages.len().saturating_sub(1);
+        Ok(messages
+            .iter()
+            .enumerate()
+            .map(|(index, message)| {
+                let shown = if index == last { buttons } else { &[] };
+                self.slack_sent(url, message, shown, seen)
+            })
+            .collect())
+    }
+
+    /// The same target, its answers to Slack gathered: each section of an
+    /// answer, as much text as Slack shows in one, is a block of one message
+    /// in place of a message of its own, [`MOST_SLACK_BLOCKS`](crate::MOST_SLACK_BLOCKS) of them and the
+    /// buttons at most, and what one message does not hold is in the next. So a text of some 150,000 characters is one message, where it
+    /// would be fifty and a response URL takes [`MOST_SLACK_ANSWERS`]. Its
+    /// notification shows the first section.
+    ///
+    /// It gathers an [`answer`](Self::answer) in Markdown and the parts of
+    /// an [`answer_written`](Self::answer_written) alike, and the
+    /// [`Limits::answer_parts`](crate::Limits::answer_parts) count its
+    /// messages.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] for any target but Slack's.
+    pub fn gathering_sections(self) -> Result<Self, Error> {
+        if self.vendor != Vendor::Slack {
+            return Err(Error::of(Kind::Unsupported, self.vendor));
+        }
+        Ok(Self {
+            sections: Sections::Blocks,
+            ..self
+        })
+    }
+
+    /// Whether its answers to Slack are gathered into as few messages as
+    /// hold their sections.
+    #[must_use]
+    pub const fn gathers_sections(&self) -> bool {
+        matches!(self.sections, Sections::Blocks)
     }
 
     /// The request that says `sections` through the Slack response URL
@@ -433,12 +499,12 @@ pub(super) fn matrix(
     matrix_notice(body, html, matrix_reply(event, thread), pressed)
 }
 
-/// A Teams answer, `part`, as a message in reply to the activity
-/// `activity` that carries one Adaptive Card of its text, and `buttons` as
-/// its actions.
-fn teams(part: &Message, activity: &str, buttons: &[Button]) -> String {
+/// A Teams answer, `text`, as a message in reply to the activity
+/// `activity` that carries one Adaptive Card of it, and `buttons` as its
+/// actions.
+pub(super) fn teams(text: &str, activity: &str, buttons: &[Button]) -> String {
     let (actions, version) = button::teams(buttons, CARD_VERSION);
-    let card = card(vec![block(part.body())], actions, Vec::new(), version);
+    let card = card(vec![block(text)], actions, Vec::new(), version);
     New::Object(vec![
         ("type", New::String("message")),
         ("attachments", New::Array(vec![card])),

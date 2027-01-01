@@ -289,6 +289,15 @@ pub(crate) enum Later {
     InThread,
 }
 
+/// What each section of an answer to Slack is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Sections {
+    /// A message of its own.
+    Messages,
+    /// A block of one message, which holds as many as it may.
+    Blocks,
+}
+
 /// How much of a webhook's URL a request made from it shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Shown {
@@ -342,6 +351,8 @@ pub struct Target {
     /// The client token a Gotify server's notices are read back with,
     /// which its application's token does not do.
     pub(crate) reader: Option<Credential>,
+    /// What each section of an answer to Slack is.
+    pub(crate) sections: Sections,
     /// What a whole URL the caller gave is guarded by, where it is.
     pub(crate) guard: Option<Access>,
     /// The services an Apprise API at an address is told to notify, each a
@@ -371,6 +382,7 @@ impl Target {
             team: None,
             shown: Shown::Origin,
             reader: None,
+            sections: Sections::Messages,
             guard: None,
             services: Vec::new(),
         }

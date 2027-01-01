@@ -1,12 +1,13 @@
-//! An answer the caller wrote as a Matrix room or Slack shows one, and
-//! the place of an answer the caller kept.
+//! An answer the caller wrote as its service shows one, and the place of an
+//! answer the caller kept.
 //!
 //! [`Target::answer`] takes Markdown and writes it inert. An application
-//! that writes a room's HTML or Slack's `mrkdwn` itself, with a writer of
-//! its own that it holds to its own rules, has its messages already, each
-//! a line [`Written`]. So they are sent as they are written, where an
-//! answer in Markdown is, a room's under the same transaction ids, and the
-//! caller answers for what they say.
+//! that writes a room's HTML, Slack's `mrkdwn`, Discord's markup or the
+//! Markdown of a Teams card itself, with a writer of its own that it holds
+//! to its own rules, has its messages already, each a line [`Written`]. So
+//! they are sent as they are written, where an answer in Markdown is, a
+//! room's under the same transaction ids, and the caller answers for what
+//! they say.
 //!
 //! A command read is answered through its [`Reply`]. An application that
 //! answers later than it read, from another process or after a restart,
@@ -14,16 +15,19 @@
 //! again.
 
 use lunarlight_http::Request;
-use lunarlight_markdown::chat::Message;
+use lunarlight_markdown::chat::{Measure, Message};
 
-use super::reply::{Carried, matrix, matrix_buttons};
+use super::reply::{Carried, matrix, matrix_buttons, teams};
 use super::{Reply, Seen, To};
 use crate::answer::shaped;
+use crate::bot::MOST_TEAMS_BOT_BYTES;
 use crate::button::Button;
 use crate::error::{Error, Kind};
 use crate::request::room_url;
 use crate::target::{Target, Way, room_id};
-use crate::vendor::{MOST_MATRIX_CONTENT_BYTES, MOST_SLACK_SECTION_CHARS, Vendor};
+use crate::vendor::{
+    MOST_DISCORD_CONTENT_CHARS, MOST_MATRIX_CONTENT_BYTES, MOST_SLACK_SECTION_CHARS, Vendor,
+};
 use crate::written::Written;
 
 impl Reply {
@@ -79,8 +83,8 @@ impl Reply {
 
 impl Target {
     /// The requests that answer `reply` with `parts`, each a message
-    /// already written as a Matrix room or Slack shows one, seen as `seen`
-    /// says, in order.
+    /// already written as its service shows one, seen as `seen` says, in
+    /// order.
     ///
     /// Each part is one message, sent as it is written: it is not read as
     /// Markdown, nothing in it is escaped, and it is never cut. It is sent
@@ -93,19 +97,30 @@ impl Target {
     ///   again is the same message. It names no one to ping.
     /// - Slack is sent the text as `mrkdwn` through the response URL, with
     ///   no token, replacing no message. A mention written in Slack's own
-    ///   form pings, as [`note_written`](Self::note_written) says.
+    ///   form pings, as [`note_written`](Self::note_written) says. Each is a
+    ///   section of one message where the target is
+    ///   [`gathering_sections`](Self::gathering_sections).
+    /// - Discord is sent the text as a message's content through the
+    ///   interaction's webhook, with no token, the first in place of the word
+    ///   that the app is working. It pings no one, whatever the text names.
+    /// - Teams is sent the text as the block of a card, in reply to the
+    ///   activity, with the bot's token, which goes to the target's own
+    ///   service origin alone.
     ///
     /// # Errors
     ///
-    /// [`Kind::Unsupported`] where `reply` is neither a Matrix room's nor
-    /// Slack's or is another vendor's than the target, where the target of
-    /// a Matrix reply is not a room's API, and for a Slack part with HTML;
-    /// [`Kind::TooManyParts`], with the [`sizes`](Error::sizes), for more
+    /// [`Kind::Unsupported`] where `reply` is another vendor's than the
+    /// target, where the target of a Matrix or a Teams reply is not its API's
+    /// or its bot's, and for a part with HTML but a Matrix room's;
+    /// [`Kind::BadUrl`] where a Teams reply names a service off the target's
+    /// origin; [`Kind::TooManyParts`], with the [`sizes`](Error::sizes), for more
     /// than an [`answer`](Self::answer) may be; [`Kind::TooNarrow`], with the sizes,
-    /// where a Matrix part's content is longer than the target's
-    /// [`Limits::message`](crate::Limits::message), or else
-    /// [`MOST_MATRIX_CONTENT_BYTES`], or a Slack part than
-    /// [`MOST_SLACK_SECTION_CHARS`] characters.
+    /// where a part is longer than a message may be: a Matrix part's content
+    /// than the target's [`Limits::message`](crate::Limits::message), or else
+    /// [`MOST_MATRIX_CONTENT_BYTES`]; a Teams part's card, in bytes of
+    /// UTF-16, than the same, or else [`MOST_TEAMS_BOT_BYTES`]; a Slack part
+    /// than [`MOST_SLACK_SECTION_CHARS`] characters, and a Discord part than
+    /// [`MOST_DISCORD_CONTENT_CHARS`].
     pub fn answer_written(
         &self,
         reply: &Reply,
@@ -117,8 +132,8 @@ impl Target {
 
     /// The requests that answer `reply` as
     /// [`answer_written`](Self::answer_written) does, carrying `buttons`
-    /// as an [`answer_with`](Self::answer_with) carries them: Slack's under
-    /// the last message, and on a Matrix room each message the id of the
+    /// as an [`answer_with`](Self::answer_with) carries them: under the last
+    /// message, and on a Matrix room each message the id of the
     /// one action among them, which a reply to one of them presses.
     ///
     /// A part is sent as it is written, so a link is a Matrix part's own to
@@ -127,10 +142,11 @@ impl Target {
     /// # Errors
     ///
     /// As [`answer_written`](Self::answer_written)'s, a Matrix part measured
-    /// with the action it carries. For Slack, as a post's buttons are
-    /// refused; for Matrix, [`Kind::TooManyButtons`] for a second action,
+    /// with the action it carries and a Teams part with its buttons. For
+    /// Matrix, [`Kind::TooManyButtons`] for a second action,
     /// and [`Kind::Unsupported`] for an action that carries a value or asks
-    /// to be confirmed, and for a link.
+    /// to be confirmed, and for a link; for every other service, as a post's
+    /// buttons are refused.
     pub fn answer_written_with(
         &self,
         reply: &Reply,
@@ -140,8 +156,8 @@ impl Target {
     ) -> Result<Vec<Request>, Error> {
         let vendor = self.vendor;
         let unsupported = || Error::of(Kind::Unsupported, vendor);
-        if let (Vendor::Slack, To::Slack { .. }) = (vendor, &reply.to) {
-            return self.slack_answer(&reply.to, parts, seen, buttons);
+        if reply.vendor() == vendor && vendor != Vendor::Matrix {
+            return self.lines_answer(&reply.to, parts, seen, buttons);
         }
         let (
             Way::Api { base, .. },
@@ -181,9 +197,10 @@ impl Target {
             .collect()
     }
 
-    /// The requests that answer the Slack response URL `to` names with
-    /// `parts`, as they are written, `buttons` under the last.
-    fn slack_answer(
+    /// The requests that answer where `to` names, on a service whose markup
+    /// is a text alone, with `parts`, as they are written, `buttons` under
+    /// the last.
+    fn lines_answer(
         &self,
         to: &To,
         parts: &[Written<'_>],
@@ -195,26 +212,53 @@ impl Target {
             return Err(Error::of(Kind::Unsupported, vendor));
         }
         let buttons = self.held_buttons(buttons)?;
-        self.few(parts.len())?;
+        let gathered = match to {
+            To::Slack { url } if self.gathers_sections() => Some(url),
+            _ => None,
+        };
+        if gathered.is_none() {
+            self.few(parts.len())?;
+        }
         let last = parts.len().saturating_sub(1);
+        let shown = |index: usize| if index == last { &buttons[..] } else { &[] };
+        for (index, part) in parts.iter().enumerate() {
+            let (size, most) = self.line_size(to, part.text(), shown(index));
+            if size > most {
+                return Err(Error::of(Kind::TooNarrow, vendor).sized(size, most));
+            }
+        }
+        if let Some(url) = gathered {
+            let sections: Vec<&str> = parts.iter().map(Written::text).collect();
+            return self.gathered(url, &sections, seen, &buttons);
+        }
         parts
             .iter()
             .enumerate()
             .map(|(index, part)| {
-                let count = part.text().chars().count();
-                if count > MOST_SLACK_SECTION_CHARS {
-                    return Err(
-                        Error::of(Kind::TooNarrow, vendor).sized(count, MOST_SLACK_SECTION_CHARS)
-                    );
-                }
                 let line = Message::from_parts(part.text().to_owned(), None);
                 let carried = Carried {
-                    buttons: if index == last { &buttons[..] } else { &[] },
+                    buttons: shown(index),
                     pressed: None,
                 };
                 self.answered(to, index, &line, seen, &carried)
             })
             .collect()
+    }
+
+    /// How long a part `text` of an answer to `to` is with `buttons` under
+    /// it, and how long it may be, as its service counts it: in characters,
+    /// but for Teams, whose whole message is counted in bytes of UTF-16.
+    fn line_size(&self, to: &To, text: &str, buttons: &[Button]) -> (usize, usize) {
+        let chars = text.chars().count();
+        match to {
+            To::Teams { activity, .. } => {
+                let units = Measure::Utf16.count(&teams(text, activity, buttons));
+                let most = self.limits.most_message().unwrap_or(MOST_TEAMS_BOT_BYTES);
+                (units.saturating_mul(2), most)
+            }
+            To::Discord { .. } => (chars, MOST_DISCORD_CONTENT_CHARS),
+            _ => (chars, MOST_SLACK_SECTION_CHARS),
+        }
     }
 }
 

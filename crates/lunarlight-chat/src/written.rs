@@ -36,7 +36,8 @@ use crate::write::{matrix_notice, matrix_reply};
 const WRITTEN_TXN: &str = "lunarlight-chat/written/1";
 
 /// A line already written as its vendor shows one: its text, in Discord's
-/// or Slack's markup or as a Matrix message's plain body, and beside it
+/// or Slack's markup, in the Markdown of a Teams card or as a Matrix
+/// message's plain body, and beside it
 /// the HTML a Matrix room shows where the line has markup.
 ///
 /// A text alone is a line too, so a call that takes one takes a `&str`,
