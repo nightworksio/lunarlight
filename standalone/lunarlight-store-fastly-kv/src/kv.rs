@@ -6,7 +6,9 @@ use std::time::Duration;
 
 use lunarlight_encoding::encode_hex;
 use lunarlight_rand::{Random, Undrawn};
-use lunarlight_store::{Cursor, Kv, Page, PageSize, Pair, Stamped, StoreError, Versionstamp};
+use lunarlight_store::{
+    Cursor, Kv, MOST_KEY_BYTES, Page, PageSize, Pair, Stamped, StoreError, Versionstamp, key_held,
+};
 
 use crate::items::{Item, Items, Write};
 use crate::key;
@@ -110,6 +112,18 @@ impl<I: Items, R: Random> FastlyKv<I, R> {
     fn named(&self, error: StoreError) -> StoreError {
         let reason = format!("the KV store {}: {}", self.items.name(), error.reason());
         error.with_reason(reason)
+    }
+
+    /// What `answer` says of `key`, naming the store where it is refused. A key
+    /// longer than every store keeps is refused before anything is asked, in the
+    /// words every store refuses one in.
+    fn held<T>(
+        &self,
+        key: &[String],
+        answer: impl FnOnce() -> Result<T, StoreError>,
+    ) -> Result<T, StoreError> {
+        key_held(key, MOST_KEY_BYTES)?;
+        answer().map_err(|error| self.named(error))
     }
 
     /// The item `name`, deleted or not.
@@ -280,7 +294,7 @@ impl<I: Items, R: Random> FastlyKv<I, R> {
 /// first time it is asked. Each error names the store it is of.
 impl<I: Items, R: Random> Kv for FastlyKv<I, R> {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
-        ready(self.value(key).map_err(|error| self.named(error))).await
+        ready(self.held(key, || self.value(key))).await
     }
 
     async fn set_if(
@@ -289,16 +303,11 @@ impl<I: Items, R: Random> Kv for FastlyKv<I, R> {
         value: Vec<u8>,
         expected: Option<Versionstamp>,
     ) -> Result<Option<Versionstamp>, StoreError> {
-        let set = self.set(key, value, expected.as_ref());
-        ready(set.map_err(|error| self.named(error))).await
+        ready(self.held(key, || self.set(key, value, expected.as_ref()))).await
     }
 
     async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
-        ready(
-            self.delete(key, &expected)
-                .map_err(|error| self.named(error)),
-        )
-        .await
+        ready(self.held(key, || self.delete(key, &expected))).await
     }
 
     async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
