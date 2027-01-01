@@ -40,6 +40,8 @@ lunarlight-schema.workspace = true
 # A type with its schema, which a body is read as, and the formats it
 # names held to the ones that are known.
 lunarlight-typed.workspace = true
+# What a body that holds to its schema is read by.
+serde = { workspace = true, features = ["std"] }
 
 [dev-dependencies]
 # The lines a test reads back.

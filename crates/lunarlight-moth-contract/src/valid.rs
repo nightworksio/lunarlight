@@ -12,6 +12,7 @@ use lunarlight_moth::{Extract, FeatureRefusal, Incoming, Json, Need, Refusal, Wi
 use lunarlight_said::Sentence;
 use lunarlight_schema::{Every, Failure, Schema};
 use lunarlight_typed::{Typed, Types, Unknown};
+use serde::de::DeserializeOwned;
 
 use crate::messages;
 use crate::places::{By, Places, placed};
@@ -273,8 +274,7 @@ impl fmt::Display for Untyped {
 
 impl<C, T> Extract<C> for Valid<T>
 where
-    T: Typed + Send + 'static,
-    Json<T>: Extract<C, Refused = Refusal>,
+    T: Typed + DeserializeOwned + Send + 'static,
 {
     type Refused = Refusal;
 
@@ -286,27 +286,22 @@ where
         <Json<T> as Extract<C>>::wiring().and(schema)
     }
 
-    fn extract(incoming: &Incoming, context: &Arc<C>) -> Result<Self, Refusal> {
+    fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Refusal> {
         // A route's rules read the body before its handler does, and hand
         // on the value they passed.
         let passed = incoming.extensions().get::<Passed<T>>();
         if let Some(value) = passed.and_then(Passed::take) {
             return Ok(Self(value));
         }
-        let read = Json::<T>::extract(incoming, context);
-        // A body `Json` refuses for anything but its fit to `T` is no JSON
-        // the application reads, and is held to nothing.
-        if !matches!(read, Ok(_) | Err(Refusal::Unfit { .. })) {
-            return read.map(|Json(value)| Self(value));
-        }
-        let text = std::str::from_utf8(incoming.body()).map_err(|_| Refusal::Text)?;
-        let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+        // A body that is no JSON the application reads is held to nothing, and
+        // one that is off its type is read into nothing.
+        let text = incoming.json()?;
         let checked = incoming.extensions().get::<Checked<T>>();
         let checked = checked.ok_or_else(|| Refusal::Unwired {
             need: Need::fault("a body held to its type, whose schema its route does not hold"),
         })?;
         match checked.schema.check_every(text, MOST_PLACES) {
-            Ok(every) if every.holds() => read.map(|Json(value)| Self(value)),
+            Ok(every) if every.holds() => Json::of(text).map(|Json(value)| Self(value)),
             Ok(every) => Err(invalid(&every).into()),
             Err(_) => Err(unchecked().into()),
         }
