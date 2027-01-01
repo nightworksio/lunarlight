@@ -835,3 +835,14 @@ async fn a_moment_another_process_runs_is_looked_at_again_a_minute_later() {
         ["error the job `post` did not run: the disk is full"]
     );
 }
+
+#[tokio::test]
+async fn a_process_alone_keeps_its_wakes_to_itself() {
+    let (due, now) = (at("2027-01-15T08:00:00Z"), at("2027-01-16T08:00:00Z"));
+    assert!(!Alone.lasts());
+    assert_eq!(Alone.keep("post", due).await, Ok(()));
+    assert_eq!(Alone.woken("post", due, now).await, Turn::Run(due));
+    // It left none where another process, or itself once more, would find one.
+    assert_eq!(Alone.kept(now).await, Ok(Kept::default()));
+    assert_eq!(Alone.forget(&[], now).await, Ok(0));
+}
