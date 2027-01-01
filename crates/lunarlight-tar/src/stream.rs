@@ -136,7 +136,7 @@ impl Unpacker {
         let mut parts = Vec::new();
         let mut rest = input;
         // Each pass takes a byte at the least, or ends what none is left of.
-        while !rest.is_empty() && !matches!(self.state, State::Ended) {
+        while !rest.is_empty() {
             if let Err(kind) = self.step(&mut rest, &mut parts) {
                 let error = Error::new(kind, self.machine.header());
                 self.refused = Some(error);
@@ -164,7 +164,7 @@ impl Unpacker {
     /// of `rest`, and puts what is answered in `parts`.
     fn step<'i>(&mut self, rest: &mut &'i [u8], parts: &mut Vec<Part<'i>>) -> Result<(), Kind> {
         match self.state {
-            State::Ended => {}
+            State::Ended => *rest = &[],
             State::Past(left) => {
                 let left = without(left, taken(rest, left));
                 self.state = past(left);

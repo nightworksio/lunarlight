@@ -510,8 +510,7 @@ mod tests {
         assert_eq!(Time::before(most + 2, 0), None);
         // The last second a clock counts is past what a platform's holds.
         let last = Time::new(i64::MAX, 999_999_999).unwrap();
-        if let Ok(at) = SystemTime::try_from(last) {
-            assert_eq!(Time::try_from(at), Ok(last));
-        }
+        let back = SystemTime::try_from(last).ok().map(Time::try_from);
+        assert!(back.is_none_or(|back| back == Ok(last)));
     }
 }
