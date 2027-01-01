@@ -189,3 +189,12 @@ fn each_bare_is_named() {
     assert_eq!(Bare::ALL.map(Bare::name), ["refused", "decimal", "binary"]);
     assert_eq!(Bare::default(), Bare::Refused);
 }
+
+#[test]
+fn what_a_bare_letter_means_is_read_back_by_its_name() {
+    for bare in Bare::ALL {
+        assert_eq!(Bare::named(bare.name()), Some(bare));
+    }
+    assert_eq!(Bare::named("Refused"), None);
+    assert_eq!(Bare::nearest("refusd"), Some(Bare::Refused));
+}

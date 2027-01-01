@@ -65,6 +65,8 @@ impl System {
     }
 }
 
+lunarlight_named::named!(System);
+
 /// A unit of bytes, with one size and one symbol.
 ///
 /// The exa units are the largest a count of 64 bits reaches; a zetta or a

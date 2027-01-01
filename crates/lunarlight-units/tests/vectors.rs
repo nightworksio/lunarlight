@@ -92,10 +92,7 @@ mod runner {
 
     fn written(input: Json) -> Json {
         let input: Written = serde_json::from_value(input).unwrap();
-        let system = System::ALL
-            .into_iter()
-            .find(|system| system.name() == input.system)
-            .unwrap();
+        let system = System::named(&input.system).unwrap();
         let places = input
             .places
             .map_or(Places::ONE, |places| Places::new(places).unwrap());
@@ -104,12 +101,9 @@ mod runner {
 
     fn read_back(input: Json) -> Json {
         let input: Read = serde_json::from_value(input).unwrap();
-        let bare = input.bare.map_or(Bare::Refused, |bare| {
-            Bare::ALL
-                .into_iter()
-                .find(|one| one.name() == bare)
-                .unwrap()
-        });
+        let bare = input
+            .bare
+            .map_or(Bare::Refused, |bare| Bare::named(&bare).unwrap());
         match read(&input.text, bare) {
             Ok(bytes) => json!({ "ok": { "bytes": bytes.to_string() } }),
             Err(Error::Unit { meant: Some(meant) }) => json!({ "error": "unit", "meant": meant }),
