@@ -181,6 +181,11 @@ pub use registry::{
 pub use session::{Session, TOKEN_LASTS, TOKEN_MARGIN};
 pub use signatures::{MOST_SIGNATURES, MOST_SIGNATURES_BYTES, Signatures, Signed, SignedForm};
 
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
+pub use lunarlight_http::{Flow, MediaReading, Step};
+pub use lunarlight_version::Tag;
+
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts why an
 /// image's reference, manifest or registry was refused into its reader's
@@ -190,7 +195,3 @@ pub const MESSAGES: [(&str, &str); 3] = [
     ("en.toml", include_str!("../messages/en.toml")),
     ("nl.toml", include_str!("../messages/nl.toml")),
 ];
-// What this crate's own signatures name of the crates below it, handed on
-// so that a caller names it without a dependency of its own.
-pub use lunarlight_http::{Flow, MediaReading, Step};
-pub use lunarlight_version::Tag;
