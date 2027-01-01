@@ -200,12 +200,15 @@ private argument `null`, or `null` where it is said in words alone.
   `botFrameworkEndorsement(jwks, channel)` answers, as JSON, the ids of the
   keys of a set endorsed for a channel and of those published for other
   channels alone, `{ "endorsed", "passed_over" }`.
-  `once(verified, seen, until)` accepts a
-  verified delivery once, asking `seen.insert(id, until)` of the host's store, and leaves `verified`
-  to its caller; `release(verified, seen)` forgets one whose handling failed,
-  asking `seen.release(id)`, so its sender's next attempt is accepted. A
-  store's failure is never quoted: what it says may hold a credential. In a
-  build with `webhook-sign`, `sign(request, body, secrets)` writes the
+  `once(verified, until)` accepts a verified delivery once, and leaves
+  `verified` to its caller; `release(verified)` forgets one whose handling
+  failed, so its sender's next attempt is accepted. Each answers a `Question`,
+  or nothing where it is done: `asks()` is what the host's store is asked, as
+  JSON, `{ "call": "insert", "id", "until" }` or `{ "call": "release", "id" }`,
+  and `answer(json)` takes `{ "ok" }` or `{ "error": "unkept" }` and answers
+  the next. The module makes no promise, which would never settle if it broke
+  off. A store's failure is never quoted: what it says may hold a credential.
+  In a build with `webhook-sign`, `sign(request, body, secrets)` writes the
   headers that sign a delivery as its vendor would, with a shared
   key or the PEM of a private key, the text at its place in `secrets`, as a
   JSON list of `[name, value]`; a refusal to
