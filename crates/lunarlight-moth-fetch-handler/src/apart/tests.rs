@@ -36,14 +36,17 @@ impl Flag {
     }
 }
 
-/// How often a request was asked to go on, shared with the crossings it made.
-type Crossed = Arc<Mutex<usize>>;
+/// By which of its crossings a request was asked to go on, each time in turn,
+/// shared with the crossings it made.
+type Crossed = Arc<Mutex<Vec<usize>>>;
 
 /// A request whose beats and crossings end as the test says.
 #[derive(Clone, Default)]
 struct Given {
     beat: Rc<RefCell<Flag>>,
     crossings: Rc<RefCell<VecDeque<Flag>>>,
+    /// How many crossings it made.
+    made: Rc<Cell<usize>>,
     crossed: Crossed,
 }
 
@@ -61,7 +64,7 @@ impl Given {
     }
 
     fn crossed(&self) -> usize {
-        *self.crossed.lock().unwrap()
+        self.crossed.lock().unwrap().len()
     }
 }
 
@@ -74,11 +77,10 @@ impl Turns for Given {
     fn crossing(&self) -> (Crosses, Local) {
         let flag = Flag::default();
         self.crossings.borrow_mut().push_back(flag.clone());
-        let times = Arc::clone(&self.crossed);
-        let crosses = move || {
-            let mut times = times.lock().unwrap();
-            *times = times.saturating_add(1);
-        };
+        let at = self.made.get();
+        self.made.set(at.saturating_add(1));
+        let crossed = Arc::clone(&self.crossed);
+        let crosses = move || crossed.lock().unwrap().push(at);
         (Arc::new(crosses), flag.wait())
     }
 }
@@ -164,6 +166,8 @@ fn work_that_wakes_itself_as_it_is_polled_goes_on_by_the_next_crossing() {
     given.crosses();
     assert_eq!(poll_with(apart.as_mut(), Waker::noop()), Poll::Pending);
     assert_eq!(given.crossed(), 2);
+    // Each time by the crossing made last, as one that was called is over.
+    assert_eq!(*given.crossed.lock().unwrap(), [0, 1]);
     given.crosses();
     assert_eq!(poll_with(apart, Waker::noop()), Poll::Ready(3));
 }
