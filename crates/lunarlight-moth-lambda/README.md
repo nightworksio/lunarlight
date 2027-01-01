@@ -157,6 +157,7 @@ A job an answer or a job wakes, a `Wake`: Lambda
 freezes the function once an invocation is answered, so it waits for no
 instant, and the job is not run for it. The application logs a warning that
 names the job, which runs by its `EventBridge` rule alone.
+One that work left through a `Leave` wakes is logged alike.
 
 A body read, or an answer written, piece by piece: Lambda hands an
 invocation over whole and answers it whole, so an application with a

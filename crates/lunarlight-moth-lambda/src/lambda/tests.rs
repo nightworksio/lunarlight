@@ -542,6 +542,9 @@ fn an_event_of_the_program_s_own_is_its_own_function_s_and_no_other_is() {
     let function = lambda.function();
     let released = invoked(&function, r#"{"release":7}"#).unwrap();
     assert_eq!(released, r#"{"release":7}"#);
+    // It is handed over as it came, to the byte.
+    let spaced = " {\n\t\"release\" : 7.0,\r\n \"release\":\"\\u00e9 é\" } ";
+    assert_eq!(invoked(&function, spaced).unwrap(), spaced);
     let unknown = invoked(&function, r#"{"hello":"world"}"#).unwrap_err();
     assert_eq!(unknown.kind(), "Own.Unknown");
     // What Lambda sends goes where it went.
