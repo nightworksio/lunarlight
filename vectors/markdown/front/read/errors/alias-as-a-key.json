@@ -5,6 +5,8 @@
     "text": "---\na: &x b\n*x : c\n---\n"
   },
   "expect": {
-    "error": "key"
+    "error": "key",
+    "at": 12,
+    "line": 3
   }
 }

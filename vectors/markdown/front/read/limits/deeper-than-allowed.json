@@ -9,6 +9,8 @@
     }
   },
   "expect": {
-    "error": "too_deep"
+    "error": "too_deep",
+    "at": 16,
+    "line": 4
   }
 }

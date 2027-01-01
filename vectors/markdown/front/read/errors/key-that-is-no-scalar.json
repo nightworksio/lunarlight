@@ -5,6 +5,8 @@
     "text": "---\n? [d]\n: e\n---\n"
   },
   "expect": {
-    "error": "key"
+    "error": "key",
+    "at": 6,
+    "line": 2
   }
 }

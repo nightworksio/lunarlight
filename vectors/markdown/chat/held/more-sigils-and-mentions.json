@@ -1,0 +1,27 @@
+{
+  "component": "markdown",
+  "case": "chat/held/more-sigils-and-mentions",
+  "input": {
+    "profile": {
+      "sigils": [
+        "@",
+        "\uff20",
+        "\ufe6b",
+        "#",
+        "!"
+      ],
+      "mentions": [
+        "https://mention.example/",
+        "https://other.example/"
+      ]
+    },
+    "own": {
+      "mentions": [
+        "https://mention.example/"
+      ]
+    }
+  },
+  "expect": {
+    "ok": null
+  }
+}

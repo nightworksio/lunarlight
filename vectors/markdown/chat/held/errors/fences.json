@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "chat/held/errors/fences",
+  "input": {
+    "profile": {
+      "fences": "bare"
+    },
+    "own": {}
+  },
+  "expect": {
+    "error": "fences"
+  }
+}

@@ -5,6 +5,8 @@
     "text": "---\na: b\na: c\n---\n"
   },
   "expect": {
-    "error": "duplicate_key"
+    "error": "duplicate_key",
+    "at": 9,
+    "line": 3
   }
 }

@@ -1,0 +1,17 @@
+{
+  "component": "markdown",
+  "case": "chat/held/a-mark-that-is-its-own",
+  "input": {
+    "profile": {
+      "bullet": "<!x> ",
+      "emphasis": "["
+    },
+    "own": {
+      "bullet": "<!x> ",
+      "emphasis": "["
+    }
+  },
+  "expect": {
+    "ok": null
+  }
+}

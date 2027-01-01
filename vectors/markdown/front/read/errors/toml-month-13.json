@@ -5,6 +5,8 @@
     "text": "+++\nd = 1979-13-01\ntitle = 'a'\n+++\n"
   },
   "expect": {
-    "error": "front_matter"
+    "error": "front_matter",
+    "at": 8,
+    "line": 2
   }
 }

@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "chat/held/errors/strong",
+  "input": {
+    "profile": {
+      "strong": "*_"
+    },
+    "own": {}
+  },
+  "expect": {
+    "error": "strong"
+  }
+}
