@@ -256,20 +256,20 @@ test('a hint reads a rate limit in a body', () => {
 });
 
 test("a rate limit's reset is read unless it is turned off", async () => {
-    const reset = answer(429, [['ratelimit-reset', '45']]);
-    expect(outcome(reset)).toEqual({ kind: 'throttled', after: 45 * SECOND });
+    const reset = answer(429, [['ratelimit-reset', '35']]);
+    expect(outcome(reset)).toEqual({ kind: 'throttled', after: 35 * SECOND });
     expect(outcome(reset, [], false)).toEqual({ kind: 'throttled', after: undefined });
     const after = answer(429, [
         ['retry-after', '3'],
-        ['ratelimit-reset', '45'],
+        ['ratelimit-reset', '35'],
     ]);
     expect(outcome(after, [], false)).toEqual({ kind: 'throttled', after: 3 * SECOND });
     const http = new Scripted(reset, reset);
     const [read, unread] = [new Held(), new Held()];
     expect(await sent(new Breaking(http.send, clockAt(), read, TRIP))).toBe(429);
     expect(await sent(new Breaking(http.send, clockAt(), unread, TRIP).reset(false))).toBe(429);
-    expect(read.breaker().openUntil).toBe(45 * SECOND);
-    expect(unread.breaker().openUntil).not.toBe(45 * SECOND);
+    expect(read.breaker().openUntil).toBe(35 * SECOND);
+    expect(unread.breaker().openUntil).not.toBe(35 * SECOND);
     http.finish();
 });
 
