@@ -5,6 +5,7 @@
 
 import { longerThan, lower } from '@nightworksio/lunarlight-shared';
 import {
+    Account,
     Commit,
     type Forge,
     ForgeError,
@@ -613,6 +614,8 @@ export class PushedCommit {
             const said = members(held);
             return [text(said, 'name'), text(said, 'email'), maybeText(said, 'username')];
         };
+        const account = (login: string | undefined): Account | undefined =>
+            login === undefined ? undefined : Account.named(login);
         const author = who('author');
         const committer = who('committer');
         const paths = (name: string): string[] => {
@@ -630,7 +633,8 @@ export class PushedCommit {
                     committer === undefined
                         ? undefined
                         : new Person(committer[0], committer[1], undefined),
-                login: author?.[2],
+                authorAccount: account(author?.[2]),
+                committerAccount: account(committer?.[2]),
                 parents: [],
                 url,
             }),
@@ -642,8 +646,8 @@ export class PushedCommit {
 
     /**
      * The commit: its sha, message, author and web page, the time the forge gives it as its
-     * author's, the committer where the forge names one, and the login GitHub, Forgejo and Gitea
-     * matched its author to. A push names no parents.
+     * author's, the committer where the forge names one, and the logins GitHub, Forgejo and Gitea
+     * matched the two to. A push names no parents.
      */
     commit(): Commit {
         return this.#commit;

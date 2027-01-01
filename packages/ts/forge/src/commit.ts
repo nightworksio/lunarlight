@@ -1,5 +1,10 @@
 // A commit, as each forge describes it, read from the JSON the forge writes it in, and who git
 // recorded made and committed it.
+//
+// Who a commit says wrote it is what its writer typed. Git takes any name and any address, and no
+// forge checks either as a commit is pushed, so a `Person` is a claim. The account a forge ties a
+// commit to is the one whose address the commit names, which is no more than a claim either unless
+// the commit's signature is verified.
 
 import { Stamped } from '@nightworksio/lunarlight-http';
 import type { Node } from '@nightworksio/lunarlight-json';
@@ -26,7 +31,8 @@ interface CommitFields {
     readonly message: string;
     readonly author: Person | undefined;
     readonly committer: Person | undefined;
-    readonly login: string | undefined;
+    readonly authorAccount: Account | undefined;
+    readonly committerAccount: Account | undefined;
     readonly parents: readonly string[];
     readonly url: string | undefined;
     /** Whether its signature was verified, where the forge says; a push's commits never say. */
@@ -42,9 +48,8 @@ export class Commit {
     }
 
     /**
-     * The commit `node` describes, as `forge` writes one.
-     *
-     * @internal
+     * The commit `node` describes, as `forge` writes one. Made by forge and the packages of its
+     * families, of what a forge answered.
      */
     static read(forge: Forge, node: Node): Commit {
         if (forge === 'gitlab') {
@@ -66,7 +71,8 @@ export class Commit {
                 message: read.message,
                 author: person(read.authorName, read.authorEmail, read.authored),
                 committer: person(read.committerName, read.committerEmail, read.committed),
-                login: undefined,
+                authorAccount: undefined,
+                committerAccount: undefined,
                 parents: read.parents,
                 url: read.url,
                 verified: undefined,
@@ -82,10 +88,20 @@ export class Commit {
         const verification = maybe(git, 'verification');
         const verified =
             verification === undefined ? undefined : needFlag(members(verification), 'verified');
-        // The account GitHub matched is read whole, as an account is, though its login alone is kept.
-        const login = Account.maybe(forge, maybe(found, 'author'))?.login();
+        const authorAccount = Account.tied(forge, maybe(found, 'author'));
+        const committerAccount = Account.tied(forge, maybe(found, 'committer'));
         const parents = listed(found, 'parents').map((parent) => text(members(parent), 'sha'));
-        return new Commit({ sha, message, author, committer, login, parents, url, verified });
+        return new Commit({
+            sha,
+            message,
+            author,
+            committer,
+            authorAccount,
+            committerAccount,
+            parents,
+            url,
+            verified,
+        });
     }
 
     /** Made by forge and the packages of its families, of what a forge answered. */
@@ -136,22 +152,37 @@ export class Commit {
         return this.#of.message;
     }
 
-    /** Who wrote it. */
+    /** Who it says wrote it: a name and an address its maker typed. */
     author(): Person | undefined {
         return this.#of.author;
     }
 
-    /** Who committed it. */
+    /** Who it says committed it, as its maker's git wrote them. */
     committer(): Person | undefined {
         return this.#of.committer;
     }
 
     /**
-     * The login of the account GitHub or Forgejo matched its author's email to, where they matched
-     * one. GitLab matches none in its answer.
+     * The account GitHub or Forgejo matched its author's email to, where they matched one. GitLab
+     * matches none in its answer. It is whose address the commit names, and not who made or pushed
+     * it.
      */
+    authorAccount(): Account | undefined {
+        return this.#of.authorAccount;
+    }
+
+    /**
+     * The account GitHub or Forgejo matched its committer's email to, as
+     * {@link Commit.authorAccount} does its author's: on GitHub `web-flow` for a commit made on its
+     * web pages.
+     */
+    committerAccount(): Account | undefined {
+        return this.#of.committerAccount;
+    }
+
+    /** The login of its {@link Commit.authorAccount}. */
     login(): string | undefined {
-        return this.#of.login;
+        return this.#of.authorAccount?.login();
     }
 
     /** The object ids of its parents, in order. */
