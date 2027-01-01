@@ -155,6 +155,7 @@ fn a_304_says_the_tag_its_answer_was_sent_with() {
         let tag = whole.headers()["etag"].to_str().unwrap().to_owned();
         let same = asked(Some(&tag));
         assert_eq!(same.status(), StatusCode::NOT_MODIFIED);
+        assert!(Pieces::held_by(&same).is_none(), "it holds nothing to send");
         assert_eq!(same.headers()["etag"], tag);
         assert_eq!(same.headers().get("vary"), whole.headers().get("vary"));
         tag
