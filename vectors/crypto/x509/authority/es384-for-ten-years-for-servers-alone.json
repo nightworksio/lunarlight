@@ -1,0 +1,39 @@
+{
+  "component": "crypto",
+  "case": "x509/authority/es384-for-ten-years-for-servers-alone",
+  "input": {
+    "key": {
+      "kty": "EC",
+      "crv": "P-384",
+      "d": "Tui29dYLnrUnNKw3hfmSrAtLiKJvO4ttoYtQmBYdc0ZsnZDM_-w_TlfPMSMXfQQI",
+      "x": "p1U1ihcuz9hNzlfce6f3TpXaeA1J887u9u8IxTCEii1TyxCI5sqbeYOrd4rCqtRx",
+      "y": "agpB6VkgvM6ouzNxy07fCu2rv-FPLUiDBVptekOCGCRkHygEnGsqU0TMiMZNRF0r"
+    },
+    "common_name": "Home CA",
+    "permitted": [
+      "home.example"
+    ],
+    "networks": [
+      {
+        "address": "192.168.1.0",
+        "bits": 24
+      },
+      {
+        "address": "2001:db8::1",
+        "bits": 128
+      }
+    ],
+    "path_length": 0,
+    "not_before": 1767225600,
+    "not_after": 2082758400,
+    "purposes": [
+      "server"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "signed": "MIIBlaADAgECAhRs3ZUyv4zDKreWzeDFbuUm4rVtazAKBggqhkjOPQQDAzASMRAwDgYDVQQDDAdIb21lIENBMB4XDTI2MDEwMTAwMDAwMFoXDTM2MDEwMTAwMDAwMFowEjEQMA4GA1UEAwwHSG9tZSBDQTB2MBAGByqGSM49AgEGBSuBBAAiA2IABKdVNYoXLs/YTc5X3Hun906V2ngNSfPO7vbvCMUwhIotU8sQiObKm3mDq3eKwqrUcWoKQelZILzOqLszcctO3wrtq7/hTy1IgwVabXpDghgkZB8oBJxrKlNEzIjGTURdK6OBqzCBqDASBgNVHRMBAf8ECDAGAQH/AgEAMA4GA1UdDwEB/wQEAwIBBjATBgNVHSUEDDAKBggrBgEFBQcDATBOBgNVHR4BAf8ERDBCoEAwDoIMaG9tZS5leGFtcGxlMAqHCMCoAQD///8AMCKHICABDbgAAAAAAAAAAAAAAAH/////////////////////MB0GA1UdDgQWBBS/7iF7PJB+Ea3RVs1Q33dtZRpFvA==",
+      "signature": null
+    }
+  }
+}

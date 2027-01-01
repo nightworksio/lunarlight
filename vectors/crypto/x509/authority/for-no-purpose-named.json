@@ -1,0 +1,21 @@
+{
+  "component": "crypto",
+  "case": "x509/authority/for-no-purpose-named",
+  "input": {
+    "key": {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "d": "nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A",
+      "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+    },
+    "common_name": "Home CA",
+    "permitted": null,
+    "purposes": []
+  },
+  "expect": {
+    "ok": {
+      "signed": "MIHfoAMCAQICFG3LC6khyDrbyc88/+fFigYKLf2iMAUGAytlcDASMRAwDgYDVQQDDAdIb21lIENBMCAXDTcwMDEwMTAwMDAwMFoYDzk5OTkxMjMxMjM1OTU5WjASMRAwDgYDVQQDDAdIb21lIENBMCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURqjRTBDMBIGA1UdEwEB/wQIMAYBAf8CAQAwDgYDVR0PAQH/BAQDAgEGMB0GA1UdDgQWBBQh/jHfoVSiYWJr+FQEb9InG3vtSw==",
+      "signature": "dZHQilPtR2x6RI9KIdKT+UrKPwMDBbkHY2VyKMhDOmTAzaaIpkh9JElHVs+xh2HhlVx2YPA34cSjBRPqTCHVBQ=="
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "component": "crypto",
+  "case": "x509/authority/for-clients-and-servers",
+  "input": {
+    "key": {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "d": "nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A",
+      "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+    },
+    "common_name": "Home CA",
+    "permitted": null,
+    "purposes": [
+      "client",
+      "server"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "signed": "MIH+oAMCAQICFFJIS4nSD2Qh0mXPGYv7xMPzFpZxMAUGAytlcDASMRAwDgYDVQQDDAdIb21lIENBMCAXDTcwMDEwMTAwMDAwMFoYDzk5OTkxMjMxMjM1OTU5WjASMRAwDgYDVQQDDAdIb21lIENBMCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURqjZDBiMBIGA1UdEwEB/wQIMAYBAf8CAQAwDgYDVR0PAQH/BAQDAgEGMB0GA1UdJQQWMBQGCCsGAQUFBwMBBggrBgEFBQcDAjAdBgNVHQ4EFgQUIf4x36FUomFia/hUBG/SJxt77Us=",
+      "signature": "1WrpN5o3tYNwvajEkyM7AEWT38kOpwwT2D8d2JTNEYzAL7FUArhFF62QrfBcytia65Cmz5SwulKR8+/Yd42hCw=="
+    }
+  }
+}
