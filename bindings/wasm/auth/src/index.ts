@@ -13,6 +13,7 @@ export { session, token, webauthn, webhook };
 export * as shared from '@nightworksio/lunarlight-shared';
 export * as clock from '@nightworksio/lunarlight-clock';
 export * as crypto from '@nightworksio/lunarlight-crypto';
+export * as encoding from '@nightworksio/lunarlight-encoding';
 export * as secret from '@nightworksio/lunarlight-secret';
 // The ports `crypto`'s `sign` and `verify` take, and a private key's public half (signing.ts).
 export * as signing from './signing.ts';
