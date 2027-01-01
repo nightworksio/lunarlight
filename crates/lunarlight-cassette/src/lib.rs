@@ -129,7 +129,7 @@ mod write;
 pub use body::{Body, OmittedKind};
 pub use cassette::{Answered, Asked, Cassette, Exchange};
 pub use ids::Ids;
-pub use leak::Leaks;
+pub use leak::{Leaks, Part, Place, Side};
 pub use limits::Limits;
 pub use matching::Matching;
 pub use read::{ReadError, Wanted};
