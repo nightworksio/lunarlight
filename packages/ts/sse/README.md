@@ -41,7 +41,10 @@ const next = new Parser(new Limits(), parser.finish());
 - `Limits` bound the bytes of one line, of one event's data, and of what is
   held at once: 16, 16 and 32 MiB unless `line()`, `event()` or `held()`
   sets another. Past one the parser
-  throws an `SseError` and reads nothing more.
+  throws an `SseError` and reads nothing more. A server asked to go on after
+  the last event read may send the one that was too long again, and every
+  connection then ends at it: where others decide how long an event is, set
+  the limits to what the server lets one be.
 - `Frame` writes an event. Data with line breaks in it is written as several
   `data` lines, which a reader joins again, and an id or a name that would
   end its line is refused: nothing a caller hands it can start a field of
