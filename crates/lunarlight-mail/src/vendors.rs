@@ -54,13 +54,13 @@ use lunarlight_http::{
     Authorization, Base, Credential, IdempotencyKey, Method, Plain, Request, encode_segment,
     is_segment_value,
 };
+use lunarlight_idna::host::is_host_name;
 use lunarlight_secret::{Secret, SecretText};
 
 pub use error::{Error, Kind};
 pub use raw::FORM_BOUNDARY;
 pub use turn::{InTurn, Next, Outcome, Waiting};
 
-use crate::address::is_host_name;
 use crate::message::Message;
 
 /// Postmark's API (<https://postmarkapp.com/developer/api/overview>,
