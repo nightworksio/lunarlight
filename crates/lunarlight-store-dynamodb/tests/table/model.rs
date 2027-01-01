@@ -15,7 +15,7 @@ use std::sync::{Mutex, PoisonError};
 
 use lunarlight_aws::{Credentials, Signer};
 use lunarlight_clock::Clock as _;
-use lunarlight_encoding::decode_base64;
+use lunarlight_encoding::{decode_base64, encode_base64};
 use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response};
 use lunarlight_testkit::StoppedClock;
 use serde_json::{Map, Value, json};
@@ -52,6 +52,19 @@ pub struct Model {
 }
 
 impl Model {
+    /// Puts `value` in the item at `pk` and `sk`, as another program does.
+    pub fn lay(&self, pk: &str, sk: &str, value: &[u8]) {
+        let item = json!({
+            "pk": {"S": pk},
+            "sk": {"S": sk},
+            "value": {"B": encode_base64(value)},
+            "stamp": {"S": "laid"},
+        });
+        let item = item.as_object().cloned().unwrap_or_default();
+        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        state.items.insert((pk.to_owned(), sk.to_owned()), item);
+    }
+
     /// The table `table` at `url`, which takes what is signed with
     /// `credentials` for `region` at the time of `clock`, and answers a query
     /// or a scan with as many items as DynamoDB fits in a megabyte, here 100.

@@ -794,7 +794,7 @@ async fn a_nonce_is_held_to_what_fits_beside_the_longest_key() {
 }
 
 #[tokio::test]
-async fn a_key_or_a_value_past_what_an_item_holds_is_refused_before_anything_is_sent() {
+async fn a_key_or_a_value_past_what_is_written_is_refused_before_anything_is_sent() {
     let kv = store(&[]);
     // An item's 400 KB, less 2 KB for its key, its versionstamp and the
     // names of its attributes.
@@ -803,15 +803,85 @@ async fn a_key_or_a_value_past_what_an_item_holds_is_refused_before_anything_is_
     let refused = StoreError::refused("the value is larger than the 407552 bytes the store keeps");
     assert_eq!(larger, Err(refused));
     let longer = vec!["k".repeat(MOST_KEY_BYTES)];
-    let stamp = Versionstamp("s".to_owned());
-    for refused in [
-        kv.get(&longer).await.err(),
-        kv.set_if(&longer, vec![], None).await.err(),
-        kv.delete_if(&longer, stamp).await.err(),
+    let refused = kv.set_if(&longer, vec![], None).await.err();
+    assert_eq!(refused, key_held(&longer, MOST_KEY_BYTES).err());
+    assert_eq!(kv.http.finish(), Ok(()));
+}
+
+/// DynamoDB refuses to be asked of a partition key of more than 2048 bytes and
+/// of a sort key of more than 1024, each with the `/` that closes a part.
+#[tokio::test]
+async fn nothing_is_at_a_key_no_item_can_have_and_dynamodb_is_not_asked_of_it() {
+    let kv = store(&[]).in_one_region();
+    let stamp = || stamp("s");
+    for longer in [
+        vec!["k".repeat(2048)],
+        vec!["a".to_owned(), "k".repeat(1023)],
     ] {
-        assert_eq!(refused, key_held(&longer, MOST_KEY_BYTES).err());
+        assert_eq!(kv.get(&longer).await, Ok(None));
+        assert_eq!(kv.delete_if(&longer, stamp()).await, Ok(false));
+        assert_eq!(kv.list(&longer).await, Ok(Vec::new()));
+        assert_eq!(kv.keys(&longer).await, Ok(Vec::new()));
+        let page = kv.page(&longer, None, PageSize::new(1).unwrap()).await;
+        let none = Page {
+            keys: Vec::new(),
+            next: None,
+        };
+        assert_eq!(page, Ok(none));
+        let check = Write::Check {
+            key: longer.clone(),
+            expected: None,
+        };
+        let held = kv.write_together(vec![check.clone()]).await;
+        assert_eq!(held, Ok(Together::Written(vec![None])));
+        let gone = Write::Delete {
+            key: longer.clone(),
+            expected: stamp(),
+        };
+        let other = Write::Check {
+            key: key(&["a"]),
+            expected: None,
+        };
+        let moved = kv.write_together(vec![other, gone]).await;
+        let at = Together::Moved {
+            place: 1,
+            key: longer,
+        };
+        assert_eq!(moved, Ok(at));
     }
     assert_eq!(kv.http.finish(), Ok(()));
+}
+
+/// The longest keys DynamoDB takes are asked of, and a check that is not sent
+/// moves no other write's place.
+#[tokio::test]
+async fn a_key_an_item_can_have_is_asked_of_however_long_it_is() {
+    let reasons = json!([{"Code": "None"}, {"Code": "ConditionalCheckFailed"}]);
+    let kind = "com.amazonaws.dynamodb.v20120810#TransactionCanceledException";
+    let cancelled = json!({"__type": kind, "CancellationReasons": reasons});
+    let kv = store(&[(200, json!({})), (200, json!({})), (400, cancelled)]).in_one_region();
+    for longest in [
+        vec!["k".repeat(2047)],
+        vec!["a".to_owned(), "k".repeat(1022)],
+    ] {
+        assert_eq!(kv.get(&longest).await, Ok(None));
+    }
+    let unnamed = Write::Check {
+        key: vec!["k".repeat(2048)],
+        expected: None,
+    };
+    let set = |name: &str| Write::Set {
+        key: key(&[name]),
+        value: Vec::new(),
+        expected: None,
+    };
+    let moved = kv.write_together(vec![unnamed, set("a"), set("b")]).await;
+    let at = Together::Moved {
+        place: 2,
+        key: key(&["b"]),
+    };
+    assert_eq!(moved, Ok(at));
+    assert_eq!(sent(&kv).len(), 3);
 }
 
 #[test]

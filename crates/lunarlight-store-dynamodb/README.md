@@ -29,9 +29,11 @@ and a count of the writes made from it, so that nothing is drawn and no
 generator is needed. A nonce is at most `MOST_NONCE` bytes.
 
 An item holds 400 KB, its key and versionstamp among them, so a value is at
-most 2 KB less: 407,552 bytes, as `most_value` says. A key is held to the
-`MOST_KEY_BYTES` every store keeps, which DynamoDB's partition and sort keys
-hold however many of its bytes are written twice.
+most 2 KB less: 407,552 bytes, as `most_value` says. A key that is written is
+held to the `MOST_KEY_BYTES` of every store, which DynamoDB's partition and
+sort keys hold however many of its bytes are written twice. A longer one is
+read and deleted, up to the 2048 and the 1024 bytes of those: DynamoDB has no
+item past them, and is not asked.
 
 The table is one that every host reaches in one region, or a global table with
 multi-Region strong consistency, as whoever makes the store says by the name
