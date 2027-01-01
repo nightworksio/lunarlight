@@ -338,24 +338,23 @@ const shortestRun = 20
 // withoutRunsIn is text with each run of letters and digits that only may be a
 // key as marker.
 func withoutRunsIn(text, marker string) string {
+	digit := func(r rune) bool { return r <= '9' }
+	letter := func(r rune) bool { return !digit(r) }
 	var shown strings.Builder
-	for at := 0; at < len(text); {
-		end, digit, letter := at, false, false
-		for end < len(text) && asciiAlphanumeric(text[end]) {
-			isDigit := text[end] <= '9'
-			digit, letter = digit || isDigit, letter || !isDigit
-			end++
+	start := 0
+	for at := 0; at <= len(text); at++ {
+		if at < len(text) && asciiAlphanumeric(text[at]) {
+			continue
 		}
-		switch {
-		case end == at:
-			shown.WriteByte(text[at])
-			end++
-		case end-at >= shortestRun && digit && letter:
-			shown.WriteString(marker)
-		default:
-			shown.WriteString(text[at:end])
+		run := text[start:at]
+		if len(run) >= shortestRun && strings.ContainsFunc(run, digit) && strings.ContainsFunc(run, letter) {
+			run = marker
 		}
-		at = end
+		shown.WriteString(run)
+		// What ends the run stays, and no more of it than there is.
+		ends := text[at:]
+		shown.WriteString(ends[:min(len(ends), 1)])
+		start = at + 1
 	}
 	return shown.String()
 }
@@ -873,13 +872,13 @@ func (w *Withholder) withoutTokens(text string) string {
 	var shown strings.Builder
 	at := 0
 	for {
-		start, end, found := jwtIn(text, at)
+		before, after, found := jwtIn(text, at)
 		if !found {
 			break
 		}
-		shown.WriteString(text[at:start])
+		shown.WriteString(before)
 		shown.WriteString(w.mark())
-		at = end
+		at = len(text) - len(after)
 	}
 	shown.WriteString(text[at:])
 	return shown.String()

@@ -42,7 +42,7 @@ func TestTheJWTPatternFindsWhatTheWithholderFinds(t *testing.T) {
 			}
 			found.WriteString(text[at:])
 			if shown := withholder.withoutTokens(text); shown != found.String() {
-				t.Errorf("%q: the withholder shows %q, and the pattern finds %q", text, shown, found.String())
+				t.Fatalf("%q: the withholder shows %q, and the pattern finds %q", text, shown, found.String())
 			}
 		})
 	}

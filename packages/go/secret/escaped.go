@@ -40,14 +40,13 @@ func standsFor(text string) string {
 		return text
 	}
 	var read strings.Builder
-	for at := 0; at < len(text); {
-		if character, ok := escape(text[at:]); ok {
-			read.WriteByte(character)
-			at += escapeLength
-			continue
+	for rest := text; rest != ""; {
+		character, length := rest[0], 1
+		if escaped, ok := escape(rest); ok {
+			character, length = escaped, escapeLength
 		}
-		read.WriteByte(text[at])
-		at++
+		read.WriteByte(character)
+		rest = rest[length:]
 	}
 	return read.String()
 }
@@ -57,14 +56,13 @@ func standsFor(text string) string {
 // `Universit%C3%A9`, and its digits are none of the text's.
 func parted(text string) string {
 	var shown strings.Builder
-	for at := 0; at < len(text); {
-		if len(text)-at >= escapeLength && text[at] == '%' && isHex(text[at+1]) && text[at+1] > '7' && isHex(text[at+2]) {
-			shown.WriteByte(' ')
-			at += escapeLength
-			continue
+	for rest := text; rest != ""; {
+		character, length := rest[0], 1
+		if len(rest) >= escapeLength && rest[0] == '%' && isHex(rest[1]) && rest[1] > '7' && isHex(rest[2]) {
+			character, length = ' ', escapeLength
 		}
-		shown.WriteByte(text[at])
-		at++
+		shown.WriteByte(character)
+		rest = rest[length:]
 	}
 	return shown.String()
 }

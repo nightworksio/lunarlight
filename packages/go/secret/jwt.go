@@ -141,24 +141,27 @@ func signed(text string, at int) (int, bool) {
 	return at + 1 + run(text, at+1), true
 }
 
-// jwtIn is where the first JWT in text at or after start is.
-func jwtIn(text string, start int) (int, int, bool) {
-	for from := start; ; {
-		found := strings.Index(text[from:], opening)
-		if found < 0 {
-			return 0, 0, false
+// jwtIn is what of text stands between start and the first JWT from there on,
+// and what stands behind that token.
+func jwtIn(text string, start int) (before, after string, found bool) {
+	rest := text[start:]
+	for {
+		_, past, more := strings.Cut(rest, opening)
+		if !more {
+			return "", "", false
 		}
-		at := from + found
+		rest = past
+		at := len(text) - len(past) - len(opening)
 		if !begins(text, at) {
-			from = at + len(opening)
 			continue
 		}
 		if end, ok := token(text, at); ok {
-			return at, end, true
+			jwt := text[at:end]
+			return text[start:at], text[at:][len(jwt):], true
 		}
 		// No later start in the run is a token either: each reads to
 		// where the run ends and finds the same after it. So the run is
 		// read once.
-		from = at + run(text, at)
+		rest = past[run(past, 0):]
 	}
 }

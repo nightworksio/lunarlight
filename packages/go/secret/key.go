@@ -129,7 +129,7 @@ func (k *kinds) add(text string) {
 		switch b := text[at]; {
 		case isDigit(b):
 			k.digit = true
-		case isCapital(b):
+		case isCapital(rune(b)):
 			k.capital = true
 		default:
 			k.small = true
@@ -232,7 +232,7 @@ func isACommit(text string) bool {
 
 // isSmallHex answers whether b is a hexadecimal digit as a digest is written in.
 func isSmallHex(b byte) bool {
-	return isHex(b) && !isCapital(b)
+	return isHex(b) && !isCapital(rune(b))
 }
 
 // opensAsAKey answers whether a word of text opens with one of keyPrefixes,

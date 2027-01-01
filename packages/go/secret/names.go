@@ -244,35 +244,32 @@ func isCredential(word string) bool {
 // of a word, and has no case here.
 func segmentWords(segment string) []string {
 	var found []string
-	for at := 0; at < len(segment); {
-		small := at
-		for small < len(segment) && isCapital(segment[small]) {
-			small++
+	for _, letters := range strings.FieldsFunc(segment, func(r rune) bool { return !isCapital(r) && !isSmall(r) }) {
+		start := 0
+		for at := 1; at < len(letters); at++ {
+			if !isCapital(rune(letters[at])) {
+				continue
+			}
+			// A capital opens a word after a letter that is none, and before
+			// one: the last of several opens the next word.
+			after := isSmall(rune(letters[at-1]))
+			before := at+1 < len(letters) && isSmall(rune(letters[at+1]))
+			if after || before {
+				found = append(found, letters[start:at])
+				start = at
+			}
 		}
-		ends := small
-		for ends < len(segment) && isSmall(segment[ends]) {
-			ends++
-		}
-		if small-at > 1 && ends > small {
-			// The last capital opens the next word.
-			ends = small - 1
-		}
-		if ends == at {
-			at++
-			continue
-		}
-		found = append(found, segment[at:ends])
-		at = ends
+		found = append(found, letters[start:])
 	}
 	return found
 }
 
-// isCapital answers whether a byte of a segment's word is a capital.
-func isCapital(b byte) bool { return 'A' <= b && b <= 'Z' }
+// isCapital answers whether a letter of a segment's word is a capital.
+func isCapital(r rune) bool { return 'A' <= r && r <= 'Z' }
 
-// isSmall answers whether a byte of a segment's word is of a letter that is
-// no capital.
-func isSmall(b byte) bool { return 'a' <= b && b <= 'z' || b >= 0x80 }
+// isSmall answers whether a letter of a segment's word is no capital, as
+// each byte of one past ASCII is.
+func isSmall(r rune) bool { return 'a' <= r && r <= 'z' || r >= 0x80 }
 
 // words is the words of text, between runs of white space as Unicode says.
 func words(text string) []string {
