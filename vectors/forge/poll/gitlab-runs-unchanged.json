@@ -4,7 +4,9 @@
   "input": {
     "forge": "gitlab",
     "call": {
-      "runs": {}
+      "runs": {
+        "last_changed_first": true
+      }
     },
     "cursor": {
       "etag": "W/\"9\"",

@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/github-runs-last-changed-first",
+  "input": {
+    "forge": "github",
+    "call": {
+      "runs": {
+        "last_changed_first": true
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

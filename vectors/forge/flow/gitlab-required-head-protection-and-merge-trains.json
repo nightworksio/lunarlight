@@ -27,7 +27,8 @@
         "head": "c2",
         "protected": true,
         "merge_queue": true,
-        "merge_queue_method": null
+        "merge_queue_method": null,
+        "whole": true
       },
       "asked": [
         {
