@@ -2,6 +2,7 @@
 
 import {
     type Exports,
+    type RequireWasm,
     type UseWasm,
     type WhyNot,
     handoff,
@@ -34,14 +35,25 @@ const taken = handoff<Module>('statement', VERSION, ['detect', 'readStatements']
  * `import('@nightworksio/lunarlight-wasm')`. A module that is missing, not started, built without the
  * reader, of another version or broken off is refused, and this package's own reader, which answers
  * the same, reads until one is given: {@link whyNot} says which of those it was. The call made last
- * decides, whichever settles first.
+ * decides, whichever settles first. With `required`, it is {@link requireWasm}.
  */
 export const useWasm: UseWasm = taken.useWasm;
+
+/**
+ * Takes a module as {@link useWasm} does, and from now on requires one: where it is refused, this
+ * rejects with a `ModuleRequired`, and so does every later call that finds none in use, so that the
+ * package's own code never answers in the module's place, for as long as the package is loaded.
+ */
+export const requireWasm: RequireWasm = taken.requireWasm;
 
 /** Why no module reads, in words for a log, or nothing where one does. */
 export const whyNot: WhyNot = taken.whyNot;
 
-/** The module that reads, or nothing where this package's own reader does. @internal */
+/**
+ * The module that reads, or nothing where this package's own reader does. @internal
+ *
+ * @throws `ModuleRequired` where a module is required and none is in use.
+ */
 export const handed: () => Module | undefined = taken.module;
 
 /** The format the module finds `bytes` in, or `null` where they are in none. @internal */
