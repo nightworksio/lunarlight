@@ -19,112 +19,90 @@
   "KINDS": [
     [
       "bad_url",
-      "the API is not the URL of a host over HTTPS, or over HTTP to a host allowed, on its own",
       false
     ],
     [
       "bad_key",
-      "the credential is empty, or holds a character its header cannot carry as it is written",
       false
     ],
     [
       "bad_project",
-      "the project or the location is not one Google names",
       false
     ],
     [
       "bad_region",
-      "the region is not one Azure names",
       false
     ],
     [
       "bad_glossary",
-      "the glossary is not one the service takes",
       false
     ],
     [
       "bad_language",
-      "the tag names no language",
       false
     ],
     [
       "no_texts",
-      "there is no text to translate",
       false
     ],
     [
       "unsupported",
-      "the service takes nothing of the kind asked for",
       false
     ],
     [
       "too_many",
-      "there are more texts than the service takes at once",
       false
     ],
     [
       "too_large",
-      "the texts are longer than the service takes at once",
       false
     ],
     [
       "unauthorized",
-      "the service refused the key",
       false
     ],
     [
       "rate_limited",
-      "the service's rate limit was reached",
       true
     ],
     [
       "quota",
-      "the account has spent what it may",
       false
     ],
     [
       "overloaded",
-      "the service cannot answer now",
       true
     ],
     [
       "unsupported_language",
-      "the service does not translate between these languages",
       false
     ],
     [
       "not_found",
-      "what the request names is not there",
       false
     ],
     [
       "rejected",
-      "the service refused the request as it is written",
       false
     ],
     [
       "server_error",
-      "the service failed on its side",
       true
     ],
     [
       "too_long",
-      "the service's answer is longer than is read",
       false
     ],
     [
       "too_deep",
-      "the service's answer nests deeper than is read",
       false
     ],
     [
       "malformed",
-      "the service's answer is not the JSON its API writes",
       false
     ],
     [
       "unanswered",
-      "nothing answered",
       true
     ]
   ],
@@ -154,18 +132,9 @@
     "VE"
   ],
   "LOST": [
-    [
-      "dropped",
-      "the service left out a part that is kept"
-    ],
-    [
-      "repeated",
-      "the service wrote a part that is kept more than once"
-    ],
-    [
-      "markup",
-      "the service wrote markup that was not sent"
-    ]
+    "dropped",
+    "repeated",
+    "markup"
   ],
   "MOST_ANSWER_BYTES": 2097152,
   "MOST_DEPTH": 16,
