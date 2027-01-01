@@ -797,8 +797,9 @@ fn within(schema: &str, limits: Limits) -> Result<Model, Error> {
 /// type for each way down would be two to the fifty-ninth.
 fn doubling() -> String {
     let mut levels: Vec<String> = (0..59)
-        .map(|level| {
-            let next = format!(r##"{{"$ref": "#/properties/l{}"}}"##, level + 1);
+        .zip(1..)
+        .map(|(level, deeper)| {
+            let next = format!(r##"{{"$ref": "#/properties/l{deeper}"}}"##);
             format!(r#""l{level}": {{"properties": {{"a": {next}, "b": {next}}}}}"#)
         })
         .collect();
