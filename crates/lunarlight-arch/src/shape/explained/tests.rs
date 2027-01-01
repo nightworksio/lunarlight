@@ -12,6 +12,7 @@ const ROWS: &[Row<u8>] = &[
     Row::new("testkit", 2, Role::Core),
     Row::new("host", 2, Role::Host),
     Row::new("backend", 2, Role::Backend { of: "upper" }),
+    Row::new("adapter", 2, Role::Adapter { of: "upper" }),
 ];
 
 const TABLE: Table<u8> = Table {
@@ -275,18 +276,20 @@ fn the_problem_crate_names_a_lower_crate_always_or_by_its_feature_alone() {
 }
 
 #[test]
-fn a_backend_s_error_is_explained_as_a_core_crate_s_is() {
+fn a_backend_s_and_an_adapter_s_error_is_explained_as_a_core_crate_s_is() {
     let scratch = Scratch::new("explained-backend");
-    let backend = with_features(scratch.package("backend"), &[("problem", &["dep:problem"])]);
-    assert_eq!(
-        found(
-            &scratch,
-            &[(scratch.package("problem"), ""), (backend, ERROR)]
-        ),
-        [
-            "crates/backend/src/lib.rs:1: `Refused` is a public error that does not convert into a problem; implement `Explain` for it in this crate, under its `problem` feature, so a caller that maps every error to a problem finds no hole"
-        ]
-    );
+    for name in ["backend", "adapter"] {
+        let package = with_features(scratch.package(name), &[("problem", &["dep:problem"])]);
+        assert_eq!(
+            found(
+                &scratch,
+                &[(scratch.package("problem"), ""), (package, ERROR)]
+            ),
+            [format!(
+                "crates/{name}/src/lib.rs:1: `Refused` is a public error that does not convert into a problem; implement `Explain` for it in this crate, under its `problem` feature, so a caller that maps every error to a problem finds no hole"
+            )]
+        );
+    }
 }
 
 #[test]
