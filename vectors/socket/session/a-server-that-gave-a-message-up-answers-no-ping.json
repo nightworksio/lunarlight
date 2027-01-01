@@ -1,0 +1,43 @@
+{
+  "component": "socket",
+  "case": "session/a-server-that-gave-a-message-up-answers-no-ping",
+  "input": {
+    "role": "server",
+    "steps": [
+      {
+        "text": "long"
+      },
+      {
+        "writes": 2
+      },
+      {
+        "receives": "898137fa213d47818437fa213d459f4059"
+      },
+      {
+        "step": null
+      },
+      {
+        "step": null
+      },
+      {
+        "torn": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      {
+        "written": "8104"
+      },
+      null,
+      {
+        "error": "a frame was cut off as it was sent"
+      },
+      {
+        "text": "read"
+      },
+      true
+    ]
+  }
+}

@@ -53,6 +53,28 @@
 //! - `unchosen/…`: `input` is `{ "offered", "chosen" }`, the sub-protocols
 //!   a handshake offered and those a server's answer lists. `expect` is
 //!   `{ "ok": <why or null> }`.
+//! - `session/…`, which the crate alone answers, as its `CRATE-ONLY.md` says:
+//!   `input` is `{ "role", "key", "steps" }`, and may have `most`. `role` is
+//!   `client`, which draws the four bytes of `key` for each frame, or
+//!   `server`, which has no `key`. Each of `steps` is one call of a `Session`,
+//!   and `expect` is `{ "ok": [...] }`, what each came to in turn.
+//!
+//! # A session's steps
+//!
+//! - `receives`, bytes the connection handed over; `ends`, that it ended;
+//!   `fails`, that it cannot be read, for this reason; and `silent`, that the
+//!   time a side may be silent for passed.
+//! - `text`, `binary`, `ping` and `close`, what its side sends, the last with a
+//!   code.
+//! - `writes`, that the connection takes this many bytes, or with `null`
+//!   every byte there is, and is flushed; and `unwritable`, that it takes none,
+//!   for this reason.
+//! - `step`, what a receive does next; `settled` and `torn`, what each says.
+//!
+//! A step comes to `null` where it says nothing, `{ "error": <reason> }` where
+//! it fails, and for `writes` `{ "written": <hex> }`, what the connection took.
+//! `step` comes to `"read"`, `"write"`, `{ "text": <text> }`,
+//! `{ "binary": <hex> }`, `{ "heard": null }` or `{ "closed": <code or null> }`.
 //!
 //! # Every split
 //!
@@ -64,9 +86,10 @@
 
 #[cfg(test)]
 mod runner {
+    use lunarlight_rand::{Random, RandomError};
     use lunarlight_secret::{Bound, Secret, SecretText};
     use lunarlight_socket::frame::{self, Arrived, Fault, Frames, Opcode};
-    use lunarlight_socket::{Dial, Handshake};
+    use lunarlight_socket::{Dial, Handshake, Received, Session, SocketError, Step};
     use lunarlight_testkit::vectors::{Vector, hex, unhex};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -376,6 +399,125 @@ mod runner {
         json!({ "ok": handshake.unchosen(&chosen) })
     }
 
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Held {
+        role: String,
+        key: Option<String>,
+        most: Option<usize>,
+        steps: Vec<Call>,
+    }
+
+    /// One call of a session.
+    #[derive(Deserialize)]
+    #[serde(rename_all = "snake_case")]
+    enum Call {
+        Receives(String),
+        Ends(()),
+        Fails(String),
+        Silent(()),
+        Text(String),
+        Binary(String),
+        Ping(()),
+        Close(u16),
+        Writes(Option<usize>),
+        Unwritable(String),
+        Step(()),
+        Settled(()),
+        Torn(()),
+    }
+
+    /// A source that draws one key again and again.
+    struct Same([u8; 4]);
+
+    impl Random for Same {
+        fn fill(&self, bytes: &mut [u8]) -> Result<(), RandomError> {
+            bytes.copy_from_slice(&self.0);
+            Ok(())
+        }
+    }
+
+    fn failed(error: &SocketError) -> Json {
+        json!({ "error": error.reason() })
+    }
+
+    fn done(done: Result<(), SocketError>) -> Json {
+        done.map_or_else(|error| failed(&error), |()| Json::Null)
+    }
+
+    /// The connection takes `most` of what the session has to write, or all of
+    /// it and is flushed.
+    fn taken(session: &mut Session, most: Option<usize>) -> Json {
+        if most == Some(0) {
+            return done(session.written(0));
+        }
+        let mut left = most.unwrap_or(usize::MAX);
+        let mut written = Vec::new();
+        while let Some(rest) = session.unwritten()
+            && left > 0
+        {
+            let count = rest.len().min(left);
+            written.extend_from_slice(&rest[..count]);
+            left -= count;
+            session.written(count).unwrap();
+        }
+        if most.is_none() {
+            session.flushed();
+        }
+        json!({ "written": hex(&written) })
+    }
+
+    fn stepped(step: Step) -> Json {
+        match step {
+            Step::Write => json!("write"),
+            Step::Read => json!("read"),
+            Step::Done(Ok(Received::Text(text))) => json!({ "text": text }),
+            Step::Done(Ok(Received::Binary(bytes))) => json!({ "binary": hex(&bytes) }),
+            Step::Done(Ok(Received::Heard)) => json!({ "heard": null }),
+            Step::Done(Ok(Received::Closed(code))) => json!({ "closed": code }),
+            Step::Done(Ok(other)) => panic!("{other:?} is received as no vector names"),
+            Step::Done(Err(error)) => failed(&error),
+        }
+    }
+
+    fn session(input: Json, case: &str) -> Json {
+        let input: Held = serde_json::from_value(input).unwrap();
+        let most = input.most.unwrap_or(Handshake::MESSAGE);
+        let place = SecretText::plain("wss://chat.example/live");
+        let mut session = match (input.role.as_str(), input.key) {
+            ("client", Some(key)) => {
+                let key = <[u8; 4]>::try_from(bytes(&key, case)).unwrap();
+                Session::client(most, place, Same(key))
+            }
+            ("server", None) => Session::server(most, place),
+            (role, _) => panic!("{case}: no such side as {role}"),
+        };
+        let came = input.steps.into_iter().map(|call| match call {
+            Call::Receives(given) => {
+                let given = bytes(&given, case);
+                session.space()[..given.len()].copy_from_slice(&given);
+                session.filled(given.len());
+                Json::Null
+            }
+            Call::Ends(()) => failed(&session.ended()),
+            Call::Fails(why) => failed(&session.failed(why)),
+            Call::Silent(()) => done(session.silent()),
+            Call::Text(text) => done(session.send(&text.into())),
+            Call::Binary(given) => done(session.send_binary(bytes(&given, case))),
+            Call::Ping(()) => done(session.ping()),
+            Call::Close(code) => {
+                session.close(code);
+                Json::Null
+            }
+            Call::Writes(most) => taken(&mut session, most),
+            Call::Unwritable(why) => failed(&session.unwritable(why)),
+            Call::Step(()) => stepped(session.step()),
+            Call::Settled(()) => json!(session.settled()),
+            Call::Torn(()) => json!(session.torn()),
+        });
+        json!({ "ok": came.collect::<Vec<Json>>() })
+    }
+
     fn answer(case: &str, input: Json) -> Json {
         match case.split('/').next() {
             Some("frames") => read(input, case),
@@ -386,6 +528,7 @@ mod runner {
             Some("dial") => dial(input),
             Some("handshake") => handshake(input),
             Some("unchosen") => unchosen(&input),
+            Some("session") => session(input, case),
             _ => panic!("{case}: no such kind of case"),
         }
     }

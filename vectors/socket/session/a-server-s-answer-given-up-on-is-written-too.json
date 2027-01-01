@@ -1,0 +1,47 @@
+{
+  "component": "socket",
+  "case": "session/a-server-s-answer-given-up-on-is-written-too",
+  "input": {
+    "role": "server",
+    "steps": [
+      {
+        "receives": "898137fa213d47"
+      },
+      {
+        "step": null
+      },
+      {
+        "writes": 1
+      },
+      {
+        "step": null
+      },
+      {
+        "text": "after"
+      },
+      {
+        "writes": null
+      },
+      {
+        "step": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      "write",
+      {
+        "written": "8a"
+      },
+      "write",
+      null,
+      {
+        "written": "017081056166746572"
+      },
+      {
+        "heard": null
+      }
+    ]
+  }
+}

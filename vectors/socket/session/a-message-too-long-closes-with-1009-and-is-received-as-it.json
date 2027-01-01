@@ -1,0 +1,44 @@
+{
+  "component": "socket",
+  "case": "session/a-message-too-long-closes-with-1009-and-is-received-as-it",
+  "input": {
+    "role": "server",
+    "most": 8,
+    "steps": [
+      {
+        "receives": "818937fa213d59934f581798584952"
+      },
+      {
+        "step": null
+      },
+      {
+        "writes": null
+      },
+      {
+        "step": null
+      },
+      {
+        "step": null
+      },
+      {
+        "settled": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      "write",
+      {
+        "written": "880203f1"
+      },
+      {
+        "closed": 1009
+      },
+      {
+        "closed": 1009
+      },
+      false
+    ]
+  }
+}

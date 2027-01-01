@@ -1,0 +1,41 @@
+{
+  "component": "socket",
+  "case": "session/a-silent-side-is-pinged-and-then-gone",
+  "input": {
+    "role": "server",
+    "steps": [
+      {
+        "silent": null
+      },
+      {
+        "writes": null
+      },
+      {
+        "silent": null
+      },
+      {
+        "step": null
+      },
+      {
+        "text": "late"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      {
+        "written": "8900"
+      },
+      {
+        "error": "it answered no ping"
+      },
+      {
+        "closed": null
+      },
+      {
+        "error": "it is closed"
+      }
+    ]
+  }
+}

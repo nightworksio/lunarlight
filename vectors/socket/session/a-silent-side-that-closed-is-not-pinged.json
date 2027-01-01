@@ -1,0 +1,35 @@
+{
+  "component": "socket",
+  "case": "session/a-silent-side-that-closed-is-not-pinged",
+  "input": {
+    "role": "server",
+    "steps": [
+      {
+        "close": 1000
+      },
+      {
+        "writes": null
+      },
+      {
+        "silent": null
+      },
+      {
+        "step": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      {
+        "written": "880203e8"
+      },
+      {
+        "error": "it is closed"
+      },
+      {
+        "closed": 1000
+      }
+    ]
+  }
+}

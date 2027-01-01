@@ -1,0 +1,43 @@
+{
+  "component": "socket",
+  "case": "session/a-close-whose-echo-cannot-be-written-is-received-all-the-same",
+  "input": {
+    "role": "server",
+    "steps": [
+      {
+        "receives": "888237fa213d385b"
+      },
+      {
+        "step": null
+      },
+      {
+        "unwritable": "the connection was reset"
+      },
+      {
+        "step": null
+      },
+      {
+        "step": null
+      },
+      {
+        "torn": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      "write",
+      {
+        "error": "the connection was reset"
+      },
+      {
+        "closed": 4001
+      },
+      {
+        "closed": 4001
+      },
+      true
+    ]
+  }
+}

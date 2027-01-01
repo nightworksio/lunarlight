@@ -1,0 +1,43 @@
+{
+  "component": "socket",
+  "case": "session/an-answer-is-owed-until-it-is-flushed",
+  "input": {
+    "role": "server",
+    "steps": [
+      {
+        "receives": "898137fa213d47"
+      },
+      {
+        "step": null
+      },
+      {
+        "writes": 3
+      },
+      {
+        "step": null
+      },
+      {
+        "writes": null
+      },
+      {
+        "step": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      "write",
+      {
+        "written": "8a0170"
+      },
+      "write",
+      {
+        "written": ""
+      },
+      {
+        "heard": null
+      }
+    ]
+  }
+}

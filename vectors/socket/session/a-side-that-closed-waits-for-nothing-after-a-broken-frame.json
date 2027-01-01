@@ -1,0 +1,31 @@
+{
+  "component": "socket",
+  "case": "session/a-side-that-closed-waits-for-nothing-after-a-broken-frame",
+  "input": {
+    "role": "server",
+    "steps": [
+      {
+        "close": 1000
+      },
+      {
+        "writes": null
+      },
+      {
+        "receives": "810462617265"
+      },
+      {
+        "settled": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      {
+        "written": "880203e8"
+      },
+      null,
+      true
+    ]
+  }
+}

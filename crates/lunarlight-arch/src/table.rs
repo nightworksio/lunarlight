@@ -565,6 +565,8 @@ pub const TABLE: Table<Layer> = Table {
     // beside a dependency bot's titles. A tunnel's proxy head, and a request
     // sent through `egress`'s policy to a client, are the crate's: every
     // twin judges a connection its host dials itself.
+    // A WebSocket's session is for whoever writes its bytes, which no binding or
+    // twin does.
     // The calendar's counts past the years a double counts exactly are the
     // crate's alone too: the TypeScript package refuses them, and the crate
     // counts them in an i64 until it saturates.
@@ -585,6 +587,7 @@ pub const TABLE: Table<Layer> = Table {
         "mail/conversation",
         "messageformat/laravel",
         "messageformat/placeholder",
+        "socket/session",
         "version/compare",
         "version/form",
         "version/mixed",

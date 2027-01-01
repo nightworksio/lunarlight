@@ -1,0 +1,34 @@
+{
+  "component": "socket",
+  "case": "session/a-ping-is-the-caller-s-to-send",
+  "input": {
+    "role": "client",
+    "key": "37fa213d",
+    "steps": [
+      {
+        "ping": null
+      },
+      {
+        "writes": null
+      },
+      {
+        "receives": "8a00"
+      },
+      {
+        "step": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      {
+        "written": "898037fa213d"
+      },
+      null,
+      {
+        "heard": null
+      }
+    ]
+  }
+}
