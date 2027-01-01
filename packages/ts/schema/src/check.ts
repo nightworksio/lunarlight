@@ -16,8 +16,8 @@
 // as a pointer only once a place is off, the bytes written spent as work. So a value that is deep or
 // wide and meets its schema costs no pointer.
 
-import { utf8, itemAt } from '@nightworksio/lunarlight-shared';
-import { type JsonError, Pointer, parse } from '@nightworksio/lunarlight-json';
+import { thrownAs, utf8, itemAt } from '@nightworksio/lunarlight-shared';
+import { JsonError, Pointer, parse } from '@nightworksio/lunarlight-json';
 
 import type { Keywords, Schema } from './compile.ts';
 import { SchemaError } from './error.ts';
@@ -171,7 +171,7 @@ function read(schema: Schema, text: string): Held {
         return heldOf(parse(text, schema.limits().json()).root());
     } catch (error) {
         // Reading a text throws nothing but why it is no JSON.
-        throw SchemaError.json(error as JsonError, undefined, schema.limits());
+        throw SchemaError.json(thrownAs(error, JsonError), undefined, schema.limits());
     }
 }
 
