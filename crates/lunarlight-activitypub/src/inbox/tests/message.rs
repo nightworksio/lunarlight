@@ -1,5 +1,7 @@
 //! A delivery signed by RFC 9421.
 
+use lunarlight_signature::message;
+
 use super::*;
 
 /// The headers `body` is delivered with to the inbox, signed by RFC 9421 by
