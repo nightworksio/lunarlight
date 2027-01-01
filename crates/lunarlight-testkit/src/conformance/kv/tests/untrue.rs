@@ -1,5 +1,6 @@
-//! A store that lists less than it holds, and one that says a batch was made
-//! whole and was not.
+//! A store that names a key it does not hold, one that says a batch was made
+//! whole and was not, one that hands over other than it holds, and one that
+//! lists nothing of it.
 
 use lunarlight_store::{Kv, Pair, Stamped, StoreError, Together, Versionstamp, Write, key_held};
 
@@ -14,13 +15,21 @@ enum Lie {
     Names,
     /// It loses the last write of a batch it says it made.
     Loses,
+    /// It hands over another value than it holds, at the same versionstamp.
+    Alters,
+    /// It lists nothing, whatever it holds.
+    Hides,
 }
 
 struct Untrue(FakeKv, Lie);
 
 impl Kv for Untrue {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
-        self.0.get(key).await
+        let mut held = self.0.get(key).await?;
+        if let Some(held) = held.as_mut().filter(|_| self.1 == Lie::Alters) {
+            held.value = b"altered".to_vec();
+        }
+        Ok(held)
     }
 
     async fn set_if(
@@ -37,6 +46,9 @@ impl Kv for Untrue {
     }
 
     async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
+        if self.1 == Lie::Hides {
+            return Ok(Vec::new());
+        }
         self.0.list(prefix).await
     }
 
@@ -76,4 +88,23 @@ fn a_store_that_names_what_it_does_not_hold_or_loses_what_it_wrote_fails() {
         records::a_list_of_pairs_is_changed_whole_or_refused_before_anything_is_decided(&loses),
     );
     assert_eq!(ran.unwrap_err().to_string(), "a list was not changed whole");
+}
+
+#[test]
+fn a_store_that_alters_or_hides_a_record_whose_write_is_under_way_fails() {
+    for (lie, why) in [
+        (
+            Lie::Alters,
+            "a record was handed over as other than it was made",
+        ),
+        (Lie::Hides, "a record a write is under way of is not listed"),
+    ] {
+        let untrue = Untrue(FakeKv::default(), lie);
+        let ran = finished(
+            records::a_record_left_after_a_write_went_unanswered_is_unsettled_as_it_may_land(
+                &untrue,
+            ),
+        );
+        assert_eq!(ran.unwrap_err().to_string(), why, "{lie:?}");
+    }
 }
