@@ -20,7 +20,7 @@ pub use self::connections::{Connections, Handled, Object, Opened, Said, Socket};
 pub use self::dataset::{Analytics, Written};
 pub use self::env::{Env, http, sockets};
 #[cfg(feature = "gateway")]
-pub use self::gateway::{DiscordGateway, GATEWAY_EVERY, SlackGateway};
+pub use self::gateway::{DiscordGateway, GATEWAY_EVERY, SLACK_WORK_WITHIN, SlackGateway};
 pub use self::host::Worker;
 pub use self::objects::{Alarm, Calls, Objects, Working};
 pub use self::sender::WorkersQueues;

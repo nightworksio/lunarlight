@@ -75,7 +75,12 @@ fn a_serving_lapses_where_none_runs_or_it_has_not_waited_for_long() {
     assert!(live.current(first));
     assert!(!live.lapsed(clock.now(), STALE));
     // Each wait the driver asks for moves the end the grace is counted from.
-    let timer = Stamped::new(clock.clone(), StoppedTimer::new(&clock), Arc::clone(&live));
+    let timer = Stamped::new(
+        clock.clone(),
+        StoppedTimer::new(&clock),
+        Arc::clone(&live),
+        first,
+    );
     let _waiting = timer.sleep(Duration::from_secs(40));
     // Forty seconds and the grace of sixty.
     clock.advance(Duration::from_secs(100));
@@ -88,6 +93,12 @@ fn a_serving_lapses_where_none_runs_or_it_has_not_waited_for_long() {
     assert!(!live.current(first));
     live.ended(first);
     assert!(!live.lapsed(clock.now(), STALE));
+    // What the first still waits for says nothing of the second.
+    let _outlasting = timer.sleep(Duration::from_hours(1));
+    clock.advance(STALE);
+    assert!(!live.lapsed(clock.now(), STALE));
+    clock.advance(Duration::from_millis(1));
+    assert!(live.lapsed(clock.now(), STALE));
     live.ended(second);
     assert!(live.lapsed(clock.now(), STALE));
 }
@@ -133,21 +144,23 @@ fn carried<'a>(
     clock: &'a StoppedClock,
     timer: &'a StoppedTimer,
     live: &Arc<Live>,
+    generation: u64,
 ) -> Under<'a> {
     let identify = Identify::new(1 << 9).properties("linux", "my-bot", "my-bot");
     let token = Secret::new("bot-token".to_owned());
     let session = Session::new(token, identify, Settings::new(), FakeRandom::of([]));
-    let stamped = Stamped::new(clock, timer, Arc::clone(live));
+    let stamped = Stamped::new(clock, timer, Arc::clone(live), generation);
     discord::Driven::new(session, sockets, clock, stamped)
 }
 
 #[test]
 fn a_serving_keeps_each_place_and_the_last_as_the_bot_stops_it() {
-    let (clock, keep, live) = (StoppedClock::default(), Noted::default(), Arc::default());
+    let (clock, keep) = (StoppedClock::default(), Noted::default());
+    let live = Arc::<Live>::default();
     let timer = StoppedTimer::new(&clock);
     let sockets = ScriptedWebSockets::default().opening(GATEWAY, greeted());
-    let driven = carried(&sockets, &clock, &timer, &live);
     let generation = live.begin(clock.now());
+    let driven = carried(&sockets, &clock, &timer, &live, generation);
     let bot = Bot { stops: true };
     let served = timer.ran(served(driven, &bot, &keep, &live, generation));
     assert_eq!(served.unwrap(), Ok(()));
@@ -160,11 +173,12 @@ fn a_serving_keeps_each_place_and_the_last_as_the_bot_stops_it() {
 
 #[test]
 fn a_serving_another_took_the_place_of_stops_and_keeps_nothing() {
-    let (clock, keep, live) = (StoppedClock::default(), Noted::default(), Arc::default());
+    let (clock, keep) = (StoppedClock::default(), Noted::default());
+    let live = Arc::<Live>::default();
     let timer = StoppedTimer::new(&clock);
     let sockets = ScriptedWebSockets::default().opening(GATEWAY, greeted());
-    let driven = carried(&sockets, &clock, &timer, &live);
     let outdone = live.begin(clock.now());
+    let driven = carried(&sockets, &clock, &timer, &live, outdone);
     live.begin(clock.now());
     let bot = Bot { stops: false };
     let served = timer.ran(served(driven, &bot, &keep, &live, outdone));
@@ -178,12 +192,13 @@ fn a_serving_another_took_the_place_of_stops_and_keeps_nothing() {
 
 #[test]
 fn a_session_that_stops_forgets_its_place() {
-    let (clock, keep, live) = (StoppedClock::default(), Noted::default(), Arc::default());
+    let (clock, keep) = (StoppedClock::default(), Noted::default());
+    let live = Arc::<Live>::default();
     let timer = StoppedTimer::new(&clock);
     let socket = greeted().receives(Received::Closed(Some(4004)));
     let sockets = ScriptedWebSockets::default().opening(GATEWAY, socket);
-    let driven = carried(&sockets, &clock, &timer, &live);
     let generation = live.begin(clock.now());
+    let driven = carried(&sockets, &clock, &timer, &live, generation);
     let bot = Bot { stops: false };
     let served = timer.ran(served(driven, &bot, &keep, &live, generation));
     let stopped = served.unwrap().unwrap_err();
@@ -206,8 +221,8 @@ fn a_current_serving_hands_its_bot_each_loss_and_unreadable_frame_and_an_outdone
     // An error of the gateway's own: the one a session closed as 4004 stops with.
     let socket = greeted().receives(Received::Closed(Some(4004)));
     let sockets = ScriptedWebSockets::default().opening(GATEWAY, socket);
-    let driven = carried(&sockets, &clock, &timer, &live);
     let generation = live.begin(clock.now());
+    let driven = carried(&sockets, &clock, &timer, &live, generation);
     let bot = Bot { stops: false };
     let served = timer.ran(served(driven, &bot, &keep, &live, generation));
     let error = served.unwrap().unwrap_err();
@@ -232,13 +247,14 @@ fn a_current_serving_hands_its_bot_each_loss_and_unreadable_frame_and_an_outdone
 
 #[test]
 fn a_session_that_stops_after_another_took_its_place_forgets_nothing() {
-    let (clock, keep, live) = (StoppedClock::default(), Noted::default(), Arc::default());
+    let (clock, keep) = (StoppedClock::default(), Noted::default());
+    let live = Arc::<Live>::default();
     let timer = StoppedTimer::new(&clock);
     // Discord refuses the token before it greets the socket.
     let socket = ScriptedWebSocket::default().receives(Received::Closed(Some(4004)));
     let sockets = ScriptedWebSockets::default().opening(GATEWAY, socket);
-    let driven = carried(&sockets, &clock, &timer, &live);
     let outdone = live.begin(clock.now());
+    let driven = carried(&sockets, &clock, &timer, &live, outdone);
     live.begin(clock.now());
     let bot = Bot { stops: false };
     let served = timer.ran(served(driven, &bot, &keep, &live, outdone));

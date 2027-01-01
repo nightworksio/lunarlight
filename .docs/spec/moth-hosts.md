@@ -770,6 +770,14 @@ runtime and the kit's Workers adapters.
   answer waits two seconds for it. Any other is acknowledged at once, and the
   app's work goes on beside the session, 32 pieces at most, and is finished
   after a session that stopped.
+- **An app that does not end.** A piece of its work has fifteen minutes,
+  `SLACK_WORK_WITHIN`, or what `work_within` says, as has what it does where
+  it is told of a connection or a failure. Past it the work is dropped, its
+  place is free and a line on the console says so.
+- **What Slack's serving claims.** It says for half a minute at a time that it
+  runs, and only as its driver waits for a frame. One kept from reading lapses
+  a minute after, and the alarm begins another: the first hands over the
+  envelope it holds, and stops.
 - **One alarm for both.** `(A, B)` is an `Alarm` where each is, the two done
   one after the other whatever came of the first, and the failure done again
   the soonest answered. `Object::wake_within` sets the alarm unless it is set

@@ -1,4 +1,5 @@
 use std::collections::BTreeSet;
+use std::future::pending;
 use std::sync::Arc;
 
 use lunarlight_gateway::Reason;
@@ -14,7 +15,7 @@ use lunarlight_testkit::{
 };
 
 use super::*;
-use crate::pure::gateway::{STALE, Stamped};
+use crate::pure::gateway::STALE;
 
 const HELLO: &str = r#"{"type":"hello","num_connections":1}"#;
 
@@ -41,21 +42,30 @@ fn acknowledged(envelope: &str) -> String {
 }
 
 /// What was handed over, which outlives a serving as an object's storage
-/// does.
+/// does, and what the console was told was dropped.
 #[derive(Default)]
-struct Kept(Mutex<BTreeSet<String>>);
+struct Kept {
+    marked: Mutex<BTreeSet<String>>,
+    told: Mutex<Vec<Unfinished>>,
+}
 
 impl Marks for Kept {
     async fn first(&self, name: &str) -> bool {
-        self.0.lock().unwrap().insert(name.to_owned())
+        self.marked.lock().unwrap().insert(name.to_owned())
+    }
+
+    fn unfinished(&self, unfinished: &Unfinished) {
+        self.told.lock().unwrap().push(unfinished.clone());
     }
 }
 
-/// The time, the object's knowledge of its serving, and its storage.
+/// The time, the object's knowledge of its serving, its storage, and how long
+/// the app has for a piece of its work.
 struct Held {
     clock: StoppedClock,
     live: Arc<Live>,
     kept: Kept,
+    within: Duration,
 }
 
 impl Held {
@@ -64,6 +74,7 @@ impl Held {
             clock: StoppedClock::default(),
             live: Arc::default(),
             kept: Kept::default(),
+            within: WORK_WITHIN,
         }
     }
 
@@ -76,18 +87,35 @@ impl Held {
         http: &ScriptedHttp,
         generation: u64,
     ) -> Result<(), Error> {
+        match self.raced(app, sockets, http, generation, pending::<()>()) {
+            Raced::One(served) => served,
+            Raced::Other(()) => panic!("what never ends ended"),
+        }
+    }
+
+    /// The same, `beside` going on with it, and what of the two was done
+    /// first. Where that is `beside`, the serving is cut off there.
+    fn raced<H: Handler, B: Future>(
+        &self,
+        app: &H,
+        sockets: &ScriptedWebSockets,
+        http: &ScriptedHttp,
+        generation: u64,
+        beside: B,
+    ) -> Raced<Result<(), Error>, B::Output> {
         let timer = StoppedTimer::new(&self.clock);
-        let stamped = Stamped::new(self.clock.clone(), timer.clone(), Arc::clone(&self.live));
+        let live = Arc::clone(&self.live);
+        let reads = Reads::new(self.clock.clone(), timer.clone(), live, generation);
         let token = Secret::new("app-level-token".to_owned());
         let session = Session::new(token, Settings::new(), FakeRandom::of([])).unwrap();
-        let driven = Driven::new(session, sockets, http, &self.clock, &stamped);
-        let serving = Serving::new(app, &self.kept, &stamped, &self.live, generation);
-        let ran = timer.ran(async {
+        let driven = Driven::new(session, sockets, http, &self.clock, &reads);
+        let serving = Serving::new(app, &self.kept, &reads, self.within);
+        let serves = async {
             let served = served(driven, &serving).await;
             serving.finished().await;
             served
-        });
-        ran.unwrap()
+        };
+        timer.ran(first(serves, beside)).unwrap()
     }
 
     /// The same, of a serving begun now.
@@ -436,24 +464,4 @@ fn an_acknowledgement_not_sent_is_told_to_a_current_serving_s_app_alone() {
     }
 }
 
-#[test]
-fn a_serving_that_hears_nothing_for_hours_is_known_to_run() {
-    let held = Held::new();
-    let app = until_lost();
-    let timer = StoppedTimer::new(&held.clock);
-    // Slack said nothing of how long the connection lasts, so the session
-    // itself waits with no deadline.
-    let hours = Duration::from_hours(5);
-    let socket = ScriptedWebSocket::default()
-        .receives(text(HELLO))
-        .pings(false)
-        .receives_at(Received::Closed(None), hours, &timer);
-    assert_eq!(held.serving(&app, socket), Ok(()));
-    let waits = timer.waits();
-    let beats = waits.iter().filter(|wait| **wait == BEAT).count();
-    assert!(
-        beats >= 600,
-        "a beat each half minute of five hours: {beats}"
-    );
-    assert!(BEAT < STALE);
-}
+mod stuck;

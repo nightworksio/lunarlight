@@ -503,12 +503,19 @@ stops the session being taken up again.
 Socket Mode, held so too. Slack keeps nothing of a connection, so each
 serving asks for one afresh, and what nobody acknowledged is delivered
 again. A connection Slack is about to end serves on until the next is
-greeted.
+greeted, and each is replaced within the hour: a Worker cannot ping, so
+nothing else finds one that died without a word.
 
 An envelope is acknowledged once, within the three seconds Slack gives
 it: at once, or after two at most where the acknowledgement may carry
 the app's answer. What takes the app longer goes on beside the session,
 32 at most, in no order. One that cannot be read holds up no other.
+
+The app has fifteen minutes for each, `SLACK_WORK_WITHIN`, or what
+`work_within` says. Past it the work is **dropped where it stands**, the
+console is told, and its place is free. A serving counts as running only
+while it can read on: where the app's work keeps it from that, the next
+alarm begins another beside it.
 
 Each is handed over once. It is marked in the object's SQLite database
 before the app has it, an event by its `event_id`, and known for 25

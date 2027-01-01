@@ -441,7 +441,9 @@ replays what it dispatched in between. Set the first alarm with
 <!-- from: crates/lunarlight-moth-workers/examples/slack_probe.rs -->
 
 ```rust
-let app = SlackGateway::new(token, http, sockets.clone(), Desk)?.every(HALF);
+let app = SlackGateway::new(token, http, sockets.clone(), Desk)?
+    .every(HALF)
+    .work_within(MOST);
 ```
 
 Hand `Worker::alarm` the one, or both as `(bot, app)`: a pair of works is
@@ -452,6 +454,14 @@ handler's work goes on beside the session where it takes longer. Each is
 handed over once, even after the object was let go of, by a mark in its
 SQLite database. So work that was cut off is not taken up again: write
 down what must be done before you begin it.
+
+Your handler has fifteen minutes for a piece of work, unless `work_within`
+says otherwise. Past it the work is dropped and a line on the console says
+so, as 32 pieces that never end would keep the session from reading on.
+
+A Worker cannot ping, so a connection that died without a word goes
+unnoticed until it is replaced: within the hour, or sooner with
+`Settings::lasts_at_most`.
 
 ## Any host of `wasi:http`
 

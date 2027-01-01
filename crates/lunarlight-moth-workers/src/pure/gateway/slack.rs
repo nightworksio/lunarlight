@@ -10,10 +10,11 @@
 //! over no more, whether its acknowledgement was lost or the object was let
 //! go of in between.
 
+use std::fmt;
 use std::future::{Future, poll_fn};
 use std::pin::pin;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::task::{Context, Poll};
 use std::time::Duration;
 
@@ -26,6 +27,7 @@ use lunarlight_port::{Boxed, Raced, first};
 use lunarlight_rand::Random;
 use lunarlight_socket::WebSockets;
 use lunarlight_store::{Sql, Statement, StoreError};
+use lunarlight_withheld::Quoted;
 
 use super::Live;
 
@@ -34,12 +36,20 @@ use super::Live;
 /// as undelivered, and the acknowledgement has a way to go.
 pub(crate) const ANSWER_WITHIN: Duration = Duration::from_secs(2);
 
+/// How long the app has for a piece of its work, unless it is told
+/// otherwise: as long as Cloudflare has the work of a queue, a cron trigger or
+/// an alarm run
+/// (<https://developers.cloudflare.com/workers/platform/limits/#duration>).
+/// It is minutes more than an answer to a person should take.
+pub(crate) const WORK_WITHIN: Duration = Duration::from_mins(15);
+
 /// How many envelopes the app works on beside the session at most. The next
-/// is handed over once one of them is done, and Slack waits with it.
+/// is handed over once one of them is done or dropped, and Slack waits with
+/// it.
 pub(crate) const MOST_AT_ONCE: usize = 32;
 
-/// How often a serving tells that it runs, where the session itself waits
-/// for a frame with no deadline: well within the grace an alarm gives it.
+/// How long a serving that reads says that it runs for, and how often it says
+/// so again as it waits: well within the grace an alarm gives it.
 const BEAT: Duration = Duration::from_secs(30);
 
 /// How long an envelope is known as handed over, in milliseconds: an hour
@@ -88,12 +98,17 @@ pub(crate) async fn marked<S: Sql>(
     Ok(answers.last().is_some_and(|mark| mark.changed == 1))
 }
 
-/// Where the object keeps which envelopes were handed over.
+/// Where the object keeps which envelopes were handed over, and where it
+/// says what became of them.
 pub(crate) trait Marks: Sync {
     /// Whether the envelope `name` is handed over for the first time, which
     /// it is marked as. One that could not be marked is handed over, and
     /// said where the host says what it does.
     fn first(&self, name: &str) -> impl Future<Output = bool> + Send;
+
+    /// What the app did not finish was dropped, which is said where the host
+    /// says what it does.
+    fn unfinished(&self, unfinished: &Unfinished);
 }
 
 /// What `envelope` is known by, so that it is known as Slack delivers it
@@ -142,18 +157,6 @@ impl<'a> Works<'a> {
         self.held().push(work);
     }
 
-    /// Waits until there is room for one more.
-    async fn room(&self) {
-        poll_fn(|_| {
-            if self.held().len() < MOST_AT_ONCE {
-                Poll::Ready(())
-            } else {
-                Poll::Pending
-            }
-        })
-        .await;
-    }
-
     /// Goes on with each piece, and answers once none is left. Whoever waits
     /// for room is asked again where one was done.
     fn poll(&self, context: &mut Context<'_>) -> Poll<()> {
@@ -179,34 +182,121 @@ impl<'a> Works<'a> {
     }
 }
 
+/// The timer the driver of an app's session waits by, which says that the
+/// serving of `generation` runs while the driver waits for a frame, and only
+/// then.
+///
+/// A wait may last as long as a connection does, so it is not taken at its
+/// word as a shorter one's is: each claims half a minute as it begins, and
+/// [`Serving::beats`] claims the next as long as it lasts. A driver that
+/// waits for the app, or for anything else, claims nothing, as it reads
+/// nothing meanwhile.
+pub(crate) struct Reads<C, T> {
+    clock: C,
+    timer: T,
+    live: Arc<Live>,
+    generation: u64,
+    /// Whether the driver waits for a frame.
+    waiting: AtomicBool,
+}
+
+impl<C: Clock, T> Reads<C, T> {
+    /// `timer`, telling `live` of the serving of `generation` by `clock`.
+    pub(crate) const fn new(clock: C, timer: T, live: Arc<Live>, generation: u64) -> Self {
+        Self {
+            clock,
+            timer,
+            live,
+            generation,
+            waiting: AtomicBool::new(false),
+        }
+    }
+
+    /// Whether the serving is the one last begun.
+    fn current(&self) -> bool {
+        self.live.current(self.generation)
+    }
+
+    /// Says that the serving reads, until the next beat.
+    fn claims(&self) {
+        self.live.waits(self.generation, self.clock.now(), BEAT);
+    }
+}
+
+impl<C: Clock, T: Timer> Timer for Reads<C, T> {
+    fn sleep(&self, duration: Duration) -> impl Future<Output = ()> + Send {
+        self.claims();
+        self.waiting.store(true, Ordering::SeqCst);
+        let waiting = Waiting(&self.waiting);
+        let slept = self.timer.sleep(duration);
+        async move {
+            slept.await;
+            drop(waiting);
+        }
+    }
+}
+
+/// The driver waits for a frame for as long as this is held, given up on or
+/// not.
+struct Waiting<'a>(&'a AtomicBool);
+
+impl Drop for Waiting<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
+}
+
+/// What the app did not finish in time, which the host says where it says
+/// what it does.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Unfinished {
+    /// Its work on an envelope, by the envelope's id, in the time it had.
+    Envelope(Quoted, Duration),
+    /// What it does as its session tells it of a connection or a failure.
+    Told,
+}
+
+impl fmt::Display for Unfinished {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            // The id is the sender's word, so what ends a line is escaped.
+            Self::Envelope(id, within) => write!(
+                f,
+                "the app's work on the envelope {:?} of Slack's was dropped, as it was not done within {within:?}",
+                id.as_str()
+            ),
+            Self::Told => f.write_str(
+                "what the app does as its Slack session tells it of a connection or a failure was dropped, as it did not end",
+            ),
+        }
+    }
+}
+
 /// One serving of an app's session: the app, held to being the serving last
 /// begun, and the work it goes on with.
-pub(crate) struct Serving<'a, H, M, T> {
+pub(crate) struct Serving<'a, H, M, C, T> {
     handler: &'a H,
     marks: &'a M,
-    timer: &'a T,
-    live: &'a Live,
-    generation: u64,
+    reads: &'a Reads<C, T>,
+    within: Duration,
     works: Works<'a>,
 }
 
-impl<'a, H, M, T: Timer> Serving<'a, H, M, T> {
-    /// The serving of `generation` to `handler`, each envelope marked in
-    /// `marks`, and every wait told to `live` by `timer`, a
-    /// [`Stamped`](super::Stamped) one.
+impl<'a, H, M: Marks, C: Clock, T: Timer> Serving<'a, H, M, C, T> {
+    /// The serving `reads` tells of, to `handler`, each envelope marked in
+    /// `marks`, and each piece of the app's work dropped where it is not done
+    /// `within` of the app being handed it.
     pub(crate) fn new(
         handler: &'a H,
         marks: &'a M,
-        timer: &'a T,
-        live: &'a Live,
-        generation: u64,
+        reads: &'a Reads<C, T>,
+        within: Duration,
     ) -> Self {
         Self {
             handler,
             marks,
-            timer,
-            live,
-            generation,
+            reads,
+            within,
             works: Works::default(),
         }
     }
@@ -214,47 +304,103 @@ impl<'a, H, M, T: Timer> Serving<'a, H, M, T> {
     /// Whether the session is served on: this serving is the one last begun,
     /// and no work beside it asked for a stop.
     fn flow(&self) -> Flow {
-        if self.live.current(self.generation) && !self.works.stops.load(Ordering::SeqCst) {
+        if self.reads.current() && !self.works.stops.load(Ordering::SeqCst) {
             Flow::On
         } else {
             Flow::Stop
         }
     }
 
-    /// Tells again and again that the serving runs, and never ends.
+    /// Says again and again that the serving runs, where it reads, and never
+    /// ends. It comes round where it does not read as well, as whoever waits
+    /// for a later serving to take its place is asked again then.
     async fn beats(&self) {
         loop {
-            self.timer.sleep(BEAT).await;
+            if self.reads.waiting.load(Ordering::SeqCst) {
+                self.reads.claims();
+            }
+            self.reads.timer.sleep(BEAT).await;
         }
     }
 
-    /// The app's work that outlives the session, done: what was acknowledged
-    /// is not delivered again.
+    /// Waits until there is room for one more piece of work, or a later
+    /// serving took the place of this one, whose last envelope is then handed
+    /// over beside them.
+    async fn room(&self) {
+        poll_fn(|_| {
+            if self.works.held().len() < MOST_AT_ONCE || !self.reads.current() {
+                Poll::Ready(())
+            } else {
+                Poll::Pending
+            }
+        })
+        .await;
+    }
+
+    /// Waits until a later serving took the place of this one.
+    async fn outdone(&self) {
+        poll_fn(|_| {
+            if self.reads.current() {
+                Poll::Pending
+            } else {
+                Poll::Ready(())
+            }
+        })
+        .await;
+    }
+
+    /// What the app answers to `told`, which the session waits for. It is
+    /// dropped where it does not end in the time a piece of work has, or a
+    /// later serving took the place of this one meanwhile.
+    async fn heard(&self, told: impl Future<Output = Flow> + Send) -> Flow {
+        let over = first(self.outdone(), self.reads.timer.sleep(self.within));
+        match first(told, over).await {
+            Raced::One(flow) => flow,
+            Raced::Other(_) => {
+                self.marks.unfinished(&Unfinished::Told);
+                self.flow()
+            }
+        }
+    }
+
+    /// The app's work that outlives the session, done or dropped: what was
+    /// acknowledged is not delivered again.
     pub(crate) async fn finished(&self) {
         poll_fn(|context| self.works.poll(context)).await;
     }
 }
 
-impl<H: Handler, M: Marks, T: Timer> Handler for Serving<'_, H, M, T> {
+impl<H: Handler, M: Marks, C: Clock, T: Timer> Handler for Serving<'_, H, M, C, T> {
     /// An envelope is acknowledged at once where its acknowledgement carries
     /// no answer, and the app works on it beside the session. One that may
     /// carry one waits for the app's as long as Slack leaves it, and its work
-    /// goes on beside the session after that.
+    /// goes on beside the session after that. Work not done in the time it
+    /// has is dropped and told, and its place is free.
     ///
     /// A serving no longer current still hands over what it was delivered,
     /// as its acknowledgement is the last Slack hears of it, and then stops.
     async fn envelope(&self, envelope: Envelope) -> Acknowledged {
-        self.works.room().await;
+        self.room().await;
         if let Some(name) = name(&envelope)
             && !self.marks.first(&name).await
         {
             return Acknowledged::new().then(self.flow());
         }
         let answers = envelope.accepts_response_payload();
-        let handler = self.handler;
-        let mut work: Boxed<'_, Acknowledged> = Box::pin(handler.envelope(envelope));
-        if answers
-            && let Raced::One(answered) = first(&mut work, self.timer.sleep(ANSWER_WITHIN)).await
+        let (handler, marks, within) = (self.handler, self.marks, self.within);
+        let timer = &self.reads.timer;
+        let told = Unfinished::Envelope(Quoted::excerpt(envelope.id(), MOST_NAME), within);
+        let asked = handler.envelope(envelope);
+        let mut work: Boxed<'_, Acknowledged> = Box::pin(async move {
+            match first(asked, timer.sleep(within)).await {
+                Raced::One(answered) => answered,
+                Raced::Other(()) => {
+                    marks.unfinished(&told);
+                    Acknowledged::new()
+                }
+            }
+        });
+        if answers && let Raced::One(answered) = first(&mut work, timer.sleep(ANSWER_WITHIN)).await
         {
             return match self.flow() {
                 Flow::On => answered,
@@ -267,28 +413,28 @@ impl<H: Handler, M: Marks, T: Timer> Handler for Serving<'_, H, M, T> {
 
     async fn hello(&self, connections: Option<u64>) -> Flow {
         match self.flow() {
-            Flow::On => self.handler.hello(connections).await,
+            Flow::On => self.heard(self.handler.hello(connections)).await,
             Flow::Stop => Flow::Stop,
         }
     }
 
     async fn lost(&self, link: Option<Link>, cause: &Lost, wait: Duration) -> Flow {
         match self.flow() {
-            Flow::On => self.handler.lost(link, cause, wait).await,
+            Flow::On => self.heard(self.handler.lost(link, cause, wait)).await,
             Flow::Stop => Flow::Stop,
         }
     }
 
     async fn unreadable(&self, error: &Error) -> Flow {
         match self.flow() {
-            Flow::On => self.handler.unreadable(error).await,
+            Flow::On => self.heard(self.handler.unreadable(error)).await,
             Flow::Stop => Flow::Stop,
         }
     }
 
     async fn unacknowledged(&self, error: &Error) -> Flow {
         match self.flow() {
-            Flow::On => self.handler.unacknowledged(error).await,
+            Flow::On => self.heard(self.handler.unacknowledged(error)).await,
             Flow::Stop => Flow::Stop,
         }
     }
@@ -296,7 +442,8 @@ impl<H: Handler, M: Marks, T: Timer> Handler for Serving<'_, H, M, T> {
 
 /// Serves `driven` as `serving`, the app's work going on beside it, until the
 /// app stops it, a later serving takes its place or the session stops, and
-/// closes its sockets.
+/// closes its sockets. `driven` waits by the [`Reads`] of `serving`, by which
+/// an alarm knows that it reads.
 ///
 /// What the app still works on then is the caller's to wait for, with
 /// [`Serving::finished`].
@@ -304,9 +451,9 @@ impl<H: Handler, M: Marks, T: Timer> Handler for Serving<'_, H, M, T> {
 /// # Errors
 ///
 /// Where the session stopped, as `slack::Driven::next` says.
-pub(crate) async fn served<R, W, N, C, T, H, M, U>(
+pub(crate) async fn served<R, W, N, C, T, H, M, D, U>(
     mut driven: Driven<R, W, N, C, T>,
-    serving: &Serving<'_, H, M, U>,
+    serving: &Serving<'_, H, M, D, U>,
 ) -> Result<(), Error>
 where
     R: Random,
@@ -316,6 +463,7 @@ where
     T: Timer,
     H: Handler,
     M: Marks,
+    D: Clock,
     U: Timer,
 {
     let answer = {
@@ -332,7 +480,7 @@ where
         .await
     };
     driven.stop().await;
-    serving.live.ended(serving.generation);
+    serving.reads.live.ended(serving.reads.generation);
     answer
 }
 
