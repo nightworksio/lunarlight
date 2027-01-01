@@ -1,5 +1,7 @@
 //! What each part answers at its edges, asked of the engine directly.
 
+use lunarlight_said::Says as _;
+
 use super::*;
 use crate::heights::Heights;
 
@@ -101,6 +103,10 @@ fn a_list_is_refused_where_two_rows_have_one_key() {
     assert_eq!(many.to_string(), "the list has more rows than are held");
     let empty = Error::new(Kind::Empty, None);
     assert_eq!(empty.to_string(), "the list has nothing in it");
+    assert_eq!(
+        error.said().json(),
+        r#"{"id":"parts.placed","arguments":{"what":{"id":"parts.kind.twice","arguments":{}},"place":2}}"#
+    );
 }
 
 #[test]

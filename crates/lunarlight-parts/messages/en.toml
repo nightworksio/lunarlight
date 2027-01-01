@@ -1,0 +1,49 @@
+# Why the rows of a list on a page, or its tabs, are refused. Each row and each
+# tab is known by a key, a text of the application's own that a person does not
+# see.
+
+[kind.empty]
+note = "It is said of a list of tabs, of which one always shows."
+message = "the list has nothing in it"
+
+[kind.twice]
+note = "A key is the text a row of a list is known by."
+message = "a key is in the list twice"
+
+[kind.many]
+note = "A row is one line of a list on a page."
+message = "the list has more rows than are held"
+
+# The whole of it: what is wrong, one of the messages above, and then where.
+
+[placed]
+note = "What is a message of its own, such as that a key is in the list twice, and the place the number of the row it is about, counted from 0."
+message = "{$what}, at {$place :integer useGrouping=never}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.place = { kind = "whole", shown = "public" }
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.tabs]
+note = "It is said of a list of tabs with no tab in it."
+message = "The tabs cannot be shown."
+
+[explained.list]
+note = "It is said of a list of rows on a page, or of its tabs."
+message = "The list cannot be shown."
+
+[explained.means]
+note = "It is said of a list of rows on a page, or of its tabs, that was to be shown in place of another."
+message = "What was shown before is as it was."
+
+[explained.todo.empty]
+note = "A tab is one of a row of buttons, each of which shows a panel of its own."
+message = "Give the tabs at least one tab, or show the page without them."
+
+[explained.todo.twice]
+note = "A key is the text a row or a tab is known by."
+message = "Give each row or tab a key of its own."
+
+[explained.todo.many]
+note = "A row is one line of a list on a page."
+message = "Show fewer rows at a time, such as those of one page or one filter."

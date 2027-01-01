@@ -1,6 +1,8 @@
 //! Why a list of rows or of tabs is refused.
 
-use std::fmt;
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// What is wrong with a list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -24,18 +26,18 @@ impl Kind {
             Self::Many => "many",
         }
     }
-}
 
-/// What is wrong, without where.
-impl fmt::Display for Kind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Empty => "the list has nothing in it",
-            Self::Twice => "a key is in the list twice",
-            Self::Many => "the list has more rows than are held",
-        })
+    /// What is wrong, without where.
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::Empty => messages::kind_empty(),
+            Self::Twice => messages::kind_twice(),
+            Self::Many => messages::kind_many(),
+        }
     }
 }
+
+lunarlight_said::says!(Kind);
 
 /// A list that is refused. It holds no key: one may be anything, a person's
 /// address among them.
@@ -69,17 +71,16 @@ impl Error {
     pub const fn at(&self) -> Option<usize> {
         self.at
     }
-}
 
-/// `a key is in the list twice, at 3`.
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", self.kind)?;
+    /// `a key is in the list twice, at 3`.
+    fn message(&self) -> Message<'_> {
         match self.at {
-            Some(at) => write!(f, ", at {at}"),
-            None => Ok(()),
+            Some(at) => messages::placed(&self.kind, at),
+            None => self.kind.message(),
         }
     }
 }
+
+lunarlight_said::says!(Error);
 
 impl std::error::Error for Error {}

@@ -20,6 +20,8 @@ problem = ["dep:lunarlight-problem"]
 # A key, a role or a state found again by its name.
 lunarlight-named.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # Whether the name of a value kept in a browser's storage names a
 # credential, by the rule a path's segment is read by.
 lunarlight-withheld.workspace = true
