@@ -95,6 +95,10 @@ pub struct FakeCrypto(Held<State>);
 struct State {
     fails: Option<CryptoError>,
     sealed: u64,
+    /// Whether it refuses every call.
+    refuses: bool,
+    /// The signature it makes of every message, where a test said.
+    signs: Option<Vec<u8>>,
 }
 
 /// Bytes mixed into one number, and the bytes that number gives.
@@ -276,6 +280,31 @@ impl FakeCrypto {
         Self::default()
     }
 
+    /// A fake that refuses every call, as an implementation does that carries
+    /// out none of it: a signature is [`CryptoError::Unsupported`] to make and
+    /// to check, whatever the key, and every other call is
+    /// [`CryptoError::Refused`], naming no key.
+    #[must_use]
+    pub fn refusing() -> Self {
+        Self(Held::from(State {
+            refuses: true,
+            ..State::default()
+        }))
+    }
+
+    /// A fake whose signature of every message is `signature`, whatever the
+    /// key and the algorithm, and the one that holds: for the test of what
+    /// carries a signature, which knows it then, or is handed one of another
+    /// length than its algorithm writes. A key of the wrong kind, and an
+    /// algorithm that is checked and never made, are refused all the same.
+    #[must_use]
+    pub fn answering(signature: impl Into<Vec<u8>>) -> Self {
+        Self(Held::from(State {
+            signs: Some(signature.into()),
+            ..State::default()
+        }))
+    }
+
     /// The signature it checks under `algorithm` of `message` by `key`,
     /// which it makes for every algorithm, those it does not sign with
     /// too: what a test of a check of RSA over SHA-1 or of ML-DSA hands in.
@@ -300,7 +329,22 @@ impl FakeCrypto {
 
     /// The failure the test asked for, once.
     fn asked(&self) -> Result<(), CryptoError> {
-        self.0.lock().fails.take().map_or(Ok(()), Err)
+        let mut state = self.0.lock();
+        if state.refuses {
+            return Err(CryptoError::Refused { name: None });
+        }
+        state.fails.take().map_or(Ok(()), Err)
+    }
+
+    /// The signature of every message that a test said, where it did, or the
+    /// failure it asked for; [`CryptoError::Unsupported`] where it refuses
+    /// every call.
+    fn asked_of(&self, algorithm: Algorithm) -> Result<Option<Vec<u8>>, CryptoError> {
+        if self.0.lock().refuses {
+            return Err(CryptoError::Unsupported { algorithm });
+        }
+        self.asked()?;
+        Ok(self.0.lock().signs.clone())
     }
 
     fn signed(
@@ -309,10 +353,13 @@ impl FakeCrypto {
         key: SigningKey<'_>,
         message: &[u8],
     ) -> Result<Vec<u8>, CryptoError> {
-        self.asked()?;
+        let said = self.asked_of(algorithm)?;
         let key = key.fitting(algorithm)?;
         if !algorithm.signs() {
             return Err(CryptoError::Unsupported { algorithm });
+        }
+        if let Some(signature) = said {
+            return Ok(signature);
         }
         Ok(match key {
             SigningKey::Shared(key) => signature(algorithm, key.secret().expose(), message),
@@ -327,11 +374,12 @@ impl FakeCrypto {
         message: &[u8],
         given: &[u8],
     ) -> Result<bool, CryptoError> {
-        self.asked()?;
-        let expected = match key.fitting(algorithm)? {
+        let said = self.asked_of(algorithm)?;
+        let key = key.fitting(algorithm)?;
+        let expected = said.unwrap_or_else(|| match key {
             VerifyingKey::Shared(key) => signature(algorithm, key.secret().expose(), message),
             VerifyingKey::Public(key) => signature(algorithm, &key.to_spki(), message),
-        };
+        });
         Ok(expected == given)
     }
 
