@@ -14,10 +14,9 @@ It refuses a file whose SHA-256 is not the one SOURCES names, so the vectors are
   the file answers it with every rule checked: written in Unicode, written in ASCII, and written in
   ASCII by transitional processing, each `null` where the file refuses it. Of the names that are
   written alike, in one case or the other, the first alone is asked. A name that holds half of a
-  surrogate pair is left out, as no text here holds one, and so is one whose only fault is the
-  dot of its root, which `lunarlight-idna` takes with DNS's lengths checked and UTS #46 does not.
-  A name that writes a character of NEWER is left out too: the file is Unicode 16.0.0's, which does
-  not assign it, and the tables the crate reads are of 17.0.0, which does.
+  surrogate pair is left out, as no text here holds one, and so is one that writes a character of
+  NEWER: the file is Unicode 16.0.0's, which does not assign it, and the tables the crate reads are
+  of 17.0.0, which does.
   The status `X4_2` is no refusal: the file writes it for an empty label where the lengths of DNS
   are not checked, and says that an implementation may pass over it.
 - `normalized/`: the cases of `NormalizationTest.txt` that a label may hold, as the text and as its
@@ -99,13 +98,12 @@ def read_cases(directory):
     cases, asked = [], set()
     for line in read(directory, "idna-1.1.0/tests/IdnaTestV2.txt"):
         name, *columns = (column.strip() for column in line.split(";"))
-        name, said, status, answers, rooted = text(name), text(name), "[]", [], False
+        name, said, status, answers = text(name), text(name), "[]", []
         for at in (0, 2, 4):
             said = text(columns[at]) if columns[at] else said
             status = columns[at + 1] or status
-            rooted = rooted or (status == "[A4_2]" and said.endswith("."))
             answers.append((said, status))
-        if rooted or any(0xD800 <= ord(character) <= 0xDFFF for character in name):
+        if any(0xD800 <= ord(character) <= 0xDFFF for character in name):
             continue
         if any(ord(character) in NEWER for character in name + answers[0][0]):
             continue
