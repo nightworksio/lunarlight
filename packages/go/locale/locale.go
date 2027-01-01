@@ -2,49 +2,36 @@ package locale
 
 import (
 	"context"
-	"errors"
 
-	lunarlight "github.com/nightworksio/lunarlight-go"
 	"github.com/nightworksio/lunarlight-go/internal/native"
 )
 
 // component is the name the engine carries this package's engine by.
 const component = "locale"
 
+// refusal is the engine's failure an error of this package is read from.
+type refusal = native.Refusal
+
 // TagError is why a text is no tag or no range, or a tag cannot be said,
 // by the engine's kind: `too_long`, `not_utf8`, `malformed`, `repeated`,
 // `unregistered`, `no_likely_subtags` or `unspellable`.
 type TagError struct {
-	said *lunarlight.Error
+	refusal
 	// Subtag is the part it is refused for, where it names one, and empty
 	// otherwise.
 	Subtag string
 }
 
-// Kind is the engine's name for why.
-func (e *TagError) Kind() string { return e.said.Kind() }
-
-// Error is the message.
-func (e *TagError) Error() string { return e.said.Error() }
-
-// Unwrap is the engine's failure the error is read from.
-func (e *TagError) Unwrap() error { return e.said }
-
 // raised is a refusal of the engine's as a [*TagError]; a spelling there is
 // not, a request that could not be read, or a fault, as every package
 // answers one.
 func raised(err error) error {
-	var said *lunarlight.Error
-	if !errors.As(err, &said) {
+	said, own := native.Own(err)
+	if !own {
 		return err
 	}
-	switch said.Kind() {
-	case lunarlight.Request, lunarlight.Unanswered, lunarlight.Fault:
-		return err
-	default:
-		subtag, _ := said.Detail()["subtag"].(string)
-		return &TagError{said: said, Subtag: subtag}
-	}
+	subtag, _ := said.Detail()["subtag"].(string)
+	return &TagError{refusal: native.Refused(said), Subtag: subtag}
 }
 
 // Direction is which way a language is written.

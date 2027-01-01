@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	lunarlight "github.com/nightworksio/lunarlight-go"
+	"github.com/nightworksio/lunarlight-go/internal/native"
 )
 
 // made is the policy of nothing but what ships.
@@ -28,7 +29,7 @@ func TestARefusalIsTypedAndAnyOtherFailureIsNot(t *testing.T) {
 	if typed.Kind() != "unresolved" || typed.Error() != "no address" || !errors.Is(typed, said) || !errors.Is(typed, cause) {
 		t.Errorf("the refusal is %s, %q, of %v", typed.Kind(), typed.Error(), typed.Unwrap())
 	}
-	if alone := (&RefusedError{said: said}).Unwrap(); len(alone) != 1 {
+	if alone := (&RefusedError{refusal: native.Refused(said)}).Unwrap(); len(alone) != 1 {
 		t.Errorf("a refusal of no cause unwraps to %v", alone)
 	}
 	for _, failed := range []error{cause, lunarlight.NewError(lunarlight.Fault, "fault", nil)} {

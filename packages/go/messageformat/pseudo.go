@@ -21,17 +21,8 @@ const (
 // `share_out_of_bounds`, `bracket_too_long`, `bracket_character`,
 // `pseudo_too_long` or `keep_out_of_place`.
 type PseudoRefusedError struct {
-	said *lunarlight.Error
+	refusal
 }
-
-// Kind is the name the refusal has in every language.
-func (e *PseudoRefusedError) Kind() string { return e.said.Kind() }
-
-// Error is the message.
-func (e *PseudoRefusedError) Error() string { return e.said.Error() }
-
-// Unwrap is the engine's failure the error is read from.
-func (e *PseudoRefusedError) Unwrap() error { return e.said }
 
 // Pseudo is how a message is written as a pseudo-localised one of the same
 // syntax: its letters accented, each text lengthened by a share in 100, and
@@ -152,7 +143,7 @@ func pseudoRefused(err error) error {
 	if errors.As(err, &said) {
 		switch said.Kind() {
 		case "share_out_of_bounds", "bracket_too_long", "bracket_character", "pseudo_too_long", "keep_out_of_place":
-			return &PseudoRefusedError{said: said}
+			return &PseudoRefusedError{refusal: native.Refused(said)}
 		}
 	}
 	return unreadable(err)

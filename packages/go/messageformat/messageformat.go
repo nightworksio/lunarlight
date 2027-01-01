@@ -56,37 +56,22 @@ type Argument struct {
 	End   int      `json:"end"`
 }
 
+// refusal is the engine's failure an error of this package is read from.
+type refusal = native.Refusal
+
 // UnreadableError is a message or a Plural-Forms field that cannot be
 // read, with every problem found in it; its kind is the first's.
 type UnreadableError struct {
-	said *lunarlight.Error
+	refusal
 	// Problems is every problem found, in their order.
 	Problems []Problem
 }
 
-// Kind is the first problem's kind.
-func (e *UnreadableError) Kind() string { return e.said.Kind() }
-
-// Error is the message.
-func (e *UnreadableError) Error() string { return e.said.Error() }
-
-// Unwrap is the engine's failure the error is read from.
-func (e *UnreadableError) Unwrap() error { return e.said }
-
 // UnevaluableError is a Plural-Forms expression that has no value for a
 // count: `division_by_zero` or `too_deep`.
 type UnevaluableError struct {
-	said *lunarlight.Error
+	refusal
 }
-
-// Kind is `division_by_zero` or `too_deep`.
-func (e *UnevaluableError) Kind() string { return e.said.Kind() }
-
-// Error is the message.
-func (e *UnevaluableError) Error() string { return e.said.Error() }
-
-// Unwrap is the engine's failure the error is read from.
-func (e *UnevaluableError) Unwrap() error { return e.said }
 
 // FunctionError is what an application's function answers where it cannot
 // answer, by one of [FunctionErrorKinds], such as `bad_operand`: the message
@@ -137,23 +122,13 @@ func number(value any) int {
 	return int(whole)
 }
 
-// isEngines answers whether said is of a kind every package answers.
-func isEngines(said *lunarlight.Error) bool {
-	switch said.Kind() {
-	case lunarlight.Request, lunarlight.Unanswered, lunarlight.Fault:
-		return true
-	default:
-		return false
-	}
-}
-
 // unreadable is a refusal to read as an [*UnreadableError].
 func unreadable(err error) error {
-	var said *lunarlight.Error
-	if !errors.As(err, &said) || isEngines(said) {
+	said, own := native.Own(err)
+	if !own {
 		return err
 	}
-	return &UnreadableError{said: said, Problems: problems(said.Detail())}
+	return &UnreadableError{refusal: native.Refused(said), Problems: problems(said.Detail())}
 }
 
 // The kinds the engine refuses a number or a count that is none with:
@@ -174,7 +149,7 @@ func raised(err error) error {
 	}
 	switch said.Kind() {
 	case "division_by_zero", "too_deep":
-		return &UnevaluableError{said: said}
+		return &UnevaluableError{refusal: native.Refused(said)}
 	case notANumber, notACount:
 		return lunarlight.NewError(lunarlight.Request, said.Error(), said.Detail())
 	default:

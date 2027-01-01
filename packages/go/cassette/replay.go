@@ -94,21 +94,12 @@ type Unused struct {
 // StrayedError is a replay that strayed from its cassette: each request
 // that was not one it holds, in a line without its credentials,
 // Unmatched, and each exchange that had to be asked for and was not,
-// Unused.
+// Unused. Its kind is `strayed`.
 type StrayedError struct {
-	said      *lunarlight.Error
+	refusal
 	Unmatched []string `json:"unmatched"`
 	Unused    []Unused `json:"unused"`
 }
-
-// Kind is `strayed`, the engine's name for the refusal.
-func (e *StrayedError) Kind() string { return e.said.Kind() }
-
-// Error is the message.
-func (e *StrayedError) Error() string { return e.said.Error() }
-
-// Unwrap is the engine's failure the error is read from.
-func (e *StrayedError) Unwrap() error { return e.said }
 
 // Finish is whether each request was one the cassette holds, and each
 // exchange that had to be asked for was: nil where they were, and a
@@ -127,7 +118,7 @@ func (r *Replay) Finish(ctx context.Context) error {
 
 // strayed is a replay that strayed, as the detail of said tells it.
 func strayed(said *lunarlight.Error) error {
-	told := &StrayedError{said: said}
+	told := &StrayedError{refusal: native.Refused(said)}
 	written, err := native.Marshal(said.Detail())
 	if err == nil {
 		err = native.Unmarshal(written, told)

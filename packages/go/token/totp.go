@@ -81,7 +81,7 @@ func (t Totp) Base32() secret.Secret {
 // holds it: every byte but the unreserved ones of RFC 3986 percent-encoded.
 func labelled(name string) (string, error) {
 	if name == "" || len(name) > MostSubjectBytes || strings.Contains(name, ":") {
-		return "", &Error{said: lunarlight.NewError("bad_label", "an issuer or account is empty, too long, or holds a `:`", nil)}
+		return "", &Error{refusal: native.Refused(lunarlight.NewError("bad_label", "an issuer or account is empty, too long, or holds a `:`", nil))}
 	}
 	const hex = "0123456789ABCDEF"
 	var written strings.Builder

@@ -2,51 +2,40 @@ package schedule
 
 import (
 	"context"
-	"errors"
 
-	lunarlight "github.com/nightworksio/lunarlight-go"
 	"github.com/nightworksio/lunarlight-go/internal/native"
 )
 
 // component is the name the engine carries this package's engine by.
 const component = "schedule"
 
+// refusal is the engine's failure an error of this package is read from.
+type refusal = native.Refusal
+
 // Error is an expression, a window or an interval that is none, by the
 // crate's kind, such as `out_of_bounds` or `window`, and the field of the
 // expression it is about, where it is about one.
 type Error struct {
-	said *lunarlight.Error
+	refusal
+	field   string
+	isField bool
 }
-
-// Kind is why the engine refused, in every language.
-func (e *Error) Kind() string { return e.said.Kind() }
 
 // Field is the field of the expression the refusal is about, and false
 // where it is about none.
 func (e *Error) Field() (string, bool) {
-	field, ok := e.said.Detail()["field"].(string)
-	return field, ok
+	return e.field, e.isField
 }
-
-// Error is the message, which quotes nothing of the text.
-func (e *Error) Error() string { return e.said.Error() }
-
-// Unwrap is the engine's failure the error is read from.
-func (e *Error) Unwrap() error { return e.said }
 
 // raised is a refusal of the crate's as an [*Error]; a request that could
 // not be read, or a fault, as every package answers one.
 func raised(err error) error {
-	var said *lunarlight.Error
-	if !errors.As(err, &said) {
+	said, own := native.Own(err)
+	if !own {
 		return err
 	}
-	switch said.Kind() {
-	case lunarlight.Request, lunarlight.Unanswered, lunarlight.Fault:
-		return err
-	default:
-		return &Error{said: said}
-	}
+	field, isField := said.Detail()["field"].(string)
+	return &Error{refusal: native.Refused(said), field: field, isField: isField}
 }
 
 // Cron is a cron expression read: the values of each field from the least,

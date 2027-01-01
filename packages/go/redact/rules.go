@@ -57,13 +57,17 @@ var (
 	ErrLeak = lunarlight.NewError(KindLeak, "", nil)
 )
 
+// refusal is the engine's failure an error of this package is read from.
+type refusal = native.Refusal
+
 // RuleError is rules that cannot be made: a marker the redactor cannot
 // have, a shape's pattern that cannot be read, with its name and the
 // reason, known values too many or too long to look for at once, a key too
 // short to draw markers with, or a text that cannot be written in place of a
-// known value.
+// known value. Its kind is [KindMarker], [KindPattern], [KindKnown],
+// [KindMarkerKey] or [KindReplacement].
 type RuleError struct {
-	said *lunarlight.Error
+	refusal
 	// Marker is the marker refused, where the kind is [KindMarker].
 	Marker string
 	// Name is the shape's name, where the kind is [KindPattern].
@@ -72,16 +76,6 @@ type RuleError struct {
 	// [KindPattern].
 	Reason string
 }
-
-// Kind is [KindMarker], [KindPattern], [KindKnown], [KindMarkerKey] or
-// [KindReplacement].
-func (e *RuleError) Kind() string { return e.said.Kind() }
-
-// Error is the message.
-func (e *RuleError) Error() string { return e.said.Error() }
-
-// Unwrap is the engine's failure the error is read from.
-func (e *RuleError) Unwrap() error { return e.said }
 
 // text is what detail says under name, as a text.
 func text(detail map[string]any, name string) string {
@@ -99,7 +93,7 @@ func raised(err error) error {
 	switch said.Kind() {
 	case KindMarker, KindPattern, KindKnown, KindMarkerKey, KindReplacement:
 		detail := said.Detail()
-		return &RuleError{said: said, Marker: text(detail, "marker"), Name: text(detail, "name"), Reason: text(detail, "reason")}
+		return &RuleError{refusal: native.Refused(said), Marker: text(detail, "marker"), Name: text(detail, "name"), Reason: text(detail, "reason")}
 	default:
 		return err
 	}

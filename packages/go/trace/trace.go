@@ -230,55 +230,31 @@ func writtenAttributes(attributes []Attribute) []map[string]any {
 	return written
 }
 
+// refusal is the engine's failure an error of this package is read from.
+type refusal = native.Refusal
+
 // TraceparentError is a traceparent that cannot be read, by its kind:
 // malformed, forbidden_version, trailing, zero_trace_id or zero_parent_id.
 type TraceparentError struct {
-	said *lunarlight.Error
+	refusal
 }
-
-// Kind is why, by the name every language shares.
-func (e *TraceparentError) Kind() string { return e.said.Kind() }
-
-// Error is the message.
-func (e *TraceparentError) Error() string { return e.said.Error() }
-
-// Unwrap is the engine's failure the error is read from.
-func (e *TraceparentError) Unwrap() error { return e.said }
 
 // TraceStateError is a tracestate that cannot be read, by its kind:
 // member, key, value, repeated or too_many.
 type TraceStateError struct {
-	said *lunarlight.Error
+	refusal
 }
-
-// Kind is why, by the name every language shares.
-func (e *TraceStateError) Kind() string { return e.said.Kind() }
-
-// Error is the message.
-func (e *TraceStateError) Error() string { return e.said.Error() }
-
-// Unwrap is the engine's failure the error is read from.
-func (e *TraceStateError) Unwrap() error { return e.said }
 
 // ExportError is records the collector did not take, which are counted as
 // failed and not sent again, by its kind: unanswered, refused or failed.
 // Its message never names the collector's address.
 type ExportError struct {
-	said     *lunarlight.Error
+	refusal
 	records  int
 	mayPass  bool
 	status   int
 	answered bool
 }
-
-// Kind is why, by the name every language shares.
-func (e *ExportError) Kind() string { return e.said.Kind() }
-
-// Error is the message.
-func (e *ExportError) Error() string { return e.said.Error() }
-
-// Unwrap is the engine's failure the error is read from.
-func (e *ExportError) Unwrap() error { return e.said }
 
 // Records is how many records were lost.
 func (e *ExportError) Records() int { return e.records }
@@ -299,16 +275,16 @@ func raised(err error) error {
 	}
 	switch said.Kind() {
 	case "malformed", "forbidden_version", "trailing", "zero_trace_id", "zero_parent_id":
-		return &TraceparentError{said: said}
+		return &TraceparentError{refusal: native.Refused(said)}
 	case "member", "key", "value", "repeated", "too_many":
-		return &TraceStateError{said: said}
+		return &TraceStateError{refusal: native.Refused(said)}
 	}
 	detail := said.Detail()
 	records, counted := whole(detail["records"])
 	if !counted {
 		return err
 	}
-	refused := &ExportError{said: said, records: records}
+	refused := &ExportError{refusal: native.Refused(said), records: records}
 	mayPass, ok := detail["may_pass"].(bool)
 	if !ok {
 		return native.Fault("the engine refused an export, and not whether the next may pass")

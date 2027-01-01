@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	lunarlight "github.com/nightworksio/lunarlight-go"
+	"github.com/nightworksio/lunarlight-go/internal/native"
 )
 
 func TestOnlyARefusalOfAnEntryIsABoundError(t *testing.T) {
@@ -20,7 +21,7 @@ func TestOnlyARefusalOfAnEntryIsABoundError(t *testing.T) {
 	}
 	detail := map[string]any{"place": json.Number("2"), "reason": "hyphen", "at": json.Number("7")}
 	refused := lunarlight.NewError(NotAHost, "said", detail)
-	want := BoundError{said: refused, Place: 2, Reason: HostHyphen, At: 7}
+	want := BoundError{refusal: native.Refused(refused), Place: 2, Reason: HostHyphen, At: 7}
 	for _, err := range []error{refused, fmt.Errorf("not bound: %w", refused)} {
 		var bound *BoundError
 		if !errors.As(unlisted(err), &bound) || *bound != want {

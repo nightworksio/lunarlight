@@ -3,7 +3,6 @@ package hls
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"strconv"
 
 	lunarlight "github.com/nightworksio/lunarlight-go"
@@ -15,28 +14,22 @@ import (
 // component is the name the engine carries this package's engine by.
 const component = "hls"
 
+// refusal is the engine's failure an error of this package is read from.
+type refusal = native.Refusal
+
 // Error is a playlist the engine does not read, by the reader's kind, such
 // as `not_a_playlist` or `bad_replacement`, with the line it is about and
 // the byte it is at.
 type Error struct {
-	said     *lunarlight.Error
+	refusal
 	line, at uint64
 }
-
-// Kind is why the playlist is not read, in every language.
-func (e *Error) Kind() string { return e.said.Kind() }
 
 // Line is the line the refusal is about, counted from 1.
 func (e *Error) Line() uint64 { return e.line }
 
 // At is the byte of the playlist the refusal is at.
 func (e *Error) At() uint64 { return e.at }
-
-// Error is the message, which says nothing of the playlist.
-func (e *Error) Error() string { return e.said.Error() }
-
-// Unwrap is the engine's failure the error is read from.
-func (e *Error) Unwrap() error { return e.said }
 
 // whole is the whole number the engine's failure says under name.
 func whole(said *lunarlight.Error, name string) uint64 {
@@ -48,16 +41,11 @@ func whole(said *lunarlight.Error, name string) uint64 {
 // raised is a refusal of the reader's as an [*Error]; a request that could
 // not be read, or a fault, as every package answers one.
 func raised(err error) error {
-	var said *lunarlight.Error
-	if !errors.As(err, &said) {
+	said, own := native.Own(err)
+	if !own {
 		return err
 	}
-	switch said.Kind() {
-	case lunarlight.Request, lunarlight.Unanswered, lunarlight.Fault:
-		return err
-	default:
-		return &Error{said: said, line: whole(said, "line"), at: whole(said, "at")}
-	}
+	return &Error{refusal: native.Refused(said), line: whole(said, "line"), at: whole(said, "at")}
 }
 
 // Limits is the bytes, the lines and the expansion a playlist is read
