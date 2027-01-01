@@ -189,12 +189,13 @@ names no store, so keep it with the one that answered it. It is a place
 and no permission: a text that was altered is refused, or is another
 place under the same prefix.
 
-Every store keeps a key of `MOST_KEY_BYTES`, 512: its parts' bytes and
-one for each part. `store-fastly-kv` keeps one of 341, as Fastly names an
-item in 1024 bytes and a byte may be written as three. A value is held to the store's own `most_value`. A
-key or a value past them is refused before the store is asked, in one
-sentence on every backend, so a key too long for one store is found on
-any.
+Every store keeps a key of `MOST_KEY_BYTES`, 512: its parts' bytes and one
+for each part. `store-fastly-kv` keeps one of 341, as Fastly names an item in
+1024 bytes and a byte may be written as three. A value is held to the store's
+own `most_value`.
+
+A key or a value past them is refused before the store is asked, in one
+sentence on every backend, so a key too long for one store is found on any.
 
 | Store | The largest value |
 |---|---|
