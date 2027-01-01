@@ -8,7 +8,7 @@ mod disks {
     use std::path::{Path, PathBuf};
     use std::time::Duration;
 
-    use lunarlight_claim::{Claim, ClaimError, Held, Taken};
+    use lunarlight_claim::{Claim, ClaimError, Fence, Held, Taken};
     use lunarlight_claim_std::Marks;
     use lunarlight_clock::Timer;
     use lunarlight_files::{Below, FilesErrorKind};
@@ -69,7 +69,10 @@ mod disks {
         };
         assert_eq!(error.reason(), FilesErrorKind::Unsupported, "{error}");
         let fat = disk("LUNARLIGHT_TEST_FAT32", "taken");
-        held(answered(claim(&fat).take("one")).unwrap());
+        assert_eq!(
+            held(answered(claim(&fat).take("one")).unwrap()).fence(),
+            Fence::FIRST
+        );
     }
 
     #[test]
