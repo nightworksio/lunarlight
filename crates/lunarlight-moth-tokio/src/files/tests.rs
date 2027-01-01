@@ -194,8 +194,10 @@ async fn a_sweep_takes_away_what_its_directory_was_told_is_its_own() {
         .checked_add(std::time::Duration::from_hours(1))
         .unwrap();
     let files = TokioFiles::new(Directory::new(made.path()));
-    assert!(files.sweep(later, 9).await.is_err());
-    assert!(files.clone().writing_as("no.tes").is_err());
+    let unnamed = files.sweep(later, 9).await;
+    assert_eq!(unnamed.unwrap_err().kind(), "unsupported");
+    let misnamed = files.clone().writing_as("no.tes");
+    assert_eq!(misnamed.unwrap_err().kind(), "refused");
     let ours = files.clone().writing_as("notes").unwrap();
     assert_eq!(ours.sweep(later, 9).await, Ok(1));
     assert_eq!(files.sweeping_every_writer().sweep(later, 9).await, Ok(1));
