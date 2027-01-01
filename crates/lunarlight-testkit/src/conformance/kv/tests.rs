@@ -8,6 +8,10 @@ use crate::a_turn;
 use crate::held::Held;
 use crate::testing::finished;
 
+mod flaws;
+
+use flaws::{BATCHED, FLAWS, LARGEST, LONGEST, WHOLE};
+
 /// One way a store is written wrong.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Flaw {
@@ -96,6 +100,19 @@ enum Flaw {
     /// It says it writes two keys together, and writes a batch whatever
     /// its keys are at.
     WritesTwoBlindly,
+    /// It writes a batch as though it checked no key.
+    ChecksNothing,
+    /// It writes a key that a batch only checks again, as it is.
+    WritesWhatItChecks,
+    /// It answers a key that a batch checks with the versionstamp it is at.
+    StampsWhatItChecks,
+    /// It holds a key that a batch checks to being there, and not to its
+    /// versionstamp.
+    ChecksAlone,
+    /// It says it writes two keys together, and checks none.
+    WritesTwoAndChecksNothing,
+    /// It says it writes three keys together, and refuses every batch.
+    RefusesEveryBatch,
     /// It says it keeps a key a byte shorter than it does.
     KeepsLongerKeys,
     /// It says it keeps a key a byte longer than it does.
@@ -238,6 +255,39 @@ impl Flawed {
             });
         }
         Ok(blind)
+    }
+
+    /// `writes`, each check among them as the flaw has it, by what its key
+    /// holds.
+    async fn rechecked(&self, writes: Vec<Write>) -> Result<Vec<Write>, StoreError> {
+        let mut rechecked = Vec::new();
+        for write in writes {
+            let (key, expected) = match write {
+                Write::Check { key, expected } => (key, expected),
+                write => {
+                    rechecked.push(write);
+                    continue;
+                }
+            };
+            let held = self.0.get(&key).await?;
+            rechecked.push(match (self.1, held) {
+                (Flaw::WritesWhatItChecks, Some(held)) => Write::Set {
+                    key,
+                    value: held.value,
+                    expected,
+                },
+                (Flaw::WritesWhatItChecks, None) => Write::Check { key, expected },
+                (flaw, held) => {
+                    let unheld = flaw != Flaw::ChecksAlone || expected.is_some();
+                    let held = held.map(|held| held.versionstamp);
+                    Write::Check {
+                        key,
+                        expected: held.filter(|_| unheld),
+                    }
+                }
+            });
+        }
+        Ok(rechecked)
     }
 }
 
@@ -422,10 +472,10 @@ impl Kv for Flawed {
     fn together(&self) -> usize {
         match self.1 {
             Flaw::FakesTogether | Flaw::KeepsARefusedBatch => 0,
-            Flaw::HoldsFewer | Flaw::WritesTwoBlindly => 2,
+            Flaw::HoldsFewer | Flaw::WritesTwoBlindly | Flaw::WritesTwoAndChecksNothing => 2,
             // More than two, so the case is held to a store past the least
             // it asks for and not only to one at it.
-            Flaw::WritesThreeInTurn | Flaw::TakesAKeyTwice => 3,
+            Flaw::WritesThreeInTurn | Flaw::TakesAKeyTwice | Flaw::RefusesEveryBatch => 3,
             // The most a case gives one more write than, which a store that
             // says so is held to.
             Flaw::TakesMore => 1000,
@@ -447,6 +497,30 @@ impl Kv for Flawed {
             Flaw::WritesBlindly | Flaw::WritesTwoBlindly => {
                 self.0.write_together(self.blind(writes).await?).await
             }
+            Flaw::ChecksNothing
+            | Flaw::WritesTwoAndChecksNothing
+            | Flaw::ChecksAlone
+            | Flaw::WritesWhatItChecks => {
+                self.0.write_together(self.rechecked(writes).await?).await
+            }
+            Flaw::StampsWhatItChecks => {
+                let checked: Vec<_> = writes
+                    .iter()
+                    .map(|write| match write {
+                        Write::Check { expected, .. } => expected.clone(),
+                        _ => None,
+                    })
+                    .collect();
+                match self.0.write_together(writes).await? {
+                    Together::Written(written) => {
+                        let told = written.into_iter().zip(checked);
+                        let told = told.map(|(now, checked)| now.or(checked));
+                        Ok(Together::Written(told.collect()))
+                    }
+                    moved @ Together::Moved { .. } => Ok(moved),
+                }
+            }
+            Flaw::RefusesEveryBatch => Err(StoreError::refused("no batch is written")),
             Flaw::StampsAsItWas => {
                 let was: Vec<_> = writes
                     .iter()
@@ -546,168 +620,6 @@ fn fails(flaw: Flaw, cases: &[&str]) {
     }
 }
 
-/// Each flaw, and the cases about it, which fail where a store has it.
-const FLAWS: &[(Flaw, &[&str])] = &[
-    (
-        Flaw::AnswersForNothing,
-        &["a key that was never set is absent"],
-    ),
-    (Flaw::KeepsText, &["a value is read back as it was set"]),
-    (
-        Flaw::MakesAgain,
-        &[
-            "a key is made only where there is none",
-            "of writers making one key one wins",
-        ],
-    ),
-    (
-        Flaw::ReplacesBlindly,
-        &[
-            "a value is replaced only at its versionstamp",
-            "of writers replacing one value one wins",
-        ],
-    ),
-    (
-        Flaw::NeverReplaces,
-        &[
-            "a value is replaced only at its versionstamp",
-            "of writers replacing one value one wins",
-        ],
-    ),
-    (
-        Flaw::KeepsTheFirst,
-        &[
-            "a value is replaced only at its versionstamp",
-            "of writers replacing one value one wins",
-        ],
-    ),
-    (
-        Flaw::DeletesAllTheSame,
-        &["a key is deleted only at its versionstamp"],
-    ),
-    (
-        Flaw::NeverDeletes,
-        &["a key is deleted only at its versionstamp"],
-    ),
-    (
-        Flaw::DeletesBlindly,
-        &[
-            "a key is deleted only at its versionstamp",
-            "of a write and a delete at one versionstamp one wins",
-        ],
-    ),
-    (
-        Flaw::CountsAgain,
-        &["a versionstamp is never given out again"],
-    ),
-    (
-        Flaw::ListsThePrefix,
-        &[
-            "a prefix lists what lies under it and nothing else",
-            "a prefix with nothing under it pages no key",
-        ],
-    ),
-    (
-        Flaw::ListsByText,
-        &[
-            "a prefix lists what lies under it and nothing else",
-            "a page tells keys apart whatever bytes their parts hold",
-        ],
-    ),
-    (
-        Flaw::Joins,
-        &[
-            "a key is the list of its parts",
-            "a key of no parts is refused",
-        ],
-    ),
-    (
-        Flaw::KeysEverything,
-        &["the keys under a prefix are those it lists"],
-    ),
-    (
-        Flaw::KeysBackwards,
-        &["the keys under a prefix are those it lists"],
-    ),
-    (
-        Flaw::LooksFirst,
-        &[
-            "of writers making one key one wins",
-            "of writers replacing one value one wins",
-            "of a write and a delete at one versionstamp one wins",
-        ],
-    ),
-    (
-        Flaw::WritesInTurn,
-        &["a conflict on one key leaves every key of its batch untouched"],
-    ),
-    (
-        Flaw::WritesBlindly,
-        &["a conflict on one key leaves every key of its batch untouched"],
-    ),
-    (
-        Flaw::NamesTheFirst,
-        &["a conflict on one key leaves every key of its batch untouched"],
-    ),
-    (
-        Flaw::FakesTogether,
-        &["a store that writes nothing together refuses a batch and keeps none of it"],
-    ),
-    (Flaw::TakesAKeyTwice, &["a batch writes each key once"]),
-    (Flaw::HoldsFewer, &["a batch is written whole"]),
-    (
-        Flaw::TakesMore,
-        &["a batch of more writes than the store makes together is refused"],
-    ),
-    (Flaw::StampsNothing, &["a batch is written whole"]),
-    (Flaw::KeepsARefusedBatch, &[REFUSED_WHOLE]),
-    (Flaw::StampsAsItWas, &[WHOLE]),
-    (
-        Flaw::WritesThreeInTurn,
-        &["a conflict on one key leaves every key of its batch untouched"],
-    ),
-    (
-        Flaw::WritesTwoBlindly,
-        &[WHOLE, "of batches that expect the same one is written"],
-    ),
-    (Flaw::KeepsLongerKeys, &[LONGEST, BATCH_HELD]),
-    (Flaw::RefusesTheLongest, &[LONGEST]),
-    (Flaw::RefusesInItsOwnWords, &[LONGEST]),
-    (Flaw::KeepsLargerValues, &[LARGEST, BATCH_HELD]),
-    (Flaw::RefusesTheLargest, &[LARGEST]),
-    (Flaw::WeighsLast, &[LARGEST]),
-];
-
-const REFUSED_WHOLE: &str =
-    "a store that writes nothing together refuses a batch and keeps none of it";
-const WHOLE: &str = "a batch is written whole";
-const BATCH_HELD: &str = "a batch is held to the most bytes of a key and of a value";
-
-/// Each flaw of a batch whose case could fail for more than one reason, and
-/// the reason it fails for.
-const BATCHED: &[(Flaw, &str, &str)] = &[
-    (
-        Flaw::FakesTogether,
-        REFUSED_WHOLE,
-        "a store that writes nothing together did not refuse a batch",
-    ),
-    (
-        Flaw::KeepsARefusedBatch,
-        REFUSED_WHOLE,
-        "a store that writes nothing together kept a write of a batch",
-    ),
-    (
-        Flaw::StampsAsItWas,
-        WHOLE,
-        "a value replaced in a batch kept its versionstamp",
-    ),
-    (
-        Flaw::HoldsFewer,
-        WHOLE,
-        "a store that writes keys together writes fewer than three",
-    ),
-];
-
 #[test]
 fn each_flaw_of_a_batch_fails_its_case_for_its_own_reason() {
     for &(flaw, case, why) in BATCHED {
@@ -735,9 +647,6 @@ fn each_flaw_fails_the_case_that_is_about_it() {
         fails(flaw, cases);
     }
 }
-
-const LONGEST: &str = "a key of the most bytes is kept and a longer one refused";
-const LARGEST: &str = "a value of the most bytes is kept and a larger one refused";
 
 /// A store in memory that keeps a value of [`SMALL`] bytes, and says so.
 struct Small(FakeKv);

@@ -7,13 +7,16 @@ use super::{Failure, ensure, together};
 mod batches;
 mod bounds;
 mod pages;
+mod records;
 
 use batches::{
+    a_batch_is_held_to_the_keys_it_only_checks_and_leaves_them,
     a_batch_is_held_to_the_most_bytes_of_a_key_and_of_a_value, a_batch_is_written_whole,
     a_batch_of_more_writes_than_the_store_makes_together_is_refused, a_batch_writes_each_key_once,
     a_conflict_on_one_key_leaves_every_key_of_its_batch_untouched,
     a_store_that_writes_nothing_together_refuses_a_batch_and_keeps_none_of_it,
     of_batches_that_expect_the_same_one_is_written,
+    of_two_batches_that_each_write_what_the_other_checks_one_is_written,
 };
 use bounds::{
     a_key_of_the_most_bytes_is_kept_and_a_longer_one_refused,
@@ -28,6 +31,7 @@ use pages::{
     a_prefix_with_nothing_under_it_pages_no_key,
     the_pages_of_a_prefix_hold_each_key_under_it_once_whatever_their_size,
 };
+use records::records_are_changed_together_or_refused_before_anything_is_decided;
 
 crate::suite! {
     /// What every [`Kv`] does: it keeps each value at its versionstamp, writes and
@@ -45,8 +49,13 @@ crate::suite! {
     /// writes three at least, makes every write of a batch or none, names
     /// the write whose key moved, refuses a batch that writes a key twice
     /// or holds more than it said, and lets one of several batches that
-    /// expect the same through. One that says it writes none refuses every
-    /// batch, and keeps nothing of it.
+    /// expect the same through. A key a batch only checks is held as one it
+    /// writes, and keeps its value and its versionstamp. One that says it
+    /// writes none refuses every batch, and keeps nothing of it.
+    ///
+    /// Three typed records are changed together through
+    /// [`Records`](lunarlight_store::Records) over a store that writes three
+    /// keys at once, and refused by any other before their change is decided.
     ///
     /// It keeps a key of the most bytes it says and a value of the most it
     /// says, and refuses one past either in the one sentence every store
@@ -78,10 +87,13 @@ crate::suite! {
         a_store_that_writes_nothing_together_refuses_a_batch_and_keeps_none_of_it,
         a_batch_is_written_whole,
         a_conflict_on_one_key_leaves_every_key_of_its_batch_untouched,
+        a_batch_is_held_to_the_keys_it_only_checks_and_leaves_them,
         a_batch_writes_each_key_once,
         a_batch_of_more_writes_than_the_store_makes_together_is_refused,
         a_batch_is_held_to_the_most_bytes_of_a_key_and_of_a_value,
         of_batches_that_expect_the_same_one_is_written,
+        of_two_batches_that_each_write_what_the_other_checks_one_is_written,
+        records_are_changed_together_or_refused_before_anything_is_decided,
         a_key_of_the_most_bytes_is_kept_and_a_longer_one_refused,
         a_value_of_the_most_bytes_is_kept_and_a_larger_one_refused,
 }

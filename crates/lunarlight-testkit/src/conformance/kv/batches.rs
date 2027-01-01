@@ -4,7 +4,8 @@
 //! and the cases hold it to that: one that says none refuses a batch and
 //! keeps nothing of it, and one that says some makes every write of a
 //! batch or none, names the write whose key moved, and lets one of
-//! several batches that expect the same through.
+//! several batches that expect the same through. A key a batch only checks
+//! is held as one it writes, and is left as it was.
 
 use lunarlight_store::{
     FailedKind, Kv, Stamped, StoreError, Together, Versionstamp, Write, key_bytes, key_held,
@@ -182,6 +183,125 @@ pub(super) async fn a_conflict_on_one_key_leaves_every_key_of_its_batch_untouche
         )?;
     }
     Ok(())
+}
+
+/// A batch that checks `a` at `a_was` and that `b` is absent, and makes `c`.
+fn checking(keys: &[Vec<String>; 3], a_was: Versionstamp) -> Vec<Write> {
+    let [a, b, c] = keys;
+    vec![
+        Write::Check {
+            key: a.clone(),
+            expected: Some(a_was),
+        },
+        Write::Check {
+            key: b.clone(),
+            expected: None,
+        },
+        making(c, b"c"),
+    ]
+}
+
+/// A batch decided on a value it does not write is wrong once that value
+/// moved, so a key that is checked is held as one that is written.
+pub(super) async fn a_batch_is_held_to_the_keys_it_only_checks_and_leaves_them<K: Kv>(
+    kv: &K,
+) -> Result<(), Failure> {
+    if kv.together() < WHOLE {
+        return Ok(());
+    }
+    let root = cleared(kv, "batch-checked").await?;
+    let keys = three(&root);
+    let [a, b, c] = &keys;
+    let a_was = made(kv, a, &VALUE).await?;
+    let before = held(kv, &keys).await?;
+    let answered = kv.write_together(checking(&keys, a_was.clone())).await?;
+    let Together::Written(written) = answered else {
+        return Err(Failure::new(
+            "a batch whose every key was at what it checked was not written",
+        ));
+    };
+    let after = held(kv, &keys).await?;
+    ensure(
+        after.get(..2) == before.get(..2),
+        "a key that was only checked was written",
+    )?;
+    let c_now = kv.get(c).await?.map(|stamped| stamped.versionstamp);
+    ensure(
+        c_now.is_some() && written == [None, None, c_now],
+        "a batch answered other than a versionstamp for each set and none for each check",
+    )?;
+    // Each key that is checked moves in turn: one that is there is replaced
+    // and then deleted, and one that is absent is made.
+    for (place, replaces) in [(0, true), (0, false), (1, true)] {
+        cleared(kv, "batch-checked").await?;
+        let a_was = made(kv, a, &VALUE).await?;
+        if place == 1 {
+            made(kv, b, b"made").await?;
+        } else if replaces {
+            replaced(kv, a, b"moved", &a_was).await?;
+        } else {
+            kv.delete_if(a, a_was.clone()).await?;
+        }
+        let before = held(kv, &keys).await?;
+        let writes = checking(&keys, a_was);
+        let moved = Together::moved(&writes, place);
+        ensure(
+            Some(kv.write_together(writes).await?) == moved,
+            "a batch did not name the key it checked that moved",
+        )?;
+        ensure(
+            held(kv, &keys).await? == before,
+            "a batch that moved at a key it checked wrote another",
+        )?;
+    }
+    Ok(())
+}
+
+/// Each of the two would be right alone, and both together are not: each was
+/// decided on what the other changes.
+pub(super) async fn of_two_batches_that_each_write_what_the_other_checks_one_is_written<K: Kv>(
+    kv: &K,
+) -> Result<(), Failure> {
+    let root = cleared(kv, "batch-skew").await?;
+    if kv.together() < 2 {
+        return Ok(());
+    }
+    let (a, b) = (under(&root, &["a"]), under(&root, &["b"]));
+    let a_was = made(kv, &a, b"1").await?;
+    // `a` is there and `b` is absent: one batch checks the one and makes the
+    // other, and the other checks that and deletes the first.
+    let makes = vec![
+        Write::Check {
+            key: a.clone(),
+            expected: Some(a_was.clone()),
+        },
+        making(&b, b"1"),
+    ];
+    let deletes = vec![
+        Write::Check {
+            key: b.clone(),
+            expected: None,
+        },
+        Write::Delete {
+            key: a.clone(),
+            expected: a_was,
+        },
+    ];
+    let answers = joined([makes, deletes].map(|batch| kv.write_together(batch))).await;
+    let answers = answers.into_iter().collect::<Result<Vec<_>, _>>()?;
+    let won = answers
+        .iter()
+        .filter(|answered| matches!(answered, Together::Written(_)))
+        .count();
+    ensure(won == 1, "other than one of them was written")?;
+    let there = (
+        value(kv, &a).await?.is_some(),
+        value(kv, &b).await?.is_some(),
+    );
+    ensure(
+        there.0 == there.1,
+        "the keys hold what both of the batches wrote, or neither",
+    )
 }
 
 pub(super) async fn a_batch_writes_each_key_once<K: Kv>(kv: &K) -> Result<(), Failure> {
