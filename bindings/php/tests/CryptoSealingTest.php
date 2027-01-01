@@ -7,6 +7,7 @@ namespace Lunarlight\Native\Tests;
 use Closure;
 use Error;
 use Exception;
+use Fiber;
 use Lunarlight\Crypto\AgreementPrivateKey;
 use Lunarlight\Crypto\AgreementPublicKey;
 use Lunarlight\Crypto\AuthSecret;
@@ -37,6 +38,7 @@ use RuntimeException;
 use stdClass;
 use Throwable;
 use TypeError;
+use WeakReference;
 
 /**
  * What a key seals, agrees and opens, for what the vectors do not ask: what is drawn where the
@@ -278,6 +280,35 @@ final class CryptoSealingTest extends TestCase
         $sealed = new SharedKey('k')->seal(new Sealing('p'), 'v', new Randomizer($engine));
 
         self::assertSame("\1\2\3\4\5\6\7\x08\1\2\3\4", substr($sealed, 0, 12));
+    }
+
+    /** A call in one fiber draws from its own randomizer while another's, begun after it, draws too. */
+    public function testEachFiberDrawsFromTheRandomizerItWasHanded(): void
+    {
+        $fibers = ['a' => self::sealingInAFiber('a'), 'b' => self::sealingInAFiber('b')];
+        foreach ($fibers as $fiber) {
+            $fiber->start();
+        }
+        // A salt and then a nonce, each of draws of eight bytes: four in all.
+        for ($draw = 0; $draw < 4; ++$draw) {
+            foreach ($fibers as $fiber) {
+                $fiber->resume();
+            }
+        }
+
+        foreach ($fibers as $byte => $fiber) {
+            self::assertSame(str_repeat($byte, 16 + 12), substr($fiber->getReturn(), 1, 16 + 12));
+        }
+    }
+
+    public function testARandomizerIsLetGoOnceTheCallIsDone(): void
+    {
+        $random = new Randomizer(new Xoshiro256StarStar(5));
+        $held = WeakReference::create($random);
+        new SharedKey('k')->seal(new Sealing('p'), 'v', $random);
+        unset($random);
+
+        self::assertNull($held->get());
     }
 
     public function testABodyIsCodedAndReadBack(): void
@@ -529,5 +560,32 @@ final class CryptoSealingTest extends TestCase
         }
 
         throw new RuntimeException('it was not refused');
+    }
+
+    /**
+     * A fiber that seals with a randomizer of `$byte` alone, which waits before each draw.
+     *
+     * @return Fiber<mixed, mixed, string, mixed>
+     */
+    private static function sealingInAFiber(string $byte): Fiber
+    {
+        $engine = new class ($byte) implements \Random\Engine {
+            public function __construct(private readonly string $byte)
+            {
+            }
+
+            public function generate(): string
+            {
+                Fiber::suspend();
+
+                return str_repeat($this->byte, 8);
+            }
+        };
+
+        return new Fiber(static fn(): string => new SealingKey(str_repeat('k', 32))->seal(
+            'bound',
+            'v',
+            new Randomizer($engine),
+        ));
     }
 }

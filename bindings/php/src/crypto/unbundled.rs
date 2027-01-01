@@ -157,7 +157,7 @@ impl Unbundling {
             .within(held.iterations)
             .allowing(&held.allowed);
         // Reading draws nothing, so the source it is handed is never asked.
-        RustCrypto::new(Drawn)
+        RustCrypto::new(Drawn::default())
             .unbundled(&bundle.0, &asked)
             .map(|read| Unbundled(Some(read)))
             .map_err(UnbundleError::thrown)

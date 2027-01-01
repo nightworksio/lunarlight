@@ -287,6 +287,7 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/jsonld/script.rs", 150),
     ("bindings/php/src/jsonld/stop.rs", 150),
     ("bindings/php/src/keys.rs", 100),
+    ("bindings/php/src/lent.rs", 150),
     ("bindings/php/src/lib.rs", 400),
     ("bindings/php/src/locale.rs", 500),
     ("bindings/php/src/locale/fault.rs", 100),
@@ -662,23 +663,28 @@ fn aliased(found: &[(String, String)]) -> Vec<String> {
     aliased
 }
 
-/// Every result of the extension's glue is spelt out, so cargo-mutants
-/// makes the `Ok(…)` mutants of each call that may throw.
-#[test]
-fn the_php_glue_spells_every_result_out() {
+/// Every file of the PHP extension's glue, and its text.
+fn php_glue() -> Vec<(String, String)> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
         .canonicalize()
         .expect("the workspace's root exists");
     let mut files = Vec::new();
     rust_files(&root, &root.join(PHP_GLUE), &mut files);
-    let found: Vec<(String, String)> = files
+    files
         .into_iter()
         .map(|file| {
             let text = fs::read_to_string(root.join(&file)).expect("a glue file can be read");
             (file, text)
         })
-        .collect();
+        .collect()
+}
+
+/// Every result of the extension's glue is spelt out, so cargo-mutants
+/// makes the `Ok(…)` mutants of each call that may throw.
+#[test]
+fn the_php_glue_spells_every_result_out() {
+    let found = php_glue();
     assert!(found.len() > 2, "the PHP extension's glue is found");
     held("the PHP glue names a result by its alias", &aliased(&found));
 }
@@ -703,6 +709,68 @@ fn the_alias_is_named_where_it_is_a_word_of_its_own() {
         [
             format!("bindings/php/src/used.rs:1: {advice}"),
             format!("bindings/php/src/returned.rs:3: {advice}"),
+        ]
+    );
+}
+
+/// The one file of the extension's glue that calls PHP's code, catching a
+/// fatal error of PHP's where it does.
+const CALLING: &str = "bindings/php/src/calling.rs";
+
+/// What calls PHP's code, as ext-php-rs names it: a class asked for by its
+/// name is one an autoloader may load.
+const CALLS: [&str; 3] = [".try_call", "::try_call", "::try_find("];
+
+/// Every line of `found`, files and their text, that calls PHP's code by
+/// one of [`CALLS`] outside [`CALLING`], by its file and line.
+fn unguarded(found: &[(String, String)]) -> Vec<String> {
+    let mut unguarded = Vec::new();
+    for (file, text) in found.iter().filter(|(file, _)| file != CALLING) {
+        for (at, line) in (1..).zip(text.lines()) {
+            if CALLS.iter().any(|call| line.contains(call)) {
+                unguarded.push(format!(
+                    "{file}:{at}: call PHP through `crate::calling`, as a fatal error jumps past this one and leaves what the frames hold"
+                ));
+            }
+        }
+    }
+    unguarded
+}
+
+/// The extension calls PHP's code through `calling` alone, where a fatal
+/// error is caught and what the extension holds is dropped.
+#[test]
+fn the_php_glue_calls_php_where_a_fatal_error_is_caught() {
+    let found = php_glue();
+    assert!(
+        found.iter().any(|(file, _)| file == CALLING),
+        "the file that calls PHP is found"
+    );
+    held("the PHP glue calls PHP unguarded", &unguarded(&found));
+}
+
+#[test]
+fn a_call_outside_the_guard_is_named_by_its_line() {
+    let found =
+        vec![
+        (CALLING.to_owned(), "callable.try_call(arguments)\n".to_owned()),
+        (
+            "bindings/php/src/called.rs".to_owned(),
+            "let a = 1;\nobject.try_call_method(\"now\", vec![])\nClassEntry::try_find(\"A\")\n"
+                .to_owned(),
+        ),
+        (
+            "bindings/php/src/passed.rs".to_owned(),
+            "call.and_then(ZendCallable::try_call)\ncalling::call(&callable, vec![])\n".to_owned(),
+        ),
+    ];
+    let advice = "call PHP through `crate::calling`, as a fatal error jumps past this one and leaves what the frames hold";
+    assert_eq!(
+        unguarded(&found),
+        [
+            format!("bindings/php/src/called.rs:2: {advice}"),
+            format!("bindings/php/src/called.rs:3: {advice}"),
+            format!("bindings/php/src/passed.rs:1: {advice}"),
         ]
     );
 }

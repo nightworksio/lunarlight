@@ -103,6 +103,8 @@ mod json;
 mod jsonld;
 #[cfg(any(feature = "merge", feature = "redact"))]
 mod keys;
+#[cfg(feature = "crypto")]
+mod lent;
 #[cfg(feature = "locale")]
 mod locale;
 #[cfg(feature = "mail")]
