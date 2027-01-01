@@ -45,14 +45,6 @@ export function baseFragment(): said.Message {
     return new said.Message('http.base.fragment', 'the URL has a fragment');
 }
 
-/** It is said of a text that is no name of a host. The fault is a message of its own that says what is wrong with it, and the byte where in the text it is, counted from 0. */
-export function hostAtByte(fault: said.Message, at: number | bigint): said.Message {
-    return new said.Message('http.host.at_byte', `${fault.english}, at byte ${at}`, [
-        said.publicly('fault', said.nested(fault.said)),
-        said.publicly('at', said.whole(at)),
-    ]);
-}
-
 /** A credential is a text the program proves itself by, such as a key. It is sent in a header, a line at the head of a request. */
 export function credentialRefused(): said.Message {
     return new said.Message('http.credential.refused', 'the credential is empty, or holds a character its header cannot carry as it is written');

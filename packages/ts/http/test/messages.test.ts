@@ -92,12 +92,6 @@ test.each([
         'http.unanswered.timed_out',
         { url: null, reason: null },
     ],
-    [
-        messages.hostAtByte(within, 2),
-        'within, at byte 2',
-        'http.host.at_byte',
-        { fault: { id: 'acme.within', arguments: {} }, at: 2 },
-    ],
 ])('%s', (message, english, id, given) => {
     expect(message.english).toBe(english);
     expect(JSON.stringify(message.said)).toBe(JSON.stringify({ id, arguments: given }));
@@ -105,6 +99,6 @@ test.each([
 
 test("an error of a host's name carries the id and the arguments of what it says", () => {
     expect(JSON.stringify(new HostNameError('numeric', 4).said)).toBe(
-        '{"id":"http.host.at_byte","arguments":{"fault":{"id":"idna.host.numeric","arguments":{}},"at":4}}',
+        '{"id":"said.joined.at_byte","arguments":{"what":{"id":"idna.host.numeric","arguments":{}},"at":4}}',
     );
 });
