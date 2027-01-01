@@ -444,25 +444,32 @@ struct Shorter;
 impl Current for Shorter {}
 
 impl Kv for Shorter {
-    async fn get(&self, _: &[String]) -> Result<Option<Stamped>, StoreError> {
-        Ok(None)
+    fn get(
+        &self,
+        _: &[String],
+    ) -> impl Future<Output = Result<Option<Stamped>, StoreError>> + Send {
+        ready(Ok(None))
     }
 
-    async fn set_if(
+    fn set_if(
         &self,
         _: &[String],
         _: Vec<u8>,
         _: Option<Versionstamp>,
-    ) -> Result<Option<Versionstamp>, StoreError> {
-        Ok(None)
+    ) -> impl Future<Output = Result<Option<Versionstamp>, StoreError>> + Send {
+        ready(Ok(None))
     }
 
-    async fn delete_if(&self, _: &[String], _: Versionstamp) -> Result<bool, StoreError> {
-        Ok(false)
+    fn delete_if(
+        &self,
+        _: &[String],
+        _: Versionstamp,
+    ) -> impl Future<Output = Result<bool, StoreError>> + Send {
+        ready(Ok(false))
     }
 
-    async fn list(&self, _: &[String]) -> Result<Vec<Pair>, StoreError> {
-        Ok(Vec::new())
+    fn list(&self, _: &[String]) -> impl Future<Output = Result<Vec<Pair>, StoreError>> + Send {
+        ready(Ok(Vec::new()))
     }
 
     fn most_key(&self) -> usize {

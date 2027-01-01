@@ -1,3 +1,5 @@
+use std::future::{Future, ready};
+
 use super::*;
 
 #[test]
@@ -66,8 +68,11 @@ impl Sql for Rows {
         2_000_000
     }
 
-    async fn transaction(&self, _: Vec<Statement>) -> Result<Vec<Answer>, StoreError> {
-        Err(StoreError::unavailable("the database was asked"))
+    fn transaction(
+        &self,
+        _: Vec<Statement>,
+    ) -> impl Future<Output = Result<Vec<Answer>, StoreError>> + Send {
+        ready(Err(StoreError::unavailable("the database was asked")))
     }
 }
 
