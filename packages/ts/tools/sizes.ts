@@ -169,8 +169,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // to be the newest first, for a request of a path held below the API, and for the member an
     // answer did not read for. Raised for GitHub's branch moved from its head alone, near 750 of it.
     // Raised near 1,500 for a listing read until the caller's rule stops it.
-    // Raised for the id and the arguments of what each error says.
-    forge: 38_100,
+    // Raised for the id and the arguments of what each error says. Raised for a login held to the
+    // characters its forge names accounts by, and for what is caught held to its class.
+    forge: 38_300,
     // The building blocks of the families' packages, each an entry a family imports alone for what
     // it needs. Built alone, each holds what it re-exports of the core, which the families share
     // with `forge` in a bundle, and the error the core refuses with, near 2,100 of it, is in each.
