@@ -56,7 +56,7 @@ func heldBack(t *testing.T, what string, shown []string) {
 }
 
 // exposed is the value of the header called name, and nothing where there is none.
-func exposed(headers []trace.ExportHeader, name string) string {
+func exposed(headers []secret.Header, name string) string {
 	for _, header := range headers {
 		if header.Name == name {
 			return header.Value.Expose()

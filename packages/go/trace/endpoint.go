@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"strconv"
 
+	lunarlight "github.com/nightworksio/lunarlight-go"
 	"github.com/nightworksio/lunarlight-go/internal/lend"
 	"github.com/nightworksio/lunarlight-go/internal/native"
 	"github.com/nightworksio/lunarlight-go/secret"
@@ -134,13 +135,6 @@ func (e *Endpoint) LogValue() slog.Value { return slog.StringValue(e.String()) }
 // GobEncode refuses: the endpoint holds secrets.
 func (e *Endpoint) GobEncode() ([]byte, error) { return nil, errEncoded }
 
-// ExportHeader is a header of an export's request, its value a text that
-// may hold a secret.
-type ExportHeader struct {
-	Name  string
-	Value secret.Text
-}
-
 // Export is records taken from a tracer, a meter or a logger, written as
 // the request that sends them: its address a secret, and each header that
 // holds a secret a text of it. It shows what and how many it sends, and
@@ -153,7 +147,7 @@ type Export struct {
 	host    string
 	method  string
 	url     secret.Secret
-	headers []ExportHeader
+	headers []secret.Header
 	body    []byte
 	most    int
 	limited bool
@@ -310,7 +304,7 @@ func (e *Export) read(said request, secrets []secret.Secret) error {
 		if err != nil {
 			return err
 		}
-		e.headers = append(e.headers, ExportHeader{Name: name, Value: secret.TextOf(value)})
+		e.headers = append(e.headers, secret.Header{Name: name, Value: secret.TextOf(value)})
 	}
 	if said.Most != nil {
 		e.most, e.limited = *said.Most, true
@@ -354,7 +348,7 @@ func (e *Export) Method() string { return e.method }
 func (e *Export) URL() secret.Secret { return e.url }
 
 // Headers is each header the request carries, in order.
-func (e *Export) Headers() []ExportHeader { return append([]ExportHeader{}, e.headers...) }
+func (e *Export) Headers() []secret.Header { return append([]secret.Header{}, e.headers...) }
 
 // Body is what the request sends.
 func (e *Export) Body() []byte { return append([]byte{}, e.body...) }
@@ -389,7 +383,7 @@ func (e *Export) GobEncode() ([]byte, error) { return nil, errEncoded }
 // Sent is what a collector answered a request with.
 type Sent struct {
 	Status  int
-	Headers []Header
+	Headers []lunarlight.Header
 	Body    []byte
 }
 
@@ -435,7 +429,7 @@ func answer(sent Sent, err error) (map[string]any, []byte) {
 		}
 		return map[string]any{"unanswered": string(why)}, nil
 	}
-	return map[string]any{"status": sent.Status, "headers": writtenHeaders(sent.Headers)}, sent.Body
+	return map[string]any{"status": sent.Status, "headers": native.Pairs(sent.Headers)}, sent.Body
 }
 
 // settle counts, by the engine's function named, what a sender answered

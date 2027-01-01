@@ -19,6 +19,7 @@ import (
 	"testing"
 	"time"
 
+	lunarlight "github.com/nightworksio/lunarlight-go"
 	"github.com/nightworksio/lunarlight-go/internal/vectors"
 	"github.com/nightworksio/lunarlight-go/openid"
 	"github.com/nightworksio/lunarlight-go/secret"
@@ -107,15 +108,15 @@ func scheme(given any) (*webhook.Scheme, error) {
 }
 
 // headers is the headers a vector writes, as a list of pairs.
-func headers(given any) []webhook.Header {
+func headers(given any) []lunarlight.Header {
 	listed, _ := given.([]any)
-	made := make([]webhook.Header, 0, len(listed))
+	made := make([]lunarlight.Header, 0, len(listed))
 	for _, one := range listed {
 		pair, _ := one.([]any)
 		if len(pair) == 2 {
 			name, _ := pair[0].(string)
 			value, _ := pair[1].(string)
-			made = append(made, webhook.Header{Name: name, Value: value})
+			made = append(made, lunarlight.Header{Name: name, Value: value})
 		}
 	}
 	return made
@@ -360,7 +361,7 @@ func signer(given any) webhook.Signer {
 }
 
 // signing is the headers a vector of sign/ is signed with.
-func signing(ctx context.Context, given map[string]any) ([]webhook.Header, error) {
+func signing(ctx context.Context, given map[string]any) ([]lunarlight.Header, error) {
 	body, ok := vectors.Body(given, "body")
 	if !ok {
 		return nil, fmt.Errorf("the delivery has no body")
@@ -382,7 +383,7 @@ func signing(ctx context.Context, given map[string]any) ([]webhook.Header, error
 }
 
 // pairs is headers as a vector writes them.
-func pairs(headers []webhook.Header) [][]string {
+func pairs(headers []lunarlight.Header) [][]string {
 	written := make([][]string, 0, len(headers))
 	for _, header := range headers {
 		written = append(written, []string{header.Name, header.Value})
@@ -492,7 +493,7 @@ func TestEveryVectorIsAnsweredAsItExpects(t *testing.T) {
 // signedAt is the time a delivery's headers carry, as Unix seconds or,
 // where it is too large to be seconds, milliseconds: the first a header
 // carries, as headerStamp reads one.
-func signedAt(carried []webhook.Header) (time.Time, bool) {
+func signedAt(carried []lunarlight.Header) (time.Time, bool) {
 	for _, header := range carried {
 		found, ok := headerStamp(header)
 		if !ok {
@@ -509,7 +510,7 @@ func signedAt(carried []webhook.Header) (time.Time, bool) {
 // headerStamp is the number one header carries as a time: the whole of a
 // header of its own, named for a timestamp, its first `t=` entry that is
 // one, or what stands before its `;`.
-func headerStamp(header webhook.Header) (int64, bool) {
+func headerStamp(header lunarlight.Header) (int64, bool) {
 	if strings.Contains(strings.ToLower(header.Name), "timestamp") {
 		return stampDigits(header.Value)
 	}

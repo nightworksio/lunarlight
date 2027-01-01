@@ -45,7 +45,7 @@ func TestKeysThatAreNoneAreRefusedWhereTheyAreRead(t *testing.T) {
 		t.Error("keys that are none are taken")
 	}
 	verified, err := webhook.VerifyToken(t.Context(), webhook.PushedToken{
-		Headers:  []webhook.Header{{Name: "authorization", Value: "Bearer no-token"}},
+		Headers:  []lunarlight.Header{{Name: "authorization", Value: "Bearer no-token"}},
 		Audience: "https://a.example", Email: "pusher@a.example", Issuers: []string{"https://issuer.example"}, Clock: stopped(at),
 	})
 	if err == nil || verified != nil {

@@ -4,9 +4,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
-	"strings"
 	"testing"
 
+	lunarlight "github.com/nightworksio/lunarlight-go"
 	"github.com/nightworksio/lunarlight-go/webhook"
 )
 
@@ -43,15 +43,9 @@ func writtenAs(t *testing.T, one any, shown string) {
 
 func TestADeliveryIsShownWithoutWhatItsURLItsHeadersAndItsBodyHold(t *testing.T) {
 	const url = "https://hooks.example/in?token=given"
-	header := webhook.Header{Name: "X-Signature", Value: "given"}
-	shownAs(t, header, "Header(X-Signature, 5 bytes)")
-	kept, err := json.Marshal(header)
-	if err != nil || !strings.Contains(string(kept), `"Value":"given"`) {
-		t.Errorf("a header kept is %s, with %v", kept, err)
-	}
 	delivery := webhook.Delivery{
 		Vendor: "twilio", Method: "POST", URL: url, Body: []byte("given"),
-		Headers: []webhook.Header{header, {Name: "Date", Value: "today"}},
+		Headers: []lunarlight.Header{{Name: "X-Signature", Value: "given"}, {Name: "Date", Value: "today"}},
 	}
 	const sent = "twilio, POST https://hooks.example/in?[REDACTED], 5 bytes"
 	shownAs(t, delivery, "Delivery("+sent+", [X-Signature Date])")

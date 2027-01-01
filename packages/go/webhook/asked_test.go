@@ -24,7 +24,9 @@ func TestARefusalToSignIsTypedAndAnyOtherFailureIsNot(t *testing.T) {
 
 func TestTheHeadersOfARequestKeepEachOfTheirValues(t *testing.T) {
 	headers := HeadersOf(http.Header{"X-Signature": {"b", "a"}, "Content-Type": {"text/plain"}})
-	want := []Header{{"Content-Type", "text/plain"}, {"X-Signature", "b"}, {"X-Signature", "a"}}
+	want := []lunarlight.Header{
+		{Name: "Content-Type", Value: "text/plain"}, {Name: "X-Signature", Value: "b"}, {Name: "X-Signature", Value: "a"},
+	}
 	if !slices.Equal(headers, want) {
 		t.Errorf("the headers are %d, and not the %d there are", len(headers), len(want))
 	}

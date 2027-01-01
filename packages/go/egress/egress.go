@@ -263,19 +263,13 @@ type Dial struct {
 	Held      []string
 }
 
-// Header is a header of a handshake, whose Value may carry a credential.
-type Header struct {
-	Name  string
-	Value secret.Text
-}
-
 // Handshake is a WebSocket's handshake to URL, with Headers, which may be
 // made in the clear where Cleartext, held to the addresses Held already,
 // or to none where it is nil. The URL and each header may carry a
 // credential, such as the `?token=` of a URL.
 type Handshake struct {
 	URL       secret.Text
-	Headers   []Header
+	Headers   []secret.Header
 	Cleartext bool
 	Held      []string
 }

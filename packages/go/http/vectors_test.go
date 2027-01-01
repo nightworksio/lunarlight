@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	lunarlight "github.com/nightworksio/lunarlight-go"
 	"github.com/nightworksio/lunarlight-go/http"
 	"github.com/nightworksio/lunarlight-go/internal/vectors"
 )
@@ -70,12 +71,12 @@ func read(field string) (any, error) {
 }
 
 // headers is the fields a vector writes, each a name and a value.
-func headers(given map[string]any) []http.Header {
+func headers(given map[string]any) []lunarlight.Header {
 	listed, _ := given["headers"].([]any)
-	fields := make([]http.Header, 0, len(listed))
+	fields := make([]lunarlight.Header, 0, len(listed))
 	for _, one := range listed {
 		pair, _ := vectors.Texts(one)
-		fields = append(fields, http.Header{Name: pair[0], Value: pair[1]})
+		fields = append(fields, lunarlight.Header{Name: pair[0], Value: pair[1]})
 	}
 	return fields
 }

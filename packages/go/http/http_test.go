@@ -49,7 +49,7 @@ func TestAnErrorSaysItsKindAndTheEnginesFailure(t *testing.T) {
 	if !errors.As(err, &unread) || unread.Kind() != "unit" || unread.Error() == "" || unread.Unwrap() == nil {
 		t.Fatalf("a range of another unit is refused with %v", err)
 	}
-	_, err = http.ReceivedRange(context.Background(), nil, 206, []http.Header{{Name: "Content-Range", Value: "bytes 0-1/2"}})
+	_, err = http.ReceivedRange(context.Background(), nil, 206, []lunarlight.Header{{Name: "Content-Range", Value: "bytes 0-1/2"}})
 	var wrong *http.PartError
 	if !errors.As(err, &wrong) || wrong.Kind() == "" || wrong.Error() == "" || wrong.Unwrap() == nil {
 		t.Fatalf("a part where the whole was asked for is refused with %v", err)
