@@ -25,7 +25,7 @@ use lunarlight_tar::{
 
 /// One entry to write.
 #[derive(Debug, Arbitrary)]
-struct Part {
+struct Written {
     path: Vec<u8>,
     user: u64,
     group: u64,
@@ -39,7 +39,7 @@ struct Part {
 #[derive(Debug, Arbitrary)]
 struct Input {
     raw: Vec<u8>,
-    parts: Vec<Part>,
+    parts: Vec<Written>,
     /// Where the written archive is changed, and by which bits.
     changes: Vec<(u16, u8)>,
     /// Whether each block is given its own checksum after the changes.
@@ -55,7 +55,7 @@ struct Input {
 }
 
 /// The entry `part` names, where its path is one an entry has.
-fn entry(part: &Part) -> Option<Entry<'_>> {
+fn entry(part: &Written) -> Option<Entry<'_>> {
     let kinds = EntryKind::ALL;
     let kind = kinds[usize::from(part.kind) % kinds.len()];
     let mode = u32::from(part.mode);
