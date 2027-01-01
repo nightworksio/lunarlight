@@ -12,6 +12,7 @@ import { counts, utf8 } from '@nightworksio/lunarlight-shared';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { formFields } from './percent.ts';
+import { firstRepeated } from './repeated.ts';
 
 /** The most bytes of a form that are read by default, as it is written: a mebibyte. */
 export const FORM_BYTES: number = 1024 * 1024;
@@ -163,8 +164,6 @@ export class Form {
      * each is named once: for a caller that refuses a form any field of which is given twice.
      */
     repeated(): string | undefined {
-        return this.#held.find(([name], at) =>
-            this.#held.slice(at + 1).some(([other]) => other === name),
-        )?.[0];
+        return firstRepeated(this.#held.map(([name]) => name));
     }
 }

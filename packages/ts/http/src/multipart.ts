@@ -28,6 +28,7 @@ import {
 
 import { blanksPast, isToken, parameterIn, tokenAt } from './field.ts';
 import { MediaType } from './media.ts';
+import { firstRepeated } from './repeated.ts';
 
 /** The media type of a form posted in parts, without its boundary. */
 export const MULTIPART_TYPE = 'multipart/form-data';
@@ -387,9 +388,7 @@ export class Multipart {
      * is named once.
      */
     repeated(): string | undefined {
-        return this.#parts.find((part, at) =>
-            this.#parts.slice(at + 1).some((other) => other.name === part.name),
-        )?.name;
+        return firstRepeated(this.#parts.map(({ name }) => name));
     }
 }
 

@@ -44,6 +44,9 @@ test('a field given twice is kept twice and no one value is read of it', () => {
     expect(form.all('TO')).toEqual([]);
     expect(() => form.get('to')).toThrow(new FormError('repeated'));
     expect(form.repeated()).toBe('to');
+    // The first written, and not the first that is given again.
+    expect(Form.read('a=1&b=2&c=3&c=4&b=5&a=6&a=7').repeated()).toBe('a');
+    expect(Form.read('a=1&b=2&b=3').repeated()).toBe('b');
     expect(form.get('bcc')).toBeUndefined();
     const once = Form.read('to=a&cc=b');
     expect(once.repeated()).toBeUndefined();
