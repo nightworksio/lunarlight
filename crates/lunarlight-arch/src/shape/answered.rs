@@ -19,9 +19,9 @@
 
 use proc_macro2::{Delimiter, TokenTree};
 
-use crate::source::{Finding, Rule, group, is_ident, is_punct, line};
+use crate::source::{Finding, Rule, group, is_ident, is_punct, line, parts};
 
-use super::limits::{after_colon, answered, split};
+use super::limits::{after_colon, answered};
 use super::{Implemented, Item, fields, implemented, is_error, written};
 
 /// The names a wait is not answered by: each is `retry_after`.
@@ -124,7 +124,7 @@ fn fields_of(item: &Item) -> Vec<Finding> {
 /// one of the [`WAITS`] and holds an `Option<Duration>`: only those
 /// written `pub` and nothing narrower where `public`.
 fn waits(body: &[TokenTree], public: bool) -> Vec<(String, usize)> {
-    split(body)
+    parts(body)
         .iter()
         .filter_map(|field| {
             let colon = field.iter().position(|tree| is_punct(Some(tree), ':'))?;

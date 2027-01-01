@@ -65,12 +65,11 @@ fn readme(directory: &str) -> Result<String, String> {
         .lines()
         .find_map(|line| line.strip_prefix("name = \"")?.split('"').next())
         .ok_or_else(|| format!("{directory}/Cargo.toml names no package"))?;
-    let depth = Path::new(directory).components().count();
     let framework = table::TABLE.in_framework(name);
     Ok(readmes::from_doc(
         name,
         &read("src/lib.rs")?,
-        depth,
+        directory,
         framework,
     ))
 }

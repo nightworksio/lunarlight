@@ -937,3 +937,31 @@ fn each_crate_that_reads_past_json_says_why_once() {
         );
     }
 }
+
+/// What each rule reads a type, an `impl` or a list of inputs with: a
+/// bracket is a part of what it opens, and an arrow closes none.
+#[test]
+fn a_token_is_outside_the_angle_brackets_it_is_in_none_of() {
+    let outside = |text: &str| -> String {
+        let mut angles = Angles::default();
+        trees(text.parse().expect("the fixture is Rust"))
+            .iter()
+            .filter(|tree| angles.outside(tree))
+            .map(ToString::to_string)
+            .collect()
+    };
+    assert_eq!(outside("a<b, c<d>, e> f"), "af");
+    assert_eq!(outside("a<fn() -> b, c> d"), "ad");
+    assert_eq!(outside("-> a > b"), "->a>b");
+}
+
+#[test]
+fn a_group_s_tokens_stand_in_its_place() {
+    let flat: Vec<String> = flat(&trees(
+        "a { b(c), 1 } d".parse().expect("the fixture is Rust"),
+    ))
+    .iter()
+    .map(ToString::to_string)
+    .collect();
+    assert_eq!(flat, ["a", "b", "c", ",", "1", "d"]);
+}

@@ -17,11 +17,12 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use proc_macro2::{TokenStream, TokenTree};
+use proc_macro2::TokenTree;
 
 use crate::layout::Table;
-use crate::source::{collect, read};
+use crate::source::{collect, flat, read, trees};
 use crate::spec::Language;
+use crate::walk;
 use crate::workspace::{ReadError, entries};
 
 /// The file a crate's constants are written into, at its root, as
@@ -33,26 +34,17 @@ pub const FILE: &str = "tables.json";
 /// generator, and held to it there.
 const CATALOG: &str = "MESSAGES";
 
-/// Every identifier of a source in the order it is written, wherever it is
-/// nested, onto `into`.
-fn identifiers(stream: TokenStream, into: &mut Vec<String>) {
-    for tree in stream {
-        match tree {
-            TokenTree::Group(inner) => identifiers(inner.stream(), into),
-            TokenTree::Ident(name) => into.push(name.to_string()),
-            TokenTree::Punct(_) | TokenTree::Literal(_) => {}
-        }
-    }
-}
-
 /// The name of the first public constant `source` declares: a `pub const`
 /// of a module or of a type, named in capitals. One a crate keeps to
 /// itself, `const` or `pub(crate) const`, is none, and neither is a
 /// `pub const fn` or `MESSAGES`, a catalog. `None` too when the text is not Rust.
 #[must_use]
 pub fn constant(source: &str) -> Option<String> {
-    let mut names = Vec::new();
-    identifiers(source.parse().ok()?, &mut names);
+    let names: Vec<String> = flat(&trees(source.parse().ok()?))
+        .iter()
+        .filter(|tree| matches!(tree, TokenTree::Ident(_)))
+        .map(ToString::to_string)
+        .collect();
     names.windows(3).find_map(|run| match run {
         [public, kind, name]
             if public == "pub"
@@ -66,25 +58,12 @@ pub fn constant(source: &str) -> Option<String> {
     })
 }
 
-/// `path` as it is written from `root`, with `/` between its parts, for a
-/// sentence.
-fn written_from(root: &Path, path: &Path) -> String {
-    let below = path.strip_prefix(root).unwrap_or(path);
-    let parts: Vec<_> = below
-        .iter()
-        .map(|part| part.to_string_lossy().into_owned())
-        .collect();
-    parts.join("/")
-}
-
 /// The first public constant a crate declares under `sources`, as the file
 /// it is in and its name.
 fn declared(root: &Path, sources: &Path) -> Result<Option<(String, String)>, ReadError> {
-    let mut files = Vec::new();
-    collect(sources, &mut files)?;
-    for file in files {
+    for file in collect(sources)? {
         if let Some(name) = constant(&read(&file)?) {
-            return Ok(Some((written_from(root, &file), name)));
+            return Ok(Some((walk::from(root, &file), name)));
         }
     }
     Ok(None)
@@ -106,10 +85,7 @@ fn twinned(
             continue;
         }
         for package in entries(&directory)? {
-            let name = package
-                .file_name()
-                .map(|name| name.to_string_lossy().into_owned())
-                .unwrap_or_default();
+            let name = walk::name(&package);
             let member = root.join("crates").join(format!("{prefix}{name}"));
             if package.join(language.manifest).is_file() && member.is_dir() {
                 let twin = format!("{}/{name}", language.directory);

@@ -6,11 +6,13 @@
 //! held here, once, before any of them sees a file. `vectors/README.md` is
 //! the prose form of [`problems`], and the two change together.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use serde_json::Value;
 
 use crate::layout::{Facts, Table};
+use crate::source::read;
+use crate::walk;
 use crate::workspace::{ReadError, entries};
 
 /// The keys of a vector, all required.
@@ -143,28 +145,11 @@ fn check_by(table: &Facts, root: &Path) -> Result<Vec<String>, ReadError> {
         if !directory.is_dir() {
             continue;
         }
-        let component = name(&directory);
-        let mut files = Vec::new();
-        collect(&directory, &mut files)?;
-        files.sort();
-        for file in files {
-            let case = file
-                .strip_prefix(&directory)
-                .unwrap_or(&file)
-                .with_extension("")
-                .components()
-                .map(|part| part.as_os_str().to_string_lossy())
-                .collect::<Vec<_>>()
-                .join("/");
-            let text = std::fs::read_to_string(&file).map_err(|source| ReadError::Io {
-                path: file.clone(),
-                source,
-            })?;
-            let label = file
-                .strip_prefix(root)
-                .unwrap_or(&file)
-                .display()
-                .to_string();
+        let component = walk::name(&directory);
+        for file in walk::files(&directory, "json")? {
+            let case = case(&directory, &file);
+            let text = read(&file)?;
+            let label = walk::from(root, &file);
             found.extend(
                 problems_by(table, &component, &case, &text)
                     .into_iter()
@@ -175,25 +160,10 @@ fn check_by(table: &Facts, root: &Path) -> Result<Vec<String>, ReadError> {
     Ok(found)
 }
 
-fn name(path: &Path) -> String {
-    path.file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_default()
-}
-
-/// Every `.json` file under `directory`.
-pub(crate) fn collect(directory: &Path, files: &mut Vec<PathBuf>) -> Result<(), ReadError> {
-    for path in entries(directory)? {
-        if path.is_dir() {
-            collect(&path, files)?;
-        } else if path
-            .extension()
-            .is_some_and(|extension| extension == "json")
-        {
-            files.push(path);
-        }
-    }
-    Ok(())
+/// The case the vector in `file` is, as its path below its component's
+/// `directory` names it.
+pub(crate) fn case(directory: &Path, file: &Path) -> String {
+    walk::from(directory, &file.with_extension(""))
 }
 
 #[cfg(test)]

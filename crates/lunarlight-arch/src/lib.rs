@@ -119,6 +119,7 @@ pub mod twins;
 pub mod umbrella;
 pub mod vectors;
 pub mod versions;
+mod walk;
 pub mod workspace;
 
 pub use layout::{Allows, Bans, Reach, Readme, Role, Row, Table};
