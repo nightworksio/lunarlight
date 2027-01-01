@@ -862,11 +862,15 @@ version = "0.0.0"
 dependencies = [
  "hmac",
  "jiff",
+ "lunarlight-clock",
  "lunarlight-crypto",
  "lunarlight-encoding",
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-lines",
+ "lunarlight-lock",
+ "lunarlight-port",
+ "lunarlight-said",
  "lunarlight-secret",
  "lunarlight-url",
  "lunarlight-xml",
@@ -968,6 +972,7 @@ version = "0.0.0"
 dependencies = [
  "jiff",
  "lunarlight-port",
+ "lunarlight-said",
 ]
 
 [[package]]
@@ -987,6 +992,7 @@ dependencies = [
 name = "lunarlight-codeowners"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-bytes",
  "lunarlight-forges",
  "lunarlight-glob",
  "lunarlight-re2",
@@ -1011,9 +1017,11 @@ dependencies = [
 name = "lunarlight-crawl"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-bytes",
  "lunarlight-encoding",
  "lunarlight-lines",
  "lunarlight-said",
+ "lunarlight-url",
  "lunarlight-xml",
 ]
 
@@ -1334,6 +1342,7 @@ name = "lunarlight-http"
 version = "0.0.0"
 dependencies = [
  "jiff",
+ "lunarlight-bytes",
  "lunarlight-clock",
  "lunarlight-encoding",
  "lunarlight-idna",
@@ -1350,16 +1359,19 @@ name = "lunarlight-ical"
 version = "0.0.0"
 dependencies = [
  "jiff",
+ "lunarlight-bytes",
  "lunarlight-calendar",
  "lunarlight-lines",
  "lunarlight-said",
  "lunarlight-schedule",
+ "lunarlight-units",
 ]
 
 [[package]]
 name = "lunarlight-ident"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-bytes",
  "lunarlight-calendar",
  "lunarlight-said",
 ]
@@ -1383,6 +1395,7 @@ dependencies = [
 name = "lunarlight-json"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-bytes",
  "lunarlight-lines",
  "lunarlight-said",
  "lunarlight-units",
@@ -1422,6 +1435,7 @@ dependencies = [
  "lunarlight-port",
  "lunarlight-schema",
  "lunarlight-secret",
+ "lunarlight-vendors",
  "serde",
  "serde_json",
 ]
@@ -1430,7 +1444,6 @@ dependencies = [
 name = "lunarlight-locale"
 version = "0.0.0"
 dependencies = [
- "lunarlight-named",
  "lunarlight-said",
  "lunarlight-unicode",
 ]
@@ -1448,12 +1461,14 @@ dependencies = [
  "lunarlight-clock",
  "lunarlight-encoding",
  "lunarlight-http",
+ "lunarlight-ident",
  "lunarlight-idna",
  "lunarlight-json",
  "lunarlight-port",
  "lunarlight-said",
  "lunarlight-secret",
  "lunarlight-socket",
+ "lunarlight-vendors",
  "zeroize",
 ]
 
@@ -1504,6 +1519,7 @@ dependencies = [
  "icu_list",
  "icu_locale_core",
  "icu_normalizer",
+ "lunarlight-bytes",
  "lunarlight-lines",
  "lunarlight-locale",
  "lunarlight-named",
@@ -1532,7 +1548,6 @@ dependencies = [
  "lunarlight-rand",
  "lunarlight-said",
  "lunarlight-secret",
- "sha2",
  "zeroize",
 ]
 
@@ -1594,6 +1609,7 @@ dependencies = [
 name = "lunarlight-prose"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-ident",
  "lunarlight-named",
  "lunarlight-unicode",
  "lunarlight-url",
@@ -1605,6 +1621,7 @@ version = "0.0.0"
 dependencies = [
  "lunarlight-port",
  "lunarlight-said",
+ "lunarlight-withheld",
 ]
 
 [[package]]
@@ -1620,6 +1637,7 @@ version = "0.0.0"
 dependencies = [
  "aho-corasick",
  "jiff",
+ "lunarlight-bytes",
  "lunarlight-clock",
  "lunarlight-crypto",
  "lunarlight-encoding",
@@ -1659,6 +1677,7 @@ name = "lunarlight-schedule"
 version = "0.0.0"
 dependencies = [
  "jiff",
+ "lunarlight-bytes",
  "lunarlight-clock",
  "lunarlight-said",
 ]
@@ -1667,12 +1686,15 @@ dependencies = [
 name = "lunarlight-schema"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-bytes",
  "lunarlight-calendar",
  "lunarlight-http",
+ "lunarlight-ident",
  "lunarlight-idna",
  "lunarlight-ip",
  "lunarlight-json",
  "lunarlight-said",
+ "lunarlight-units",
 ]
 
 [[package]]
@@ -1684,8 +1706,9 @@ dependencies = [
  "lunarlight-ip",
  "lunarlight-port",
  "lunarlight-said",
- "lunarlight-unicode",
+ "lunarlight-withheld",
  "serde",
+ "subtle",
  "zeroize",
 ]
 
@@ -1748,6 +1771,7 @@ dependencies = [
 name = "lunarlight-sse"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-bytes",
  "lunarlight-http",
  "lunarlight-said",
 ]
@@ -1757,6 +1781,7 @@ name = "lunarlight-statement"
 version = "0.0.0"
 dependencies = [
  "jiff",
+ "lunarlight-bytes",
  "lunarlight-csv",
  "lunarlight-lines",
  "lunarlight-named",
@@ -1770,6 +1795,7 @@ name = "lunarlight-store"
 version = "0.0.0"
 dependencies = [
  "jiff",
+ "lunarlight-bytes",
  "lunarlight-port",
  "lunarlight-said",
  "lunarlight-secret",
@@ -1779,6 +1805,7 @@ dependencies = [
 name = "lunarlight-tar"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-bytes",
  "lunarlight-glob",
  "lunarlight-lines",
  "lunarlight-said",
@@ -1823,6 +1850,7 @@ dependencies = [
 name = "lunarlight-toml"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-bytes",
  "lunarlight-calendar",
  "lunarlight-lines",
  "lunarlight-said",
@@ -1853,6 +1881,7 @@ dependencies = [
  "lunarlight-locale",
  "lunarlight-named",
  "lunarlight-secret",
+ "lunarlight-vendors",
  "serde",
  "serde_json",
 ]
@@ -1880,6 +1909,7 @@ version = "0.0.0"
 name = "lunarlight-units"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-bytes",
  "lunarlight-named",
  "lunarlight-said",
 ]
@@ -1895,9 +1925,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-vendors"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-named",
+]
+
+[[package]]
 name = "lunarlight-version"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-bytes",
  "lunarlight-glob",
  "lunarlight-said",
 ]
@@ -1957,6 +1995,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-withheld"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-said",
+ "lunarlight-unicode",
+]
+
+[[package]]
 name = "lunarlight-xml"
 version = "0.0.0"
 dependencies = [
@@ -1969,6 +2015,7 @@ dependencies = [
 name = "lunarlight-yaml"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-bytes",
  "lunarlight-lines",
  "lunarlight-named",
  "lunarlight-said",
