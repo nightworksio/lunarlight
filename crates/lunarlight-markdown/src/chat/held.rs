@@ -253,7 +253,7 @@ fn plain(character: char) -> bool {
 /// an escape somewhere (`@`, `#`, `!`, `$`, `<`, `>`, `[`, `]`, `(`, `)`,
 /// `{`, `}`, `&`, `:`, `/`, `|`, a quote, a backtick, a backslash), or a
 /// fence, as `~` does.
-const ASCII_MARKS: [char; 11] = ['-', '*', '+', '_', '=', '.', ',', ';', '?', '^', '%'];
+pub(super) const ASCII_MARKS: [char; 11] = ['-', '*', '+', '_', '=', '.', ',', ';', '?', '^', '%'];
 
 /// The characters outside ASCII a bullet, a task's mark or a rule may hold:
 /// the signs and symbols such a mark is drawn with, each of which shows as
@@ -268,7 +268,7 @@ const ASCII_MARKS: [char; 11] = ['-', '*', '+', '_', '=', '.', ',', ';', '?', '^
 /// mark of punctuation or a letter in them. That is why three of the
 /// mathematical operators are left out: `≠`, `≮` and `≯` are an `=`, a `<`
 /// and a `>` with a stroke through them, and decompose into those.
-const SYMBOLS: [core::ops::RangeInclusive<char>; 26] = [
+pub(super) const SYMBOLS: [core::ops::RangeInclusive<char>; 26] = [
     // The section sign.
     '\u{00A7}'..='\u{00A7}',
     // The left guillemet and the not sign.
