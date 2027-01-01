@@ -34,7 +34,7 @@
 // Two things a relying party may choose to loosen, neither of them ever by itself: a list past the
 // day its next is due (`Overdue`), and a model judged by its latest report alone (`Judging`).
 
-import { jsonUnique, same, secondsOf, utf8 } from '@nightworksio/lunarlight-shared';
+import { byUnits, jsonUnique, same, secondsOf, utf8 } from '@nightworksio/lunarlight-shared';
 import type { x509 } from '@nightworksio/lunarlight-crypto';
 import { base64, fromLowerHex, hex } from '@nightworksio/lunarlight-encoding';
 import { uuidText } from '@nightworksio/lunarlight-http';
@@ -191,7 +191,9 @@ export function inOrder(reports: readonly Report[]): readonly Report[] {
     for (const { status, effective } of reports) {
         kept.set(key({ status, effective }), Object.freeze({ status, effective }));
     }
-    return Object.freeze([...kept.keys()].sort().map((at) => kept.get(at) as Report));
+    return Object.freeze(
+        [...kept].sort(([one], [other]) => byUnits(one, other)).map(([, report]) => report),
+    );
 }
 
 /** What an attestation names its authenticator's model by: an AAGUID, or its key's identifier. */
