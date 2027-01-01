@@ -56,9 +56,16 @@ export class Leaving {
         this.#unsaved.delete(part);
     }
 
-    /** The person is leaving by `way`. */
+    /**
+     * The person is leaving by `way`.
+     *
+     * A question that was asked stays so until it is {@link answered}, though all is saved
+     * meanwhile: the dialog is still open, and whoever answers it goes the way they were going. To
+     * leave without being asked ends it, as the page the dialog was on is gone.
+     */
     leave(way: Way): Leave {
         if (!this.isUnsaved) {
+            this.#asked = undefined;
             return { name: 'go' };
         }
         if (way === 'close') {
