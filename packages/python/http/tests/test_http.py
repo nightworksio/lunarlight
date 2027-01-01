@@ -3,9 +3,12 @@ what a request written wrong is refused with."""
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 
 from lunarlight.http import MOST_RANGES, ByteRange, answer_range, received_range, write_range
+from lunarlight_native import _native
 from lunarlight_testing import tables
 
 
@@ -29,3 +32,19 @@ def test_a_request_written_wrong_is_refused() -> None:
         received_range(ByteRange(first=2**64), 206, [])
     with pytest.raises(ValueError, match="64 bits"):
         answer_range("GET", [], 2**64)
+
+
+def test_the_engine_is_handed_the_range_of_a_request_and_no_other_header(monkeypatch: pytest.MonkeyPatch) -> None:
+    handed: list[str] = []
+    answer = _native.http_answer_range
+
+    def answering(*given: Any) -> str:
+        handed.extend(str(one) for one in given)
+        return answer(*given)
+
+    monkeypatch.setattr(_native, "http_answer_range", answering)
+    headers = [("Authorization", "before-it"), ("RANGE", "bytes=0-1"), ("X-Key", "behind-it")]
+    assert answer_range("GET", headers, 10).status == 206
+    assert "bytes=0-1" in "".join(handed)
+    for other in ("before-it", "behind-it"):
+        assert other not in "".join(handed)
