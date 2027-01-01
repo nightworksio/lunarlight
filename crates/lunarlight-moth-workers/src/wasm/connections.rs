@@ -57,17 +57,16 @@ pub trait Connections: 'static {
     /// past. Who opened it is beside it in its extensions, as the bearer
     /// token or the session [`Connections::wiring`] names was found to say.
     ///
-    /// A connection open to anyone answers `Ok`, as it is unless the
-    /// application says. It is asked of every connection the object holds,
-    /// so a room a socket may not open is not read over its stream either.
+    /// A connection open to anyone answers `Ok`, which the application says
+    /// itself, so none is open to anyone by being forgotten. It is asked of
+    /// every connection the object holds, so a room a socket may not open is
+    /// not read over its stream either.
     ///
     /// # Errors
     ///
     /// The refusal the request is answered with in the connection's place,
     /// through the application's pipeline, as a refusal of a route's is.
-    fn admits(&self, _head: &Parts) -> Result<(), Refusal> {
-        Ok(())
-    }
+    fn admits(&self, head: &Parts) -> Result<(), Refusal>;
 
     /// What is done with `said`, which `socket` sent.
     fn said<'a>(&'a self, object: &'a Object, socket: Socket, said: Said) -> Handled<'a>;
