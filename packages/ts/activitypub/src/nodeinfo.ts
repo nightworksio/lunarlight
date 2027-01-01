@@ -9,12 +9,12 @@ import { refused } from './error.ts';
 import type { HttpRequest } from '@nightworksio/lunarlight-http';
 import {
     type Json,
-    type JsonError,
+    JsonError,
     Limits as JsonLimits,
     NewValue,
     parseUnique,
 } from '@nightworksio/lunarlight-json';
-import { append } from '@nightworksio/lunarlight-shared';
+import { append, thrownAs } from '@nightworksio/lunarlight-shared';
 import {
     type Body,
     isObject,
@@ -282,7 +282,7 @@ function sorted(text: string): string {
         ).canonical();
     } catch (error) {
         // The JSON reader and writer refuse with a `JsonError`, and nothing else.
-        const { kind } = error as JsonError;
+        const { kind } = thrownAs(error, JsonError);
         if (kind === 'repeated') {
             throw refused('repeated');
         }
