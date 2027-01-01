@@ -6,6 +6,7 @@ use std::collections::BTreeSet;
 use serde::Deserialize;
 
 use super::{EventLimits, either};
+use crate::account::Account;
 use crate::answer::{Counted, at_any, hook_at};
 use crate::api::Forge;
 use crate::commit::{Commit, Person};
@@ -204,10 +205,10 @@ impl WireCommit {
             (Forge::GitLab, Some(text)) => Some(hook_at(text)?),
             (_, text) => at_any(text)?,
         };
-        let login = self
-            .author
-            .as_ref()
-            .and_then(|author| author.username.clone());
+        let account =
+            |who: Option<&Who>| who.and_then(|who| who.username.clone()).map(Account::named);
+        let author_account = account(self.author.as_ref());
+        let committer_account = account(self.committer.as_ref());
         let person = |who: Who, at| Person {
             name: who.name,
             email: who.email,
@@ -219,7 +220,8 @@ impl WireCommit {
                 message: self.message,
                 author: self.author.map(|author| person(author, at)),
                 committer: self.committer.map(|committer| person(committer, None)),
-                login,
+                author_account,
+                committer_account,
                 parents: Vec::new(),
                 url: self.url,
                 verified: None,

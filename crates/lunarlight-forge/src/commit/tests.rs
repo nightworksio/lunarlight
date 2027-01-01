@@ -36,6 +36,8 @@ fn a_commit_is_read_as_github_and_forgejo_describe_it() {
         );
         assert_eq!(commit.committer().map(Person::name), Some("GitHub"));
         assert_eq!(commit.login(), Some("ada"));
+        assert_eq!(commit.author_account().map(Account::login), Some("ada"));
+        assert_eq!(commit.committer_account(), None);
         assert_eq!(commit.parents(), ["p1", "p2"]);
         assert_eq!(commit.url(), Some("https://github.com/a/b/commit/abc123"));
     }
@@ -285,4 +287,79 @@ fn the_last_commit_is_the_first_listed_and_nothing_where_none_is() {
     }
     let refused = answered(github.last_commit("main", "a").unwrap(), 409, "{}");
     assert_eq!(refused.unwrap_err().reason(), Kind::Answered);
+}
+
+#[test]
+fn a_commit_names_the_accounts_its_forge_tied_it_to() {
+    let tied = GITHUB_COMMIT.replace(
+        r#""committer": null"#,
+        r#""committer": {"login": "web-flow", "id": 19864447, "type": "User"}"#,
+    );
+    let commit = one(Forge::GitHub, tied.as_bytes()).unwrap().unwrap();
+    let committer = commit.committer_account().unwrap();
+    assert_eq!(
+        (committer.login(), committer.id()),
+        ("web-flow", Some(19_864_447))
+    );
+    // GitHub writes an address of no account's as an empty object too.
+    let untied = GITHUB_COMMIT.replace(r#"{"login": "ada", "type": "User"}"#, "{}");
+    let commit = one(Forge::GitHub, untied.as_bytes()).unwrap().unwrap();
+    assert_eq!((commit.author_account(), commit.login()), (None, None));
+    let partly = GITHUB_COMMIT.replace(r#"{"login": "ada", "type": "User"}"#, r#"{"id": 1}"#);
+    let refused = one(Forge::GitHub, partly.as_bytes()).unwrap_err();
+    assert_eq!(refused.reason(), Kind::Malformed);
+}
+
+#[test]
+fn a_pull_request_s_commits_are_listed_as_each_forge_lists_them() {
+    for (api, url) in [
+        (
+            Api::github(),
+            "https://api.github.com/repos/a/b/pulls/5/commits?per_page=100",
+        ),
+        (
+            Api::gitlab(),
+            "https://gitlab.com/api/v4/projects/a%2Fb/merge_requests/5/commits?per_page=100",
+        ),
+        (
+            Api::codeberg(),
+            "https://codeberg.org/api/v1/repos/a/b/pulls/5/commits?limit=50&verification=false&files=false",
+        ),
+    ] {
+        let repository = api.repository("a/b").unwrap();
+        let list = repository.pull_commits(5).unwrap();
+        assert_eq!(crate::testing::first(list).url.expose().as_str(), url);
+        let past = repository.pull_commits(crate::MOST_NUMBER + 1);
+        assert_eq!(past.map(|_| ()).unwrap_err().reason(), Kind::BadName);
+    }
+}
+
+/// `count` commits, as GitHub writes a page of them.
+fn commits(count: usize) -> String {
+    let one = r#"{"sha": "c", "commit": {"message": "m"}}"#;
+    format!("[{}]", vec![one; count].join(","))
+}
+
+#[test]
+fn a_pull_request_s_commits_are_whole_only_where_the_forge_lists_them_all() {
+    let github = Api::github().repository("a/b").unwrap();
+    for (last, whole) in [(49, true), (50, false)] {
+        let (full, rest) = (commits(100), commits(last));
+        let (sent, found) = crate::testing::asked(
+            github.pull_commits(5).unwrap(),
+            &[(200, full.as_str()), (200, &full), (200, &rest)],
+        );
+        assert_eq!(sent.len(), 3);
+        let listed = found.unwrap().unwrap();
+        assert_eq!(listed.items().len(), 200 + last);
+        assert_eq!(listed.whole(), whole, "{last}");
+    }
+    // GitLab and Forgejo say how many there are.
+    let one = r#"[{"id": "c", "message": "m"}]"#;
+    for (said, whole) in [("1", true), ("2", false)] {
+        let answer = lunarlight_testkit::exchange::response(200, &[("X-Total", said)], one);
+        let list = Api::gitlab().repository("a/b").unwrap().pull_commits(5);
+        let listed = crate::testing::found(list.unwrap(), answer).unwrap();
+        assert_eq!(listed.unwrap().whole(), whole, "{said}");
+    }
 }

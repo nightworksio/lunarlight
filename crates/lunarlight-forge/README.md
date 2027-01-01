@@ -199,6 +199,16 @@ What is here:
   `Api::login` reads the account alone in one request, a flow that is
   `ReadingLogin` a `Login`: its number, its login and its name, and
   on GitLab with a job token the account whose job it is.
+  `Api::account` and `Api::account_by_id` read any other account so, a
+  flow that is `ReadingAccount`, by its login or its number.
+- What a token may do: `Api::token_scopes`, a flow that is
+  `ReadingScopes`, reads its `TokenScopes`, and
+  `TokenScopes::of_github` those any answer of GitHub's names in a
+  header. A token of no scopes is told from one whose forge tells none,
+  as a GitHub App's.
+- A pull request's commits: `Repository::pull_commits` lists them, and a
+  list as long as GitHub's longest, `GITHUB_MOST_PULL_COMMITS`, is never
+  whole. Whom a commit names as its author is what its maker typed.
 - An answer that is not the JSON it should be is refused with the member
   that did not read, `Error::detail`, by the name this crate reads it by
   and never with what the answer holds, which may be a secret.

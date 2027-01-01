@@ -137,10 +137,50 @@ pub(crate) struct HubUser {
     kind: Option<String>,
 }
 
-impl HubUser {
-    /// Its login alone.
-    pub(crate) fn into_login(self) -> String {
-        self.login
+/// The account GitHub or Forgejo tied a commit to, or none: GitHub writes
+/// `null` or an empty object where its author's address is no account's.
+#[derive(Deserialize)]
+pub(crate) struct HubTied {
+    login: Option<String>,
+    id: Option<Counted>,
+    #[serde(rename = "type")]
+    kind: Option<String>,
+}
+
+impl HubTied {
+    /// The account it is, or nothing where it is an empty object.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Malformed`] where it is part of an account and names no
+    /// login: a commit somebody's account is tied to is not to be read as
+    /// nobody's.
+    pub(crate) fn read(self) -> Result<Option<Account>, Error> {
+        match self.login {
+            Some(login) => Ok(Some(
+                HubUser {
+                    login,
+                    id: self.id,
+                    kind: self.kind,
+                }
+                .into(),
+            )),
+            None if self.id.is_none() && self.kind.is_none() => Ok(None),
+            None => Err(Error::malformed(Some("login"))),
+        }
+    }
+}
+
+impl Account {
+    /// The account GitHub or Forgejo names by its login alone, as a push's
+    /// commits do.
+    pub(crate) fn named(login: String) -> Self {
+        HubUser {
+            login,
+            id: None,
+            kind: None,
+        }
+        .into()
     }
 }
 
@@ -228,6 +268,34 @@ mod tests {
         assert_eq!(Account::from(unnamed).id(), None);
         let past = format!(r#"{{"login": "a", "id": {}}}"#, crate::MOST_NUMBER + 1);
         assert!(crate::answer::json::<HubUser>(past.as_bytes()).is_err());
+    }
+
+    #[test]
+    fn whom_a_commit_is_tied_to_is_an_account_or_nobody() {
+        let read = |body: &str| {
+            crate::answer::json::<HubTied>(body.as_bytes())
+                .unwrap()
+                .read()
+        };
+        let tied = read(r#"{"login": "web-flow", "id": 7, "type": "User"}"#);
+        assert_eq!(
+            tied.unwrap(),
+            Some(Account {
+                login: "web-flow".to_owned(),
+                id: Some(7),
+                bot: false
+            })
+        );
+        assert_eq!(read("{}").unwrap(), None);
+        for part in [r#"{"id": 7}"#, r#"{"type": "User"}"#] {
+            let refused = read(part).unwrap_err();
+            assert_eq!(
+                (refused.reason(), refused.detail()),
+                (Kind::Malformed, Some("login"))
+            );
+        }
+        assert!(Account::named("ci[bot]".to_owned()).bot());
+        assert_eq!(Account::named("ada".to_owned()).id(), None);
     }
 
     #[test]

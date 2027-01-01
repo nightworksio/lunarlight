@@ -1,20 +1,32 @@
-//! A repository's commits: listed from a branch, read one at a time, and
-//! the last of a branch's that changed a path.
+//! A repository's commits: listed from a branch or of a pull request, read
+//! one at a time, and the last of a branch's that changed a path.
+//!
+//! Who a commit says wrote it is what its writer typed. Git takes any name
+//! and any address, and no forge checks either as a commit is pushed, so a
+//! [`Person`] is a claim. The account a forge ties a commit to is the one
+//! whose address the commit names, which is no more than a claim either
+//! unless the commit's signature is [verified](Commit::verified).
 
 use jiff::Timestamp;
 use lunarlight_http::Stamped;
 use serde::Deserialize;
 
-use crate::account::HubUser;
+use crate::account::{Account, HubTied};
 use crate::answer::{at_any, json};
 use crate::api::Forge;
 use crate::error::Error;
 use crate::file::checked_path;
 use crate::list::{List, Weighed};
-use crate::repository::{Repository, queried, segment};
+use crate::repository::{Repository, numbered, queried, segment};
 use crate::single::Get;
 
-/// Who wrote or committed a commit, as git records them.
+/// The most commits GitHub lists of a pull request, however many it has: of
+/// one with as many, a caller is not told whether there are more.
+/// (<https://docs.github.com/en/rest/pulls/pulls#list-commits-on-a-pull-request>)
+pub const GITHUB_MOST_PULL_COMMITS: usize = 250;
+
+/// Who wrote or committed a commit, as git records them: the name and the
+/// address whoever made the commit typed, which nobody checked.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Person {
     pub(crate) name: String,
@@ -49,7 +61,8 @@ pub struct Commit {
     pub(crate) message: String,
     pub(crate) author: Option<Person>,
     pub(crate) committer: Option<Person>,
-    pub(crate) login: Option<String>,
+    pub(crate) author_account: Option<Account>,
+    pub(crate) committer_account: Option<Account>,
     pub(crate) parents: Vec<String>,
     pub(crate) url: Option<String>,
     pub(crate) verified: Option<bool>,
@@ -68,23 +81,38 @@ impl Commit {
         &self.message
     }
 
-    /// Who wrote it.
+    /// Who it says wrote it: a name and an address its maker typed.
     #[must_use]
     pub const fn author(&self) -> Option<&Person> {
         self.author.as_ref()
     }
 
-    /// Who committed it.
+    /// Who it says committed it, as its maker's git wrote them.
     #[must_use]
     pub const fn committer(&self) -> Option<&Person> {
         self.committer.as_ref()
     }
 
-    /// The login of the account GitHub or Forgejo matched its author's
-    /// email to, where they matched one. GitLab matches none in its answer.
+    /// The account GitHub or Forgejo matched its author's email to, where
+    /// they matched one. GitLab matches none in its answer. It is whose
+    /// address the commit names, and not who made or pushed it.
+    #[must_use]
+    pub const fn author_account(&self) -> Option<&Account> {
+        self.author_account.as_ref()
+    }
+
+    /// The account GitHub or Forgejo matched its committer's email to, as
+    /// [`author_account`](Self::author_account) does its author's: on GitHub
+    /// `web-flow` for a commit made on its web pages.
+    #[must_use]
+    pub const fn committer_account(&self) -> Option<&Account> {
+        self.committer_account.as_ref()
+    }
+
+    /// The login of its [`author_account`](Self::author_account).
     #[must_use]
     pub fn login(&self) -> Option<&str> {
-        self.login.as_deref()
+        self.author_account().map(Account::login)
     }
 
     /// The object ids of its parents, in order.
@@ -151,13 +179,19 @@ struct HubParent {
     sha: String,
 }
 
+/// The account a commit is tied to, where it is to one.
+fn tied(account: Option<HubTied>) -> Result<Option<Account>, Error> {
+    account.map_or(Ok(None), HubTied::read)
+}
+
 /// A commit, as GitHub and Forgejo describe it.
 #[derive(Deserialize)]
 struct HubCommit {
     sha: String,
     html_url: Option<String>,
     commit: HubGit,
-    author: Option<HubUser>,
+    author: Option<HubTied>,
+    committer: Option<HubTied>,
     #[serde(default)]
     parents: Vec<HubParent>,
 }
@@ -169,7 +203,8 @@ impl HubCommit {
             message: self.commit.message,
             author: self.commit.author.map(HubPerson::read).transpose()?,
             committer: self.commit.committer.map(HubPerson::read).transpose()?,
-            login: self.author.map(HubUser::into_login),
+            author_account: tied(self.author)?,
+            committer_account: tied(self.committer)?,
             parents: self.parents.into_iter().map(|parent| parent.sha).collect(),
             url: self.html_url,
             verified: self
@@ -228,7 +263,8 @@ impl LabCommit {
             )?,
             sha: self.id,
             message: self.message,
-            login: None,
+            author_account: None,
+            committer_account: None,
             parents: self.parent_ids,
             url: self.web_url,
             verified: None,
@@ -309,6 +345,56 @@ impl Repository {
             Forge::GitHub | Forge::Forgejo => "sha",
         };
         Ok(list.asking(name, &queried(reference)?))
+    }
+
+    /// The flow that lists the commits of the pull request `number`, in the
+    /// order the forge lists them: those its head holds past its base, or on
+    /// GitLab those of the merge request's latest version.
+    ///
+    /// [`Listed::whole`](crate::Listed::whole) tells a whole list from one
+    /// that is not, and a caller that judges a pull request by who added a
+    /// commit to it takes no other. GitHub lists
+    /// [`GITHUB_MOST_PULL_COMMITS`] and says nothing of the rest, so a list
+    /// of as many is not whole. GitLab and Forgejo say how many there are,
+    /// and a list of fewer is not whole. Nor is one cut at the
+    /// [`Limits`](crate::Limits) it is read within.
+    ///
+    /// A list is of the pull request as it stands while it is read. A caller
+    /// that acts on the list holds its act to a head: it looks for that head
+    /// among the commits, and names it where it approves or merges. GitLab
+    /// makes a merge request's version after the request is made, so a list
+    /// of no commits says nothing of it yet.
+    ///
+    /// The name and the address of each commit's author and committer are
+    /// what its maker typed, and an account is the one that address is of: a
+    /// commit in somebody else's name is made by writing theirs. So who
+    /// wrote a commit is a reason to refuse an approval and never to take
+    /// one, and [`Commit::verified`], which Forgejo is not asked for here,
+    /// is what ties a commit to a key.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadName`](crate::Kind::BadName) where `number` is larger than
+    /// [`MOST_NUMBER`](crate::MOST_NUMBER).
+    pub fn pull_commits(&self, number: u64) -> Result<List<Commit>, Error> {
+        let number = numbered(number)?;
+        let forge = self.forge();
+        let size = self.api().read_within().page_on(forge);
+        Ok(match forge {
+            Forge::GitHub => {
+                let tail = format!("/pulls/{number}/commits?per_page={size}");
+                List::stamped(self, &tail, page).ending_at(GITHUB_MOST_PULL_COMMITS)
+            }
+            Forge::GitLab => {
+                let tail = format!("/merge_requests/{number}/commits?per_page={size}");
+                List::stamped(self, &tail, page)
+            }
+            Forge::Forgejo => {
+                let tail =
+                    format!("/pulls/{number}/commits?limit={size}&verification=false&files=false");
+                List::stamped(self, &tail, page)
+            }
+        })
     }
 
     /// The flow that reads the commit `sha`, or the one a branch or a tag
