@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
+use ArrayObject;
 use DateTimeImmutable;
 use Lunarlight\Clock\Clock;
 use Lunarlight\Http\After;
@@ -43,6 +44,7 @@ use Lunarlight\Secret\Secret;
 use Lunarlight\Tests\Support\Each;
 use Lunarlight\Tests\Support\Sending;
 use PHPUnit\Framework\TestCase;
+use SplQueue;
 use ValueError;
 
 /**
