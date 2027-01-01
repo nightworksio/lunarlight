@@ -85,6 +85,7 @@ no copy of it left behind here.
 - With the same feature, `strict::unique` reads a stranger's text in
   one call: within `Limits` and with each key of an object once, as
   `parse_unique` reads it, and then through serde as `strict` does.
+  `strict::unique_bounded` reads bytes the caller has bounded so.
 - With the same feature, `strict::unread_member` names the member of the
   caller's type a text was not read for, by the type's own name and never
   by what the text holds, for an error that says which part is wrong.
