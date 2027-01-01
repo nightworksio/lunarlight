@@ -28,11 +28,6 @@ message = "het verzoek kan niet worden verstuurd"
 state = "reviewed"
 source = "8b51e50d5b6f10eb"
 
-[part.status]
-message = "{$what}, met {$status :integer useGrouping=never}"
-state = "reviewed"
-source = "a6e34cf3457dbb43"
-
 [part.code]
 message = "{$what}: {$code :lunarlight:quoted}"
 state = "reviewed"
