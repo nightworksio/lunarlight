@@ -48,6 +48,16 @@ impl Hash {
         hash.map(Self).map_err(TokenError::thrown)
     }
 
+    /// The hash whose digits alone are `hex`, as the property `hex` is.
+    ///
+    /// # Errors
+    ///
+    /// A `TokenError` where it is not 64 lowercase hex digits.
+    pub fn read_hex(hex: &str) -> Result<Self, PhpException> {
+        let hash = lunarlight_token::Hash::read_hex(hex);
+        hash.map(Self).map_err(TokenError::thrown)
+    }
+
     /// The first of `hashes`, a list of `Hash`, that holds `token`, or nothing
     /// where none does: a token read against the old and the new hash while
     /// it is replaced.

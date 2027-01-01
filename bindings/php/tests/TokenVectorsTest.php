@@ -64,6 +64,7 @@ final class TokenVectorsTest extends VectorsTestCase
                 str_starts_with($this->kind, 'read/'), $this->kind === 'once' => self::read($input),
                 $this->kind === 'hash/of' => self::hashed($input->text('token')),
                 $this->kind === 'hash/read' => self::held($input),
+                $this->kind === 'hash/hex' => self::heldByItsDigits($input),
                 $this->kind === 'random' => self::random($input),
                 $this->kind === 'code/mint' => self::code($input),
                 $this->kind === 'code/holds' => self::holds($input),
@@ -160,6 +161,13 @@ final class TokenVectorsTest extends VectorsTestCase
         [$written, $token] = [$input->text('written'), $input->text('token')];
 
         return Hash::read($written)->holds(Secret::of($token));
+    }
+
+    private static function heldByItsDigits(Input $input): bool
+    {
+        [$hex, $token] = [$input->text('hex'), $input->text('token')];
+
+        return Hash::readHex($hex)->holds(Secret::of($token));
     }
 
     /** @return array<string, string> */
