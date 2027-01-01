@@ -31,21 +31,19 @@
 import { resolve } from '@nightworksio/lunarlight-http';
 import { type Range, linesIn } from '@nightworksio/lunarlight-lines';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
-import { byteLength, lossy, upper, utf8 } from '@nightworksio/lunarlight-shared';
+import { byteLength, isBlank, lossy, upper, utf8 } from '@nightworksio/lunarlight-shared';
 
 import { PlaylistError } from './error.ts';
 import type { Limits } from './limits.ts';
 import { Options } from './options.ts';
 import { Address, type Role } from './playlist.ts';
-import { DEFINE, VARIANT, based, decoded } from './read.ts';
-import { Variables, queryParameter, substituted } from './variables.ts';
-import { rewritten } from './write.ts';
+import { DEFINE, Reading, VARIANT, decoded } from './read.ts';
+import { queryParameter, substituted } from './variables.ts';
+import { type Rewriting, rewriting } from './write.ts';
 
 /** What is read off both ends of a line. */
 const AROUND: ReadonlySet<string | undefined> = new Set([' ', '\t', '\uFEFF']);
 
-const SPACE = 0x20;
-const TAB = 0x09;
 const QUOTE = 0x22;
 const EQUALS = 0x3d;
 const COMMA = 0x2c;
@@ -70,8 +68,7 @@ const NAMING: ReadonlySet<number> = new Set(
  */
 export class Every {
     readonly #text: string;
-    readonly #bytes: Uint8Array;
-    readonly #limits: Limits;
+    readonly #rewritten: Rewriting;
     /**
      * Every address, in the order they are written. One in a tag names it, and the attribute it is
      * the value of, in capitals.
@@ -81,9 +78,8 @@ export class Every {
     /** @internal */
     constructor(text: string, bytes: Uint8Array, addresses: readonly Address[], limits: Limits) {
         this.#text = text;
-        this.#bytes = bytes;
-        this.#limits = limits;
         this.addresses = addresses;
+        this.#rewritten = rewriting(bytes, addresses, limits.mostBytes());
     }
 
     /** The text they were found in. */
@@ -98,7 +94,7 @@ export class Every {
      * @throws {PlaylistError} as `Playlist.rewrite`
      */
     rewrite(replace: (address: Address) => string | undefined): string {
-        return rewritten(this.#bytes, this.addresses, this.#limits.mostBytes(), replace);
+        return this.#rewritten(replace);
     }
 
     /** How many addresses there are. */
@@ -132,7 +128,7 @@ export function readEvery(text: Uint8Array | string, options: Options = new Opti
     const bytes = typeof text === 'string' ? utf8(text) : text;
     const limits = options.limits();
     const read = decoded(bytes, limits);
-    const finder = new Finder(bytes, options, based(options, bytes));
+    const finder = new Finder(bytes, options);
     for (const line of linesIn(bytes, 'all')) {
         // The empty line after the last line end is no line.
         if (line.number > 1 && line.whole[0] === line.whole[1]) {
@@ -165,29 +161,12 @@ interface Valued extends Written {
 }
 
 /** What is held between one line and the next. */
-class Finder {
-    readonly #bytes: Uint8Array;
-    readonly #options: Options;
-    readonly #base: string | undefined;
-    /** The bytes references may still add. */
-    readonly #budget: { left: number };
-    readonly #variables = Variables.growing();
+class Finder extends Reading {
     readonly addresses: Address[] = [];
     /** Whether the next line that is an address is a variant's. */
     #variant = false;
     /** How many addresses stood in a tag beside another. */
     #beside = 0;
-
-    constructor(bytes: Uint8Array, options: Options, base: string | undefined) {
-        this.#bytes = bytes;
-        this.#options = options;
-        this.#base = base;
-        this.#budget = { left: options.limits().mostExpanded() };
-    }
-
-    #slice([start, end]: Range): string {
-        return lossy(this.#bytes.subarray(start, end));
-    }
 
     /**
      * Holds the lines up to `line`, and the addresses that count as one, to the most there may be.
@@ -195,15 +174,15 @@ class Finder {
      * address once for each.
      */
     counted(line: number, at: number): void {
-        const most = this.#options.limits().mostLines();
+        const most = this.options.limits().mostLines();
         if (line + this.#beside > most) {
-            throw new PlaylistError('too_many_lines', this.#bytes, at, most);
+            throw new PlaylistError('too_many_lines', this.bytes, at, most);
         }
     }
 
     /** One line, as its content `span` holds it. */
     line(line: number, span: Range): void {
-        const content = this.#slice(span);
+        const content = this.slice(span);
         let [first, last] = [0, content.length];
         while (AROUND.has(content[first])) {
             first += 1;
@@ -237,7 +216,7 @@ class Finder {
         const defines = tag === DEFINE;
         const list = span[0] + byteLength(named);
         const values = valuesIn(
-            this.#bytes.subarray(0, span[1]),
+            this.bytes.subarray(0, span[1]),
             list,
             (name) => isAddress(name) || (defines && DEFINING.includes(name)),
         );
@@ -249,7 +228,7 @@ class Finder {
         );
         const value = this.#valueFrom(list, span[1]);
         const ahead = tag.endsWith('PREFETCH') && addresses.length === 0;
-        if (value[0] < value[1] && (ahead || SCHEME.test(this.#slice(value)))) {
+        if (value[0] < value[1] && (ahead || SCHEME.test(this.slice(value)))) {
             this.#found(line, 'attribute', whole(value), [tag, undefined]);
             return;
         }
@@ -264,9 +243,9 @@ class Finder {
 
     /** Where the whole value of a tag is, whose name ends at `start` and which ends at `end`. */
     #valueFrom(start: number, end: number): Range {
-        const after = blanksPast(this.#bytes, start, end);
-        const colon = after < end && this.#bytes[after] === COLON;
-        return [colon ? blanksPast(this.#bytes, after + 1, end) : after, end];
+        const after = blanksPast(this.bytes, start, end);
+        const colon = after < end && this.bytes[after] === COLON;
+        return [colon ? blanksPast(this.bytes, after + 1, end) : after, end];
     }
 
     /** Keeps the address `written`, of `role`, in the tag and the attribute of `named`. */
@@ -279,8 +258,8 @@ class Finder {
         const { span, inside, unquoted } = written;
         const replaced = this.#replaced(inside);
         // Variables that hold nothing leave no address to replace one with.
-        const reference = replaced === '' ? this.#slice(inside) : replaced;
-        const resolved = resolve(this.#base ?? reference, reference);
+        const reference = replaced === '' ? this.slice(inside) : replaced;
+        const resolved = resolve(this.base ?? reference, reference);
         this.addresses.push(new Address(line, span, role, named, reference, resolved, unquoted));
     }
 
@@ -289,14 +268,14 @@ class Finder {
      * defined.
      */
     #replaced(span: Range): string {
-        const written = this.#slice(span);
-        const replaced = substituted(written, this.#variables.variables, this.#budget);
+        const written = this.slice(span);
+        const replaced = substituted(written, this.variables.variables, this.budget);
         if ('text' in replaced) {
             return replaced.text;
         }
         if (replaced.unreplaced === 'expanded') {
-            const most = this.#options.limits().mostExpanded();
-            throw new PlaylistError('too_expanded', this.#bytes, span[0], most);
+            const most = this.options.limits().mostExpanded();
+            throw new PlaylistError('too_expanded', this.bytes, span[0], most);
         }
         return written;
     }
@@ -311,13 +290,13 @@ class Finder {
         const [named, value] = [get('NAME'), get('VALUE')];
         const [imported, queried] = [get('IMPORT'), get('QUERYPARAM')];
         if (named !== undefined && value !== undefined) {
-            this.#variables.define(this.#slice(named), this.#replaced(value));
+            this.variables.define(this.slice(named), this.#replaced(value));
         } else if (imported !== undefined) {
-            const name = this.#slice(imported);
-            this.#defined(name, this.#options.imported()?.get(name));
-        } else if (queried !== undefined && this.#base !== undefined) {
-            const name = this.#slice(queried);
-            const query = queryParameter(this.#base, name);
+            const name = this.slice(imported);
+            this.#defined(name, this.options.imported()?.get(name));
+        } else if (queried !== undefined && this.base !== undefined) {
+            const name = this.slice(queried);
+            const query = queryParameter(this.base, name);
             this.#defined(name, typeof query === 'string' ? undefined : query.value);
         }
     }
@@ -325,7 +304,7 @@ class Finder {
     /** Defines `name` as `value`, where it has one. */
     #defined(name: string, value: string | undefined): void {
         if (value !== undefined) {
-            this.#variables.define(name, value);
+            this.variables.define(name, value);
         }
     }
 }
@@ -419,11 +398,6 @@ function closing(list: Uint8Array, inside: number): number | undefined {
     const ended = next === undefined || next === COMMA || isBlank(next);
     const held = blankless(list, inside, close);
     return ended || held === inside || list[held - 1] !== EQUALS ? close : undefined;
-}
-
-/** Whether `byte` may stand between an attribute's name, its `=` and its value. */
-function isBlank(byte: number | undefined): boolean {
-    return byte === SPACE || byte === TAB;
 }
 
 /** Where `list` goes on after the spaces and the tabs at `start`, up to `end`. */

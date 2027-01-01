@@ -30,11 +30,23 @@ function readable(replacement: string, quoted: boolean): boolean {
     return plain && (quoted ? !replacement.includes('"') : !/^[# ]| $/u.test(replacement));
 }
 
+/** What writes a text again, with each address `replace` gives a new one for written as that. */
+export type Rewriting = (replace: (address: Address) => string | undefined) => string;
+
+/** What writes the text of `bytes` again with its `addresses` replaced, within `most` bytes. */
+export function rewriting(
+    bytes: Uint8Array,
+    addresses: readonly Address[],
+    most: number,
+): Rewriting {
+    return (replace) => rewritten(bytes, addresses, most, replace);
+}
+
 /**
  * The text of `bytes` with each of its `addresses` that `replace` gives a new one for written as
  * that, within `most` bytes.
  */
-export function rewritten(
+function rewritten(
     bytes: Uint8Array,
     addresses: readonly Address[],
     most: number,

@@ -28,7 +28,7 @@ import {
 } from './playlist.ts';
 import { type Group, type Known, addressesOf, known, knowsRequired } from './tags.ts';
 import { Value, float, integer } from './value.ts';
-import { Variables, isName, queryParameter, substituted } from './variables.ts';
+import { type Growing, Variables, isName, queryParameter, substituted } from './variables.ts';
 
 /** What the first line of every playlist is (RFC 8216 §4.3.1.1). */
 const HEADER = '#EXTM3U';
@@ -94,7 +94,7 @@ export function decoded(bytes: Uint8Array, limits: Limits): string {
  *
  * @throws {PlaylistError} where nothing can be resolved against it
  */
-export function based(options: Options, bytes: Uint8Array): string | undefined {
+function based(options: Options, bytes: Uint8Array): string | undefined {
     const base = options.address()?.expose();
     if (base !== undefined && parts(base).scheme === undefined) {
         throw new PlaylistError('relative_base', bytes, 0);
@@ -135,7 +135,7 @@ export function read(playlist: Uint8Array | string, options: Options = new Optio
     const bytes = typeof playlist === 'string' ? utf8(playlist) : playlist;
     const limits = options.limits();
     const text = opened(bytes, limits);
-    const reader = new Reader(bytes, options, based(options, bytes));
+    const reader = new Reader(bytes, options);
     // The lines are walked in the bytes held, so that a text given as a string is encoded once.
     for (const line of linesIn(bytes, 'newline')) {
         // The empty line after the last line end is no line of the playlist: RFC 8216 ends lines,
@@ -160,14 +160,31 @@ interface Variant {
     readonly skipped: boolean;
 }
 
-/** What a reader holds between one line and the next. */
-class Reader {
-    readonly #bytes: Uint8Array;
-    readonly #options: Options;
-    readonly #base: string | undefined;
+/** What every reader of a text holds: its bytes, what it is read with, and its variables so far. */
+export class Reading {
+    protected readonly bytes: Uint8Array;
+    protected readonly options: Options;
+    /** The address the text was fetched from, where there is one. */
+    protected readonly base: string | undefined;
     /** The bytes references may still add. */
-    readonly #budget: { left: number };
-    readonly #variables = Variables.growing();
+    protected readonly budget: { left: number };
+    protected readonly variables: Growing = Variables.growing();
+
+    constructor(bytes: Uint8Array, options: Options) {
+        this.bytes = bytes;
+        this.options = options;
+        this.base = based(options, bytes);
+        this.budget = { left: options.limits().mostExpanded() };
+    }
+
+    /** The text of the bytes in `range`, which starts and ends beside ASCII. */
+    slice([start, end]: Range): string {
+        return lossy(this.bytes.subarray(start, end));
+    }
+}
+
+/** What a reader holds between one line and the next. */
+class Reader extends Reading {
     readonly #tags: Tag[] = [];
     readonly #addresses: Address[] = [];
     readonly #skipped: Skipped[] = [];
@@ -182,20 +199,8 @@ class Reader {
     /** Where the first `IMPORT` is. */
     #import: number | undefined;
 
-    constructor(bytes: Uint8Array, options: Options, base: string | undefined) {
-        this.#bytes = bytes;
-        this.#options = options;
-        this.#base = base;
-        this.#budget = { left: options.limits().mostExpanded() };
-    }
-
-    /** The text of the bytes in `range`, which starts and ends beside ASCII. */
-    slice([start, end]: Range): string {
-        return lossy(this.#bytes.subarray(start, end));
-    }
-
     #error(kind: Kind, at: number, limit?: number): PlaylistError {
-        return new PlaylistError(kind, this.#bytes, at, limit);
+        return new PlaylistError(kind, this.bytes, at, limit);
     }
 
     #skip(line: number, span: Range, reason: Skip): void {
@@ -204,7 +209,7 @@ class Reader {
 
     /** One line, as its content `span` holds it. */
     line(line: number, span: Range): void {
-        const content = this.#bytes.subarray(...span);
+        const content = this.bytes.subarray(...span);
         const first = content.find((byte) => byte !== SPACE);
         if (first === undefined) {
             this.#skip(line, span, 'blank');
@@ -274,19 +279,19 @@ class Reader {
         }
         // Without a base, an absolute reference is its own: resolving it against itself takes its
         // dot segments out as any base would.
-        const resolved = resolve(this.#base ?? reference, reference);
+        const resolved = resolve(this.base ?? reference, reference);
         this.#addresses.push(new Address(line, span, role, named, reference, resolved));
     }
 
     /** `text`, at byte `at`, with its references replaced. */
     #substituted(text: string, at: number): string {
-        const replaced = substituted(text, this.#variables.variables, this.#budget);
+        const replaced = substituted(text, this.variables.variables, this.budget);
         if ('text' in replaced) {
             return replaced.text;
         }
         const { unreplaced } = replaced;
         if (unreplaced === 'expanded') {
-            throw this.#error('too_expanded', at, this.#options.limits().mostExpanded());
+            throw this.#error('too_expanded', at, this.options.limits().mostExpanded());
         }
         throw this.#error('undefined_variable', at + unreplaced);
     }
@@ -386,7 +391,7 @@ class Reader {
         value: string | undefined,
     ): Pair[] {
         if (tag.form === 'attributes' && valued !== undefined) {
-            const pairs = pairsIn(this.#bytes, valued, end);
+            const pairs = pairsIn(this.bytes, valued, end);
             if (typeof pairs === 'number') {
                 throw this.#error('bad_attributes', pairs);
             }
@@ -442,21 +447,21 @@ class Reader {
             }
         } else if (how === 'IMPORT') {
             this.#import ??= at;
-            value = this.#options.imported()?.get(name);
+            value = this.options.imported()?.get(name);
             if (value === undefined) {
                 throw this.#error('unimported_variable', at);
             }
         } else {
             value = this.#queried(name, at);
         }
-        if (!this.#variables.define(name, value)) {
+        if (!this.variables.define(name, value)) {
             throw this.#error('repeated_variable', at);
         }
     }
 
     /** The value of the variable `name` a `QUERYPARAM` at `at` defines from the playlist's address. */
     #queried(name: string, at: number): string {
-        const queried = this.#base === undefined ? 'missing' : queryParameter(this.#base, name);
+        const queried = this.base === undefined ? 'missing' : queryParameter(this.base, name);
         if (queried === 'missing') {
             throw this.#error('missing_query_parameter', at);
         }
@@ -502,9 +507,9 @@ class Reader {
                 tags: this.#tags,
                 addresses: this.#addresses,
                 skipped: this.#skipped,
-                variables: this.#variables.variables,
+                variables: this.variables.variables,
             },
-            this.#bytes,
+            this.bytes,
             limits,
         );
     }
