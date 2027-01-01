@@ -11,8 +11,7 @@
 
 use std::time::{Duration, Instant};
 
-use lunarlight_secret::SecretText;
-use lunarlight_secret::withheld::{path_without_credentials, withheld, withheld_text};
+use lunarlight_withheld::{Withholder, path_without_credentials, withheld, withheld_text};
 use serde_json::Value;
 
 /// How long a text is, which is read in a small part of [`LONG`], and in many
@@ -29,7 +28,7 @@ fn took(front: &str, piece: &str, bytes: usize) -> Duration {
     let shown = [
         withheld(&text),
         withheld_text(&text),
-        SecretText::plain(format!("https://a/{text}")).without_credentials(),
+        Withholder::default().url_without_credentials(&format!("https://a/{text}")),
         path_without_credentials(&text),
     ];
     let took = start.elapsed();

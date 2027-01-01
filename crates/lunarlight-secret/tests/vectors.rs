@@ -75,7 +75,8 @@
 //!   "behind" }`, each `{ "address", "path", "withheld" }`: how many bytes are
 //!   shown of the text as the path of a URL, `https://a/` in front of it, as a
 //!   path and as lines of prose. Each language reads these pieces for a test
-//!   of the time they take as well (`tests/repeated.rs`).
+//!   of the time they take as well (`lunarlight-withheld`'s
+//!   `tests/repeated.rs`).
 //! - `redaction/…`: `input` is `{ "redaction" }`, a secret's name, or
 //!   `null` for none. `expect` is `{ "ok": <text> }`, what `redaction`
 //!   writes for it: `[REDACTED:NAME]` with the name as it is, or

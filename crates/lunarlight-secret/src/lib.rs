@@ -9,7 +9,7 @@
 //! Every other component that carries a credential carries it in one of
 //! these types, which is why this crate is in the lowest layer. It names
 //! the components that read a host's name and an address, which name none
-//! themselves, and the one that writes its port.
+//! themselves, the one that writes its port, and the one that withholds.
 //!
 //! A secret shows its name wherever it is printed, and its value only to
 //! a caller that asks for it by name:
@@ -108,7 +108,6 @@ mod messages;
 mod port;
 mod secret;
 mod text;
-pub mod withheld;
 
 #[cfg(test)]
 mod leak;
@@ -121,6 +120,9 @@ pub use bound::{Bound, BoundError, Carried, Host, HostFault, Misdirected, Misdir
 pub use environment::EnvSecrets;
 pub use error::SecretError;
 pub use lunarlight_port::Boxed;
+/// The rules that take credentials out of text that was never held in one
+/// of this crate's types, a component of its own that stands below it.
+pub use lunarlight_withheld as withheld;
 pub use port::{DynSecrets, Secrets};
 pub use secret::{REDACTED, REDACTED_PREFIX, STAND_IN, Secret, redaction, same};
 pub use text::{SecretText, Segment, without_secrets};

@@ -13,7 +13,7 @@ lunarlight/
   rust-toolchain.toml     the pinned toolchain (1.99.1) and both wasm32 targets
   crates/
     lunarlight/           every component behind a feature of its name (ADR-0011)
-    lunarlight-secret/ -clock/ -rand/ -http/ -problem/ -redact/ -webhook/
+    lunarlight-secret/ -withheld/ -clock/ -rand/ -http/ -problem/ -redact/ -webhook/
     lunarlight-statement/ -egress/ -egress-reqwest/ -egress-fetch/
     lunarlight-egress-wasi/ -testkit/ -cassette/ -doctor/ -locale/
     lunarlight-messageformat/ -facts/ -markdown/ -pace/ -store/

@@ -7,9 +7,10 @@ pub(super) const BASE: &[Component] = &[
     // The environment-backed `Secrets` reads the environment and the files
     // it names. Its port is written by `port`, the hosts a secret is bound
     // to are read by `idna`'s grammar of a host's name and `ip`'s reading
-    // of an address, and a word is read by `unicode`'s classes. `idna` is
-    // a rank above `unicode` and `ip` one above `said`, so `secret` stands
-    // a rank above both.
+    // of an address, and what reads as a credential in a text is
+    // `withheld`'s to say. `idna` is a rank above `unicode` and `ip` and
+    // `withheld` each one above `said`, so `secret` stands a rank above
+    // the three.
     Component {
         rank: 2,
         ..ambient(
@@ -18,6 +19,10 @@ pub(super) const BASE: &[Component] = &[
             &["std::env::vars_os", "std::fs::read_to_string"],
         )
     },
+    // Another system's words, with every credential in them withheld. A
+    // word is read by `unicode`'s classes, and what a message says is kept
+    // as `said` has it, each a rank below it.
+    at(1, core("lunarlight-withheld", Layer::Base)),
     // The system clock reads the host's time. Its ports are written by
     // `port` in the same way, and why a timeout is refused it says through
     // `said`, a rank below it.

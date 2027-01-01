@@ -2,7 +2,6 @@ use regex::bytes::{Regex, RegexBuilder};
 use serde_json::Value;
 
 use super::*;
-use crate::testing::JWT_PIECES;
 use lunarlight_testkit::every_text;
 
 /// The rule as a regular expression engine reads it.
@@ -53,6 +52,15 @@ fn inputs(component: &str) -> Vec<String> {
     texts
 }
 
+/// What a near miss of a token is made of, as every twin reads it.
+fn pieces() -> Vec<String> {
+    let tables: Value =
+        serde_json::from_str(include_str!("../../../lunarlight-secret/tables.json")).unwrap();
+    let pieces: Vec<String> = serde_json::from_value(tables["JWT_PIECES"].clone()).unwrap();
+    assert!(pieces.len() > 10);
+    pieces
+}
+
 /// The scanner finds what the pattern finds, token for token, in every text of
 /// the vectors of the withholder and of `lunarlight-redact`, which takes the
 /// pattern as its shape, and in every near miss of a token.
@@ -62,7 +70,9 @@ fn the_scanner_finds_what_the_pattern_finds() {
     let mut corpus = inputs("secret");
     corpus.extend(inputs("redact"));
     let vectors = corpus.len();
-    corpus.extend(every_text(&JWT_PIECES, 4));
+    let pieces = pieces();
+    let pieces: Vec<&str> = pieces.iter().map(String::as_str).collect();
+    corpus.extend(every_text(&pieces, 4));
     let mut tokens = 0;
     for text in &corpus {
         let found = found(&pattern, text);

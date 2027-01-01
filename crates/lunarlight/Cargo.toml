@@ -75,6 +75,7 @@ base = [
   "shown",
   "unicode",
   "units",
+  "withheld",
 ]
 values = [
   "cloudevents",
@@ -459,6 +460,7 @@ tuf = ["dep:lunarlight-tuf"]
 typed = ["dep:lunarlight-typed"]
 unicode = ["dep:lunarlight-unicode"]
 units = ["dep:lunarlight-units"]
+withheld = ["dep:lunarlight-withheld"]
 url = ["dep:lunarlight-url"]
 version = ["dep:lunarlight-version"]
 wrangler = ["dep:lunarlight-wrangler"]
@@ -605,6 +607,7 @@ lunarlight-webauthn = { workspace = true, optional = true }
 lunarlight-webhook = { workspace = true, optional = true }
 lunarlight-webhook-sender = { workspace = true, optional = true }
 lunarlight-webpush = { workspace = true, optional = true }
+lunarlight-withheld = { workspace = true, optional = true }
 lunarlight-xml = { workspace = true, optional = true }
 lunarlight-yaml = { workspace = true, optional = true }
 

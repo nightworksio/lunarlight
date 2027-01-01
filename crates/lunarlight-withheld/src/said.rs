@@ -20,7 +20,7 @@ use super::withheld_text;
 ///
 /// ```
 /// use lunarlight_said::Message;
-/// use lunarlight_secret::withheld::QuotedSaid;
+/// use lunarlight_withheld::QuotedSaid;
 ///
 /// let refused = Message::new("acme.refused", "refused with token=hunter2".to_owned())
 ///     .public("because", "token=hunter2");

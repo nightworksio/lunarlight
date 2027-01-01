@@ -11,18 +11,18 @@ use super::names::segment_words;
 ///
 /// Longer than any word or version a path is built from, and shorter than the keys
 /// and passkeys services put there: thirty-two hexadecimal digits is the usual shape.
-pub(crate) const KEY_LENGTH: usize = 20;
+pub const KEY_LENGTH: usize = 20;
 
 /// The most characters of a piece that says nothing of what it stands in: `Q4`, `v2`
 /// and `3D` are in titles, and a key is cut as short. The words of a name are as long
 /// on the average at the least.
-pub(crate) const SHORT: usize = 3;
+pub const SHORT: usize = 3;
 
 /// The most digits of a number that ends words written together, `getUserById2`.
-pub(crate) const MOST_NUMBER: usize = 4;
+pub const MOST_NUMBER: usize = 4;
 
 /// The length of a commit's hash.
-pub(crate) const COMMIT: usize = 40;
+pub const COMMIT: usize = 40;
 
 /// A prefix a vendor's keys open with, and what follows it: what tells a key from
 /// a name in a path, and the shape `lunarlight-redact` takes the vendor's keys out
@@ -302,7 +302,7 @@ fn literal(prefix: &str) -> String {
 }
 
 /// What parts the pieces of a name or of a key.
-pub(crate) const JOINTS: [char; 6] = ['_', ':', '.', '=', '+', '-'];
+pub const JOINTS: [char; 6] = ['_', ':', '.', '=', '+', '-'];
 
 /// The fewest and the most letters of a key's kind, and the digits of its version.
 const LEAST_KIND: usize = 2;

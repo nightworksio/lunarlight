@@ -16,11 +16,13 @@ use serde_json::json;
 
 use crate::secret::{NAMED, REDACTED, REDACTED_PREFIX, STAND_IN};
 use crate::testing::JWT_PIECES;
-use crate::withheld::key::{
-    COMMIT, JOINTS, KEY_KINDED, KEY_LENGTH, KEY_PREFIXES, MOST_NUMBER, SHORT, key_pattern,
+use crate::withheld::tables::{
+    COMMIT, COMMIT_WORDS, JOINTS, KEY_LENGTH, KEY_NAMES, MOST_NUMBER, SECRET_HEADERS,
+    SEGMENT_WORDS, SHORT,
 };
-use crate::withheld::names::{COMMIT_WORDS, KEY_NAMES, SECRET_HEADERS, SEGMENT_WORDS};
-use crate::withheld::{ACCOUNT_WORDS, CREDENTIAL_WORDS, JWT, WHOLE_WORDS};
+use crate::withheld::{
+    ACCOUNT_WORDS, CREDENTIAL_WORDS, JWT, KEY_KINDED, KEY_PREFIXES, WHOLE_WORDS, key_pattern,
+};
 
 /// The ranges of the characters `holds` takes, each written `FIRST..LAST`
 /// in hexadecimal, as Unicode's own files write a range.

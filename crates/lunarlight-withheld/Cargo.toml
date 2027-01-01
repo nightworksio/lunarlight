@@ -1,0 +1,32 @@
+[package]
+name = "lunarlight-withheld"
+description = "Another system's words, kept with every credential in them withheld"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+# What a message says, whose arguments are withheld as its English is.
+lunarlight-said.workspace = true
+# The classes a word is read by, of one version of Unicode in every
+# toolchain and in every twin.
+lunarlight-unicode.workspace = true
+
+[dev-dependencies]
+# The vectors of the rules, which `lunarlight-secret` answers with its own.
+lunarlight-testkit = { workspace = true, features = ["vectors"] }
+# The JWT rule compiled, which the withholder's own scanner is held to.
+regex.workspace = true
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true
+
+[package.metadata.lunarlight]
+# What the site says the crate does, in a sentence for someone new to it.
+plain = "Takes passwords and keys out of another program's words before anyone reads them."

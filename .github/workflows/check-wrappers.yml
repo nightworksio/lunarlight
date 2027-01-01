@@ -49,6 +49,7 @@ on:
       - crates/lunarlight-toml/**
       - crates/lunarlight-unicode/**
       - crates/lunarlight-units/**
+      - crates/lunarlight-withheld/**
       - crates/lunarlight-yaml/**
       - Cargo.toml
       - Cargo.lock

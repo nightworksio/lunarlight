@@ -201,9 +201,9 @@ HTTP fixtures, and `doctor` reports.
    `SecretError`, whose four ways are every way a secret is not read, so
    that a match on it answers each. An error whose
    reasons form an enum answers it as `reason()`. An error that quotes
-   another system holds its words in `secret::withheld::Quoted`, which
-   withholds them as it is made, and no error's code outside `secret` calls
-   `withheld_text` itself, so a credential the other side repeated is not
+   another system holds its words in `withheld::Quoted`, which
+   withholds them as it is made, and no error's code outside `withheld` and
+   `secret` calls `withheld_text` itself, so a credential the other side repeated is not
    shown. Those words are cut by `Withholder::excerpt`, which
    `Quoted::excerpt` uses with the standard marker: it withholds before it
    cuts and withholds the cut again, so no cut leaves part of a credential
@@ -259,8 +259,8 @@ Every editor of a structured text names its edits and refusals as
 ```
 L0 base      .0 port · backoff · named · bytes · calendar · unicode
                 encoding · lock · said
-             .1 clock · rand · lines · units · idna · glob · ip · cbor
-                textmark
+             .1 withheld · clock · rand · lines · units · idna · glob · ip
+                cbor · textmark
              .2 secret · shown · places
 L1 values    .0 problem · directive
              .1 http · locale · xml · json · yaml · toml · version · schedule
@@ -328,8 +328,9 @@ What stands above another in its own layer, and why:
   misspelt one meant, through `named`.
 - **L0, over `ip`.** `places` counts a client by the range `ip` says it is.
 - **L0, over `unicode`.** `idna` reads each character by `unicode`'s
-  tables. `secret` holds a host it is bound to to `idna`'s grammar, reads
-  an address as `ip` does and a word by `unicode`'s classes.
+  tables, and `withheld` a word by its classes. `secret` holds a host it
+  is bound to to `idna`'s grammar, reads an address as `ip` does, and
+  hands on the rules of `withheld` beside its own types.
 - **L1, over `problem`.** `problem` and `directive` use none of their
   layer, and every other core crate of the layer uses `problem` behind
   its `problem` feature.
@@ -472,8 +473,8 @@ each in its tests alone, and none uses it.
 Each layer's components are described in a file of their own:
 
 - [L0 base](.docs/spec/l0.md) and [what a text is read
-  by](.docs/spec/l0-text.md): `secret`, `clock`, `rand`, `port`, `lines`,
-  `glob`, `shown`, `backoff`, `named`, `ip`, `cbor`, `units`, `bytes`,
+  by](.docs/spec/l0-text.md): `secret`, `withheld`, `clock`, `rand`, `port`,
+  `lines`, `glob`, `shown`, `backoff`, `named`, `ip`, `cbor`, `units`, `bytes`,
   `calendar`, `idna`, `encoding`, `unicode`, `lock`, `places`, `said`,
   `textmark`.
 - [L1 values](.docs/spec/l1.md), [those of HTTP](.docs/spec/l1-http.md),

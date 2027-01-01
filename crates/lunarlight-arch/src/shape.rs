@@ -26,7 +26,8 @@
 //!   cannot use, and a second `Boxed` is a second type for one thing.
 //! - An error that quotes another system holds its words in a
 //!   `lunarlight_secret::withheld::Quoted`, and no code of an error outside
-//!   the secret crate calls `withheld_text` itself: a type that withholds
+//!   the secret crate and the one it hands on, `lunarlight-withheld`,
+//!   calls `withheld_text` itself: a type that withholds
 //!   as it is made cannot be handed a text that skipped it.
 //! - Every public error of a core crate converts into a `Problem` behind a
 //!   feature, as the `explained` module says.
@@ -130,7 +131,8 @@ fn findings_by(table: &Facts, workspace: &Workspace) -> Result<Vec<Finding>, Rea
             found.extend(ports(&items, port_crate));
             found.extend(bounds(&items));
             found.extend(limits::findings(&items));
-            if package.name != format!("{}secret", table.prefix) {
+            let withholds = ["secret", "withheld"];
+            if !withholds.contains(&package.name.strip_prefix(table.prefix).unwrap_or_default()) {
                 found.extend(quotes(&items));
             }
             if package.name != format!("{}http", table.prefix) {
@@ -646,8 +648,8 @@ fn ports(items: &[Item], port_crate: bool) -> Vec<Finding> {
     found
 }
 
-/// The function that withholds a text, which only the secret crate calls
-/// from an error's code.
+/// The function that withholds a text, which only the crate that declares
+/// it and the secret crate above it call from an error's code.
 const WITHHOLDS: &str = "withheld_text";
 
 /// Whether `tokens`, however deep, name an error: a type whose name ends in
