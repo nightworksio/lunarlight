@@ -86,13 +86,22 @@ def answer(kind: str, given: dict[str, Any]) -> Any:
         return written(Event.from_json(held(given, "document"), limits(given)))
     if kind == "json/batch":
         return [written(one) for one in Event.batch_from_json(held(given, "document"), limits(given))]
+    if kind == "json/each":
+        read = Event.each_of_batch(held(given, "document"), limits(given))
+        return [told(one) if isinstance(one, CloudEventError) else {"ok": written(one)} for one in read]
     if kind == "json/write":
         return event(given["event"]).to_json().decode()
     if kind == "http/read":
-        read = received([(name, value) for name, value in given["headers"]], held(given, "body"), limits(given))
-        return {"mode": read.mode, "events": [written(one) for one in read.events]}
+        message = received([(name, value) for name, value in given["headers"]], held(given, "body"), limits(given))
+        return {"mode": message.mode, "events": [written(one) for one in message.events]}
     assert kind == "http/write", f"no kind of case {kind}"
     return sent(given)
+
+
+def told(refused: CloudEventError) -> dict[str, Any]:
+    """``refused`` as a vector writes it."""
+    said = {"error": refused.kind, "attribute": refused.attribute, "event": refused.event}
+    return {name: value for name, value in said.items() if value is not None}
 
 
 def test_every_vector_is_answered_as_it_expects() -> None:
@@ -103,7 +112,6 @@ def test_every_vector_is_answered_as_it_expects() -> None:
         try:
             return expected, {"ok": answer("/".join(case.split("/")[:2]), given)}
         except CloudEventError as refused:
-            said = {"error": refused.kind, "attribute": refused.attribute, "event": refused.event}
-            return expected, {name: value for name, value in said.items() if value is not None}
+            return expected, told(refused)
 
-    assert answer_every(((case, case) for case in texts), one) == 176
+    assert answer_every(((case, case) for case in texts), one) == 190

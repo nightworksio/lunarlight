@@ -32,7 +32,8 @@ value, which is passed on byte for byte: a number past what a float holds
 comes through a hop unchanged. `json.loads(data.text)` reads it.
 
 `Event.from_json` and `to_json` read and write one event in JSON, and
-`batch_from_json` and `batch_to_json` a batch. `Message.binary`,
+`batch_from_json` and `batch_to_json` a batch, and `each_of_batch` answers
+for each event of one by itself. `Message.binary`,
 `structured` and `batched` write one over HTTP, and `received` reads a
 request or a response in whichever mode it came. It hands the engine the
 headers of the event alone, since any other may hold a credential.

@@ -9,6 +9,7 @@ use crate::failure::guarded;
 /// Adds the functions of `cloudevents` to `module`.
 pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(cloudevents_received, module)?)?;
+    module.add_function(wrap_pyfunction!(cloudevents_each, module)?)?;
     module.add_function(wrap_pyfunction!(cloudevents_checked, module)?)?;
     module.add_function(wrap_pyfunction!(cloudevents_message, module)?)?;
     Ok(())
@@ -19,6 +20,13 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
 #[pyfunction]
 fn cloudevents_received(headers: &str, body: &[u8], limits: &str) -> PyResult<String> {
     guarded(|| bridge::received(headers, body, limits))
+}
+
+/// What is answered for each event of the batch `document` writes, read
+/// within the JSON `limits`, as JSON.
+#[pyfunction]
+fn cloudevents_each(document: &[u8], limits: &str) -> PyResult<String> {
+    guarded(|| bridge::each(document, limits))
 }
 
 /// The parts of the event the JSON `event` writes, each held to its rule,
