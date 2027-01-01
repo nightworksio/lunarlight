@@ -8,7 +8,7 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
 use lunarlight_messageformat::{MessageError, PluralFormsError, PseudoError};
-use lunarlight_said::Says as _;
+use lunarlight_said::{Said, Says as _};
 
 use crate::entries::invalid_argument_exception;
 #[cfg(feature = "problem")]
@@ -30,8 +30,8 @@ use crate::thrown::{Made, thrown_by_factories};
 #[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct Unreadable {
-    errors: Vec<Placed>,
-    /// The crate's error the refusal is explained with, where there is one.
+    /// Why it was refused, or nothing where PHP made the exception with no
+    /// constructor, which PHP never does of a final class of an extension.
     refusal: Option<Refusal>,
 }
 
@@ -40,13 +40,30 @@ type Placed = (&'static str, usize, Range<usize>);
 
 /// The crate's error a message or a header could not be read for.
 enum Refusal {
-    /// The first error of a message.
-    Message(MessageError),
+    /// The errors of a message.
+    Message(Vec<MessageError>),
     /// The one error of a header: reading stops at it.
     Forms(PluralFormsError),
     /// A message that is not written as a pseudo-localised one, as it
     /// cannot be read.
     Pseudo(PseudoError),
+}
+
+impl Refusal {
+    /// Every error of it, by its kind, its line and its place.
+    fn placed(&self) -> Vec<Placed> {
+        let errors = match self {
+            Self::Message(errors) => errors.as_slice(),
+            Self::Forms(error) => {
+                return vec![(error.kind(), error.place().line(), error.span())];
+            }
+            Self::Pseudo(error) => error.errors(),
+        };
+        let errors = errors.iter();
+        errors
+            .map(|error| (error.kind(), error.place().line(), error.span()))
+            .collect()
+    }
 }
 
 #[php_impl]
@@ -61,8 +78,8 @@ impl Unreadable {
     #[php(getter)]
     pub fn get_errors(&self) -> Result<Zval, PhpException> {
         let mut errors = ZendHashTable::new();
-        for (kind, line, span) in &self.errors {
-            errors.push(super::place(kind, *line, span)?)?;
+        for (kind, line, span) in self.placed() {
+            errors.push(super::place(kind, line, &span)?)?;
         }
         errors.into_zval(false).map_err(PhpException::from)
     }
@@ -70,10 +87,8 @@ impl Unreadable {
     /// The kind of the first error, in `snake_case`: the name it has in
     /// every language, which every refusal answers.
     pub fn kind(&self) -> &'static str {
-        self.errors
-            .first()
-            .map(|(kind, ..)| *kind)
-            .unwrap_or_default()
+        let first = self.placed().into_iter().next();
+        first.map(|(kind, ..)| kind).unwrap_or_default()
     }
 }
 
@@ -83,10 +98,10 @@ impl Unreadable {
 #[php_impl_interface]
 impl Explain for Unreadable {
     fn explain(&self, code: &Code) -> Result<Problem, PhpException> {
-        let explained = self.refusal.as_ref().map(|refusal| match refusal {
-            Refusal::Message(error) => explained(error, code),
-            Refusal::Forms(error) => explained(error, code),
-            Refusal::Pseudo(error) => explained(error, code),
+        let explained = self.refusal.as_ref().and_then(|refusal| match refusal {
+            Refusal::Message(errors) => errors.first().map(|error| explained(error, code)),
+            Refusal::Forms(error) => Some(explained(error, code)),
+            Refusal::Pseudo(error) => Some(explained(error, code)),
         });
         // A message with no error to name was refused for none, and PHP
         // makes no `Unreadable` with no constructor of a final class.
@@ -96,25 +111,17 @@ impl Explain for Unreadable {
     }
 }
 
-/// Each of `errors`, by its kind, its line and its place.
-fn placed(errors: &[MessageError]) -> Vec<Placed> {
-    let errors = errors.iter();
-    errors
-        .map(|error| (error.kind(), error.place().line(), error.span()))
-        .collect()
-}
-
 impl Unreadable {
-    /// The `Unreadable` of a message that has `errors`, which names the
-    /// first, to be thrown.
-    pub(super) fn message(errors: Vec<MessageError>) -> PhpException {
-        let placed = placed(&errors);
-        let first = errors.into_iter().next();
-        let message = first.as_ref().map(ToString::to_string).unwrap_or_default();
-        let said = first.as_ref().map(|first| first.said().into_owned());
+    /// Every error of it, by its kind, its line and its place.
+    fn placed(&self) -> Vec<Placed> {
+        self.refusal.as_ref().map_or_else(Vec::new, Refusal::placed)
+    }
+
+    /// The `Unreadable` of `refusal`, in the words of its first error,
+    /// `message` and `said`, to be thrown.
+    fn saying(refusal: Refusal, message: String, said: Option<Said<'static>>) -> PhpException {
         let fields = Self {
-            errors: placed,
-            refusal: first.map(Refusal::Message),
+            refusal: Some(refusal),
         };
         Made {
             said,
@@ -123,37 +130,27 @@ impl Unreadable {
         .thrown()
     }
 
+    /// The `Unreadable` of a message that has `errors`, which names the
+    /// first, to be thrown.
+    pub(super) fn message(errors: Vec<MessageError>) -> PhpException {
+        let first = errors.first();
+        let message = first.map(ToString::to_string).unwrap_or_default();
+        let said = first.map(|first| first.said().into_owned());
+        Self::saying(Refusal::Message(errors), message, said)
+    }
+
     /// The `Unreadable` of a header that cannot be read, with its one
     /// error, to be thrown.
     pub(super) fn forms(error: PluralFormsError) -> PhpException {
-        let errors = vec![(error.kind(), error.place().line(), error.span())];
-        let message = error.to_string();
-        let said = error.said().into_owned();
-        let fields = Self {
-            errors,
-            refusal: Some(Refusal::Forms(error)),
-        };
-        Made {
-            said: Some(said),
-            ..Made::new(fields, message)
-        }
-        .thrown()
+        let (message, said) = (error.to_string(), error.said().into_owned());
+        Self::saying(Refusal::Forms(error), message, Some(said))
     }
 
     /// The `Unreadable` of a message that is not written as a
     /// pseudo-localised one as it cannot be read, with every error, to be
     /// thrown.
     pub(super) fn pseudo(error: PseudoError) -> PhpException {
-        let message = error.to_string();
-        let said = error.said().into_owned();
-        let fields = Self {
-            errors: placed(error.errors()),
-            refusal: Some(Refusal::Pseudo(error)),
-        };
-        Made {
-            said: Some(said),
-            ..Made::new(fields, message)
-        }
-        .thrown()
+        let (message, said) = (error.to_string(), error.said().into_owned());
+        Self::saying(Refusal::Pseudo(error), message, Some(said))
     }
 }
