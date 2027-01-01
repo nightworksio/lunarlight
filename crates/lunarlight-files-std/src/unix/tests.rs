@@ -5,10 +5,12 @@ use std::path::Path;
 use lunarlight_files::{FilesErrorKind, Kept};
 
 use rustix::fd::OwnedFd;
-use rustix::fs::{Mode, openat};
+use rustix::fs::{AtFlags, Mode, openat};
 use rustix::io::Errno;
 
-use super::{Calls, READING, SYSTEM, opened_where, read, remove, remove_directory, write, written};
+use super::{
+    Calls, READING, SYSTEM, opened_where, read, remove, remove_directory, removed, write, written,
+};
 use crate::tests::{below, names, project, scratch, untouched};
 use crate::{ATTEMPTS, Directory};
 
@@ -634,4 +636,78 @@ fn a_file_is_written_over_where_it_stands_and_keeps_all_but_what_it_holds() {
     assert!(files.overwrite_blocking(&below("pipe"), b"x").is_err());
     assert_eq!(files.overwrite_blocking(&below("absent"), b"x"), Ok(false));
     assert!(!root.join("absent").exists());
+}
+
+#[test]
+fn a_write_flushes_each_directory_it_made_and_says_where_one_was_not() {
+    let (_dir, root, _elsewhere) = project("write-way");
+    let unflushed = |failing: &'static str| {
+        let at = std::fs::metadata(&root).unwrap().ino();
+        let fsync = move |here: &OwnedFd| {
+            let is_root = rustix::fs::fstat(here)?.st_ino == at;
+            if is_root == (failing == "root") {
+                Err(Errno::IO)
+            } else {
+                Ok(())
+            }
+        };
+        let calls = Calls {
+            fsync: &fsync,
+            ..SYSTEM
+        };
+        let path = below(&format!("{failing}/new"));
+        let files = Directory::new(&root);
+        written(&files, &path, b"x", Kept::OWNER, &|| (), &calls)
+    };
+    for failing in ["root", "last"] {
+        let refused = unflushed(failing).unwrap_err();
+        assert_eq!(refused.reason(), FilesErrorKind::Unflushed, "{failing}");
+        assert_eq!(std::fs::read(root.join(failing).join("new")).unwrap(), b"x");
+    }
+}
+
+#[test]
+fn a_removal_is_flushed_and_one_that_is_not_is_said_once_it_is_done() {
+    let (_dir, root, _elsewhere) = project("remove-flushed");
+    let files = Directory::new(&root);
+    let flushed = std::cell::Cell::new(0_u32);
+    let counts = |_: &_| {
+        flushed.set(flushed.get() + 1);
+        Ok(())
+    };
+    let fails = |_: &_| Err(Errno::IO);
+    let (counting, failing) = (
+        Calls {
+            fsync: &counts,
+            ..SYSTEM
+        },
+        Calls {
+            fsync: &fails,
+            ..SYSTEM
+        },
+    );
+    let take =
+        |path: &str, how, calls: &Calls<'_>| removed(&files, &below(path), how, &|| (), calls);
+    for (path, how) in [
+        ("file", AtFlags::empty()),
+        ("directory", AtFlags::REMOVEDIR),
+    ] {
+        let make = || {
+            if how == AtFlags::REMOVEDIR {
+                std::fs::create_dir(root.join(path)).unwrap();
+            } else {
+                std::fs::write(root.join(path), "x").unwrap();
+            }
+        };
+        flushed.set(0);
+        make();
+        assert_eq!(take(path, how, &counting), Ok(true), "{path}");
+        assert_eq!(take(path, how, &counting), Ok(false), "{path}");
+        assert_eq!(flushed.get(), 1, "{path}");
+        make();
+        let refused = take(path, how, &failing).unwrap_err();
+        assert_eq!(refused.reason(), FilesErrorKind::Unflushed, "{path}");
+        assert!(!root.join(path).exists(), "{path}");
+        assert_eq!(take(path, how, &failing), Ok(false), "{path}");
+    }
 }

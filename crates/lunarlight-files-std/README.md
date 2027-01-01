@@ -26,8 +26,14 @@ later may pass; every other is refused in its words.
   new one whole, a crash keeps one of them, and a link standing at the
   name is replaced and not written through. A write that fails takes its
   own file away.
-- Where the directory alone could not be flushed, the file is in its
-  place and the refusal is
+- A directory made on the way is flushed in the one above it, so the file
+  is not lost with its directory. A power cut after an answer of `Ok` takes
+  nothing of it back, a removal among them, on a disk that keeps what it was
+  told to flush. That is one flush for the file, one for its directory and
+  one for each directory that was made: none for one that was there, which
+  is on the disk as far as whoever made it asked.
+- Where a directory could not be flushed, what was asked is done and the
+  refusal is
   `FilesErrorKind::Unflushed`:
   it may not survive a power cut. After any other refusal of a write the
   old file is there as it was.
@@ -54,7 +60,8 @@ later may pass; every other is refused in its words.
   its reader. One written over where it stands is looked at after each
   piece, and refused as changed: by when it was last written, as finely as
   the file system keeps that, and by its length.
-- A removal takes the name away through its directory's handle.
+- A removal takes the name away through its directory's handle, and flushes
+  the directory.
 - A file is written over where it stands by
   `Directory::overwrite_blocking` alone, for one that cannot be
   replaced: through no link, once its handle is known to be of a plain
@@ -149,6 +156,8 @@ the name, and none shows a file half written.
    where nothing stands, and then the rename over that. It is for a
    directory, which has no hard links, and for a file system without
    them, as FAT.
+   - A file that is to be named whole (`Kept::named_whole`), as a claim's
+     is, is refused here, as unsupported, with nothing made.
    - For that moment a reader finds the file empty, or the directory, and
      a crash there leaves it so. What was to be moved stands whole at its
      old name. The name is taken from then on, until somebody removes

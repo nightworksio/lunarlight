@@ -1101,3 +1101,106 @@ fn modes_left_to_the_umask_are_those_the_system_makes() {
     assert_eq!(mode(&root.join("made")), mode(&root.join("directory")));
     assert_eq!(mode(&root.join("made/new")), mode(&root.join("file")));
 }
+
+#[test]
+fn a_file_that_is_to_be_named_whole_is_refused_where_only_an_empty_one_takes_its_name() {
+    let (_dir, root, _elsewhere) = project("named-whole");
+    let files = Directory::new(&root);
+    let kept = Kept::OWNER.named_whole(true);
+    let create = |calls: &Calls<'_>| {
+        created_new(&files, &below("config/claim"), b"ours", kept, &|| (), calls)
+    };
+    let refused = create(&BARE).unwrap_err();
+    assert_eq!(refused.reason(), FilesErrorKind::Unsupported, "{refused}");
+    assert!(refused.detail().contains("nor hard links"), "{refused}");
+    assert_eq!(names(&root.join("config")), ["kept.json"]);
+    // What is refused for another reason is said as that.
+    let link = |_: &_, _: &str, _: &_, _: &str| Err(Errno::IO);
+    let broken = Calls {
+        link: &link,
+        ..BARE
+    };
+    assert_eq!(reason(create(&broken)), FilesErrorKind::Refused);
+    let linked = Calls {
+        place: &unplaced,
+        ..SYSTEM
+    };
+    assert_eq!(create(&linked), Ok(true));
+    assert_eq!(create(&SYSTEM), Ok(false));
+    assert_eq!(std::fs::read(root.join("config/claim")).unwrap(), b"ours");
+}
+
+/// Calls that count what is flushed, by the number of each directory.
+type Flushes = std::cell::RefCell<Vec<u64>>;
+
+fn counting(flushes: &Flushes) -> impl Fn(&OwnedFd) -> rustix::io::Result<()> + '_ {
+    |here| {
+        let number = fstat(here).unwrap().st_ino;
+        flushes.borrow_mut().push(number);
+        Ok(())
+    }
+}
+
+#[test]
+fn each_directory_made_on_the_way_is_flushed_in_its_own_and_one_that_was_there_is_not() {
+    let (_dir, root, _elsewhere) = project("way-flushed");
+    let flushes = Flushes::default();
+    let fsync = counting(&flushes);
+    let calls = Calls {
+        fsync: &fsync,
+        ..SYSTEM
+    };
+    let files = Directory::new(&root);
+    let create = |path: &str| {
+        let made = created_new(&files, &below(path), b"x", Kept::OWNER, &|| (), &calls);
+        assert_eq!(made, Ok(true), "{path}");
+        flushes.take()
+    };
+    let number = |path: &str| std::fs::metadata(root.join(path)).unwrap().ino();
+    let (first, again) = (create("a/b/one"), create("a/b/two"));
+    assert_eq!(first, ["", "a", "a/b"].map(number));
+    assert_eq!(again, [number("a/b")]);
+
+    let (from, to) = (below("a/b/one"), below("c/one"));
+    let moved = renamed(&files, &from, &to, Kept::OWNER, &|| (), &calls);
+    assert_eq!(moved, Ok(true));
+    assert_eq!(flushes.take(), ["", "c", "a/b"].map(number));
+
+    let make = |path: &str| {
+        super::made_directory(&files, &below(path), Kept::OWNER, &|| (), &calls).unwrap()
+    };
+    assert!(make("d/e"));
+    assert_eq!(flushes.take(), ["", "d", "d/e"].map(number));
+    assert!(!make("d/e"));
+    assert!(flushes.take().is_empty());
+}
+
+#[test]
+fn a_directory_on_the_way_that_cannot_be_flushed_is_said_once_all_of_it_is_done() {
+    let (_dir, root, _elsewhere) = project("way-unflushed");
+    let fsync = |here: &OwnedFd| {
+        if is(here, &root) {
+            Err(Errno::IO)
+        } else {
+            Ok(())
+        }
+    };
+    let calls = Calls {
+        fsync: &fsync,
+        ..SYSTEM
+    };
+    let files = Directory::new(&root);
+    let made = created_new(&files, &below("a/new"), b"x", Kept::OWNER, &|| (), &calls);
+    assert_eq!(reason(made), FilesErrorKind::Unflushed);
+    assert_eq!(std::fs::read(root.join("a/new")).unwrap(), b"x");
+    let to = below("b/moved");
+    let moved = renamed(&files, &below("a/new"), &to, Kept::OWNER, &|| (), &calls);
+    assert_eq!(reason(moved), FilesErrorKind::Unflushed);
+    assert_eq!(names(&root.join("b")), ["moved"]);
+    let directory = super::made_directory(&files, &below("c/d"), Kept::OWNER, &|| (), &calls);
+    assert_eq!(reason(directory), FilesErrorKind::Unflushed);
+    assert!(root.join("c/d").is_dir());
+    // A handle is answered all the same, as it says nothing of its name.
+    let opened = opened_new(&files, &below("e/f"), Kept::OWNER, &|| (), &calls);
+    assert!(opened.unwrap().is_some());
+}

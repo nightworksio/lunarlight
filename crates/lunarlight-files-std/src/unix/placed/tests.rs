@@ -5,7 +5,7 @@ use rustix::fd::OwnedFd;
 use rustix::fs::{Mode, OFlags, fstat, open};
 use rustix::io::Errno;
 
-use super::{Placed, is_hollow, placed};
+use super::{Hollow, Placed, is_hollow, placed};
 use crate::tests::{names, scratch};
 use crate::unix::{Calls, SYSTEM};
 
@@ -23,12 +23,12 @@ fn held(directory: &Path) -> OwnedFd {
 fn given(directory: &Path, calls: &Calls<'_>) -> rustix::io::Result<Placed> {
     let here = held(directory);
     let looked = fstat(open(directory.join("old"), OFlags::RDONLY, Mode::empty()).unwrap());
-    let bits = Mode::RUSR | Mode::WUSR;
+    let hollow = Hollow::Taken(Mode::RUSR | Mode::WUSR);
     placed(
         (&here, "old"),
         (&here, "new"),
         &looked.unwrap(),
-        bits,
+        hollow,
         calls,
     )
 }
@@ -147,7 +147,7 @@ fn the_empty_file_or_directory_goes_where_the_move_over_it_is_refused() {
         (&here, "old"),
         (&inside, "new"),
         &looked,
-        Mode::empty(),
+        Hollow::Taken(Mode::empty()),
         &BARE,
     );
     assert_eq!(moved, Err(Errno::INVAL));

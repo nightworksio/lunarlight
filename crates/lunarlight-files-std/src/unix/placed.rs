@@ -22,12 +22,31 @@ use rustix::io::Errno;
 
 use super::Calls;
 
+/// What one without hard links answers a link with: that it is not permitted,
+/// as Linux says of FAT, or what [`UNKNOWN`] holds.
+const LINKLESS: [Errno; 5] = [
+    Errno::PERM,
+    Errno::INVAL,
+    Errno::NOSYS,
+    Errno::NOTSUP,
+    Errno::OPNOTSUPP,
+];
+
 /// What a file system answers that does not know the rename that refuses to
 /// replace: that it is not valid, not there, or not supported.
 const UNKNOWN: [Errno; 4] = [Errno::INVAL, Errno::NOSYS, Errno::NOTSUP, Errno::OPNOTSUPP];
 
 /// A name, in the directory it is in.
 pub(super) type At<'a> = (&'a OwnedFd, &'a str);
+
+/// What is done where the name can be taken by something empty alone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Hollow {
+    /// It is, a file with this mode.
+    Taken(Mode),
+    /// The name is not given, and is refused as `ENOTSUP`.
+    Refused,
+}
 
 /// How what was given a name stands at it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -39,8 +58,8 @@ pub(super) enum Placed {
 }
 
 /// Gives what stands at `from`, which was `looked` at, the name `to`, where
-/// nothing stands there. `bits` is the mode of an empty file that takes the
-/// name first.
+/// nothing stands there. `hollow` says whether an empty file may take the name
+/// first.
 ///
 /// # Errors
 ///
@@ -50,7 +69,7 @@ pub(super) fn placed(
     from: At<'_>,
     to: At<'_>,
     looked: &Stat,
-    bits: Mode,
+    hollow: Hollow,
     calls: &Calls<'_>,
 ) -> rustix::io::Result<Placed> {
     match (calls.place)(from.0, from.1, to.0, to.1) {
@@ -70,7 +89,12 @@ pub(super) fn placed(
         Err(Errno::EXIST) => Err(Errno::EXIST),
         // A file system without links says so in many ways, and whatever
         // else it refused the link for, the next step is refused for too.
-        Err(_) => {
+        Err(error) => {
+            let bits = match hollow {
+                Hollow::Taken(bits) => bits,
+                Hollow::Refused if LINKLESS.contains(&error) => return Err(Errno::NOTSUP),
+                Hollow::Refused => return Err(error),
+            };
             drop((calls.create)(to.0, to.1, bits)?);
             if !is_hollow(to) {
                 // Somebody wrote there since: it is theirs.

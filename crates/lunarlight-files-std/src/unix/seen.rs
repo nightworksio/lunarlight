@@ -47,7 +47,7 @@ fn looked(
     path: &Below,
     meanwhile: &dyn Fn(),
 ) -> Result<Option<Stat>, FilesError> {
-    let Some(here) = found(walked(directory, path, None))? else {
+    let Some(here) = found(walked(directory, path))? else {
         return Ok(None);
     };
     meanwhile();
@@ -97,9 +97,10 @@ pub(crate) fn list(
     most: usize,
     meanwhile: &dyn Fn(),
 ) -> Result<Option<Vec<Entry>>, FilesError> {
-    let Some((here, _)) = found(stepped(directory, place, place.segments(), None))? else {
+    let Some(reached) = found(stepped(directory, place, place.segments(), None))? else {
         return Ok(None);
     };
+    let here = reached.here;
     meanwhile();
     let mut names: Vec<CString> = Vec::new();
     // Every name that is read, one that is passed over among them.

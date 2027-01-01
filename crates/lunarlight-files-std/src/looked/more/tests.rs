@@ -713,3 +713,26 @@ fn what_windows_reads_as_more_than_a_name_is_neither_made_nor_looked_at() {
         b"state"
     );
 }
+
+#[test]
+fn a_file_that_is_to_be_named_whole_is_refused_where_only_an_empty_one_takes_its_name() {
+    let (_dir, root, _elsewhere) = project("looked-named-whole");
+    let files = Directory::new(&root);
+    let kept = Kept::OWNER.named_whole(true);
+    let create = |calls: &Calls<'_>| {
+        created_new(&files, &below("config/claim"), b"ours", kept, &|| (), calls)
+    };
+    let refused = create(&BARE).unwrap_err();
+    assert_eq!(refused.reason(), FilesErrorKind::Unsupported, "{refused}");
+    assert!(refused.detail().contains("nor hard links"), "{refused}");
+    assert_eq!(names(&root.join("config")), ["kept.json"]);
+    let link = |_: &Path, _: &Path| Err(ErrorKind::StorageFull.into());
+    let full = Calls {
+        link: &link,
+        ..SYSTEM
+    };
+    assert_eq!(reason(create(&full)), FilesErrorKind::Refused);
+    assert_eq!(create(&SYSTEM), Ok(true));
+    assert_eq!(create(&SYSTEM), Ok(false));
+    assert_eq!(std::fs::read(root.join("config/claim")).unwrap(), b"ours");
+}

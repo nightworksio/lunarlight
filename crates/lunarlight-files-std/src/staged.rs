@@ -126,6 +126,16 @@ impl Directory {
         writer_of(name).is_some_and(|by| self.every || self.writer.as_deref() == Some(by))
     }
 
+    /// Takes away the file at `path`, and answers whether one was there. One
+    /// that a power cut brings back is there for the next sweep, so whether the
+    /// removal reached the disk is nobody's concern.
+    fn swept(&self, path: &Below) -> Result<bool, FilesError> {
+        match self.remove_blocking(path) {
+            Err(error) if error.reason() == FilesErrorKind::Unflushed => Ok(true),
+            answer => answer,
+        }
+    }
+
     /// What [`StagedFiles::stage`] does, on this thread.
     ///
     /// # Errors
@@ -180,7 +190,7 @@ impl Directory {
                 break;
             }
             let written = self.modified_blocking(&path)?;
-            if written.is_some_and(|at| at < before) && self.remove_blocking(&path)? {
+            if written.is_some_and(|at| at < before) && self.swept(&path)? {
                 swept = swept.saturating_add(1);
             }
         }
