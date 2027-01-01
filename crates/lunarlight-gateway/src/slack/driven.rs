@@ -136,6 +136,12 @@ impl Acknowledged {
     pub fn then(self, flow: Flow) -> Self {
         Self { flow, ..self }
     }
+
+    /// Whether the session is served on.
+    #[must_use]
+    pub const fn flow(&self) -> Flow {
+        self.flow
+    }
 }
 
 impl Default for Acknowledged {
