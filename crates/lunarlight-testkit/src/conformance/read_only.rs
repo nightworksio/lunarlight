@@ -1,10 +1,10 @@
 //! What every implementation of files that only reads does.
 
 use lunarlight_files::{
-    Below, Cursor, Entry, EntryKind, Files, FilesError, FilesErrorKind, Kept, PassingRule, Place,
-    Walk,
+    Below, Cursor, Entry, EntryKind, Files, FilesErrorKind, Kept, PassingRule, Place, Walk,
 };
 
+use super::files::refused;
 use super::{Failure, ensure};
 
 /// What a store that only reads holds before
@@ -47,11 +47,6 @@ crate::suite! {
 /// The path `rest` below the directory the files are in.
 fn path(rest: &str) -> Result<Below, Failure> {
     Ok(Below::new(&format!("{BELOW}/{rest}"))?)
-}
-
-/// Whether `answer` is a refusal for `reason`.
-fn refused<T>(answer: &Result<T, FilesError>, reason: FilesErrorKind) -> bool {
-    matches!(answer, Err(error) if error.reason() == reason)
 }
 
 async fn each_file_is_read_whole_and_within_its_bound<F: Files>(files: &F) -> Result<(), Failure> {
