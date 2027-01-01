@@ -155,7 +155,7 @@ mod migrate {
         let stopped = run(kept(&sqlite), &["migrate", "run"]).await;
         assert_eq!(stopped.code(), 1);
         assert!(
-            stopped.err().contains("was begun and did not finish"),
+            stopped.err().contains("was begun and is not recorded as done"),
             "{}",
             stopped.err()
         );
