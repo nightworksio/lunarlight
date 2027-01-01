@@ -4,6 +4,9 @@
 //! together or none.
 
 #[cfg(test)]
+mod counts;
+
+#[cfg(test)]
 mod several {
     use std::collections::VecDeque;
     use std::future::Future;
@@ -18,6 +21,8 @@ mod several {
     };
     use lunarlight_testkit::{FakeKv, StoppedClock, answered, sendable};
 
+    use crate::counts::{Calls, Count};
+
     /// What `future` answers: every store here answers at once.
     fn done<F: Future>(future: F) -> F::Output {
         answered(future).unwrap()
@@ -25,27 +30,6 @@ mod several {
 
     fn key(name: &str) -> Vec<String> {
         vec!["shop".to_owned(), name.to_owned()]
-    }
-
-    /// A number kept as its decimal digits, and only up to 99.
-    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    struct Count(u64);
-
-    impl Record for Count {
-        fn to_bytes(&self) -> Result<Vec<u8>, Unfit> {
-            if self.0 > 99 {
-                return Err(Unfit::new("a count has two digits at most"));
-            }
-            Ok(self.0.to_string().into_bytes())
-        }
-
-        fn from_bytes(bytes: &[u8]) -> Result<Self, Unfit> {
-            std::str::from_utf8(bytes)
-                .ok()
-                .and_then(|digits| digits.parse().ok())
-                .map(Self)
-                .ok_or_else(|| Unfit::new("a count is written in digits"))
-        }
     }
 
     /// A hold on the stock, which ends at an instant kept as its second.
@@ -97,7 +81,7 @@ mod several {
     struct Scripted {
         kv: FakeKv,
         script: Mutex<VecDeque<Next>>,
-        calls: Mutex<Vec<&'static str>>,
+        calls: Calls,
         most: usize,
     }
 
@@ -106,7 +90,7 @@ mod several {
             Self {
                 kv: FakeKv::default(),
                 script: Mutex::new(script.into_iter().collect()),
-                calls: Mutex::default(),
+                calls: Calls::default(),
                 most: 3,
             }
         }
@@ -138,13 +122,13 @@ mod several {
         }
 
         fn calls(&self) -> Vec<&'static str> {
-            std::mem::take(&mut *self.calls.lock().unwrap())
+            self.calls.taken()
         }
     }
 
     impl Kv for Scripted {
         async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
-            self.calls.lock().unwrap().push("get");
+            self.calls.note("get");
             self.kv.get(key).await
         }
 
@@ -173,7 +157,7 @@ mod several {
         }
 
         async fn write_together(&self, writes: Vec<Write>) -> Result<Together, StoreError> {
-            self.calls.lock().unwrap().push("batch");
+            self.calls.note("batch");
             let next = self.script.lock().unwrap().pop_front();
             match next {
                 None => self.kv.write_together(writes).await,

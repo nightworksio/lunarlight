@@ -3,6 +3,9 @@
 //! and that fails.
 
 #[cfg(test)]
+mod counts;
+
+#[cfg(test)]
 mod records {
     use std::collections::VecDeque;
     use std::future::Future;
@@ -14,6 +17,8 @@ mod records {
     };
     use lunarlight_testkit::{FakeKv, answered, sendable};
 
+    use crate::counts::{Calls, Count};
+
     /// What `future` answers: every store here answers at once.
     fn done<F: Future>(future: F) -> F::Output {
         answered(future).unwrap()
@@ -21,27 +26,6 @@ mod records {
 
     fn key() -> Vec<String> {
         vec!["counters".to_owned(), "visits".to_owned()]
-    }
-
-    /// A number kept as its decimal digits, and only up to 99.
-    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    struct Count(u64);
-
-    impl Record for Count {
-        fn to_bytes(&self) -> Result<Vec<u8>, Unfit> {
-            if self.0 > 99 {
-                return Err(Unfit::new("a count has two digits at most"));
-            }
-            Ok(self.0.to_string().into_bytes())
-        }
-
-        fn from_bytes(bytes: &[u8]) -> Result<Self, Unfit> {
-            std::str::from_utf8(bytes)
-                .ok()
-                .and_then(|digits| digits.parse().ok())
-                .map(Self)
-                .ok_or_else(|| Unfit::new("a count is written in digits"))
-        }
     }
 
     fn unreadable() -> RecordError {
@@ -87,7 +71,7 @@ mod records {
     struct Scripted {
         kv: FakeKv,
         script: Mutex<VecDeque<Next>>,
-        calls: Mutex<Vec<&'static str>>,
+        calls: Calls,
     }
 
     impl Scripted {
@@ -110,7 +94,7 @@ mod records {
         }
 
         fn calls(&self) -> Vec<&'static str> {
-            std::mem::take(&mut *self.calls.lock().unwrap())
+            self.calls.taken()
         }
 
         fn holds(&self, key: &[String]) -> Option<Vec<u8>> {
@@ -125,7 +109,7 @@ mod records {
             key: &[String],
             asked: impl Future<Output = Result<T, StoreError>>,
         ) -> Result<T, StoreError> {
-            self.calls.lock().unwrap().push(call);
+            self.calls.note(call);
             let next = self.script.lock().unwrap().pop_front();
             match next.unwrap_or(Next::Pass) {
                 Next::Pass => asked.await,
