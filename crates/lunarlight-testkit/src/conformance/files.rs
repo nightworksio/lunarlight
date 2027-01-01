@@ -89,7 +89,7 @@ async fn cleared<F: Files>(files: &F, paths: &[&Below]) -> Result<(), FilesError
 }
 
 /// Whether `answer` is a refusal for `reason`.
-fn refused<T>(answer: &Result<T, FilesError>, reason: FilesErrorKind) -> bool {
+pub(super) fn refused<T>(answer: &Result<T, FilesError>, reason: FilesErrorKind) -> bool {
     matches!(answer, Err(error) if error.reason() == reason)
 }
 
