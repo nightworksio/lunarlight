@@ -46,6 +46,8 @@ dbg_macro = "deny"
 print_stdout = "deny"
 print_stderr = "deny"
 unimplemented = "deny"
+unreachable = "deny"
+exit = "deny"
 # As the workspace's table says: these fire only on what wit-bindgen's
 # macros write.
 same_length_and_capacity = "allow"
