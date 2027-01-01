@@ -168,7 +168,9 @@
 //! - A Slack press gives each of its actions, and what an app's own Socket
 //!   Mode session received is read from its envelope alone
 //!   ([`Inbox::read_envelope`]). An answer to either may be parts already
-//!   [`Written`] ([`Target::answer_written`]).
+//!   [`Written`] ([`Target::answer_written`]), as one on every service may,
+//!   and be gathered as the sections of one message
+//!   ([`Target::gathering_sections`]).
 //! - A Matrix bot syncs every room it is joined to
 //!   ([`Target::sync_joined`], [`Inbox::read_joined`]), its user known by
 //!   id or by localpart ([`Inbox::matrix_local`], [`Inbox::owned_by`]).

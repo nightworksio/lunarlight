@@ -361,7 +361,13 @@ others are in [L2 engines](l2.md).
   is registered under, and passes over every user of that localpart
   until it learns the whole id.
 - A Slack answer may be parts already written, each a message through the
-  response URL held to a section's 3000 characters.
+  response URL held to a section's 3000 characters. A Discord one may be,
+  each held to 2000, and pings no one, and a Teams one, each the block of a
+  card.
+- A Slack target that is `gathering_sections` answers with the sections of
+  an answer, in Markdown or written, as blocks of one message, 50 at most
+  with its buttons, and the rest in the next: a text of 150,000 characters
+  is one message.
 - A Matrix answer may be parts already written, each a body with its
   HTML beside it, sent where an answer in Markdown goes and under its
   transaction ids, to a reply read or made of the room, event and thread

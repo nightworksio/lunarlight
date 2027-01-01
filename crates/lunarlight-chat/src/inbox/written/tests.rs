@@ -5,7 +5,7 @@ use serde_json::json;
 use super::*;
 use crate::answer::MOST_ANSWER_BYTES;
 use crate::inbox::MOST_SLACK_ANSWERS;
-use crate::testing::{bodies, matrix as room, secret, slack};
+use crate::testing::{bodies, discord, matrix as room, secret, slack};
 use crate::{ANSWER_PARTS, Limits, MOST_ANSWER_PARTS, Style};
 
 const ROOM: &str = "!asked:m.example";
@@ -347,6 +347,192 @@ fn a_slack_answer_written_is_held_to_what_slack_takes() {
         with(&[done], &[deploy.clone(), deploy]),
         Err((Kind::BadButton, None))
     );
+}
+
+#[test]
+fn a_gathered_answer_is_sections_of_as_few_messages_as_hold_them() {
+    assert!(!slack().gathers_sections());
+    let target = slack().gathering_sections().unwrap();
+    assert!(target.gathers_sections());
+    let sections = |body: &serde_json::Value| -> Vec<String> {
+        let blocks = body["blocks"].as_array().cloned().unwrap_or_default();
+        let texts = blocks.iter().filter(|block| block["type"] == "section");
+        texts
+            .map(|block| block["text"]["text"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    let parts = [Written::new("*One*"), Written::new("Two")];
+    let sent = target
+        .answer_written(&hooked(), &parts, Seen::Everyone)
+        .unwrap();
+    assert_eq!(urls(&sent), [RESPONSE]);
+    let sent = bodies(&sent);
+    assert_eq!(sent[0]["text"], "*One*");
+    assert_eq!(sent[0]["replace_original"], false);
+    assert_eq!(sections(&sent[0]), ["*One*", "Two"]);
+    // One section alone is a text, as it is where nothing is gathered.
+    let one = bodies(&target.answer(&hooked(), "One", Seen::Asker).unwrap());
+    assert_eq!(one[0].get("blocks"), None);
+    // As many as one message holds, and the rest in the next, the buttons a
+    // block of the last.
+    let deploy = [Button::action("Deploy", "deploy", Style::Primary).unwrap()];
+    let most = crate::MOST_SLACK_BLOCKS;
+    let parts = vec![Written::new("x"); most];
+    let counted = |buttons: &[Button]| -> Vec<(usize, usize)> {
+        let sent = target.answer_written_with(&hooked(), &parts, Seen::Asker, buttons);
+        bodies(&sent.unwrap())
+            .iter()
+            .map(|body| {
+                (
+                    sections(body).len(),
+                    body["blocks"].as_array().unwrap().len(),
+                )
+            })
+            .collect()
+    };
+    assert_eq!(counted(&[]), [(most, most)]);
+    assert_eq!(counted(&deploy), [(most - 1, most - 1), (1, 2)]);
+    // A text in Markdown is cut into the same sections.
+    let long = vec!["y".repeat(MOST_SLACK_SECTION_CHARS); 7].join("\n\n");
+    let refused = slack().answer(&hooked(), &long, Seen::Asker).unwrap_err();
+    assert_eq!(refused.reason(), Kind::TooManyParts);
+    let sent = bodies(&target.answer(&hooked(), &long, Seen::Asker).unwrap());
+    assert_eq!((sent.len(), sections(&sent[0]).len()), (1, 7));
+    // A response URL takes five messages, gathered or not.
+    let parts = vec![Written::new("x"); most * MOST_SLACK_ANSWERS + 1];
+    let refused = target
+        .answer_written(&hooked(), &parts, Seen::Asker)
+        .unwrap_err();
+    assert_eq!(
+        (refused.reason(), refused.sizes()),
+        (
+            Kind::TooManyParts,
+            Some((MOST_SLACK_ANSWERS + 1, MOST_SLACK_ANSWERS))
+        )
+    );
+    let refused = room().gathering_sections().unwrap_err();
+    assert_eq!(refused.reason(), Kind::Unsupported);
+}
+
+fn interacted() -> Reply {
+    Reply {
+        to: To::Discord {
+            application: "1".to_owned(),
+            token: secret("hidden"),
+            interaction: "2".to_owned(),
+        },
+    }
+}
+
+fn active(service: &str) -> Reply {
+    Reply {
+        to: To::Teams {
+            service: service.to_owned(),
+            conversation: "19:a".to_owned(),
+            activity: "17".to_owned(),
+        },
+    }
+}
+
+fn bot() -> Target {
+    Target::teams_bot("https://smba.example/teams", secret("t"), "19:b").unwrap()
+}
+
+#[test]
+fn a_discord_answer_written_edits_the_deferred_word_then_follows_it() {
+    let deploy = [Button::action("Deploy", "deploy", Style::Primary).unwrap()];
+    let parts = [Written::new("**Up** <@1>"), Written::new("\\*now\\*")];
+    let sent = discord()
+        .answer_written_with(&interacted(), &parts, Seen::Asker, &deploy)
+        .unwrap();
+    assert_eq!(
+        (sent[0].method, sent[1].method),
+        (Method::Patch, Method::Post)
+    );
+    assert!(urls(&sent)[0].ends_with("/messages/@original"));
+    for request in &sent {
+        assert_eq!(header(request, "authorization"), None);
+        assert!(!format!("{request:?}").contains("hidden"));
+    }
+    let sent = bodies(&sent);
+    assert_eq!(sent[0]["content"], "**Up** <@1>");
+    assert_eq!(sent[0]["allowed_mentions"], json!({ "parse": [] }));
+    assert_eq!(sent[0].get("components"), None);
+    assert_eq!(sent[1]["content"], "\\*now\\*");
+    assert_eq!(sent[1]["flags"], 64);
+    assert_eq!(
+        sent[1]["components"][0]["components"][0]["custom_id"],
+        "deploy"
+    );
+    let most = MOST_DISCORD_CONTENT_CHARS;
+    let whole = "\u{e9}".repeat(most);
+    let said = |text: &str| {
+        let sent = discord().answer_written(&interacted(), &[text.into()], Seen::Asker);
+        sent.map(|_| ())
+            .map_err(|error| (error.reason(), error.sizes()))
+    };
+    assert_eq!(said(&whole), Ok(()));
+    assert_eq!(
+        said(&format!("{whole}x")),
+        Err((Kind::TooNarrow, Some((most + 1, most))))
+    );
+}
+
+#[test]
+fn a_teams_answer_written_is_a_card_in_reply_to_its_activity() {
+    let deploy = [Button::action("Deploy", "deploy", Style::Primary).unwrap()];
+    let reply = active("https://smba.example/emea");
+    let parts = [Written::new("**Up** a_b"), Written::new("Deploy it?")];
+    let sent = bot()
+        .answer_written_with(&reply, &parts, Seen::Everyone, &deploy)
+        .unwrap();
+    assert_eq!(
+        urls(&sent)[0],
+        "https://smba.example/emea/v3/conversations/19%3Aa/activities/17"
+    );
+    assert_eq!(
+        header(&sent[0], "authorization").as_deref(),
+        Some("Bearer t")
+    );
+    let sent = bodies(&sent);
+    let card = |index: usize| sent[index]["attachments"][0]["content"].clone();
+    assert_eq!(card(0)["body"][0]["text"], "**Up** a_b");
+    assert_eq!(card(0).get("actions"), None);
+    assert_eq!(card(1)["actions"][0]["verb"], "deploy");
+    // It is measured as it is sent, its buttons with it.
+    let size = |buttons: &[Button]| 2 * teams("x", "17", buttons).len();
+    let held = |most: usize, buttons: &[Button]| {
+        bot()
+            .limits(Limits::new().message(most))
+            .answer_written_with(&reply, &["x".into()], Seen::Asker, buttons)
+            .map(|sent| sent.len())
+            .map_err(|error| (error.reason(), error.sizes()))
+    };
+    for buttons in [&[][..], &deploy[..]] {
+        let most = size(buttons);
+        assert_eq!(held(most, buttons), Ok(1));
+        assert_eq!(
+            held(most - 1, buttons),
+            Err((Kind::TooNarrow, Some((most, most - 1))))
+        );
+    }
+    let elsewhere = active("https://elsewhere.example");
+    let refused = bot().answer_written(&elsewhere, &["x".into()], Seen::Asker);
+    assert_eq!(refused.unwrap_err().reason(), Kind::BadUrl);
+}
+
+#[test]
+fn a_written_answer_has_html_in_a_matrix_room_alone_and_goes_to_its_own_service() {
+    let html = [Written::new("x").with_html("<b>x</b>")];
+    let service = active("https://smba.example/emea");
+    for (target, reply) in [(discord(), interacted()), (bot(), service.clone())] {
+        let refused = target.answer_written(&reply, &html, Seen::Asker);
+        assert_eq!(refused.unwrap_err().reason(), Kind::Unsupported);
+    }
+    for (target, reply) in [(discord(), service), (bot(), interacted())] {
+        let refused = target.answer_written(&reply, &["x".into()], Seen::Asker);
+        assert_eq!(refused.unwrap_err().reason(), Kind::Unsupported);
+    }
 }
 
 #[test]
