@@ -211,5 +211,5 @@ pub(super) const BATCHED: &[(Flaw, &str, &str)] = &[
     (Flaw::RefusesSix, LISTED, "a list was not changed whole"),
 ];
 
-pub(super) const LONGEST: &str = "a key of the most bytes is kept and a longer one refused";
+pub(super) const LONGEST: &str = "a key of the most bytes is kept and no longer one written";
 pub(super) const LARGEST: &str = "a value of the most bytes is kept and a larger one refused";

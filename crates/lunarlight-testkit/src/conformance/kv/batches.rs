@@ -8,11 +8,10 @@
 //! is held as one it writes, and is left as it was.
 
 use lunarlight_store::{
-    FailedKind, Kv, Stamped, StoreError, Together, Versionstamp, Write, key_bytes, key_held,
-    value_held,
+    FailedKind, Kv, Stamped, StoreError, Together, Versionstamp, Write, key_held, value_held,
 };
 
-use super::bounds::{MOST_TRIED_VALUE, refused_as};
+use super::bounds::{MOST_TRIED_VALUE, longer, refused_as};
 use super::{Failure, RACERS, VALUE, cleared, ensure, made, replaced, under, value};
 use crate::conformance::together as joined;
 
@@ -352,18 +351,8 @@ pub(super) async fn a_batch_is_held_to_the_most_bytes_of_a_key_and_of_a_value<K:
     }
     let (kept, other) = (under(&root, &["a"]), under(&root, &["b"]));
     let (most_key, most_value) = (kv.most_key(), kv.most_value());
-    // A part that fills the key to one byte past, the byte that closes it
-    // among them.
-    let fill = most_key.saturating_sub(key_bytes(&root));
-    let longer = under(&root, &["k".repeat(fill).as_str()]);
-    let deleted = Write::Delete {
-        key: longer.clone(),
-        expected: made(kv, &other, b"b").await?,
-    };
-    let mut past = vec![
-        (making(&longer, b"b"), key_held(&longer, most_key)),
-        (deleted, key_held(&longer, most_key)),
-    ];
+    let longer = longer(kv, &root).await?;
+    let mut past = vec![(making(&longer, b"b"), key_held(&longer, most_key))];
     if most_value <= MOST_TRIED_VALUE {
         let larger = vec![0xa5; most_value.saturating_add(1)];
         past.push((making(&other, &larger), value_held(&larger, most_value)));
@@ -379,7 +368,23 @@ pub(super) async fn a_batch_is_held_to_the_most_bytes_of_a_key_and_of_a_value<K:
             "a batch of a key or a value past its bound kept a write",
         )?;
     }
-    Ok(())
+    // A delete is of a key of any length, and nothing is at this one.
+    let deleted = Write::Delete {
+        key: longer.clone(),
+        expected: made(kv, &other, b"b").await?,
+    };
+    let answered = kv
+        .write_together(vec![making(&kept, b"a"), deleted])
+        .await?;
+    ensure(
+        answered
+            == Together::Moved {
+                place: 1,
+                key: longer,
+            }
+            && kv.get(&kept).await?.is_none(),
+        "a batch that deletes a longer key, with nothing at it, did not name it as moved",
+    )
 }
 
 pub(super) async fn of_batches_that_expect_the_same_one_is_written<K: Kv>(
