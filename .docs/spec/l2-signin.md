@@ -53,7 +53,8 @@ The others are in [L2 engines](l2.md),
   was the first. Nothing here reads or writes a store.
 - A token is a `Secret` and never prints; it leaves through `expose`. Its
   owner keeps it as `Hash`, `sha256:` and the 64 lowercase hex digits of
-  its SHA-256, compared in constant time. `Token::random` makes a token
+  its SHA-256, compared in constant time. `Hash::read_hex` reads the digits
+  alone, by that name, and `read` never does. `Token::random` makes a token
   of 32 random bytes alone. Errors explain themselves through `problem` behind a
   feature. What each says is a message of the crate's catalog, and `said()` its
   id with its arguments, the words of a signer, a verifier or a source of random
