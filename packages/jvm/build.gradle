@@ -271,6 +271,31 @@ dependencies {
     pitest libs.pitest.junit5
 }
 
+// What `mutants` runs the tests of: every package, and the shared vectors.
+def tested = measured.toList() + [project(':vectors')]
+
+// What a project's tests are run with: their class path, each jar on it
+// built, and what their process is told. Each project writes its own, as
+// Gradle lets no other resolve a project's class path while tasks run.
+tested.each { project ->
+    project.tasks.register('testsHanded') {
+        description = 'Writes what the tests are run with, for `mutants`'
+        def test = project.tasks.named('test').get()
+        def path = project.sourceSets.test.runtimeClasspath
+        def handed = project.layout.buildDirectory.dir('handed')
+        inputs.files(path)
+        outputs.dir(handed)
+        // What the process is told is no input Gradle compares.
+        outputs.upToDateWhen { false }
+        doLast {
+            def told = test.maxHeapSize ? ["-Xmx${test.maxHeapSize}"] : []
+            told += test.systemProperties.collect { key, value -> "-D${key}=${value}" }
+            handed.get().file('path').asFile.setText(path.files.join('\n'), 'UTF-8')
+            handed.get().file('told').asFile.setText(told.join('\n'), 'UTF-8')
+        }
+    }
+}
+
 // PIT over the classes `-Plunarlight.mutate` names, each a glob of a class's
 // whole name, as jvm.sh names those of its shard: each mutant tested by every
 // test of every project, the vectors' among them, that runs its line, on the
@@ -280,11 +305,11 @@ dependencies {
 tasks.register('mutants', JavaExec) {
     description = 'Fails where a mutant of the classes named is noticed by no test'
     group = 'verification'
-    def tested = measured.toList() + [project(':vectors')]
-    // What is on each project's class path is built first, the jars of the
-    // projects it is over among it.
-    def paths = files(tested.collect { it.sourceSets.test.runtimeClasspath })
-    inputs.files(paths)
+    dependsOn tested.collect { it.tasks.named('testsHanded') }
+    def handed = tested.collect { it.layout.buildDirectory.dir('handed').get() }
+    def read = { String name ->
+        handed.collectMany { it.file(name).asFile.readLines('UTF-8') }.unique()
+    }
     mainClass = 'org.pitest.mutationtest.commandline.MutationCoverageReport'
     classpath = configurations.pitest
     // The root project is no Java project, so a package's toolchains find the Java.
@@ -294,11 +319,6 @@ tasks.register('mutants', JavaExec) {
     def mutate = providers.gradleProperty('lunarlight.mutate')
     def report = layout.buildDirectory.dir('mutants')
     argumentProviders.add({
-        def told = tested.collectMany { project ->
-            def test = project.tasks.named('test').get()
-            def heap = test.maxHeapSize ? ["-Xmx${test.maxHeapSize}"] : []
-            heap + test.systemProperties.collect { key, value -> "-D${key}=${value}" }
-        }.unique()
         def modules = measured.findAll { it.ext.has('module') }
             .collect { "${it.ext.module}*" }
         [
@@ -306,9 +326,9 @@ tasks.register('mutants', JavaExec) {
             "--targetClasses=${mutate.get()}",
             "--excludedClasses=${modules.join(',')}",
             '--targetTests=io.nightworks.lunarlight.*',
-            "--classPath=${paths.files.join(',')}",
+            "--classPath=${read('path').join(',')}",
             "--sourceDirs=${measured.collectMany { it.sourceSets.main.java.srcDirs }.join(',')}",
-            "--jvmArgs=${told.join(',')}",
+            "--jvmArgs=${read('told').join(',')}",
             '--mutationThreshold=100',
             '--outputFormats=HTML,CSV',
             '--timestampedReports=false',
