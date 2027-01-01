@@ -8,7 +8,7 @@ state = "draft"
 source = "36ca4d8343e89d99"
 
 [kind.bad_model]
-message = "de id van het model is er geen waarmee een aanbieder een model noemt"
+message = "de id van het model is er geen waarmee een provider een model noemt"
 state = "draft"
 source = "2716f5be1addb9b6"
 
@@ -18,7 +18,7 @@ state = "draft"
 source = "af8ccb14e1af562a"
 
 [kind.bad_schema]
-message = "het schema valt buiten de deelverzameling waaraan elke aanbieder een antwoord houdt"
+message = "het schema valt buiten de deelverzameling waaraan elke provider een antwoord houdt"
 state = "draft"
 source = "197aa2d503b38bc0"
 
@@ -33,22 +33,22 @@ state = "draft"
 source = "85f468e6bbf5b749"
 
 [kind.bad_questions]
-message = "de vragen zijn niet wat de aanbieder aanneemt"
+message = "de vragen zijn niet wat de provider aanneemt"
 state = "draft"
 source = "210f3dc06afd0a55"
 
 [kind.unsupported]
-message = "de aanbieder neemt niets aan van het gevraagde soort"
+message = "de provider neemt niets aan van het gevraagde soort"
 state = "draft"
 source = "a06a38b9a54e04c5"
 
 [kind.unauthorized]
-message = "de aanbieder weigerde de sleutel"
+message = "de provider weigerde de sleutel"
 state = "draft"
 source = "088639116d847521"
 
 [kind.rate_limited]
-message = "de limiet van de aanbieder is bereikt"
+message = "de limiet van de provider is bereikt"
 state = "draft"
 source = "c4d2e26d1b52088e"
 
@@ -58,7 +58,7 @@ state = "draft"
 source = "febf9232ba1efe93"
 
 [kind.overloaded]
-message = "de aanbieder is overbelast"
+message = "de provider is overbelast"
 state = "draft"
 source = "c63e8ec5c87d5424"
 
@@ -68,17 +68,17 @@ state = "draft"
 source = "1372593864f3b159"
 
 [kind.rejected]
-message = "de aanbieder weigerde het verzoek zoals het is geschreven"
+message = "de provider weigerde het verzoek zoals het is geschreven"
 state = "draft"
 source = "3f676767885022a7"
 
 [kind.server_error]
-message = "de aanbieder faalde aan zijn kant"
+message = "er ging iets mis aan de kant van de provider"
 state = "draft"
 source = "efd411eff112ae3a"
 
 [kind.too_long]
-message = "het antwoord van de aanbieder is langer dan wordt gelezen"
+message = "het antwoord van de provider is langer dan wordt gelezen"
 state = "draft"
 source = "bed4bfa09213f21e"
 
@@ -88,7 +88,7 @@ state = "draft"
 source = "beda5cc0e574716a"
 
 [kind.malformed]
-message = "het antwoord van de aanbieder is niet de JSON die zijn API schrijft"
+message = "het antwoord van de provider is niet de JSON die zijn API schrijft"
 state = "draft"
 source = "969af6e7db8fed1f"
 
@@ -118,7 +118,7 @@ state = "draft"
 source = "e77e9a63db69da3c"
 
 [kind.unanswered]
-message = "niets antwoordde"
+message = "er kwam geen antwoord"
 state = "draft"
 source = "6c689b71c6a35296"
 
@@ -143,7 +143,7 @@ state = "draft"
 source = "571feff38bc74e73"
 
 [explained.unasked]
-message = "Er is niets aan de aanbieder gevraagd."
+message = "Er is niets aan de provider gevraagd."
 state = "draft"
 source = "cfd2b53f58367921"
 
@@ -153,12 +153,12 @@ state = "draft"
 source = "33b3e38a47897836"
 
 [explained.paid]
-message = "De aanbieder telt de tokens van het antwoord toch."
+message = "De provider telt de tokens van het antwoord toch."
 state = "draft"
 source = "7ad1c32f06b13cea"
 
 [explained.written.what]
-message = "De aanbieder, het model of wat eraan werd gevraagd is niet geschreven zoals elke aanbieder het leest."
+message = "De provider, het model of wat eraan werd gevraagd is niet geschreven zoals elke provider het leest."
 state = "draft"
 source = "b441af0194817c72"
 
@@ -168,7 +168,7 @@ state = "draft"
 source = "b5c9102fa9eab1f0"
 
 [explained.schema.what]
-message = "Het schema valt buiten de deelverzameling waaraan elke aanbieder een antwoord houdt."
+message = "Het schema valt buiten de deelverzameling waaraan elke provider een antwoord houdt."
 state = "draft"
 source = "0a78e509a606e81e"
 
@@ -178,7 +178,7 @@ state = "draft"
 source = "8cc7ffad6d6b34ab"
 
 [explained.questions.what]
-message = "De vragen zijn niet wat de aanbieder aanneemt."
+message = "De vragen zijn niet wat de provider aanneemt."
 state = "draft"
 source = "ac3d216cda781722"
 
@@ -188,27 +188,27 @@ state = "draft"
 source = "ed9138c226dda43d"
 
 [explained.unsupported.what]
-message = "De aanbieder neemt niets aan van het gevraagde soort."
+message = "De provider neemt niets aan van het gevraagde soort."
 state = "draft"
 source = "073daaca2cbc27fa"
 
 [explained.unsupported.todo]
-message = "Laat het weg voor deze aanbieder, zoals de temperatuur voor Anthropic, of vraag het zoals het gevraagd wordt."
+message = "Laat het weg voor deze provider, zoals de temperatuur voor Anthropic, of vraag het zoals het gevraagd wordt."
 state = "draft"
 source = "2f197d8c50ffccc4"
 
 [explained.unauthorized.what]
-message = "De aanbieder weigerde de sleutel."
+message = "De provider weigerde de sleutel."
 state = "draft"
 source = "42884f0f29a7219f"
 
 [explained.unauthorized.todo]
-message = "Geef een sleutel die de aanbieder voor deze API heeft uitgegeven, met toegang tot het model."
+message = "Geef een sleutel die de provider voor deze API heeft uitgegeven, met toegang tot het model."
 state = "draft"
 source = "296ffbb7d992124f"
 
 [explained.wait.what]
-message = "De aanbieder vraagt een tijdje met rust gelaten te worden."
+message = "De provider vraagt een tijdje met rust gelaten te worden."
 state = "draft"
 source = "7dc439b6ba114e8e"
 
@@ -238,12 +238,12 @@ state = "draft"
 source = "93fd4612bab9e8f5"
 
 [explained.rejected.what]
-message = "De aanbieder weigerde het verzoek zoals het is geschreven."
+message = "De provider weigerde het verzoek zoals het is geschreven."
 state = "draft"
 source = "84b6c7eccff7107a"
 
 [explained.rejected.todo]
-message = "Lees wat de aanbieder zei, zoals een model dat hij niet kent, en wijzig het verzoek."
+message = "Lees wat de provider zei, zoals een model dat hij niet kent, en wijzig het verzoek."
 state = "draft"
 source = "1b6f04de305ae069"
 
@@ -273,7 +273,7 @@ state = "draft"
 source = "85f3a7f1592fa813"
 
 [explained.off_schema.todo]
-message = "Vraag het opnieuw, of vraag een aanbieder die het antwoord strikt aan het schema houdt."
+message = "Vraag het opnieuw, of vraag een provider die het antwoord strikt aan het schema houdt."
 state = "draft"
 source = "e844e52361693d79"
 
@@ -288,26 +288,26 @@ state = "draft"
 source = "50924cf2002db545"
 
 [explained.unanswered.what]
-message = "De aanbieder antwoordde niet."
+message = "De provider antwoordde niet."
 state = "draft"
 source = "927a6fd833b82aa8"
 
 [explained.unanswered.means]
-message = "Het verzoek kan het wel of niet hebben bereikt."
+message = "Het verzoek is misschien wel, misschien niet aangekomen."
 state = "draft"
 source = "467b60642b39bd62"
 
 [explained.unanswered.todo]
-message = "Controleer dat de aanbieder van hieruit te bereiken is, en probeer het dan opnieuw."
+message = "Controleer dat de provider van hieruit te bereiken is, en probeer het dan opnieuw."
 state = "draft"
 source = "2dd4fa477e824009"
 
 [explained.unread.what]
-message = "Het antwoord van de aanbieder kan niet worden gelezen."
+message = "Het antwoord van de provider kan niet worden gelezen."
 state = "draft"
 source = "43709e874e5213ec"
 
 [explained.unread.todo]
-message = "Probeer het later opnieuw, en meld de aanbieder als hij hetzelfde antwoordt."
+message = "Probeer het later opnieuw, en meld de provider als hij hetzelfde antwoordt."
 state = "draft"
 source = "a0f6175868d27b32"
