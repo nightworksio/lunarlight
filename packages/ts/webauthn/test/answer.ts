@@ -180,6 +180,7 @@ async function androidAttestation(input: Fields): Promise<unknown> {
         package: attested.package,
         version: String(attested.version),
         security_level: attested.securityLevel,
+        factory_expired: attested.factoryExpired,
     };
 }
 

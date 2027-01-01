@@ -18,7 +18,7 @@
 // what verified boot found.
 
 import { same } from '@nightworksio/lunarlight-shared';
-import { type Verify, der, type x509 } from '@nightworksio/lunarlight-crypto';
+import { type Verify, der, x509 } from '@nightworksio/lunarlight-crypto';
 
 import {
     type Signed,
@@ -35,6 +35,15 @@ import type { Attestation } from './record.ts';
 
 /** The extension the key's description is written in. */
 const KEY_DESCRIPTION = '1.3.6.1.4.1.11129.2.1.17';
+
+/** The extension a key provisioned remotely carries, `ProvisioningInfo`, and one of a factory never does. */
+const PROVISIONING_INFO = '1.3.6.1.4.1.11129.2.1.30';
+
+/** The type of a serial number in a subject. */
+const SERIAL_NUMBER = '2.5.4.5';
+
+/** The serial number that is the whole subject of the root a factory's certificates hold under. */
+const FACTORY_ROOT = 'f92009e853b6b045';
 
 /** The authorizations read here, by their numbers. */
 const PURPOSE = 1;
@@ -147,6 +156,70 @@ export function described(chain: readonly x509.Certificate[]): Description | und
         (certificate) => certificate.extension(KEY_DESCRIPTION) === undefined,
     );
     return extension !== undefined && nearest ? readDescription(extension.value()) : undefined;
+}
+
+/**
+ * What `chain`, which is out of date, vouches for under Google's rule for the keys put into phones
+ * in the factory ("Expired factory keys",
+ * https://developer.android.com/privacy-and-security/security-key-attestation): nothing, unless it
+ * reaches a root of `trust` whose subject is the serial number {@link FACTORY_ROOT}. The root's own
+ * certificate may end the chain, as an earlier issue of it that is past its end: it is the root, by
+ * its name and its key, so it is left off. What is below it then either holds (`certified`), or is
+ * the factory's and past its end (`certified_expired`), which is asked only where `trust` has a
+ * status list, which named none of it. @internal
+ */
+export async function pastItsEnd(
+    verify: Verify,
+    trust: Trust,
+    chain: readonly x509.Certificate[],
+): Promise<'certified' | 'certified_expired' | undefined> {
+    const roots = trust.roots.filter(isFactoryRoot);
+    const last = chain.at(-1);
+    const itself = roots.some(
+        (root) => last?.subject().is(root.subject()) === true && last.key().equals(root.key()),
+    );
+    const below = itself ? chain.slice(0, -1) : chain;
+    const check = new x509.Check(roots, trust.now).ignoringTheKeysDates();
+    if (await vouches(check, verify, below)) {
+        return 'certified';
+    }
+    const asked = trust.statusList !== undefined && fromAFactory(below);
+    return asked && (await vouches(check.ignoringExpiry(), verify, below))
+        ? 'certified_expired'
+        : undefined;
+}
+
+/** Whether `chain` vouches for its key, as `check` checks it. */
+async function vouches(
+    check: x509.Check,
+    verify: Verify,
+    chain: readonly x509.Certificate[],
+): Promise<boolean> {
+    try {
+        await check.verify(verify, chain);
+        return true;
+    } catch {
+        // What it breaks is said by the check that held it to its dates.
+        return false;
+    }
+}
+
+/** Whether the subject of `root` is the serial number {@link FACTORY_ROOT} and nothing else. */
+function isFactoryRoot(root: x509.Certificate): boolean {
+    const subject = root.subject();
+    return subject.attributes().length === 1 && subject.text(SERIAL_NUMBER) === FACTORY_ROOT;
+}
+
+/**
+ * Whether `chain`, which ends under the root, is of a key put into the phone in the factory: the
+ * certificate under the root names a serial number in its subject, as Google's library asks, and
+ * none is of a key provisioned remotely, whose certificates are short-lived on purpose.
+ */
+function fromAFactory(chain: readonly x509.Certificate[]): boolean {
+    return (
+        chain.at(-1)?.subject().text(SERIAL_NUMBER) !== undefined &&
+        chain.every((certificate) => certificate.extension(PROVISIONING_INFO) === undefined)
+    );
 }
 
 /**

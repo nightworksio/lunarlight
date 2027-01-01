@@ -117,6 +117,11 @@ export interface AndroidAttested {
     readonly version: bigint;
     /** The lower of where the key is kept and where its attestation was made. */
     readonly securityLevel: SecurityLevel;
+    /**
+     * Whether a certificate of its chain is past its end, and was taken because Google says a
+     * factory's hold past theirs. A caller that holds every chain to its dates refuses it.
+     */
+    readonly factoryExpired: boolean;
 }
 
 /** The members of a configuration's JSON, in the order they are read in. */
@@ -279,6 +284,12 @@ export class AndroidAttest {
      * (`root_of_trust`); the app is one taken (`android_app`); no certificate is on the status list
      * (`revoked`); and the chain reaches a root (`chain`, `no_root`). It rejects with a
      * `WebAuthnError` of that check.
+     *
+     * A phone launched before 2021 holds a key put into it in the factory, whose certificates end and
+     * cannot be replaced, and Google has verifiers trust one still. So a chain past its end is taken
+     * where it reaches a root of the subject `SERIALNUMBER=f92009e853b6b045` by a factory's
+     * certificates and the check was given the status list, which did not name it; `factoryExpired`
+     * says so.
      */
     async attest(
         chain: readonly Uint8Array[],
@@ -339,16 +350,17 @@ export class AndroidAttest {
             roots: this.#roots,
             unrooted: 'refused',
             keystore: 'hardware',
-            statusList: undefined,
+            statusList: this.#statusList,
             models: undefined,
             now,
         };
-        await rooted(verify, trust, certified, false);
+        const attested = await rooted(verify, trust, certified, false);
         return {
             key: own.key(),
             package: app.package,
             version,
             securityLevel: level,
+            factoryExpired: attested === 'certified_expired',
         };
     }
 }
