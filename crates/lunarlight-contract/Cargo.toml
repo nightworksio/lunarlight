@@ -46,6 +46,8 @@ syn.workspace = true
 # tests/clients.mjs drives, the server a client in Rust is sent to, and
 # every vector answered.
 lunarlight-testkit = { workspace = true, features = ["http", "vectors"] }
+# The time a document takes to read, where it is measured.
+lunarlight-clock.workspace = true
 # The client of an application's own page, which a written client is sent
 # through, and the token it sends along.
 lunarlight-client.workspace = true

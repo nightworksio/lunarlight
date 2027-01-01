@@ -1,7 +1,7 @@
 //! How much of a document a contract is read from, and how much its types
 //! may take on.
 
-use lunarlight_schema::Limits as Types;
+use lunarlight_schema::Limits as Model;
 
 /// The most a document is read with, and the most the types of a contract
 /// take on. Each bound refuses what passes it, so a document somebody else
@@ -22,6 +22,10 @@ use lunarlight_schema::Limits as Types;
 /// assert!(Contract::read_any_within(document, wide).is_ok());
 /// ```
 ///
+/// The types together may be as long as the document may, and a caller who
+/// asks for longer ones says so by [`types`](Self::types): a short document
+/// that names one schema many times gives a contract as many types of it.
+///
 /// Two bounds stay whatever is asked: a document is at most 128 levels deep,
 /// and the schema of one type at most a mebibyte.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -32,6 +36,8 @@ pub struct Limits {
     skipped: usize,
     pointed: usize,
     reached: usize,
+    /// The most bytes of the types, where it is not the document's.
+    types: Option<usize>,
     schemas: usize,
     work: u64,
 }
@@ -55,12 +61,15 @@ impl Limits {
     /// every time it is named: what names a component reads it, and may keep
     /// what it says, so a document of a megabyte whose every operation names
     /// one long component would cost a gigabyte.
+    ///
+    /// The types read again once one is left out, whose schema does not read,
+    /// are counted with them, each time they are.
     pub const REACHED: usize = 32 * 1024 * 1024;
     /// The most schemas, `true` and `false` among them, in all the types
     /// together, as `schema` reads them: each property is one.
-    pub const SCHEMAS: usize = Types::SCHEMAS;
+    pub const SCHEMAS: usize = Model::SCHEMAS;
     /// The most work reading the types does, as `schema` counts it.
-    pub const WORK: u64 = Types::WORK;
+    pub const WORK: u64 = Model::WORK;
 
     /// The default limits.
     #[must_use]
@@ -72,6 +81,7 @@ impl Limits {
             skipped: Self::SKIPPED,
             pointed: Self::POINTED,
             reached: Self::REACHED,
+            types: None,
             schemas: Self::SCHEMAS,
             work: Self::WORK,
         }
@@ -121,6 +131,14 @@ impl Limits {
     #[must_use]
     pub const fn reached(mut self, reached: usize) -> Self {
         self.reached = reached;
+        self
+    }
+
+    /// The same limits, with types of at most `types` bytes together, their
+    /// names among them, in place of as many as the document may be.
+    #[must_use]
+    pub const fn types(mut self, types: usize) -> Self {
+        self.types = Some(types);
         self
     }
 
@@ -175,6 +193,16 @@ impl Limits {
         self.reached
     }
 
+    /// The most bytes of the types together, their names among them: as many
+    /// as the document may be, unless [`types`](Self::types) says otherwise.
+    #[must_use]
+    pub const fn most_types(self) -> usize {
+        match self.types {
+            Some(types) => types,
+            None => self.bytes,
+        }
+    }
+
     /// The most schemas in all the types together.
     #[must_use]
     pub const fn most_schemas(self) -> usize {
@@ -187,13 +215,16 @@ impl Limits {
         self.work
     }
 
-    /// What the types written as one document of `bytes` bytes are read
-    /// within. They are bounded as the document they came from is, and by
-    /// how many schemas they are, so the length of them together is not
-    /// bounded again.
-    pub(crate) const fn types(self, bytes: usize) -> Types {
-        Types::new()
-            .bytes(bytes)
+    /// What the model of the types is read within, from the `written` bytes
+    /// they are as one document.
+    ///
+    /// That is how long they are and bounds nothing: a contract takes no more
+    /// than [`most_types`](Self::most_types) bytes of them, asked before one
+    /// is read or the document written, and what the document has beside them
+    /// is a few bytes for each.
+    pub(crate) const fn model(self, written: usize) -> Model {
+        Model::new()
+            .bytes(written)
             .schemas(self.schemas)
             .work(self.work)
     }
@@ -229,7 +260,12 @@ mod tests {
         assert_eq!(limits.most_reached(), 6);
         assert_eq!(limits.most_schemas(), 7);
         assert_eq!(limits.most_work(), 8);
-        assert_eq!(limits.types(9), Types::new().bytes(9).schemas(7).work(8));
+        assert_eq!(limits.model(9), Model::new().bytes(9).schemas(7).work(8));
+        // As long as the document, until the caller says otherwise.
+        assert_eq!(limits.most_types(), 1);
+        assert_eq!(limits.types(10).most_types(), 10);
+        assert_eq!(limits.types(10).most_bytes(), 1);
+        assert_eq!(Limits::new().most_types(), Limits::BYTES);
         assert_eq!(Limits::default(), Limits::new());
     }
 }

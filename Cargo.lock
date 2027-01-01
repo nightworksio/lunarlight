@@ -2448,6 +2448,7 @@ name = "lunarlight-contract"
 version = "0.0.0"
 dependencies = [
  "lunarlight-client",
+ "lunarlight-clock",
  "lunarlight-codegen",
  "lunarlight-http",
  "lunarlight-json",
