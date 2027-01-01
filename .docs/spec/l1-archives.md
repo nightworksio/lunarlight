@@ -43,10 +43,18 @@ written form are in [L1 formats](l1-formats.md).
   `C:x` without its `.`, is refused as `absolute`. An entry that is made
   for writing is held to the same reading, so what is written is read.
 - An `EntryKind` is `file`, `directory`, `hard_link`, `symbolic_link`,
-  `character_device`, `block_device` or `fifo`. Only a file holds bytes,
+  `character_device`, `block_device`, `fifo` or `other`. Only a file holds bytes,
   and any other entry whose header or pax record says a size that is not
-  0 is refused as `header`, since readers part over those bytes. No link
+  0 is refused as `header`, since readers part over those bytes. `other`
+  alone may say one, and is read past. No link
   is followed or made, and a link's target is not read.
+- An entry that is neither a file nor a directory refuses the archive as
+  `unsupported`, unless `Limits::others` asks for `Others::Told`: then it is
+  an entry with its path and its kind and nothing it holds. `other` is a
+  sparse file, and any type this reader does not know. Its path is held to
+  the rule either way.
+- A header that says more of the next entry in a way this reader does not
+  know, `N` and `X`, is `unsupported` whatever is asked.
 - A header's checksum is the sum of its bytes as unsigned numbers. An
   archive ends at two empty blocks; one that ends before them, or with a
   pax header or a long name no entry follows, is refused as `truncated`.
@@ -59,8 +67,7 @@ written form are in [L1 formats](l1-formats.md).
   `at()` the number of the header it was found at, counted from 1: `too_many_entries`, `entry_too_large`,
   `too_large`, `path_too_long`, `too_deep`, `absolute`, `parent`,
   `backslash`, `nul`, `empty_path`, `not_text`, `checksum`, `header`,
-  `truncated`, `unsupported` and, as an archive is written, `wrong_size`. A sparse file, and a type of entry of a
-  writer's own, are `unsupported`.
+  `truncated`, `unsupported` and, as an archive is written, `wrong_size`.
 - `write` writes entries as a ustar archive that `read` reads as them
   again: a directory named with a `/` at its end, and in a pax record before
   its entry what a header does not hold: a name longer than 100 bytes, an
