@@ -151,8 +151,14 @@ impl WriteError {
 
     /// What is wrong with the family.
     #[must_use]
-    pub const fn kind(self) -> WriteKind {
+    pub const fn reason(self) -> WriteKind {
         self.kind
+    }
+
+    /// The kind's name, as [`WriteKind::name`] gives it.
+    #[must_use]
+    pub const fn kind(self) -> &'static str {
+        self.kind.name()
     }
 
     /// The family's place in the slice handed to
@@ -322,8 +328,8 @@ mod tests {
         ];
         for (kind, name, sentence) in kinds {
             let error = WriteError::new(kind, 3);
-            assert_eq!((error.kind(), error.family()), (kind, 3));
-            assert_eq!(kind.name(), name);
+            assert_eq!((error.reason(), error.family()), (kind, 3));
+            assert_eq!((error.kind(), kind.name()), (name, name));
             assert_eq!(kind.to_string(), sentence);
             assert_eq!(error.to_string(), format!("family 3: {sentence}"));
             assert_eq!(

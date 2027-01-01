@@ -98,7 +98,7 @@ fn a_whole_number_is_written_to_its_last_digit() {
 /// family it refuses.
 fn refused(writing: Writing, families: &[Family]) -> (WriteKind, usize) {
     let error = writing.write(families).unwrap_err();
-    (error.kind(), error.family())
+    (error.reason(), error.family())
 }
 
 #[test]

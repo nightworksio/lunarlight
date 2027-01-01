@@ -62,7 +62,7 @@ impl Explain for WriteKind {
 
 impl Explain for WriteError {
     fn explain(&self, code: Code) -> Problem {
-        self.kind().explain(code).detailed(self)
+        self.reason().explain(code).detailed(self)
     }
 }
 
@@ -147,7 +147,10 @@ mod tests {
                 refused.explain(NO_METRICS),
                 "family 0: the family has no name",
             ),
-            (refused.kind().explain(NO_METRICS), "the family has no name"),
+            (
+                refused.reason().explain(NO_METRICS),
+                "the family has no name",
+            ),
         ] {
             assert_eq!(problem.code(), NO_METRICS);
             assert_eq!(

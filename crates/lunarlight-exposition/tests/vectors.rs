@@ -287,7 +287,7 @@ mod runner {
         let families: Vec<Family> = written.families.iter().map(FamilyCase::built).collect();
         match writing.write(&families) {
             Ok(text) => json!({ "ok": text }),
-            Err(error) => json!({ "error": error.kind().name(), "family": error.family() }),
+            Err(error) => json!({ "error": error.kind(), "family": error.family() }),
         }
     }
 
