@@ -52,7 +52,15 @@ import { unreserved } from './shapes.ts';
 import { type Width, widthOf } from './width.ts';
 
 /** The built-in names a Python dataclass the generator writes refers to. */
-export const PYTHON_BUILT_INS = ['bool', 'dict', 'float', 'int', 'list', 'str', 'tuple'];
+export const PYTHON_BUILT_INS: readonly string[] = [
+    'bool',
+    'dict',
+    'float',
+    'int',
+    'list',
+    'str',
+    'tuple',
+];
 
 /** How the types are asked to be written. */
 export interface Asked {
