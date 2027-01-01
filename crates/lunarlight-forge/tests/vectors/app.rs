@@ -139,10 +139,12 @@ struct InTurn {
 }
 
 impl Http for InTurn {
-    async fn send(&self, request: Request) -> Result<Response, HttpError> {
+    fn send(&self, request: Request) -> impl Future<Output = Result<Response, HttpError>> + Send {
         self.sent.lock().unwrap().push(request);
         let next = self.answers.lock().unwrap().pop_front();
-        Ok(next.expect("the source asked for more than was answered"))
+        std::future::ready(Ok(
+            next.expect("the source asked for more than was answered")
+        ))
     }
 }
 
