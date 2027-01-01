@@ -40,7 +40,8 @@
 //! JavaScript `Error` whose `kind` is the name the kind has in every
 //! language, and whose `detail` names what else it says, as `timing`. Where
 //! the bridge asks the host a question, as `once` asks the store, the glue
-//! puts it to the JavaScript object it was handed and awaits its promise.
+//! answers the question and is handed the answer in a call of its own, so a
+//! call that breaks off is always one that throws.
 //!
 //! `versions()` names the engines a build carries, each with its version, so
 //! a package hands its work only to a module that answers as its own code

@@ -35,8 +35,8 @@ function module(...parts: string[]) {
         versions: () => JSON.stringify(versions),
         verify: () => handle,
         verifyToken: () => handle,
-        once: () => Promise.resolve(handle),
-        release: () => Promise.resolve(),
+        once: () => undefined,
+        release: () => undefined,
         sign: () => JSON.stringify([['x-signature', 'v1=00']]),
     };
 }

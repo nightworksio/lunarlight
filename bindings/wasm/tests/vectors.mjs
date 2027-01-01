@@ -70,11 +70,11 @@ async function unvectored() {
     failures.push(`the token taken once proves ${JSON.stringify(proven)}`);
   }
   // A store forgets a delivery with no answer of its own, and the release is done.
-  const forgotten = await glue.release(checked.verified(), { release: () => Promise.resolve(undefined) }).then(
-    () => "",
-    String,
-  );
-  if (forgotten !== "") failures.push(`a release a store answered was refused: ${forgotten}`);
+  const question = glue.release(checked.verified());
+  const { call, id } = JSON.parse(question.asks());
+  if (call !== "release" || id !== checked.id()) failures.push(`a release asks the store for ${call} of ${id}`);
+  const next = question.answer(JSON.stringify({ ok: null }));
+  if (next !== undefined) failures.push(`a release a store answered asks for more: ${next.asks()}`);
   failures.push(...refusedBy(glue));
 
   const redacting = await loaded("redact");

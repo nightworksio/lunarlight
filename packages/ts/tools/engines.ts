@@ -50,6 +50,12 @@ interface Verified {
     proven(): string;
 }
 
+/** What the module asks of a store, as JSON, and how it goes on once it is answered. */
+interface Question {
+    asks(): string;
+    answer(answer: string): Question | undefined;
+}
+
 /**
  * An ID token the module checked. A build with `webhook-id-token` makes it the delivery it is taken
  * once as.
@@ -85,11 +91,7 @@ export interface Engines {
     readonly openidScreen?: (request: string, secrets: string[]) => string;
     readonly checkBotFramework?: (request: string, secrets: string[]) => IdToken;
     readonly botFrameworkEndorsement?: (jwks: string, channel: string) => string;
-    readonly once?: (
-        verified: Verified,
-        seen: { insert(id: string): Promise<boolean> },
-        until: string,
-    ) => Promise<Verified>;
+    readonly once?: (verified: Verified, until: string) => Question | undefined;
 }
 
 /** The engines whose vectors the module answers. */
@@ -453,7 +455,7 @@ function refusal(readStatements: (bytes: Uint8Array, options: string) => string,
     return null;
 }
 
-async function webhook(engines: Engines, input: Fields): Promise<unknown> {
+function webhook(engines: Engines, input: Fields): unknown {
     const { openid, id_token, bot_framework, endorsement, seen, body, body_base64, now, ...rest } =
         fields(input, [
             'vendor',
@@ -501,12 +503,12 @@ async function webhook(engines: Engines, input: Fields): Promise<unknown> {
         return proven(verified);
     }
     const held = list(seen);
-    const kept = await present(engines.once)(
-        verified,
-        { insert: (id) => Promise.resolve(!held.includes(id)) },
-        text(now),
-    );
-    return proven(kept);
+    let question = present(engines.once)(verified, text(now));
+    while (question !== undefined) {
+        const { id } = json(question.asks()) as { readonly id: unknown };
+        question = question.answer(JSON.stringify({ ok: !held.includes(id) }));
+    }
+    return proven(verified);
 }
 
 /** The id of the ID token a vector of openid presents, which the engine accepts. */

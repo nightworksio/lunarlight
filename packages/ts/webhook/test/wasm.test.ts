@@ -46,6 +46,23 @@ interface Asked {
     readonly released?: true;
 }
 
+/** The one question the module asks of a store, and what it comes to once it is answered. */
+function question(about: object) {
+    return {
+        asks: () => JSON.stringify(about),
+        answer: (answer: string) => {
+            const { ok, error } = JSON.parse(answer) as { ok?: boolean | null; error?: string };
+            if (error !== undefined) {
+                throw failed(error, 'the store did not answer');
+            }
+            if (ok === false) {
+                throw failed('replayed', 'the delivery was accepted before');
+            }
+            return undefined;
+        },
+    };
+}
+
 /** A module that records what it is asked, and answers `proven`, or throws `failure`. */
 function fake(
     proven: object = { proof: 'signed', id: 'acme:1', until: null, key: null, digest: 'ab' },
@@ -90,22 +107,15 @@ function fake(
             answer();
             return JSON.stringify({ endorsed: ['a', null], passed_over: ['b'] });
         },
-        release: (given: unknown, seen: Pick<Seen, 'release'>) => {
+        release: (given: unknown) => {
             asked.push({ released: true });
             expect(given).toBe(handle);
-            return seen.release('acme:1');
+            return question({ call: 'release', id: 'acme:1' });
         },
-        once: (given: unknown, seen: Pick<Seen, 'insert'>, until: string) => {
+        once: (given: unknown, until: string) => {
             asked.push({ until });
             expect(given).toBe(handle);
-            return seen.insert('acme:1', new Date(until)).then((fresh) => {
-                if (!fresh) {
-                    throw Object.assign(new Error('the delivery was accepted before'), {
-                        kind: 'replayed',
-                    });
-                }
-                return handle;
-            });
+            return question({ call: 'insert', id: 'acme:1', until });
         },
         sign: (request: string, body: Uint8Array, secrets: string[]) => {
             asked.push({ request: JSON.parse(request), secrets, body });
@@ -456,7 +466,9 @@ test('release hands the module its own delivery, and releases any other itself',
     // A module that fails on its own is the package's failure, in its words.
     await useWasm({
         ...module,
-        release: () => Promise.reject(failed('request', 'the answer is not one')),
+        release: () => {
+            throw failed('request', 'the answer is not one');
+        },
     });
     const again = await verify('stripe', delivery);
     await expect(release(again, seen)).rejects.toThrow(new TypeError('the answer is not one'));
@@ -823,4 +835,61 @@ test('a module that broke off answers nothing more, and accepts no delivery it v
     await useWasm(fake().module);
     expect((await verify('stripe', delivery)).id).toBe('acme:1');
     await expect(once(verified, seen, NOW)).rejects.toThrow(Fault);
+});
+
+test('a store that says a delivery is anything but new is no reason to accept it', async () => {
+    await useWasm(fake().module);
+    const verified = await verify('stripe', delivery);
+    for (const said of [false, undefined, 'true', 1]) {
+        const seen = { insert: () => Promise.resolve(said as boolean) };
+        await expect(once(verified, seen, NOW)).rejects.toMatchObject({ kind: 'replayed' });
+    }
+});
+
+test('a store is asked each question of the module, until it asks no more', async () => {
+    const { module } = fake();
+    const last = question({ call: 'insert', id: 'acme:2', until: NOW.toISOString() });
+    await useWasm({
+        ...module,
+        once: () => ({
+            ...question({ call: 'insert', id: 'acme:1', until: NOW.toISOString() }),
+            answer: () => last,
+        }),
+        release: () => undefined,
+    });
+    const verified = await verify('stripe', delivery);
+    const ids: string[] = [];
+    const seen = {
+        insert: (id: string) => Promise.resolve(ids.push(id) > 0),
+        release: () => Promise.reject(new Error('asked')),
+    };
+    expect(await once(verified, seen, NOW)).toBe(verified);
+    expect(ids).toEqual(['acme:1', 'acme:2']);
+    // A delivery that names no id asks nothing of the store.
+    await release(verified, seen);
+});
+
+test('a module that breaks off while the store is waited for is a fault, and never a wait', async () => {
+    const { module } = fake();
+    const trap = (): never => {
+        throw Object.assign(new Error('unreachable'), { name: 'RuntimeError' });
+    };
+    await useWasm({ ...module, sign: trap });
+    const verified = await verify('stripe', delivery);
+    const shared = { secret: Secret.of('k'), id: 'k1' };
+    const seen = {
+        insert: async () => {
+            await expect(sign('stripe', shared, { body, at: NOW })).rejects.toThrow(Fault);
+            return true;
+        },
+    };
+    await expect(once(verified, seen, NOW)).rejects.toThrow(Fault);
+    // So is one that breaks off as it is handed the answer.
+    await useWasm({
+        ...fake().module,
+        once: () => ({ asks: () => '{"call":"insert","id":"acme:1"}', answer: trap }),
+    });
+    const other = await verify('stripe', delivery);
+    const fresh = { insert: () => Promise.resolve(true) };
+    await expect(once(other, fresh, NOW)).rejects.toThrow(Fault);
 });

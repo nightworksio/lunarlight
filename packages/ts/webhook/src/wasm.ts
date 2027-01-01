@@ -10,7 +10,6 @@ import {
     type UseWasm,
     type WhyNot,
     handoff,
-    settled,
     through as handed,
 } from '@nightworksio/lunarlight-handoff';
 import { type IdToken, checkIdToken } from '@nightworksio/lunarlight-openid';
@@ -62,12 +61,25 @@ export const VERSION = '0.0.0';
 interface Module extends Exports {
     readonly verify: (request: string, body: Uint8Array, secrets: string[]) => Handle;
     readonly verifyToken: (request: string, secrets: string[]) => Handle;
-    readonly once: (
-        verified: Handle,
-        seen: Pick<Seen, 'insert'>,
-        until: string,
-    ) => Promise<unknown>;
-    readonly release: (verified: Handle, seen: Pick<Seen, 'release'>) => Promise<unknown>;
+    readonly once: (verified: Handle, until: string) => Question | undefined;
+    readonly release: (verified: Handle) => Question | undefined;
+}
+
+/** What the module asks the store about. */
+interface About {
+    readonly id: string;
+    /** The instant an id is kept until, in RFC 3339, of a question that inserts one. */
+    readonly until: string;
+}
+
+/**
+ * What the module asks of the store before it is done with a delivery, an {@link About} as JSON, and
+ * how it goes on once it is answered. The module makes no promise of its own, which would never
+ * settle if it broke off.
+ */
+interface Question {
+    asks(): string;
+    answer(answer: string): Question | undefined;
 }
 
 /**
@@ -398,25 +410,16 @@ export async function once(
     }
     // Past what the module names, a delivery is remembered as long as it names.
     const latest = new Date(nearest(last)).toISOString();
-    // The module keeps nothing of what a store threw, so the package keeps it here, withheld, and
-    // says it as its own code does.
-    let failed: Refused | undefined;
-    const watched: Pick<Seen, 'insert'> = {
-        insert: async (id, at) => {
-            try {
-                return await seen.insert(id, at);
-            } catch (error) {
-                failed = unkept(error);
-                throw error;
-            }
+    const { asked, handle } = held;
+    await answered(
+        asked,
+        () => asked.once(handle, latest),
+        async ({ id, until: at }) => {
+            // Only a store that says a delivery is new makes it one, whatever else it answers.
+            const fresh: unknown = await seen.insert(id, new Date(at));
+            return fresh === true;
         },
-    };
-    try {
-        const { asked, handle } = held;
-        await settled(asked, () => asked.once(handle, watched, latest), refusal);
-    } catch (error) {
-        throw failed ?? error;
-    }
+    );
     return verified;
 }
 
@@ -436,23 +439,47 @@ export async function release(verified: Verified, seen: Pick<Seen, 'release'>): 
         // One the module did not verify is the package's own to release, as it answers the same.
         return ownRelease(verified, seen);
     }
-    // The module keeps nothing of what a store threw, so the package keeps it here, withheld.
-    let failed: Refused | undefined;
-    const watched: Pick<Seen, 'release'> = {
-        release: async (id) => {
-            try {
-                await seen.release(id);
-            } catch (error) {
-                failed = unkept(error);
-                throw error;
-            }
+    const { asked, handle } = held;
+    await answered(
+        asked,
+        () => asked.release(handle),
+        async ({ id }) => {
+            await seen.release(id);
+            return null;
         },
-    };
-    try {
-        const { asked, handle } = held;
-        await settled(asked, () => asked.release(handle, watched), refusal);
-    } catch (error) {
-        throw failed ?? error;
+    );
+}
+
+/**
+ * Puts each question the module asks, from the one `begun` answers, to `store`, and hands its answer
+ * back until the module is done.
+ *
+ * The module is told that a store failed and nothing of why, so what the store threw is kept here,
+ * withheld, and said as the package's own code says it. A module that breaks off, in this or in
+ * another call while the store is waited for, is a fault at the next step.
+ */
+async function answered(
+    asked: Module,
+    begun: () => Question | undefined,
+    store: (about: About) => Promise<boolean | null>,
+): Promise<void> {
+    let question = through(asked, begun);
+    while (question !== undefined) {
+        const waiting = question;
+        const about = JSON.parse(through(asked, () => waiting.asks())) as About;
+        let failed: Refused | undefined;
+        const answer = await store(about).then(
+            (ok) => ({ ok }),
+            (error: unknown) => {
+                failed = unkept(error);
+                return { error: 'unkept' };
+            },
+        );
+        try {
+            question = through(asked, () => waiting.answer(JSON.stringify(answer)));
+        } catch (error) {
+            throw failed ?? error;
+        }
     }
 }
 

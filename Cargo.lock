@@ -5135,7 +5135,6 @@ dependencies = [
  "send_wrapper",
  "serde_json",
  "wasm-bindgen",
- "wasm-bindgen-futures",
 ]
 
 [[package]]
