@@ -115,12 +115,7 @@ func Read(ctx context.Context, data []byte, options Options) (Playlist, error) {
 	var secrets []secret.Secret
 	asked := options.written(&secrets)
 	read, err := native.Run(ctx, component, func(f *native.Frame) (Playlist, error) {
-		var read Playlist
-		if _, err := f.Call("lunarlight_hls_read", f.Bytes(data), f.JSON(asked), lend.Secrets(f, secrets), f.OutBuffer()); err != nil {
-			return read, err
-		}
-		err := f.TakeJSON(&read)
-		return read, err
+		return native.JSONOf[Playlist](f, "lunarlight_hls_read", f.Bytes(data), f.JSON(asked), lend.Secrets(f, secrets))
 	})
 	return read, raised(err)
 }
@@ -146,12 +141,7 @@ func Every(ctx context.Context, data []byte, options Options) ([]map[string]any,
 	var secrets []secret.Secret
 	asked := options.written(&secrets)
 	found, err := native.Run(ctx, component, func(f *native.Frame) ([]map[string]any, error) {
-		var found []map[string]any
-		if _, err := f.Call("lunarlight_hls_every", f.Bytes(data), f.JSON(asked), lend.Secrets(f, secrets), f.OutBuffer()); err != nil {
-			return nil, err
-		}
-		err := f.TakeJSON(&found)
-		return found, err
+		return native.JSONOf[[]map[string]any](f, "lunarlight_hls_every", f.Bytes(data), f.JSON(asked), lend.Secrets(f, secrets))
 	})
 	return found, raised(err)
 }
@@ -177,10 +167,7 @@ func rewritten(ctx context.Context, name string, data []byte, options Options, r
 		}
 	}
 	written, err := native.Run(ctx, component, func(f *native.Frame) (string, error) {
-		if _, err := f.Call(name, f.Bytes(data), f.JSON(asked), f.JSON(replaced), lend.Secrets(f, secrets), f.OutBuffer()); err != nil {
-			return "", err
-		}
-		return f.TakeText()
+		return f.TextOf(name, f.Bytes(data), f.JSON(asked), f.JSON(replaced), lend.Secrets(f, secrets))
 	})
 	return written, raised(err)
 }
@@ -191,12 +178,7 @@ func rewritten(ctx context.Context, name string, data []byte, options Options, r
 // and false where it is no attribute's value.
 func Value(ctx context.Context, written string) (map[string]any, bool, error) {
 	read, err := native.Run(ctx, component, func(f *native.Frame) (any, error) {
-		if _, err := f.Call("lunarlight_hls_value", f.Text(written), f.OutBuffer()); err != nil {
-			return nil, err
-		}
-		var read any
-		err := f.TakeJSON(&read)
-		return read, err
+		return native.JSONOf[any](f, "lunarlight_hls_value", f.Text(written))
 	})
 	if err != nil {
 		return nil, false, raised(err)
