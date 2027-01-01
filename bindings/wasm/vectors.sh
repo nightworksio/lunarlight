@@ -87,10 +87,12 @@ for features in openid redact webhook webhook-id-token webhook-sign statement se
         failed=1
       fi ;;
     # What a store says of its failure is a quote, so this one carries it:
-    # where it is not found here, the check above looks for nothing.
+    # where it is not found here, the check above looks for nothing. Where the
+    # engine comes to quote nobody, another that does is to stand in its place:
+    # redact most likely, whose rules read the same names.
     webhook)
       if ! withholds "${built}/engines_bg.wasm"; then
-        echo "wasm ${features}: lunarlight-withheld is not found in it, so no module is known to be without" >&2
+        echo "wasm ${features}: lunarlight-withheld is not found in it, so no module is known to be without: where it quotes nobody, make an engine that carries it the control, redact most likely, and where it does, mend how withholds looks for it" >&2
         failed=1
       fi ;;
   esac
