@@ -547,6 +547,9 @@ fn main() -> ExitCode {
 }
 ```
 
+An event of your own, such as work the function hands itself, goes to the
+function you give `Lambda::otherwise`.
+
 ## Azure Functions
 
 [`lunarlight-moth-azure`](../../crates/lunarlight-moth-azure/README.md)
@@ -577,8 +580,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 A timer's function fires the job of its name, and a queue's function
 hands its message to the consumer of the queue of its name. The crate's
 `deploy/` holds the `host.json` and a `function.json` of each kind.
+Give a job of `App::schedule_at` a timer of every minute, which looks whether
+its moment has come.
+
 Keep the route prefix, `api` by default: it keeps a client's request off
-the path of an invocation.
+the path of an invocation. An application with a job or a queue is not served
+without one, and the error says what to change. Where no `host.json` is beside
+the handler, name the prefix with `Azure::route_prefix`.
 
 ## When a handler panics
 
