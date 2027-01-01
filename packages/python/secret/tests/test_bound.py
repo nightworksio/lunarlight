@@ -88,9 +88,14 @@ def test_a_refused_entry_is_never_quoted() -> None:
 
 def test_the_hosts_are_a_list_of_texts() -> None:
     one: Any = "api.example"
-    wrongs: tuple[Any, ...] = (one, b"api.example", ["api.example", 7], [None])
-    for wrong in wrongs:
-        with pytest.raises(TypeError):
+    wrongs: tuple[tuple[Any, str], ...] = (
+        (one, "not one text"),
+        (b"api.example", "not one text"),
+        (["api.example", 7], "is a str"),
+        ([None], "is a str"),
+    )
+    for wrong, said in wrongs:
+        with pytest.raises(TypeError, match=said):
             Bound(wrong)
     free = Secret.of(VALUE)
     with pytest.raises(TypeError, match="not one text"):

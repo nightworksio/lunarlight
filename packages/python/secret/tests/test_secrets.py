@@ -447,6 +447,7 @@ def test_what_is_lent_is_named_by_its_place_and_its_value_leaves_only_through_ex
     assert set(shown(lent)[:3]) == {"Lent(2)"}
     for showing in shown(lent):
         assert VALUE not in showing
+    assert lent.place(Secret("a third")) == 2
     with pytest.raises(TypeError):
         pickle.dumps(lent)
     with pytest.raises(TypeError):
@@ -471,6 +472,7 @@ def test_a_text_an_engine_answers_holds_the_secrets_that_were_lent() -> None:
         (["a.example", "b.example"], True),
     ]
     assert lent.text("wss://api.example/").segments == ("wss://api.example/",)
-    for place in (-1, 4):
+    assert lent.text([{"secret": 0}]).expose() == "first"
+    for place in (-1, 4, 5):
         with pytest.raises(Fault):
             lent.text([{"secret": place}])

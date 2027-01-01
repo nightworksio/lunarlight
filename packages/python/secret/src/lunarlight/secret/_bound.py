@@ -112,12 +112,13 @@ class Misdirected:
     def __str__(self) -> str:
         """The refusal in the words of the crate's catalog, with the name of
         the secret where it has one."""
-        if self.reason is MisdirectedKind.HOSTLESS:
-            said = messages.misdirected_hostless()
-        elif self.reason is MisdirectedKind.UNLISTED:
-            said = messages.misdirected_unlisted(str(self.host))
-        else:
-            said = messages.misdirected_plain(str(self.host))
+        match self.reason:
+            case MisdirectedKind.HOSTLESS:
+                said = messages.misdirected_hostless()
+            case MisdirectedKind.UNLISTED:
+                said = messages.misdirected_unlisted(str(self.host))
+            case MisdirectedKind.PLAIN:
+                said = messages.misdirected_plain(str(self.host))
         return said if self.secret is None else messages.misdirected_named(said, self.secret)
 
 
@@ -218,7 +219,7 @@ class Bound:
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, Bound):
             return NotImplemented
-        return self._hosts == other._hosts and self._plain == other._plain
+        return (self._hosts, self._plain) == (other._hosts, other._plain)
 
     def __hash__(self) -> int:
         return hash((self._hosts, self._plain))

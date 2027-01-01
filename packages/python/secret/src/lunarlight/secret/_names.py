@@ -181,7 +181,7 @@ def hides_the_line(name: str) -> bool:
 def reads_as_name(text: str) -> bool:
     """Whether a run of text is written the way a setting is named: one word,
     of the characters names are built from."""
-    return text != "" and all(is_alphanumeric(character) or character in "_-." for character in text)
+    return bool(text) and all(is_alphanumeric(character) or character in "_-." for character in text)
 
 
 def names_a_field(word: str) -> bool:
@@ -189,9 +189,7 @@ def names_a_field(word: str) -> bool:
     sentence: it carries a separator, it shouts, or it changes case within
     itself. The marker words are ordinary English, and a clause that ends on
     one keeps its sentence."""
-    return not all(
-        is_alphabetic(character) and (at == 0 or is_lowercase(character)) for at, character in enumerate(word)
-    )
+    return not (all(map(is_alphabetic, word)) and all(map(is_lowercase, word[1:])))
 
 
 def reads_as_setting(name: str, value: str) -> bool:
@@ -205,7 +203,7 @@ def reads_as_setting(name: str, value: str) -> bool:
 def _is_a_small_key_name(name: str) -> bool:
     """Whether ``name`` is, whole, a credential's name and opens with a
     small letter."""
-    return name[:1] != "" and is_lowercase(name[0]) and is_a_key_name(name)
+    return is_a_key_name(name) and is_lowercase(name[0])
 
 
 def names_a_key(segment: str) -> bool:
