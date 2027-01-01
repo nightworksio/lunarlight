@@ -232,8 +232,9 @@ const made = await repository.openIssue(new NewIssue('It broke').body('Here is h
   rate limit reached is told from a token refused, with how long to wait
   where the forge says, by its `Retry-After`, its reset, or on GitHub its
   message, and what the forge answered is kept as `answered`, a sentence or
-  two, with anything that reads as a credential withheld. `explain()` makes
-  it a `Problem`.
+  two, with anything that reads as a credential withheld. `said` is what it
+  says in no language, a message's id with its arguments, and the forge's own
+  words are in none of them. `explain()` makes it a `Problem`.
 
 Every answer is read as strictly as the Rust crate reads it: a member it
 reads written twice, of another type, or `null` where none may be, is

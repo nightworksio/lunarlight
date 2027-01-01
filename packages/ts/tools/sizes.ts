@@ -152,7 +152,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // to be the newest first, for a request of a path held below the API, and for the member an
     // answer did not read for. Raised for GitHub's branch moved from its head alone, near 750 of it.
     // Raised near 1,500 for a listing read until the caller's rule stops it.
-    forge: 36_600,
+    // Raised for the id and the arguments of what each error says.
+    forge: 38_000,
     // The building blocks of the families' packages, each an entry a family imports alone for what
     // it needs. Built alone, each holds what it re-exports of the core, which the families share
     // with `forge` in a bundle, and the error the core refuses with, near 2,100 of it, is in each.
@@ -160,14 +161,17 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // The security alerts below any URL of GitHub's or any group of GitLab's: how GitHub lists them
     // and what GitLab's GraphQL API is asked of a group, with the readers of an alert and of a page
     // of a GraphQL connection. Raised for a vulnerability as GitLab's webhook describes one.
-    'forge/family/alerts': 7_300,
+    // Raised for the id and the arguments of what each error says.
+    'forge/family/alerts': 8_700,
     // What an answer is held to, and what a refusal keeps of what the forge said.
-    'forge/family/answer': 3_800,
+    // Raised for the id and the arguments of what each error says.
+    'forge/family/answer': 5_200,
     // The requests below a repository or an owner, a body written as the Rust crate writes it, and
     // a number or a name put into a path or a query, with where the CI variables are, which brings
     // the reader of a variable. Raised near 10 for the Base64 a file's content is read by, which
     // is `encoding`'s, and for a kept item's marker.
-    'forge/family/ask': 4_450,
+    // Raised for the id and the arguments of what each error says.
+    'forge/family/ask': 5_850,
     // A file's path taken as the core takes it, what asks for a file's bytes alone, and a commit of
     // files written as the core writes one: a change checked, its one request where a forge takes
     // it whole, a blob made, and what a forge answers it made, and a branch to be made held to the
@@ -176,16 +180,20 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // from each answer, and the refusal a branch that moved on is told by, which a branch with no
     // history climbs from nothing. Raised for the move of a branch from one commit alone, with the
     // GraphQL request and the readers of its answer, near 1,900 of it, which `forge` holds too.
-    'forge/family/files': 7_650,
+    // Raised for the id and the arguments of what each error says.
+    'forge/family/files': 9_050,
     // A GraphQL request and its readers, a connection's pages, a node written as its JSON and a
     // tag's message. Raised for a mutation's request of what a file holds, its body sealed.
-    'forge/family/graphql': 5_050,
+    // Raised for the id and the arguments of what each error says.
+    'forge/family/graphql': 6_450,
     // How a listing asks for a page, and an item weighed as a poll weighs it.
-    'forge/family/listing': 2_900,
+    // Raised for the id and the arguments of what each error says.
+    'forge/family/listing': 4_300,
     // The readers of an answer's JSON, an app's permissions, a day, who may see a repository, and
     // each member of a pull request as GitHub and Forgejo write one, read with its accounts. Raised
     // for a repository described beside a delivery or a package.
-    'forge/family/read': 4_650,
+    // Raised for the id and the arguments of what each error says.
+    'forge/family/read': 6_050,
     // Each family of the forge's calls, a package of its own: its calls, each a free function of the
     // core's repository, owner or API, and what each finds; the flows, the readers and the core's
     // items are `forge`'s.

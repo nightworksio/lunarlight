@@ -2,13 +2,21 @@
 
 import {
     Credential,
-    refusedBeforeSending,
     type Unanswered,
-    tooLongClause,
-    unansweredSays,
+    aroundAnswer,
+    refusedBeforeSending,
 } from '@nightworksio/lunarlight-http';
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
+import {
+    KindedError,
+    type Message,
+    type Sentence,
+    joined,
+    messageOf,
+} from '@nightworksio/lunarlight-said';
 import { wholeSeconds } from '@nightworksio/lunarlight-units';
+
+import * as messages from './messages.ts';
 
 /** What went wrong, by the name it has in every language. */
 export type Kind =
@@ -37,42 +45,49 @@ export type Kind =
     | 'answered'
     | 'unanswered';
 
-/** What each kind means, as a sentence without its full stop. */
-const SAYS: Readonly<Record<Kind, string>> = {
-    bad_url:
-        'the API is not the URL of a host over HTTPS, or over HTTP to this machine, on its own',
-    bad_token: Credential.REFUSED,
-    bad_repository: "the repository's path is not the names its forge takes, joined by `/`",
-    bad_name: 'the tag, branch, commit, marker or number names nothing a forge is asked for',
-    bad_path: 'the path is not names joined by `/`, none of them empty',
-    empty: "the title, the comment, the message, the branch, the change, the app's issuer or the batch is empty",
-    too_many:
-        'the change names more files than one commit takes, or one twice, or the batch asks more than one query takes',
-    unsupported: "the forge's API cannot do what was asked",
-    malformed: "the forge's answer is not the JSON it should be",
-    too_long: "the forge's answer is longer than is read",
-    bad_link: "the listing's links are not written as RFC 8288 says",
-    elsewhere: "the listing's next page is outside the API it was asked of",
-    unauthorized: 'the forge asks for a token that was not given or was refused',
-    forbidden: 'the token may not do what was asked',
-    rate_limited: "the forge's rate limit was reached",
-    not_a_file: 'what is at the path is not a file',
-    conflict: 'the branch holds other than the write expected',
-    missing: 'what the write or the listing names is not there',
-    not_an_event: "the delivery's headers name no forge's event",
-    no_token: 'the forge answered with no token that can be used',
-    unsigned: "the app's JWT could not be signed",
-    declined: 'the forge declined to do what was asked',
-    answered: 'the forge answered with a status that is no answer to what was asked',
-    unanswered: 'nothing answered',
+/** What each kind says, as a sentence without its full stop. */
+const REASONS: Readonly<Record<Kind, () => Message>> = {
+    bad_url: messages.reasonBadUrl,
+    bad_token: () => Credential.refused(),
+    bad_repository: messages.reasonBadRepository,
+    bad_name: messages.reasonBadName,
+    bad_path: messages.reasonBadPath,
+    empty: messages.reasonEmpty,
+    too_many: messages.reasonTooMany,
+    unsupported: messages.reasonUnsupported,
+    malformed: messages.reasonMalformed,
+    too_long: messages.reasonTooLong,
+    bad_link: messages.reasonBadLink,
+    elsewhere: messages.reasonElsewhere,
+    unauthorized: messages.reasonUnauthorized,
+    forbidden: messages.reasonForbidden,
+    rate_limited: messages.reasonRateLimited,
+    not_a_file: messages.reasonNotAFile,
+    conflict: messages.reasonConflict,
+    missing: messages.reasonMissing,
+    not_an_event: messages.reasonNotAnEvent,
+    no_token: messages.reasonNoToken,
+    unsigned: messages.reasonUnsigned,
+    declined: messages.reasonDeclined,
+    answered: messages.reasonAnswered,
+    unanswered: messages.reasonUnanswered,
+};
+
+/** What an error says of a request nothing answered, by how far it got. */
+const UNANSWERED: Readonly<Record<Unanswered, (what: Message) => Message>> = {
+    unsendable: messages.unansweredUnsendable,
+    refused: messages.unansweredRefused,
+    unconnected: messages.unansweredUnconnected,
+    broken: messages.unansweredBroken,
+    timed_out: messages.unansweredTimedOut,
 };
 
 /** Every kind, in the order Rust lists them. */
-export const KINDS: readonly Kind[] = Object.keys(SAYS) as Kind[];
+export const KINDS: readonly Kind[] = Object.keys(REASONS) as Kind[];
 
 /** What `kind` means, as a sentence without its full stop. */
 export function says(kind: Kind): string {
-    return SAYS[kind];
+    return REASONS[kind]().english;
 }
 
 /** What an error holds beside its kind, each where it is part of it. */
@@ -99,14 +114,8 @@ export interface Context {
     readonly crypto?: unknown;
 }
 
-/** What it means that the caller's own input was refused: nothing was asked of the forge. */
-const UNASKED = 'Nothing was asked of the forge.';
-
-/** What it means that the forge was asked and its answer refused. */
-const REFUSED = 'Nothing the forge answered was used.';
-
 /** What happened, what it means and what to do, for each kind. */
-function explained(kind: Kind): readonly [string, string, string] {
+function explained(kind: Kind): readonly [Sentence, Sentence, Sentence] {
     switch (kind) {
         case 'bad_url':
         case 'bad_repository':
@@ -115,91 +124,91 @@ function explained(kind: Kind): readonly [string, string, string] {
         case 'empty':
         case 'too_many':
             return [
-                'The forge, the repository or what was asked of it is not written as the forge reads it.',
-                UNASKED,
-                "Name the API by its HTTPS URL, the repository as `owner/name` or a GitLab project's full path, give each title, branch, tag, message and app's issuer, and each file by its path, once.",
+                messages.explainedWrittenWhat(),
+                messages.explainedUnasked(),
+                messages.explainedWrittenTodo(),
             ];
         case 'bad_token':
             // A token is refused as every package refuses a credential.
-            return Credential.EXPLAINED;
+            return Credential.explained();
         case 'conflict':
             return [
-                'The branch holds other than the write expected.',
-                'Nothing was written.',
-                'Read what the branch holds now, then write again against it.',
+                messages.explainedConflictWhat(),
+                messages.explainedUnwritten(),
+                messages.explainedConflictTodo(),
             ];
         case 'not_a_file':
             return [
-                'What is at the path is not a file: a directory, a link or a submodule.',
-                REFUSED,
-                'Name the path of a file.',
+                messages.explainedFileWhat(),
+                messages.explainedRefused(),
+                messages.explainedFileTodo(),
             ];
         case 'missing':
             return [
-                "What the write or the listing names is not there: the repository, the branch, the commit, the run, the job, the variable or the pull request, or the project a listing's later page reads.",
-                'Nothing was written, and a listing cut short is not answered as if it were whole.',
-                'Make the branch, or name what is there, and read a listing again from its first page.',
+                messages.explainedMissingWhat(),
+                messages.explainedMissingMeans(),
+                messages.explainedMissingTodo(),
             ];
         case 'declined':
             return [
-                'The forge declined to do what was asked.',
-                'Nothing was done.',
-                'Read what the forge said of it, put that right, then ask again.',
+                messages.explainedDeclinedWhat(),
+                messages.explainedDeclinedMeans(),
+                messages.explainedDeclinedTodo(),
             ];
         case 'unsupported':
             return [
-                "The forge's API cannot do what was asked.",
-                UNASKED,
-                'Ask it another way the forge takes, such as without labels by name on Forgejo or without a draft on GitLab.',
+                messages.explainedUnsupportedWhat(),
+                messages.explainedUnasked(),
+                messages.explainedUnsupportedTodo(),
             ];
         case 'unauthorized':
         case 'forbidden':
             return [
-                'The forge refuses the token, or what it may do.',
-                REFUSED,
-                'Give a token that may read or write the repository, with the scopes the forge asks for.',
+                messages.explainedTokenWhat(),
+                messages.explainedRefused(),
+                messages.explainedTokenTodo(),
             ];
         case 'rate_limited':
             return [
-                "The forge's rate limit was reached.",
-                REFUSED,
-                'Wait until it resets, then ask again; with a token the limit is higher.',
+                messages.explainedLimitedWhat(),
+                messages.explainedRefused(),
+                messages.explainedLimitedTodo(),
             ];
         case 'elsewhere':
             return [
-                'The forge led to a page outside the API it was asked of.',
-                REFUSED,
-                'Name the API at the address the forge writes its own links with.',
+                messages.explainedElsewhereWhat(),
+                messages.explainedRefused(),
+                messages.explainedElsewhereTodo(),
             ];
         case 'not_an_event':
             return [
-                "The delivery's headers name no event of a forge this reads.",
-                'Nothing of the delivery was read.',
-                "Send the forge's webhook here with its own headers, and read it as the forge that sends it.",
+                messages.explainedEventWhat(),
+                messages.explainedEventMeans(),
+                messages.explainedEventTodo(),
             ];
         case 'no_token':
             return [
-                'The forge answered with no token that can be used.',
-                REFUSED,
-                'Ask for the token again later, and report the forge if it answers the same.',
+                messages.explainedNoTokenWhat(),
+                messages.explainedRefused(),
+                messages.explainedNoTokenTodo(),
             ];
         case 'unsigned':
             return [
-                "The app's JWT could not be signed.",
-                UNASKED,
-                "Give the app's private key, as GitHub wrote it, to a signer that signs RS256 with it, and sign at the time it is now.",
+                messages.explainedUnsignedWhat(),
+                messages.explainedUnasked(),
+                messages.explainedUnsignedTodo(),
             ];
         case 'unanswered':
             return [
-                'The forge did not answer.',
-                'The request may or may not have reached it.',
-                'Check that the forge can be reached from here, then try again.',
+                messages.explainedUnansweredWhat(),
+                messages.explainedUnansweredMeans(),
+                messages.explainedUnansweredTodo(),
             ];
         default:
             return [
-                "The forge's answer cannot be read.",
-                REFUSED,
-                'Try again later, and report the forge if it answers the same.',
+                messages.explainedUnreadWhat(),
+                messages.explainedRefused(),
+                messages.explainedUnreadTodo(),
             ];
     }
 }
@@ -212,10 +221,10 @@ function explained(kind: Kind): readonly [string, string, string] {
  * status, the origin, the wait or the forge's own words where those help, and those words with
  * anything that reads as a credential withheld.
  */
-export class ForgeError extends Error implements Explain {
+export class ForgeError extends KindedError<Kind> implements Explain {
     override readonly name = 'ForgeError';
     /** What went wrong, by the name it has in every language. */
-    readonly kind: Kind;
+    declare readonly kind: Kind;
     /** The status the forge answered with, where it answered one that is part of the reason. */
     readonly status: number | undefined;
     /** The origin a listing's next page led to, where that is the reason. */
@@ -263,8 +272,7 @@ export class ForgeError extends Error implements Explain {
      * crate's error takes a `Quoted`, which only withholding makes.
      */
     constructor(kind: Kind, context: Context = {}) {
-        super(sentence(kind, context));
-        this.kind = kind;
+        super(kind, sentence(kind, context));
         this.status = context.status;
         this.origin = context.origin;
         this.path = context.path;
@@ -298,41 +306,39 @@ export class ForgeError extends Error implements Explain {
     }
 
     explain(code: Code): Problem {
-        const [what, means, todo] = explained(this.kind);
-        return new Problem(code, what, means, todo, this.message);
+        return Problem.saying(code, ...explained(this.kind)).withDetail(this.told);
     }
 }
 
 /**
- * The kind's sentence, then the most bytes that were read, the member that did not read, the status,
- * the origin, the wait and what the forge answered, where there are any.
+ * The kind's sentence, then the most bytes that were read, the status, the member that did not
+ * read, the origin, the wait and what the forge answered, where there are any. What the forge
+ * answered and what a signer threw are in no message's public arguments.
  */
-function sentence(
-    kind: Kind,
-    { status, origin, detail, retryAfter, answered, mostBytes, unanswered, crypto }: Context,
-): string {
-    let says = SAYS[kind];
+function sentence(kind: Kind, context: Context): Message {
+    const reason = REASONS[kind]();
+    const { crypto, unanswered } = context;
     if (unanswered !== undefined) {
-        return `${says}: the forge ${unansweredSays(unanswered)}`;
+        return UNANSWERED[unanswered](reason);
+    }
+    if (crypto instanceof KindedError) {
+        return joined.becauseWithheld(reason, messageOf(crypto));
     }
     if (crypto instanceof Error) {
-        return `${says}: ${crypto.message}`;
+        return joined.becauseWords(reason, crypto.message);
     }
-    says += tooLongClause(mostBytes);
-    if (detail !== undefined) {
-        says += `: \`${detail}\` did not read`;
+    let said = aroundAnswer(reason, context);
+    if (context.detail !== undefined) {
+        said = messages.partDetail(said, context.detail);
     }
-    if (status !== undefined) {
-        says += ` (${status})`;
+    if (context.origin !== undefined) {
+        said = messages.partOrigin(said, context.origin);
     }
-    if (origin !== undefined) {
-        says += ` at ${origin}`;
+    if (context.retryAfter !== undefined) {
+        said = messages.partReset(said, wholeSeconds(context.retryAfter));
     }
-    if (retryAfter !== undefined) {
-        says += `; it resets in ${String(wholeSeconds(retryAfter))}s`;
+    if (context.answered !== undefined) {
+        said = messages.partSaid(said, context.answered);
     }
-    if (answered !== undefined) {
-        says += `: ${answered}`;
-    }
-    return says;
+    return said;
 }

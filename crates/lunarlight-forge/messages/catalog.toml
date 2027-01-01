@@ -11,3 +11,9 @@ wanted = ["problem"]
 language = "rust"
 file = "src/messages.rs"
 groups = ["annotated", "explained", "part", "reason", "wanted", "write"]
+
+# A TypeScript client names why nothing answered, and holds no account of it.
+[[written]]
+language = "typescript"
+file = "../../packages/ts/forge/src/messages.ts"
+groups = ["explained.conflict", "explained.declined", "explained.elsewhere", "explained.event", "explained.file", "explained.limited", "explained.missing", "explained.no_token", "explained.refused", "explained.token", "explained.unanswered", "explained.unasked", "explained.unread", "explained.unsigned", "explained.unsupported", "explained.unwritten", "explained.written", "part", "reason", "unanswered"]

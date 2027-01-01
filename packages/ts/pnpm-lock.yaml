@@ -576,6 +576,9 @@ importers:
       '@nightworksio/lunarlight-problem':
         specifier: workspace:^
         version: link:../problem
+      '@nightworksio/lunarlight-said':
+        specifier: workspace:^
+        version: link:../said
       '@nightworksio/lunarlight-secret':
         specifier: workspace:^
         version: link:../secret
