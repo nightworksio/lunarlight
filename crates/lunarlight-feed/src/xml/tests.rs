@@ -427,7 +427,7 @@ fn a_link_s_rel_is_read_by_its_short_name_or_its_address() {
             Rel::Own,
         ),
         (Some("enclosure"), Rel::Other),
-        (Some("Self"), Rel::Other),
+        (Some("Self"), Rel::Own),
     ];
     for (written, rel_is) in cases {
         assert_eq!(rel(written), rel_is, "{written:?}");
