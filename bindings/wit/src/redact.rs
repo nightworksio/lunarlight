@@ -82,6 +82,10 @@ impl GuestRedactor for Ruled {
         Ok(answered(&self.0.scan(&text))?)
     }
 
+    fn left_out(&self) -> Result<Vec<Option<String>>, Failure> {
+        Ok(answered(&self.0.left_out())?)
+    }
+
     fn is_marker(&self, text: String) -> bool {
         self.0.is_marker(&text)
     }
@@ -182,8 +186,8 @@ impl GuestLearned for Kept {
         Ok(learned(made))
     }
 
-    fn told(&self, told: ToldBorrow<'_>) -> Learned {
-        learned(self.0.told(&told.get::<Clock>().0))
+    fn told(&self, told: ToldBorrow<'_>) -> Result<Learned, Failure> {
+        Ok(learned(self.0.told(&told.get::<Clock>().0)?))
     }
 
     fn margin(&self, seconds: f64) -> Result<Learned, Failure> {
@@ -198,8 +202,8 @@ impl GuestLearned for Kept {
         Ok(learned(self.0.crowded_past(many)?))
     }
 
-    fn spelled(&self) -> Learned {
-        learned(self.0.spelled())
+    fn spelled(&self) -> Result<Learned, Failure> {
+        Ok(learned(self.0.spelled()?))
     }
 
     fn keep(&self, secret: SecretBorrow<'_>) -> Result<(), Failure> {

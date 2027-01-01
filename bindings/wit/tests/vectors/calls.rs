@@ -151,6 +151,48 @@ fn a_shape_is_checked_alone() {
 }
 
 #[test]
+fn how_values_are_held_is_refused_once_one_is_learned() {
+    let learned = redact::Learned::new(&rules(), 4).unwrap();
+    let learned = learned.margin(1.0).unwrap().spelled().unwrap();
+    let told = redact::Told::new();
+    let learned = learned.told(&told).unwrap();
+    learned.keep(&secret::Secret::of_text(TOKEN, None)).unwrap();
+    for refused in [
+        learned.told(&told).err(),
+        learned.margin(1.0).err(),
+        learned.retained(1.0).err(),
+        learned.crowded_past(1).err(),
+        learned.spelled().err(),
+    ] {
+        assert!(matches!(refused.unwrap().kind, redact::Refusal::Request));
+    }
+}
+
+#[test]
+fn a_shape_is_proven_by_one_pattern_or_by_each_of_several() {
+    for proof in [
+        redact::Proof::One("[0-9]".to_owned()),
+        redact::Proof::Every(vec!["[0-9]".to_owned(), "[a-z]".to_owned()]),
+    ] {
+        let shape = redact::Shape::Own(redact::OwnShape {
+            name: "ticket".to_owned(),
+            pattern: "tic-[0-9a-z]{4}".to_owned(),
+            proof: Some(proof),
+            checksum: None,
+        });
+        let only = redact::Rules {
+            shapes: Some(vec![shape]),
+            ..rules()
+        };
+        let redactor = redact::Redactor::new(&only).unwrap();
+        assert_eq!(
+            redactor.text("tic-a1b2 tic-abcd").unwrap().text,
+            "[REDACTED] tic-abcd"
+        );
+    }
+}
+
+#[test]
 fn a_text_is_its_redactor_s_marker_or_is_not() {
     let redactor = redact::Redactor::new(&rules()).unwrap();
     assert!(redactor.is_marker("[REDACTED]"));

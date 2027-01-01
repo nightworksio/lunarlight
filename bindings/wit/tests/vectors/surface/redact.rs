@@ -48,6 +48,10 @@ impl Redactor {
         written(&self.0.scan(text).unwrap())
     }
 
+    pub fn left_out(&self) -> String {
+        json!(self.0.left_out().unwrap()).to_string()
+    }
+
     pub fn is_marker(&self, text: &str) -> bool {
         self.0.is_marker(text)
     }
@@ -147,8 +151,8 @@ impl Learned {
         Ok(Self(wit::Learned::new(&ruled(rules, secrets)?, shortest)?))
     }
 
-    pub fn told(&self, told: &Told) -> Self {
-        Self(self.0.told(&told.0))
+    pub fn told(&self, told: &Told) -> Result<Self, Failure> {
+        Ok(Self(self.0.told(&told.0)?))
     }
 
     pub fn margin(&self, seconds: f64) -> Result<Self, Failure> {
@@ -163,8 +167,8 @@ impl Learned {
         Ok(Self(self.0.crowded_past(many)?))
     }
 
-    pub fn spelled(&self) -> Self {
-        Self(self.0.spelled())
+    pub fn spelled(&self) -> Result<Self, Failure> {
+        Ok(Self(self.0.spelled()?))
     }
 
     pub fn keep(&self, secret: &Secret) -> Result<(), Failure> {
