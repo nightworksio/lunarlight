@@ -71,13 +71,15 @@ fn the_work_after_an_answer_is_none_until_tick_ran_and_then_once() {
 #[test]
 fn an_application_that_wakes_already_is_refused_another_wake() {
     let app = waking(App::new(())).unwrap();
-    assert!(waking(app).is_err());
+    let refused = waking(app).map(drop).unwrap_err().to_string();
+    assert!(refused.contains("routed already"), "{refused}");
     let ticking = App::new(())
         .schedule("tick", Interval::minutes(1).unwrap(), |_, _| async {
             Ok::<(), Infallible>(())
         })
         .unwrap();
-    assert!(waking(ticking).is_err());
+    let refused = waking(ticking).map(drop).unwrap_err().to_string();
+    assert_eq!(refused, "the application has a job `tick` already");
 }
 
 #[test]
