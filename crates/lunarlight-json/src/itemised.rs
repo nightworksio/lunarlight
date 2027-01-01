@@ -227,7 +227,8 @@ impl<'t> Itemised<'t> {
 
 /// The options a text of `bytes` bytes is read with, `depth` deep.
 fn within(bytes: usize, depth: usize) -> Options {
-    Options::new().limits(Limits::default().bytes(bytes).depth(depth))
+    let limits = Limits::default().depth(depth);
+    Options::new().limits(limits.bytes(bytes))
 }
 
 /// A text written of pieces of `source`, which knows where each was.
