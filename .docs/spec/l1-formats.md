@@ -585,6 +585,32 @@ in [L1 names](l1-names.md), the readers of archives in
   not name. It has no type that holds itself, so a circle of types is `mixed`
   where a later one names an earlier. What an open type holds beside what it
   names is `_Unrecognised`, a string no value is.
+- `shapes` writes Python as types of the dicts `json.loads` makes: a
+  `TypedDict` for each object, by the JSON's names, `NotRequired` for a
+  field that may be left out, made by a call where a class can hold no
+  member of a name (`api-key`, `class`, `int`).
+- What the model marks as a secret is in no printed form of a type, nested
+  ones too. Rust and TypeScript hold it in a `_Secret`, which shows
+  `[REDACTED]` and hands its value over by `expose`; Rust's error of reading
+  one says nothing of its value. Python leaves it out of a class's `repr`,
+  and PHP shows `[REDACTED]` in `var_dump`, `print_r` and a trace.
+- A class written in place in a secret hides each of its fields, and a value
+  an open union was not generated with is taken for a secret where any type
+  is one. What goes over every field by itself still prints one:
+  `dataclasses.asdict`, `var_export`, `json_encode`, and the JSON serde
+  writes, which is what is sent.
+- An array and a dict print whole, so `shapes` of a model that holds a
+  secret is refused as `shown`, with the name of each type that holds one.
+- `defaults` writes a field that may be left out as what its schema's
+  `default` says: serde's `default` in Rust, the field's own in Python and
+  PHP, `@default` in its doc in TypeScript. One its type does not hold, a list
+  or an object of something, and one of a union, any value or a secret is
+  passed over.
+- `single_option` writes one `Option` in Rust for a field that may be left
+  out or null, which are then read alike. `fields_in_place` writes a variant's
+  fields in the variant; serde refuses an unknown member for a whole enum or
+  not at all, so one is refused only where every variant is closed. An open
+  union keeps a struct for each.
 - Rust is serde's: a struct for each object, `deny_unknown_fields` where
   it is closed and a flattened map where its other members are typed;
   `#[serde(tag = ...)]` for a tagged union, each variant a struct of its

@@ -224,7 +224,7 @@ impl Client {
         let generated = contract
             .model()
             .map_or_else(|| Ok(Vec::new()), |model| generator.files(model))
-            .map_err(|collided| Error::new(Kind::Collided, &collided.to_string()))?;
+            .map_err(|unkept| Error::new(Kind::Collided, &unkept.to_string()))?;
         let directory = if namespaced { "Types" } else { "types" };
         let mut files: Vec<Source> = generated
             .iter()

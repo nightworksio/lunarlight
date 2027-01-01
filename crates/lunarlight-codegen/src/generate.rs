@@ -14,9 +14,11 @@ mod objects;
 mod open;
 mod php;
 mod plan;
+mod preset;
 mod python;
 mod rust;
 mod rust_layout;
+mod secret;
 mod shapes;
 #[cfg(test)]
 mod tests;
@@ -28,6 +30,8 @@ pub use collision::{Collided, Collision};
 pub use objects::{names, objects};
 pub use open::Opened;
 use plan::{Asked, Descriptions, Plan};
+use rust::Styled;
+pub use secret::Shown;
 pub use width::WIDTHS;
 
 /// The comment each file opens with, so that a reader knows where a change
@@ -87,6 +91,25 @@ pub(crate) const NAMESPACE: &str = "Types";
 ///   `"json"`. A module imports the types it names for a checker alone, so
 ///   a reader of the annotations at run time resolves them with the
 ///   package's names: `typing.get_type_hints(Pet, localns=vars(package))`.
+///   Or, by [`shapes`](Self::shapes), a `TypedDict` for each object.
+///
+/// What the model marks as a [secret](lunarlight_schema::Type::Secret),
+/// which [`Schema::read_marking`](lunarlight_schema::Schema::read_marking)
+/// reads by a keyword of its caller's, is in no printed form of a type:
+///
+/// - In Rust and TypeScript it is a `_Secret`, which shows `[REDACTED]` in a
+///   `Debug`, a string or a log and hands its value over where it is asked
+///   to `expose` it. Rust writes it in the JSON as what it is, and says
+///   nothing of its value where it cannot read one. TypeScript has types
+///   alone, so what reads the JSON makes a `_Secret` of each value a type
+///   says is one, and `_exposed` gives back the value to send.
+/// - In Python it is in no `repr`, and in PHP it is `[REDACTED]` in
+///   `var_dump` and `print_r` and in no trace of its constructor. Both are
+///   the value itself to whatever reads the field, so what goes over every
+///   field by itself prints it: `dataclasses.asdict` and `vars` in Python,
+///   `var_export`, `json_encode` and a cast to an array in PHP.
+/// - A value an open union was not generated with is taken for a secret
+///   where any type is one, as nothing marks what it holds.
 ///
 /// Each named type of the model is written under its name, and each type
 /// written in place under one made from where it is (`Pet`'s field
@@ -132,9 +155,8 @@ pub struct Generator {
     root: String,
     namespace: Vec<String>,
     numbered: bool,
-    open: bool,
-    shapes: bool,
-    descriptions: Descriptions,
+    asked: Asked,
+    styled: Styled,
 }
 
 impl Generator {
@@ -147,9 +169,8 @@ impl Generator {
             root: ROOT.to_owned(),
             namespace: vec![NAMESPACE.to_owned()],
             numbered: false,
-            open: false,
-            shapes: false,
-            descriptions: Descriptions::Inert,
+            asked: Asked::default(),
+            styled: Styled::default(),
         }
     }
 
@@ -222,15 +243,20 @@ impl Generator {
     /// one would take what another is for.
     #[must_use]
     pub fn open(self) -> Self {
-        Self { open: true, ..self }
+        let asked = Asked {
+            open: true,
+            ..self.asked
+        };
+        Self { asked, ..self }
     }
 
-    /// This generator, writing PHP as phpstan's types of the arrays
-    /// `json_decode` makes of the JSON, for a client that hands those on and
-    /// builds no object of them: one file, `Shapes.php`, whose interface
-    /// carries a `@phpstan-type` for each type, for a class to take with
-    /// `@phpstan-import-type`. The other languages write what they do
-    /// without it.
+    /// This generator, writing types of what a reader of the JSON gives, for
+    /// a client that hands that on and builds no object of it. Rust and
+    /// TypeScript write what they do without it.
+    ///
+    /// PHP is written as phpstan's types of the arrays `json_decode` makes:
+    /// one file, `Shapes.php`, whose interface carries a `@phpstan-type` for
+    /// each type, for a class to take with `@phpstan-import-type`.
     ///
     /// - An object is `array{…}` by the names the JSON has, a field that may
     ///   be left out with `?`. A member the schema allows and does not name is
@@ -243,12 +269,81 @@ impl Generator {
     ///   one that is named leaves it out and a `match` needs its `default`.
     /// - phpstan has no type that holds itself: where types name one another
     ///   in a circle, it is `mixed` where it closes.
+    ///
+    /// Python is written as types of the dicts `json.loads` makes: a
+    /// `TypedDict` for each object, by the names the JSON has, in a module of
+    /// its own as a `dataclass` is.
+    ///
+    /// - A field that may be left out is `NotRequired`, and a member the
+    ///   schema allows and does not name is no part of it.
+    /// - Where a class can hold no member of a name, as `api-key` and `class`
+    ///   are none, the type is made by a call of `TypedDict`.
+    /// - What an open union holds beside what it names is a
+    ///   `dict[str, Any]`.
+    ///
+    /// An array and a dict print whole whatever holds them, so a model that
+    /// holds a secret is refused as [`Shown`].
     #[must_use]
     pub fn shapes(self) -> Self {
-        Self {
+        let asked = Asked {
             shapes: true,
-            ..self
-        }
+            ..self.asked
+        };
+        Self { asked, ..self }
+    }
+
+    /// This generator, writing a field that may be left out as what its
+    /// schema's `default` says where it is, rather than as left out: by
+    /// serde's `default` in Rust, the field's own in Python and PHP, and in
+    /// its doc, after `@default`, in TypeScript, whose interfaces hold no
+    /// value.
+    ///
+    /// Whoever reads the value cannot tell a field left out from one that
+    /// says its default, and Rust writes each in the JSON. A `default` that
+    /// the field's type does not hold is passed over, and so is one that is a
+    /// list or an object of something, and one of a union, of any value or
+    /// of a secret: such a field is as it is without this. So is every field
+    /// of [`shapes`](Self::shapes), which are the JSON as it came.
+    #[must_use]
+    pub fn defaults(self) -> Self {
+        let asked = Asked {
+            defaults: true,
+            ..self.asked
+        };
+        Self { asked, ..self }
+    }
+
+    /// This generator, writing Rust with one `Option` for a field that may be
+    /// left out or null: both are read as `None`, which is written by leaving
+    /// the field out.
+    ///
+    /// Without it such a field is an `Option` of an `Option`, for a service
+    /// to which a null says to clear what is there. The other languages
+    /// write what they do without it.
+    #[must_use]
+    pub fn single_option(self) -> Self {
+        let styled = Styled {
+            single: true,
+            ..self.styled
+        };
+        Self { styled, ..self }
+    }
+
+    /// This generator, writing Rust with the fields of a tagged union's
+    /// variant in the variant, `Circle { radius: f64 }`, rather than in a
+    /// struct of its own. The other languages write what they do without it.
+    ///
+    /// serde refuses a member it does not know for a whole enum or for none
+    /// of it, so one is refused only where every variant has
+    /// `additionalProperties: false`. An [`open`](Self::open) union keeps a
+    /// struct for each variant, which is what it is read as.
+    #[must_use]
+    pub fn fields_in_place(self) -> Self {
+        let styled = Styled {
+            within: true,
+            ..self.styled
+        };
+        Self { styled, ..self }
     }
 
     /// This generator, writing each description as its schema has it, for
@@ -274,10 +369,11 @@ impl Generator {
     /// description ends its comment or hides what follows it.
     #[must_use]
     pub fn live_markdown(self) -> Self {
-        Self {
+        let asked = Asked {
             descriptions: Descriptions::Live,
-            ..self
-        }
+            ..self.asked
+        };
+        Self { asked, ..self }
     }
 
     /// The language it writes.
@@ -290,25 +386,29 @@ impl Generator {
     ///
     /// # Errors
     ///
-    /// [`Collided`] where the language writes two names of the model alike,
-    /// with every such two, unless this generator is
-    /// [`numbered`](Self::numbered).
-    pub fn files(&self, model: &Model) -> Result<Vec<File>, Collided> {
+    /// [`Unkept::Collided`] where the language writes two names of the model
+    /// alike, with every such two, unless this generator is
+    /// [`numbered`](Self::numbered), and [`Unkept::Shown`] where it writes
+    /// [`shapes`](Self::shapes) and the model holds a secret.
+    pub fn files(&self, model: &Model) -> Result<Vec<File>, Unkept> {
+        let shaped = matches!(self.language, Language::Php | Language::Python);
         let asked = Asked {
-            open: self.open,
-            shapes: self.shapes && self.language == Language::Php,
-            descriptions: self.descriptions,
+            shapes: self.asked.shapes && shaped,
+            ..self.asked
         };
         let plan = Plan::new(model, self.language, &self.root, asked);
         if !self.numbered && !plan.collisions.is_empty() {
-            return Err(Collided::new(plan.collisions));
+            return Err(Collided::new(plan.collisions).into());
+        }
+        if asked.shapes && plan.secret {
+            return Err(Shown::new(secret::secretive(&plan)).into());
         }
         let mut files = match self.language {
-            Language::Rust => rust::files(&plan),
+            Language::Rust => rust::files(&plan, self.styled),
             Language::TypeScript => typescript::files(&plan),
             Language::Php if asked.shapes => shapes::files(&plan, &self.namespace.join("\\")),
             Language::Php => php::files(&plan, &self.namespace.join("\\")),
-            Language::Python => python::files(&plan),
+            Language::Python => python::files(&plan, asked.shapes),
         };
         files.sort_by(|one, other| one.path.cmp(&other.path));
         Ok(files)
@@ -320,7 +420,7 @@ impl Generator {
     ///
     /// # Errors
     ///
-    /// [`Unkept::Collided`] as [`files`](Self::files) refuses a model, and
+    /// [`Unkept`] as [`files`](Self::files) refuses a model, and
     /// [`Unkept::Unread`] for the first file `grammar` does not read, with
     /// what it says of it.
     pub fn kept(
@@ -363,22 +463,26 @@ impl File {
     }
 }
 
-/// Why [`Generator::kept`] keeps no file.
+/// Why a [`Generator`] gives no file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Unkept {
     /// Two names of the schema are one in the language, so none is written.
     Collided(Collided),
+    /// A type that holds a secret is asked for as a shape, which would print
+    /// it, so none is written.
+    Shown(Shown),
     /// A file that was written is not read back.
     Unread(Unread),
 }
 
 impl Unkept {
-    /// Its kind, `collided` or `unread`.
+    /// Its kind, `collided`, `shown` or `unread`.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::Collided(collided) => collided.kind(),
+            Self::Shown(shown) => shown.kind(),
             Self::Unread(unread) => unread.kind(),
         }
     }
@@ -388,6 +492,7 @@ impl fmt::Display for Unkept {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Collided(collided) => collided.fmt(formatter),
+            Self::Shown(shown) => shown.fmt(formatter),
             Self::Unread(unread) => unread.fmt(formatter),
         }
     }
@@ -398,6 +503,12 @@ impl std::error::Error for Unkept {}
 impl From<Collided> for Unkept {
     fn from(collided: Collided) -> Self {
         Self::Collided(collided)
+    }
+}
+
+impl From<Shown> for Unkept {
+    fn from(shown: Shown) -> Self {
+        Self::Shown(shown)
     }
 }
 

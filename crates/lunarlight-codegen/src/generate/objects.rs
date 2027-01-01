@@ -92,7 +92,7 @@ fn reach<'m>(
         Shape::Struct(_) | Shape::Tagged(_) => found.push(item.name.clone()),
         Shape::Untagged(options) => {
             let keys = keyed(options)?;
-            let named = |option: &Type| matches!(option, Type::Named(_));
+            let named = |option: &Type| matches!(option.plain(), Type::Named(_));
             if (options.iter().zip(&keys)).any(|(option, key)| key.is_none() && !named(option)) {
                 return None;
             }
@@ -100,16 +100,26 @@ fn reach<'m>(
             let mut items = Vec::new();
             plan.item(item.id)?.body.refers(&mut items);
             for (option, each) in options.iter().zip(items) {
-                if let Type::Named(other) = option {
+                if let Type::Named(other) = option.plain() {
                     reach(model, plan, other, seen, found)?;
                 } else {
                     found.push(each.name.clone());
                 }
             }
         }
-        Shape::Alias(Type::Named(other)) => reach(model, plan, other, seen, found)?,
-        // An alias of no named type, or a shape this generator does not
-        // know, is no object.
+        Shape::Alias(ty) => match ty.plain() {
+            Type::Named(other) => reach(model, plan, other, seen, found)?,
+            // A named object marked a secret is written in place, under a
+            // name of its own.
+            Type::Inline(shape) if matches!(**shape, Shape::Struct(_) | Shape::Tagged(_)) => {
+                let mut items = Vec::new();
+                plan.item(item.id)?.body.refers(&mut items);
+                found.extend(items.into_iter().map(|each| each.name.clone()));
+            }
+            // An alias of anything else is no object.
+            _ => return None,
+        },
+        // Nor is a shape this generator does not know.
         _ => return None,
     }
     Some(())

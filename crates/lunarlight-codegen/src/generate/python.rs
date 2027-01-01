@@ -11,6 +11,8 @@
 //! localns=vars(package))`, where `package` is the module of
 //! `__init__.py`, which imports every type.
 //!
+//! Or, as shapes, a `TypedDict` for each object, by the names the JSON has.
+//!
 //! What the generator writes for itself is imported under a name that
 //! starts with `_`, which no type or field made from words is, and no
 //! field is named as a built-in type the annotations name, which it would
@@ -18,10 +20,13 @@
 
 use lunarlight_schema::Constant;
 
-use super::plan::{Body, Fields, Item, Plan, Planned, Remaining, whole};
+use super::plan::{Body, Fields, Item, Member, PYTHON_BUILT_INS, Plan, Planned, Remaining, whole};
+use super::preset::{Given, given};
+use super::secret::hides;
 use super::{File, HEADER};
 use crate::language::Language;
 use crate::literal::Style;
+use crate::reserved::Place;
 use crate::writer::Writer;
 
 /// The module of the value of a field that is left out.
@@ -41,12 +46,13 @@ const UNSET: [&str; 12] = [
 ];
 
 /// The files of `plan`: a module for each type, `__init__.py`, and
-/// `_unset.py` where a field may be left out.
-pub(super) fn files(plan: &Plan) -> Vec<File> {
+/// `_unset.py` where a field may be left out. As `shapes`, each object is
+/// the type of the dict `json.loads` makes of it.
+pub(super) fn files(plan: &Plan, shapes: bool) -> Vec<File> {
     let mut files = Vec::with_capacity(plan.items.len().saturating_add(2));
     let mut unset = false;
     for (id, item) in plan.items.iter().enumerate() {
-        let (text, wanted) = written(id, item);
+        let (text, wanted) = written(plan, id, item, shapes);
         unset |= wanted;
         files.push(File::new(format!("{}.py", item.stem), text));
     }
@@ -86,15 +92,24 @@ fn init(plan: &Plan, unset: bool) -> String {
 }
 
 /// The module of the item at `id`, and whether it names `_UNSET`.
-fn written(id: usize, item: &Item) -> (String, bool) {
+fn written(plan: &Plan, id: usize, item: &Item, shapes: bool) -> (String, bool) {
     let mut body = Writer::new(Language::Python);
     let name = &item.name;
     let mut unset = false;
     let mut dataclass = false;
     match &item.body {
+        Body::Struct(fields) if shapes => typed_dict(&mut body, item, None, fields),
+        Body::Variant {
+            tag, value, fields, ..
+        } if shapes => typed_dict(&mut body, item, Some((tag, value)), fields),
+        Body::Unrecognised { tag, .. } if shapes => {
+            let text = if tag.is_none() { " | str" } else { "" };
+            body.line(&format!("type {name} = dict[str, _typing.Any]{text}"));
+            documented(&mut body, item);
+        }
         Body::Struct(fields) => {
             dataclass = true;
-            unset = class(&mut body, item, None, fields);
+            unset = class(&mut body, plan, item, None, fields);
         }
         Body::Variant {
             member,
@@ -104,7 +119,7 @@ fn written(id: usize, item: &Item) -> (String, bool) {
             ..
         } => {
             dataclass = true;
-            unset = class(&mut body, item, Some((member, tag, value)), fields);
+            unset = class(&mut body, plan, item, Some((member, tag, value)), fields);
         }
         Body::Tagged {
             variants, other, ..
@@ -142,7 +157,7 @@ fn written(id: usize, item: &Item) -> (String, bool) {
             body.open(&format!("class {name}:"));
             documented(&mut body, item);
             body.blank();
-            body.line(&unrecognised(tag.as_deref(), known));
+            body.line(&unrecognised(tag.as_deref(), known, plan.secret));
             body.dedent();
         }
     }
@@ -197,6 +212,7 @@ fn documented(writer: &mut Writer, item: &Item) {
 /// left out.
 fn class(
     writer: &mut Writer,
+    plan: &Plan,
     item: &Item,
     tag: Option<(&String, &String, &String)>,
     fields: &Fields,
@@ -205,6 +221,48 @@ fn class(
     writer.open(&format!("class {}:", item.name));
     let typed = matches!(fields.rest, Remaining::Typed { .. });
     let members = tag.is_some() || !fields.fields.is_empty() || typed;
+    head(writer, item, members);
+    if let Some((member, json, value)) = tag {
+        let value = literal(value);
+        let kind = format!("_typing.Literal[{value}]");
+        // It is hidden as the rest of its class is.
+        let options = options(item.secret, json, member);
+        let default = if options.is_empty() {
+            value
+        } else {
+            format!(
+                "_dataclasses.field(default={value}, {})",
+                options.join(", ")
+            )
+        };
+        writer.line(&format!("{member}: {kind} = {default}"));
+    }
+    let mut unset = false;
+    for field in &fields.fields {
+        let given = given(plan, field);
+        unset |= !field.required && given.is_none();
+        let secret = item.secret || hides(plan, &field.ty);
+        writer.line(&line(field, given, secret));
+        if let Some(doc) = &field.doc {
+            writer.doc(doc);
+        }
+    }
+    if let Remaining::Typed { name, ty: rest } = &fields.rest {
+        let secret = item.secret || hides(plan, rest);
+        let hidden = if secret { ", repr=False" } else { "" };
+        writer.line(&format!(
+            "{name}: dict[str, {}] = _dataclasses.field(default_factory=dict{hidden}, metadata={{\"rest\": True}})",
+            ty(rest)
+        ));
+    }
+    writer.dedent();
+    unset
+}
+
+/// Writes the head of the class of `item`, which has `members` or none: its
+/// doc, set apart from the members, or `pass` where it has neither, as a
+/// class's body is never empty.
+fn head(writer: &mut Writer, item: &Item, members: bool) {
     match &item.doc {
         Some(doc) if members => {
             writer.doc(doc);
@@ -218,56 +276,136 @@ fn class(
             writer.line("pass");
         }
     }
-    if let Some((member, json, value)) = tag {
-        let value = literal(value);
-        let kind = format!("_typing.Literal[{value}]");
-        let default = if member == json {
-            value
-        } else {
-            format!(
-                "_dataclasses.field(default={value}, metadata={})",
-                metadata(json)
-            )
-        };
-        writer.line(&format!("{member}: {kind} = {default}"));
+}
+
+/// What the field `name` of a dataclass is said to be beside its default:
+/// no part of what its class prints, where it is `secret`, and its name in
+/// the `json`, where the language names it otherwise.
+fn options(secret: bool, json: &str, name: &str) -> Vec<String> {
+    let mut options = Vec::with_capacity(3);
+    if secret {
+        options.push("repr=False".to_owned());
     }
-    let mut unset = false;
-    for field in &fields.fields {
-        let written = ty(&field.ty);
-        let renamed = field.json != field.name;
-        let line = match (field.required, renamed) {
-            (true, false) => format!("{}: {written}", field.name),
-            (true, true) => format!(
-                "{}: {written} = _dataclasses.field(metadata={})",
-                field.name,
-                metadata(&field.json)
-            ),
-            (false, false) => format!("{}: {written} | _Unset = _UNSET", field.name),
-            (false, true) => format!(
-                "{}: {written} | _Unset = _dataclasses.field(default=_UNSET, metadata={})",
-                field.name,
-                metadata(&field.json)
-            ),
-        };
-        unset |= !field.required;
-        writer.line(&line);
-        if let Some(doc) = &field.doc {
-            writer.doc(doc);
+    if json != name {
+        options.push(format!("metadata={}", metadata(json)));
+    }
+    options
+}
+
+/// The member of `field`, a `secret` or not: one that may be left out
+/// defaults to what its schema says, which is `given`, or to `_UNSET`, which
+/// tells it apart from a `None` that is written.
+fn line(field: &Member, given: Option<Given<'_>>, secret: bool) -> String {
+    let unset = !field.required && given.is_none();
+    let left = if unset { " | _Unset" } else { "" };
+    let lead = format!("{}: {}{left}", field.name, ty(&field.ty));
+    let mut options = options(secret, &field.json, &field.name);
+    let value = match given {
+        None if field.required => None,
+        None => Some("_UNSET".to_owned()),
+        // A class shares one default among the values made of it, so each
+        // list and each dict is made anew.
+        Some(Given::List) => {
+            options.insert(0, "default_factory=list".to_owned());
+            None
         }
+        Some(Given::Map) => {
+            options.insert(0, "default_factory=dict".to_owned());
+            None
+        }
+        Some(Given::Null) => Some("None".to_owned()),
+        Some(Given::Boolean(true)) => Some("True".to_owned()),
+        Some(Given::Boolean(false)) => Some("False".to_owned()),
+        Some(Given::Integer(value)) => Some(value.to_string()),
+        Some(Given::Number(written)) => Some(written.to_owned()),
+        Some(Given::String(text)) => Some(literal(text)),
+        Some(Given::Word { word, .. }) => Some(literal(&word.value)),
+    };
+    match value {
+        Some(value) if options.is_empty() => return format!("{lead} = {value}"),
+        Some(value) => options.insert(0, format!("default={value}")),
+        None => {}
     }
-    if let Remaining::Typed { name, ty: rest } = &fields.rest {
-        writer.line(&format!(
-            "{name}: dict[str, {}] = _dataclasses.field(default_factory=dict, metadata={{\"rest\": True}})",
-            ty(rest)
+    if options.is_empty() {
+        lead
+    } else {
+        format!("{lead} = _dataclasses.field({})", options.join(", "))
+    }
+}
+
+/// Writes the type of the dict `json.loads` makes of `fields`, its tag and
+/// that one's value first where it is a variant's: a class of `TypedDict`,
+/// or, where a class can hold no member of a name, the call that makes one,
+/// whose types are texts, as it runs before what they name is there. A
+/// member the schema allows and does not name is no part of it.
+fn typed_dict(writer: &mut Writer, item: &Item, tag: Option<(&String, &String)>, fields: &Fields) {
+    let mut members: Vec<(&str, String, Option<&String>)> = Vec::new();
+    if let Some((tag, value)) = tag {
+        members.push((
+            tag.as_str(),
+            format!("_typing.Literal[{}]", literal(value)),
+            None,
         ));
     }
-    writer.dedent();
-    unset
+    for field in &fields.fields {
+        let mut written = ty(&field.ty);
+        if !field.required {
+            written = format!("_typing.NotRequired[{written}]");
+        }
+        members.push((field.json.as_str(), written, field.doc.as_ref()));
+    }
+    let mut named = Vec::new();
+    item.body.refers(&mut named);
+    let hides = |name: &str| {
+        PYTHON_BUILT_INS.contains(&name) || named.iter().any(|other| other.name == name)
+    };
+    if members
+        .iter()
+        .all(|(name, ..)| !hides(name) && member_name(name))
+    {
+        writer.open(&format!("class {}(_typing.TypedDict):", item.name));
+        head(writer, item, !members.is_empty());
+        for (name, written, doc) in members {
+            writer.line(&format!("{name}: {written}"));
+            if let Some(doc) = doc {
+                writer.doc(doc);
+            }
+        }
+        writer.dedent();
+        return;
+    }
+    writer.open(&format!("{} = _typing.TypedDict(", item.name));
+    writer.line(&format!("{},", literal(&item.name)));
+    writer.open("{");
+    for (name, written, doc) in members {
+        if let Some(doc) = doc {
+            writer.comment(doc);
+        }
+        writer.line(&format!("{}: {},", literal(name), literal(&written)));
+    }
+    writer.close("},");
+    writer.close(")");
+    documented(writer, item);
+}
+
+/// Whether a class can hold a member `name`: an identifier no keyword is,
+/// and with no two `_` before it, which Python takes for the class's own and
+/// writes otherwise.
+fn member_name(name: &str) -> bool {
+    let letter = |byte: u8| byte.is_ascii_alphabetic() || byte == b'_';
+    name.bytes().next().is_some_and(letter)
+        && name
+            .bytes()
+            .all(|byte| letter(byte) || byte.is_ascii_digit())
+        && !name.starts_with("__")
+        && !Language::Python.is_reserved(name, Place::Member)
 }
 
 /// The field of a value whose `tag`, or whose own key where there is none,
-/// is none of `known`.
-fn unrecognised(tag: Option<&str>, known: &[String]) -> String {
+/// is none of `known`. Where a type of the schema holds a `secret`, this may
+/// hold one nothing marks, so it is taken for one.
+fn unrecognised(tag: Option<&str>, known: &[String], secret: bool) -> String {
+    let hidden = if secret { "repr=False, " } else { "" };
     let known: Vec<String> = known.iter().map(|value| literal(value)).collect();
     let known = known.join(", ");
     let (other, tag) = tag.map_or((" | str", String::new()), |tag| {
@@ -275,7 +413,7 @@ fn unrecognised(tag: Option<&str>, known: &[String]) -> String {
     });
     format!(
         "value: dict[str, _typing.Any]{other} = \
-         _dataclasses.field(metadata={{\"known\": [{known}]{tag}}})"
+         _dataclasses.field({hidden}metadata={{\"known\": [{known}]{tag}}})"
     )
 }
 
@@ -301,6 +439,7 @@ fn ty(planned: &Planned) -> String {
         }
         Planned::Map(value) => format!("dict[str, {}]", ty(value)),
         Planned::Nullable(inner) => format!("{} | None", ty(inner)),
+        Planned::Secret(inner) => ty(inner),
         Planned::Item(item) => item.name.clone(),
     }
 }

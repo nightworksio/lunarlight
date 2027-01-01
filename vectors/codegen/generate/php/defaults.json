@@ -1,0 +1,40 @@
+{
+  "component": "codegen",
+  "case": "generate/php/defaults",
+  "input": {
+    "language": "php",
+    "documents": [
+      [
+        "",
+        "{\"$defs\":{\"Names\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"Level\":{\"enum\":[\"low\",\"High one\"]},\"Maybe\":{\"type\":[\"integer\",\"null\"]},\"Settings\":{\"type\":\"object\",\"properties\":{\"on\":{\"type\":\"boolean\",\"default\":true,\"description\":\"Whether it is.\"},\"off\":{\"type\":\"boolean\",\"default\":false},\"count\":{\"type\":\"integer\",\"default\":-3},\"small\":{\"type\":\"integer\",\"format\":\"uint8\",\"default\":255},\"ratio\":{\"type\":\"number\",\"default\":1},\"part\":{\"type\":\"number\",\"default\":0.5},\"text\":{\"type\":\"string\",\"default\":\"a \\\"b\\\" $c 'd'\"},\"a-word\":{\"$ref\":\"#/$defs/Level\",\"default\":\"High one\"},\"inline\":{\"enum\":[\"x\"],\"default\":\"x\"},\"names\":{\"$ref\":\"#/$defs/Names\",\"default\":[]},\"list\":{\"type\":\"array\",\"items\":{\"type\":\"integer\"},\"default\":[]},\"map\":{\"additionalProperties\":{\"type\":\"integer\"},\"default\":{}},\"nothing\":{\"type\":[\"string\",\"null\"],\"default\":null},\"something\":{\"type\":[\"string\",\"null\"],\"default\":\"s\"},\"maybe\":{\"$ref\":\"#/$defs/Maybe\",\"default\":4},\"class\":{\"type\":\"string\",\"default\":\"k\"},\"must\":{\"type\":\"string\",\"default\":\"m\"},\"without\":{\"type\":\"string\"}},\"required\":[\"must\"]}}}"
+      ]
+    ],
+    "defaults": true
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "Level.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nenum Level: string\n{\n    case Low = 'low';\n    case HighOne = 'High one';\n}\n"
+        },
+        {
+          "path": "Settings.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class Settings\n{\n    /**\n     * @param list<string> $names\n     * @param list<int> $list\n     * @param array<string, int> $map\n     */\n    public function __construct(\n        public string $must,\n        /** Whether it is. */\n        public bool $on = true,\n        public bool $off = false,\n        public int $count = -3,\n        public int $small = 255,\n        public float $ratio = 1,\n        public float $part = 0.5,\n        public string $text = 'a \"b\" $c \\'d\\'',\n        #[_Json('a-word')]\n        public Level $aWord = Level::HighOne,\n        public SettingsInline $inline = SettingsInline::X,\n        public array $names = [],\n        public array $list = [],\n        public array $map = [],\n        public ?string $nothing = null,\n        public ?string $something = 's',\n        public ?int $maybe = 4,\n        public string $class = 'k',\n        public string|_Unset $without = _Unset::Unset,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "SettingsInline.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nenum SettingsInline: string\n{\n    case X = 'x';\n}\n"
+        },
+        {
+          "path": "_Json.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\n/** The name a property has in the JSON, where it is named apart from it. */\n#[\\Attribute(\\Attribute::TARGET_PARAMETER | \\Attribute::TARGET_PROPERTY)]\nfinal readonly class _Json\n{\n    public function __construct(\n        public string $name,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "_Unset.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\n/** The value of a field that is left out, which no JSON value is. */\nenum _Unset\n{\n    case Unset;\n}\n"
+        }
+      ]
+    }
+  }
+}

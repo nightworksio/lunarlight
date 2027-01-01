@@ -1,0 +1,41 @@
+{
+  "component": "codegen",
+  "case": "generate/php/rust-alone",
+  "input": {
+    "language": "php",
+    "documents": [
+      [
+        "",
+        "{\"type\":\"object\",\"properties\":{\"both\":{\"type\":[\"string\",\"null\"]},\"shape\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"kind\":{\"const\":\"a\"},\"x\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"kind\"]},{\"type\":\"object\",\"properties\":{\"kind\":{\"const\":\"b\"}},\"additionalProperties\":false,\"required\":[\"kind\"]}]}}}"
+      ]
+    ],
+    "single_option": true,
+    "fields_in_place": true
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "Root.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class Root\n{\n    public function __construct(\n        public string|_Unset|null $both = _Unset::Unset,\n        public RootShape|_Unset $shape = _Unset::Unset,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "RootShape.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\ninterface RootShape\n{\n}\n"
+        },
+        {
+          "path": "RootShapeA.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class RootShapeA implements RootShape\n{\n    /** @param 'a' $kind */\n    public function __construct(\n        public string $kind = 'a',\n        public string|_Unset $x = _Unset::Unset,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "RootShapeB.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class RootShapeB implements RootShape\n{\n    /** @param 'b' $kind */\n    public function __construct(\n        public string $kind = 'b',\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "_Unset.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\n/** The value of a field that is left out, which no JSON value is. */\nenum _Unset\n{\n    case Unset;\n}\n"
+        }
+      ]
+    }
+  }
+}

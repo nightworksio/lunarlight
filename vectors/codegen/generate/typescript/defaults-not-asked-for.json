@@ -1,0 +1,27 @@
+{
+  "component": "codegen",
+  "case": "generate/typescript/defaults-not-asked-for",
+  "input": {
+    "language": "typescript",
+    "documents": [
+      [
+        "",
+        "{\"type\":\"object\",\"properties\":{\"a\":{\"type\":\"integer\",\"default\":1}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "index.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type { Root } from \"./root.js\";\n"
+        },
+        {
+          "path": "root.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface Root {\n  a?: number;\n}\n"
+        }
+      ]
+    }
+  }
+}

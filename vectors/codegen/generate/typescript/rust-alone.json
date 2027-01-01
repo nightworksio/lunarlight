@@ -1,0 +1,41 @@
+{
+  "component": "codegen",
+  "case": "generate/typescript/rust-alone",
+  "input": {
+    "language": "typescript",
+    "documents": [
+      [
+        "",
+        "{\"type\":\"object\",\"properties\":{\"both\":{\"type\":[\"string\",\"null\"]},\"shape\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"kind\":{\"const\":\"a\"},\"x\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"kind\"]},{\"type\":\"object\",\"properties\":{\"kind\":{\"const\":\"b\"}},\"additionalProperties\":false,\"required\":[\"kind\"]}]}}}"
+      ]
+    ],
+    "single_option": true,
+    "fields_in_place": true
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "index.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type { Root } from \"./root.js\";\nexport type { RootShape } from \"./root-shape.js\";\nexport type { RootShapeA } from \"./root-shape-a.js\";\nexport type { RootShapeB } from \"./root-shape-b.js\";\n"
+        },
+        {
+          "path": "root-shape-a.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface RootShapeA {\n  kind: \"a\";\n  x?: string;\n}\n"
+        },
+        {
+          "path": "root-shape-b.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface RootShapeB {\n  kind: \"b\";\n}\n"
+        },
+        {
+          "path": "root-shape.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { RootShapeA } from \"./root-shape-a.js\";\nimport type { RootShapeB } from \"./root-shape-b.js\";\n\nexport type RootShape = RootShapeA | RootShapeB;\n"
+        },
+        {
+          "path": "root.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { RootShape } from \"./root-shape.js\";\n\nexport interface Root {\n  both?: string | null;\n  shape?: RootShape;\n}\n"
+        }
+      ]
+    }
+  }
+}
