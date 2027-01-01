@@ -37,11 +37,10 @@ pub enum Layer {
     /// layer; a rank above them `http`, `locale`, `xml`, `json`, `yaml`, `toml`,
     /// `version`, `schedule`, `csv`, `ident`, `gitconfig`, `re2`, `tar`,
     /// `gzip`, `url`, `merge` and `settings`; above those `socket`, `sse`,
-    /// `schema`, `exposition`, `wrangler` and `crypto`, which reads JSON
-    /// through `json`; above those `codegen`, `trace` and
-    /// `crypto-rustcrypto`, the adapter of `crypto`; and above those
-    /// `cloudevents`, `typed`, `log` and the adapters `crypto-native` and
-    /// `crypto-webcrypto`.
+    /// `schema`, `exposition`, `wrangler`, `cloudevents` and `crypto`, which
+    /// reads JSON through `json`; above those `codegen`, `trace` and
+    /// `crypto-rustcrypto`, the adapter of `crypto`; and above those `typed`,
+    /// `log` and the adapters `crypto-native` and `crypto-webcrypto`.
     Values,
     /// L2: `slack`, `redact`, `openid`, `statement`, `messageformat`,
     /// `facts`, `markdown`, `aws`, `feed`, `signature`, `oauth`,

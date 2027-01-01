@@ -290,7 +290,7 @@ fn a_feature_across_the_components_passes_over_the_component_of_its_name() {
     let scratch = Scratch::new("itself");
     let library = scratch.library(LIBRARY);
     let carriers = Carriers {
-        across: &["b"],
+        across: &["b", "problem"],
         ..CARRIERS
     };
     let mut packages = workspace(umbrella(Some(library)), binding());
