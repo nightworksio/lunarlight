@@ -1,0 +1,92 @@
+{
+  "component": "files",
+  "case": "walk/pass-over/a-rule-passes-over-what-starts-with-a-dot",
+  "input": {
+    "adapter": "std",
+    "directory": ".",
+    "deep": true,
+    "rule": "dotted",
+    "entries": [
+      {
+        "path": "README.md",
+        "kind": "file"
+      },
+      {
+        "path": "node_modules",
+        "kind": "directory"
+      },
+      {
+        "path": "node_modules/left-pad",
+        "kind": "directory"
+      },
+      {
+        "path": "node_modules/left-pad/index.js",
+        "kind": "file"
+      },
+      {
+        "path": "src",
+        "kind": "directory"
+      },
+      {
+        "path": "src/app.ts",
+        "kind": "file"
+      },
+      {
+        "path": "src/vendor",
+        "kind": "file"
+      },
+      {
+        "path": "src/lib",
+        "kind": "directory"
+      },
+      {
+        "path": "src/lib/.git",
+        "kind": "directory"
+      },
+      {
+        "path": "src/lib/.git/HEAD",
+        "kind": "file"
+      },
+      {
+        "path": "src/lib/util.ts",
+        "kind": "file"
+      },
+      {
+        "path": ".git",
+        "kind": "directory"
+      },
+      {
+        "path": ".git/config",
+        "kind": "file"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "path": "README.md",
+          "kind": "file"
+        },
+        {
+          "path": "node_modules/left-pad/index.js",
+          "kind": "file"
+        },
+        {
+          "path": "src/app.ts",
+          "kind": "file"
+        },
+        {
+          "path": "src/lib/util.ts",
+          "kind": "file"
+        },
+        {
+          "path": "src/vendor",
+          "kind": "file"
+        }
+      ],
+      "next": null,
+      "pin": null
+    }
+  }
+}
