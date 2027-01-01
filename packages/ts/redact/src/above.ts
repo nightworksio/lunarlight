@@ -7,14 +7,20 @@ import { type Range, firstOf } from './scan.ts';
 
 const isWord = noneOf(' \t');
 
+/** A text that was found: which one, and where. */
+interface Hit {
+    readonly which: number;
+    readonly range: Range;
+}
+
 /**
  * What a stream has looked for in what it holds, so that what arrives is looked through once, and
  * not again for each line let go of while it is held. A whole text is looked through once, and
  * starts with nothing.
  */
 export class Looked {
-    /** Each text the automaton found, and where. */
-    found: { readonly which: number; readonly range: Range }[] = [];
+    /** Each text the automaton found, and where, by what it is and where it starts. */
+    found: Map<string, Hit> = new Map();
     /** How much of what is held the automaton has read. */
     read = 0;
     /** Where the first line begins that is not known yet to end no private key. */
@@ -22,17 +28,24 @@ export class Looked {
     /** What each line read for a body still to come is to it, by where the line after it begins. */
     above: [number, Above][] = [];
 
+    /** Holds `hit`, once however often it is found. */
+    find(hit: Hit): void {
+        this.found.set(`${hit.which}:${hit.range[0]}`, hit);
+    }
+
     /**
      * Forgets the first `length` bytes of what is held, as they are let go of: what starts within
      * them, and where the rest is moves up by them.
      */
     forget(length: number): void {
-        this.found = this.found
-            .filter(({ range: [start] }) => start >= length)
-            .map(({ which, range: [start, end] }) => ({
-                which,
-                range: [start - length, end - length],
-            }));
+        const found = this.found;
+        this.found = new Map();
+        for (const { which, range } of found.values()) {
+            const [start, end] = range;
+            if (start >= length) {
+                this.find({ which, range: [start - length, end - length] });
+            }
+        }
         this.above = this.above
             .filter(([, { start }]) => start >= length)
             .map(([next, above]) => [next - length, { ...above, start: above.start - length }]);

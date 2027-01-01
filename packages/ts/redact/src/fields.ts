@@ -118,10 +118,9 @@ const isQuote = anyOf('"\'');
 const isLetter = members((byte) => /[A-Za-z]/.test(String.fromCodePoint(byte)));
 const isClosing = anyOf(String.raw`\"']`);
 const isSign = anyOf('<-=:%\\');
-const isBeforeQuery = noneOf('?&');
+const isQuery = anyOf('?&');
 const isDouble = anyOf('"');
 const isSingle = anyOf("'");
-const isBeforeDouble = noneOf('"');
 const isBeforeSingle = noneOf("'");
 const isEscapeSign = anyOf('%\\');
 const isOpening = anyOf('[{');
@@ -192,8 +191,6 @@ export interface Place {
     readonly ends: boolean;
 }
 
-const WHOLE: Place = { starts: true, ends: true };
-
 /** What a separator or a flag says of what follows it. */
 export interface Read {
     readonly found: readonly (Found | undefined)[];
@@ -245,8 +242,8 @@ function endsString({ double, single }: Behind, byte: number | undefined): boole
 export function fieldsIn(
     line: Uint8Array,
     keys: readonly Entry[],
-    references?: readonly Entry[],
-    place: Place = WHOLE,
+    references: readonly Entry[] | undefined,
+    place: Place,
 ): { found: Found[]; openers: Opener[] } {
     const found: Found[] = [];
     const openers: Opener[] = [];
@@ -257,14 +254,17 @@ export function fieldsIn(
     const flags = new Flags(line, keys, references, { ends: place.ends, last });
     const takes = (at: number) =>
         has(line, '-', at) && flags.read(at).some((read) => read.found.length > 0);
-    // Where the query starts that every key after it is in, and the first quote of each kind, if
-    // there is one.
-    const query = run(line, isBeforeQuery, 0);
-    const double = run(line, isBeforeDouble, 0);
-    const single = run(line, isBeforeSingle, 0);
+    // Whether a query has begun, which every key after it is in, and whether a quote of each kind
+    // has been read.
+    let query = false;
+    let double = false;
+    let single = false;
     for (const [at, byte] of line.entries()) {
         apostrophe = apostrophe !== isSingle(byte);
         if (!isSign(byte)) {
+            query ||= isQuery(byte);
+            double ||= isDouble(byte);
+            single ||= isSingle(byte);
             continue;
         }
         if (has(line, '<', at)) {
@@ -286,12 +286,7 @@ export function fieldsIn(
                         keys,
                         references,
                         { ...place, last, takes },
-                        {
-                            query: query < at,
-                            double: double < at,
-                            single: single < at,
-                            apostrophe,
-                        },
+                        { query, double, single, apostrophe },
                     ),
                 ];
         append(
@@ -355,13 +350,15 @@ function separated(
         return { found: [] };
     }
     const from = run(line, isSpace, separator);
-    const spaced = closed < at || from > separator;
+    // Whether a blank is after the sign.
+    const hasBlank = from > separator;
+    const spaced = closed < at || hasBlank;
     const written = writtenAs(end < closed && !isAssigned, hasColon, spaced, name, behind);
-    const form: Form = hasColon ? 'yaml' : from > separator ? 'spaced' : 'joined';
+    const form: Form = hasColon ? 'yaml' : hasBlank ? 'spaced' : 'joined';
     const indent = place.starts ? indentOf(line, start) : undefined;
     const header = hasColon && indent !== undefined && isHeader(line.subarray(from), place.ends);
     // With no blank before it, what looks like a tag begins the value, and may hold another key.
-    const tagged = header || (hasColon && from > separator);
+    const tagged = header || (hasColon && hasBlank);
     const isKeyed = (end: number) => endsInName(line, end, keys);
     const {
         words,
@@ -387,18 +384,18 @@ function separated(
         stop: stop && stop - from,
     };
     // Nothing is given here, or a note alone. What is below may be the value.
-    const isNoted = from > separator && isNote(line, first);
+    const isNoted = hasBlank && isNote(line, first);
     if (header || first === line.length || isNoted || isCommand || stop !== undefined) {
         return { found: given, opener };
     }
-    const here = hereIn(line, first, siteOf(form, place.ends, place.last, from > separator));
+    const here = hereIn(line, first, siteOf(form, place.ends, place.last, hasBlank));
     if (here) {
         const withheld = withheldOf(line, here).map((value): Found => ({ key, value }));
         return { found: [...given, ...withheld], opener };
     }
     const look = window(line, first);
     // `DB_PASSWORD= DB_HOST=localhost` sets nothing.
-    const unset = isAssigned && closed === at && from > separator && next.test(look);
+    const unset = isAssigned && closed === at && hasBlank && next.test(look);
     if (unset || (written.as === 'colon' && isSentence(name, look))) {
         return { found: given, opener: isHash(line[first]) ? opener : undefined };
     }
@@ -578,7 +575,7 @@ function valueAt(
     const string = opening(line, from, { apostrophe, backtick });
     if (string) {
         const [end] = closing(line, string.start, string.quote) ?? [line.length];
-        return end > string.start ? plain([string.start, end]) : undefined;
+        return plain([string.start, end]);
     }
     if (isOpening(line[from]) && (written.as === 'quoted' || nested.test(window(line, from)))) {
         const [end, whole] = balanced(line, from, level);

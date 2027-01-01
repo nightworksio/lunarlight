@@ -18,8 +18,10 @@ const keys = listed({
     ],
 });
 
+const whole = { starts: true, ends: true };
+
 const found = (line: string) =>
-    fieldsIn(utf8(line), keys).found.map(({ value }) => line.slice(...value));
+    fieldsIn(utf8(line), keys, undefined, whole).found.map(({ value }) => line.slice(...value));
 
 test('a value is found however it is written', () => {
     for (const [line, ...values] of [
@@ -196,7 +198,9 @@ test('what is no value is left', () => {
 test('a number after a quoted key is written between its quote', () => {
     const pin = listed({ named: ['pin'] });
     const quotes = (line: string) =>
-        fieldsIn(utf8(line), pin).found.map(({ quote }) => (quote ? line.slice(...quote) : null));
+        fieldsIn(utf8(line), pin, undefined, whole).found.map(({ quote }) =>
+            quote ? line.slice(...quote) : null,
+        );
     for (const [line, quote] of [
         ['{"pin":1}', '"'],
         ['{"pin":["a]",{"b":1}],"x":1}', '"'],

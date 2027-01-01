@@ -45,17 +45,15 @@ export function kept(checksum: Checksum, found: Uint8Array): number | undefined 
 /**
  * How long the IBAN at the start of `found` is, written with its spaces, if one is there. A country
  * with no IBANs has none, and nothing past its code is read: what the pattern found after it may be
- * a stranger's run of any length, which only a country's length bounds.
+ * a stranger's run of any length, which only a country's length bounds. The sum refuses a value of
+ * no characters.
  *
  * Every other byte is taken into the value, and MOD 97-10 refuses one that is no digit and no
  * capital: such a value is none.
  */
 function iban(found: Uint8Array): number | undefined {
     const country = fromPoints(found.subarray(0, 2));
-    const length = IBAN_LENGTHS.find(([code]) => code === country)?.[1];
-    if (length === undefined) {
-        return undefined;
-    }
+    const length = IBAN_LENGTHS.find(([code]) => code === country)?.[1] ?? 0;
     const value: number[] = [];
     let end = 0;
     // Where the last space between two groups is.

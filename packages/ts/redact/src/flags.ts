@@ -17,6 +17,7 @@ import {
     startsSetting,
     word,
 } from './values.ts';
+import { meets } from './whole.ts';
 
 /** Flags that take a user and a password, `name:password`, in either case. */
 export const LOGINS: readonly string[] = ['-u', '--user', '--proxy-user'];
@@ -126,19 +127,18 @@ export class Flags extends LineReader {
         { ends, last }: Pick<Site, 'ends' | 'last'>,
     ) {
         super(line, keys, references);
-        this.#site = { isFlag: true, isSpaced: true, ends, last };
+        this.#site = { isFlag: true, isSpaced: false, ends, last };
     }
 
     /** What the flag says that starts at `at`, where it is one that has a credential. */
     read(at: number): readonly Read[] {
         const line = this.line;
         // A word may have a list end at every byte, and is read for a flag once.
-        const isWithin = this.#read[0] < at && at < this.#read[1];
-        if (isWithin || (isWord(line[at - 1]) && !isCloser(line[at - 1]))) {
+        if (meets([this.#read], at, at + 1) || (isWord(line[at - 1]) && !isCloser(line[at - 1]))) {
             return [];
         }
         const end = run(line, isFlag, at);
-        this.#read = [at, end];
+        this.#read = [at + 1, end];
         // `-ps3cret;sshpass` ends as a key does, and that is the name of the next command: what is
         // glued to the flag is its own all the same, and what the name takes is read as well.
         const isJoined = run(line, isOfCommand, at, end) < end;
@@ -169,8 +169,8 @@ export class Flags extends LineReader {
         const line = this.line;
         const [input] = named(line, [at, end - STDIN.length], this.keys) ?? [];
         if (input !== undefined && has(line, STDIN, end - STDIN.length)) {
-            const { found, opener } = this.#given(input, end, () => undefined);
-            return found.length > 0 || this.#isHere(end) ? { found, opener } : { found: [] };
+            const read = this.#given(input, end, () => undefined);
+            return this.#isHere(end) ? read : { found: [] };
         }
         return { found: [] };
     }
@@ -300,9 +300,9 @@ export class Flags extends LineReader {
         const quote = back(line, isOpening, start, end);
         const next = run(line, isSpace, end);
         // A shell has it start at the quote that is after the flag, whatever is after that.
-        const isOpened = isOpening(line[next]) && (next > end || has(line, '-', end - 2));
-        const isEmpty = line[next + 1] === line[next] && isSpace(line[next + 2]);
         const isLetter = has(line, '-', end - 2);
+        const isOpened = isOpening(line[next]) && (next > end || isLetter);
+        const isEmpty = line[next + 1] === line[next] && isSpace(line[next + 2]);
         // Right after a flag of a letter, and in a string of its own in a list, a dash may begin what
         // is given.
         const isOwn =

@@ -140,21 +140,26 @@ function code(text: Uint8Array, at: number): number | undefined {
 
 /** `line` read with `escapes`, or nothing where it holds none: that reading is the line. */
 function reading(escapes: Escapes, line: Uint8Array): Reading | undefined {
-    if (run(line, PLAIN[escapes], 0) === line.length) {
+    const plain = PLAIN[escapes];
+    if (run(line, plain, 0) === line.length) {
         return undefined;
     }
     const bytes: number[] = [];
     const from: Range[] = [];
     let isEscaped = false;
     let at = 0;
-    while (at < line.length) {
-        let length = read(escapes, line, at, bytes);
+    while (at !== line.length) {
+        const length = read(escapes, line, at, bytes);
         if (length === undefined) {
-            append(bytes, line.subarray(at, at + 1));
-            length = 1;
-        } else {
-            isEscaped = true;
+            // It is read as it is, and so is what is between it and the next sign of an escape.
+            const end = run(line, plain, at + 1);
+            append(bytes, line.subarray(at, end));
+            for (; at !== end; at++) {
+                from.push([at, at + 1]);
+            }
+            continue;
         }
+        isEscaped = true;
         const end = at + length;
         while (from.length < bytes.length) {
             from.push([at, end]);
@@ -192,19 +197,15 @@ export function quiet(text: Uint8Array, at: number): number {
     let percent = 0;
     let json = 0;
     let found = 0;
-    while (percent <= until && json <= until) {
-        if (percent === json) {
-            found = percent;
-            if (percent === text.length) {
-                break;
-            }
+    while (json <= until) {
+        if (percent < json) {
             percent = next('percent', percent);
-            json = next('json', json);
-        } else if (percent < json) {
-            percent = next('percent', percent);
-        } else {
-            json = next('json', json);
+            continue;
         }
+        if (percent === json) {
+            found = json;
+        }
+        json = next('json', json);
     }
     return found;
 }

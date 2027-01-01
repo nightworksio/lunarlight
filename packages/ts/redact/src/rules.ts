@@ -216,7 +216,7 @@ export class Rules {
         // A text that holds a known value would show it wherever it is written.
         for (const text of this.#replacements) {
             const bytes = utf8(text);
-            if (this.#exactly(bytes).known.length > 0 || this.#decoded(bytes, []).length > 0) {
+            if (this.#exactly(bytes).known.length > 0 || this.#decoded(bytes).length > 0) {
                 throw new RuleError('replacement', REPLACEMENT);
             }
         }
@@ -392,7 +392,7 @@ export class Rules {
     ): Span[] {
         const { known, markers } = this.#exactly(text, looked);
         // A known value may be escaped, as a URL, a form or JSON writes it.
-        append(known, this.#decoded(text, known));
+        append(known, this.#decoded(text));
         // A marker of one's own may share text with a named one. Where two walls do, they are one.
         // A known value that holds a marker whole goes with it, or a secret with the marker in it
         // would be shown; one that holds a part of one is a value the wall cuts.
@@ -460,7 +460,7 @@ export class Rules {
                 break;
             }
             const isEnd = this.#runBack(text, floor, [start, end], unread, spans);
-            isKnown = isKnown && !isEnd && end < wall && isBreak(text[end]);
+            isKnown = isKnown && !isEnd && isBreak(text[end]);
             if (isKnown) {
                 looked.ended = end + 1;
             }
@@ -471,23 +471,19 @@ export class Rules {
     /**
      * The known values and the markers in `text`, also where they overlap, as `looked` has them:
      * what it found before, and what is in what it has not read, with as much before that as a text
-     * the automaton looks for can lie across. What lies whole in what was read was found then, and is
-     * not added again: it is asked whether it meets what was not, and not whether its end is past it,
-     * as one added twice would be a step no answer tells apart.
+     * the automaton looks for can lie across. What was found before is found there again, and is held
+     * once.
      */
     #exactly(text: Uint8Array, looked: Looked = new Looked()): { known: Span[]; markers: Range[] } {
         const read = Math.min(looked.read, text.length);
-        const from = Math.max(read - this.#longest + 1, 0);
+        const from = Math.max(read - this.#longest, 0);
         for (const { which, range } of this.#exact.found(text.subarray(from))) {
-            const placed: Range = [from + range[0], from + range[1]];
-            if (meets([placed], read, Infinity)) {
-                looked.found.push({ which, range: placed });
-            }
+            looked.find({ which, range: [from + range[0], from + range[1]] });
         }
         looked.read = text.length;
         const known: Span[] = [];
         const markers: Range[] = [];
-        for (const { which, range } of looked.found) {
+        for (const { which, range } of looked.found.values()) {
             // Of a drawn marker the beginning alone is looked for, and the rest is read here.
             const marker = which === this.#drawn ? drawnAt(text, range[0]) : range;
             if (which >= 1 && which <= this.#known) {
@@ -500,15 +496,13 @@ export class Rules {
     }
 
     /**
-     * The known values that the lines of `text` hold escaped, each where it was read from, and none
-     * that is among `found` already.
+     * The known values that the lines of `text` hold escaped, each where it was read from. One that is
+     * written as it is in a line that holds an escape is among them, as it is among those found there.
      */
-    #decoded(text: Uint8Array, found: readonly Span[]): Span[] {
+    #decoded(text: Uint8Array): Span[] {
         if (this.#known === 0) {
             return [];
         }
-        const placed = ({ start, end, order }: Span): string => `${start}:${end}:${order}`;
-        const seen = new Set(found.map(placed));
         const spans: Span[] = [];
         for (const [first, last] of lines(text, 0, text.length)) {
             for (const { bytes, from } of readings(text.subarray(first, last))) {
@@ -516,15 +510,11 @@ export class Rules {
                     const head = from[range[0]];
                     const tail = from[range[1] - 1];
                     if (head && tail && which >= 1 && which <= this.#known) {
-                        const span = {
+                        spans.push({
                             start: first + head[0],
                             end: first + tail[1],
                             order: MARKER + which,
-                        };
-                        if (!seen.has(placed(span))) {
-                            seen.add(placed(span));
-                            spans.push(span);
-                        }
+                        });
                     }
                 }
             }

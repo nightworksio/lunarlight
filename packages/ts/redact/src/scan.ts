@@ -228,7 +228,7 @@ export function closing(
     { byte, level, triple, doubled, plain }: Quote,
 ): Range | undefined {
     let escapes = 0;
-    for (let at = from; at < text.length; at++) {
+    for (let at = from; at !== text.length; at++) {
         if (isBackslash(text[at])) {
             escapes++;
             continue;

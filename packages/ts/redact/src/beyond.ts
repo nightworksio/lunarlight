@@ -428,7 +428,7 @@ function reads(
         const glued = gluedOn(line, key, 0, { isArgument, mayHoldKey: until.mayHoldKey });
         beyond = { ...beyond, until: either(rest, glued) };
         append(parts, rest?.values.map((value) => ({ key, value })) ?? []);
-        append(parts, word > 0 ? [{ key, value: [0, word] }] : []);
+        parts.push({ key, value: [0, word] });
     } else if (until?.is === 'rest') {
         const { key } = until;
         const rest = glue(line, 0, key);
@@ -864,7 +864,7 @@ function valueAt(
             from: past(rest, closed[1], end),
             since: from,
             hidden: isHidden ? from : rest?.hidden,
-            glued: rest && Math.max(rest.end, stop),
+            glued: rest?.end,
             values: [
                 ...(isCut ? [[first, closed[0]] as const] : []),
                 ...(stop > (rest?.end ?? stop) ? [word] : (rest?.values ?? [])),
@@ -881,7 +881,7 @@ function valueAt(
     const isNothing = from === end || has(view, '#', from);
     // What a flag is given is all of its word.
     const word = form === 'flag' && rest ? run(view, isWord, from) : from;
-    const isArgument = word > from && word === end;
+    const isArgument = word > from;
     // After an `=` a value that goes on below is all there is on its line.
     const isBelow = isNothing || (isGone && (isYaml || line.word <= from));
     const alone = !isYaml && !line.ends ? true : undefined;

@@ -119,7 +119,7 @@ export interface Here {
 export interface Site {
     /** Whether it is the argument of a flag, which no PHP is. */
     readonly isFlag: boolean;
-    /** Whether a blank is before it, as a shell has none after a name. */
+    /** Whether a blank is between a key and it, as a shell has none after a name. */
     readonly isSpaced: boolean;
     /** Whether the line ends where its bytes do, and no marker follows. */
     readonly ends: boolean;
@@ -145,8 +145,8 @@ export function lastHere(line: Uint8Array): number {
         if (end - start === 2) {
             return start;
         }
-        if (end - start === 3 && string < 0) {
-            string = start;
+        if (end - start === 3) {
+            string = Math.max(string, start);
         }
         end = line.subarray(0, start).lastIndexOf(0x3c) + 1;
     }
@@ -181,7 +181,7 @@ export function hereIn(line: Uint8Array, from: number, site: Site): Here | undef
     const signs = run(line, isHere, at);
     const isString = signs - at === 3;
     // A here-string between quotes is a part of what is between them.
-    if (at < from || !(signs - at === 2 || (isString && !(isQuoted && isGiven)))) {
+    if (signs - at !== 2 && (!isString || (isQuoted && isGiven))) {
         return undefined;
     }
     const sign = !isString && isIndented(line[signs]) ? line[signs] : undefined;
@@ -219,7 +219,7 @@ export function hereIn(line: Uint8Array, from: number, site: Site): Here | undef
         }
         return { ...inCommand, isUsual: false };
     }
-    const isIndentedFar = sign === 0x7e || (!isGiven && !site.isFlag && site.isSpaced);
+    const isIndentedFar = sign === 0x7e || (!isGiven && site.isSpaced);
     const ends = sign === undefined ? 'exact' : isIndentedFar ? 'blanks' : 'tabs';
     return { ...inCommand, ends };
 }

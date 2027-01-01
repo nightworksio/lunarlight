@@ -40,8 +40,6 @@ function isShown(name: string): boolean {
  * How each of `known` is shown, and the markers beside `marker` that show them, each once: a value
  * with a text of its own by that, one of a name that is shown by the marker that names it, where they
  * are shown `byName`, and every other by the marker.
- *
- * Nothing is said of any where none is shown otherwise than by the marker.
  */
 export function shownBy(
     marker: string,
@@ -51,9 +49,6 @@ export function shownBy(
         readonly replacement?: string | undefined;
     }[],
 ): { walls: Uint8Array[]; shown: Shown[] } {
-    if (!byName && known.every(({ replacement }) => replacement === undefined)) {
-        return { walls: [], shown: [] };
-    }
     const walls = new Map<string, Uint8Array>();
     const shown = known.map(({ name, replacement }): Shown => {
         const named = byName && name !== undefined && isShown(name) ? redaction(name) : undefined;
