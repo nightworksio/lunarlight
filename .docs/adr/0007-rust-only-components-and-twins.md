@@ -76,7 +76,8 @@ its facts by a tool, and the tools are Rust.
 4. **A Rust-only component still has vectors,** in `vectors/<component>/`,
    wherever its answers are data. They hold the answers the extension or a
    twin would give, so either starts from them. `xml`'s are of HTML: what
-   `HtmlEscape` writes, and what a page says read as HTML.
+   `HtmlEscape` writes, and what a page says read as HTML. `re2`'s are what
+   Go matches by an expression, and not the Rust expression it is written as.
 
 5. **What takes a Rust-only component to another language is a caller.**
    When an application in PHP or TypeScript needs the answer at run time,

@@ -562,8 +562,11 @@ Schemas and the code written from them are in
 - The one `Error` is of kind `not_re2`. Its sentence quotes the part of the
   expression it is about, as Go's does, and its `Debug` leaves it out.
   Behind the `problem` feature it explains itself as a `Problem`.
-- No vectors: what it answers is Rust's own syntax, which no other language
-  reads. Its tests match texts with what it wrote.
+- What it writes is Rust's own syntax, which no other language reads, so the
+  vectors under `vectors/re2/` ask what that matches: the cases of Go's own
+  tests, answered by Go. Left out of them are a Unicode class, which is not
+  read, a text that is not UTF-8, and nesting past a thousand, which Go
+  refuses and the `regex` crate does where it compiles.
 - What a refusal says is a message of the crate's catalog, in Go's words in
   English, and `said()` its id. The part of the expression it quotes is
   private in it.
