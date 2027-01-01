@@ -40,7 +40,7 @@ serde_json.workspace = true
 # What the tests and the vectors check and sign with: the ECDSA, Ed25519 and
 # RSA of the pure implementation of the ports, which answers at once.
 lunarlight-crypto-rustcrypto = { workspace = true, features = ["ecdsa", "ed25519", "rsa"] }
-lunarlight-testkit = { workspace = true, features = ["rand", "tables", "vectors"] }
+lunarlight-testkit = { workspace = true, features = ["clock", "rand", "tables", "vectors"] }
 
 [lints]
 workspace = true
