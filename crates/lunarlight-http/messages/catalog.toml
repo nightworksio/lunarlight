@@ -5,6 +5,8 @@ sentences = ["cache_control", "explained", "form", "multipart"]
 
 [features]
 "explained.name" = ["problem"]
+"explained.traceparent" = ["problem"]
+"explained.tracestate" = ["problem"]
 
 [[written]]
 language = "rust"
@@ -13,4 +15,4 @@ file = "src/messages.rs"
 [[written]]
 language = "typescript"
 file = "../../packages/ts/http/src/messages.ts"
-groups = ["answer.limit", "answer.status", "base", "credential", "explained.credential", "name", "unanswered"]
+groups = ["answer.limit", "answer.status", "base", "credential", "explained.credential", "name", "traceparent", "tracestate", "unanswered"]

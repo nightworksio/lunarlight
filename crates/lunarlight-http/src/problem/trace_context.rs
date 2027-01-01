@@ -6,39 +6,42 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
+use crate::messages;
 use crate::trace_context::{TraceStateError, TraceparentError};
-
-/// What it means that a trace context was not read: the request is traced
-/// all the same, as the first span of a trace of its own.
-const UNREAD: &str = "The request is traced as the first span of a trace of its own.";
 
 /// A `traceparent` that could not be read.
 impl Explain for TraceparentError {
     fn explain(&self, code: Code) -> Problem {
-        let said = [
-            "A traceparent could not be read.",
-            UNREAD,
-            "Send a traceparent as W3C Trace Context writes one.",
-        ];
-        Problem::of(code, said, self)
+        Problem::saying(
+            code,
+            &messages::explained_traceparent_what(),
+            &messages::explained_traceparent_means(),
+            &messages::explained_traceparent_todo(),
+        )
+        .detailed(self)
     }
 }
 
 /// A `tracestate` that could not be read.
 impl Explain for TraceStateError {
     fn explain(&self, code: Code) -> Problem {
-        let said = [
-            "A tracestate could not be read.",
-            "The trace is carried on without what the services before kept of their own.",
-            "Send a tracestate as W3C Trace Context writes one.",
-        ];
-        Problem::of(code, said, self)
+        Problem::saying(
+            code,
+            &messages::explained_tracestate_what(),
+            &messages::explained_tracestate_means(),
+            &messages::explained_tracestate_todo(),
+        )
+        .detailed(self)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// What it means that a trace context was not read: the request is traced
+    /// all the same, as the first span of a trace of its own.
+    const UNREAD: &str = "The request is traced as the first span of a trace of its own.";
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",

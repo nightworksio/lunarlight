@@ -10,9 +10,10 @@
 use std::fmt;
 
 use lunarlight_bytes::is_lower_hex;
+use lunarlight_said::Message;
 use lunarlight_secret::SecretText;
 
-use crate::Request;
+use crate::{Request, messages};
 
 mod id;
 
@@ -371,17 +372,19 @@ impl TraceparentError {
     }
 }
 
-impl fmt::Display for TraceparentError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Malformed => "the traceparent is not of the form W3C Trace Context writes",
-            Self::ForbiddenVersion => "the traceparent is of the version ff, which is none",
-            Self::Trailing => "the traceparent of version 00 has more after its flags",
-            Self::ZeroTraceId => "the traceparent names a trace that is all zero",
-            Self::ZeroParentId => "the traceparent names a parent that is all zero",
-        })
+impl TraceparentError {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::Malformed => messages::traceparent_malformed(),
+            Self::ForbiddenVersion => messages::traceparent_forbidden_version(),
+            Self::Trailing => messages::traceparent_trailing(),
+            Self::ZeroTraceId => messages::traceparent_zero_trace_id(),
+            Self::ZeroParentId => messages::traceparent_zero_parent_id(),
+        }
     }
 }
+
+lunarlight_said::says!(TraceparentError);
 
 impl std::error::Error for TraceparentError {}
 
@@ -416,17 +419,19 @@ impl TraceStateError {
     }
 }
 
-impl fmt::Display for TraceStateError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Member => "a member of the tracestate has no `=`",
-            Self::Key => "a key of the tracestate is not of the form W3C Trace Context writes",
-            Self::Value => "a value of the tracestate is not of the form W3C Trace Context writes",
-            Self::Repeated => "a key of the tracestate is given twice",
-            Self::TooMany => "the tracestate holds more than 32 members",
-        })
+impl TraceStateError {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::Member => messages::tracestate_member(),
+            Self::Key => messages::tracestate_key(),
+            Self::Value => messages::tracestate_value(),
+            Self::Repeated => messages::tracestate_repeated(),
+            Self::TooMany => messages::tracestate_too_many(),
+        }
     }
 }
+
+lunarlight_said::says!(TraceStateError);
 
 impl std::error::Error for TraceStateError {}
 
