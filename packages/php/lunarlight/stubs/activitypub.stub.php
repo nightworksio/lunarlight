@@ -106,6 +106,9 @@ namespace Lunarlight\ActivityPub {
         /** A delivery's signature is not the key's. */
         case Forged = 'forged';
 
+        /** A delivery's signature names no key, so no key can be fetched to check it. */
+        case Keyless = 'keyless';
+
         /**
          * An activity names another actor than the owner of the key that signed it, or has its own id
          * on another origin than that actor.
@@ -113,8 +116,8 @@ namespace Lunarlight\ActivityPub {
         case Impersonated = 'impersonated';
 
         /**
-         * A delivery's signature is refused by the draft it is written by, or could not be made or
-         * checked, as `kind()` names it.
+         * A delivery's signature is refused by RFC 9421 or the draft it is written by, or could not
+         * be made or checked, as `kind()` names it.
          */
         case Signature = 'signature';
 
