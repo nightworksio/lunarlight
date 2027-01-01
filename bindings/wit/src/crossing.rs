@@ -2,7 +2,6 @@
 //! JSON the bridge reads, the secrets it holds lent beside it, and what the
 //! bridge answers read back.
 
-use std::cell::RefCell;
 use std::rc::Rc;
 
 use lunarlight_bridge::{Failure, secret};
@@ -12,14 +11,14 @@ use serde_json::{Map, Value, json};
 
 use crate::bindings::exports::nightworksio::lunarlight::said::Said;
 use crate::bindings::exports::nightworksio::lunarlight::secret::{Secret, SecretBorrow};
+use crate::placed::Places;
 pub(crate) use crate::quiet::quiet;
 use crate::secret::Held;
 
 thread_local! {
     /// The secrets of the value being written, or of the answer being read,
-    /// each at the place the JSON names it by. A component runs one call at
-    /// a time, and each writes or reads its own from the first.
-    static PLACED: RefCell<Vec<Rc<secret::Secret>>> = const { RefCell::new(Vec::new()) };
+    /// each at the place the JSON names it by.
+    static PLACED: Places<secret::Secret> = const { Places::new() };
 }
 
 /// As deep as a request is written. The bridge reads none as deep as this,
@@ -31,10 +30,7 @@ pub(crate) const DEEPEST: usize = 128;
 impl Serialize for SecretBorrow<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let held = Rc::clone(&self.get::<Held>().0);
-        let place = PLACED.with_borrow_mut(|placed| {
-            placed.push(held);
-            placed.len().saturating_sub(1)
-        });
+        let place = PLACED.with(|placed| placed.place(held));
         place.serialize(serializer)
     }
 }
@@ -58,7 +54,7 @@ impl<'de> Deserialize<'de> for Secret {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let place = usize::deserialize(deserializer)?;
         PLACED
-            .with_borrow(|placed| placed.get(place).map(Rc::clone))
+            .with(|placed| placed.at(place))
             .map(|held| Self::new(Held(held)))
             .ok_or_else(|| D::Error::custom("the answer names a secret that is not there"))
     }
@@ -80,11 +76,10 @@ impl Request {
     /// a number is not finite, or a name is given twice.
     pub(crate) fn of(value: &impl Serialize) -> Result<Self, Failure> {
         quiet();
-        PLACED.with_borrow_mut(Vec::clear);
-        let json = serde_json::to_value(value);
-        // Taken before a refusal too: a secret kept here would outlive the
-        // handle its host drops.
-        let lent = PLACED.take();
+        // What is lent is taken before a refusal too: a secret kept in its
+        // place would outlive the handle its host drops.
+        let (json, lent) =
+            PLACED.with(|placed| placed.within(Vec::new(), || serde_json::to_value(value)));
         // What `shapes` refuses with quotes nothing of the value.
         let json = json.map_err(|refused| Failure::new(Failure::REQUEST, refused))?;
         Ok(Self {
@@ -169,10 +164,8 @@ pub(crate) fn answered_with<T: DeserializeOwned>(
     text: &str,
     secrets: &[secret::Secret],
 ) -> Result<T, Failure> {
-    PLACED.set(secrets.iter().cloned().map(Rc::new).collect());
-    let read = answered(text);
-    PLACED.with_borrow_mut(Vec::clear);
-    read
+    let beside = secrets.iter().cloned().map(Rc::new).collect();
+    PLACED.with(|placed| placed.within(beside, || answered(text)).0)
 }
 
 /// The fields of an object the bridge answered, each read as a type of the
