@@ -251,6 +251,8 @@ fn the_handler_listens_on_this_machine_at_the_port_it_is_told() {
         listening(&[(PORT, "7071")]),
         Ok("127.0.0.1:7071".to_owned())
     );
-    assert!(listening(&[]).is_err());
-    assert!(listening(&[(PORT, "a port")]).is_err());
+    for variables in [&[][..], &[(PORT, "a port")]] {
+        let refused = listening(variables).unwrap_err();
+        assert!(refused.contains(PORT), "{refused}");
+    }
 }
