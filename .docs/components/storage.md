@@ -216,6 +216,12 @@ read, listed and deleted, and one batch moves it to a shorter key:
 parts each piece's key adds, and a value of its pieces. `Sealed` keeps
 what the store beneath keeps, the seal's bytes counted in the value.
 
+Does a store hold values in `crypto`'s earlier sealed form, which has no salt?
+Then make its `Sealed` with `opening_earlier`. It reads both forms and writes
+the one of today, so a value is sealed anew when next you write it. Without it
+such a value is refused, and stays where it is. Once each was written again,
+leave `opening_earlier` out.
+
 A rate limit is kept in any `Kv`, as a token bucket or a window:
 
 <!-- from: crates/lunarlight-store/src/limit.rs -->

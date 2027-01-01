@@ -343,6 +343,22 @@ and its implementations; the other values are in [L1 values](l1.md) and
   not open with the other. Vectors under `vectors/crypto/seal/` and
   `open/`, made by Node's OpenSSL, its HKDF-SHA256, AES-256-GCM and
   ChaCha20-Poly1305.
+- The earlier form has no salt: the nonce, the ciphertext and the tag, under
+  the key derived with none for the same info, bound to the same data.
+  `Sealer::open_earlier` reads it, with either cipher, for an application
+  whose store holds values in it. Nothing writes it, and `open` is never
+  asked for it in its place: what does not open is `unsealed` either way,
+  with no word of why. The caller seals what it read anew with `seal` at its
+  next write. A build that reads the earlier form alone does not open that,
+  so going back to one costs what was written since.
+- Taking it lets in nobody who was kept out: a value that opens in it was
+  sealed by a holder of the key, for that purpose and data. Every value of a
+  purpose is under one key in it, though, which SP 800-38D holds to 2^32
+  random nonces, so it is let go of once no value is left in it. HMAC fills
+  a short key with zeros, so `open` takes such a value behind a salt of 16
+  zero bytes. Vectors under `vectors/crypto/open-earlier/`, and
+  `open/with-no-salt` and `open/with-chacha20-poly1305-and-no-salt`, which
+  do not open.
 - `SealingKey` is a 32-byte key of the caller's that values are sealed under
   through `Sealer`, with associated data, and `invalid` at any other length.
   What it seals is a version, one byte, `1`, and then the sealed form above
@@ -459,7 +475,7 @@ and its implementations; the other values are in [L1 values](l1.md) and
   `AwsLc::drawn_rsa` an RSA key of one of `RSA_DRAWN_BITS` with AWS-LC,
   from the system's source, which it takes none in place of; ring draws
   no RSA key. It passes the suites and answers every case of `sign/`,
-  `verify/`, `seal/`, `open/` and `drawn/` with each library, an RSA key
+  `verify/`, `seal/`, `open/`, `open-earlier/` and `drawn/` with each library, an RSA key
   by its size with AWS-LC alone.
 - `crypto-webcrypto` carries out `Signer`, `Verifier`, `Sealer`,
   `KeyAgreement` and `PushSealer` with the host's WebCrypto, on
@@ -484,7 +500,7 @@ and its implementations; the other values are in [L1 values](l1.md) and
   without WebCrypto, answers `unsupported`, or `unsealable` for a seal.
   Each future is wrapped as `Send`, as the Workers adapters wrap theirs.
   It passes the suites and answers every case of `sign/`, `verify/`,
-  `seal/`, `open/`, `agree/`, `agreement-public/`, `push-seal/`,
+  `seal/`, `open/`, `open-earlier/`, `agree/`, `agreement-public/`, `push-seal/`,
   `push-open/`, `coded-seal/` and `coded-open/` inside workerd.
 - The TypeScript `crypto` package asks WebCrypto for PBKDF2 alone, for a
   Qt password's hash; the rest is its own code: keys read from a JWK, a
@@ -497,7 +513,7 @@ and its implementations; the other values are in [L1 values](l1.md) and
   signature, Ed25519's as strictly as the Rust adapter checks it, is made
   and checked in the `crypto-rustcrypto` package, the one place that asks
   WebCrypto for a key's work, and keys are agreed, push messages sealed
-  and values sealed at rest there too (`seal` and `open`, with
+  and values sealed at rest there too (`seal`, `open` and `openEarlier`, with
   ChaCha20-Poly1305 written in the package, since WebCrypto has none). The
   sealed box is Rust's alone.
   The packages answer `vectors/crypto/algorithm/`, `key/`, `ecdsa/`,
@@ -505,7 +521,7 @@ and its implementations; the other values are in [L1 values](l1.md) and
   `vapid/subject/`, `parts/`, `digest/`, `bucket/`, `rollout/` and
   `password/`, with `x509/read/` and `x509/names/`, and the
   TypeScript adapter package every case of `sign/`, `verify/`, `seal/`,
-  `open/`, `seal-under/`, `open-under/`, `agree/`, `agreement-public/`, `push-seal/`, `push-open/`,
+  `open/`, `open-earlier/`, `seal-under/`, `open-under/`, `agree/`, `agreement-public/`, `push-seal/`, `push-open/`,
   `coded-seal/`, `coded-open/`, `x509/chain/`, `x509/make/`,
   `x509/issue/`, `x509/authority/`, `pkcs12/`, `pkcs12-read/`, `drawn/`,
   `hmac/` and `hmac-holds/`, the HMAC under a `SharedKey` (`hmac` and
@@ -533,7 +549,7 @@ and its implementations; the other values are in [L1 values](l1.md) and
   its bytes leave it only through `exposeBytes()`. A key that cannot be
   read is a `KeyError`, which implements `Problem\Explain` where the build
   carries `problem`.
-- It answers `seal/`, `open/`, `seal-under/`, `open-under/`, `box-seal/`, `box-open/`, `box-public/`,
+- It answers `seal/`, `open/`, `open-earlier/`, `seal-under/`, `open-under/`, `box-seal/`, `box-open/`, `box-public/`,
   `agree/`, `agreement-public/`, `push-seal/`, `push-open/`,
   `coded-seal/`, `coded-open/` and `coded-read/` too. A `SharedKey` seals
   and opens as a `Sealing` with its `Cipher` says, through

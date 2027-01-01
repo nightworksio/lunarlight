@@ -772,6 +772,10 @@ rest, as any form's route does.
 To replace the key secrets are sealed under, make `SecondFactor` with the
 new one and name the old with `sealed_before`.
 
+A secret your store holds in the earlier sealed form, which has no salt, opens
+as well, and is sealed anew at its owner's next code. You do nothing for it. A
+build that reads only the earlier form locks out whoever gave a code since.
+
 ### Beside a passkey
 
 A passkey whose authenticator checked the person, by a fingerprint or a

@@ -318,7 +318,10 @@ in [L3 files](l3-files.md), and the others in [L3 edges](l3.md).
   sealed through `crypto`'s `Sealer` and bound to their key, each part as
   its length in eight big-endian bytes and its UTF-8. Under another key,
   sealed otherwise or changed, a value does not open, and reads as a
-  refusal. Keys are not sealed.
+  refusal. Keys are not sealed. Told so by `opening_earlier`, it also opens
+  a value of `crypto`'s earlier form, in a `get` and a `list`, once the form
+  it writes in did not open. Without it such a value is refused and stays
+  in the store.
 - `Pieced` (the `pieces` feature, off by default) is a `Kv` over another
   whose values are small, as an edge store's. A value shorter than a piece
   is its head alone, at its key with the part `0` after it; a longer one is
