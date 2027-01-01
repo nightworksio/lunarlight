@@ -1,6 +1,12 @@
 // A text read as YAML, within the caller's bounds, as the Rust crate `lunarlight-yaml` reads it.
 
-import { counts, Limits as BytesLimits, utf8, wellFormed } from '@nightworksio/lunarlight-shared';
+import {
+    counts,
+    Limits as BytesLimits,
+    thrownAs,
+    utf8,
+    wellFormed,
+} from '@nightworksio/lunarlight-shared';
 
 import { Document, type Held, type Member, type Stored } from './document.ts';
 import { type Reason, YamlError } from './error.ts';
@@ -386,7 +392,7 @@ class Reading {
             try {
                 parsed = parser.next();
             } catch (error) {
-                throw this.error('syntax', this.#byte((error as ScanError).mark.index));
+                throw this.error('syntax', this.#byte(thrownAs(error, ScanError).mark.index));
             }
             if (parsed === undefined) {
                 return documents;
