@@ -9,10 +9,15 @@
 //! Any bytes are read item by item as well, as a list and as an object whose
 //! members are lists: what the whole reader reads, each item of it reads,
 //! and each refusal is placed within what it is of.
+//!
+//! `strict::unique` takes exactly what `parse_unique` and then `serde_json`
+//! take, and says what `serde_json` says; and a value handed over as
+//! `serde_json`'s is what `serde_json` reads.
 
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
+use lunarlight_json::strict::{Mark, Unread, unique};
 use lunarlight_json::{Itemised, Kind, Limits, Node, Options, Toward, Value, parse, parse_unique};
 use serde_json::Value as Json;
 
@@ -21,6 +26,7 @@ fuzz_target!(|data: &[u8]| {
     let Ok(text) = std::str::from_utf8(data) else {
         return;
     };
+    once(text);
     let ours = parse(text, &Options::new());
     let document = match ours {
         Ok(document) => document,
@@ -61,6 +67,7 @@ fuzz_target!(|data: &[u8]| {
             return;
         }
     };
+    assert_eq!(document.root().to_serde().as_ref(), Ok(&theirs));
     // A walk of its own, so a deep tree does not overflow the stack here.
     let mut pending = vec![(document.root(), &theirs)];
     while let Some((node, json)) = pending.pop() {
@@ -87,6 +94,26 @@ fuzz_target!(|data: &[u8]| {
         }
     }
 });
+
+/// The text read through serde with each key once, held to the two readings
+/// it is made of, whatever is done with a byte order mark.
+fn once(text: &str) {
+    let refused = parse_unique(text, &Options::new()).err();
+    let bare = text.strip_prefix('\u{feff}').unwrap_or(text);
+    for (mark, read) in [(Mark::Refused, text), (Mark::Passed, bare)] {
+        match unique::<Json>(text, Limits::default(), mark) {
+            Ok(value) => {
+                assert_eq!(refused, None);
+                assert_eq!(serde_json::from_str::<Json>(read).ok(), Some(value));
+            }
+            Err(Unread::Json(error)) => assert_eq!(refused, Some(error)),
+            Err(error) => {
+                assert_eq!((refused, error.kind()), (None, "unfit"));
+                assert!(serde_json::from_str::<Json>(read).is_err(), "{error}");
+            }
+        }
+    }
+}
 
 fn kind(node: &Node<'_>) -> &'static str {
     match node.value() {
