@@ -95,19 +95,6 @@ redact = [
   "dep:lunarlight-redact",
   "dep:lunarlight-secret",
 ]
-# Each failure carries the engine's own error, for a binding that hands a
-# problem's code to it and gives the problem back as an object: the
-# extension alone. No component, and in no layer nor the default.
-explain = [
-  "dep:lunarlight-problem",
-  "lunarlight-cassette?/problem",
-  "lunarlight-locale?/problem",
-  "lunarlight-messageformat?/problem",
-  "lunarlight-redact?/problem",
-  "lunarlight-statement?/problem",
-  "lunarlight-trace?/problem",
-  "lunarlight-webhook?/problem",
-]
 # The redactor's patterns searched by a machine drawn up as a text is read,
 # some three times faster, for a module that is not counted in kilobytes. No
 # component, and in no layer nor the default: a build for anything but

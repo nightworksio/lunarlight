@@ -29,102 +29,7 @@ pub struct Failure {
     /// alone. It is boxed so that a failure stays small enough to be
     /// returned by value.
     pub said: Option<Box<Said<'static>>>,
-    /// The engine's own error, where one is why, which explains itself. It
-    /// is in no JSON of the failure.
-    #[cfg(feature = "explain")]
-    pub explained: Option<Explained>,
 }
-
-/// An engine's own error, kept with its failure to be explained under a
-/// code only the host knows.
-///
-/// An engine's error holds no secret, as no word it says may, so keeping it
-/// keeps none.
-#[cfg(feature = "explain")]
-#[derive(Clone)]
-pub struct Explained(std::sync::Arc<Kept>);
-
-/// The error itself, boxed within what is shared, so that a failure holds
-/// one pointer to it and stays small enough to be returned by value.
-#[cfg(feature = "explain")]
-struct Kept(Box<dyn lunarlight_problem::Explain + Send + Sync>);
-
-#[cfg(feature = "explain")]
-impl lunarlight_problem::Explain for Explained {
-    fn explain(&self, code: lunarlight_problem::Code) -> lunarlight_problem::Problem {
-        self.0.0.explain(code)
-    }
-}
-
-#[cfg(feature = "explain")]
-impl fmt::Debug for Explained {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("Explained")
-    }
-}
-
-/// An engine's error a failure can carry: one that explains itself where
-/// the build has explanations, and any where it has none.
-#[cfg(all(
-    feature = "explain",
-    any(
-        feature = "cassette",
-        feature = "locale",
-        feature = "messageformat",
-        feature = "redact",
-        feature = "statement",
-        feature = "trace",
-        feature = "webhook"
-    )
-))]
-pub(crate) trait Explains:
-    lunarlight_problem::Explain + Clone + Send + Sync + 'static
-{
-}
-
-#[cfg(all(
-    feature = "explain",
-    any(
-        feature = "cassette",
-        feature = "locale",
-        feature = "messageformat",
-        feature = "redact",
-        feature = "statement",
-        feature = "trace",
-        feature = "webhook"
-    )
-))]
-impl<E: lunarlight_problem::Explain + Clone + Send + Sync + 'static> Explains for E {}
-
-/// An engine's error a failure can carry: one that explains itself where
-/// the build has explanations, and any where it has none.
-#[cfg(all(
-    not(feature = "explain"),
-    any(
-        feature = "cassette",
-        feature = "locale",
-        feature = "messageformat",
-        feature = "redact",
-        feature = "statement",
-        feature = "trace",
-        feature = "webhook"
-    )
-))]
-pub(crate) trait Explains {}
-
-#[cfg(all(
-    not(feature = "explain"),
-    any(
-        feature = "cassette",
-        feature = "locale",
-        feature = "messageformat",
-        feature = "redact",
-        feature = "statement",
-        feature = "trace",
-        feature = "webhook"
-    )
-))]
-impl<E> Explains for E {}
 
 impl Failure {
     /// The kind of a request that cannot be read: it is the caller's mistake,
@@ -155,8 +60,6 @@ impl Failure {
             message: message.to_string(),
             detail: Map::new(),
             said: None,
-            #[cfg(feature = "explain")]
-            explained: None,
         }
     }
 
@@ -167,36 +70,6 @@ impl Failure {
     pub fn said_by(self, error: &impl Says) -> Self {
         Self {
             said: Some(Box::new(error.said().into_owned())),
-            ..self
-        }
-    }
-
-    /// The same, explained as `error`, the engine's own, explains itself,
-    /// where the build has explanations: one without them keeps nothing.
-    ///
-    /// The two builds share one body, so that what is mutated in a build
-    /// of every feature is what that build runs, and no body is left that
-    /// it does not compile.
-    #[cfg(any(
-        feature = "cassette",
-        feature = "locale",
-        feature = "messageformat",
-        feature = "redact",
-        feature = "statement",
-        feature = "trace",
-        feature = "webhook"
-    ))]
-    #[must_use]
-    pub(crate) fn explained_by(self, error: &impl Explains) -> Self {
-        #[cfg(feature = "explain")]
-        let explained = Some(Explained(std::sync::Arc::new(Kept(Box::new(
-            error.clone(),
-        )))));
-        #[cfg(not(feature = "explain"))]
-        let _ = error;
-        Self {
-            #[cfg(feature = "explain")]
-            explained,
             ..self
         }
     }
@@ -306,9 +179,7 @@ pub(crate) fn read<'a, T: serde::Deserialize<'a>>(json: &'a str) -> Result<T, Fa
 #[cfg(any(feature = "locale", feature = "messageformat"))]
 pub(crate) fn tag(error: &lunarlight_locale::TagError) -> Failure {
     use lunarlight_locale::TagError;
-    let failure = Failure::new(error.kind(), error)
-        .explained_by(error)
-        .said_by(error);
+    let failure = Failure::new(error.kind(), error).said_by(error);
     match error {
         TagError::Malformed { subtag }
         | TagError::Repeated { subtag }

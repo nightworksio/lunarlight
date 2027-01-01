@@ -205,9 +205,7 @@ impl Message {
                 let unnamed = Failure::new("syntax_error", "");
                 first
                     .map_or(unnamed, |first| {
-                        Failure::new(first.kind(), first)
-                            .explained_by(first)
-                            .said_by(first)
+                        Failure::new(first.kind(), first).said_by(first)
                     })
                     .with("errors", errors(&found))
             })
@@ -757,7 +755,6 @@ fn unreadable(error: &lunarlight_messageformat::PluralFormsError) -> Failure {
         "end": error.span().end,
     }]);
     Failure::new(error.kind(), error)
-        .explained_by(error)
         .said_by(error)
         .with("errors", errors)
 }
@@ -816,11 +813,7 @@ impl PluralForms {
         self.0
             .evaluate(self::count(count)?)
             .map(|value| value.to_string())
-            .map_err(|error| {
-                Failure::new(error.kind(), error)
-                    .explained_by(&error)
-                    .said_by(&error)
-            })
+            .map_err(|error| Failure::new(error.kind(), error).said_by(&error))
     }
 
     /// The form gettext takes for `count`, in decimal: the value of the
