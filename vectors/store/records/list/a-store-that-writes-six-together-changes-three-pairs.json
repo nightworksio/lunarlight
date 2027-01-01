@@ -1,0 +1,116 @@
+{
+  "component": "store",
+  "case": "records/list/a-store-that-writes-six-together-changes-three-pairs",
+  "input": {
+    "held": [
+      {
+        "key": [
+          "names",
+          "a"
+        ],
+        "value": "0"
+      },
+      {
+        "key": [
+          "names",
+          "b"
+        ],
+        "value": "0"
+      },
+      {
+        "key": [
+          "notes",
+          "c"
+        ],
+        "value": "0"
+      }
+    ],
+    "together": 6,
+    "attempts": 3,
+    "pairs": [
+      [
+        {
+          "key": [
+            "names",
+            "a"
+          ],
+          "change": {
+            "append": "1"
+          }
+        },
+        {
+          "key": [
+            "notes",
+            "a"
+          ],
+          "change": {
+            "keep": "a"
+          }
+        }
+      ],
+      [
+        {
+          "key": [
+            "names",
+            "b"
+          ],
+          "change": "remove"
+        },
+        {
+          "key": [
+            "notes",
+            "b"
+          ],
+          "change": {
+            "keep": "b"
+          }
+        }
+      ],
+      [
+        {
+          "key": [
+            "names",
+            "c"
+          ],
+          "change": "leave"
+        },
+        {
+          "key": [
+            "notes",
+            "c"
+          ],
+          "change": "remove"
+        }
+      ]
+    ],
+    "raced": []
+  },
+  "expect": {
+    "ok": {
+      "asked": 1,
+      "held": [
+        {
+          "key": [
+            "names",
+            "a"
+          ],
+          "value": "01"
+        },
+        {
+          "key": [
+            "notes",
+            "a"
+          ],
+          "value": "a"
+        },
+        {
+          "key": [
+            "notes",
+            "b"
+          ],
+          "value": "b"
+        }
+      ]
+    }
+  }
+}

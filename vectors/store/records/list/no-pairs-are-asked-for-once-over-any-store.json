@@ -1,0 +1,61 @@
+{
+  "component": "store",
+  "case": "records/list/no-pairs-are-asked-for-once-over-any-store",
+  "input": {
+    "held": [
+      {
+        "key": [
+          "names",
+          "a"
+        ],
+        "value": "0"
+      },
+      {
+        "key": [
+          "names",
+          "b"
+        ],
+        "value": "0"
+      },
+      {
+        "key": [
+          "notes",
+          "c"
+        ],
+        "value": "0"
+      }
+    ],
+    "together": 0,
+    "attempts": 3,
+    "pairs": [],
+    "raced": []
+  },
+  "expect": {
+    "ok": {
+      "asked": 1,
+      "held": [
+        {
+          "key": [
+            "names",
+            "a"
+          ],
+          "value": "0"
+        },
+        {
+          "key": [
+            "names",
+            "b"
+          ],
+          "value": "0"
+        },
+        {
+          "key": [
+            "notes",
+            "c"
+          ],
+          "value": "0"
+        }
+      ]
+    }
+  }
+}
