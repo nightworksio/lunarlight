@@ -930,10 +930,12 @@ pub(crate) fn room_id(room: &str) -> bool {
 }
 
 mod credential;
+mod languages;
 mod notice;
 mod statuses;
 mod unplaced;
 
+pub use languages::MASTODON_LANGUAGES;
 pub use notice::Tone;
 
 #[cfg(test)]

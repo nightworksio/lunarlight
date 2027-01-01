@@ -38,8 +38,8 @@ pub enum Kind {
     /// space at an end, or is empty: its header cannot carry it as it is
     /// written, so it is refused when it is given.
     BadToken,
-    /// A language is not two or three lower-case letters, as ISO 639
-    /// writes it.
+    /// A language is not one Mastodon lists, as
+    /// [`MASTODON_LANGUAGES`](crate::MASTODON_LANGUAGES) writes it.
     BadLanguage,
     /// A priority is not one the vendor takes.
     BadPriority,

@@ -229,7 +229,8 @@ others are in [L2 engines](l2.md).
 - A Mastodon status already written is a `WrittenStatus`, posted or a
   reply by `status_written`, under the caller's own `Idempotency-Key`, and
   edited by `status_rewritten`, one status and never cut. Its language,
-  warning and visibility are its own `Statuses`, a warning kept as it is by
+  warning and visibility are its own `Statuses`: a language is one Mastodon
+  lists (`MASTODON_LANGUAGES`, `zh-TW` among them), and a warning kept as it is by
   `warning_written`, and an edit without one says nothing of it. A link
   that reads as a post's marker is rewritten unless the caller vouches for
   its links by name.

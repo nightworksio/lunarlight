@@ -1,6 +1,6 @@
 //! How a Mastodon status is posted, as the caller says it.
 
-use super::{Statuses, Visibility};
+use super::{MASTODON_LANGUAGES, Statuses, Visibility};
 use crate::error::{Error, Kind};
 use crate::vendor::Vendor;
 
@@ -27,12 +27,11 @@ impl Statuses {
     ///
     /// # Errors
     ///
-    /// [`Kind::BadLanguage`] where `code` is not two or three lower-case
-    /// ASCII letters, as ISO 639 writes a language.
+    /// [`Kind::BadLanguage`] where `code` is not one of
+    /// [`MASTODON_LANGUAGES`], as it is written there: a server puts another
+    /// language on a status whose code it does not know, and says nothing.
     pub fn language(self, code: &str) -> Result<Self, Error> {
-        let written =
-            (2..=3).contains(&code.len()) && code.bytes().all(|byte| byte.is_ascii_lowercase());
-        if !written {
+        if !MASTODON_LANGUAGES.contains(&code) {
             return Err(Error::of(Kind::BadLanguage, Vendor::Mastodon));
         }
         Ok(Self {
