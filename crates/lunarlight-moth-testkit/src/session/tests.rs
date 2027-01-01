@@ -24,23 +24,16 @@ struct Ports {
 impl Ports {
     /// The ports, the random bytes drawn from `seed`.
     fn seeded(seed: u64) -> Self {
-        let clock = StoppedClock::at(Timestamp::from_second(NOW).unwrap());
-        let (kv, random) = (Arc::default(), FakeRandom::seeded(seed));
-        Self { kv, clock, random }
+        Self {
+            kv: Arc::default(),
+            clock: StoppedClock::at(Timestamp::from_second(NOW).unwrap()),
+            random: FakeRandom::seeded(seed),
+        }
     }
 
     /// The clock moved on by `seconds`.
     fn later(&self, seconds: u64) {
         self.clock.advance(Duration::from_secs(seconds));
-    }
-
-    /// A session `sessions` begins for `subject`, in a browser that
-    /// carried none.
-    fn started(&self, sessions: &Sessions, subject: &str) -> Started {
-        let browser = HeaderMap::new();
-        let proven = run(sessions.proving(&*self.kv, subject)).unwrap().held();
-        let started = sessions.start(&*self.kv, &self.random, &self.clock, &browser, &proven);
-        run(started).unwrap()
     }
 }
 
@@ -207,7 +200,12 @@ fn it_shows_its_session_and_nothing_of_its_cookie() {
 fn a_session_a_test_began_itself_acts_as_whose_it_is() {
     let ports = Ports::seeded(1);
     let host = host(&ports, Sessions::new());
-    let account = TestSession::from(ports.started(&Sessions::new(), "account-7"));
+    let (sessions, browser) = (Sessions::new(), HeaderMap::new());
+    let proven = run(sessions.proving(&*ports.kv, "account-7"))
+        .unwrap()
+        .held();
+    let started = run(sessions.start(&*ports.kv, &ports.random, &ports.clock, &browser, &proven));
+    let account = TestSession::from(started.unwrap());
     let asked = host.get("/me").acting(&account).answer().unwrap();
     asked.status(200).unwrap().text("account-7").unwrap();
 }
