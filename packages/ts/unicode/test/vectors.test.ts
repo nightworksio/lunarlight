@@ -6,24 +6,28 @@ import { vectorsOf } from '../../tools/files.ts';
 import { failures } from '../../tools/vectors.ts';
 import { graphemes, width } from './answer.ts';
 
+/** What answers each kind of case, by the directory its place begins with. */
+const ANSWERS: Readonly<Record<string, typeof graphemes | typeof width>> = {
+    graphemes,
+    columns: width,
+};
+
 const all = vectorsOf('unicode');
+const kindOf = ({ path }: { readonly path: string }): string => path.slice(0, path.indexOf('/'));
 
-test('every vector of the clusters is answered', async () => {
-    const asked = all.filter(({ path }) => path.startsWith('graphemes/'));
-    expect(asked.length).toBeGreaterThanOrEqual(50);
-    expect(await failures(asked, graphemes)).toEqual([]);
+test('every vector is of a kind that is answered', () => {
+    expect(new Set(all.map(kindOf))).toEqual(new Set(Object.keys(ANSWERS)));
 });
 
-test('every vector of the columns is answered', async () => {
-    const asked = all.filter(({ path }) => path.startsWith('columns/'));
-    expect(asked).toHaveLength(5);
-    expect(await failures(asked, width)).toEqual([]);
+test.each(Object.entries(ANSWERS))('every vector of %s is answered', async (kind, answer) => {
+    const asked = all.filter((vector) => kindOf(vector) === kind);
+    expect(await failures(asked, answer)).toEqual([]);
 });
 
-test('every vector is of one of the two', () => {
-    expect(
-        all.filter(({ path }) => !path.startsWith('graphemes/') && !path.startsWith('columns/')),
-    ).toEqual([]);
+test('no vector is lost', () => {
+    const counted = (kind: string): number => all.filter((vector) => kindOf(vector) === kind).length;
+    expect(counted('graphemes')).toBeGreaterThanOrEqual(50);
+    expect(counted('columns')).toBe(5);
 });
 
 test('a vector that holds more than its text is refused', () => {
