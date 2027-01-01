@@ -58,9 +58,11 @@ enum Stage {
 /// repository that holds no commit: the repository read to know it, and the
 /// one request of the first commit, which makes the branch.
 ///
-/// Of two flows that make one branch, one alone makes it. Its requests are
-/// not said to be repeatable: sent twice, the branch is there the second
-/// time.
+/// Of two flows that make one branch on GitHub, one alone makes it, and the
+/// other is refused. On GitLab and Forgejo a second that read the repository
+/// before the first made its commit writes its own on the branch then there,
+/// and is refused where that holds a file it makes. Its requests are not said
+/// to be repeatable: sent twice, the branch is there the second time.
 #[derive(Debug)]
 pub struct Founding {
     repository: Repository,
@@ -206,12 +208,49 @@ impl Repository {
     /// commit of its whole tree, and on GitLab and Forgejo, in a repository
     /// that holds no commit, with the one commit of every file.
     ///
+    /// # Where it stops halfway
+    ///
+    /// The branch is made by the last request, so whoever reads the
+    /// repository finds it whole or not there: a flow that stops before it
+    /// leaves on GitHub blobs, trees and a commit that no branch names, and
+    /// elsewhere nothing. Where that request is not answered, the caller reads
+    /// the branch to know which it is. No file of a branch of that name is
+    /// written over: GitHub refuses a reference that is there, and GitLab and
+    /// Forgejo a file that is.
+    ///
+    /// # Whom the commit names, and whether it is signed
+    ///
+    /// The commit names the token's account as its author and its committer,
+    /// or whom [`Files::by`] and [`Files::committed_by`] name. Whether it is
+    /// signed is the forge's to say, as this crate signs none:
+    ///
+    /// - GitHub's Git data API, which makes this commit and
+    ///   [`replace_tree`](Self::replace_tree)'s, signs one only for an app's
+    ///   token, and only where it names no author and no committer
+    ///   (<https://docs.github.com/en/authentication/managing-commit-signature-verification/about-commit-signature-verification#signature-verification-for-bots>).
+    ///   It documents none for one that names either, or that a person's
+    ///   token makes.
+    /// - GitHub's `createCommitOnBranch`, which makes
+    ///   [`commit_at`](Self::commit_at)'s commit, signs every one, names the
+    ///   token's account as its author, and takes no other
+    ///   (<https://docs.github.com/en/graphql/reference/commits>). It writes
+    ///   on a branch that is there, so it makes none with no history.
+    /// - GitLab signs one with its instance's key where the instance, the
+    ///   group or the project has signing of web commits turned on. It then
+    ///   refuses an author who is not the token's account
+    ///   (<https://docs.gitlab.com/user/project/repository/signed_commits/web_commits/>).
+    /// - Forgejo and Gitea sign one with their instance's key where the
+    ///   operator's `CRUD_ACTIONS` allow it
+    ///   (<https://forgejo.org/docs/latest/admin/advanced/signing/>,
+    ///   <https://docs.gitea.com/administration/signing>).
+    ///
     /// # Errors
     ///
     /// [`Kind::BadName`] where `name` is no name git gives a branch;
     /// [`Kind::BadPath`] where a path is not a file's; [`Kind::Empty`] where
     /// the message is blank or `files` holds none; [`Kind::TooMany`] where
-    /// one is named twice; and as [`Change::by`](super::Change::by) and
+    /// one is named twice; [`Kind::Unsupported`] where it names a committer
+    /// on GitLab; and as [`Change::by`](super::Change::by) and
     /// [`Change::committed_by`](super::Change::committed_by) are refused.
     pub fn found_branch(&self, name: &str, files: &Files) -> Result<Founding, Error> {
         checked_known(name, files, None)?;

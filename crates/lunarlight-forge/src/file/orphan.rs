@@ -236,6 +236,11 @@ impl Repository {
     /// is read first to know it holds none; in one that holds a commit,
     /// neither API makes a branch with no history.
     ///
+    /// A change holds at most [`MOST_CHANGED`](super::MOST_CHANGED) files.
+    /// [`found_branch`](Self::found_branch) makes such a branch from more,
+    /// in one commit too, and says whom its commit names and which forge
+    /// signs it.
+    ///
     /// # Errors
     ///
     /// As [`commit_files`](Self::commit_files) is refused;
