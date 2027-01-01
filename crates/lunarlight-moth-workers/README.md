@@ -129,6 +129,10 @@ is an object, with its level, its message, its trace and its fields,
 since Workers Logs reads an object's fields into columns and a text's
 none.
 
+With the `problem` feature, which is off by default, a binding that is not
+there and every other error of this host explain themselves as a
+`lunarlight_problem::Problem`.
+
 ## Requests
 
 A request is read into an `http` crate request, its body as far as the

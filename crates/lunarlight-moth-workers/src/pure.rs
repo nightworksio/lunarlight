@@ -12,5 +12,9 @@ pub mod pair;
 pub mod passes;
 pub mod plan;
 pub mod polling;
+#[cfg(feature = "problem")]
+mod problem;
 pub mod settle;
+pub mod unbound;
+pub mod unsent;
 pub mod unserved;
