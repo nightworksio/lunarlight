@@ -3,8 +3,9 @@
 // once instantiated, served with the ports handed in. It imports nothing, so a
 // Worker, Deno, Node and Bun each load it as it is.
 //
-// `host(app, ports)` is the application: `app` the glue's exports, `ports` the
-// object of ports the application is built with. Each event is handed on with
+// `host(app, ports)` is an application: `app` the glue's exports, `ports` the
+// object of ports it is built with. It is called once for each set of ports, and what
+// it answers kept, as each call is an application of its own. Each event is handed on with
 // `given`, what the runtime has beside it: `waitUntil(promise)`, which keeps it
 // going until the work after an answer is done, `wake(job, at)`, where a job an
 // answer or a job woke is left, and `client`, who sent the request.
@@ -24,22 +25,25 @@ export const logged = (work) => {
 // `given`, with a `waitUntil` that writes what the work threw where it has none.
 const completed = (given = {}) => ({ waitUntil: logged, ...given });
 
-// The application the glue `app` serves, built with `ports` by the first event
-// it is handed.
-export const host = (app, ports) => ({
-  // The answer to `request`, a `Request` of Fetch.
-  fetch: (request, given) => app.mothFetch(request, ports, completed(given)),
-  // The job `job` run for the instant `at`, in milliseconds since the epoch, or
-  // for now.
-  run: (job, at, given) => app.mothRun(ports, job, at, completed(given)),
-  // Each job, `{ name, every }`, `every` its period in milliseconds where it
-  // has one.
-  jobs: () => app.mothJobs(ports),
-  // The job due first after `after`, or after now: `{ name, at }`, or nothing.
-  next: (after) => app.mothNext(ports, after),
-  // What the host keeps to: `{ body, connections, read, held }`.
-  limits: () => app.mothLimits(ports),
-});
+// An application of the glue `app`, built with `ports` by the first event it is
+// handed, and started once for every event after.
+export const host = (app, ports) => {
+  const moth = new app.Moth(ports);
+  return {
+    // The answer to `request`, a `Request` of Fetch.
+    fetch: (request, given) => moth.fetch(request, completed(given)),
+    // The job `job` run for the instant `at`, in milliseconds since the epoch, or
+    // for now.
+    run: (job, at, given) => moth.run(job, at, completed(given)),
+    // Each job, `{ name, every }`, `every` its period in milliseconds where it
+    // has one.
+    jobs: () => moth.jobs(),
+    // The job due first after `after`, or after now: `{ name, at }`, or nothing.
+    next: (after) => moth.next(after),
+    // What the host keeps to: `{ body, connections, read, held }`.
+    limits: () => moth.limits(),
+  };
+};
 
 // The longest `setTimeout` waits at once; a longer wait is made of several.
 const LONGEST = 2 ** 31 - 1;

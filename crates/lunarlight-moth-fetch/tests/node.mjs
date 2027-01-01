@@ -86,6 +86,20 @@ try {
     const told = "Ports { .. }\npacks false\na model\nunbound streams unbound: no port `streams` was handed in\na database\nunbound sql(pg) unbound: no port `sql(pg)` was handed in\na store\nunported unbound true: no port `connect` was handed in\n13\nunbound secret(REFUSED) unbound: no port `secret(REFUSED)` was handed in";
     check(`each other port: ${probed.status} ${JSON.stringify(probed.body)}`, probed.status === 200 && probed.body === told);
 
+    // An application for each set of ports: a second is built with its own, and the
+    // first goes on with the ones it has.
+    const other = host(app, { ...ports, vars: { REGION: "us-east" } });
+    const regionOf = async (application) => (await application.fetch(new Request("http://localhost/region"), {})).text();
+    const regions = [await regionOf(served), await regionOf(other), await regionOf(served)];
+    check(`an application for each set of ports: ${regions}`, `${regions}` === "eu-west,us-east,eu-west");
+    // One that cannot be built answers alone, and is built again at its next event.
+    const halted = { ...ports, vars: {} };
+    const halting = host(app, halted);
+    const unbuilt = await halting.fetch(new Request("http://localhost/region"), {});
+    halted.vars = { REGION: "sa-east" };
+    const rebuilt = await regionOf(halting);
+    check(`an application that could not be built: ${unbuilt.status} ${rebuilt}`, unbuilt.status === 503 && rebuilt === "sa-east");
+
     // The limits the host keeps to.
     const limits = await served.limits();
     const kept = JSON.stringify(limits);

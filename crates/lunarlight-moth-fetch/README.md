@@ -68,9 +68,12 @@ Bun.serve({ fetch: (request, server) => served.fetch(request, { client: server.r
 await listen(served, { port: 8080 });
 
 // A Worker, which packs what it sends and wants a body's length of its own stream
-const served = (env) => host(app, { ...portsOf(env), packs: true, pipe: (length) => new FixedLengthStream(length) });
+let served;
 export default {
-  fetch: (request, env, ctx) => served(env).fetch(request, { waitUntil: (work) => ctx.waitUntil(work) }),
+  fetch: (request, env, ctx) => {
+    served ??= host(app, { ...portsOf(env), packs: true, pipe: (length) => new FixedLengthStream(length) });
+    return served.fetch(request, { waitUntil: (work) => ctx.waitUntil(work) });
+  },
 };
 ```
 
@@ -116,13 +119,22 @@ where its error is a `Told`, as it is or boxed: its words are written
 in the application's source, so they hold no secret. Any other error
 may quote what was answered, a key among them, and is not written.
 
-## One application for each isolate or process
+## One application for each set of ports
+
+`host(app, ports)` is one application, built with the ports it is called
+with. Call it once for each set of ports and keep what it answers: a
+Worker calls it with its `env` at the first event its isolate takes, Deno,
+Node and Bun as they start, and a Durable Object with a database of its
+own once for itself, beside the one of its Worker.
 
 A runtime takes one event after another, and several at once while one
-waits. The first event builds the application, with the ports it hands
-in, and starts it, its start steps run; those that arrive while it starts
-wait for that start, and every later one finds it started. A build or a
-start that fails leaves nothing started, so the next event tries again.
+waits. The first event builds the application and starts it, its start
+steps run; those that arrive while it starts wait for that start, and
+every later one finds it started. A build or a start that fails leaves
+nothing started, so the next event tries again.
+
+An application JavaScript holds no more is let go of with its ports,
+where the runtime has a `FinalizationRegistry`, as each of these has.
 
 ## The ports
 
@@ -247,9 +259,10 @@ failure as it happened.
 
 A panic traps, as WebAssembly unwinds nothing: the application answers
 nothing, and the runtime throws. What the panic said is a line on the
-console first, through the application's redactor. An isolate or a
-process that goes on holds what the panic left in its memory, so a
-handler that can fail answers a `Result`, and does not panic.
+console first, through the redactor of the application that started last
+where the module serves several. An isolate or a process that goes on
+holds what the panic left in its memory, so a handler that can fail
+answers a `Result`, and does not panic.
 
 A request's body and a response's are the application's, and may hold a
 credential, so nothing here prints one: the host's own lines name none.
