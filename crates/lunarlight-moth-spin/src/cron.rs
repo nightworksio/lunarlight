@@ -15,13 +15,19 @@
 //! run left where it was runs again at the next tick. A job of a moment the
 //! ledger does not know yet never ran, and runs at the first tick that finds
 //! its moment come.
+//!
+//! A job an answer or a job wakes is held in the ledger, and runs at the first
+//! tick at or after its instant, by the one tick that takes it. A tick runs a
+//! job once, for its schedule or its moment where that is due, and else for the
+//! last instant it was woken for: that run does what every wake by then asked
+//! for.
 
 use std::fmt;
 use std::time::{Duration, SystemTime};
 
 use lunarlight_clock::{Clock, Timestamp};
-use lunarlight_ledger::{Entries, Ledger, LedgerError, Taken};
-use lunarlight_moth::{App, JobError};
+use lunarlight_ledger::{Ledger, LedgerError, Taken, Wakes};
+use lunarlight_moth::{App, JobError, Wake};
 use lunarlight_moth_queue::AppQueues;
 use lunarlight_queue::{Polled, Queues, SqlQueue};
 use lunarlight_store::{Sql, StoreError};
@@ -37,6 +43,9 @@ pub(crate) enum Broke {
     Ledger(LedgerError),
     /// A job failed, which the application logged as it did.
     Job(JobError),
+    /// A job was not woken, as the application has none of its name or no clock
+    /// reaches the instant: the line that says so.
+    Unwoken(String),
     /// The queues' polling claims a message for no while.
     Visibility,
     /// The queues could not be polled.
@@ -50,6 +59,7 @@ impl Broke {
         match self {
             Self::Ledger(broke) => broke.said().to_owned(),
             Self::Job(failed) => failed.to_string(),
+            Self::Unwoken(said) => said.clone(),
             Self::Visibility => "the queues' polling claims a message for no while".to_owned(),
             Self::Queues(_) => "the queues could not be polled".to_owned(),
         }
@@ -63,7 +73,7 @@ impl fmt::Display for Broke {
         match self {
             Self::Ledger(broke) => write!(f, "{broke}"),
             Self::Queues(fault) => write!(f, "{}: {fault}", self.said()),
-            Self::Job(_) | Self::Visibility => f.write_str(&self.said()),
+            Self::Job(_) | Self::Unwoken(_) | Self::Visibility => f.write_str(&self.said()),
         }
     }
 }
@@ -75,6 +85,8 @@ pub(crate) struct Ticked {
     pub(crate) polled: Polled,
     /// What went wrong, in the order it did.
     pub(crate) broke: Vec<Broke>,
+    /// How many rows of the ledger were passed over, as none it writes.
+    pub(crate) unreadable: usize,
 }
 
 impl Ticked {
@@ -90,12 +102,20 @@ impl Ticked {
 
     /// The lines the host writes to the component's log, each whether it
     /// tells of a fault and its text: what the queues' polls came to where
-    /// they handled anything, and each thing that broke, with its fault. A
+    /// they handled anything, how many rows of the ledger it does not write
+    /// were passed over, and each thing that broke, with its fault. A
     /// job's run is the application's to log, which it does as it fires it.
     pub(crate) fn lines(&self) -> Vec<(bool, String)> {
         let mut lines = Vec::new();
         if self.polled != Polled::default() {
             lines.push((false, self.polled.to_string()));
+        }
+        if self.unreadable > 0 {
+            let line = format!(
+                "rows of the scheduled jobs passed over, as they could not be read: {}",
+                self.unreadable
+            );
+            lines.push((true, line));
         }
         let broke = self
             .broke
@@ -151,71 +171,147 @@ where
     X: Send + Sync + 'static,
 {
     let ledger = Ledger::new(sql);
-    let read = match ledger.lay_out().await {
-        Ok(_) => ledger.read().await,
-        Err(broke) => Err(broke),
+    let now = clock.now();
+    let read = async {
+        ledger.lay_out().await?;
+        Ok::<_, LedgerError>((ledger.read().await?, ledger.wakes(now).await?))
     };
-    let entries = match read {
-        Ok(entries) => entries,
+    let (entries, wakes) = match read.await {
+        Ok(read) => read,
         Err(broke) => {
             ticked.broke.push(Broke::Ledger(broke));
             return;
         }
     };
-    let now = clock.now();
+    ticked.unreadable = entries.unreadable().saturating_add(wakes.unreadable());
     for (name, when) in app.jobs() {
-        match ledger.take(&entries, name, when, now).await {
-            Ok(Taken::Run(due)) => {
-                // An instant the machine's clock cannot hold is no instant
-                // to run at.
-                if let Ok(due) = SystemTime::try_from(due)
-                    && let Err(failed) = app.fire(name, due).await
-                {
-                    ticked.broke.push(Broke::Job(failed));
-                }
-            }
-            Ok(_) => {}
-            Err(broke) => ticked.broke.push(Broke::Ledger(broke)),
-        }
+        let own = claimed(ledger.take(&entries, name, when, now).await, ticked);
+        let job = Job { name, own, now };
+        run_job(&ledger, &wakes, job, clock, app, ticked).await;
     }
-    run_moments(&ledger, &entries, now, app, ticked).await;
+    for name in app.moments() {
+        // A moment past the last instant a tick can be has not come. One a run
+        // left where it was runs again at the next tick, the platform's pause
+        // between two ticks the only one.
+        let moment = app.moment(name).await;
+        let moment = moment.and_then(|due| Timestamp::try_from(due).ok());
+        let own = match moment {
+            Some(moment) => {
+                let taken = ledger.take_moment(&entries, name, moment, Duration::ZERO, now);
+                claimed(taken.await, ticked)
+            }
+            None => None,
+        };
+        let job = Job { name, own, now };
+        run_job(&ledger, &wakes, job, clock, app, ticked).await;
+    }
 }
 
-/// Runs each job of a moment of `app` whose moment has come by the tick's
-/// instant, `now`, where the ledger, as `entries` has it, holds that no tick
-/// of that instant or after it ran it.
-///
-/// A moment past the last instant a tick can be has not come.
-async fn run_moments<S, X>(
-    ledger: &Ledger<S>,
-    entries: &Entries,
+/// A job at a tick.
+struct Job<'a> {
+    name: &'a str,
+    /// The instant its schedule or its moment has it run for, where this tick
+    /// claimed that.
+    own: Option<SystemTime>,
+    /// The tick's instant.
     now: Timestamp,
+}
+
+/// Runs `job` of `app` for its own instant, and else for the last of `wakes`
+/// this tick claims of it; and keeps the job it wakes in `ledger`.
+async fn run_job<S, C, X>(
+    ledger: &Ledger<S>,
+    wakes: &Wakes,
+    job: Job<'_>,
+    clock: &C,
     app: &App<X>,
     ticked: &mut Ticked,
 ) where
     S: Sql,
+    C: Clock,
     X: Send + Sync + 'static,
 {
-    for name in app.moments() {
-        let Some(due) = app.moment(name).await else {
-            continue;
-        };
-        let Ok(moment) = Timestamp::try_from(due) else {
-            continue;
-        };
-        // A moment a run left where it was runs again at the next tick, the
-        // platform's pause between two ticks the only one.
-        let taken = ledger.take_moment(entries, name, moment, Duration::ZERO, now);
-        match taken.await {
-            Ok(Taken::Run(_)) => {
-                if let Err(failed) = app.fire(name, due).await {
-                    ticked.broke.push(Broke::Job(failed));
-                }
+    let Job { name, own, now } = job;
+    // The claim of its own instant took the wakes that have come with it.
+    let due = match (own, wakes.due(name, now)) {
+        (None, Some(at)) => claimed(ledger.take_wake(name, at, now).await, ticked),
+        (own, _) => own,
+    };
+    let Some(due) = due else {
+        return;
+    };
+    match app.fire(name, due).await {
+        Ok(Some(wake)) => {
+            if let Err(broke) = woken(ledger, clock, app, &wake).await {
+                ticked.broke.push(broke);
             }
-            Ok(_) => {}
-            Err(broke) => ticked.broke.push(Broke::Ledger(broke)),
+        }
+        Ok(None) => {}
+        Err(failed) => ticked.broke.push(Broke::Job(failed)),
+    }
+}
+
+/// The instant `taken` has this tick run a job for, where it claimed a run: an
+/// instant the machine's clock cannot hold is none. What broke is added to
+/// `ticked`.
+fn claimed(taken: Result<Taken, LedgerError>, ticked: &mut Ticked) -> Option<SystemTime> {
+    match taken {
+        Ok(Taken::Run(due)) => SystemTime::try_from(due).ok(),
+        Ok(_) => None,
+        Err(broke) => {
+            ticked.broke.push(Broke::Ledger(broke));
+            None
         }
     }
+}
+
+/// Keeps `wake`, which an answer of `app` carries, in the ledger over `sql`,
+/// laid out where it is not, for the first tick at or after its instant.
+///
+/// # Errors
+///
+/// What broke: the job is not woken.
+pub(crate) async fn keep<S, C, X>(
+    sql: &S,
+    clock: &C,
+    app: &App<X>,
+    wake: &Wake,
+) -> Result<(), Broke>
+where
+    S: Sql,
+    C: Clock,
+    X: Send + Sync + 'static,
+{
+    let ledger = Ledger::new(sql);
+    ledger.lay_out().await.map_err(Broke::Ledger)?;
+    woken(&ledger, clock, app, wake).await
+}
+
+/// Holds `wake` of a job of `app` in `ledger`: at its instant, or at `clock`'s
+/// now where that has passed.
+async fn woken<S, C, X>(
+    ledger: &Ledger<S>,
+    clock: &C,
+    app: &App<X>,
+    wake: &Wake,
+) -> Result<(), Broke>
+where
+    S: Sql,
+    C: Clock,
+    X: Send + Sync + 'static,
+{
+    let name = wake.job();
+    let mut jobs = app.jobs().map(|(job, _)| job).chain(app.moments());
+    if !jobs.any(|job| job == name) {
+        let said = format!("the job `{name}` was to be woken, and the application has none");
+        return Err(Broke::Unwoken(said));
+    }
+    let now = SystemTime::try_from(clock.now()).unwrap_or(SystemTime::UNIX_EPOCH);
+    let Ok(at) = Timestamp::try_from(wake.fires_at(now)) else {
+        let said = format!("the job `{name}` was to be woken at an instant past the last there is");
+        return Err(Broke::Unwoken(said));
+    };
+    ledger.wake(name, at).await.map_err(Broke::Ledger)
 }
 
 /// Polls `queues` through the table of `sql`, as `polling` says.

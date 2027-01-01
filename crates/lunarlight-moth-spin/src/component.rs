@@ -12,7 +12,7 @@ use lunarlight_moth_wasi_http::{
 use wasip2::exports::http::incoming_handler::{IncomingRequest, ResponseOutparam};
 
 use crate::config::Config;
-use crate::cron::tick;
+use crate::cron::{keep, tick};
 use crate::head::trusted;
 use crate::host::Host;
 use crate::start::{configured, runs};
@@ -58,6 +58,9 @@ where
 /// or did not start, `400` where the request is no HTTP request, and
 /// `500` where its start or its answer waited. Once the answer is sent,
 /// the work no request waits for is done, all that is held of it.
+///
+/// A job the answer wakes is kept in the database before the answer is sent,
+/// for a tick of the cron trigger to run.
 pub fn serve<C, E, F, D>(
     configure: impl FnOnce() -> F,
     build: impl FnOnce(&Host) -> Result<App<C>, E>,
@@ -71,7 +74,19 @@ pub fn serve<C, E, F, D>(
 {
     let mut notes = Vec::new();
     let exchange = match started(configure, build, &mut notes) {
-        Ok((_host, app)) => answer(app, request, &trusted(), &mut notes),
+        Ok((host, app)) => {
+            let mut exchange = answer(app, request, &trusted(), &mut notes);
+            exchange.woken(|app, wake| {
+                let sql = host.sql();
+                let line = match run(keep(&sql, &SystemClock, app, wake)) {
+                    Ok(Ok(())) => return,
+                    Ok(Err(broke)) => broke.to_string(),
+                    Err(stalled) => format!("the wake of a job was not kept: {stalled}"),
+                };
+                notes.push(app.host_line(Level::Error, &line));
+            });
+            exchange
+        }
         Err(unserved) => Exchange::unserved(unserved),
     };
     write(std::io::stderr(), &notes);
