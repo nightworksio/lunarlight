@@ -88,7 +88,8 @@ class RulesTest {
         assertEquals(
                 "<+00>0<+01>-1,M3.5.0/2,M10.1.0/2",
                 footer(rules(STANDARD, spring(-1, DayOfWeek.SUNDAY), autumn())));
-        // The first Sunday from the 13th on is the day after the second Saturday from the 8th.
+        // The first Sunday from the 13th on is five days after the second Tuesday, so two in the
+        // morning of it is 122 hours after that one begins.
         assertEquals(
                 "<+00>0<+01>-1,M3.2.2/122,M10.1.0/2",
                 footer(rules(STANDARD, spring(13, DayOfWeek.SUNDAY), autumn())));
