@@ -73,6 +73,16 @@ message = "het platform kon niet worden bereikt, of kon nu niet antwoorden"
 state = "draft"
 source = "4c80bf4dba671fc4"
 
+[refused.unflushed]
+message = "het staat op zijn plaats, en overleeft een stroomstoring misschien niet"
+state = "draft"
+source = "e668644d1cad95dd"
+
+[refused.partial]
+message = "het is deels geschreven, en is misschien noch het oude bestand noch het nieuwe"
+state = "draft"
+source = "e6754be6af85c80c"
+
 [detail.names]
 message = """
 .input {$most :integer useGrouping=never}
@@ -357,6 +367,36 @@ source = "5ebf5168e752e953"
 message = "Vraag het over een tijdje opnieuw."
 state = "draft"
 source = "731ce5c590fa1ec6"
+
+[explained.unflushed.what]
+message = "Het bestand staat op zijn plaats, en het systeem kon niet zeggen dat het de schijf heeft bereikt."
+state = "draft"
+source = "b5310904853e1502"
+
+[explained.unflushed.means]
+message = "Het wordt gelezen zoals het is geschreven, en een stroomstoring kan dat nog ongedaan maken."
+state = "draft"
+source = "9cf071054fd1422e"
+
+[explained.unflushed.todo]
+message = "Kijk naar de schijf waarop de bestanden worden bewaard, en schrijf het opnieuw als de schijf in orde is."
+state = "draft"
+source = "3580507b1057e510"
+
+[explained.partial.what]
+message = "Het bestand werd overschreven op de plek waar het staat, en het systeem stopte halverwege."
+state = "draft"
+source = "d403dedcbff99c46"
+
+[explained.partial.means]
+message = "Het kan een deel bevatten van wat is geschreven en een deel van wat er stond."
+state = "draft"
+source = "61fd794eb08f315f"
+
+[explained.partial.todo]
+message = "Schrijf het opnieuw in zijn geheel, of zet een kopie ervan terug."
+state = "draft"
+source = "9130bf584ac86eb6"
 
 [explained.object.too_large.what]
 message = "Het object is groter dan het programma leest."

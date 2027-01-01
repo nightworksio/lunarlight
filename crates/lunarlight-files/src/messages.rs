@@ -90,6 +90,16 @@ pub(crate) const fn refused_unavailable() -> Message<'static> {
     Message::plain("files.refused.unavailable", "the platform could not be reached, or could not answer now")
 }
 
+/// It is said of a file or a directory the application asked for. A power cut is the machine losing its power.
+pub(crate) const fn refused_unflushed() -> Message<'static> {
+    Message::plain("files.refused.unflushed", "it is in its place, and may not survive a power cut")
+}
+
+/// It is said of a file the application wrote over where it stands.
+pub(crate) const fn refused_partial() -> Message<'static> {
+    Message::plain("files.refused.partial", "it was written in part, and may be neither the old file nor the new one")
+}
+
 /// It stands after what was refused, and says more of it. It is said of a file or a directory the application asked for. A listing names the files below a directory.
 pub(crate) fn detail_names(most: impl Into<Whole>) -> Message<'static> {
     let most: Whole = most.into();
@@ -431,6 +441,42 @@ pub(crate) const fn explained_unavailable_means() -> Sentence<'static> {
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_unavailable_todo() -> Sentence<'static> {
     Sentence::plain("files.explained.unavailable.todo", "Ask again in a while.")
+}
+
+/// It is said of a file or a directory the application asked for.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_unflushed_what() -> Sentence<'static> {
+    Sentence::plain("files.explained.unflushed.what", "The file is in its place, and the system could not say that it reached the disk.")
+}
+
+/// It is said of a file or a directory the application asked for. A power cut is the machine losing its power.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_unflushed_means() -> Sentence<'static> {
+    Sentence::plain("files.explained.unflushed.means", "It is read as it was written, and a power cut may still undo that.")
+}
+
+/// It is said of a file or a directory the application asked for.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_unflushed_todo() -> Sentence<'static> {
+    Sentence::plain("files.explained.unflushed.todo", "Look at the disk the files are kept on, and write it again once the disk is well.")
+}
+
+/// It is said of a file the application wrote over where it stands.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_partial_what() -> Sentence<'static> {
+    Sentence::plain("files.explained.partial.what", "The file was written over where it stands, and the system stopped half way.")
+}
+
+/// It is said of a file the application wrote over where it stands.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_partial_means() -> Sentence<'static> {
+    Sentence::plain("files.explained.partial.means", "It may hold part of what was written and part of what was there.")
+}
+
+/// It is said of a file the application wrote over where it stands.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_partial_todo() -> Sentence<'static> {
+    Sentence::plain("files.explained.partial.todo", "Write the whole of it again, or put a copy of it back.")
 }
 
 /// An object is a file of a store that keeps files by name.

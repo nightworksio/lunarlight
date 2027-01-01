@@ -65,6 +65,16 @@ impl Explain for FilesError {
                 messages::explained_unavailable_means(),
                 messages::explained_unavailable_todo(),
             ),
+            FilesErrorKind::Unflushed => (
+                messages::explained_unflushed_what(),
+                messages::explained_unflushed_means(),
+                messages::explained_unflushed_todo(),
+            ),
+            FilesErrorKind::Partial => (
+                messages::explained_partial_what(),
+                messages::explained_partial_means(),
+                messages::explained_partial_todo(),
+            ),
         };
         Problem::saying(code, &what, &means, &todo).detailed(self)
     }
@@ -201,6 +211,8 @@ mod tests {
             (FilesErrorKind::Unsupported, "cannot do this in one step"),
             (FilesErrorKind::Changed, "while it was being read"),
             (FilesErrorKind::Unavailable, "could not be reached"),
+            (FilesErrorKind::Unflushed, "is in its place"),
+            (FilesErrorKind::Partial, "stopped half way"),
         ] {
             let error = FilesError::new(reason, &path, "said");
             let problem = error.explain(FILES);

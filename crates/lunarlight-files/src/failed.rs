@@ -17,6 +17,13 @@ use crate::{Below, Place};
 /// that is somebody else's or missing is the operator's to put right; a
 /// platform that could not be reached is asked again later; and the rest is
 /// the platform's.
+///
+/// What became of a write is told by three of them alone.
+/// [`Unflushed`](Self::Unflushed) is one that was made,
+/// [`Partial`](Self::Partial) one that was made in part, where the caller
+/// asked for a file to be written over where it stands, and
+/// [`Unavailable`](Self::Unavailable) one nobody can tell of. Any other left
+/// the file that was there, or none, as it was.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum FilesErrorKind {
@@ -50,10 +57,9 @@ pub enum FilesErrorKind {
     /// The platform refused, in its own words: a permission, a full disk, a
     /// directory where the file would go. Asking again answers the same.
     Refused,
-    /// The implementation cannot do what was asked in one step, and does
-    /// not do it in several, where a failure between two of them loses a
-    /// file or leaves two. Nothing was changed, and asking again answers
-    /// the same.
+    /// The implementation cannot do what was asked in one step, and not in
+    /// several either without a moment in which a file is lost or replaced.
+    /// Nothing was changed, and asking again answers the same.
     Unsupported,
     /// The file being read a piece at a time was changed, replaced or taken
     /// away since it was opened, and the version it was opened as is there no
@@ -64,6 +70,15 @@ pub enum FilesErrorKind {
     /// down, a call the system cut short. Asking again later may pass. A read
     /// changed nothing; a write so answered may have been made all the same.
     Unavailable,
+    /// What was asked was done, and stands in its place whole, and the
+    /// platform did not say that its directory reached the disk: it may not
+    /// survive a power cut. A reader sees it, and asking for it again would
+    /// find it there.
+    Unflushed,
+    /// A file written over where it stands was written in part, or whole and
+    /// not flushed, so it may be neither the old file nor the new one. No
+    /// write that lands whole is answered so.
+    Partial,
 }
 
 impl FilesErrorKind {
@@ -83,6 +98,8 @@ impl FilesErrorKind {
             Self::Unsupported => "unsupported",
             Self::Changed => "changed",
             Self::Unavailable => "unavailable",
+            Self::Unflushed => "unflushed",
+            Self::Partial => "partial",
         }
     }
 
@@ -100,6 +117,8 @@ impl FilesErrorKind {
             Self::Unsupported => messages::refused_unsupported(),
             Self::Changed => messages::refused_changed(),
             Self::Unavailable => messages::refused_unavailable(),
+            Self::Unflushed => messages::refused_unflushed(),
+            Self::Partial => messages::refused_partial(),
         }
     }
 }
@@ -443,6 +462,12 @@ mod tests {
                 "unavailable",
                 "could not be reached, or could not answer now",
             ),
+            (
+                FilesErrorKind::Unflushed,
+                "unflushed",
+                "it is in its place, and may not survive a power cut",
+            ),
+            (FilesErrorKind::Partial, "partial", "it was written in part"),
         ] {
             assert_eq!(kind.name(), name);
             let error = FilesError::new(kind, &path(), "");

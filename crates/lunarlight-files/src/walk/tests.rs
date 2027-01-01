@@ -761,3 +761,18 @@ fn the_sum_of_a_text_is_fnv_1a_in_64_bits() {
 }
 
 mod descent;
+
+#[test]
+fn a_name_that_is_no_text_is_counted_and_neither_named_nor_gone_into() {
+    let mut descent = Descent::new(fresh(Walk::deep().at_most(9)));
+    let top = descent.wanted().unwrap();
+    let held = vec![
+        Entry::no_text("a\u{fffd}", EntryKind::File),
+        Entry::no_text("d\u{fffd}", EntryKind::Directory),
+        file("b"),
+    ];
+    descent.listed(top, Some(held)).unwrap();
+    assert_eq!(descent.room(), 15);
+    assert!(descent.wanted().is_none());
+    assert_eq!(paths(&descent.finish().unwrap()), ["b"]);
+}
