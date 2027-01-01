@@ -125,7 +125,7 @@ impl<'a> Walk<'a> {
             && object.get_class_name().is_ok_and(|name| name == "stdClass")
         {
             let fields = object.get_properties().map_err(PhpException::from)?;
-            let fields = self.fields(fields, depth + 1)?;
+            let fields = self.fields(fields, depth.saturating_add(1))?;
             return object_of(&fields);
         }
         let Some(array) = value.array() else {
@@ -137,11 +137,11 @@ impl<'a> Walk<'a> {
             let mut items = ZendHashTable::new();
             for item in array.values() {
                 self.another()?;
-                items.push(self.redacted(item, depth + 1)?)?;
+                items.push(self.redacted(item, depth.saturating_add(1))?)?;
             }
             return items.into_zval(false).map_err(PhpException::from);
         }
-        self.fields(array, depth + 1)?
+        self.fields(array, depth.saturating_add(1))?
             .into_zval(false)
             .map_err(PhpException::from)
     }

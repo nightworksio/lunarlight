@@ -464,7 +464,7 @@ pub(super) fn sent(
 ) -> Result<usize, PhpException> {
     let send = ext_php_rs::types::ZendCallable::new(send)
         .map_err(|_| failure::type_error("a callable that sends an Export was expected"))?;
-    let mut taken_in_all = 0;
+    let mut taken_in_all = 0_usize;
     for _ in 0..rounds {
         let Some(taken) = take()? else {
             break;
@@ -485,9 +485,10 @@ pub(super) fn sent(
             });
         };
         let answer = answer.0.read()?;
-        taken_in_all += held
+        let settled = held
             .settled(records, &answer)
             .map_err(ExportError::thrown)?;
+        taken_in_all = taken_in_all.saturating_add(settled);
     }
     Ok(taken_in_all)
 }
