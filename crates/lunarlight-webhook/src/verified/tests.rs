@@ -9,7 +9,7 @@ use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_encoding::encode_base64url;
 use lunarlight_openid::{IdToken, Rules};
 use lunarlight_secret::Secret;
-use lunarlight_testkit::{FakeClock, FakeRandom, answered};
+use lunarlight_testkit::{FakeRandom, StoppedClock, answered};
 use serde_json::{Value, json};
 
 use super::*;
@@ -66,7 +66,7 @@ fn checked(claims: &Value) -> IdToken {
         json!({ "kty": "OKP", "crv": "Ed25519", "x": encode_base64url(&public), "kid": "one" });
     let keys = JwkSet::read(json!({ "keys": [key] }).to_string().as_bytes()).unwrap();
     let rules = Rules::new("https://token.actions.example", "https://hooks.example");
-    let clock = FakeClock::at(Timestamp::from_second(NOW).unwrap());
+    let clock = StoppedClock::at(Timestamp::from_second(NOW).unwrap());
     let verifier = RustCrypto::verifying();
     answered(rules.check(&verifier, &token, &keys, &clock))
         .unwrap()
