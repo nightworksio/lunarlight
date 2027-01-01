@@ -4,8 +4,8 @@ use std::fmt;
 use std::time::Duration;
 
 use lunarlight_egress::{Outward, Policy, Timeout};
-use lunarlight_http::{Credential, Http, HttpError, Method, Request, Response};
-use lunarlight_secret::{Secret, SecretText};
+use lunarlight_http::{Credential, Http, HttpError, Method, Request, Response, ShownHeaders};
+use lunarlight_secret::{REDACTED, Secret, SecretText};
 
 use super::Failure;
 
@@ -79,11 +79,12 @@ pub trait HttpPeer {
 
 crate::suite! {
     /// What every [`Http`] that keeps a [`Policy`] does: it sends a request as
-    /// it was given and reads its answer back, follows a redirect as often as
-    /// the policy says and answers it otherwise, reads a body up to the most
-    /// it may and no further, gives up on a service that keeps it waiting
-    /// past its total, its idle or its deadline and on no other, and says of
-    /// a request that got no answer why, and nothing of a secret in its URL.
+    /// it was given and reads its answer back, holds an answer's headers as
+    /// the policy says they are shown, follows a redirect as often as the
+    /// policy says and answers it otherwise, reads a body up to the most it
+    /// may and no further, gives up on a service that keeps it waiting past
+    /// its total, its idle or its deadline and on no other, and says of a
+    /// request that got no answer why, and nothing of a secret in its URL.
     ///
     /// The service is on this machine, so each policy allows internal
     /// addresses: that one that does not is kept is each adapter's own test.
@@ -91,6 +92,7 @@ crate::suite! {
     /// that is wrong, a line for each.
     pub fn http_conformance<P: HttpPeer>:
         a_request_is_sent_as_given_and_its_answer_read_back,
+        an_answer_s_headers_are_shown_as_the_policy_says,
         a_redirect_is_followed_as_often_as_the_policy_says,
         a_body_is_bounded_and_a_service_is_waited_for_no_longer_than_it_may_be,
         a_request_is_given_up_on_at_its_deadline,
@@ -212,6 +214,28 @@ async fn a_request_is_sent_as_given_and_its_answer_read_back<P: HttpPeer>(
     let said = format!("201 POST /echo undefined 1048576 {large}");
     checks.sent(&client, request.body(large), &said).await;
     checks.sent(&client, checks.get("empty"), "204 ").await;
+    checks.done()
+}
+
+async fn an_answer_s_headers_are_shown_as_the_policy_says<P: HttpPeer>(
+    peer: &P,
+) -> Result<(), Failure> {
+    let mut checks = Checks::of(peer);
+    let named = ShownHeaders::NONE
+        .with("X-Test")
+        .map_err(|_| Failure::new("the suite names no header"))?;
+    let client = checks.client(internal().showing(named))?;
+    let answered = client.send(checks.get("echo")).await;
+    let headers = answered
+        .map(|response| response.headers)
+        .unwrap_or_default();
+    let header = |name| headers.get(name).map(ToString::to_string);
+    for (what, name, shown) in [
+        ("a header the policy shows", "x-test", "yes"),
+        ("a header it does not show", "x-note", REDACTED),
+    ] {
+        checks.check(what, &header(name).unwrap_or_default(), shown);
+    }
     checks.done()
 }
 

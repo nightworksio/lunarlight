@@ -102,6 +102,7 @@ fn the_suite_makes_a_client_under_each_policy_it_holds_one_to() {
         peer.policies.into_inner().unwrap(),
         [
             internal(),
+            internal().showing(ShownHeaders::NONE.with("x-test").unwrap()),
             internal(),
             Policy {
                 redirects: 1,
@@ -124,6 +125,7 @@ fn the_suite_makes_a_client_under_each_policy_it_holds_one_to() {
 }
 
 const EXCHANGED: &str = "- a request is sent as given and its answer read back: ";
+const SHOWN: &str = "- an answer s headers are shown as the policy says: ";
 const REDIRECTED: &str = "- a redirect is followed as often as the policy says: ";
 const BOUNDED: &str = "- a body is bounded and a service is waited for no longer than it may be: ";
 const DEADLINE: &str = "- a request is given up on at its deadline: ";
@@ -172,6 +174,13 @@ fn a_client_that_answers_unlike_the_service_is_told_each_answer_in_its_order() {
     let trickled = format!("200 {}", "a".repeat(40));
     let expected = [
         of(EXCHANGED, exchanged),
+        of(
+            SHOWN,
+            vec![
+                "a header the policy shows: , not yes".to_owned(),
+                format!("a header it does not show: , not {REDACTED}"),
+            ],
+        ),
         of(
             REDIRECTED,
             lines(&[
@@ -292,7 +301,7 @@ impl HttpPeer for Nothing {
 #[test]
 fn a_client_of_no_deadline_that_is_passed_over_fails_its_case() {
     let failures = finished(http_conformance().run(&Nothing)).unwrap_err();
-    assert_eq!(failures.cases().count(), 4, "{failures}");
+    assert_eq!(failures.cases().count(), 5, "{failures}");
     let why = ": a policy of no deadline was said to have one";
-    assert_eq!(failures.to_string().matches(why).count(), 4, "{failures}");
+    assert_eq!(failures.to_string().matches(why).count(), 5, "{failures}");
 }
