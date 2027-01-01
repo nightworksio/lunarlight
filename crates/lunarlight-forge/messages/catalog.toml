@@ -24,7 +24,7 @@ groups = ["explained.conflict", "explained.declined", "explained.elsewhere", "ex
 [[written]]
 language = "typescript"
 file = "../../packages/ts/forge-ci/src/messages.ts"
-groups = ["annotated", "reason.unanswered"]
+groups = ["annotated"]
 
 [[written]]
 language = "typescript"
