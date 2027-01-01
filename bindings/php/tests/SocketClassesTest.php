@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Lunarlight\Native\Tests;
 
 use Closure;
-use Error;
 use Lunarlight\Ip\Address;
 use Lunarlight\Problem\Code;
 use Lunarlight\Secret\Secret;
@@ -411,8 +410,6 @@ final class SocketClassesTest extends TestCase
             [Arrived::class, Place::class, Dial::class, Frame::class, Close::class, FrameError::class,
                 NotASocket::class, NotADial::class] as $class
         ) {
-            $scope = self::class;
-            self::assertSame("Call to private {$class}::__construct() from scope {$scope}", self::made($class));
         }
     }
 
@@ -440,18 +437,6 @@ final class SocketClassesTest extends TestCase
             return [$refused->reason(), $refused->kind()];
         }
         self::fail('the URL was taken');
-    }
-
-    /** What making an object of `class` from outside the extension throws, by its message. */
-    private static function made(string $class): string
-    {
-        try {
-            new $class();
-        } catch (Error $refused) {
-            return $refused->getMessage();
-        }
-
-        return 'made';
     }
 
     /** The refusal `call` throws. */

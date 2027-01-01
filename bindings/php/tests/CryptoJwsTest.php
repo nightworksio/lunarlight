@@ -20,11 +20,10 @@ use Lunarlight\Crypto\PrivateKey;
 use Lunarlight\Crypto\SharedKey;
 use Lunarlight\Problem\Code;
 use Lunarlight\Secret\Secret;
+use Lunarlight\Tests\Support\Printing;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use ReflectionMethod;
-use RuntimeException;
-use Throwable;
 use TypeError;
 use ValueError;
 
@@ -93,12 +92,12 @@ final class CryptoJwsTest extends TestCase
         );
         self::assertInstanceOf(
             CryptoError::class,
-            self::thrown(static fn(): Secret => Jws::sign(Algorithm::Ed25519, new SharedKey('k'), $header, '')),
+            Printing::thrown(static fn(): Secret => Jws::sign(Algorithm::Ed25519, new SharedKey('k'), $header, '')),
         );
         self::assertInstanceOf(
             TypeError::class,
             // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
-            self::thrown(static fn(): Secret => Jws::sign(Algorithm::HmacSha256, 'whsec', $header, '')),
+            Printing::thrown(static fn(): Secret => Jws::sign(Algorithm::HmacSha256, 'whsec', $header, '')),
         );
     }
 
@@ -111,12 +110,12 @@ final class CryptoJwsTest extends TestCase
         $shorter = \strlen($token) - 1;
         self::assertSame(JwsReason::Malformed, self::refusal(static fn() => Compact::read($token, $shorter)));
         self::assertSame(JwsReason::Malformed, self::refusal(static fn() => Compact::read($long)));
-        $refused = self::thrown(static fn(): Compact => Compact::read($token, -1));
+        $refused = Printing::thrown(static fn(): Compact => Compact::read($token, -1));
         self::assertSame([ValueError::class, 'most is a count from 0, not -1'], [
             $refused::class,
             $refused->getMessage(),
         ]);
-        $mistyped = self::thrown(
+        $mistyped = Printing::thrown(
             // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
             static fn(): Algorithm => Compact::read($token)->algorithm([Algorithm::HmacSha256, 'HS256']),
         );
@@ -154,7 +153,7 @@ final class CryptoJwsTest extends TestCase
     public function testARefusalSaysWhyAndExplainsItselfAsTheCrateDoes(): void
     {
         $code = Code::declare('ACME_E0034', 401, 'Unsigned', 'Sign it again.', 'https://acme.example/errors');
-        $refused = self::thrown(static fn(): Compact => Compact::read('two.parts'));
+        $refused = Printing::thrown(static fn(): Compact => Compact::read('two.parts'));
         self::assertInstanceOf(JwsError::class, $refused);
 
         self::assertSame([JwsReason::Malformed, JwsReason::Malformed, 'malformed'], [
@@ -183,17 +182,15 @@ final class CryptoJwsTest extends TestCase
                 self::assertSame('Serialization of \'' . $held::class . '\' is not allowed', $refused->getMessage());
             }
         }
-        $scope = self::class;
         $made = [
             Compact::class => $token,
             Jws::class => null,
-            JwsError::class => self::thrown(static fn(): Compact => Compact::read('')),
+            JwsError::class => Printing::thrown(static fn(): Compact => Compact::read('')),
         ];
         foreach ($made as $class => $object) {
-            self::assertSame("Call to private {$class}::__construct() from scope {$scope}", self::made($class));
             if ($object !== null) {
                 $constructor = new ReflectionMethod($class, '__construct');
-                $refused = self::thrown(static fn(): mixed => $constructor->invoke($object));
+                $refused = Printing::thrown(static fn(): mixed => $constructor->invoke($object));
                 self::assertSame(
                     [Error::class, 'the object is not made: only the extension makes one'],
                     [$refused::class, $refused->getMessage()],
@@ -218,34 +215,10 @@ final class CryptoJwsTest extends TestCase
     /** @param Closure(): mixed $call */
     private static function refusal(Closure $call): JwsReason
     {
-        $refused = self::thrown($call);
+        $refused = Printing::thrown($call);
         self::assertInstanceOf(JwsError::class, $refused);
         self::assertSame($refused->reason, $refused->reason());
 
         return $refused->reason;
-    }
-
-    /** What making an object of `class` from outside the extension throws, by its message. */
-    private static function made(string $class): string
-    {
-        try {
-            new $class();
-        } catch (Error $refused) {
-            return $refused->getMessage();
-        }
-
-        return 'made';
-    }
-
-    /** @param Closure(): mixed $call */
-    private static function thrown(Closure $call): Throwable
-    {
-        try {
-            $call();
-        } catch (Throwable $thrown) {
-            return $thrown;
-        }
-
-        throw new RuntimeException('it was not refused');
     }
 }

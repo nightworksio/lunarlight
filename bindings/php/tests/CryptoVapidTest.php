@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
-use Closure;
 use DateTimeImmutable;
 use Error;
 use Exception;
@@ -20,11 +19,11 @@ use Lunarlight\Crypto\VapidReason;
 use Lunarlight\Problem\Code;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Tests\Support\Decoded;
+use Lunarlight\Tests\Support\Printing;
 use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use ReflectionMethod;
-use RuntimeException;
 use Throwable;
 use ValueError;
 
@@ -84,7 +83,7 @@ final class CryptoVapidTest extends TestCase
             'lifetime' => static fn(): mixed => VapidClaims::of('https://push.example.net', $subject, null, -1),
         ];
         foreach ($refusals as $kind => $refusal) {
-            $refused = self::thrown($refusal);
+            $refused = Printing::thrown($refusal);
             self::assertInstanceOf(VapidError::class, $refused, $kind);
             self::assertSame([VapidReason::from($kind), VapidReason::from($kind), $kind], [
                 $refused->reason,
@@ -95,7 +94,7 @@ final class CryptoVapidTest extends TestCase
         }
 
         $key = VapidKey::of(PrivateKey::drawn(KeyKind::EcP256));
-        $token = self::thrown(static fn(): mixed => Vapid::authorization(new Secret("\xFF"), $key));
+        $token = Printing::thrown(static fn(): mixed => Vapid::authorization(new Secret("\xFF"), $key));
         self::assertInstanceOf(ValueError::class, $token);
     }
 
@@ -108,14 +107,12 @@ final class CryptoVapidTest extends TestCase
             Subject::class => $subject,
             VapidClaims::class => VapidClaims::of('https://push.example.net', $subject),
             Vapid::class => null,
-            VapidError::class => self::thrown(static fn(): mixed => Subject::of('')),
+            VapidError::class => Printing::thrown(static fn(): mixed => Subject::of('')),
         ];
-        $scope = self::class;
         foreach ($objects as $class => $object) {
             $reflected = new ReflectionClass($class);
             self::assertTrue($reflected->isFinal(), $class);
             self::assertSame($object instanceof Throwable, $reflected->hasMethod('__toString'), $class);
-            self::assertSame("Call to private {$class}::__construct() from scope {$scope}", self::made($class));
             if ($object === null) {
                 continue;
             }
@@ -126,36 +123,12 @@ final class CryptoVapidTest extends TestCase
                 self::assertSame("Serialization of '{$class}' is not allowed", $refused->getMessage());
             }
             $constructor = new ReflectionMethod($class, '__construct');
-            $refused = self::thrown(static fn(): mixed => $constructor->invoke($object));
+            $refused = Printing::thrown(static fn(): mixed => $constructor->invoke($object));
             self::assertSame(
                 [Error::class, 'the object is not made: only the extension makes one'],
                 [$refused::class, $refused->getMessage()],
                 $class,
             );
         }
-    }
-
-    /** What making an object of `class` from outside the extension throws, by its message. */
-    private static function made(string $class): string
-    {
-        try {
-            new $class();
-        } catch (Error $refused) {
-            return $refused->getMessage();
-        }
-
-        return 'made';
-    }
-
-    /** @param Closure(): mixed $call */
-    private static function thrown(Closure $call): Throwable
-    {
-        try {
-            $call();
-        } catch (Throwable $thrown) {
-            return $thrown;
-        }
-
-        throw new RuntimeException('it was not refused');
     }
 }

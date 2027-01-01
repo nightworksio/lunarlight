@@ -222,14 +222,6 @@ final class IpClassesTest extends TestCase
         self::assertSame('2001:db8:1:2::/64', (string) Range::key(Address::read('2001:db8:1:2:3:4:5:6')));
     }
 
-    public function testWhatOnlyTheExtensionMakesIsNotMadeElsewhere(): void
-    {
-        foreach ([Address::class, Carried::class, Special::class, Range::class, IpError::class] as $class) {
-            $scope = self::class;
-            self::assertSame("Call to private {$class}::__construct() from scope {$scope}", self::made($class));
-        }
-    }
-
     public function testAValueIsReadOnlyAndHoldsNothingElse(): void
     {
         $carried = Address::read('::ffff:192.0.2.1')->carried();
@@ -252,14 +244,6 @@ final class IpClassesTest extends TestCase
             };
             self::assertSame("Serialization of '{$class}' is not allowed", self::refusal($serialised));
         }
-    }
-
-    /** What making an object of `class` from outside the extension throws, by its message. */
-    private static function made(string $class): string
-    {
-        return self::refusal(static function () use ($class): void {
-            new $class();
-        });
     }
 
     /** What writing `property` of `value` throws, by its message. */

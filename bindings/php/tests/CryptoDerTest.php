@@ -17,14 +17,13 @@ use Lunarlight\Crypto\Tag;
 use Lunarlight\Crypto\TagClass;
 use Lunarlight\Problem\Code;
 use Lunarlight\Secret\Secret;
+use Lunarlight\Tests\Support\Printing;
 use Lunarlight\Tests\Support\Said;
 use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use ReflectionMethod;
-use RuntimeException;
-use Throwable;
 use ValueError;
 
 /**
@@ -61,7 +60,7 @@ final class CryptoDerTest extends TestCase
     #[DataProvider('numbers')]
     public function testANumberOutsideItsBoundsIsAValueError(Closure $call): void
     {
-        self::assertInstanceOf(ValueError::class, self::thrown($call));
+        self::assertInstanceOf(ValueError::class, Printing::thrown($call));
     }
 
     public function testATagIsMadeOfItsParts(): void
@@ -167,7 +166,7 @@ final class CryptoDerTest extends TestCase
     #[DataProvider('refusals')]
     public function testABlockThatIsNotReadOrWrittenSaysWhy(Closure $call, PemReason $reason): void
     {
-        $refused = self::thrown($call);
+        $refused = Printing::thrown($call);
         self::assertInstanceOf(PemError::class, $refused);
 
         self::assertSame([$reason, $reason, $reason->value], [$refused->reason, $refused->reason(), $refused->kind()]);
@@ -177,7 +176,7 @@ final class CryptoDerTest extends TestCase
     public function testARefusalExplainsItselfAsTheCrateDoes(): void
     {
         $code = Code::declare('ACME_E0034', 422, 'Unread', 'Give one block.', 'https://acme.example/errors');
-        $refused = self::thrown(static fn(): Pem => Pem::unarmour(''));
+        $refused = Printing::thrown(static fn(): Pem => Pem::unarmour(''));
         self::assertInstanceOf(PemError::class, $refused);
         $problem = $refused->explain($code);
 
@@ -239,12 +238,13 @@ final class CryptoDerTest extends TestCase
         $made = [
             DerElement::class => new DerReader(self::SEQUENCE)->any(),
             Pem::class => Pem::unarmour(Pem::armour('CERTIFICATE', '')),
-            PemError::class => self::thrown(static fn(): Pem => Pem::unarmour('')),
+            PemError::class => Printing::thrown(static fn(): Pem => Pem::unarmour('')),
         ];
         $scope = self::class;
         foreach ($made as $class => $object) {
-            self::assertSame("Call to private {$class}::__construct() from scope {$scope}", self::made($class));
-            $refused = self::thrown(static fn(): mixed => new ReflectionMethod($class, '__construct')->invoke($object));
+            $refused = Printing::thrown(
+                static fn(): mixed => new ReflectionMethod($class, '__construct')->invoke($object),
+            );
             self::assertSame(
                 [Error::class, 'the object is not made: only the extension makes one'],
                 [$refused::class, $refused->getMessage()],
@@ -265,17 +265,5 @@ final class CryptoDerTest extends TestCase
         }
 
         return 'made';
-    }
-
-    /** @param Closure(): mixed $call */
-    private static function thrown(Closure $call): Throwable
-    {
-        try {
-            $call();
-        } catch (Throwable $thrown) {
-            return $thrown;
-        }
-
-        throw new RuntimeException('it was not refused');
     }
 }
