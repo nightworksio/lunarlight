@@ -9,6 +9,7 @@ import { byBytes } from '@nightworksio/lunarlight-shared';
 import type { Constant } from '@nightworksio/lunarlight-schema';
 
 import { literal } from '../literal.ts';
+import { isReserved } from '../reserved.ts';
 import { Writer } from '../writer.ts';
 import { type File, HEADER } from './file.ts';
 import {
@@ -17,9 +18,12 @@ import {
     type Member,
     type Plan,
     type Planned,
+    PYTHON_BUILT_INS,
     refers,
     whole,
 } from './plan.ts';
+import { type Given, given } from './preset.ts';
+import { hides } from './secret.ts';
 
 const UNSET = [
     'import enum as _enum',
@@ -36,12 +40,15 @@ const UNSET = [
     '"""A field that is left out."""',
 ];
 
-/** The files of `plan`: a module for each type, `__init__.py`, and `_unset.py` where needed. */
-export function pythonFiles(plan: Plan): File[] {
+/**
+ * The files of `plan`: a module for each type, `__init__.py`, and `_unset.py` where needed. As
+ * `shapes`, each object is the type of the dict `json.loads` makes of it.
+ */
+export function pythonFiles(plan: Plan, shapes = false): File[] {
     const files: File[] = [];
     let unset = false;
     for (const item of plan.items) {
-        const [text, wanted] = written(item);
+        const [text, wanted] = written(item, shapes, plan.secret);
         unset ||= wanted;
         files.push({ path: `${item.stem}.py`, text });
     }
@@ -74,7 +81,7 @@ function init(plan: Plan, unset: boolean): string {
     return writer.text;
 }
 
-function written(item: Item): [string, boolean] {
+function written(item: Item, shapes: boolean, secret: boolean): [string, boolean] {
     const body = new Writer('python');
     const name = item.name;
     let unset = false;
@@ -82,10 +89,18 @@ function written(item: Item): [string, boolean] {
     const shape = item.body;
     switch (shape.kind) {
         case 'struct':
+            if (shapes) {
+                typedDict(body, item, undefined, shape.fields);
+                break;
+            }
             dataclass = true;
             unset = classOf(body, item, undefined, shape.fields);
             break;
         case 'variant':
+            if (shapes) {
+                typedDict(body, item, [shape.tag, shape.value], shape.fields);
+                break;
+            }
             dataclass = true;
             unset = classOf(body, item, [shape.member, shape.tag, shape.value], shape.fields);
             break;
@@ -117,12 +132,18 @@ function written(item: Item): [string, boolean] {
             documented(body, item);
             break;
         case 'unrecognised':
+            if (shapes) {
+                const text = shape.tag === undefined ? ' | str' : '';
+                body.line(`type ${name} = dict[str, _typing.Any]${text}`);
+                documented(body, item);
+                break;
+            }
             dataclass = true;
             body.line('@_dataclasses.dataclass(kw_only=True)');
             body.open(`class ${name}:`);
             documented(body, item);
             body.blank();
-            body.line(unrecognised(shape.tag, shape.known));
+            body.line(unrecognised(shape.tag, shape.known, secret));
             break;
     }
     const text = body.text;
@@ -179,20 +200,21 @@ function classOf(
     // A struct of no field is closed or open: an object of a typed rest alone is a map.
     headOf(writer, item, tag !== undefined || fields.fields.length > 0);
     if (tag !== undefined) {
-        writer.line(tagLine(tag));
+        writer.line(tagLine(tag, item.secret === true));
     }
     for (const field of fields.fields) {
-        writer.line(fieldLine(field));
+        writer.line(fieldLine(field, item.secret === true));
         if (field.doc !== undefined) {
             writer.doc(field.doc);
         }
     }
     if (fields.rest.kind === 'typed') {
         const value = typed(fields.rest.type);
-        const made = '_dataclasses.field(default_factory=dict, metadata={"rest": True})';
+        const hidden = item.secret === true || hides(fields.rest.type) ? `, ${HIDDEN}` : '';
+        const made = `_dataclasses.field(default_factory=dict${hidden}, metadata={"rest": True})`;
         writer.line(`${fields.rest.name}: dict[str, ${value}] = ${made}`);
     }
-    return fields.fields.some((field) => !field.required);
+    return fields.fields.some((field) => !field.required && given(field) === undefined);
 }
 
 /**
@@ -212,37 +234,146 @@ function headOf(writer: Writer, item: Item, members: boolean): void {
 
 /**
  * The member of a tag, written `member` and `json` in the JSON, whose value is `value`: a literal
- * that defaults to its value, so the class is made without it.
+ * that defaults to its value, so the class is made without it, and that is `hidden` as the rest of
+ * its class is.
  */
-function tagLine([member, json, value]: readonly [string, string, string]): string {
+function tagLine(
+    [member, json, value]: readonly [string, string, string],
+    hidden: boolean,
+): string {
     const said = quoted(value);
+    const options = [
+        ...(hidden ? [HIDDEN] : []),
+        ...(member === json ? [] : [`metadata=${metadata(json)}`]),
+    ];
     const fallback =
-        member === json ? said : `_dataclasses.field(default=${said}, metadata=${metadata(json)})`;
+        options.length === 0
+            ? said
+            : `_dataclasses.field(default=${said}, ${options.join(', ')})`;
     return `${member}: _typing.Literal[${said}] = ${fallback}`;
 }
 
+/** What keeps a field out of what its class prints. */
+const HIDDEN = 'repr=False';
+
 /**
- * The member of `field`: one that may be left out defaults to `_UNSET`, which tells it apart from a
- * `None` that is written, and one the language names otherwise keeps its JSON's name beside it.
+ * The member of `field`: one that may be left out defaults to what its schema says, or to `_UNSET`,
+ * which tells it apart from a `None` that is written; one the language names otherwise keeps its
+ * JSON's name beside it, and one that holds a secret, or whose class is written in place in a
+ * `secret`, is no part of what its class prints.
  */
-function fieldLine(field: Member): string {
-    const said = typed(field.type);
-    const renamed = field.json !== field.name;
-    const meta = metadata(field.json);
-    if (field.required) {
-        return renamed
-            ? `${field.name}: ${said} = _dataclasses.field(metadata=${meta})`
-            : `${field.name}: ${said}`;
+function fieldLine(field: Member, secret: boolean): string {
+    const said = given(field);
+    const unset = !field.required && said === undefined;
+    const lead = `${field.name}: ${typed(field.type)}${unset ? ' | _Unset' : ''}`;
+    const options = [
+        ...(secret || hides(field.type) ? [HIDDEN] : []),
+        ...(field.json === field.name ? [] : [`metadata=${metadata(field.json)}`]),
+    ];
+    if (said?.kind === 'list' || said?.kind === 'map') {
+        options.unshift(`default_factory=${said.kind === 'list' ? 'list' : 'dict'}`);
+    } else if (!field.required) {
+        const fallback = said === undefined ? '_UNSET' : presetOf(said);
+        if (options.length === 0) {
+            return `${lead} = ${fallback}`;
+        }
+        options.unshift(`default=${fallback}`);
     }
-    const left = `_dataclasses.field(default=_UNSET, metadata=${meta})`;
-    return `${field.name}: ${said} | _Unset = ${renamed ? left : '_UNSET'}`;
+    return options.length === 0 ? lead : `${lead} = _dataclasses.field(${options.join(', ')})`;
 }
 
-/** The field of a value whose `tag`, or whose own key where that is not given, is none of `known`. */
-function unrecognised(tag: string | undefined, known: readonly string[]): string {
+/** The constant a field is where it is left out, as Python writes it. */
+function presetOf(said: Exclude<Given, { kind: 'list' | 'map' }>): string {
+    switch (said.kind) {
+        case 'null':
+            return 'None';
+        case 'boolean':
+            return said.value ? 'True' : 'False';
+        case 'integer':
+        case 'number':
+            return said.written;
+        case 'string':
+            return quoted(said.text);
+        case 'word':
+            return quoted(said.word.value);
+    }
+}
+
+/**
+ * Writes the type of the dict `json.loads` makes of `fields`, its `tag` and that one's value first
+ * where it is a variant's: a class of `TypedDict`, or, where a class can hold no member of a name,
+ * the call that makes one, whose types are texts, as it runs before what they name is there. A
+ * member the schema allows and does not name is no part of it.
+ */
+function typedDict(
+    writer: Writer,
+    item: Item,
+    tag: readonly [string, string] | undefined,
+    { fields }: Fields,
+): void {
+    const members = fields.map(({ json, type, required, doc }) => ({
+        name: json,
+        type: required ? typed(type) : `_typing.NotRequired[${typed(type)}]`,
+        doc,
+    }));
+    if (tag !== undefined) {
+        const type = `_typing.Literal[${quoted(tag[1])}]`;
+        members.unshift({ name: tag[0], type, doc: undefined });
+    }
+    const named: Item[] = [];
+    refers(item.body, named);
+    const hidden = new Set([...PYTHON_BUILT_INS, ...named.map(({ name }) => name)]);
+    if (members.every(({ name }) => !hidden.has(name) && memberName(name))) {
+        writer.open(`class ${item.name}(_typing.TypedDict):`);
+        headOf(writer, item, members.length > 0);
+        for (const { name, type, doc } of members) {
+            writer.line(`${name}: ${type}`);
+            if (doc !== undefined) {
+                writer.doc(doc);
+            }
+        }
+        return;
+    }
+    writer.open(`${item.name} = _typing.TypedDict(`);
+    writer.line(`${quoted(item.name)},`);
+    writer.open('{');
+    for (const { name, type, doc } of members) {
+        if (doc !== undefined) {
+            writer.comment(doc);
+        }
+        writer.line(`${quoted(name)}: ${quoted(type)},`);
+    }
+    writer.close('},');
+    writer.close(')');
+    documented(writer, item);
+}
+
+/**
+ * Whether a class can hold a member `name`: an identifier no keyword is, and with no two `_` before
+ * it, which Python takes for the class's own and writes otherwise.
+ */
+function memberName(name: string): boolean {
+    return (
+        /^[A-Za-z_]\w*$/u.test(name) &&
+        !name.startsWith('__') &&
+        !isReserved('python', name, 'member')
+    );
+}
+
+/**
+ * The field of a value whose `tag`, or whose own key where that is not given, is none of `known`.
+ * Where a type of the schema holds a `secret`, this may hold one nothing marks, so it is taken for
+ * one.
+ */
+function unrecognised(
+    tag: string | undefined,
+    known: readonly string[],
+    secret: boolean,
+): string {
     const [other, meta] = tag === undefined ? [' | str', ''] : ['', `, "tag": ${quoted(tag)}`];
     const values = known.map((value) => quoted(value)).join(', ');
-    const field = `_dataclasses.field(metadata={"known": [${values}]${meta}})`;
+    const hidden = secret ? `${HIDDEN}, ` : '';
+    const field = `_dataclasses.field(${hidden}metadata={"known": [${values}]${meta}})`;
     return `value: dict[str, _typing.Any]${other} = ${field}`;
 }
 
@@ -276,6 +407,8 @@ function typed(planned: Planned): string {
             return `dict[str, ${typed(planned.value)}]`;
         case 'nullable':
             return `${typed(planned.inner)} | None`;
+        case 'secret':
+            return typed(planned.inner);
         case 'item':
             return planned.item.name;
     }

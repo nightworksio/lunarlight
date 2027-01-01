@@ -95,7 +95,21 @@ new Writer('php').doc('What it says.').line(`const NOTE = ${literal('php', 'Say 
   is opened only where each option has a key of its own.
 - With `{ shapes: true }` PHP is one file, `Shapes.php`, whose interface
   carries a `@phpstan-type` for each type, as the array `json_decode` makes of
-  its JSON, for a client that builds no object.
+  its JSON, for a client that builds no object. Python is a `TypedDict` for
+  each object, as `json.loads` makes its dict.
+- What the model marks as a secret (`Schema.readAll` takes the keyword) is in
+  no printed form of a type: a `_Secret` in Rust and TypeScript, and a field
+  no `repr`, `var_dump` or `print_r` shows in Python and PHP. Shapes would
+  print it, and are refused as `Shown`.
+- TypeScript's types are gone when the code runs, so what reads the JSON makes
+  a `_Secret` of each value a type says is one. `JSON.stringify` writes
+  `[REDACTED]` for it, and `_exposed(value)` is the value to send.
+- With `{ defaults: true }` a field that may be left out is what its schema's
+  `default` says, where its type holds that: in the code of Rust, Python and
+  PHP, and as `@default` in the doc of TypeScript.
+- For Rust, `{ singleOption: true }` writes one `Option` for a field that may
+  be left out or null, and `{ fieldsInPlace: true }` the fields of a tagged
+  union's variant in the variant.
 - A description is written through `inert`. With `{ liveMarkdown: true }` it
   is written as its schema has it, for a schema the caller vouches for: a
   line from `@` is a tag, and a block of code is one again, but in Rust:

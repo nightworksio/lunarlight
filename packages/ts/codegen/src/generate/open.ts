@@ -106,6 +106,9 @@ function keysOf(option: Planned): string[] | undefined {
  * that names itself through aliases alone, so every chain of them ends.
  */
 function aliased(planned: Planned): Item | undefined {
+    if (planned.kind === 'secret') {
+        return aliased(planned.inner);
+    }
     if (planned.kind !== 'item') {
         return undefined;
     }
@@ -145,6 +148,7 @@ export function kinds(planned: Planned): number {
         case 'map':
             return OBJECT;
         case 'nullable':
+        case 'secret':
             return kinds(planned.inner);
         case 'item': {
             const { item } = planned;

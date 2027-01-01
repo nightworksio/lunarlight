@@ -10,13 +10,18 @@ import { type File, NAMESPACE, ROOT } from './generate/file.ts';
 import { phpFiles } from './generate/php.ts';
 import { Plan } from './generate/plan.ts';
 import { pythonFiles } from './generate/python.ts';
-import { rustFiles } from './generate/rust.ts';
+import { rustFiles, type Styled } from './generate/rust.ts';
+import { secretive, Shown } from './generate/secret.ts';
 import { shapesFiles } from './generate/shapes.ts';
 import { typescriptFiles } from './generate/typescript.ts';
 import { identifier } from './reserved.ts';
 
 export { Collided, type Collision } from './generate/collision.ts';
 export type { File } from './generate/file.ts';
+export { Shown } from './generate/secret.ts';
+
+/** The languages that have types of what a JSON reader gives, beside the classes of their own. */
+const SHAPED: ReadonlySet<Language> = new Set(['php', 'python']);
 
 /** What a generator is asked for beside its language. */
 export interface Options {
@@ -52,10 +57,37 @@ export interface Options {
      * `@phpstan-import-type`. An object is `array{…}` by the names the JSON has, without what the
      * schema allows and does not name, a closed set of strings is a union of them, and a number is
      * `float|int`. What an open type holds beside what it names is `_Unrecognised`, a string no
-     * value is, and types that name one another in a circle are `mixed` where it closes. The other
-     * languages write what they do without it.
+     * value is, and types that name one another in a circle are `mixed` where it closes.
+     *
+     * Python is then written as types of the dicts `json.loads` makes: a `TypedDict` for each object,
+     * by the names the JSON has, a field that may be left out a `NotRequired` one, and a closed set
+     * and a union as they are without it. The other languages write what they do without it.
+     *
+     * An array and a dict print whole whatever holds them, so a model that holds a secret is refused
+     * as {@link Shown}.
      */
     readonly shapes?: boolean;
+    /**
+     * Whether a field that may be left out is what its schema's `default` says where it is, rather
+     * than left out: serde's `default` in Rust, the field's own in Python and PHP, and `@default` in
+     * its doc in TypeScript, whose interfaces hold no value. A `default` its type does not hold, one
+     * that is a list or an object of something, and one of a union, of any value or of a secret is
+     * passed over. Whoever reads the value cannot tell one left out from one that says its default.
+     */
+    readonly defaults?: boolean;
+    /**
+     * Whether Rust has one `Option` for a field that may be left out or null, which are then read
+     * alike and written by leaving the field out. Without it such a field is an option of an option,
+     * for a service to which a null says to clear what is there.
+     */
+    readonly singleOption?: boolean;
+    /**
+     * Whether Rust writes the fields of a tagged union's variant in the variant, `Circle { radius }`,
+     * rather than in a struct of its own. serde refuses a member it does not know for a whole enum or
+     * for none of it, so one is refused only where every variant is closed. An open union keeps a
+     * struct for each, which is what it is read as.
+     */
+    readonly fieldsInPlace?: boolean;
     /**
      * Whether each description is written as its schema has it, for a caller who vouches for the
      * schema: its Markdown is read as Markdown, and is not written through `inert`. What that gives
@@ -94,6 +126,10 @@ export class Unread extends Error {
  * schema that the language writes alike are refused as {@link Collided}, unless it is asked to
  * number them.
  *
+ * What the model marks as a secret, {@link Schema.readAll} naming the keyword that marks one, is in
+ * no printed form of a type: `_Secret`, which a `Debug` or a log shows as `[REDACTED]`, in Rust and
+ * TypeScript, and a field no `repr` has in Python and no `var_dump` or `print_r` in PHP.
+ *
  * ```ts
  * const files = new Generator('typescript', { root: 'Pet' }).files(Schema.read(text).model());
  * ```
@@ -106,14 +142,21 @@ export class Generator {
     readonly #open: boolean;
     readonly #shapes: boolean;
     readonly #live: boolean;
+    readonly #defaults: boolean;
+    readonly #styled: Styled;
 
     constructor(language: Language, options: Options = {}) {
         this.language = language;
         this.#root = options.root ?? ROOT;
         this.#numbered = options.numbered ?? false;
         this.#open = options.open ?? false;
-        this.#shapes = language === 'php' && (options.shapes ?? false);
+        this.#shapes = SHAPED.has(language) && (options.shapes ?? false);
         this.#live = options.liveMarkdown ?? false;
+        this.#defaults = options.defaults ?? false;
+        this.#styled = {
+            singleOption: options.singleOption ?? false,
+            fieldsInPlace: options.fieldsInPlace ?? false,
+        };
         const segments = (options.namespace ?? '')
             .split('\\')
             .flatMap((segment) => identifier('php', segment, 'pascal', 'type') ?? []);
@@ -124,12 +167,21 @@ export class Generator {
      * The files of the types of `model`, in the order of their paths.
      *
      * @throws Collided where the language writes two names of the model alike, with every such two
+     * @throws Shown where shapes are asked for of a model that holds a secret
      */
     files(model: Model): File[] {
-        const asked = { open: this.#open, shapes: this.#shapes, live: this.#live };
+        const asked = {
+            open: this.#open,
+            shapes: this.#shapes,
+            live: this.#live,
+            defaults: this.#defaults,
+        };
         const plan = Plan.of(model, this.language, this.#root, asked);
         if (!this.#numbered && plan.collisions.length > 0) {
             throw new Collided(plan.collisions);
+        }
+        if (this.#shapes && plan.secret) {
+            throw new Shown(secretive(plan));
         }
         return this.#written(plan).sort((one, other) => byBytes(one.path, other.path));
     }
@@ -137,7 +189,7 @@ export class Generator {
     #written(plan: Plan): File[] {
         switch (this.language) {
             case 'rust':
-                return rustFiles(plan);
+                return rustFiles(plan, this.#styled);
             case 'typescript':
                 return typescriptFiles(plan);
             case 'php':
@@ -145,7 +197,7 @@ export class Generator {
                     ? shapesFiles(plan, this.#namespace)
                     : phpFiles(plan, this.#namespace);
             case 'python':
-                return pythonFiles(plan);
+                return pythonFiles(plan, this.#shapes);
         }
     }
 
@@ -153,7 +205,7 @@ export class Generator {
      * The files of the types of `model`, each read back by `grammar`, the language's own, before
      * any is kept: `grammar` answers what it says of a file it does not read, or `undefined`.
      *
-     * @throws Collided as {@link files} does
+     * @throws Collided and Shown as {@link files} does
      * @throws Unread for the first file `grammar` does not read
      */
     kept(model: Model, grammar: (file: File) => string | undefined): File[] {

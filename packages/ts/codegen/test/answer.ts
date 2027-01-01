@@ -3,6 +3,7 @@
 // case is its first directory, which `cases.ts` hands over as `kind`.
 
 import {
+    Limits,
     type Model,
     Schema,
     type Shape,
@@ -118,10 +119,14 @@ export function answer(input: Fields): unknown {
                     'open',
                     'shapes',
                     'live_markdown',
+                    'secret',
+                    'defaults',
+                    'single_option',
+                    'fields_in_place',
                 ]),
             );
         case 'objects': {
-            const asked = fields(rest, ['language', 'documents', 'entry', 'name']);
+            const asked = fields(rest, ['language', 'documents', 'entry', 'name', 'secret']);
             const model = modelled(asked);
             const found = objects(model, language(asked['language']), text(asked['name']));
             return { objects: found ?? null };
@@ -131,19 +136,20 @@ export function answer(input: Fields): unknown {
             return { names: [...names(modelled(asked), language(asked['language']))] };
         }
         case 'opened':
-            return opened(modelled(fields(rest, ['documents', 'entry'])));
+            return opened(modelled(fields(rest, ['documents', 'entry', 'secret'])));
         default:
             throw new TypeError(`no kind of case ${String(kind)}`);
     }
 }
 
 /** The model of the schema the `documents` of `input` hold, read from its `entry` or the first. */
-function modelled({ documents, entry }: Fields): Model {
+function modelled({ documents, entry, secret }: Fields): Model {
     const given = list(documents).map((pair): readonly [string, string] => {
         const [name, said] = list(pair);
         return [text(name), text(said)];
     });
-    return Schema.readAll(optional(entry) ?? given[0]?.[0] ?? '', given).model();
+    const first = optional(entry) ?? given[0]?.[0] ?? '';
+    return Schema.readAll(first, given, new Limits(), optional(secret)).model();
 }
 
 /**
@@ -208,6 +214,10 @@ function opened(model: Model): unknown {
             case 'nullable':
                 typed(type.inner, [...at, 'inner']);
                 break;
+            case 'secret':
+                // Where it is in the schema is where what it marks is.
+                typed(type.inner, at);
+                break;
             case 'inline':
                 shaped(type.shape, at);
                 break;
@@ -241,7 +251,7 @@ function told({ collisions, ...input }: Fields): unknown {
 
 /** The files a generator writes for the schema `input` names. */
 function generated(input: Fields): unknown[] {
-    const { language: spoken, root, namespace, numbered, open, shapes } = input;
+    const { language: spoken, root, namespace, numbered, open, shapes, defaults } = input;
     const live = input['live_markdown'];
     const model = modelled(input);
     const [named, spaced] = [optional(root), optional(namespace)];
@@ -252,6 +262,13 @@ function generated(input: Fields): unknown[] {
         ...(open === undefined ? {} : { open: open === true }),
         ...(shapes === undefined ? {} : { shapes: shapes === true }),
         ...(live === undefined ? {} : { liveMarkdown: live === true }),
+        ...(defaults === undefined ? {} : { defaults: defaults === true }),
+        ...(input['single_option'] === undefined
+            ? {}
+            : { singleOption: input['single_option'] === true }),
+        ...(input['fields_in_place'] === undefined
+            ? {}
+            : { fieldsInPlace: input['fields_in_place'] === true }),
     });
     return generator.files(model).map((file) => ({ path: file.path, text: file.text }));
 }

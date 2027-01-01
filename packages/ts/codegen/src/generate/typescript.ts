@@ -13,7 +13,17 @@ import { property } from '../property.ts';
 import { Writer } from '../writer.ts';
 import { type File, HEADER } from './file.ts';
 import { put } from './layout.ts';
-import { type Body, type Fields, type Item, type Plan, type Planned, refers } from './plan.ts';
+import {
+    type Body,
+    type Fields,
+    type Item,
+    type Member,
+    type Plan,
+    type Planned,
+    refers,
+} from './plan.ts';
+import { type Given, given } from './preset.ts';
+import { REDACTED, secretly } from './secret.ts';
 import {
     atom,
     either,
@@ -34,6 +44,9 @@ export function typescriptFiles(plan: Plan): File[] {
     }));
     if (plan.items.some(brands)) {
         files.push({ path: `${UNRECOGNISED_STEM}.ts`, text: brand() });
+    }
+    if (plan.secret) {
+        files.push({ path: `${SECRET_STEM}.ts`, text: secret() });
     }
     files.push({ path: 'index.ts', text: index(plan) });
     return files;
@@ -66,6 +79,73 @@ function brand(): string {
     return writer.text;
 }
 
+/** The class of a value nothing prints, what shows one, and the stem of their file. */
+const SECRET = '_Secret';
+const EXPOSED = '_exposed';
+const SECRET_STEM = '_secret';
+
+/**
+ * The file of `_Secret`. An interface is gone when its code runs, and a string prints itself, so what
+ * nothing prints is an object of a class: its value is private, which no inspection reads, and it is
+ * read as a string or as JSON as what stands for it.
+ */
+const SECRET_LINES = [
+    `export class ${SECRET}<T> {`,
+    '  readonly #value: T;',
+    '',
+    '  constructor(value: T) {',
+    '    this.#value = value;',
+    '  }',
+    '',
+    '  /** The value itself, for what it is for and never for a log. */',
+    '  expose(): T {',
+    '    return this.#value;',
+    '  }',
+    '',
+    '  toString(): string {',
+    `    return "${REDACTED}";`,
+    '  }',
+    '',
+    '  toJSON(): string {',
+    `    return "${REDACTED}";`,
+    '  }',
+    '}',
+    '',
+    '/** `value` as its JSON is sent: each secret in it as what it is. It is never for a log. */',
+    `export function ${EXPOSED}(value: unknown): unknown {`,
+    `  if (value instanceof ${SECRET}) {`,
+    `    return ${EXPOSED}(value.expose());`,
+    '  }',
+    '  if (Array.isArray(value)) {',
+    `    return value.map((item) => ${EXPOSED}(item));`,
+    '  }',
+    '  if (typeof value !== "object" || value === null) {',
+    '    return value;',
+    '  }',
+    '  return Object.fromEntries(',
+    `    Object.entries(value).map(([name, held]) => [name, ${EXPOSED}(held)]),`,
+    '  );',
+    '}',
+];
+
+function secret(): string {
+    const writer = new Writer('typescript');
+    writer.comment(HEADER);
+    writer.blank();
+    writer.doc(
+        `A value nothing prints: a log, a string it is written into and JSON have \`${REDACTED}\` in its\n` +
+            'place. What reads the JSON of a type makes one of each value the type says is one.',
+    );
+    for (const line of SECRET_LINES) {
+        if (line === '') {
+            writer.blank();
+        } else {
+            writer.line(line);
+        }
+    }
+    return writer.text;
+}
+
 /** The module `item` is written in, as an import names it: by the file it is compiled to. */
 function moduleOf(item: Item): string {
     return quoted(`./${item.stem}.js`);
@@ -79,6 +159,9 @@ function index(plan: Plan): string {
     writer.blank();
     if (items.some(brands)) {
         writer.line(`export type { ${UNRECOGNISED} } from "./${UNRECOGNISED_STEM}.js";`);
+    }
+    if (plan.secret) {
+        writer.line(`export { ${EXPOSED}, ${SECRET} } from "./${SECRET_STEM}.js";`);
     }
     for (const item of items) {
         writer.line(`export type { ${item.name} } from ${moduleOf(item)};`);
@@ -101,10 +184,14 @@ function written(item: Item): string {
     if (brands(item)) {
         writer.line(`import type { ${UNRECOGNISED} } from "./${UNRECOGNISED_STEM}.js";`);
     }
+    const secret = !circular && secretly(item.body);
+    if (secret) {
+        writer.line(`import type { ${SECRET} } from "./${SECRET_STEM}.js";`);
+    }
     for (const other of imported) {
         writer.line(`import type { ${other.name} } from ${moduleOf(other)};`);
     }
-    if (imported.length > 0 || brands(item)) {
+    if (imported.length > 0 || brands(item) || secret) {
         writer.blank();
     }
     if (item.doc !== undefined) {
@@ -252,8 +339,9 @@ function interfaceOf(
     }
     const values: Type[] = [];
     for (const field of fields.fields) {
-        if (field.doc !== undefined) {
-            writer.doc(field.doc);
+        const doc = docOf(field);
+        if (doc !== undefined) {
+            writer.doc(doc);
         }
         const said = typed(field.type);
         member(writer, field.json, field.required ? '' : '?', said);
@@ -276,6 +364,37 @@ function interfaceOf(
         put(writer, statement('[key: string]:', said, 1, 'index'));
     }
     writer.close('}');
+}
+
+/** The doc of `field`, with what it is where it is left out, which no interface says. */
+function docOf(field: Member): string | undefined {
+    const said = given(field);
+    if (said === undefined) {
+        return field.doc;
+    }
+    const tag = `@default ${presetOf(said)}`;
+    return field.doc === undefined ? tag : `${field.doc}\n\n${tag}`;
+}
+
+/** What a field is where it is left out, as TypeScript writes it. */
+function presetOf(said: Given): string {
+    switch (said.kind) {
+        case 'null':
+            return 'null';
+        case 'boolean':
+            return String(said.value);
+        case 'integer':
+        case 'number':
+            return said.written;
+        case 'string':
+            return quoted(said.text);
+        case 'word':
+            return quoted(said.word.value);
+        case 'list':
+            return '[]';
+        case 'map':
+            return '{}';
+    }
 }
 
 /** `planned` as a TypeScript type. */
@@ -302,6 +421,8 @@ function typed(planned: Planned): Type {
             return { kind: 'map', value: typed(planned.value) };
         case 'nullable':
             return union([typed(planned.inner), atom('null')]);
+        case 'secret':
+            return atom(`${SECRET}<${flat(typed(planned.inner))}>`);
         case 'item':
             return atom(planned.item.name);
     }

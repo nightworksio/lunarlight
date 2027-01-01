@@ -23,13 +23,17 @@ import {
     type Item,
     type Member,
     Members,
-    names,
+    namesItself,
     type Plan,
     type Planned,
+    whole,
 } from './plan.ts';
+import { type Given, given } from './preset.ts';
+import { REDACTED } from './secret.ts';
 import {
     type Attributed,
     derive,
+    flat,
     generic,
     Layout,
     named,
@@ -164,24 +168,108 @@ const SOME_FUNCTION = [
     '}',
 ];
 
+/** What derives the type of a secret, whose `Debug` and `Deserialize` are written out. */
+const DERIVE_SECRET = ['::std::clone::Clone', '::std::cmp::PartialEq', '::serde::Serialize'];
+
+const SECRET_DOC =
+    'A value nothing prints: a `Debug` has what stands for it, and so has an error\n' +
+    'of reading one. It is written in the JSON as what it is, since that is what is\n' +
+    'sent, so the JSON itself is never for a log.';
+
+/** The type of a secret: a line after its doc and its `derive`, and each `impl` of it. */
+const SECRET_LINES: readonly string[] = [
+    '#[serde(transparent)]',
+    'pub struct _Secret<T>(T);',
+    '',
+    'impl<T> _Secret<T> {',
+    '    /// `value`, kept out of what is printed.',
+    '    pub const fn new(value: T) -> Self {',
+    '        Self(value)',
+    '    }',
+    '',
+    '    /// The value itself, for what it is for and never for a log.',
+    '    pub const fn expose(&self) -> &T {',
+    '        &self.0',
+    '    }',
+    '',
+    '    /// The value itself, which is then kept no more.',
+    '    pub fn into_exposed(self) -> T {',
+    '        self.0',
+    '    }',
+    '}',
+    '',
+    'impl<T> ::std::fmt::Debug for _Secret<T> {',
+    "    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {",
+    `        f.write_str("${REDACTED}")`,
+    '    }',
+    '}',
+    '',
+    "impl<'de, T> ::serde::Deserialize<'de> for _Secret<T>",
+    'where',
+    "    T: ::serde::Deserialize<'de>,",
+    '{',
+    '    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>',
+    '    where',
+    "        D: ::serde::Deserializer<'de>,",
+    '    {',
+    "        // What serde says of a value it does not take has the value in it.",
+    "        <T as ::serde::Deserialize<'de>>::deserialize(deserializer)",
+    '            .map(Self)',
+    '            .map_err(|_| ::serde::de::Error::custom("a secret is not of its type"))',
+    '    }',
+    '}',
+];
+
+/** How the types of Rust are asked to be written. */
+export interface Styled {
+    /** One `Option` for a field that may be left out or null, which are then told apart no more. */
+    readonly singleOption?: boolean;
+    /** The fields of a tagged union's variant in the variant, and not in a struct of its own. */
+    readonly fieldsInPlace?: boolean;
+}
+
 /** The files of `plan`: a module for each type, and `mod.rs`. */
-export function rustFiles(plan: Plan): File[] {
+export function rustFiles(plan: Plan, styled: Styled = {}): File[] {
+    const style: Style = {
+        single: styled.singleOption === true,
+        within: styled.fieldsInPlace === true,
+        secret: plan.secret,
+    };
     const files: File[] = [];
     let some = false;
-    for (const item of plan.items) {
-        const [text, wanted] = written(item);
+    const items = plan.items.filter(({ body }) => body.kind !== 'variant' || !inPlace(body.union, style));
+    for (const item of items) {
+        const [text, wanted] = written(item, style);
         some ||= wanted;
         files.push({ path: `${item.stem}.rs`, text });
     }
-    files.push({ path: 'mod.rs', text: module(plan, some) });
+    files.push({ path: 'mod.rs', text: module(items, some, plan.secret) });
     return files;
 }
 
-/** `mod.rs`, of every type of `plan`, which has one at least. */
-function module(plan: Plan, some: boolean): string {
+/** How a plan's types are written. */
+interface Style {
+    /** One `Option` for a field that may be left out or null. */
+    readonly single: boolean;
+    /** The fields of a variant in the variant. */
+    readonly within: boolean;
+    /** Whether a type holds a secret, and so a value none of them is may hold one. */
+    readonly secret: boolean;
+}
+
+/**
+ * Whether the tagged union `union` has the fields of each variant in it. An open one is read by what
+ * its tag says, which reads each variant as a type of its own.
+ */
+function inPlace({ open }: Item, { within }: Style): boolean {
+    return within && open !== true;
+}
+
+/** `mod.rs`, of every type of `written`, which has one at least. */
+function module(written: readonly Item[], some: boolean, secret: boolean): string {
     const writer = new Writer('rust');
     writer.comment(HEADER);
-    const items = [...plan.items].sort((one, other) => byBytes(one.stem, other.stem));
+    const items = [...written].sort((one, other) => byBytes(one.stem, other.stem));
     writer.blank();
     for (const item of items) {
         writer.line(`mod ${moduleName(item.stem)};`);
@@ -190,6 +278,14 @@ function module(plan: Plan, some: boolean): string {
     // rustfmt puts a `use` where its path's number says, and a `mod` where its name's bytes do.
     for (const item of [...items].sort((one, other) => version(one.stem, other.stem))) {
         writer.line(`pub use self::${moduleName(item.stem)}::${item.name};`);
+    }
+    if (secret) {
+        writer.blank();
+        writer.doc(SECRET_DOC);
+        put(writer, derive(DERIVE_SECRET));
+        for (const line of SECRET_LINES) {
+            writer.line(line);
+        }
     }
     if (some) {
         functionOf(writer, SOME_DOC, SOME_FUNCTION);
@@ -220,7 +316,7 @@ export function warned(name: string): boolean {
     return /[^_]_+[^_]/u.test(name);
 }
 
-function written(item: Item): [string, boolean] {
+function written(item: Item, style: Style): [string, boolean] {
     const writer = new Writer('rust');
     writer.comment(HEADER);
     writer.blank();
@@ -235,13 +331,13 @@ function written(item: Item): [string, boolean] {
     switch (body.kind) {
         case 'struct':
         case 'variant':
-            some = fields(writer, item, body.fields);
+            some = fields(writer, item, body.fields, style);
             break;
         case 'tagged':
-            tagged(writer, item, body);
+            some = tagged(writer, item, body, style);
             break;
         case 'untagged':
-            untagged(writer, item, body);
+            untagged(writer, item, body, style);
             break;
         case 'words':
             deriveOpen(writer, item, DERIVE_WORDS, DERIVE_OPEN_WORDS);
@@ -273,9 +369,18 @@ function written(item: Item): [string, boolean] {
 
 /**
  * Writes the enum `item` of the variants of `body`, which serde tells apart by the member its tag
- * names, each variant holding the struct of its value.
+ * names, each variant holding the struct of its value or its fields, and answers whether a field is
+ * read with `_some`.
  */
-function tagged(writer: Writer, item: Item, body: Extract<Body, { kind: 'tagged' }>): void {
+function tagged(
+    writer: Writer,
+    item: Item,
+    body: Extract<Body, { kind: 'tagged' }>,
+    style: Style,
+): boolean {
+    if (inPlace(item, style)) {
+        return variantsOf(writer, item, body, style);
+    }
     deriveOpen(writer, item, DERIVE, DERIVE_OPEN);
     put(writer, TOP.attribute(`tag = ${quoted(body.tag)}`, 'item'));
     writer.open(`pub enum ${item.name} {`);
@@ -288,12 +393,12 @@ function tagged(writer: Writer, item: Item, body: Extract<Body, { kind: 'tagged'
     }
     if (item.open !== true) {
         writer.close('}');
-        return;
+        return false;
     }
     const other = unrecognised(body.variants.map((choice) => choice.name));
     writer.doc(UNRECOGNISED_DOC);
     writer.line('#[serde(untagged)]');
-    put(writer, MEMBER.variant(other, VALUE));
+    put(writer, MEMBER.variant(other, unknown(style)));
     writer.close('}');
     const tag = quoted(body.tag);
     reading(writer, item.name, {
@@ -301,14 +406,67 @@ function tagged(writer: Writer, item: Item, body: Extract<Body, { kind: 'tagged'
         held: `super::without_tag(value, ${tag})`,
         variants: body.variants.map((choice) => [quoted(choice.value), choice.name]),
         other,
+        secret: style.secret,
     });
+    return false;
+}
+
+/**
+ * Writes the enum `item` of the variants of `body`, each with the fields of its value in it. serde
+ * takes an enum to refuse members it does not know whole or not at all, so one is refused where no
+ * variant may have one.
+ */
+function variantsOf(
+    writer: Writer,
+    item: Item,
+    body: Extract<Body, { kind: 'tagged' }>,
+    { single }: Style,
+): boolean {
+    put(writer, derive(DERIVE));
+    const held = body.variants.map((choice) => ({ choice, fields: fieldsOf(choice.item) }));
+    const closed = held.every(({ fields }) => fields.rest.kind === 'closed');
+    put(writer, TOP.attribute(`tag = ${quoted(body.tag)}`, 'item'));
+    if (closed) {
+        writer.line('#[serde(deny_unknown_fields)]');
+    }
+    writer.open(`pub enum ${item.name} {`);
+    const defaults = new Defaults();
+    let some = false;
+    for (const { choice, fields } of held) {
+        if (choice.item.doc !== undefined) {
+            writer.doc(choice.item.doc);
+        }
+        renamed(writer, choice.value, 'item');
+        if (fields.fields.length === 0 && fields.rest.kind !== 'typed') {
+            writer.line(`${choice.name} {},`);
+            continue;
+        }
+        writer.open(`${choice.name} {`);
+        some = membersOf(writer, fields, { owner: item, at: INNER, lead: '', single, defaults }) || some;
+        writer.close('},');
+    }
+    writer.close('}');
+    defaults.write(writer);
+    return some;
+}
+
+/** The fields of `item`, which is a struct or a variant of a tagged union. */
+function fieldsOf({ body }: Item): Fields {
+    return body.kind === 'struct' || body.kind === 'variant'
+        ? body.fields
+        : { fields: [], rest: { kind: 'open' } };
 }
 
 /**
  * Writes the enum `item` of the options of `body`, which serde tries in order: each a variant named
  * for its type, and `null` a variant that holds nothing.
  */
-function untagged(writer: Writer, item: Item, body: Extract<Body, { kind: 'untagged' }>): void {
+function untagged(
+    writer: Writer,
+    item: Item,
+    body: Extract<Body, { kind: 'untagged' }>,
+    style: Style,
+): void {
     deriveOpen(writer, item, DERIVE, DERIVE_OPEN);
     writer.line('#[serde(untagged)]');
     writer.open(`pub enum ${item.name} {`);
@@ -329,18 +487,19 @@ function untagged(writer: Writer, item: Item, body: Extract<Body, { kind: 'untag
     }
     const other = unrecognised(variants);
     writer.doc(UNRECOGNISED_DOC);
-    put(writer, MEMBER.variant(other, VALUE));
+    put(writer, MEMBER.variant(other, unknown(style)));
     writer.close('}');
     reading(writer, item.name, {
         asked: 'key_of::<D::Error>(&value)',
         held: 'value',
         variants: every.map((own, at) => [own.map(quoted).join(' | '), String(variants[at])]),
         other,
+        secret: style.secret,
     });
 }
 
 /** Writes the struct `item` of `held`, and answers whether a field is read with `_some`. */
-function fields(writer: Writer, item: Item, held: Fields): boolean {
+function fields(writer: Writer, item: Item, held: Fields, { single }: Style): boolean {
     const name = item.name;
     put(writer, derive(DERIVE));
     if (held.rest.kind === 'closed' && item.open !== true) {
@@ -350,37 +509,101 @@ function fields(writer: Writer, item: Item, held: Fields): boolean {
         writer.line(`pub struct ${name} {}`);
         return false;
     }
-    let some = false;
+    const defaults = new Defaults();
     writer.open(`pub struct ${name} {`);
+    const some = membersOf(writer, held, { owner: item, at: MEMBER, lead: 'pub ', single, defaults });
+    writer.close('}');
+    defaults.write(writer);
+    return some;
+}
+
+/** Where a field is written. */
+interface Within {
+    /** The item that holds it by value. */
+    readonly owner: Item;
+    readonly at: Layout;
+    /** What is before its name. */
+    readonly lead: string;
+    readonly single: boolean;
+    readonly defaults: Defaults;
+}
+
+/**
+ * The functions of a module that say what a field is where it is left out, which serde takes by
+ * name: each by its field's name, with a number where another has it.
+ */
+class Defaults {
+    readonly #written: (readonly [string, Type, string])[] = [];
+
+    /** The name of the function that gives `value`, of `type`, for the field `field`. */
+    add(field: string, type: Type, value: string): string {
+        const base = `_default_${field.replace('r#', '')}`;
+        let name = base;
+        for (let number = 2; this.#written.some(([taken]) => taken === name); number++) {
+            name = `${base}_${String(number)}`;
+        }
+        this.#written.push([name, type, value]);
+        return name;
+    }
+
+    /** Writes each, as rustfmt is to leave it, since a type and a string are as long as they are. */
+    write(writer: Writer): void {
+        for (const [name, type, value] of this.#written) {
+            writer.blank();
+            writer.line('#[rustfmt::skip]');
+            writer.open(`fn ${name}() -> ${flat(type)} {`);
+            writer.line(value);
+            writer.close('}');
+        }
+    }
+}
+
+/** Writes each of `held`, and answers whether one is read with `_some`. */
+function membersOf(writer: Writer, held: Fields, within: Within): boolean {
+    let some = false;
     for (const field of held.fields) {
-        some = member(writer, item, field) || some;
+        some = member(writer, field, within) || some;
     }
     if (held.rest.kind === 'typed') {
         writer.line('#[serde(flatten)]');
         const rest = map(typed(held.rest.type, undefined));
-        put(writer, MEMBER.assigned(`pub ${held.rest.name}:`, rest, ','));
+        put(writer, within.at.assigned(`${within.lead}${held.rest.name}:`, rest, ','));
     }
-    writer.close('}');
     return some;
 }
 
 /**
- * Writes `field` of the struct `item`, and answers whether it is read with `_some`. One that may be
+ * Writes `field` where `within` says, and answers whether it is read with `_some`. One that may be
  * `null` and left out both is an option of an option, which `_some` reads so that a `null` written
- * is told from a member left out.
+ * is told from a member left out, or a `single` option that tells neither. One that is something
+ * where it is left out is that, and always written.
  */
-function member(writer: Writer, item: Item, field: Member): boolean {
+function member(writer: Writer, field: Member, within: Within): boolean {
+    const { owner: item, at, lead, single, defaults } = within;
     if (field.doc !== undefined) {
         writer.doc(field.doc);
     }
     // A raw identifier is the word after its `r#`.
     if (field.json !== field.name && `r#${field.json}` !== field.name) {
-        renamed(writer, field.json, 'field');
+        renamed(writer, field.json, 'field', at);
     }
     let some = false;
     let written: Type;
-    if (field.type.kind === 'nullable' && field.required) {
+    const said = given(field);
+    if (said !== undefined) {
+        written = typed(field.type, item);
+        const value = presetOf(field.type, said);
+        put(
+            writer,
+            value === undefined
+                ? ['#[serde(default)]']
+                : at.attribute(`default = "${defaults.add(field.name, written, value)}"`, 'field'),
+        );
+    } else if (field.type.kind === 'nullable' && field.required) {
         writer.line(PRESENT);
+        written = option(typed(field.type.inner, item));
+    } else if (field.type.kind === 'nullable' && single) {
+        writer.line(OPTIONAL);
         written = option(typed(field.type.inner, item));
     } else if (field.type.kind === 'nullable') {
         some = true;
@@ -393,8 +616,40 @@ function member(writer: Writer, item: Item, field: Member): boolean {
         writer.line(OPTIONAL);
         written = option(typed(field.type, item));
     }
-    put(writer, MEMBER.assigned(`pub ${field.name}:`, written, ','));
+    put(writer, at.assigned(`${lead}${field.name}:`, written, ','));
     return some;
+}
+
+/**
+ * What a field of `planned` is where it is left out, as Rust writes it: in an option for each `null`
+ * its type has beside it, and `undefined` where it is that `null`, which is the type's own default.
+ */
+function presetOf(planned: Planned, said: Given): string | undefined {
+    if (planned.kind === 'nullable') {
+        const inner = said.kind === 'null' ? undefined : presetOf(planned.inner, said);
+        return inner === undefined ? undefined : `::std::option::Option::Some(${inner})`;
+    }
+    if (planned.kind === 'item' && planned.item.body.kind === 'alias') {
+        return presetOf(planned.item.body.type, said);
+    }
+    switch (said.kind) {
+        case 'null':
+            return undefined;
+        case 'boolean':
+            return String(said.value);
+        case 'integer':
+            return said.written;
+        case 'number':
+            return whole(said.written) ? `${said.written}.0` : said.written;
+        case 'string':
+            return `::std::string::String::from(${quoted(said.text)})`;
+        case 'word':
+            return `super::${said.set}::${said.word.name}`;
+        case 'list':
+            return '::std::vec::Vec::new()';
+        case 'map':
+            return '::std::collections::BTreeMap::new()';
+    }
 }
 
 /** `planned` as a Rust type, in the item `owner` where it is held by value there. */
@@ -422,6 +677,8 @@ function typed(planned: Planned, owner: Item | undefined): Type {
             return map(typed(planned.value, undefined));
         case 'nullable':
             return option(typed(planned.inner, owner));
+        case 'secret':
+            return secret(typed(planned.inner, owner));
         case 'item':
             return reference(planned.item, owner);
     }
@@ -442,6 +699,7 @@ function variant(planned: Planned): string {
         case 'constants':
             return 'value';
         case 'nullable':
+        case 'secret':
             return variant(planned.inner);
         case 'item':
             return planned.item.name;
@@ -465,26 +723,6 @@ function reaches(from: Item, to: Item): boolean {
         }
         seen.add(at);
         held(at.body, next);
-    }
-    return false;
-}
-
-/** Whether the alias `item` of `type` names itself through aliases alone. */
-function namesItself(item: Item, type: Planned): boolean {
-    const seen = new Set<Item>();
-    const next: Item[] = [];
-    names(type, next);
-    for (let at = next.pop(); at !== undefined; at = next.pop()) {
-        if (at === item) {
-            return true;
-        }
-        if (seen.has(at)) {
-            continue;
-        }
-        seen.add(at);
-        if (at.body.kind === 'alias') {
-            names(at.body.type, next);
-        }
     }
     return false;
 }
@@ -523,6 +761,7 @@ function byValue(planned: Planned, into: Item[]): void {
             into.push(planned.item);
             break;
         case 'nullable':
+        case 'secret':
             byValue(planned.inner, into);
             break;
         case 'tuple':
@@ -570,8 +809,9 @@ interface Reading {
     readonly held: string;
     /** Each variant: a pattern of what `asked` says, and its name. */
     readonly variants: readonly (readonly [string, string])[];
-    /** The variant of what none of them is. */
+    /** The variant of what none of them is, and whether that may hold a secret. */
     readonly other: string;
+    readonly secret: boolean;
 }
 
 /**
@@ -581,7 +821,11 @@ interface Reading {
  * the two in more ways than its width says. So the `impl` is marked as one rustfmt leaves as it is
  * written.
  */
-function reading(writer: Writer, name: string, { asked, held, variants, other }: Reading): void {
+function reading(
+    writer: Writer,
+    name: string,
+    { asked, held, variants, other, secret }: Reading,
+): void {
     writer.blank();
     writer.line('#[rustfmt::skip]');
     writer.open(`impl<'de> ::serde::Deserialize<'de> for ${name} {`);
@@ -596,7 +840,8 @@ function reading(writer: Writer, name: string, { asked, held, variants, other }:
     for (const [pattern, variant] of variants) {
         writer.line(`${pattern} => super::read_as(${held}).map(Self::${variant}),`);
     }
-    writer.line(`_ => ::std::result::Result::Ok(Self::${other}(value)),`);
+    const value = secret ? 'super::_Secret::new(value)' : 'value';
+    writer.line(`_ => ::std::result::Result::Ok(Self::${other}(${value})),`);
     writer.close('}');
     writer.close('}');
     writer.close('}');
@@ -608,15 +853,28 @@ const TOP = new Layout(0);
 /** What is written a level deep: a field, a variant, and what is said of either. */
 const MEMBER = new Layout(1);
 
+/** What is written two levels deep: a field of a variant. */
+const INNER = new Layout(2);
+
 /** The type of any value. */
 const VALUE = named('::serde_json::Value');
 
 /** The type of a string. */
 const STRING = named('::std::string::String');
 
+/** `type` as a secret. */
+function secret(type: Type): Type {
+    return generic('super::_Secret', [type]);
+}
+
+/** The type of a value an open union was not generated with, which may hold a secret none marks. */
+function unknown(style: Style): Type {
+    return style.secret ? secret(VALUE) : VALUE;
+}
+
 /** Writes that what follows, of `kind`, is `json` in the JSON. */
-function renamed(writer: Writer, json: string, kind: Attributed): void {
-    put(writer, MEMBER.attribute(`rename = ${quoted(json)}`, kind));
+function renamed(writer: Writer, json: string, kind: Attributed, at = MEMBER): void {
+    put(writer, at.attribute(`rename = ${quoted(json)}`, kind));
 }
 
 /** Members of `value`, by any name. */
