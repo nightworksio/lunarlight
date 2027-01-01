@@ -46,8 +46,8 @@ interface RunFields {
 }
 
 /**
- * The time `said` names, of a run that stands as `state`: nothing while it is pending, as it has not
- * stopped.
+ * The time `said` names, of a run that stands as `state`: nothing while it is pending, as it has
+ * not stopped.
  */
 function stoppedAt(state: CheckState, said: string | undefined): Moment | undefined {
     const at = latest(said);
@@ -249,8 +249,8 @@ export class WorkflowRun {
 
     /**
      * When it stopped, once it is not pending, where the forge says: a GitLab pipeline's
-     * `finished_at`, a Forgejo run's `stopped` and a Gitea run's `completed_at`. GitHub names no such
-     * time. A time written of a run that has not stopped is not read.
+     * `finished_at`, a Forgejo run's `stopped` and a Gitea run's `completed_at`. GitHub names no
+     * such time. A time written of a run that has not stopped is not read.
      */
     stopped(): Moment | undefined {
         return this.#of.stopped;

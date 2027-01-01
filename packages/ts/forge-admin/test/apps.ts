@@ -1,5 +1,5 @@
-// The calls of an app's installations, an app by its slug, a GitLab namespace's kind, and a group by
-// its path.
+// The calls of an app's installations, an app by its slug, a GitLab namespace's kind, and a group
+// by its path.
 
 import type { Flow, Repository } from '../../forge/src/index.ts';
 import type { Calls } from '../../forge/test/calls.ts';

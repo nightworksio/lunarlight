@@ -21,8 +21,8 @@ import type { Node } from '@nightworksio/lunarlight-json';
 import { type Told, HappenedIn, hubRepository, hubTold, latest, sender } from './delivered.ts';
 
 /**
- * The most branches GitHub names in a `status` event: "The array includes a maximum of 10 branches",
- * as its documentation of the event says
+ * The most branches GitHub names in a `status` event: "The array includes a maximum of 10
+ * branches", as its documentation of the event says
  * (<https://docs.github.com/en/webhooks/webhook-events-and-payloads#status>).
  */
 export const GITHUB_MOST_STATUS_BRANCHES = 10;
@@ -105,9 +105,9 @@ export class CheckEvent extends HappenedIn {
     }
 
     /**
-     * The branches the commit is on, as GitHub's `status` event names them: none of them where it is
-     * on no branch, and nothing where the forge did not say, as no check run's event does. The commit
-     * may be behind the head of each.
+     * The branches the commit is on, as GitHub's `status` event names them: none of them where it
+     * is on no branch, and nothing where the forge did not say, as no check run's event does. The
+     * commit may be behind the head of each.
      */
     branches(): readonly string[] | undefined {
         return this.#branches;

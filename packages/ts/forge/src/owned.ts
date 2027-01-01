@@ -164,9 +164,9 @@ export class OwnedRepository {
     }
 
     /**
-     * The custom properties GitHub sets on it, each with its values, by name: one GitHub leaves unset
-     * is left out. They are nothing where the listing does not say them, as GitHub's REST API alone
-     * does, in `Owner.repositoriesByRest`: a caller that needs them of every repository of an
+     * The custom properties GitHub sets on it, each with its values, by name: one GitHub leaves
+     * unset is left out. They are nothing where the listing does not say them, as GitHub's REST API
+     * alone does, in `Owner.repositoriesByRest`: a caller that needs them of every repository of an
      * organization lists its custom properties.
      */
     properties(): Properties | undefined {

@@ -906,8 +906,8 @@ export function statuses(asked: Repository, reference: string): Listing<CommitSt
  * after them: for a caller that reads what GitHub Actions and other apps report alone, at one
  * request less. What only a status says is not among them, so they do not say that a commit passed.
  *
- * @throws {ForgeError} `unsupported` on GitLab and Forgejo, which have statuses alone; and `bad_name`
- *   where `sha` is empty, `.` or `..`, or longer than is read
+ * @throws {ForgeError} `unsupported` on GitLab and Forgejo, which have statuses alone; and
+ *   `bad_name` where `sha` is empty, `.` or `..`, or longer than is read
  */
 export function checkRuns(asked: Repository, sha: string): Listing<Check> {
     if (asked.forge() !== 'github') {

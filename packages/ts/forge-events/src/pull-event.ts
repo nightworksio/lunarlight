@@ -136,9 +136,9 @@ function listedIn<T>(
 }
 
 /**
- * The reviewers the merge request event `found` names, or nothing where GitLab did not say: it leaves
- * `reviewers` out where there are none, and says so by the `reviewer_ids` of `attributes`, which an
- * older one does not send.
+ * The reviewers the merge request event `found` names, or nothing where GitLab did not say: it
+ * leaves `reviewers` out where there are none, and says so by the `reviewer_ids` of `attributes`,
+ * which an older one does not send.
  */
 function labReviewers(found: Members, attributes: Members): readonly Account[] | undefined {
     const ids = listedIn(attributes, 'reviewer_ids', wholeIn);
@@ -296,8 +296,8 @@ export class PullEvent {
     /**
      * Who did it, where the forge names them: GitHub's and Forgejo's `sender`, and GitLab's `user`.
      * An approval GitLab tells by its `approval` is that account's, and so is one taken back by its
-     * `unapproval`, but for one GitLab took back itself, as it may where commits are pushed: that is
-     * no act of whoever it names.
+     * `unapproval`, but for one GitLab took back itself, as it may where commits are pushed: that
+     * is no act of whoever it names.
      */
     actor(): Account | undefined {
         return this.#beside.actor;
