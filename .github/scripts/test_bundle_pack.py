@@ -1,4 +1,4 @@
-"""How @nightworksio/lunarlight-auth and -web reach a release:
+"""How @nightworksio/lunarlight-auth and -web reach a release, and -wasm npm:
 python3 -m unittest discover .github/scripts
 
 bindings/wasm/bundle-pack.sh packs a package made here, and refuses one that
@@ -137,6 +137,64 @@ class Pack(Scratch):
         self.refused("there is no directory", "web", "elsewhere")
 
 
+# A glue as wasm-bindgen writes one, over the smallest module there is.
+GLUE = """let started;
+export function initSync({ module }) { started = new WebAssembly.Instance(new WebAssembly.Module(module)); }
+export function version() { if (!started) throw new Error('not started'); return '0.2.0'; }
+export default async function start() {}
+"""
+
+
+@needs("node", "npm", "shasum")
+class Module(Scratch):
+    """npm.sh over a build made here, and bundle-pack.sh over what it wrote."""
+
+    def setUp(self):
+        super().setUp()
+        self.copied("bindings/wasm/npm.sh", PACK, "LICENSE-APACHE", "LICENSE-MIT", "NOTICE.md",
+                    *[str(path.relative_to(ROOT)) for path in (ROOT / "bindings/wasm/npm").iterdir()])
+        built = self.root / "built"
+        built.mkdir()
+        (built / "engines.js").write_text(GLUE)
+        (built / "engines.d.ts").write_text("export function version(): string;\n")
+        (built / "engines_bg.wasm").write_bytes(b"\0asm\1\0\0\0")
+        (built / "NOTICE-THIRD-PARTY.txt").write_text("notices\n")
+
+    def test_the_package_is_whole_and_starts_the_module_when_it_is_imported(self):
+        done = self.ran("bindings/wasm/npm.sh", "built", "0.2.0-rc.1")
+        self.assertEqual((done.returncode, done.stdout), (0, "target/lunarlight-wasm\n"), done.stderr)
+        packed = self.ran(PACK, "wasm", "target/lunarlight-wasm", "0.2.0-rc.1")
+        self.assertEqual(packed.returncode, 0, packed.stderr)
+        self.assertEqual(packed.stdout.strip(),
+                         "target/lunarlight-wasm-pack/nightworksio-lunarlight-wasm-0.2.0-rc.1.tgz")
+        installed = self.root / "app/node_modules/@nightworksio"
+        installed.mkdir(parents=True)
+        (self.root / "target/lunarlight-wasm").rename(installed / "lunarlight-wasm")
+        (self.root / "app/a.mjs").write_text(
+            "const module = await import('@nightworksio/lunarlight-wasm');\nconsole.log(module.version());\n")
+        ran = self.ran("node", "app/a.mjs")
+        self.assertEqual(ran.stdout, "0.2.0\n", ran.stderr)
+
+    def test_a_module_that_does_not_start_is_no_package(self):
+        (self.root / "built/engines_bg.wasm").write_bytes(b"none")
+        self.assertNotEqual(self.ran("bindings/wasm/npm.sh", "built").returncode, 0)
+        (self.root / "built/engines_bg.wasm").write_bytes(b"\0asm\1\0\0\0")
+        (self.root / "built/engines.js").write_text("export function initSync() {}\nexport default () => {};\n")
+        done = self.ran("bindings/wasm/npm.sh", "built")
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("the module exports no engine", done.stderr)
+
+    def test_each_entry_its_manifest_names_is_there(self):
+        said = json.loads((ROOT / "bindings/wasm/npm/package.json").read_text())
+        built = {"engines.js", "engines.d.ts", "engines_bg.wasm"}
+        for path in said["exports"]["."].values():
+            self.assertTrue((ROOT / "bindings/wasm/npm" / path).is_file(), path)
+        for path in (ROOT / "bindings/wasm/npm").glob("*.[jt]s"):
+            for named in re.findall(r"'\./([^']+)'", path.read_text()):
+                self.assertIn(named, built, path.name)
+        self.assertNotIn("publishConfig", said)
+
+
 class Bundle(Scratch):
     """bundle.sh refuses what it does not take before it builds anything:
     the scratch tree holds no build.sh, so a call that got past the
@@ -182,6 +240,9 @@ class Release(Scratch):
         self.called = self.root / "called"
         stubs = {
             BUNDLE: 'echo "bundle.sh $*" >> called; echo target/lunarlight-$1',
+            "bindings/wasm/build.sh": "mkdir -p built; echo built",
+            "bindings/wasm/npm.sh": 'echo "npm.sh $*" >> called; echo target/lunarlight-wasm',
+            ".github/scripts/third_party.py": "echo notices",
             PACK: 'echo "bundle-pack.sh $*" >> called; echo target/lunarlight-$1-pack/$1.tgz',
             ".github/scripts/licences.py": 'echo "licences.py $*" >> called',
             ".github/scripts/attach.sh": 'echo "attach.sh $*" >> called',
@@ -219,6 +280,17 @@ class Release(Scratch):
                     f"attach.sh --once {archive}",
                 ])
                 self.assertEqual((self.root / "output").read_text(), f"archive={archive}\n")
+
+    def test_the_module_is_packed_for_npm_from_the_build_the_release_attaches(self):
+        for tag, version in (("v0.2.0-rc.1", " 0.2.0-rc.1"), ("nightly-abc", "")):
+            with self.subTest(tag=tag):
+                done, called = self.released("wasm", TAG=tag, DRY_RUN="" if version else "1")
+                self.assertEqual(done.returncode, 0, done.stderr)
+                package = "target/lunarlight-wasm-pack/wasm.tgz"
+                self.assertEqual(called[1:4], [f"npm.sh built{version}",
+                                               f"bundle-pack.sh wasm target/lunarlight-wasm{version}",
+                                               f"licences.py check {package}"])
+                self.assertIn(f"package={package}\n", (self.root / "output").read_text())
 
     def test_a_pre_release_is_built_at_its_own_version(self):
         done, called = self.released("auth", TAG="v0.2.0-pre.1")
@@ -258,6 +330,13 @@ class Workflow(unittest.TestCase):
         self.assertIn("subject-path: ${{ steps.built.outputs.archive }}", body[attested:])
         for permission in ("id-token: write", "attestations: write", "contents: write"):
             self.assertIn(f"      {permission}\n", body)
+
+    def test_the_module_s_package_is_attested_and_published_with_the_rest(self):
+        body = self.job("wasm")
+        self.assertIn("            ${{ steps.built.outputs.package }}\n", body[body.index("attest-build-provenance"):])
+        self.assertIn("          name: npm-wasm\n          path: ${{ steps.built.outputs.package }}\n", body)
+        self.assertIn("          name: npm-packages\n", self.job("npm-package"))
+        self.assertIn("          pattern: npm-*\n", self.job("npm-publish"))
 
     def test_nothing_a_bundle_is_built_from_is_restored_from_a_cache(self):
         body = self.job("bundle")

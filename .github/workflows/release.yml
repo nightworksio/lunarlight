@@ -156,6 +156,8 @@ jobs:
           path: ${{ steps.built.outputs.archive }}
           if-no-files-found: error
 
+  # The module, as an archive on the release and as @nightworksio/lunarlight-wasm
+  # for npm, which npm-publish takes with the rest.
   wasm:
     if: ${{ !startsWith(inputs.tag, 'check-v') }}
     needs: ref
@@ -176,6 +178,10 @@ jobs:
       - run: .github/scripts/wasm-bindgen.sh --install
       - run: .github/scripts/install-tool.sh wasm-opt
       - run: .github/scripts/install-tool.sh cargo-about
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
       - id: built
         run: .github/scripts/release.sh wasm
         env:
@@ -183,7 +189,14 @@ jobs:
       - if: env.DRY_RUN != '1'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: ${{ steps.built.outputs.archive }}
+          subject-path: |
+            ${{ steps.built.outputs.archive }}
+            ${{ steps.built.outputs.package }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-wasm
+          path: ${{ steps.built.outputs.package }}
+          if-no-files-found: error
 
   # @nightworksio/lunarlight-auth and @nightworksio/lunarlight-web, each
   # built from the tag by bindings/wasm/bundle.sh, with the toolchain,
@@ -456,8 +469,9 @@ jobs:
       - if: steps.gate.outputs.publish == 'yes'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: npm-packages
+          pattern: npm-*
           path: ${{ runner.temp }}/npm
+          merge-multiple: true
       # The npm that Node 24 carries, which publishes by trusted publishing.
       - if: steps.gate.outputs.publish == 'yes'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0

@@ -58,6 +58,15 @@ A release carries both. `release.yml` builds each from the release's tag
 at its version, `bundle-pack.sh` packs it, and the run that built it
 attests the tarball and attaches it to the release, once.
 
+## The module on npm
+
+`@nightworksio/lunarlight-wasm` is the default build with no TypeScript beside
+it. [`npm/`](npm/README.md) holds its manifest and the entries that start the
+module in Node, in a Worker and in a browser; `npm.sh` writes the package from
+what `build.sh` built, and imports it in Node once. `release.yml`'s `wasm` job
+packs it from the build it attaches, and `npm-publish` stages it with the
+other packages.
+
 ## Size
 
 `vectors.sh` builds each feature on its own, webhook whole, and `redact`
