@@ -18,10 +18,12 @@ with SHA-256 over `1800000000.` and the body, by the key
 ## `read/`
 
 `expect.ok` is what a reader makes of the cassette: each header as its name and
-its value, and a body with its pieces joined. What is not in the file is `null`,
-but for `unconnected`, why no connection was made, which is there only where the
-file says it: a reader passes over a name it does not know, a value that is no
-name, `other`, and the field beside any other answer.
+its value, and a body with its pieces joined. What is not in the file is `null`.
+
+Why no connection was made, `unconnected`, is there only where the file says
+it: a reader passes over a name it does not know, a value that is no name,
+`other`, and the field beside any other answer.
+
 An implementation that writes cassettes also writes each `file` again, byte for
 byte, from what it read.
 
