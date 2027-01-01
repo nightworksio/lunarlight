@@ -15,6 +15,7 @@ import json
 import re
 from collections.abc import Callable, Mapping
 from functools import wraps
+from types import TracebackType
 from typing import Any, Final, NamedTuple, TypeVar
 
 from lunarlight_native import _native
@@ -26,6 +27,7 @@ __all__ = [
     "Failure",
     "Fault",
     "Refusal",
+    "Refusing",
     "asked",
     "carried",
     "error",
@@ -141,6 +143,43 @@ def error(
     refusal = made(said)
     refusal.said = said.said
     return refusal
+
+
+class Refusing:
+    """What a package makes each of its calls in, ``with refusing:``, so
+    that a failure of the engine's is raised as :func:`error` makes one, and
+    :class:`Failure` leaves no package. The call is made in the caller's own
+    frame: none of this one holds what it is handed, which may be a secret.
+
+    A number past what the engine counts, which Python refuses before the
+    engine is called, is a ``ValueError`` as well. An ``OverflowError`` of
+    the caller's own code, such as the client a request is sent with, is its
+    own and is let out as it is.
+    """
+
+    __slots__ = ("_default", "_kinds")
+
+    def __init__(
+        self,
+        kinds: Mapping[str, Callable[[Failed], Refusal]],
+        *,
+        default: Callable[[Failed], Refusal] | None = None,
+    ) -> None:
+        self._kinds = kinds
+        self._default = default
+
+    def __enter__(self) -> None:
+        """Nothing: it holds nothing of a call, so one serves every call."""
+
+    def __exit__(
+        self, kind: type[BaseException] | None, raised: BaseException | None, trace: TracebackType | None
+    ) -> None:
+        if isinstance(raised, Failure):
+            raise error(raised, self._kinds, default=self._default) from None
+        # What Python refuses to hand the engine is raised where the call is
+        # made, and has no frame below it.
+        if isinstance(raised, OverflowError) and trace is not None and trace.tb_next is None:
+            raise ValueError("a number is negative or larger than the engine counts") from None
 
 
 def carried() -> dict[str, str]:
