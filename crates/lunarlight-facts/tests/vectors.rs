@@ -25,7 +25,8 @@
 //!   or `{ "back": … }`, or the name of a step that holds nothing.
 //! - A comment is its `kind`, its `text` between its marks, its `at` with
 //!   its marks, and the declaration it is `within`.
-//! - An error is its `code` and its `at`. Its sentence may be reworded.
+//! - An error is its `kind`, its `at`, and as `parser` the word its parser
+//!   has for it, where it has one. Its sentence may be reworded.
 //!
 //! An input with a `tool` asks for the directives of that tool in the
 //! comments, and `expect` is `{ "ok": { "directives": [ … ] } }` alone. A
@@ -320,10 +321,13 @@ fn written(facts: &Facts) -> Json {
             ("within", comment.within.into()),
         ])
     });
-    let errors = each(
-        &facts.errors,
-        |error| json!({ "code": error.kind(), "at": at(error.at()) }),
-    );
+    let errors = each(&facts.errors, |error| {
+        object([
+            ("kind", Json::from(error.kind().name())),
+            ("parser", error.parser_code().into()),
+            ("at", at(error.at())),
+        ])
+    });
     object([
         ("declarations", declarations),
         ("calls", calls),

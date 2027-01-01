@@ -143,13 +143,13 @@ fn forgetting_lets_go_of_every_source_read_and_reading_goes_on() {
 #[test]
 fn a_source_without_a_tree_says_where_and_why() {
     let deep = format!("fn f() {{ {}a }}", "!".repeat(OFTEN));
-    for (source, code, start) in [
-        ("fn f() {\n  )", "unreadable-token", 11),
-        ("fn f() {\n  let = }", "syntax", 15),
-        (&deep, "nesting-too-deep", 166),
+    for (source, kind, start) in [
+        ("fn f() {\n  )", ErrorKind::UnreadableToken, 11),
+        ("fn f() {\n  let = }", ErrorKind::Syntax, 15),
+        (&deep, ErrorKind::NestingTooDeep, 166),
     ] {
         let error = tree(source).err().unwrap();
-        assert_eq!((error.code, error.at.start), (code, start));
+        assert_eq!((error.kind, error.at.start), (kind, start));
     }
 }
 

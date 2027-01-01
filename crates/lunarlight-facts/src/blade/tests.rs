@@ -50,10 +50,10 @@ fn shown(source: &str) -> Vec<&str> {
         .collect()
 }
 
-/// The codes of the errors of `source`, with the text at each.
+/// The kinds of the errors of `source`, with the text at each.
 fn errors(source: &str) -> Vec<(&'static str, &str)> {
     let facts = read(source);
-    let error = |error: &Error| (error.code, error.at.text(source).unwrap());
+    let error = |error: &Error| (error.kind.name(), error.at.text(source).unwrap());
     facts.errors.iter().map(error).collect()
 }
 
@@ -102,17 +102,14 @@ fn an_echo_is_php_whose_text_is_output() {
 
 #[test]
 fn what_is_unread_of_an_echo_is_an_error_where_the_template_has_it() {
-    assert_eq!(errors("a\n{{ f( }} b"), [("expected", "")]);
+    assert_eq!(errors("a\n{{ f( }} b"), [("syntax", "")]);
     let facts = read("a\n{{ f( }}");
     assert_eq!(facts.errors.first().unwrap().at.position.line, 2);
 }
 
 #[test]
 fn an_echo_that_is_never_closed_runs_to_the_end() {
-    assert_eq!(
-        errors("a {{ f('x') b"),
-        [("syntax", "{{"), ("expected-after", "b")]
-    );
+    assert_eq!(errors("a {{ f('x') b"), [("syntax", "{{"), ("syntax", "b")]);
     assert_eq!(
         calls("a {!! f('x')"),
         [call(CallKind::Function, "f", "f('x')")]
@@ -228,7 +225,7 @@ fn a_directive_blade_does_not_know_is_one_where_its_arguments_are_php() {
     // What follows a name that is no directive is still read.
     assert_eq!(calls("@media (a {{ f() }})").len(), 1);
     // A known one says what is wrong with its arguments.
-    assert_eq!(errors("@if(f(1 2))").first(), Some(&("expected", "2")));
+    assert_eq!(errors("@if(f(1 2))").first(), Some(&("syntax", "2")));
     assert_eq!(calls("@if(f(1 2))").first().unwrap().0, CallKind::Directive);
 }
 
@@ -371,10 +368,7 @@ fn php_that_is_never_closed_runs_to_the_end() {
     assert_eq!(shown("a @php f('b');"), ["a "]);
     assert_eq!(calls("a <?php f('b');").len(), 1);
     assert_eq!(read("a <?php f('b');").errors, []);
-    assert_eq!(
-        errors("@php(f()"),
-        [("syntax", "("), ("unclosed-delimiter", "")]
-    );
+    assert_eq!(errors("@php(f()"), [("syntax", "("), ("syntax", "")]);
 }
 
 #[test]

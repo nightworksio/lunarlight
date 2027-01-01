@@ -19,14 +19,12 @@ use crate::location::next;
 use crate::markup::{Attribute, Tag, opening, opens, raw};
 use crate::place::Place;
 use crate::{
-    Argument, Call, CallKind, CommentKind, Error, Kind, Position, Quote, Reason, Text, Value,
+    Argument, Call, CallKind, CommentKind, Error, ErrorKind, Kind, Position, Quote, Reason, Text,
+    Value,
 };
 
 /// What a byte of PHP is written over with, which no tag gives a meaning.
 const OVER: u8 = b'_';
-
-/// The code of a tag that nothing closes.
-const SYNTAX: &str = "syntax";
 
 /// Where HTML is in the source, outside the PHP, and the declaration it is
 /// in.
@@ -113,11 +111,9 @@ impl Reader<'_> {
     /// Keeps that what opens at `open` is never closed, and answers the end
     /// of the source.
     fn unclosed_html(&mut self, open: usize) -> usize {
-        self.facts.errors.push(Error {
-            code: SYNTAX,
-            reason: Reason::UnclosedTag,
-            at: self.lines.locate(open..open.saturating_add(1)),
-        });
+        let at = self.lines.locate(open..open.saturating_add(1));
+        let error = Error::new(ErrorKind::Syntax, Reason::UnclosedTag, at);
+        self.facts.errors.push(error);
         self.tokens.readable.len()
     }
 
