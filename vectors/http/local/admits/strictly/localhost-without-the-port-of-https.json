@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "local/admits/strictly/localhost-without-the-port-of-https",
+  "input": {
+    "listening": {
+      "port": 443,
+      "encrypted": true,
+      "beyond": false,
+      "strictly": true,
+      "names": []
+    },
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "host"
+  }
+}
