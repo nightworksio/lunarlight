@@ -339,9 +339,8 @@ jobs:
       # no green run in reach leaves nothing to compare with, and fails
       # rather than pass unread: `just vectors-touched`, against origin/main. A
       # crate that passes by a commit's waiver alone has its mutants of the
-      # change tested against its vectors runner (vectors-waived.sh), and each
-      # that survives is named in the summary: a line no vector reads, which the
-      # waiver vouches for.
+      # change tested against its vectors runner (vectors-waived.sh), and the
+      # summary names each that survives: a line no vector reads.
       vectors-directory: vectors
       vectors-setup: node-modules
       vectors-tools: cargo-nextest cargo-mutants wasm-opt
