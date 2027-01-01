@@ -230,6 +230,11 @@ final class CryptoNoTraceShowsTest extends TestCase
                     ->signedUnder(Crypto\Algorithm::EcdsaP256Sha256)
                     ->sign(Crypto\PrivateKey::ed25519(new Secret(str_pad(self::SHOWN, 32, '.'), 'SIGNING_KEY'))),
             ],
+            'an authority signed under an algorithm its key does not take' => [
+                static fn(): mixed => Crypto\SelfSignedAuthority::ofAnyName('CA')
+                    ->signedUnder(Crypto\Algorithm::EcdsaP256Sha256)
+                    ->sign(Crypto\PrivateKey::ed25519(new Secret(str_pad(self::SHOWN, 32, '.'), 'SIGNING_KEY'))),
+            ],
             'a token whose certificates are none' => [
                 static fn(): mixed => Crypto\Compact::read(Crypto\Jws::compact(
                     Crypto\Jws::signingInput('{"alg":"EdDSA","x5c":["' . self::SECRET . '"]}', self::SECRET),

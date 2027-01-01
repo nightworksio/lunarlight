@@ -46,6 +46,7 @@ mod jws_error;
 mod key;
 mod made;
 mod names;
+mod own;
 mod password;
 mod pem;
 #[cfg(feature = "crypto-rustcrypto")]
@@ -107,6 +108,7 @@ pub(crate) use key::SharedKey;
 pub(crate) use key::text;
 pub(crate) use made::{Named, Purpose, SelfSigned};
 pub(crate) use names::{AlternativeName, NameConstraints, NameKind};
+pub(crate) use own::SelfSignedAuthority;
 pub(crate) use password::{Hashing, PasswordError, PasswordHash, PasswordLimits, PasswordReason};
 pub(crate) use pem::{Pem, PemError, PemReason};
 #[cfg(feature = "crypto-rustcrypto")]
@@ -200,6 +202,7 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .identity_class::<Check>()
         .identity_class::<Named>()
         .identity_class::<SelfSigned>()
+        .identity_class::<SelfSignedAuthority>()
         .identity_class::<Authority>()
         .identity_class::<VapidKey>()
         .identity_class::<Subject>()

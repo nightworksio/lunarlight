@@ -218,6 +218,10 @@ final class CryptoPrintsNothingTest extends TestCase
                 static fn(): object => Crypto\SelfSigned::of([Crypto\Named::dns('db.internal')]),
                 self::SHOWN,
             ],
+            Crypto\SelfSignedAuthority::class => [
+                static fn(): object => Crypto\SelfSignedAuthority::permitting('CA', ['db.internal']),
+                self::SHOWN,
+            ],
             Crypto\AlternativeName::class => [
                 static fn(): object => self::certificate()->alternativeNames()[0]
                     ?? throw new RuntimeException('a certificate made here has a name'),
