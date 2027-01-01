@@ -621,7 +621,7 @@ The job runs at that moment, and once. A `Wake` may name any job of the
 application, and a job leaves one by answering it, where it would answer
 nothing:
 
-<!-- from: crates/lunarlight-moth/src/jobs.rs -->
+<!-- from: crates/lunarlight-moth/src/wake.rs -->
 
 ```rust
 /// Sends the posts that are due, and wakes itself for the next.
@@ -629,6 +629,13 @@ async fn post(next: Arc<Option<SystemTime>>, _: Fired) -> Result<Option<Wake>, s
     Ok(next.map(|at| Wake::at("post", at)))
 }
 ```
+
+The work left through a `Leave` answers one alike, where the instant is known
+only after the answer.
+
+A `Wake` is run at most once: a run that fails, or is cut as its process ends, is
+not run again for it. Name a job of `App::schedule_at` where the work must be done
+in the end: it is run again for as long as its moment stays where it was.
 
 [What each host does](../spec/moth-hosts.md#a-job-an-answer-wakes) with one is
 in the specification: Lambda, Fastly and a plain component run none.
