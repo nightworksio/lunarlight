@@ -79,6 +79,8 @@ use serde_json::Value;
 pub use refused::{Refused, Timing};
 pub use rules::{ALGORITHMS, IdToken, LEEWAY, Rules, Screened};
 
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
 mod messages;
 mod pattern;
 #[cfg(feature = "problem")]
