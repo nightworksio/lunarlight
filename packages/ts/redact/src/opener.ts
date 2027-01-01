@@ -140,7 +140,7 @@ export function withheldOf(line: Uint8Array, { word, ends, isUsual, command }: H
 /** Where the last `<<` of `line` starts, the last `<<<` where there is none, or -1. */
 export function lastHere(line: Uint8Array): number {
     let string = -1;
-    for (let end = line.lastIndexOf(0x3c) + 1; end > 0; ) {
+    for (let end = line.lastIndexOf(0x3c) + 1; end > 0;) {
         const start = back(line, isHere, end);
         if (end - start === 2) {
             return start;

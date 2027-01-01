@@ -179,20 +179,14 @@ export class Flags extends LineReader {
     #known(at: number, end: number): Read | undefined {
         const password = position(this.keys, 'password');
         const login = this.#unnamed(at, end);
-        return login && password >= 0
-            ? this.#given(password, login.end, login.value)
-            : undefined;
+        return login && password >= 0 ? this.#given(password, login.end, login.value) : undefined;
     }
 
     /**
      * What is said of the argument after a flag for `key` that ends at `end`, whose value `valueOf`
      * tells, where it is no here-document.
      */
-    #given(
-        key: number,
-        end: number,
-        valueOf: (argument: Argument) => Range | undefined,
-    ): Read {
+    #given(key: number, end: number, valueOf: (argument: Argument) => Range | undefined): Read {
         const argument = this.#argument(end);
         if (!argument) {
             return { found: [] };

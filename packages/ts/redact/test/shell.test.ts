@@ -8,17 +8,80 @@ const SECRET = 'zqxjkv';
 /** What hands the word after it over as a secret. */
 const HANDED = [
     ...['mysql -p', 'sshpass -p ', 'curl -u n:', 'curl -un:', 'tool --password ', 'tool --token '],
-    ...['tool --password-stdin <<<', 'tool --password-stdin <<< ', 'token=<<<', 'PASSWORD=$(cat <<<'],
+    ...[
+        'tool --password-stdin <<<',
+        'tool --password-stdin <<< ',
+        'token=<<<',
+        'PASSWORD=$(cat <<<',
+    ],
 ];
 
 /** What a word begins with that is no plain one, whatever follows. */
-const BEGUN = ['"a",b', '"a"]b', "'a'}b", '"a",$(', 'a"', "a'", 'a\\', '$(', '$(echo ', '`', '$X"', '${X"', '"\\', "'\\", 'b"', "$'", '""a', '"$('];
+const BEGUN = [
+    '"a",b',
+    '"a"]b',
+    "'a'}b",
+    '"a",$(',
+    'a"',
+    "a'",
+    'a\\',
+    '$(',
+    '$(echo ',
+    '`',
+    '$X"',
+    '${X"',
+    '"\\',
+    "'\\",
+    'b"',
+    "$'",
+    '""a',
+    '"$(',
+];
 
 /** What a command line is made of. */
 const PIECES = [
-    ...['"', "'", '\\', '$(', ')', '`', ' ', '  ', '\t', 'a', 'b1', '$X', '<<<', '|', ';', ':', '='],
+    ...[
+        '"',
+        "'",
+        '\\',
+        '$(',
+        ')',
+        '`',
+        ' ',
+        '  ',
+        '\t',
+        'a',
+        'b1',
+        '$X',
+        '<<<',
+        '|',
+        ';',
+        ':',
+        '=',
+    ],
     // What ends a word somewhere, or begins or ends a name, a list or a sentence.
-    ...[',', ']', '}', '[', '{', '(', '&', '<', '>', '#', '!', '-', '--', '.', '/', '?', '%', '@', '_', 'n'],
+    ...[
+        ',',
+        ']',
+        '}',
+        '[',
+        '{',
+        '(',
+        '&',
+        '<',
+        '>',
+        '#',
+        '!',
+        '-',
+        '--',
+        '.',
+        '/',
+        '?',
+        '%',
+        '@',
+        '_',
+        'n',
+    ],
     // What may be an anchor, a tag or a key, and a note behind a word that may be one.
     ...['&a:', '!x=', '&a=', ': # '],
 ];
@@ -51,7 +114,9 @@ test('a secret in what is handed over never shows, however a shell reads it', ()
 test('a plain word is told apart from what stands after it', () => {
     const redactor = new Redactor();
     for (const handed of HANDED.filter((one) => !one.includes('$('))) {
-        for (const word of handed.endsWith(':') ? [SECRET] : [SECRET, `"${SECRET} x"`, `'${SECRET} x'`]) {
+        for (const word of handed.endsWith(':')
+            ? [SECRET]
+            : [SECRET, `"${SECRET} x"`, `'${SECRET} x'`]) {
             const shown = redactor.text(`${handed}${word} after`);
             expect(shown, handed).not.toContain(SECRET);
             expect(shown, handed).toMatch(/ after$/);
@@ -63,14 +128,34 @@ test('each secret of a line goes that goes on a line of its own', () => {
     const redactor = new Redactor();
     const draw = drawn(11);
     const one = (of: readonly string[]) => of[draw(of.length)] ?? '';
-    const words = ['@', '"@"', "'@'", '"@ b"', "'a @'", '"a"@', 'a@', '"@",b', '$(echo @)', 'a\\ @', '-@', '"-@"'];
-    const listed = ['["--password", "@"]', '["--password","-@"]', '["mysql", "-p@"]', '--password "" --x @'];
+    const words = [
+        '@',
+        '"@"',
+        "'@'",
+        '"@ b"',
+        "'a @'",
+        '"a"@',
+        'a@',
+        '"@",b',
+        '$(echo @)',
+        'a\\ @',
+        '-@',
+        '"-@"',
+    ];
+    const listed = [
+        '["--password", "@"]',
+        '["--password","-@"]',
+        '["mysql", "-p@"]',
+        '--password "" --x @',
+    ];
     for (let count = 0; count < 6000; count++) {
         const parts = Array.from({ length: 2 + draw(2) }, (_, at) => {
             const part = draw(5) === 0 ? one(listed) : `${one(HANDED)}${one(words)}`;
             return [part.replace('@', `${SECRET}${at}`), `${SECRET}${at}`] as const;
         });
-        const line = parts.map(([part]) => part).join(one([' ', ';', '&&', '|', '&', ' ; ', ' && ', ' | ', ', ']));
+        const line = parts
+            .map(([part]) => part)
+            .join(one([' ', ';', '&&', '|', '&', ' ; ', ' && ', ' | ', ', ']));
         const shown = redactor.text(line);
         for (const [part, secret] of parts) {
             const isLeft = redactor.text(part).includes(secret);
@@ -86,7 +171,10 @@ test('a plain word is no proof for the one after it', () => {
         for (const two of words) {
             for (const three of words) {
                 const line = ['password=<<<', ';token=<<<', ';secret=<<<']
-                    .map((handed, at) => handed + ([one, two, three][at] ?? '').replace('@', `${SECRET}${at}`))
+                    .map(
+                        (handed, at) =>
+                            handed + ([one, two, three][at] ?? '').replace('@', `${SECRET}${at}`),
+                    )
                     .join('');
                 expect(redactor.text(line), line).not.toContain(SECRET);
             }
@@ -96,12 +184,28 @@ test('a plain word is no proof for the one after it', () => {
 
 test('a secret is read as one whatever the command that is glued to it is called', () => {
     const redactor = new Redactor();
-    const handed = ['mysql -p@', 'mysql -p-@', 'curl -un:@', 'curl -u n:@', 'tool --password @', 'mysql -p"@"'];
-    const next = ['sshpass -p "#"', 'dbpassword=#', 'gh-token --token #', 'mysql -p#', 'passwd', 'ls'];
+    const handed = [
+        'mysql -p@',
+        'mysql -p-@',
+        'curl -un:@',
+        'curl -u n:@',
+        'tool --password @',
+        'mysql -p"@"',
+    ];
+    const next = [
+        'sshpass -p "#"',
+        'dbpassword=#',
+        'gh-token --token #',
+        'mysql -p#',
+        'passwd',
+        'ls',
+    ];
     for (const first of handed) {
         for (const second of next) {
             for (const sign of [';', '|', '||', '&', '&&', ' ; ']) {
-                const line = `${first}${sign}${second}`.replace('@', `${SECRET}0`).replace('#', `${SECRET}1`);
+                const line = `${first}${sign}${second}`
+                    .replace('@', `${SECRET}0`)
+                    .replace('#', `${SECRET}1`);
                 expect(redactor.text(line), line).not.toContain(SECRET);
             }
         }
@@ -112,9 +216,17 @@ test('a flag is read behind what looks like an anchor, and glued to a list', () 
     const redactor = new Redactor();
     for (const line of [
         ...['"password": &curl -u n:@', '"password": !tool --token @', '"password": &sshpass -p @'],
-        ...['"password": &tool --token @', '"password": !!str --token @', '"password": &curl -un:@'],
+        ...[
+            '"password": &tool --token @',
+            '"password": !!str --token @',
+            '"password": &curl -un:@',
+        ],
         ...['password: [token=]--password @ --host -', 'password: [token=]mysql -p@'],
-        ...['password: [token=]--password @x=--password -', '"password": [1]--token @', '"a": {"b": 1}--token @'],
+        ...[
+            'password: [token=]--password @x=--password -',
+            '"password": [1]--token @',
+            '"a": {"b": 1}--token @',
+        ],
     ]) {
         expect(redactor.text(line.replace('@', SECRET)), line).not.toContain(SECRET);
     }
@@ -123,7 +235,17 @@ test('a flag is read behind what looks like an anchor, and glued to a list', () 
 });
 
 /** What stands between a key and its value, and may be an anchor, a tag, a value or a key. */
-const SIGNED = ['&a: ', '!x= ', '&a= ', '&a:', '!x=', '!a &b: ', '&token: ', '!token= ', '&password: '];
+const SIGNED = [
+    '&a: ',
+    '!x= ',
+    '&a= ',
+    '&a:',
+    '!x=',
+    '!a &b: ',
+    '&token: ',
+    '!token= ',
+    '&password: ',
+];
 
 test('a word that begins as an anchor and ends as a key hides what is after it, and goes', () => {
     const redactor = new Redactor();
@@ -153,9 +275,23 @@ test('a key within what is hidden hides the value after it', () => {
     const redactor = new Redactor();
     for (const line of [
         ...['--token <<EOTpassword: @', '--token <<EOTpassword= @', '--token <<EOT}token= @'],
-        ...['password = <<EOT"token": @', 'token=<<<!password = @', 'Authorization: &&Authorization: #@'],
-        ...['password=`a`)@', '"password": `a`&@', '--token password = @:|token=[', "token=<<<token={ '@"],
-        ...['password= ```@', 'password = `a password: `;@', 'password = Xyztoken=`@', 'password: &token: @'],
+        ...[
+            'password = <<EOT"token": @',
+            'token=<<<!password = @',
+            'Authorization: &&Authorization: #@',
+        ],
+        ...[
+            'password=`a`)@',
+            '"password": `a`&@',
+            '--token password = @:|token=[',
+            "token=<<<token={ '@",
+        ],
+        ...[
+            'password= ```@',
+            'password = `a password: `;@',
+            'password = Xyztoken=`@',
+            'password: &token: @',
+        ],
     ]) {
         expect(redactor.text(line.replace('@', SECRET)), line).not.toContain(SECRET);
     }

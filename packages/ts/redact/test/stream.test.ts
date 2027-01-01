@@ -125,24 +125,15 @@ test('a line written on one of a value below its key is of it, as when the text 
     const redactor = new Redactor({ known: known('one\ntwo', 'next', 'x\n\n\ny') });
     const begin = joined('-----BEGIN PRIV<>ATE KEY-----');
     for (const [text, expected] of [
-        [
-            'token: |\n  a one\ntwo c\n  b\nlast: 1',
-            'token: |\n  [REDACTED]\n  [REDACTED]\nlast: 1',
-        ],
-        [
-            'token: |\n  a x\n\n\ny\n  b\nlast: 1',
-            'token: |\n  [REDACTED]\n  [REDACTED]\nlast: 1',
-        ],
+        ['token: |\n  a one\ntwo c\n  b\nlast: 1', 'token: |\n  [REDACTED]\n  [REDACTED]\nlast: 1'],
+        ['token: |\n  a x\n\n\ny\n  b\nlast: 1', 'token: |\n  [REDACTED]\n  [REDACTED]\nlast: 1'],
         [
             `token: |\n  ${begin}\n  QUJD\nb c\n  d\nlast: 1`,
             'token: |\n  [REDACTED][REDACTED]\n  [REDACTED]\nlast: 1',
         ],
         // One that a match begins on is where it began.
         ['token: |\n  a\nnext: 1\n  b', 'token: |\n  [REDACTED]\n[REDACTED]: 1\n  b'],
-        [
-            'a one\ntwo\ntoken: |\n  a\nlast: 1',
-            'a [REDACTED]\ntoken: |\n  [REDACTED]\nlast: 1',
-        ],
+        ['a one\ntwo\ntoken: |\n  a\nlast: 1', 'a [REDACTED]\ntoken: |\n  [REDACTED]\nlast: 1'],
     ] as const) {
         const once = whole(redactor, text);
         expect(once[0]).toBe(expected);
@@ -718,10 +709,7 @@ test('a body right after what a key or a shape took is held until its end may ha
             '[REDACTED][REDACTED]Authorization: [REDACTED] [REDACTED]',
         ],
         // And what is glued to a list.
-        [
-            `"password":["a"]${body.slice(0, 39)}\n${end}"`,
-            `"password":[REDACTED]\n${end}"`,
-        ],
+        [`"password":["a"]${body.slice(0, 39)}\n${end}"`, `"password":[REDACTED]\n${end}"`],
     ] as const) {
         expect(cutAnywhere(redactor, text + after), text).toBe(expected + after);
     }

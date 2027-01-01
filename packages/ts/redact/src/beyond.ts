@@ -97,7 +97,12 @@ type Until =
           /** Whether the string is glued to a value, so that its quotes go with it. */
           readonly isGlued?: true;
       }
-    | { readonly is: 'word'; readonly key: number; readonly word: Uint8Array; readonly ends: Ending }
+    | {
+          readonly is: 'word';
+          readonly key: number;
+          readonly word: Uint8Array;
+          readonly ends: Ending;
+      }
     /** Nothing, as what would end it is withheld itself. */
     | { readonly is: 'never'; readonly key: number }
     /**
@@ -442,7 +447,8 @@ function reads(
         // What is in a string that is glued to a value is read for keys, as it is where the line closes
         // it.
         from = after === undefined ? view.length + 1 : isGlued ? 0 : after;
-        const rest = after !== undefined && until.is === 'quote' ? glue(line, after, key) : undefined;
+        const rest =
+            after !== undefined && until.is === 'quote' ? glue(line, after, key) : undefined;
         hide(isGlued && rest?.hidden !== undefined ? 0 : rest?.hidden, key);
         beyond = after === undefined ? beyond : { lines, tail, until: rest?.until };
         append(
@@ -546,9 +552,7 @@ function endOf(
             // passed, as the one between the two of a `\r\n` is.
             const isBlank = !joined && run(view, isSpace, 0) === view.length;
             const isLast = ends && !isBlank && !goesOn(line);
-            return isLast
-                ? { to: view.length, from: view.length }
-                : { to: slashes };
+            return isLast ? { to: view.length, from: view.length } : { to: slashes };
         }
     }
 }
@@ -797,7 +801,14 @@ function valueAt(
     }
     const isStop = (end: number) => end - start === stop;
     const from = tagged ? propertiesAt(view, start, { ends: true }, isStop).at : start;
-    const given = givenTo(line, from, key, false, siteOf(form, line.ends, line.last, tagged), glued);
+    const given = givenTo(
+        line,
+        from,
+        key,
+        false,
+        siteOf(form, line.ends, line.last, tagged),
+        glued,
+    );
     if (given) {
         return { ...given, since: from };
     }
@@ -807,7 +818,9 @@ function valueAt(
         if (stop === undefined) {
             const string = opening(view, from, { isShort });
             const isOpen = string && !closing(view, string.start, string.quote);
-            const until: Until | undefined = isOpen && { is: 'quote', key, quote: string.quote };
+            const until: Until | undefined = isOpen
+                ? { is: 'quote', key, quote: string.quote }
+                : undefined;
             return { beyond: goingOn(until), from: at, hidden: from, values: [] };
         }
         // Of `-p"a b"` the rules know the first word alone.
@@ -871,7 +884,9 @@ function valueAt(
     const alone = !isYaml && !line.ends ? true : undefined;
     // What is gone is read once, where an anchor before it ends in a key of its own.
     const isOn = rest !== undefined || (!isGone && slashes === from);
-    const on = isOn ? either(rest, gluedOn(line, key, from, { isArgument, mayHoldKey })) : undefined;
+    const on = isOn
+        ? either(rest, gluedOn(line, key, from, { isArgument, mayHoldKey }))
+        : undefined;
     return {
         beyond: {
             ...goingOn(on),
@@ -890,13 +905,7 @@ function valueAt(
  * As `valueAt`, and hidden to the end of the line where a command gives the value, which is not read, or
  * where something is glued to an empty string.
  */
-function opens(
-    line: Line,
-    at: number,
-    opener: Opener,
-    apostrophe: boolean,
-    glued: number,
-): Opened {
+function opens(line: Line, at: number, opener: Opener, apostrophe: boolean, glued: number): Opened {
     const opened = valueAt(line, at, opener, apostrophe, glued);
     const from = opened.since ?? at;
     const { raw } = line;
