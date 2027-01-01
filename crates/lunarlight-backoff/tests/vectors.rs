@@ -17,7 +17,7 @@
 //!   `{ "ok": { "wait_ms": <n> } }`: `first_ms × 2^failures`, held to the
 //!   longer of `longest_ms` and `first_ms`, and where `jitter` is `true`
 //!   and there is a draw, `half + half × draw ÷ 65536` with
-//!   `half = wait ÷ 2`.
+//!   `half = wait ÷ 2`, at least 1 where the wait is not 0.
 //! - `jitter/…`: `input` is `{ "wait_ms", "percent", "draw" }`, a wait,
 //!   the share it is moved by and a draw. `expect` is
 //!   `{ "ok": { "wait_ms": <n> } }`, the wait moved, or
