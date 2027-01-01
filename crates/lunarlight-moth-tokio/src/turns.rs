@@ -55,6 +55,12 @@ impl<S: Sql + Send + 'static> Turns for Shared<S> {
         })
     }
 
+    async fn forget(&self, jobs: &[String], now: Timestamp) -> Result<u64, String> {
+        let jobs: Vec<&str> = jobs.iter().map(String::as_str).collect();
+        let forgotten = self.0.forget(&jobs, now).await;
+        forgotten.map_err(|broke| format!("the wakes of no job are not let go of: {broke}"))
+    }
+
     fn lasts(&self) -> bool {
         true
     }

@@ -9,7 +9,7 @@ mod served {
     use std::future::{Future, poll_fn};
     use std::io;
     use std::net::SocketAddr;
-    use std::num::NonZeroU32;
+    use std::num::{NonZeroU32, NonZeroUsize};
     use std::pin::pin;
     use std::time::{Duration, UNIX_EPOCH};
 
@@ -24,7 +24,8 @@ mod served {
     use lunarlight_ledger::Ledger;
     use lunarlight_moth::doctor::{Check, Finding};
     use lunarlight_moth::{
-        App, Body, Fails, Feature, Health, Limits, Line, Peer, RateLimits, TrustedProxies, Wake,
+        App, Body, Fails, Feature, Health, Later, Leave, Limits, Line, Peer, RateLimits, Refusal,
+        TrustedProxies, Wake,
     };
     use lunarlight_moth_auth::{AppAuth, Bearer};
     use lunarlight_moth_otel::{AppOtel as _, Metering, Temporality};
@@ -708,6 +709,14 @@ mod served {
             .unwrap()
             .get("/wake/far", wakes(4_102_444_800))
             .unwrap()
+            .later(Later::new(NonZeroUsize::MIN))
+            .get("/wake/left", |leave: Leave| async move {
+                let at = UNIX_EPOCH + Duration::from_secs(4_102_444_801);
+                let work = async move { Wake::at("tidy", at) };
+                leave.place()?.leave("hold", work, |_| async {});
+                Ok::<_, Refusal>("left")
+            })
+            .unwrap()
             .schedule("tidy", yearly, move |_, _| {
                 ran.send(()).ok();
                 async { Ok::<(), io::Error>(()) }
@@ -728,17 +737,27 @@ mod served {
             let answer = http1(address, get("/wake/passed")).await;
             assert_eq!(answer.status, StatusCode::OK);
             running.recv().await.unwrap();
-            let answer = http1(address, get("/wake/far")).await;
-            assert_eq!(answer.status, StatusCode::OK);
+            for path in ["/wake/far", "/wake/left"] {
+                let answer = http1(address, get(path)).await;
+                assert_eq!(answer.status, StatusCode::OK, "{path}");
+            }
         })
         .await;
         served.unwrap();
         // The process stopped before the far one came, which waits for the next.
         assert_eq!(notes(&mut said).last().unwrap(), "info stopped");
-        let read = Statement::query("SELECT job, due FROM lunarlight_wakes", Vec::new());
+        let read = Statement::query(
+            "SELECT job, due FROM lunarlight_wakes ORDER BY due",
+            Vec::new(),
+        );
         let held = Answer::first(store.transaction(vec![read]).await.unwrap());
-        let far = Value::from(4_102_444_800_000_i64);
-        assert_eq!(held.rows, [vec![Value::from("tidy"), far]]);
+        // The work a handler left is done by the time the process ended, and its
+        // wake was kept first.
+        let far = [4_102_444_800_000_i64, 4_102_444_801_000];
+        assert_eq!(
+            held.rows,
+            far.map(|at| vec![Value::from("tidy"), Value::from(at)])
+        );
     }
 
     #[tokio::test]

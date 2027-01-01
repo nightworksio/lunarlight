@@ -19,9 +19,11 @@ const READ: &str = "SELECT job, CAST(ran_to AS TEXT) FROM lunarlight_cron";
 const CLAIM: &str = "UPDATE lunarlight_cron SET ran_to = ?1 WHERE job = ?2 AND ran_to = ?3";
 
 const SERVED: &str = "DELETE FROM lunarlight_wakes WHERE job = ?1 AND due <= ?2 AND EXISTS (SELECT 1 FROM lunarlight_cron WHERE job = ?3 AND ran_to = ?4)";
-const WAKE: &str =
-    "INSERT INTO lunarlight_wakes (job, due) VALUES (?1, ?2) ON CONFLICT (job, due) DO NOTHING";
-const WAKES: &str = "SELECT job, due FROM lunarlight_wakes WHERE due <= ?1 ORDER BY due, job";
+const WAKE: &str = "INSERT INTO lunarlight_wakes (job, due) SELECT CAST(?1 AS TEXT), CAST(?2 AS BIGINT) WHERE (SELECT COUNT(*) FROM lunarlight_wakes WHERE job = ?3) < ?4 ON CONFLICT (job, due) DO NOTHING";
+const THERE: &str = "SELECT job, due FROM lunarlight_wakes WHERE job = ?1 AND due = ?2";
+const FORGET: &str = "DELETE FROM lunarlight_wakes WHERE due <= ?1 AND job <> ?2";
+const WAKES: &str =
+    "SELECT job, CAST(due AS TEXT) FROM lunarlight_wakes WHERE due <= ?1 ORDER BY due, job";
 const TAKE: &str = "DELETE FROM lunarlight_wakes WHERE job = ?1 AND due <= ?2";
 
 /// The ledger's answer to a claim, which `moved` the job's row or did not.
@@ -103,18 +105,21 @@ async fn a_process_runs_a_moment_where_it_claims_the_run_in_the_ledger() {
 
 #[tokio::test]
 async fn a_process_runs_a_wake_where_it_takes_it_out_of_the_ledger() {
-    let held = |job: &str, due: i64| vec![Value::from(job), Value::from(due)];
+    let held = |job: &str, due: i64| vec![Value::from(job), Value::from(due.to_string())];
     let soon = at("2026-01-01T00:00:40Z");
     let read = vec![held("tick", i64::MIN), held("tick", soon.as_millisecond())];
     let down = || StoreError::unavailable("the disk is full");
+    let there = Answer::rows(vec![held("tick", soon.as_millisecond())]);
     let sql = ScriptedSql::new(Dialect::Sqlite)
-        .answering([(WAKE, Answer::changed(1))])
+        .answering([(WAKE, Answer::changed(1)), (THERE, there)])
         .answering([(WAKES, Answer::rows(read))])
         .answering([(TAKE, Answer::changed(1))])
         .answering([(TAKE, Answer::changed(0))])
         .failing([TAKE], down())
-        .failing([WAKE], down())
-        .failing([WAKES], down());
+        .failing([WAKE, THERE], down())
+        .failing([WAKES], down())
+        .answering([(FORGET, Answer::changed(4))])
+        .failing([FORGET], down());
     let sql = Arc::new(sql);
     let shared = Shared(Ledger::new(Arc::clone(&sql)));
     assert!(shared.lasts());
@@ -138,6 +143,13 @@ async fn a_process_runs_a_wake_where_it_takes_it_out_of_the_ledger() {
     assert!(
         unread.starts_with("no wake another process left is run: "),
         "{unread}"
+    );
+    let jobs = ["tick".to_owned()];
+    assert_eq!(shared.forget(&jobs, soon).await, Ok(4));
+    let kept = shared.forget(&jobs, soon).await.unwrap_err();
+    assert!(
+        kept.starts_with("the wakes of no job are not let go of: "),
+        "{kept}"
     );
     sql.finish().unwrap();
 }
