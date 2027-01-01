@@ -266,7 +266,10 @@ mod tests {
     fn a_list_of_another_version_is_named_by_it() {
         assert_eq!(refused(r#"{"version": 2, "pages": []}"#), "version 2");
         assert_eq!(refused("{"), "line 1: the text ends before the value does");
-        assert!(refused(r#"{"version": 1, "pages": []}"#).contains("pages"));
+        // What the text holds is in no refusal: it says where the reading
+        // stopped alone.
+        let pages = refused(r#"{"version": 1, "pages": []}"#);
+        assert!(pages.ends_with(": the JSON is not what is read"), "{pages}");
     }
 
     /// A list that names a member twice, at any depth, is refused where the
