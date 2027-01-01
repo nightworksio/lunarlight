@@ -259,12 +259,12 @@ struct Dripping {
 
 impl StreamedHttp for Dripping {
     fn stream(&self, request: Request) -> impl Future<Output = Result<Streamed, HttpError>> + Send {
-        ready(self.dripped(request))
+        ready(self.dripped(&request))
     }
 }
 
 impl Dripping {
-    fn dripped(&self, request: Request) -> Result<Streamed, HttpError> {
+    fn dripped(&self, request: &Request) -> Result<Streamed, HttpError> {
         let url = request.url.expose().to_string();
         let head = Response::new(200, Headers::new(), "").within(request.reads());
         if url.ends_with("/trickling") && !self.parted {
