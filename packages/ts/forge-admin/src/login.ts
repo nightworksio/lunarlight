@@ -34,7 +34,7 @@ import {
     type Step,
 } from '@nightworksio/lunarlight-forge';
 import { checked } from '@nightworksio/lunarlight-forge/family/answer';
-import { numbered, queried, segment } from '@nightworksio/lunarlight-forge/family/ask';
+import { escaped, numbered, queried } from '@nightworksio/lunarlight-forge/family/ask';
 import { data, graphqlRequest } from '@nightworksio/lunarlight-forge/family/graphql';
 import {
     type Members,
@@ -302,13 +302,10 @@ export class ReadingAccount implements Flow<Login | undefined> {
  * token.
  *
  * @throws {ForgeError} `bad_name` where `name` is empty, `.` or `..`, longer than is read, or holds
- *   a `/`
+ *   a character no login of the forge has, as `Api.user` says
  */
 export function account(api: Api, name: string): ReadingAccount {
-    if (name.includes('/')) {
-        throw new ForgeError('bad_name');
-    }
-    const named = segment(name);
+    const named = escaped(api.user(name).login());
     const tail = api.forge() === 'gitlab' ? `/users?username=${queried(name)}` : `/users/${named}`;
     return new ReadingAccount(api, { login: name }, tail);
 }

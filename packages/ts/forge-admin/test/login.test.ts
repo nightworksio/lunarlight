@@ -176,7 +176,7 @@ describe('an account asked for', () => {
             await expect(account(api, 'ana').run(answered(403, '{}'))).rejects.toMatchObject({
                 kind: 'forbidden',
             });
-            for (const bad of ['', '..', 'a/b']) {
+            for (const bad of ['', '..', 'a/b', 'a b']) {
                 expect(kindOf(() => account(api, bad))).toBe('bad_name');
             }
             expect(kindOf(() => accountById(api, -1))).toBe('bad_name');
