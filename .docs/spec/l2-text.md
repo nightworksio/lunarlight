@@ -339,7 +339,7 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   default. The parser's time grows faster than the text for some shapes, so
   its lines are bounded too (`too_many_lines`), 10,240 by default, and so
   are the marks in its text (`too_many_marks`): those of a paragraph times
-  its length, 2^26 for all together, and the cells and rows of its tables, 6,144.
+  its length, 2^25 for all together, and the cells and rows of its tables, 6,144.
   Each grows with the size allowed. A tree is walked and let go of without
   recursion.
 - Front matter in YAML (between `---` lines) or TOML (between `+++` lines):
