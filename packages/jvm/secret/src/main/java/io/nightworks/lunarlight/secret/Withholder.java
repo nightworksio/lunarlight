@@ -33,6 +33,8 @@ public final class Withholder {
 
     private static final String ENCODED_SLASH = "%2F";
 
+    private static final int NONE = Logins.NONE;
+
     private final String marker;
     private final boolean strict;
 
@@ -329,14 +331,15 @@ public final class Withholder {
     public String pathWithoutCredentials(String path) {
         Given.here(path, "path");
         int at = Login.withoutScheme(path);
-        String login = at < 0 ? "" : marker;
-        String shown = withoutGiven(withoutKeys(withoutLogins(at < 0 ? path : path.substring(at))));
+        String login = at == NONE ? "" : marker;
+        String rest = at == NONE ? path : path.substring(at);
+        String shown = withoutGiven(withoutKeys(withoutLogins(rest)));
         return withoutRuns(login + withoutParameters(withoutQuery(shown)));
     }
 
     private static boolean hasScheme(String url) {
         int ends = url.indexOf("://");
-        return ends != -1 && Login.isScheme(url.substring(0, ends));
+        return ends != NONE && Login.isScheme(url.substring(0, ends));
     }
 
     /** A fragment withheld in an address, as a {@code #} in prose is a number or a language. */
@@ -361,12 +364,16 @@ public final class Withholder {
     /** {@code value} with its path as {@code shown} answers it, where it is an address with one. */
     private static String withinPath(String value, UnaryOperator<String> shown) {
         int scheme = value.indexOf("://");
-        int slash = scheme < 0 ? -1 : value.indexOf('/', scheme + 3);
-        // A slash in a query or a fragment opens no path.
-        if (slash < 0 || scheme + 3 + tail(value.substring(scheme + 3)) < slash) {
+        if (scheme == NONE) {
             return value;
         }
-        return value.substring(0, slash + 1) + shown.apply(value.substring(slash + 1));
+        int host = scheme + "://".length();
+        // A slash in a query or a fragment opens no path.
+        int path = host + Characters.indexOr(value.substring(host), Logins::opensPath);
+        if (!value.startsWith("/", path)) {
+            return value;
+        }
+        return value.substring(0, path + 1) + shown.apply(value.substring(path + 1));
     }
 
     /** Where the query or the fragment of {@code path} opens, or its end. */
@@ -392,19 +399,19 @@ public final class Withholder {
             raw = Escaped.writtenAt(value, opens - stood, raw);
             stood = opens;
             int at = written.ends(raw);
-            int ends = at < 0 ? standing.ends(stood) : Logins.NONE;
-            if (ends >= 0) {
+            int ends = at == NONE ? standing.ends(stood) : NONE;
+            if (ends != NONE) {
                 int closes = Escaped.writtenAt(value, ends - stood, raw);
                 // Its segment is read up to the next address, whose own it is not.
                 int following = read.indexOf("://", ends);
                 int stops =
-                        following < 0
+                        following == NONE
                                 ? value.length()
                                 : Escaped.writtenAt(value, following - ends, closes);
                 String segment = value.substring(raw, Math.min(stops, written.path(closes)));
-                at = Login.isGiven(segment, closes - raw) ? Logins.NONE : closes;
+                at = Login.isGiven(segment, closes - raw) ? NONE : closes;
             }
-            if (at >= 0) {
+            if (at != NONE) {
                 shown.append(value, kept, raw).append(marker);
                 stood += Escaped.read(value.substring(raw, at)).length();
                 kept = at;
@@ -603,7 +610,7 @@ public final class Withholder {
         String set = set(addressed);
         String paired = paired(set == null ? addressed : set);
         int query = paired.indexOf('?');
-        boolean queried = query >= 0 && paired.indexOf('=', query) >= 0;
+        boolean queried = query >= 0 && paired.substring(query).contains("=");
         return withoutFragment(queried ? withoutQuery(paired) : paired);
     }
 
@@ -612,7 +619,7 @@ public final class Withholder {
         int colon = word.indexOf(':');
         int equals = word.indexOf('=');
         for (int at : new int[] {Math.min(colon, equals), Math.max(colon, equals)}) {
-            if (at >= 0 && SettingNames.isSecret(word.substring(0, at))) {
+            if (at != NONE && SettingNames.isSecret(word.substring(0, at))) {
                 String value = word.substring(at + 1);
                 return value.isEmpty() || isWithheld(value)
                         ? null

@@ -17,11 +17,16 @@ final class SubProtocols {
             Collections.unmodifiableList(
                     Arrays.asList("auth", "authorization", "jwt", "session", "ticket"));
 
-    /** What parts the parts of a sub-protocol. */
-    private static final String PARTS = ".:=";
+    /** What parts the parts of a sub-protocol, as {@code split} reads it. */
+    private static final String PARTS = "[.:=]";
 
     /** What parts the words of a part. */
-    private static final String JOINTS = "-_";
+    private static final String JOINTS = "[-_]";
+
+    /** What parts the words of a sub-protocol, whichever part they are of. */
+    private static final String SIGNS = "[.:=_-]";
+
+    private static final int NONE = -1;
 
     /** Whether the last sub-protocol names a credential, which the next is. */
     private boolean afterAName;
@@ -50,7 +55,7 @@ final class SubProtocols {
     /** The next one as it is shown. An empty one is none, and is passed over. */
     private String offered(String name) {
         if (name.isEmpty()) {
-            return name;
+            return "";
         }
         boolean after = afterAName;
         afterAName = false;
@@ -58,9 +63,10 @@ final class SubProtocols {
             return Secret.REDACTED;
         }
         int held = heldAfterAName(name);
-        if (held >= 0) {
+        if (held != NONE) {
             // A name at its end may still announce the next.
-            afterAName = announces(name.substring(lastSign(name) + 1));
+            String[] words = name.split(SIGNS, -1);
+            afterAName = announces(words[words.length - 1]);
             // What stands in front may hold a key of its own.
             String front = name.substring(0, held);
             return HeaderValues.isKey(front)
@@ -81,21 +87,22 @@ final class SubProtocols {
      * {@code hunter2} does, and is no version. {@code openai-api-key} is shown whole.
      */
     private static String withoutFront(String name) {
-        int start = 0;
-        int joined = -1;
+        int front = 0;
+        int joined = NONE;
         boolean mixed = false;
-        int at = ends(name, 0, PARTS + JOINTS);
-        // What names a credential does by one of its words, so the last is not looked past.
-        while (at < name.length() && !announces(name.substring(start, at))) {
-            mixed |= isMixed(name.substring(start, at));
-            boolean joins = name.charAt(at) == ':' || name.charAt(at) == '=';
-            joined = joins ? at : joined;
-            start = at + 1;
-            at = ends(name, start, PARTS + JOINTS);
+        for (String word : name.split(SIGNS, -1)) {
+            // What names a credential does by one of its words, so there is always one.
+            if (announces(word)) {
+                break;
+            }
+            mixed |= isMixed(word);
+            int sign = front + word.length();
+            joined = ":=".indexOf(name.charAt(sign)) >= 0 ? sign : joined;
+            front = sign + 1;
         }
         // The sign in front of the name stays.
-        int stops = mixed ? start - 1 : joined;
-        return stops < 0 ? name : Secret.REDACTED + name.substring(stops);
+        int stops = mixed ? front - 1 : joined;
+        return stops == NONE ? name : Secret.REDACTED + name.substring(stops);
     }
 
     /** Whether a word holds letters and digits, and is no version, as {@code v2} is. */
@@ -106,48 +113,29 @@ final class SubProtocols {
                 && !number.chars().allMatch(Characters::isAsciiDigit);
     }
 
-    /** Where in {@code text} the word that starts at {@code from} ends, at one of {@code signs}. */
-    private static int ends(String text, int from, String signs) {
-        int at = from;
-        while (at < text.length() && signs.indexOf(text.charAt(at)) < 0) {
-            at++;
-        }
-        return at;
-    }
-
-    /** Where the last sign of {@code name} is, or below zero. */
-    private static int lastSign(String name) {
-        int at = name.length() - 1;
-        while (at >= 0 && (PARTS + JOINTS).indexOf(name.charAt(at)) < 0) {
-            at--;
-        }
-        return at;
-    }
-
     /**
-     * Where in a sub-protocol the credential begins that a part of it announces, or below zero
-     * where none does, or where it announces the next one. {@code openai-api-key} and {@code
+     * Where in a sub-protocol the credential begins that a part of it announces, or {@code
+     * NONE} where none does, or where it announces the next one. {@code openai-api-key} and {@code
      * session-refresh-token} are names to their end.
      */
     private static int heldAfterAName(String name) {
         int start = 0;
-        while (start <= name.length()) {
-            int stops = ends(name, start, PARTS);
-            String part = name.substring(start, stops);
-            int from = 0;
-            while (from <= part.length()) {
-                int at = ends(part, from, JOINTS);
-                if (announces(part.substring(from, at))) {
-                    if (at < part.length() && !goesOnAsAName(part.substring(at + 1))) {
-                        return start + at + 1;
+        for (String part : name.split(PARTS, -1)) {
+            int stops = start + part.length();
+            int at = start;
+            for (String word : part.split(JOINTS, -1)) {
+                at += word.length() + 1;
+                if (announces(word)) {
+                    // Nothing is joined to the last word of a part.
+                    if (at <= stops && !goesOnAsAName(name.substring(at, stops))) {
+                        return at;
                     }
-                    return stops < name.length() ? stops + 1 : -1;
+                    return stops < name.length() ? stops + 1 : NONE;
                 }
-                from = at + 1;
             }
             start = stops + 1;
         }
-        return -1;
+        return NONE;
     }
 
     /**
@@ -156,12 +144,13 @@ final class SubProtocols {
      */
     private static boolean goesOnAsAName(String more) {
         int start = 0;
-        int at = ends(more, 0, JOINTS);
-        while (at < more.length() && isAName(more.substring(start, at))) {
-            start = at + 1;
-            at = ends(more, start, JOINTS);
+        for (String word : more.split(JOINTS, -1)) {
+            if (!isAName(word)) {
+                return isAName(more.substring(start));
+            }
+            start += word.length() + 1;
         }
-        return isAName(more.substring(start));
+        return true;
     }
 
     /** Whether a word of {@code text} says that a credential follows. */

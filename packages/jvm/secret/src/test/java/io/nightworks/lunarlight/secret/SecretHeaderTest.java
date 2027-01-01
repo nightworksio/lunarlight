@@ -52,6 +52,20 @@ class SecretHeaderTest {
         assertEquals("a=b", one.value().expose());
     }
 
+    /** As the crate shows it: a sign that stands first may have a credential in front as any. */
+    @Test
+    void whatNamesACredentialKeepsTheSignInFrontOfIt() {
+        for (String name : Arrays.asList(":token", "=auth", "given:token", "hunter2-token")) {
+            String kept = name.substring(name.length() - (name.endsWith("token") ? 6 : 5));
+            assertEquals(
+                    "Sec-WebSocket-Protocol: " + Secret.REDACTED + kept,
+                    shown("Sec-WebSocket-Protocol", name));
+        }
+        assertEquals(
+                "Sec-WebSocket-Protocol: token-" + Secret.REDACTED,
+                shown("Sec-WebSocket-Protocol", "token-"));
+    }
+
     @Test
     void aLongHeaderIsReadOnceWhateverItRepeats() throws IOException {
         List<String[]> headers =

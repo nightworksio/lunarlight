@@ -160,6 +160,8 @@ class WithholderTest {
         String marker = Secret.REDACTED;
         assertEquals("?" + marker, withholder.withoutQuery("?a=b"));
         assertEquals("://a#" + marker, withholder.withoutCredentials("://a#k=v"));
+        assertEquals(
+                "://a/tokens/" + marker, withholder.withoutCredentials("://a/tokens/given"));
         // No address is before the `#`, so what follows it is no fragment.
         assertEquals("a#://b=c", withholder.withoutCredentials("a#://b=c"));
         // Two spaces before a word make no second one.
