@@ -23,7 +23,9 @@
 //! target, is the suite of every host that connects by itself: each egress
 //! adapter's component of the test runs the one suite, so each host is
 //! held to the same, but for how it reads a header's byte past ASCII,
-//! which `HeaderBytes` says of it.
+//! which `HeaderBytes` says of it. `streamed_conformance` runs it again with a
+//! client that reads each body as it arrives, and asks that one is handed
+//! over before it has ended.
 
 use std::fmt;
 use std::io;
@@ -38,7 +40,7 @@ use std::time::Duration;
 mod egress;
 
 #[cfg(all(feature = "egress", feature = "http", target_family = "wasm"))]
-pub use egress::{HeaderBytes, egress_conformance};
+pub use egress::{HeaderBytes, egress_conformance, streamed_conformance};
 
 mod timers;
 

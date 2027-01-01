@@ -88,6 +88,8 @@
 //!   target, is the suite every egress adapter is held to inside its host,
 //!   told by `hosted::HeaderBytes` how the host reads a header's byte past
 //!   ASCII.
+//!   `hosted::streamed_conformance` holds a client that reads each body as
+//!   it arrives to the same.
 //! - `SilentHost`, with the `silent` feature, a port on loopback that takes
 //!   connections and never answers one: what a client's time to open a
 //!   connection is tested against, past TCP.

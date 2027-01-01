@@ -12,10 +12,12 @@ use std::net::{IpAddr, Ipv4Addr};
 use std::time::Duration;
 
 use lunarlight_egress::{Outward, Policy, Timeout, Unkept};
-use lunarlight_http::{Credential, Http, HttpError, Method, Request, Response};
+use lunarlight_http::{
+    Credential, Http, HttpError, Method, Request, Response, StreamedHttp, UnansweredKind,
+};
 use lunarlight_secret::{Secret, SecretText};
 
-use super::said;
+use super::{CONFORMS, said};
 
 /// How long a service is waited for that never answers to the end. It is
 /// some time, so the second that stands in for none is never taken.
@@ -77,6 +79,87 @@ pub async fn egress_conformance<H: Http>(
         Err(unkept) => unkept.to_string(),
         Ok(()) => said(suite.failures.into_iter().map(Err::<(), String>)),
     }
+}
+
+/// Runs [`egress_conformance`] with a `client` whose every body is read as
+/// it arrives, so that each rule of a whole body is held to it as well, and
+/// then asks that a body is handed over before it has ended, is refused at
+/// the piece that passes the most that is read, and is given up on where its
+/// service stops halfway.
+pub async fn streamed_conformance<H: StreamedHttp>(
+    client: impl Fn(Policy) -> Result<H, Unkept>,
+    service: &str,
+    reads: HeaderBytes,
+) -> String {
+    let gathered = |policy: Policy| client(policy).map(Gathered);
+    let suite = egress_conformance(gathered, service, reads).await;
+    let mut failures: Vec<String> = (suite != CONFORMS).then_some(suite).into_iter().collect();
+    failures.extend(arriving(&client, service).await);
+    said(failures.into_iter().map(Err::<(), String>))
+}
+
+/// A client whose answers are streamed, as one that answers with a whole
+/// body: it reads each to its end.
+struct Gathered<H>(H);
+
+impl<H: StreamedHttp> Http for Gathered<H> {
+    async fn send(&self, request: Request) -> Result<Response, HttpError> {
+        self.0.stream(request).await?.whole().await
+    }
+}
+
+/// What a whole body does not show of `client`'s streamed ones, a line for
+/// each that is wrong.
+async fn arriving<H: StreamedHttp>(
+    client: &impl Fn(Policy) -> Result<H, Unkept>,
+    service: &str,
+) -> Vec<String> {
+    let policy = Policy::STANDARD
+        .outward(Outward::InternalAllowed)
+        .idle(BRIEF);
+    let client = match client(policy) {
+        Ok(client) => client,
+        Err(unkept) => return vec![unkept.to_string()],
+    };
+    let get =
+        |path: &str| Request::new(Method::Get, SecretText::plain(format!("{service}/{path}")));
+    let mut wrong = Vec::new();
+    // Forty bytes, a fortieth of a second apart: the first is there long
+    // before the last is sent.
+    let first = first_and_end(&client, get("trickling")).await;
+    if !(1..40).contains(&first.0) || first.1 != "40 ended" {
+        wrong.push(format!("a body handed over as it arrives: {first:?}"));
+    }
+    let long = first_and_end(&client, get("trickling").at_most(3)).await;
+    // Whatever pieces the host makes of them, no more than three are handed
+    // over.
+    if !["0 too_long", "1 too_long", "2 too_long", "3 too_long"].contains(&long.1.as_str()) {
+        wrong.push(format!("a body past the most that is read: {long:?}"));
+    }
+    let timed_out = UnansweredKind::TimedOut.name();
+    let stalled = first_and_end(&client, get("stalled")).await;
+    if stalled != (1, format!("1 {timed_out}")) {
+        wrong.push(format!("a body that stops halfway: {stalled:?}"));
+    }
+    wrong
+}
+
+/// How many bytes `request`'s body had handed over at its first piece, and
+/// how many in all with how it ended.
+async fn first_and_end(client: &impl StreamedHttp, request: Request) -> (usize, String) {
+    let mut streamed = match client.stream(request).await {
+        Ok(streamed) => streamed,
+        Err(error) => return (0, error.kind().to_owned()),
+    };
+    let mut first = None;
+    let end = loop {
+        match streamed.piece().await {
+            Ok(Some(piece)) => first = first.or(Some(piece.len())),
+            Ok(None) => break "ended",
+            Err(error) => break error.kind(),
+        }
+    };
+    (first.unwrap_or(0), format!("{} {end}", streamed.read()))
 }
 
 struct Suite<'s, C> {
@@ -215,6 +298,13 @@ impl<H: Http, C: Fn(Policy) -> Result<H, Unkept>> Suite<'_, C> {
             ..self.get("said")
         };
         self.sent(client, head.at_most(1), "200 ").await;
+        // How often one was given up before, as the service may have been
+        // asked by another suite.
+        let left = client.send(self.get("left")).await;
+        let left: u32 = came(&left)
+            .strip_prefix("200 ")
+            .and_then(|count| count.parse().ok())
+            .unwrap_or_default();
         let endless = self.get("endless");
         let much = endless.at_most(MEBIBYTE);
         self.sent(client, much, "200 [too long]").await;
@@ -225,7 +315,8 @@ impl<H: Http, C: Fn(Policy) -> Result<H, Unkept>> Suite<'_, C> {
         }
         // Asked after the time the others took, so that the service has
         // noticed that the endless body was given up.
-        self.sent(client, self.get("left"), "200 1").await;
+        let once_more = format!("200 {}", left.saturating_add(1));
+        self.sent(client, self.get("left"), &once_more).await;
         // It always has more to read, and is given up all the same. It comes
         // at a pace that cannot reach the ceiling within the time, so that
         // what ends it is the time, on a host of any speed.
