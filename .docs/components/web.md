@@ -213,6 +213,8 @@ self::assertInstanceOf(Owned::class, $owner);
 $verified = $signed->verify($owner);
 ```
 
+`Outbox::signMessage()` signs by RFC 9421, which an inbox here reads first.
+
 See the
 [crate README](../../crates/lunarlight-activitypub/README.md),
 [the spec](../spec/l2-web.md), the
