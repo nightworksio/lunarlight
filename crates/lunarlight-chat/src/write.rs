@@ -204,14 +204,15 @@ fn written(target: &Target, head: &Head, part: &Text, first: bool, writing: Writ
             }
         }
         Vendor::Mastodon => {
-            let status = joined(
-                first,
-                title,
-                text,
-                head.link.as_ref().map(|(url, _)| url.as_str()),
-                BREAK,
-            );
-            let status = parted(&[&status, footer(head, first)], BREAK);
+            let status = joined(first, title, text, None, BREAK);
+            // The link stands last, after all a caller wrote, so that the
+            // marker it carries is told from that of a link in the text.
+            let link = head
+                .link
+                .as_ref()
+                .filter(|_| first)
+                .map_or("", |(url, _)| url.as_str());
+            let status = parted(&[&status, footer(head, first), link], BREAK);
             mastodon(target, &status, writing)
         }
         Vendor::Ntfy => ntfy(target, head, &notice(head, part, first), first),

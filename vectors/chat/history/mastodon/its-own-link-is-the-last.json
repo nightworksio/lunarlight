@@ -1,0 +1,50 @@
+{
+  "component": "chat",
+  "case": "history/mastodon/its-own-link-is-the-last",
+  "input": {
+    "target": {
+      "vendor": "mastodon",
+      "base": "https://mastodon.example",
+      "token": "test-token"
+    },
+    "account": "14715",
+    "status": 200,
+    "headers": [],
+    "body": "[{\"id\":\"205\",\"account\":{\"id\":\"14715\"},\"in_reply_to_id\":null,\"pinned\":false,\"url\":\"https://mastodon.example/@bot/205\",\"content\":\"<p>Release 3, after release 2:</p><p><a href=\\\"https://example.org/r/2#lunarlight-release-2\\\" rel=\\\"nofollow noopener\\\" target=\\\"_blank\\\">example.org</a></p><p><a href=\\\"https://example.org/r/3#lunarlight-release-3\\\" rel=\\\"nofollow noopener\\\" target=\\\"_blank\\\">example.org</a></p>\"},{\"id\":\"204\",\"account\":{\"id\":\"14715\"},\"in_reply_to_id\":null,\"pinned\":false,\"url\":\"https://mastodon.example/@bot/204\",\"content\":\"<p>See</p><p><a href=\\\"https://example.org/r/1#lunarlight-release-1\\\" rel=\\\"nofollow noopener\\\" target=\\\"_blank\\\">example.org</a></p><p><a href=\\\"https://example.org/r/2#lunarlight-release-2\\\" rel=\\\"nofollow noopener\\\" target=\\\"_blank\\\">example.org</a></p><p><a href=\\\"https://example.org/other#fragment\\\" rel=\\\"nofollow noopener\\\" target=\\\"_blank\\\">example.org</a></p>\"}]"
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": "205",
+          "permalink": "https://mastodon.example/@bot/205",
+          "marker": "release-3",
+          "route": null,
+          "pinned": false,
+          "replies_to": null,
+          "crossposted": null,
+          "system": false,
+          "thread": null,
+          "linked": [
+            "release-2"
+          ]
+        },
+        {
+          "id": "204",
+          "permalink": "https://mastodon.example/@bot/204",
+          "marker": "release-2",
+          "route": null,
+          "pinned": false,
+          "replies_to": null,
+          "crossposted": null,
+          "system": false,
+          "thread": null,
+          "linked": [
+            "release-1"
+          ]
+        }
+      ],
+      "next": null
+    }
+  }
+}

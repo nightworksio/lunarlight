@@ -976,3 +976,5 @@ fn a_discord_message_whose_embeds_are_no_list_carries_no_marker() {
         assert_eq!(page.found()[0].marker(), None, "{body}");
     }
 }
+
+mod linked;

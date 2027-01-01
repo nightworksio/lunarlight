@@ -1,6 +1,6 @@
 {
   "component": "chat",
-  "case": "post/mastodon/footer-after-the-link",
+  "case": "post/mastodon/link-after-the-footer",
   "input": {
     "target": {
       "vendor": "mastodon",
@@ -20,7 +20,7 @@
       "requests": [
         {
           "body": {
-            "status": "Release 2\n\nNow ready\n\nhttps://example.org/r/2#lunarlight-release-2\n\nAnswer with /ack 12, or see the run (https://ci.example/run/1). @​here",
+            "status": "Release 2\n\nNow ready\n\nAnswer with /ack 12, or see the run (https://ci.example/run/1). @​here\n\nhttps://example.org/r/2#lunarlight-release-2",
             "visibility": "public"
           },
           "headers": [

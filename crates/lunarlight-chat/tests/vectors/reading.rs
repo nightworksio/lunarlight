@@ -13,7 +13,8 @@
 //! and `thread`, the thread opened from it as `{ "id", "opened",
 //! "archived", "locked" }`, `opened` in RFC 3339 or `null`, and `null`
 //! where none was, and `app`, the Slack app that posted it, where the
-//! message names one, or the Gotify application. A `history/` case's `input` may name `app`, the app
+//! message names one, or the Gotify application, and `linked`, the markers
+//! the other links in a Mastodon status carry, where any does. A `history/` case's `input` may name `app`, the app
 //! its account is of; and the calls that read a message back, each a case
 //! under `call/<vendor>/…` named by its file's first word:
 //!
@@ -176,6 +177,9 @@ fn found(found: &Found) -> Json {
             "locked": thread.locked(),
         })),
     });
+    if !found.linked().is_empty() {
+        shown["linked"] = json!(found.linked());
+    }
     if let Some(app) = found.app() {
         shown["app"] = json!(app);
     }

@@ -162,8 +162,9 @@ impl Post {
     }
 
     /// The same post, its first message ending with `markdown` after its
-    /// mentions: a line such as how to answer it, written in the vendor's
-    /// markup as the text is, and pinging no one. It is never cut: a
+    /// mentions, and on Mastodon before its link: a line such as how to
+    /// answer it, written in the vendor's markup as the text is, and pinging
+    /// no one. It is never cut: a
     /// footer its first message has no room for is refused when the post
     /// is cut.
     #[must_use]
