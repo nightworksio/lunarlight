@@ -23,13 +23,14 @@ use Lunarlight\Tests\Support\Input;
 use Lunarlight\Tests\Support\VectorsTestCase;
 use ParseError;
 use RuntimeException;
+use ValueError;
 
 /**
  * Every vector under `vectors/codegen/`, answered by the extension's classes as the crate's own
  * runner answers it. A case's kind is the directory its path begins with; the shapes are written at
  * the head of `crates/lunarlight-codegen/tests/vectors.rs`. Only a
- * generator refuses an input, where two names are written alike or a shape would print a secret, so
- * every other answer is `ok`.
+ * generator refuses an input, where two names are written alike, a shape would print a secret or no
+ * types are written in the language, so every other answer is `ok`.
  *
  * A writer's steps are its calls, chained as a caller chains them. A generator's files are those
  * `Generator::kept()` keeps, each PHP file read back by PHP's own parser and the others by
@@ -323,6 +324,12 @@ final class CodegenVectorsTest extends VectorsTestCase
             $kept = $generator->kept($documents, self::grammar($generator->language), $entry, $secret);
         } catch (Shown $shown) {
             return ['error' => $shown->kind()];
+        } catch (ValueError $unwritten) {
+            if ($unwritten->getMessage() !== "no types are written in {$generator->language->value}") {
+                throw $unwritten;
+            }
+
+            return ['error' => 'unwritten'];
         } catch (Collided $collided) {
             if ($input->any('collisions') !== true) {
                 return ['error' => $collided->kind()];

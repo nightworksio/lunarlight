@@ -168,9 +168,9 @@ impl Generator {
     /// A `Collided` where the language writes two names of the schema alike
     /// and this generator does not number them, a `Shown` where it writes
     /// shapes of a schema that holds a secret, a `ValueError` where the
-    /// documents are not a schema, which says why and where as the schema
-    /// crate does, and a `TypeError` where a
-    /// document's text is no string.
+    /// language is not Rust, TypeScript, PHP or Python, or the documents are
+    /// not a schema, which says why and where as the schema crate does, and a
+    /// `TypeError` where a document's text is no string.
     #[php(sensitive(documents))]
     pub fn files(
         &self,
@@ -215,11 +215,15 @@ impl Generator {
     }
 }
 
-/// Why there is no file, to be thrown. A reason PHP has no class for is an
+/// Why there is no file, to be thrown: a `ValueError` where the generator's
+/// language is one no types are written in, as it was handed wrong. A reason PHP has no class for is an
 /// `Error` that names it, which no build of the extension's own crate makes.
 fn unkept(unkept: Unkept) -> PhpException {
     let kind = unkept.kind();
     let mut thrown = None;
+    if let Unkept::Unwritten(_) = &unkept {
+        thrown = Some(failure::value_error(unkept.to_string()));
+    }
     if let Unkept::Unread(unread) = &unkept {
         thrown = Some(super::thrown(unread.clone(), Unread));
     }
