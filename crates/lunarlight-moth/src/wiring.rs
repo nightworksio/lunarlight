@@ -621,6 +621,7 @@ impl fmt::Debug for Wiring {
             .field("reads", &self.reads)
             .field("changing", &self.changing)
             .field("meets", &self.meets.len())
+            .field("held", &self.held)
             .field("kept", &self.kept.len())
             .finish()
     }

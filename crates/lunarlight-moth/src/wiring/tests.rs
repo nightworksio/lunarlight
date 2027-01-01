@@ -122,16 +122,16 @@ fn a_wiring_is_the_needs_of_each_it_is_made_of_and_how_much_it_keeps() {
         .and(Wiring::of(Need::fault("a fault")).keeping(2_u16));
     assert_eq!(
         format!("{wiring:?}"),
-        r#"Wiring { needs: [Need("the path's `id`, which its template does not name"), Need("a fault")], reads: [], changing: [], meets: 0, kept: 2 }"#
+        r#"Wiring { needs: [Need("the path's `id`, which its template does not name"), Need("a fault")], reads: [], changing: [], meets: 0, held: false, kept: 2 }"#
     );
     assert_eq!(
         format!("{:?}", Wiring::nothing()),
-        "Wiring { needs: [], reads: [], changing: [], meets: 0, kept: 0 }"
+        "Wiring { needs: [], reads: [], changing: [], meets: 0, held: false, kept: 0 }"
     );
     let session = || Wiring::where_given(Need::fault("a session"));
     assert_eq!(
         format!("{:?}", session().and(session())),
-        r#"Wiring { needs: [], reads: [Need("a session")], changing: [], meets: 0, kept: 0 }"#
+        r#"Wiring { needs: [], reads: [Need("a session")], changing: [], meets: 0, held: false, kept: 0 }"#
     );
 }
 
