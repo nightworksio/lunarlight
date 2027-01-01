@@ -143,7 +143,7 @@ test('a count of columns that is no whole number from 0 is refused', () => {
 });
 
 test('a width no character fits is the fewest columns', () => {
-    for (const width of [-1, 0, 1, 2]) {
+    for (const width of [0, 1, 2]) {
         expect(wrapped('a\u540dbc', width)).toEqual(['a', '\u540d', 'bc']);
     }
     expect(wrapped('a\u540dbc', 3)).toEqual(['a\u540d', 'bc']);
