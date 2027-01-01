@@ -10,6 +10,7 @@ parameters:
     phpVersion: 80400
     tmpDir: build/phpstan
     paths:
+        - examples
         - src
         - tests
     treatPhpDocTypesAsCertain: false
