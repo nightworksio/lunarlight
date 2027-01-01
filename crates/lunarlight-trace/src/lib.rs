@@ -23,7 +23,7 @@
 //!
 //! ```
 //! use lunarlight_http::{Headers, Method, Response};
-//! use lunarlight_testkit::{StoppedClock, FakeRandom, ScriptedHttp, answered};
+//! use lunarlight_testkit::{FakeRandom, ScriptedHttp, StoppedClock, answered};
 //! use lunarlight_trace::{Endpoint, Kind, Scrub, Tracing};
 //!
 //! /// A redactor that takes the one value this service knows is secret.
