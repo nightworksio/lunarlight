@@ -593,11 +593,8 @@ in from JavaScript.
   told otherwise, as a native process gives each and as `StreamBounds`
   holds a body that goes by in pieces, so no client holds one for ever.
 - **A panic.** It traps, and the runtime throws. What it said is a line on
-  the console first. The hook that hears it is the module's, so the line is
-  what the rules of every application that started would each write of it,
-  and its words are withheld where they would not write the same. The hook
-  is set once, so no application that starts later, or fails to, takes
-  another's rules away, or the hook of one that keeps its own.
+  the console first, through the rules of every application the module
+  started, as [the core has it](moth-requests.md).
 
 ## Cloudflare Workers
 

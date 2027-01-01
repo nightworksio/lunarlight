@@ -559,8 +559,19 @@ would say more is what broke.
 
 The standard library writes each panic to the standard error as it is. A
 host sets a hook that writes it through the application's redactor in its
-place, unless the application is `App::keeping_panic_hook`. What a host
-whose instance ends with a panic does is in [its part of the
+place, unless the application is `App::keeping_panic_hook`. What it said is
+withheld before it is cut, as a secret cut short is one no rule knows.
+
+The hook is the process's, and nothing says for sure whose code panicked. So
+where one process serves several applications, each panic passes through the
+rules of all that started: its words are written where each would write the
+same of them, and withheld where they would not. Each that runs writes the line
+where its host writes, once where two write by one function. The rules of the
+last sixteen that stopped are read still, as a task one left may panic yet. The
+hook is set once, so an application that starts later, or fails to, takes
+nothing away, and one that keeps its own hook is left alone.
+
+What a host whose instance ends with a panic does is in [its part of the
 hosts](moth-hosts.md).
 
 ## On every host
