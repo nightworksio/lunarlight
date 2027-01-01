@@ -1,10 +1,10 @@
 //! A text that is not a version, one that is not a bump pattern, and one
-//! that is not the form of a build's suffix, explained.
+//! that is not the form of a tag, explained.
 
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::messages;
-use crate::{BuildFormError, Error, PatternError};
+use crate::{Error, PatternError, TagFormError};
 
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
@@ -44,12 +44,12 @@ impl Explain for PatternError {
     }
 }
 
-impl Explain for BuildFormError {
+impl Explain for TagFormError {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self {
             Self::TooLong { .. } => messages::explained_form_too_long(),
-            Self::NoBuild => messages::explained_form_no_build(),
-            Self::Repeated => messages::explained_form_repeated(),
+            Self::NoNumber => messages::explained_form_no_number(),
+            Self::Ambiguous { .. } => messages::explained_form_ambiguous(),
             Self::Syntax { .. } => messages::explained_form_syntax(),
         };
         Problem::saying(
@@ -135,21 +135,21 @@ mod tests {
     fn each_error_of_a_form_says_what_to_do() {
         let cases = [
             (
-                BuildFormError::TooLong { limit: 1 },
-                "Write the suffix alone",
+                TagFormError::TooLong { limit: 1 },
+                "Write the form of one tag",
             ),
-            (BuildFormError::NoBuild, "Write {build} where"),
-            (BuildFormError::Repeated, "Write {build} once"),
-            (BuildFormError::Syntax { at: 0 }, "Write the suffix as"),
+            (TagFormError::NoNumber, "Write {version} where"),
+            (TagFormError::Ambiguous { at: 0 }, "Part each two numbers"),
+            (
+                TagFormError::Syntax { at: 0 },
+                "Write the form as the tag is",
+            ),
         ];
         for (error, todo) in cases {
             let problem = error.explain(NO_VERSION);
             assert_eq!(problem.code(), NO_VERSION);
-            assert_eq!(
-                problem.what(),
-                "The form of a build's suffix cannot be read."
-            );
-            assert_eq!(problem.means(), "No two builds were ordered by it.");
+            assert_eq!(problem.what(), "The form of the tags cannot be read.");
+            assert_eq!(problem.means(), "No two tags were ordered by it.");
             assert!(problem.todo().starts_with(todo), "{error}");
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
             assert!(problem.said().is_some(), "{error}");

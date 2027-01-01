@@ -11,7 +11,7 @@
 //! ```text
 //! lunarlight-ask oci manifest ghcr.io/acme/app:1.4 --platform linux/arm64
 //! lunarlight-ask registry versions npm @acme/app
-//! lunarlight-ask version compare tag 4.0.15-ls123 4.0.15-ls124 --build 'ls{build}'
+//! lunarlight-ask version compare tag 4.0.15-ls123 4.0.15-ls124 --form '{version}-ls{build}'
 //! lunarlight-ask forge releases github acme/app --token-env GITHUB_TOKEN
 //! ```
 //!
@@ -27,7 +27,7 @@
 //! | `registry versions <registry> <package>` | its versions, the newest and the highest; `--pre-releases` lets the highest be one |
 //! | `registry packages <registry> <namespace>` | the packages of a scope, a vendor, an owner or a namespace; a Python index lists none |
 //! | `version read <scheme> <version>` | the version as its scheme writes it, and whether it is a pre-release |
-//! | `version compare <scheme> <one> <other>` | how the one stands against the other, and the size of the step; `--build` orders two builds of one release |
+//! | `version compare <scheme> <one> <other>` | how the one stands against the other, and the size of the step; `--form` says how two tags are written, and orders them by every number they hold |
 //! | `version bump <message>` | the packages a dependency bot's title or commit message moves; `-` reads it from the standard input |
 //! | `forge releases`, `tags`, `commits`, `issues`, `pulls` `<forge> <repository>` | each of them, listed |
 //! | `forge release`, `tag`, `commit`, `issue`, `pull` `<forge> <repository> <name>` | one of them |

@@ -26,9 +26,9 @@ fn versions_of_two_schemes_cannot_be_told_apart() {
 }
 
 #[test]
-fn a_form_orders_the_builds_of_image_tags_and_of_no_other_scheme() {
-    let form = BuildForm::new("ls{build}").unwrap();
-    let built = |scheme, one, two| read(scheme, one).against_built(&read(scheme, two), &form);
+fn a_form_orders_image_tags_and_versions_of_no_other_scheme() {
+    let form = TagForm::new("{version}-ls{build}").unwrap();
+    let built = |scheme, one, two| read(scheme, one).against_by(&read(scheme, two), &form);
     assert_eq!(built(Scheme::Tag, "1.0-ls2", "1.0-ls10"), Standing::Earlier);
     // To SemVer they are pre-releases, words in ASCII order.
     assert_eq!(
@@ -36,8 +36,14 @@ fn a_form_orders_the_builds_of_image_tags_and_of_no_other_scheme() {
         Standing::Later
     );
     assert_eq!(
-        read(Scheme::Tag, "1.0.0-ls2").against_built(&read(Scheme::SemVer, "1.0.0-ls10"), &form),
+        read(Scheme::Tag, "1.0.0-ls2").against_by(&read(Scheme::SemVer, "1.0.0-ls10"), &form),
         Standing::Untellable
+    );
+    let step = |scheme, one, two| read(scheme, one).step_by(&read(scheme, two), &form);
+    assert_eq!(step(Scheme::Tag, "1.0-ls2", "1.0-ls02"), Step::Same);
+    assert_eq!(
+        step(Scheme::SemVer, "1.0.0-ls2", "1.0.0-ls02"),
+        Step::PreRelease
     );
 }
 

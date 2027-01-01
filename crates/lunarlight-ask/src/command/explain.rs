@@ -186,7 +186,7 @@ impl Refusal for lunarlight_version::Error {
     }
 }
 
-impl Refusal for lunarlight_version::BuildFormError {
+impl Refusal for lunarlight_version::TagFormError {
     fn word(&self) -> &'static str {
         self.kind()
     }

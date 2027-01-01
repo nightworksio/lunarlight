@@ -56,26 +56,27 @@ arguments.placeholder = { kind = "text", shown = "public", holds = "name" }
 note = "A bump pattern says how the title of a proposal to change a package to another version is written. The name between braces stays as it is."
 message = "a bump pattern names the package as \\{package\\}"
 
-# Why the form of a build's suffix is not read. Some publish one version more than
-# once, each a build of it with a number in the end of its tag, such as 1.2.3-ls45,
-# and the form says where the number stands, as ls{build}.
+# Why the form of a tag is not read. Some publish one version more than once, each
+# a build of it with a number in the end of its tag, such as 1.2.3-ls45, and the
+# form says where each number stands, as {version}-ls{build}.
 
 [form.too_long]
-note = "The suffix is the end of a version's tag, such as the ls45 of 1.2.3-ls45, and its form says where the number stands."
-message = "the form of a build's suffix is longer than {$limit :integer useGrouping=never} bytes"
+note = "A tag names one version of an image, such as 1.2.3-ls45, and its form says where the numbers stand in it, as {version}-ls{build}."
+message = "the form of a tag is longer than {$limit :integer useGrouping=never} bytes"
 arguments.limit = { kind = "whole", shown = "public" }
 
-[form.no_build]
-note = "The suffix is the end of a version's tag, such as the ls45 of 1.2.3-ls45, and its form says where the number stands. The name between braces stays as it is."
-message = "the form of a build's suffix names no \\{build\\}"
+[form.no_number]
+note = "A tag names one version of an image, such as 1.2.3-ls45, and its form says where the numbers stand in it, as {version}-ls{build}. The names between braces stay as they are."
+message = "the form of a tag names no \\{version\\} and no \\{build\\}"
 
-[form.repeated]
-note = "The suffix is the end of a version's tag, such as the ls45 of 1.2.3-ls45, and its form says where the number stands. The name between braces stays as it is."
-message = "the form of a build's suffix names \\{build\\} more than once"
+[form.ambiguous]
+note = "A tag names one version of an image, such as 1.2.3-ls45, and its form says where the numbers stand in it, as {version}-ls{build}. The byte is where in the form it is, counted from 0."
+message = "the form of a tag does not say where a number ends at byte {$at :integer useGrouping=never}"
+arguments.at = { kind = "whole", shown = "public" }
 
 [form.syntax]
-note = "The suffix is the end of a version's tag, such as the ls45 of 1.2.3-ls45, and its form says where the number stands. The byte is where in the form it is, counted from 0."
-message = "the form of a build's suffix holds a character no tag has at byte {$at :integer useGrouping=never}"
+note = "A tag names one version of an image, such as 1.2.3-ls45, and its form says where the numbers stand in it, as {version}-ls{build}. The byte is where in the form it is, counted from 0."
+message = "the form of a tag holds a character no tag has at byte {$at :integer useGrouping=never}"
 arguments.at = { kind = "whole", shown = "public" }
 
 # In three sentences: what happened, what it means and what to do.
@@ -137,25 +138,25 @@ note = "The name between braces stays as it is."
 message = "Name the package in the pattern as \\{package\\}."
 
 [explained.form.what]
-note = "The suffix is the end of a version's tag, such as the ls45 of 1.2.3-ls45, and its form says where the number stands."
-message = "The form of a build's suffix cannot be read."
+note = "A tag names one version of an image, such as 1.2.3-ls45, and its form says where the numbers stand in it, as {version}-ls{build}."
+message = "The form of the tags cannot be read."
 
 [explained.form.means]
-note = "A build is one of several made of one version."
-message = "No two builds were ordered by it."
+note = "A tag names one version of an image, such as 1.2.3-ls45."
+message = "No two tags were ordered by it."
 
 [explained.form.too_long]
-note = "The suffix is the end of a version's tag, such as the ls45 of 1.2.3-ls45."
-message = "Write the suffix alone, which is shorter than its tag."
+note = "A tag names one version of an image, such as 1.2.3-ls45, and its form says where the numbers stand in it, as {version}-ls{build}."
+message = "Write the form of one tag, which is no longer than the tag."
 
-[explained.form.no_build]
-note = "The name between braces stays as it is."
-message = "Write \\{build\\} where the number of the build stands, as in ls\\{build\\}."
+[explained.form.no_number]
+note = "A tag names one version of an image, such as 1.2.3-ls45, and its form says where the numbers stand in it, as {version}-ls{build}. The names between braces stay as they are."
+message = "Write \\{version\\} where the version stands and \\{build\\} where a single number does, as in \\{version\\}-ls\\{build\\}."
 
-[explained.form.repeated]
-note = "The name between braces stays as it is."
-message = "Write \\{build\\} once, where the number that counts the builds stands."
+[explained.form.ambiguous]
+note = "A tag names one version of an image, such as 1.2.3-ls45, and its form says where the numbers stand in it, as {version}-ls{build}."
+message = "Part each two numbers by a letter, a hyphen or an underscore."
 
 [explained.form.syntax]
-note = "The suffix is the end of a version's tag, such as the ls45 of 1.2.3-ls45."
-message = "Write the suffix as the tag has it, in letters, digits, dots, hyphens and underscores."
+note = "A tag names one version of an image, such as 1.2.3-ls45, and its form says where the numbers stand in it, as {version}-ls{build}. The names between braces stay as they are."
+message = "Write the form as the tag is, in letters, digits, dots, hyphens and underscores, with \\{version\\} and \\{build\\} for its numbers."

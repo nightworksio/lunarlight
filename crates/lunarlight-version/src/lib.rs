@@ -30,10 +30,13 @@
 //! versions is the later is the failure ordering exists to prevent, so
 //! where a scheme gives no order none is guessed.
 //!
-//! Who runs the image knows how its builder counts. With the [`BuildForm`]
-//! they name, `ls{build}`, [`Version::against_built`] puts two builds of one
-//! release in order: `4.0.15-ls123` before `4.0.15-ls124`. A suffix that is
-//! not of the form, and a release's own tag beside a build of it, stay
+//! Who runs the image knows how its builder writes a tag. With the
+//! [`TagForm`] they name, `{version}-ls{build}`, [`Version::against_by`] puts
+//! two builds of one release in order: `4.0.15-ls123` before `4.0.15-ls124`.
+//! A form may start with text of its own, `release-{version}`, and hold
+//! several numbers, `{version}_v{version}-ls{build}`, ordered from the left;
+//! [`Version::step_by`] is the size of the step between two such tags. A tag
+//! that is not of the form, and a release's own beside a build of it, stay
 //! untellable.
 //!
 //! Within one scheme the order is total where it answers: the same answer
@@ -85,11 +88,11 @@
 //! hold is refused rather than rounded.
 //!
 //! With the `problem` feature, which is off by default, [`Error`],
-//! [`PatternError`] and [`BuildFormError`] explain themselves as a
+//! [`PatternError`] and [`TagFormError`] explain themselves as a
 //! `lunarlight_problem::Problem`.
 //!
 //! ```
-//! use lunarlight_version::{BuildForm, Limits, Scheme, Standing, Step, Version};
+//! use lunarlight_version::{Limits, Scheme, Standing, Step, TagForm, Version};
 //!
 //! let read = |scheme, text| Version::read(scheme, text, &Limits::default());
 //! let candidate = read(Scheme::SemVer, "1.0.0-rc.1")?;
@@ -102,8 +105,8 @@
 //! assert_eq!(rebuilt.against(&built), Standing::Untellable);
 //! assert_eq!(rebuilt.step(&built), Step::Build);
 //!
-//! let form = BuildForm::new("ls{build}").unwrap();
-//! assert_eq!(rebuilt.against_built(&built, &form), Standing::Later);
+//! let form = TagForm::new("{version}-ls{build}").unwrap();
+//! assert_eq!(rebuilt.against_by(&built, &form), Standing::Later);
 //!
 //! let python = read(Scheme::Pep440, "1.0.0")?;
 //! assert_eq!(python.against(&release), Standing::Untellable);
@@ -116,9 +119,9 @@
 // sum is checked, and a number too large is refused.
 #![deny(clippy::arithmetic_side_effects)]
 
-mod build;
 mod composer;
 mod error;
+mod form;
 // Written by the generator, and laid out as it lays a file out.
 #[rustfmt::skip]
 mod messages;
@@ -134,9 +137,9 @@ mod tag;
 mod title;
 mod version;
 
-pub use build::{BuildForm, BuildFormError};
 pub use composer::Composer;
 pub use error::Error;
+pub use form::{TagForm, TagFormError};
 pub use message::{Bumps, Evidence, MOST_FIELD_BYTES, MOST_MESSAGE_BYTES, MOST_UPDATES, Update};
 pub use pattern::{BumpPattern, MOST_PATTERN_BYTES, PatternError};
 pub use pep440::Pep440;
@@ -151,7 +154,7 @@ mod tables;
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts why a
-/// version, a bump pattern or the form of a suffix is not read into its
+/// version, a bump pattern or the form of a tag is not read into its
 /// reader's language.
 pub const MESSAGES: [(&str, &str); 3] = [
     ("catalog.toml", include_str!("../messages/catalog.toml")),

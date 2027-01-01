@@ -17,11 +17,17 @@ The other written forms are in [L1 formats](l1-formats.md).
   caller's own refusal names the same bound. Vectors under
   `vectors/version/`.
 - Two builds of one release are untellable, unless the caller names the
-  form of their suffix: `against_built` with the `BuildForm` `ls{build}`
-  puts `4.0.15-ls123` before `4.0.15-ls124`. A suffix not of the form and a
-  release's own tag beside a build stay so. A form is refused as `too_long`
-  past 128 bytes, `no_build`, `repeated`, or `syntax` where it holds a
-  character no tag has.
+  form of their tags: `against_by` with the `TagForm` `{version}-ls{build}`
+  puts `4.0.15-ls123` before `4.0.15-ls124`. `{version}` is numbers joined
+  by dots and `{build}` one number, each as often as the tags hold one,
+  ordered from the left, and the rest of a form is itself:
+  `release-{version}`, `{version}_v{version}-ls{build}`.
+- A tag not of the form, and a release's own beside a build, stand as they
+  do without one. `step_by` names the number of the first `{version}` that
+  moved, and is `build` for one of any other placeholder.
+- A form is refused as `too_long` past 128 bytes, `syntax` where it holds a
+  character no tag has, `ambiguous` where nothing says where a number ends,
+  as in `{version}.{build}`, or `no_number`.
 - `Bump::read` reads what a dependency bot's pull request proposes from
   its title: the package, the version it goes from where the title says,
   and the one it goes to. It reads Dependabot's `Bump x from a to b` and
