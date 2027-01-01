@@ -31,10 +31,8 @@
 //!   one for each directory that was made: none for one that was there, which
 //!   is on the disk as far as whoever made it asked.
 //! - Where a directory could not be flushed, what was asked is done and the
-//!   refusal is
-//!   [`FilesErrorKind::Unflushed`](lunarlight_files::FilesErrorKind::Unflushed):
-//!   it may not survive a power cut. After any other refusal of a write the
-//!   old file is there as it was.
+//!   refusal is [`FilesErrorKind::Unflushed`]: it may not survive a power cut.
+//!   After any other refusal of a write the old file is there as it was.
 //! - What root makes is root's, unless the write asks for the owner of its
 //!   directory ([`Kept::inheriting_owner`]). Then a file, and each directory
 //!   made on the way, is given the owner and the group of the directory it
