@@ -302,6 +302,12 @@ await listen(served, { port: 8080 });
 every(served);
 ```
 
+In Node, Bun and Deno, `sockets.js` holds a `connect` to hand in, which a mail
+server or a database is spoken to through and which turns to TLS in place.
+Where anybody else may name the place, a webhook's or a feed's, hand in
+`outward(app)`: a `connect`, and a `fetch` for Node, that look a name up once
+and reach addresses out on the internet alone.
+
 Each request is handed in with `given`: `client`, who sent it,
 `waitUntil(promise)`, which the work after its answer is handed to, and
 `wake(job, at)`, which a job the answer or a job wakes is handed to. Where no

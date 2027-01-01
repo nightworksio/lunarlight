@@ -3539,6 +3539,7 @@ dependencies = [
  "lunarlight-store",
  "lunarlight-testkit",
  "send_wrapper",
+ "serde_json",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",

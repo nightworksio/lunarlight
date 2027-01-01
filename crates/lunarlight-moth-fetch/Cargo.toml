@@ -29,6 +29,9 @@ lunarlight-moth-fetch-handler.workspace = true
 [target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
 lunarlight-clock = { workspace = true, features = ["js"] }
 lunarlight-rand = { workspace = true, features = ["js"] }
+# The rules of which addresses are out on the internet, which the JavaScript
+# that connects to one asks.
+lunarlight-egress.workspace = true
 # The runtime's `setTimeout`, which a job an answer woke waits on.
 lunarlight-egress-fetch.workspace = true
 # The rules that ship, which a panic passes through before an application
@@ -43,7 +46,8 @@ wasm-bindgen-futures.workspace = true
 web-sys = { workspace = true, features = ["Request", "Response"] }
 
 [dev-dependencies]
-# The policy the example's `/ports` asks the sockets for.
+# The rules above, held to the vectors, and the policy the example's `/ports`
+# asks the sockets for.
 lunarlight-egress.workspace = true
 # The headers the tests trust.
 http.workspace = true
@@ -55,6 +59,8 @@ lunarlight-redact.workspace = true
 lunarlight-secret.workspace = true
 lunarlight-store.workspace = true
 lunarlight-testkit.workspace = true
+# The shared vectors of which addresses are public, as they are written.
+serde_json.workspace = true
 
 [lints]
 workspace = true

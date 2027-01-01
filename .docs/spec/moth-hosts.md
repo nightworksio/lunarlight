@@ -545,6 +545,16 @@ in from JavaScript.
   application makes the adapter of that kind; `ai`, `streams` and any
   other by its name. A port that is not handed in is `Unbound`, which
   names it and no value.
+- **Sockets of Node, Bun and Deno.** `sockets.js` holds `connect`, in the
+  shape of `cloudflare:sockets`', over `node:net` and `node:tls`. Turned to
+  TLS in place, it goes on over TLS with a trusted certificate that names
+  the host, or the connection is ended: bytes received and not read, a read
+  that waits and a handshake that fails each end it. `outward(app)` is a
+  `connect`, and a `fetch` for Node, that reach addresses out on the
+  internet alone, by `egress`'s rules, which the module exports as
+  `mothPublic`. A host is looked up once, refused where any of its
+  addresses is internal, and connected to at one of those, which is judged
+  again once connected; `fetch` does so at each redirect.
 - **One application for each set of ports.** `host(app, ports)` of
   `fetch.js` is one, made by the class `Moth` the module exports, and the
   JavaScript keeps it: a Worker calls it once for its isolate, and a
