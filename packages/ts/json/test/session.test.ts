@@ -196,6 +196,20 @@ describe('a session, at its edges', () => {
         const edited = new Session('[1]');
         edited.set([0], NewValue.number('22'));
         expect(inspect(edited)).toBe('Session { bytes: 4, changed: true }');
+        // Of the same length, shorter to a start of what was given, and back.
+        for (const [value, changed] of [
+            ['13', true],
+            ['1', true],
+            ['12', false],
+        ] as const) {
+            const one = new Session('12');
+            one.set([], NewValue.number(value));
+            expect(one.toJSON()).toEqual({ bytes: value.length, changed });
+        }
+        // What follows a change is as it was, and is no reason to answer that nothing changed.
+        const first = new Session('[1,2]');
+        first.set([0], NewValue.number('3'));
+        expect(first.toJSON()).toEqual({ bytes: 5, changed: true });
     });
 
     test('holds about its text through a long run of edits, and answers the changes', () => {
