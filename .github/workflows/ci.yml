@@ -1,42 +1,20 @@
-# The gate: formatting, clippy, every fuzz target built, the suite with the
-# architecture tests, line coverage, the oldest supported toolchain, the
-# wasm32 builds of every core crate, the dependency audits, the age of each
-# release a lockfile gains, the shared vectors, spelling, links, Markdown,
-# the line cap, the sign-offs, the scripts and the workflows themselves, the
-# adapters against their real backends and runtimes, the TypeScript
-# packages, the Go module, the Fastly workspaces, the C ABI's header and its
-# native and wasm32 builds, Miri over the C ABI, Moth's hosts built for
-# their targets, the files adapter's tests on Windows, each crate built by
-# itself, and mutation testing in shards. Formatting, spelling, the
+# The gate: each job's comment says what it asks. Formatting, spelling, the
 # workflows, the suite, coverage, the dependency audits, the mutants and the
 # vectors are the kit's tiers (kit-rust.yml, kit-ts.yml), which the rust and
 # ts jobs call as a project that builds on Lunarlight calls them. The
-# ext-lunarlight workspace is php.yml's, and the Python extension and
-# packages are python.yml's. The benchmarks run nightly, every mutant over a
-# week of nights in whole.yml, and the fuzz targets in fuzz.yml. `just ci`
-# runs the same steps locally, in its own order, all but these: the mutants,
-# which are too heavy to run before every push, and the jobs that need a
-# tool or a backend `just ci` does not ask a machine to have. Each of those
-# has a recipe of its own, named beside its job. gitleaks is in security.yml
-# and `just ci` runs it too.
+# ext-lunarlight workspace is php.yml's, the Python extension and packages
+# are python.yml's, the fuzz targets fuzz.yml's, every mutant whole.yml's
+# over a week of nights, and gitleaks security.yml's. `just ci` runs the same
+# steps locally but for the mutants, and the jobs that need a tool or a
+# backend it does not ask a machine to have: each has a recipe of its own,
+# named beside its job.
 #
-# A pull request runs the suites whose answer its change can alter, over the
-# crates it reaches (the reach job, affected.py). Main's push runs them all,
-# but where it brings the very commit a pull request's run passed on, which
-# is asked again only what main left red before it (landed.py), and the
-# nightly run takes everything, so nothing lands unasked for long.
+# What a pull request, a push to main, one to a preflight/* branch and the
+# nightly run each ask is in .docs/guides/main-stays-green.md.
 name: ci
 
-# A batch is pushed to main, and this runs on each push, as php.yml,
-# python.yml, security.yml and, where the push changes its paths, kit.yml
-# do. Its nightly run is on main too.
-#
-# A push to a preflight/* branch is a pull request's run before the pull
-# request is opened: the same jobs, held against the merge base with main
-# as a pull request is against its base (the bases job), whose steps keep
-# going past a failure (KEEP_GOING), so one run names every fault. php.yml
-# and python.yml run on it too. .docs/guides/main-stays-green.md says how
-# it is used.
+# This runs on each push, as php.yml, python.yml, security.yml and, where
+# the push changes its paths, kit.yml do. Its nightly run is on main too.
 on:
   pull_request:
   push:
@@ -185,13 +163,11 @@ jobs:
       - &save
         uses: ./.github/actions/rust-cache-save # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
 
-  # What the change reaches (affected.py): since the TypeScript job's base,
-  # the packages that job checks alone, and since a pull request's base, the
-  # suites it runs, which every job below names in its `if`, and the crates
-  # and the workspaces under standalone/ they take. A push, a nightly run and
-  # one started by hand run every suite over everything, but a push whose
-  # commit its pull request's run answered for (bases) reaches those main left
-  # red before it alone.
+  # What the change reaches (affected.py): the suites a pull request runs,
+  # which every job below names in its `if`, and the crates, the TypeScript
+  # packages and the workspaces under standalone/ they take. Any other run
+  # takes everything, but a push whose commit its pull request's run answered
+  # for (bases), which reaches those main left red before it alone.
   reach:
     needs: bases
     runs-on: ubuntu-latest
@@ -221,18 +197,13 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || needs.bases.outputs.preflight || needs.bases.outputs.landed }}
         run: .github/scripts/affected.py run ${BASE:+"$BASE"}
 
-  # Every commit since the base builds, not only the last, each in the Cargo
-  # workspaces it changed what builds (commits.sh, workspaces.py). PHP and
-  # libclang are set up only where a commit reaches the PHP extension. Its
-  # base is the last push where it answered, passed or failed, so a commit
-  # found broken is named by that push's run alone, and the first push whose
-  # own commits all build is green. A run cancelled or timed out answers
-  # nothing: the next asks the same commits, and builds only those the ledger
-  # (commits.sh) does not hold. It is saved whatever ends the run, under a key
-  # of the run's own, and each run starts from the newest. A push alone saves
-  # one, so a pull request's never reaches a push's run. The job may run as
-  # long as a hosted runner lets one, less the minutes the ledger takes to
-  # save, so a range no push cuts short is answered by the run it falls to.
+  # Every commit since the base builds, not only the last (commits.sh,
+  # workspaces.py). PHP and libclang are set up only where a commit reaches
+  # the PHP extension. Its base is the last push where it answered, passed or
+  # failed, so a commit found broken is named by that push's run alone. The
+  # ledger of what was found to build is saved whatever ends the run, by a
+  # push alone, and each run starts from the newest. The job may run as long
+  # as a hosted runner lets one, less the minutes the ledger takes to save.
   commits:
     needs: bases
     if: ${{ needs.bases.outputs.commits != '' && needs.bases.outputs.landed == '' }}
@@ -396,15 +367,10 @@ jobs:
   # `just ts` and `just ts workerd` run the same. The mutants tier is
   # Stryker, with the type checker on, over the lines changed since the last
   # commit where `ts / mutants` passed or a pull request's base
-  # (ts-mutants.sh); every package's are whole.yml's, a seventh a night, in
-  # the same shards. Every package is some 82,600 mutants, which a runner
-  # tests at 7 to 51 minutes for each 1,000, as slow as the tests that
-  # reach them, so they are cut into 56 shards of neighbouring files
-  # (ts-shards.py) by what each package was measured to take, about 50
-  # minutes each by that measure and 60 at most: some 75 at the slowest,
-  # with the first run of the tests related to a shard's files, inside the
-  # 110 its command is given. A change runs the shards that hold a line of
-  # it. `just ts mutants` runs the whole.
+  # (ts-mutants.sh), in 56 shards (ts-shards.py) of about 50 minutes each and
+  # some 75 at the slowest, inside the 110 its command is given; every
+  # package's are whole.yml's, a seventh a night, in the same shards. `just
+  # ts mutants` runs the whole.
   ts:
     needs: [bases, reach]
     if: ${{ contains(fromJSON(needs.reach.outputs.suites), 'ts') }}
@@ -782,14 +748,10 @@ jobs:
       - run: .github/scripts/c.sh miri
 
   # The crates whose code on Windows is another than on Unix, on Windows:
-  # windows.sh names them and says why each is.
-  #
-  # The runner's user is an administrator, who may make the symbolic links
-  # the tests put in the way. .gitattributes has git check every text file
-  # out with LF and the vectors byte for byte, whatever the runner's git is
-  # set to, and no tracked path holds a name Windows refuses
-  # (test_paths.py). Nothing is cached: the crates build on a handful of
-  # others, and a cache of them would be this job's alone.
+  # windows.sh names them and says why each is. .gitattributes has git check
+  # every text file out with LF and the vectors byte for byte, and no tracked
+  # path holds a name Windows refuses (test_paths.py). Nothing is cached: the
+  # crates build on a handful of others.
   windows:
     needs: reach
     if: ${{ contains(fromJSON(needs.reach.outputs.suites), 'windows') }}
@@ -959,14 +921,10 @@ jobs:
           persist-credentials: false
       - run: .github/scripts/signed-off.sh
 
-  # No lockfile takes a release in the seven days it waits (package-age.py):
-  # each version the change adds to a lockfile is asked of its registry,
-  # whoever wrote the change, since Dependabot holds the wait for what a
-  # manifest names and not for what that pulls in. A pull request is held
-  # against the commit GitHub merged it with, the first parent of the commit
-  # the run checks, and a push against the last push where this job passed,
-  # so a young version is asked again until it has aged or is gone. A change
-  # to no lockfile asks nothing and passes in seconds. A nightly run and one
+  # No lockfile takes a release in the seven days it waits (package-age.py),
+  # whoever wrote the change. A pull request is held against the commit
+  # GitHub merged it with, the first parent of the commit the run checks, and
+  # a push against the last push where this job passed. A nightly run and one
   # started by hand bring no change, and skip it.
   package-age:
     needs: bases
@@ -1004,13 +962,9 @@ jobs:
         with:
           name: site-json
           path: ${{ runner.temp }}/site.json
-      # cargo-mutants reads the workspace's metadata, which names every
-      # crate's manifest, so the registry the mutant shards keep is restored.
-      # flags.py builds lunarlight-arch, which names the workspaces under
-      # standalone/ it asks cargo-mutants in. flags.py runs where a unit
-      # test failed, so its tools are installed there too: without them
-      # `cargo mutants` is a command cargo does not know, and it fails as
-      # though the flags were refused.
+      # cargo-mutants and flags.py read the manifests of every crate, so the
+      # registry the mutant shards keep is restored. flags.py runs where a
+      # unit test failed, so its tools are installed there too.
       - if: ${{ !cancelled() }}
         uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
