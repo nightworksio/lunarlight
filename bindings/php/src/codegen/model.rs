@@ -58,7 +58,7 @@ impl Model {
     /// that its one member names. Null where a value of it may be something
     /// else, or the model has no type of that name.
     pub fn objects(&self, language: Language, name: &str) -> Option<Vec<String>> {
-        lunarlight_codegen::objects(&self.0, language.read(), name)
+        lunarlight_codegen::Objects::new(&self.0, language.read()).named(name)
     }
 
     /// The name `language` writes each of the model's types by, under its
