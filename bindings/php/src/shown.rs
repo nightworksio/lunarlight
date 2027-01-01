@@ -15,7 +15,7 @@ use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::exception::PhpException;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
-use lunarlight_shown::{ShownBytes, ShownLines, is_format, is_invisible};
+use lunarlight_shown::{Cut, ShownBytes, ShownLines, is_format, is_invisible};
 
 use crate::identity::Classes;
 use crate::number::{count, whole};
@@ -86,23 +86,42 @@ impl Shown {
     }
 
     /// One value, written as `bytes` writes it and held to `columns` of a
-    /// terminal: as it is where it fits, and otherwise cut, with `…` after
-    /// what is kept, counted in `columns`.
+    /// terminal: as it is where it fits, and otherwise cut, with `mark` after
+    /// what is kept, `…` where it is null, counted in `columns`. Where
+    /// `middle` is true, its start and its end are kept, with the mark
+    /// between them.
     #[php(sensitive(value))]
-    pub fn within(value: BinarySlice<u8>, columns: i64) -> Result<String, PhpException> {
+    #[php(defaults(middle = false))]
+    pub fn within(
+        value: BinarySlice<u8>,
+        columns: i64,
+        middle: bool,
+        mark: Option<&str>,
+    ) -> Result<String, PhpException> {
         let most = count(columns, "a width")?;
         let value: &[u8] = value.into();
-        Ok(lunarlight_shown::shown_within(value, most))
+        let cut = mark.map_or(Cut::new(most), |mark| Cut::new(most).mark(mark));
+        Ok(if middle { cut.middle() } else { cut }.shown(value))
     }
 
     /// Text of several lines as lines of at most `columns` of a terminal,
     /// two at the least, each written as `bytes` writes a value and broken
-    /// at a space where one leaves it within them.
+    /// at a space where one leaves it within them. Where `whole` is true, a
+    /// word wider than a line is left whole on a line of its own.
     #[php(sensitive(text))]
-    pub fn wrapped(text: BinarySlice<u8>, columns: i64) -> Result<Vec<String>, PhpException> {
+    #[php(defaults(whole = false))]
+    pub fn wrapped(
+        text: BinarySlice<u8>,
+        columns: i64,
+        whole: bool,
+    ) -> Result<Vec<String>, PhpException> {
         let width = count(columns, "a width")?;
         let text: &[u8] = text.into();
-        Ok(lunarlight_shown::wrapped(text, width))
+        Ok(if whole {
+            lunarlight_shown::wrapped_whole(text, width)
+        } else {
+            lunarlight_shown::wrapped(text, width)
+        })
     }
 
     /// Whether `character`, one character in UTF-8, is a format character
