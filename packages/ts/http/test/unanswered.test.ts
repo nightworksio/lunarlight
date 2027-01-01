@@ -6,6 +6,7 @@ import {
     HttpError,
     refusedBeforeSending,
     UNANSWERED,
+    UNCONNECTED,
     type Unanswered,
     unansweredSays,
     unsent,
@@ -40,6 +41,27 @@ test('each way says whether the request left, was refused before it did, or conn
         [false, false, true],
         [false, false, true],
     ]);
+});
+
+test('a connection not made says why, and no other failure does', () => {
+    expect([UNCONNECTED, Object.isFrozen(UNCONNECTED)]).toEqual([
+        ['timed_out', 'untrusted', 'other'],
+        true,
+    ]);
+    for (const why of UNCONNECTED) {
+        const error = HttpError.unconnecting('https://api.example/', why, 'said so');
+        expect([error.kind, error.unconnected, error.attempts, error.message]).toEqual([
+            'unconnected',
+            why,
+            1,
+            'https://api.example/ could not be reached: said so',
+        ]);
+        const again = error.after(2);
+        expect([again.unconnected, again.attempts]).toEqual([why, 2]);
+    }
+    expect(
+        UNANSWERED.map((way) => new HttpError(way, 'https://api.example/', 'why').unconnected),
+    ).toEqual([undefined, undefined, 'other', undefined, undefined]);
 });
 
 test('an error tried again keeps what it said, and withholds a password', () => {

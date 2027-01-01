@@ -353,7 +353,9 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   reader agrees on, within 8,000 bytes or the bound given, and refuses any
   other with a `TargetError` naming the rule and the byte: `segments` decodes
   each segment once, a `%2F` kept inside it, and `pairs` gives the query's
-  parameters as they came.
+  parameters as they came. Read `as_written`, the third argument, the query
+  is left as its client wrote it, as `?x=a|b` and `?ids[]=1` are: every byte
+  of ASCII that is seen but `#`, and so no control byte and no blank.
 - `Authorization.read` reads the one `Authorization` a request carries, and
   `Authorization.parse` one value, as RFC 9110 writes credentials: `is`
   matches the scheme in any case, `bearer` is a `Bearer` token and `basic` a
@@ -374,7 +376,9 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   and `unansweredSays`
   what happened as the end of a sentence; `UNANSWERED` lists every way.
   Its URL and the client's words are kept with every credential withheld,
-  and `after` counts the attempts.
+  and `after` counts the attempts. Where no connection was made,
+  `unconnected` says why: `timed_out`, `untrusted`, a certificate refused, or
+  `other`, and `HttpError.unconnecting` makes one that says so.
 - `IdempotencyKey.new` takes the name of one attempt at a change, printable
   ASCII and spaces within up to 255 bytes, and `fromRandom` writes sixteen
   drawn bytes as a version 4 UUID; `idempotent` carries one on a request and

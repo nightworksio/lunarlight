@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { Target, TargetError } from '../src/index.ts';
+import { QUERY_READINGS, Target, TargetError } from '../src/index.ts';
 
 test('a target is kept as it arrived, and bound as the caller says', () => {
     expect(Target.read('/a?b=c').asStr()).toBe('/a?b=c');
@@ -62,6 +62,31 @@ test('a parameter with no name is one, and a `;` first in a segment is refused',
     expect(fault('/;a')).toEqual(['segment', 1]);
     expect(fault('/a//b')).toEqual(['segment', 3]);
     expect(fault('/a/')).toBeUndefined();
+});
+
+test('a query read as it was written holds every seen byte of ASCII but a fragment', () => {
+    expect([QUERY_READINGS, Object.isFrozen(QUERY_READINGS)]).toEqual([
+        ['strict', 'as_written'],
+        true,
+    ]);
+    const read = (raw: string): Target => Target.read(raw, Target.MOST_BYTES, 'as_written');
+    for (let code = 0; code <= 0xff; code++) {
+        const raw = `/a?b=${String.fromCodePoint(code)}`;
+        if (code >= 0x21 && code <= 0x7e && code !== 0x23) {
+            expect(read(raw).asStr()).toBe(raw);
+        } else {
+            const kind = code === 0x23 ? 'not_origin' : 'character';
+            expect(() => read(raw)).toThrow(new TargetError(kind, 5));
+        }
+    }
+    expect(read('/a?ids[]=1&p=100%').pairs()).toEqual([
+        ['ids[]', '1'],
+        ['p', '100%'],
+    ]);
+    expect(() => read('/a?100%')).toThrow(new TargetError('encoded_name', 3));
+    expect(() => read('/a|b?c=d')).toThrow(new TargetError('character', 2));
+    expect(() => read('/a%?c=d')).toThrow(new TargetError('escape', 2));
+    expect(fault('/a?b=|')).toEqual(['character', 5]);
 });
 
 test('an escape is two hexadecimal digits, and the path’s alone are held to the path’s rules', () => {

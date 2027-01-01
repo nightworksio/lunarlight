@@ -199,7 +199,13 @@ export {
     rangeReceived,
 } from './range.ts';
 export { type Parts, resolve, split } from './reference.ts';
-export { Target, TargetError, type TargetKind } from './target.ts';
+export {
+    QUERY_READINGS,
+    type QueryReading,
+    Target,
+    TargetError,
+    type TargetKind,
+} from './target.ts';
 export {
     type HttpResponse,
     announcedLengthOf,
@@ -245,7 +251,9 @@ export {
 export {
     HttpError,
     UNANSWERED,
+    UNCONNECTED,
     type Unanswered,
+    type Unconnected,
     connected,
     refusedBeforeSending,
     unansweredSays,
