@@ -1,5 +1,13 @@
 import { type Fields, fields, hexBytes, list, number, text } from '../../tools/vectors.ts';
-import { columns, shown, shownBytes, shownLines, shownWithin, wrapped } from '../src/index.ts';
+import {
+    columns,
+    isDefaultIgnorable,
+    shown,
+    shownBytes,
+    shownLines,
+    shownWithin,
+    wrapped,
+} from '../src/index.ts';
 
 /** What writes each text of a vector that lists them alone, by the name it is asked by. */
 const EACH: ReadonlyMap<string, (text: string) => unknown> = new Map<
@@ -10,6 +18,7 @@ const EACH: ReadonlyMap<string, (text: string) => unknown> = new Map<
     ['shown_lines', shownLines],
     ['shown_bytes', (hex) => shownBytes(hexBytes(hex))],
     ['columns', columns],
+    ['default_ignorable', isDefaultIgnorable],
 ]);
 
 /** What `show` answers of each of `texts`, under the text. */

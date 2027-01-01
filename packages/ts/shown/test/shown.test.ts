@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
-import { BLANK, FORMAT, LINE_SEPARATORS, escaped } from '../src/shown.ts';
-import { isFormat, isInvisible, shown, shownLines } from '../src/index.ts';
+import { BLANK, DEFAULT_IGNORABLE, FORMAT, LINE_SEPARATORS, escaped } from '../src/shown.ts';
+import { isDefaultIgnorable, isFormat, isInvisible, shown, shownLines } from '../src/index.ts';
 
 test('a value is written as itself where nothing in it is escaped', () => {
     for (const plain of ['', 'src/app', 'naïve café ✓  ', 'a "b" \'c\' /d', 'é', 'heart❤\ufe0f']) {
@@ -124,6 +124,7 @@ test('only one character is asked of', () => {
     for (const text of ['', '\u200b\u200b', 'a\u200b', '\u200ba', '\u{e0041}a', '\ud800']) {
         expect(isFormat(text)).toBe(false);
         expect(isInvisible(text)).toBe(false);
+        expect(isDefaultIgnorable(text)).toBe(false);
     }
     expect([isFormat('\u{e0041}'), isInvisible('\u2029'), isFormat('\u2029')]).toEqual([
         true,
@@ -140,6 +141,17 @@ test('the lists are the Rust crate’s', () => {
     expect(rust['LINE_SEPARATORS']).toEqual(LINE_SEPARATORS);
     expect(rust['BLANK']).toEqual(BLANK);
     expect(BLANK).toHaveLength(8);
+    expect(rust['DEFAULT_IGNORABLE']).toEqual(DEFAULT_IGNORABLE);
+    expect(DEFAULT_IGNORABLE).toHaveLength(17);
+});
+
+test('what a reader may pass over is each listed range and nothing beside it', () => {
+    for (const [first, last] of DEFAULT_IGNORABLE) {
+        const asked = [first - 1, first, last, last + 1].map((point) =>
+            isDefaultIgnorable(String.fromCodePoint(point)),
+        );
+        expect(asked).toEqual([false, true, true, false]);
+    }
 });
 
 test('a lone surrogate, which only a JavaScript string can hold, is written as itself', () => {

@@ -53,6 +53,10 @@ name backwards, so that it reads as another than it is.
   no format character, such as a variation selector or a Hangul filler. A component that
   drops these characters rather than escaping them, as a CI's log does, asks
   the same list, so that what one shows as an escape no other lets through.
+- `isDefaultIgnorable` says whether Unicode lets a reader pass over a
+  character (`Default_Ignorable_Code_Point`), for a caller that refuses one
+  in a name. Nothing here escapes by it: a variation selector is among them,
+  and is ordinary in an emoji.
 
 Nothing here prints: each returns the text, and the caller writes it where it
 is read. A message that refuses something and quotes it, such as a name there
