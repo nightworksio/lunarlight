@@ -5,7 +5,9 @@ rule it cannot read refused rather than run as something else; and each
 twin of the project laid over it, run in the jobs of the tiers it breaks
 and passes, each job held to how it must end:
 python3 -m unittest discover .github/scripts"""
+import contextlib
 import importlib.util
+import io
 import json
 import os
 import subprocess
@@ -334,6 +336,12 @@ class Ran(unittest.TestCase):
 
 
 class Checked(unittest.TestCase):
+    """What a job is called and found to be, its lines kept off the log of the suite's own run."""
+
+    def setUp(self):
+        self.enterContext(contextlib.redirect_stdout(io.StringIO()))
+        self.enterContext(contextlib.redirect_stderr(io.StringIO()))
+
     def test_a_twin_s_job_runs_in_a_directory_of_its_own_and_is_held_to_its_report(self):
         job = ("forgejo", check_wrappers.FIRST_PUSH, "secrets", "lunarlight-check secrets", {}, [], "secret")
         with tempfile.TemporaryDirectory() as made:
