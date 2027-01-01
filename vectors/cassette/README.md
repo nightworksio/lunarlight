@@ -65,6 +65,11 @@ rules that ship, the headers it keeps and the longest body it keeps, and
 |-----|---------------|
 | `knowing` | There where the test names secrets the scrub is told of, beside those the cassette's headers carry. |
 | `shapes` | There where the test adds shapes to those the redactor ships, each as a `redact` vector writes one: `name` and `pattern`, or `name` and `after`, the prefix of a segment of a URL's path. |
+| `replacing` | There where the test writes other names: pairs of what is replaced and what is written in its place. |
+| `renumbering` | There where the test renumbers ids: `fewest` and `most`, the digits an id has, and `first`, the number the first becomes. |
+| `keeping` | There where the test keeps response headers beside those that ship, by their names. |
+| `showing` | There where the test keeps the value of a header whose name says it carries a credential, by its name. |
+| `at_most` | There where the test sets the longest body kept, in bytes. |
 
 `expect.ok` is the scrubbed cassette as `read/` writes one, or the error
 `leak` where a secret is still in it. A URL is scrubbed as a header's value

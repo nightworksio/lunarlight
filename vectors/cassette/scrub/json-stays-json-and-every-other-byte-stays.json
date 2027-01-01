@@ -1,0 +1,180 @@
+{
+  "component": "cassette",
+  "case": "scrub/json-stays-json-and-every-other-byte-stays",
+  "input": {
+    "cassette": {
+      "version": 1,
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/",
+            "headers": [],
+            "body": {
+              "text": []
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [],
+            "body": {
+              "text": [
+                "{ \"token\":12, \"a\" : \"x hunter2\", \"pass\":\"ok\", \"list\":[1.50]}"
+              ]
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/",
+            "headers": [],
+            "body": {
+              "text": []
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [],
+            "body": {
+              "text": [
+                "{\"secret\":{\"a\":\"b\"},\"body\":\"{\\\"token\\\":1}\",\"c\":[{\"token\":[1]}]}"
+              ]
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/",
+            "headers": [],
+            "body": {
+              "text": []
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [],
+            "body": {
+              "text": [
+                "data: {\"token\":1,\"a\":2}\n\ndata: {\"a\":hunter2\n"
+              ]
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/",
+            "headers": [],
+            "body": {
+              "text": []
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [],
+            "body": {
+              "text": [
+                "a=1&token=abc&b=2"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "scrub": {
+      "knowing": [
+        " ",
+        "hunter2"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "recorded_at": null,
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/",
+            "headers": [],
+            "body": {
+              "text": "",
+              "scrubbed": false
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [],
+            "body": {
+              "text": "{ \"token\":\"[REDACTED]\", \"a\" : \"x [REDACTED]\", \"pass\":\"ok\", \"list\":[1.50]}",
+              "scrubbed": true
+            }
+          },
+          "latency_ms": null
+        },
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/",
+            "headers": [],
+            "body": {
+              "text": "",
+              "scrubbed": false
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [],
+            "body": {
+              "text": "{\"secret\":\"[REDACTED]\",\"body\":\"{\\\"token\\\":\\\"[REDACTED]\\\"}\",\"c\":[{\"token\":\"[REDACTED]\"}]}",
+              "scrubbed": true
+            }
+          },
+          "latency_ms": null
+        },
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/",
+            "headers": [],
+            "body": {
+              "text": "",
+              "scrubbed": false
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [],
+            "body": {
+              "text": "data: {\"token\":\"[REDACTED]\",\"a\":2}\n\ndata: {\"a\":[REDACTED]\n",
+              "scrubbed": true
+            }
+          },
+          "latency_ms": null
+        },
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/",
+            "headers": [],
+            "body": {
+              "text": "",
+              "scrubbed": false
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [],
+            "body": {
+              "text": "a=1&token=[REDACTED]&b=2",
+              "scrubbed": true
+            }
+          },
+          "latency_ms": null
+        }
+      ]
+    }
+  }
+}

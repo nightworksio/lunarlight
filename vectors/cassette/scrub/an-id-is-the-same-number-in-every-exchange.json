@@ -1,0 +1,102 @@
+{
+  "component": "cassette",
+  "case": "scrub/an-id-is-the-same-number-in-every-exchange",
+  "input": {
+    "cassette": {
+      "version": 1,
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/5555?token=abc",
+            "headers": [
+              "X-Id: 5555",
+              "Cookie: a=5555"
+            ],
+            "body": {
+              "text": [
+                "6666"
+              ]
+            }
+          },
+          "failure": "broken"
+        },
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/%2044444/%205555",
+            "headers": [],
+            "body": {
+              "text": []
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [],
+            "body": {
+              "text": [
+                "6666 333 666666"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "scrub": {
+      "renumbering": {
+        "fewest": 4,
+        "most": 5,
+        "first": 1001
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "recorded_at": null,
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/1001?token=[REDACTED]",
+            "headers": [
+              [
+                "X-Id",
+                "1001"
+              ],
+              [
+                "Cookie",
+                "a=[REDACTED]"
+              ]
+            ],
+            "body": {
+              "text": "1002",
+              "scrubbed": true
+            }
+          },
+          "failure": "broken",
+          "latency_ms": null
+        },
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/%201003/%201001",
+            "headers": [],
+            "body": {
+              "text": "",
+              "scrubbed": false
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [],
+            "body": {
+              "text": "1002 333 666666",
+              "scrubbed": true
+            }
+          },
+          "latency_ms": null
+        }
+      ]
+    }
+  }
+}

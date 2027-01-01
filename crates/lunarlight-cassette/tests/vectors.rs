@@ -14,7 +14,7 @@ mod schema;
 mod runner {
     use std::str::from_utf8;
 
-    use lunarlight_cassette::{Body, Cassette, Limits, Matching, Replay, Scrub};
+    use lunarlight_cassette::{Body, Cassette, Ids, Limits, Matching, Replay, Scrub};
     use lunarlight_encoding::encode_base64;
     use lunarlight_http::{Http, Method, PathTemplate, Request, Response, TemplateError};
     use lunarlight_redact::{Redactor, Shape};
@@ -126,7 +126,8 @@ mod runner {
     }
 
     /// What a scrub of the rules `given` makes of `cassette`: the shapes it
-    /// names beside those that ship, and the secrets it knows.
+    /// names beside those that ship, the secrets it knows, and what it
+    /// replaces, renumbers and keeps.
     fn scrubbed(given: &Value, cassette: &Cassette) -> Value {
         let mut shapes = Shape::standard().unwrap();
         for shape in given["shapes"].as_array().into_iter().flatten() {
@@ -137,9 +138,28 @@ mod runner {
             });
         }
         let secrets = texts(&given["knowing"]).into_iter().map(Secret::new);
-        let scrub = Scrub::default()
+        let mut scrub = Scrub::default()
             .redacting(Redactor::builder().shapes(shapes))
             .knowing(secrets);
+        for pair in given["replacing"].as_array().into_iter().flatten() {
+            let [from, to] = texts(pair).try_into().unwrap();
+            scrub = scrub.replacing(from, to);
+        }
+        let size = |value: &Value| usize::try_from(value.as_u64().unwrap()).unwrap();
+        let ids = &given["renumbering"];
+        if ids.is_object() {
+            let digits = size(&ids["fewest"])..=size(&ids["most"]);
+            scrub = scrub.renumbering(Ids::new(digits, ids["first"].as_u64().unwrap()));
+        }
+        for name in texts(&given["keeping"]) {
+            scrub = scrub.keeping(name);
+        }
+        for name in texts(&given["showing"]) {
+            scrub = scrub.showing(name);
+        }
+        if given["at_most"].is_u64() {
+            scrub = scrub.at_most(size(&given["at_most"]));
+        }
         match scrub.scrubbed(cassette) {
             Ok(scrubbed) => json!({ "ok": read(&scrubbed) }),
             Err(refused) => json!({ "error": refused.kind() }),
