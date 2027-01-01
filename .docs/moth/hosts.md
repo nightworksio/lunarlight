@@ -321,6 +321,10 @@ is, the job runs at its instant within `waitUntil`.
 On a Worker, hand in `waitUntil` always: work that is `finishing` is kept going
 by it where its client hangs up.
 
+On a Worker, set a compatibility date of 2024-10-14 or later: several requests
+of an isolate wait for one another, at its start and at every lock they share,
+and the runtime lets them only from then on.
+
 On a Worker, `object.js` is the class of a Durable Object that keeps the
 jobs that were woken and runs each by its alarm, and `waker(env.WAKES)` the
 `wake` that leaves one with it. A job that fails is run again, six times at

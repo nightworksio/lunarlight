@@ -53,6 +53,8 @@ http.workspace = true
 # The example's application, the one every host is held to, with its rate
 # limit and its `Idempotency-Key`, kept in memory.
 lunarlight-moth = { workspace = true, features = ["compression", "idempotency", "limit"] }
+# A gate of one turn, which the requests of the example wait for one another at.
+lunarlight-pace.workspace = true
 # The rules a panic passes through, and a secret an application knows.
 lunarlight-redact.workspace = true
 lunarlight-secret.workspace = true

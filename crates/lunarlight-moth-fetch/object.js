@@ -121,7 +121,7 @@ export const object = (DurableObject, app, portsOf) =>
 
     // What an event is handed with beside it: `wake`, where a job it woke is left.
     #given(wake) {
-      return { waitUntil: (work) => this.ctx.waitUntil(work), wake };
+      return { waitUntil: (work) => this.ctx.waitUntil(work), wake, object: true };
     }
 
     // Sets the alarm for the wake that is first, and answers its instant, or nothing where
