@@ -1,7 +1,8 @@
 //! The constants another implementation would hold itself to, written
 //! into `tables.json`: every bound, every service with what one request to
-//! it may carry, every kind of error and of lost translation, and the
-//! regions each language's variants are read by.
+//! it may carry, the name of every kind of error, with whether a wait may
+//! cure it, and of lost translation, and the regions each language's
+//! variants are read by. What a kind says is its message's, in the catalog.
 
 use lunarlight_testkit::tables::Tables;
 use serde_json::{Value, json};
@@ -33,9 +34,9 @@ fn the_tables_are_the_constants() {
                 UnsupportedLanguage, NotFound, Rejected, ServerError, TooLong, TooDeep,
                 Malformed, Unanswered(lunarlight_http::UnansweredKind::Unconnected),
             )
-            .map(|kind| json!([kind.name(), kind.to_string(), kind.passes()])),
+            .map(|kind| json!([kind.name(), kind.passes()])),
             "LATIN_AMERICAN_SPANISH": LATIN_AMERICAN_SPANISH,
-            "LOST": Lost::ALL.map(|lost| json!([lost.kind(), lost.to_string()])),
+            "LOST": Lost::ALL.map(Lost::kind),
             "MOST_ANSWER_BYTES": MOST_ANSWER_BYTES,
             "MOST_DEPTH": MOST_DEPTH,
             "MOST_DEPTH_SET": MOST_DEPTH_SET,
