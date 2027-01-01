@@ -54,6 +54,7 @@ export interface Module extends Exports {
     readonly tokenMint: (request: string, random: Uint8Array, secrets: string[]) => Held;
     readonly tokenRead: (request: string, secrets: string[]) => Answer;
     readonly tokenRandom: (random: Uint8Array) => Holding;
+    readonly tokenHash: (request: string, secrets: string[]) => string;
     readonly codeMint: (request: string, random: Uint8Array, secrets: string[]) => Held;
     readonly codeKept: (request: string, secrets: string[]) => Answer;
     readonly codeHolds: (request: string, secrets: string[]) => Answer;
@@ -65,6 +66,7 @@ const taken = handoff<Module>('token', VERSION, [
     'tokenMint',
     'tokenRead',
     'tokenRandom',
+    'tokenHash',
     'codeMint',
     'codeKept',
     'codeHolds',
@@ -73,8 +75,8 @@ const taken = handoff<Module>('token', VERSION, [
 ]);
 
 /**
- * Makes every token and code be minted and read through the wasm module from now on, where it
- * carries the tokens at this package's version, and answers whether it does.
+ * Makes every token and code be minted, hashed and read through the wasm module from now on, where
+ * it carries the tokens at this package's version, and answers whether it does.
  *
  * Give it the module's exports once the module is started, or a promise of them. A module that is
  * missing, not started, built without `token`, of another version or broken off is refused, and the
@@ -258,6 +260,18 @@ export function randomToken(asked: Module, random: Random = HOST_RANDOM): Token 
     const holding = through(asked, () => asked.tokenRandom(bytes), refusal);
     bytes.fill(0);
     return new Token(String(opened(holding)['token']));
+}
+
+/** The hash of `token`, as the module writes it, as `Hash.of` says. @internal */
+export function hashed(asked: Module, token: string): string {
+    const request = JSON.stringify({ token: { secret: 0 } });
+    return JSON.parse(through(asked, () => asked.tokenHash(request, [token]), refusal)) as string;
+}
+
+/** Whether `token` is the one the hash `written` was kept of, as `Hash.holds` says. @internal */
+export function hashHolds(asked: Module, written: string, token: string): boolean {
+    const request = JSON.stringify({ token: { secret: 0 }, written });
+    return JSON.parse(through(asked, () => asked.tokenHash(request, [token]), refusal)) as boolean;
 }
 
 /** The request of codes under `key` of `digits` digits, for `purpose` and `subject`. */

@@ -25,6 +25,7 @@ export interface Fake {
     ) => Promise<Holding>;
     readonly tokenRead: (request: string, secrets: string[]) => Promise<string>;
     readonly tokenRandom: (random: Uint8Array) => Holding;
+    readonly tokenHash: (request: string, secrets: string[]) => string;
     readonly codeMint: (request: string, random: Uint8Array, secrets: string[]) => Promise<Holding>;
     readonly codeKept: (request: string, secrets: string[]) => Promise<string>;
     readonly codeHolds: (request: string, secrets: string[]) => Promise<string>;
@@ -224,6 +225,16 @@ export function fake(version: string = VERSION): Fake {
             } catch (error) {
                 throw failure(error);
             }
+        },
+        tokenHash: (request, secrets) => {
+            const hashing = JSON.parse(request) as { token: Place; written?: string };
+            asked.push(hashing);
+            const token = secrets[hashing.token.secret] ?? '';
+            return JSON.stringify(
+                hashing.written === undefined
+                    ? own.Hash.of(token).toString()
+                    : own.Hash.read(hashing.written).holds(token),
+            );
         },
         codeMint: (request, random, secrets) =>
             holding(async () => {
