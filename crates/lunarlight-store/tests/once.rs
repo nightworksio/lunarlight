@@ -349,13 +349,13 @@ mod once {
     fn a_caller_whose_keys_cannot_be_read_has_no_room_made_of_them() {
         let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let once = once(&kv, &clock);
-        let one = OnceBounds::new().attempts(NonZeroUsize::MIN);
+        let bounds = OnceBounds::new().attempts(NonZeroUsize::MIN);
         let claim = claimed(asked(&once));
         assert!(done(once.settle(claim, Done::Unkept)).unwrap());
         let held = kept(&kv).remove(0).key;
         let stamped = done(kv.get(&held)).unwrap().unwrap();
         done(kv.set_if(&held, b"another's".to_vec(), Some(stamped.versionstamp))).unwrap();
-        let begun = done(once.begin_within("account-7", "b", PAY, one)).unwrap();
+        let begun = done(once.begin_within("account-7", "b", PAY, bounds)).unwrap();
         assert_eq!(begun, Begun::Full);
     }
 
