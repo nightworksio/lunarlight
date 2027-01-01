@@ -244,6 +244,12 @@ namespace Lunarlight\JsonLd {
         /** The line of the page {@see Stop::$at} is on, counted from 1. */
         public readonly int $pageLine;
 
+        /**
+         * The limit the page passed, in bytes for `too_large` and in elements within one another
+         * for `too_deep`.
+         */
+        public readonly ?int $limit;
+
         private function __construct()
         {
         }

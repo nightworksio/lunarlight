@@ -33,11 +33,6 @@ message = "de pagina eindigt midden in een tag"
 state = "reviewed"
 source = "5917391837aa2bcf"
 
-[at.byte]
-message = "{$what}, bij byte {$byte :integer useGrouping=never}"
-state = "reviewed"
-source = "85d46567efb831a5"
-
 [explained.duration.what]
 message = "De tijdsduur is niet geldig."
 state = "reviewed"

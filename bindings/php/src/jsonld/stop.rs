@@ -49,6 +49,13 @@ impl Stop {
         whole(self.stop.line())
     }
 
+    /// The limit the page passed, in bytes for `too_large` and in elements
+    /// within one another for `too_deep`.
+    #[php(getter)]
+    pub fn get_limit(&self) -> Option<i64> {
+        self.stop.reason().limit().map(whole)
+    }
+
     /// Why, in `snake_case`, the same in every language: `too_large`,
     /// `too_deep` or `syntax`.
     pub fn kind(&self) -> &'static str {

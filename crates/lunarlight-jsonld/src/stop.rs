@@ -43,6 +43,16 @@ impl StopKind {
             Self::Syntax => "syntax",
         }
     }
+
+    /// The limit the page passed, for a kind that is one: in bytes, or in
+    /// elements within one another.
+    #[must_use]
+    pub const fn limit(self) -> Option<usize> {
+        match self {
+            Self::TooLarge { limit } | Self::TooDeep { limit } => Some(limit),
+            Self::Syntax => None,
+        }
+    }
 }
 
 impl StopKind {

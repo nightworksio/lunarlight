@@ -13,7 +13,9 @@
       "skipped": [],
       "stop": {
         "error": "too_large",
-        "at": 70
+        "at": 70,
+        "line": 1,
+        "limit": 70
       },
       "nodes": []
     }

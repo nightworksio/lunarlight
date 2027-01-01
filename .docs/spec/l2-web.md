@@ -148,7 +148,7 @@ The others are in [L2 engines](l2.md),
   (`too_large`). Where a page is too deep or ends inside a tag, reading
   stops, the page says where (`too_deep`, `syntax`) and every block
   before is kept. A stop is a refusal of the kit's one shape, with its
-  kind, its byte and its line, and words of its own.
+  kind, its byte, its line and the limit it passed, and words of its own.
 - `Page::data` reads each block with `json`'s reader within the caller's
   limits and names each one that is not JSON with `json`'s refusal; the
   rest are read. Its nodes are every object reached from a block's own

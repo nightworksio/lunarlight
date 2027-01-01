@@ -15,10 +15,10 @@
 //!   "text" }`, where its text is in the page in bytes and the text its JSON
 //!   is read from; each block that is not JSON as `{ "block", "error",
 //!   "at" }`, its index, `json`'s kind and the byte of its text the
-//!   refusal is at; where reading the page stopped, `{ "error", "at" }`
-//!   with `too_large`, `too_deep` or `syntax` and the byte of the page, or
-//!   `null`; and
-//!   each node, in order, as `{ "block", "depth", "path", "types" }`, the
+//!   refusal is at; where reading the page stopped, `{ "error", "at",
+//!   "line", "limit" }` with `too_large`, `too_deep` or `syntax`, the byte of
+//!   the page, its line from 1 and the limit it passed, left out for
+//!   `syntax`, or `null`; and each node, in order, as `{ "block", "depth", "path", "types" }`, the
 //!   path a list of keys and indexes from its block's own value.
 //! - `is/…`: `input` is `{ "html", "name", "options" }`, and `expect` is
 //!   `{ "ok": [ { "block", "path" } ] }`, each node of that type, in order.
@@ -167,9 +167,13 @@ mod runner {
                 })
             })
             .collect();
-        let stop = page
-            .stop()
-            .map(|stop| json!({ "error": stop.kind(), "at": stop.at() }));
+        let stop = page.stop().map(|stop| {
+            let mut fields = json!({ "error": stop.kind(), "at": stop.at(), "line": stop.line() });
+            if let Some(limit) = stop.reason().limit() {
+                fields["limit"] = json!(limit);
+            }
+            fields
+        });
         json!({ "ok": { "blocks": blocks, "skipped": skipped, "stop": stop, "nodes": nodes } })
     }
 

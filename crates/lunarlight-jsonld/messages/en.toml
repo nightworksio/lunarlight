@@ -36,14 +36,6 @@ arguments.limit = { kind = "whole", shown = "public" }
 note = "A page of a site is read for the data it holds for machines. A tag is what opens or closes an element."
 message = "the page ends inside a tag"
 
-# Where in the page, after what is wrong.
-
-[at.byte]
-note = "What is one of the messages under `stop`. The byte is where in the page it is, counted from 0."
-message = "{$what}, at byte {$byte :integer useGrouping=never}"
-arguments.what = { kind = "message", shown = "public" }
-arguments.byte = { kind = "whole", shown = "public" }
-
 # In three sentences: what happened, what it means and what to do.
 
 [explained.duration.what]

@@ -214,7 +214,7 @@ final class JsonLdClassesTest extends TestCase
         self::assertSame(['too_deep', 58, 2], [$page->stop->kind(), $page->stop->at, $page->stop->pageLine]);
         $cut = Page::read('<div>' . self::OPEN . '</script><p');
         self::assertNotNull($cut->stop);
-        self::assertSame(['syntax', 49], [$cut->stop->kind(), $cut->stop->at]);
+        self::assertSame(['syntax', 49, null], [$cut->stop->kind(), $cut->stop->at, $cut->stop->limit]);
         self::assertSame([[40, 40]], array_map(static fn($block): array => [$block->start, $block->end], $cut->blocks));
     }
 
