@@ -84,7 +84,8 @@ namespace Lunarlight\Redact {
         /**
          * It, holding a value `seconds` past its expiry.
          *
-         * @throws ValueError where `seconds` is no length of time, and once a value is learned
+         * @throws ValueError where `seconds` is no length of time, one below none among them, and
+         *     once a value is learned
          */
         public function margin(float $seconds): static
         {
@@ -93,7 +94,8 @@ namespace Lunarlight\Redact {
         /**
          * It, holding a value that was only sent for `seconds` after it was last sent.
          *
-         * @throws ValueError where `seconds` is no length of time, and once a value is learned
+         * @throws ValueError where `seconds` is no length of time, one below none among them, and
+         *     once a value is learned
          */
         public function retained(float $seconds): static
         {
