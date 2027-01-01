@@ -27,6 +27,7 @@ FIXTURES = {
     "crates/lunarlight-sigstore/tests/fixtures": "Sigstore's published bundles, named in its README",
     "crates/lunarlight-testkit/tests/fixtures": "files the test harness reads",
     "crates/lunarlight-tuf/tests/fixtures": "Sigstore's published TUF repository, named in its README",
+    "crates/lunarlight-withheld/fixtures": "made-up paths with and without a key",
 }
 
 
