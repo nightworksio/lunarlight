@@ -4,18 +4,18 @@ import { expect, test } from 'vitest';
 import { tables } from '../../tools/files.ts';
 import {
     BATCH_JSON,
+    BYTES,
+    DEPTH,
+    EVENTS,
     EVENT_JSON,
+    EXTENSIONS,
     HEADER_PREFIX,
     KINDS,
     Limits,
     MODES,
-    MOST_BYTES,
-    MOST_DEPTH,
-    MOST_EVENTS,
-    MOST_EXTENSIONS,
     MOST_NAME_BYTES,
-    SPEC_VERSION,
     says,
+    SPEC_VERSION,
 } from '../src/index.ts';
 
 test("the constants are the crate's", () => {
@@ -25,10 +25,10 @@ test("the constants are the crate's", () => {
         HEADER_PREFIX,
         KINDS: KINDS.map((kind) => [kind, says(kind)]),
         LIMITS: {
-            bytes: MOST_BYTES,
-            depth: MOST_DEPTH,
-            events: MOST_EVENTS,
-            extensions: MOST_EXTENSIONS,
+            bytes: BYTES,
+            depth: DEPTH,
+            events: EVENTS,
+            extensions: EXTENSIONS,
         },
         MODES,
         MOST_NAME_BYTES,
@@ -43,7 +43,7 @@ test('each limit is set by its name, and is a count', () => {
         limits.mostExtensions(),
         limits.mostEvents(),
     ];
-    expect(of(new Limits())).toEqual([MOST_BYTES, MOST_DEPTH, MOST_EXTENSIONS, MOST_EVENTS]);
+    expect(of(new Limits())).toEqual([BYTES, DEPTH, EXTENSIONS, EVENTS]);
     expect(of(new Limits(1, 2, 3, 4))).toEqual([1, 2, 3, 4]);
     const limits = new Limits(1, 2, 3, 4);
     expect(of(limits.bytes(9))).toEqual([9, 2, 3, 4]);

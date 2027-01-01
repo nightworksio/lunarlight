@@ -4,16 +4,16 @@ import { counts } from '@nightworksio/lunarlight-shared';
 import { Limits as JsonLimits } from '@nightworksio/lunarlight-json';
 
 /** 1 MiB of a document, or of a message's body and its attributes together. */
-export const MOST_BYTES: number = 1024 * 1024;
+export const BYTES: number = 1024 * 1024;
 
 /** 128 arrays and objects open at once, those of the event and its batch among them. */
-export const MOST_DEPTH = 128;
+export const DEPTH = 128;
 
 /** 64 extension attributes of one event. */
-export const MOST_EXTENSIONS = 64;
+export const EXTENSIONS = 64;
 
 /** 1 000 events of one batch. */
-export const MOST_EVENTS = 1_000;
+export const EVENTS = 1_000;
 
 /**
  * How much of a document or a message is read: its bytes, its depth, the extension attributes of
@@ -31,10 +31,10 @@ export class Limits {
 
     /** @throws {RangeError} where a bound is not a whole number, or is negative */
     constructor(
-        bytes: number = MOST_BYTES,
-        depth: number = MOST_DEPTH,
-        extensions: number = MOST_EXTENSIONS,
-        events: number = MOST_EVENTS,
+        bytes: number = BYTES,
+        depth: number = DEPTH,
+        extensions: number = EXTENSIONS,
+        events: number = EVENTS,
     ) {
         [this.#bytes, this.#depth, this.#extensions, this.#events] = counts(
             bytes,
