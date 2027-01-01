@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use lunarlight_http::Response;
+use lunarlight_http::{Refusal, Response};
 
 /// A push service's answer to a push, read from its status and headers
 /// (RFC 8030, RFC 8292).
@@ -22,15 +22,16 @@ pub enum Answer {
     Gone,
     /// The message is larger than the push service takes, `413`.
     TooLarge,
-    /// The push service asks the sender to slow down, `429`, and to wait as
-    /// long as its `Retry-After` says, where it says.
+    /// The push service asks the sender to slow down, `429` or a `403` that
+    /// asks for a wait or says no push is left, and to wait as long as its
+    /// `Retry-After` says, where it says.
     RateLimited {
         /// How long it asks to be left alone.
         retry_after: Option<Duration>,
     },
-    /// The push service refused the VAPID authorization, `401` or `403`: a
-    /// token that expired or names another origin, or a key that is not the
-    /// one the subscription was made with (RFC 8292, section 4.2). Every
+    /// The push service refused the VAPID authorization, `401` or any other
+    /// `403`: a token that expired or names another origin, or a key that is
+    /// not the one the subscription was made with (RFC 8292, section 4.2). Every
     /// push with the same key is refused the same way until it is mended.
     Unauthorized,
     /// Any other status: a request the push service could not read, `400`,
@@ -48,16 +49,16 @@ impl Answer {
     /// The answer `response` is.
     #[must_use]
     pub fn read(response: &Response) -> Self {
-        match response.status {
-            200..=299 => Self::Created,
-            404 | 410 => Self::Gone,
-            413 => Self::TooLarge,
-            429 => Self::RateLimited {
+        match response.refusal() {
+            None => Self::Created,
+            Some(Refusal::Gone) => Self::Gone,
+            Some(Refusal::TooLarge) => Self::TooLarge,
+            Some(Refusal::RateLimited) => Self::RateLimited {
                 retry_after: response.retry_after(),
             },
-            401 | 403 => Self::Unauthorized,
-            status => Self::Other {
-                status,
+            Some(Refusal::Unauthorized) => Self::Unauthorized,
+            Some(_) => Self::Other {
+                status: response.status,
                 retry_after: response.retry_after(),
             },
         }
