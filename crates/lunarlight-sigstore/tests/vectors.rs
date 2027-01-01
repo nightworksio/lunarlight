@@ -28,7 +28,10 @@
 //! `provenance`, `{ "builder", "build_type", "materials" }` with the URI of
 //! each material, or `null` where the statement is no provenance of SLSA's.
 //!
-//! An error is its kind, as `Kind::name` writes it.
+//! An error is its kind, as `Kind::name` writes it: `{ "error" }`. Where the
+//! error says who signed in place of the identity expected, as it does only
+//! of a signature that holds and is of what was asked about, `signed` is
+//! beside it, `{ "issuer", "subject" }`.
 
 #[cfg(test)]
 mod runner {
@@ -124,6 +127,15 @@ mod runner {
         told
     }
 
+    /// The kind of `error`, and who it says signed where it says so.
+    fn refused(error: &Error) -> Json {
+        let mut told = json!({ "error": error.kind() });
+        if let Some(signed) = error.identity() {
+            told["signed"] = json!({ "issuer": signed.issuer(), "subject": signed.subject() });
+        }
+        told
+    }
+
     fn answer_case(case: &str, input: &Json) -> Result<Json, Error> {
         let (kind, _) = case.split_once('/').unwrap();
         let bundle = match kind {
@@ -183,10 +195,8 @@ mod runner {
             concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/sigstore"),
             "sigstore",
             |vector: Vector| {
-                let answer = answer_case(&vector.case, &vector.input).map_or_else(
-                    |error| json!({ "error": error.kind() }),
-                    |ok| json!({ "ok": ok }),
-                );
+                let answer = answer_case(&vector.case, &vector.input)
+                    .map_or_else(|error| refused(&error), |ok| json!({ "ok": ok }));
                 (vector.expect, answer)
             },
         )

@@ -17,7 +17,7 @@ fn signed(digest: &str, kind: &str) -> Vec<u8> {
 #[test]
 fn what_was_signed_is_cosigns_word_of_the_image() {
     let image = Artifact::digested(IMAGE).unwrap();
-    let signs = |digest, kind| signs(&signed(digest, kind), &image).map_err(|error| error.reason());
+    let signs = |digest, kind| signs(&signed(digest, kind), &image);
     assert_eq!(signs(IMAGE, IMAGE_SIGNATURE), Ok(()));
     assert_eq!(signs(IMAGE, "atomic"), Err(Kind::Statement));
     assert_eq!(signs("sha256", IMAGE_SIGNATURE), Err(Kind::Statement));

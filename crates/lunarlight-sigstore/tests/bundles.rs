@@ -260,6 +260,27 @@ mod published {
     }
 
     #[test]
+    fn who_attested_to_another_file_is_not_told() {
+        let root = TrustedRoot::from_json(PUBLIC.as_bytes()).unwrap();
+        let somebody = expected(GOOGLE, "somebody@example.com");
+        let check = Check::new(&root, &somebody, now());
+        let refused = |bundle: &[u8], artifact: &Artifact| {
+            let bundle = Bundle::from_json(bundle).unwrap();
+            let held = answered(check.statement(&RustCrypto::verifying(), &bundle, artifact));
+            held.unwrap().unwrap_err()
+        };
+        let error = refused(REKOR_V2.as_bytes(), &Artifact::digested(FILE).unwrap());
+        assert_eq!(error.reason(), Kind::Subject);
+        assert_eq!(error.identity().unwrap().subject(), SERVICE);
+
+        let another = Artifact::of(b"another file");
+        let error = refused(REKOR_V2.as_bytes(), &another);
+        assert_eq!(error.reason(), Kind::Artifact);
+        assert_eq!(error.identity(), None);
+        assert_eq!(error.to_string(), "what was signed is of another artifact");
+    }
+
+    #[test]
     fn a_check_holds_in_a_constant_what_counts() {
         const SOURCES: &[TimeSource] = &[TimeSource::Authority];
         let root = TrustedRoot::from_json(PUBLIC.as_bytes()).unwrap();
