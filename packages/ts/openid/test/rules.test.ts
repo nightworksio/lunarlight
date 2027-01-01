@@ -796,7 +796,7 @@ test('the algorithms, the leeway and the bounds of a token are the Rust crate’
 
 test('a pattern longer than a glob is read matches nothing', () => {
     // The Rust crate reads a pattern as a glob, within glob's bound.
-    expect(MOST_PATTERN_BYTES).toBe(tables('glob')['MOST_BYTES']);
+    expect(tables('glob')).toMatchObject({ LIMITS: { bytes: MOST_PATTERN_BYTES } });
     const longest = '*'.repeat(MOST_PATTERN_BYTES);
     expect(matches(longest, 'anything')).toBe(true);
     expect(matches(`${longest}*`, 'anything')).toBe(false);
