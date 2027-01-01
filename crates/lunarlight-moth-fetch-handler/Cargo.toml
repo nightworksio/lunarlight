@@ -11,6 +11,12 @@ publish.workspace = true
 keywords = ["fetch", "wasm", "web", "framework", "handler"]
 categories = ["web-programming::http-server", "wasm"]
 
+[features]
+# The errors of this crate convert into a `lunarlight_problem::Problem`, and
+# what a policy asks that a port cannot keep as `lunarlight-egress` has it.
+# Off by default, so that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem", "lunarlight-egress/problem"]
+
 [dependencies]
 # The method, the target, the headers and the response, which the
 # application and the runtime's request are each read into and out of.
@@ -24,6 +30,7 @@ lunarlight-log.workspace = true
 lunarlight-moth = { workspace = true, features = ["schedule", "socket", "sse"] }
 # The future of a job's run and of the work after an answer, boxed.
 lunarlight-port.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
 # When a job fires, read for the period of one that fires every so many
 # minutes.
 lunarlight-schedule.workspace = true
@@ -64,6 +71,9 @@ web-sys = { workspace = true, features = [
 ] }
 
 [dev-dependencies]
+# What a policy asks that a port cannot keep, which the tests name on the
+# machine they run on.
+lunarlight-egress.workspace = true
 # The zone the tests' schedules are read in.
 jiff.workspace = true
 # The application the tests answer with, its answer packed as a host over

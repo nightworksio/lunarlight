@@ -91,6 +91,10 @@ member of it, and nothing by a name of the runtime's own:
 - **The rest**: `ai` and `streams`, and any other member by
   `Ports::port`.
 
+With the `problem` feature, which is off by default, a port that was not
+handed in, a client that was not made of one and a `Told` explain themselves
+as a `lunarlight_problem::Problem`.
+
 `Given` is what is handed in with each event: `waitUntil(promise)`,
 which the work after an answer goes to, `wake(job, at)`, which a job an
 answer woke goes to, and `client`, who sent the request. `Given::lasting`

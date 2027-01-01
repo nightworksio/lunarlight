@@ -3,11 +3,10 @@
 //! `lunarlight-moth-fetch`'s tests/node.mjs, which hands each port in, and
 //! its tests/workerd.mjs, which hands in how the runtime serves.
 
-use std::error::Error;
 use std::fmt;
 
 use js_sys::{Function, Promise};
-use lunarlight_egress::{Egress, NoResolver, Policy, Timed, Unkept};
+use lunarlight_egress::{Egress, NoResolver, Policy, Timed};
 use lunarlight_egress_fetch::{FetchHttp, FetchTimer, client_through};
 use lunarlight_egress_workers::Workers;
 use lunarlight_secret::Secret;
@@ -16,6 +15,7 @@ use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::JsFuture;
 use web_sys::TransformStream;
 
+use crate::unbound::{Unbound, Unported};
 use crate::written::{Piping, transform};
 
 /// The ports the JavaScript in front of the application hands in: an
@@ -91,17 +91,17 @@ impl Ports {
     fn function(&self, name: &str) -> Result<Function, Unbound> {
         self.port(name)?
             .dyn_into::<Function>()
-            .map_err(|_| Unbound(name.to_owned()))
+            .map_err(|_| Unbound::named(name.to_owned()))
     }
 
     /// What the function `name` answers of `asked`: none where it is not
     /// handed in, or answers nothing, or throws.
     fn asked(&self, name: &str, asked: &str) -> Result<JsValue, Unbound> {
         let unbound = || format!("{name}({asked})");
-        let function = self.function(name).map_err(|_| Unbound(unbound()))?;
+        let function = self.function(name).map_err(|_| Unbound::named(unbound()))?;
         let answer = function
             .call1(&self.ports, &JsValue::from(asked))
-            .map_err(|_| Unbound(unbound()))?;
+            .map_err(|_| Unbound::named(unbound()))?;
         present(answer, unbound)
     }
 
@@ -175,7 +175,7 @@ impl Ports {
     /// that is refused, whose reason is not read: it is the store's, and may
     /// quote what it was asked with.
     pub async fn secret(&self, name: &str) -> Result<Secret<String>, Unbound> {
-        let unbound = || Unbound(format!("secret({name})"));
+        let unbound = || Unbound::named(format!("secret({name})"));
         let answer = Promise::resolve(&self.asked("secret", name)?);
         let value = JsFuture::from(answer).await.map_err(|_| unbound())?;
         let value = value.as_string().ok_or_else(unbound)?;
@@ -189,10 +189,10 @@ impl Ports {
     /// [`Unbound`] where `vars` holds no text of the name.
     pub fn var(&self, name: &str) -> Result<String, Unbound> {
         let unbound = || format!("vars.{name}");
-        let vars = self.port("vars").map_err(|_| Unbound(unbound()))?;
+        let vars = self.port("vars").map_err(|_| Unbound::named(unbound()))?;
         present(member(&vars, name), unbound)?
             .as_string()
-            .ok_or_else(|| Unbound(unbound()))
+            .ok_or_else(|| Unbound::named(unbound()))
     }
 
     /// The SQL database of `kind`, as the runtime holds it, for the adapter
@@ -252,88 +252,7 @@ impl Piping for Ports {
 /// by `named`.
 fn present(value: JsValue, named: impl FnOnce() -> String) -> Result<JsValue, Unbound> {
     if value.is_undefined() || value.is_null() {
-        return Err(Unbound(named()));
+        return Err(Unbound::named(named()));
     }
     Ok(value)
-}
-
-/// A port the JavaScript did not hand in.
-///
-/// It names the port, and of a port asked by a name the name, which is the
-/// application's choice and no value of it.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct Unbound(String);
-
-impl Unbound {
-    /// The port it was handed none of, as `secret(TOKEN)` or `vars.REGION`
-    /// names one asked by a name.
-    #[must_use]
-    pub fn name(&self) -> &str {
-        &self.0
-    }
-
-    /// The error's kind, in `snake_case`.
-    #[must_use]
-    pub const fn kind(&self) -> &'static str {
-        "unbound"
-    }
-}
-
-impl fmt::Display for Unbound {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "no port `{}` was handed in", self.0)
-    }
-}
-
-impl Error for Unbound {}
-
-/// A client of the egress that could not be made.
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum Unported {
-    /// The port it sends through was not handed in.
-    Unbound(Unbound),
-    /// The policy asks what the port cannot keep.
-    Unkept(Unkept),
-}
-
-impl Unported {
-    /// The error's kind, in `snake_case`.
-    #[must_use]
-    pub const fn kind(&self) -> &'static str {
-        match self {
-            Self::Unbound(_) => "unbound",
-            Self::Unkept(_) => "unkept",
-        }
-    }
-}
-
-impl From<Unbound> for Unported {
-    fn from(unbound: Unbound) -> Self {
-        Self::Unbound(unbound)
-    }
-}
-
-impl From<Unkept> for Unported {
-    fn from(unkept: Unkept) -> Self {
-        Self::Unkept(unkept)
-    }
-}
-
-impl fmt::Display for Unported {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Unbound(unbound) => unbound.fmt(f),
-            Self::Unkept(unkept) => unkept.fmt(f),
-        }
-    }
-}
-
-impl Error for Unported {
-    fn source(&self) -> Option<&(dyn Error + 'static)> {
-        match self {
-            Self::Unbound(unbound) => Some(unbound),
-            Self::Unkept(unkept) => Some(unkept),
-        }
-    }
 }
