@@ -574,3 +574,72 @@ fn nothing_of_the_store_is_shown() {
     );
     assert_eq!(format!("{once:?}"), "Once { .. }");
 }
+
+/// A store that makes `together` writes at once at most, and counts the
+/// writes it makes one at a time and its reads.
+struct Counted {
+    kv: FakeKv,
+    together: usize,
+    reads: AtomicU32,
+    writes: AtomicU32,
+}
+
+impl Current for Counted {}
+
+impl Kv for Counted {
+    async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+        self.reads.fetch_add(1, Ordering::SeqCst);
+        self.kv.get(key).await
+    }
+
+    async fn set_if(
+        &self,
+        key: &[String],
+        value: Vec<u8>,
+        expected: Option<Versionstamp>,
+    ) -> Result<Option<Versionstamp>, StoreError> {
+        self.writes.fetch_add(1, Ordering::SeqCst);
+        self.kv.set_if(key, value, expected).await
+    }
+
+    async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
+        self.kv.delete_if(key, expected).await
+    }
+
+    async fn list(&self, under: &[String]) -> Result<Vec<Pair>, StoreError> {
+        self.kv.list(under).await
+    }
+
+    fn together(&self) -> usize {
+        self.together
+    }
+
+    async fn write_together(&self, writes: Vec<Write>) -> Result<Together, StoreError> {
+        Write::checked(&writes, self.together)?;
+        self.kv.write_together(writes).await
+    }
+}
+
+#[test]
+fn a_mark_is_one_write_where_the_store_makes_three_at_once() {
+    // One read, of the first day, and one batch; or the same read and a
+    // write each of the listing, the day, the mark and the listing again.
+    for (together, alone) in [(3, 0), (2, 4)] {
+        let kv = Counted {
+            kv: FakeKv::default(),
+            together,
+            reads: AtomicU32::new(0),
+            writes: AtomicU32::new(0),
+        };
+        let clock = StoppedClock::default();
+        let once = Once::new(&kv, &clock, prefix());
+        assert_eq!(now(once.mark(&mail(), &id("n-1"))), Ok(true));
+        assert_eq!(kv.reads.load(Ordering::SeqCst), 1, "{together}");
+        assert_eq!(kv.writes.load(Ordering::SeqCst), alone, "{together}");
+        // Marked again, it is the mark it was, and is listed once.
+        assert_eq!(now(once.mark(&mail(), &id("n-1"))), Ok(false));
+        clock.advance(DAY.saturating_mul(3));
+        assert_eq!(now(once.forget(&mail(), DAY)), Ok(1));
+        assert_eq!(now(once.done(&mail(), &id("n-1"))), Ok(false));
+    }
+}

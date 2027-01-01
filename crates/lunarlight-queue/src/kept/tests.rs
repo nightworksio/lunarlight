@@ -1,13 +1,13 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use lunarlight_store::{FailedKind, Page};
+use lunarlight_store::{Cursor, FailedKind, Page};
 use lunarlight_testkit::conformance::together;
 use lunarlight_testkit::{FakeKv, FalselyCurrent, LaggingKv, StoppedClock, a_turn};
 
-use super::written::{instant, read_instant};
 use super::*;
 use crate::testing::{event, id, mail, mail_queue, note, now};
 
+mod batches;
 mod entries;
 mod overtaken;
 
@@ -119,36 +119,6 @@ fn what_is_no_message_is_refused_as_something_else_s() {
         b"lunarlight-queue-1 gone 7 2 41 39 0\n{}",
     ] {
         assert!(Row::read(value).is_none(), "{value:?}");
-    }
-}
-
-#[test]
-fn an_instant_is_written_in_digits_whose_order_is_that_of_time() {
-    let instants = [i64::MIN, -1, 0, 1, 60_000, i64::MAX];
-    let written = instants.map(instant);
-    assert_eq!(
-        written[..4],
-        [
-            "0000000000000000",
-            "7fffffffffffffff",
-            "8000000000000000",
-            "8000000000000001"
-        ]
-    );
-    assert_eq!(written[5], "ffffffffffffffff");
-    assert!(written.is_sorted());
-    let read: Vec<Option<i64>> = written.iter().map(|digits| read_instant(digits)).collect();
-    assert_eq!(read, instants.map(Some));
-    for digits in [
-        "",
-        "800000000000000",
-        "80000000000000000",
-        "800000000000000A",
-        "+00000000000000a",
-        "-000000000000001",
-        "g000000000000000",
-    ] {
-        assert_eq!(read_instant(digits), None, "{digits}");
     }
 }
 
