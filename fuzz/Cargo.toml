@@ -99,6 +99,8 @@ lunarlight-openid = { path = "../crates/lunarlight-openid" }
 # How a target polls a future once, where its implementations answer at once.
 lunarlight-port = { path = "../crates/lunarlight-port" }
 lunarlight-prose = { path = "../crates/lunarlight-prose" }
+# An expression of Go's written for Rust, which promql compiles.
+lunarlight-re2 = { path = "../crates/lunarlight-re2" }
 lunarlight-redact = { path = "../crates/lunarlight-redact" }
 lunarlight-registry = { path = "../crates/lunarlight-registry" }
 lunarlight-schedule = { path = "../crates/lunarlight-schedule" }
@@ -897,6 +899,13 @@ bench = false
 [[bin]]
 name = "codegen_files"
 path = "fuzz_targets/codegen_files.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "re2_rust"
+path = "fuzz_targets/re2_rust.rs"
 test = false
 doc = false
 bench = false

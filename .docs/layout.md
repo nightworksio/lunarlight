@@ -101,7 +101,7 @@ lunarlight/
                           schema, backoff, cbor, chat, gitconfig, ical, ident,
                           webauthn, webpush, tar, gzip, translate, mcp,
                           browser, merge, directive, toml, prose, catalog,
-                          codegen, calendar,
+                          codegen, calendar, re2,
                           sigstore, exposition, promql, tuf, openid
   deny.toml clippy.toml rustfmt.toml cliff.toml typos.toml lychee.toml justfile
   LICENSE-APACHE LICENSE-MIT NOTICE.md ETHICS.md SECURITY.md CONTRIBUTING.md CODE_OF_CONDUCT.md
