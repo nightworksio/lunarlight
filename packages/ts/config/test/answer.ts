@@ -5,11 +5,13 @@ import { Options as YamlOptions } from '@nightworksio/lunarlight-yaml';
 
 import {
     type Fields,
+    type Places,
     fields,
     hexBytes,
     list,
     number,
     optional,
+    placesNamed,
     text,
 } from '../../tools/vectors.ts';
 import {
@@ -28,10 +30,12 @@ import {
     set,
 } from '../src/index.ts';
 
+/** What a refusal names beside its kind: the byte and the line it is at, where it is at one. */
+export const places: Places = placesNamed('at', 'line');
+
 /**
- * What this package answers for `input`, by its kind, a refusal as its kind and the byte and the
- * line it is at, `null` where what was asked is the reason; for a case of `where/`, the refusal the
- * case after it asks for, with its column and the key path of its setting too.
+ * What this package answers for `input`, by its kind; for a case of `where/`, all of where the
+ * refusal is that the case after it asks for, `null` for what there is none of.
  */
 export function answer(input: Fields): unknown {
     const kind = text(input['kind']);
@@ -43,16 +47,18 @@ export function answer(input: Fields): unknown {
         }
         return found;
     } catch (error) {
-        if (!(error instanceof ConfigError)) {
+        if (asked === undefined || !(error instanceof ConfigError)) {
             throw error;
         }
-        const place = { error: error.kind, at: error.at ?? null, line: error.line ?? null };
-        // A refusal that carries a fix answers it after where it is.
-        const fix = error.fix === undefined ? {} : { fix: error.fix };
-        // A case of `where/` asks for all of where the refusal is.
-        return asked === undefined
-            ? { ...place, ...fix }
-            : { ...place, column: error.column ?? null, path: error.path ?? null, ...fix };
+        return {
+            error: error.kind,
+            at: error.at ?? null,
+            line: error.line ?? null,
+            column: error.column ?? null,
+            path: error.path ?? null,
+            // A refusal that carries a fix answers it after where it is.
+            ...(error.fix === undefined ? {} : { fix: error.fix }),
+        };
     }
 }
 
