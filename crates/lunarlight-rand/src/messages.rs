@@ -11,3 +11,8 @@ pub(crate) fn unavailable(reason: &str) -> Message<'_> {
     Message::new("rand.unavailable", english)
         .private("reason", reason)
 }
+
+/// Random bytes are what a secret is made of. Whatever gives them had some or none, and not as many as were needed, so none were used.
+pub(crate) const fn too_few() -> Message<'static> {
+    Message::plain("rand.too_few", "the source gave fewer random bytes than were asked for")
+}

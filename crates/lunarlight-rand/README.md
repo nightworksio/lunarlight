@@ -41,7 +41,7 @@ A test hands `token` a source of its own, such as
   takes, so each takes it alike.
 - `Undrawn`, a source that draws nothing, for a component generic
   over `Random` that is made in a way that needs no bytes. Asked for
-  some after all, it refuses, as a host with no source does.
+  some after all, it refuses, as a source that holds too few does.
 - No generator seeded from a few bytes, no ranges, no shuffling. Bytes
   are what a secret, a nonce and an id are made of, and a component that
   wants more builds it on the port.
