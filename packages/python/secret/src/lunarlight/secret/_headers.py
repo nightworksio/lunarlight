@@ -628,19 +628,15 @@ def _without_front(name: str) -> str:
     joined = -1
     mixed = False
     at = _ends(name, 0, _PARTS + _JOINTS)
-    while True:
-        word = name[start:at]
-        # The sign in front of the name stays.
-        stops = start - 1 if mixed else joined
-        if _announces(word):
-            return name if stops < 0 else REDACTED + name[stops:]
-        if at == len(name):
-            return name
-        mixed = mixed or _is_mixed(word)
+    while at < len(name) and not _announces(name[start:at]):
+        mixed = mixed or _is_mixed(name[start:at])
         if name[at] in (":", "="):
             joined = at
         start = at + 1
         at = _ends(name, start, _PARTS + _JOINTS)
+    # The sign in front of the name stays.
+    stops = start - 1 if mixed else joined
+    return name if stops < 0 else REDACTED + name[stops:]
 
 
 def _goes_on_as_a_name(more: str) -> bool:
