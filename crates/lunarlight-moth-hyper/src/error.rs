@@ -15,7 +15,8 @@ use lunarlight_store::StoreError;
 /// Why a native process did not open, or stopped serving before it was
 /// told to.
 ///
-/// Its words say what failed and nothing of why: the error it holds,
+/// Its words say what failed and nothing of why, but for
+/// [`Exposed`](Self::Exposed): the error it holds,
 /// [`Error::source`], may quote what the process reached, and is read by a
 /// caller that chooses to.
 #[non_exhaustive]
@@ -40,11 +41,15 @@ pub enum HostError {
     /// consumers of its queues where a [`Server`](crate::Server) was handed
     /// no queue to poll.
     Start(StartError),
+    /// A client could reach what the process keeps for its platform alone, so
+    /// it does not serve: the held error says how, and what to change, in words
+    /// of the host's own.
+    Exposed(Box<dyn Error + Send + Sync>),
 }
 
 impl HostError {
     /// The error's kind, in `snake_case`: `store`, `egress`, `visibility`,
-    /// `signal`, `bind` or `start`.
+    /// `signal`, `bind`, `start` or `exposed`.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         match self {
@@ -57,6 +62,7 @@ impl HostError {
             Self::Signal(_) => "signal",
             Self::Bind(_) => "bind",
             Self::Start(_) => "start",
+            Self::Exposed(_) => "exposed",
         }
     }
 }
@@ -73,6 +79,7 @@ impl fmt::Display for HostError {
             Self::Signal(_) => "the signals a process stops on could not be listened for",
             Self::Bind(_) => "the address could not be listened on",
             Self::Start(_) => "the application did not start",
+            Self::Exposed(why) => return write!(f, "{why}"),
         })
     }
 }
@@ -98,6 +105,7 @@ impl Error for HostError {
             Self::Visibility(error) => error,
             Self::Signal(error) | Self::Bind(error) => error,
             Self::Start(error) => error,
+            Self::Exposed(error) => &**error,
         };
         Some(source)
     }
@@ -162,6 +170,12 @@ mod tests {
                 "start",
                 "the application did not start",
                 "the start step `migrations` failed".to_owned(),
+            ),
+            (
+                HostError::Exposed("anyone could start the jobs".into()),
+                "exposed",
+                "anyone could start the jobs",
+                "anyone could start the jobs".to_owned(),
             ),
         ];
         for (error, kind, said, held) in errors {
