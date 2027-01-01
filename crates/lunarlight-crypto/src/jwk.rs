@@ -1,7 +1,7 @@
 //! JSON Web Keys (RFC 7517), one at a time and as a set.
 
-use lunarlight_json::strict::{self, Mark};
 use lunarlight_encoding::decode_base64url;
+use lunarlight_json::strict::{self, Mark};
 use lunarlight_secret::Secret;
 use serde_json::{Map, Value};
 use zeroize::Zeroizing;

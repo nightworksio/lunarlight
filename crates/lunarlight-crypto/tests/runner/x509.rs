@@ -241,7 +241,7 @@ pub(super) fn authority(input: &Value, expected: &Value) -> Result<Value, &'stat
     let asked = authority_asked(input).map_err(|error| error.kind())?;
     let key = jwk(&input["key"])?.private().unwrap().clone();
     let signer = seeded();
-    let made = match lunarlight_testkit::poll_once(asked.sign(&signer, &key)) {
+    let made = match lunarlight_port::poll_once(asked.sign(&signer, &key)) {
         std::task::Poll::Ready(made) => made.map_err(|error| error.kind())?,
         std::task::Poll::Pending => panic!("the implementation answers at once"),
     };
