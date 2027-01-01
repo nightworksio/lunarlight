@@ -173,12 +173,7 @@ test.each([
         'pace.explained.store.todo',
         {},
     ],
-    [
-        messages.explainedWorkWhat(),
-        'A piece of work was not done.',
-        'pace.explained.work.what',
-        {},
-    ],
+    [messages.explainedWorkWhat(), 'A piece of work was not done.', 'pace.explained.work.what', {}],
     [
         messages.explainedWorkAgain(),
         'It is tried again after its wait, and given up after its last try.',

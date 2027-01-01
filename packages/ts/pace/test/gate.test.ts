@@ -63,7 +63,10 @@ test('the room of a request that is gone is given to the next that waits', async
     const rejects: ((why: unknown) => void)[] = [];
     class Noted<T> extends Promise<T> {
         constructor(
-            run: (resolve: (value: PromiseLike<T> | T) => void, reject: (why: unknown) => void) => void,
+            run: (
+                resolve: (value: PromiseLike<T> | T) => void,
+                reject: (why: unknown) => void,
+            ) => void,
         ) {
             super((resolve, reject) => {
                 rejects.push(reject);
