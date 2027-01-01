@@ -42,6 +42,7 @@ fn every_component_carried_is_named_with_the_version_of_the_build() {
         (cfg!(feature = "statement"), "statement"),
         (cfg!(feature = "token"), "token"),
         (cfg!(feature = "trace"), "trace"),
+        (cfg!(feature = "webauthn"), "webauthn"),
         (cfg!(feature = "webhook"), "webhook"),
         (cfg!(feature = "webhook-id-token"), "webhook-id-token"),
         (cfg!(feature = "webhook-sign"), "webhook-sign"),
