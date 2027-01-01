@@ -18,7 +18,15 @@ import {
 import { Url } from '@nightworksio/lunarlight-url';
 
 import { type Kind, SitemapError, WriteError } from './error.ts';
-import { Limits, MOST_ENTRIES, MOST_SITEMAP_BYTES } from './limits.ts';
+import { Limits } from './limits.ts';
+
+/**
+ * The most bytes of a sitemap that is written, as the sitemap protocol has it: 50 MiB, uncompressed.
+ */
+export const MOST_SITEMAP_BYTES = 52_428_800;
+
+/** The most entries of a sitemap that is written, as the sitemap protocol has it. */
+export const MOST_ENTRIES = 50_000;
 
 /** The most images written for one page: the most a search engine reads of one. */
 export const MOST_IMAGES = 1000;
