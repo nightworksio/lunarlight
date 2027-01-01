@@ -21,7 +21,7 @@ const MISSING: &str = "idempotency_key_missing";
 
 /// The kinds of the problems a request is answered with for its key, by the
 /// status of each, in the order of the statuses.
-const REFUSED: [(u16, &[&str]); 5] = [
+const REFUSED: [(u16, &[&str]); 6] = [
     (400, &[MISSING, "idempotency_key_unread"]),
     (403, &["idempotency_key_callerless"]),
     (
@@ -30,9 +30,11 @@ const REFUSED: [(u16, &[&str]); 5] = [
             "idempotency_key_busy",
             "idempotency_key_unsettled",
             "idempotency_key_unkept",
+            "idempotency_key_broken",
         ],
     ),
     (422, &["idempotency_key_reused"]),
+    (429, &["idempotency_key_full"]),
     (503, &["idempotency_key_unavailable"]),
 ];
 
