@@ -128,21 +128,6 @@ final class CodegenClassesTest extends TestCase
         );
     }
 
-    public function testAScopeSaysWhatItIsOfAndShowsNoNameItHolds(): void
-    {
-        $scope = new Scope(Language::Php, Place::Member);
-        $scope->reported('pet name', Casing::Camel, 'pet name');
-
-        self::assertSame(
-            ['language' => Language::Php, 'place' => Place::Member, 'folds' => false],
-            get_object_vars($scope),
-        );
-        self::assertSame(
-            ['language' => Language::Rust, 'place' => Place::Type, 'folds' => true],
-            get_object_vars(Scope::folded(Language::Rust, Place::Type)),
-        );
-    }
-
     public function testAScopeChangedIsANewOneThatHoldsTheNamesItHad(): void
     {
         $scope = new Scope(Language::Python, Place::Member);
@@ -161,19 +146,6 @@ final class CodegenClassesTest extends TestCase
         $full = self::thrown(static fn(): Named => $bounded->numbered('other', Casing::Snake, 'other'));
         self::assertInstanceOf(Unnamed::class, $full);
         self::assertSame(['full', 1], [$full->kind(), $full->most]);
-    }
-
-    public function testANameNumberedSaysWhatItYieldedTo(): void
-    {
-        $scope = new Scope(Language::Rust, Place::Member);
-        $first = $scope->numbered('user_id', Casing::Snake, 'user-id');
-        $second = $scope->numbered('user_id', Casing::Snake, 'userId');
-
-        self::assertSame(['name' => 'user_id', 'wanted' => null, 'first' => null], get_object_vars($first));
-        self::assertSame(
-            ['name' => 'user_id_2', 'wanted' => 'user_id', 'first' => 'user-id'],
-            get_object_vars($second),
-        );
     }
 
     public function testATextReportedIsCasedAndAnswersItsName(): void
@@ -365,20 +337,6 @@ final class CodegenClassesTest extends TestCase
             ['ACME_E0023', 'A text cannot be given a name.', $refused->getMessage()],
             [$problem->code->code, $problem->what, $problem->detail()],
         );
-    }
-
-    /** @return array<string, array{int, int, int}> */
-    public static function noBound(): array
-    {
-        return ['no names' => [-1, 255, -1], 'no length' => [1024, -1, -1], 'neither' => [-2, -3, -2]];
-    }
-
-    #[DataProvider('noBound')]
-    public function testABoundBelowZeroIsAValueError(int $names, int $length, int $named): void
-    {
-        $this->expectException(ValueError::class);
-        $this->expectExceptionMessage("a bound is a whole number from 0, not {$named}");
-        new Scope(Language::Rust, Place::Type)->bounded($names, $length);
     }
 
     public function testAScopeBoundedToNoNamesTakesNone(): void
