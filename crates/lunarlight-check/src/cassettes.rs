@@ -6,8 +6,9 @@
 //! hand, was never scrubbed. The job knows the secrets it is handed, so it
 //! names the variables that hold them, and each cassette is read through
 //! `lunarlight-redact`'s leak gate for each value, as JSON, a URL, a form,
-//! XML, HTML, Base64 and hexadecimal write one. Every header that carries a
-//! credential holds it masked, as `lunarlight-http` masks one.
+//! XML, HTML, Base64, hexadecimal, quoted-printable and UTF-16 write one.
+//! Every header that carries a credential holds it masked, as
+//! `lunarlight-http` masks one.
 
 use std::fs::OpenOptions;
 use std::io::Read as _;
