@@ -30,7 +30,7 @@ extern "C" fn unmet(call: &mut ExecuteData, answered: &mut Zval) {
             return;
         }
         let at = at.val::<i64>().and_then(|at| usize::try_from(at).ok());
-        match at.and_then(|at| made().into_iter().nth(at)) {
+        match at.and_then(|at| shared().into_iter().chain(own()).nth(at)) {
             Some(thrown) => thrown.throw(),
             None => answered.set_bool(false),
         }
@@ -44,9 +44,9 @@ fn said(message: String) -> PhpException {
     PhpException::new(message, 0, ext_php_rs::zend::ce::error())
 }
 
-/// Each error, in the order the test lists them, of the components the
-/// build carries.
-fn made() -> Vec<PhpException> {
+/// Each error several components share, in the order the test lists them, of
+/// the components the build carries.
+fn shared() -> Vec<PhpException> {
     vec![
         #[cfg(any(
             feature = "backoff",
@@ -140,6 +140,13 @@ fn made() -> Vec<PhpException> {
             feature = "yaml"
         ))]
         crate::number::below(("a test", -1)),
+    ]
+}
+
+/// Each error of one component alone, in the order the test lists them, of
+/// the components the build carries.
+fn own() -> Vec<PhpException> {
+    vec![
         #[cfg(feature = "backoff")]
         said(crate::backoff::unread("breaker")),
         #[cfg(feature = "crypto")]
