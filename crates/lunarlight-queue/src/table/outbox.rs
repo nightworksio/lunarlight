@@ -40,8 +40,8 @@ use lunarlight_store::{
 };
 
 use super::{
-    NoVisibility, SqlQueue, attempt, changed, id, kept, later, letters, millis, passing_over,
-    unlike,
+    NoVisibility, SqlQueue, UNREADABLE, changed, count, kept, later, letters, millis, passing_over,
+    told_apart,
 };
 use crate::event::opened;
 use crate::message::DeadLetter;
@@ -155,6 +155,30 @@ struct Claimed {
 }
 
 impl Claimed {
+    /// The message a claim answered as `row`, where it is one the outbox
+    /// wrote.
+    fn of(row: &[Value]) -> Option<Self> {
+        let [
+            Value::Integer(place),
+            Value::Text(queue),
+            Value::Text(id),
+            Value::Text(body),
+            attempts,
+            Value::Integer(claim),
+        ] = row
+        else {
+            return None;
+        };
+        Some(Self {
+            place: *place,
+            queue: QueueName::new(queue).ok()?,
+            id: MessageId::new(id).ok()?,
+            body: body.clone(),
+            attempts: count(attempts)?,
+            claim: *claim,
+        })
+    }
+
     /// Sends it through `sender`, at once: the outbox held it back as long
     /// as it asked.
     async fn sent<T: Sender + ?Sized>(self, sender: &T) -> Result<(), SenderError> {
@@ -281,13 +305,13 @@ impl<S: Sql, C: Clock> Outbox<S, C> {
     /// reached is sent again after a wait, and the rest of the batch for
     /// that queue waits as long without being sent. One its queue refused is
     /// set aside with the queue's words, and no longer holds up what was
-    /// written after it.
+    /// written after it. So is a row the outbox did not write, as
+    /// [`AsideKind::Unreadable`].
     ///
     /// # Errors
     ///
-    /// When the database fails, as [`StoreError`] says, or holds a row the
-    /// outbox did not write. What was claimed and not written is due again
-    /// once its claim is over.
+    /// When the database fails, as [`StoreError`] says. What was claimed and
+    /// not written is due again once its claim is over.
     pub async fn relay<T: Sender + ?Sized>(&self, sender: &T) -> Result<Relayed, StoreError> {
         let claimed = self.claim().await?;
         let whole = u32::try_from(claimed.len()).is_ok_and(|count| count >= self.0.batch);
@@ -336,33 +360,37 @@ impl<S: Sql, C: Clock> Outbox<S, C> {
         let statement = Statement::query(claimed, params);
         let answers = table.sql.transaction(vec![statement]).await?;
         let rows = Answer::first(answers).rows;
-        let mut claimed = rows
-            .iter()
-            .map(|row| match row.as_slice() {
-                [
-                    Value::Integer(place),
-                    Value::Text(queue),
-                    Value::Text(name),
-                    Value::Text(body),
-                    Value::Integer(attempts),
-                    Value::Integer(claim),
-                ] => Ok(Claimed {
-                    place: *place,
-                    queue: QueueName::new(queue).map_err(|_| unlike(OUTBOX, "a queue's name"))?,
-                    id: id(OUTBOX, name)?,
-                    body: body.clone(),
-                    attempts: attempt(OUTBOX, *attempts)?,
-                    claim: *claim,
-                }),
-                _ => Err(unlike(
-                    OUTBOX,
-                    "a place, a queue, an id, a body, a count of tries and a claim's number",
-                )),
-            })
-            .collect::<Result<Vec<_>, _>>()?;
+        let (mut claimed, other) = told_apart(&rows, Claimed::of);
+        if !other.is_empty() {
+            let put_by = other.into_iter().map(|place| self.put_by(place, at));
+            // Where this fails, each is claimed again once its while is over,
+            // and the others are sent all the same.
+            let _ = table.sql.transaction(put_by.collect()).await;
+        }
         // A database answers the rows it changed in any order.
         claimed.sort_by_key(|message| message.place);
         Ok(claimed)
+    }
+
+    /// The statement that sets aside the row at `place`, claimed at `at`, that
+    /// is no message the outbox wrote, so that those about the same thing
+    /// written after it are sent.
+    fn put_by(&self, place: Value, at: i64) -> Statement {
+        let table = &self.0;
+        let put_by = format!(
+            "UPDATE lunarlight_outbox SET aside = {}, reason = {} WHERE place = {} AND due_at = {} AND aside IS NULL",
+            table.at(2),
+            table.at(3),
+            table.at(1),
+            table.at(4)
+        );
+        let params = vec![
+            place,
+            AsideKind::Unreadable.name().into(),
+            UNREADABLE.into(),
+            Value::Integer(later(at, table.visibility)),
+        ];
+        Statement::change(put_by, params)
     }
 
     /// Writes what `sent` came to on the message at `place`, claimed by the
@@ -414,12 +442,13 @@ impl<S: Sql, C: Clock> Outbox<S, C> {
     }
 
     /// The messages for `queue` that it refused, at most `most` of them, the
-    /// first written first, each with the queue's words.
+    /// first written first, each with the queue's words, and the rows the
+    /// outbox did not write that name it, as [`SqlQueue::aside`] lists those of
+    /// a queue.
     ///
     /// # Errors
     ///
-    /// When the database fails, as [`StoreError`] says, or holds a row the
-    /// outbox did not write.
+    /// When the database fails, as [`StoreError`] says.
     pub async fn aside(&self, queue: &QueueName, most: u32) -> Result<Vec<DeadLetter>, StoreError> {
         let table = &self.0;
         let listed = format!(
@@ -427,7 +456,7 @@ impl<S: Sql, C: Clock> Outbox<S, C> {
             table.at(1),
             table.at(2)
         );
-        letters(&table.sql, OUTBOX, queue, listed, most).await
+        letters(&table.sql, queue, listed, most).await
     }
 
     /// Has the message `id` for `queue`, which it refused, sent again: due
@@ -487,9 +516,6 @@ impl<S: Sql, C: Clock> Outbox<S, C> {
         Ok(changed(&table.sql, discarded, params).await? > 0)
     }
 }
-
-/// The table's name, as an error tells of one of its rows.
-const OUTBOX: &str = "lunarlight_outbox";
 
 #[cfg(test)]
 mod tests;
