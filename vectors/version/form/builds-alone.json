@@ -1,0 +1,24 @@
+{
+  "component": "version",
+  "case": "form/builds-alone",
+  "input": {
+    "form": "b{version}",
+    "versions": ["b4567", "b4568", "b04567", "4567"]
+  },
+  "expect": {
+    "ok": {
+      "standings": [
+        ["same", "earlier", "same", "untellable"],
+        ["later", "same", "later", "untellable"],
+        ["same", "earlier", "same", "untellable"],
+        ["untellable", "untellable", "untellable", "same"]
+      ],
+      "steps": [
+        ["same", "major", "same", "untellable"],
+        ["major", "same", "major", "untellable"],
+        ["same", "major", "same", "untellable"],
+        ["untellable", "untellable", "untellable", "same"]
+      ]
+    }
+  }
+}
