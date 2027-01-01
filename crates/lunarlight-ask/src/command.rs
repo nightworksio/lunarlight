@@ -9,7 +9,7 @@ mod package;
 mod reach;
 mod version;
 
-use std::io::{Read, Write};
+use std::io::{self, Read, Write};
 
 use lunarlight_ci::inert_json_within;
 use lunarlight_egress::Policy;
@@ -18,6 +18,7 @@ use lunarlight_json::{Limits, Options};
 use lunarlight_problem::{Explain, Problem};
 use lunarlight_secret::{Secret, Secrets};
 use serde_json::Value;
+use tokio::runtime::{Builder, Runtime};
 
 use call::{Ask, Call, OfService};
 
@@ -112,10 +113,7 @@ fn answer<H: Http, E: Explain>(
     };
     let limit = reach::limit(call)?;
     let policy = reach::policy(call, limit)?;
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .map_err(|why| explain::failed(&messages::explained_failed_client(), &why))?;
+    let runtime = started(Builder::new_current_thread().enable_all().build())?;
     let answered = runtime.block_on(async {
         let secret = credential::read(call, secrets, input).await?;
         let secret = secret.as_ref();
@@ -128,6 +126,11 @@ fn answer<H: Http, E: Explain>(
     // A lookup that outlived the question is not waited for.
     runtime.shutdown_background();
     answered
+}
+
+/// What `built` is, which a request is sent on, or that none can be sent.
+fn started(built: io::Result<Runtime>) -> Result<Runtime, Problem> {
+    built.map_err(|why| explain::failed(&messages::explained_failed_client(), &why))
 }
 
 /// What the service `call` asks answers.

@@ -120,3 +120,11 @@ impl Read for Unreadable {
         Err(io::ErrorKind::PermissionDenied.into())
     }
 }
+
+#[test]
+fn where_nothing_can_be_sent_on_the_problem_says_so_and_why() {
+    let refused = started(Err(io::Error::other("no descriptor is left"))).unwrap_err();
+    assert_eq!(refused.code(), explain::ASK_FAILED);
+    assert_eq!(refused.what(), "No request can be sent from here.");
+    assert_eq!(refused.detail(), Some("no descriptor is left"));
+}
