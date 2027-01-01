@@ -9,8 +9,8 @@
  * time, a fixed count of numbers read by their place, the words of 32 and 64 bits a hash or a
  * cipher written by hand turns, a host name as DNS writes it in ASCII, a label written in
  * Punycode and read back, a header held to what can be written as one, and a list grown, its
- * largest and smallest number and the text of its code points, taken an item at a time, and work
- * that is under way once at a time.
+ * largest and smallest number and the text of its code points, taken an item at a time, work that
+ * is under way once at a time, and what was caught held to the class it is read as.
  *
  * Internal to the Lunarlight packages, and the twin of no crate: each helper answers as the crate
  * whose part it is does. A structure's bytes read big-endian are `@nightworksio/lunarlight-bytes`',
@@ -123,6 +123,7 @@ export {
     widthOf,
 } from './text.ts';
 export { search } from './search.ts';
+export { type Thrown, thrownAs } from './thrown.ts';
 export { halves, turned32, turned64 } from './words.ts';
 export {
     type Attribute as XmlAttribute,
