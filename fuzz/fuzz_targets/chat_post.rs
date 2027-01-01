@@ -18,8 +18,10 @@
 //! content of Discord, within theirs; a Teams bot's counted as UTF-16, as
 //! it is bounded. An answer is a message posted only for a `2xx`, with an
 //! id of the vendor's shape, and a refusal with a wait only where it is
-//! one to send again. What an ntfy topic answers is read as its notices
-//! too.
+//! one to send again. What an ntfy topic answers, and a Gotify server with a
+//! client's token, is read as its notices too. Where the target takes JSON,
+//! the answer's body is sent as the caller's own, byte for byte, where it is
+//! JSON a payload may be.
 
 #![no_main]
 
@@ -27,7 +29,7 @@ use libfuzzer_sys::fuzz_target;
 use lunarlight_chat::{
     Account, Button, Kind, Limits, MOST_CODE, MOST_DISCORD_CONTENT_CHARS,
     MOST_DISCORD_DESCRIPTION_CHARS, MOST_DISCORD_TITLE_CHARS, MOST_ID_BYTES, MOST_SLACK_BLOCKS,
-    MOST_SLACK_SECTION_CHARS, Mention, Post, Posted, Statuses, Style, Target, Vendor,
+    MOST_SLACK_SECTION_CHARS, Mention, Payload, Post, Posted, Statuses, Style, Target, Vendor,
 };
 use lunarlight_http::{Headers, IdempotencyKey, Response};
 use lunarlight_secret::Secret;
@@ -37,7 +39,7 @@ use serde_json::Value;
 const STATUSES: [u16; 12] = [200, 202, 204, 302, 400, 401, 403, 404, 410, 413, 429, 503];
 
 /// How many targets the first byte picks from.
-const TARGETS: u8 = 13;
+const TARGETS: u8 = 17;
 /// Where the Teams bot is among them.
 const TEAMS_BOT: u8 = 7;
 
@@ -72,6 +74,18 @@ fn targets() -> [Target; TARGETS as usize] {
             .and_then(|target| target.logged_in("ann", &secret("pw")))
             .and_then(|target| target.tags(&["warning"]))
             .expect("a topic, a login and a tag"),
+        Target::gotify("https://gotify.example", secret("t"))
+            .and_then(|target| target.reading_with(secret("c")))
+            .expect("a server and a client"),
+        Target::gotify_allowing_http("http://gotify.lan", secret("t"))
+            .and_then(Target::plain_text)
+            .expect("a server over plain http"),
+        Target::json_webhook(secret("https://h.example/x"))
+            .and_then(|target| target.signed(secret("t")))
+            .expect("an https URL and a token"),
+        Target::apprise_at(secret("https://a.example/x"))
+            .and_then(|target| target.to_services(&[secret("slack://a/x/c")]))
+            .expect("an https URL and a service"),
     ]
 }
 
@@ -338,6 +352,30 @@ fuzz_target!(|data: &[u8]| {
         headers.add("Retry-After", "7".into());
     }
     let answer = Response::new(status, headers, body);
+    if vendor == Vendor::Webhook
+        && let Ok(payload) = Payload::written(body.to_owned())
+    {
+        let request = target.request_json(&payload).expect("it takes JSON");
+        assert_eq!(request.body, body.as_bytes());
+        assert!(!format!("{request:?}{request}").contains("/x"));
+    }
+    if vendor == Vendor::Gotify {
+        // Only a server with a client's token reads its notices back.
+        match target.read_history(&Account::of_server(), &answer) {
+            Ok(page) => {
+                assert!((200..300).contains(&status));
+                assert!(
+                    page.found()
+                        .iter()
+                        .all(|found| found.posted().id().is_some())
+                );
+            }
+            Err(error) => assert!(
+                error.status() == Some(status) || error.reason() == Kind::Unsupported,
+                "{error:?}"
+            ),
+        }
+    }
     if vendor == Vendor::Ntfy {
         // As many notices are found as lines hold one, each by an id of its
         // own shape, and none where the answer refuses.
