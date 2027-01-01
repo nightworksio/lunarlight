@@ -62,18 +62,14 @@ func Secret(f *native.Frame, held secret.Secret) native.Arg {
 	return native.Arg{uint64(handle(f, held))}
 }
 
-// Secrets lends secrets as a LunarlightSecrets, each held as the library's
-// handle for the call: the list of the handles, in their order, and its
-// length. The C ABI of WebAssembly passes a struct of two fields as the
-// address of a copy, which is what is lent.
+// Secrets lends secrets, each held as the library's handle for the call, as
+// the list of the handles, in their order, and its length.
 func Secrets(f *native.Frame, secrets []secret.Secret) native.Arg {
 	handles := make([]uint32, 0, len(secrets))
 	for _, held := range secrets {
 		handles = append(handles, handle(f, held))
 	}
-	list := f.Numbers(handles)
-	pair := f.Numbers([]uint32{uint32(list[0]), uint32(list[1])})
-	return native.Arg{pair[0]}
+	return f.Numbers(handles)
 }
 
 // Place adds held to secrets, and is its place there: how a request names a
