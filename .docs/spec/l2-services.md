@@ -523,13 +523,15 @@ one that speaks to GitHub, GitLab and Forgejo in
   of its free plan sent to `DEEPL_FREE_API`; an OAuth token for Google's
   Advanced API and a key in `x-goog-api-key` for its Basic one; Azure's
   key and region in its two headers, or an Entra token; and a
-  LibreTranslate server's key in a sealed body. A base is `https`, or
+  LibreTranslate server's key in a sealed body, held to the hosts it is
+  bound to as the others are. A base is `https`, or
   plain `http` to this machine for a LibreTranslate server, and plain
   `http` to any host only where the caller asks for it by name
   (`Api::libretranslate_allowing_http`, `Api::at_allowing_http`).
 - A language is written as each service names it (`Service::target_code`,
-  `Service::source_code`): English and Portuguese by region at DeepL,
-  Chinese by script, a region read by CLDR's parent locales. Which
+  `Service::source_code`), from the tag's canonical form: English and
+  Portuguese by region at DeepL, Chinese by the script it has or the
+  likely one of its region, a region read by CLDR's parent locales. Which
   languages a service translates is the service's to say.
 - A `Text` is `Piece`s to translate and to keep. A kept part is sent in
   an element the service does not translate, numbered, and read back as
