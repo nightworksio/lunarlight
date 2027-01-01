@@ -24,7 +24,9 @@ we do not help with. It is a request, and no term of a contribution.
   rustfmt, clippy, `llvm-tools-preview` and the `wasm32-unknown-unknown` and
   `wasm32-wasip2` targets, and rustup installs it on the first `cargo`
   command. The oldest supported toolchain, `rust-version` in `Cargo.toml`, is
-  installed with `rustup toolchain install 1.98 --profile minimal`.
+  installed with `rustup toolchain install 1.98 --profile minimal`. A commit
+  that raises it is `build(msrv)!:` while the version is 0.x, and `feat(msrv):`
+  after, so that it goes out in a minor release and never in a patch.
 - **[just](https://just.systems)** runs the gates.
 - **cargo-nextest** runs the suite and **cargo-llvm-cov** measures it.
   **cargo-deny**, **cargo-audit**, **typos**, **lychee**,

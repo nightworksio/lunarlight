@@ -35,6 +35,12 @@ its own code. Take every Lunarlight package at the same version.
 [The release train](guides/release-train.md) says how the next version is
 worked out.
 
+## What a major promises
+
+From 1.0 on, a breaking change raises the major version. The last minor of
+the major before then gets every fix for six months more, and not security
+fixes alone.
+
 ## Rust
 
 The oldest Rust served is 1.98, which each manifest names as its
@@ -42,8 +48,8 @@ The oldest Rust served is 1.98, which each manifest names as its
 the workspace and runs its suite on it, and on the newer toolchain
 `rust-toolchain.toml` pins.
 
-The oldest is raised by hand, when the code needs something newer. There is
-no fixed number of Rust releases it trails by.
+The oldest is raised by hand, when the code needs something newer, and only
+in a minor release, never in a patch.
 
 ## Platforms
 
