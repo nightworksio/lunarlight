@@ -282,7 +282,7 @@ final class AnswerTests: XCTestCase {
         try holds(#"[{"kind":"k","name":"n","meant":"one",\#(place)}]"#, Mild(nullable: ["meant"])) {
             _ = try Message.findings($0)
         }
-        try holds(#"{"text":"a","parts":["a"],"errors":[{"kind":"k",\#(place)}]}"#, Mild(any: ["parts[]"])) {
+        try holds(#"{"text":"a","parts":["a"],"errors":[{"kind":"k","line":1,\#(place)}]}"#, Mild(any: ["parts[]"])) {
             _ = try MessageFormatter.Formatted(read: $0)
         }
         try holds(#"{"one":"n = 1"}"#, Mild(omissible: ["one"])) { _ = try PluralRules.categories($0) }
