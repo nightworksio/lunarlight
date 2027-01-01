@@ -23,8 +23,10 @@ never written into it. The addresses read are the playlist's own words,
 resolved, so a signed one is answered with its signature: log none of them.
 
 `rewrite` writes the playlist again with each address replaced by the
-entry at its place, or kept where the entry is `None`. `value` reads an
-attribute's value by each type it reads as. `Limits` lowers or raises the
+entry at its place, or kept where the entry is `None`. `every` and
+`rewrite_every` do so for every address a player might find in a text that
+need not be a playlist, for a proxy whose player takes what `read` refuses.
+`value` reads an attribute's value by each type it reads as. `Limits` lowers or raises the
 bytes, the lines and the expansion a playlist is read within.
 
 A playlist the engine does not read raises `HlsError`, whose `kind` every

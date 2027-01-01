@@ -14,6 +14,8 @@ use crate::secrets::{Lent, held, lent};
 pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(hls_read, module)?)?;
     module.add_function(wrap_pyfunction!(hls_rewrite, module)?)?;
+    module.add_function(wrap_pyfunction!(hls_every, module)?)?;
+    module.add_function(wrap_pyfunction!(hls_rewrite_every, module)?)?;
     module.add_function(wrap_pyfunction!(hls_value, module)?)?;
     Ok(())
 }
@@ -33,6 +35,27 @@ fn hls_read(data: &[u8], options: &str, secrets: Vec<Lent>) -> PyResult<String> 
 fn hls_rewrite(data: &[u8], options: &str, replace: &str, secrets: Vec<Lent>) -> PyResult<String> {
     let secrets = held(secrets, &[]);
     guarded(|| bridge::rewrite(data, options, replace, &lent(&secrets)))
+}
+
+/// Every address a player might find in `data`, whether or not it is a
+/// playlist, read with what the JSON `options` writes, as a JSON list.
+#[pyfunction]
+fn hls_every(data: &[u8], options: &str, secrets: Vec<Lent>) -> PyResult<String> {
+    let secrets = held(secrets, &[]);
+    guarded(|| bridge::every(data, options, &lent(&secrets)))
+}
+
+/// The same text written again, the JSON list `replace` an entry for each of
+/// those addresses, in their order, `null` for one that is kept.
+#[pyfunction]
+fn hls_rewrite_every(
+    data: &[u8],
+    options: &str,
+    replace: &str,
+    secrets: Vec<Lent>,
+) -> PyResult<String> {
+    let secrets = held(secrets, &[]);
+    guarded(|| bridge::rewrite_every(data, options, replace, &lent(&secrets)))
 }
 
 /// The attribute's value the text `value` writes, by each type it reads as,

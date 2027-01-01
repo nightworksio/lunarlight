@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pytest
 
-from lunarlight.hls import HlsError, read, rewrite
+from lunarlight.hls import HlsError, every, read, rewrite, rewrite_every
 from lunarlight.secret import Secret, SecretText
 
 PLAYLIST = b"#EXTM3U\n#EXTINF:6,\nseg.ts\n"
@@ -27,6 +27,18 @@ def test_an_address_is_replaced_plain_or_in_pieces() -> None:
     assert "app://seg" in rewrite(PLAYLIST, ["app://seg"])
     replaced = rewrite(PLAYLIST, [SecretText(["app://seg?t=", Secret(TOKEN)])])
     assert f"app://seg?t={TOKEN}" in replaced
+
+
+def test_every_address_of_what_is_no_playlist_is_replaced() -> None:
+    text = b'#EXT-X-NEW:uri="new"\nseg.ts\n'
+    assert [address["reference"] for address in every(text)] == ["new", "seg.ts"]
+    replaced = rewrite_every(text, [SecretText(["app://new?t=", Secret(TOKEN)]), None])
+    assert replaced == f'#EXT-X-NEW:uri="app://new?t={TOKEN}"\nseg.ts\n'
+    with pytest.raises(HlsError) as refused:
+        every(b"\xff")
+    assert refused.value.kind == "encoding"
+    with pytest.raises(ValueError, match="addresses"):
+        rewrite_every(text, [])
 
 
 def test_what_is_written_wrong_is_refused() -> None:

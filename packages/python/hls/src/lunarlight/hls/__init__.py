@@ -25,7 +25,7 @@ import lunarlight_native
 from lunarlight.secret import Lent, SecretText
 from lunarlight_native import Failed, Failure, Fault, Refusal, _native
 
-__all__ = ["VERSION", "HlsError", "Limits", "Playlist", "read", "rewrite", "value"]
+__all__ = ["VERSION", "HlsError", "Limits", "Playlist", "every", "read", "rewrite", "rewrite_every", "value"]
 
 VERSION: Final = "0.0.0"
 """The version of this package, which every package of one release shares."""
@@ -157,6 +157,54 @@ def rewrite(
     new = [None if one is None else _written(one, lent) for one in replace]
     try:
         return _native.hls_rewrite(data, options, json.dumps(new), lent.expose())
+    except Failure as failure:
+        raise _raised(failure) from None
+
+
+def every(
+    data: bytes,
+    address: str | SecretText | None = None,
+    imported: Iterable[tuple[str, str]] | None = None,
+    limits: Limits | None = None,
+) -> list[dict[str, Any]]:
+    """Every address a player might find in ``data``, whether or not it is a
+    playlist, each as :class:`Playlist` writes one: each line that is no tag
+    and no comment, and each quoted ``URI`` of a tag, known or not. It is for
+    a proxy whose player takes what :func:`read` refuses.
+
+    :raises HlsError: for what bounds the work, and where ``data`` is not
+        UTF-8.
+    :raises ValueError: where a variable imported is none.
+    """
+    lent = Lent()
+    options = _options(address, imported, limits, lent)
+    try:
+        found: list[dict[str, Any]] = json.loads(_native.hls_every(data, options, lent.expose()))
+    except Failure as failure:
+        raise _raised(failure) from None
+    return found
+
+
+def rewrite_every(
+    data: bytes,
+    replace: Iterable[str | SecretText | None],
+    address: str | SecretText | None = None,
+    imported: Iterable[tuple[str, str]] | None = None,
+    limits: Limits | None = None,
+) -> str:
+    """The text ``data`` is, written again with every byte but the addresses
+    :func:`every` answers as it was, ``replace`` with an entry for each, as
+    :func:`rewrite` takes them.
+
+    :raises HlsError: as :func:`every` and :func:`rewrite`.
+    :raises ValueError: where ``replace`` is not as long as the addresses
+        are many.
+    """
+    lent = Lent()
+    options = _options(address, imported, limits, lent)
+    new = [None if one is None else _written(one, lent) for one in replace]
+    try:
+        return _native.hls_rewrite_every(data, options, json.dumps(new), lent.expose())
     except Failure as failure:
         raise _raised(failure) from None
 
