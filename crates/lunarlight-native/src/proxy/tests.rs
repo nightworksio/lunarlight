@@ -56,6 +56,22 @@ fn a_pinned_policy_takes_no_proxy_from_the_environment() {
 }
 
 #[test]
+fn a_proxy_the_environment_names_without_a_scheme_is_reached_as_an_http_one() {
+    let proxies = from(&[("HTTPS_PROXY", "proxy.example:3128")]);
+    let reached = proxies
+        .through(Carrying::Https, "api.example", 443)
+        .unwrap();
+    assert_eq!((reached.host(), reached.port()), ("proxy.example", 3128));
+    assert!(!reached.secured());
+    assert_eq!(*reached.url().expose(), "http://proxy.example:3128");
+    // A policy's own URL names its scheme.
+    assert!(matches!(
+        at("proxy.example:3128").err(),
+        Some(BuildError::Proxy { .. })
+    ));
+}
+
+#[test]
 fn each_kind_of_connection_goes_through_the_proxy_named_for_it() {
     let proxies = from(&[
         ("all_proxy", "http://fallback.example:9"),

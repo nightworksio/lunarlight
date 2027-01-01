@@ -28,7 +28,8 @@
 //!   directly, read one way for every adapter, and `Proxied::tunnel`, a
 //!   `Link` through one of them as `CONNECT` asks for it, over the
 //!   proxy's own TLS where it is reached over TLS; `secure`, TLS with a
-//!   host over a link; `Head`, the head of an HTTP/1.1 answer, read
+//!   host over a link; `unconnected`, why a connection was not made, a
+//!   certificate refused told from a time that ran out; `Head`, the head of an HTTP/1.1 answer, read
 //!   without taking a byte past it; `BuildError`, why an
 //!   adapter cannot be built for a policy, in the same words whichever it
 //!   is; and `SystemResolver`, the resolver this machine is configured
@@ -72,7 +73,7 @@ pub use error::BuildError;
 #[cfg(feature = "policy")]
 pub use head::Head;
 #[cfg(feature = "policy")]
-pub use link::{Link, secure};
+pub use link::{Link, secure, unconnected};
 #[cfg(feature = "policy")]
 pub use proxy::{Carrying, Proxied, Proxies};
 #[cfg(feature = "policy")]
