@@ -29,6 +29,12 @@ function refused(jar: Jar, url: string, text: string): string | undefined {
     }
 }
 
+test('a line that opens as a comment holds no rule, with a space after it or none', () => {
+    const suffixes = read('//co.uk', '// co.uk', '//', '', '  ', 'co.uk//');
+    expect(suffixes.size).toBe(1);
+    expect(suffixes.isPublic('co.uk//')).toBe(true);
+});
+
 test('a name is public whole and no name under it is', () => {
     const list = read('co.uk', '.CO.JP', 'ac.uk.', '  gov.uk  and words after it');
     expect(
