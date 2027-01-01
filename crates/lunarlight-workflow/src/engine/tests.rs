@@ -3,9 +3,10 @@
 //! step it did not record, a try that waits and a sleep, and a step that
 //! fails its instance; the lease that has one runner run an instance is in
 //! `leases`, how an instance's end is written, taken back and forgotten in
-//! `ends`, what a record holds, and what is refused of one, in `records`,
-//! an instance another version of the application wrote in `unread`, and steps
-//! asked for at once, and what a body makes of a stop, in `stops`.
+//! `ends`, the index a pass finds what is due by in `due`, what a record
+//! holds, and what is refused of one, in `records`, an instance another
+//! version of the application wrote in `unread`, and steps asked for at once,
+//! and what a body makes of a stop, in `stops`.
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -23,6 +24,7 @@ use crate::steps::{Attempt, Steps};
 use crate::workflow::{Flow, Workflow};
 use crate::{STANDARD_TRIES, Tries};
 
+mod due;
 mod ends;
 mod leases;
 mod records;
@@ -73,12 +75,14 @@ impl Shared {
     }
 
     /// Each key kept, its parts joined by `|`, but for the names of the
-    /// workflows, which stay.
+    /// workflows, which stay, and the entries of what is due, which `due`
+    /// tests.
     fn keys(&self) -> Vec<String> {
         let pairs = answered(self.kv.list(&[])).unwrap().unwrap();
         let keys = pairs.into_iter().map(|pair| pair.key.join("|"));
         let mut keys: Vec<String> = keys
             .filter(|key| !key.starts_with("lunarlight-workflow|_workflows|"))
+            .filter(|key| !key.contains("|due|"))
             .collect();
         keys.sort();
         keys
@@ -466,7 +470,7 @@ fn a_step_that_fails_for_good_fails_its_instance_which_keeps_why() {
         reason.as_str().ends_with("the card was refused"),
         "{reason}"
     );
-    // It is kept apart from the instances a pass lists, and its id is
+    // It is kept apart from the instances a pass looks over, and its id is
     // taken until it is forgotten.
     let keys = shared.keys();
     assert_eq!(keys.len(), 2, "{keys:?}");

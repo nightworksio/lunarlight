@@ -78,7 +78,7 @@ where
         let came = match ran {
             Ok(()) => {
                 let asked = ledger.asked();
-                self.finished(workflow, id, &kept.start, versionstamp, &asked, say)
+                self.finished(workflow, id, &kept, versionstamp, &asked, say)
                     .await
             }
             Err(stopped) => {
