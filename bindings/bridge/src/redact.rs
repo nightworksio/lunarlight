@@ -233,19 +233,7 @@ fn shape(given: GivenShape) -> Result<Shape, Failure> {
 
 /// The refusal of a checksum called `name`, which there is none of.
 fn unknown_checksum(name: &str) -> Failure {
-    match Checksum::nearest(name) {
-        Some(meant) => Failure::new(
-            Failure::REQUEST,
-            format_args!(
-                "there is no checksum {name}; the nearest is {}",
-                meant.name()
-            ),
-        ),
-        None => Failure::new(
-            Failure::REQUEST,
-            format_args!("there is no checksum {name}"),
-        ),
-    }
+    Failure::new(Failure::REQUEST, Checksum::unknown(name))
 }
 
 /// The shape `given` names.

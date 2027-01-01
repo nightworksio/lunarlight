@@ -451,15 +451,12 @@ impl MessageFunction for Hosted<'_> {
 
 /// The kind of error named `name`.
 fn kind(name: &str) -> Result<FunctionErrorKind, Failure> {
-    FunctionErrorKind::ALL
-        .into_iter()
-        .find(|kind| kind.name() == name)
-        .ok_or_else(|| {
-            Failure::new(
-                Failure::REQUEST,
-                format_args!("{name} is no kind of error a function gives"),
-            )
-        })
+    FunctionErrorKind::named(name).ok_or_else(|| {
+        Failure::new(
+            Failure::REQUEST,
+            format_args!("{name} is no kind of error a function gives"),
+        )
+    })
 }
 
 /// `value` as a host is given it, and as it gives one back.
