@@ -518,6 +518,31 @@ test('a replay that repeats answers again and asks for nothing', async () => {
 });
 
 /** A request with what `fetch` would send. */
+test('an exchange that answered is compared again only where exchanges repeat', async () => {
+    const played = async (repeating: boolean, asks: number): Promise<[string[], number]> => {
+        let compared = 0;
+        const counting = new Matching().body(() => {
+            compared += 1;
+            return true;
+        });
+        const exchanges = ['1', '2', '3'].map((body) => ({
+            request: asked(NOTES),
+            answer: answered(200, body),
+        }));
+        const replay = new Replay(new Cassette(exchanges)).matching(counting);
+        const { fetch } = repeating ? replay.repeating() : replay;
+        const bodies: string[] = [];
+        for (let ask = 0; ask < asks; ask += 1) {
+            bodies.push(await fetch(NOTES).then((response) => response.text(), String));
+        }
+        return [bodies, compared];
+    };
+    expect(await played(true, 5)).toEqual([['1', '2', '3', '3', '3'], 5]);
+    const [bodies, compared] = await played(false, 4);
+    expect([bodies.slice(0, 3), compared]).toEqual([['1', '2', '3'], 3]);
+    expect(bodies[3]).toContain('the cassette holds no answer to it');
+});
+
 const request = (
     url: string,
     body = '',

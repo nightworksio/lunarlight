@@ -5,7 +5,7 @@ import { bytesOf } from './body.ts';
 import { type Answered, type Exchange, shown, why } from './cassette.ts';
 import type { Cassette } from './file.ts';
 import { listed } from './leak.ts';
-import { Matching } from './matching.ts';
+import { Compared, Matching } from './matching.ts';
 import * as messages from './messages.ts';
 import { type FetchInput, type Sent, sent } from './sent.ts';
 import { Unanswered } from './unanswered.ts';
@@ -147,7 +147,8 @@ export class Replay {
 
     /** The exchange that answers `request`. */
     #answering(request: Sent): Exchange | undefined {
-        const found = this.#inOrder ? this.#next(request) : this.#any(request);
+        const compared = new Compared(request);
+        const found = this.#inOrder ? this.#next(compared) : this.#any(compared);
         if (found === undefined) {
             this.#unmatched.push(`${request.method} ${withoutCredentials(request.url)}`);
         }
@@ -156,34 +157,34 @@ export class Replay {
 
     /**
      * The first exchange that matches and has not answered, or the last that matches when
-     * exchanges repeat.
+     * exchanges repeat. One that answered is compared again only for that, so a request costs no
+     * more the later it is asked.
      */
-    #any(request: Sent): Exchange | undefined {
-        let last: Exchange | undefined;
-        for (const [index, exchange] of this.#cassette.exchanges.entries()) {
-            if (this.#matching.matches(exchange.request, request)) {
-                if (this.#answered[index] === false) {
-                    this.#answered[index] = true;
-                    return exchange;
-                }
-                last = this.#repeating ? exchange : undefined;
-            }
+    #any(request: Compared): Exchange | undefined {
+        const { exchanges } = this.#cassette;
+        const matches = (exchange: Exchange) => this.#matching.same(exchange.request, request);
+        const next = exchanges.findIndex(
+            (exchange, index) => this.#answered[index] === false && matches(exchange),
+        );
+        if (next !== -1) {
+            this.#answered[next] = true;
+            return exchanges[next];
         }
-        return last;
+        return this.#repeating ? exchanges.findLast(matches) : undefined;
     }
 
     /**
      * The next exchange, if it matches, or the one before it when exchanges repeat. Exchanges
      * answer in turn, so the next is the first that has not answered.
      */
-    #next(request: Sent): Exchange | undefined {
+    #next(request: Compared): Exchange | undefined {
         let before: Exchange | undefined;
         for (const [index, exchange] of this.#cassette.exchanges.entries()) {
             if (this.#answered[index] === true) {
                 before = exchange;
                 continue;
             }
-            if (this.#matching.matches(exchange.request, request)) {
+            if (this.#matching.same(exchange.request, request)) {
                 this.#answered[index] = true;
                 return exchange;
             }
@@ -191,7 +192,7 @@ export class Replay {
         }
         return this.#repeating &&
             before !== undefined &&
-            this.#matching.matches(before.request, request)
+            this.#matching.same(before.request, request)
             ? before
             : undefined;
     }

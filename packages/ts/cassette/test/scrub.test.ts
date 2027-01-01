@@ -44,6 +44,7 @@ test('what is not changed is copied', () => {
         '{"k":"a\\",b","n":1}',
         '["a}", "b]", "{c", "[d"]',
         '{"k":"a\\\\","n":1}',
+        '{"k":"{[:,","e":{ },"n":[ {"a]":"}"} , [] ]}',
     ]) {
         expect(rewritten(text, SHOUTING), text).toBe(text);
     }
@@ -90,6 +91,17 @@ test('what is changed stays JSON', () => {
     expect(empty).toEqual(['']);
 });
 
+test('a document is changed at its deepest, and a value is read before its name', () => {
+    const nested = (held: string) => `${'{"a": [ '.repeat(60)}${held}${' ] }'.repeat(60)}`;
+    expect(rewritten(nested('{"token":1}'), SHOUTING)).toBe(nested('{"token":"[REDACTED]"}'));
+    const told: string[] = [];
+    rewritten('{"a":{"b":1},"c":[2,"d"],"e":{}}', {
+        ...SHOUTING,
+        text: (text) => (told.push(text), text),
+    });
+    expect(told).toEqual(['1', 'b', 'a', '2', 'd', 'c', 'e']);
+});
+
 test('a value is taken for the name beside it', () => {
     const cases: [string, string][] = [
         [
@@ -109,6 +121,8 @@ test('a value is taken for the name beside it', () => {
         ['["cookie","a","b"]', '["cookie","a","b"]'],
         ['["cookie"]', '["cookie"]'],
         ['["cookie",1]', '["cookie",1]'],
+        ['["cookie",["a"]]', '["cookie",["a"]]'],
+        ['{"name":["password"],"value":"a"}', '{"name":["password"],"value":"a"}'],
         ['[1,"a"]', '[1,"a"]'],
     ];
     for (const [text, changed] of cases) {
