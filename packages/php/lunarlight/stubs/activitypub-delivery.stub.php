@@ -198,6 +198,9 @@ namespace Lunarlight\ActivityPub {
         /** The most bytes of an inbox's answer read: only its status and its headers are used. */
         public const int MOST_ANSWER_BYTES = 65536;
 
+        /** The label a signature of RFC 9421 is written under. */
+        public const string LABEL = 'sig1';
+
         private function __construct()
         {
         }
@@ -215,12 +218,12 @@ namespace Lunarlight\ActivityPub {
         }
 
         /**
-         * `request` signed by `key`, whose id is `keyId`, dated the second `clock` tells, or PHP's own
-         * clock: with its `Date`, with the `Digest` of its body where it has one, and with its
-         * `Signature` over its target, its host, its date, and its digest and its `Content-Type` where
-         * it has a body, the signature held as a secret. An RSA key names its algorithm `rsa-sha256`,
-         * and any other `hs2019`. It is signed with aws-lc, which draws an ECDSA signature's nonce
-         * from the system's source of random bytes.
+         * `request` signed by the draft RFC 9421 came of with `key`, whose id is `keyId`, dated the
+         * second `clock` tells, or PHP's own clock: with its `Date`, with the `Digest` of its body
+         * where it has one, and with its `Signature` over its target, its host, its date, and its
+         * digest and its `Content-Type` where it has a body, the signature held as a secret. An RSA
+         * key names its algorithm `rsa-sha256`, and any other `hs2019`. It is signed with aws-lc,
+         * which draws an ECDSA signature's nonce from the system's source of random bytes.
          *
          * @throws ActivityPubError of `bad_id` where the request's URL names no host, of `algorithm`
          *                          where the key is of a kind no delivery is signed with, and of
@@ -229,6 +232,29 @@ namespace Lunarlight\ActivityPub {
          * @throws TypeError for a clock of another type
          */
         public static function sign(
+            Request $request,
+            string $keyId,
+            #[SensitiveParameter]
+            PrivateKey $key,
+            Clock|ClockInterface|null $clock = null,
+        ): Request {
+        }
+
+        /**
+         * `request` signed by RFC 9421 with `key`, whose id is `keyId`, made at the time `clock`
+         * tells, or PHP's own clock: with the `Content-Digest` of its body where it has one, and with
+         * its `Signature-Input` and its `Signature` under `LABEL`, over its method and its target
+         * URI, and its digest and its `Content-Type` where it has a body, the signature held as a
+         * secret. Sign by `sign()` for an inbox that refuses it. It is signed with aws-lc, as
+         * `sign()` is.
+         *
+         * @throws ActivityPubError of `bad_id` where the request's URL names no host, of `algorithm`
+         *                          where the key is of a kind no delivery is signed with, and of
+         *                          `signature` where `keyId` cannot be written in a field or the key
+         *                          cannot sign
+         * @throws TypeError for a clock of another type
+         */
+        public static function signMessage(
             Request $request,
             string $keyId,
             #[SensitiveParameter]
