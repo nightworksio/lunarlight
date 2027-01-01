@@ -6,9 +6,10 @@
   },
   "expect": {
     "ok": {
-      "text": "api_key: &[REDACTED] |2\n",
+      "text": "api_key: &[REDACTED] [REDACTED]\n",
       "report": {
-        "key:api_key": 1
+        "key:api_key": 1,
+        "key:token": 1
       }
     }
   }

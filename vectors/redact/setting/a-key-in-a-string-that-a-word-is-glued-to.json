@@ -1,0 +1,16 @@
+{
+  "component": "redact",
+  "case": "setting/a-key-in-a-string-that-a-word-is-glued-to",
+  "input": {
+    "text": "api_key: \"Cookie: \"one zq9xw end"
+  },
+  "expect": {
+    "ok": {
+      "text": "api_key: \"[REDACTED]\"[REDACTED]",
+      "report": {
+        "key:api_key": 1,
+        "key:cookie": 1
+      }
+    }
+  }
+}
