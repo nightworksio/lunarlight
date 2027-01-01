@@ -291,9 +291,11 @@ impl Dotenv {
         self.found(key)?;
         let lines = self.entries.iter().filter(|entry| entry.key == key);
         let taken = lines.map(|entry| entry.start..entry.end);
-        let text = without(&self.text, Ends::Newline, taken);
-        // What is left is shorter and has fewer lines, so it reads within
-        // the limits the file was read within; it is read again so that
+        let text =
+            without(&self.text, Ends::Newline, taken).map_err(|_| Error::asked(Kind::NoPath))?;
+        // They are whole lines of the file, in its order, which are never
+        // refused. What is left is shorter and has fewer lines, so it reads
+        // within the limits the file was read within; it is read again so that
         // every place in it is where it is.
         *self = Self::read(&text, self.limits)?;
         Ok(())

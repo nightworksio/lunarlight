@@ -283,8 +283,10 @@ impl Ini {
     /// where `section` does not set `key`.
     pub fn remove(&mut self, section: Option<&str>, key: &str) -> Result<(), Error> {
         self.found(section, key)?;
+        // Whole lines of the file, in its order, which are never refused.
         let taken = self.of(section, key).map(|entry| entry.start..entry.end);
-        let text = without(&self.text, Ends::Newline, taken);
+        let text =
+            without(&self.text, Ends::Newline, taken).map_err(|_| Error::asked(Kind::NoPath))?;
         // What is left is shorter and has fewer lines, so it reads within
         // the limits the file was read within.
         *self = Self::read(&text, self.limits)?;
