@@ -17,14 +17,15 @@
 //!   passed over, and so is a file its row lists;
 //! - no `unsafe`, except in a crate whose row allows it, where each block
 //!   has a `// SAFETY:` line directly above it;
-//! - no type that derives `Debug` or `Serialize` over a field or a variant
-//!   named like a credential, unless what it holds is a `Secret`, a
-//!   `SecretText` or a type built over one of them, such as `http`'s
-//!   `Credential`, or it is a variant that holds nothing, or a value too
+//! - no type that derives `Debug`, `Display` or `Serialize` over a field or
+//!   a variant named like a credential, or as a tuple struct named like one
+//!   over text, unless what it holds is a `Secret`, a `SecretText` or a type
+//!   built over one of them, such as `http`'s `Credential`, or it is a variant that holds nothing, or a value too
 //!   plain to be a credential under a name that says so: a `bool`, or a
 //!   count such as `max_tokens: u32` (the `plain` module draws that line);
 //!   nor over a URL held as a `SecretText`, whose plain text a derive
-//!   prints, a `?token=` in it too (the `address` module says which);
+//!   prints, a `?token=` in it too (the `address` module says which); and
+//!   nothing else goes by one of those three names (the `likeness` module);
 //! - no crate of the kit reads JSON with `serde_json::from_str`,
 //!   `from_slice` or `from_reader` outside `#[cfg(test)]`, but the few that
 //!   [`READ_PAST_JSON`] lists with their reasons: what a stranger wrote is
@@ -44,6 +45,7 @@ use crate::workspace::{Package, ReadError, Workspace, inherits_lints};
 
 use files::{Marks, TestCode, sources};
 pub(crate) use files::{Parsed, all, collect, shipped};
+use likeness::implements;
 pub use strangers::{READ_PAST_JSON, ReadsPastJson, strangers};
 pub(crate) use tokens::{
     Angles, Attribute, after_prelude, flat, group, is_ident, is_punct, item_end, line, parts, trees,
@@ -191,17 +193,18 @@ const BUILT_OVER_SECRETS: &[&str] = &["Credential"];
 ///   a method of its own by any of those names; and `process` imported
 ///   under another name, as `use std::process as p;`, hides `p::exit`,
 ///   though a `use` of `process::exit` itself is refused;
-/// - a credential held in a field of a tuple struct, or in a field or a
-///   variant whose name is none of the listed words, is not recognised;
-/// - a type built over a secret, such as `Credential`, is known by its
-///   name, wherever it is imported from; its declaration is judged in the
-///   workspace alone, so one of that name from outside it passes unread.
+/// - a credential held in a field, a variant or a tuple struct whose name
+///   is none of the listed words, is not recognised;
+/// - a type that redacts is known by its name, wherever it is imported
+///   from; its declaration is judged in the workspace alone, so one of that
+///   name from outside it passes unread.
 #[must_use]
 pub fn scan(file: &str, text: &str, unsafe_allowed: bool) -> Scan {
     let mut scanner = Scanner {
         file,
         lines: text.lines().collect(),
         unsafe_allowed,
+        within_impl: false,
         scan: Scan::default(),
     };
     match text.parse::<TokenStream>() {
@@ -421,6 +424,8 @@ struct Scanner<'a> {
     file: &'a str,
     lines: Vec<&'a str>,
     unsafe_allowed: bool,
+    /// Whether the level being read is an `impl`'s body.
+    within_impl: bool,
     scan: Scan,
 }
 
@@ -463,7 +468,10 @@ impl Scanner<'_> {
                             at.checked_sub(1).and_then(|before| tokens.get(before)),
                             "const",
                         );
+                    let within = inner.delimiter() == Delimiter::Brace && implements(tokens, at);
+                    let around = std::mem::replace(&mut self.within_impl, within);
                     self.level(&trees(inner.stream()), in_test, evaluated || block);
+                    self.within_impl = around;
                 }
                 TokenTree::Ident(ident) => {
                     let name = ident.to_string();
@@ -499,7 +507,7 @@ impl Scanner<'_> {
         let derives = derived(&attribute.body);
         if derives
             .iter()
-            .any(|name| name == "Debug" || name == "Serialize")
+            .any(|name| ["Debug", "Display", "Serialize"].contains(&name.as_str()))
         {
             self.leaks(tokens, attribute.next);
         }
@@ -521,7 +529,11 @@ impl Scanner<'_> {
         let next = tokens.get(at + 1);
         match name {
             "struct" | "enum" | "union" if !in_test => self.built_over(tokens, at),
-            "type" if !in_test => self.alias(tokens, at),
+            "type" if !in_test => {
+                self.alias(tokens, at);
+                self.likeness(tokens, at);
+            }
+            "as" if !in_test => self.renamed(tokens, at),
             "unsafe" => self.unsafe_at(next, line),
             "serde_json" if !in_test => self.read_past_json(tokens, at, line),
             _ if in_test => {}
@@ -630,16 +642,17 @@ impl Scanner<'_> {
             .any(|above| above.contains("SAFETY:"))
     }
 
-    /// Judges the declaration of a type of [`BUILT_OVER_SECRETS`], whose
-    /// keyword is at `at`: every field it holds, named or not, and what
-    /// every variant carries, holds a type of [`SECRET_TYPES`], so that a
-    /// field of the type redacts as the rule takes it to.
+    /// Judges the declaration of a type of [`SECRET_TYPES`] or of
+    /// [`BUILT_OVER_SECRETS`], whose keyword is at `at`: every field it
+    /// holds, named or not, and what every variant carries, holds a type of
+    /// [`SECRET_TYPES`], so that a field of the type redacts as the rule
+    /// takes it to.
     fn built_over(&mut self, tokens: &[TokenTree], at: usize) {
         let Some(name @ TokenTree::Ident(ident)) = tokens.get(at + 1) else {
             return;
         };
         let declared = ident.to_string();
-        if !BUILT_OVER_SECRETS.iter().any(|built| *built == declared) {
+        if !self.promises(&declared) {
             return;
         }
         let enumerated = is_ident(tokens.get(at), "enum");
@@ -698,19 +711,22 @@ impl Scanner<'_> {
     }
 
     /// Judges the fields of the struct, enum or union that starts at `from`
-    /// and derives `Debug` or `Serialize`.
+    /// and derives `Debug`, `Display` or `Serialize`.
     fn leaks(&mut self, tokens: &[TokenTree], from: usize) {
         let start = after_prelude(tokens, from);
         let keyword = tokens.get(start);
-        let body = tokens
-            .get(start..)
-            .unwrap_or_default()
-            .iter()
-            .take_while(|tree| !is_punct(Some(tree), ';'))
-            .find_map(|tree| group(Some(tree), Delimiter::Brace));
-        let Some(body) = body else {
-            let held = group(tokens.get(start + 2), Delimiter::Parenthesis);
+        let body = |delimiter| {
+            tokens
+                .get(start..)
+                .unwrap_or_default()
+                .iter()
+                .take_while(|tree| !is_punct(Some(tree), ';'))
+                .find_map(|tree| group(Some(tree), delimiter))
+        };
+        let Some(body) = body(Delimiter::Brace) else {
+            let held = body(Delimiter::Parenthesis);
             if let (Some(name), Some(held)) = (tokens.get(start + 1), held) {
+                self.tuple(name, &held);
                 self.address(name, &held);
             }
             return;
@@ -758,7 +774,7 @@ impl Scanner<'_> {
                 line(name),
                 Rule::Leak,
                 format!(
-                    "`{variant}` may carry a credential and its type derives Debug or Serialize; carry it in a Secret or a SecretText"
+                    "`{variant}` may carry a credential and its type derives Debug, Display or Serialize; carry it in a Secret or a SecretText"
                 ),
             );
         }
@@ -785,7 +801,7 @@ impl Scanner<'_> {
                     line(tree),
                     Rule::Leak,
                     format!(
-                        "`{field}` may hold a credential and its type derives Debug or Serialize; hold it in a Secret or a SecretText"
+                        "`{field}` may hold a credential and its type derives Debug, Display or Serialize; hold it in a Secret or a SecretText"
                     ),
                 );
             }
@@ -866,6 +882,7 @@ fn holds_secret(kept: &[TokenTree], built: bool) -> bool {
 
 mod address;
 mod files;
+mod likeness;
 mod plain;
 mod strangers;
 mod tokens;

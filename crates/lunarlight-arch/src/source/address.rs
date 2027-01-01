@@ -74,7 +74,7 @@ pub(super) fn shown_whole(name: &str, kept: &[TokenTree]) -> bool {
 /// What a finding says of the field `name`.
 pub(super) fn refusal(name: &str) -> String {
     format!(
-        "`{name}` holds a URL as a SecretText and its type derives Debug or Serialize, which prints its plain text; show it by SecretText::without_credentials"
+        "`{name}` holds a URL as a SecretText and its type derives Debug, Display or Serialize, which prints its plain text; show it by SecretText::without_credentials"
     )
 }
 
