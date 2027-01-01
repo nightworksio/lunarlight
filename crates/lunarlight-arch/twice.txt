@@ -113,6 +113,7 @@ crates/lunarlight-gitconfig/src/read.rs:text
 # whole then, which is not true of every lock, so it is no helper to share.
 crates/lunarlight-daemon-std/src/programs.rs:held
 crates/lunarlight-moth-mcp/src/post.rs:engine
+crates/lunarlight-pace/src/breaking.rs:held
 
 # Kept apart: a number as one of 64 bits that counts nothing below zero, or
 # the last there is. files-std counts a file's names in whichever type a
