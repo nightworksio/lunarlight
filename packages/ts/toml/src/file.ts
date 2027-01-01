@@ -18,7 +18,7 @@ import { without } from '@nightworksio/lunarlight-lines';
 
 import { TomlError } from './error.ts';
 import { type Bounds, Limits } from './limits.ts';
-import { lineOf, renamed } from './header.ts';
+import { lineAfter, lineOf, renamed } from './header.ts';
 import { bounded } from './lines.ts';
 import { read, Refusal, type Scalar } from './document.ts';
 import { type Missed, PATH, reached, shallow, SOURCE } from './path.ts';
@@ -604,16 +604,10 @@ export class Toml {
         const ending = lineEnd(text);
         // Where the last item's line holds nothing after it but a `,` and a comment, the new item is
         // a line of its own after that line, and the comment stays with the item it is about. A `,`
-        // after the last item follows the new one, as the author ends the array's items. The spaces
-        // after a `,` are read only after one, so no run of spaces is split two ways and the pattern
-        // never backtracks.
-        // Sticky, from `end`, so the rest of the file is not copied to be read.
-        const after = /[ \t]*(?:(,)[ \t]*)?(?:#[^\r\n]*)?\r?\n/uy;
-        after.lastIndex = end;
-        const line = after.exec(text);
-        if (line !== null) {
-            const comma = line[1] === ',';
-            const next = end + line[0].length;
+        // after the last item follows the new one, as the author ends the array's items.
+        const line = lineAfter(text, end);
+        if (line !== undefined) {
+            const { comma, next } = line;
             return (
                 text.slice(0, end) +
                 (comma ? '' : ',') +
