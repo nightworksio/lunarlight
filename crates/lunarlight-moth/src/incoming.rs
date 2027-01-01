@@ -5,11 +5,12 @@ use std::sync::Arc;
 
 use http::request::Parts;
 use http::{Extensions, HeaderMap, Method, Uri, Version};
-use lunarlight_http::PathTemplate;
+use lunarlight_http::{Headers, PathTemplate, ShownHeaders};
 use lunarlight_port::Boxed;
 
 #[cfg(feature = "limit")]
 use crate::carried::Carried;
+use crate::extract::Body;
 use crate::ids::RequestId;
 #[cfg(feature = "limit")]
 use crate::limit;
@@ -24,25 +25,27 @@ use crate::wiring::Need;
 /// through, and how much of it the application reads.
 pub struct Incoming {
     parts: Parts,
-    body: Vec<u8>,
+    body: Body,
     template: Option<Arc<PathTemplate>>,
     values: Vec<(String, String)>,
     logger: Logger,
     limits: Limits,
+    shown: Arc<ShownHeaders>,
 }
 
 impl Incoming {
     /// The request of `parts` and `body`, which `template` matched with
     /// `values`, each as the path writes it, or no route's did, which logs
     /// through `logger`, and of which the application reads as much as
-    /// `limits` say.
+    /// `limits` say and shows the headers of `shown`.
     pub(crate) const fn new(
         parts: Parts,
-        body: Vec<u8>,
+        body: Body,
         template: Option<Arc<PathTemplate>>,
         values: Vec<(String, String)>,
         logger: Logger,
         limits: Limits,
+        shown: Arc<ShownHeaders>,
     ) -> Self {
         Self {
             parts,
@@ -51,6 +54,7 @@ impl Incoming {
             values,
             logger,
             limits,
+            shown,
         }
     }
 
@@ -95,6 +99,15 @@ impl Incoming {
     #[must_use]
     pub const fn headers(&self) -> &HeaderMap {
         &self.parts.headers
+    }
+
+    /// Its headers as `lunarlight-http` holds headers received, each value
+    /// shown where it is printed only as [`App::showing`](crate::App::showing)
+    /// says: for an extractor or a handler that hands them to something of
+    /// the kit's.
+    #[must_use]
+    pub fn received(&self) -> Headers {
+        Headers::from_http(self.headers(), &self.shown)
     }
 
     /// What the host and the pipeline put beside it.
@@ -228,6 +241,11 @@ impl Incoming {
     /// Its whole body.
     #[must_use]
     pub fn body(&self) -> &[u8] {
+        &self.body
+    }
+
+    /// Its whole body, for an extractor that shares it.
+    pub(crate) const fn held_body(&self) -> &Body {
         &self.body
     }
 

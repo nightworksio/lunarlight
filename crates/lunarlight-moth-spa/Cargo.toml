@@ -23,8 +23,6 @@ problem = ["dep:lunarlight-problem", "lunarlight-moth/problem", "lunarlight-spa/
 [dependencies]
 # The status and the headers of an answer, as Moth holds them.
 http.workspace = true
-# A request's headers, as the engine reads them.
-lunarlight-http = { workspace = true, features = ["http"] }
 # The application the routes are added to, and what answers one.
 lunarlight-moth.workspace = true
 lunarlight-problem = { workspace = true, optional = true }

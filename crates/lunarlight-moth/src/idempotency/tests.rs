@@ -573,7 +573,7 @@ fn it_is_asked_once_every_group_let_the_request_past() {
         }
     };
     let done = Arc::clone(&bench.done);
-    let pay = move |Body(_): Body| {
+    let pay = move |_: Body| {
         done.fetch_add(1, Ordering::SeqCst);
         std::future::ready("paid")
     };

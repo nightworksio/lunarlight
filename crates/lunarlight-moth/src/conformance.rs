@@ -480,8 +480,8 @@ async fn item(path: Path) -> String {
     path.get("id").unwrap_or_default().to_owned()
 }
 
-async fn echo(Body(body): Body) -> Vec<u8> {
-    body
+async fn echo(body: Body) -> Vec<u8> {
+    body.into_vec()
 }
 
 async fn peer(peer: Option<Peer>) -> &'static str {
@@ -539,9 +539,9 @@ async fn greeting() -> Response {
 
 /// The receipt of what it was sent, and a cookie, which is left out of the
 /// answer to the same request sent again.
-async fn receipt(Body(body): Body) -> Response {
+async fn receipt(body: Body) -> Response {
     let mut said = b"receipt for ".to_vec();
-    said.extend(body);
+    said.extend_from_slice(&body);
     let mut receipt = Response::new(said);
     *receipt.status_mut() = StatusCode::CREATED;
     let headers = receipt.headers_mut();
@@ -573,7 +573,7 @@ fn written(refusal: &Refusal, _: &Parts, _: Option<&dyn crate::Reader>) -> Optio
 }
 
 /// What answers each path no route matches.
-async fn elsewhere(request: Request<Vec<u8>>) -> Result<String, Refusal> {
+async fn elsewhere(request: Request<Body>) -> Result<String, Refusal> {
     let rest = request.uri().path().strip_prefix("/elsewhere/");
     let rest = rest.ok_or(Refusal::NotFound)?;
     let (method, length) = (request.method(), request.body().len());

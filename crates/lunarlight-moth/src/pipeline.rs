@@ -10,7 +10,7 @@ use http::request::Parts;
 use http::{HeaderMap, HeaderValue, Method, StatusCode};
 use lunarlight_clock::Timestamp;
 use lunarlight_http::multipart::Limits as MultipartLimits;
-use lunarlight_http::{Keyed, PathTemplate, SecurityHeaders};
+use lunarlight_http::{Keyed, PathTemplate, SecurityHeaders, ShownHeaders};
 use lunarlight_json::Limits as JsonLimits;
 #[cfg(feature = "problem")]
 use lunarlight_problem::{Rfc9457, Wire};
@@ -239,6 +239,8 @@ pub(crate) struct Pipeline {
     without: Vec<Stage>,
     /// How much of a request is read.
     pub(crate) limits: Limits,
+    /// The headers of a request that are shown where it is printed.
+    pub(crate) shown: Arc<ShownHeaders>,
     /// Where each request's id comes from.
     pub(crate) ids: Ids,
     /// Where each line goes, shared with each handler's logger.
@@ -284,6 +286,7 @@ impl Pipeline {
         Self {
             without: Vec::new(),
             limits: Limits::new(),
+            shown: Arc::new(ShownHeaders::STANDARD),
             ids: Ids::new(),
             logs: Arc::new(Logs::new()),
             explainer: None,

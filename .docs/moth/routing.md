@@ -28,7 +28,7 @@ middleware as a route:
 <!-- from: crates/lunarlight-moth/src/fallback.rs -->
 
 ```rust
-async fn nowhere(request: Request<Vec<u8>>) -> (StatusCode, String) {
+async fn nowhere(request: Request<Body>) -> (StatusCode, String) {
     let said = format!("nothing answers a {} here", request.method());
     (StatusCode::NOT_FOUND, said)
 }
@@ -132,11 +132,11 @@ answer.
 | `Param<P>` | the template's parameter that `P` names, decoded strictly and read as its type |
 | `Path` | every parameter of the template, each by its name, decoded strictly |
 | `Query` | the query, read as a form |
-| `Body`, `Text`, `Json<T>` | the body as bytes, as text, or as JSON of your type |
+| `Body`, `Text`, `Json<T>` | the body as bytes, shared and not copied, as text, or as JSON of your type |
 | `http::Method`, `http::Uri`, `http::Version`, `http::HeaderMap` | the request's head, as the `http` crate holds it |
-| `http::Request<Vec<u8>>` | the request whole, its body copied |
+| `http::Request<Body>` | the request whole |
 | `Logger` | a logger whose lines pass the redactor |
-| `lunarlight_http::Headers` | the headers as received ones, for a verifier |
+| `lunarlight_http::Headers` | the headers as received ones, for a verifier or a line in the log |
 | `Option<Peer>` | the address the request came from, where its host puts it beside the request |
 | `Option<RequestId>` | the request's id, where the pipeline gave it one |
 
@@ -314,7 +314,7 @@ another than RFC 9457's.
 `App::refusals` writes a refusal's whole answer, such as a page for a
 person, and leaves to the problem document any it answers `None` for:
 
-<!-- from: crates/lunarlight-moth/src/app.rs -->
+<!-- from: crates/lunarlight-moth/src/app/building.rs -->
 
 ```rust
 /// The page of an address that leads nowhere, for whoever reads pages.

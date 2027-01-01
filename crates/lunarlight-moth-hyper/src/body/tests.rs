@@ -133,7 +133,9 @@ fn a_body_that_cannot_be_read_is_its_own_error() {
 fn echo(most: usize) -> App<()> {
     App::new(())
         .limits(Limits::new().body(most))
-        .post("/echo", |body: lunarlight_moth::Body| async move { body.0 })
+        .post("/echo", |body: lunarlight_moth::Body| async move {
+            body.into_vec()
+        })
         .unwrap()
 }
 

@@ -154,7 +154,7 @@ mod component {
     }
 
     async fn echo(body: Body) -> Vec<u8> {
-        body.0
+        body.into_vec()
     }
 
     /// An answer of 16 MiB, which is more than whatever lies between it and a

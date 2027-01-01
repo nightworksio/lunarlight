@@ -19,8 +19,8 @@ use crate::testing::{Broken, received, yielded};
 const NONE: &[u8] = b"";
 
 /// The body it was handed.
-async fn echo(Body(body): Body) -> Vec<u8> {
-    body
+async fn echo(body: Body) -> Vec<u8> {
+    body.into_vec()
 }
 
 /// An answer that waits for what never comes.

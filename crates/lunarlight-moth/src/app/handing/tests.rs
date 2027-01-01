@@ -68,7 +68,7 @@ fn app() -> App<()> {
         .limits(Limits::new().body(4).reading(bounds))
         .post("/measured", measured)
         .unwrap()
-        .post("/echo", |Body(body): Body| async move { body })
+        .post("/echo", |body: Body| async move { body.into_vec() })
         .unwrap()
 }
 

@@ -56,7 +56,7 @@ async fn a_time_no_instant_holds_is_one_that_never_comes() {
 /// An application that echoes what it is sent.
 fn echo() -> App<()> {
     App::new(())
-        .post("/echo", |body: Body| async move { body.0 })
+        .post("/echo", |body: Body| async move { body.into_vec() })
         .unwrap()
 }
 

@@ -183,7 +183,7 @@ where
     /// The answer to `incoming`, or what it is refused with before a tool
     /// runs.
     fn answering(&self, incoming: Incoming, context: &Arc<C>) -> Result<Answering, Answered> {
-        let headers = Headers::from(incoming.headers());
+        let headers = incoming.received();
         self.here(&headers).map_err(Answer::answer)?;
         G::extract(&incoming, context).map_err(Answer::answer)?;
         // The origin was held to where the server listens, so the gate, which

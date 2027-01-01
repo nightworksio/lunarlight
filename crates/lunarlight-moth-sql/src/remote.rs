@@ -72,7 +72,7 @@ impl<A: Send + Sync + 'static, Holding: Hold> AppRemoteSql for App<A, Holding> {
         let server = Arc::new(server);
         self.post(template, move |headers: Headers, body: Body| {
             let server = Arc::clone(&server);
-            async move { answered(&server, &headers, &body.0).await }
+            async move { answered(&server, &headers, &body).await }
         })
     }
 }

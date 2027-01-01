@@ -63,6 +63,19 @@ assert_eq!(host_line(None, Level::Info, "password: hunter2").level(), Level::Err
 
 Without a redactor, a line that says so is written in its place.
 
+A request's headers are printed through the `Headers` a handler takes, which
+hides the value of each but those that say something of the message itself,
+such as `Content-Type`, and `Accept` with its two relatives. `App::showing`
+adds a header of yours to those, or takes one away. A value that reads as a
+credential is hidden under any name:
+
+<!-- from: crates/lunarlight-moth/src/app/building.rs -->
+
+```rust
+let shown = ShownHeaders::STANDARD.with("X-Served-By")?;
+let app = App::new(()).showing(shown);
+```
+
 ## Traces
 
 [`lunarlight-moth-otel`](../../crates/lunarlight-moth-otel/README.md)

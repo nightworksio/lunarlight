@@ -33,7 +33,7 @@ fn each_request_comes_from_loopback_unless_the_test_names_another_client() {
 
 #[test]
 fn a_body_is_read_as_far_as_the_application_reads_one() {
-    let echo = |Body(body): Body| async move { body };
+    let echo = |body: Body| async move { body.into_vec() };
     let app = App::new(()).post("/echo", echo).unwrap();
     let host = hosted(app.limits(Limits::new().body(4)));
     let echo = |body: &str| host.post("/echo").body("text/plain", body);

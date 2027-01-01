@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex};
 use http::header::{AsHeaderName, CONTENT_TYPE};
 use http::request::Parts;
 use http::{Request, StatusCode};
-use lunarlight_http::{HostName, Listening, PathTemplate};
+use lunarlight_http::{HostName, Listening, PathTemplate, ShownHeaders};
 use serde_json::Value;
 
 use crate::answer::{Answer, Outcome};
@@ -106,7 +106,9 @@ pub(crate) fn incoming(types: &[&str], body: &[u8], limits: Limits) -> Incoming 
     let (parts, ()) = request.body(()).unwrap().into_parts();
     let template = Some(Arc::new(PathTemplate::new("/notes").unwrap()));
     let logger = Logger::new(Arc::new(Logs::new()), None, None);
-    Incoming::new(parts, body.to_vec(), template, Vec::new(), logger, limits)
+    let shown = Arc::new(ShownHeaders::STANDARD);
+    let body = body.to_vec().into();
+    Incoming::new(parts, body, template, Vec::new(), logger, limits, shown)
 }
 
 /// The value of the header `name` of `response`, where it is there.

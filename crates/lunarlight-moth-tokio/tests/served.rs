@@ -175,7 +175,7 @@ mod served {
             .limits(Limits::new().body(8))
             .get("/hello", || async { "hello" })
             .unwrap()
-            .post("/echo", |body: Body| async move { body.0 })
+            .post("/echo", |body: Body| async move { body.into_vec() })
             .unwrap()
             .get("/late", move || {
                 let mut late = late.clone();

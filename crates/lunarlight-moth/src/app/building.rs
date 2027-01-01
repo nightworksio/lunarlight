@@ -7,7 +7,7 @@ use std::sync::{Arc, PoisonError};
 
 use http::request::Parts;
 use lunarlight_clock::Clock;
-use lunarlight_http::Listening;
+use lunarlight_http::{Listening, ShownHeaders};
 use lunarlight_log::Log;
 #[cfg(feature = "problem")]
 use lunarlight_problem::{Code, Explain};
@@ -65,6 +65,31 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     #[must_use]
     pub fn limits(mut self, limits: Limits) -> Self {
         self.pipeline.limits = limits;
+        self
+    }
+
+    /// The application, its requests printing the values of the headers of
+    /// `shown`, and of no other: what the `lunarlight_http::Headers` a handler
+    /// takes, and [`Incoming::received`](crate::Incoming::received), hold them
+    /// by. It is [`ShownHeaders::STANDARD`] unless the application says so,
+    /// and [`ShownHeaders`] says what no set of them shows.
+    ///
+    /// ```
+    /// use lunarlight_http::{Headers, ShownHeaders};
+    /// use lunarlight_moth::App;
+    /// use lunarlight_testkit::answered;
+    ///
+    /// let shown = ShownHeaders::STANDARD.with("X-Served-By")?;
+    /// let app = App::new(()).showing(shown);
+    /// let app = app.get("/", |headers: Headers| async move { headers.to_string() })?;
+    /// let request = http::Request::get("/").header("x-served-by", "edge-3");
+    /// let answer = answered(app.answer(request.body(Vec::<u8>::new())?))?;
+    /// assert_eq!(answer.body(), b"x-served-by: edge-3");
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    #[must_use]
+    pub fn showing(mut self, shown: ShownHeaders) -> Self {
+        self.pipeline.shown = Arc::new(shown);
         self
     }
 
