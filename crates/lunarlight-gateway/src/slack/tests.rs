@@ -439,7 +439,7 @@ fn an_envelope_is_acknowledged_with_an_answer_where_one_is_given() {
 }
 
 #[test]
-fn a_disconnect_connects_again_and_one_for_good_stops() {
+fn a_disconnect_before_the_greeting_connects_again_and_one_for_good_stops() {
     for reason in ["refresh_requested", "warning", "something_new"] {
         let mut session = connected();
         let frame = format!(r#"{{"type": "disconnect", "reason": "{reason}"}}"#);
@@ -476,6 +476,40 @@ fn a_disconnect_connects_again_and_one_for_good_stops() {
         received(&mut silent, r#"{"type": "disconnect"}"#),
         [close(FIRST), lost(Some(FIRST), Lost::Asked, 1_000)]
     );
+}
+
+#[test]
+fn a_connection_slack_is_about_to_end_serves_on_until_the_next_is_greeted() {
+    let asked = r#"{"type": "disconnect", "reason": "warning"}"#;
+    let hello = r#"{"type": "hello"}"#;
+    let over = |session: &Session<FakeRandom>| match session.acknowledge("e", None).as_deref() {
+        Ok([Effect::Send { link, .. }]) => Some(*link),
+        _ => None,
+    };
+    let told = || {
+        let mut session = connected();
+        session.received(at(5), FIRST, hello).unwrap();
+        let first = received(&mut session, asked);
+        assert_eq!(first, [lost(Some(FIRST), Lost::Asked, 1_000)]);
+        // Told again, it waits on as it did.
+        assert_eq!(received(&mut session, asked), []);
+        assert_eq!(session.deadline(), Some(at(1_010)));
+        assert_eq!(over(&session), Some(FIRST));
+        session
+    };
+    let mut session = told();
+    session.tick(at(1_010));
+    session.answered(at(1_020), &Ok(opened()));
+    assert_eq!(received(&mut session, asked), [], "another is opening");
+    assert_eq!(over(&session), Some(FIRST));
+    let greeted = session.received(at(1_030), SECOND, hello).unwrap();
+    assert_eq!(greeted, [close(FIRST), Effect::Hello { connections: None }]);
+    assert_eq!(over(&session), Some(SECOND));
+    // Ended by Slack before the next is had, it is not waited for anew.
+    let mut session = told();
+    assert_eq!(session.closed(at(20), FIRST, Some(1000)), []);
+    assert_eq!(session.deadline(), Some(at(1_010)));
+    assert_eq!(over(&session), None);
 }
 
 #[test]
@@ -758,14 +792,7 @@ fn the_one_held_ending_hands_over_to_the_next_or_asks_again() {
     let renew = 3_300_000;
     session.tick(at(renew));
     // Slack ends the first while the next is asked for: the ask goes on.
-    assert_eq!(
-        session.received(
-            at(renew + 10),
-            FIRST,
-            r#"{"type": "disconnect", "reason": "refresh_requested"}"#
-        ),
-        Ok(vec![close(FIRST)])
-    );
+    assert_eq!(session.closed(at(renew + 10), FIRST, None), []);
     assert_eq!(
         session
             .acknowledge("e1", None)

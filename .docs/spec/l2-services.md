@@ -343,6 +343,9 @@ one that speaks to GitHub, GitLab and Forgejo in
   greets it, waits as Slack's rate limit says, and stops where Slack
   refuses the token or Socket Mode is off. Its request for a connection
   may name its sender in a `User-Agent`.
+- A `disconnect` of Slack's is a warning of the same: the session asks for
+  the next connection after its shortest wait, and hands over and
+  acknowledges over the one held until Slack greets the next or ends it.
 - `discord::Driven` and `slack::Driven` carry a session over the sockets
   a `socket::WebSockets` opens, and Slack's requests through an `Http`,
   waiting by the caller's `Clock` and `Timer`: they carry out each effect,
