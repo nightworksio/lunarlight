@@ -45,13 +45,7 @@ pub fn read(bytes: &[u8], options: &Options) -> Result<Feed, Error> {
     // What is left once the start is trimmed is the end of the text.
     let at = text.len().saturating_sub(start.len());
     let read = match start.chars().next() {
-        Some('<') => {
-            let rest = text.trim_start_matches(lunarlight_xml::is_space);
-            let passed = text.len().saturating_sub(rest.len());
-            xml::read(rest, options).map_err(|error| {
-                Error::new(error.reason(), text, passed.saturating_add(error.at()))
-            })
-        }
+        Some('<') => xml::read(text, options),
         Some('{') if decoded.encoding() == Encoding::Utf8 => json::read(text, options),
         Some('{') => Err(Error::new(Kind::Encoding, text, at)),
         _ => Err(Error::new(Kind::NotAFeed, text, at)),
