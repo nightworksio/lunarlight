@@ -13,8 +13,9 @@ fn a_login_in_front_of_a_host_is_withheld_even_where_the_address_carries_no_quer
     // The gap this closes: the query rule reached the password only as a
     // side-effect of there being a query to strip, so an address with none went
     // through whole: printed on the terminal, in `--json`, and from the API.
-    // Pinned whole rather than asserted absent: what has to hold is that the host
-    // survives, and "does not contain the password" is true of the empty string.
+    // Pinned whole rather than asserted absent: what has to hold is that the
+    // host survives, and "does not contain the password" is true of the empty
+    // string.
     let secret = a_credential();
     assert_eq!(
         withheld(&format!(
@@ -26,9 +27,10 @@ fn a_login_in_front_of_a_host_is_withheld_even_where_the_address_carries_no_quer
 
 #[test]
 fn a_port_after_a_host_is_not_a_password() {
-    // The rule is a fact about URI syntax, not a guess: everything after the first
-    // colon of a *userinfo* is a password, and an address with no userinfo has
-    // none. Reading a port as one would delete the number an operator needs most.
+    // The rule is a fact about URI syntax, not a guess: everything after the
+    // first colon of a *userinfo* is a password, and an address with no
+    // userinfo has none. Reading a port as one would delete the number an
+    // operator needs most.
     for line in [
         "the service at http://localhost:8989/api did not answer",
         "https://indexer.example:8443/ refused the connection",
@@ -58,8 +60,8 @@ fn a_sentence_keeps_every_word_after_its_colon() {
 
 #[test]
 fn a_passphrase_under_a_credential_s_name_in_small_letters_is_withheld_whole() {
-    // A value of several words is a value still where its name is a credential's
-    // whole: a passphrase is written with spaces in it.
+    // A value of several words is a value still where its name is a
+    // credential's whole: a passphrase is written with spaces in it.
     for (line, kept) in [
         ("password: correct horse battery staple", "password:"),
         ("passphrase=correct horse battery", "passphrase="),
@@ -83,8 +85,8 @@ fn a_passphrase_under_a_credential_s_name_in_small_letters_is_withheld_whole() {
 #[test]
 fn the_reason_an_indexer_gives_for_refusing_a_key_reaches_the_operator() {
     // The live one. A check builds this from the indexer's own description, and
-    // it is carried to a browser as a finding's detail, where the detail *is* the
-    // message, so withholding it withholds the whole answer.
+    // it is carried to a browser as a finding's detail, where the detail *is*
+    // the message, so withholding it withholds the whole answer.
     let said = "your subscription has expired, renew at billing.example";
     let detail = format!("the indexer refused the key: {said}");
     assert!(withheld(&detail).contains(said), "{}", withheld(&detail));
@@ -112,7 +114,8 @@ fn a_setting_line_still_loses_its_value_however_it_is_written() {
             "PROVIDER_CREDENTIAL",
             format!("PROVIDER_CREDENTIAL={secret}"),
         ),
-        // A name is a name whatever it is spelled with, so long as it is one word.
+        // A name is a name whatever it is spelled with, so long as it is one
+        // word.
         (
             "homepage-var-jellyfin-key",
             format!("homepage-var-jellyfin-key={secret}"),
@@ -133,10 +136,12 @@ fn a_setting_line_still_loses_its_value_however_it_is_written() {
 #[test]
 fn a_field_written_into_a_sentence_still_loses_its_value() {
     // The shapes a service quotes its own configuration back in. Each names a
-    // field, which is what separates them from a clause that ends on the same word.
+    // field, which is what separates them from a clause that ends on the same
+    // word.
     let secret = a_credential();
-    // Each case says what the sentence around the credential must still read, so a
-    // rule that took the credential by taking the line with it does not pass.
+    // Each case says what the sentence around the credential must still read,
+    // so a rule that took the credential by taking the line with it does not
+    // pass.
     for (line, survives) in [
         (
             format!("worker refused: api_key={secret}"),
@@ -233,10 +238,11 @@ fn every_line_of_a_detail_is_read_on_its_own() {
 #[test]
 fn a_key_that_is_not_the_first_parameter_of_an_address_does_not_ride_out_in_it() {
     // The live shape. A client builds `?t=search&apikey=…` to query an indexer,
-    // and the services around it quote the address they failed on into the lines
-    // that become an error's detail. Read as a name, what stands in front of the
-    // first equals sign of that address is `https://indexer.example/api?t`: no
-    // marker in it, so it vouched for everything behind it, key included.
+    // and the services around it quote the address they failed on into the
+    // lines that become an error's detail. Read as a name, what stands in front
+    // of the first equals sign of that address is
+    // `https://indexer.example/api?t`: no marker in it, so it vouched for
+    // everything behind it, key included.
     let secret = a_credential();
     let line =
         format!("worker: GET https://indexer.example/api?t=search&q=foo&apikey={secret} failed");
@@ -274,8 +280,8 @@ fn a_question_mark_with_no_parameters_after_it_is_somebody_asking_a_question() {
 #[test]
 fn a_sentence_beginning_on_a_marker_word_keeps_the_rest_of_itself() {
     // Every service that refuses a credential answers 401, and the word most of
-    // them write in front of the reason carries a marker. Read as the name of what
-    // follows, that one word took the whole reason with it.
+    // them write in front of the reason carries a marker. Read as the name of
+    // what follows, that one word took the whole reason with it.
     for line in [
         "Unauthorized: the request was refused by the indexer",
         "Token: the session had already expired",
@@ -311,7 +317,8 @@ fn a_credential_under_a_word_of_a_name_is_still_withheld() {
 fn text_that_has_already_been_withheld_comes_back_as_it_was() {
     // Laundered where a service's words are read and again where the report
     // carrying them is serialised. The marker is not a value: read as one it is
-    // withheld in half, and the line grows a tail on every pass after the first.
+    // withheld in half, and the line grows a tail on every pass after the
+    // first.
     for line in [
         "worker refused: api_key=[REDACTED]",
         "worker refused: api_key: [REDACTED]",
@@ -326,8 +333,8 @@ fn text_that_has_already_been_withheld_comes_back_as_it_was() {
 #[test]
 fn a_name_a_list_does_not_vouch_for_loses_its_value_whatever_it_is_called() {
     // The other door. Where the text is a settings file there is a list to read
-    // names against, and a name nobody has argued for is withheld: including one
-    // no marker word names, which is the case a list exists for.
+    // names against, and a name nobody has argued for is withheld: including
+    // one no marker word names, which is the case a list exists for.
     let account = ["p", "1234567"].concat();
     let vouched = |name: &str| name == "DATA_ROOT";
 
@@ -343,9 +350,9 @@ fn a_name_a_list_does_not_vouch_for_loses_its_value_whatever_it_is_called() {
 
 #[test]
 fn an_address_keeps_its_address_and_loses_its_query() {
-    // Assembled rather than written out, and a placeholder rather than a plausible
-    // key: what this fixture has to be is withheld, and a run of hex in source is a
-    // secret scanner's finding for as long as the commit exists.
+    // Assembled rather than written out, and a placeholder rather than a
+    // plausible key: what this fixture has to be is withheld, and a run of hex
+    // in source is a secret scanner's finding for as long as the commit exists.
     let key = ["the", "indexer", "key"].join("-");
     assert_eq!(
         without_query("https://indexer.example/api"),
@@ -364,9 +371,9 @@ fn an_address_keeps_its_address_and_loses_its_query() {
 
 #[test]
 fn a_login_written_in_front_of_a_host_is_withheld_whole() {
-    // A password after the account, and a token standing where the account goes: a
-    // service reached as `https://<token>@host` authenticates by the name alone, so
-    // the whole login goes and the host and the path stay.
+    // A password after the account, and a token standing where the account
+    // goes: a service reached as `https://<token>@host` authenticates by the
+    // name alone, so the whole login goes and the host and the path stay.
     let secret = a_credential();
     for written in [
         format!("https://operator:{secret}@indexer.example/api"),
@@ -381,8 +388,8 @@ fn a_login_written_in_front_of_a_host_is_withheld_whole() {
 
 #[test]
 fn a_login_goes_whether_or_not_the_address_also_carries_a_query() {
-    // Both halves on one value, and the sentence around it kept: this is the shape a
-    // service logs when the address it was configured with was refused.
+    // Both halves on one value, and the sentence around it kept: this is the
+    // shape a service logs when the address it was configured with was refused.
     let secret = a_credential();
     let shown = withheld(&format!(
         "prowlarr refused https://{secret}@indexer.example/api?t=caps&apikey={secret}"
@@ -401,8 +408,8 @@ fn a_login_goes_whether_or_not_the_address_also_carries_a_query() {
     );
 }
 
-/// A key standing as a path segment of its own: thirty-two hexadecimal digits, the
-/// shape a media server's key and a tracker's passkey both take.
+/// A key standing as a path segment of its own: thirty-two hexadecimal digits,
+/// the shape a media server's key and a tracker's passkey both take.
 fn a_key() -> String {
     ["0123456789", "abcdef", "0123456789", "abcdef"].concat()
 }
@@ -428,7 +435,8 @@ fn a_key_in_a_path_is_withheld_and_the_rest_of_the_path_is_not() {
         "http://localhost:8989/api/v3/series/12345",
         "https://indexer.example/api/v3/system/status",
         "http://127.0.0.1:8096/Users/AuthenticateByName",
-        // After an account or a sign-in rather than a key: a route, not a credential.
+        // After an account or a sign-in rather than a key: a route, not a
+        // credential.
         "http://127.0.0.1:8080/api/v2/auth/login",
         "http://127.0.0.1:8096/Users/Me",
     ] {
@@ -466,7 +474,8 @@ fn a_header_carrying_a_credential_loses_the_rest_of_its_line() {
             "the request sent Authorization:",
         ),
     ] {
-        // Named by what is kept rather than by the line, which holds the credential.
+        // Named by what is kept rather than by the line, which holds the
+        // credential.
         let shown = withheld(&line);
         assert!(!shown.contains(&secret), "{kept} kept its credential");
         assert!(shown == format!("{kept} {REDACTED}"), "{kept}");
@@ -489,8 +498,9 @@ fn a_session_cookie_written_as_a_pair_loses_its_value() {
 
 #[test]
 fn an_address_that_carries_no_password_is_shown_exactly_as_it_was_written() {
-    // The cost of firing wrongly is the whole reason this is narrow: a rule that took
-    // a path apart because it held a colon would hide the value somebody came to read.
+    // The cost of firing wrongly is the whole reason this is narrow: a rule
+    // that took a path apart because it held a colon would hide the value
+    // somebody came to read.
     for kept in [
         "https://indexer.example/api",
         // Colons and an at-sign, none of them in an authority.
@@ -504,7 +514,8 @@ fn an_address_that_carries_no_password_is_shown_exactly_as_it_was_written() {
     }
 }
 
-/// An account name for the VPN is a credential: for many providers it is a token.
+/// An account name for the VPN is a credential: for many providers it is a
+/// token.
 #[test]
 fn a_vpn_account_name_reads_as_a_credential() {
     assert!(is_secret("OPENVPN_USER"));
@@ -544,21 +555,22 @@ fn a_login_is_found_in_the_authority_and_nowhere_else() {
 
 #[test]
 fn no_rule_shows_a_credential_another_rule_is_there_to_withhold() {
-    // Each rule withholds one place in a word and shows the rest of it as it was
-    // written, and the rest is where another rule's credential stands. Each line is
-    // pinned whole, and read a second time, so a rule that took a credential by
-    // taking more than it should, or left something for a second pass, does not pass.
+    // Each rule withholds one place in a word and shows the rest of it as it
+    // was written, and the rest is where another rule's credential stands. Each
+    // line is pinned whole, and read a second time, so a rule that took a
+    // credential by taking more than it should, or left something for a second
+    // pass, does not pass.
     let secret = a_credential();
     let key = a_key();
     for (line, shown) in [
-        // A login in front of an address whose query names a key: the setting rule
-        // read everything in front of `=` as the name, password and all.
+        // A login in front of an address whose query names a key: the setting
+        // rule read everything in front of `=` as the name, password and all.
         (
             format!("said: https://ana:{secret}@api.example/v1?apikey={secret} and more"),
             "said: https://[REDACTED]@api.example/v1?[REDACTED] and more".to_owned(),
         ),
-        // The marker word stands in the login, the host or the path rather than in
-        // the parameter, and still makes a name of everything up to the `=`.
+        // The marker word stands in the login, the host or the path rather than
+        // in the parameter, and still makes a name of everything up to the `=`.
         (
             format!("said: https://user:{secret}@api.example/v1?q=1 and more"),
             "said: https://[REDACTED]@api.example/v1?[REDACTED] and more".to_owned(),
@@ -595,8 +607,8 @@ fn no_rule_shows_a_credential_another_rule_is_there_to_withhold() {
             format!("said: url=https://ana:{secret}@api.example/v1?apikey={secret} and more"),
             "said: url=https://[REDACTED]@api.example/v1?[REDACTED] and more".to_owned(),
         ),
-        // The same joined by a colon: read at the equals sign in its query, the name
-        // was the address, password and all.
+        // The same joined by a colon: read at the equals sign in its query, the
+        // name was the address, password and all.
         (
             format!("said: api_key:https://ana:{secret}@api.example/x?k=v and more"),
             "said: api_key:[REDACTED] and more".to_owned(),
@@ -617,8 +629,8 @@ fn no_rule_shows_a_credential_another_rule_is_there_to_withhold() {
             "from https://[REDACTED]@one.example/v1?[REDACTED] to https://[REDACTED]@two.example/ failed"
                 .to_owned(),
         ),
-        // A key in the path in front of the query, and a key in the path with an equals
-        // sign in it.
+        // A key in the path in front of the query, and a key in the path with
+        // an equals sign in it.
         (
             format!("said: https://api.example/Auth/Keys/{secret}?apikey=x and more"),
             "said: https://api.example/Auth/Keys/[REDACTED]?[REDACTED] and more".to_owned(),
@@ -631,13 +643,14 @@ fn no_rule_shows_a_credential_another_rule_is_there_to_withhold() {
             format!("said: https://api.example/Auth/Keys/{secret}=x and more"),
             "said: https://api.example/Auth/Keys/[REDACTED] and more".to_owned(),
         ),
-        // The whole line an address, which the line's first colon does not name.
+        // The whole line an address, which the line's first colon does not
+        // name.
         (
             format!("https://ana:{secret}@api.example/v1?apikey={secret}"),
             "https://[REDACTED]@api.example/v1?[REDACTED]".to_owned(),
         ),
-        // A key ending on the `=` of base64, joined by a colon: read at its equals
-        // sign, the name was the key.
+        // A key ending on the `=` of base64, joined by a colon: read at its
+        // equals sign, the name was the key.
         (
             format!("said: api_key:{secret}= and more"),
             "said: api_key:[REDACTED] and more".to_owned(),
@@ -647,8 +660,8 @@ fn no_rule_shows_a_credential_another_rule_is_there_to_withhold() {
             format!("said: token={secret}:{secret} and more"),
             "said: token=[REDACTED] and more".to_owned(),
         ),
-        // An equals sign in the path names the key after it, and the colon of the
-        // scheme names nothing.
+        // An equals sign in the path names the key after it, and the colon of
+        // the scheme names nothing.
         (
             format!("said: https://api.example/token={secret}/x and more"),
             "said: https://api.example/token=[REDACTED] and more".to_owned(),
@@ -658,10 +671,10 @@ fn no_rule_shows_a_credential_another_rule_is_there_to_withhold() {
     }
 }
 
-/// Holds `line` to being shown as `shown`, and `shown` to being shown as it is: a
-/// rule that took a credential by taking more than it should, or left something for a
-/// second pass, does not pass. Named by what is shown rather than by the line, which
-/// holds the credential.
+/// Holds `line` to being shown as `shown`, and `shown` to being shown as it is:
+/// a rule that took a credential by taking more than it should, or left
+/// something for a second pass, does not pass. Named by what is shown rather
+/// than by the line, which holds the credential.
 fn pinned(line: &str, shown: &str) {
     let once = withheld(line);
     assert!(once == shown, "{shown}");
@@ -670,12 +683,12 @@ fn pinned(line: &str, shown: &str) {
 
 #[test]
 fn a_credential_behind_one_the_first_rule_does_not_reach_is_withheld() {
-    // Where the first name, the first parameter or the URI syntax would stop a rule
-    // short of the credential.
+    // Where the first name, the first parameter or the URI syntax would stop a
+    // rule short of the credential.
     let secret = a_credential();
     for (line, shown) in [
-        // A token handed back to a page in the fragment, behind a parameter that is
-        // not secret.
+        // A token handed back to a page in the fragment, behind a parameter
+        // that is not secret.
         (
             format!("said: https://app.example/cb#state=1&access_token={secret} and more"),
             "said: https://app.example/cb#[REDACTED] and more".to_owned(),
@@ -743,14 +756,16 @@ fn every_address_in_a_value_loses_its_login() {
 #[test]
 fn a_shape_that_only_resembles_one_of_those_is_shown_as_it_was_written() {
     for line in [
-        // A fragment that is a place on a page, and a `#` that is not in an address.
+        // A fragment that is a place on a page, and a `#` that is not in an
+        // address.
         "said: https://app.example/docs#top and more",
         "said: https://app.example/#/settings/profile and more",
         "said: issue #3=closed and more",
         // Pairs no name of which is secret, and an ampersand in prose.
         "said: a=1&b=2;c=3 and more",
         "said: salt&pepper; nothing else",
-        // An `@` in a path, after a host, a host and its port, or an IPv6 address.
+        // An `@` in a path, after a host, a host and its port, or an IPv6
+        // address.
         "said: https://social.example/@ana and more",
         "said: http://localhost:3000/@vite/client and more",
         "said: http://[::1]:5173/@vite/client and more",
@@ -928,8 +943,8 @@ fn a_strict_reading_leaves_its_marker() {
     assert_eq!(strict.marker(), marker);
 }
 
-/// Every segment that the rules withhold, a strict reading withholds too, whatever
-/// stands in front of it.
+/// Every segment that the rules withhold, a strict reading withholds too,
+/// whatever stands in front of it.
 #[test]
 fn what_the_rules_withhold_a_strict_reading_withholds_too() {
     let parts = [

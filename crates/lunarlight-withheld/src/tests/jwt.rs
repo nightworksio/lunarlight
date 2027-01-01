@@ -29,8 +29,9 @@ fn a_bare_jwt_is_withheld_by_its_shape() {
     }
 }
 
-/// An encrypted JWT is a header and four parts, the encrypted key empty where the key
-/// was agreed beforehand; fewer parts, or an empty one but the key, are prose.
+/// An encrypted JWT is a header and four parts, the encrypted key empty where
+/// the key was agreed beforehand; fewer parts, or an empty one but the key, are
+/// prose.
 #[test]
 fn an_encrypted_jwt_is_withheld_by_its_five_parts() {
     let direct = "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIn0..aXYtb2YtdHdlbHZl.Y2lwaGVy.dGFn";
