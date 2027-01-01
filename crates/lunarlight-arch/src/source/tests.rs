@@ -172,6 +172,7 @@ fn a(b: Wrapped) -> u8 {
     let unwrap = b.unwrap_or(1);
     let process = b.exit();
     let assert = b.assert;
+    let run = Run { process: &exit, thread: &abort };
     std::process::id();
     process::Command::new(\"c\");
     process::{id, Command};

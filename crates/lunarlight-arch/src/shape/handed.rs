@@ -392,12 +392,9 @@ fn signature(item: &Item, tokens: &mut Vec<TokenTree>) {
     }
 }
 
-/// An item's tokens but its body, when its last token is one.
+/// An item's tokens but its last, which is its body or the `;` in place of one.
 fn head(tokens: &[TokenTree]) -> &[TokenTree] {
-    match tokens.split_last() {
-        Some((last, rest)) if group(Some(last), Delimiter::Brace).is_some() => rest,
-        _ => tokens,
-    }
+    tokens.split_last().map_or(tokens, |(_, rest)| rest)
 }
 
 /// Adds to `tokens` the public fields of a struct's `fields`, each its
@@ -434,7 +431,8 @@ fn public_field(field: &[TokenTree], tokens: &mut Vec<TokenTree>) {
     }
     if is_ident(field.get(at), "pub") && group(field.get(at + 1), Delimiter::Parenthesis).is_none()
     {
-        flatten(field.get(at + 1..).unwrap_or_default(), tokens);
+        // Its `pub` and its name name no type.
+        flatten(field.get(at..).unwrap_or_default(), tokens);
     }
 }
 
