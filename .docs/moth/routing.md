@@ -463,12 +463,14 @@ Say more where your client asks for it:
 Work that runs holds its key however long it takes. One sent again is `409` past
 `working`, and never done beside the first.
 
-An answer is in the store as it was sent, a refusal's among them. Never kept are
-`Set-Cookie`, each header marked with `HeaderValue::set_sensitive`, and what says
-of the connection. An answer that says `no-store` is not kept either. Where yours
-all say so, `Idempotent::keeping_no_store` keeps them, over a store in this
-process's memory alone, such as `MemoryKv`: any other does not compile, as the
-body would be at rest in it.
+An answer is in the store as it was sent, a refusal's among them. Never kept
+are `Set-Cookie`, each header marked with `HeaderValue::set_sensitive`, and
+what says of the connection.
+
+An answer that says `no-store` is not kept either. Where yours all say so,
+`Idempotent::keeping_no_store` keeps them, over a store in this process's
+memory alone, such as `MemoryKv`: any other does not compile, as the body would
+be at rest in it.
 
 `optional` lets a request without a key past. Run `Once::sweep` in a job,
 or keys nobody asks with again stay in the store. A page of another origin
@@ -704,12 +706,14 @@ place before it acts, and leaves the work in it once it has:
 that finds no place is answered `503` as `busy`, with a `Retry-After`, so its
 sender tries again rather than being taken and dropped.
 
-Each piece starts once its answer is written, and is cut at its deadline,
-25 seconds unless `Later::deadline` says otherwise. As many run at once as
-there are places, or as `Later::at_once` says; one that waits for its turn has
-its deadline counted from it. The last argument is told why where the work is
-left undone: it ran for its deadline, it panicked, or its host stopped first. A host that stops names each such piece in its log, by the
-name the handler gave it, through `App::undone`.
+Each piece starts once its answer is written, and is cut at its deadline, 25
+seconds unless `Later::deadline` says otherwise. As many run at once as there
+are places, or as `Later::at_once` says; one that waits for its turn has its
+deadline counted from it.
+
+The last argument is told why where the work is left undone: it ran for its
+deadline, it panicked, or its host stopped first. A host that stops names each
+such piece in its log, by the name the handler gave it, through `App::undone`.
 
 A job or a chat session leaves work in the same places. Make a `Leave` before
 the application, keep it where they reach it, and hand it over:
