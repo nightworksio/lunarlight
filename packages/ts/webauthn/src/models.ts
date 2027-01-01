@@ -34,7 +34,7 @@
 // Two things a relying party may choose to loosen, neither of them ever by itself: a list past the
 // day its next is due (`Overdue`), and a model judged by its latest report alone (`Judging`).
 
-import { jsonObject, same, secondsOf, utf8 } from '@nightworksio/lunarlight-shared';
+import { jsonUnique, same, secondsOf, utf8 } from '@nightworksio/lunarlight-shared';
 import type { x509 } from '@nightworksio/lunarlight-crypto';
 import { base64, fromLowerHex, hex } from '@nightworksio/lunarlight-encoding';
 import { uuidText } from '@nightworksio/lunarlight-http';
@@ -526,7 +526,7 @@ export class Models {
         if (bytes.length > MOST_CONFIGURATION_BYTES) {
             return refuse('models');
         }
-        return Models.read(jsonObject(bytes, true));
+        return Models.read(jsonUnique(bytes, true));
     }
 
     /** The list `value` is, each integer in it read exact, as {@link Models.fromJson} reads it. @internal */
