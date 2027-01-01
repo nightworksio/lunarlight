@@ -102,34 +102,23 @@ pub const MOST_UPDATES: usize = 256;
 /// as [`Bump::read`] holds it.
 pub const MOST_FIELD_BYTES: usize = 256;
 
-/// Which part of a message says a package moves.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub enum Evidence {
-    /// The text names it, and the metadata block says no version of it:
-    /// the block does not name it, is not there, or names it without a
-    /// version that reads as one, and then the block's other fields stand.
-    /// Where its sentence does not read, it says no version either.
-    Text,
-    /// The metadata block names it and the text does not: no version it
-    /// goes from, and none it goes to where the block says none that reads.
-    Metadata,
-    /// Both name it, and to the same version.
-    Both,
-    /// Both name it, to different versions: the text's stand.
-    TextOverMetadata,
-}
-
-impl Evidence {
-    /// The name the vectors write it as.
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Text => "text",
-            Self::Metadata => "metadata",
-            Self::Both => "both",
-            Self::TextOverMetadata => "text_over_metadata",
-        }
+lunarlight_named::set! {
+    /// Which part of a message says a package moves.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+    #[non_exhaustive]
+    pub enum Evidence {
+        /// The text names it, and the metadata block says no version of it:
+        /// the block does not name it, is not there, or names it without a
+        /// version that reads as one, and then the block's other fields stand.
+        /// Where its sentence does not read, it says no version either.
+        Text = "text",
+        /// The metadata block names it and the text does not: no version it
+        /// goes from, and none it goes to where the block says none that reads.
+        Metadata = "metadata",
+        /// Both name it, and to the same version.
+        Both = "both",
+        /// Both name it, to different versions: the text's stand.
+        TextOverMetadata = "text_over_metadata",
     }
 }
 

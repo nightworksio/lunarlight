@@ -988,3 +988,12 @@ fn a_name_s_key_is_read_quoted_spaced_or_in_another_case() {
         );
     }
 }
+
+#[test]
+fn what_says_a_package_moves_is_read_back_by_its_name() {
+    for evidence in Evidence::ALL {
+        assert_eq!(Evidence::named(evidence.name()), Some(evidence));
+    }
+    assert_eq!(Evidence::named("Text"), None);
+    assert_eq!(Evidence::nearest("metadata_"), Some(Evidence::Metadata));
+}

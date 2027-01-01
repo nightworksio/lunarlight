@@ -117,3 +117,22 @@ fn the_limit_is_on_the_bytes_read() {
         );
     }
 }
+
+#[test]
+fn each_closed_set_is_read_back_by_its_names_and_no_other() {
+    for scheme in Scheme::ALL {
+        assert_eq!(Scheme::named(scheme.name()), Some(scheme));
+    }
+    for standing in Standing::ALL {
+        assert_eq!(Standing::named(standing.name()), Some(standing));
+    }
+    for step in Step::ALL {
+        assert_eq!(Step::named(step.name()), Some(step));
+    }
+    assert_eq!(Scheme::named("SemVer"), None);
+    assert_eq!(Scheme::nearest("composr"), Some(Scheme::Composer));
+    assert_eq!(Standing::named("untold"), None);
+    assert_eq!(Standing::nearest("untelable"), Some(Standing::Untellable));
+    assert_eq!(Step::named("PreRelease"), None);
+    assert_eq!(Step::nearest("pre_release_"), Some(Step::PreRelease));
+}

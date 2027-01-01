@@ -4,30 +4,19 @@ use std::fmt;
 
 use crate::{Composer, Error, Pep440, SemVer, Standing, Step, Tag, TagForm};
 
-/// How a version is written, which is what says how it is ordered.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub enum Scheme {
-    /// Semantic Versioning 2.0.0.
-    SemVer,
-    /// Composer's versions of PHP packages.
-    Composer,
-    /// PEP 440's versions of Python packages.
-    Pep440,
-    /// A container image's tag.
-    Tag,
-}
-
-impl Scheme {
-    /// The scheme's name, as a vector writes it.
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::SemVer => "semver",
-            Self::Composer => "composer",
-            Self::Pep440 => "pep440",
-            Self::Tag => "tag",
-        }
+lunarlight_named::set! {
+    /// How a version is written, which is what says how it is ordered.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+    #[non_exhaustive]
+    pub enum Scheme {
+        /// Semantic Versioning 2.0.0.
+        SemVer = "semver",
+        /// Composer's versions of PHP packages.
+        Composer = "composer",
+        /// PEP 440's versions of Python packages.
+        Pep440 = "pep440",
+        /// A container image's tag.
+        Tag = "tag",
     }
 }
 

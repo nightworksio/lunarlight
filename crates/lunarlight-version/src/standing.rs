@@ -2,34 +2,25 @@
 
 use std::cmp::Ordering;
 
-/// How one version stands against another.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Standing {
-    /// The first is earlier than the second.
-    Earlier,
-    /// The two are the same version, as their scheme orders them, however
-    /// they are spelled: `1.0` and `1.0.0` in PEP 440, two `SemVer` versions
-    /// that differ only in their build.
-    Same,
-    /// The first is later than the second.
-    Later,
-    /// The two cannot be ordered: they are of different schemes, or their
-    /// scheme gives them no order.
-    Untellable,
+lunarlight_named::set! {
+    /// How one version stands against another.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+    pub enum Standing {
+        /// The first is earlier than the second.
+        Earlier = "earlier",
+        /// The two are the same version, as their scheme orders them, however
+        /// they are spelled: `1.0` and `1.0.0` in PEP 440, two `SemVer` versions
+        /// that differ only in their build.
+        Same = "same",
+        /// The first is later than the second.
+        Later = "later",
+        /// The two cannot be ordered: they are of different schemes, or their
+        /// scheme gives them no order.
+        Untellable = "untellable",
+    }
 }
 
 impl Standing {
-    /// The standing's name, in `snake_case`, as a vector writes it.
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Earlier => "earlier",
-            Self::Same => "same",
-            Self::Later => "later",
-            Self::Untellable => "untellable",
-        }
-    }
-
     /// The same standing read from the other side.
     #[must_use]
     pub const fn reversed(self) -> Self {
@@ -62,49 +53,35 @@ impl From<Ordering> for Standing {
     }
 }
 
-/// How large a step from one version to another is, named after the first
-/// part of the version that moved.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Step {
-    /// Nothing moved: the two are the same version.
-    Same,
-    /// Only what does not order versions moved: `SemVer`'s build metadata,
-    /// PEP 440's local label, or an image tag's suffix.
-    Build,
-    /// Only a post-release moved: PEP 440's `.post1`, Composer's `-patch1`.
-    Post,
-    /// Only a pre-release moved: `-rc.1`, `a1`, `-beta2`, `-dev`, or
-    /// whether there is one.
-    PreRelease,
-    /// The third number moved, or one after it, and none before.
-    Patch,
-    /// The second number moved, and the first did not.
-    Minor,
-    /// The first number moved.
-    Major,
-    /// PEP 440's epoch moved, which starts the numbering again.
-    Epoch,
-    /// The two cannot be compared, so the size of the step is unknown.
-    Untellable,
+lunarlight_named::set! {
+    /// How large a step from one version to another is, named after the first
+    /// part of the version that moved.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+    pub enum Step {
+        /// Nothing moved: the two are the same version.
+        Same = "same",
+        /// Only what does not order versions moved: `SemVer`'s build metadata,
+        /// PEP 440's local label, or an image tag's suffix.
+        Build = "build",
+        /// Only a post-release moved: PEP 440's `.post1`, Composer's `-patch1`.
+        Post = "post",
+        /// Only a pre-release moved: `-rc.1`, `a1`, `-beta2`, `-dev`, or
+        /// whether there is one.
+        PreRelease = "pre_release",
+        /// The third number moved, or one after it, and none before.
+        Patch = "patch",
+        /// The second number moved, and the first did not.
+        Minor = "minor",
+        /// The first number moved.
+        Major = "major",
+        /// PEP 440's epoch moved, which starts the numbering again.
+        Epoch = "epoch",
+        /// The two cannot be compared, so the size of the step is unknown.
+        Untellable = "untellable",
+    }
 }
 
 impl Step {
-    /// The step's name, in `snake_case`, as a vector writes it.
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Same => "same",
-            Self::Build => "build",
-            Self::Post => "post",
-            Self::PreRelease => "pre_release",
-            Self::Patch => "patch",
-            Self::Minor => "minor",
-            Self::Major => "major",
-            Self::Epoch => "epoch",
-            Self::Untellable => "untellable",
-        }
-    }
-
     /// The step a number at `index` of a release names, counted from 0.
     pub(crate) const fn of_number(index: usize) -> Self {
         match index {
