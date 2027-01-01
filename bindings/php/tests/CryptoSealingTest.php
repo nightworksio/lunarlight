@@ -20,6 +20,7 @@ use Lunarlight\Crypto\Failure;
 use Lunarlight\Crypto\KeyError;
 use Lunarlight\Crypto\Reason;
 use Lunarlight\Crypto\Sealing;
+use Lunarlight\Crypto\SealingKey;
 use Lunarlight\Crypto\SharedKey;
 use Lunarlight\Crypto\Subscription;
 use Lunarlight\Problem\Code;
@@ -75,6 +76,48 @@ final class CryptoSealingTest extends TestCase
                 Coding::MOST_PUSH_BYTES,
             ],
         );
+    }
+
+    public function testASealingKeyIsThirtyTwoBytesAndSealsInItsOwnForm(): void
+    {
+        $bytes = str_repeat('k', 32);
+        $key = new SealingKey($bytes, 'INVITE_KEY');
+        $of = SealingKey::of(new Secret($bytes, 'INVITE_KEY'));
+        self::assertSame(
+            ['length' => SealingKey::LENGTH, 'purpose' => 'lunarlight/sealing-key/1', 'version' => SealingKey::VERSION],
+            Tables::of('crypto')['SEALING_KEY'],
+        );
+        self::assertSame(
+            ['INVITE_KEY', '[REDACTED:INVITE_KEY]', $bytes, 'INVITE_KEY', $bytes],
+            [$key->name, $key->redacted(), $key->exposeBytes(), $of->name, $of->exposeBytes()],
+        );
+        self::assertSame([null, '[REDACTED]'], [new SealingKey($bytes)->name, new SealingKey($bytes)->redacted()]);
+        self::assertSame(['name' => 'INVITE_KEY', 'key' => '[REDACTED:INVITE_KEY]'], $key->__debugInfo());
+
+        $sealed = $key->seal('invitation 42', 'ada@example.com');
+        self::assertSame([1 + 16 + 12 + 15 + 16, "\x01"], [\strlen($sealed), $sealed[0]]);
+        self::assertSame('ada@example.com', $of->open('invitation 42', $sealed)->expose());
+        $again = $key->seal('invitation 42', 'ada@example.com');
+        self::assertNotSame(substr($sealed, 1, 28), substr($again, 1, 28), 'the salt and the nonce are drawn');
+
+        foreach ([['invitation 43', $sealed], ['invitation 42', substr($sealed, 1)], ['', '']] as [$bound, $value]) {
+            $refused = self::thrown(static fn(): Secret => $key->open($bound, $value));
+            self::assertInstanceOf(CryptoError::class, $refused);
+            self::assertSame([Failure::Unsealed, 'INVITE_KEY'], [$refused->reason, $refused->name]);
+        }
+        foreach ([0, 31, 33] as $length) {
+            foreach ([
+                static fn(): SealingKey => new SealingKey(str_repeat('k', $length), 'INVITE_KEY'),
+                static fn(): SealingKey => SealingKey::of(new Secret(str_repeat('k', $length), 'INVITE_KEY')),
+            ] as $made) {
+                $invalid = self::thrown($made);
+                self::assertInstanceOf(KeyError::class, $invalid);
+                self::assertSame([Reason::Invalid, 'INVITE_KEY'], [$invalid->reason, $invalid->name]);
+            }
+        }
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+        $wrong = self::thrown(static fn(): string => $key->seal('b', 'v', 'random'));
+        self::assertInstanceOf(TypeError::class, $wrong);
     }
 
     public function testAValueSealedWithEachCipherOpensWithItAlone(): void
@@ -404,6 +447,7 @@ final class CryptoSealingTest extends TestCase
     public function testNoKeyIsWrittenOrSerialised(): void
     {
         $keys = [
+            new SealingKey(str_repeat("\1", 32)),
             new BoxPrivateKey(str_repeat("\1", 32)),
             new AgreementPrivateKey(str_repeat("\1", 32)),
             new AuthSecret(str_repeat("\1", 16)),
