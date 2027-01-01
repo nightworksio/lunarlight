@@ -61,9 +61,7 @@ pub enum Carried {
 /// it sits under, a prefix that carries one of its own too.
 pub(crate) fn isatap(address: Ipv6Addr) -> Option<Ipv4Addr> {
     match address.segments() {
-        [_, _, _, _, ISATAP_LOCAL | ISATAP_GLOBAL, ISATAP, high, low] => {
-            Some(pair(high, low))
-        }
+        [_, _, _, _, ISATAP_LOCAL | ISATAP_GLOBAL, ISATAP, high, low] => Some(pair(high, low)),
         _ => None,
     }
 }
