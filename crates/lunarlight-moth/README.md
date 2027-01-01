@@ -309,7 +309,8 @@ The standard library writes a panic to the standard error before anything
 catches it, as it is. So each host sets a hook that writes it through the
 application's redactor in its place, with `App::note_panics`, or with
 `note_panics` before there is an application; one that sets its own is
-`App::keeping_panic_hook`.
+`App::keeping_panic_hook`. Where one process starts several applications, each panic passes
+through the rules of all of them, and its words are withheld where those differ.
 
 ## Logs
 

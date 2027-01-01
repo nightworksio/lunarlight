@@ -97,6 +97,11 @@ impl Logs {
         }
     }
 
+    /// What each line passes through, where one could be built.
+    pub(crate) fn rules(&self) -> Option<Redactor> {
+        self.redactor.clone()
+    }
+
     /// A host's line of `text` at `level`, through the same redactor, for
     /// the host to write where it writes its own.
     pub(crate) fn host_line(&self, level: Level, text: &str) -> Line {

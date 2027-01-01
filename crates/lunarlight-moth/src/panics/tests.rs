@@ -1,4 +1,4 @@
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use http::request::Parts;
 use http::{Method, Request, StatusCode};
@@ -8,7 +8,7 @@ use super::*;
 use crate::admission::Admission;
 use crate::answer::{Answered, Response};
 use crate::ids::RequestId;
-use crate::log::kept;
+use crate::log::{Level, kept};
 use crate::testing::{Following, answered, kind, reading};
 use crate::watch::{Watch, Watching};
 use crate::{Group, before_fn};
@@ -48,7 +48,7 @@ fn broke(answer: &Response, lines: &Mutex<Vec<Line>>) {
     assert_eq!(line.id(), Some("r-1"));
     assert!(line.text().contains("no row for "), "{line}");
     assert!(!line.text().contains("hunter2"), "{line}");
-    assert!(!line.text().contains('\n'), "{line}");
+    assert!(!line.to_string().contains('\n'), "{line}");
 }
 
 /// An admission that panics.
@@ -208,13 +208,27 @@ fn an_application_names_a_page_for_a_panic_by_what_it_was_refused_as() {
     );
 }
 
+/// The line an application whose redactor knows `secret` writes of a handler that
+/// panics with `said`.
+fn written(secret: &str, said: &str) -> Line {
+    let known = vec![lunarlight_secret::Secret::new(secret.to_owned())];
+    let rules = lunarlight_redact::Redactor::builder().known(known);
+    let said = said.to_owned();
+    let panics =
+        move || -> std::future::Ready<&'static str> { std::panic::panic_any(said.clone()) };
+    let app = App::new(()).redactor(rules.build().unwrap());
+    let (app, lines) = logged(app.get("/", panics).unwrap());
+    answered(&app, get("/"));
+    let lines = lines.lock().unwrap();
+    let mut said = lines
+        .iter()
+        .filter(|line| line.text().contains("panicked: "));
+    said.next().unwrap().clone()
+}
+
 #[test]
 fn what_a_panic_says_is_one_line_of_a_bounded_length() {
     let line = |work: fn()| caught_at_once(work).unwrap_err().line();
-    assert_eq!(
-        line(|| panic!("a\u{7}b\r\nc")),
-        "the application panicked: a b  c"
-    );
     assert_eq!(
         line(|| panic!("at {}", 7)),
         "the application panicked: at 7"
@@ -223,10 +237,28 @@ fn what_a_panic_says_is_one_line_of_a_bounded_length() {
         line(|| std::panic::panic_any(7)),
         "the application panicked: it said nothing"
     );
-    let long = line(|| panic!("{}", "a ".repeat(MOST_SAID)));
-    let bound = MOST_SAID.saturating_add(40);
-    assert!(long.chars().count() < bound, "{}", long.chars().count());
     assert_eq!(caught_at_once(|| 7).ok(), Some(7));
+    let forged = written("ada-lovelace", "a\u{7}b\r\nerror r-2 forged").to_string();
+    assert!(!forged.contains(['\u{7}', '\r', '\n']), "{forged}");
+    let long = written("ada-lovelace", &"a ".repeat(crate::MOST_LOG_TEXT));
+    assert_eq!(long.text().len(), crate::MOST_LOG_TEXT);
+}
+
+#[test]
+fn a_secret_a_panic_says_is_withheld_wherever_it_stands_and_over_several_lines() {
+    let secret = "staple horse\nbattery ada lovelace";
+    for before in [0, 490, crate::MOST_LOG_TEXT.saturating_sub(40)] {
+        let line = written(secret, &format!("{} {secret}", "-".repeat(before)));
+        for part in ["staple", "battery", "lovelace"] {
+            assert!(!line.text().contains(part), "{before}: {line}");
+        }
+    }
+}
+
+#[test]
+fn a_panic_shows_nothing_of_what_it_said() {
+    let panic = caught_at_once(|| panic!("ada-lovelace")).unwrap_err();
+    assert_eq!(format!("{panic:?}"), "Panic { .. }");
 }
 
 #[test]

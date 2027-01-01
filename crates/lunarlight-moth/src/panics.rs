@@ -8,57 +8,53 @@
 //! one does, unwinds nothing, and nothing here is reached there but the
 //! line a host writes of it.
 
+mod hook;
+
 use std::any::Any;
+use std::fmt;
 use std::future::{Future, poll_fn};
-use std::panic::{AssertUnwindSafe, PanicHookInfo, catch_unwind, set_hook};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::pin::pin;
-use std::sync::Arc;
 use std::task::Poll;
 
 use http::StatusCode;
-use lunarlight_redact::Redactor;
-use lunarlight_secret::withheld::Quoted;
 
 use crate::app::App;
 use crate::feature::FeatureRefusal;
 use crate::held::Hold;
-use crate::log::{Level, Line, host_line};
+use crate::log::Line;
 use crate::messages;
 use crate::refusal::Refusal;
-
-/// The most characters of what a panic says that are written to the log.
-const MOST_SAID: usize = 500;
 
 /// What is said of a panic that says nothing, one whose payload is no text.
 const WORDLESS: &str = "it said nothing";
 
-/// What a panic said, every credential in it withheld.
-#[derive(Debug)]
-pub(crate) struct Panic(Quoted);
+/// What a panic said, as it said it: no rule has read it, so nothing but a line that
+/// passes through a redactor may show it.
+pub(crate) struct Panic(String);
+
+/// That it is a panic alone.
+impl fmt::Debug for Panic {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Panic").finish_non_exhaustive()
+    }
+}
 
 impl Panic {
-    /// The panic of `payload`: a text, as `panic!` and an `unwrap` carry
-    /// one, or a value that says nothing.
-    ///
-    /// A control character of it, a line's end among them, is written as a
-    /// space, so that no text a client sent starts a line of the log.
-    fn of(payload: &(dyn Any + Send)) -> Self {
-        let text = payload
-            .downcast_ref::<&'static str>()
-            .copied()
-            .or_else(|| payload.downcast_ref::<String>().map(String::as_str))
-            .unwrap_or(WORDLESS);
-        let line: String = text
-            .chars()
-            .map(|c| if c.is_control() { ' ' } else { c })
-            .collect();
-        Self(Quoted::excerpt(&line, MOST_SAID))
-    }
-
-    /// Its line in the application's log.
+    /// Its line in the application's log, which the log passes through the
+    /// application's redactor, and only then cuts and keeps to one line: a secret
+    /// that was cut or changed before is one no rule knows.
     pub(crate) fn line(&self) -> String {
         format!("the application panicked: {}", self.0)
     }
+}
+
+/// What the panic of `payload` said: a text, as `panic!` and an `unwrap` carry one,
+/// or that it was none.
+fn words(payload: &(dyn Any + Send)) -> &str {
+    let text = payload.downcast_ref::<&'static str>().copied();
+    text.or_else(|| payload.downcast_ref::<String>().map(String::as_str))
+        .unwrap_or(WORDLESS)
 }
 
 /// What `work` answers, or the panic it ended in.
@@ -81,7 +77,7 @@ pub(crate) async fn caught<T>(work: impl Future<Output = T>) -> Result<T, Panic>
 /// What `work` answers, or the panic it ended in, where it waits for
 /// nothing.
 pub(crate) fn caught_at_once<T>(work: impl FnOnce() -> T) -> Result<T, Panic> {
-    catch_unwind(AssertUnwindSafe(work)).map_err(|payload| Panic::of(&*payload))
+    catch_unwind(AssertUnwindSafe(work)).map_err(|payload| Panic(words(&*payload).to_owned()))
 }
 
 /// What a request whose handler, or what ran before it, panicked is
@@ -119,30 +115,28 @@ impl From<Panicked> for Refusal {
 }
 
 /// Has each panic of the process written by `write`, as a line at
-/// [`Level::Error`] that says where it was and what it said, through a
-/// redactor of the rules that ship, in place of what the standard library
+/// [`Level::Error`](crate::Level::Error) that says where it was and what it said,
+/// through a redactor of the rules that ship, in place of what the standard library
 /// writes of it, which withholds nothing.
 ///
-/// It is a host's to call before it builds its application, where the
-/// process is the application's alone; [`App::note_panics`] has them pass
-/// through the application's own redactor once there is one. The redactor
-/// here is built only as a panic is written.
+/// It is a host's to call before it builds its application. Once one has started,
+/// [`App::note_panics`] has each pass through the rules of that one, and this has no
+/// say. The hook is set once, so a second call changes nothing, whatever started or
+/// failed to since the first. The redactor here is built only as a panic is written.
 pub fn note_panics(write: impl Fn(&Line) + Send + Sync + 'static) {
-    let line = |text: &str| {
-        let redactor = Redactor::builder().build().ok();
-        host_line(redactor.as_ref(), Level::Error, text)
-    };
-    hooked(line, write);
+    hook::before(write);
 }
 
 impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// The application, leaving the process's panic hook as it is: for one
-    /// that sets a hook of its own, such as an error tracker's.
+    /// that sets a hook of its own, such as an error tracker's, before it starts.
     ///
     /// Its host otherwise sets one that writes each panic through the
     /// application's redactor, as [`App::note_panics`] says. A hook of the
-    /// application's own withholds what it writes itself. A panic of a
-    /// handler is answered and logged alike either way.
+    /// application's own hears every panic of the process, those of another
+    /// application among them, and withholds what it writes itself. No
+    /// application that starts after this one sets another. A panic of a handler is
+    /// answered and logged alike either way.
     #[must_use]
     pub fn keeping_panic_hook(mut self) -> Self {
         self.pipeline.hooked = false;
@@ -150,36 +144,36 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     }
 
     /// Has each panic of the process written by `write`, as a line at
-    /// [`Level::Error`] that says where it was and what it said, through
-    /// the redactor the application's lines pass through, unless it is
-    /// [`keeping_panic_hook`](Self::keeping_panic_hook).
+    /// [`Level::Error`](crate::Level::Error) that says where it was and what it
+    /// said, through the redactor the application's lines pass through, unless it
+    /// is [`keeping_panic_hook`](Self::keeping_panic_hook).
     ///
-    /// Its host calls it once the application started, where the process is
-    /// the application's alone. The standard library writes a panic to the
-    /// standard error as it is, a password it quotes among it, before
+    /// Its host calls it once the application started. The standard library writes
+    /// a panic to the standard error as it is, a password it quotes among it, before
     /// anything could catch it; this is written in its place.
+    ///
+    /// # Several applications in one process
+    ///
+    /// The hook is the process's, and cannot tell for sure whose code panicked. So
+    /// each panic passes through the rules of every application that called this:
+    ///
+    /// - What it said is written where the rules of each write the same of it, and
+    ///   withheld where they do not. So no application's secret is written for want of
+    ///   its rules, whichever panicked.
+    /// - It is written by the `write` of each that runs, as one of them it is. Where
+    ///   two were handed one function that holds nothing, such as one that writes to
+    ///   the standard error, it is written once.
+    /// - The rules of one that stopped are read still, those of the last sixteen, as
+    ///   a task it left may panic yet. Its `write` is not called while another runs.
+    /// - One that did not start takes nothing away from those that did.
     pub fn note_panics(&self, write: impl Fn(&Line) + Send + Sync + 'static) {
         if self.pipeline.hooked {
-            let logs = Arc::clone(&self.pipeline.logs);
-            hooked(move |text| logs.host_line(Level::Error, text), write);
+            let logs = &self.pipeline.logs;
+            hook::heed(logs, logs.rules(), write);
+        } else {
+            hook::leave();
         }
     }
-}
-
-/// Sets the process's panic hook to one that hands `write` the `line` of
-/// each panic.
-fn hooked(
-    line: impl Fn(&str) -> Line + Send + Sync + 'static,
-    write: impl Fn(&Line) + Send + Sync + 'static,
-) {
-    set_hook(Box::new(move |panicked: &PanicHookInfo<'_>| {
-        let Panic(said) = Panic::of(panicked.payload());
-        let place = panicked
-            .location()
-            .map(|place| format!(" at {}:{}", place.file(), place.line()))
-            .unwrap_or_default();
-        write(&line(&format!("a panic{place}: {said}")));
-    }));
 }
 
 #[cfg(test)]
