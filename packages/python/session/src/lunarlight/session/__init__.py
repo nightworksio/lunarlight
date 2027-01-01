@@ -17,7 +17,7 @@ every language shares.
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from enum import StrEnum
 from typing import Any, Final, NamedTuple
 
@@ -129,11 +129,14 @@ def draw(random: bytes) -> Drawn:
     :raises SessionError: of kind ``unrandom`` where there are fewer.
     """
     try:
-        written, made = _native.session_draw(random)
+        # Read a part at a time, each secret held as it is read: the id is a
+        # local of no frame, which a reporter's traceback would show.
+        answer: Iterator[Any] = iter(_native.session_draw(random))
     except Failure as failure:
         raise _raised(failure) from None
-    answered = json.loads(written)
-    return Drawn(Secret(made[answered["id"]["secret"]]), answered["key"])
+    answered = json.loads(next(answer))
+    made = list(map(Secret, next(answer)))
+    return Drawn(made[answered["id"]["secret"]], answered["key"])
 
 
 def key(id: Secret) -> str:
