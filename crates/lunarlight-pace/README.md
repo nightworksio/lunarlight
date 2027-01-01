@@ -31,14 +31,15 @@ What is here:
   `Hint`, where a service names in its answer's body how long to
   wait or that it refused for its rate limit, and `Jitter`, how far a
   wait the sender chose is moved at random. A refusal for the rate limit
-  is waited for as long as it names, and where it names nothing, a
-  `429` is not sent again and a refusal in the body is backed off as a
-  failure of the server's own is. `Heard` is what a sending came to
-  for a caller whose client is not an `Http`: a status and headers, or
-  how nothing answered, which a `Retry` decides over as it does over a
-  `Response`. A `Decision` is what `Retrying` asks, `Retry` unless
-  the caller gives a rule of its own, which answers a `Wait` the
-  answer named or the sender chose.
+  is waited for as long as it names. Where it names nothing, a `429` is
+  not sent again, and a refusal in the body is backed off as a failure of
+  the server's own is.
+- `Heard`, what a sending came to for a caller whose client is not an
+  `Http`: a status and headers, or how nothing answered, which a `Retry`
+  decides over as it does over a `Response`.
+- `Decision`, what `Retrying` asks: a `Retry`, unless the caller gives
+  a rule of its own, which answers a `Wait` the answer named or the
+  sender chose.
 - `Breaker` and `Trip`, `lunarlight-backoff`'s circuit breaker, which
   `Breaking` keeps through a `Kept`: in memory with `Held`, or in
   whatever store the caller's processes share. `outcome` says what an

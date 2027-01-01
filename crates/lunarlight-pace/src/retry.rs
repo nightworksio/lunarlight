@@ -16,19 +16,22 @@ use crate::said::{Said, heard};
 /// What may pass is a failure of the server's own other than `501`, a
 /// `408`, no connection, and a connection that broke off: a service still
 /// starting, a host restarting, a moment of load, a server that gave up a
-/// request slow to arrive. A host that took the connection
-/// and did not answer in time is not asked again, unless
-/// [`timed_out`](Self::timed_out) says so: asking costs the whole wait
-/// again, and a host too slow once is slow the next time too. A rate
-/// limit passes too, once it resets: a `429`, a `403` that some services
-/// answer for the same, or any answer whose body a [`Hint::rate_limited`]
-/// reads as one, where the answer says when to ask again. A `429` or `403`
-/// that does not say is not asked again, because asking blindly is what the
-/// limit is there to stop. An answer whose body alone says it was refused
-/// for the rate limit, and not for how long, is asked again as a failure
-/// of the server's own is, after the doubling wait the sender chooses: the
-/// services that refuse that way name no reset, and backing off is how
-/// their limit is waited out.
+/// request slow to arrive.
+///
+/// A host that took the connection and did not answer in time is not asked
+/// again, unless [`timed_out`](Self::timed_out) says so: asking costs the
+/// whole wait again, and a host too slow once is slow the next time too.
+///
+/// A rate limit passes too, once it resets: a `429`, a `403` that some
+/// services answer for the same, or any answer whose body a
+/// [`Hint::rate_limited`] reads as one, where the answer says when to ask
+/// again. A `429` or `403` that does not say is not asked again, because
+/// asking blindly is what the limit is there to stop.
+///
+/// An answer whose body alone says it was refused for the rate limit, and
+/// not for how long, is asked again as a failure of the server's own is,
+/// after the doubling wait the sender chooses: the services that refuse
+/// that way name no reset, and backing off is how their limit is waited out.
 ///
 /// A request that was not sent, because a policy or a budget refused it or
 /// no client sends it as it is written, is not sent again: it is refused
