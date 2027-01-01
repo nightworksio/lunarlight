@@ -1,7 +1,12 @@
 // A URL: its text as the URL Standard's serializer writes it, and where each of its parts starts
 // and ends in that text, as the Rust crate `lunarlight-url` holds one.
 
-import { REDACTED, inspectedAsRedacted, withoutCredentials } from '@nightworksio/lunarlight-secret';
+import {
+    REDACTED,
+    SecretText,
+    inspectedAsRedacted,
+    withoutCredentials,
+} from '@nightworksio/lunarlight-secret';
 
 import type { Host, HostKind } from './host.ts';
 import { Origin } from './origin.ts';
@@ -386,13 +391,14 @@ export class Url {
         };
         const { host, path } = record;
         if (host !== undefined) {
+            const password = record.password.expose();
             text += `//${record.username}`;
             at.usernameEnd = text.length;
-            if (record.password !== '') {
-                at.afterColon = [text.length + 1, text.length + 1 + record.password.length];
-                text += `:${record.password}`;
+            if (password !== '') {
+                at.afterColon = [text.length + 1, text.length + 1 + password.length];
+                text += `:${password}`;
             }
-            if (record.username !== '' || record.password !== '') {
+            if (record.username !== '' || password !== '') {
                 text += '@';
             }
             at.hostStart = text.length;
@@ -437,7 +443,7 @@ export class Url {
         return {
             scheme: this.scheme(),
             username: login?.exposeUsername() ?? '',
-            password: login?.exposePassword() ?? '',
+            password: SecretText.of(login?.exposePassword() ?? ''),
             host: this.host(),
             port: this.#at.port,
             path: this.#at.opaquePath ? path : path === '' ? [] : path.slice(1).split('/'),
