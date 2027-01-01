@@ -35,7 +35,7 @@ import { type Range, back } from './scan.ts';
 import type { Compiled } from './shape.ts';
 import { MARKER, OVERLONG, type Span } from './span.ts';
 import { Places as Held, Spared } from './spared.ts';
-import { type LeftOpen, type Mark, Places, type Shown, type Taken, longest } from './taken.ts';
+import { type LeftOpen, type Mark, Places, type Shown, type Taken } from './taken.ts';
 import { holdsWhole, meets, together, wholeLines } from './whole.ts';
 
 /**
