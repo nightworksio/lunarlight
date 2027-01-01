@@ -5,7 +5,7 @@ import { expect, test, vi } from 'vitest';
 
 import { vectorsOf } from '../../tools/files.ts';
 import { built, counted, reaching } from '../../tools/module.ts';
-import { failures } from '../../tools/vectors.ts';
+import { type Vector, failures } from '../../tools/vectors.ts';
 import { useWasm } from '../src/index.ts';
 import { answer } from './answer.ts';
 
@@ -40,5 +40,14 @@ vi.mock('../src/referenced.ts', async (original) => ({
 test('every vector is answered through the module, and each reaches it', async () => {
     const count = counted(await built('redact'));
     expect(await useWasm(count.module)).toBe(true);
-    expect(await failures(vectorsOf('redact'), reaching(count, answer))).toEqual([]);
+    // Which values are too short to look for is told before an engine is asked, whichever it is.
+    const told = ({ input }: Vector) => 'left_out' in input;
+    const all = vectorsOf('redact');
+    expect(
+        await failures(
+            all.filter((one) => !told(one)),
+            reaching(count, answer),
+        ),
+    ).toEqual([]);
+    expect(await failures(all.filter(told), answer)).toEqual([]);
 });
