@@ -148,30 +148,7 @@ fn ours() -> bool {
     entered.unwrap_or(false) || request.unwrap_or(false)
 }
 
-#[cfg(any(
-    debug_assertions,
-    feature = "backoff",
-    feature = "cbor",
-    feature = "codeowners",
-    feature = "crawl",
-    feature = "csv",
-    feature = "glob",
-    feature = "ical",
-    feature = "ident",
-    feature = "ip",
-    feature = "json",
-    feature = "jsonld",
-    feature = "locale",
-    feature = "merge",
-    feature = "messageformat",
-    feature = "named",
-    feature = "openid",
-    feature = "problem",
-    feature = "redact",
-    feature = "secret",
-    feature = "sse",
-    feature = "units"
-))]
+#[cfg(any(debug_assertions, fault_caught))]
 /// Runs `work`, the body of a handler the extension writes itself, and
 /// throws the fault where it panicked: an `Error` that says
 /// `Failure::FAULT_SAID`.

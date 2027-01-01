@@ -83,24 +83,13 @@ pub(crate) use digest::{Bucket, Digest, Framing, Hash, Parts};
 pub(crate) use draw::{DrawError, DrawReason};
 #[cfg(feature = "gateway")]
 pub(crate) use drawn::Drawn;
-#[cfg(any(
-    feature = "activitypub",
-    feature = "gateway",
-    feature = "oauth",
-    feature = "token",
-    feature = "webpush"
-))]
+#[cfg(crypto_drawing_or)]
 pub(crate) use drawn::drawing_or;
 pub(crate) use encoding::Encoding;
 pub(crate) use error::{CryptoError, Failure, KeyError, Reason};
 pub(crate) use jwk::Jwk;
 pub(crate) use jwk_set::{JwkSet, Limits};
-#[cfg(any(
-    feature = "activitypub",
-    feature = "oauth",
-    feature = "token",
-    feature = "webpush"
-))]
+#[cfg(signed_at)]
 pub(crate) use jws::at_once;
 pub(crate) use jws::{Compact, Jws};
 pub(crate) use jws_error::{JwsError, JwsReason};

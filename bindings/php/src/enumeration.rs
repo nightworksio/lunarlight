@@ -103,16 +103,7 @@ pub(crate) fn named<T: Copy + RegisteredClass>(
         .ok_or(Error::ZvalConversion(DataType::object(T::CLASS_NAME)))
 }
 
-#[cfg(any(
-    feature = "cbor",
-    feature = "ical",
-    feature = "ident",
-    feature = "ip",
-    feature = "json",
-    feature = "schedule",
-    feature = "units",
-    feature = "yaml"
-))]
+#[cfg(enumeration_case_of)]
 /// The first of `cases` that `read` makes `reason` of, or none where the
 /// crate refuses for a reason PHP has no case for yet: a crate's reasons
 /// may grow.
@@ -124,13 +115,7 @@ pub(crate) fn case_of<C: Copy, R: PartialEq<W>, W: ?Sized>(
     cases.iter().copied().find(|case| read(*case) == *reason)
 }
 
-#[cfg(all(
-    debug_assertions,
-    any(feature = "cbor", feature = "ident", feature = "ip", feature = "units")
-))]
+#[cfg(all(debug_assertions, says))]
 mod declared;
-#[cfg(all(
-    debug_assertions,
-    any(feature = "cbor", feature = "ident", feature = "ip", feature = "units")
-))]
+#[cfg(all(debug_assertions, says))]
 pub(crate) use declared::tests;

@@ -105,7 +105,7 @@ pub(crate) use poll::{After, Cursor, ReadBack, Stamped, Validators};
 pub(crate) use proxy::{Client, Forwarding, Proxy};
 pub(crate) use range::{ByteRange, ByteRanges, ContentRange, Part, RangeAnswer};
 pub(crate) use reference::Reference;
-#[cfg(any(feature = "cassette", feature = "ci", feature = "oauth"))]
+#[cfg(http_kind)]
 pub(crate) use refusal::Kind;
 pub(crate) use refused::ServiceRefusal;
 pub(crate) use request::Request;
@@ -479,13 +479,7 @@ pub(crate) fn status_of(given: i64) -> Result<u16, PhpException> {
         .ok_or_else(|| failure::value_error("a status is three digits, from 100"))
 }
 
-#[cfg(any(
-    feature = "activitypub",
-    feature = "ci",
-    feature = "gateway",
-    feature = "mail",
-    feature = "oauth"
-))]
+#[cfg(http_answered_number)]
 /// A number a service answered a component's request with, its status or
 /// its code, as PHP's integer, where it answered one. Each component's
 /// refusal says it as the crate's number, the same way for every service.

@@ -7,16 +7,7 @@ use jiff::Timestamp;
 
 use crate::{failure, php};
 
-#[cfg(any(
-    feature = "activitypub",
-    feature = "backoff",
-    feature = "http",
-    feature = "openid",
-    feature = "redact",
-    feature = "schedule",
-    feature = "token",
-    feature = "webpush"
-))]
+#[cfg(time_told)]
 /// The instant `clock` tells, a `Lunarlight\Clock\Clock` or a PSR-20
 /// `ClockInterface`, by its `now()`, or this moment where it is left out, as
 /// PHP's clock tells it.
@@ -93,13 +84,7 @@ pub(crate) fn instant(when: Option<&Zval>) -> Result<Timestamp, PhpException> {
         .map_err(|_| failure::type_error("the date is outside the years the engine reads"))
 }
 
-#[cfg(any(
-    feature = "clock",
-    feature = "http",
-    feature = "ical",
-    feature = "schedule",
-    feature = "secret"
-))]
+#[cfg(time_given)]
 /// The instant `at` names, which is a date: where a date is asked for,
 /// `null` is refused rather than read as this moment.
 ///
@@ -114,14 +99,7 @@ pub(crate) fn given(at: &Zval) -> Result<Timestamp, PhpException> {
     instant(Some(at))
 }
 
-#[cfg(any(
-    feature = "clock",
-    feature = "http",
-    feature = "ical",
-    feature = "openid",
-    feature = "schedule",
-    feature = "secret"
-))]
+#[cfg(time_date)]
 /// `instant` as a `DateTimeImmutable` in UTC, as
 /// `DateTimeImmutable::createFromTimestamp` makes one.
 ///

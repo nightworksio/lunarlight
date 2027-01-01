@@ -95,31 +95,7 @@ fn array(said: &Said<'_>) -> Result<Zval, PhpException> {
 impl<T: RegisteredClass> Made<T> {
     /// `fields`, saying what `error` says: a crate's refusal, in its own
     /// words and by the id of its message.
-    #[cfg(any(
-        feature = "cbor",
-        feature = "codeowners",
-        feature = "config",
-        feature = "crawl",
-        feature = "crypto",
-        feature = "csv",
-        feature = "glob",
-        feature = "ical",
-        feature = "ident",
-        feature = "ip",
-        feature = "json",
-        feature = "jsonld",
-        feature = "merge",
-        feature = "messageformat",
-        feature = "schedule",
-        feature = "secret",
-        feature = "sse",
-        feature = "statement",
-        feature = "toml",
-        feature = "trace",
-        feature = "units",
-        feature = "webhook-sign",
-        feature = "yaml"
-    ))]
+    #[cfg(thrown_said)]
     pub(crate) fn of(fields: T, error: &impl lunarlight_said::Says) -> Self {
         Self {
             said: Some(error.said().into_owned()),

@@ -48,97 +48,17 @@ fn said(message: String) -> PhpException {
 /// the components the build carries.
 fn shared() -> Vec<PhpException> {
     vec![
-        #[cfg(any(
-            feature = "backoff",
-            feature = "cassette",
-            feature = "cbor",
-            feature = "clock",
-            feature = "codegen",
-            feature = "crypto",
-            feature = "glob",
-            feature = "http",
-            feature = "ical",
-            feature = "ident",
-            feature = "ip",
-            feature = "json",
-            feature = "locale",
-            feature = "messageformat",
-            feature = "named",
-            feature = "openid",
-            feature = "redact",
-            feature = "schedule",
-            feature = "secret",
-            feature = "statement",
-            feature = "toml",
-            feature = "trace",
-            feature = "units"
-        ))]
+        #[cfg(failure_unmet)]
         crate::failure::unmet(("a test", "it was asked")),
         #[cfg(any(feature = "locale", feature = "statement"))]
         crate::failure::no_case(("a test", "none")),
-        #[cfg(any(
-            feature = "cbor",
-            feature = "codegen",
-            feature = "codeowners",
-            feature = "crawl",
-            feature = "crypto",
-            feature = "csv",
-            feature = "glob",
-            feature = "ical",
-            feature = "ident",
-            feature = "ip",
-            feature = "json",
-            feature = "locale",
-            feature = "merge",
-            feature = "openid",
-            feature = "schedule",
-            feature = "secret",
-            feature = "sse",
-            feature = "toml",
-            feature = "units",
-            feature = "yaml"
-        ))]
+        #[cfg(failure_uncased)]
         crate::failure::uncased("a kind"),
-        #[cfg(any(
-            feature = "backoff",
-            feature = "clock",
-            feature = "codegen",
-            feature = "glob",
-            feature = "ical",
-            feature = "messageformat",
-            feature = "openid",
-            feature = "redact",
-            feature = "schedule",
-            feature = "secret"
-        ))]
+        #[cfg(failure_thrown)]
         crate::failure::thrown(),
-        #[cfg(any(
-            feature = "locale",
-            feature = "messageformat",
-            feature = "openid",
-            feature = "redact"
-        ))]
+        #[cfg(thrown_constructed)]
         crate::thrown::no_object(),
-        #[cfg(any(
-            feature = "cbor",
-            feature = "codeowners",
-            feature = "crawl",
-            feature = "crypto",
-            feature = "csv",
-            feature = "glob",
-            feature = "http",
-            feature = "ical",
-            feature = "json",
-            feature = "jsonld",
-            feature = "merge",
-            feature = "named",
-            feature = "problem",
-            feature = "secret",
-            feature = "shown",
-            feature = "sse",
-            feature = "units",
-            feature = "yaml"
-        ))]
+        #[cfg(number_count)]
         crate::number::below(("a test", -1)),
     ]
 }

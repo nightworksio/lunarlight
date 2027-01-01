@@ -18,66 +18,22 @@ use ext_php_rs::binary::Binary;
 use ext_php_rs::binary_slice::BinarySlice;
 #[cfg(any(feature = "http", feature = "redact"))]
 use ext_php_rs::convert::IntoZval;
-#[cfg(any(
-    feature = "backoff",
-    feature = "clock",
-    feature = "http",
-    feature = "ical",
-    feature = "openid",
-    feature = "redact",
-    feature = "schedule",
-    feature = "secret"
-))]
+#[cfg(php_throws)]
 use ext_php_rs::exception::PhpException;
-#[cfg(any(
-    feature = "backoff",
-    feature = "clock",
-    feature = "http",
-    feature = "ical",
-    feature = "named",
-    feature = "openid",
-    feature = "redact",
-    feature = "schedule",
-    feature = "secret"
-))]
+#[cfg(php_values)]
 use ext_php_rs::types::Zval;
 
-#[cfg(any(
-    feature = "backoff",
-    feature = "clock",
-    feature = "ical",
-    feature = "openid",
-    feature = "redact",
-    feature = "schedule",
-    feature = "secret"
-))]
+#[cfg(failure_call)]
 use crate::failure;
 
-#[cfg(any(
-    feature = "backoff",
-    feature = "clock",
-    feature = "ical",
-    feature = "named",
-    feature = "openid",
-    feature = "redact",
-    feature = "schedule",
-    feature = "secret"
-))]
+#[cfg(php_bytes)]
 /// The bytes of `value`, which is a string: PHP's strings are bytes, and
 /// need not be UTF-8.
 pub(crate) fn bytes(value: &Zval) -> Option<&[u8]> {
     value.zend_str().map(ext_php_rs::types::ZendStr::as_bytes)
 }
 
-#[cfg(any(
-    feature = "backoff",
-    feature = "clock",
-    feature = "ical",
-    feature = "openid",
-    feature = "redact",
-    feature = "schedule",
-    feature = "secret"
-))]
+#[cfg(failure_call)]
 /// `value` as PHP's `(string)` writes it, by PHP's own conversion, so that
 /// what it accepts and what it refuses are PHP's.
 ///
