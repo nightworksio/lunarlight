@@ -72,6 +72,7 @@ const ROWS: &[Row<u8>] = &[
     Row::new("adapter", 1, Role::Adapter { of: "core" }),
     Row::new("host", 1, Role::Host),
     Row::new("backend", 1, Role::Backend { of: "core" }),
+    Row::new("tool", 2, Role::Tooling),
 ];
 
 pub(super) const TABLE: Table<u8> = Table {
@@ -101,10 +102,10 @@ pub(super) fn said(found: Result<Vec<Finding>, ReadError>) -> Vec<String> {
 }
 
 #[test]
-fn a_core_crate_s_root_that_does_not_deny_arithmetic_is_named() {
+fn a_library_s_root_that_does_not_deny_arithmetic_is_named() {
     let scratch = Scratch::new("arithmetic");
     let plain = "//! A crate.\n\n#![forbid(unsafe_code)]\n";
-    for name in ["core", "adapter", "host", "backend", "unplaced"] {
+    for name in ["core", "adapter", "host", "backend", "tool", "unplaced"] {
         scratch.write(&format!("crates/{name}/src/lib.rs"), plain);
     }
     scratch.write(
@@ -113,19 +114,23 @@ fn a_core_crate_s_root_that_does_not_deny_arithmetic_is_named() {
     );
     let mut binary = scratch.package("core");
     binary.library = None;
-    let packages = ["core", "kept", "adapter", "host", "backend", "unplaced"]
-        .into_iter()
-        .map(|name| scratch.package(name))
-        .chain([binary])
-        .collect();
+    let packages = [
+        "core", "kept", "adapter", "host", "backend", "tool", "unplaced",
+    ]
+    .into_iter()
+    .map(|name| scratch.package(name))
+    .chain([binary])
+    .collect();
     let found = findings(&TABLE, &scratch.workspace(packages));
+    let named = ["core", "adapter", "host", "backend"].map(|name| {
+        format!(
+            "crates/{name}/src/lib.rs:1: is a library's root without `#![deny(clippy::arithmetic_side_effects)]`; an overflow panics in a debug build and wraps in a release one, so deny it and check or saturate each sum"
+        )
+    });
     assert_eq!(
         said(found),
-        [
-            "crates/core/src/lib.rs:1: is a core crate's root without `#![deny(clippy::arithmetic_side_effects)]`; an overflow panics in a debug build and wraps in a release one, so deny it and check or saturate each sum",
-            "crates/backend/src/lib.rs:1: is a core crate's root without `#![deny(clippy::arithmetic_side_effects)]`; an overflow panics in a debug build and wraps in a release one, so deny it and check or saturate each sum",
-        ],
-        "only the library of a core crate or a backend is asked"
+        named,
+        "only a library is asked, and not the tooling's"
     );
     let found = findings(&TABLE, &scratch.workspace(vec![scratch.package("core")]))
         .expect("the root is read");
@@ -368,10 +373,16 @@ fn what_follows_cfg_test_in_a_module_is_no_item_of_what_is_shipped() {
 #[test]
 fn the_rules_of_a_component_s_errors_are_held_over_its_shipped_files() {
     let scratch = Scratch::new("errors");
-    scratch.write("crates/adapter/src/lib.rs", "#[cfg(test)]\nmod tests;\n");
+    scratch.write(
+        "crates/adapter/src/lib.rs",
+        "#![deny(clippy::arithmetic_side_effects)]\n#[cfg(test)]\nmod tests;\n",
+    );
     scratch.write("crates/adapter/src/broken.rs", "fn a( {\n");
     scratch.write("crates/adapter/src/tests.rs", "pub struct TestError;\n");
-    scratch.write("crates/host/src/lib.rs", "pub struct HostError;\n");
+    scratch.write(
+        "crates/host/src/lib.rs",
+        "#![deny(clippy::arithmetic_side_effects)]\npub struct HostError;\n",
+    );
     let mut adapter = scratch.package("adapter");
     adapter.roots = vec![];
     let found = findings(
@@ -385,7 +396,7 @@ fn the_rules_of_a_component_s_errors_are_held_over_its_shipped_files() {
     );
     scratch.write(
         "crates/adapter/src/lib.rs",
-        "#[cfg(test)]\nmod tests;\npub struct AError;\n",
+        "#![deny(clippy::arithmetic_side_effects)]\n#[cfg(test)]\nmod tests;\npub struct AError;\n",
     );
     let found = findings(&TABLE, &scratch.workspace(vec![scratch.package("adapter")]))
         .expect("every file is read");
@@ -394,7 +405,7 @@ fn the_rules_of_a_component_s_errors_are_held_over_its_shipped_files() {
             .iter()
             .map(|finding| (finding.file.as_str(), finding.line, finding.rule))
             .collect::<Vec<_>>(),
-        [("crates/adapter/src/lib.rs", 3, Rule::Errors)]
+        [("crates/adapter/src/lib.rs", 4, Rule::Errors)]
     );
     scratch.write(
         "crates/backend/src/lib.rs",

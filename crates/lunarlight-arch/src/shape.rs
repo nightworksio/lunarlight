@@ -1,7 +1,7 @@
 //! The rules over the shape of a component's code, which keep the
 //! components alike where their users meet them.
 //!
-//! - Every core crate's root carries
+//! - The root of every library but the tooling's own carries
 //!   `#![deny(clippy::arithmetic_side_effects)]`. An overflow panics in a
 //!   debug build and wraps in a release one, so a sum a component cannot
 //!   bound is checked or saturating, and says so.
@@ -66,7 +66,7 @@ use crate::source::{
 };
 use crate::workspace::{Package, ReadError, Workspace};
 
-/// The lint a core crate's root denies, as its tokens are written.
+/// The lint a library's root denies, as its tokens are written.
 const ARITHMETIC: [&str; 4] = ["clippy", ":", ":", "arithmetic_side_effects"];
 
 /// Whether a crate root denies `clippy::arithmetic_side_effects`, or
@@ -122,7 +122,8 @@ fn findings_by(table: &Facts, workspace: &Workspace) -> Result<Vec<Finding>, Rea
         let Some(row) = table.row(&package.name) else {
             continue;
         };
-        if row.role.is_core()
+        // The tooling counts within the checkout it reads, in a test.
+        if row.role != Role::Tooling
             && let Some(root) = &package.library
             && !denies_arithmetic(&read(root)?)
         {
@@ -130,7 +131,7 @@ fn findings_by(table: &Facts, workspace: &Workspace) -> Result<Vec<Finding>, Rea
                 file: workspace.label(root),
                 line: 1,
                 rule: Rule::Arithmetic,
-                what: "is a core crate's root without `#![deny(clippy::arithmetic_side_effects)]`; an overflow panics in a debug build and wraps in a release one, so deny it and check or saturate each sum".to_owned(),
+                what: "is a library's root without `#![deny(clippy::arithmetic_side_effects)]`; an overflow panics in a debug build and wraps in a release one, so deny it and check or saturate each sum".to_owned(),
             });
         }
     }

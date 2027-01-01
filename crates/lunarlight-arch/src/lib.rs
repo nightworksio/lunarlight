@@ -21,7 +21,7 @@
 //!   print a credential, and JSON a crate of the kit reads with
 //!   `serde_json`'s own readers, past `json`'s reader of a stranger's text.
 //! - [`shape`] reads the sources of the components for what keeps them
-//!   alike where their users meet them: a core crate's root that denies an
+//!   alike where their users meet them: a library's root that denies an
 //!   overflow, errors and kinds that are each shaped the same way, ports
 //!   that are each written by the one macro, an error's quote that is
 //!   withheld by the one type, a fixed bound that is named `MOST_…`, a

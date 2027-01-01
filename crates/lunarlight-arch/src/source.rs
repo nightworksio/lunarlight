@@ -75,7 +75,7 @@ pub enum Rule {
     Strangers,
     /// A file the rules could not read as Rust.
     Unreadable,
-    /// A core crate's root that lets an overflow through, held by
+    /// A library's root that lets an overflow through, held by
     /// [`crate::shape`].
     Arithmetic,
     /// A public error or kind that is not shaped as every other one is,
