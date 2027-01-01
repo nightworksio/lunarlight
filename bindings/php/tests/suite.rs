@@ -11,7 +11,10 @@
 //!
 //! The PHP tests of the group `slow` take minutes where the others take a
 //! moment, so they are a test of their own here, which a run for each mutant
-//! leaves out (`.cargo/mutants.toml`).
+//! leaves out. A mutant is answered by the first PHP test that fails, so its
+//! run is a third test, which ends there and is ignored unless it is asked
+//! for, as `.cargo/mutants.toml` does; the other two run every test and tell
+//! each that fails.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -65,4 +68,10 @@ fn php_passes_the_suite_with_the_library_cargo_built() {
 #[test]
 fn php_passes_the_slow_tests_with_the_library_cargo_built() {
     assert_eq!(passes(&["--slow"]), Ok(()));
+}
+
+#[test]
+#[ignore = "it is the suite as a mutant's run asks it, which ends at the first failure"]
+fn php_passes_the_suite_up_to_its_first_failure() {
+    assert_eq!(passes(&["--first"]), Ok(()));
 }

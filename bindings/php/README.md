@@ -329,6 +329,11 @@ The PHP tests of the group `slow`, which take minutes where the rest take a
 moment, are a Rust test of their own, which a run for each mutant leaves
 out: a quick test holds what they hold.
 
+A mutant is answered by the first test that fails, so its run is a third
+Rust test, ignored unless `.cargo/mutants.toml` asks for it, which ends
+there. The other two run every test and tell each that fails. A mutant is
+built by the `mutants` profile, which is `dev` without debug information.
+
 Each runs `vectors.sh` with that library. It checks that PHP loads it and
 that every component it carries registers the main workspace's version,
 which each component's manifest takes. It then runs the tests under

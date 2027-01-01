@@ -527,3 +527,13 @@ unimplemented = "deny"
 # debug build, so coverage and mutants read its lines as they are written.
 [profile.dev.package."*"]
 opt-level = 2
+
+# What a mutant is built with (.cargo/mutants.toml): dev, its overrides
+# among it, without debug information. Every mutant links the library with
+# every crate it carries, and the linker reads and writes all they hold of
+# it, which nothing reads back: a panic tells its line without it, and a
+# test answers the same. The linker is the toolchain's own rust-lld, its
+# default for Linux on x86-64, so no other is named here.
+[profile.mutants]
+inherits = "dev"
+debug = false
