@@ -103,7 +103,7 @@ state = "draft"
 source = "ba613b426b8bfc89"
 
 [kind.unanswered]
-message = "niets antwoordde"
+message = "er kwam geen antwoord"
 state = "draft"
 source = "6c689b71c6a35296"
 
@@ -263,7 +263,7 @@ state = "draft"
 source = "1de61317697b3ccf"
 
 [explained.unanswered.means]
-message = "Het verzoek kan het wel of niet hebben bereikt."
+message = "Het verzoek is misschien wel, misschien niet aangekomen."
 state = "draft"
 source = "467b60642b39bd62"
 
