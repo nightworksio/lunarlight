@@ -1,6 +1,7 @@
 //! What every writer of a target's markup shares: how text is escaped, how
 //! a sigil is broken from what follows it, and the target a link keeps.
 
+use super::mention::mentions;
 use super::profile::Profile;
 use crate::escape::{SCHEMES, escaped_before, reference_body};
 
@@ -9,13 +10,9 @@ use crate::escape::{SCHEMES, escaped_before, reference_body};
 pub(crate) const BREAK: char = '\u{200B}';
 
 /// Whether a link to `url` keeps its target: one to the web or mail that
-/// the profile does not read as a mention.
+/// the profile does not read as a mention, however the target is spelled.
 pub(crate) fn linkable(url: &str, profile: &Profile) -> bool {
-    SCHEMES.iter().any(|scheme| url.starts_with(scheme))
-        && !profile
-            .mentions
-            .iter()
-            .any(|prefix| url.starts_with(prefix))
+    SCHEMES.iter().any(|scheme| url.starts_with(scheme)) && !mentions(url, profile.mentions)
 }
 
 /// `url` with a backslash before each `&` that could start a character
@@ -221,6 +218,7 @@ mod tests {
             "ftp://a.example",
             "/relative",
             "https://chat.example/@someone",
+            "https://CHAT.example/@someone",
         ] {
             assert!(!linkable(dropped, &profile), "{dropped}");
         }

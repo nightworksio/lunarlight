@@ -3346,12 +3346,14 @@ dependencies = [
 name = "lunarlight-markdown"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-encoding",
  "lunarlight-lines",
  "lunarlight-problem",
  "lunarlight-said",
  "lunarlight-testkit",
  "lunarlight-toml",
  "lunarlight-unicode",
+ "lunarlight-url",
  "lunarlight-xml",
  "lunarlight-yaml",
  "markdown",

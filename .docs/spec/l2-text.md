@@ -391,6 +391,9 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   the Markdown: raw HTML is shown as its text, a link to anything but the
   web or mail keeps only its text, every link shows its target, written so
   that the target reads no entity into it, and no sigil mentions anyone.
+  A link the target reads as a mention is its text alone, in every
+  spelling of its address that a browser opens as the same one, which
+  `url` tells.
   `Profile::chunk` cuts a long text into messages that each fit the
   target, never inside a grapheme, measured on the message as it is
   written. `Profile::chunk_fitting` cuts to a test of the
@@ -412,8 +415,8 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   backslash only before what the text could read as a mark, for a target
   that shows a backslash in a link's text.
   The oracle that judges whether a message a profile wrote is inert,
-  sharing no code with the writers but `chat::starts_a_reference`, for a
-  caller's tests and fuzz targets, is `lunarlight-testkit`'s, behind its
+  sharing no code with the writers but `chat::starts_a_reference` and the
+  reading of a percent-escape, for a caller's tests and fuzz targets, is `lunarlight-testkit`'s, behind its
   `markdown` feature (L4).
   A profile borrows every part of it and each of its settings is a
   `const fn`, so a profile known when a program is written is a constant,
