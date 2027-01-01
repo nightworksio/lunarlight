@@ -1,0 +1,29 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/link-that-starts-with-a-caret-and-an-image",
+  "input": {
+    "text": "[^![a](b)](c) x![^![a][r]][r] `[^![`\n\n[r]: u\n",
+    "syntax": [
+      "gfm"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..45",
+        "  paragraph 0..36",
+        "    link 0..13",
+        "      text 1..2",
+        "      image 2..9",
+        "    text 13..16",
+        "    linkReference 16..29",
+        "      text 17..18",
+        "      imageReference 18..25",
+        "    text 29..30",
+        "    inlineCode 30..36",
+        "  definition 38..44"
+      ]
+    }
+  }
+}

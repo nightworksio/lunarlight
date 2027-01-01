@@ -1,0 +1,27 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/link-that-starts-with-a-caret-and-an-image-in-a-table",
+  "input": {
+    "text": "|a|\n|-|\n|[^![a](b)](c)|\n",
+    "syntax": [
+      "gfm"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..24",
+        "  table 0..23",
+        "    tableRow 0..3",
+        "      tableCell 0..3",
+        "        text 1..2",
+        "    tableRow 8..23",
+        "      tableCell 8..23",
+        "        link 9..22",
+        "          text 10..11",
+        "          image 11..18"
+      ]
+    }
+  }
+}
