@@ -1,0 +1,47 @@
+{
+  "component": "cloudevents",
+  "case": "json/each/events-that-are-off",
+  "input": {
+    "document": "[{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\"},{\"specversion\":\"1.0\",\"id\":\"2\",\"source\":\"/s\",\"type\":\"t\",\"time\":\"noon\"},1,{\"specversion\":\"1.0\",\"id\":\"4\",\"source\":\"/s\",\"type\":\"t\",\"subject\":null},{\"specversion\":\"1.0\"},[],null]"
+  },
+  "expect": {
+    "ok": [
+      {
+        "ok": {
+          "id": "1",
+          "source": "/s",
+          "type": "t"
+        }
+      },
+      {
+        "error": "time",
+        "attribute": "time",
+        "event": 1
+      },
+      {
+        "error": "not_an_event",
+        "event": 2
+      },
+      {
+        "ok": {
+          "id": "4",
+          "source": "/s",
+          "type": "t"
+        }
+      },
+      {
+        "error": "missing",
+        "attribute": "id",
+        "event": 4
+      },
+      {
+        "error": "not_an_event",
+        "event": 5
+      },
+      {
+        "error": "not_an_event",
+        "event": 6
+      }
+    ]
+  }
+}

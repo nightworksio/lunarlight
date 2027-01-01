@@ -1,0 +1,22 @@
+{
+  "component": "cloudevents",
+  "case": "json/each/a-member-twice",
+  "input": {
+    "document": "[{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\",\"data\":{\"a\":1,\"a\":2}},{\"specversion\":\"1.0\",\"id\":\"2\",\"source\":\"/s\",\"type\":\"t\"}]"
+  },
+  "expect": {
+    "ok": [
+      {
+        "error": "repeated",
+        "event": 0
+      },
+      {
+        "ok": {
+          "id": "2",
+          "source": "/s",
+          "type": "t"
+        }
+      }
+    ]
+  }
+}

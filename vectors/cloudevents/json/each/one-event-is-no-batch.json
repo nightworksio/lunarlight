@@ -1,0 +1,10 @@
+{
+  "component": "cloudevents",
+  "case": "json/each/one-event-is-no-batch",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\"}"
+  },
+  "expect": {
+    "error": "not_a_batch"
+  }
+}

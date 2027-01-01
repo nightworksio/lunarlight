@@ -1,0 +1,10 @@
+{
+  "component": "cloudevents",
+  "case": "json/each/no-json-around-its-events",
+  "input": {
+    "document": "[{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\"},]"
+  },
+  "expect": {
+    "error": "json"
+  }
+}

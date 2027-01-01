@@ -1,0 +1,26 @@
+{
+  "component": "cloudevents",
+  "case": "json/each/a-string-with-brackets-in-it",
+  "input": {
+    "document": "[{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\",\"subject\":\"[{\\\"]\"},{\"specversion\":\"1.0\",\"id\":\"2\",\"source\":\"/s\",\"type\":\"t\"}]"
+  },
+  "expect": {
+    "ok": [
+      {
+        "ok": {
+          "id": "1",
+          "source": "/s",
+          "type": "t",
+          "subject": "[{\"]"
+        }
+      },
+      {
+        "ok": {
+          "id": "2",
+          "source": "/s",
+          "type": "t"
+        }
+      }
+    ]
+  }
+}
