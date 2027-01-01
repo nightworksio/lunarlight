@@ -4,9 +4,10 @@
 //! caller that meets both cannot tell that they are one. So a crate of the
 //! framework hands on no component: its caller names the engine's own
 //! crate (ADR-0012, decision 8). A host is the one exception, and only for
-//! what carries out a port, a crate whose row is [`Role::Adapter`] or
-//! [`Role::Backend`]: an application on that host then names one crate for
-//! the backends it is built on.
+//! what it is built on: what carries out a port, a crate whose row is
+//! [`Role::Adapter`] or [`Role::Backend`], and a host crate of the framework
+//! that the hosts of one runtime share. An application on that host then
+//! names one crate for its host.
 //!
 //! Any other crate but tooling and a carrier, which carries components by
 //! design (ADR-0011), hands on an item of a component only where its own
@@ -164,8 +165,8 @@ fn component<'a>(table: &'a Facts, handed: &Handed) -> Option<&'a Fact> {
     table.row(&first.replace('_', "-"))
 }
 
-/// What a crate of the framework, `row`, hands on of a component, but for
-/// an adapter that a host hands on.
+/// What a crate of the framework, `row`, hands on of another crate, but for
+/// what a host is built on, which the host hands on.
 fn framework(table: &Facts, row: &Fact, items: &[Item]) -> Vec<Finding> {
     let mut found = Vec::new();
     for item in items {
@@ -173,13 +174,14 @@ fn framework(table: &Facts, row: &Fact, items: &[Item]) -> Vec<Finding> {
             let Some(from) = component(table, &handed) else {
                 continue;
             };
-            if row.role == Role::Host && from.role.of().is_some() {
+            let built_on = from.role.of().is_some() || (from.framework && from.role == Role::Host);
+            if row.role == Role::Host && built_on {
                 continue;
             }
             let path = handed.path.join("::");
             let component = from.name;
             found.push(item.finding(Rule::Framework, format!(
-                "hands on `{path}` of `{component}`, a component; a crate of the framework hands on none, so that its caller names `{component}` itself and a type has one name, and only a host hands on an adapter or a backend it is built on"
+                "hands on `{path}` of `{component}`, a component; a crate of the framework hands on none, so that its caller names `{component}` itself and a type has one name, and only a host hands on what it is built on, an adapter, a backend or a host crate of the framework"
             )));
         }
     }

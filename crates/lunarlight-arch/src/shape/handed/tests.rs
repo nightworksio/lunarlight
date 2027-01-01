@@ -11,6 +11,7 @@ const ROWS: &[Row<u8>] = &[
     Row::new("ll-other", 0, Role::Core),
     Row::new("ll-moth", 1, Role::Core),
     Row::new("ll-host", 1, Role::Host),
+    Row::new("ll-shared", 1, Role::Host),
     Row::new("ll-carrier", 2, Role::Host),
     Row::new("ll-tool", 2, Role::Tooling),
 ];
@@ -90,7 +91,7 @@ fn every_leaf_of_a_use_tree_is_a_name_handed_on() {
 /// The sentence the framework's rule says of `path` of `component`.
 fn handed_by_the_framework(at: &str, path: &str, component: &str) -> String {
     format!(
-        "{at}: hands on `{path}` of `{component}`, a component; a crate of the framework hands on none, so that its caller names `{component}` itself and a type has one name, and only a host hands on an adapter or a backend it is built on"
+        "{at}: hands on `{path}` of `{component}`, a component; a crate of the framework hands on none, so that its caller names `{component}` itself and a type has one name, and only a host hands on what it is built on, an adapter, a backend or a host crate of the framework"
     )
 }
 
@@ -110,14 +111,16 @@ fn a_crate_of_the_framework_hands_on_no_component_but_a_host_its_adapters() {
     );
     scratch.write(
         "crates/ll-moth/src/own.rs",
-        "pub use ll_core::{Deep, More as Alias};\n",
+        "pub use ll_core::{Deep, More as Alias};\npub use ll_shared::Served;\n",
     );
     scratch.write(
         "crates/ll-host/src/lib.rs",
         "pub use ll_adapter as fast;\n\
          pub use ll_adapter::{Fast, Faster};\n\
          pub use ll_backend as kept;\n\
-         pub use ll_core::Thing;\n",
+         pub use ll_core::Thing;\n\
+         pub use ll_shared::Served;\n\
+         pub use ll_moth::App;\n",
     );
     scratch.write("crates/ll-core/src/lib.rs", "pub use ll_adapter::Fast;\n");
     scratch.write("crates/unplaced/src/lib.rs", "pub use ll_core::Thing;\n");
@@ -134,7 +137,13 @@ fn a_crate_of_the_framework_hands_on_no_component_but_a_host_its_adapters() {
             ),
             handed_by_the_framework("crates/ll-moth/src/own.rs:1", "ll_core::Deep", "ll-core"),
             handed_by_the_framework("crates/ll-moth/src/own.rs:1", "ll_core::More", "ll-core"),
+            handed_by_the_framework(
+                "crates/ll-moth/src/own.rs:2",
+                "ll_shared::Served",
+                "ll-shared"
+            ),
             handed_by_the_framework("crates/ll-host/src/lib.rs:4", "ll_core::Thing", "ll-core"),
+            handed_by_the_framework("crates/ll-host/src/lib.rs:6", "ll_moth::App", "ll-moth"),
         ],
         "a crate of the kit, or one the table does not place, is not asked"
     );
