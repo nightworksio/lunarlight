@@ -138,8 +138,10 @@ def same(said: dict, tarball: pathlib.Path) -> bool:
     return bool(told) and told.items() <= digests(tarball).items()
 
 
-def held(tarball: pathlib.Path, name: str, version: str) -> bool:
-    done = ran(["npm", "view", f"{name}@{version}", "version", "dist.integrity", "dist.shasum", "--json"])
+def held(tarball: pathlib.Path, name: str, version: str, **variables: str) -> bool:
+    """Whether the registry holds this very tarball at the version; another
+    there stops the run."""
+    done = ran(["npm", "view", f"{name}@{version}", "version", "dist.integrity", "dist.shasum", "--json"], **variables)
     if done.returncode != 0:
         if "E404" in done.stderr:
             return False
