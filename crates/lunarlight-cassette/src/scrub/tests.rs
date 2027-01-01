@@ -295,6 +295,23 @@ fn the_rules_are_the_caller_s() {
         scrubbed(&scrub, r#"{"colour":"red","token":"a"}"#).as_deref(),
         Ok(r#"{"colour":"[REDACTED]","token":"a"}"#)
     );
+    // And a header of such a name is withheld whole, but where a test shows it.
+    let header = |scrub: &Scrub| {
+        let mut request = asked(URL);
+        request.headers = headers(&["colour: red", "shade: red"]);
+        let recorded = cassette(vec![exchange(request, answered(200, ""))]);
+        scrub.scrubbed(&recorded).unwrap().exchanges[0]
+            .request
+            .headers
+            .clone()
+    };
+    let scrub = Scrub::default().redacting(rules.clone());
+    assert_eq!(
+        header(&scrub),
+        headers(&["colour: [REDACTED]", "shade: red"])
+    );
+    let shown = scrub.showing("Colour");
+    assert_eq!(header(&shown), headers(&["colour: red", "shade: red"]));
     let formatted = Refused::Format(ReadError::NotJson).to_string();
     assert_eq!(formatted, "the cassette is not JSON");
     let message = Refused::Rules(RuleError::Known).to_string();
