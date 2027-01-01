@@ -28,10 +28,11 @@ builds for no processor in particular.
 
 Their group is `io.nightworks.lunarlight`. Take every package at one version,
 since they share an engine: a package handed an engine of another version
-refuses each of its calls as a `fault`. There are two engines: `hls`, `http`, `schedule` and
-`secret` are over a small one, so a phone that takes those carries no more,
-and the others are over one that holds every component. They are on Maven
-Central from 0.1.0 on:
+refuses each of its calls as a `fault`.
+
+There are two engines: `hls`, `http`, `schedule` and `secret` are over a small
+one, so a phone that takes those carries no more, and the others are over one
+that holds every component. They are on Maven Central from 0.1.0 on:
 
 ```kotlin
 implementation("io.nightworks.lunarlight:lunarlight-redact:0.1.0")
