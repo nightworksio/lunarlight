@@ -323,14 +323,15 @@ fn moment(reader: &mut Reader<'_>) -> Option<i64> {
     let (year, rest) = if century {
         let year: i16 = text.get(..2)?.parse().ok()?;
         let first = if year >= 50 { 1900 } else { 2000 };
-        (first + year, text.get(2..)?)
+        // Two digits are 99 at most.
+        (year.saturating_add(first), text.get(2..)?)
     } else {
         (text.get(..4)?.parse().ok()?, text.get(4..)?)
     };
     if rest.len() != 10 {
         return None;
     }
-    let part = |at: usize| rest.get(at..at + 2)?.parse::<i8>().ok();
+    let part = |at: usize| rest.get(at..)?.get(..2)?.parse::<i8>().ok();
     let written =
         jiff::civil::DateTime::new(year, part(0)?, part(2)?, part(4)?, part(6)?, part(8)?, 0);
     // Counted by the calendar: the last day of 9999, which a certificate
