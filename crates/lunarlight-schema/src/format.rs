@@ -255,11 +255,11 @@ fn json_pointer(text: &str) -> bool {
 /// written, and then `#` or a JSON Pointer (the Relative JSON Pointer
 /// draft that 2020-12 names).
 fn relative_json_pointer(text: &str) -> bool {
-    let Some(rest) = decimal(text) else {
+    let Some(rest) = past_number(text) else {
         return false;
     };
     let rest = match rest.strip_prefix(['+', '-']) {
-        Some(moved) => match decimal(moved) {
+        Some(moved) => match past_number(moved) {
             Some(after) if !moved.starts_with('0') => after,
             _ => return false,
         },
@@ -270,7 +270,7 @@ fn relative_json_pointer(text: &str) -> bool {
 
 /// What follows the decimal number `text` starts with, where it is written
 /// with no zero before its first digit.
-fn decimal(text: &str) -> Option<&str> {
+fn past_number(text: &str) -> Option<&str> {
     let digits = text.bytes().take_while(u8::is_ascii_digit).count();
     let rest = text.get(digits..)?;
     match digits {
