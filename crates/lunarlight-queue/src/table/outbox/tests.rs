@@ -9,7 +9,7 @@ use super::*;
 use crate::testing::{Kept, event, id, mail, mail_queue, note, now};
 use crate::tries::Aside;
 
-const CLAIM: &str = "UPDATE lunarlight_outbox SET attempts = attempts + 1, claims = claims + 1, due_at = ?2 WHERE aside IS NULL AND due_at <= ?1 AND place IN (SELECT one.place FROM lunarlight_outbox AS one WHERE one.aside IS NULL AND one.due_at <= ?1 AND NOT EXISTS (SELECT 1 FROM lunarlight_outbox AS earlier WHERE earlier.queue = one.queue AND earlier.about = one.about AND earlier.aside IS NULL AND earlier.place < one.place) ORDER BY one.due_at, one.place LIMIT ?3) RETURNING place, queue, id, body, attempts, claims";
+const CLAIM: &str = "UPDATE lunarlight_outbox SET attempts = CASE WHEN attempts < 9007199254740991 THEN attempts + 1 ELSE attempts END, claims = CASE WHEN claims < 9007199254740991 THEN claims + 1 ELSE claims END, due_at = ?2 WHERE aside IS NULL AND due_at <= ?1 AND place IN (SELECT one.place FROM lunarlight_outbox AS one WHERE one.aside IS NULL AND one.due_at <= ?1 AND NOT EXISTS (SELECT 1 FROM lunarlight_outbox AS earlier WHERE earlier.queue = one.queue AND earlier.about = one.about AND earlier.aside IS NULL AND earlier.place < one.place) ORDER BY one.due_at, one.place LIMIT ?3) RETURNING place, queue, id, body, attempts, claims";
 const SENT: &str = "DELETE FROM lunarlight_outbox WHERE place = ?1 AND claims = ?2 AND attempts = ?3 AND aside IS NULL";
 const AGAIN: &str = "UPDATE lunarlight_outbox SET due_at = ?4 WHERE place = ?1 AND claims = ?2 AND attempts = ?3 AND aside IS NULL";
 const ASIDE: &str = "UPDATE lunarlight_outbox SET aside = ?4, reason = ?5 WHERE place = ?1 AND claims = ?2 AND attempts = ?3 AND aside IS NULL";
