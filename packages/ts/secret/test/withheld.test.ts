@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 
+import { quick } from '../../tools/quick.ts';
 import {
     Withholder,
     excerpt,
@@ -271,7 +272,7 @@ test('a long word reads as a word, as a short one does, and keeps the sentence a
 });
 
 test('a word of ten million letters is read without running out of stack', () => {
-    const word = 'a'.repeat(10_000_000);
+    const word = 'a'.repeat(quick(10_000_000, 100_000));
     expect(withheld(`${word}=x`)).toBe(`${word}=x`);
     expect(withheld(`Token${word}: the request was refused`)).toBe(
         `Token${word}: the request was refused`,
