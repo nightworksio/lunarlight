@@ -662,7 +662,7 @@ test('a zone of many changes places each of many clocks by a search', () => {
 
 test('a heap lets its items go in their order, whatever order they were put in', () => {
     const order = [5, 3, 8, 1, 9, 2, 7, 3];
-    const heap = new Heap<number>((one, other) => one < other);
+    const heap = new Heap<number>((each) => each);
     for (const each of order) {
         heap.push(each);
     }

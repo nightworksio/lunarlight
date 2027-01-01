@@ -38,6 +38,7 @@ import {
     leap,
     weekday,
 } from '@nightworksio/lunarlight-calendar';
+import { search } from '@nightworksio/lunarlight-shared';
 
 import type { Frequency, Rule } from './rule.ts';
 
@@ -246,7 +247,8 @@ class Filter {
         if (this.frequency === 'YEARLY') {
             return `${first} ${yearLength(year - 1)} ${length} ${yearLength(year + 1)}`;
         }
-        if (this.frequency === 'MONTHLY' && this.weeks.length + this.yearDays.length === 0) {
+        // RFC 5545 allows such a rule neither a week of the year nor a day of it.
+        if (this.frequency === 'MONTHLY') {
             return `${first} ${month} ${length}`;
         }
         return undefined;
@@ -347,20 +349,6 @@ function taken(positions: readonly number[], all: Placed): Placed {
     }
     const places = positioned(positions, all.length);
     return { length: places.length, at: (place) => all.at(Number(places[place])) };
-}
-
-/** How many of the places from 0 to `length` `before` holds of, it holding of each up to one and none after. */
-export function search(length: number, before: (place: number) => boolean): number {
-    let [low, high] = [0, length];
-    while (low < high) {
-        const middle = Math.floor((low + high) / 2);
-        if (before(middle)) {
-            low = middle + 1;
-        } else {
-            high = middle;
-        }
-    }
-    return low;
 }
 
 /** Every whole number from 0 up to `to`. */
@@ -562,18 +550,17 @@ function periods(
     for (;;) {
         const [firstDay, length] = period(index);
         const end = (firstDay + length) * DAY;
-        // A period of a rule with a `COUNT`, wholly before the earliest time that matters, whose
-        // last second, and so every time it names, is within the ends. The start's is examined
-        // before any other, so it is never counted from one of its shape.
-        const passed =
-            rule.count !== undefined && from !== undefined && end <= from && within(end - 1);
+        // A period wholly before the earliest time that matters, whose last second, and so every
+        // time it names, is within the ends. The start's is examined before any other, so it is
+        // never counted from one of its shape, and a rule without a `COUNT` passes one at the most.
+        const passed = from !== undefined && end <= from && within(end - 1);
         const shape = passed ? filter.shape(firstDay, length) : undefined;
         const known = shape === undefined ? undefined : shapes.get(shape);
+        // One counted as the period of its shape that was examined is one step.
+        if (stops(firstDay, length, known === undefined ? length : 1)) {
+            return;
+        }
         if (known !== undefined) {
-            // Counted as the period of its shape that was examined, in one step.
-            if (stops(firstDay, length, 1)) {
-                return;
-            }
             const all = known * times.length;
             const held = rule.positions.length === 0 ? all : positioned(rule.positions, all).length;
             if (counts(held)) {
@@ -581,9 +568,6 @@ function periods(
             }
             index += rule.interval;
             continue;
-        }
-        if (stops(firstDay, length, length)) {
-            return;
         }
         checks(length);
         const days = upTo(length)

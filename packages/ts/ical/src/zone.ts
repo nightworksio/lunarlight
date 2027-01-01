@@ -8,6 +8,7 @@ import {
     LATEST_TIMESTAMP,
     append,
     largest,
+    search,
     smallest,
     upper,
 } from '@nightworksio/lunarlight-shared';
@@ -17,7 +18,7 @@ import { IcalError } from './error.ts';
 import { Rule } from './rule.ts';
 import type { Component, Property } from './tree.ts';
 import { Period, held, readValue, readWhen, wallSeconds } from './value.ts';
-import { type Budget, DAY, search, walk } from './walk.ts';
+import { type Budget, DAY, walk } from './walk.ts';
 
 /** The name of a zone's component. */
 export const TIME_ZONE = 'VTIMEZONE';
@@ -118,15 +119,20 @@ export function database(name: string): Zone {
 }
 
 /**
- * A heap of `T`, the one `first` puts before the others on top: the stretches of clocks a defined
- * zone is read by are passed in order with those in force on one. @internal
+ * A heap of `T`, the one of the smallest `rank` on top, the first put in of two of one: the
+ * stretches of clocks a defined zone is read by are passed in order with those in force on one.
+ * @internal
  */
 export class Heap<T> {
     readonly #all: T[] = [];
-    readonly #first: (a: T, b: T) => boolean;
+    readonly #rank: (each: T) => number;
 
-    constructor(first: (a: T, b: T) => boolean) {
-        this.#first = first;
+    constructor(rank: (each: T) => number) {
+        this.#rank = rank;
+    }
+
+    #first(a: T, b: T): boolean {
+        return this.#rank(a) < this.#rank(b);
     }
 
     /** The one on top, or nothing where it is empty. */
@@ -134,7 +140,7 @@ export class Heap<T> {
         return this.#all[0];
     }
 
-    /** Puts `each` in, on top where `first` puts it before the one there. */
+    /** Puts `each` in, on top where its rank is smaller than that of the one there. */
     push(each: T): void {
         const all = this.#all;
         all.push(each);
@@ -217,34 +223,28 @@ class Defined implements Zone {
         }
         held.push({ start, end: Number.POSITIVE_INFINITY, offset });
         const gaps: Skipped[] = [];
+        // One that goes back ends before it starts, so it is let go as it is taken in.
         for (const [rank, change] of transitions.entries()) {
-            if (change.from < change.to) {
-                gaps.push({
-                    start: change.at + change.from,
-                    end: change.at + change.to,
-                    offset: change.from,
-                    rank,
-                });
-            }
+            gaps.push({
+                start: change.at + change.from,
+                end: change.at + change.to,
+                offset: change.from,
+                rank,
+            });
         }
-        // Where a stretch starts or ends, in order, each once.
+        // Where a stretch starts or ends, in order.
         const edges = new Float64Array(2 * (held.length + gaps.length));
         for (const [place, each] of [...held, ...gaps].entries()) {
             edges.set([each.start, each.end], 2 * place);
         }
-        const points: number[] = [];
-        for (const edge of edges.sort()) {
-            if (edge !== Number.POSITIVE_INFINITY && edge !== points.at(-1)) {
-                points.push(edge);
-            }
-        }
+        const points = edges.sort().filter((edge) => edge !== Number.POSITIVE_INFINITY);
         const byStart = (a: Held, b: Held): number => a.start - b.start;
         held.sort(byStart);
         gaps.sort(byStart);
         // The offsets in force, the greatest on top, and the gaps, the first on top: one that has
         // ended is let go once it is on top.
-        const holding = new Heap<Held>((a, b) => a.offset > b.offset);
-        const skipping = new Heap<Skipped>((a, b) => a.rank < b.rank);
+        const holding = new Heap<Held>(({ offset }) => -offset);
+        const skipping = new Heap<Skipped>(({ rank }) => rank);
         let [nextHeld, nextGap] = [0, 0];
         for (const point of points) {
             for (; nextHeld < held.length && itemAt(held, nextHeld).start <= point; nextHeld += 1) {
@@ -253,16 +253,12 @@ class Defined implements Zone {
             for (; nextGap < gaps.length && itemAt(gaps, nextGap).start <= point; nextGap += 1) {
                 skipping.push(itemAt(gaps, nextGap));
             }
-            while ((holding.peek()?.end ?? Number.POSITIVE_INFINITY) <= point) {
-                holding.pop();
+            for (const heap of [holding, skipping]) {
+                while ((heap.peek()?.end ?? Number.POSITIVE_INFINITY) <= point) {
+                    heap.pop();
+                }
             }
-            while ((skipping.peek()?.end ?? Number.POSITIVE_INFINITY) <= point) {
-                skipping.pop();
-            }
-            const read = holding.peek()?.offset ?? skipping.peek()?.offset;
-            if (this.#reads.length === 0 || this.#reads.at(-1)?.[1] !== read) {
-                this.#reads.push([point, read]);
-            }
+            this.#reads.push([point, holding.peek()?.offset ?? skipping.peek()?.offset]);
         }
     }
 

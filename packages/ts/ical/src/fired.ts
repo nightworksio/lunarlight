@@ -6,6 +6,7 @@ import {
     EARLIEST_TIMESTAMP,
     LATEST_TIMESTAMP,
     nanosAt,
+    search,
 } from '@nightworksio/lunarlight-shared';
 
 import type { Alarm } from './alarm.ts';
@@ -14,7 +15,7 @@ import type { Event } from './event.ts';
 import { Held, type Occurrence, Window, expand } from './expand.ts';
 import type { Component } from './tree.ts';
 import { Duration, held } from './value.ts';
-import { DAY, search } from './walk.ts';
+import { DAY } from './walk.ts';
 import { UTC, type Zone } from './zone.ts';
 
 /** The most firings one answer lists, the earliest; past them it is cut short. */
@@ -185,7 +186,7 @@ export class Found {
             if (
                 where === 'past' ||
                 (where === 'before' && step === 0) ||
-                (where === 'after' && every.days === 0 && step >= 0)
+                (where === 'after' && every.days === 0)
             ) {
                 return;
             }

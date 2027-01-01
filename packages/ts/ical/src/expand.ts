@@ -7,6 +7,7 @@ import {
     epochNanos,
     largest,
     nanosAt,
+    search,
     secondBefore,
     smallest,
 } from '@nightworksio/lunarlight-shared';
@@ -16,7 +17,7 @@ import { EVENT, Event, type Range, type Rdate } from './event.ts';
 import type { Rule } from './rule.ts';
 import type { Component } from './tree.ts';
 import { Duration, When, held, wallParts, wallSeconds } from './value.ts';
-import { Budget, DAY, search, walk } from './walk.ts';
+import { Budget, DAY, walk } from './walk.ts';
 import { UTC, type Zone, Zones, database } from './zone.ts';
 
 /**
