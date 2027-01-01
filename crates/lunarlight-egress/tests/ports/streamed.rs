@@ -62,7 +62,7 @@ impl Films {
 }
 
 impl StreamedHttp for Films {
-    async fn stream(&self, request: Request) -> Result<Streamed, HttpError> {
+    fn stream(&self, request: Request) -> impl Future<Output = Result<Streamed, HttpError>> + Send {
         let head = if *request.url.expose() == *MOVED {
             moved(FILM)
         } else {
@@ -71,14 +71,14 @@ impl StreamedHttp for Films {
         let head = head.within(request.reads());
         let dropped = self.dropped.load(Ordering::SeqCst);
         self.sent.lock().unwrap().push((request, dropped));
-        Ok(Streamed::new(
+        std::future::ready(Ok(Streamed::new(
             head,
             Endless {
                 every: self.every,
                 timer: self.timer.clone(),
                 dropped: Arc::clone(&self.dropped),
             },
-        ))
+        )))
     }
 }
 
