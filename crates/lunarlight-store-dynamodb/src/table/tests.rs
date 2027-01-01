@@ -609,16 +609,16 @@ fn a_table_is_found_where_the_variables_say() {
     assert_eq!(empty, Err(unset));
 }
 
-/// What a provider answers whose credentials have the session token `token`.
-fn lasting(token: &'static str) -> Result<lunarlight_aws::Dated, CredentialsError> {
+/// What a provider answers, whose credentials have the session token `token`.
+fn lasting(token: &'static str) -> lunarlight_aws::Dated {
     let keys = credentials().with_session_token(Secret::new(token));
-    Ok(lunarlight_aws::Dated::lasting(keys))
+    lunarlight_aws::Dated::lasting(keys)
 }
 
 #[tokio::test]
 async fn each_request_is_signed_with_what_the_provider_answers_then() {
     let http = scripted(&[(200, json!({})), (200, json!({}))]);
-    let provider = FakeProvide::answering(lasting("first")).then(lasting("second"));
+    let provider = FakeProvide::answering(Ok(lasting("first"))).then(Ok(lasting("second")));
     let (clock, random) = (StoppedClock::default(), FakeRandom::of([]));
     let kv = DynamoDb::one_region_or_mrsc(table(None), &provider, http, clock, random).unwrap();
     kv.get(&key(&["a"])).await.unwrap();
