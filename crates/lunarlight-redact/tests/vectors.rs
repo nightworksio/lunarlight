@@ -8,8 +8,9 @@
 #[cfg(test)]
 mod runner {
     use std::num::NonZeroUsize;
+    use std::time::Duration;
 
-    use jiff::{SignedDuration, Timestamp};
+    use jiff::Timestamp;
     use lunarlight_redact::reference::is_reference;
     use lunarlight_redact::{
         Alike, Builder, Checksum, Gate, Keys, Learned, MarkerKey, Redactor, Report, RuleError,
@@ -195,8 +196,10 @@ mod runner {
         text.as_str().unwrap().parse().unwrap()
     }
 
-    fn seconds(given: &Value) -> SignedDuration {
-        SignedDuration::from_secs(given.as_i64().unwrap())
+    /// A length of time, which is none where it is below 0: the crate takes
+    /// one that has no sign.
+    fn seconds(given: &Value) -> Result<Duration, &'static str> {
+        Duration::try_from_secs_f64(given.as_f64().unwrap()).map_err(|_| "request")
     }
 
     /// The answer of each step to values learned as `input` says.
@@ -223,10 +226,10 @@ mod runner {
             learned = learned.crowded_past(NonZeroUsize::new(many).unwrap());
         }
         if let Some(margin) = given.get("margin") {
-            learned = learned.margin(seconds(margin));
+            learned = learned.margin(seconds(margin)?);
         }
         if let Some(retained) = given.get("retained") {
-            learned = learned.retained(seconds(retained));
+            learned = learned.retained(seconds(retained)?);
         }
         if given["spelled"].as_bool() == Some(true) {
             learned = learned.spelled();
@@ -256,7 +259,14 @@ mod runner {
                     Value::Null
                 }
                 "at" => {
-                    clock.as_ref().unwrap().set(instant(given));
+                    let clock = clock.as_ref().unwrap();
+                    if given.is_null() {
+                        // A time no timestamp holds is told as none, and read once.
+                        clock.set(Timestamp::MIN);
+                        assert_eq!(learned.crowded(), None);
+                    } else {
+                        clock.set(instant(given));
+                    }
                     Value::Null
                 }
                 "crowded" => json!(learned.crowded()),

@@ -223,8 +223,8 @@ fn a_value_is_held_as_long_as_the_caller_says() {
     let clock = StoppedClock::default();
     let learned = holding(8)
         .timed(clock.clone())
-        .retained(SignedDuration::from_mins(5))
-        .margin(SignedDuration::from_mins(1))
+        .retained(Duration::from_mins(5))
+        .margin(Duration::from_mins(1))
         .build();
     let sent = token("Rt1");
     learned.sent(&sending(&sent));
@@ -488,8 +488,8 @@ fn past_the_crowded_count_every_live_value_is_still_removed_and_said_once() {
 #[test]
 fn the_default_count_of_many_is_four_thousand_and_ninety_six() {
     assert_eq!(Learned::MANY_VALUES.get(), 4096);
-    assert_eq!(Learned::MARGIN, SignedDuration::from_mins(10));
-    assert_eq!(Learned::RETAINED, SignedDuration::from_hours(24));
+    assert_eq!(Learned::MARGIN, Duration::from_mins(10));
+    assert_eq!(Learned::RETAINED, Duration::from_hours(24));
     assert!(format!("{:?}", learned(8)).contains("many: 4096"));
 }
 
@@ -646,6 +646,34 @@ fn each_building_holds_values_of_its_own() {
     one.keep(&Secret::new(value.as_str()));
     assert_eq!(text(&one.clone(), &value), "[REDACTED]");
     assert_eq!(text(&other, &value), value);
+}
+
+#[test]
+fn no_value_is_let_go_at_the_last_instant_there_is_and_it_is_at_the_one_before() {
+    let clock = StoppedClock::at(Timestamp::MAX);
+    let learned = holding(8).timed(clock.clone()).build();
+    let value = token("Lt1");
+    learned.keep_until(&Secret::new(value.as_str()), Timestamp::UNIX_EPOCH);
+    assert_eq!(text(&learned, &value), "[REDACTED]");
+    clock.set(Timestamp::MAX - Duration::from_nanos(1));
+    assert_eq!(text(&learned, &value), value);
+}
+
+#[test]
+fn a_value_sent_while_the_clock_tells_no_time_is_held_for_good() {
+    let first = Timestamp::MIN + Duration::from_nanos(1);
+    for (now, held) in [
+        (Timestamp::MIN, true),
+        (first, false),
+        (Timestamp::MAX, true),
+    ] {
+        let clock = StoppedClock::at(now);
+        let learned = holding(8).timed(clock.clone()).build();
+        let value = token("Nt1");
+        learned.sent(&sending(&value));
+        clock.set(Timestamp::UNIX_EPOCH);
+        assert_eq!(text(&learned, &value) == "[REDACTED]", held, "{now}");
+    }
 }
 
 /// A redactor of other values than are held would leave one of them in every
