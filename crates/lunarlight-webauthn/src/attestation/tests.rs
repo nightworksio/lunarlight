@@ -251,6 +251,7 @@ fn an_attestation_s_strength_orders_what_it_vouches_for() {
         Attestation::None,
         Attestation::SelfSigned,
         Attestation::Uncertified,
+        Attestation::CertifiedExpired,
         Attestation::Certified,
     ];
     for pair in order.windows(2) {

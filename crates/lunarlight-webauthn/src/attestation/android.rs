@@ -22,9 +22,10 @@
 //! root of trust: whether its bootloader is locked and what verified boot
 //! found.
 
+use jiff::Timestamp;
 use lunarlight_crypto::Verifier;
 use lunarlight_crypto::der::{self, Class, Reader, Tag};
-use lunarlight_crypto::x509::Certificate;
+use lunarlight_crypto::x509::{Certificate, Check};
 
 use super::{Signed, Statement, Trust, certificates, rooted, signed_by, signing_algorithm};
 use crate::error::{Error, Kind};
@@ -33,6 +34,17 @@ use crate::record::Attestation;
 
 /// The extension the key's description is written in.
 const KEY_DESCRIPTION: &str = "1.3.6.1.4.1.11129.2.1.17";
+
+/// The extension a key provisioned remotely carries beside its authority's
+/// name, `ProvisioningInfo`, and one of a factory never does.
+const PROVISIONING_INFO: &str = "1.3.6.1.4.1.11129.2.1.30";
+
+/// The type of a serial number in a subject.
+const SERIAL_NUMBER: &str = "2.5.4.5";
+
+/// The serial number that is the whole subject of the root Google has its
+/// factories' certificates hold past their ends under.
+const FACTORY_ROOT: &str = "f92009e853b6b045";
 
 /// The authorizations read here, by their numbers.
 const PURPOSE: u32 = 1;
@@ -116,6 +128,65 @@ pub(crate) fn described(chain: &[Certificate]) -> Option<Description<'_>> {
         .all(|certificate| certificate.extension(KEY_DESCRIPTION).is_none());
     let extension = own.extension(KEY_DESCRIPTION).filter(|_| nearest)?;
     Description::read(extension.value())
+}
+
+/// What `chain`, which is out of date, vouches for under Google's rule for
+/// the keys put into phones in the factory: nothing, unless it reaches one
+/// of `roots` whose subject is [`FACTORY_ROOT`].
+///
+/// The root's own certificate may end the chain, as an earlier issue of it
+/// that is past its end: it is the root, by its name and its key, which the
+/// caller chose, so it is left off. What is below it then either holds
+/// ([`Attestation::Certified`]), or is the factory's and past its end
+/// ([`Attestation::CertifiedExpired`]), which is asked only where a status
+/// list was handed over, `listed`, and named none of it.
+pub(super) async fn past_its_end<V: Verifier + ?Sized>(
+    verifier: &V,
+    (roots, now): (&[Certificate], Timestamp),
+    chain: &[Certificate],
+    listed: bool,
+) -> Option<Attestation> {
+    let roots: Vec<Certificate> = roots
+        .iter()
+        .filter(|root| is_factory_root(root))
+        .cloned()
+        .collect();
+    let (last, below) = chain.split_last()?;
+    let itself = roots
+        .iter()
+        .any(|root| root.subject().der() == last.subject().der() && root.key() == last.key());
+    let chain = if itself { below } else { chain };
+    let check = Check::new(&roots, now).ignoring_the_keys_dates();
+    if check.verify(&verifier, chain).await.is_ok() {
+        return Some(Attestation::Certified);
+    }
+    if !listed || !from_a_factory(chain) {
+        return None;
+    }
+    let check = check.ignoring_expiry();
+    let held = check.verify(&verifier, chain).await.is_ok();
+    held.then_some(Attestation::CertifiedExpired)
+}
+
+/// Whether the subject of `root` is the serial number [`FACTORY_ROOT`] and
+/// nothing else.
+fn is_factory_root(root: &Certificate) -> bool {
+    let attributes = root.subject().attributes();
+    attributes.len() == 1 && root.subject().text(SERIAL_NUMBER) == Some(FACTORY_ROOT)
+}
+
+/// Whether `chain`, which ends under the root, is of a key put into the
+/// phone in the factory: the certificate under the root names a serial
+/// number in its subject, as Google's library asks, and none is of a key
+/// provisioned remotely, whose certificates are short-lived on purpose.
+fn from_a_factory(chain: &[Certificate]) -> bool {
+    let named = chain
+        .last()
+        .is_some_and(|under| under.subject().text(SERIAL_NUMBER).is_some());
+    named
+        && chain
+            .iter()
+            .all(|certificate| certificate.extension(PROVISIONING_INFO).is_none())
 }
 
 /// What a key's description says, as far as it is read here.

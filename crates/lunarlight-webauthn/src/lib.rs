@@ -96,6 +96,8 @@
 //!   refused unless the check is told to trust one, built by
 //!   [`AndroidAttest::builder`] or read from JSON by
 //!   [`AndroidAttest::from_json`].
+//!   A factory's key whose certificates are past their end is taken as
+//!   Google says, where the list is handed over, and the answer says so.
 //! - [`KeyDescription`], what an Android phone says of a key, read out of the
 //!   key's certificate by itself for a server that checks the chain its own
 //!   way: a claim, and no proof, until the chain, the status list, the

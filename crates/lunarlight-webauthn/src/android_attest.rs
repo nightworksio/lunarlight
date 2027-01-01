@@ -31,7 +31,37 @@
 //!    <https://android.googleapis.com/attestation/status>;
 //! 6. and the chain reaches one of the roots at the moment given, Google's
 //!    by default, the dates of the key's own certificate set aside, as the
-//!    phone wrote them.
+//!    phone wrote them, and the end of a factory's certificates where
+//!    Google says so.
+//!
+//! # Factory keys past their end
+//!
+//! A phone launched before 2021 holds a key put into it in the factory,
+//! whose certificates end and cannot be replaced. Google has verifiers go on
+//! trusting a chain to the root of the subject
+//! `SERIALNUMBER=f92009e853b6b045` whatever its certificates' ends say,
+//! "unless they appear in the certificate revocation list", and go on
+//! holding the certificates of Remote Key Provisioning to theirs ("Expired
+//! factory keys", on the page above). So it is done here by default, and no
+//! wider than that:
+//!
+//! - the chain reaches a root of that subject, and no other;
+//! - the certificate under that root names a serial number in its subject,
+//!   as the factory's do and Remote Key Provisioning's do not, which is how
+//!   Google's own library tells the two apart
+//!   (<https://github.com/android/keyattestation>), and none of the chain
+//!   carries the extension only a provisioned key's has;
+//! - the check was given the status list: without it nobody knows whether
+//!   the key was taken back, and the chain is refused as it is out of date;
+//! - an end alone is set aside. A certificate that is not valid yet, a
+//!   signature, a name and a path are held to as ever, and so is the root.
+//!
+//! What was attested so says it ([`AndroidAttested::factory_expired`]), for
+//! a caller that holds to the dates.
+//!
+//! The root's own certificate as such a phone sends it ended in May 2026.
+//! It is the root itself, by its name and its key, so a chain that ends in
+//! it is checked without it.
 //!
 //! The app is the operating system's word: Android's keystore service, not
 //! the secure hardware, writes it into the list the operating system
@@ -56,6 +86,7 @@ use serde_json::{Map, Value};
 use crate::attestation::{Description, Trust, X5c, certificates, described, rooted};
 use crate::error::{Error, Kind};
 use crate::party::{Keystore, MOST_CONFIGURATION_BYTES, Unrooted, listed_once, root, texts};
+use crate::record::Attestation;
 use crate::status::StatusList;
 
 /// Google's roots of Android's key attestation, as Google publishes them at
@@ -227,6 +258,7 @@ pub struct AndroidAttested {
     package: String,
     version: i64,
     security_level: SecurityLevel,
+    factory_expired: bool,
 }
 
 impl AndroidAttest {
@@ -414,16 +446,17 @@ impl AndroidAttest {
             roots: &self.roots,
             unrooted: Unrooted::Refused,
             keystore: Keystore::Hardware,
-            status_list: None,
+            status_list: self.status_list.as_ref(),
             models: None,
             now,
         };
-        rooted(verifier, &trust, &chain, false).await?;
+        let attested = rooted(verifier, &trust, &chain, false).await?;
         Ok(AndroidAttested {
             key: own.key().clone(),
             package: app.package.clone(),
             version,
             security_level: level,
+            factory_expired: attested == Attestation::CertifiedExpired,
         })
     }
 }
@@ -530,6 +563,14 @@ impl AndroidAttested {
     #[must_use]
     pub const fn security_level(&self) -> SecurityLevel {
         self.security_level
+    }
+
+    /// Whether a certificate of its chain is past its end, and was taken
+    /// because Google says a factory's hold past theirs. A caller that holds
+    /// every chain to its dates refuses it.
+    #[must_use]
+    pub const fn factory_expired(&self) -> bool {
+        self.factory_expired
     }
 }
 

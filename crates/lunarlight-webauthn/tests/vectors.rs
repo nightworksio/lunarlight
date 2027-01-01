@@ -54,10 +54,11 @@
 //! - `android-attest/attestation/`: `{ "configuration", "chain",
 //!   "challenge", "now" }`, the chain a list of certificates' DER and the
 //!   challenge bytes, each in base64url. `ok` is `{ "key", "package",
-//!   "version", "security_level" }`: the key's DER `SubjectPublicKeyInfo`
+//!   "version", "security_level", "factory_expired" }`: the key's DER `SubjectPublicKeyInfo`
 //!   in base64url, the app's package name, its version code as a decimal
 //!   text, since a code of 64 bits is past what a double holds exactly,
-//!   and the name of the security level.
+//!   the name of the security level, and whether a factory's certificate
+//!   past its end was taken.
 //! - `android-attest/description/`: `{ "chain" }`, as above, whose key's
 //!   description is read and nothing of it checked. `ok` is `{ "challenge",
 //!   "attestation_level", "key_level", "hardware_origin",
@@ -307,6 +308,7 @@ mod runner {
             "package": attested.package(),
             "version": attested.version().to_string(),
             "security_level": attested.security_level().name(),
+            "factory_expired": attested.factory_expired(),
         }))
     }
 
