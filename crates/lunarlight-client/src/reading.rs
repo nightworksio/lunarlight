@@ -167,15 +167,15 @@ mod tests {
         let said = |body: &[u8]| note.read(200, body).unwrap().unwrap_err().to_string();
         assert_eq!(
             said(b"{\n\"id\":1,\"id\":2}"),
-            "the answer is not of its type, with 200: line 2, column 8"
+            "the answer is not of its type (200): line 2, column 8"
         );
         assert_eq!(
             said(b"{\"a\": [{\"b\": 1, \"b\": 1}], \"id\": 7}"),
-            "the answer is not of its type, with 200: line 1, column 17"
+            "the answer is not of its type (200): line 1, column 17"
         );
         assert_eq!(
             said(b"{\"id\": 7,\n \"n\": \"\xff\"}"),
-            "the answer is not of its type, with 200: line 2, column 8"
+            "the answer is not of its type (200): line 2, column 8"
         );
         assert_eq!(read(&note, 200, "[7]"), Some(Err(Kind::Unreadable)));
         assert_eq!(placed(b"ab\ncd\nef", 7), (3, 2));
