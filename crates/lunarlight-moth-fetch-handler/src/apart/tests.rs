@@ -150,7 +150,8 @@ fn work_that_wakes_itself_as_it_is_polled_goes_on_by_the_next_crossing() {
         times.set(times.get().saturating_add(1));
         // Woken twice it crosses once.
         context.waker().wake_by_ref();
-        context.waker().clone().wake();
+        let owned = context.waker().clone();
+        owned.wake();
         if times.get() == 3 {
             Poll::Ready(times.get())
         } else {
@@ -240,7 +241,7 @@ fn a_request_that_beats_with_the_others_is_let_go_of_by_none() {
 
 #[test]
 fn work_begun_by_other_work_may_miss_as_many_beats_as_that_may() {
-    assert!(Misses::OBJECT.0 > Misses::EVENT.0);
+    const { assert!(Misses::OBJECT.0 > Misses::EVENT.0) };
     let live = Rc::new(Live::new());
     assert_eq!(live.misses(), Misses::EVENT);
     let (within, seen) = (Rc::clone(&live), Rc::new(Cell::new(Misses::EVENT)));
