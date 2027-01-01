@@ -141,9 +141,9 @@ fn a_pointer_written_is_work_spent_by_its_bytes() {
         Ok(1),
         "`/é` is three bytes"
     );
-    assert_eq!(spent(closed, r#"{"a/b": 1}"#, 7), Err("too_much"));
+    assert_eq!(spent(closed, r#"{"a/b": 1}"#, 9), Err("too_much"));
     assert_eq!(
-        spent(closed, r#"{"a/b": 1}"#, 8),
+        spent(closed, r#"{"a/b": 1}"#, 10),
         Ok(1),
         "`/a~1b` as written"
     );
