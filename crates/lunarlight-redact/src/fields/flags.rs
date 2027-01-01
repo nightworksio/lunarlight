@@ -46,9 +46,19 @@ pub(crate) const PROSE: &[&str] = &["the", "use", "flag", "flags", "option", "op
 struct Commands {
     curl: bool,
     logins: bool,
-    database: bool,
-    sshpass: bool,
+    password: Password,
     prose: bool,
+}
+
+/// Which argument of a `-p` is a password, by the commands of its line.
+#[derive(Debug, Clone, Copy)]
+enum Password {
+    /// None: no command of the line takes one.
+    Never,
+    /// The one right after it, with no space, as the [`DATABASES`] take it.
+    Attached,
+    /// Any, as `sshpass` takes it.
+    Any,
 }
 
 /// The flags of one line.
@@ -170,8 +180,12 @@ impl<'l> Flags<'l> {
     /// The password after a `-p` that ends at `end`, and is a flag `alone` or has
     /// something right after it.
     fn password(&mut self, end: usize, alone: bool) -> Option<Range<usize>> {
-        let commands = self.commands();
-        if commands.sshpass || (commands.database && !alone) {
+        let taken = match self.commands().password {
+            Password::Never => false,
+            Password::Attached => !alone,
+            Password::Any => true,
+        };
+        if taken {
             let (start, quoted) = self.argument(end)?;
             quoted.or_else(|| self.word(start))
         } else {
@@ -221,8 +235,13 @@ impl<'l> Flags<'l> {
             Commands {
                 curl: has(&["curl"]),
                 logins: has(LOGIN_COMMANDS),
-                database: has(DATABASES),
-                sshpass: has(&["sshpass"]),
+                password: if has(&["sshpass"]) {
+                    Password::Any
+                } else if has(DATABASES) {
+                    Password::Attached
+                } else {
+                    Password::Never
+                },
                 prose: has(PROSE),
             }
         })
