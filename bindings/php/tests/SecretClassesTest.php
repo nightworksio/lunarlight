@@ -380,7 +380,7 @@ final class SecretClassesTest extends TestCase
         self::assertNotNull($worded);
         self::assertSame('(set, not shown)', $worded->marker);
         self::assertSame('token: (set, not shown)', $worded->withheld('token: abc123'));
-        self::assertSame('token: (set, not shown)', $worded->excerpt('token: a b', 8));
+        self::assertSame('Session: (set, not shown)', $worded->excerpt('Session: a b', 10));
         self::assertNull(Withholder::marking(''));
         self::assertNull(Withholder::marking(" \t"));
     }
@@ -393,7 +393,7 @@ final class SecretClassesTest extends TestCase
         self::assertSame('https://host/x?[REDACTED]', $standard->withoutQuery('https://host/x?key=1'));
         self::assertSame('https://[REDACTED]@host/', $standard->withoutCredentials('https://ana:x@host/'));
         self::assertSame('/tokens/[REDACTED]?[REDACTED]', $standard->pathWithoutCredentials('/tokens/x?a'));
-        self::assertSame('token: [REDACTED]', $standard->excerpt('token: a b', 8));
+        self::assertSame('Session: [REDACTED]', $standard->excerpt('Session: a b', 10));
         self::assertSame('é€', $standard->excerpt('é€😀', 2));
         self::assertSame('abc', $standard->excerpt('abc', PHP_INT_MAX));
         self::assertTrue(Withholder::isSecret('API_KEY'));
