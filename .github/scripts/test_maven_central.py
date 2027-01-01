@@ -286,6 +286,20 @@ class Uploaded(unittest.TestCase):
             with self.subTest(said=said), self.assertRaisesRegex(ValueError, said):
                 portal.uploaded()
 
+    def test_a_month_s_limit_is_said_plainly_with_how_to_go_on_for_maven_alone(self):
+        limit = Portal("PENDING", accepts=429)
+        with self.assertRaises(ValueError) as refused:
+            limit.uploaded()
+        said = str(refused.exception)
+        self.assertTrue(said.startswith("Maven Central's monthly publishing limit is met"), said)
+        self.assertIn(f"Nothing of {AT} is on Maven Central, and every other registry keeps what it took", said)
+        self.assertIn(f"start release.yml at v{AT} with `tag` v{AT} and `registries` maven", said)
+        for why in ("Release count exceeds the monthly limit", "over quota", "the grace period has expired"):
+            self.assertIn("monthly publishing limit is met", str(maven.refused(AT, why)))
+        other = str(maven.refused(AT, "no signature"))
+        self.assertTrue(other.startswith("Maven Central did not take the packages"), other)
+        self.assertIn("for Maven alone", other)
+
     def test_a_deployment_is_waited_for_so_long_and_no_longer(self):
         portal = Portal("VALIDATING")
         with self.assertRaisesRegex(ValueError, "was VALIDATING after 45 minutes"):
