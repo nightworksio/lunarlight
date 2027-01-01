@@ -142,11 +142,12 @@ memory.
 
 ## Migrations
 
-A migration is a version, a name, and a text of statements, each ended
-by a `;`. A program carries them as files named for both, as
-`0001_notes.sql`, embedded as it is built. Each list has a history, its
-name, so that the application and each part of it with tables of its
-own keep their lists side by side in one database.
+A migration is a version, a name, and a text of statements, each ended by a
+`;`. A program carries them as files named for both, as `0001_notes.sql`,
+embedded as it is built. Each list has a history, its name, so that the
+application and each part of it with tables of its own keep their lists side
+by side in one database.
+
 `Histories` holds them, and refuses a second list of one history, which
 would be run over the same record.
 
@@ -174,10 +175,10 @@ UPDATE lunarlight_migrations SET history = 'lunarlight-sql'
     WHERE history = '<the record's>';
 ```
 
-A migration that fails is rolled back with its record where the
-database rolls back a change of its layout, as Postgres and SQLite do.
-The error's `Kept` says what is known of it: nothing was kept, it is
-begun, or, where the record could not be read after, it is not known.
+A migration that fails is rolled back with its record where the database
+rolls back a change of its layout, as Postgres and SQLite do. The error's
+`Kept` says what is known of it: nothing was kept, it is begun, or, where
+the record could not be read after, it is not known.
 
 A runner told that its database keeps such a change, by `Ddl::Kept`,
 records a migration as begun before it runs it, and one that fails
