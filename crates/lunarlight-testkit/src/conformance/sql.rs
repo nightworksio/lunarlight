@@ -20,6 +20,11 @@ crate::suite! {
     /// value in an error, and is migrated once by programs that start
     /// together.
     ///
+    /// An integer is a `bigint` and a text a `text` to every one, so a
+    /// statement that casts a parameter to that, and then to the type it
+    /// needs, runs on each. One without the cast runs where the database
+    /// decides what a parameter is, and is refused where the host does.
+    ///
     /// The suite makes the table `lunarlight_conformance`, drops it before each
     /// case, and leaves the last one behind. Run it over a [`Spread`] as well where
     /// a database has more than one connection: a race between two of them is
@@ -30,6 +35,7 @@ crate::suite! {
         a_value_is_read_back_as_it_was_bound,
         a_column_no_value_holds_is_refused_and_named,
         a_parameter_is_the_one_its_number_names,
+        a_value_cast_as_what_it_is_goes_where_another_type_is,
         a_statement_answers_what_it_was_asked,
         an_answer_names_its_columns_in_their_order,
         two_columns_of_one_name_are_named_as_the_database_gives_them,
@@ -235,6 +241,33 @@ async fn a_parameter_is_the_one_its_number_names<S: Sql>(sql: &S) -> Result<(), 
     ensure(
         read == Some(bound.as_slice()),
         "a parameter took another value than the one at its number",
+    )
+}
+
+/// A host binds a value as the one type it has, and a database reads it as the
+/// one the statement needs: what both take is the value cast to its own type
+/// first.
+async fn a_value_cast_as_what_it_is_goes_where_another_type_is<S: Sql>(
+    sql: &S,
+) -> Result<(), Failure> {
+    made(sql, "id INTEGER PRIMARY KEY, n INTEGER").await?;
+    let insert = format!(
+        "INSERT INTO lunarlight_conformance (id, n) \
+         VALUES (CAST(CAST({} AS BIGINT) AS INTEGER), CAST(CAST({} AS TEXT) AS INTEGER))",
+        sql.dialect().at(1),
+        sql.dialect().at(2)
+    );
+    let answers = sql
+        .transaction(vec![
+            Statement::change(insert, vec![7.into(), "41".into()]),
+            query("SELECT id, n FROM lunarlight_conformance"),
+        ])
+        .await?;
+    let read = answers.get(1).map(|answer| answer.rows.as_slice());
+    let bound: [Vec<Value>; 1] = [vec![7.into(), 41.into()]];
+    ensure(
+        read == Some(bound.as_slice()),
+        "a value cast to its own type and then to another was written as another",
     )
 }
 
