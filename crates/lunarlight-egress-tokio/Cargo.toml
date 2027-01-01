@@ -18,6 +18,8 @@ categories = ["network-programming", "security", "asynchronous"]
 problem = ["lunarlight-native/problem", "lunarlight-egress/problem"]
 
 [dependencies]
+# The hash a server answers a WebSocket's key with (RFC 6455 §4.2.2).
+lunarlight-crypto.workspace = true
 lunarlight-egress.workspace = true
 # A WebSocket's handshake key, and its answer, as RFC 6455 writes them.
 lunarlight-encoding.workspace = true
@@ -36,8 +38,6 @@ lunarlight-secret.workspace = true
 # The ports, and the WebSocket frames every adapter over bytes reads and
 # writes alike.
 lunarlight-socket.workspace = true
-# The hash a server answers a WebSocket's key with (RFC 6455 §4.2.2).
-sha1.workspace = true
 # `rt` is the runtime a `Blocking` socket owns and what a tunnel's task is
 # spawned on, and `sync` the places a proxy's clients take.
 tokio = { workspace = true, features = ["io-util", "net", "rt", "sync", "time"] }

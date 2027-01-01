@@ -12,6 +12,7 @@ use std::io;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use lunarlight_crypto::Hash;
 use lunarlight_encoding::encode_base64;
 use lunarlight_http::{HttpError, UnansweredKind};
 use lunarlight_native::{Carrying, Head};
@@ -19,7 +20,6 @@ use lunarlight_rand::Random;
 use lunarlight_secret::SecretText;
 use lunarlight_socket::frame::{Arrived, Fault, Frames, Opcode, closing, frame};
 use lunarlight_socket::{Dial, Handshake, Place, Received, WebSocket};
-use sha1::{Digest as _, Sha1};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use zeroize::Zeroizing;
 
@@ -60,10 +60,7 @@ pub(crate) struct NativeSocket {
 /// The answer a server that read `key` as a WebSocket's gives in
 /// `Sec-WebSocket-Accept` (RFC 6455 §4.2.2).
 fn accepted(key: &str) -> String {
-    let mut hashed = Sha1::new();
-    hashed.update(key.as_bytes());
-    hashed.update(ACCEPTED.as_bytes());
-    encode_base64(&hashed.finalize())
+    encode_base64(&Hash::Sha1.digest(format!("{key}{ACCEPTED}").as_bytes()))
 }
 
 /// The handshake's request: the protocol's own headers, the sub-protocols
