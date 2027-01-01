@@ -54,7 +54,7 @@ impl TokenScopes {
     ///
     /// [`Kind::Malformed`] where the header is there and is no list of
     /// scopes: one between two commas is empty, or holds a space, a quote, a
-    /// `\\` or what is not printable ASCII, which no scope of OAuth's does
+    /// `\` or what is not printable ASCII, which no scope of OAuth's does
     /// (RFC 6749, section 3.3). It is never read as a token of fewer scopes.
     pub fn of_github(headers: &Headers) -> Result<Self, Error> {
         let named: Vec<String> = headers

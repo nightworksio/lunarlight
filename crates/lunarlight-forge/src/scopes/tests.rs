@@ -110,6 +110,11 @@ fn a_gitlab_token_s_scopes_are_what_it_says_of_itself() {
         (401, "{}", Kind::Unauthorized),
         (403, "{}", Kind::Forbidden),
         (200, r#"{"name": "n"}"#, Kind::Malformed),
+        (
+            200,
+            r#"{"name": "n", "scopes": ["api"], "expires_at": "2027-02-30"}"#,
+            Kind::Malformed,
+        ),
     ] {
         let refused = answered(asked(), status, body).unwrap_err();
         assert_eq!(refused.reason(), kind, "{status}");
