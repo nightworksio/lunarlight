@@ -13,4 +13,4 @@ file = "src/messages.rs"
 [[written]]
 language = "typescript"
 file = "../../packages/ts/http/src/messages.ts"
-groups = ["answer.limit", "answer.status", "base", "credential", "explained.credential", "unanswered"]
+groups = ["answer.limit", "answer.status", "base", "credential", "explained.credential", "name", "unanswered"]
