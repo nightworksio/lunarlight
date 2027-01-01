@@ -409,3 +409,21 @@ fn neither_a_poll_nor_what_it_found_shows_an_address_or_an_id() {
         "{shown}"
     );
 }
+
+#[test]
+fn a_poll_counts_the_entries_of_its_pages_that_are_passed_over() {
+    let deep = "<entry><id>deep</id><content><p><b/></p></content></entry></feed>";
+    let page = |ids: &[&str], next: Option<&str>| atom(ids, next).replace("</feed>", deep);
+    let options = Options::new().limits(Limits::default().depth(4));
+    let mut poll = Poll::new("https://notes.example/feed", seen(&[]), 5).options(options);
+    for _ in 0..2 {
+        drop(poll.start());
+        let next = poll.answer(ok(&page(&["a"], Some("https://notes.example/2"))));
+        assert!(matches!(next, Ok(Step::Send(_))));
+        let Ok(Step::Done(found)) = poll.answer(ok(&page(&["b"], None))) else {
+            panic!("the last page ends the poll");
+        };
+        assert_eq!(found.unreadable(), 2);
+        assert_eq!(ids(found.polled()), ["a", "b"]);
+    }
+}

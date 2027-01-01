@@ -7,7 +7,7 @@ use lunarlight_testkit::vectors::{PollCursor, conditional_headers};
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
-use crate::runner::text;
+use crate::runner::{counted, text};
 
 /// One page a feed's server answers with: `body` `null` where it is
 /// longer than the request reads, of which `most_bytes` were read.
@@ -49,14 +49,15 @@ fn written(found: &Found) -> Json {
         })
     };
     let polled = found.polled();
-    json!({
+    let shown = json!({
         "found": polled.items().iter().map(entry).collect::<Vec<_>>(),
         "cut": polled.cut(),
         "changed": polled.changed(),
         "cursor": PollCursor::written(polled.cursor()),
         "head": found.head().map(head),
         "date": found.date().map(|date| date.to_string()),
-    })
+    });
+    counted(shown, found.unreadable())
 }
 
 /// The answer to a case below `poll/`.

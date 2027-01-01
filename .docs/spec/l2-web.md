@@ -57,7 +57,9 @@ The others are in [L2 engines](l2.md),
   is the caller's as it was. `vectors/feed/poll/`.
 - Nothing is fetched but by a poll. A feed is read within 4 MiB, 128 levels and 10,000
   entries by default, and a feed with more entries is refused, not cut
-  short. No entity a document declares is expanded; HTML's named
+  short. An entry that nests deeper is passed over and counted
+  (`Feed::unreadable`, `Found::unreadable`), and costs no other; what does
+  around the entries refuses the feed. No entity a document declares is expanded; HTML's named
   references, which feeds write as if XML had them, read as HTML reads
   them.
 - An error is a kind, a byte offset and a line, never a part of the feed.

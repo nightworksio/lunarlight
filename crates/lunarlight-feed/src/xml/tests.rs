@@ -391,9 +391,10 @@ fn xml_that_is_not_whole_is_refused_where_it_breaks() {
 }
 
 #[test]
-fn a_feed_is_held_to_its_depth_and_its_count_of_entries() {
+fn a_feed_is_held_to_its_depth_around_its_entries_and_its_count_of_them() {
     let shallow = Options::new().limits(Limits::default().bytes(1024).depth(5));
-    let deep = rss("<item><description><p><b>x</b></p></description></item>");
+    // What nests too deep around the entries is the feed's.
+    let deep = rss("<image><a><b><c/></b></a></image>");
     assert_eq!(refused(&deep, &shallow).0, Kind::TooDeep { limit: 5 });
     let edge = rss("<item><description><p>x</p></description></item>");
     assert!(feed_of(edge.as_bytes(), &shallow).is_ok());
@@ -490,4 +491,58 @@ fn a_paged_feed_s_next_page_is_its_link_that_is_next_made_whole() {
     );
     assert_eq!(read(&atom("<link rel=\"next\"/>")).next(), None);
     assert_eq!(read(&atom("")).next(), None);
+}
+
+#[test]
+fn an_entry_that_nests_too_deep_costs_no_other() {
+    let shallow = Options::new().limits(Limits::default().bytes(1 << 20).depth(5));
+    let far = format!("{}{}", "<i>".repeat(50_000), "</i>".repeat(50_000));
+    let item = |id: &str, held: &str| {
+        format!("<item xml:base=\"/{id}/\"><guid>{id}</guid><link>x</link>{held}</item>")
+    };
+    for deep in [
+        // Refused within a field, in a part that is no field, and far down.
+        "<description><p><b>x</b></p></description>",
+        "<other><p><b/></p></other>",
+        far.as_str(),
+    ] {
+        let text = rss(&[item("a", ""), item("b", deep), item("c", "")].concat());
+        let options = shallow.clone().address("https://notes.example/");
+        let feed = feed_of(text.as_bytes(), &options).unwrap();
+        assert_eq!(feed.unreadable(), 1);
+        // The bases of the entry passed over are left with it.
+        let links: Vec<_> = feed.entries().iter().map(Entry::link).collect();
+        assert_eq!(
+            links,
+            [
+                Some("https://notes.example/a/x"),
+                Some("https://notes.example/c/x")
+            ]
+        );
+        assert_eq!(
+            feed.title().map(Text::as_str),
+            read(&text).title().map(Text::as_str)
+        );
+    }
+    let atom = "<feed xmlns='http://www.w3.org/2005/Atom'><entry><id>a</id><content type='xhtml'><div><p><b/></p></div></content></entry><entry><id>b</id></entry><title>t</title></feed>";
+    let feed = feed_of(atom.as_bytes(), &shallow).unwrap();
+    assert_eq!((feed.entries().len(), feed.unreadable()), (1, 1));
+    assert_eq!(feed.entries()[0].id(), Some("b"));
+    assert_eq!(feed.title().map(Text::as_str), Some("t"));
+
+    // It counts among the most entries, and has to be whole.
+    assert_eq!(
+        refused(atom, &shallow.clone().entries(1)).0,
+        Kind::TooMany { limit: 1 }
+    );
+    let broken = atom.replace("</p>", "");
+    assert_eq!(
+        refused(&broken, &shallow).0,
+        Kind::Xml(lunarlight_xml::Kind::Mismatched)
+    );
+    let broken = atom.replace("</id><content", "</id></x><content");
+    assert_eq!(
+        refused(&broken, &shallow).0,
+        Kind::Xml(lunarlight_xml::Kind::Mismatched)
+    );
 }

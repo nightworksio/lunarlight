@@ -16,7 +16,8 @@
 //! it, trimmed, read against no base and whatever its scheme. A text is `{
 //! "markup", "value" }`, a time is RFC 3339 in UTC with a `Z` and with as
 //! many digits of a second as it has, and a field that is missing is
-//! `null`. An error is its kind, and for `too_large` `most_bytes` beside
+//! `null`. `unreadable` beside the entries is how many nest too deep and
+//! are passed over, and is left out where none does. An error is its kind, and for `too_large` `most_bytes` beside
 //! it, the most bytes that were read: the limit that held.
 //!
 //! A case whose `input` holds `answers` in place of `text`, each below
@@ -39,7 +40,8 @@
 //! where it answered that nothing changed, when the first page was
 //! answered by its `Date`, an RFC 3339 time as `Timestamp` writes it, or
 //! `null`, the URL of every page asked for, and the headers the address is
-//! asked only for a change with, `[name, value]` pairs. An error is the
+//! asked only for a change with, `[name, value]` pairs, with `unreadable`
+//! as a feed has it, of every page read. An error is the
 //! kind of a page that is no feed, as above, or `refused`. A page too long
 //! names the least of the most bytes read of it and the limits' bytes.
 
@@ -108,13 +110,22 @@ mod runner {
     }
 
     fn shown(feed: &Feed) -> Json {
-        json!({
+        let shown = json!({
             "format": feed.format().name(),
             "title": text(feed.title()),
             "link": feed.link(),
             "next": feed.next(),
             "entries": feed.entries().iter().map(entry).collect::<Vec<_>>(),
-        })
+        });
+        counted(shown, feed.unreadable())
+    }
+
+    /// `shown`, with how many entries are passed over where any is.
+    pub(crate) fn counted(mut shown: Json, unreadable: usize) -> Json {
+        if unreadable > 0 {
+            shown["unreadable"] = json!(unreadable);
+        }
+        shown
     }
 
     fn entry(entry: &Entry) -> Json {

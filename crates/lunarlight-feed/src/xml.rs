@@ -48,25 +48,30 @@ pub(crate) fn read(text: &str, options: &Options) -> Result<Feed, Error> {
         open: vec![Part::Root],
         head: Head::default(),
         drafts: Vec::new(),
+        unreadable: 0,
     };
     reading.scopes.enter(&root, &mut reading.bases);
     loop {
-        match reader.read().map_err(|error| from_xml(error, text))? {
-            Event::Start(element) => reading.start(&mut reader, element)?,
-            Event::End(_) => reading.end(),
-            Event::Eof => break,
-            Event::Text(_)
-            | Event::CData(_)
-            | Event::Comment(_)
-            | Event::Instruction(_)
-            | Event::Doctype(_)
-            | Event::Stray(_) => {}
+        match reader.read() {
+            Ok(Event::Start(element)) => reading.start(&mut reader, element)?,
+            Ok(Event::End(_)) => reading.end(),
+            Ok(Event::Eof) => break,
+            Ok(
+                Event::Text(_)
+                | Event::CData(_)
+                | Event::Comment(_)
+                | Event::Instruction(_)
+                | Event::Doctype(_)
+                | Event::Stray(_),
+            ) => {}
+            Err(error) => reading.stopped(&mut reader, error)?,
         }
     }
     let Reading {
         head,
         bases,
         drafts,
+        unreadable,
         ..
     } = reading;
     let base = link::document(options.address.as_ref(), head.own.as_deref());
@@ -80,6 +85,7 @@ pub(crate) fn read(text: &str, options: &Options) -> Result<Feed, Error> {
             .into_iter()
             .map(|draft| draft.finish(&resolved))
             .collect(),
+        unreadable,
     })
 }
 
@@ -126,6 +132,8 @@ struct Reading<'t> {
     open: Vec<Part>,
     head: Head,
     drafts: Vec<Draft>,
+    /// How many entries nest too deep and are passed over.
+    unreadable: usize,
 }
 
 /// Whose element an element is, as far as a feed of one format reads it.
@@ -334,9 +342,13 @@ impl<'t> Reading<'t> {
         if opens {
             return self.open(&element);
         }
-        let element = reader
-            .complete(element)
-            .map_err(|error| from_xml(error, self.text))?;
+        let element = match reader.complete(element) {
+            Ok(element) => element,
+            Err(error) => {
+                self.scopes.leave();
+                return self.stopped(reader, error);
+            }
+        };
         let field = Field::of(vocabulary, element.local());
         match (self.open.last_mut(), field) {
             (Some(Part::Entry(draft)), Some(field)) => {
@@ -363,7 +375,7 @@ impl<'t> Reading<'t> {
             self.open.push(Part::Channel);
             return Ok(());
         }
-        if self.drafts.len() >= self.most {
+        if self.drafts.len().saturating_add(self.unreadable) >= self.most {
             let kind = Kind::TooMany { limit: self.most };
             return Err(Error::new(kind, self.text, element.start_tag().start));
         }
@@ -376,6 +388,27 @@ impl<'t> Reading<'t> {
             link: None,
         })));
         Ok(())
+    }
+
+    /// Goes on past the entry that is open where `error`, which the reader
+    /// stopped at, is that it nests too deep: one entry's markup is its
+    /// author's, and costs no other entry of the feed.
+    fn stopped(
+        &mut self,
+        reader: &mut Reader<'t>,
+        error: lunarlight_xml::Error,
+    ) -> Result<(), Error> {
+        let deep = matches!(error.reason(), lunarlight_xml::Kind::TooDeep { .. });
+        if !deep || !matches!(self.open.last(), Some(Part::Entry(_))) {
+            return Err(from_xml(error, self.text));
+        }
+        self.scopes.leave();
+        self.open.pop();
+        self.unreadable = self.unreadable.saturating_add(1);
+        // Each part that is open is one element.
+        reader
+            .pass_over(self.open.len())
+            .map_err(|error| from_xml(error, self.text))
     }
 
     /// Closes the innermost part, and keeps it if it is an entry.

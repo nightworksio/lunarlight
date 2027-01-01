@@ -103,6 +103,7 @@ pub struct Found {
     polled: Polled<Entry>,
     head: Option<Head>,
     date: Option<Timestamp>,
+    unreadable: usize,
 }
 
 impl Found {
@@ -133,6 +134,14 @@ impl Found {
     #[must_use]
     pub const fn date(&self) -> Option<Timestamp> {
         self.date
+    }
+
+    /// How many entries of the pages read nest too deep and are passed over,
+    /// as [`Feed::unreadable`](crate::Feed::unreadable) counts a page's. The
+    /// cursor remembers none of them, so each poll counts those it reads.
+    #[must_use]
+    pub const fn unreadable(&self) -> usize {
+        self.unreadable
     }
 }
 
@@ -175,6 +184,8 @@ pub struct Poll {
     head: Option<Head>,
     /// When the first page was answered.
     date: Option<Timestamp>,
+    /// How many entries of the pages read are passed over.
+    unreadable: usize,
 }
 
 impl Poll {
@@ -195,6 +206,7 @@ impl Poll {
             found: Vec::new(),
             head: None,
             date: None,
+            unreadable: 0,
         }
     }
 
@@ -236,6 +248,7 @@ impl Poll {
             polled: self.read.polled(found, self.remembered()),
             head: self.head.take(),
             date: self.date,
+            unreadable: self.unreadable,
         })
     }
 }
@@ -285,6 +298,7 @@ impl Flow for Poll {
         self.found.clear();
         self.head = None;
         self.date = None;
+        self.unreadable = 0;
         self.read.asked(self.asking(self.address.clone()))
     }
 
@@ -321,6 +335,7 @@ impl Flow for Poll {
         if first {
             self.head = Some(feed.head());
         }
+        self.unreadable = self.unreadable.saturating_add(feed.unreadable());
         let next = feed.next().map(ToOwned::to_owned);
         let stamps: Vec<Stamped> = feed
             .entries()
