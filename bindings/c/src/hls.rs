@@ -75,6 +75,69 @@ pub unsafe extern "C" fn lunarlight_hls_rewrite(
     })
 }
 
+/// Every address a player might find in the bytes at `bytes`, whether or not
+/// they are a playlist, read with what the JSON at `options` writes: a JSON
+/// list of them, each as reading a playlist answers one.
+///
+/// # Safety
+///
+/// Each pointer is null or valid for what it is, as of every function.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lunarlight_hls_every(
+    bytes: *const u8,
+    bytes_len: usize,
+    options: *const u8,
+    options_len: usize,
+    secrets: LunarlightSecrets,
+    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    boundary!(failure, place[out] => {
+        // SAFETY: the caller lends `bytes_len` bytes at `bytes`.
+        let bytes = unsafe { crate::abi::bytes(bytes, bytes_len) }?;
+        // SAFETY: the caller lends `options_len` bytes at `options`.
+        let options = unsafe { text(options, options_len) }?;
+        // SAFETY: the caller lends the handles of `secrets`.
+        let secrets = unsafe { self::secrets(secrets) }?;
+        Ok(answered(out, hls::every(bytes, options, &secrets)?))
+    })
+}
+
+/// The same text written again, with every byte but those addresses as it
+/// was: the JSON list at `replace` has an entry for each, in their order,
+/// null for one that is kept.
+///
+/// # Safety
+///
+/// Each pointer is null or valid for what it is, as of every function.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lunarlight_hls_rewrite_every(
+    bytes: *const u8,
+    bytes_len: usize,
+    options: *const u8,
+    options_len: usize,
+    replace: *const u8,
+    replace_len: usize,
+    secrets: LunarlightSecrets,
+    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    boundary!(failure, place[out] => {
+        // SAFETY: the caller lends `bytes_len` bytes at `bytes`.
+        let bytes = unsafe { crate::abi::bytes(bytes, bytes_len) }?;
+        // SAFETY: the caller lends `options_len` bytes at `options`.
+        let options = unsafe { text(options, options_len) }?;
+        // SAFETY: the caller lends `replace_len` bytes at `replace`.
+        let replace = unsafe { text(replace, replace_len) }?;
+        // SAFETY: the caller lends the handles of `secrets`.
+        let secrets = unsafe { self::secrets(secrets) }?;
+        Ok(answered(
+            out,
+            hls::rewrite_every(bytes, options, replace, &secrets)?,
+        ))
+    })
+}
+
 /// The attribute's value the text at `value` writes, by each type it reads
 /// as, or JSON's null where it is none.
 ///

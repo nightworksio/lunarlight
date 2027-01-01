@@ -588,6 +588,38 @@ enum LunarlightStatus lunarlight_hls_rewrite(const uint8_t *bytes,
                                              struct LunarlightBuffer *out,
                                              struct LunarlightFailure *failure);
 
+// Every address a player might find in the bytes at `bytes`, whether or not
+// they are a playlist, read with what the JSON at `options` writes: a JSON
+// list of them, each as reading a playlist answers one.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_hls_every(const uint8_t *bytes,
+                                           size_t bytes_len,
+                                           const uint8_t *options,
+                                           size_t options_len,
+                                           struct LunarlightSecrets secrets,
+                                           struct LunarlightBuffer *out,
+                                           struct LunarlightFailure *failure);
+
+// The same text written again, with every byte but those addresses as it
+// was: the JSON list at `replace` has an entry for each, in their order,
+// null for one that is kept.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_hls_rewrite_every(const uint8_t *bytes,
+                                                   size_t bytes_len,
+                                                   const uint8_t *options,
+                                                   size_t options_len,
+                                                   const uint8_t *replace,
+                                                   size_t replace_len,
+                                                   struct LunarlightSecrets secrets,
+                                                   struct LunarlightBuffer *out,
+                                                   struct LunarlightFailure *failure);
+
 // The attribute's value the text at `value` writes, by each type it reads
 // as, or JSON's null where it is none.
 //
