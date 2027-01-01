@@ -274,6 +274,12 @@ impl FunctionErrorKind {
     pub const fn name(self) -> &'static str {
         self.kind().name()
     }
+
+    /// The kind named `name`, as a host's function answers it.
+    #[must_use]
+    pub fn named(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|kind| kind.name() == name)
+    }
 }
 
 impl From<FunctionErrorKind> for ErrorKind {
