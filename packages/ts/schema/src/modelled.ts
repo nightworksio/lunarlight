@@ -535,8 +535,7 @@ class Reader {
     body(id: number): Type {
         const type = this.#said(id);
         const keywords = this.#schema.keywords(id);
-        const marked =
-            keywords !== undefined && (keywords.secret || this.#hides(unread(keywords)));
+        const marked = keywords !== undefined && (keywords.secret || this.#hides(unread(keywords)));
         return marked ? secret(type) : type;
     }
 
@@ -749,8 +748,7 @@ class Reader {
                 const doc = this.doc(id);
                 const own = this.#schema.keywords(id)?.preset;
                 // What a secret is where it is left out is as much of one.
-                const preset =
-                    own === undefined || hidden || this.#hides([id]) ? undefined : own;
+                const preset = own === undefined || hidden || this.#hides([id]) ? undefined : own;
                 this.#spend(1 + characters(name) + textWeight(doc) + presetWeight(preset));
                 const said = this.refer(id);
                 const type = hidden ? secret(said) : said;
