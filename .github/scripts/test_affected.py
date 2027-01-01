@@ -105,8 +105,9 @@ class Workflows(unittest.TestCase):
         self.assertTrue(commands[1].endswith(" --all-targets -- -D warnings"))
 
     def test_a_pull_request_is_held_against_its_base_and_a_landed_push_against_itself(self):
-        landed = {"ci": "needs.bases.outputs.landed", "php": "steps.landed.outputs.commit",
-                  "python": "steps.landed.outputs.commit", "codeql": None}
+        landed = {"ci": "needs.bases.outputs.preflight || needs.bases.outputs.landed",
+                  "php": "steps.preflight.outputs.base || steps.landed.outputs.commit",
+                  "python": "steps.preflight.outputs.base || steps.landed.outputs.commit", "codeql": None}
         for workflow, commit in landed.items():
             base = "github.event.pull_request.base.sha" + (f" || {commit}" if commit else "")
             with self.subTest(workflow=workflow):
@@ -228,8 +229,7 @@ class Suites(unittest.TestCase):
         self.assertIn("php", found)
         self.assertFalse({"go", "python", "c", "jvm"} & found, "none has a package of it")
         found = suites(["vectors/hls/read/a.json"], "crate lunarlight-hls\nvectors hls\n")
-        self.assertLessEqual({"c", "jvm"}, found)
-        self.assertNotIn("go", found)
+        self.assertLessEqual({"c", "jvm", "go"}, found)
 
     def test_every_component_a_package_reads_vectors_of_reaches_it(self):
         for packages, reading in (("packages/go", r'\bvectors\.(?:Read|Files)\(t, "([a-z]+)"'),

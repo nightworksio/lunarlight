@@ -140,10 +140,10 @@ class Preflight(unittest.TestCase):
                 with self.subTest(workflow=workflow, job=job):
                     self.assertRegex(inputs, r"(?m)^      pull-request-base: \$\{\{ needs\.(bases|reach)\.outputs"
                                              r"\.preflight \}\}$")
-        self.assertEqual(jobs, ["ci.rust", "ci.ts", "php.extension"])
+        self.assertEqual(jobs, ["ci.rust", "ci.ts", "php.extension", "php.package", "python.native"])
 
     def test_the_kit_holds_its_tiers_to_the_event_its_kit_job_names(self):
-        for kit in ["kit-rust", "kit-ts"]:
+        for kit in ["kit-rust", "kit-ts", "kit-php"]:
             text = self.text(kit)
             jobs = text.split("\n  bases:\n", 1)[1]
             with self.subTest(kit=kit):
