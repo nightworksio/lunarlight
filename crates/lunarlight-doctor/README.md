@@ -44,6 +44,11 @@ std::process::exit(report.exit_code(ExitCodes::FAILURES).into());
   (SARIF 2.1.0), `CodeQuality` (GitLab's Code Quality report) and
   `Annotated` (the annotations of a check run). Nothing here
   prints, reads the environment or ends the process.
+- `Display` is a report's English. `Text::translated` and
+  `Markdown::translated` put the words around the findings, such as the
+  name of each part and the count, into a reader's language, by a function
+  over the messages of `MESSAGES`. What a check found stays in the words
+  it was written in.
 - `Annotated` places each check that did not simply hold on the
   line its finding points at, or on line 1 of its file, and lists one
   that points at no file apart, or puts it at a file the caller names,

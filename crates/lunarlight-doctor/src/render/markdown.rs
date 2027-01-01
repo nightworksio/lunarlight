@@ -3,7 +3,10 @@
 use std::fmt::{self, Write as _};
 
 use lunarlight_ci::{Inline, MOST_STEP_SUMMARY_BYTES, Summary};
+use lunarlight_said::{Message, Said};
 
+use super::words::{Say, words};
+use crate::messages;
 use crate::report::{Checked, Report};
 use crate::status::Status;
 
@@ -90,10 +93,36 @@ impl<'a> Markdown<'a> {
     }
 }
 
+impl Markdown<'_> {
+    /// The same summary, each word this renderer says itself in the language
+    /// `say` puts it into, and in English where it has none for it, as
+    /// [`Text::translated`](crate::Text::translated) says: the count, the
+    /// name of each part of a finding, and what was left out to fit. What
+    /// `say` answers is no markup, as no text of the report is.
+    #[must_use]
+    pub fn translated(&self, say: &dyn Fn(&Said<'_>) -> Option<String>) -> String {
+        let (markdown, say) = (*self, Some(say));
+        Written { markdown, say }.to_string()
+    }
+}
+
 impl fmt::Display for Markdown<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let report = self.report;
-        let head = head(report);
+        let (markdown, say) = (*self, None);
+        fmt::Display::fmt(&Written { markdown, say }, f)
+    }
+}
+
+/// A summary, said in the language of `say` where there is one.
+struct Written<'a> {
+    markdown: Markdown<'a>,
+    say: Option<Say<'a>>,
+}
+
+impl fmt::Display for Written<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let report = self.markdown.report;
+        let head = self.head();
         let sections: Vec<String> = ORDER
             .iter()
             .flat_map(|status| {
@@ -102,68 +131,84 @@ impl fmt::Display for Markdown<'_> {
                     .iter()
                     .filter(move |checked| checked.finding().status() == *status)
             })
-            .map(section)
+            .map(|checked| self.section(checked))
             .collect();
         Summary::new(&head, &sections)
-            .within(self.within)
+            .within(self.markdown.within)
             .write(f, |cut| {
-                format!(
-                    "\nLeft out to fit in {} bytes: {} of {} checks.\n",
-                    cut.limit, cut.left, cut.total
-                )
+                let left = messages::left_out(cut.limit, cut.left, cut.total);
+                format!("\n{}\n", self.told(&left))
             })
     }
 }
 
-/// The report's name, its status and its count.
-fn head(report: &Report) -> String {
-    format!(
-        "## {}: {}\n\n{} failed, {} warned, {} ok, {} skipped\n",
-        Inline(report.name()),
-        report.status(),
-        report.count(Status::Fail),
-        report.count(Status::Warn),
-        report.count(Status::Ok),
-        report.count(Status::Skip),
-    )
-}
-
-/// The section of one check: its status and title, then what it found.
-fn section(checked: &Checked) -> String {
-    let finding = checked.finding();
-    let mut section = format!(
-        "\n### {}: {}\n\n- id: <code>{}</code>\n- what: {}\n",
-        finding.status(),
-        Inline(checked.title()),
-        Inline(checked.id()),
-        Inline(finding.what()),
-    );
-    // Writing to a `String` cannot fail, so there is no error to hand on.
-    if let Some(means) = finding.means() {
-        let _ = writeln!(section, "- means: {}", Inline(means));
-    }
-    if let Some(todo) = finding.todo() {
-        let _ = writeln!(section, "- todo: {}", Inline(todo));
-    }
-    if let Some(location) = finding.location() {
-        let _ = writeln!(
-            section,
-            "- at: <code>{}</code>",
-            Inline(&location.to_string())
-        );
-    }
-    if !finding.evidence().is_empty() {
-        section.push_str("- evidence:\n");
-        for evidence in finding.evidence() {
-            let _ = writeln!(
-                section,
-                "  - <code>{}</code>: {}",
-                Inline(evidence.name()),
-                Inline(&evidence.printed())
-            );
+impl Written<'_> {
+    /// `message` as the summary says it: the crate's own English, or what
+    /// `say` answers with nothing in it that is markup.
+    fn told(&self, message: &Message<'_>) -> String {
+        match self.say {
+            None => message.english().to_owned(),
+            Some(_) => Inline(&words(message, self.say)).to_string(),
         }
     }
-    section
+
+    /// The report's name, its status and its count.
+    fn head(&self) -> String {
+        let report = self.markdown.report;
+        let tally = messages::tally(
+            report.count(Status::Fail),
+            report.count(Status::Warn),
+            report.count(Status::Ok),
+            report.count(Status::Skip),
+        );
+        format!(
+            "## {}: {}\n\n{}\n",
+            Inline(report.name()),
+            report.status(),
+            self.told(&tally)
+        )
+    }
+
+    /// The section of one check: its status and title, then what it found.
+    fn section(&self, checked: &Checked) -> String {
+        let finding = checked.finding();
+        let mut section = format!(
+            "\n### {}: {}\n\n- {}: <code>{}</code>\n- {}: {}\n",
+            finding.status(),
+            Inline(checked.title()),
+            self.told(&messages::field_id()),
+            Inline(checked.id()),
+            self.told(&messages::field_what()),
+            Inline(finding.what()),
+        );
+        // Writing to a `String` cannot fail, so there is no error to hand on.
+        if let Some(means) = finding.means() {
+            let name = self.told(&messages::field_means());
+            let _ = writeln!(section, "- {name}: {}", Inline(means));
+        }
+        if let Some(todo) = finding.todo() {
+            let name = self.told(&messages::field_todo());
+            let _ = writeln!(section, "- {name}: {}", Inline(todo));
+        }
+        if let Some(location) = finding.location() {
+            let name = self.told(&messages::field_at());
+            let place = location.to_string();
+            let _ = writeln!(section, "- {name}: <code>{}</code>", Inline(&place));
+        }
+        if !finding.evidence().is_empty() {
+            let name = self.told(&messages::field_evidence());
+            let _ = writeln!(section, "- {name}:");
+            for evidence in finding.evidence() {
+                let _ = writeln!(
+                    section,
+                    "  - <code>{}</code>: {}",
+                    Inline(evidence.name()),
+                    Inline(&evidence.printed())
+                );
+            }
+        }
+        section
+    }
 }
 
 #[cfg(test)]
@@ -176,6 +221,7 @@ mod tests {
     use lunarlight_testkit::fits;
 
     use crate::render::testing::{SPECIMEN_KEY, specimen};
+    use crate::render::words::testing::by_id;
 
     /// The summary of the specimen, whole.
     const SPECIMEN: &str = "\
@@ -399,5 +445,45 @@ mod tests {
             assert!(!fits(&report.markdown(), room), "{room}");
         }
         assert!(fits(&report.markdown(), whole));
+    }
+
+    #[test]
+    fn a_summary_is_read_in_the_language_of_its_reader() {
+        let mut report = Report::new("doctor");
+        report.push(
+            "a",
+            "A",
+            Finding::warn("what", "means", "todo")
+                .at(Location::at_line("a", 3))
+                .shown("seen", "it"),
+        );
+        let english = report.markdown().to_string();
+        assert_eq!(report.markdown().translated(&|_| None), english);
+        let told = report.markdown().translated(&by_id);
+        assert_eq!(
+            told,
+            format!(
+                concat!(
+                    "## doctor: warn\n\n{}\n\n### warn: A\n\n",
+                    "- {}: <code>a</code>\n- {}: what\n- means: means\n- {}: todo\n",
+                    "- {}: <code>{}</code>\n- {}:\n  - <code>seen</code>: it\n",
+                ),
+                Inline("doctor.tally"),
+                Inline("doctor.field.id"),
+                Inline("doctor.field.what"),
+                Inline("a\n<b>"),
+                Inline("doctor.field.at"),
+                Inline("a:3"),
+                Inline("doctor.field.evidence"),
+            )
+        );
+        assert!(!told.contains("<b>"), "{told}");
+        // What was left out to fit is said so too.
+        let cut = report
+            .markdown()
+            .within(told.len().saturating_sub(1))
+            .translated(&by_id);
+        let left = format!("\n{}\n", Inline("doctor.left_out"));
+        assert!(cut.ends_with(&left), "{cut}");
     }
 }

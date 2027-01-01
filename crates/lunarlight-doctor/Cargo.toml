@@ -66,6 +66,8 @@ lunarlight-lines.workspace = true
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-redact = { workspace = true, optional = true }
+# What a report says around its findings: a message's id with its arguments.
+lunarlight-said.workspace = true
 # The value of a piece of evidence is a text that may carry secrets, held so
 # that no renderer can print one.
 lunarlight-secret.workspace = true

@@ -2,9 +2,13 @@
 
 use std::fmt::{self, Write as _};
 
+use lunarlight_said::Said;
+use lunarlight_shown::{Shown, ShownLines, columns};
+
+use super::words::{Say, words};
+use crate::messages;
 use crate::report::Report;
 use crate::status::Status;
-use lunarlight_shown::{Shown, ShownLines};
 
 /// What a line begins with when it continues the value of the line above.
 const CONTINUED: &str = "  | ";
@@ -56,37 +60,101 @@ impl<'a> Text<'a> {
     }
 }
 
+impl Text<'_> {
+    /// The same lines, each word this renderer says itself in the language
+    /// `say` puts it into, and in English where it has none for it: the name
+    /// of each part of a finding, and the count. What a check found stays in
+    /// the words it was written in, and a status is the word it has in every
+    /// language.
+    ///
+    /// `say` is handed what a message says, as a catalog read from
+    /// [`MESSAGES`](crate::MESSAGES) answers it. What it answers is written
+    /// as every value is: it starts no line and hides no character.
+    ///
+    /// ```
+    /// use lunarlight_doctor::{Finding, Report};
+    ///
+    /// let mut report = Report::new("acme doctor");
+    /// report.push("config", "The config", Finding::ok("It reads."));
+    /// let text = report.text().translated(&|said| match said.id() {
+    ///     "doctor.field.what" => Some("wat".to_owned()),
+    ///     _ => None,
+    /// });
+    /// assert!(text.contains("  wat:   It reads.\n"));
+    /// ```
+    #[must_use]
+    pub fn translated(&self, say: &dyn Fn(&Said<'_>) -> Option<String>) -> String {
+        let report = self.report;
+        let say = Some(say);
+        Lines { report, say }.to_string()
+    }
+}
+
 impl fmt::Display for Text<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let report = self.report;
+        fmt::Display::fmt(&Lines { report, say: None }, f)
+    }
+}
+
+/// The lines of a report, said in the language of `say` where there is one.
+struct Lines<'a> {
+    report: &'a Report,
+    say: Option<Say<'a>>,
+}
+
+impl fmt::Display for Lines<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let report = self.report;
+        let [what, means, todo, at] = self.leads();
         for checked in report.checks() {
             let finding = checked.finding();
             let named = format!("{}: {}", checked.id(), checked.title());
             lines_after(f, &tag(finding.status()), &named)?;
-            lines_after(f, "  what:  ", finding.what())?;
-            if let Some(means) = finding.means() {
-                lines_after(f, "  means: ", means)?;
+            lines_after(f, &what, finding.what())?;
+            if let Some(said) = finding.means() {
+                lines_after(f, &means, said)?;
             }
-            if let Some(todo) = finding.todo() {
-                lines_after(f, "  todo:  ", todo)?;
+            if let Some(said) = finding.todo() {
+                lines_after(f, &todo, said)?;
             }
             if let Some(location) = finding.location() {
-                lines_after(f, "  at:    ", &location.to_string())?;
+                lines_after(f, &at, &location.to_string())?;
             }
             for evidence in finding.evidence() {
                 let seen = format!("{}: {}", evidence.name(), evidence.printed());
                 lines_after(f, "  - ", &seen)?;
             }
         }
-        let counted = format!(
-            "{}: {} failed, {} warned, {} ok, {} skipped",
+        let counted = messages::counted(
             report.name(),
             report.count(Status::Fail),
             report.count(Status::Warn),
             report.count(Status::Ok),
             report.count(Status::Skip),
         );
+        let counted = words(&counted, self.say);
         lines_after(f, &tag(report.status()), &counted)
+    }
+}
+
+impl Lines<'_> {
+    /// What each part of a finding begins its line with: its name, padded to
+    /// the longest of them, so that what follows lines up.
+    fn leads(&self) -> [String; 4] {
+        let names = [
+            messages::field_what(),
+            messages::field_means(),
+            messages::field_todo(),
+            messages::field_at(),
+        ]
+        .map(|name| Shown(&words(&name, self.say)).to_string());
+        let widest = names.iter().map(|name| columns(name)).max();
+        let widest = widest.unwrap_or_default();
+        names.map(|name| {
+            let past = " ".repeat(widest.saturating_sub(columns(&name)));
+            format!("  {name}:{past} ")
+        })
     }
 }
 
@@ -119,6 +187,7 @@ mod tests {
     use lunarlight_testkit::fits;
 
     use crate::render::testing::{SPECIMEN_KEY, specimen};
+    use crate::render::words::testing::by_id;
     use crate::report::Report;
 
     #[test]
@@ -148,6 +217,31 @@ mod tests {
   todo:  Run the doctor where it is set.
 [fail] acme doctor: 1 failed, 1 warned, 1 ok, 1 skipped
 "
+        );
+    }
+
+    #[test]
+    fn a_report_is_read_in_the_language_of_its_reader() {
+        let mut report = Report::new("doctor");
+        report.push(
+            "a",
+            "A",
+            Finding::warn("what", "means", "todo").at(Location::at_line("a.toml", 3)),
+        );
+        let english = report.text().to_string();
+        assert_eq!(report.text().translated(&|_| None), english);
+        // Each name is padded to the longest, a break in one is written out,
+        // and one the language has no word for is in English.
+        assert_eq!(
+            report.text().translated(&by_id),
+            concat!(
+                "[warn] a: A\n",
+                "  doctor.field.what: what\n",
+                "  means:             means\n",
+                "  a\\n<b>:            todo\n",
+                "  doctor.field.at:   a.toml:3\n",
+                "[warn] doctor.counted\n",
+            )
         );
     }
 

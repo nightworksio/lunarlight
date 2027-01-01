@@ -21,6 +21,7 @@ mod markdown;
 #[cfg(feature = "ci")]
 mod sarif;
 mod text;
+mod words;
 
 #[cfg(feature = "ci")]
 pub use annotated::{Annotated, Placed};
