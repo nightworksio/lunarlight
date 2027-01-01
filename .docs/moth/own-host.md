@@ -219,6 +219,13 @@ the timer you handed the request over with. Where your host stops before that
 work is done, call `app.undone()`: write each of its `names()` into your log, and
 run its `telling()`, so that each piece gives back what it took.
 
+A handler, a job and work left may each name a job to run later, a `Wake`. Take
+one off an answer with `Wake::taken` before you send it, and fire its job with
+`App::fire` at its instant. Hand `App::waking_left` what keeps one of left work,
+once, as you start to serve. Where your host waits for no instant, give each of an
+answer to `App::unwoken`, which logs that it is not run; left work's are logged for
+you.
+
 ## Who the client is
 
 A request does not say where it came from. Hand over the address the runtime
