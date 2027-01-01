@@ -19,6 +19,14 @@ export const repeated = (value: number, length: number): Bytes =>
 export const decoded = (text: string): Bytes => fromBase64(text) ?? new Uint8Array();
 export const sequence = (...parts: Bytes[]): Bytes => write(SEQUENCE, ...parts);
 
+/** What `half` is, which the fixture holds. */
+export function there<T>(half: T | undefined): T {
+    if (half === undefined) {
+        throw new TypeError('the fixture is a private key');
+    }
+    return half;
+}
+
 /** What `read` throws, by its kind, or nothing where it reads. */
 export function refused(read: () => unknown): string | undefined {
     try {

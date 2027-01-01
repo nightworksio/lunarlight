@@ -72,7 +72,7 @@ export class Network {
             throw new MadeError('network');
         }
         const mask = Uint8Array.from(octets, (_, at) => maskOf(bits - at * 8));
-        if (octets.some((octet, at) => (octet & ~(mask[at] ?? 0)) !== 0)) {
+        if (octets.some((octet, at) => (octet & ~Number(mask[at])) !== 0)) {
             throw new MadeError('network');
         }
         return new Network(write(implicit(7), octets, mask), four);

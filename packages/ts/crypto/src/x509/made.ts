@@ -4,6 +4,8 @@
 
 import {
     type Bytes,
+    append,
+    characters,
     holdsControl,
     hostNameFault,
     joined,
@@ -394,14 +396,6 @@ export async function certificateOf(
     return Certificate.read(write(SEQUENCE, tbs, signed.identifier, bits));
 }
 
-/**
- * The characters of `name`, as RFC 5280 counts them and the crate's `chars()` does: code points,
- * not UTF-16's units.
- */
-function characters(name: string): number {
-    return Array.from(name).length;
-}
-
 /** The common name `asked` is given, or the first name in DNS that fits one. */
 function common(asked: Asked): string | undefined {
     return (
@@ -507,7 +501,7 @@ function extensionsOf(
         extension(BASIC_CONSTRAINTS, true, NO_AUTHORITY),
         extension(KEY_USAGE, true, usage),
     ];
-    written.push(...keyPurposes(parts.purposes));
+    append(written, keyPurposes(parts.purposes));
     const unnamed = common(parts) === undefined;
     written.push(extension(SUBJECT_ALT_NAME, unnamed, generalNames(asked)), identified(spki));
     if (issuer !== undefined) {
