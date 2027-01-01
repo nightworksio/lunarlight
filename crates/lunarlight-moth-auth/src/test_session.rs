@@ -31,7 +31,7 @@ use lunarlight_store::{Current, Kv};
 /// use lunarlight_moth::{App, TestHost};
 /// use lunarlight_moth_auth::{AppAuth, Session, TestSession};
 /// use lunarlight_signin::Sessions;
-/// use lunarlight_testkit::{StoppedClock, FakeKv, FakeRandom, answered};
+/// use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock, answered};
 /// use std::sync::Arc;
 ///
 /// async fn me(session: Session) -> String {

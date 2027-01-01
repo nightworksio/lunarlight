@@ -66,7 +66,7 @@ pub const SWEEP_JOB: &str = "sign-in-sweep";
 /// use lunarlight_rand::Undrawn;
 /// use lunarlight_secret::Secret;
 /// use lunarlight_signin::{Bearers, Sessions};
-/// use lunarlight_testkit::{StoppedClock, FakeKv};
+/// use lunarlight_testkit::{FakeKv, StoppedClock};
 /// use lunarlight_token::Keys;
 ///
 /// let key = SharedKey::new(Secret::named("API_KEY", vec![7; 32]))?;
@@ -250,7 +250,7 @@ pub trait AppAuth: Sized {
     /// use lunarlight_moth_auth::{AccessToken, ApiAccess, AppAuth, Scopes};
     /// use lunarlight_oauth::{Client, Introspector, ProtectedResource};
     /// use lunarlight_secret::Secret;
-    /// use lunarlight_testkit::{StoppedClock, ScriptedHttp, answered};
+    /// use lunarlight_testkit::{ScriptedHttp, StoppedClock, answered};
     ///
     /// /// What reading the notes needs.
     /// struct Reads;
@@ -333,7 +333,7 @@ pub trait AppAuth: Sized {
     /// use lunarlight_signin::Sessions;
     /// use lunarlight_store::PageSize;
     /// use lunarlight_testkit::schedule::utc;
-    /// use lunarlight_testkit::{StoppedClock, FakeKv};
+    /// use lunarlight_testkit::{FakeKv, StoppedClock};
     ///
     /// let (kv, clock) = (Arc::new(FakeKv::default()), StoppedClock::default());
     /// let (hourly, size) = (utc("7 * * * *")?, PageSize::new(200)?);
