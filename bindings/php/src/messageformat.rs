@@ -29,6 +29,7 @@ mod samples;
 mod unreadable;
 
 use std::collections::BTreeMap;
+use std::ops::Range;
 
 use ext_php_rs::boxed::ZBox;
 use ext_php_rs::builders::ModuleBuilder;
@@ -182,22 +183,26 @@ fn written(value: &Value) -> Result<Zval, PhpException> {
     }
 }
 
-/// `errors` as PHP's arrays of their kind and their place.
+/// `errors` as PHP's arrays of their kind, their line and their place.
 fn errors(errors: &[MessageError]) -> Result<ZBox<ZendHashTable>, PhpException> {
     let mut list = ZendHashTable::new();
     for error in errors {
-        let span = error.span();
-        list.push(place(error.kind(), span.start, span.end)?)?;
+        list.push(place(error.kind(), error.place().line(), &error.span())?)?;
     }
     Ok(list)
 }
 
-/// `['kind' => …, 'start' => …, 'end' => …]`.
-fn place(kind: &str, start: usize, end: usize) -> Result<ZBox<ZendHashTable>, PhpException> {
+/// `['kind' => …, 'line' => …, 'start' => …, 'end' => …]`.
+fn place(
+    kind: &str,
+    line: usize,
+    span: &Range<usize>,
+) -> Result<ZBox<ZendHashTable>, PhpException> {
     let mut place = ZendHashTable::new();
     place.insert("kind", kind)?;
-    place.insert("start", whole(start))?;
-    place.insert("end", whole(end))?;
+    place.insert("line", whole(line))?;
+    place.insert("start", whole(span.start))?;
+    place.insert("end", whole(span.end))?;
     Ok(place)
 }
 

@@ -1,6 +1,8 @@
 //! `Lunarlight\MessageFormat\Unreadable`: a message, or a `Plural-Forms`
 //! header, that cannot be read, with every error of it.
 
+use std::ops::Range;
+
 use ext_php_rs::convert::IntoZval;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
@@ -28,11 +30,13 @@ use crate::thrown::{Made, thrown_by_factories};
 #[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct Unreadable {
-    /// Each error's kind, and its place.
-    errors: Vec<(&'static str, usize, usize)>,
+    errors: Vec<Placed>,
     /// The crate's error the refusal is explained with, where there is one.
     refusal: Option<Refusal>,
 }
+
+/// An error's kind, the line its first byte is on, and its place.
+type Placed = (&'static str, usize, Range<usize>);
 
 /// The crate's error a message or a header could not be read for.
 enum Refusal {
@@ -57,8 +61,8 @@ impl Unreadable {
     #[php(getter)]
     pub fn get_errors(&self) -> Result<Zval, PhpException> {
         let mut errors = ZendHashTable::new();
-        for (kind, start, end) in &self.errors {
-            errors.push(super::place(kind, *start, *end)?)?;
+        for (kind, line, span) in &self.errors {
+            errors.push(super::place(kind, *line, span)?)?;
         }
         errors.into_zval(false).map_err(PhpException::from)
     }
@@ -92,13 +96,12 @@ impl Explain for Unreadable {
     }
 }
 
-/// Each of `errors`, by its kind and its place.
-fn placed(errors: &[MessageError]) -> Vec<(&'static str, usize, usize)> {
-    let placed = errors.iter().map(|error| {
-        let span = error.span();
-        (error.kind(), span.start, span.end)
-    });
-    placed.collect()
+/// Each of `errors`, by its kind, its line and its place.
+fn placed(errors: &[MessageError]) -> Vec<Placed> {
+    let errors = errors.iter();
+    errors
+        .map(|error| (error.kind(), error.place().line(), error.span()))
+        .collect()
 }
 
 impl Unreadable {
@@ -123,8 +126,7 @@ impl Unreadable {
     /// The `Unreadable` of a header that cannot be read, with its one
     /// error, to be thrown.
     pub(super) fn forms(error: PluralFormsError) -> PhpException {
-        let span = error.span();
-        let errors = vec![(error.kind(), span.start, span.end)];
+        let errors = vec![(error.kind(), error.place().line(), error.span())];
         let message = error.to_string();
         let said = error.said().into_owned();
         let fields = Self {
