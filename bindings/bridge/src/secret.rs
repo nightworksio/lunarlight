@@ -279,6 +279,7 @@ pub struct Answer {
 impl Answer {
     /// The answer `json` writes, the secrets it names by their place in
     /// `secrets`.
+    #[cfg(any(feature = "session", feature = "token"))]
     pub(crate) fn of(json: &serde_json::Value, secrets: Vec<Secret>) -> Self {
         Self {
             json: failure::written(json),
