@@ -523,7 +523,8 @@ mod runner {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Made {
-        made: String,
+        #[serde(rename = "made")]
+        how: String,
         reason: String,
         after_ms: Option<u64>,
         retry: Option<Settings>,
@@ -544,7 +545,7 @@ mod runner {
     /// The failure a case makes, as it says it was made.
     fn made(made: Made) -> Failure {
         let reason = made.reason;
-        match (made.made.as_str(), made.after_ms, made.answer) {
+        match (made.how.as_str(), made.after_ms, made.answer) {
             ("again", None, None) => Failure::again(reason),
             ("after", Some(after), None) => Failure::after(reason, Duration::from_millis(after)),
             ("never", None, None) => Failure::never(reason),
