@@ -25,11 +25,19 @@ pub(super) fn opens(
 ) -> Opened {
     let mut past = value_at(fields, seen, at, opener, apostrophe, glued);
     let raw = seen.raw.get(past.since..).unwrap_or_default();
-    // No string begins with three backticks, so any more than one hold nothing.
-    let ticks = scan::run(raw, |byte| byte == b'`');
+    // No string begins with three backticks, so any more than one hold nothing, with a
+    // backslash before them or not.
+    let ticked = scan::run(raw, |byte| matches!(byte, b'`' | b'\\'));
+    let ticked = raw.get(..ticked).unwrap_or_default();
+    let ticked = scan::back(ticked, |byte| byte == b'\\');
+    let ticks = raw
+        .iter()
+        .take(ticked)
+        .filter(|byte| **byte == b'`')
+        .count();
     let left = match raw {
-        [b'`', b'`', ..] => raw
-            .get(ticks)
+        _ if ticks > 1 => raw
+            .get(ticked)
             .is_some_and(|next| *next != GONE && !is_space(*next)),
         [one @ (b'"' | b'\''), other, next, ..] => {
             one == other && next != one && opener.form != Form::Yaml && !is_apart(Some(next))

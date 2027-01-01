@@ -41,7 +41,7 @@ use regex::bytes::Regex;
 
 use crate::error::RuleError;
 use crate::keys::{self, Keys};
-use crate::scan::{self, Around, LOOK, is_space};
+use crate::scan::{self, Around, LOOK, is_apart, is_space};
 use crate::shape::{RANDOM, compiled};
 use crate::spared;
 
@@ -769,18 +769,21 @@ fn is_note(text: &[u8], property: bool) -> bool {
 }
 
 /// Where the last word of the `value` in `line` starts, which may be a flag, and its
-/// last byte is, which may be the sign of a key where no quote is before the value:
-/// between quotes it is a part of a text.
+/// last byte is, which may be the sign of a key. Not where a quote ends the value and
+/// a word with it: it is a part of a text.
 fn ending_of(line: &[u8], value: Range<usize>) -> (usize, Option<usize>) {
     let start = value.start;
-    let before = line.get(..start).unwrap_or_default();
-    let quoted = matches!(before.last(), Some(b'"' | b'\''));
+    let after = line.get(value.end..).unwrap_or_default();
+    let after = after
+        .get(scan::run(after, |byte| byte == b'\\')..)
+        .unwrap_or_default();
     let text = line.get(value).unwrap_or_default();
-    let last = scan::back(text, |byte| b" \t\"'`,;)]}".contains(&byte));
+    let last = scan::back(text, |byte| b" \t\"'`\\,;)]}".contains(&byte));
     let word = text.get(..last).unwrap_or_default();
     let flag = scan::back(word, |byte| {
         byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-')
     });
+    let quoted = matches!(after.first(), Some(b'"' | b'\'')) && is_apart(after.get(1));
     let sign = (!quoted).then(|| start.saturating_add(last).saturating_sub(1));
     (start.saturating_add(flag), sign)
 }
