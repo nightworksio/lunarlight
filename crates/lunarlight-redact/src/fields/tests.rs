@@ -100,6 +100,14 @@ fn a_value_is_found_however_it_is_written() {
         (r#"{"dek":"abc"}"#, vec!["abc"]),
         ("dek: \"0a1b2c3d4e5f6a7b\"", vec!["0a1b2c3d4e5f6a7b"]),
         ("dek: 0a1b2c3d4e5f6a7b", vec!["0a1b2c3d4e5f6a7b"]),
+    ] {
+        assert_eq!(found(line), values, "{line}");
+    }
+}
+
+#[test]
+fn a_value_is_found_after_a_colon_an_equals_sign_or_a_flag() {
+    for (line, values) in [
         // After a colon.
         ("password: hunter2", vec!["hunter2"]),
         ("password: secret, user: me", vec!["secret"]),
