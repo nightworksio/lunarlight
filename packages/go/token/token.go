@@ -63,15 +63,12 @@ func made(ctx context.Context, name string, request map[string]any, random []byt
 }
 
 // asked is the JSON the engine's function name answers request with, each
-// of secrets lent by its place, read into v.
-func asked(ctx context.Context, name string, request map[string]any, secrets []secret.Secret, v any) error {
-	_, err := native.Run(ctx, component, func(f *native.Frame) (struct{}, error) {
-		if _, err := f.Call(name, f.JSON(request), lend.Secrets(f, secrets), f.OutBuffer()); err != nil {
-			return struct{}{}, err
-		}
-		return struct{}{}, f.TakeJSON(v)
+// of secrets lent by its place, read into a T.
+func asked[T any](ctx context.Context, name string, request map[string]any, secrets []secret.Secret) (T, error) {
+	read, err := native.Run(ctx, component, func(f *native.Frame) (T, error) {
+		return native.JSONOf[T](f, name, f.JSON(request), lend.Secrets(f, secrets))
 	})
-	return raised(err)
+	return read, raised(err)
 }
 
 // Key is a key by its id: its JWK, or of an Ed25519 private key that signs,
@@ -211,8 +208,8 @@ func Read(ctx context.Context, token secret.Secret, keys []Key, expect Expect, n
 		request["written"] = *expect.Written
 	}
 	optional(request, map[string]*string{"issuer": expect.Issuer, "audience": expect.Audience})
-	var read claimsRead
-	if err := asked(ctx, "lunarlight_token_read", request, secrets, &read); err != nil {
+	read, err := asked[claimsRead](ctx, "lunarlight_token_read", request, secrets)
+	if err != nil {
 		return Claims{}, err
 	}
 	return Claims{
@@ -248,9 +245,7 @@ func Random(ctx context.Context, random []byte) (Drawn, error) {
 func HashOf(ctx context.Context, token secret.Secret) (string, error) {
 	var secrets []secret.Secret
 	request := map[string]any{"token": place{Secret: lend.Place(token, &secrets)}}
-	var hash string
-	err := asked(ctx, "lunarlight_token_hash", request, secrets, &hash)
-	return hash, err
+	return asked[string](ctx, "lunarlight_token_hash", request, secrets)
 }
 
 // HashHolds is whether token is the one the hash written is of. It refuses
@@ -258,9 +253,7 @@ func HashOf(ctx context.Context, token secret.Secret) (string, error) {
 func HashHolds(ctx context.Context, token secret.Secret, written string) (bool, error) {
 	var secrets []secret.Secret
 	request := map[string]any{"token": place{Secret: lend.Place(token, &secrets)}, "written": written}
-	var holds bool
-	err := asked(ctx, "lunarlight_token_hash", request, secrets, &holds)
-	return holds, err
+	return asked[bool](ctx, "lunarlight_token_hash", request, secrets)
 }
 
 // HashHexHolds is whether token is the one of the kept hash whose digits
@@ -330,9 +323,7 @@ func (c Codes) Kept(ctx context.Context, purpose, subject string, code secret.Se
 	var secrets []secret.Secret
 	request := c.request(purpose, subject, &secrets)
 	request["code"] = place{Secret: lend.Place(code, &secrets)}
-	var kept string
-	err := asked(ctx, "lunarlight_token_code_kept", request, secrets, &kept)
-	return kept, err
+	return asked[string](ctx, "lunarlight_token_code_kept", request, secrets)
 }
 
 // Holds is whether presented is the code kept for purpose and subject.
@@ -341,7 +332,5 @@ func (c Codes) Holds(ctx context.Context, kept, purpose, subject string, present
 	request := c.request(purpose, subject, &secrets)
 	request["kept"] = kept
 	request["presented"] = place{Secret: lend.Place(presented, &secrets)}
-	var holds bool
-	err := asked(ctx, "lunarlight_token_code_holds", request, secrets, &holds)
-	return holds, err
+	return asked[bool](ctx, "lunarlight_token_code_holds", request, secrets)
 }

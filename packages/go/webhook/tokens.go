@@ -51,10 +51,7 @@ func VerifyToken(ctx context.Context, token PushedToken) (*Verified, error) {
 		request["issuers"] = token.Issuers
 	}
 	made, err := native.Run(ctx, component, func(f *native.Frame) (*Verified, error) {
-		if _, err := f.Call("lunarlight_webhook_verify_token", f.JSON(request), lend.Secrets(f, secrets), f.OutHandle()); err != nil {
-			return nil, err
-		}
-		return verified(f)
+		return verified(f, "lunarlight_webhook_verify_token", f.JSON(request), lend.Secrets(f, secrets))
 	})
 	if err != nil {
 		return nil, refused(err, nil)
@@ -80,10 +77,7 @@ func CheckJWKS(ctx context.Context, jwks []byte) error {
 // expires, so a caller that takes each once refuses it a second time.
 func FromIDToken(ctx context.Context, token *openid.IDToken) (*Verified, error) {
 	made, err := native.Run(ctx, component, func(f *native.Frame) (*Verified, error) {
-		if _, err := f.Call("lunarlight_id_token_verified", f.Handle(native.IDToken(token)), f.OutHandle()); err != nil {
-			return nil, err
-		}
-		return verified(f)
+		return verified(f, "lunarlight_id_token_verified", f.Handle(native.IDToken(token)))
 	})
 	if err != nil {
 		return nil, refused(err, nil)

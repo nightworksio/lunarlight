@@ -402,10 +402,13 @@ func (p proof) of(handle *native.Handle) *Verified {
 	return &Verified{handle: handle, scheme: p.Scheme, proof: p.Proof, id: p.ID, until: p.Until, key: p.Key, digest: p.Digest}
 }
 
-// verified is the delivery the call that wrote OutHandle answers, with
+// verified is the delivery the engine's function name makes of args, with
 // what proved it.
-func verified(f *native.Frame) (*Verified, error) {
-	handle := f.Handed("lunarlight_verified_free")
+func verified(f *native.Frame, name string, args ...native.Arg) (*Verified, error) {
+	handle, err := f.Made(name, "lunarlight_verified_free", args...)
+	if err != nil {
+		return nil, err
+	}
 	proven, err := native.JSONOf[proof](f, "lunarlight_verified_proven", f.Handle(handle))
 	return proven.of(handle), err
 }
@@ -610,10 +613,7 @@ func Verify(ctx context.Context, delivery Delivery) (*Verified, error) {
 		request["most_signatures"] = *delivery.MostSignatures
 	}
 	made, err := native.Run(ctx, component, func(f *native.Frame) (*Verified, error) {
-		if _, err := f.Call("lunarlight_webhook_verify", f.JSON(request), f.Bytes(delivery.Body), lend.Secrets(f, secrets), f.OutHandle()); err != nil {
-			return nil, err
-		}
-		return verified(f)
+		return verified(f, "lunarlight_webhook_verify", f.JSON(request), f.Bytes(delivery.Body), lend.Secrets(f, secrets))
 	})
 	if err != nil {
 		return nil, refused(err, nil)

@@ -209,15 +209,11 @@ func Check(ctx context.Context, origins []string, request Request) (Sent, error)
 		}
 		asked["form"] = form
 	}
-	sent, err := native.Run(ctx, component, func(f *native.Frame) (Sent, error) {
-		if _, err := f.Call("lunarlight_session_check", f.JSON(asked), lend.Secrets(f, secrets), f.OutBuffer()); err != nil {
-			return "", err
-		}
-		var read struct {
-			Sent Sent `json:"sent"`
-		}
-		err := f.TakeJSON(&read)
-		return read.Sent, err
+	type checked struct {
+		Sent Sent `json:"sent"`
+	}
+	read, err := native.Run(ctx, component, func(f *native.Frame) (checked, error) {
+		return native.JSONOf[checked](f, "lunarlight_session_check", f.JSON(asked), lend.Secrets(f, secrets))
 	})
-	return sent, raised(err)
+	return read.Sent, raised(err)
 }
