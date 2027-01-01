@@ -217,10 +217,10 @@ fn a_bucket_is_configured_as_the_sdks_read_one() {
     );
 }
 
-/// What a provider answers whose credentials have the session token `token`.
-fn lasting(token: &'static str) -> Result<lunarlight_aws::Dated, CredentialsError> {
+/// What a provider answers, whose credentials have the session token `token`.
+fn lasting(token: &'static str) -> lunarlight_aws::Dated {
     let keys = keys().with_session_token(Secret::new(token));
-    Ok(lunarlight_aws::Dated::lasting(keys))
+    lunarlight_aws::Dated::lasting(keys)
 }
 
 #[test]
@@ -228,7 +228,7 @@ fn each_request_is_signed_with_what_the_provider_answers_then() {
     let http = ScriptedHttp::default()
         .answering(Method::Head, KEPT, answer(200, ""))
         .answering(Method::Head, KEPT, answer(200, ""));
-    let provider = FakeProvide::answering(lasting("first")).then(lasting("second"));
+    let provider = FakeProvide::answering(Ok(lasting("first"))).then(Ok(lasting("second")));
     let objects = S3Objects::new(&bucket(), &provider, &http, clock()).unwrap();
     let key = "state/kept.json";
     assert_eq!(answered(objects.exists(key)).unwrap(), Ok(true));
