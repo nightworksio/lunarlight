@@ -33,11 +33,13 @@ What is here:
 - `Kept`, what a write makes: the mode of the file and of the
   directories it makes on the way, whether it makes them, and whether
   every directory on the way must be the writer's own. `Kept::OWNER` is
-  a file only its owner can read.
+  a file only its owner can read. It also says whether the umask narrows
+  those modes, and whether what root makes goes to the owner of the
+  directory it is in.
 - `Files`, the port: a read with a bound on its size, a write that
   lands whole, and a removal, each of a `Below` in the directory the
   implementation is rooted at. A file is also made only where none is,
-  and a file or a directory moved, each in one step; a directory is
+  and a file or a directory moved, neither ever replacing; a directory is
   made, taken away where it holds nothing, and listed, and a path asked
   whether something stands at it and when it was last changed.
   `DynFiles` is its twin as a trait object.
@@ -55,7 +57,9 @@ What is here:
   bounds as every other does.
 - `FilesError`, why an implementation did not do what it was asked,
   `FilesErrorKind::Unsupported` among its reasons, for what an
-  implementation cannot do in one step and so does not do; and
+  implementation cannot do without replacing or losing a file, and
+  `FilesErrorKind::Unflushed`, for what is in its place and may not
+  survive a power cut; and
   `Error`, why a path was refused.
 - `Objects`, the port of a store of whole objects by key, a bucket,
   which has no directories, with `DynObjects` and `ObjectsError`,

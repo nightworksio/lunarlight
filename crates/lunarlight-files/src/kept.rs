@@ -6,20 +6,43 @@
 const PERMISSION_BITS: u32 = 0o777;
 
 /// What a write makes: the mode of the file, the mode of each directory it
-/// makes on the way, whether it makes those at all, and whether every
-/// directory below the root on the way must be the writer's own.
+/// makes on the way, whether it makes those at all, whether every
+/// directory below the root on the way must be the writer's own, and whose
+/// what it makes is.
 ///
 /// A mode is the Unix permission bits, and holds none beyond `0o777`. The
 /// file is given its mode exactly, whatever the process's umask, so a file
 /// another program reads has the mode that program needs, and an owner-only
-/// file is never wider. A platform with no modes leaves them out, as its
-/// implementation says.
+/// file is never wider. A caller that leaves that to whoever started the
+/// program asks for [`narrowed_by_umask`](Self::narrowed_by_umask). A
+/// platform with no modes leaves them out, as its implementation says.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Kept {
     file: u32,
     directory: u32,
     makes: bool,
     owned: bool,
+    modes: Modes,
+    owner: Owner,
+}
+
+/// What a mode is given as.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum Modes {
+    /// Exactly, whatever the umask.
+    Exact,
+    /// As the system makes a file: without the bits of the umask.
+    Narrowed,
+}
+
+/// Whose what a write makes is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum Owner {
+    /// The writer's.
+    Writer,
+    /// That of the owner of the directory it is made in, where the writer
+    /// may give a file away.
+    Inherited,
 }
 
 impl Kept {
@@ -31,6 +54,8 @@ impl Kept {
         directory: 0o700,
         makes: true,
         owned: true,
+        modes: Modes::Exact,
+        owner: Owner::Writer,
     };
 
     /// Readable by its owner alone, in directories that may be anybody's:
@@ -46,8 +71,8 @@ impl Kept {
     pub const SHARED: Self = Self {
         file: 0o644,
         directory: 0o755,
-        makes: true,
         owned: false,
+        ..Self::OWNER
     };
 
     /// The same, with the file made as `mode`, its bits beyond `0o777` left
@@ -85,6 +110,55 @@ impl Kept {
     #[must_use]
     pub const fn owning(self, owned: bool) -> Self {
         Self { owned, ..self }
+    }
+
+    /// The same, its modes narrowed by the process's umask where `narrowed`
+    /// says so, as the system makes a file whose maker says nothing more.
+    /// For a program whose person sets the umask to say who reads what it
+    /// makes; a file another program must read asks for its mode exactly.
+    #[must_use]
+    pub const fn narrowed_by_umask(self, narrowed: bool) -> Self {
+        let modes = if narrowed {
+            Modes::Narrowed
+        } else {
+            Modes::Exact
+        };
+        Self { modes, ..self }
+    }
+
+    /// The same, what root makes given to the owner and the group of the
+    /// directory it is made in where `inherited` says so. For a program a
+    /// person runs with `sudo` once, over files that are theirs: what it
+    /// left as root's they could not write again.
+    ///
+    /// It is given away by its own handle, before it has its name, so
+    /// nothing else is given in its place. A writer that is not root gives
+    /// nothing away, and what it makes is its own.
+    ///
+    /// Asked for with [`owning`](Self::owning), the directories on the way
+    /// may be root's or those of the owner of the implementation's own
+    /// root, which is who the caller trusts by naming it, and nobody
+    /// else's.
+    #[must_use]
+    pub const fn inheriting_owner(self, inherited: bool) -> Self {
+        let owner = if inherited {
+            Owner::Inherited
+        } else {
+            Owner::Writer
+        };
+        Self { owner, ..self }
+    }
+
+    /// Whether the umask narrows the modes.
+    #[must_use]
+    pub const fn is_narrowed_by_umask(self) -> bool {
+        matches!(self.modes, Modes::Narrowed)
+    }
+
+    /// Whether what root makes goes to the owner of its directory.
+    #[must_use]
+    pub const fn inherits_owner(self) -> bool {
+        matches!(self.owner, Owner::Inherited)
     }
 
     /// The mode the file is made with.
@@ -153,5 +227,19 @@ mod tests {
         assert!(!kept.makes());
         assert!(kept.owned());
         assert_eq!(Kept::OWNER.with_file_mode(0o640).directory_mode(), 0o700);
+    }
+
+    #[test]
+    fn a_mode_is_exact_and_a_file_its_writer_s_unless_it_is_said() {
+        for kept in [Kept::OWNER, Kept::PRIVATE, Kept::SHARED] {
+            assert!(!kept.is_narrowed_by_umask() && !kept.inherits_owner());
+            let narrowed = kept.narrowed_by_umask(true);
+            assert!(narrowed.is_narrowed_by_umask() && !narrowed.inherits_owner());
+            assert_eq!(narrowed.narrowed_by_umask(false), kept);
+            let inherited = kept.inheriting_owner(true);
+            assert!(inherited.inherits_owner() && !inherited.is_narrowed_by_umask());
+            assert_eq!(inherited.file_mode(), kept.file_mode());
+            assert_eq!(inherited.inheriting_owner(false), kept);
+        }
     }
 }

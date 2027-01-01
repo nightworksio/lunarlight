@@ -77,8 +77,11 @@ lunarlight_port::port! {
         /// # Errors
         ///
         /// As [`Files::write`](crate::Files::write) says. What is at its place
-        /// is whole: the file that was there, or the new one where the failure
-        /// is of a step after the move, or of the platform's answer to it.
+        /// is whole: the new file where the refusal is
+        /// [`FilesErrorKind::Unflushed`](crate::FilesErrorKind::Unflushed),
+        /// either where it is
+        /// [`FilesErrorKind::Unavailable`](crate::FilesErrorKind::Unavailable),
+        /// and the file that was there otherwise.
         fn land(&mut self) -> impl Future<Output = Result<(), FilesError>> + Send => land_boxed;
 
         /// Takes away what was written, and leaves the file at its place as it

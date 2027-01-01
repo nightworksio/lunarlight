@@ -901,6 +901,9 @@ impl<'a> Descent<'a> {
         }
         // A count of names in memory, which no sum of reaches `usize::MAX`.
         self.read = self.read.saturating_add(entries.len());
+        // No path reaches a name that is no text, and what is shown of it may
+        // be another file's name. It was read, and so is counted.
+        entries.retain(Entry::is_text);
         entries.sort_by_cached_key(keyed);
         self.open.push(Open {
             prefix: asked.prefix,
