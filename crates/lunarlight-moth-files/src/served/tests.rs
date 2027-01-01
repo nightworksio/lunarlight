@@ -241,13 +241,15 @@ fn a_path_that_names_no_file_is_not_found_whatever_it_carries() {
         let answer = bench.asked(Method::GET, path, "", b"");
         assert_eq!(refused(&answer), not_found, "{path}");
     }
-    let deep = vec!["a"; crate::MOST_DEPTH].join("/");
-    assert_eq!(crate::MOST_DEPTH, 16);
+    for path in ["", "in//a", "in/", "in/../a", "in/%2e%2e/a"] {
+        let answer = bench.asked(Method::GET, path, "", b"");
+        assert_eq!(refused(&answer), not_found, "{path}");
+    }
+    // However deep a path is, it is a file's.
+    let deep = vec!["a"; 40].join("/");
     assert_eq!(refused(&bench.get(&deep)), not_found);
     let ungranted = bench.asked(Method::GET, &deep, "", b"");
     assert_eq!(refused(&ungranted), kind(403, "file_ungranted"));
-    let deeper = bench.asked(Method::GET, &format!("{deep}/a"), "", b"");
-    assert_eq!(refused(&deeper), not_found);
 }
 
 #[test]
@@ -717,7 +719,7 @@ fn a_grant_to_read_lets_nothing_be_written_whatever_the_route() {
         let served = Arc::clone(&served);
         async move { served.write(&asked, body, &logger).await }
     };
-    let app = App::new(()).get(&template("/files", 1), write).unwrap();
+    let app = App::new(()).get(&template("/files"), write).unwrap();
     let host = answered(TestHost::start(app)).unwrap().unwrap();
     let grant = grant(&clock, &Granted::Read, "a.txt");
     let request = Request::get(format!("/files/a.txt?grant={grant}"))

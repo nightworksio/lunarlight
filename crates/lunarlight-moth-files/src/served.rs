@@ -17,7 +17,7 @@ use lunarlight_moth::{
 };
 
 use crate::FileRefused;
-use crate::asked::{Asked, MOST_DEPTH, template};
+use crate::asked::{Asked, template};
 use crate::places::Places;
 
 /// The policy a file is served with: shown all the same, it loads nothing,
@@ -254,13 +254,12 @@ async fn filled(
 /// An application that serves a directory by its grants.
 pub trait AppFiles: Sized {
     /// The application, reading and writing the files of `served` below
-    /// `prefix`, such as `/files`: a `GET` and a `PUT` of each path up to
-    /// [`MOST_DEPTH`](crate::MOST_DEPTH) segments below it, by a request whose
-    /// `grant` lets it.
+    /// `prefix`, such as `/files`: a `GET` and a `PUT` of each path below it,
+    /// by a request whose `grant` lets it.
     ///
     /// `prefix` is where the links of the same grants lead,
     /// `lunarlight_files::GrantedLinks`. It is any path template, inside
-    /// [`App::group`] too, without a parameter called `s1` to `s16`.
+    /// [`App::group`] too, without a parameter called `path`.
     ///
     /// The grant is the whole of who may: a guard or an admission the
     /// application adds holds a request besides.
@@ -281,23 +280,17 @@ impl<C: Send + Sync + 'static, K: Hold> AppFiles for App<C, K> {
         T: Clock + Send + 'static,
     {
         let served = Arc::new(served);
-        let mut app = self;
-        for depth in 1..=MOST_DEPTH {
-            let template = template(prefix, depth);
-            let reading = Arc::clone(&served);
-            let read =
-                move |asked: Asked, part: FileAsked, answer: AnswerStream, logger: Logger| {
-                    let served = Arc::clone(&reading);
-                    async move { served.read(&asked, part, answer, &logger).await }
-                };
-            let writing = Arc::clone(&served);
-            let write = move |asked: Asked, body: BodyStream, logger: Logger| {
-                let served = Arc::clone(&writing);
-                async move { served.write(&asked, body, &logger).await }
-            };
-            app = app.get(&template, read)?.put(&template, write)?;
-        }
-        Ok(app)
+        let template = template(prefix);
+        let reading = Arc::clone(&served);
+        let read = move |asked: Asked, part: FileAsked, answer: AnswerStream, logger: Logger| {
+            let served = Arc::clone(&reading);
+            async move { served.read(&asked, part, answer, &logger).await }
+        };
+        let write = move |asked: Asked, body: BodyStream, logger: Logger| {
+            let served = Arc::clone(&served);
+            async move { served.write(&asked, body, &logger).await }
+        };
+        self.get(&template, read)?.put(&template, write)
     }
 }
 

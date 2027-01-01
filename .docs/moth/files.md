@@ -40,8 +40,6 @@ hosts](../spec/moth-hosts.md#where-files-are-kept) has each.
 Name each file yourself, by an id, and keep the name your user gave it beside
 it. `A.txt` and `a.txt` are one file on the disks of macOS and Windows, so of
 two users who choose their names the second may write over the first.
-A file is served at most `MOST_DEPTH` segments, 16, below the route: one
-deeper is not found, so keep a name's directories few.
 
 Make a link where a handler decides who may, with `links.read_link` or
 `links.upload`. It is a secret until it expires: keep it out of your logs.
