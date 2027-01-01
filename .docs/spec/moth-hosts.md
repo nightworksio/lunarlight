@@ -714,8 +714,8 @@ runtime and the kit's Workers adapters.
   guards first, and the admissions `Connections::wiring` names, through
   `App::admit`, and is answered by the refusal where a guard refuses it;
   the connections' `admits` then says whether the request, with who
-  opened it beside it, may open the socket, `Ok` unless the application
-  says, and a refusal of theirs is answered through the pipeline by
+  opened it beside it, may open the socket, which every application
+  says for itself, and a refusal of theirs is answered through the pipeline by
   `App::refuse`. A stream and an answer pass the guards and the admissions
   in the router.
   The class answers the transactions
