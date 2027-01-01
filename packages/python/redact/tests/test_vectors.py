@@ -82,7 +82,15 @@ def rules(given: dict[str, Any]) -> dict[str, Any]:
         made["shapes"] = [shape(one) for one in held["shapes"]]
     if "named_known" in held:
         made["named_known"] = held["named_known"]
-    made["known"] = [Secret(one["value"], one.get("name")) for one in held.get("known") or []]
+    made["known"] = []
+    replaced: dict[str, list[Secret]] = {}
+    for one in held.get("known") or []:
+        under = replaced.setdefault(one["replacement"], []) if "replacement" in one else made["known"]
+        under.append(Secret(one["value"], one.get("name")))
+    if replaced:
+        made["replaced"] = replaced
+    if "shortest_known" in held:
+        made["shortest_known"] = held["shortest_known"]
     if "references" in held:
         made["references"] = keys(held["references"])
     if "handed" in held:
@@ -188,8 +196,12 @@ def text(redactor: Redactor, given: str) -> dict[str, Any]:
     assert redactor.text(once, again) == once
     assert not again
     raw = given.encode()
-    for at in range(len(raw) + 1):
-        assert streamed(redactor.stream(), [raw[:at], raw[at:]]) == answer, f"cut at {at}"
+    # A stream removes a line past its bound, and a text has none. So one that is
+    # longer is read by a stream that holds all of it, cut at a few places.
+    step = 1 if len(raw) <= LONGEST_LINE else len(raw) // 16 + 1
+    for at in range(0, len(raw) + 1, step):
+        stream = redactor.stream(max(len(raw), LONGEST_LINE))
+        assert streamed(stream, [raw[:at], raw[at:]]) == answer, f"cut at {at}"
     return answer
 
 
@@ -213,6 +225,8 @@ def nest(given: dict[str, Any]) -> Any:
 
 def redacted(given: dict[str, Any]) -> Any:
     redactor = Redactor(**rules(given))
+    if given.get("left_out") is True:
+        return redactor.left_out
     if "value" in given:
         return value(redactor, given["value"])
     if "nested" in given:

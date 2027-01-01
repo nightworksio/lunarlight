@@ -93,8 +93,9 @@ class RuleError(Refusal, ValueError):
     """Rules that cannot be made: a ``marker`` the redactor cannot have, a
     shape's ``pattern`` that cannot be read, with its ``name`` and the
     ``reason``, ``known`` values too many or too long to look for at once,
-    or a ``marker_key`` too short to draw markers with: ``kind`` is
-    ``marker``, ``pattern``, ``known`` or ``marker_key``."""
+    a ``marker_key`` too short to draw markers with, or a ``replacement`` that
+    cannot be written in place of a known value: ``kind`` is ``marker``,
+    ``pattern``, ``known``, ``marker_key`` or ``replacement``."""
 
     def __init__(self, kind: str, message: str, *, marker: str = "", name: str = "", reason: str = "") -> None:
         super().__init__(kind, message)
@@ -134,6 +135,7 @@ _KINDS: Final[Mapping[str, Callable[[Failed], RuleError | TooMany | Leak]]] = {
     "pattern": _rule,
     "known": _rule,
     "marker_key": _rule,
+    "replacement": _rule,
     "too_many": lambda said: TooMany(said.message),
     "leak": lambda said: Leak(said.message),
 }
@@ -215,18 +217,22 @@ class Shape:
     whole match where it has none, checked when it is made.
 
     A ``proof`` is a text the pattern must find, so a pattern that finds
-    nothing is refused rather than left to let everything through, and a
-    ``checksum`` is asked of what it finds.
+    nothing is refused rather than left to let everything through, or several,
+    each of which it must find, and a ``checksum`` is asked of what it finds.
     """
 
     __slots__ = ("_name", "_written")
 
     def __init__(
-        self, name: str, pattern: str, proof: str | None = None, checksum: Checksum | str | None = None
+        self,
+        name: str,
+        pattern: str,
+        proof: str | Sequence[str] | None = None,
+        checksum: Checksum | str | None = None,
     ) -> None:
         written: dict[str, Any] = {"name": name, "pattern": pattern}
         if proof is not None:
-            written["proof"] = proof
+            written["proof"] = proof if isinstance(proof, str) else list(proof)
         if checksum is not None:
             written["checksum"] = str(checksum)
         self._name = name
@@ -308,6 +314,8 @@ def _rules(
     references: Keys | None = None,
     handed: Iterable[Secret] = (),
     marker_key: Secret | None = None,
+    replaced: Mapping[str, Iterable[Secret]] | None = None,
+    shortest_known: int | None = None,
 ) -> tuple[str, Lent]:
     """The rules, written as the engine reads them, what is left out being
     what ships, and the secrets they know, hand and draw markers with, lent
@@ -319,6 +327,14 @@ def _rules(
     if shapes is not None:
         rules["shapes"] = [shape._written for shape in shapes]
     rules["known"] = [lent.place(secret) for secret in known]
+    if replaced is not None:
+        rules["replaced"] = [
+            {"text": text, "known": [lent.place(secret) for secret in secrets]} for text, secrets in replaced.items()
+        ]
+    if shortest_known is not None:
+        if isinstance(shortest_known, bool) or not isinstance(shortest_known, int) or shortest_known < 1:
+            raise ValueError("the shortest known value is of 1 character or more")
+        rules["shortest_known"] = shortest_known
     if references is not None:
         rules["references"] = references._written()
     rules["handed"] = [lent.place(secret) for secret in handed]
@@ -348,6 +364,14 @@ class Redactor:
     showing it. A name is shown where it is 1 to 64 ASCII letters, digits,
     ``-``, ``.`` and ``_``; any other, or none, is written as the marker, and
     so is one marker for values of different names.
+
+    With ``replaced``, each secret listed under a text is replaced by that text
+    in place of the marker, as written: ``{"<user>": [name]}``. One that
+    ``known`` has too goes as this says.
+
+    With ``shortest_known``, no known value of fewer characters is looked for:
+    one letter stands for every such letter of a text. Such a value is
+    **shown** wherever it is written, and :attr:`left_out` names each.
 
     With ``references``, a secret's name under one of those keys is left,
     and so is a marker ``[REDACTED:NAME]`` that names a secret: a text that
@@ -400,9 +424,13 @@ class Redactor:
         references: Keys | None = None,
         handed: Iterable[Secret] = (),
         marker_key: Secret | None = None,
+        replaced: Mapping[str, Iterable[Secret]] | None = None,
+        shortest_known: int | None = None,
     ) -> None:
         try:
-            rules, lent = _rules(marker, keys, shapes, known, named_known, references, handed, marker_key)
+            rules, lent = _rules(
+                marker, keys, shapes, known, named_known, references, handed, marker_key, replaced, shortest_known
+            )
             self._native = native.Redactor(rules, lent.expose(), lent.names())
         except Failure as failure:
             raise _raised(failure) from None
@@ -412,6 +440,15 @@ class Redactor:
         redactor = cls.__new__(cls)
         redactor._native = held
         return redactor
+
+    @property
+    def left_out(self) -> list[str | None]:
+        """The name of each known value this looks for nowhere, as it is
+        shorter than ``shortest_known`` says: ``None`` for one without a name,
+        and never a value. Each is shown wherever it is written, so a caller
+        that finds any here warns of it, or refuses to go on."""
+        names: list[str | None] = json.loads(self._native.left_out())
+        return names
 
     def text(self, text: str, report: Report | None = None) -> str:
         """``text`` without what the rules match, with what each rule took
@@ -649,7 +686,8 @@ class Learned:
     another, or :meth:`for_good` turns it off, as every language does.
 
     Every method that sets something answers with the same values, so calls
-    chain.
+    chain. How the values are held is set before the first is learned, and is
+    refused after that with a ``ValueError``.
     """
 
     __slots__ = ("_native",)
@@ -673,9 +711,20 @@ class Learned:
         known: Iterable[Secret] = (),
         named_known: bool = False,
         marker_key: Secret | None = None,
+        replaced: Mapping[str, Iterable[Secret]] | None = None,
+        shortest_known: int | None = None,
     ) -> None:
         try:
-            rules, lent = _rules(marker, keys, shapes, known, named_known, marker_key=marker_key)
+            rules, lent = _rules(
+                marker,
+                keys,
+                shapes,
+                known,
+                named_known,
+                marker_key=marker_key,
+                replaced=replaced,
+                shortest_known=shortest_known,
+            )
             self._native = native.Learned(rules, shortest, lent.expose(), lent.names()).timed(_system_millis)
         except Failure as failure:
             raise _raised(failure) from None
@@ -693,12 +742,12 @@ class Learned:
         locked: a clock may call back into this ``Learned``. A clock that
         raises, or tells no instant, is not raised: it reads as the first
         instant there is, at which no value is let go."""
-        return self._with(self._native.timed(lambda: _millis(clock())))
+        return self._with(self._call(lambda: self._native.timed(lambda: _millis(clock()))))
 
     def for_good(self) -> Learned:
         """The same values, let go by no clock: each is held for as long as
         the process runs, whatever it carries."""
-        return self._with(self._native.for_good())
+        return self._with(self._call(self._native.for_good))
 
     def margin(self, seconds: float) -> Learned:
         """The same, holding a value ``seconds`` past its expiry."""
@@ -714,7 +763,7 @@ class Learned:
 
     def spelled(self) -> Learned:
         """The same, removing each value in every spelling as well."""
-        return self._with(self._native.spelled())
+        return self._with(self._call(self._native.spelled))
 
     def keep(self, secret: Secret) -> None:
         """``secret``, held for as long as the process runs, or as
