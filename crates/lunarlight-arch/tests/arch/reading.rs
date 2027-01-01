@@ -377,9 +377,10 @@ fn a_crate_of_the_kit_reads_json_past_json_only_where_it_is_listed() {
     };
     let found: Vec<String> = source::strangers(
         &workspace,
-        &["idle", "listed", "reader"],
+        &["idle", "listed", "missing", "reader"],
         &[
             listed("listed"),
+            listed("missing"),
             listed("idle"),
             listed("gone"),
             listed("outside"),
@@ -394,6 +395,7 @@ fn a_crate_of_the_kit_reads_json_past_json_only_where_it_is_listed() {
         [
             "crates/idle/Cargo.toml:1: is listed as reading JSON with `serde_json` itself, and reads none so; take `idle` off the list",
             "crates/reader/src/lib.rs:5: `serde_json::from_str` reads JSON past `json`'s reader of a stranger's text, which keeps one of two members with one key; read it with `lunarlight_json::strict::unique`",
+            "missing:1: is listed as reading JSON with `serde_json` itself, and is no crate of the kit; take it off the list",
             "gone:1: is listed as reading JSON with `serde_json` itself, and is no crate of the kit; take it off the list",
             "outside:1: is listed as reading JSON with `serde_json` itself, and is no crate of the kit; take it off the list",
         ]
