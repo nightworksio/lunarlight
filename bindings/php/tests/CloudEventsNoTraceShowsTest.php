@@ -29,6 +29,7 @@ final class CloudEventsNoTraceShowsTest extends TestCase
     {
         return [
             'a document that is no event' => [static fn(): mixed => CloudEvents\Event::fromJson(self::SECRET)],
+            'a batch of no events to answer' => [static fn(): mixed => CloudEvents\Event::eachOfBatch(self::SECRET)],
             'a batch that is none' => [static fn(): mixed => CloudEvents\Event::batchFromJson(self::SECRET)],
             'an extension of a control character' => [
                 static fn(): mixed => new CloudEvents\Event('1', '/', 't')->withExtension('a', self::SECRET . "\n"),

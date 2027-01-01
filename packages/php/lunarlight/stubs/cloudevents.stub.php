@@ -322,6 +322,17 @@ namespace Lunarlight\CloudEvents {
         {
         }
 
+        /**
+         * What is answered for each event of the batch `document` writes in JSON, in their order: the
+         * event, or the refusal that says why it is none, which is answered and not thrown.
+         *
+         * @return list<self|CloudEventError>
+         * @throws CloudEventError where there is no batch to read events from
+         */
+        public static function eachOfBatch(#[SensitiveParameter] string $document, ?Limits $limits = null): array
+        {
+        }
+
         /** The event as a JSON document, compact. */
         public function toJson(): string
         {
