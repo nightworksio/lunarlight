@@ -48,3 +48,12 @@ fn a_system_is_named_and_counts_in_its_step() {
     assert_eq!(Unit::Exabyte.bytes(), 10_u64.pow(18));
     assert_eq!(Unit::Exbibyte.bytes(), 2_u64.pow(60));
 }
+
+#[test]
+fn a_system_is_read_back_by_its_name() {
+    for system in System::ALL {
+        assert_eq!(System::named(system.name()), Some(system));
+    }
+    assert_eq!(System::named("Decimal"), None);
+    assert_eq!(System::nearest("decmal"), Some(System::Decimal));
+}

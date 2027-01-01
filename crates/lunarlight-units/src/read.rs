@@ -59,6 +59,8 @@ impl Bare {
     }
 }
 
+lunarlight_named::named!(Bare);
+
 /// The letters a unit's prefix starts with, smallest first: kilo or kibi,
 /// mega or mebi, and so on.
 const PREFIXES: [u8; 6] = *b"kmgtpe";
