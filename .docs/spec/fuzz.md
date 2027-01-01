@@ -111,6 +111,15 @@ This is what each target holds:
 - Two of `locale`: `locale_read` over every reader and a name in any
   spelling read by the system told, and `locale_address`, each word of
   address in any text read back alone.
+- `catalog_read`: any files read as a catalog within its limits and small
+  ones, each refusal at a line of a file and quoting nothing of it, and a
+  catalog put into a language and written as code only where nothing is a fault.
+- `codegen_files`: the types of any schema written in every language, the same
+  each time, each file with a path of its own and nothing hidden in it; and any
+  text as a literal, a property, a name and a comment, the first two read back
+  as it.
+- `calendar_date`: any date and any count of days, each counted as the other,
+  the days after one another, and RFC 3339's texts by the same calendar.
 - `prose_kind`: any text told what it is under any thresholds, the same
   however often it is asked and for the bytes it reads alone, with and without
   the white space around them, the thresholds deciding between prose and other

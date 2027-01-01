@@ -23,6 +23,11 @@ lunarlight-aws = { path = "../crates/lunarlight-aws" }
 lunarlight-backoff = { path = "../crates/lunarlight-backoff" }
 # A run of the shots handed any frames, in both protocols.
 lunarlight-browser = { path = "../crates/lunarlight-browser" }
+# A date counted as days and read back, and RFC 3339's texts of one.
+lunarlight-calendar = { path = "../crates/lunarlight-calendar" }
+# A catalog's files read from any text, checked, and written as code by
+# `generate`, which is off by default.
+lunarlight-catalog = { path = "../crates/lunarlight-catalog", features = ["generate"] }
 # The keys and attestations of passkeys, read in CTAP2's canonical form.
 lunarlight-cbor = { path = "../crates/lunarlight-cbor" }
 lunarlight-chat = { path = "../crates/lunarlight-chat" }
@@ -34,6 +39,8 @@ lunarlight-clock = { path = "../crates/lunarlight-clock" }
 # An event read from any document and any message.
 lunarlight-cloudevents = { path = "../crates/lunarlight-cloudevents" }
 lunarlight-codeowners = { path = "../crates/lunarlight-codeowners" }
+# The types of any schema written in each language.
+lunarlight-codegen = { path = "../crates/lunarlight-codegen" }
 lunarlight-config = { path = "../crates/lunarlight-config" }
 lunarlight-crawl = { path = "../crates/lunarlight-crawl" }
 lunarlight-crypto = { path = "../crates/lunarlight-crypto" }
@@ -869,6 +876,27 @@ bench = false
 [[bin]]
 name = "facts_read"
 path = "fuzz_targets/facts_read.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "calendar_date"
+path = "fuzz_targets/calendar_date.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "catalog_read"
+path = "fuzz_targets/catalog_read.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "codegen_files"
+path = "fuzz_targets/codegen_files.rs"
 test = false
 doc = false
 bench = false
