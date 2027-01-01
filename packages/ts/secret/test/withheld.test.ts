@@ -329,7 +329,10 @@ test('a strict reading withholds more, and leaves its marker', () => {
 test('what the rules withhold, a strict reading withholds too', () => {
     const parts = [
         ...['monkey', 'deploy-token', 'token', 'x', 'commit', '', 'auth', '4f3c2b1a4f3c2b1a4f3c'],
-        ...['0123456789abcdef0123456789abcdef01234567', 'a@0123456789abcdef0123456789abcdef01234567'],
+        ...[
+            '0123456789abcdef0123456789abcdef01234567',
+            'a@0123456789abcdef0123456789abcdef01234567',
+        ],
     ];
     const plain = Withholder.of();
     const strict = plain.strict();

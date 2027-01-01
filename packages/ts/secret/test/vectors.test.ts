@@ -8,7 +8,7 @@ import { type Fields, failures, fields, kinded, list, text } from '../../tools/v
 import { excerpt, isSecret, pathWithoutCredentials } from '../src/index.ts';
 import { boundRead, boundSent, places } from './bound.ts';
 import { expired, redactionOf } from './expired.ts';
-import { answered } from './lines.ts';
+import { answered, strictly } from './lines.ts';
 import { takenOut } from './taken.ts';
 import { drawn, repeated, shownOf, wholeOf } from './whole.ts';
 
@@ -23,6 +23,10 @@ function answer(input: Fields): unknown {
         case 'withheld': {
             const { lines } = fields(rest, ['lines']);
             return list(lines).map((line) => answered(text(line)));
+        }
+        case 'strict': {
+            const { strict } = fields(rest, ['strict']);
+            return list(strict).map((line) => strictly(text(line)));
         }
         case 'excerpt': {
             const { said, most } = fields(rest, ['said', 'most']);
