@@ -1,0 +1,37 @@
+{
+  "component": "hls",
+  "case": "every/tags/case-and-space",
+  "input": {
+    "playlist": "  #ext-x-key:method=AES-128, uri = \"key\" ,iv=0x1\n#EXT-X-MAP URI=\"init.mp4\"\n",
+    "address": "https://origin.example/a/main.m3u8",
+    "replace": {
+      "key": "https://proxy.example/fetch?u=k",
+      "init.mp4": "https://proxy.example/fetch?u=i"
+    }
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "line": 1,
+          "role": "attribute",
+          "tag": "EXT-X-KEY",
+          "attribute": "URI",
+          "written": "key",
+          "reference": "key",
+          "resolved": "https://origin.example/a/key"
+        },
+        {
+          "line": 2,
+          "role": "attribute",
+          "tag": "EXT-X-MAP",
+          "attribute": "URI",
+          "written": "init.mp4",
+          "reference": "init.mp4",
+          "resolved": "https://origin.example/a/init.mp4"
+        }
+      ],
+      "written": "  #ext-x-key:method=AES-128, uri = \"https://proxy.example/fetch?u=k\" ,iv=0x1\n#EXT-X-MAP URI=\"https://proxy.example/fetch?u=i\"\n"
+    }
+  }
+}

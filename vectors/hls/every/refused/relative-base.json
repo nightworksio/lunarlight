@@ -1,0 +1,12 @@
+{
+  "component": "hls",
+  "case": "every/refused/relative-base",
+  "input": {
+    "playlist": "a\n",
+    "address": "/main.m3u8",
+    "replace": {}
+  },
+  "expect": {
+    "error": "relative_base"
+  }
+}

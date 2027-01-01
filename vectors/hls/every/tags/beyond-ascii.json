@@ -1,0 +1,46 @@
+{
+  "component": "hls",
+  "case": "every/tags/beyond-ascii",
+  "input": {
+    "playlist": "#EXTINF:6,Één 😀 tvg=\"é\" URI=\"ü.ts\"\nñ.ts\n#EXTÉ:URI=\"k\"\n",
+    "replace": {
+      "ü.ts": "/u",
+      "ñ.ts": "/n",
+      "k": "/k"
+    }
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "line": 1,
+          "role": "attribute",
+          "tag": "EXTINF",
+          "attribute": "URI",
+          "written": "ü.ts",
+          "reference": "ü.ts",
+          "resolved": null
+        },
+        {
+          "line": 2,
+          "role": "segment",
+          "tag": null,
+          "attribute": null,
+          "written": "ñ.ts",
+          "reference": "ñ.ts",
+          "resolved": null
+        },
+        {
+          "line": 3,
+          "role": "attribute",
+          "tag": "EXTÉ",
+          "attribute": "URI",
+          "written": "k",
+          "reference": "k",
+          "resolved": null
+        }
+      ],
+      "written": "#EXTINF:6,Één 😀 tvg=\"é\" URI=\"/u\"\n/n\n#EXTÉ:URI=\"/k\"\n"
+    }
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "component": "hls",
+  "case": "every/tags/unknown",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-IMAGE-STREAM-INF:BANDWIDTH=1,URI=\"thumbs.m3u8\"\n#EXT-X-NEWER:A=1,X-NEXT-URI=\"next.m3u8\"\n",
+    "address": "https://origin.example/a/main.m3u8",
+    "replace": {
+      "thumbs.m3u8": "https://proxy.example/fetch?u=t",
+      "next.m3u8": "https://proxy.example/fetch?u=n"
+    }
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "line": 2,
+          "role": "attribute",
+          "tag": "EXT-X-IMAGE-STREAM-INF",
+          "attribute": "URI",
+          "written": "thumbs.m3u8",
+          "reference": "thumbs.m3u8",
+          "resolved": "https://origin.example/a/thumbs.m3u8"
+        },
+        {
+          "line": 3,
+          "role": "attribute",
+          "tag": "EXT-X-NEWER",
+          "attribute": "X-NEXT-URI",
+          "written": "next.m3u8",
+          "reference": "next.m3u8",
+          "resolved": "https://origin.example/a/next.m3u8"
+        }
+      ],
+      "written": "#EXTM3U\n#EXT-X-IMAGE-STREAM-INF:BANDWIDTH=1,URI=\"https://proxy.example/fetch?u=t\"\n#EXT-X-NEWER:A=1,X-NEXT-URI=\"https://proxy.example/fetch?u=n\"\n"
+    }
+  }
+}
