@@ -82,7 +82,6 @@ use std::fmt;
 use std::time::Duration;
 
 use lunarlight_clock::Clock;
-use lunarlight_said::Message;
 use lunarlight_store::{
     Current, Cursor, Kv, MemoryKv, PageSize, Stamped, StoreError, Versionstamp,
 };
@@ -90,11 +89,18 @@ use lunarlight_store::{
 use crate::backlog::{Backlog, Claim};
 use crate::consumer::Delivery;
 use crate::message::DeadLetter;
-use crate::messages;
 use crate::name::{MessageId, QueueName};
 use crate::sender::{Outgoing, Sender, SenderError};
 use crate::table::{NoVisibility, later, millis};
 use crate::tries::{Aside, AsideKind, Verdict};
+
+mod unkept;
+mod walk;
+mod written;
+
+pub use unkept::Unkept;
+use walk::{Firsts, Walk};
+use written::{Due, Row, State, done_at, only_id};
 
 /// The first word of every value, which tells one of a queue's from anything
 /// else kept at its key, and its version from a later one.
@@ -130,168 +136,9 @@ const TRIED: u32 = 3;
 /// How many keys are read at a time.
 const PAGE: usize = 100;
 
-/// The bit that turns the order of instants into that of their digits: with it
-/// flipped, the earliest instant is the least number.
-const SIGN: u64 = 1 << 63;
-
 /// Why a value among a queue's messages that is no message is listed as one
 /// set aside.
 const UNREADABLE: &str = "the value kept under this id is no message this queue wrote";
-
-/// Where a message stands.
-#[derive(Debug, Clone, PartialEq, Eq)]
-enum State {
-    /// It waits, and is due at the instant.
-    Waiting(i64),
-    /// Its work was done at the instant, and it is about to be let go of.
-    Done(i64),
-    /// It was set aside at the instant, for the reason.
-    Aside(i64, Aside),
-}
-
-/// A message as it is kept.
-#[derive(Clone, PartialEq, Eq)]
-struct Row {
-    state: State,
-    /// How many tries were claimed.
-    attempts: u32,
-    /// The number of its latest claim. The first is one more than the instant
-    /// it was sent at, so that a message let go of and sent again has none of
-    /// its earlier numbers.
-    claims: i64,
-    sent_at: i64,
-    body: String,
-}
-
-impl Row {
-    /// Its value: a line of what is told of it, the reason it was set aside
-    /// for where it was, by its length, and its body.
-    fn written(&self) -> Vec<u8> {
-        let (word, at, reason) = match &self.state {
-            State::Waiting(due) => ("waiting", due, ""),
-            State::Done(at) => ("done", at, ""),
-            State::Aside(at, aside) => (aside.kind().name(), at, aside.reason()),
-        };
-        let Self {
-            attempts,
-            claims,
-            sent_at,
-            body,
-            ..
-        } = self;
-        let length = reason.len();
-        format!("{MARK} {word} {at} {attempts} {claims} {sent_at} {length}\n{reason}{body}")
-            .into_bytes()
-    }
-
-    /// The message `value` keeps, or none where this crate wrote no such value.
-    fn read(value: &[u8]) -> Option<Self> {
-        let (line, rest) = std::str::from_utf8(value).ok()?.split_once('\n')?;
-        let words: Vec<&str> = line.split(' ').collect();
-        let [mark, word, at, attempts, claims, sent_at, length] = words.as_slice() else {
-            return None;
-        };
-        if *mark != MARK {
-            return None;
-        }
-        let at = at.parse().ok()?;
-        let (reason, body) = rest.split_at_checked(length.parse().ok()?)?;
-        let state = match *word {
-            "waiting" => State::Waiting(at),
-            "done" => State::Done(at),
-            kind => State::Aside(at, Aside::new(AsideKind::named(kind)?, reason)),
-        };
-        Some(Self {
-            state,
-            attempts: attempts.parse().ok()?,
-            claims: claims.parse().ok()?,
-            sent_at: sent_at.parse().ok()?,
-            body: body.to_owned(),
-        })
-    }
-}
-
-/// An entry of the index of a queue's messages that wait: the instant one is
-/// due, the instant it was sent, its id and the number of its latest claim, in
-/// the order a claim takes them.
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct Due {
-    at: i64,
-    sent_at: i64,
-    id: MessageId,
-    claims: i64,
-}
-
-impl Due {
-    /// The entry of the message `id` as `row` keeps it, where it waits.
-    fn of(id: &MessageId, row: &Row) -> Option<Self> {
-        let State::Waiting(at) = row.state else {
-            return None;
-        };
-        Some(Self {
-            at,
-            sent_at: row.sent_at,
-            id: id.clone(),
-            claims: row.claims,
-        })
-    }
-
-    /// The parts of its key after those of its queue's index.
-    fn parts(&self) -> [String; 4] {
-        let id = self.id.as_str().to_owned();
-        [
-            instant(self.at),
-            instant(self.sent_at),
-            id,
-            instant(self.claims),
-        ]
-    }
-
-    /// The entry whose key is `key`, under `under`, where it is one this crate
-    /// writes.
-    fn read(under: &[String], key: &[String]) -> Option<Self> {
-        let [at, sent_at, id, claims] = key.strip_prefix(under)? else {
-            return None;
-        };
-        Some(Self {
-            at: read_instant(at)?,
-            sent_at: read_instant(sent_at)?,
-            id: MessageId::new(id).ok()?,
-            claims: read_instant(claims)?,
-        })
-    }
-}
-
-/// `at` as sixteen lower-case hexadecimal digits, which every store orders as
-/// the instants are ordered: they are of one length, and are letters and
-/// digits, which a store's name of a key keeps as they are.
-fn instant(at: i64) -> String {
-    let number = at.cast_unsigned() ^ SIGN;
-    format!("{number:016x}")
-}
-
-/// The instant `digits` is, where [`instant`] wrote them: any other way of
-/// writing it would stand elsewhere in the store's order.
-fn read_instant(digits: &str) -> Option<i64> {
-    let is_written = digits.len() == 16
-        && digits
-            .bytes()
-            .all(|digit| matches!(digit, b'0'..=b'9' | b'a'..=b'f'));
-    if !is_written {
-        return None;
-    }
-    let number = u64::from_str_radix(digits, 16).ok()?;
-    Some((number ^ SIGN).cast_signed())
-}
-
-/// The id of the message whose key is `key`, under `under`, where it is one:
-/// a key with more parts, or whose last part is no id, is another program's.
-fn only_id(under: &[String], key: &[String]) -> Option<MessageId> {
-    let [id] = key.strip_prefix(under)? else {
-        return None;
-    };
-    MessageId::new(id).ok()
-}
 
 /// A message read from the store: its id, what is kept of it, and the version
 /// it was read at.
@@ -299,48 +146,6 @@ struct Found {
     id: MessageId,
     row: Row,
     at: Versionstamp,
-}
-
-/// Why a queue in a key-value store cannot be made.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub enum Unkept {
-    /// A message would be claimed for no time, as [`NoVisibility`] says.
-    NoVisibility,
-    /// It is not known that one of the consumers that claim a message at once
-    /// gets it: the store's host does not promise that of several writers that
-    /// expect the same, one wins.
-    Unproven,
-}
-
-impl Unkept {
-    /// The kind's name, in `snake_case`, the one a caller matches.
-    #[must_use]
-    pub const fn kind(&self) -> &'static str {
-        match self {
-            Self::NoVisibility => NoVisibility.kind(),
-            Self::Unproven => "unproven",
-        }
-    }
-}
-
-impl Unkept {
-    const fn message(self) -> Message<'static> {
-        match self {
-            Self::NoVisibility => messages::no_visibility(),
-            Self::Unproven => messages::unproven(),
-        }
-    }
-}
-
-lunarlight_said::says!(Unkept);
-
-impl std::error::Error for Unkept {}
-
-impl From<NoVisibility> for Unkept {
-    fn from(_: NoVisibility) -> Self {
-        Self::NoVisibility
-    }
 }
 
 /// A queue kept in a key-value store, its time read through a [`Clock`]: what
@@ -977,67 +782,6 @@ struct Stretch {
     is_ours: bool,
 }
 
-/// The values under a prefix, read a page of keys at a time and each value by
-/// itself, so that a queue of any length is never held whole.
-struct Walk<'k, K> {
-    kv: &'k K,
-    under: Vec<String>,
-    after: Option<Cursor>,
-}
-
-impl<K: Kv> Walk<'_, K> {
-    /// The next page's messages, each its id and its value, and the walk from
-    /// there on, or none once every page was read. A message deleted since its
-    /// key was read is left out, and so is a key that is no message's.
-    async fn read(self) -> Result<(Vec<(MessageId, Stamped)>, Option<Self>), StoreError> {
-        let Self { kv, under, after } = self;
-        let size = PageSize::new(PAGE).map_err(StoreError::refused)?;
-        let page = kv.page(&under, after, size).await?;
-        let mut read = Vec::with_capacity(page.keys.len());
-        for key in page.keys {
-            let Some(id) = only_id(&under, &key) else {
-                continue;
-            };
-            if let Some(stamped) = kv.get(&key).await? {
-                read.push((id, stamped));
-            }
-        }
-        let after = page.next;
-        let next = after.is_some().then_some(Self { kv, under, after });
-        Ok((read, next))
-    }
-}
-
-/// The first `most` of what it is handed, in the order of their instants and
-/// then of their ids, and no more held than that.
-struct Firsts<T> {
-    most: usize,
-    id: fn(&T) -> &MessageId,
-    held: Vec<(i64, i64, T)>,
-}
-
-impl<T> Firsts<T> {
-    /// None yet, of at most `most`, each told from another by its `id`.
-    fn new(most: u32, id: fn(&T) -> &MessageId) -> Self {
-        Self {
-            id,
-            most: usize::try_from(most).unwrap_or(usize::MAX),
-            held: Vec::new(),
-        }
-    }
-
-    /// Takes `one`, whose instant is `at` and which was sent at `sent`.
-    fn take(&mut self, at: i64, sent: i64, one: T) {
-        let id = self.id;
-        let placed = self.held.binary_search_by(|(held_at, held_sent, held)| {
-            (*held_at, *held_sent, id(held).as_str()).cmp(&(at, sent, id(&one).as_str()))
-        });
-        let (Ok(place) | Err(place)) = placed;
-        self.held.insert(place, (at, sent, one));
-        self.held.truncate(self.most);
-    }
-}
-
 impl<K: Kv, C: Clock> Backlog for KvQueue<K, C> {
     fn most(&self) -> u32 {
         self.batch
@@ -1218,12 +962,6 @@ impl<K: Kv, C: Clock> Backlog for KvQueue<K, C> {
         }
         Ok(forgotten)
     }
-}
-
-/// The instant the mark `value` says the work was done at.
-fn done_at(value: &[u8]) -> Option<i64> {
-    let text = std::str::from_utf8(value).ok()?;
-    text.strip_prefix(MARK)?.strip_prefix(' ')?.parse().ok()
 }
 
 /// Each message is a value of the store, due once its delay is over; one whose
