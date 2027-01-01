@@ -143,11 +143,12 @@ fn a_refusal_names_its_stage_its_recipient_and_its_codes_and_a_size_its_lengths(
 
 #[test]
 fn a_connection_that_failed_says_what_was_waited_for_and_how_it_failed() {
-    use lunarlight_http::{HttpError, UnansweredKind};
+    use lunarlight_http::UnansweredKind;
     use lunarlight_secret::SecretText;
+    use lunarlight_socket::SocketError;
 
     let place = SecretText::plain("smtp.example.org:587");
-    let silent = HttpError::new(UnansweredKind::TimedOut, &place, "no reply within 300 s");
+    let silent = SocketError::new(UnansweredKind::TimedOut, &place, "no reply within 300 s");
     let error = Error::unanswered_at(Some(Stage::Mail), silent.clone(), false);
     assert_eq!(error.kind(), "unanswered");
     assert_eq!(error.unanswered(), Some(UnansweredKind::TimedOut));
@@ -162,7 +163,7 @@ fn a_connection_that_failed_says_what_was_waited_for_and_how_it_failed() {
     );
     assert_eq!(
         lunarlight_said::Says::said(&error).json(),
-        r#"{"id":"mail.more.connection","arguments":{"fault":{"id":"mail.waiting.mail","arguments":{"fault":{"id":"mail.kind.unanswered","arguments":{}}}},"connection":{"id":"http.unanswered.timed_out","arguments":{"url":null,"reason":null}}}}"#
+        r#"{"id":"mail.more.connection","arguments":{"fault":{"id":"mail.waiting.mail","arguments":{"fault":{"id":"mail.kind.unanswered","arguments":{}}}},"connection":{"id":"socket.connection.timed_out","arguments":{"place":null,"reason":null}}}}"#
     );
     let written = Error::unanswered_at(Some(Stage::Message), silent, true);
     assert!(written.perhaps_delivered());
@@ -173,7 +174,7 @@ fn a_connection_that_failed_says_what_was_waited_for_and_how_it_failed() {
     assert!(lunarlight_said::Says::said(&written).json().contains(
         r#"{"id":"mail.more.written","arguments":{"fault":{"id":"mail.waiting.content""#
     ));
-    let unreached = HttpError::new(UnansweredKind::Unconnected, &place, "refused");
+    let unreached = SocketError::new(UnansweredKind::Unconnected, &place, "refused");
     let error = Error::unanswered_at(None, unreached, false);
     assert_eq!(error.stage(), None);
     assert!(
@@ -187,11 +188,12 @@ fn a_connection_that_failed_says_what_was_waited_for_and_how_it_failed() {
 
 #[test]
 fn every_stage_names_what_was_waited_for() {
-    use lunarlight_http::{HttpError, UnansweredKind};
+    use lunarlight_http::UnansweredKind;
     use lunarlight_secret::SecretText;
+    use lunarlight_socket::SocketError;
 
     let place = SecretText::plain("smtp.example.org:25");
-    let broken = HttpError::new(UnansweredKind::Broken, &place, "reset");
+    let broken = SocketError::new(UnansweredKind::Broken, &place, "reset");
     for (stage, awaited) in [
         (Stage::Greeting, "its greeting"),
         (Stage::Hello, "its answer to EHLO"),

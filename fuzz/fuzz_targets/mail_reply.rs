@@ -18,13 +18,12 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use libfuzzer_sys::fuzz_target;
-use lunarlight_http::HttpError;
 use lunarlight_mail::{
     Address, Auth, Dialogue, Envelope, Error, MOST_REPLY, MOST_REPLY_LINES, Opening, Replies,
     Reply, Step, Waits, deliver,
 };
 use lunarlight_secret::{Secret, SecretText, Segment};
-use lunarlight_socket::{Dial, Dialer, DynStream, Stream};
+use lunarlight_socket::{Dial, Dialer, DynStream, SocketError, Stream};
 use lunarlight_testkit::{StoppedClock, StoppedTimer};
 
 /// What a connection was asked to write, and whether a secret went out
@@ -45,7 +44,7 @@ struct Fuzzed {
 }
 
 impl Stream for Fuzzed {
-    async fn read(&mut self, buffer: &mut [u8]) -> Result<usize, HttpError> {
+    async fn read(&mut self, buffer: &mut [u8]) -> Result<usize, SocketError> {
         let Some(piece) = self.pieces.front_mut() else {
             if self.silent {
                 return pending().await;
@@ -61,7 +60,7 @@ impl Stream for Fuzzed {
         Ok(read)
     }
 
-    async fn write(&mut self, text: SecretText) -> Result<(), HttpError> {
+    async fn write(&mut self, text: SecretText) -> Result<(), SocketError> {
         let secret = text
             .segments()
             .iter()
@@ -72,7 +71,7 @@ impl Stream for Fuzzed {
         Ok(())
     }
 
-    async fn start_tls(&mut self) -> Result<(), HttpError> {
+    async fn start_tls(&mut self) -> Result<(), SocketError> {
         self.secured = true;
         Ok(())
     }
@@ -88,7 +87,7 @@ impl Stream for Fuzzed {
 struct Once(Mutex<Option<Fuzzed>>);
 
 impl Dialer for Once {
-    async fn dial(&self, dial: Dial) -> Result<Box<dyn DynStream>, HttpError> {
+    async fn dial(&self, dial: Dial) -> Result<Box<dyn DynStream>, SocketError> {
         let mut stream = self.0.lock().unwrap().take().unwrap();
         stream.secured = dial.opens_secured();
         Ok(Box::new(stream))

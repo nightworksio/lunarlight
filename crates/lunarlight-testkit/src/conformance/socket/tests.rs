@@ -6,8 +6,7 @@ use std::collections::VecDeque;
 use std::future::ready;
 use std::net::{IpAddr, Ipv4Addr};
 
-use lunarlight_http::HttpError;
-use lunarlight_socket::{DynStream, Guarded};
+use lunarlight_socket::{DynStream, Guarded, SocketError};
 
 use super::*;
 use crate::held::Held;
@@ -120,12 +119,12 @@ struct Lax {
 }
 
 /// Why a [`Lax`] stream fails, of the place it names.
-fn lax_failure(unanswered: UnansweredKind, why: &str) -> HttpError {
-    HttpError::new(unanswered, &SecretText::plain("service.invalid:25"), why)
+fn lax_failure(unanswered: UnansweredKind, why: &str) -> SocketError {
+    SocketError::new(unanswered, &SecretText::plain("service.invalid:25"), why)
 }
 
 impl Stream for Lax {
-    fn read(&mut self, buffer: &mut [u8]) -> impl Future<Output = Result<usize, HttpError>> {
+    fn read(&mut self, buffer: &mut [u8]) -> impl Future<Output = Result<usize, SocketError>> {
         if matches!(self.turns, Turns::Late { reads: false }) && self.secured {
             return ready(Err(lax_failure(
                 UnansweredKind::Broken,
@@ -145,7 +144,7 @@ impl Stream for Lax {
         ready(Ok(count))
     }
 
-    fn write(&mut self, _: SecretText) -> impl Future<Output = Result<(), HttpError>> {
+    fn write(&mut self, _: SecretText) -> impl Future<Output = Result<(), SocketError>> {
         ready(match self.turns {
             Turns::Never {
                 refuses: Some(kind),
@@ -159,7 +158,7 @@ impl Stream for Lax {
         })
     }
 
-    fn start_tls(&mut self) -> impl Future<Output = Result<(), HttpError>> {
+    fn start_tls(&mut self) -> impl Future<Output = Result<(), SocketError>> {
         ready(match self.turns {
             Turns::Always | Turns::Late { .. } => {
                 self.secured = true;
@@ -218,7 +217,7 @@ impl Laxly {
 }
 
 impl Dialer for Laxly {
-    fn dial(&self, dial: Dial) -> impl Future<Output = Result<Box<dyn DynStream>, HttpError>> {
+    fn dial(&self, dial: Dial) -> impl Future<Output = Result<Box<dyn DynStream>, SocketError>> {
         let (sent, tls) = self.served.lock().clone();
         let left = if self.mute {
             VecDeque::new()

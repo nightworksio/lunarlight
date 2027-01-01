@@ -1,6 +1,6 @@
-use lunarlight_http::{HttpError, UnansweredKind};
+use lunarlight_http::UnansweredKind;
 use lunarlight_secret::Secret;
-use lunarlight_socket::Received;
+use lunarlight_socket::{Received, SocketError};
 use lunarlight_testkit::{
     FakeRandom, ScriptedWebSocket, ScriptedWebSockets, StoppedClock, StoppedTimer, sendable,
 };
@@ -106,7 +106,7 @@ fn a_socket_that_cannot_be_opened_is_a_lost_connection_opened_again_after_the_wa
     let mut driven = carried(&held, &sockets);
     let (cause, wait) = lost(held.ran(driven.next()));
     assert_eq!(
-        cause.unanswered().map(HttpError::unanswered),
+        cause.connection().map(SocketError::unanswered),
         Some(UnansweredKind::Unconnected)
     );
     assert_eq!(
@@ -237,7 +237,7 @@ fn a_socket_that_breaks_off_or_fails_a_send_is_a_lost_connection() {
     let (cause, wait) = lost(held.ran(driven.next()));
     assert_eq!((cause.kind(), wait), ("broke_off", SECOND));
     assert_eq!(
-        cause.unanswered().map(HttpError::unanswered),
+        cause.connection().map(SocketError::unanswered),
         Some(UnansweredKind::Broken)
     );
     assert_eq!(held.within(driven.next(), SECOND * 2), None);

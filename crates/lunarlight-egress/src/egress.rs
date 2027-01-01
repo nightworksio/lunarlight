@@ -167,7 +167,7 @@ impl<H: Sync, R: Resolver + Timer + Clock> Egress<H, R> {
             None => judged.connect.map(|_| judged.connect_within(whole)),
         };
         if connect.is_some_and(|connect| connect.is_zero()) {
-            return Err(unopened(&url));
+            return Err(unopened(&url).into());
         }
         Ok(Request { connect, ..judged })
     }

@@ -5,9 +5,9 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 use lunarlight_browser::{ACT, CLOSE, FIND, Frame, HIGHLIGHT, Plan, Step};
-use lunarlight_http::{HttpError, UnansweredKind};
+use lunarlight_http::UnansweredKind;
 use lunarlight_secret::SecretText;
-use lunarlight_socket::Received;
+use lunarlight_socket::{Received, SocketError};
 use lunarlight_testkit::{Program, Scratch, ScriptedWebSocket, ScriptedWebSockets};
 use serde_json::{Value as Json, json};
 
@@ -91,12 +91,12 @@ fn found() -> String {
     json!({ "texts": texts, "frames": 1 }).to_string()
 }
 
-fn broken(kind: UnansweredKind) -> HttpError {
-    HttpError::new(kind, &SecretText::plain("ws://127.0.0.1:9222/"), "gone")
+fn broken(kind: UnansweredKind) -> SocketError {
+    SocketError::new(kind, &SecretText::plain("ws://127.0.0.1:9222/"), "gone")
 }
 
 impl Socket for Browser {
-    fn send(&mut self, frame: Frame) -> Result<(), HttpError> {
+    fn send(&mut self, frame: Frame) -> Result<(), SocketError> {
         let sent: Json = serde_json::from_str(frame.as_str()).unwrap();
         let method = sent["method"].as_str().unwrap();
         if self.unsendable == Some(method) {
@@ -111,7 +111,7 @@ impl Socket for Browser {
         Ok(())
     }
 
-    fn receive(&mut self, wait: Duration) -> Result<Option<Received>, HttpError> {
+    fn receive(&mut self, wait: Duration) -> Result<Option<Received>, SocketError> {
         if let Some(received) = self.receives.pop_front() {
             return received.map(Some).map_err(broken);
         }

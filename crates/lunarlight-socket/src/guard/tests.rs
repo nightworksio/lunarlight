@@ -14,17 +14,20 @@ struct Kept {
 }
 
 impl Stream for Kept {
-    fn read(&mut self, buffer: &mut [u8]) -> impl Future<Output = Result<usize, HttpError>> + Send {
+    fn read(
+        &mut self,
+        buffer: &mut [u8],
+    ) -> impl Future<Output = Result<usize, SocketError>> + Send {
         self.asked.push(format!("read {}", buffer.len()));
         ready(Ok(0))
     }
 
-    fn write(&mut self, text: SecretText) -> impl Future<Output = Result<(), HttpError>> + Send {
+    fn write(&mut self, text: SecretText) -> impl Future<Output = Result<(), SocketError>> + Send {
         self.asked.push(format!("C: {}", text.expose().as_str()));
         ready(Ok(()))
     }
 
-    fn start_tls(&mut self) -> impl Future<Output = Result<(), HttpError>> + Send {
+    fn start_tls(&mut self) -> impl Future<Output = Result<(), SocketError>> + Send {
         self.secured = true;
         self.asked.push("TLS".to_owned());
         ready(Ok(()))
@@ -41,7 +44,7 @@ impl Stream for Kept {
 }
 
 impl WebSocket for Kept {
-    fn send(&mut self, text: SecretText) -> impl Future<Output = Result<(), HttpError>> + Send {
+    fn send(&mut self, text: SecretText) -> impl Future<Output = Result<(), SocketError>> + Send {
         self.asked.push(format!("T: {}", text.expose().as_str()));
         ready(Ok(()))
     }
@@ -49,17 +52,17 @@ impl WebSocket for Kept {
     fn send_binary(
         &mut self,
         bytes: Vec<u8>,
-    ) -> impl Future<Output = Result<(), HttpError>> + Send {
+    ) -> impl Future<Output = Result<(), SocketError>> + Send {
         self.asked.push(format!("B: {}", bytes.len()));
         ready(Ok(()))
     }
 
-    fn receive(&mut self) -> impl Future<Output = Result<Received, HttpError>> + Send {
+    fn receive(&mut self) -> impl Future<Output = Result<Received, SocketError>> + Send {
         self.asked.push("receive".to_owned());
         ready(Ok(Received::Heard))
     }
 
-    fn ping(&mut self) -> impl Future<Output = Result<bool, HttpError>> + Send {
+    fn ping(&mut self) -> impl Future<Output = Result<bool, SocketError>> + Send {
         self.asked.push("ping".to_owned());
         ready(Ok(true))
     }

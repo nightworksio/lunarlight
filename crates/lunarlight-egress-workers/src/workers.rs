@@ -5,9 +5,11 @@ use std::future::Future;
 
 use js_sys::{Function, Object, Reflect};
 use lunarlight_egress::{Egress, NoResolver, Policy, Timeout, Unkept, timer_millis, unopened};
-use lunarlight_http::{HttpError, UnansweredKind};
+use lunarlight_http::UnansweredKind;
 use lunarlight_port::{Raced, first};
-use lunarlight_socket::{Dial, Dialer, DynStream, DynWebSocket, Guarded, Handshake, WebSockets};
+use lunarlight_socket::{
+    Dial, Dialer, DynStream, DynWebSocket, Guarded, Handshake, SocketError, WebSockets,
+};
 use send_wrapper::SendWrapper;
 use wasm_bindgen::{JsCast as _, JsValue};
 
@@ -66,7 +68,7 @@ impl Dialer for Workers {
     fn dial(
         &self,
         dial: Dial,
-    ) -> impl Future<Output = Result<Box<dyn DynStream>, HttpError>> + Send {
+    ) -> impl Future<Output = Result<Box<dyn DynStream>, SocketError>> + Send {
         let connect = Function::clone(&self.connect);
         let within = self.within();
         SendWrapper::new(async move { dialed(&connect, dial, within).await })
@@ -78,13 +80,13 @@ async fn dialed(
     connect: &Function,
     dial: Dial,
     within: i32,
-) -> Result<Box<dyn DynStream>, HttpError> {
+) -> Result<Box<dyn DynStream>, SocketError> {
     let place = dial.place();
-    let failed = |unanswered, why: &str| HttpError::new(unanswered, &place, why);
+    let failed = |unanswered, why: &str| SocketError::new(unanswered, &place, why);
     // `Egress` asks this too, and a dial made without it is held to its
     // secrets' hosts all the same, as a handshake is.
     if let Some(refused) = dial.misdirects() {
-        return Err(HttpError::misdirecting(&place, refused));
+        return Err(SocketError::misdirecting(&place, refused));
     }
     if let Some(why) = undialable(&dial) {
         return Err(failed(UnansweredKind::Refused, why));
@@ -134,7 +136,7 @@ impl WebSockets for Workers {
     fn open(
         &self,
         handshake: Handshake,
-    ) -> impl Future<Output = Result<Box<dyn DynWebSocket>, HttpError>> + Send {
+    ) -> impl Future<Output = Result<Box<dyn DynWebSocket>, SocketError>> + Send {
         let within = self.within();
         SendWrapper::new(async move {
             let socket = socket::open(&handshake, within).await?;

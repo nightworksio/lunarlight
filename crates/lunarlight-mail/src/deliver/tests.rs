@@ -574,11 +574,11 @@ struct Stalling {
 }
 
 impl Stream for Stalling {
-    async fn read(&mut self, buffer: &mut [u8]) -> Result<usize, HttpError> {
+    async fn read(&mut self, buffer: &mut [u8]) -> Result<usize, SocketError> {
         self.inner.read(buffer).await
     }
 
-    async fn write(&mut self, text: SecretText) -> Result<(), HttpError> {
+    async fn write(&mut self, text: SecretText) -> Result<(), SocketError> {
         if self.left == 0 {
             return pending().await;
         }
@@ -586,7 +586,7 @@ impl Stream for Stalling {
         self.inner.write(text).await
     }
 
-    async fn start_tls(&mut self) -> Result<(), HttpError> {
+    async fn start_tls(&mut self) -> Result<(), SocketError> {
         self.inner.start_tls().await
     }
 
@@ -600,7 +600,7 @@ impl Stream for Stalling {
 }
 
 impl Dialer for Held {
-    async fn dial(&self, dial: Dial) -> Result<Box<dyn DynStream>, HttpError> {
+    async fn dial(&self, dial: Dial) -> Result<Box<dyn DynStream>, SocketError> {
         let inner = self.dialer.dial(dial).await?;
         Ok(Box::new(Stalling {
             inner,

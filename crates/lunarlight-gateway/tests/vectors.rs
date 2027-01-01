@@ -117,6 +117,7 @@ mod runner {
     use lunarlight_gateway::{Backoff, Error, Limits, Lost, discord, slack};
     use lunarlight_http::{Headers, HostName, HttpError, Response, UnansweredKind};
     use lunarlight_secret::{Secret, SecretText};
+    use lunarlight_socket::SocketError;
     use lunarlight_testkit::FakeRandom;
     use lunarlight_testkit::vectors::{Bounds, Vector};
     use lunarlight_withheld::Quoted;
@@ -309,8 +310,10 @@ mod runner {
                 shown["said"] = json!(said.as_ref().map(Quoted::as_str));
             }
             other => {
-                if let Some(error) = other.unanswered() {
-                    shown["unanswered"] = json!(error.kind());
+                let request = other.unanswered().map(HttpError::kind);
+                let socket = other.connection().map(SocketError::kind);
+                if let Some(kind) = request.or(socket) {
+                    shown["unanswered"] = json!(kind);
                 }
             }
         }

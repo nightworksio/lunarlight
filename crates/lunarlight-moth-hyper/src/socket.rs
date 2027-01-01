@@ -16,13 +16,13 @@ use std::sync::Arc;
 
 use hyper::upgrade::OnUpgrade;
 use hyper_util::rt::TokioIo;
-use lunarlight_http::{HttpError, UnansweredKind};
+use lunarlight_http::UnansweredKind;
 use lunarlight_log::Level;
 use lunarlight_moth::{Accepted, CLOSING, PING, close};
 use lunarlight_port::{Raced, first};
 use lunarlight_secret::SecretText;
 use lunarlight_socket::frame::{Arrived, Fault, Frames, Opcode, closing, unmasked};
-use lunarlight_socket::{Received, WebSocket};
+use lunarlight_socket::{Received, SocketError, WebSocket};
 use tokio::io::{AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _};
 use tokio::sync::{Mutex, oneshot, watch};
 
@@ -117,13 +117,13 @@ enum Next {
 
 impl<S: AsyncRead + AsyncWrite + Unpin + Send> ServedSocket<S> {
     /// `why`, as the error of a socket that broke off.
-    fn broken(&self, why: impl fmt::Display) -> HttpError {
-        HttpError::new(UnansweredKind::Broken, &self.place, why)
+    fn broken(&self, why: impl fmt::Display) -> SocketError {
+        SocketError::new(UnansweredKind::Broken, &self.place, why)
     }
 
     /// Whether the socket is open for the work to send on: closed with
     /// [`close::GOING_AWAY`] once the process stops.
-    async fn open(&mut self) -> Result<(), HttpError> {
+    async fn open(&mut self) -> Result<(), SocketError> {
         if *self.told.borrow() {
             self.going(Some(close::GOING_AWAY)).await;
         }
@@ -135,7 +135,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin + Send> ServedSocket<S> {
     }
 
     /// Sends `payload` as a frame of `opcode`.
-    async fn sent(&mut self, opcode: Opcode, payload: &[u8]) -> Result<(), HttpError> {
+    async fn sent(&mut self, opcode: Opcode, payload: &[u8]) -> Result<(), SocketError> {
         if self.torn {
             return Err(self.broken("a frame was cut off as it was sent"));
         }
@@ -168,7 +168,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin + Send> ServedSocket<S> {
     /// The next frame the client sent, read once there is one: a client
     /// silent for [`PING`] is pinged, and one silent as long again is
     /// taken for gone. Where `watching`, the process's stop ends the wait.
-    async fn next(&mut self, watching: bool) -> Result<Next, HttpError> {
+    async fn next(&mut self, watching: bool) -> Result<Next, SocketError> {
         let mut pinged = false;
         loop {
             match self.frames.arrived() {
@@ -215,7 +215,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin + Send> ServedSocket<S> {
     }
 
     /// What the work receives next.
-    async fn received(&mut self) -> Result<Received, HttpError> {
+    async fn received(&mut self) -> Result<Received, SocketError> {
         if let Some(Over(code)) = self.over {
             return Ok(Received::Closed(code));
         }
@@ -285,24 +285,24 @@ struct Lent<S> {
 }
 
 impl<S: AsyncRead + AsyncWrite + Unpin + Send> WebSocket for Lent<S> {
-    async fn send(&mut self, text: SecretText) -> Result<(), HttpError> {
+    async fn send(&mut self, text: SecretText) -> Result<(), SocketError> {
         let mut socket = self.socket.lock().await;
         socket.open().await?;
         let exposed = text.expose();
         socket.sent(Opcode::Text, exposed.as_bytes()).await
     }
 
-    async fn send_binary(&mut self, bytes: Vec<u8>) -> Result<(), HttpError> {
+    async fn send_binary(&mut self, bytes: Vec<u8>) -> Result<(), SocketError> {
         let mut socket = self.socket.lock().await;
         socket.open().await?;
         socket.sent(Opcode::Binary, &bytes).await
     }
 
-    async fn receive(&mut self) -> Result<Received, HttpError> {
+    async fn receive(&mut self) -> Result<Received, SocketError> {
         self.socket.lock().await.received().await
     }
 
-    async fn ping(&mut self) -> Result<bool, HttpError> {
+    async fn ping(&mut self) -> Result<bool, SocketError> {
         let mut socket = self.socket.lock().await;
         socket.open().await?;
         socket.sent(Opcode::Ping, &[]).await?;

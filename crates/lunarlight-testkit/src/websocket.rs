@@ -3,9 +3,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use lunarlight_http::{HttpError, UnansweredKind};
+use lunarlight_http::UnansweredKind;
 use lunarlight_secret::SecretText;
-use lunarlight_socket::{DynWebSocket, Handshake, Received, WebSocket, WebSockets};
+use lunarlight_socket::{DynWebSocket, Handshake, Received, SocketError, WebSocket, WebSockets};
 
 use crate::StoppedTimer;
 use crate::awaited::awaited;
@@ -136,7 +136,7 @@ impl ScriptedWebSocket {
     }
 
     /// `step`, where it is the one the script has next, taken; or why not.
-    fn sent(&self, asked: &str, step: impl Fn(&Step) -> Option<bool>) -> Result<bool, HttpError> {
+    fn sent(&self, asked: &str, step: impl Fn(&Step) -> Option<bool>) -> Result<bool, SocketError> {
         self.note(asked.to_owned());
         let mut steps = self.steps.lock();
         if let Some(Step::Break(unanswered)) = steps.left.front() {
@@ -158,7 +158,7 @@ impl ScriptedWebSocket {
     /// other side waits for it and sends nothing, so a receive waits too: a
     /// client that always has a receive out, as one that judges silence by
     /// its own clock has, is given up on and asked again once it has sent.
-    async fn arrived(&mut self) -> Result<Received, HttpError> {
+    async fn arrived(&mut self) -> Result<Received, SocketError> {
         let arrival = {
             let mut steps = self.steps.lock();
             match steps.left.front() {
@@ -199,7 +199,7 @@ impl ScriptedWebSocket {
 }
 
 impl WebSocket for ScriptedWebSocket {
-    async fn send(&mut self, text: SecretText) -> Result<(), HttpError> {
+    async fn send(&mut self, text: SecretText) -> Result<(), SocketError> {
         let asked = format!("T: {}", text.redacted());
         let expected = |step: &Step| match step {
             Step::Expect(expected) => (*expected == *text.expose()).then_some(true),
@@ -208,7 +208,7 @@ impl WebSocket for ScriptedWebSocket {
         awaited(|| self.sent(&asked, expected)).await.map(drop)
     }
 
-    async fn send_binary(&mut self, bytes: Vec<u8>) -> Result<(), HttpError> {
+    async fn send_binary(&mut self, bytes: Vec<u8>) -> Result<(), SocketError> {
         let asked = match bytes.len() {
             1 => "B: 1 byte".to_owned(),
             length => format!("B: {length} bytes"),
@@ -220,11 +220,11 @@ impl WebSocket for ScriptedWebSocket {
         awaited(|| self.sent(&asked, expected)).await.map(drop)
     }
 
-    async fn receive(&mut self) -> Result<Received, HttpError> {
+    async fn receive(&mut self) -> Result<Received, SocketError> {
         self.arrived().await
     }
 
-    async fn ping(&mut self) -> Result<bool, HttpError> {
+    async fn ping(&mut self) -> Result<bool, SocketError> {
         let pinged = |step: &Step| match step {
             Step::Ping(answered) => Some(*answered),
             _ => None,
@@ -266,7 +266,7 @@ pub struct ScriptedWebSockets(Opener<Step, ScriptedWebSocket, Handshake>);
 fn shown(url: &SecretText) -> String {
     format!(
         "open {}",
-        HttpError::new(UnansweredKind::Refused, url, "").url()
+        SocketError::new(UnansweredKind::Refused, url, "").place()
     )
 }
 
@@ -336,7 +336,7 @@ impl ScriptedWebSockets {
 }
 
 impl WebSockets for ScriptedWebSockets {
-    async fn open(&self, handshake: Handshake) -> Result<Box<dyn DynWebSocket>, HttpError> {
+    async fn open(&self, handshake: Handshake) -> Result<Box<dyn DynWebSocket>, SocketError> {
         let url = handshake.url.clone();
         let (shown, known) = named(&url);
         let attempt = Attempt {
@@ -345,7 +345,7 @@ impl WebSockets for ScriptedWebSockets {
             unheld: handshake.addresses.as_ref().is_some_and(Vec::is_empty),
             misdirected: handshake
                 .misdirected()
-                .map(|refused| HttpError::misdirecting(&url, refused)),
+                .map(|refused| SocketError::misdirecting(&url, refused)),
             place: url,
             asked: handshake,
         };

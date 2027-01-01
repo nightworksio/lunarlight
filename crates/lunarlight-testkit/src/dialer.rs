@@ -3,9 +3,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use lunarlight_http::{HttpError, UnansweredKind};
+use lunarlight_http::UnansweredKind;
 use lunarlight_secret::SecretText;
-use lunarlight_socket::{Dial, Dialer, DynStream, Stream};
+use lunarlight_socket::{Dial, Dialer, DynStream, SocketError, Stream};
 
 use crate::StoppedTimer;
 use crate::awaited::awaited;
@@ -200,12 +200,12 @@ impl ScriptedStream {
         self.log.lock().transcript.push(line);
     }
 
-    fn failed(&self, unanswered: UnansweredKind, why: &str) -> HttpError {
+    fn failed(&self, unanswered: UnansweredKind, why: &str) -> SocketError {
         failed(unanswered, &self.place, why)
     }
 
     /// `text`, written where the script expects it.
-    fn written(&self, text: &SecretText) -> Result<(), HttpError> {
+    fn written(&self, text: &SecretText) -> Result<(), SocketError> {
         let line = format!("C: {}", text.redacted());
         self.note(line.clone());
         let mut steps = self.steps.lock();
@@ -232,7 +232,7 @@ impl ScriptedStream {
     }
 
     /// TLS, where the script turns to it and nothing waits unread.
-    fn upgraded(&mut self) -> Result<(), HttpError> {
+    fn upgraded(&mut self) -> Result<(), SocketError> {
         if self.secured {
             return Err(self.failed(UnansweredKind::Broken, "it is secured already"));
         }
@@ -256,7 +256,7 @@ impl ScriptedStream {
     }
 
     /// The next read's bytes, into `buffer`, once they have arrived.
-    async fn received(&mut self, buffer: &mut [u8]) -> Result<usize, HttpError> {
+    async fn received(&mut self, buffer: &mut [u8]) -> Result<usize, SocketError> {
         let arrival = match self.steps.lock().left.front() {
             Some(Step::Answer(_, arrival)) => arrival.clone(),
             _ => Arrival::Now,
@@ -299,18 +299,18 @@ impl ScriptedStream {
 }
 
 impl Stream for ScriptedStream {
-    async fn read(&mut self, buffer: &mut [u8]) -> Result<usize, HttpError> {
+    async fn read(&mut self, buffer: &mut [u8]) -> Result<usize, SocketError> {
         if buffer.is_empty() {
             return Ok(0);
         }
         self.received(buffer).await
     }
 
-    async fn write(&mut self, text: SecretText) -> Result<(), HttpError> {
+    async fn write(&mut self, text: SecretText) -> Result<(), SocketError> {
         awaited(|| self.written(&text)).await
     }
 
-    async fn start_tls(&mut self) -> Result<(), HttpError> {
+    async fn start_tls(&mut self) -> Result<(), SocketError> {
         awaited(|| self.upgraded()).await
     }
 
@@ -419,7 +419,7 @@ impl ScriptedDialer {
 }
 
 impl Dialer for ScriptedDialer {
-    async fn dial(&self, dial: Dial) -> Result<Box<dyn DynStream>, HttpError> {
+    async fn dial(&self, dial: Dial) -> Result<Box<dyn DynStream>, SocketError> {
         let place = dial.place();
         let attempt = Attempt {
             shown: shown(&dial),
@@ -427,7 +427,7 @@ impl Dialer for ScriptedDialer {
             unheld: dial.addresses.as_ref().is_some_and(Vec::is_empty),
             misdirected: dial
                 .misdirects()
-                .map(|refused| HttpError::misdirecting(&place, refused)),
+                .map(|refused| SocketError::misdirecting(&place, refused)),
             place,
             asked: dial,
         };

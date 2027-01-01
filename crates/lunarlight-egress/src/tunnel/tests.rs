@@ -1,6 +1,6 @@
 use std::net::IpAddr;
 
-use lunarlight_http::{HttpError, UnansweredKind, UnconnectedKind};
+use lunarlight_http::{UnansweredKind, UnconnectedKind};
 use lunarlight_secret::{Secret, SecretText};
 
 use super::*;
@@ -579,7 +579,7 @@ fn a_connection_that_failed_is_answered_by_how_far_it_got() {
         (UnansweredKind::Refused, "unreached"),
         (UnansweredKind::Unsendable, "unreached"),
     ] {
-        let error = HttpError::new(unanswered, &place, "no");
+        let error = SocketError::new(unanswered, &place, "no");
         assert_eq!(Refused::unreached(&error).kind(), kind, "{unanswered:?}");
     }
     for (why, kind) in [
@@ -587,7 +587,7 @@ fn a_connection_that_failed_is_answered_by_how_far_it_got() {
         (UnconnectedKind::Untrusted, "unreached"),
         (UnconnectedKind::Other, "unreached"),
     ] {
-        let error = HttpError::unconnecting(&place, why, "no");
+        let error = SocketError::unconnecting(&place, why, "no");
         assert_eq!(Refused::unreached(&error).kind(), kind, "{why:?}");
     }
 }

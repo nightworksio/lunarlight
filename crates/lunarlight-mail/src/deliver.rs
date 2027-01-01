@@ -6,10 +6,10 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 use lunarlight_clock::{Clock, Timer};
-use lunarlight_http::{HttpError, UnansweredKind};
+use lunarlight_http::UnansweredKind;
 use lunarlight_port::{Raced, first};
 use lunarlight_secret::SecretText;
-use lunarlight_socket::{Dial, Dialer, DynStream, Guarded, Stream};
+use lunarlight_socket::{Dial, Dialer, DynStream, Guarded, SocketError, Stream};
 
 use crate::dialogue::{Dialogue, Opening, QUIT, Step};
 use crate::error::{Error, Stage};
@@ -231,7 +231,7 @@ where
     let secured = dialogue.opening() != Opening::Plain;
     let credential = dialogue.credential();
     if let Some(refused) = credential.and_then(|held| dial.misdirected(held, secured)) {
-        let refused = HttpError::misdirecting(&place, refused);
+        let refused = SocketError::misdirecting(&place, refused);
         return Err(Error::unanswered_at(None, refused, false));
     }
     let time = Time { clock, timer };
@@ -274,7 +274,7 @@ fn dial(host: &str, port: u16, dialogue: &Dialogue) -> Result<Dial, Error> {
         let given = SecretText::plain(format!("the host given, port {port},"));
         Error::unanswered_at(
             None,
-            HttpError::new(UnansweredKind::Refused, &given, why),
+            SocketError::new(UnansweredKind::Refused, &given, why),
             false,
         )
     })?;
@@ -300,18 +300,18 @@ struct Wait {
 
 impl Wait {
     /// The connection to `place` timed out on it.
-    fn over(self, place: &SecretText) -> HttpError {
+    fn over(self, place: &SecretText) -> SocketError {
         let why = format!("nothing came within {:?}", self.length);
-        HttpError::new(UnansweredKind::TimedOut, place, why)
+        SocketError::new(UnansweredKind::TimedOut, place, why)
     }
 
     /// What work on the connection to `place` answered within it, or that
     /// it timed out where it answered nothing.
     fn kept<T>(
         self,
-        answered: Option<Result<T, HttpError>>,
+        answered: Option<Result<T, SocketError>>,
         place: &SecretText,
-    ) -> Result<T, HttpError> {
+    ) -> Result<T, SocketError> {
         answered.unwrap_or_else(|| Err(self.over(place)))
     }
 }
@@ -408,7 +408,7 @@ impl<C: Clock + ?Sized, T: Timer + ?Sized> Line<'_, C, T> {
                 .map_err(|error| self.unanswered(stage, error))?;
             if read == 0 {
                 let why = "the server closed the connection before its reply";
-                let error = HttpError::new(UnansweredKind::Broken, &self.place, why);
+                let error = SocketError::new(UnansweredKind::Broken, &self.place, why);
                 return Err(self.unanswered(stage, error));
             }
             let bytes = buffer.get(..read).unwrap_or_default();
@@ -485,7 +485,7 @@ impl<C: Clock + ?Sized, T: Timer + ?Sized> Line<'_, C, T> {
     }
 
     /// The connection failed as `error` says, waiting for `stage`.
-    fn unanswered(&self, stage: Option<Stage>, error: HttpError) -> Error {
+    fn unanswered(&self, stage: Option<Stage>, error: SocketError) -> Error {
         Error::unanswered_at(stage, error, self.written)
     }
 }

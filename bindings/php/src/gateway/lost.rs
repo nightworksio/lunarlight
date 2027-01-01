@@ -119,7 +119,8 @@ impl Lost {
     /// Memory for the object.
     #[php(getter)]
     pub fn get_unanswered(&self) -> Result<Option<Zval>, PhpException> {
-        let error = self.cause.unanswered().cloned();
+        let socket = self.cause.connection().cloned().map(Into::into);
+        let error = self.cause.unanswered().cloned().or(socket);
         error.map(HttpError::object).transpose()
     }
 }

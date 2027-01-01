@@ -9,8 +9,9 @@ use std::future::pending;
 use std::sync::Arc;
 use std::time::Duration;
 
-use lunarlight_http::{HttpError, UnansweredKind};
+use lunarlight_http::UnansweredKind;
 use lunarlight_secret::SecretText;
+use lunarlight_socket::SocketError;
 
 use crate::StoppedTimer;
 use crate::awaited::awaited;
@@ -66,8 +67,8 @@ impl<S> Default for Steps<S> {
 }
 
 /// The error a scripted connection at `place` answers with.
-pub(crate) fn failed(unanswered: UnansweredKind, place: &SecretText, why: &str) -> HttpError {
-    HttpError::new(unanswered, place, why)
+pub(crate) fn failed(unanswered: UnansweredKind, place: &SecretText, why: &str) -> SocketError {
+    SocketError::new(unanswered, place, why)
 }
 
 /// A step of a script, as what strayed names it.
@@ -99,7 +100,7 @@ pub(crate) fn strayed<S: Shown>(
     log: &Shared,
     place: &SecretText,
     asked: &str,
-) -> HttpError {
+) -> SocketError {
     let next = steps.lock().left.front().map(Shown::shown);
     let next = next.unwrap_or_else(|| "nothing more".to_owned());
     log.lock()
@@ -141,7 +142,7 @@ pub(crate) struct Attempt<A> {
     /// Whether it is held to no address at all.
     pub(crate) unheld: bool,
     /// Why it takes a bound secret where it may not go, where it does.
-    pub(crate) misdirected: Option<HttpError>,
+    pub(crate) misdirected: Option<SocketError>,
 }
 
 /// What opens the connections `C` a test scripted, each of steps `S`, in the
@@ -230,7 +231,7 @@ impl<S: Shown, C, A: Clone> Opener<S, C, A> {
 
     /// What `attempt` is answered with; `none` is why it is refused where the
     /// test scripted nothing for it.
-    fn answered(&self, attempt: Attempt<A>, none: &str) -> Result<Opening<C>, HttpError> {
+    fn answered(&self, attempt: Attempt<A>, none: &str) -> Result<Opening<C>, SocketError> {
         let place = &attempt.place;
         self.asked.lock().push(attempt.asked);
         if let Some(refused) = attempt.misdirected {
@@ -251,7 +252,7 @@ impl<S: Shown, C, A: Clone> Opener<S, C, A> {
     }
 
     /// The connection scripted for `attempt`, once it is waited for.
-    pub(crate) async fn open(&self, attempt: Attempt<A>, none: &str) -> Result<C, HttpError> {
+    pub(crate) async fn open(&self, attempt: Attempt<A>, none: &str) -> Result<C, SocketError> {
         let place = attempt.place.clone();
         match awaited(|| self.answered(attempt, none)).await? {
             Opening::Handed(connection) => Ok(connection),

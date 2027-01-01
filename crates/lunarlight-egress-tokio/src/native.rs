@@ -7,11 +7,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use lunarlight_egress::{Outward, Policy, unopened};
-use lunarlight_http::{HttpError, UnansweredKind};
+use lunarlight_http::UnansweredKind;
 use lunarlight_native::{Accepting, BuildError, Carrying, Link, Proxies, secure, unconnected};
 use lunarlight_rand::{Random, SystemRandom};
 use lunarlight_secret::SecretText;
-use lunarlight_socket::{Dial, Dialer, DynStream, DynWebSocket, Guarded, Handshake, WebSockets};
+use lunarlight_socket::{
+    Dial, Dialer, DynStream, DynWebSocket, Guarded, Handshake, SocketError, WebSockets,
+};
 use tokio::net::TcpStream;
 use tokio_rustls::TlsConnector;
 
@@ -110,7 +112,7 @@ impl Native {
     /// The bytes of a connection to where `dial` is held, secured as it
     /// says, within the time a connection may take to open. What it
     /// carries says which proxy it goes through, where there is one.
-    pub(crate) async fn wire(&self, dial: &Dial, carrying: Carrying) -> Result<Wire, HttpError> {
+    pub(crate) async fn wire(&self, dial: &Dial, carrying: Carrying) -> Result<Wire, SocketError> {
         let place = dial.place();
         let opened = tokio::time::timeout(self.connect, self.opened(dial, &place, carrying)).await;
         opened.unwrap_or_else(|_| Err(unopened(&place)))
@@ -123,7 +125,7 @@ impl Native {
         dial: &Dial,
         place: &SecretText,
         carrying: Carrying,
-    ) -> Result<Wire, HttpError> {
+    ) -> Result<Wire, SocketError> {
         let link = self.link(dial, place, carrying).await?;
         if !dial.opens_secured() {
             return Ok(Wire::Plain(link));
@@ -131,7 +133,7 @@ impl Native {
         let secured = secure(&self.tls, dial.host(), link).await;
         secured
             .map(|tls| Wire::Tls(Box::new(tls)))
-            .map_err(|why| HttpError::unconnecting(place, unconnected(&why), why))
+            .map_err(|why| SocketError::unconnecting(place, unconnected(&why), why))
     }
 
     /// A link to where `dial` is held: to the addresses it is held to,
@@ -143,10 +145,10 @@ impl Native {
         dial: &Dial,
         place: &SecretText,
         carrying: Carrying,
-    ) -> Result<Link, HttpError> {
+    ) -> Result<Link, SocketError> {
         let targets = self
             .targets(dial)
-            .map_err(|why| HttpError::new(UnansweredKind::Refused, place, why))?;
+            .map_err(|why| SocketError::new(UnansweredKind::Refused, place, why))?;
         let via = self.proxies.through(carrying, dial.host(), dial.port());
         let attempts: Vec<Attempt<'_, Link>> = match (via, targets) {
             (Some(via), Target::At(addresses)) => interleaved(addresses)
@@ -165,14 +167,14 @@ impl Native {
             (None, Target::At(addresses)) => connections(addresses),
             (None, Target::Named(host, port)) => {
                 let found = tokio::net::lookup_host((host.as_str(), port)).await;
-                let found =
-                    found.map_err(|why| HttpError::unconnecting(place, unconnected(&why), why))?;
+                let found = found
+                    .map_err(|why| SocketError::unconnecting(place, unconnected(&why), why))?;
                 connections(found.collect())
             }
         };
         raced(attempts, HEAD_START)
             .await
-            .map_err(|why| HttpError::unconnecting(place, unconnected(&why), why))
+            .map_err(|why| SocketError::unconnecting(place, unconnected(&why), why))
     }
 
     /// Where `dial` connects to: the addresses it is held to, its host
@@ -221,11 +223,11 @@ enum Target {
 }
 
 impl Dialer for Native {
-    async fn dial(&self, dial: Dial) -> Result<Box<dyn DynStream>, HttpError> {
+    async fn dial(&self, dial: Dial) -> Result<Box<dyn DynStream>, SocketError> {
         // `Egress` asks this too, and a dial made without it is held to its
         // secrets' hosts all the same, as a handshake is.
         if let Some(refused) = dial.misdirects() {
-            return Err(HttpError::misdirecting(&dial.place(), refused));
+            return Err(SocketError::misdirecting(&dial.place(), refused));
         }
         let wire = self.wire(&dial, Carrying::Https).await?;
         let stream = NativeStream::new(wire, &dial, self.tls.clone(), self.connect);
@@ -236,7 +238,7 @@ impl Dialer for Native {
 }
 
 impl WebSockets for Native {
-    async fn open(&self, handshake: Handshake) -> Result<Box<dyn DynWebSocket>, HttpError> {
+    async fn open(&self, handshake: Handshake) -> Result<Box<dyn DynWebSocket>, SocketError> {
         let connected = AtomicBool::new(false);
         let opening = socket::open(self, &handshake, &connected);
         let opened = tokio::time::timeout(self.connect, opening).await;
@@ -245,7 +247,7 @@ impl WebSockets for Native {
             // and one that was sent is not one that never left.
             Err(if connected.load(Ordering::Relaxed) {
                 let passed = Policy::CONNECT_PASSED;
-                HttpError::new(UnansweredKind::TimedOut, &handshake.url, passed)
+                SocketError::new(UnansweredKind::TimedOut, &handshake.url, passed)
             } else {
                 unopened(&handshake.url)
             })

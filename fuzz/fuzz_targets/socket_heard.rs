@@ -6,13 +6,12 @@ use std::collections::VecDeque;
 use std::future::pending;
 use std::sync::Mutex;
 
-use lunarlight_http::HttpError;
-use lunarlight_socket::Received;
+use lunarlight_socket::{Received, SocketError};
 
 /// What `heard` holds next, taken from it, and nothing for ever once it
 /// holds no more: a socket nothing arrives on waits, and the run's own
 /// time ends it.
-pub async fn next(heard: &Mutex<VecDeque<Received>>) -> Result<Received, HttpError> {
+pub async fn next(heard: &Mutex<VecDeque<Received>>) -> Result<Received, SocketError> {
     let next = heard.lock().unwrap().pop_front();
     match next {
         Some(received) => Ok(received),

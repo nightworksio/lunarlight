@@ -1,6 +1,6 @@
-use lunarlight_http::{Headers, Method, Response, UnansweredKind};
+use lunarlight_http::{Headers, HttpError, Method, Response, UnansweredKind};
 use lunarlight_secret::Secret;
-use lunarlight_socket::Received;
+use lunarlight_socket::{Received, SocketError};
 use lunarlight_testkit::{
     FakeRandom, ScriptedHttp, ScriptedWebSocket, ScriptedWebSockets, StoppedClock, StoppedTimer,
     sendable,
@@ -76,9 +76,8 @@ fn lost(event: Result<Event, Error>) -> (Option<u64>, Lost, Duration) {
 
 /// The kind of what went unanswered, where `cause` holds it.
 fn unanswered(cause: &Lost) -> Option<UnansweredKind> {
-    cause
-        .unanswered()
-        .map(lunarlight_http::HttpError::unanswered)
+    let request = cause.unanswered().map(HttpError::unanswered);
+    request.or_else(|| cause.connection().map(SocketError::unanswered))
 }
 
 fn envelope(event: Result<Event, Error>) -> Envelope {

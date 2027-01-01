@@ -4,10 +4,9 @@ use std::sync::Mutex;
 use std::task::Poll;
 
 use http::{Request, StatusCode};
-use lunarlight_http::HttpError;
 use lunarlight_port::poll_once;
 use lunarlight_secret::SecretText;
-use lunarlight_socket::{Received, WebSocket};
+use lunarlight_socket::{Received, SocketError, WebSocket};
 
 use super::*;
 use crate::testing::{answered, kind, unwired};
@@ -64,7 +63,7 @@ struct Scripted {
 }
 
 impl WebSocket for Scripted {
-    fn send(&mut self, text: SecretText) -> impl Future<Output = Result<(), HttpError>> + Send {
+    fn send(&mut self, text: SecretText) -> impl Future<Output = Result<(), SocketError>> + Send {
         self.noted.lock().unwrap().push(text.expose().to_string());
         ready(Ok(()))
     }
@@ -72,19 +71,19 @@ impl WebSocket for Scripted {
     fn send_binary(
         &mut self,
         bytes: Vec<u8>,
-    ) -> impl Future<Output = Result<(), HttpError>> + Send {
+    ) -> impl Future<Output = Result<(), SocketError>> + Send {
         self.noted.lock().unwrap().push(format!("{bytes:?}"));
         ready(Ok(()))
     }
 
-    fn receive(&mut self) -> impl Future<Output = Result<Received, HttpError>> + Send {
+    fn receive(&mut self) -> impl Future<Output = Result<Received, SocketError>> + Send {
         ready(Ok(self
             .received
             .pop_front()
             .unwrap_or(Received::Closed(None))))
     }
 
-    fn ping(&mut self) -> impl Future<Output = Result<bool, HttpError>> + Send {
+    fn ping(&mut self) -> impl Future<Output = Result<bool, SocketError>> + Send {
         ready(Ok(false))
     }
 

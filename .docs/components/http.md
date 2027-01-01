@@ -333,7 +333,7 @@ let stream = secured(&dialer, "mail.example").await?;
 ```
 
 `lunarlight-egress-tokio` and `-workers` are its adapters, held to the
-egress policy.
+egress policy. What fails is a `SocketError`, with how far the connection got.
 
 PHP and TypeScript carry its values: a `Handshake`, a `Dial`, a `Place`
 and the frames. A handshake's URL and headers are secrets, and a dump

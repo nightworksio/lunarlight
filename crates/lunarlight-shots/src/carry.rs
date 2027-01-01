@@ -8,9 +8,8 @@ use lunarlight_browser::{CLOSE, Effect, Failed, Frame, Page, Shots, Unprepared};
 use lunarlight_clock::Clock;
 use lunarlight_egress::{Hosts, NotAHost, Outward, Policy};
 use lunarlight_egress_tokio::Blocking;
-use lunarlight_http::HttpError;
 use lunarlight_secret::SecretText;
-use lunarlight_socket::{Handshake, Received, WebSockets};
+use lunarlight_socket::{Handshake, Received, SocketError, WebSockets};
 
 use crate::endpoint::Endpoint;
 
@@ -21,7 +20,7 @@ pub trait Socket {
     /// # Errors
     ///
     /// Where the socket is closed or broke off.
-    fn send(&mut self, frame: Frame) -> Result<(), HttpError>;
+    fn send(&mut self, frame: Frame) -> Result<(), SocketError>;
 
     /// What arrived next, waiting at most `wait`, or nothing where nothing
     /// arrived in that time.
@@ -29,18 +28,18 @@ pub trait Socket {
     /// # Errors
     ///
     /// Where the socket broke off.
-    fn receive(&mut self, wait: Duration) -> Result<Option<Received>, HttpError>;
+    fn receive(&mut self, wait: Duration) -> Result<Option<Received>, SocketError>;
 
     /// Closes it with `code`.
     fn close(&mut self, code: u16);
 }
 
 impl Socket for Blocking {
-    fn send(&mut self, frame: Frame) -> Result<(), HttpError> {
+    fn send(&mut self, frame: Frame) -> Result<(), SocketError> {
         Self::send(self, SecretText::plain(frame.into_string()))
     }
 
-    fn receive(&mut self, wait: Duration) -> Result<Option<Received>, HttpError> {
+    fn receive(&mut self, wait: Duration) -> Result<Option<Received>, SocketError> {
         Self::receive(self, wait)
     }
 
@@ -78,7 +77,7 @@ pub fn open<W: WebSockets>(
     policy: &Policy,
     endpoint: &Endpoint,
     most: usize,
-) -> Result<Blocking, HttpError> {
+) -> Result<Blocking, SocketError> {
     let handshake = Handshake::new(SecretText::plain(endpoint.as_str()))
         .at_most(most)
         .cleartext_allowed();
@@ -107,7 +106,7 @@ pub fn carry<S: Socket, C: Clock>(
     socket: &mut S,
     clock: &C,
     mut each: impl FnMut(Shot),
-) -> Option<HttpError> {
+) -> Option<SocketError> {
     let mut lost = None;
     let mut effects: VecDeque<Effect> = shots.start(clock.now()).into();
     loop {

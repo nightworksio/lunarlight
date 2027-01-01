@@ -15,9 +15,8 @@ use jiff::Timestamp;
 use lunarlight_browser::cdp::{self, Exposed, Keystroke};
 use lunarlight_browser::{CLOSE, Error, Frame, Limits, Message, read};
 use lunarlight_clock::{Clock, later};
-use lunarlight_http::HttpError;
 use lunarlight_json::{New, Node};
-use lunarlight_socket::Received;
+use lunarlight_socket::{Received, SocketError};
 use serde_json::{Value as Json, json};
 
 use crate::carry::Socket;
@@ -38,7 +37,7 @@ pub enum Untried {
     /// The browser closed the connection.
     Closed,
     /// The connection broke off.
-    Lost(HttpError),
+    Lost(SocketError),
 }
 
 impl fmt::Display for Untried {

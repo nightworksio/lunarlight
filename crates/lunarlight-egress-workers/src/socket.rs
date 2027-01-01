@@ -7,10 +7,10 @@ use std::rc::Rc;
 
 use js_sys::{Array, ArrayBuffer, JsString, Object, Reflect, Uint8Array};
 use lunarlight_egress::{Policy, as_judged};
-use lunarlight_http::{HttpError, UnansweredKind};
+use lunarlight_http::UnansweredKind;
 use lunarlight_port::{Raced, first};
 use lunarlight_secret::SecretText;
-use lunarlight_socket::{DynWebSocket, Handshake, Received, WebSocket};
+use lunarlight_socket::{DynWebSocket, Handshake, Received, SocketError, WebSocket};
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::JsFuture;
@@ -71,9 +71,9 @@ fn shut(socket: &Socket, code: u16) {
 }
 
 /// The socket `handshake` asks for, within `within` milliseconds.
-pub(crate) async fn open(handshake: &Handshake, within: i32) -> Result<WorkersSocket, HttpError> {
+pub(crate) async fn open(handshake: &Handshake, within: i32) -> Result<WorkersSocket, SocketError> {
     let place = &handshake.url;
-    let failed = |unanswered, why: &str| HttpError::new(unanswered, place, why);
+    let failed = |unanswered, why: &str| SocketError::new(unanswered, place, why);
     let web = asked(handshake).map_err(|why| failed(UnansweredKind::Refused, &why))?;
     let abort = Abort::new();
     // What the host says of a request it does not take quotes the header it
@@ -146,12 +146,12 @@ pub fn accepted(
     socket: JsValue,
     most: usize,
     place: SecretText,
-) -> Result<Box<dyn DynWebSocket>, HttpError> {
+) -> Result<Box<dyn DynWebSocket>, SocketError> {
     let socket: Socket = socket.unchecked_into();
     socket.set_binary_type("arraybuffer");
     socket.accept().map_err(|thrown| {
         let why = said(&thrown, "it could not be taken");
-        HttpError::new(UnansweredKind::Broken, &place, why)
+        SocketError::new(UnansweredKind::Broken, &place, why)
     })?;
     let open = Open::listening(socket, most, place);
     Ok(Box::new(WorkersSocket(SendWrapper::new(open))))
@@ -235,11 +235,11 @@ impl Open {
         }
     }
 
-    fn broken(&self, why: &str) -> HttpError {
-        HttpError::new(UnansweredKind::Broken, &self.place, why)
+    fn broken(&self, why: &str) -> SocketError {
+        SocketError::new(UnansweredKind::Broken, &self.place, why)
     }
 
-    fn usable(&self) -> Result<(), HttpError> {
+    fn usable(&self) -> Result<(), SocketError> {
         if self.closed {
             Err(self.broken("it is closed"))
         } else {
@@ -247,7 +247,7 @@ impl Open {
         }
     }
 
-    fn send(&self, text: &SecretText) -> Result<(), HttpError> {
+    fn send(&self, text: &SecretText) -> Result<(), SocketError> {
         self.usable()?;
         // The only place the secrets in `text` are written out, into a
         // buffer that is wiped, and from there to the platform.
@@ -256,7 +256,7 @@ impl Open {
         sent.map_err(|thrown| self.broken(&said(&thrown, "it could not be sent")))
     }
 
-    fn send_binary(&self, bytes: Vec<u8>) -> Result<(), HttpError> {
+    fn send_binary(&self, bytes: Vec<u8>) -> Result<(), SocketError> {
         self.usable()?;
         let bytes = Zeroizing::new(bytes);
         let chunk = Uint8Array::from(bytes.as_slice());
@@ -267,7 +267,7 @@ impl Open {
         sent.map_err(|thrown| self.broken(&said(&thrown, "it could not be sent")))
     }
 
-    async fn receive(&self) -> Result<Received, HttpError> {
+    async fn receive(&self) -> Result<Received, SocketError> {
         let received = poll_fn(|context| self.inbox.borrow_mut().receive(context)).await;
         received.map_err(|why| self.broken(&why))
     }
@@ -308,7 +308,7 @@ fn arrived(inbox: &mut Inbox, data: &JsValue) -> Option<u16> {
 }
 
 impl WebSocket for WorkersSocket {
-    fn send(&mut self, text: SecretText) -> impl Future<Output = Result<(), HttpError>> + Send {
+    fn send(&mut self, text: SecretText) -> impl Future<Output = Result<(), SocketError>> + Send {
         let sent = self.0.send(&text);
         std::future::ready(sent)
     }
@@ -316,18 +316,18 @@ impl WebSocket for WorkersSocket {
     fn send_binary(
         &mut self,
         bytes: Vec<u8>,
-    ) -> impl Future<Output = Result<(), HttpError>> + Send {
+    ) -> impl Future<Output = Result<(), SocketError>> + Send {
         let sent = self.0.send_binary(bytes);
         std::future::ready(sent)
     }
 
-    fn receive(&mut self) -> impl Future<Output = Result<Received, HttpError>> + Send {
+    fn receive(&mut self) -> impl Future<Output = Result<Received, SocketError>> + Send {
         SendWrapper::new(self.0.receive())
     }
 
     /// A Worker's socket has no pings to send: the platform keeps the
     /// connection and answers the other side's pings itself.
-    fn ping(&mut self) -> impl Future<Output = Result<bool, HttpError>> + Send {
+    fn ping(&mut self) -> impl Future<Output = Result<bool, SocketError>> + Send {
         std::future::ready(self.0.usable().map(|()| false))
     }
 
