@@ -135,7 +135,7 @@ function changed(path: string, held: File | undefined, wanted: Wanted): Kept | u
  * The message of the commit of index `at` of `of` in all: the caller's alone where one commit
  * writes every file, and where several do, the caller's with which of them it is, counted from one.
  */
-function messageOf(message: string, at: number, of: number): string {
+function numbered(message: string, at: number, of: number): string {
     return of <= 1 ? message : `${message} (${at + 1}/${of})`;
 }
 
@@ -305,7 +305,7 @@ export class Writing implements Flow<string[]> {
         const of = Math.ceil(this.#kept.length / MOST_CHANGED);
         const change = this.#chunk(at).reduce(
             (written, kept) => kept.onto(written),
-            Change.new(messageOf(this.#message, at, of)),
+            Change.new(numbered(this.#message, at, of)),
         );
         if (change.isEmpty()) {
             return { act: 'done', found: this.#commits };
