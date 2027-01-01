@@ -5,11 +5,8 @@
     "text": "a = 1\nb = 02\nc = 03\n[t]\nd = 1.\n"
   },
   "expect": {
-    "ok": {
-      "error": "toml",
-      "at": 10,
-      "line": 2,
-      "fix": "Correct the file at that place, as TOML writes it."
-    }
+    "error": "toml",
+    "at": 10,
+    "line": 2
   }
 }

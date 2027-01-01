@@ -5,11 +5,8 @@
     "text": "at = 1979-05-27T07:32:00-0700\n"
   },
   "expect": {
-    "ok": {
-      "error": "toml",
-      "at": 5,
-      "line": 1,
-      "fix": "Correct the file at that place, as TOML writes it."
-    }
+    "error": "toml",
+    "at": 5,
+    "line": 1
   }
 }

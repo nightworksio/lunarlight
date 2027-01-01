@@ -12,10 +12,8 @@
     ]
   },
   "expect": {
-    "ok": {
-      "error": "source_mismatch",
-      "at": 1,
-      "line": 1
-    }
+    "error": "source_mismatch",
+    "at": 1,
+    "line": 1
   }
 }

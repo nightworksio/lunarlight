@@ -13,10 +13,8 @@
     ]
   },
   "expect": {
-    "ok": {
-      "error": "mismatch",
-      "at": 5,
-      "line": 1
-    }
+    "error": "mismatch",
+    "at": 5,
+    "line": 1
   }
 }

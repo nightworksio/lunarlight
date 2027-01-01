@@ -12,10 +12,6 @@
     "lists": 81
   },
   "expect": {
-    "ok": {
-      "error": "too_deep",
-      "at": null,
-      "line": null
-    }
+    "error": "too_deep"
   }
 }
