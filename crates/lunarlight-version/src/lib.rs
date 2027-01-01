@@ -37,7 +37,8 @@
 //! several numbers, `{version}_v{version}-ls{build}`, ordered from the left;
 //! [`Version::step_by`] is the size of the step between two such tags. A tag
 //! that is not of the form, and a release's own beside a build of it, stay
-//! untellable.
+//! untellable. A form of a suffix alone, `ls{build}`, is of no tag and is
+//! refused.
 //!
 //! Within one scheme the order is total where it answers: the same answer
 //! read from the other side is reversed, and earlier than something earlier

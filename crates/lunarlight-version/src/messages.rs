@@ -89,8 +89,8 @@ pub(crate) fn form_too_long(limit: impl Into<Whole>) -> Message<'static> {
 }
 
 /// A tag names one version of an image, such as 1.2.3-ls45, and its form says where the numbers stand in it, as {version}-ls{build}. The names between braces stay as they are.
-pub(crate) const fn form_no_number() -> Message<'static> {
-    Message::plain("version.form.no_number", "the form of a tag names no {version} and no {build}")
+pub(crate) const fn form_no_version() -> Message<'static> {
+    Message::plain("version.form.no_version", "the form of a tag names no {version}")
 }
 
 /// A tag names one version of an image, such as 1.2.3-ls45, and its form says where the numbers stand in it, as {version}-ls{build}. The byte is where in the form it is, counted from 0.
@@ -213,8 +213,8 @@ pub(crate) const fn explained_form_too_long() -> Sentence<'static> {
 
 /// A tag names one version of an image, such as 1.2.3-ls45, and its form says where the numbers stand in it, as {version}-ls{build}. The names between braces stay as they are.
 #[cfg(feature = "problem")]
-pub(crate) const fn explained_form_no_number() -> Sentence<'static> {
-    Sentence::plain("version.explained.form.no_number", "Write {version} where the version stands and {build} where a single number does, as in {version}-ls{build}.")
+pub(crate) const fn explained_form_no_version() -> Sentence<'static> {
+    Sentence::plain("version.explained.form.no_version", "Write the form of the whole tag, with {version} where its version stands, as in {version}-ls{build}.")
 }
 
 /// A tag names one version of an image, such as 1.2.3-ls45, and its form says where the numbers stand in it, as {version}-ls{build}.

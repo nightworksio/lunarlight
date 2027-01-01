@@ -48,7 +48,7 @@ impl Explain for TagFormError {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self {
             Self::TooLong { .. } => messages::explained_form_too_long(),
-            Self::NoNumber => messages::explained_form_no_number(),
+            Self::NoVersion => messages::explained_form_no_version(),
             Self::Ambiguous { .. } => messages::explained_form_ambiguous(),
             Self::Syntax { .. } => messages::explained_form_syntax(),
         };
@@ -138,7 +138,7 @@ mod tests {
                 TagFormError::TooLong { limit: 1 },
                 "Write the form of one tag",
             ),
-            (TagFormError::NoNumber, "Write {version} where"),
+            (TagFormError::NoVersion, "Write the form of the whole tag"),
             (TagFormError::Ambiguous { at: 0 }, "Part each two numbers"),
             (
                 TagFormError::Syntax { at: 0 },

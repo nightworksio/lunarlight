@@ -27,7 +27,9 @@ The other written forms are in [L1 formats](l1-formats.md).
   moved, and is `build` for one of any other placeholder.
 - A form is refused as `too_long` past 128 bytes, `syntax` where it holds a
   character no tag has, `ambiguous` where nothing says where a number ends,
-  as in `{version}.{build}`, or `no_number`.
+  as in `{version}.{build}`, or
+  `no_version`, as `ls{build}` is, the form of a suffix and of no tag. A tag
+  of builds alone is `b{version}`.
 - `Bump::read` reads what a dependency bot's pull request proposes from
   its title: the package, the version it goes from where the title says,
   and the one it goes to. It reads Dependabot's `Bump x from a to b` and

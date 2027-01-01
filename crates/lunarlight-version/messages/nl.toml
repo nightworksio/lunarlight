@@ -58,10 +58,10 @@ message = "de vorm van een tag is langer dan {$limit :integer useGrouping=never}
 state = "draft"
 source = "f29776bf99eed565"
 
-[form.no_number]
-message = "de vorm van een tag noemt geen \\{version\\} en geen \\{build\\}"
+[form.no_version]
+message = "de vorm van een tag noemt geen \\{version\\}"
 state = "draft"
-source = "73aa2e1c755b937d"
+source = "a0bd482190d3d7f8"
 
 [form.ambiguous]
 message = "de vorm van een tag zegt op byte {$at :integer useGrouping=never} niet waar een getal eindigt"
@@ -158,10 +158,10 @@ message = "Schrijf de vorm van één tag, die niet langer is dan de tag."
 state = "draft"
 source = "701f5d4854529108"
 
-[explained.form.no_number]
-message = "Schrijf \\{version\\} waar de versie staat en \\{build\\} waar één getal staat, zoals in \\{version\\}-ls\\{build\\}."
+[explained.form.no_version]
+message = "Schrijf de vorm van de hele tag, met \\{version\\} waar de versie staat, zoals in \\{version\\}-ls\\{build\\}."
 state = "draft"
-source = "0b2eea822b674278"
+source = "aa7ffe20c9e74b82"
 
 [explained.form.ambiguous]
 message = "Scheid elke twee getallen met een letter, een koppelteken of een underscore."

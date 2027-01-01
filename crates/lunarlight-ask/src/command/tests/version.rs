@@ -63,7 +63,19 @@ fn what_is_no_version_no_scheme_and_no_form_is_refused_by_its_kind() {
             &[
                 "version", "compare", "tag", "1-ls1", "1-ls2", "--form", "ls",
             ][..],
-            Some("no_number"),
+            Some("no_version"),
+        ),
+        (
+            &[
+                "version",
+                "compare",
+                "tag",
+                "1-ls1",
+                "1-ls2",
+                "--form",
+                "ls{build}",
+            ][..],
+            Some("no_version"),
         ),
     ] {
         let problem = said(arguments, "").problem("ASK_USAGE");

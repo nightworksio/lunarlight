@@ -24,7 +24,7 @@
 //! - `form/…`: `input` is `{ "form", "versions" }`, the form of a tag,
 //!   `{version}-ls{build}`, and a list of image tags. `expect` is as that of
 //!   `compare/…`, the tags of the form ordered and measured by it, or
-//!   `{ "error": kind }` for a text that is no form: `too_long`, `no_number`,
+//!   `{ "error": kind }` for a text that is no form: `too_long`, `no_version`,
 //!   `ambiguous` or `syntax`.
 //! - `mixed/…`: `input` is `{ "a", "b" }`, each `{ "scheme", "text" }`, and
 //!   `expect` is `{ "ok": { "standing", "step" } }`, of `a` against `b`.
