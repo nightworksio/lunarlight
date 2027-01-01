@@ -167,7 +167,9 @@ assert_eq!(deployed.untriggered(&["0 3 * * *", "*/5 * * * *"]), ["*/5 * * * *"])
 ```
 
 An environment of `env` inherits the triggers, the assets and a name, and
-no other binding. A key the crate does not read is passed over. See the
+no other binding. `Binding::class` is the class of a Durable Object or a
+Workflow, and `Deployment::var` the text of one variable by its name. A key
+the crate does not read is passed over. See the
 [crate README](../../crates/lunarlight-wrangler/README.md) and
 [the spec](../spec/l1-formats.md#l1-lunarlight-wrangler-rust-only).
 

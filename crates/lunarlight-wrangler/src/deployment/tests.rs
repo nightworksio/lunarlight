@@ -163,6 +163,14 @@ fn held_to_the_file(file: &Wrangler) {
             (BindingKind::VersionMetadata, "VERSION"),
         ]
     );
+    let classes = deployed.bindings().iter().filter_map(Binding::class);
+    assert_eq!(classes.collect::<Vec<_>>(), ["Room", "Export"]);
+    let rooms = deployed.binding("ROOMS").unwrap();
+    assert_eq!(rooms.class(), Some("Room"));
+    assert_eq!(deployed.var("REGION"), Some("eu"));
+    // A variable that holds no text is there, and has no text.
+    assert_eq!(deployed.var("MAX_NOTES"), None);
+    assert_eq!(deployed.var("SESSIONS"), None);
     assert_eq!(deployed.consumed(), ["notes-mail"]);
     let names: Vec<&str> = file.environments().map(|(name, _)| name).collect();
     assert_eq!(names, ["staging", "production"]);
@@ -179,6 +187,7 @@ fn held_to_the_file(file: &Wrangler) {
             (BindingKind::Assets, "ASSETS"),
         ]
     );
+    assert_eq!(staging.var("REGION"), Some("eu-staging"));
     assert_eq!(staging.consumed(), [] as [String; 0]);
     let production = file.environment("production").unwrap();
     assert_eq!(production.worker(), Some("notes-live"));
@@ -222,6 +231,22 @@ fn the_crons_a_worker_handles_are_held_to_the_triggers_character_for_character()
     assert_eq!(unsaid.deployment().untriggered(&handled), handled);
     assert_eq!(unsaid.deployment().unhandled(&handled), [] as [&str; 0]);
     assert_eq!(unsaid.deployment().bindings(), [] as [Binding; 0]);
+}
+
+#[test]
+fn an_environment_inherits_no_variable() {
+    let file = Wrangler::toml("vars = { A = \"a\" }\n[env.staging]\nname = \"b\"\n").unwrap();
+    assert_eq!(file.deployment().var("A"), Some("a"));
+    assert_eq!(file.environment("staging").unwrap().var("A"), None);
+}
+
+#[test]
+fn a_deployment_shows_a_variable_s_name_and_never_its_value() {
+    let file = Wrangler::toml("vars = { TOKEN = \"hunter2\" }\n").unwrap();
+    assert_eq!(file.deployment().var("TOKEN"), Some("hunter2"));
+    let shown = format!("{file:?}");
+    assert!(shown.contains("vars: [\"TOKEN\"]"), "{shown}");
+    assert!(!shown.contains("hunter2"), "{shown}");
 }
 
 #[test]
@@ -274,6 +299,20 @@ fn a_key_that_holds_what_wrangler_does_not_take_is_refused_by_its_path() {
     }
     let error = Wrangler::json(r#"{"durable_objects": {"bindings": [{}]}}"#).unwrap_err();
     assert_eq!(error.at(), Some("durable_objects.bindings.0.name"));
+    // A Durable Object and a Workflow each run a class.
+    let unclassed = [
+        (
+            "durable_objects = { bindings = [{ name = \"A\" }] }\n",
+            "durable_objects.bindings.0.class_name",
+        ),
+        (
+            "[[workflows]]\nbinding = \"A\"\nclass_name = 1\n",
+            "workflows.0.class_name",
+        ),
+    ];
+    for (text, at) in unclassed {
+        assert_eq!(Wrangler::toml(text).unwrap_err().at(), Some(at), "{text}");
+    }
 }
 
 #[test]

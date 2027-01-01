@@ -345,7 +345,7 @@ in [L1 names](l1-names.md), the readers of archives in
 - **A key at a time.** Only the keys named here are read, each by its
   path through `toml`'s `keys`, `len` and `get` or `json`'s document, so a
   float or a date elsewhere in the file leaves them whole. A key it does
-  not know is passed over, and a value of `vars` is never read.
+  not know is passed over.
 - **JSON with comments.** Each comment, and each comma before a closing
   bracket, is blanked byte for byte, a line's end kept, before `json`
   reads it, so a refusal is at its line and column in the file.
@@ -359,7 +359,12 @@ in [L1 names](l1-names.md), the readers of archives in
   `workflows`, `send_email`, `mtls_certificates`, `dispatch_namespaces`,
   `secrets_store_secrets` and `pipelines`; the tables `ai`, `browser`,
   `version_metadata` and `images`; `assets` where it names a binding; and
-  each key of `vars`.
+  each key of `vars`. One of a Durable Object or a Workflow names the
+  class it runs, `class()`, and is refused `shape` without a
+  `class_name`, as Wrangler refuses it.
+- **A variable.** `var(name)` is the text of one variable, and none where
+  it is unset or holds no text. A file may hold a credential there, so a
+  `Deployment` shows the names of its variables and no value.
 - **Environments.** Each key of `env` is one, in the order the file writes
   them. It inherits `triggers` and `assets` where it writes none, and its
   name is its own or the file's with `-` and its name after it, as
