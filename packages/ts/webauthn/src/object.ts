@@ -2,7 +2,7 @@
 // with the kind of what is read, as the Rust crate reads one with serde_json: a member that is
 // missing or not of its type is refused by the read that asks for it, and by nothing else.
 
-import { jsonMembers, jsonObject } from '@nightworksio/lunarlight-shared';
+import { jsonMembers, jsonUnique } from '@nightworksio/lunarlight-shared';
 
 import { bytesOf, integer } from './encoding.ts';
 import { type Kind, refuse } from './error.ts';
@@ -22,7 +22,7 @@ export class JsonObject {
      * serde_json reads one, or a refusal of `kind`.
      */
     static read(json: Uint8Array, most: number, kind: Kind): JsonObject {
-        return new JsonObject(json.length > most ? undefined : jsonObject(json, true), kind);
+        return new JsonObject(json.length > most ? undefined : jsonUnique(json, true), kind);
     }
 
     /** The members of the object `value` is, or a refusal of `kind`. */

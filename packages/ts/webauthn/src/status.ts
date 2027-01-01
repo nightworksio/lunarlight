@@ -18,7 +18,7 @@
 // the same certificates. Members of the list and of an entry that are not read here are passed
 // over, so a list Google adds to is read as it was.
 
-import { jsonMembers, jsonObject, lower, utf8 } from '@nightworksio/lunarlight-shared';
+import { jsonMembers, jsonUnique, lower, utf8 } from '@nightworksio/lunarlight-shared';
 import { hex } from '@nightworksio/lunarlight-encoding';
 import type { x509 } from '@nightworksio/lunarlight-crypto';
 
@@ -43,7 +43,7 @@ export class StatusList {
         if (bytes.length > MOST_CONFIGURATION_BYTES) {
             return refuse('status_list');
         }
-        return StatusList.of(jsonObject(bytes) ?? refuse('status_list'));
+        return StatusList.of(jsonUnique(bytes) ?? refuse('status_list'));
     }
 
     /** The list `value` is, as {@link StatusList.read} reads it. @internal */
