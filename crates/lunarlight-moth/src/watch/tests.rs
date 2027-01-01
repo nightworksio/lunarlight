@@ -124,7 +124,8 @@ fn context(span: [u8; 8]) -> SpanContext {
 #[test]
 fn each_line_of_a_request_and_of_a_job_is_in_the_span_of_the_first_watch_that_traces_it() {
     use crate::jobs::Fired;
-    use crate::log::{Line, Logger, kept};
+    use crate::log::{Logger, kept};
+    use lunarlight_log::Line;
 
     async fn hello(logger: Logger) -> &'static str {
         logger.info("hello");

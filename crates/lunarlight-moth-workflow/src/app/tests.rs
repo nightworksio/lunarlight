@@ -4,7 +4,7 @@
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
-use lunarlight_moth::{Level, Line};
+use lunarlight_log::{Level, Line};
 use lunarlight_testkit::schedule::utc;
 use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock, answered};
 use lunarlight_workflow::{

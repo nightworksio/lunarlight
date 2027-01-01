@@ -12,6 +12,8 @@ keywords = ["wasi", "wasi-http", "wasm", "web", "framework"]
 categories = ["web-programming::http-server", "wasm"]
 
 [dependencies]
+# The lines the application and its host write.
+lunarlight-log.workspace = true
 # The application, and what a host runs of it.
 lunarlight-moth.workspace = true
 

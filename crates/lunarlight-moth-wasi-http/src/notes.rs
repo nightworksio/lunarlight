@@ -8,7 +8,8 @@
 use std::fmt::Display;
 use std::io::Write;
 
-use lunarlight_moth::{App, Level, Line, Log, LogForm, LogLines, Runs, Unserved, host_line, run};
+use lunarlight_log::{Level, Line, Log, LogForm, LogLines};
+use lunarlight_moth::{App, Runs, Unserved, host_line, run};
 use lunarlight_redact::Redactor;
 
 /// The host's line of `text` at `level`, through a redactor of the rules

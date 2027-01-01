@@ -4,12 +4,13 @@ use std::task::Poll;
 
 use http::Request;
 use lunarlight_clock::Timer;
+use lunarlight_log::Line;
 use lunarlight_port::poll_once;
 use lunarlight_testkit::{Counted, answered, poll_with};
 
 use super::*;
 use crate::log::{self, Logs};
-use crate::{App, Line, StartError, TestHost, Then};
+use crate::{App, StartError, TestHost, Then};
 
 /// A timer no wait of which ends.
 struct Never;

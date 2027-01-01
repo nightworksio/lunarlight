@@ -152,8 +152,10 @@
 //!   the application makes the adapter of that kind of.
 //! - **The rest**: `ai` and `streams`, and any other member by
 //!   `Ports::port`.
-//! - **The time and random bytes**: [`SystemClock`] and [`SystemRandom`],
-//!   which `Fetch::new` draws each request's id from as well.
+//! - **The time and random bytes**: `lunarlight-clock`'s
+//!   [`SystemClock`](lunarlight_clock::SystemClock) and `lunarlight-rand`'s
+//!   [`SystemRandom`](lunarlight_rand::SystemRandom), which `Fetch::new`
+//!   draws each request's id from as well.
 //!
 //! The application's lines are written where it names a sink with
 //! [`App::log`](lunarlight_moth::App::log); `Console` writes them to the
@@ -451,11 +453,9 @@ mod host;
 mod outward;
 
 pub use crate::host::{Fetch, Host, HostLimits};
-pub use lunarlight_clock::SystemClock;
 pub use lunarlight_moth_fetch_handler::Told;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use lunarlight_moth_fetch_handler::{Console, Ports, Unbound, Unported};
-pub use lunarlight_rand::SystemRandom;
 
 /// The module the runtime's own main module imports: `host(app, ports)`,
 /// the application served, and `every(served)`, its jobs run each at its

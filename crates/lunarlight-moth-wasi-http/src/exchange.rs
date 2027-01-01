@@ -5,10 +5,10 @@
 use std::task::{Context, Poll};
 
 use lunarlight_clock::SystemClock;
+use lunarlight_log::{Level, Line};
 use lunarlight_moth::handover::{HostBody, Received, Sent, Target, TrustedHeaders};
 use lunarlight_moth::{
-    App, BodySource, Level, Limits, Line, Pieces, PolledTimer, Stalled, Taken, Unread, Unserved,
-    Wake, run,
+    App, BodySource, Limits, Pieces, PolledTimer, Stalled, Taken, Unread, Unserved, Wake, run,
 };
 use wasip2::exports::http::incoming_handler::{IncomingRequest, ResponseOutparam};
 use wasip2::http::types::{Fields, IncomingBody, OutgoingBody, OutgoingResponse};

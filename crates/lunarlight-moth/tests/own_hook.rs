@@ -4,7 +4,8 @@
 use std::panic::{catch_unwind, set_hook};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use lunarlight_moth::{App, Line};
+use lunarlight_log::Line;
+use lunarlight_moth::App;
 
 static HEARD: AtomicUsize = AtomicUsize::new(0);
 static WRITTEN: AtomicUsize = AtomicUsize::new(0);

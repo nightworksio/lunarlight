@@ -133,7 +133,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
   which follows no link on the way and lands each write whole. Each call
   is done on tokio's threads for blocking work, so a disk's wait holds no
   thread that answers requests.
-- **It says what it does** as a `lunarlight_moth::Line`, each passed
+- **It says what it does** as a `lunarlight_log::Line`, each passed
   through a redactor by the core's `host_line`, on the process's
   standard error unless it is told where.
   A job or a poll that panics ends that run alone, and is noted. The

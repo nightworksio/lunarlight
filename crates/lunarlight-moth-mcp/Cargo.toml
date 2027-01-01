@@ -26,6 +26,8 @@ http.workspace = true
 # Where the server listens, which a request's `Host` and `Origin` are held
 # to, and the answers `mcp` gives.
 lunarlight-http.workspace = true
+# The lines the application and its host write.
+lunarlight-log.workspace = true
 # The protocol: what is listed, what a post comes to and how it is answered,
 # and a tool by its types.
 lunarlight-mcp = { workspace = true, features = ["typed"] }

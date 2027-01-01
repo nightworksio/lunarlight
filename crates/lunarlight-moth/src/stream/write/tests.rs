@@ -3,11 +3,12 @@ use std::task::Waker;
 use std::time::Duration;
 
 use http::header::CONTENT_ENCODING;
+use lunarlight_log::Line;
 use lunarlight_testkit::{Counted, StoppedClock, StoppedTimer, answered, poll_with};
 
 use super::*;
 use crate::testing::{incoming, response};
-use crate::{App, Limits, Line, TestHost};
+use crate::{App, Limits, TestHost};
 
 /// How long the tests' answers may take.
 const WITHIN: Duration = Duration::from_secs(10);

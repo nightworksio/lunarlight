@@ -7,7 +7,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use lunarlight_clock::SystemClock;
-use lunarlight_moth::{App, Hold, Level, Line, Runs};
+use lunarlight_log::{Level, Line};
+use lunarlight_moth::{App, Hold, Runs};
 use lunarlight_moth_queue::{AppQueues as _, Consumers};
 use lunarlight_queue::{Backlog, DynBacklog};
 use lunarlight_rand::SystemRandom;

@@ -15,8 +15,7 @@ use http::header::{CACHE_CONTROL, HeaderName};
 use http::request::Parts;
 use http::{HeaderMap, HeaderValue, StatusCode};
 use lunarlight_clock::{Clock, DynTimer, Timer};
-use lunarlight_http::idempotency::HEADER;
-use lunarlight_http::{Headers, IdempotencyKey, Keyed};
+use lunarlight_http::{Headers, IdempotencyKey, Keyed, idempotency::HEADER};
 use lunarlight_port::{Boxed, Raced, first};
 #[cfg(feature = "problem")]
 use lunarlight_problem::Problem;

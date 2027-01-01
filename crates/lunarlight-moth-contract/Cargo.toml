@@ -42,6 +42,8 @@ lunarlight-schema.workspace = true
 lunarlight-typed.workspace = true
 
 [dev-dependencies]
+# The lines a test reads back.
+lunarlight-log.workspace = true
 # The problem a refused body is answered with under an application's own
 # code.
 lunarlight-problem.workspace = true

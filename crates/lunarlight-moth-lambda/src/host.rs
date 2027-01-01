@@ -14,7 +14,7 @@ use lunarlight_clock::Clock;
 use lunarlight_files::ObjectsError;
 use lunarlight_files_s3::{Bucket, S3Files, S3Objects};
 use lunarlight_http::Http;
-use lunarlight_moth::{LogForm, LogLines};
+use lunarlight_log::{LogForm, LogLines};
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
 use lunarlight_store::StoreError;

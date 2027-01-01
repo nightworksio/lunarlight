@@ -3,7 +3,8 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use jiff::Timestamp;
-use lunarlight_moth::{Fired, Line};
+use lunarlight_log::Line;
+use lunarlight_moth::Fired;
 use lunarlight_schedule::Interval;
 use lunarlight_testkit::schedule::utc;
 use lunarlight_testkit::{StoppedClock, StoppedTimer};

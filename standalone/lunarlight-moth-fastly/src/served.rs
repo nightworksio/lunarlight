@@ -5,8 +5,9 @@ use std::fmt;
 
 use http::{HeaderName, HeaderValue};
 use lunarlight_clock::SystemClock;
+use lunarlight_log::{Level, Line};
 use lunarlight_moth::{
-    App, Level, Line, Pieces, PolledTimer, Response, Runs, Then, Unread, Wake, host_line, run,
+    App, Pieces, PolledTimer, Response, Runs, Then, Unread, Wake, host_line, run,
 };
 use lunarlight_moth_queue::{AppQueues as _, Consumers};
 use lunarlight_queue::Queues;

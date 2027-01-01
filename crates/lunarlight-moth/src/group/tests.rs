@@ -783,7 +783,7 @@ mod limited {
             let lines = Arc::new(Mutex::new(Vec::new()));
             let kept = Arc::clone(&lines);
             let app = app
-                .log(move |line: &crate::Line| kept.lock().unwrap().push(line.to_string()))
+                .log(move |line: &lunarlight_log::Line| kept.lock().unwrap().push(line.to_string()))
                 .group(group, |app| app.get("", home))
                 .unwrap();
             let statuses = [(); 2].map(|()| got(&app, "/in").0);

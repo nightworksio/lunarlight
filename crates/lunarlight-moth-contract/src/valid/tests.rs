@@ -609,7 +609,7 @@ fn each_refusal_says_whose_fault_it_is() {
 /// What an application that names a code of its own answers.
 #[cfg(feature = "problem")]
 mod coded {
-    use lunarlight_moth::Line;
+    use lunarlight_log::Line;
     use lunarlight_problem::Explain;
 
     use super::*;

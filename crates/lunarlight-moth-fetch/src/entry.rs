@@ -13,7 +13,8 @@ use std::time::SystemTime;
 use js_sys::{Array, Object, Promise, Reflect};
 use lunarlight_clock::{Clock as _, SystemClock};
 use lunarlight_egress_fetch::FetchTimer;
-use lunarlight_moth::{Hold, Line, Log as _, StartError, Then, Wake, next_look, note_panics};
+use lunarlight_log::{Line, Log as _};
+use lunarlight_moth::{Hold, StartError, Then, Wake, next_look, note_panics};
 use lunarlight_moth_fetch_handler::{
     Answered, Answering, Build, Carried, Console, Erased, Gate, Given, Over, Ports, Unserved,
     Voice, answered, apart, apart_in_object, head_of, instant, millis, respond, span_millis, told,

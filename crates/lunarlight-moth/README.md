@@ -462,7 +462,8 @@ says, so that no `App<C>` answers with a connection.
 use std::sync::mpsc;
 use std::task::Poll;
 
-use lunarlight_moth::{App, Line, Logger, Stage};
+use lunarlight_log::Line;
+use lunarlight_moth::{App, Logger, Stage};
 
 async fn hello(logger: Logger) -> &'static str {
     logger.info("greeted with password: Abc123Def456");
@@ -577,6 +578,15 @@ no application. An application holds its `Audit` in its context, and a
 handler writes an entry with `record`. With the `audit` feature, an
 `AuditError` a handler answers with is a problem document, as each of the
 core's errors is.
+
+`Line`: lunarlight_log::Line
+`Log`: lunarlight_log::Log
+`LogForm`: lunarlight_log::LogForm
+`LogLines`: lunarlight_log::LogLines
+`MOST_LOG_FIELDS`: lunarlight_log::MOST_LOG_FIELDS
+`MOST_LOG_TEXT`: lunarlight_log::MOST_LOG_TEXT
+`exception`: lunarlight_log::exception
+`field`: lunarlight_log::field
 
 ## Moth
 

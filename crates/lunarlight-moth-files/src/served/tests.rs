@@ -8,8 +8,9 @@ use std::task::{Context, Poll};
 use http::{Method, Request};
 use lunarlight_crypto::SharedKey;
 use lunarlight_files::{Files, FilesErrorKind, Lifetime, ObjectFiles, Opened, Upload, Version};
+use lunarlight_log::Line;
 use lunarlight_moth::{
-    BodySource, Connection, Limits, Line, Piece, Response, Runs, StreamBounds, TestHost, Unread,
+    BodySource, Connection, Limits, Piece, Response, Runs, StreamBounds, TestHost, Unread,
 };
 use lunarlight_port::poll_once;
 use lunarlight_secret::Secret;

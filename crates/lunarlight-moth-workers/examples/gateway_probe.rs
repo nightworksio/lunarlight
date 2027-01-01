@@ -20,7 +20,8 @@ mod worker {
     use lunarlight_gateway::discord::{Dispatch, Handler, Identify, Settings};
     use lunarlight_gateway::{Backoff, Flow, Lost};
     use lunarlight_json::{New, Node};
-    use lunarlight_moth::{App, Level, Log as _, Param, Parameter, host_line};
+    use lunarlight_log::{Level, Log as _};
+    use lunarlight_moth::{App, Param, Parameter, host_line};
     use lunarlight_moth_workers::{
         Calls, Console, DiscordGateway, Env, Object, Worker, Working, serve,
     };

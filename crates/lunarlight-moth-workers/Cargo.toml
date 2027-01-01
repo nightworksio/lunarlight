@@ -73,6 +73,8 @@ lunarlight-moth-queue.workspace = true
 lunarlight-moth-workflow.workspace = true
 # A double written as ECMAScript writes it, in a data point's blob.
 lunarlight-json.workspace = true
+# The lines the application and its host write.
+lunarlight-log.workspace = true
 # The future of a job's run and of a mark's delivery, boxed.
 lunarlight-port.workspace = true
 # The delivery of a batch's messages, the marks that have a message done

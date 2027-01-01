@@ -8,7 +8,7 @@ use lunarlight_egress_wasi::WasiHttp;
 use lunarlight_files::ObjectsError;
 use lunarlight_files_s3::{Bucket, Credentials, S3Files};
 use lunarlight_http::Http;
-use lunarlight_moth::{Log, LogForm, LogLines};
+use lunarlight_log::{Log, LogForm, LogLines};
 use lunarlight_rand::SystemRandom;
 use lunarlight_secret::EnvSecrets;
 use wasip2::cli::environment::get_environment;

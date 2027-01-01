@@ -45,6 +45,8 @@ jiff.workspace = true
 lunarlight-files.workspace = true
 # The clock a job is run by where no instant is given.
 lunarlight-clock.workspace = true
+# The lines the application and its host write.
+lunarlight-log.workspace = true
 # The application driven, its routes, its jobs and its start.
 lunarlight-moth = { workspace = true, features = ["schedule"] }
 # The messages the application keeps set aside, and the tables they are in.

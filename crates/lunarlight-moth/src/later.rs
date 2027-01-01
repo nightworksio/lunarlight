@@ -27,11 +27,12 @@ use lunarlight_port::{Boxed, Raced, all, first};
 use crate::extract::Extract;
 use crate::feature::FeatureRefusal;
 use crate::incoming::Incoming;
-use crate::log::{Level, Logger};
+use crate::log::Logger;
 use crate::panics::caught;
 use crate::refusal::Refusal;
 use crate::wake::{Done, Wake, unwoken};
 use crate::wiring::{Need, Wiring};
+use lunarlight_log::Level;
 
 /// How much work an application's handlers may leave to be done once their
 /// answers are written, and for how long each piece may run: what

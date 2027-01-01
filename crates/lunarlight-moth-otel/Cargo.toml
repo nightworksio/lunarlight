@@ -28,6 +28,8 @@ lunarlight-clock.workspace = true
 lunarlight-http.workspace = true
 # The ranges of addresses whose `traceparent` is trusted.
 lunarlight-ip.workspace = true
+# The lines the application and its host write.
+lunarlight-log.workspace = true
 # The application traced, the watch it tells of each request and job, and
 # the extractor a handler takes its trace by.
 lunarlight-moth.workspace = true

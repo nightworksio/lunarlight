@@ -1,8 +1,10 @@
 use http::Request;
 
+use lunarlight_log::Line;
+
 use super::*;
+use crate::TestHost;
 use crate::testing::answered;
-use crate::{Line, TestHost};
 
 /// The application of [`waking`], and the texts of the lines it writes.
 fn woken() -> (App<()>, Arc<Mutex<Vec<String>>>) {

@@ -11,10 +11,9 @@ use http::header::{CONNECTION, SEC_WEBSOCKET_ACCEPT, UPGRADE};
 use http::request::Parts;
 use js_sys::{ArrayBuffer, BigInt, JSON, Object as Dictionary, Promise, Reflect};
 use lunarlight_http::{isomorphic, isomorphic_bytes};
+use lunarlight_log::{Level, Log as _};
 use lunarlight_moth::handover::Unreceived;
-use lunarlight_moth::{
-    Accepted, Events, Hold, Lasting, Level, Log as _, Response as Answer, Then, Wake,
-};
+use lunarlight_moth::{Accepted, Events, Hold, Lasting, Response as Answer, Then, Wake};
 use lunarlight_moth_fetch_handler::{
     Admits, Answered, Build, Carried, Console, Erased, Over, apart, apart_in_object, fetched,
     instant, respond, woke,

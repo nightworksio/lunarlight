@@ -492,7 +492,7 @@ fn an_application_starts_its_steps_before_it_serves() {
     let started = Lambda::new(started).unwrap();
     let started = answered(started.start()).unwrap().unwrap();
     // Its log is timed, as Lambda reads the time of each line.
-    let line = started.app.host_line(lunarlight_moth::Level::Info, "ready");
+    let line = started.app.host_line(lunarlight_log::Level::Info, "ready");
     assert!(line.time().is_some());
     let failing = App::new(()).starting("migrate", async {
         Err::<(), io::Error>(io::Error::other("the database is gone"))
@@ -742,7 +742,7 @@ fn a_job_an_answer_or_a_job_wakes_is_not_run_and_the_application_says_so() {
             Ok::<_, io::Error>(wake())
         })
         .unwrap()
-        .log(move |line: &lunarlight_moth::Line| {
+        .log(move |line: &lunarlight_log::Line| {
             written.lock().unwrap().push(line.text().to_owned());
         });
     let function = Lambda::new(app).unwrap().function();

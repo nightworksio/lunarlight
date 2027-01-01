@@ -40,13 +40,13 @@ fn a_wake_fires_at_its_instant_or_at_once_where_that_has_passed() {
 #[test]
 fn a_host_that_waits_for_no_instant_names_the_job_it_does_not_run() {
     let (lines, sink) = crate::log::kept();
-    let app = App::new(()).log(move |line: &crate::Line| sink.write(line));
+    let app = App::new(()).log(move |line: &lunarlight_log::Line| sink.write(line));
     app.unwoken(&Wake::at("merge", minute()));
     let lines = lines.lock().unwrap();
     let [line] = lines.as_slice() else {
         panic!("one line is logged: {lines:?}");
     };
-    assert_eq!(line.level(), crate::Level::Warning);
+    assert_eq!(line.level(), lunarlight_log::Level::Warning);
     assert_eq!(
         line.text(),
         "the job `merge` was to be woken, and is not: its host waits for no instant"

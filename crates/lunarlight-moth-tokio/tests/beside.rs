@@ -3,7 +3,8 @@
 
 #[cfg(test)]
 mod beside {
-    use lunarlight_moth::{App, Line};
+    use lunarlight_log::Line;
+    use lunarlight_moth::App;
     use lunarlight_moth_tokio::Server;
     use lunarlight_redact::Redactor;
     use lunarlight_secret::Secret;

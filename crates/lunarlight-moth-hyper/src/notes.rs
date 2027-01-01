@@ -5,7 +5,8 @@
 use std::io;
 use std::sync::{Arc, LazyLock};
 
-use lunarlight_moth::{App, Hold, Level, Line, host_line};
+use lunarlight_log::{Level, Line};
+use lunarlight_moth::{App, Hold, host_line};
 use lunarlight_redact::Redactor;
 use tokio::time::Instant;
 

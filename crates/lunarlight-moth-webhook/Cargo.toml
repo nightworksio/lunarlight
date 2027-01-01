@@ -58,6 +58,8 @@ jiff.workspace = true
 lunarlight-crypto-rustcrypto.workspace = true
 # The event a test's handler sends.
 lunarlight-json.workspace = true
+# The lines a test reads back.
+lunarlight-log.workspace = true
 lunarlight-queue.workspace = true
 # The key a test's subscriber is signed for.
 lunarlight-secret.workspace = true

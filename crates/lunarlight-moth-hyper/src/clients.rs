@@ -3,7 +3,8 @@
 
 use std::sync::Arc;
 
-use lunarlight_moth::{Level, Peer};
+use lunarlight_log::Level;
+use lunarlight_moth::Peer;
 use lunarlight_native::clients::{PerClient, Seat};
 use tokio::time::Instant;
 

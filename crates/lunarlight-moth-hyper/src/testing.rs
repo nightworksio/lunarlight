@@ -8,7 +8,7 @@ use std::error::Error;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use lunarlight_json::{New, Node, Step};
-use lunarlight_moth::Line;
+use lunarlight_log::Line;
 use lunarlight_queue::{Envelope, Message, MessageId, Misnamed, Queue, QueueName, Sender, Unfit};
 use lunarlight_redact::Redactor;
 

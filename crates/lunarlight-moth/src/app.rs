@@ -36,7 +36,6 @@ use crate::jobs::Job;
 use crate::later::{Later, Leave, Leftovers, Unfinished};
 #[cfg(feature = "limit")]
 use crate::limit::RateLimits;
-use crate::log::{Level, Line, Log};
 #[cfg(feature = "limit")]
 use crate::panics::caught_at_once;
 use crate::panics::{Panic, caught};
@@ -50,6 +49,7 @@ use crate::unread::Unread;
 use crate::wake::{self, Wake};
 use crate::watch::Watch;
 use crate::wiring::{Changes, Unwired, Wiring};
+use lunarlight_log::{Level, Line, Log};
 
 mod answering;
 mod carrying;

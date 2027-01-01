@@ -154,8 +154,10 @@ by a member of it, and nothing by a name of the runtime's own:
   the application makes the adapter of that kind of.
 - **The rest**: `ai` and `streams`, and any other member by
   `Ports::port`.
-- **The time and random bytes**: `SystemClock` and `SystemRandom`,
-  which `Fetch::new` draws each request's id from as well.
+- **The time and random bytes**: `lunarlight-clock`'s
+  `SystemClock` and `lunarlight-rand`'s
+  `SystemRandom`, which `Fetch::new`
+  draws each request's id from as well.
 
 The application's lines are written where it names a sink with
 `App::log`; `Console` writes them to the

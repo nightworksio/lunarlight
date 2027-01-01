@@ -12,7 +12,8 @@ use clap::builder::PossibleValuesParser;
 use clap::{Arg, ArgMatches, Command};
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
-use lunarlight_moth::{App, Hold, Level, Runs, Then, Unheld, host_line};
+use lunarlight_log::Level;
+use lunarlight_moth::{App, Hold, Runs, Then, Unheld, host_line};
 #[cfg(feature = "queue")]
 use lunarlight_moth_queue::AppQueues as _;
 #[cfg(feature = "sql")]

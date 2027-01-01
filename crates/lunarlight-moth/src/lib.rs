@@ -461,7 +461,8 @@
 //! use std::sync::mpsc;
 //! use std::task::Poll;
 //!
-//! use lunarlight_moth::{App, Line, Logger, Stage};
+//! use lunarlight_log::Line;
+//! use lunarlight_moth::{App, Logger, Stage};
 //!
 //! async fn hello(logger: Logger) -> &'static str {
 //!     logger.info("greeted with password: Abc123Def456");
@@ -578,6 +579,15 @@
 //! handler writes an entry with `record`. With the `audit` feature, an
 //! `AuditError` a handler answers with is a problem document, as each of the
 //! core's errors is.
+//!
+//! [`Line`]: lunarlight_log::Line
+//! [`Log`]: lunarlight_log::Log
+//! [`LogForm`]: lunarlight_log::LogForm
+//! [`LogLines`]: lunarlight_log::LogLines
+//! [`MOST_LOG_FIELDS`]: lunarlight_log::MOST_LOG_FIELDS
+//! [`MOST_LOG_TEXT`]: lunarlight_log::MOST_LOG_TEXT
+//! [`exception`]: lunarlight_log::exception
+//! [`field`]: lunarlight_log::field
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so any
@@ -706,14 +716,7 @@ pub use lasting::Lasting;
 pub use later::{Busy, Later, Leave, Place, Undone, Unfinished};
 #[cfg(feature = "limit")]
 pub use limit::{Fails, RateLimits};
-pub use log::{
-    Level, Line, Log, LogField, LogForm, LogLines, Logger, MOST_LOG_FIELDS, MOST_LOG_TEXT,
-    exception, field, host_line,
-};
-/// Whether each request to a route names an `Idempotency-Key`, as
-/// [`App::keyed`] answers: `lunarlight-http`'s, which a description of the
-/// route reads too.
-pub use lunarlight_http::Keyed;
+pub use log::{Logger, host_line};
 pub use method::method_name;
 pub use nonce::NonceUndrawn;
 #[cfg(feature = "compression")]

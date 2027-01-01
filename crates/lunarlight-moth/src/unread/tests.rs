@@ -6,9 +6,10 @@ use http::request::Parts;
 use http::{Method, Request, StatusCode};
 
 use super::*;
-use crate::log::{Line, kept};
+use crate::log::kept;
 use crate::testing::{answered, kind, listening};
 use crate::{App, Cors, Hold, Limits, Response, before_fn};
+use lunarlight_log::Line;
 
 /// The head of a request of `method` for `/notes/7`, with `headers`.
 fn head(method: Method, headers: &[(&str, &str)]) -> Request<()> {

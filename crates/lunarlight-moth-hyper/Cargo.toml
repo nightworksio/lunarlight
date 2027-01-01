@@ -46,6 +46,8 @@ lunarlight-encoding = { workspace = true, optional = true }
 lunarlight-http.workspace = true
 # The errands the tests' queues carry, written as JSON.
 lunarlight-json = { workspace = true, optional = true }
+# The lines the application and its host write.
+lunarlight-log.workspace = true
 # The application served, its scheduled jobs, which a host fires, and the
 # streams of events and WebSockets it holds open.
 lunarlight-moth = { workspace = true, features = ["schedule", "socket", "sse"] }

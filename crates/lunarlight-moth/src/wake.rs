@@ -3,7 +3,8 @@
 use std::time::SystemTime;
 
 use crate::Response;
-use crate::log::{Level, Logger, field};
+use crate::log::Logger;
+use lunarlight_log::{Level, field};
 
 /// A job of the application that an answer, a job that is done, or the work a
 /// handler left asks to be run at an instant, rather than now: work a request

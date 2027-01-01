@@ -926,6 +926,7 @@ dependencies = [
  "lunarlight-egress-fastly",
  "lunarlight-files-s3",
  "lunarlight-json",
+ "lunarlight-log",
  "lunarlight-moth",
  "lunarlight-moth-auth",
  "lunarlight-moth-contract",
