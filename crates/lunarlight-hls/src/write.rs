@@ -15,6 +15,7 @@
 //! write.
 
 use crate::error::{Error, Kind};
+use crate::options::Limits;
 use crate::playlist::{Address, Playlist, Role};
 use crate::variables::first_reference;
 
@@ -53,37 +54,48 @@ impl Playlist<'_> {
     /// ```
     pub fn rewrite(
         &self,
-        mut replace: impl FnMut(&Address) -> Option<String>,
+        replace: impl FnMut(&Address) -> Option<String>,
     ) -> Result<String, Error> {
-        let limit = self.limits.most_bytes();
-        let mut written = String::with_capacity(self.text.len());
-        let mut copied = 0;
-        for address in &self.addresses {
-            let Some(new) = replace(address) else {
-                continue;
-            };
-            let span = address.span();
-            if !readable(&new, address.role) {
-                return Err(Error::new(Kind::BadReplacement, self.text, span.start));
-            }
-            let length = written
-                .len()
-                .saturating_add(span.start.saturating_sub(copied))
-                .saturating_add(new.len());
-            if length > limit {
-                return Err(Error::new(Kind::TooLarge { limit }, self.text, span.start));
-            }
-            written.push_str(self.text.get(copied..span.start).unwrap_or_default());
-            written.push_str(&new);
-            copied = span.end;
-        }
-        let rest = self.text.get(copied..).unwrap_or_default();
-        if written.len().saturating_add(rest.len()) > limit {
-            return Err(Error::new(Kind::TooLarge { limit }, self.text, copied));
-        }
-        written.push_str(rest);
-        Ok(written)
+        written(self.text, &self.addresses, self.limits, replace)
     }
+}
+
+/// `text` with each of its `addresses` that `replace` gives a new one for
+/// written as that, within the bytes `limits` allow.
+pub(crate) fn written(
+    text: &str,
+    addresses: &[Address],
+    limits: Limits,
+    mut replace: impl FnMut(&Address) -> Option<String>,
+) -> Result<String, Error> {
+    let limit = limits.most_bytes();
+    let mut written = String::with_capacity(text.len());
+    let mut copied = 0;
+    for address in addresses {
+        let Some(new) = replace(address) else {
+            continue;
+        };
+        let span = address.span();
+        if !readable(&new, address.role) {
+            return Err(Error::new(Kind::BadReplacement, text, span.start));
+        }
+        let length = written
+            .len()
+            .saturating_add(span.start.saturating_sub(copied))
+            .saturating_add(new.len());
+        if length > limit {
+            return Err(Error::new(Kind::TooLarge { limit }, text, span.start));
+        }
+        written.push_str(text.get(copied..span.start).unwrap_or_default());
+        written.push_str(&new);
+        copied = span.end;
+    }
+    let rest = text.get(copied..).unwrap_or_default();
+    if written.len().saturating_add(rest.len()) > limit {
+        return Err(Error::new(Kind::TooLarge { limit }, text, copied));
+    }
+    written.push_str(rest);
+    Ok(written)
 }
 
 /// Whether `new`, written in the place of an address of `role`, reads back
