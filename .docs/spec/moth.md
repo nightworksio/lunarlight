@@ -89,7 +89,8 @@ as `egress-workers` does.
 ## Hosts
 
 The hosts Moth runs on, what each gives an application and how, are in
-[Moth's hosts](moth-hosts.md).
+[Moth's hosts](moth-hosts.md) and [its hosts of
+functions](moth-functions.md).
 
 ## An application
 

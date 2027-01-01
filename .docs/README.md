@@ -291,6 +291,7 @@ links each layer's page:
 | [moth.md](spec/moth.md) | Moth, the framework above the kit |
 | [moth-engines.md](spec/moth-engines.md) | Moth's engines, which are components of the kit |
 | [moth-hosts.md](spec/moth-hosts.md) | Moth's hosts |
+| [moth-functions.md](spec/moth-functions.md) | Moth's hosts of functions, AWS Lambda and Azure Functions |
 | [moth-auth.md](spec/moth-auth.md) | Moth's auth |
 | [moth-logs.md](spec/moth-logs.md) | what a line of a Moth application's log holds, what is left out of one, and where each host writes it |
 | [moth-mcp.md](spec/moth-mcp.md) | how an assistant calls a Moth application's functions over the Model Context Protocol |

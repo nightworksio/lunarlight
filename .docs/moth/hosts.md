@@ -306,18 +306,20 @@ every(served);
 In Node, Bun and Deno, `sockets.js` holds a `connect` to hand in, which a mail
 server or a database is spoken to through and which turns to TLS in place.
 Where anybody else may name the place, a webhook's or a feed's, hand in
-`outward(app)`'s: a `connect`, and a `fetch` for Node and Deno, that look a name
-up once and reach addresses out on the internet alone. Hand both in side by
-side, `{ fetch, connect, checked: outward(app).fetch }`, and take the second with
-`ports.http_named("checked", policy)`.
+`outward(app)`'s: a `connect`, and a `fetch` for Node and Deno, that look a
+name up once and reach addresses out on the internet alone.
+
+Hand both in side by side, `{ fetch, connect, checked: outward(app).fetch }`,
+and take the second with `ports.http_named("checked", policy)`.
 
 Each request is handed in with `given`: `client`, who sent it,
 `waitUntil(promise)`, which the work after its answer is handed to, and
 `wake(job, at)`, which a job the answer or a job wakes is handed to. Where no
-`waitUntil` is handed in, one that logs what the work threw is; where no
-`wake` is, the job runs at its instant within `waitUntil`. On a Worker, hand in
-`waitUntil` always: work that is `finishing` is kept going by it where its client
-hangs up.
+`waitUntil` is handed in, one that logs what the work threw is; where no `wake`
+is, the job runs at its instant within `waitUntil`.
+
+On a Worker, hand in `waitUntil` always: work that is `finishing` is kept going
+by it where its client hangs up.
 
 On a Worker, `object.js` is the class of a Durable Object that keeps the
 jobs that were woken and runs each by its alarm, and `waker(env.WAKES)` the
@@ -648,4 +650,5 @@ Each host passes the same suite, `vectors/moth/hosts/`, run against one
 application, `lunarlight_moth::conformance`, in `TestHost` and in each
 real host. [Testing](testing.md) says how.
 
-The specification is [moth-hosts.md](../spec/moth-hosts.md).
+The specification is [moth-hosts.md](../spec/moth-hosts.md), and
+[moth-functions.md](../spec/moth-functions.md) that of Lambda and Azure.
