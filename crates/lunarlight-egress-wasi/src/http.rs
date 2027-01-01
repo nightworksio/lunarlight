@@ -70,9 +70,9 @@ impl StreamedHttp for WasiHttp {
 }
 
 /// The failure the host's `error` is.
-fn failed(error: ErrorCode) -> Failed {
-    match unanswered(&error) {
-        UnansweredKind::Unconnected => Failed::Unconnected(unconnected(&error), error.to_string()),
+fn failed(error: &ErrorCode) -> Failed {
+    match unanswered(error) {
+        UnansweredKind::Unconnected => Failed::Unconnected(unconnected(error), error.to_string()),
         ended => Failed::Ended(ended, error.to_string()),
     }
 }
@@ -135,12 +135,14 @@ impl WasiHttp {
                 .map(|total| subscribe_duration(nanoseconds(total))),
             idle: self.idle,
         };
-        let coming = handle(outgoing, Some(options)).map_err(failed)?;
+        let coming = handle(outgoing, Some(options)).map_err(|error| failed(&error))?;
         write(body, &request.body, &deadline)?;
         deadline.wait(&coming.subscribe())?;
         match coming.get() {
-            Some(Ok(response)) => read(response.map_err(failed)?, request, deadline),
-            _ => Err(failed(ErrorCode::HttpResponseIncomplete)),
+            Some(Ok(response)) => {
+                read(response.map_err(|error| failed(&error))?, request, deadline)
+            }
+            _ => Err(failed(&ErrorCode::HttpResponseIncomplete)),
         }
     }
 }
@@ -228,7 +230,7 @@ fn read(
     if !request.method.answered_with_body() {
         return Ok(Streamed::bare(head));
     }
-    let unread = |()| failed(ErrorCode::HttpResponseIncomplete);
+    let unread = |()| failed(&ErrorCode::HttpResponseIncomplete);
     let body = response.consume().map_err(unread)?;
     let stream = body.stream().map_err(unread)?;
     Ok(Streamed::new(
@@ -279,7 +281,7 @@ impl Arriving {
                 Err(StreamError::LastOperationFailed(error)) => {
                     let error = http_error_code(&error);
                     let error = error.unwrap_or(ErrorCode::HttpResponseIncomplete);
-                    return Err(failed(error));
+                    return Err(failed(&error));
                 }
             }
         }
