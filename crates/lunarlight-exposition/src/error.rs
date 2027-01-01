@@ -155,7 +155,9 @@ impl WriteError {
         self.kind
     }
 
-    /// The kind's name, as [`WriteKind::name`] gives it.
+    /// What is wrong with the family, in `snake_case`: the
+    /// [`name`](WriteKind::name) of the [`reason`](Self::reason), the same in
+    /// every language.
     #[must_use]
     pub const fn kind(self) -> &'static str {
         self.kind.name()

@@ -21,7 +21,7 @@ use lunarlight_exposition::{
 /// from what was read is written.
 fn of_what_is_read(error: &WriteError) -> bool {
     matches!(
-        error.kind(),
+        error.reason(),
         WriteKind::EmptyName
             | WriteKind::EmptyLabel
             | WriteKind::ForeignPart
