@@ -10,7 +10,7 @@ use rustix::fd::OwnedFd;
 use rustix::fs::{AtFlags, FileType, Stat, fstat, statat, unlinkat};
 use rustix::io::Errno;
 
-use super::placed::{Hollow, Placed, placed, same};
+use super::placed::{Hollow, Placed, is_moved, placed, same};
 use super::{
     Calls, Making, Reached, SYSTEM, created, making_way, mode, opened, refused, step, walked,
 };
@@ -248,7 +248,7 @@ pub(super) fn renamed(
     // between the look and the move is put back where it was and never left
     // under the new name.
     let landed = statat(&target, to.name(), AtFlags::SYMLINK_NOFOLLOW);
-    if !landed.is_ok_and(|landed| same(&landed, &looked)) {
+    if !landed.is_ok_and(|landed| is_moved(&landed, &looked)) {
         let back = match (how, landed) {
             (Placed::Moved, Ok(landed)) => placed(new, old, &landed, hollow, calls).ok(),
             // It still stands at the old name.

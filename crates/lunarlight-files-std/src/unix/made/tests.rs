@@ -1205,3 +1205,46 @@ fn a_directory_on_the_way_that_cannot_be_flushed_is_said_once_all_of_it_is_done(
     let opened = opened_new(&files, &below("e/f"), Kept::OWNER, &|| (), &calls);
     assert!(opened.unwrap().is_some());
 }
+
+#[test]
+fn an_empty_file_is_moved_where_a_move_gives_it_another_number() {
+    let (_dir, root, _elsewhere) = project("move-empty");
+    let kept = root.join("config/kept.json");
+    let renumbers = |holds: &'static str| {
+        std::fs::write(&kept, holds).unwrap();
+        let at = std::fs::metadata(&kept).unwrap().modified().unwrap();
+        let (root, done) = (root.clone(), Cell::new(false));
+        move |from: &OwnedFd, name: &OsStr, to: &OwnedFd, new: &OsStr| -> rustix::io::Result<()> {
+            (SYSTEM.place)(from, name, to, new)?;
+            if !done.replace(true) {
+                // Another file of the same look, made while this one stands.
+                let (moved, other) = (root.join("moved/kept.json"), root.join("other"));
+                std::fs::write(&other, holds).unwrap();
+                let mode = std::fs::metadata(&moved).unwrap().permissions();
+                std::fs::set_permissions(&other, mode).unwrap();
+                let held = std::fs::File::options().write(true).open(&other).unwrap();
+                held.set_modified(at).unwrap();
+                std::fs::rename(&other, &moved).unwrap();
+            }
+            Ok(())
+        }
+    };
+    let place = renumbers("");
+    let calls = Calls {
+        place: &place,
+        ..SYSTEM
+    };
+    assert_eq!(renamed_through(&root, &calls), Ok(true));
+    assert!(!kept.exists());
+    // One that holds anything is told by its number, and another is put back.
+    std::fs::remove_dir_all(root.join("moved")).unwrap();
+    let place = renumbers("state");
+    let calls = Calls {
+        place: &place,
+        ..SYSTEM
+    };
+    assert_eq!(
+        reason(renamed_through(&root, &calls)),
+        FilesErrorKind::Escaped
+    );
+}
