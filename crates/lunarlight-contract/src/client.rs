@@ -197,12 +197,16 @@ impl Client {
     ///
     /// # Errors
     ///
-    /// [`Error`] of the kind [`Kind::Namespace`] where PHP is written and a
+    /// [`Error`] of the kind [`Kind::Language`] where the language is none of
+    /// [`Generator::LANGUAGES`], [`Kind::Namespace`] where PHP is written and a
     /// segment of the namespace is not written as PHP names a class, and
     /// [`Kind::Collided`] where two names of its types are written alike and
     /// this writer is not [`numbered`](Self::numbered).
     pub fn files(&self, contract: &Contract) -> Result<Vec<Source>, Error> {
         let language = self.language;
+        if !Generator::LANGUAGES.contains(&language) {
+            return Err(Error::new(Kind::Language, language.name()));
+        }
         let namespaced = language == Language::Php;
         if namespaced
             && !self.namespace.split('\\').all(|segment| {

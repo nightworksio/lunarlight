@@ -474,6 +474,22 @@ impl Typed for Alike {
 }
 
 #[test]
+fn a_language_no_types_are_written_in_has_no_client() {
+    for language in Language::ALL {
+        for contract in [Contract::new(), notes()] {
+            let files = Client::new(language).files(&contract);
+            if Generator::LANGUAGES.contains(&language) {
+                assert!(files.is_ok(), "{language:?}");
+            } else {
+                let refused = files.unwrap_err();
+                assert_eq!(refused.reason(), Kind::Language);
+                assert_eq!(refused.at(), language.name());
+            }
+        }
+    }
+}
+
+#[test]
 fn two_names_written_alike_are_refused_and_numbered_where_asked() {
     let contract = Contract::new()
         .with(Operation::get("show person", "/person").answers::<Alike>(200))

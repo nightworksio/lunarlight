@@ -106,6 +106,22 @@ fn names_written_alike_say_how_to_part_them() {
 }
 
 #[test]
+fn a_language_with_no_client_says_which_have_one() {
+    let error = Error::new(Kind::Language, "go");
+    let problem = error.explain(UNDESCRIBED);
+    assert_eq!(
+        problem.what(),
+        "A client is asked for in a language none is written in."
+    );
+    assert_eq!(problem.means(), "No client is written.");
+    assert_eq!(
+        problem.todo(),
+        "Ask for a client in PHP, Python, Rust or TypeScript."
+    );
+    assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+}
+
+#[test]
 fn a_breaking_contract_says_how_to_keep_its_clients() {
     let breaking = diff(&notes(), &Contract::new()).holds().unwrap_err();
     let problem = breaking.explain(UNDESCRIBED);
