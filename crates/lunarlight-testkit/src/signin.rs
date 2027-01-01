@@ -230,7 +230,7 @@ impl FakeNotices {
     /// The notice it was handed last, taken from what it holds; none
     /// where it holds none.
     #[must_use]
-    pub fn last(&self) -> Option<Notice> {
+    pub fn take_last(&self) -> Option<Notice> {
         self.held.lock().notices.pop()
     }
 
@@ -357,7 +357,7 @@ mod tests {
         assert_eq!(finished(notices.send(taken("b"))), Err(Unsent));
         assert_eq!(finished(notices.send(taken("c"))), Ok(()));
         assert_eq!(notices.sent(), [taken("a"), taken("b"), taken("c")]);
-        assert_eq!(notices.last(), Some(taken("c")));
+        assert_eq!(notices.take_last(), Some(taken("c")));
         assert_eq!(notices.sent().len(), 2);
         // One that is not awaited was handed nothing.
         drop(notices.send(taken("d")));

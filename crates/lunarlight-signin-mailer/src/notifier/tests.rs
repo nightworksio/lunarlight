@@ -141,7 +141,7 @@ fn asked<M: Notices + Send + 'static>(links: &MagicLinks, sender: &Arc<M>) -> bo
 fn sign_in(html: bool) -> Notice {
     let notices = Arc::new(FakeNotices::default());
     assert!(asked(&links(html), &notices));
-    notices.last().unwrap()
+    notices.take_last().unwrap()
 }
 
 /// What a notifier told of the notices it could not send.
