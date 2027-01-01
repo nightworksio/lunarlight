@@ -482,3 +482,25 @@ fn an_answer_its_handler_writes_piece_by_piece_is_handed_over_to_be_written() {
     assert!(body::wrote(answered.pieces.take().unwrap(), &mut client));
     assert_eq!(client, b"onetwothree");
 }
+
+#[test]
+fn a_job_an_answer_wakes_is_not_run_and_the_application_says_so() {
+    let lines = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let written = Arc::clone(&lines);
+    let app = app().and_then(|app| {
+        app.get("/wake", || async {
+            let mut answer = Response::new(b"woken".to_vec());
+            Wake::at("tidy", std::time::UNIX_EPOCH).on(&mut answer);
+            answer
+        })
+    });
+    let app = app.map(|app| {
+        app.log(move |line: &Line| written.lock().unwrap().push(line.text().to_owned()))
+    });
+    let response = answered(app, &Method::GET, "/wake", &[], NONE).unwrap();
+    assert_eq!(response.body(), b"woken");
+    assert!(response.extensions().get::<Wake>().is_none());
+    let unwoken = "the job `tidy` was to be woken, and is not: its host waits for no instant";
+    let lines = lines.lock().unwrap();
+    assert!(lines.iter().any(|line| line == unwoken), "{lines:?}");
+}

@@ -116,9 +116,9 @@
 //! compiled, and not at its first request.
 //!
 //! For the same reason a job an answer wakes, a
-//! [`Wake`](lunarlight_moth::Wake), is left on it: there is no instant
-//! past the answer to wait for, nor a timer to wait with, so a job runs
-//! by a schedule's trigger alone.
+//! [`Wake`](lunarlight_moth::Wake), is not run: there is no instant past the
+//! answer to wait for, nor a timer to wait with. The application logs a
+//! warning that names the job.
 //!
 //! # The body
 //!
