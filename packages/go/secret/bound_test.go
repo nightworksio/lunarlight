@@ -101,7 +101,8 @@ func refusedEntry(t *testing.T, hosts []string, place int, reason secret.HostFau
 	}
 	held, err := secret.NewNamed("API_KEY", value).OnlyTo(t.Context(), hosts...)
 	var again *secret.BoundError
-	if !errors.As(err, &again) || *again != *refused {
+	if !errors.As(err, &again) || again.Place != place || again.Reason != reason || again.At != at ||
+		again.Error() != refused.Error() {
 		t.Fatalf("a secret bound to a %s answers %v", reason, err)
 	}
 	if held.Expose() != "" {
