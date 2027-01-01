@@ -21,7 +21,7 @@ use crate::time::millis;
 /// - `waitUntil(promise)`: what keeps the runtime going until the promise
 ///   settles, the event's `ctx.waitUntil` on a Worker. Where it is left out
 ///   the work runs by itself, which a process that goes on lets it finish.
-/// - `wake(job, at)`: where a job an answer woke is left, its name and the
+/// - `wake(job, at)`: where a job an answer or a job woke is left, its name and the
 ///   milliseconds since the epoch it is to run at, as a Durable Object's
 ///   alarm takes them. Where it is left out the job is run at that instant
 ///   within `waitUntil`.
