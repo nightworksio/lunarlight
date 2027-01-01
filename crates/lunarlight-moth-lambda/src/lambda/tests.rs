@@ -526,11 +526,14 @@ fn an_application_that_keeps_its_consumers_from_its_deliveries_is_not_started() 
 struct Own;
 
 impl Function for Own {
-    async fn invoked(&self, invocation: Invocation) -> Result<SecretText, Failure> {
-        match std::str::from_utf8(invocation.event()) {
+    fn invoked(
+        &self,
+        invocation: Invocation,
+    ) -> impl Future<Output = Result<SecretText, Failure>> + Send {
+        std::future::ready(match std::str::from_utf8(invocation.event()) {
             Ok(event) if event.contains("release") => Ok(SecretText::plain(event)),
             _ => Err(Failure::new("Own.Unknown", "the work is none it does")),
-        }
+        })
     }
 }
 

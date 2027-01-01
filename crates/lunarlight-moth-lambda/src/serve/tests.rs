@@ -105,7 +105,13 @@ fn the_work_after_each_answer_is_done_before_the_next_invocation_is_asked_for() 
 struct Leaving(Leave, Arc<Mutex<Vec<&'static str>>>);
 
 impl Function for Leaving {
-    async fn invoked(&self, _: Invocation) -> Result<SecretText, Failure> {
+    fn invoked(&self, _: Invocation) -> impl Future<Output = Result<SecretText, Failure>> + Send {
+        std::future::ready(self.left())
+    }
+}
+
+impl Leaving {
+    fn left(&self) -> Result<SecretText, Failure> {
         let done = Arc::clone(&self.1);
         let place = self.0.place().map_err(|busy| {
             let said = busy.to_string();
