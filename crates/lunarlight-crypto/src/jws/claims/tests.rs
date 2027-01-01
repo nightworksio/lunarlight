@@ -1,3 +1,5 @@
+use serde_json::json;
+
 use super::*;
 
 #[test]
@@ -69,4 +71,34 @@ fn claims_show_their_names_and_nothing_they_say() {
     let shown = format!("{:?}", Claims::new().text("sub", "joe@example.com"));
     assert!(shown.contains("sub"), "{shown}");
     assert!(!shown.contains("joe"), "{shown}");
+}
+
+#[test]
+fn a_number_a_claim_says_is_read_by_its_value_where_every_language_reads_it() {
+    for (value, whole, instant) in [
+        (json!(0), Some(0), Some(0)),
+        (json!(1.0), Some(1), Some(1)),
+        (json!(1e9), Some(1_000_000_000), Some(1_000_000_000)),
+        (json!(-0.0), Some(0), Some(0)),
+        (json!(-1), Some(-1), None),
+        (json!(1.5), None, None),
+        (
+            json!(9_007_199_254_740_991_i64),
+            Some(9_007_199_254_740_991),
+            Some(9_007_199_254_740_991),
+        ),
+        (
+            json!(-9_007_199_254_740_991_i64),
+            Some(-9_007_199_254_740_991),
+            None,
+        ),
+        (json!(9_007_199_254_740_992_i64), None, None),
+        (json!(-9_007_199_254_740_992_i64), None, None),
+        (json!(1e300), None, None),
+        (json!("1"), None, None),
+        (json!(null), None, None),
+    ] {
+        assert_eq!(claimed_whole(&value), whole, "{value}");
+        assert_eq!(claimed_instant(&value), instant, "{value}");
+    }
 }
