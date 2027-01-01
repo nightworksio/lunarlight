@@ -688,7 +688,7 @@ mod served {
             .unwrap();
         let read = Statement::query("SELECT job FROM lunarlight_cron", Vec::new());
         let ledger = Answer::first(store.transaction(vec![read]).await.unwrap());
-        assert!(ledger.rows.is_empty());
+        assert_eq!(ledger.rows.len(), 0);
     }
 
     /// An application whose answer to `/wake/passed` wakes the job `tidy` at
