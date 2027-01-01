@@ -68,7 +68,7 @@ impl<'source> Reader<'source, '_> {
     /// where `closed` says so.
     fn template_block(&mut self, language: Option<&str>, inside: Range<usize>, closed: bool) {
         if language.is_none_or(|language| language == "html") {
-            self.template(inside.clone());
+            self.template_inside(inside.clone());
         } else {
             self.unknown(inside.start);
         }
@@ -78,7 +78,7 @@ impl<'source> Reader<'source, '_> {
     }
 
     /// Reads the text, the expressions and the elements `inside` a template.
-    fn template(&mut self, inside: Range<usize>) {
+    fn template_inside(&mut self, inside: Range<usize>) {
         // Where the text starts that is being read.
         let mut text = inside.start;
         for part in Template::new(self.source, inside.start) {
