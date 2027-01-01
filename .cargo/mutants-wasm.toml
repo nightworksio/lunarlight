@@ -347,12 +347,7 @@ unmutated = [
         "crates/lunarlight-moth-workers/src/wasm/workflows.rs:record",
         "crates/lunarlight-moth-workers/src/wasm/workflows.rs:sleep",
         "crates/lunarlight-moth-workers/src/wasm/workflows.rs:unread",
-    ] },
-    { why = "no test in its host: it is told where a body ends its run while a step waits, which `lunarlight-workflow` tests over a journal of its own", functions = [
         "crates/lunarlight-moth-workers/src/wasm/workflows.rs:note",
-    ] },
-    { why = "no test in its host, as every application's own takes its place there: it is `Ok(())`, which no mutant differs from", functions = [
-        "crates/lunarlight-moth-workers/src/wasm/connections.rs:admits",
     ] },
 ]
 
