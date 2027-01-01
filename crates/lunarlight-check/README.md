@@ -1,4 +1,4 @@
-# .
+# lunarlight-check
 
 The quality baseline a project that builds on Lunarlight runs in its CI,
 as one command: `lunarlight-check <tier>`, each tier the one of the
@@ -171,11 +171,12 @@ directory named after `--` is read as a `lunarlight-cassette` file, of
 
 The job hands the tier its secrets as variables, and names each with
 `--secret-from`, never its value. Each cassette is read whole through
-`lunarlight-redact`'s leak gate for the value of each, as it is written
-and as JSON, a URL, a form, XML, HTML, Base64 and hexadecimal write one.
-Every header that carries a credential, as `lunarlight-http` knows
-them, holds it masked. A place names the file, the variable, the
-exchange and the header, and never a value.
+`lunarlight-redact`'s leak gate for the value of each, as it is written and
+as JSON, a URL, a form, XML, HTML, Base64 and hexadecimal write one.
+
+Every header that carries a credential, as `lunarlight-http` knows them,
+holds it masked. A place names the file, the variable, the exchange and the
+header, and never a value.
 
 A variable named that holds nothing, or a value too long to look for,
 is a warning, as a job of a fork that is not handed the secret cannot
