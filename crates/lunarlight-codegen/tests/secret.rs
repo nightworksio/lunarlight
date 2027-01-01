@@ -205,10 +205,16 @@ fn wrongs() -> Vec<Value> {
         ("named", json!([[HIDDEN]])),
     ];
     let held = fields.map(|(field, value)| json!({ "name": "a", field: value }));
-    [json!(HIDDEN), json!([HIDDEN]), json!({ "name": [HIDDEN] })]
-        .into_iter()
-        .chain(held)
-        .collect()
+    // A list of one text is no wrong: serde reads a struct from a list, each
+    // field by its place, and the first is the name, which is no secret.
+    [
+        json!(HIDDEN),
+        json!([[HIDDEN]]),
+        json!({ "name": [HIDDEN] }),
+    ]
+    .into_iter()
+    .chain(held)
+    .collect()
 }
 
 #[test]
