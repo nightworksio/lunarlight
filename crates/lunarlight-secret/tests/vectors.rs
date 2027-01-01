@@ -11,6 +11,12 @@
 //!   words or the account words anywhere, or one of the whole words as a
 //!   word of its own, without regard to ASCII case. A word of a name is
 //!   what stands between characters that are no ASCII letter or digit.
+//! - `strict/…`: `input` is `{ "strict" }`, texts a strict reading is made of,
+//!   by `Withholder::strict`. `expect` is `{ "ok": [answer] }`, an answer for
+//!   each: `withheld`, `credentials` and `path` are what its `withheld`,
+//!   `without_credentials` and `path_without_credentials` make of it, `all`
+//!   what its `withheld_by` does with a rule that vouches for every name, and
+//!   `worded` what one whose marker is `(set, not shown)` does.
 //! - `withheld/…`: `input` is `{ "lines" }`, texts another service wrote.
 //!   `expect` is `{ "ok": [ … ] }`, one answer for each line, in order:
 //!   `withheld`, `text`, `query` and `credentials` are what `withheld`,
@@ -211,6 +217,29 @@ mod runner {
             })
             .collect();
         json!({ "ok": answers })
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Strict {
+        #[serde(rename = "strict")]
+        lines: Vec<String>,
+    }
+
+    fn strict(input: Json) -> Json {
+        let input: Strict = serde_json::from_value(input).unwrap();
+        let strict = Withholder::default().strict();
+        let worded = Withholder::new("(set, not shown)").unwrap().strict();
+        let shown = |line: &String| {
+            json!({
+                "withheld": strict.withheld(line),
+                "all": strict.withheld_by(line, &|_| true),
+                "credentials": strict.without_credentials(line),
+                "path": strict.path_without_credentials(line),
+                "worded": worded.withheld_text(line),
+            })
+        };
+        json!({ "ok": input.lines.iter().map(shown).collect::<Vec<_>>() })
     }
 
     #[derive(Deserialize)]
@@ -457,6 +486,7 @@ mod runner {
         }
         match case.split('/').next() {
             Some("setting") => setting(input),
+            Some("strict") => strict(input),
             Some("withheld") => lines(input),
             Some("excerpt") => excerpt(input),
             Some("without-secrets") => taken_out(input),

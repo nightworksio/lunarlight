@@ -969,3 +969,97 @@ fn a_slash_in_a_query_or_a_fragment_opens_no_path() {
         "https://api.example#[REDACTED]"
     );
 }
+
+#[test]
+fn a_strict_reading_withholds_what_only_may_be_a_credential() {
+    let plain = Withholder::default();
+    let strict = plain.strict();
+    for (path, shown) in [
+        ("/rsskey/x", "/rsskey/[REDACTED]"),
+        ("/tokenauth/x/y", "/tokenauth/[REDACTED]/y"),
+        ("/KeyBoard/x", "/KeyBoard/[REDACTED]"),
+        ("/to_ken-s/x", "/to_ken-s/[REDACTED]"),
+        ("/rsskey/token/x", "/rsskey/token/[REDACTED]"),
+        (
+            "/commit/0123456789abcdef0123456789abcdef01234567",
+            "/commit/[REDACTED]",
+        ),
+        ("/a/my-annualreportof2024final-x", "/a/[REDACTED]"),
+        ("/a/annualreportof2024fi", "/a/[REDACTED]"),
+        ("/a/annualreportof2024f", "/a/annualreportof2024f"),
+    ] {
+        assert_eq!(strict.path_without_credentials(path), shown, "{path}");
+    }
+    for (line, shown) in [
+        ("at 4f3c2b1a4f3c2b1a4f3c done", "at [REDACTED] done"),
+        ("at (x_4f3c2b1a4f3c2b1a4f3c)", "at (x_[REDACTED])"),
+        (
+            "at 01234567890123456789 done",
+            "at 01234567890123456789 done",
+        ),
+        ("at abcdefghijklmnopqrstuvwx", "at abcdefghijklmnopqrstuvwx"),
+        ("release: build4f3c2b1a4f3c2b1a4f3c", "release: [REDACTED]"),
+        (
+            "https://d4f3c2b1a4f3c2b1a4f3c.example/a",
+            "https://[REDACTED].example/a",
+        ),
+    ] {
+        assert_eq!(strict.withheld(line), shown, "{line}");
+        assert_eq!(strict.withheld(shown), shown, "{line}");
+        assert_eq!(plain.withheld(line), line);
+    }
+    assert_eq!(
+        strict.without_credentials("https://a.example/b#/c/annualreportof2024fin"),
+        "https://a.example/b#[REDACTED]"
+    );
+}
+
+#[test]
+fn a_strict_reading_leaves_its_marker() {
+    let marker = "withheld0123456789withheld";
+    let strict = Withholder::new(marker).unwrap().strict();
+    let line = "at 4f3c2b1a4f3c2b1a4f3c done";
+    let shown = format!("at {marker} done");
+    assert_eq!(strict.withheld(line), shown);
+    assert_eq!(strict.withheld(&shown), shown);
+    assert_eq!(strict.marker(), marker);
+}
+
+/// Every segment that the rules withhold, a strict reading withholds too, whatever
+/// stands in front of it.
+#[test]
+fn what_the_rules_withhold_a_strict_reading_withholds_too() {
+    let parts = [
+        "monkey",
+        "deploy-token",
+        "token",
+        "x",
+        "commit",
+        "",
+        "auth",
+        "0123456789abcdef0123456789abcdef01234567",
+        "a@0123456789abcdef0123456789abcdef01234567",
+        "4f3c2b1a4f3c2b1a4f3c",
+    ];
+    let plain = Withholder::default();
+    let strict = plain.strict();
+    for at in 0..parts.len().pow(4) {
+        let part = |place: u32| parts[at / parts.len().pow(place) % parts.len()];
+        let path = format!("/{}/{}/{}/{}", part(0), part(1), part(2), part(3));
+        let shown = plain.path_without_credentials(&path);
+        let more = strict.path_without_credentials(&path);
+        assert_eq!(shown.split('/').count(), more.split('/').count(), "{path}");
+        for (shown, more) in shown.split('/').zip(more.split('/')) {
+            assert!(shown == more || more == REDACTED, "{path}: {shown}, {more}");
+        }
+    }
+    for (path, shown) in [
+        ("/monkey/deploy-token/x", "/monkey/[REDACTED]/[REDACTED]"),
+        (
+            "/monkey%2Fdeploy-token%2Fx",
+            "/monkey%2F[REDACTED]%2F[REDACTED]",
+        ),
+    ] {
+        assert_eq!(strict.path_without_credentials(path), shown);
+    }
+}

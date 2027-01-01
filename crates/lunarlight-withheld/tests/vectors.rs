@@ -18,8 +18,8 @@ mod runner {
     use serde_json::{Value as Json, json};
 
     /// The kinds of case that ask nothing of a secret's own types.
-    const KINDS: [&str; 6] = [
-        "drawn", "excerpt", "path", "repeated", "setting", "withheld",
+    const KINDS: [&str; 7] = [
+        "drawn", "excerpt", "path", "repeated", "setting", "strict", "withheld",
     ];
 
     #[derive(Deserialize)]
@@ -43,6 +43,9 @@ mod runner {
         Setting {
             name: String,
         },
+        Strict {
+            strict: Vec<String>,
+        },
         Withheld {
             lines: Vec<String>,
         },
@@ -65,6 +68,18 @@ mod runner {
             "login": login(line),
             "worded": worded.withheld_text(line),
             "marker": Withholder::new(line).is_some(),
+        })
+    }
+
+    fn strictly(line: &str) -> Json {
+        let strict = Withholder::default().strict();
+        let worded = Withholder::new("(set, not shown)").unwrap().strict();
+        json!({
+            "withheld": strict.withheld(line),
+            "all": strict.withheld_by(line, &|_| true),
+            "credentials": strict.without_credentials(line),
+            "path": strict.path_without_credentials(line),
+            "worded": worded.withheld_text(line),
         })
     }
 
@@ -97,6 +112,7 @@ mod runner {
                 repeated.iter().map(both).collect()
             }
             Input::Setting { name } => json!({ "secret": is_secret(&name) }),
+            Input::Strict { strict } => strict.iter().map(|line| strictly(line)).collect(),
             Input::Withheld { lines } => lines.iter().map(|line| shown(line)).collect(),
         }
     }

@@ -53,6 +53,10 @@ each call site decides for itself is a rule most of them will decide differently
 The marker shown in place of a value is `REDACTED` for the functions of this
 crate. A project that already shows another wording keeps it with a `Withholder`.
 
+Where one credential shown costs more than a name lost, `Withholder::strict` withholds
+what only may be one as well: what follows a path segment that holds a credential's
+word anywhere, and every run of 20 letters and digits or more that holds both.
+
 An error that quotes another system holds its words in a `Quoted`, which can only
 be made by withholding them, so every such error withholds by the same rule. A
 message that is kept to be told in another language is a `QuotedSaid`, for the

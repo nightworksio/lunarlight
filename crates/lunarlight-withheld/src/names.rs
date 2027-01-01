@@ -266,6 +266,13 @@ pub fn names_a_key(segment: &str) -> bool {
     segment_words(segment).any(is_credential)
 }
 
+/// Whether a path segment holds one of [`CREDENTIAL_WORDS`] anywhere, read as
+/// [`is_secret`] reads a name: `rsskey` and `tokenauth` do, and `keyboard` does too.
+pub(super) fn holds_a_credential_word(segment: &str) -> bool {
+    let joined = plain_name(segment).to_ascii_uppercase();
+    CREDENTIAL_WORDS.iter().any(|word| joined.contains(word))
+}
+
 /// Whether `text` is, whole, the name of a credential, `access_token` or `API-Keys`,
 /// and not a text that holds such a word or ends in one: after a name, `my-secret-9f2`
 /// and `hunter2token` are the credential the name announced. A route's placeholder,

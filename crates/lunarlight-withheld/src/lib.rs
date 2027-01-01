@@ -51,6 +51,10 @@
 //! The marker shown in place of a value is [`REDACTED`] for the functions of this
 //! crate. A project that already shows another wording keeps it with a [`Withholder`].
 //!
+//! Where one credential shown costs more than a name lost, [`Withholder::strict`] withholds
+//! what only may be one as well: what follows a path segment that holds a credential's
+//! word anywhere, and every run of 20 letters and digits or more that holds both.
+//!
 //! An error that quotes another system holds its words in a [`Quoted`], which can only
 //! be made by withholding them, so every such error withholds by the same rule. A
 //! message that is kept to be told in another language is a [`QuotedSaid`], for the
@@ -77,7 +81,7 @@ mod testing;
 
 pub use address::login;
 pub use jwt::JWT;
-pub use key::{ESCAPED, KEY_KINDED, KEY_PREFIXES, KeyPrefix, key_pattern};
+pub use key::{ESCAPED, KEY_KINDED, KEY_LENGTH, KEY_PREFIXES, KeyPrefix, key_pattern};
 pub use names::{
     ACCOUNT_WORDS, CREDENTIAL_ENDINGS, CREDENTIAL_LAST_WORDS, CREDENTIAL_WORDS, WHOLE_WORDS,
     is_a_key_name, is_secret, names_a_key, plain_name,
@@ -102,16 +106,21 @@ pub const REDACTED: &str = "[REDACTED]";
 /// The rules of this crate, with the marker a project shows in place of a value.
 ///
 /// The marker is the one thing about the rules a project words for itself: an operator
-/// who has read `(set, not shown)` for years should go on reading it. Everything else,
-/// which is what decides whether a value is shown, is the same for everyone.
+/// who has read `(set, not shown)` for years should go on reading it. What decides
+/// whether a value is shown is the same for everyone, but that a project may have more
+/// withheld with [`strict`](Self::strict), and never less.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Withholder<'a> {
     marker: &'a str,
+    strict: bool,
 }
 
 impl Default for Withholder<'static> {
     fn default() -> Self {
-        Self { marker: REDACTED }
+        Self {
+            marker: REDACTED,
+            strict: false,
+        }
     }
 }
 
@@ -121,7 +130,28 @@ impl<'a> Withholder<'a> {
     /// never there, and a later pass could not tell what an earlier one had taken.
     #[must_use]
     pub fn new(marker: &'a str) -> Option<Self> {
-        (!names::trimmed(marker).is_empty()).then_some(Self { marker })
+        (!names::trimmed(marker).is_empty()).then_some(Self {
+            marker,
+            strict: false,
+        })
+    }
+
+    /// The same rules, withholding what only may be a credential as well, for a surface
+    /// where one shown costs more than a name lost:
+    ///
+    /// - a path segment that holds one of [`CREDENTIAL_WORDS`] anywhere names the next
+    ///   one: `/rsskey/<key>` and `/tokenauth/<token>`, and so `/keyboard/layout` too;
+    /// - every run of [`KEY_LENGTH`] ASCII letters and digits or more that holds both is
+    ///   withheld wherever it stands, in a path with its whole segment. A commit's hash
+    ///   and words joined with a number are such runs.
+    ///
+    /// Whatever the rules withhold without this, they withhold with it.
+    #[must_use]
+    pub const fn strict(self) -> Self {
+        Self {
+            strict: true,
+            ..self
+        }
     }
 
     /// What is shown in place of a value.
@@ -223,6 +253,11 @@ impl<'a> Withholder<'a> {
     /// cannot be withheld one way in a log and another way on a settings page.
     #[must_use]
     pub fn withheld_by(&self, line: &str, vouched_for: &dyn Fn(&str) -> bool) -> String {
+        self.without_runs(self.withheld_line(line, vouched_for))
+    }
+
+    /// [`Self::withheld_by`], but for the runs a strict reading withholds.
+    fn withheld_line(&self, line: &str, vouched_for: &dyn Fn(&str) -> bool) -> String {
         // A JWT is known by its shape wherever it stands, before the line is read for a
         // name: no list vouches for one.
         let line = self.without_tokens(line);
@@ -308,7 +343,28 @@ impl<'a> Withholder<'a> {
     pub fn without_credentials(&self, value: &str) -> String {
         let addressed = self.addressed(value);
         let given = within_path(&addressed, |path| self.without_given(path));
-        self.without_fragment(&self.queryless(&given)).into_owned()
+        let shown = self.without_fragment(&self.queryless(&given)).into_owned();
+        self.without_runs(shown)
+    }
+
+    /// `shown`, what the rules left of a text, without the runs that only may be a key,
+    /// where the reading is strict.
+    fn without_runs(&self, shown: String) -> String {
+        if !self.strict {
+            return shown;
+        }
+        // The marker is the project's own, whatever it holds.
+        shown
+            .split(self.marker)
+            .map(|part| {
+                let mut kept = String::with_capacity(part.len());
+                for run in key::runs(part) {
+                    kept.push_str(if key::is_a_run(run) { self.marker } else { run });
+                }
+                kept
+            })
+            .collect::<Vec<_>>()
+            .join(self.marker)
     }
 
     /// The text of a URL, whole or not, with every place it can carry a credential in
@@ -351,7 +407,7 @@ impl<'a> Withholder<'a> {
         let given = self.without_given(&keyless);
         let queryless = self.queryless(&given);
         let shown = self.without_parameters(&queryless);
-        format!("{login}{shown}")
+        self.without_runs(format!("{login}{shown}"))
     }
 
     /// A value with a fragment of parameters withheld wholesale, as a query is.
@@ -374,7 +430,7 @@ impl<'a> Withholder<'a> {
     /// a key.
     fn without_parameters<'v>(&self, value: &'v str) -> Cow<'v, str> {
         match value.split_once('#') {
-            Some((address, fragment)) if holds_a_credential(fragment) => {
+            Some((address, fragment)) if self.holds_a_credential(fragment) => {
                 Cow::Owned(format!("{address}#{}", self.marker))
             }
             _ => Cow::Borrowed(value),
@@ -452,10 +508,18 @@ impl<'a> Withholder<'a> {
                 // An empty segment is none, nor is one a client takes out, and stands
                 // between a name and its credential.
                 shown.push_str(name);
-            } else if announced.credential && !names::is_a_key_name(name) {
+            } else if announced.next == Next::Credential && !names::is_a_key_name(name) {
                 // What follows a credential's name is the credential, whole, whatever it
                 // says, but for another name.
                 announced = Announced::default();
+                shown.push_str(self.withheld_piece(name));
+            } else if announced.next == Next::Suspect && !names::is_a_key_name(name) {
+                // It goes whole, and what it says of the next is what it says to every
+                // reading.
+                self.push_pieces(&mut String::new(), name, &mut announced);
+                if announced.next == Next::Suspect {
+                    announced.next = Next::Any;
+                }
                 shown.push_str(self.withheld_piece(name));
             } else {
                 self.push_pieces(&mut shown, name, &mut announced);
@@ -478,7 +542,7 @@ impl<'a> Withholder<'a> {
                 .find(|&at| rest.get(at..).is_some_and(opens_with_a_slash));
             let (piece, back) = rest.split_at(slash.unwrap_or(rest.len()));
             let standing = escaped::read(piece);
-            let keyed = !is_passed_over(&standing) && is_keyed(&standing, announced);
+            let keyed = !is_passed_over(&standing) && self.is_keyed(&standing, announced);
             shown.push_str(if keyed {
                 self.withheld_piece(piece)
             } else {
@@ -700,6 +764,39 @@ impl<'a> Withholder<'a> {
 }
 
 impl Withholder<'_> {
+    /// Whether `fragment`, read by what it stands for, holds a parameter or is a key.
+    fn holds_a_credential(&self, fragment: &str) -> bool {
+        let standing = escaped::read(fragment);
+        standing.contains('=')
+            || key::reads_as_key(&standing, false)
+            || (self.strict && key::holds_a_run(&standing))
+    }
+
+    /// Whether `standing`, a part of a path, is a credential, by itself or by what is
+    /// `announced` in front of it, which is then what it says of the next. Where only a
+    /// strict reading withholds it, it says what it does without that reading.
+    fn is_keyed(&self, standing: &str, announced: &mut Announced) -> bool {
+        let named = !names::is_a_key_name(standing);
+        let sure = (announced.next == Next::Credential && named)
+            || key::reads_as_key(before_a_commit(standing, announced.owned), announced.commit)
+            || jwt_in(standing, 0).is_some();
+        let keyed = sure
+            || (announced.next == Next::Suspect && named)
+            || (self.strict && key::holds_a_run(standing));
+        *announced = Announced {
+            next: if !sure && names::names_a_key(standing) {
+                Next::Credential
+            } else if self.strict && !keyed && names::holds_a_credential_word(standing) {
+                Next::Suspect
+            } else {
+                Next::Any
+            },
+            commit: !sure && names::names_a_commit(standing),
+            owned: !sure,
+        };
+        keyed
+    }
+
     /// `text` with each JWT in it withheld, as [`JWT`] tells one.
     ///
     /// A JWT turns up bare in a sentence, with no name in front of it to say what it
@@ -721,35 +818,28 @@ impl Withholder<'_> {
     }
 }
 
-/// Whether `fragment`, read by what it stands for, holds a parameter or is a key.
-fn holds_a_credential(fragment: &str) -> bool {
-    let standing = escaped::read(fragment);
-    standing.contains('=') || key::reads_as_key(&standing, false)
+/// What a segment of a path names the next one.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum Next {
+    /// Nothing that is withheld for it.
+    #[default]
+    Any,
+    /// A credential to a strict reading alone, which is kept apart: what the rules
+    /// withhold without that reading, they withhold with it.
+    Suspect,
+    /// A credential to every reading.
+    Credential,
 }
 
 /// What a segment of a path says of the next one.
 #[derive(Clone, Copy, Default)]
 struct Announced {
-    /// That it is a credential.
-    credential: bool,
+    /// What it names the next one.
+    next: Next,
     /// That forty hexadecimal digits in it are a commit's hash.
     commit: bool,
     /// That it stands behind another that is shown, as a name behind its owner's does.
     owned: bool,
-}
-
-/// Whether `standing`, a part of a path, is a credential, by itself or by what is
-/// `announced` in front of it, which is then what it says of the next.
-fn is_keyed(standing: &str, announced: &mut Announced) -> bool {
-    let keyed = announced.credential && !names::is_a_key_name(standing)
-        || key::reads_as_key(before_a_commit(standing, announced.owned), announced.commit)
-        || jwt_in(standing, 0).is_some();
-    *announced = Announced {
-        credential: !keyed && names::names_a_key(standing),
-        commit: !keyed && names::names_a_commit(standing),
-        owned: !keyed,
-    };
-    keyed
 }
 
 /// What stands in front of the `@` in `standing` where a commit's hash follows it, as
