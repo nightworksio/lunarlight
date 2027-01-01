@@ -99,7 +99,7 @@ impl FakeFiles {
 
     /// Fails the writes of `path` with `error`, the next one or each, and no
     /// other call. A file made only where nothing stands is written too.
-    /// Nothing is written.
+    /// Nothing is written, unless the error is that it was not flushed.
     pub fn fail_writes(&self, path: &Below, fails: Fails, error: FilesError) {
         self.fail(Kind::Write, Some(path), fails, error);
     }

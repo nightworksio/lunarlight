@@ -773,3 +773,23 @@ fn a_file_opened_is_changed_once_it_is_written_moved_or_taken_away() {
         assert_eq!(reason(refused), FilesErrorKind::Changed);
     }
 }
+
+#[test]
+fn what_is_not_flushed_is_done_and_what_else_fails_is_not() {
+    let files = FakeFiles::new();
+    let at = below("kept");
+    let fails = |reason| FilesError::new(reason, &at, "");
+    files.fail_next(fails(FilesErrorKind::Refused));
+    let refused = finished(files.write(&at, b"a".to_vec(), Kept::OWNER));
+    assert_eq!(refused.unwrap_err().reason(), FilesErrorKind::Refused);
+    assert!(files.paths().is_empty());
+
+    files.fail_writes(&at, Fails::Once, fails(FilesErrorKind::Unflushed));
+    let unflushed = finished(files.create(&at, b"a".to_vec(), Kept::OWNER));
+    assert_eq!(unflushed.unwrap_err().reason(), FilesErrorKind::Unflushed);
+    assert_eq!(files.paths(), ["kept"]);
+    // What is refused on its own account is said so, flushed or not.
+    files.fail_next(fails(FilesErrorKind::Unflushed));
+    let inside = finished(files.write(&below("kept/b"), Vec::new(), Kept::OWNER));
+    assert_eq!(inside.unwrap_err().reason(), FilesErrorKind::Escaped);
+}
