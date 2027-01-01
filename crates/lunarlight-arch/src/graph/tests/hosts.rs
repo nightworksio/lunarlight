@@ -2,14 +2,6 @@
 
 use super::*;
 
-fn host(from: &str, to: &str, kind: Kind) -> Violation {
-    Violation::Host {
-        from: from.to_owned(),
-        to: to.to_owned(),
-        kind,
-    }
-}
-
 /// SPEC 2.2: the opener starts a process, so no core crate names it. No
 /// runtime rule sees it, since it reaches none, so the host rule alone
 /// holds it, and with it the host crates of the kit that bind tokio.

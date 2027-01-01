@@ -66,6 +66,14 @@ fn adapter(from: &str, to: &str, kind: Kind) -> Violation {
     }
 }
 
+fn host(from: &str, to: &str, kind: Kind) -> Violation {
+    Violation::Host {
+        from: from.to_owned(),
+        to: to.to_owned(),
+        kind,
+    }
+}
+
 /// The adapter of the crypto ports, which the engines take.
 const RUSTCRYPTO: &str = "lunarlight-crypto-rustcrypto";
 
