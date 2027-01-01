@@ -72,12 +72,16 @@ final class WebPushVectorsTest extends VectorsTestCase
         }
     }
 
-    /** @return array{origin: string, host: string} */
+    /** @return array{origin: string, host: string, service: ?string} */
     private static function endpoint(Input $input): array
     {
         $endpoint = Endpoint::of($input->text('endpoint'));
 
-        return ['origin' => $endpoint->origin, 'host' => $endpoint->host];
+        return [
+            'origin' => $endpoint->origin,
+            'host' => $endpoint->host,
+            'service' => $endpoint->service?->value,
+        ];
     }
 
     /** The subscription of a browser's JSON, or of its three values. */
@@ -97,7 +101,10 @@ final class WebPushVectorsTest extends VectorsTestCase
     /** @return array{endpoint: string, p256dh: string} */
     private static function subscription(Input $input): array
     {
+        // Read first, as what is no subscription ends the case.
+        $known = $input->any('known') === true;
         $read = self::read($input);
+        $read = $known ? $read->known() : $read;
 
         return ['endpoint' => $read->endpoint()->expose(), 'p256dh' => $read->keys()->public->base64url()];
     }
