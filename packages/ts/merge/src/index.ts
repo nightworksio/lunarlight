@@ -28,7 +28,7 @@ export {
     type Side,
     merge,
 } from './keyed.ts';
-export { Limits, MOST_EDITS, MOST_LINES } from './limits.ts';
+export { EDITS, LINES, Limits } from './limits.ts';
 export {
     type Hunk,
     MARKER_BASE,
