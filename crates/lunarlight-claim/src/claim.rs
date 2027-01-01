@@ -112,6 +112,11 @@ struct Look {
     /// The highest number there, read or not.
     highest: Option<Fence>,
     standing: BTreeMap<Fence, Record>,
+    /// The numbers whose files hold nothing: each is being made, by files
+    /// that take a name before they fill it, or was when its maker died.
+    /// Nobody holds the claim by one. Its maker looks once it is filled, and
+    /// finds any higher.
+    hollow: Vec<Fence>,
 }
 
 impl<F: Files, T: Timer, P: Presence> Claim<F, T, P> {
@@ -224,8 +229,49 @@ impl<F: Files, T: Timer, P: Presence> Claim<F, T, P> {
         }
         let look = self.look().await?;
         watch.look(&look.standing, slept);
+        self.take_over(holder, look, watch, None).await
+    }
+
+    /// Takes the claim for `holder` from whoever holds it under `from`,
+    /// whether they live or not: for a person who looked at what holds up a
+    /// job, by [`Taken::Busy`] or [`standing`](Self::standing), and says that
+    /// it is to hold it up no longer.
+    ///
+    /// `from` is the number they saw. A claim that another took since is
+    /// that other's, and answered as [`take`](Self::take) answers it: nobody
+    /// loses a claim the person did not look at.
+    ///
+    /// Nothing stops the one who held it. They find out as they next ask:
+    /// [`renew`](Self::renew) and [`release`](Self::release) answer `false`
+    /// and [`holds`](Self::holds) does, and [`during`](Self::during) drops
+    /// the work and answers `None`, within a third of the lifetime. What
+    /// they write until then is held off by its lower [`Fence`] alone. So
+    /// where the guarded thing keeps no fence, whoever seizes a claim waits
+    /// for that long before they touch it, or ends the other first.
+    ///
+    /// # Errors
+    ///
+    /// As [`take`](Self::take).
+    pub async fn seize(&self, holder: &str, from: Fence) -> Result<Taken, ClaimError> {
+        if !is_holder(holder) {
+            return Err(ClaimError::Holder);
+        }
+        let look = self.look().await?;
+        self.take_over(holder, look, &Watch::new(), Some(from))
+            .await
+    }
+
+    /// Takes the claim where all that stands in `look` is over, as `watch`
+    /// judges it, or is `seized`.
+    async fn take_over(
+        &self,
+        holder: &str,
+        look: Look,
+        watch: &Watch,
+        seized: Option<Fence>,
+    ) -> Result<Taken, ClaimError> {
         for (fence, record) in look.standing.iter().rev() {
-            if !self.is_over(*fence, record, watch).await {
+            if seized != Some(*fence) && !self.is_over(*fence, record, watch).await {
                 return Ok(Taken::Busy {
                     fence: *fence,
                     record: record.clone(),
@@ -241,7 +287,7 @@ impl<F: Files, T: Timer, P: Presence> Claim<F, T, P> {
             record,
             present,
         };
-        self.make(held, &look.standing).await
+        self.make(held, &look, seized).await
     }
 
     /// Whether what `record` says is over: let go of, by a holder that is
@@ -263,23 +309,30 @@ impl<F: Files, T: Timer, P: Presence> Claim<F, T, P> {
     }
 
     /// Makes the file of `held`, and looks once more: `judged` is what was
-    /// found over before it.
+    /// found over before it, or is `seized`.
     async fn make(
         &self,
         held: Held,
-        judged: &BTreeMap<Fence, Record>,
+        judged: &Look,
+        seized: Option<Fence>,
     ) -> Result<Taken, ClaimError> {
         let path = self.path(held.fence)?;
         let written = held.record.to_string().into_bytes();
         let made = self.files.create(&path, written, self.kept).await;
         if !matches!(made, Ok(true)) {
+            if made.as_ref().is_err_and(is_unflushed) {
+                // It is there, and a power cut may take it away again: the
+                // next holder would have a number this one wrote with. So
+                // nobody holds the claim by it.
+                self.files.remove(&path).await.ok();
+            }
             self.forget(held).await;
             return made.map(|_| Taken::Lost).map_err(ClaimError::from);
         }
         // A holder that was only slow may have renewed since it was judged.
         // It writes and then looks, and this makes a file and then looks, so
         // at least one of the two sees the other.
-        match self.is_alone(&held, judged).await {
+        match self.is_alone(&held, judged, seized).await {
             Ok(true) => {
                 self.clear(judged).await?;
                 Ok(Taken::Held(held))
@@ -295,24 +348,33 @@ impl<F: Files, T: Timer, P: Presence> Claim<F, T, P> {
     }
 
     /// Whether `held` is the claim, and all that stands beside it is what
-    /// was `judged`, or let go of since.
+    /// was `judged`, or let go of since. The holder it is `seized` from may
+    /// have renewed it: it is heard, and loses the claim all the same.
     async fn is_alone(
         &self,
         held: &Held,
-        judged: &BTreeMap<Fence, Record>,
+        judged: &Look,
+        seized: Option<Fence>,
     ) -> Result<bool, ClaimError> {
         let look = self.look().await?;
         let over = |(fence, record): (&Fence, &Record)| {
-            *fence == held.fence || record.is_free() || judged.get(fence) == Some(record)
+            let was = judged.standing.get(fence);
+            *fence == held.fence
+                || record.is_free()
+                || was == Some(record)
+                || (seized == Some(*fence) && was.is_some_and(|was| record.is_of(was)))
         };
         Ok(look.is_held(held) && look.standing.iter().all(over))
     }
 
     /// Takes away the files of the holders that were `judged`, which
-    /// nothing reads again. One that cannot be taken away is judged again by
-    /// the next that takes the claim.
-    async fn clear(&self, judged: &BTreeMap<Fence, Record>) -> Result<(), ClaimError> {
-        for (fence, record) in judged {
+    /// nothing reads again, and those that hold nothing. One that cannot be
+    /// taken away is judged again by the next that takes the claim.
+    async fn clear(&self, judged: &Look) -> Result<(), ClaimError> {
+        for fence in &judged.hollow {
+            self.files.remove(&self.path(*fence)?).await.ok();
+        }
+        for (fence, record) in &judged.standing {
             let path = self.path(*fence)?;
             self.files.remove(&path).await.ok();
             if let Some(presence) = record.presence() {
@@ -351,11 +413,10 @@ impl<F: Files, T: Timer, P: Presence> Claim<F, T, P> {
             return Ok(false);
         }
         let path = self.path(held.fence)?;
-        // Counted before it is written: a write that fails after it landed,
-        // as its directory is flushed, is followed by one that differs.
+        // Counted before it is written: a write that fails and was made all
+        // the same, as over a network, is followed by one that differs.
         held.record = held.record.renewed();
-        let written = held.record.to_string().into_bytes();
-        self.files.write(&path, written, self.kept).await?;
+        self.says(&path, &held.record).await?;
         let still = self.holds(held).await?;
         if !still {
             // Another is taking the claim, and may have cleared this file
@@ -363,10 +424,22 @@ impl<F: Files, T: Timer, P: Presence> Claim<F, T, P> {
             // removed: the other saw it renewed, perhaps, and takes its own
             // away, and with neither there the numbers would begin again
             // below a fence that was written with.
-            let written = held.record.released().to_string().into_bytes();
-            self.files.write(&path, written, self.kept).await?;
+            self.says(&path, &held.record.released()).await?;
         }
         Ok(still)
+    }
+
+    /// Writes `record` over the one at `path`, which the same holder wrote.
+    ///
+    /// One that is in its place and not flushed is heard. A power cut may
+    /// bring the one before it back, and ends its holder with it: either
+    /// says so to whoever asks after them.
+    async fn says(&self, path: &Below, record: &Record) -> Result<(), ClaimError> {
+        let written = record.to_string().into_bytes();
+        match self.files.write(path, written, self.kept).await {
+            Err(error) if !is_unflushed(&error) => Err(error.into()),
+            _ => Ok(()),
+        }
     }
 
     /// Whether `held` is the claim as it stands. It says so of one moment:
@@ -484,8 +557,7 @@ impl<F: Files, T: Timer, P: Presence> Claim<F, T, P> {
         let still = self.holds(&held).await?;
         if still {
             let path = self.path(held.fence)?;
-            let written = held.record.released().to_string().into_bytes();
-            self.files.write(&path, written, self.kept).await?;
+            self.says(&path, &held.record.released()).await?;
         }
         self.forget(held).await;
         Ok(still)
@@ -517,6 +589,10 @@ impl<F: Files, T: Timer, P: Presence> Claim<F, T, P> {
             // One that is gone since it was listed was cleared away by the
             // holder of a higher one.
             if let Some(bytes) = self.files.read(&path, MOST).await? {
+                if bytes.is_empty() {
+                    look.hollow.push(fence);
+                    continue;
+                }
                 let record = Record::read(&bytes).map_err(|error| ClaimError::Foreign {
                     path: path.as_str().to_owned(),
                     error,
@@ -544,6 +620,11 @@ impl Look {
                 .get(&held.fence)
                 .is_some_and(|record| record.is_of(&held.record))
     }
+}
+
+/// Whether what `error` is of was done, and only not flushed.
+fn is_unflushed(error: &FilesError) -> bool {
+    error.reason() == FilesErrorKind::Unflushed
 }
 
 /// [`MOST_RECORD_BYTES`], as the files port counts them.
