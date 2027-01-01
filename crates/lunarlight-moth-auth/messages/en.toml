@@ -73,3 +73,27 @@ message = "The access token is not accepted."
 [access.explained.refused.todo]
 note = "The authorization server is the one that issues the tokens."
 message = "Ask the authorization server for another one, for this API."
+
+[admit.bearers]
+note = "To admit a credential is to take it as a proof of who sends a request. A bearer token is a text that serves whoever holds it."
+message = "the application admits bearer tokens already"
+
+[admit.sessions]
+note = "To admit a credential is to take it as a proof of who sends a request. A session is what a browser holds once somebody signed in."
+message = "the application admits sessions already"
+
+[explained.admit.what]
+note = "To admit a credential is to take it as a proof of who sends a request."
+message = "The application is told twice how to admit one kind of credential."
+
+[explained.admit.means]
+note = "To admit a credential is to take it as a proof of who sends a request."
+message = "The second way is refused, as it would undo what the first one holds a credential to."
+
+[explained.admit.bearers_todo]
+note = "The names between backticks are of calls in the application's code, and stay as they are."
+message = "Keep one call, of `bearers` or of `bearers_outliving_resets`."
+
+[explained.admit.sessions_todo]
+note = "The names between backticks are of calls in the application's code, and stay as they are."
+message = "Keep one call, of `sessions` or of `irrevocable_sessions`."

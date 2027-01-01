@@ -7,7 +7,6 @@
 //! the application takes through the core's `App::admitting`. Each host
 //! hands every request to the application, so each admits alike.
 
-use std::fmt;
 #[cfg(feature = "schedule")]
 use std::sync::Arc;
 
@@ -19,6 +18,7 @@ use lunarlight_moth::JobError;
 #[cfg(feature = "oauth")]
 use lunarlight_moth::RouteError;
 use lunarlight_moth::{Admission, App, Hold, mark_admitted};
+use lunarlight_said::Message;
 #[cfg(feature = "schedule")]
 use lunarlight_schedule::Schedule;
 #[cfg(feature = "access-key")]
@@ -33,6 +33,7 @@ use crate::access::ApiAccess;
 #[cfg(feature = "access-key")]
 use crate::access_key::KeyAdmission;
 use crate::bearer::Carried;
+use crate::messages;
 use crate::outbox::Posting;
 use crate::session::Admitted;
 
@@ -494,14 +495,26 @@ pub enum AdmitError {
     Sessions,
 }
 
-impl fmt::Display for AdmitError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Bearers => "the application admits bearer tokens already",
-            Self::Sessions => "the application admits sessions already",
-        })
+impl AdmitError {
+    /// The kind of the error, in `snake_case`: `bearers` or `sessions`, the
+    /// credential the application admits already.
+    #[must_use]
+    pub const fn kind(self) -> &'static str {
+        match self {
+            Self::Bearers => "bearers",
+            Self::Sessions => "sessions",
+        }
+    }
+
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::Bearers => messages::admit_bearers(),
+            Self::Sessions => messages::admit_sessions(),
+        }
     }
 }
+
+lunarlight_said::says!(AdmitError);
 
 impl std::error::Error for AdmitError {}
 

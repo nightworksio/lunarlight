@@ -109,7 +109,6 @@ mod bearer;
 mod csrf;
 mod magic;
 // Written by the generator, and laid out as it lays a file out.
-#[cfg(feature = "oauth")]
 #[rustfmt::skip]
 mod messages;
 mod outbox;
@@ -148,7 +147,8 @@ pub use test_session::TestSession;
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts
-/// a refused access token into its reader's language.
+/// a refused access token into its reader's language, and why it does not
+/// admit a credential in a second way.
 pub const MESSAGES: [(&str, &str); 3] = [
     ("catalog.toml", include_str!("../messages/catalog.toml")),
     ("en.toml", include_str!("../messages/en.toml")),

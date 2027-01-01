@@ -82,3 +82,33 @@ source = "6e7080ede1d3d294"
 message = "Vraag de autorisatieserver om een ander token, voor deze API."
 state = "reviewed"
 source = "fb8f0353cf3afd38"
+
+[admit.bearers]
+message = "de applicatie laat al bearer-tokens toe"
+state = "draft"
+source = "9ca76500228c0ef3"
+
+[admit.sessions]
+message = "de applicatie laat al sessies toe"
+state = "draft"
+source = "3aef19e57bde8302"
+
+[explained.admit.what]
+message = "De applicatie krijgt twee keer te horen hoe ze één soort credential toelaat."
+state = "draft"
+source = "5dbaa582e928a6ba"
+
+[explained.admit.means]
+message = "De tweede manier is geweigerd, omdat ze ongedaan zou maken waaraan de eerste een credential houdt."
+state = "draft"
+source = "99b3af56b6805ec1"
+
+[explained.admit.bearers_todo]
+message = "Houd één aanroep over, van `bearers` of van `bearers_outliving_resets`."
+state = "draft"
+source = "9810c604ab93339e"
+
+[explained.admit.sessions_todo]
+message = "Houd één aanroep over, van `sessions` of van `irrevocable_sessions`."
+state = "draft"
+source = "ed0b26a3c88a12a6"
