@@ -250,12 +250,12 @@ impl<'t> Xml<'t> {
 
     /// A comment at `outer`. XML keeps `--` out of one, so that it ends
     /// where every reader says it does, and so one that ends in `--->`,
-    /// unless the options let it.
+    /// unless the reader is lenient.
     fn comment(&self, outer: Range<usize>) -> Result<Event<'t>, Error> {
         let comment = self.markup(outer, 4, 3);
         let dashed = self.markup(comment.outer(), 4, 2).as_str().find("--");
         match dashed {
-            Some(at) if !self.options.dashed_comments => {
+            Some(at) if !self.options.lenient => {
                 Err(self.wrong(Kind::Syntax, comment.inner().start.saturating_add(at)))
             }
             _ => Ok(Event::Comment(comment)),
@@ -263,10 +263,12 @@ impl<'t> Xml<'t> {
     }
 
     /// An instruction at `outer`, whose target is a name, or the document's
-    /// declaration, which is at its very start or is none. XML keeps the
-    /// name `xml`, in any case, for the declaration.
+    /// declaration, which is at its very start or is none, but for white
+    /// space before it where the reader is lenient. XML keeps the name
+    /// `xml`, in any case, for the declaration.
     fn instruction(&self, outer: Range<usize>) -> Result<Event<'t>, Error> {
-        let declares = outer.start == self.skip;
+        let before = self.text.get(self.skip..outer.start).unwrap_or_default();
+        let declares = before.is_empty() || self.options.lenient && before.chars().all(is_space);
         let instruction = self.markup(outer, 2, 2);
         let target = first_word(instruction.as_str());
         if is_name(target) && (!target.eq_ignore_ascii_case("xml") || declares && target == "xml") {

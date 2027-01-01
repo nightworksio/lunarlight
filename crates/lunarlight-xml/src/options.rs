@@ -66,7 +66,7 @@ pub struct Options {
     pub(crate) nodes: usize,
     pub(crate) doctype: Doctype,
     pub(crate) entities: Entities,
-    pub(crate) dashed_comments: bool,
+    pub(crate) lenient: bool,
     #[cfg(feature = "html")]
     pub(crate) html: bool,
     #[cfg(feature = "html")]
@@ -87,7 +87,7 @@ impl Options {
             nodes: usize::MAX,
             doctype: Doctype::Refused,
             entities: Entities::Refused,
-            dashed_comments: false,
+            lenient: false,
             #[cfg(feature = "html")]
             html: false,
             #[cfg(feature = "html")]
@@ -141,17 +141,28 @@ impl Options {
         Self { entities, ..self }
     }
 
-    /// A comment may hold `--`, which XML keeps out of one, and ends at the
-    /// first `-->` all the same. Refused unless set. A document from a
-    /// careless writer, an RSS feed most often, has such comments, and every
-    /// reader that takes them finds their end at the one place. HTML's
-    /// comments may hold it, so in HTML this changes nothing.
+    /// Two things careless writers do are read, which XML allows neither of:
+    /// white space before the XML declaration, and `--` within a comment,
+    /// which ends at the first `-->` all the same. Each is refused unless
+    /// this is set.
+    ///
+    /// A document a stranger publishes, a feed or a sitemap, often has one of
+    /// them, and a reader that has to take it anyway reads it as every other
+    /// that does: neither says anything of the document. Everything else
+    /// that is not XML is refused all the same. In HTML both are read as
+    /// HTML reads them, so there this changes nothing.
     #[must_use]
-    pub const fn dashed_comments(self) -> Self {
+    pub const fn lenient(self) -> Self {
         Self {
-            dashed_comments: true,
+            lenient: true,
             ..self
         }
+    }
+
+    /// The same as [`lenient`](Self::lenient).
+    #[must_use]
+    pub const fn dashed_comments(self) -> Self {
+        self.lenient()
     }
 
     /// The text is read as HTML, as WHATWG's tokenizer reads it, rather
