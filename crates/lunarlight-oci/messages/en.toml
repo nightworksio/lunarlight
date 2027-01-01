@@ -74,7 +74,7 @@ note = "A tag names a version of an image, and a repository holds those versions
 message = "the registry's listing names a tag or a repository twice"
 
 [kind.elsewhere]
-note = "An origin is a scheme, a host and a port, such as https://ghcr.io."
+note = "An origin is a scheme, a host and a port, such as `https://ghcr.io`."
 message = "the registry leads to another origin than its own"
 
 [kind.no_location]
@@ -120,7 +120,7 @@ message = "nothing answered"
 # What more is known, after what it says.
 
 [part.origin]
-note = "What is one of the messages under `kind`, with the status after it. The origin is the scheme, the host and the port a registry led to, such as https://cdn.example."
+note = "What is one of the messages under `kind`, with the status after it. The origin is the scheme, the host and the port a registry led to, such as `https://cdn.example`."
 message = "{$what} at {$origin}"
 arguments.what = { kind = "message", shown = "public" }
 arguments.origin = { kind = "text", shown = "private", holds = "name" }

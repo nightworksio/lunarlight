@@ -1,7 +1,7 @@
 //! What this crate says to a person, each message a function of its arguments.
 //!
-//! Written from `messages/en.toml` by `lunarlight-check messages --write`, and never by hand: a test
-//! fails where the two differ.
+//! Written from `messages/en.toml` by `lunarlight-catalog`, and never by hand: a test fails
+//! where the two differ.
 
 use lunarlight_said::{Message, Says, Whole};
 #[cfg(feature = "problem")]
@@ -97,7 +97,7 @@ pub(crate) const fn kind_repeated() -> Message<'static> {
     Message::plain("oci.kind.repeated", "the registry's listing names a tag or a repository twice")
 }
 
-/// An origin is a scheme, a host and a port, such as https://ghcr.io.
+/// An origin is a scheme, a host and a port, such as `https://ghcr.io`.
 pub(crate) const fn kind_elsewhere() -> Message<'static> {
     Message::plain("oci.kind.elsewhere", "the registry leads to another origin than its own")
 }
@@ -152,7 +152,7 @@ pub(crate) const fn kind_unanswered() -> Message<'static> {
     Message::plain("oci.kind.unanswered", "nothing answered")
 }
 
-/// What is one of the messages under `kind`, with the status after it. The origin is the scheme, the host and the port a registry led to, such as https://cdn.example.
+/// What is one of the messages under `kind`, with the status after it. The origin is the scheme, the host and the port a registry led to, such as `https://cdn.example`.
 pub(crate) fn part_origin<'m>(what: &'m dyn Says, origin: &'m str) -> Message<'m> {
     let english = format!("{what} at {origin}");
     Message::new("oci.part.origin", english)
