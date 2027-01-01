@@ -288,6 +288,10 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   column counts characters, and `doctor`'s `Location` is made from it.
 - Fast enough to run over a whole large application on every commit: a full
   pass takes seconds. A benchmark holds it to that.
+- What is wrong is an `ErrorKind`, the same in every language: `syntax`,
+  `refused` by the language once it is read, `nesting_too_deep`,
+  `unreadable_token` or `unknown_language`. The word a parser has of its
+  own is beside it.
 - Why a part of a source is not read is a `Reason`, one for each refusal the
   crate itself makes and `Parser` with a parser's own words. Each is a
   message of the crate's catalog, and `said()` its id with its arguments; a
