@@ -13,9 +13,10 @@
 //! the bytes of one value, and a file read and written back unchanged is
 //! the same bytes.
 //!
-//! - [`Dotenv`] reads an environment file as Compose reads it, quotes,
-//!   escapes, `export` and `$$` among them, and writes a value so that
-//!   Compose reads back exactly that value and expands nothing in it.
+//! - [`Dotenv`] reads an environment file as Compose reads it, quotes, escapes,
+//!   `export`, `KEY: value`, a key alone and `$$` among them, and writes a
+//!   value so that Compose reads back exactly that value and expands nothing in
+//!   it.
 //! - [`Ini`] reads an INI file as Qt's settings do: its sections and keys
 //!   unescaped, a key's groups parted by `/`, and each value a
 //!   [`ini::Value`] of the type Qt reads, text, a list, bytes, a geometry,
@@ -78,8 +79,12 @@
 //!   took it: from its key path to the place it is written. Each carries
 //!   its reason's [`fix`](Error::fix), a short sentence that says how to
 //!   put it right.
-//! - [`Limits`] bound the bytes and the lines of a file a reader reads,
-//!   and what a YAML file is read within.
+//! - [`Limits`] bound the bytes and the lines of a file of any format, a YAML
+//!   file's too, before it is read, on the lines its errors are placed on, and
+//!   what a YAML file is then read within.
+//! - A file of any format past its bytes, its lines or its depth is refused as
+//!   `too_large`, `too_many_lines` or `too_deep`, with the limit it passed, and
+//!   `Kind::is_bound` tells a bound from a fault.
 //! - An [`Error`] says what is wrong and, where the file is the reason,
 //!   where: the byte, and the line and the column an editor shows, the
 //!   column in characters on the lines the format reads. Where it is about
