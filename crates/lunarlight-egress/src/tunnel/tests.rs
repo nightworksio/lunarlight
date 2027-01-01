@@ -1,6 +1,6 @@
 use std::net::IpAddr;
 
-use lunarlight_http::{HttpError, UnansweredKind};
+use lunarlight_http::{HttpError, UnansweredKind, UnconnectedKind};
 use lunarlight_secret::{Secret, SecretText};
 
 use super::*;
@@ -233,6 +233,30 @@ fn http_1_1_names_its_host_once_and_1_0_at_most_once() {
 }
 
 #[test]
+fn a_host_may_be_left_out_where_the_caller_says_and_is_still_no_more_than_one() {
+    let target = "CONNECT api.out-there:443";
+    let read = |head: String| https().without_host().read(head.as_bytes());
+    for head in [
+        format!("{target} HTTP/1.1\r\n\r\n"),
+        format!("{target} HTTP/1.1\r\nHost: a.out-there\r\n\r\n"),
+        format!("{target} HTTP/1.0\r\n\r\n"),
+    ] {
+        let tunnel = read(head).unwrap().unwrap();
+        assert_eq!(tunnel.dial().host(), "api.out-there");
+    }
+    for head in [
+        format!("{target} HTTP/1.1\r\nHost: a.out-there\r\nHost: a.out-there\r\n\r\n"),
+        format!("{target} HTTP/1.1\r\nHost:\r\n\r\n"),
+    ] {
+        assert_eq!(read(head).unwrap_err(), Refused::HostHeader);
+    }
+    // The limits beside it stay as they were.
+    let tunnels = Tunnels::to([25], Admits::Anyone).within(99).without_host();
+    assert_eq!(tunnels.ports().collect::<Vec<_>>(), [25]);
+    assert_eq!(tunnels.most(), 99);
+}
+
+#[test]
 fn a_connect_that_says_it_carries_content_is_refused() {
     for field in [
         "Content-Length: 0",
@@ -398,6 +422,21 @@ fn an_answer_says_its_status_and_why_and_closes_the_connection() {
 }
 
 #[test]
+fn an_answer_says_what_its_caller_words_and_keeps_its_status_and_fields() {
+    let answer = String::from_utf8(Refused::Login.answer_saying("wie ben je?")).unwrap();
+    assert_eq!(
+        answer,
+        "HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm=\"proxy\", charset=\"UTF-8\"\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: 11\r\nConnection: close\r\n\r\nwie ben je?"
+    );
+    // Its length is counted in bytes, and a line in it is the body's.
+    let answer = String::from_utf8(unlisted(25).answer_saying("né\r\nX: 1")).unwrap();
+    assert!(
+        answer.ends_with("Content-Length: 9\r\nConnection: close\r\n\r\nné\r\nX: 1"),
+        "{answer}"
+    );
+}
+
+#[test]
 fn an_answer_never_names_the_internal_address_a_host_stands_for() {
     let inside = Refused::Inward(Inward::Internal(IpAddr::from([10, 0, 0, 7])));
     let answer = String::from_utf8(inside.answer()).unwrap();
@@ -529,6 +568,14 @@ fn a_connection_that_failed_is_answered_by_how_far_it_got() {
     ] {
         let error = HttpError::new(unanswered, &place, "no");
         assert_eq!(Refused::unreached(&error).kind(), kind, "{unanswered:?}");
+    }
+    for (why, kind) in [
+        (UnconnectedKind::TimedOut, "timed_out"),
+        (UnconnectedKind::Untrusted, "unreached"),
+        (UnconnectedKind::Other, "unreached"),
+    ] {
+        let error = HttpError::unconnecting(&place, why, "no");
+        assert_eq!(Refused::unreached(&error).kind(), kind, "{why:?}");
     }
 }
 

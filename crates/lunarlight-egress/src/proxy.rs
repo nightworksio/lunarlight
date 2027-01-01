@@ -143,6 +143,34 @@ lunarlight_said::says!(NotAProxy);
 
 impl std::error::Error for NotAProxy {}
 
+/// The URL of the proxy an environment variable names as `written`: what it
+/// says, and as an `http` one where it names no scheme.
+///
+/// `HTTPS_PROXY=proxy.example:3128` is how the variable is often written,
+/// and the clients that read it, curl among them, take it for an `http`
+/// proxy. A `://` is what tells a scheme from a host, so `proxy.example:3128`
+/// is not read as a URL of the scheme `proxy.example`. It is for the
+/// environment alone: a URL a policy is given names its scheme. Whether the
+/// URL is one a proxy is reached at is [`Policy::proxy_at`]'s to say.
+///
+/// ```
+/// use lunarlight_egress::{Policy, environment_proxy};
+///
+/// let at = Policy::STANDARD.proxy_at(&environment_proxy("proxy.example:3128"))?;
+/// assert_eq!((at.host(), at.port(), at.secured()), ("proxy.example", 3128, false));
+/// # Ok::<(), lunarlight_egress::NotAProxy>(())
+/// ```
+#[must_use]
+pub fn environment_proxy(written: &str) -> SecretText {
+    let written = written.trim();
+    let scheme = if written.contains("://") {
+        ""
+    } else {
+        "http://"
+    };
+    SecretText::secret(Secret::new(format!("{scheme}{written}")))
+}
+
 impl Policy {
     /// The proxy at `url`, which may hold a user and a password, reached as
     /// the policy's [`proxy_basic`](Self::proxy_basic) lets who asks be

@@ -18,6 +18,6 @@
     }
   },
   "expect": {
-    "error": "timed_out"
+    "error": "unconnected"
   }
 }

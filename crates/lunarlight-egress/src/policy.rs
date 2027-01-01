@@ -66,6 +66,12 @@ pub struct Policy {
     /// one that asks for no ceiling of its own reads this many, more than
     /// [`Request::MOST`](lunarlight_http::Request::MOST) or less.
     pub body_most: usize,
+    /// The most bytes of a response's body that are read where it is
+    /// [streamed](lunarlight_http::StreamedHttp), handed over as it arrives
+    /// and held by nobody: as many as a whole body's by default, and as many
+    /// as the policy says, with no ceiling above it. A film is longer than
+    /// any body a process should hold, so this is a limit of its own.
+    pub streamed_most: usize,
     /// The proxy requests and connections go through.
     pub proxy: Proxy,
     /// Where the user and the password in a proxy's URL, which HTTP Basic
@@ -167,6 +173,7 @@ impl Policy {
         total: Some(Timeout::seconds::<30>()),
         deadline: None,
         body_most: Self::BODY,
+        streamed_most: Self::BODY,
         proxy: Proxy::Direct,
         proxy_basic: ProxyCredentials::OverTls,
         roots: None,
@@ -371,6 +378,16 @@ impl Policy {
     #[must_use]
     pub fn reads(&self) -> usize {
         self.body_most.min(Self::MOST_BODY_BYTES)
+    }
+
+    /// The policy with at most `bytes` read of a body that is streamed, as
+    /// [`streamed_most`](Self::streamed_most) says.
+    #[must_use]
+    pub fn streaming(self, bytes: usize) -> Self {
+        Self {
+            streamed_most: bytes,
+            ..self
+        }
     }
 
     /// The most redirects this policy follows, which is none where
@@ -622,6 +639,7 @@ mod tests {
                 total: Some(Timeout::new(Duration::from_secs(30)).unwrap()),
                 deadline: None,
                 body_most: 33_554_432,
+                streamed_most: 33_554_432,
                 proxy: Proxy::Direct,
                 proxy_basic: ProxyCredentials::OverTls,
                 roots: None,
@@ -865,6 +883,13 @@ mod tests {
         assert_eq!(reading(4).reads(), 4);
         assert_eq!(reading(134_217_728).reads(), 134_217_728);
         assert_eq!(reading(134_217_729).reads(), 134_217_728);
+    }
+
+    #[test]
+    fn a_streamed_body_has_a_limit_of_its_own_and_no_ceiling() {
+        let film = Policy::STANDARD.streaming(usize::MAX);
+        assert_eq!(film.streamed_most, usize::MAX);
+        assert_eq!(film.reads(), Policy::BODY);
     }
 
     #[test]
