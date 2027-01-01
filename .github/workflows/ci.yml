@@ -99,11 +99,11 @@ jobs:
           for tier in "standalone=standalone-mutants .+=standalone-mutants .+" "commits=commits=commits" "ts=ts / test=ts" "links=links=links" "age=package-age="; do
             IFS="=" read -r output jobs skipped <<<"$tier"
             base="$BASE"
-            # Whether a commit builds cannot change, so the commits a run
-            # found broken are not asked again (green-base.sh, ANSWERED).
+            # A commit a run found broken is not asked again (ANSWERED).
             answered=""
             if [ "$output" = commits ]; then answered=yes; fi
             if [ "$EVENT" = push ]; then base="$(ANSWERED="$answered" SKIPPED="$skipped" DECIDES="bases|reach" .github/scripts/green-base.sh "$jobs" "$BEFORE")"; fi
+            if [ "$output" = commits ]; then base="$(.github/scripts/commits-base.sh "$base")"; fi
             echo "${output}=${base}" >> "$GITHUB_OUTPUT"
           done
       # The pushed commit, where its pull request's run answered for it.
