@@ -1,12 +1,6 @@
 import { hex } from '@nightworksio/lunarlight-encoding';
-import { append, sameAscii, textOf, utf8 } from '@nightworksio/lunarlight-shared';
-import {
-    Gate,
-    type Options,
-    Redactor,
-    type RuleError,
-    spellings,
-} from '@nightworksio/lunarlight-redact';
+import { append, sameAscii, textOf, thrownAs, utf8 } from '@nightworksio/lunarlight-shared';
+import { Gate, type Options, Redactor, spellings } from '@nightworksio/lunarlight-redact';
 import type { Said, Says, Message as Told } from '@nightworksio/lunarlight-said';
 import { inspectedAs, Secret } from '@nightworksio/lunarlight-secret';
 
@@ -361,7 +355,8 @@ function ruled<Made>(make: () => Made): Made {
     try {
         return make();
     } catch (error) {
-        throw new Refused('rules', messages.refusedRules((error as RuleError).message));
+        // A rule is refused with a `RuleError`, and a count that is none with a `RangeError`.
+        throw new Refused('rules', messages.refusedRules(thrownAs(error, Error).message));
     }
 }
 

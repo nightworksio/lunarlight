@@ -1,4 +1,4 @@
-import { trimmedEnd } from '@nightworksio/lunarlight-shared';
+import { thrownAs, trimmedEnd } from '@nightworksio/lunarlight-shared';
 import { type Clock, systemClock } from '@nightworksio/lunarlight-clock';
 import { UNCONNECTED, type Unconnected, malformed } from '@nightworksio/lunarlight-http';
 import { messageOf } from '@nightworksio/lunarlight-said';
@@ -16,7 +16,7 @@ import {
 } from './cassette.ts';
 import { Cassette } from './file.ts';
 import { REDACTED } from './marker.ts';
-import { type ReadError, writes } from './read.ts';
+import { ReadError, writes } from './read.ts';
 import { Refused, Scrub } from './scrub.ts';
 import { type Fetch, type FetchInput, type Sent, requested, sent } from './sent.ts';
 
@@ -167,7 +167,7 @@ export class Recorder {
         } catch (error) {
             throw error instanceof Refused
                 ? error
-                : new Refused('format', messageOf(error as ReadError));
+                : new Refused('format', messageOf(thrownAs(error, ReadError)));
         }
     }
 
