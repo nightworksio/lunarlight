@@ -18,8 +18,8 @@ the page names with `id` or `name`. Code, fenced or inline, holds no links.
 
 An example is a fenced block of code, at any indentation, whose info
 string's first word names a language a test can run (Rust, PHP, TypeScript,
-JavaScript), `rust,ignore` and `rs` among them. A block follows a marker
-naming the file it is taken from:
+JavaScript, Python, Go, Swift, Java), `rust,ignore` and `rs` among them. A
+block follows a marker naming the file it is taken from:
 
     <!-- from: crates/lunarlight-moth/src/lib.rs -->
 
@@ -67,7 +67,7 @@ README = "README.md"
 # The pages whose examples must each name the file they are taken from.
 TEACHING = (README, ".docs/components/", ".docs/moth/", ".docs/start/")
 # The languages an example is checked in: those a test of the repository runs.
-CHECKED = {"rust", "php", "ts", "js"}
+CHECKED = {"rust", "php", "ts", "js", "python", "go", "swift", "java"}
 # The READMEs read beside the docs, as globs from the root.
 READMES = ("crates/*/README.md", "standalone/*/README.md", "bindings/*/README.md",
            "packages/**/README.md", "vectors/**/README.md", "examples/**/README.md")
@@ -82,7 +82,8 @@ MARKER = re.compile(r"^\s*<!--\s*from:\s*(\S+)\s*-->\s*$")
 NOT_RUN = "not run:"
 # The names a language is written by in an info string.
 LANGUAGES = {"rust": "rust", "rs": "rust", "php": "php", "ts": "ts", "typescript": "ts",
-             "tsx": "ts", "js": "js", "javascript": "js", "jsx": "js", "mjs": "js"}
+             "tsx": "ts", "js": "js", "javascript": "js", "jsx": "js", "mjs": "js",
+             "python": "python", "py": "python", "go": "go", "golang": "go", "swift": "swift", "java": "java"}
 # An ATX heading: up to three spaces, one to six `#`, and its text, which
 # heading_text takes the closing `#`s off.
 HEADING = re.compile(r"\s{0,3}(#{1,6})\s(.*)")

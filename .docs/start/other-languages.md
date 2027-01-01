@@ -65,6 +65,8 @@ it that brings it along:
 pip install lunarlight-redact lunarlight-secret
 ```
 
+<!-- from: packages/python/redact/tests/first.py -->
+
 ```python
 from lunarlight.redact import Redactor
 from lunarlight.secret import Secret
@@ -88,6 +90,8 @@ WebAssembly module that [wazero](https://wazero.io) runs. It builds with
 ```sh
 go get github.com/nightworksio/lunarlight-go
 ```
+
+<!-- from: packages/go/testdata/first/main.go -->
 
 ```go
 package main
@@ -129,6 +133,8 @@ modules it imports call.
 
 Name the package, and the product of each component the target uses:
 
+<!-- not run: it takes the package from its own repository, which a release writes -->
+
 ```swift
 // swift-tools-version: 6.2
 import PackageDescription
@@ -140,7 +146,7 @@ let package = Package(
         .package(url: "https://github.com/nightworksio/lunarlight-swift", .upToNextMinor(from: "0.0.0"))
     ],
     targets: [
-        .executableTarget(
+        .target(
             name: "App",
             dependencies: [
                 .product(name: "LunarlightRedact", package: "lunarlight-swift"),
@@ -151,20 +157,33 @@ let package = Package(
 )
 ```
 
-And in `Sources/App/main.swift`:
+And in `Sources/App/Scrubber.swift`:
+
+<!-- from: packages/swift/tests/Scrubber.swift -->
 
 ```swift
 import LunarlightRedact
 import LunarlightSecret
 
-let password = Secret("hunter2")
-let redactor = try Redactor(RedactRules(known: [password]))
-print(try redactor.redact("login failed for hunter2").text)  // login failed for [REDACTED]
+/// What a line passes through before it is written to a log.
+struct Scrubber {
+    private let redactor: Redactor
+
+    init(password: Secret) throws {
+        redactor = try Redactor(RedactRules(known: [password]))
+    }
+
+    func cleaned(_ line: String) throws -> String {
+        // "login failed for hunter2" is "login failed for [REDACTED]"
+        try redactor.redact(line).text
+    }
+}
 ```
 
 `.upToNextMinor` takes the patches of that version and not the next minor,
-which may break something. `Secret` is Swift's own: `print`, `dump`, an interpolation and the
-debugger show it as `[REDACTED]`, and `expose()` alone reads it. See
+which may break something. `Secret` is Swift's own: `print`, `dump`, an
+interpolation and the debugger show it as `[REDACTED]`, and `expose()` alone
+reads it. See
 [packages/swift](../../packages/swift/README.md).
 
 ## Java, Kotlin and Android
@@ -176,6 +195,8 @@ load or to build for each processor. They are on Maven Central:
 ```kotlin
 implementation("io.nightworks.lunarlight:lunarlight-redact:0.0.0")
 ```
+
+<!-- from: packages/jvm/vectors/src/test/java/App.java -->
 
 ```java
 import io.nightworks.lunarlight.redact.Redactor;
