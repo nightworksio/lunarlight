@@ -1,0 +1,22 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-group-by-its-path-that-says-little",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "group": "acme/ops"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": 4, \"name\": \"ops\", \"full_path\": \"acme/ops\"}"
+  },
+  "expect": {
+    "ok": {
+      "id": 4,
+      "path": "acme/ops",
+      "name": "ops",
+      "url": null,
+      "visibility": "private"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-group-by-its-path-dot-dot",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "group": "acme/.."
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

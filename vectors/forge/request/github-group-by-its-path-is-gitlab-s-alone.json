@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/github-group-by-its-path-is-gitlab-s-alone",
+  "input": {
+    "forge": "github",
+    "call": {
+      "group": "acme"
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}
