@@ -184,6 +184,10 @@ runs them over `Engine`: natively, on Spin and on AWS Lambda, each
 over the `Kv` its host gives, from a job that calls
 `Engine::run_due`.
 
+One pass runs every instance that is due, unless `Engine::most_runs` says
+how many of each workflow at most: for a host that ends a run after a
+while. Those left are due still, and the next pass runs them.
+
 Each instance is run by one runner at a time, under its lease, so the
 copies of an application that run the job together share the work
 between them.
