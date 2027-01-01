@@ -351,11 +351,12 @@ where
     S: Sql,
     C: Clock,
 {
-    let Ok(queue) = SqlQueue::new(sql, clock, polling.visibility) else {
+    let claims = polling.claims;
+    let Ok(queue) = SqlQueue::new(sql, clock, claims.visibility) else {
         ticked.broke.push(Broke::Visibility);
         return;
     };
-    let queue = queue.batch(polling.batch).remembering(polling.remembered);
+    let queue = queue.batch(claims.batch).remembering(claims.remembered);
     if let Err(fault) = ticked.polled.rounds(&queue, queues, polling.rounds).await {
         ticked.broke.push(Broke::Queues(fault));
     }

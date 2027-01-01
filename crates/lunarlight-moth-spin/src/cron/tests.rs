@@ -383,7 +383,7 @@ async fn a_tick_polls_the_queues_a_batch_at_a_time_as_many_rounds_as_it_may() {
     );
     nudge(&sqlite, &clock, 5).await;
     let mut polling = Polling::new();
-    polling.batch = 2;
+    polling.claims.batch = 2;
     polling.rounds = 2;
     let ticked = tick(&sqlite, &clock, &app, polling).await;
     assert_eq!(ticked.polled.done, 4);
@@ -412,7 +412,7 @@ async fn a_tick_lets_go_of_what_was_done_longer_ago_than_the_polling_says() {
         nudged(),
     );
     let mut polling = Polling::new();
-    polling.remembered = Duration::from_hours(24 * 30);
+    polling.claims.remembered = Duration::from_hours(24 * 30);
     let queue = SqlQueue::new(&sqlite, clock.clone(), Duration::from_secs(10)).unwrap();
     queue.lay_out().await.unwrap();
     let done = async |id: &str, polling| {
@@ -469,7 +469,7 @@ async fn no_round_is_still_one_round() {
     );
     nudge(&sqlite, &clock, 3).await;
     let mut polling = Polling::new();
-    polling.batch = 1;
+    polling.claims.batch = 1;
     polling.rounds = 0;
     let ticked = tick(&sqlite, &clock, &app, polling).await;
     assert_eq!(ticked.polled.done, 1);
@@ -495,7 +495,7 @@ async fn queues_that_cannot_be_polled_are_said() {
     );
 
     let mut polling = Polling::new();
-    polling.visibility = Duration::ZERO;
+    polling.claims.visibility = Duration::ZERO;
     let ticked = tick(&sqlite, &clock, &app, polling).await;
     assert!(matches!(ticked.broke.as_slice(), [Broke::Visibility]));
     let said = "the queues' polling claims a message for no while";
