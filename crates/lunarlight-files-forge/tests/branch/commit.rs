@@ -163,7 +163,7 @@ fn a_commit_is_named_by_its_whole_id_alone() {
         shown,
         format!(
             "CommitFiles {{ forge: GitHub, repository: \"acme/app\", commit: \"{NOWHERE}\", \
-             root: \"a/b\" }}"
+             root: \"a/b\", .. }}"
         )
     );
     let reading = format!("{:?}", of(&stand, NOWHERE).below(&below("a/b")).read_only());

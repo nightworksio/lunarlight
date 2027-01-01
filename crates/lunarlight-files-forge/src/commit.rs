@@ -256,6 +256,6 @@ impl<H> fmt::Debug for CommitFiles<H> {
             .field("repository", &self.files.repository.path())
             .field("commit", &self.commit())
             .field("root", &self.files.rooted())
-            .finish()
+            .finish_non_exhaustive()
     }
 }
