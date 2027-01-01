@@ -29,7 +29,8 @@ const (
 //
 // Every method that sets something answers with the same values, holding
 // what was set, so calls chain; what each holds, its clock included, is
-// shared by all of them.
+// shared by all of them. How the values are held is set before the first is
+// learned, and refused after that.
 type Learned struct {
 	handle *native.Handle
 	told   *native.Handle
@@ -114,8 +115,13 @@ func (l *Learned) derived(ctx context.Context, name string, args func(f *native.
 // each call that may let one go. A read that is nil is [Learned.ForGood].
 func (l *Learned) Timed(ctx context.Context, read func() time.Time) (*Learned, error) {
 	if l.told != nil {
+		// The engine says whether that may still be set.
+		timed, err := l.toldBy(ctx, l.told)
+		if err != nil {
+			return nil, err
+		}
 		l.clock.read = read
-		return l, nil
+		return timed, nil
 	}
 	told, err := native.Run(ctx, component, func(f *native.Frame) (*native.Handle, error) {
 		if _, err := f.Call("lunarlight_told_new", f.OutHandle()); err != nil {
@@ -128,16 +134,20 @@ func (l *Learned) Timed(ctx context.Context, read func() time.Time) (*Learned, e
 	}
 	l.clock.read = read
 	timed := &Learned{handle: l.handle, told: told, clock: l.clock}
-	return timed.derived(ctx, "lunarlight_learned_told", func(f *native.Frame) []native.Arg {
+	return timed.toldBy(ctx, told)
+}
+
+// toldBy is the same, told the time by told.
+func (l *Learned) toldBy(ctx context.Context, told *native.Handle) (*Learned, error) {
+	return l.derived(ctx, "lunarlight_learned_told", func(f *native.Frame) []native.Arg {
 		return []native.Arg{f.Handle(told)}
 	})
 }
 
 // ForGood is the same without a clock, so no value is let go, whenever it
 // expires.
-func (l *Learned) ForGood() *Learned {
-	l.clock.read = nil
-	return l
+func (l *Learned) ForGood(ctx context.Context) (*Learned, error) {
+	return l.Timed(ctx, nil)
 }
 
 // Margin is the same, holding a value margin past its expiry.

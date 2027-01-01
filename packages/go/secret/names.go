@@ -117,6 +117,13 @@ func asciiAlphanumeric(b byte) bool {
 	return 'A' <= b && b <= 'Z' || 'a' <= b && b <= 'z' || '0' <= b && b <= '9'
 }
 
+// holdsACredentialWord answers whether segment holds one of the words that
+// name a credential anywhere, read without its _, - and spaces.
+func holdsACredentialWord(segment string) bool {
+	joined := upper(PlainName(segment))
+	return slices.ContainsFunc(credentialWords, func(word string) bool { return strings.Contains(joined, word) })
+}
+
 // IsSecret answers whether a setting's value must be withheld when
 // configuration is shown: its name holds one of the credential or account
 // words anywhere, read without its `_`, `-` and spaces, or one of the whole

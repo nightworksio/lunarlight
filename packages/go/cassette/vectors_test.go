@@ -155,7 +155,7 @@ func scrubbed(ctx context.Context, given map[string]any, held *cassette.Cassette
 			made, err = redact.SegmentAfter(ctx, name, after)
 		} else {
 			pattern, _ := shape["pattern"].(string)
-			made, err = redact.NewShape(ctx, name, pattern, "", "")
+			made, err = redact.NewShape(ctx, name, pattern, nil, "")
 		}
 		if err != nil {
 			return nil, err

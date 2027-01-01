@@ -61,6 +61,20 @@ func answered(line string) map[string]any {
 	}
 }
 
+// strict is the strict rules, showing the marker and words.
+var strict, strictlyWorded = (*secret.Withholder)(nil).Strict(), worded.Strict()
+
+// strictly is every answer a vector of strict/ holds for line.
+func strictly(line string) map[string]any {
+	return map[string]any{
+		"withheld":    strict.Withheld(line),
+		"all":         strict.WithheldBy(line, func(string) bool { return true }),
+		"credentials": strict.WithoutCredentials(line),
+		"path":        strict.PathWithoutCredentials(line),
+		"worded":      strictlyWorded.WithheldText(line),
+	}
+}
+
 // takenOut is the text of a vector of without-secrets/ with its secrets
 // taken out.
 func takenOut(given map[string]any) (string, error) {
@@ -429,6 +443,20 @@ func answer(name string, given map[string]any) (any, error) {
 		answers := make([]any, 0, len(lines))
 		for _, line := range lines {
 			answers = append(answers, answered(line))
+		}
+		return map[string]any{"ok": answers}, nil
+	case "strict":
+		values, err := fields(given, "strict")
+		if err != nil {
+			return nil, err
+		}
+		lines, ok := vectors.Texts(values[0])
+		if !ok {
+			return nil, fmt.Errorf("strict is no texts")
+		}
+		answers := make([]any, 0, len(lines))
+		for _, line := range lines {
+			answers = append(answers, strictly(line))
 		}
 		return map[string]any{"ok": answers}, nil
 	case "excerpt":

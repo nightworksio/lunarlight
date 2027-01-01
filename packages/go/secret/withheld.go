@@ -456,6 +456,7 @@ func prefix(text string, most uint) string {
 // [Withheld] reads do.
 type Withholder struct {
 	marker string
+	strict bool
 }
 
 // NewWithholder is the rules, showing marker in place of a value, or
@@ -474,6 +475,70 @@ var standard = &Withholder{marker: Redacted}
 // Marker is what is shown in place of a value.
 func (w *Withholder) Marker() string {
 	return w.mark()
+}
+
+// Strict is the same rules, withholding what only may be a credential as
+// well, for a surface where one shown costs more than a name lost:
+//
+//   - a path segment that holds a credential's word anywhere names the next
+//     one: /rsskey/<key>, and so /keyboard/layout too;
+//   - every run of 20 ASCII letters and digits or more that holds both is
+//     withheld wherever it stands, in a path with its whole segment.
+//
+// Whatever the rules withhold without this, they withhold with it.
+func (w *Withholder) Strict() *Withholder {
+	return &Withholder{marker: w.mark(), strict: true}
+}
+
+// IsStrict answers whether what only may be a credential is withheld too, as
+// [Withholder.Strict] says.
+func (w *Withholder) IsStrict() bool { return w != nil && w.strict }
+
+// shortestRun is how many letters and digits a strict reading takes for a key.
+const shortestRun = 20
+
+// withoutRunsIn is text with each run of letters and digits that only may be a
+// key as marker.
+func withoutRunsIn(text, marker string) string {
+	var shown strings.Builder
+	for at := 0; at < len(text); {
+		end, digit, letter := at, false, false
+		for end < len(text) && asciiAlphanumeric(text[end]) {
+			isDigit := text[end] <= '9'
+			digit, letter = digit || isDigit, letter || !isDigit
+			end++
+		}
+		switch {
+		case end == at:
+			shown.WriteByte(text[at])
+			end++
+		case end-at >= shortestRun && digit && letter:
+			shown.WriteString(marker)
+		default:
+			shown.WriteString(text[at:end])
+		}
+		at = end
+	}
+	return shown.String()
+}
+
+// withoutRuns is shown, what the rules left of a text, without the runs that
+// only may be a key, where the reading is strict.
+func (w *Withholder) withoutRuns(shown string) string {
+	if !w.IsStrict() {
+		return shown
+	}
+	parts := strings.Split(shown, w.mark())
+	for at, part := range parts {
+		parts[at] = withoutRunsIn(part, w.mark())
+	}
+	return strings.Join(parts, w.mark())
+}
+
+// holdsARun answers whether standing holds a run that a strict reading takes
+// for a key.
+func (w *Withholder) holdsARun(standing string) bool {
+	return w.IsStrict() && withoutRunsIn(standing, "") != standing
 }
 
 // mark is what is shown in place of a value: the marker the withholder was
@@ -548,6 +613,12 @@ func (w *Withholder) withoutLastWord(read string) string {
 // where it is one and what follows is a value rather than a clause; a
 // sentence is read for the credentials inside it instead.
 func (w *Withholder) WithheldBy(given string, vouchedFor func(name string) bool) string {
+	return w.withoutRuns(w.withheldLine(given, vouchedFor))
+}
+
+// withheldLine is [Withholder.WithheldBy], but for the runs a strict reading
+// withholds.
+func (w *Withholder) withheldLine(given string, vouchedFor func(name string) bool) string {
 	// A JWT is known by its shape wherever it stands, before the line is
 	// read for a name: no list vouches for one.
 	line := w.withoutTokens(given)
@@ -587,7 +658,7 @@ func (w *Withholder) WithoutQuery(value string) string {
 // front of each host, and a path segment that is a key.
 func (w *Withholder) WithoutCredentials(value string) string {
 	shown := withinPath(w.addressed(value), w.withoutGiven)
-	return w.withoutFragment(w.WithoutQuery(shown))
+	return w.withoutRuns(w.withoutFragment(w.WithoutQuery(shown)))
 }
 
 // urlWithoutCredentials is the text of a URL, whole or not, with every place
@@ -615,7 +686,7 @@ func (w *Withholder) PathWithoutCredentials(path string) string {
 		login, path = w.mark(), rest
 	}
 	shown := w.withoutGiven(w.withoutKeys(w.withoutLogins(path)))
-	return login + w.withoutParameters(w.WithoutQuery(shown))
+	return w.withoutRuns(login + w.withoutParameters(w.WithoutQuery(shown)))
 }
 
 // withoutFragment is a value with a fragment of parameters withheld
@@ -634,7 +705,7 @@ func (w *Withholder) withoutFragment(value string) string {
 func (w *Withholder) withoutParameters(value string) string {
 	address, fragment, _ := strings.Cut(value, "#")
 	standing := standsFor(fragment)
-	if strings.Contains(standing, "=") || readsAsKey(standing, false) {
+	if strings.Contains(standing, "=") || readsAsKey(standing, false) || w.holdsARun(standing) {
 		return address + "#" + w.mark()
 	}
 	return value
@@ -740,6 +811,14 @@ func (w *Withholder) withoutKeys(path string) string {
 			segments[at] = w.withheldPiece(name) + opener + given
 			continue
 		}
+		if said.suspect && !isAKeyName(name) {
+			// It goes whole, and what it says of the next is what it says to
+			// every reading.
+			w.withoutPieces(name, &said)
+			said.suspect = false
+			segments[at] = w.withheldPiece(name) + opener + given
+			continue
+		}
 		segments[at] = w.withoutPieces(name, &said) + opener + given
 	}
 	return strings.Join(segments, "/") + path[ends:]
@@ -748,8 +827,10 @@ func (w *Withholder) withoutKeys(path string) string {
 // announced is what a segment of a path says of the next one: that it is a
 // credential, that forty hexadecimal digits in it are a commit's hash, or that
 // it stands behind another that is shown, as a name behind its owner's does.
+// What a strict reading alone takes for one is suspect, and kept apart: what
+// the rules withhold without that reading, they withhold with it.
 type announced struct {
-	credential, commit, owned bool
+	credential, suspect, commit, owned bool
 }
 
 // isPassedOver answers whether segment is none: an empty one, or one that a
@@ -786,12 +867,15 @@ func (w *Withholder) withoutPieces(name string, said *announced) string {
 // itself or by what is said in front of it, which is then what it says of the
 // next.
 func (w *Withholder) isKeyed(standing string, said *announced) bool {
-	keyed := said.credential && !isAKeyName(standing) ||
+	named := !isAKeyName(standing)
+	sure := said.credential && named ||
 		readsAsKey(beforeACommit(standing, said.owned), said.commit) || w.withoutTokens(standing) != standing
+	keyed := sure || said.suspect && named || w.holdsARun(standing)
 	*said = announced{
-		credential: !keyed && namesAKey(standing),
-		commit:     !keyed && namesACommit(standing),
-		owned:      !keyed,
+		credential: !sure && namesAKey(standing),
+		suspect:    w.IsStrict() && !keyed && holdsACredentialWord(standing),
+		commit:     !sure && namesACommit(standing),
+		owned:      !sure,
 	}
 	return keyed
 }

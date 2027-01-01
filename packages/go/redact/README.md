@@ -34,6 +34,11 @@ machine drawn up as a text is read. On Linux, on x86-64, 1 MB of a log takes
 474 ms with it and 1,671 without, and a line of 188 bytes 59 us and 172. It
 costs 106 KB of the module and about 0.3 MB of memory.
 
+`WithKnownAs("<user>", name)` writes a text of its own in place of a known
+value. With `WithShortestKnown(4)`, no known value of fewer characters is looked
+for, as a short one stands in every text: it is shown, and
+`redactor.LeftOut(ctx)` names each.
+
 With `WithReferences(keys)`, a secret's name under one of those keys
 (`secret = "API_TOKEN"`) is left, and so is a marker
 `[REDACTED:API_TOKEN]` standing alone, a name being words of capitals and
@@ -69,7 +74,7 @@ Beside the redactor:
 - `NewLearned(ctx, shortest)` holds the values learned while the process runs,
   each until it can no longer be valid by the system's clock, or the one
   `Timed` gives it: a value whose expiry is known, however often it is
-  sent, the margin past it. `ForGood()` turns the clock off.
+  sent, the margin past it. `ForGood(ctx)` turns the clock off.
 - `NewAlike(ctx, StandardFresh())` tells whether a recorded value holds
   what is taken again, where a service makes UUIDs, hexadecimal and moments afresh
   on every run.

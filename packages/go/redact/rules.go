@@ -38,6 +38,9 @@ const (
 	KindKnown = "known"
 	// KindMarkerKey is a key too short to draw markers with.
 	KindMarkerKey = "marker_key"
+	// KindReplacement is a text that cannot be written in place of a known
+	// value.
+	KindReplacement = "replacement"
 	// KindTooMany is a value that holds more than [MostValues] values.
 	KindTooMany = "too_many"
 	// KindLeak is a text that holds a secret a gate was given.
@@ -56,8 +59,9 @@ var (
 
 // RuleError is rules that cannot be made: a marker the redactor cannot
 // have, a shape's pattern that cannot be read, with its name and the
-// reason, known values too many or too long to look for at once, or a key
-// too short to draw markers with.
+// reason, known values too many or too long to look for at once, a key too
+// short to draw markers with, or a text that cannot be written in place of a
+// known value.
 type RuleError struct {
 	said *lunarlight.Error
 	// Marker is the marker refused, where the kind is [KindMarker].
@@ -69,7 +73,8 @@ type RuleError struct {
 	Reason string
 }
 
-// Kind is [KindMarker], [KindPattern], [KindKnown] or [KindMarkerKey].
+// Kind is [KindMarker], [KindPattern], [KindKnown], [KindMarkerKey] or
+// [KindReplacement].
 func (e *RuleError) Kind() string { return e.said.Kind() }
 
 // Error is the message.
@@ -92,7 +97,7 @@ func raised(err error) error {
 		return err
 	}
 	switch said.Kind() {
-	case KindMarker, KindPattern, KindKnown, KindMarkerKey:
+	case KindMarker, KindPattern, KindKnown, KindMarkerKey, KindReplacement:
 		detail := said.Detail()
 		return &RuleError{said: said, Marker: text(detail, "marker"), Name: text(detail, "name"), Reason: text(detail, "reason")}
 	default:
@@ -205,14 +210,17 @@ func checked(ctx context.Context, name string, written map[string]any) (Shape, e
 	return Shape{name: name, written: written}, nil
 }
 
-// NewShape is the shape name of pattern. A proof is a text the pattern must
-// find, so a pattern that finds nothing is refused rather than left to let
-// everything through, and a checksum is asked of what it finds: an empty
-// proof or checksum is none.
-func NewShape(ctx context.Context, name, pattern, proof string, checksum Checksum) (Shape, error) {
+// NewShape is the shape name of pattern. Each of proofs has to be found in
+// what the pattern finds, or that is left, and a checksum is asked of it: no
+// proofs, and an empty checksum, ask nothing.
+func NewShape(ctx context.Context, name, pattern string, proofs []string, checksum Checksum) (Shape, error) {
 	written := map[string]any{"name": name, "pattern": pattern}
-	if proof != "" {
-		written["proof"] = proof
+	switch len(proofs) {
+	case 0:
+	case 1:
+		written["proof"] = proofs[0]
+	default:
+		written["proof"] = listed(proofs)
 	}
 	if checksum != "" {
 		written["checksum"] = string(checksum)
@@ -281,6 +289,12 @@ type rules struct {
 	set    bool
 	known  []secret.Secret
 
+	// replaced is each text written in place of some known values, and
+	// shortestKnown the fewest characters of one that is looked for, where
+	// that is set.
+	replaced      []replaced
+	shortestKnown *uint32
+
 	// references is the keys under which a secret's name is left, where
 	// they are set.
 	references *Keys
@@ -288,6 +302,12 @@ type rules struct {
 
 	// markerKey is the key markers are drawn with, where they are.
 	markerKey *secret.Secret
+}
+
+// replaced is a text and the known values it is written in place of.
+type replaced struct {
+	text  string
+	known []secret.Secret
 }
 
 // Option is one rule of a redactor, or of the values [Learned] holds.
@@ -327,6 +347,22 @@ func WithShapes(shapes ...Shape) Option {
 // by its name where it has one, beside those set before.
 func WithKnown(known ...secret.Secret) Option {
 	return func(r *rules) { r.known = append(r.known, known...) }
+}
+
+// WithKnownAs is values to take out as [WithKnown] does, replaced by
+// replacement in place of the marker, as written, beside those set before. One
+// that [WithKnown] has too goes as this says. A text that cannot be written is
+// refused as [KindReplacement].
+func WithKnownAs(replacement string, known ...secret.Secret) Option {
+	return func(r *rules) { r.replaced = append(r.replaced, replaced{replacement, slices.Clone(known)}) }
+}
+
+// WithShortestKnown looks for no known value of fewer characters than
+// shortest: one letter stands for every such letter of a text. Such a value is
+// shown wherever it is written, and [Redactor.LeftOut] names each. One of 0
+// characters is refused.
+func WithShortestKnown(shortest uint32) Option {
+	return func(r *rules) { r.shortestKnown = &shortest }
 }
 
 // WithReferences is the keys under which a secret's name is left, written
@@ -415,6 +451,20 @@ func written(options []Option) (map[string]any, []secret.Secret) {
 		known = append(known, lend.Place(held, &secrets))
 	}
 	out["known"] = known
+	if len(made.replaced) > 0 {
+		texts := make([]map[string]any, 0, len(made.replaced))
+		for _, one := range made.replaced {
+			places := make([]int, 0, len(one.known))
+			for _, held := range one.known {
+				places = append(places, lend.Place(held, &secrets))
+			}
+			texts = append(texts, map[string]any{"text": one.text, "known": places})
+		}
+		out["replaced"] = texts
+	}
+	if made.shortestKnown != nil {
+		out["shortest_known"] = *made.shortestKnown
+	}
 	if made.references != nil {
 		out["references"] = made.references.written()
 	}

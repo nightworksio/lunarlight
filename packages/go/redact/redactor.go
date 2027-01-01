@@ -48,6 +48,22 @@ func New(ctx context.Context, options ...Option) (*Redactor, error) {
 // Close frees the redactor now, rather than when it is no longer reached.
 func (r *Redactor) Close() { r.handle.Close() }
 
+// LeftOut is the name of each known value the redactor looks for nowhere, as
+// it is shorter than [WithShortestKnown] says: nil for one without a name, and
+// never a value. Each is shown wherever it is written, so a caller that finds
+// any here warns of it, or refuses to go on.
+func (r *Redactor) LeftOut(ctx context.Context) ([]*string, error) {
+	names, err := native.Run(ctx, component, func(f *native.Frame) ([]*string, error) {
+		if _, err := f.Call("lunarlight_redactor_left_out", f.Handle(r.handle), f.OutBuffer()); err != nil {
+			return nil, err
+		}
+		names := []*string{}
+		err := f.TakeJSON(&names)
+		return names, err
+	})
+	return names, raised(err)
+}
+
 // answer is one text's answer, as the engine writes it.
 type answer struct {
 	Text   string         `json:"text"`
