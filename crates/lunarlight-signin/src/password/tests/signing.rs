@@ -785,7 +785,8 @@ fn a_client_is_let_ten_tries_at_once_and_one_more_a_minute_at_any_address() {
     assert_eq!(forgot(12), Err(throttled.clone()));
     let (sessions, none) = (Sessions::new(), HeaderMap::new());
     let ports = ports(&book, &held);
-    let signing_in = passwords().sign_in(&ports, &sessions, &none, &at(13), &secret(GOOD), client);
+    let (passwords, address, password) = (passwords(), at(13), secret(GOOD));
+    let signing_in = passwords.sign_in(&ports, &sessions, &none, &address, &password, client);
     assert_eq!(run(signing_in).unwrap_err(), throttled);
     // Another client is counted apart, and so is a request of no client.
     assert_eq!(
