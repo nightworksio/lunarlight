@@ -2,8 +2,6 @@
 //! a real database keeps, and over a scripted database for the answers a
 //! real one cannot be made to give.
 
-use std::error::Error as _;
-
 use lunarlight_schedule::Interval;
 use lunarlight_store::{Dialect, StoreError};
 use lunarlight_store_sqlite::Sqlite;
