@@ -11,7 +11,9 @@
 //! handed in as `null` and one never handed in are told apart; and the
 //! job an answer wakes and the work after it, as `conformance::waking` adds
 //! them; and `post`, a job of a moment that came long ago and that it
-//! leaves where it was, so that each look finds it due. It reads a body
+//! leaves where it was, so that each look finds it due; and `/panics`, which
+//! panics with the words its query's `say` names, where the application knows
+//! the variable `HIDDEN` as a secret. It reads a body
 //! within five seconds rather than the minute the shared application gives
 //! one, so that the test of a body that trickles in past that time ends
 //! soon.
@@ -28,12 +30,15 @@
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod module {
     use std::error::Error;
+    use std::hint::black_box;
     use std::time::{Duration, UNIX_EPOCH};
 
     use lunarlight_egress::Policy;
 
-    use lunarlight_moth::{Fired, conformance};
+    use lunarlight_moth::{Fired, Query, Refusal, conformance};
     use lunarlight_moth_fetch::{Console, Fetch, Ports, SystemClock, SystemRandom, Unbound, serve};
+    use lunarlight_redact::Redactor;
+    use lunarlight_secret::Secret;
     use lunarlight_store::{Limiter, MemoryKv, Once};
     use lunarlight_testkit::a_turn;
 
@@ -51,6 +56,13 @@ mod module {
             Ok(value) => text(value).unwrap_or_else(|| "no text".to_owned()),
             Err(unbound) => format!("unbound {} {}: {unbound}", unbound.name(), unbound.kind()),
         }
+    }
+
+    /// Panics with what `query` has it say.
+    async fn panics(query: Query) -> Result<&'static str, Refusal> {
+        let said: String = query.parse("say")?;
+        assert!(black_box(false), "{said}");
+        Ok("calm")
     }
 
     /// What each port answers, a line each, as `/ports` sends it.
@@ -100,6 +112,7 @@ mod module {
                 let length = length.clone();
                 async move { length }
             })?
+            .get("/panics", panics)?
             .get("/ports", move || {
                 let probe = probe.clone();
                 async move { probe }
@@ -116,6 +129,9 @@ mod module {
                 },
             )?
             .log(Console);
+        let hidden = ports.var("HIDDEN").map(Secret::new);
+        let redactor = Redactor::builder().known(hidden.into_iter().collect());
+        let app = app.redactor(redactor.build()?);
         Ok(Fetch::new(app).held(Duration::from_secs(60)))
     }
 

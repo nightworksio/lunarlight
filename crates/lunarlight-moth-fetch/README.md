@@ -309,11 +309,21 @@ failure as it happened.
 ## A panic
 
 A panic traps, as WebAssembly unwinds nothing: the application answers
-nothing, and the runtime throws. What the panic said is a line on the
-console first, through the redactor of the application that started last
-where the module serves several. An isolate or a process that goes on
+nothing, and the runtime throws. An isolate or a process that goes on
 holds what the panic left in its memory, so a handler that can fail
 answers a `Result`, and does not panic.
+
+So does a piece of work a handler left that panics: none is told it was
+not done, no piece beside it goes on, and the place it held stays taken.
+The shared suite's `panickedLater` is for a host whose process unwinds,
+and is not asked of this one.
+
+What the panic said is a line on the console first, through the rules of
+every application that started and is still served, as which of them
+panicked is not known. It is said where each of them would write the same
+of it, and withheld where they would not. An application that keeps a
+panic hook of its own, by `App::keeping_panic_hook`, sets it in its build,
+and no application that starts after it takes it away.
 
 A request's body and a response's are the application's, and may hold a
 credential, so nothing here prints one: the host's own lines name none.

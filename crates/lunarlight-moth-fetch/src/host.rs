@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use lunarlight_clock::SystemClock;
 use lunarlight_moth::handover::TrustedHeaders;
-use lunarlight_moth::{App, Hold, Line, StartError, Unheld};
+use lunarlight_moth::{App, Hold, StartError, Unheld};
 use lunarlight_rand::SystemRandom;
 
 use lunarlight_moth_fetch_handler::{Answering, runs};
@@ -139,21 +139,13 @@ impl<C: Send + Sync + 'static, K: Hold> Fetch<C, K> {
     /// The [`StartError`] of a start step that failed, or of a part of the
     /// application this host does not run.
     pub async fn start(self) -> Result<Host, StartError> {
-        self.started(false, None).await
+        self.started(false).await
     }
 
-    /// The same, started, packing nothing where the runtime `packs`, its
-    /// panics noted by `noted` where there is one.
-    pub(crate) async fn started(
-        self,
-        packs: bool,
-        noted: Option<Box<Noted>>,
-    ) -> Result<Host, StartError> {
+    /// The same, started, packing nothing where the runtime `packs`.
+    pub(crate) async fn started(self, packs: bool) -> Result<Host, StartError> {
         let limits = self.limits();
         let app = self.app.start(runs(packs)).await?;
-        if let Some(noted) = noted {
-            app.note_panics(noted);
-        }
         Ok(Host {
             app: Box::new(app),
             limits,
@@ -161,9 +153,6 @@ impl<C: Send + Sync + 'static, K: Hold> Fetch<C, K> {
         })
     }
 }
-
-/// What writes a line of the host's own.
-pub(crate) type Noted = dyn Fn(&Line) + Send + Sync;
 
 /// A started application, as a host over Fetch keeps it.
 pub struct Host {

@@ -31,6 +31,9 @@ lunarlight-clock = { workspace = true, features = ["js"] }
 lunarlight-rand = { workspace = true, features = ["js"] }
 # The runtime's `setTimeout`, which a job an answer woke waits on.
 lunarlight-egress-fetch.workspace = true
+# The rules that ship, which a panic passes through before an application
+# started.
+lunarlight-redact.workspace = true
 # The runtime's values, its request and its response, which the functions
 # `serve!` writes take and answer.
 js-sys.workspace = true
@@ -47,6 +50,9 @@ http.workspace = true
 # The example's application, the one every host is held to, with its rate
 # limit and its `Idempotency-Key`, kept in memory.
 lunarlight-moth = { workspace = true, features = ["compression", "idempotency", "limit"] }
+# The rules a panic passes through, and a secret an application knows.
+lunarlight-redact.workspace = true
+lunarlight-secret.workspace = true
 lunarlight-store.workspace = true
 lunarlight-testkit.workspace = true
 
