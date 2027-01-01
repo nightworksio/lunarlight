@@ -20,6 +20,11 @@
         },
         {
           "required": [
+            "text_base64"
+          ]
+        },
+        {
+          "required": [
             "answers"
           ]
         }

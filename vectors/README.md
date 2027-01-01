@@ -227,10 +227,10 @@ validator, and is written from the row.
 | `aws-lambda` | the head of `crates/lunarlight-aws-lambda/tests/vectors.rs` | the directory: `address/`, `invoked/`, `answer/`, `failure/`, `given/` or `served/` |
 | `backoff` | the head of `crates/lunarlight-backoff/tests/vectors.rs` | the directory: `wait/`, `jitter/`, `share/`, `breaker/`, `kept/`, `target/`, `bucket/` or `kept-bucket/` |
 | `browser` | the head of `crates/lunarlight-browser/tests/vectors.rs` | the directories: `cdp/command/`, `cdp/message/`, `cdp/press/`, `cdp/compose/`, `cdp/tree/`, `bidi/command/`, `bidi/message/`, `shots/cdp/` or `shots/bidi/` |
-| `bytes` | the head of `crates/lunarlight-bytes/tests/vectors.rs` | the key of `input`: `reads` or `lower_hex` |
+| `bytes` | the head of `crates/lunarlight-bytes/tests/vectors.rs` | the key of `input`: `reads`, `lower_hex` or `decimal` |
 | `calendar` | the head of `crates/lunarlight-calendar/tests/vectors.rs` | the directory: `days/`, `civil/`, `days_in/`, `leap/` or `weekday/` |
 | `cassette` | [`cassette/README.md`](cassette/README.md) | the directory: `read/`, `replay/` or `scrub/` |
-| `catalog` | the head of `crates/lunarlight-catalog/tests/vectors.rs` | the directory: `check/`, `translation/`, `lasting/` or `source/` |
+| `catalog` | the head of `crates/lunarlight-catalog/tests/vectors.rs` | the directory: `check/`, `translation/`, `lasting/`, `source/` or `agreed/` |
 | `cbor` | the head of `crates/lunarlight-cbor/tests/vectors.rs` | the directory: `read/` or `prefix/` |
 | `chat` | the head of `crates/lunarlight-chat/tests/vectors.rs` | the directories: `post/`, `answer/`, `act/`, `done/`, `pins/`, `whoami/`, `history/`, `interaction/`, `reply/` or `call/` |
 | `ci` | the head of `crates/lunarlight-ci/tests/vectors.rs` | the directories: `job/`, `annotation/`, `mask/`, `output/`, `inert/`, `continuing/`, `json/`, `log/`, `inline/`, `summary/`, `id-token/`, `uses/`, `workflow/`, `action/`, `results/request/` or `results/answer/` |
@@ -251,9 +251,9 @@ validator, and is written from the row.
 | `encoding` | the head of `crates/lunarlight-encoding/tests/vectors.rs` | the directories: `base64/encode/`, `base64/decode/`, `base64/decode-into/`, `base64/lenient/`, `hex/encode/`, `hex/decode/`, `percent/encode/`, `percent/form/` or `percent/decode/` |
 | `exposition` | the head of `crates/lunarlight-exposition/tests/vectors.rs` | the directory: `format/`, `read/` or `write/` |
 | `facts` | the head of `crates/lunarlight-facts/tests/vectors.rs` | `input.language`: `blade`, `javascript`, `php`, `rust`, `tsx`, `typescript` or `vue` |
-| `feed` | the head of `crates/lunarlight-feed/tests/vectors.rs` | the key of `input`: `text` or `answers` |
+| `feed` | the head of `crates/lunarlight-feed/tests/vectors.rs` | the key of `input`: `text`, `text_base64` or `answers` |
 | `files` | the head of `crates/lunarlight-files/tests/vectors.rs` | the directories: `below/`, `walk/`, `grant/make/`, `grant/check/` or `grant/takes/` |
-| `forge` | the head of `crates/lunarlight-forge/tests/vectors.rs` | the directory: `repository/`, `request/`, `answer/`, `pages/`, `poll/`, `until/`, `flow/`, `event/` or `host/`, or a GitHub App's `app/jwt/`, `app/request/` or `app/flow/` |
+| `forge` | the head of `crates/lunarlight-forge/tests/vectors.rs` | the directory: `repository/`, `request/`, `answer/`, `pages/`, `poll/`, `until/`, `flow/`, `event/` or `host/`, or a GitHub App's `app/jwt/`, `app/request/`, `app/flow/` or `app/minted/` |
 | `gateway` | the head of `crates/lunarlight-gateway/tests/vectors.rs` | the directories: `discord/`, `slack/`, `driven/discord/` or `driven/slack/` |
 | `gitconfig` | the head of `crates/lunarlight-gitconfig/tests/vectors.rs` | the directory: `read/`, `get/`, `subsections/`, `include/`, `remote/`, `url/`, `identity/` or `git-dir/` |
 | `glob` | the head of `crates/lunarlight-glob/tests/vectors.rs` | the directory: `match/`, `characters/`, `overlap/`, `begins/`, `below/`, `kept/`, `captures/`, `fill/` or `word/` |
@@ -281,7 +281,7 @@ validator, and is written from the row.
 | `oauth` | the head of `crates/lunarlight-oauth/tests/vectors.rs` | the directories: `request/`, `preview/`, `token/`, `refusal/`, `held/`, `keys/`, `assertion/`, `pkce/`, `authorization/`, `callback/`, `device/request/`, `device/preview/`, `device/read/`, `device/poll/`, `revocation/request/`, `revocation/preview/`, `revocation/read/`, `discovery/url/`, `discovery/read/`, `discovery/kept/`, `access/`, `introspection/request/`, `introspection/check/`, `resource/write/`, `resource/read/`, `challenge/`, or `vendors/microsoft/endpoints/`, `vendors/microsoft/tenant/`, `vendors/microsoft/scope/`, `vendors/google/table/`, `vendors/google/audience/`, `vendors/forge/endpoints/`, `vendors/forge/info/request/`, `vendors/forge/info/read/` or `vendors/access/`, which [`oauth/vendors/README.md`](oauth/vendors/README.md) cites the vendors' pages for |
 | `oci` | the head of `crates/lunarlight-oci/tests/vectors.rs` | the directory: `reference/`, `digest/`, `platform/`, `manifest/`, `challenge/`, `credentials/`, `tags/`, `catalog/`, `referrers/`, `signatures/`, `exists/`, `blob/`, `mount/` or `renewal/` |
 | `openid` | [`openid/README.md`](openid/README.md) | the directory: `check/` |
-| `pace` | the head of `crates/lunarlight-pace/tests/vectors.rs` | the directory: `again/`, `send/`, `outcome/`, `allowance/` or `paced/` |
+| `pace` | the head of `crates/lunarlight-pace/tests/vectors.rs` | the directory: `again/`, `send/`, `outcome/`, `failure/`, `allowance/` or `paced/` |
 | `parts` | the head of `crates/lunarlight-parts/tests/vectors.rs` | the directory: `id/`, `writing/`, `list/`, `focus/`, `dialog/`, `tabs/`, `notice/`, `field/`, `asking/`, `leaving/`, `copying/`, `by-hand/`, `shelf/` or `thrown/` |
 | `problem` | the head of `crates/lunarlight-problem/tests/vectors.rs` | the directory: `document/`, `told/`, `folded/`, `declared/` or `retry/` |
 | `promql` | the head of `crates/lunarlight-promql/tests/vectors.rs` | the directory: `api/`, `evaluate/`, `parse/` or `suite/` |
