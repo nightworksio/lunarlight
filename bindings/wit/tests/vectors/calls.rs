@@ -275,7 +275,7 @@ fn what_was_learned_makes_a_gate() {
 /// was answered.
 fn recorded(answer: Result<&cassette::Response, &cassette::Unanswered>) -> cassette::Cassette {
     let told = redact::Told::new();
-    told.set(1_000.0);
+    told.set(1_000.0).unwrap();
     let scrub: cassette::Scrub<'_> = surface::typed(r#"{ "rules": {} }"#, &[]).unwrap();
     let recorder = cassette::Recorder::new(&scrub, false, false, &told).unwrap();
     let held = secret::Secret::of_text(TOKEN, None);

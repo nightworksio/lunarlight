@@ -138,9 +138,10 @@ impl Told {
         Self(wit::Told::new())
     }
 
-    pub fn set(&self, millis: f64) {
-        self.0.set(millis);
+    pub fn set(&self, millis: f64) -> Result<(), Failure> {
+        self.0.set(millis)?;
         assert_eq!(self.0.now().to_bits(), millis.to_bits());
+        Ok(())
     }
 }
 

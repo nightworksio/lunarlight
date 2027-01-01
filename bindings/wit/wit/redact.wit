@@ -158,10 +158,11 @@ interface redact {
   }
 
   /// A clock the host tells the time, in milliseconds since the Unix epoch.
-  /// Until it is told, no value is let go.
+  /// Until it is told, no value is let go. A time before the year -9999 or
+  /// past the year 9999 is refused, and it then tells none.
   resource told {
     constructor();
-    set: func(milliseconds: f64);
+    set: func(milliseconds: f64) -> result<_, failure>;
     now: func() -> f64;
   }
 
