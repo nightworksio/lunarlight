@@ -34,7 +34,7 @@ export class Starts {
         let high = this.#starts.length;
         while (low < high) {
             const middle = (low + high) >>> 1;
-            if ((this.#starts[middle] ?? 0) <= offset) {
+            if (Number(this.#starts[middle]) <= offset) {
                 low = middle + 1;
             } else {
                 high = middle;

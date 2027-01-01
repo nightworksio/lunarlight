@@ -14,6 +14,7 @@ import {
     MOST_OPEN,
 } from './bounds.ts';
 import * as messages from './messages.ts';
+import type { Starts } from './place.ts';
 
 /**
  * What is wrong with a message, by the name it has in every language. The first three and the
@@ -242,6 +243,11 @@ export class MessageError implements Explain, Says {
             this.#message,
         );
     }
+}
+
+/** The error `kind` of a text whose lines start at `starts`, about its bytes from `start` to `end`. */
+export function errorAt(starts: Starts, kind: ErrorKind, start: number, end: number): MessageError {
+    return new MessageError(kind, starts.place(start), end);
 }
 
 /**
