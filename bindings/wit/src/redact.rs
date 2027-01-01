@@ -162,8 +162,8 @@ impl GuestTold for Clock {
         Self(redact::Told::new())
     }
 
-    fn set(&self, milliseconds: f64) {
-        self.0.set(milliseconds);
+    fn set(&self, milliseconds: f64) -> Result<(), Failure> {
+        Ok(self.0.set(milliseconds)?)
     }
 
     fn now(&self) -> f64 {
