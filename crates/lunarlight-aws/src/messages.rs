@@ -1,7 +1,7 @@
 //! What this crate says to a person, each message a function of its arguments.
 //!
-//! Written from `messages/en.toml` by `lunarlight-check messages --write`, and never by hand: a test
-//! fails where the two differ.
+//! Written from `messages/en.toml` by `lunarlight-catalog`, and never by hand: a test fails
+//! where the two differ.
 
 use lunarlight_said::{Message, Says, Whole};
 #[cfg(feature = "problem")]
@@ -324,14 +324,6 @@ pub(crate) const fn explained_secrets_not_text_todo() -> Sentence<'static> {
     Sentence::plain("aws.explained.secrets.not_text.todo", "Write each value of the secret as text; a list or an object is held as text of its own.")
 }
 
-/// The name is that of a member of the secret.
-#[cfg(feature = "problem")]
-pub(crate) fn explained_secrets_not_text_detail(name: &str) -> Sentence<'_> {
-    let english = format!("The value of {name} is not text.");
-    Sentence::new("aws.explained.secrets.not_text.detail", english)
-        .private("name", name)
-}
-
 /// S3 is AWS's service that keeps objects, each in a bucket under a key.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_s3_named_what() -> Sentence<'static> {
@@ -540,4 +532,12 @@ pub(crate) const fn explained_payload_event_what() -> Sentence<'static> {
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_payload_event_todo() -> Sentence<'static> {
     Sentence::plain("aws.explained.payload.event.todo", "Check what invoked the function: Lambda writes no such event, and a larger one is read where the limits are raised.")
+}
+
+/// The name is that of a member of the secret.
+#[cfg(feature = "problem")]
+pub(crate) fn detail_secrets_not_text(name: &str) -> Message<'_> {
+    let english = format!("The value of {name} is not text.");
+    Message::new("aws.detail.secrets.not_text", english)
+        .private("name", name)
 }

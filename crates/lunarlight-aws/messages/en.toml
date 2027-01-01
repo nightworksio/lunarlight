@@ -375,7 +375,7 @@ message = "The Lambda event is not a request as Lambda writes one."
 note = "The limits are those the event is read within."
 message = "Check what invoked the function: Lambda writes no such event, and a larger one is read where the limits are raised."
 
-[explained.secrets.not_text.detail]
+[detail.secrets.not_text]
 note = "The name is that of a member of the secret."
 message = "The value of {$name} is not text."
 arguments.name = { kind = "text", shown = "private", holds = "name" }

@@ -4,6 +4,7 @@ prefix = "aws"
 sentences = ["explained"]
 
 [features]
+detail = ["problem"]
 explained = ["problem"]
 
 [[written]]

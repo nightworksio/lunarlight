@@ -86,7 +86,7 @@ impl Explain for SecretsError {
         // The detail names the member alone: the error's own sentence would
         // say no more, and a refusal's words are the service's.
         match self.name() {
-            Some(name) => problem.detailed(&messages::explained_secrets_not_text_detail(name)),
+            Some(name) => problem.detailed(&messages::detail_secrets_not_text(name)),
             None => problem,
         }
     }
@@ -399,7 +399,7 @@ mod tests {
         assert_eq!(not_text.detail(), Some("The value of LIST is not text."));
         assert_eq!(
             not_text.detail_said().map(Said::id),
-            Some("aws.explained.secrets.not_text.detail")
+            Some("aws.detail.secrets.not_text")
         );
         assert!(not_text.said().is_some());
         for problem in [asked, refused, malformed, not_object, not_text] {

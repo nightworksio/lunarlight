@@ -457,7 +457,7 @@ message = "Controleer wat de functie aanriep: Lambda schrijft zo'n gebeurtenis n
 state = "draft"
 source = "a4208a51d7a26aba"
 
-[explained.secrets.not_text.detail]
+[detail.secrets.not_text]
 message = "De waarde van {$name} is geen tekst."
 state = "draft"
 source = "f29abe01c2388ff4"
