@@ -1,4 +1,4 @@
-use http::header::{ALLOW, WWW_AUTHENTICATE};
+use http::header::{ALLOW, CONTENT_TYPE, RETRY_AFTER, WWW_AUTHENTICATE};
 use http::{HeaderName, Request};
 
 use lunarlight_testkit::StoppedClock;
@@ -7,6 +7,8 @@ use lunarlight_trace::Value;
 use super::*;
 use crate::App;
 use crate::answer::Answer;
+use crate::document;
+use crate::forms::level;
 use crate::log::{Line, kept};
 use crate::taken::tests::announcing;
 use crate::testing::answered;
@@ -391,7 +393,7 @@ fn a_refusal_the_application_writes_is_sent_as_written_and_logged_as_refused() {
     let (lines, sink) = kept();
     let mut pipeline = Pipeline::new();
     pipeline.logs = Arc::new(Logs::new().to(sink));
-    pipeline.writer = Some(Box::new(
+    pipeline.writer = Some(Arc::new(
         |refusal: &Refusal, _: &Parts, _: Option<&dyn Reader>| {
             matches!(refusal, Refusal::MethodNotAllowed { .. })
                 .then(|| page(StatusCode::IM_A_TEAPOT))
@@ -434,7 +436,7 @@ fn a_refusal_the_application_writes_is_sent_as_written_and_logged_as_refused() {
 #[test]
 fn a_refusal_of_a_request_nobody_kept_is_not_the_application_s_to_write() {
     let mut pipeline = Pipeline::new();
-    pipeline.writer = Some(Box::new(
+    pipeline.writer = Some(Arc::new(
         |_: &Refusal, _: &Parts, _: Option<&dyn Reader>| page(StatusCode::OK),
     ));
     let said = Said {
@@ -454,7 +456,7 @@ fn a_refusal_of_a_request_nobody_kept_is_not_the_application_s_to_write() {
 fn a_refusal_is_written_by_the_application_with_problems_out_too() {
     let mut pipeline = Pipeline::new();
     pipeline.take_out(Stage::Problems);
-    pipeline.writer = Some(Box::new(
+    pipeline.writer = Some(Arc::new(
         |refusal: &Refusal, _: &Parts, _: Option<&dyn Reader>| page(refusal.status()),
     ));
     let response = finished(&pipeline, Refusal::Text, &Method::PUT, None);
@@ -465,7 +467,7 @@ fn a_refusal_is_written_by_the_application_with_problems_out_too() {
 #[test]
 fn each_challenge_of_a_feature_crate_s_refusal_takes_the_place_of_the_page_s() {
     let mut pipeline = Pipeline::new();
-    pipeline.writer = Some(Box::new(
+    pipeline.writer = Some(Arc::new(
         |refusal: &Refusal, _: &Parts, _: Option<&dyn Reader>| page(refusal.status()),
     ));
     let refused = crate::FeatureRefusal::new("no pass", "no_pass", StatusCode::UNAUTHORIZED)
@@ -481,7 +483,7 @@ fn each_challenge_of_a_feature_crate_s_refusal_takes_the_place_of_the_page_s() {
 #[test]
 fn the_wait_of_a_rate_limit_takes_the_place_of_the_page_s() {
     let mut pipeline = Pipeline::new();
-    pipeline.writer = Some(Box::new(
+    pipeline.writer = Some(Arc::new(
         |refusal: &Refusal, _: &Parts, _: Option<&dyn Reader>| page(refusal.status()),
     ));
     let limited = Refusal::RateLimited {
@@ -497,7 +499,7 @@ fn a_fault_of_the_application_s_is_logged_as_an_error_whatever_its_page_says() {
     let (lines, sink) = kept();
     let mut pipeline = Pipeline::new();
     pipeline.logs = Arc::new(Logs::new().to(sink));
-    pipeline.writer = Some(Box::new(
+    pipeline.writer = Some(Arc::new(
         |_: &Refusal, _: &Parts, _: Option<&dyn Reader>| page(StatusCode::OK),
     ));
     let refusal = Refusal::Unwritten;
@@ -625,7 +627,7 @@ mod problems {
         pipeline.explainer = Some(Arc::new(|refusal: &Refusal| {
             Some(refusal.explain(GONE).answer())
         }));
-        pipeline.writer = Some(Box::new(
+        pipeline.writer = Some(Arc::new(
             |refusal: &Refusal, _: &Parts, _: Option<&dyn Reader>| {
                 matches!(refusal, Refusal::Text)
                     .then(|| page(StatusCode::OK))
