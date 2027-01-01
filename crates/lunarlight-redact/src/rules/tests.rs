@@ -17,7 +17,8 @@ fn rules(values: &[&str], shapes: Vec<Shape>) -> Rules {
     .unwrap()
 }
 
-fn redacted(rules: &Rules, text: &str) -> (String, Report) {
+/// What `rules` make of `text`, and what they report of it.
+pub(super) fn redacted(rules: &Rules, text: &str) -> (String, Report) {
     let mut report = Report::default();
     let redacted = rules.redacted(text.as_bytes(), 0, &mut report).map_or_else(
         || text.to_owned(),
