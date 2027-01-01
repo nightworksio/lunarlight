@@ -152,13 +152,19 @@ public final class Learned implements AutoCloseable {
             return this;
         }
 
-        /** How long a value is held past its expiry: 10 minutes unless it is set. */
+        /**
+         * How long a value is held past its expiry: 10 minutes unless it is set. One below none is
+         * refused when the values are built.
+         */
         public Builder margin(Duration margin) {
             Given.here(margin, "margin");
             return with((frame, held) -> lasting(frame, held, "margin", margin));
         }
 
-        /** How long a value that was only sent is held: 24 hours unless it is set. */
+        /**
+         * How long a value that was only sent is held: 24 hours unless it is set. One below none is
+         * refused when the values are built.
+         */
         public Builder retained(Duration retained) {
             Given.here(retained, "retained");
             return with((frame, held) -> lasting(frame, held, "retained", retained));

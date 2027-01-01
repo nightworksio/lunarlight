@@ -313,8 +313,21 @@ final class Redactions {
                 learned.sent(text);
                 return null;
             case "at":
-                clock.now = moment(given);
-                return null;
+                if (given != null) {
+                    clock.now = moment(given);
+                    return null;
+                }
+                // Past the last instant the engine reads: what reads it is refused.
+                clock.now = Instant.MAX;
+                try {
+                    learned.crowded();
+                } catch (LunarlightException refusal) {
+                    if (refusal.kind().equals(LunarlightException.REQUEST)) {
+                        return null;
+                    }
+                    throw refusal;
+                }
+                throw new IllegalStateException("a time past the last there is was told");
             case "crowded":
                 return learned.crowded();
             case "many":
