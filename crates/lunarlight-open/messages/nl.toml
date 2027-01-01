@@ -37,3 +37,63 @@ source = "2c4a950430688bba"
 message = "Er is geen browser geopend, omdat de browser die dat moest doen het niet deed"
 state = "reviewed"
 source = "82675fab5b20741b"
+
+[explained.page.what]
+message = "Het adres is geen pagina van deze machine zelf."
+state = "reviewed"
+source = "a4c25e2c19690793"
+
+[explained.page.means]
+message = "Geen browser is gevraagd om het te openen."
+state = "reviewed"
+source = "d0bc6d4d507d3911"
+
+[explained.page.unreadable]
+message = "Schrijf het als een URL, zoals http://127.0.0.1:8080/."
+state = "reviewed"
+source = "61cd1fbd41e69e1c"
+
+[explained.page.scheme]
+message = "Bied de pagina aan via http of https."
+state = "reviewed"
+source = "55f6e3756fd682e1"
+
+[explained.page.login]
+message = "Laat de aanmeldnaam weg uit het adres."
+state = "reviewed"
+source = "f6d3bf6b1edf3d6d"
+
+[explained.page.elsewhere]
+message = "Noem een pagina op localhost of op een loopback-adres."
+state = "reviewed"
+source = "2b44bd1d119f02de"
+
+[explained.browser.what]
+message = "Er is geen browser geopend."
+state = "reviewed"
+source = "85ee0de7bb398f56"
+
+[explained.browser.means]
+message = "De pagina wordt niet getoond, en staat nog op zijn adres."
+state = "reviewed"
+source = "7bb456df9af61f9b"
+
+[explained.browser.remote]
+message = "Stuur de poort van de pagina door naar de machine waar je aan zit, en open het adres daar."
+state = "reviewed"
+source = "c1a82138697184fb"
+
+[explained.browser.no_display]
+message = "Open het adres in een browser die deze machine kan bereiken."
+state = "reviewed"
+source = "d8a36d1f1bc0c3c1"
+
+[explained.browser.no_opener]
+message = "Open het adres zelf in een browser, of installeer er een die pagina's opent voor andere programma's."
+state = "reviewed"
+source = "180db6eb0da581d1"
+
+[explained.browser.failed]
+message = "Open het adres zelf in een browser."
+state = "reviewed"
+source = "9b9e92a76e1fd299"
