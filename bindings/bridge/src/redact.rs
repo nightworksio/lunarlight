@@ -71,8 +71,7 @@ use std::borrow::Cow;
 use std::num::NonZeroUsize;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use jiff::{SignedDuration, Timestamp};
-use lunarlight_clock::Clock;
+use jiff::Timestamp;
 use lunarlight_redact::{
     Builder, Checksum, LearnedBuilder, MOST_DEPTH, MarkerKey, Report, RuleError, Shape,
 };
@@ -80,6 +79,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use self::keys::{GivenKeys, keys};
+use self::timed::{counted, seconds};
 use crate::failure::{Failure, read, written};
 use crate::given::never_null;
 use crate::object::read_object;
@@ -949,47 +949,11 @@ impl Learned {
     }
 }
 
-/// The host's clock, read through the function a host hands over.
-pub(crate) struct Read<F>(pub(crate) F);
-
-impl<F: Fn() -> f64 + Send + Sync> Clock for Read<F> {
-    fn now(&self) -> Timestamp {
-        instant((self.0)(), Timestamp::MIN)
-    }
-}
-
-/// `count` as a count above 0.
-///
-/// # Errors
-///
-/// A [`Failure`] of kind `request` where it is 0, which says what `what` is.
-fn counted(count: u32, what: &str) -> Result<NonZeroUsize, Failure> {
-    usize::try_from(count)
-        .ok()
-        .and_then(NonZeroUsize::new)
-        .ok_or_else(|| Failure::new(Failure::REQUEST, format_args!("{what} is 0")))
-}
-
-/// `seconds` as a duration, to the nanosecond.
-///
-/// # Errors
-///
-/// A [`Failure`] of kind `request` where it is no number, or is longer than
-/// a duration can be. The message is the surface's own: saying jiff's would
-/// carry the words of every error jiff has into every build of it.
-fn seconds(seconds: f64) -> Result<SignedDuration, Failure> {
-    SignedDuration::try_from_secs_f64(seconds).map_err(|_| {
-        Failure::new(
-            Failure::REQUEST,
-            "the seconds are no duration: not a number, or past what one holds",
-        )
-    })
-}
-
 mod keys;
 mod reference;
 mod refused;
 mod spelling;
+mod timed;
 mod told;
 pub mod written;
 
@@ -997,6 +961,7 @@ pub use keys::holds;
 pub use reference::{REFERENCE_MOST_BYTES, REFERENCE_MOST_WORD_BYTES, is_reference};
 pub use refused::refused;
 pub use spelling::{spelled, spellings};
+pub(crate) use timed::Read;
 pub use told::Told;
 
 #[cfg(test)]
