@@ -342,3 +342,17 @@ fn a_retirement_that_cannot_be_said_says_how_to_write_it() {
         ]
     );
 }
+
+#[test]
+fn a_header_that_is_not_shown_says_which_may_be() {
+    let refused = crate::ShownHeaders::STANDARD.with("Cookie").unwrap_err();
+    assert_eq!(
+        parts(&refused.explain(REFUSED), &refused),
+        [
+            "A header could not be added to those that are shown, or taken from them.",
+            "The headers that are shown stay as they were.",
+            "Name the header with a token of RFC 9110, and leave one that carries a credential \
+             withheld, as the detail says.",
+        ]
+    );
+}

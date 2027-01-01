@@ -21,6 +21,7 @@ pub(crate) struct Input {
     pub(crate) text: Option<String>,
     pub(crate) field: Option<String>,
     pub(crate) headers: Option<Vec<(String, String)>>,
+    pub(crate) shown: Option<crate::received::Shown>,
     pub(crate) plain: Option<String>,
     pub(crate) endpoint: Option<bool>,
     pub(crate) url: Option<String>,
