@@ -462,6 +462,11 @@ is not started again, and lets go of its steps. One that failed is kept
 apart from the open ones, with its steps, and its id taken, until it is
 forgotten.
 
+The record of one that failed holds its input and why, in one value of the
+store. So a start whose input leaves less than 512 bytes of the largest is
+refused, a stop keeps 2048 characters of its words, and the reason is cut to
+what the store has left.
+
 A runner whose record of its own start moved on as it wrote that end
 takes the mark or the failure back. One whose record is gone, let go of
 by a runner that took the instance over and found that end, or is a

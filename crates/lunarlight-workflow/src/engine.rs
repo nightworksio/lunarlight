@@ -14,6 +14,9 @@
 //!   kept apart so that a runner's pass does not come by it again and again,
 //!   and so that it is not started again under its id until it is
 //!   forgotten.
+//!   One value of the store holds its input and why it failed, so an instance
+//!   is started only where its input leaves 512 bytes of the largest, and the
+//!   reason is cut to what is left.
 //! - `steps`, the id, the start and a step's key: what each try and each
 //!   sleep of the instance recorded, once. A start is a draw each `create`
 //!   makes and its record keeps, so that the steps of one start are never
@@ -95,6 +98,11 @@ const MARK: &str = "lunarlight-workflow 2";
 /// earlier version wrote, which is refused rather than misread.
 const UNREAD: &str = "the instance's record is not one this version writes";
 
+/// How many bytes of a value of the store are kept free of an instance's
+/// input: the longest lines told of it, of 100, and a reason of a few hundred
+/// characters beside them.
+const ROOM: usize = 512;
+
 /// The key of `what` of the instance `id` of `workflow`: `instances`,
 /// `failed` or `done`.
 fn key(workflow: &str, what: &str, id: &str) -> Vec<String> {
@@ -157,18 +165,37 @@ impl Kept {
     /// reason's line ends written as spaces; and then its input, last, so
     /// that an input that holds a line feed is read back whole.
     fn written(&self) -> Vec<u8> {
-        let (state, reason) = match &self.failed {
-            Some(reason) => ("failed".to_owned(), reason.replace(['\n', '\r'], " ")),
-            None => (
-                self.unread.map_or("open".to_owned(), |unread| {
-                    format!("unread {} {}", unread.passes, unread.until)
-                }),
-                String::new(),
-            ),
+        self.saying(self.failed.as_deref().unwrap_or_default(), &self.input)
+    }
+
+    /// The record of one that failed, of at most `most` bytes where that can
+    /// be: the end of its reason goes where it is over, and its input where
+    /// even no reason leaves it room, as one started with none beside it. No
+    /// run reads the input of an instance that failed, and a failure that is
+    /// not written has the instance run again at each pass.
+    fn fitted(&self, most: usize) -> Vec<u8> {
+        let reason = self.failed.as_deref().unwrap_or_default();
+        let over = self.written().len().saturating_sub(most);
+        reason.len().checked_sub(over).map_or_else(
+            || self.saying(reason, &[]),
+            |left| {
+                let end = reason.floor_char_boundary(left);
+                self.saying(reason.get(..end).unwrap_or_default(), &self.input)
+            },
+        )
+    }
+
+    /// The record, with `reason` as why it failed and `input` as its input.
+    fn saying(&self, reason: &str, input: &[u8]) -> Vec<u8> {
+        let state = match (&self.failed, self.unread) {
+            (Some(_), _) => "failed".to_owned(),
+            (None, Some(Unread { passes, until })) => format!("unread {passes} {until}"),
+            (None, None) => "open".to_owned(),
         };
+        let reason = reason.replace(['\n', '\r'], " ");
         let (wake, start) = (self.wake, &self.start);
         let head = format!("{MARK}\n{state}\n{wake}\n{start}\n{reason}\n");
-        [head.into_bytes(), self.input.clone()].concat()
+        [head.as_bytes(), input].concat()
     }
 
     /// What `record` keeps, or `None` where it is no instance's.
@@ -652,7 +679,8 @@ where
                 let failed = Some(stopped.to_string());
                 let kept = Kept { failed, ..kept };
                 let to = key(name, "failed", id);
-                let closed = self.closed(name, id, &kept, versionstamp, &to, kept.written());
+                let record = kept.fitted(self.kv.most_value());
+                let closed = self.closed(name, id, &kept, versionstamp, &to, record);
                 Ok(if closed.await? {
                     Came::Failed
                 } else {
@@ -771,6 +799,16 @@ where
         id: &InstanceId,
         input: Vec<u8>,
     ) -> Result<Started, InstanceError> {
+        if input.len().saturating_add(ROOM) > self.kv.most_value() {
+            // One started before is there, whatever an input may be by now.
+            return match self.status(workflow, id).await? {
+                Some(_) => Ok(Started::Already),
+                None => Err(InstanceError::unfit(format!(
+                    "it is larger than the {} bytes the engine keeps of one in its store",
+                    self.kv.most_value().saturating_sub(ROOM)
+                ))),
+            };
+        }
         let (name, id) = (workflow.as_str(), id.as_str());
         let unreached = InstanceError::unreached;
         let start = self.drawn().map_err(|refused| {
