@@ -1,3 +1,5 @@
+use lunarlight_clock::{Clock as _, SystemClock};
+
 use super::*;
 use crate::contract::length;
 use crate::testing::{everything, notes};
@@ -639,10 +641,6 @@ fn what_is_read_again_once_a_type_is_left_out_is_charged_to_one_bound() {
 /// so it is run where it is asked for, and alone.
 #[test]
 #[ignore = "it measures time, which a busy machine does not keep"]
-#[expect(
-    clippy::disallowed_methods,
-    reason = "what a document costs is the time this machine takes over it"
-)]
 fn a_document_costs_in_proportion_to_what_is_allowed() {
     let took = |kibibytes: usize| {
         // As many operations each time, whose names cost their square, and
@@ -650,14 +648,14 @@ fn a_document_costs_in_proportion_to_what_is_allowed() {
         let document = amplified(256, kibibytes * 1024 - 256);
         let limits = Limits::new().types(256 * kibibytes * 1024);
         let fastest = (0..5).map(|_| {
-            let began = std::time::Instant::now();
+            let began = SystemClock.now();
             assert!(Contract::read_any_within(&document, limits).is_ok());
-            began.elapsed()
+            SystemClock.now().duration_since(began)
         });
         fastest.min().unwrap()
     };
     let (one, two) = (took(8), took(16));
-    assert!(two < one * 3, "{one:?} and then {two:?}");
+    assert!(two < one.saturating_mul(3), "{one:?} and then {two:?}");
 }
 
 #[test]
