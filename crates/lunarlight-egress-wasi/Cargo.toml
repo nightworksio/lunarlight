@@ -23,6 +23,8 @@ lunarlight-http.workspace = true
 lunarlight-url.workspace = true
 
 [target.'cfg(all(target_os = "wasi", target_env = "p2"))'.dependencies]
+# The URL a request goes to, which a body that breaks off names as it fails.
+lunarlight-secret.workspace = true
 wasip2.workspace = true
 
 # On every target: the secret and wasip2 for the test of what each of its
