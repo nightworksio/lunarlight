@@ -13,6 +13,7 @@ use crate::cassette::{Answered, Asked, Cassette, Exchange, address};
 use crate::limits::Limits;
 use crate::marker::marked;
 use crate::scrub::{Refused, Scrub};
+use crate::write::writes;
 
 /// An [`Http`] that sends through another and records what was asked and
 /// answered.
@@ -82,7 +83,12 @@ impl<H: Http, C: Clock> Recorder<H, C> {
         self
     }
 
-    /// What was recorded, scrubbed.
+    /// What was recorded, scrubbed, and dated by when the first request was
+    /// made.
+    ///
+    /// A time the format does not write, one before the year 0, leaves it
+    /// undated: a clock that failed and tells the first instant there is
+    /// does not take the recording with it.
     ///
     /// # Errors
     ///
@@ -97,7 +103,7 @@ impl<H: Http, C: Clock> Recorder<H, C> {
             (taken.began, exchanges, taken.secrets.clone())
         };
         let recorded = Cassette {
-            recorded_at: Some(began.unwrap_or_else(|| self.clock.now())),
+            recorded_at: Some(began.unwrap_or_else(|| self.clock.now())).filter(|&at| writes(at)),
             exchanges,
         };
         let scrub = self.scrub.clone().knowing(secrets);

@@ -215,6 +215,23 @@ mod tests {
         assert_eq!(http.finish(), Ok(()));
     }
 
+    #[test]
+    fn a_time_the_format_does_not_write_leaves_the_recording_undated() {
+        let dated = |at: &str| {
+            let http = ScriptedHttp::default().answering(Method::Get, NOTES, answer("ok"));
+            let recorder = Recorder::new(&http, StoppedClock::at(at.parse().unwrap()));
+            assert!(answered(recorder.send(asking())).unwrap().is_ok());
+            let made = recorder.cassette().unwrap();
+            assert_eq!(made.exchanges.len(), 1);
+            assert_eq!(http.finish(), Ok(()));
+            made.recorded_at.map(|at| at.to_string())
+        };
+        assert_eq!(dated("-009999-01-02T01:59:59Z"), None);
+        assert_eq!(dated("-000001-12-31T23:59:59Z"), None);
+        let first = "0000-01-01T00:00:00Z";
+        assert_eq!(dated(first).as_deref(), Some(first));
+    }
+
     /// A request is recorded where it was made, not where it was answered.
     #[test]
     fn the_exchanges_are_in_the_order_they_were_asked_in() {
