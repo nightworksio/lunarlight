@@ -191,7 +191,7 @@
             2,
             27
           ],
-          "code": "syntax"
+          "kind": "syntax"
         },
         {
           "at": [
@@ -200,7 +200,7 @@
             3,
             47
           ],
-          "code": "syntax"
+          "kind": "syntax"
         },
         {
           "at": [
@@ -209,7 +209,7 @@
             4,
             30
           ],
-          "code": "syntax"
+          "kind": "syntax"
         }
       ],
       "imports": [

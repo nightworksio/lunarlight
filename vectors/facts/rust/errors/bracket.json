@@ -97,7 +97,7 @@
             7,
             1
           ],
-          "code": "unreadable-token"
+          "kind": "unreadable_token"
         }
       ],
       "strings": [

@@ -85,7 +85,7 @@
             1,
             10
           ],
-          "code": "syntax"
+          "kind": "syntax"
         },
         {
           "at": [
@@ -94,7 +94,7 @@
             1,
             15
           ],
-          "code": "syntax"
+          "kind": "syntax"
         }
       ],
       "strings": [

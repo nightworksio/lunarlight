@@ -71,7 +71,7 @@
             1,
             22
           ],
-          "code": "unknown-language"
+          "kind": "unknown_language"
         },
         {
           "at": [
@@ -80,7 +80,7 @@
             5,
             23
           ],
-          "code": "unknown-language"
+          "kind": "unknown_language"
         }
       ],
       "strings": [

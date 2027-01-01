@@ -80,7 +80,8 @@
             1,
             15
           ],
-          "code": "unclosed-delimiter"
+          "kind": "syntax",
+          "parser": "unclosed-delimiter"
         },
         {
           "at": [
@@ -89,7 +90,8 @@
             1,
             28
           ],
-          "code": "expected-after"
+          "kind": "syntax",
+          "parser": "expected-after"
         },
         {
           "at": [
@@ -98,7 +100,8 @@
             1,
             55
           ],
-          "code": "expected"
+          "kind": "syntax",
+          "parser": "expected"
         },
         {
           "at": [
@@ -107,7 +110,8 @@
             1,
             55
           ],
-          "code": "expected"
+          "kind": "syntax",
+          "parser": "expected"
         }
       ],
       "strings": [
