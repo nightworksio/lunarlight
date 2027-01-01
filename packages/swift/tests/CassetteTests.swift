@@ -67,6 +67,19 @@ final class CassetteTests: XCTestCase {
         var scrub = Scrub()
         scrub.shapes = try Shape.standard() + (given["shapes"]?.items ?? []).map(RedactTests.shape)
         scrub.knowing = (given["knowing"]?.asTexts ?? []).map { Secret($0) }
+        scrub.replacing = (given["replacing"]?.items ?? []).compactMap { pair in
+            guard let names = pair.asTexts, names.count == 2 else { return nil }
+            return Scrub.Replacement(Secret(names[0]), with: names[1])
+        }
+        if let ids = given["renumbering"] {
+            let fewest = try ids.needed("fewest", \.asInt)
+            let most = try ids.needed("most", \.asInt)
+            let first = UInt64(try ids.needed("first", \.asInt))
+            scrub.renumbering = Scrub.Renumbering(digits: fewest...most, first: first)
+        }
+        scrub.keeping = given["keeping"]?.asTexts ?? []
+        scrub.showing = given["showing"]?.asTexts ?? []
+        scrub.atMost = given["at_most"]?.asInt.map { UInt64($0) }
         return scrub
     }
 
