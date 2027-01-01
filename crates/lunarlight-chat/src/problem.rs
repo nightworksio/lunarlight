@@ -25,6 +25,13 @@ const UNWRITTEN: (&str, &str, &str) = (
     "Write the body with a JSON writer, each key of an object once, with no byte order mark before it, nested at most 64 deep and at most 1 MiB long.",
 );
 
+/// How a reason a server's audit log does not keep is explained.
+const UNREASONED: (&str, &str, &str) = (
+    "The reason for the act is not one the server's audit log keeps.",
+    UNASKED,
+    "Say why in one line of at most 512 characters.",
+);
+
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
         let (what, means, todo) = match self.reason() {
@@ -60,7 +67,8 @@ impl Explain for Error {
                 UNASKED,
                 "Start the profile from the vendor's own and change only how it looks: its marks to one or two of *, _ or ~, its bullet, tasks and rule to spaces, -, *, +, _, =, ., ,, ;, ?, ^, % and signs such as dashes, bullets, arrows, mathematical operators, box drawing, shapes, dingbats and emoji, and its fences only where the vendor's fences code.",
             ),
-            Kind::BadPayload | Kind::BadReason => UNWRITTEN,
+            Kind::BadPayload => UNWRITTEN,
+            Kind::BadReason => UNREASONED,
             Kind::Markdown => (
                 "The post's Markdown cannot be read.",
                 UNASKED,
@@ -162,6 +170,11 @@ mod tests {
             (Error::new(Kind::BadLink), "The post's title", UNASKED),
             (Error::new(Kind::BadMarker), "The post's title", UNASKED),
             (Error::new(Kind::BadPayload), "The body is not", UNASKED),
+            (
+                Error::of(Kind::BadReason, Vendor::Discord),
+                "The reason for the act",
+                UNASKED,
+            ),
             (
                 Error::of(Kind::BadMention, Vendor::Teams),
                 "The post mentions",
