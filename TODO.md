@@ -325,6 +325,11 @@ The owner's answers of 2026-12-18 (Q-release):
 - **When:** 0.1.0 is cut at the first sha that is green in both the push
   runs and the nightly sweeps (`ci`, `whole`, `fuzz`). From then on, new
   work lands as PRs, never pushed to main.
+- **A candidate first:** `0.1.0-rc.1` goes to every registry, and 0.1.0
+  after it, as nothing of the publishing can be rehearsed otherwise.
+- **Languages:** every language has the release's version. Rust, PHP and
+  TypeScript are complete, and Python, Go, Swift and the JVM are marked
+  early, in one table of the README (`test_languages.py`).
 - **Where:** every release from 0.1.0 publishes to every registry
   (owner, 2026-12-31): crates.io, npm, Packagist with PIE, PyPI, the Go
   module, the Swift package and Maven Central, beside the GitHub release
@@ -371,17 +376,20 @@ The owner's answers of 2026-12-18 (Q-release):
 
 - [ ] The release branch's ruleset: the train's App alone pushes to it,
       as the `tag` job takes a release commit from the App's bot alone.
-      Left: all of it, with the App.
+      The App and the ruleset are there. Left: a train that runs on `main`,
+      which none has.
 - [ ] Vectors green in every implementation (Rust, the bridge and the
       C ABI, the PHP extension, the Python packages, the Go module, the
-      Swift package, the TS packages and the wasm build), and fuzzers run 1h each without a
-      finding.
+      Swift package, the JVM packages, the TS packages and the wasm build).
+- [ ] Each fuzz target run for an hour without a finding. Left: a way to
+      start it, as the nightly run gives each target two minutes.
 - [ ] The owner's setup of the registries, as
-      [publishing](.docs/guides/publishing.md) lists it: the environments
-      `crates`, `npm` and `packagist`, the npm organization, both tokens,
-      the repositories `nightworksio/lunarlight-php` and
-      `nightworksio/ext-lunarlight` with their deploy keys and release
-      token, and PyPI's pending publishers in rounds of three.
+      [publishing](.docs/guides/publishing.md) lists it. The environments,
+      the mirror repositories and the names of their secrets are there.
+      Left: the npm organization, the two tokens, PyPI's pending publishers
+      in rounds of three, and that each key works, which no run has shown.
+- [ ] Cut `v0.1.0-rc.1` with the train, to every registry, and ask each for
+      what it holds.
 - [ ] Cut `v0.1.0` with the train, to every registry. The release puts
       both licences and `NOTICE.md` into each crate, Composer and npm
       package before it is packaged, and fails a package that lacks one, or
@@ -390,8 +398,9 @@ The owner's answers of 2026-12-18 (Q-release):
 - [ ] After `v0.1.0`: `trust.py crates` and `trust.py npm`, then the two
       tokens deleted from their environments and revoked.
 - [ ] `@nightworksio/lunarlight-wasm` on npm: a package over what
-      `bindings/wasm/build.sh default` writes, packed by `npm-package`.
-      Until then the module is the release's `lunarlight-wasm-<tag>.tar.gz`.
+      `bindings/wasm/build.sh default` writes, packed by `npm-package`. The
+      docs install it from there.
 - [ ] `lunarlight-testkit` on crates.io, so a port written outside the
-      repository runs the conformance suites: its suites read crypto's
-      fixtures from outside its directory, which a package cannot hold.
+      repository runs the conformance suites, and the docs' tests can be run:
+      its suites read crypto's fixtures from outside its directory, which a
+      package cannot hold. The docs install it from there.
