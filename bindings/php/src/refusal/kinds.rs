@@ -1,10 +1,10 @@
-//! The component's enums: each a PHP enum of the names every language
+//! The enums of `kinds!`: each a PHP enum of the names every language
 //! gives its cases, and the match between it and the crate's enum of the
 //! same cases.
 
 /// Makes `$enum` a PHP enum of `$class`, each case of the name and the
 /// value given it, the value being the name the crate's kind has in
-/// every language. An enum of the component is registered through
+/// every language. Such an enum is registered through
 /// `cases::plain` when PHP starts the extension, so a case may be named
 /// as one of PHP's words, as `Empty` is.
 ///
@@ -19,7 +19,7 @@ macro_rules! kinds {
         $enum:ident = $class:literal, default $default:ident, into $into:ty,
         [$($(#[$case:meta])* $variant:ident = $name:literal: $value:literal),+ $(,)?]
     ) => {
-        $crate::http::refusal::kinds!(
+        $crate::refusal::kinds!(
             $(#[$doc])*
             $enum = $class, default $default,
             [$($(#[$case])* $variant = $name: $value),+]
@@ -31,7 +31,7 @@ macro_rules! kinds {
         $enum:ident = $class:literal, default $default:ident, into_and_from $into:ty,
         [$($(#[$case:meta])* $variant:ident = $name:literal: $value:literal),+ $(,)?]
     ) => {
-        $crate::http::refusal::kinds!(
+        $crate::refusal::kinds!(
             $(#[$doc])*
             $enum = $class, default $default, into $into,
             [$($(#[$case])* $variant = $name: $value),+]
@@ -59,7 +59,7 @@ macro_rules! kinds {
             }
         }
 
-        impl $crate::http::refusal::Kind for $enum {
+        impl $crate::refusal::Kind for $enum {
             fn of(kind: &str) -> Option<Self> {
                 [$(($value, Self::$variant)),+]
                     .into_iter()
@@ -77,7 +77,7 @@ macro_rules! kinds {
 
 pub(crate) use kinds;
 
-/// An enum of the component, between its cases and the names the crate
+/// An enum of `kinds!`, between its cases and the names the crate
 /// gives its kinds, the same in every language.
 pub(crate) trait Kind: Sized {
     /// The case whose value is `kind`, the name the crate gives it, or

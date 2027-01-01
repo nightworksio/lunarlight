@@ -8,9 +8,9 @@ use lunarlight_cloudevents as crated;
 
 use super::event::events_of;
 use super::{CloudEventError, Event, Limits, Mode};
-use crate::http::refusal::Refusal;
 use crate::http::{Headers, Request, held};
 use crate::php::string;
+use crate::refusal::Refusal;
 
 /// The headers and the body that carry events, for a request or a response
 /// alike.

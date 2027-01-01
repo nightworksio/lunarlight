@@ -4,9 +4,9 @@
 //! text: a message, a URL and a host may each carry a credential.
 
 use crate::entries::{invalid_argument_exception, runtime_exception};
-use crate::http::refusal::{kinds, refusal};
 #[cfg(feature = "problem")]
 use crate::problem::{Explain, PhpInterfaceExplain};
+use crate::refusal::{kinds, refusal};
 use crate::thrown::thrown_by_factories;
 
 kinds!(

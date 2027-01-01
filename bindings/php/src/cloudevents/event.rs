@@ -9,9 +9,9 @@ use lunarlight_cloudevents as crated;
 
 use super::{CloudEventError, DataKind, Limits};
 use crate::failure;
-use crate::http::refusal::{self, Refusal};
 use crate::number::whole;
 use crate::php::string;
+use crate::refusal::{self, Refusal};
 
 /// What an event is about: a value of JSON, a text or bytes, shown by its
 /// kind and its length alone. Only an event hands one over.

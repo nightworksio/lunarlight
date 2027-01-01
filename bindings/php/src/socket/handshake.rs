@@ -12,9 +12,9 @@ use ext_php_rs::types::{ZendHashTable, Zval};
 
 use super::NotASocket;
 use crate::http::headed::Headed;
-use crate::http::refusal::Refusal;
 use crate::http::{Headers, changed, headed, held, secret_text, text_of, url_of};
 use crate::number::{limit, whole};
+use crate::refusal::Refusal;
 use crate::secret::{Misdirected, SecretText};
 use crate::thrown::made_by_factories;
 

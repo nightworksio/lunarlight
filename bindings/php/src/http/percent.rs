@@ -9,7 +9,7 @@ use lunarlight_encoding::percent::{self, Kept};
 use lunarlight_http::percent::decode_text;
 
 use super::PercentError;
-use super::refusal::Refusal as _;
+use crate::refusal::Refusal as _;
 use crate::thrown::made_by_factories;
 
 /// What is kept beside the unreserved characters where nothing is named.

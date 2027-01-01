@@ -10,10 +10,10 @@ use lunarlight_egress::NotAPinList as PinRefusal;
 
 use crate::entries::invalid_argument_exception;
 use crate::http::held;
-use crate::http::refusal::{Kind, kinds};
 use crate::number::whole;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem, explained};
+use crate::refusal::{Kind, kinds};
 use crate::thrown::{Made, thrown_by_factories};
 
 kinds!(

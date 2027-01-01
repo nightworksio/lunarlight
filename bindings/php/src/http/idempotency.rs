@@ -6,9 +6,9 @@ use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 
-use super::refusal::Refusal as _;
 use super::{Headers, IdempotencyKeyError, text_from};
 use crate::failure;
+use crate::refusal::Refusal as _;
 use crate::thrown::made_by_factories;
 
 /// An idempotency key: printable ASCII and spaces, at most 255 bytes. It

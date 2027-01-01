@@ -5,9 +5,9 @@
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 
-use super::refusal::Refusal as _;
 use super::{Headers, HostName, NotHere, held};
 use crate::number;
+use crate::refusal::Refusal as _;
 use crate::thrown::made_by_factories;
 
 /// Where a local API listens: its port, whether it is served over TLS,

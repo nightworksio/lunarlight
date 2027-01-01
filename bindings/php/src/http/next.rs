@@ -8,8 +8,8 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::ZendHashTable;
 use lunarlight_http::Untaken as Why;
 
-use super::refusal::Kind as _;
 use super::{Untaken, WrittenLink, held, secret_text};
+use crate::refusal::Kind as _;
 use crate::secret::SecretText;
 use crate::thrown::made_by_factories;
 

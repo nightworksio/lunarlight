@@ -10,8 +10,8 @@ use ext_php_rs::flags::DataType;
 use ext_php_rs::types::Zval;
 use ext_php_rs::zend::ExecuteData;
 
-use super::refusal::{Kind as _, kinds};
 use crate::cases;
+use crate::refusal::{Kind as _, kinds};
 
 kinds!(
     /// The kind of refusal a service's answer is, by its status and

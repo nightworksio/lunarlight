@@ -19,8 +19,8 @@ use ext_php_rs::flags::{ClassFlags, DataType};
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ClassRef, ZendCallable, ZendHashTable, ZendObject, Zval};
 
-use super::refusal::Refusal as _;
 use super::{HttpError, Request, Response, SessionError, held, held_by};
+use crate::refusal::Refusal as _;
 use crate::thrown::made_by_factories;
 use crate::{calling, failure, interface};
 

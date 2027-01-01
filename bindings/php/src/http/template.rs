@@ -12,8 +12,8 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::ZendHashTable;
 use lunarlight_http::template;
 
-use super::refusal::Refusal as _;
 use super::{FillError, TemplateError, held, maybe_text_from, text_from, text_of};
+use crate::refusal::Refusal as _;
 
 /// A path template: segments after a `/`, each of text and parameters in
 /// braces, no two side by side and none named twice. The last may be

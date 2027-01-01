@@ -11,10 +11,10 @@ use ext_php_rs::types::ZendHashTable;
 use jiff::Timestamp;
 use lunarlight_http::conditional;
 
-use super::refusal::kinds;
 use super::security::pairs;
 use super::{Headers, held};
 use crate::failure;
+use crate::refusal::kinds;
 use crate::thrown::made_by_factories;
 
 kinds!(

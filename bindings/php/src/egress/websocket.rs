@@ -22,11 +22,11 @@ use lunarlight_egress_tokio::Blocking;
 
 use super::Policy;
 use crate::entries::runtime_exception;
-use crate::http::refusal::{Refusal, kinds, refusal};
 use crate::http::{HttpError, held};
 use crate::number::{count, whole};
 #[cfg(feature = "problem")]
 use crate::problem::{Explain, PhpInterfaceExplain};
+use crate::refusal::{Refusal, kinds, refusal};
 use crate::socket::{Handshake, Received};
 use crate::thrown::{made_by_factories, thrown_by_factories};
 
