@@ -31,7 +31,10 @@ use pages::{
     a_prefix_with_nothing_under_it_pages_no_key,
     the_pages_of_a_prefix_hold_each_key_under_it_once_whatever_their_size,
 };
-use records::records_are_changed_together_or_refused_before_anything_is_decided;
+use records::{
+    a_record_left_after_a_write_went_unanswered_is_unsettled_as_it_may_land,
+    records_are_changed_together_or_refused_before_anything_is_decided,
+};
 
 crate::suite! {
     /// What every [`Kv`] does: it keeps each value at its versionstamp, writes and
@@ -56,6 +59,8 @@ crate::suite! {
     /// Three typed records are changed together through
     /// [`Records`](lunarlight_store::Records) over a store that writes three
     /// keys at once, and refused by any other before their change is decided.
+    /// A record whose write went unanswered is not said to be left: the
+    /// write still lands at the versionstamp it was made at.
     ///
     /// It keeps a key of the most bytes it says and a value of the most it
     /// says, and refuses one past either in the one sentence every store
@@ -94,6 +99,7 @@ crate::suite! {
         of_batches_that_expect_the_same_one_is_written,
         of_two_batches_that_each_write_what_the_other_checks_one_is_written,
         records_are_changed_together_or_refused_before_anything_is_decided,
+        a_record_left_after_a_write_went_unanswered_is_unsettled_as_it_may_land,
         a_key_of_the_most_bytes_is_kept_and_a_longer_one_refused,
         a_value_of_the_most_bytes_is_kept_and_a_larger_one_refused,
 }

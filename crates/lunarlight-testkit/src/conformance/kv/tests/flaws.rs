@@ -134,6 +134,8 @@ pub(super) const FLAWS: &[(Flaw, &[&str])] = &[
     (Flaw::RefusesEveryBatch, &[CHECKED, RECORDS]),
     (Flaw::WritesBlindly, &[CHECKED, SKEWED]),
     (Flaw::NamesTheFirst, &[CHECKED]),
+    (Flaw::NeverReplaces, &[LATE]),
+    (Flaw::NeverDeletes, &[LATE]),
     (Flaw::KeepsLongerKeys, &[LONGEST, BATCH_HELD]),
     (Flaw::RefusesTheLongest, &[LONGEST]),
     (Flaw::RefusesInItsOwnWords, &[LONGEST]),
@@ -148,6 +150,8 @@ pub(super) const WHOLE: &str = "a batch is written whole";
 pub(super) const CHECKED: &str = "a batch is held to the keys it only checks and leaves them";
 pub(super) const SKEWED: &str =
     "of two batches that each write what the other checks one is written";
+pub(super) const LATE: &str =
+    "a record left after a write went unanswered is unsettled as it may land";
 pub(super) const RECORDS: &str =
     "records are changed together or refused before anything is decided";
 pub(super) const BATCH_HELD: &str = "a batch is held to the most bytes of a key and of a value";
