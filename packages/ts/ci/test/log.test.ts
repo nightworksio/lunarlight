@@ -100,6 +100,44 @@ test('what the docs say is what is written', () => {
     expect(summary('## checks\n', sections, cut).length).toBe(55);
 });
 
+test('a line written in pieces is written as if all of it were held', () => {
+    /** What is written of `texts`, each continuing the whole of the line the ones before leave. */
+    const whole = (texts: readonly string[]): string[] => {
+        let open = '';
+        return texts.map((text) => {
+            const written = continuing(open, text);
+            const line = written === inert(text) ? open + text : text;
+            open = String(line.split(/[\r\n]/).at(-1));
+            return written;
+        });
+    };
+    const lines = [
+        ['  ', ':', ':x'],
+        ['a', '::x'],
+        ['a:', ':x'],
+        [' \u001b', '[1m::x'],
+        ['\u001b[', '1m::x'],
+        [' \u001b[1;2', 'm::x'],
+        ['\u001b[1K', '::x'],
+        ['\u001b[31m ', '::x'],
+        ['#', '#[x'],
+        ['#', '[x'],
+        ['a##', '#', '[x'],
+        ['##V\u200bS', 'o[x'],
+        ['##teamcity', '[x'],
+        ['##vsoa', '[x'],
+        ['##v\u017f', 'o[x'],
+        ['a:\n', '::x'],
+        ['b\r:', ':x\n', '::x'],
+    ];
+    for (const texts of lines) {
+        for (const pieces of [texts, Array.from(texts.join(''))]) {
+            const line = new LogLine();
+            expect(pieces.map((text) => line.written(text, false))).toEqual(whole(pieces));
+        }
+    }
+});
+
 test('a secret is masked whole and line by line, and white space alone is no mask', () => {
     const shown = (value: string): string[] =>
         masks(new Secret(value)).map((mask) => mask.expose());

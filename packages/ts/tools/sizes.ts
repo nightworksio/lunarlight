@@ -52,8 +52,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // to ask, named by a refusal of it. Raised for the id and the arguments of what each refusal says and
     // is explained by.
     // Raised near 1,500 for what a job writes to its log, its outputs and its summary, written as
-    // the crate writes it, and for a place an annotation leaves out.
-    ci: 5_600,
+    // the crate writes it, and for a place an annotation leaves out. Raised for the few characters
+    // that are held of an open line.
+    ci: 5_800,
     // The host's clock, and one that is stopped, which refuses what no clock tells; and the whole
     // second an instant is in.
     clock: 500,

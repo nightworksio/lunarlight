@@ -82,7 +82,15 @@ export function inert(text: string): string {
  */
 export function continuing(line: string, text: string): string {
     const alone = inert(text);
-    return inert(line + text) === inert(line) + alone ? alone : `\n${alone}`;
+    return continues(line, text, alone) ? alone : `\n${alone}`;
+}
+
+/**
+ * Whether `line` and `text`, which is `alone` once it is made inert, are made inert together as
+ * each is alone.
+ */
+function continues(line: string, text: string, alone: string): boolean {
+    return inert(line + text) === inert(line) + alone;
 }
 
 /**
@@ -100,7 +108,10 @@ export function continuing(line: string, text: string): string {
  * ```
  */
 export class LogLine {
-    /** What the open line holds so far, as it was given. */
+    /**
+     * A line that the next write continues as it continues the open one: what {@link carried} keeps
+     * of it, a few characters at most.
+     */
     #open = '';
 
     /**
@@ -108,11 +119,37 @@ export class LogLine {
      * break is written after it, which the caller writes.
      */
     written(text: string, ended: boolean): string {
-        const written = continuing(this.#open, text);
-        const line = written === inert(text) ? this.#open + text : text;
-        this.#open = ended ? '' : String(line.split(/[\r\n]/).at(-1));
-        return written;
+        const alone = inert(text);
+        const goesOn = continues(this.#open, text, alone);
+        const line = goesOn ? this.#open + text : text;
+        this.#open = ended ? '' : carried(String(line.split(/[\r\n]/).at(-1)));
+        return goesOn ? alone : `\n${alone}`;
     }
+}
+
+/**
+ * The shortest line that every text continues as it continues `line`, so a line that is written in
+ * many pieces is neither read again nor held whole.
+ *
+ * A line tells of itself whether something stands on it already, which is an `x` here, and what its
+ * end may still become with the next text: the `::` or the colour of its start, or the `##` and the
+ * name of a command that starts anywhere. White space and whole colours at its start tell nothing.
+ */
+function carried(line: string): string {
+    const shown = Array.from(line)
+        .filter((character) => !unprintable(character))
+        .join('');
+    const rest = shown.slice(leading(shown));
+    if (rest === '' || rest === ':' || rest === ESCAPE) {
+        return rest;
+    }
+    const code = `${ESCAPE}[`;
+    if (rest.startsWith(code) && /^[0-9;]*$/.test(rest.slice(2))) {
+        return code;
+    }
+    const [end = ''] = /(?:#|##[a-z]*)$/i.exec(rest) ?? [];
+    const named = lower(end.slice(2));
+    return ANYWHERE.some((name) => name.startsWith(named)) ? `x${end}` : 'x';
 }
 
 /** One line, without its end, that starts no command. */
