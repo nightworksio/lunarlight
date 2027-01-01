@@ -33,7 +33,8 @@ pub const MOST_RECORD_BYTES: usize = 16 * 1024;
 /// `tpm` certified is `AttCA`, `android-key` certified is Basic, and
 /// `apple` certified is Anonymization CA. A `compound` attestation
 /// vouched for what the most of its statements did, in the order
-/// none, self-signed, uncertified, certified, as each of them held.
+/// none, self-signed, uncertified, certified past its end, certified, as
+/// each of them held.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Attestation {
@@ -45,6 +46,11 @@ pub enum Attestation {
     /// That the authenticator is of a model one of the relying party's
     /// roots vouches for, by a chain of certificates to it.
     Certified,
+    /// The same, by a chain with a certificate past its end: one of a key
+    /// put into an Android phone in the factory, which Google has verifiers
+    /// trust still where its status list does not name it. A relying party
+    /// that holds every chain to its dates refuses it.
+    CertifiedExpired,
     /// That a certificate was made for the authenticator's key, by a chain
     /// that reaches none of the relying party's roots, which it allowed.
     Uncertified,
@@ -52,10 +58,11 @@ pub enum Attestation {
 
 impl Attestation {
     /// Every attestation.
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 5] = [
         Self::None,
         Self::SelfSigned,
         Self::Certified,
+        Self::CertifiedExpired,
         Self::Uncertified,
     ];
 
@@ -66,6 +73,7 @@ impl Attestation {
             Self::None => "none",
             Self::SelfSigned => "self",
             Self::Certified => "certified",
+            Self::CertifiedExpired => "certified_expired",
             Self::Uncertified => "uncertified",
         }
     }
@@ -78,7 +86,8 @@ impl Attestation {
             Self::None => 0,
             Self::SelfSigned => 1,
             Self::Uncertified => 2,
-            Self::Certified => 3,
+            Self::CertifiedExpired => 3,
+            Self::Certified => 4,
         }
     }
 }

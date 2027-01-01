@@ -333,7 +333,11 @@ async fn single<V: Verifier + ?Sized>(
             apple::checked(verifier, &statement, signed, trust).await
         }
     }?;
-    if trust.models.is_some() && attested != Attestation::Certified {
+    let of_a_model = matches!(
+        attested,
+        Attestation::Certified | Attestation::CertifiedExpired
+    );
+    if trust.models.is_some() && !of_a_model {
         return Err(Kind::Model.into());
     }
     Ok(attested)
@@ -397,7 +401,9 @@ async fn signed_by<V: Verifier + ?Sized>(
 }
 
 /// What `chain` vouches for, checked to `trust`'s roots, with the dates of
-/// the attestation's own certificate set aside where `dated` is false:
+/// the attestation's own certificate set aside where `dated` is false, as
+/// only an Android key's are, whose factory's certificates hold past their
+/// end as [`android::past_its_end`] says:
 /// [`Attestation::Certified`] where it reaches one of them, and
 /// [`Attestation::Uncertified`] where it reaches none and the relying party
 /// allows that. A relying party that takes models has it checked to the
@@ -455,8 +461,18 @@ async fn reached<V: Verifier + ?Sized>(
     };
     match check.verify(&verifier, chain).await {
         Ok(()) => Ok(Attestation::Certified),
-        Err(ChainError::NoRoot) if trust.unrooted == Unrooted::Allowed => {
+        // Whether a root signed it is not known where nobody checks the
+        // algorithm it is signed under, which such a party takes too.
+        Err(ChainError::NoRoot | ChainError::UnsupportedAlgorithm)
+            if trust.unrooted == Unrooted::Allowed =>
+        {
             Ok(Attestation::Uncertified)
+        }
+        Err(ChainError::OutOfDate) if !dated => {
+            let listed = trust.status_list.is_some();
+            android::past_its_end(verifier, (roots, trust.now), chain, listed)
+                .await
+                .ok_or(Error::chain(ChainError::OutOfDate))
         }
         Err(ChainError::NoRoot) => Err(Kind::NoRoot.into()),
         Err(error) => Err(Error::chain(error)),
