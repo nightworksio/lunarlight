@@ -258,7 +258,11 @@ fn a_core_crate_names_a_host_crate_only_for_its_tests() {
         "lunarlight-mcp-tokio",
         "lunarlight-trace-grpc",
     ];
-    for from in ["lunarlight-doctor", "lunarlight-moth", "lunarlight-moth-sql"] {
+    for from in [
+        "lunarlight-doctor",
+        "lunarlight-moth",
+        "lunarlight-moth-sql",
+    ] {
         for to in hosts {
             let workspace = with(from, dependency(to, Kind::Dev));
             assert_eq!(violations(&TABLE, &workspace), [], "{from} -> {to}");
