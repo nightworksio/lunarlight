@@ -367,7 +367,7 @@ jobs:
   # `just ts` and `just ts workerd` run the same. The mutants tier is
   # Stryker, with the type checker on, over the lines changed since the last
   # commit where `ts / mutants` passed or a pull request's base
-  # (ts-mutants.sh), in 56 shards (ts-shards.py) of about 50 minutes each and
+  # (ts-mutants.sh), in 63 shards (ts-shards.py) of about 50 minutes each and
   # some 75 at the slowest, inside the 110 its command is given; every
   # package's are whole.yml's, a seventh a night, in the same shards. `just
   # ts mutants` runs the whole.
@@ -402,7 +402,7 @@ jobs:
         pnpm --dir packages/ts run sizes
         pnpm --dir packages/ts run workerd
       mutants: .github/scripts/ts-mutants.sh "$BASE"
-      mutants-shards: 56
+      mutants-shards: 63
       mutants-plan: .github/scripts/ts-mutants.sh --plan "$BASE"
 
   # The tests that need `Temporal`, on Node 26: Node 24, which the packages
