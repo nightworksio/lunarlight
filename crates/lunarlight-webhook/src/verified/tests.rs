@@ -53,15 +53,15 @@ fn checked(claims: &Value) -> IdToken {
     };
     let part = |value: &Value| encode_base64url(&serde_json::to_vec(value).unwrap());
     let head = json!({ "alg": "EdDSA", "kid": "one" });
-    let signed = format!("{}.{}", part(&head), part(claims));
+    let input = format!("{}.{}", part(&head), part(claims));
     let signature = signer
         .signed(
             lunarlight_crypto::Algorithm::Ed25519,
             SigningKey::Private(&private),
-            signed.as_bytes(),
+            input.as_bytes(),
         )
         .unwrap();
-    let token = format!("{signed}.{}", encode_base64url(&signature));
+    let token = format!("{input}.{}", encode_base64url(&signature));
     let key =
         json!({ "kty": "OKP", "crv": "Ed25519", "x": encode_base64url(&public), "kid": "one" });
     let keys = JwkSet::read(json!({ "keys": [key] }).to_string().as_bytes()).unwrap();

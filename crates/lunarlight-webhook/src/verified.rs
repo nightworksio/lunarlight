@@ -189,5 +189,6 @@ impl From<&lunarlight_openid::IdToken> for Verified {
     }
 }
 
-#[cfg(all(test, feature = "id-token"))]
+#[cfg(test)]
+#[cfg(feature = "id-token")]
 mod tests;
