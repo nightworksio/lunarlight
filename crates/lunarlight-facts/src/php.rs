@@ -1,6 +1,7 @@
 //! Reading PHP.
 
 mod binding;
+mod depth;
 mod expression;
 mod markup;
 mod parameters;
