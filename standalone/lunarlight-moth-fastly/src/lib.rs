@@ -119,6 +119,7 @@
 //! [`Wake`](lunarlight_moth::Wake), is not run: there is no instant past the
 //! answer to wait for, nor a timer to wait with. The application logs a
 //! warning that names the job.
+//! One that work left through a `Leave` wakes is logged alike.
 //!
 //! # The body
 //!
