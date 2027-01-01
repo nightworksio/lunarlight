@@ -32,8 +32,9 @@ let app = App::new(()).readers(languages).get("/", hello)?;
 visitors read. `lunarlight_moth::CATALOGS` is every one the core says a
 refusal by, and `lunarlight_moth_auth::CATALOGS` every one of its sign-in.
 `lunarlight-moth-contract`, `lunarlight-moth-files` and
-`lunarlight-moth-webhook` have a `MESSAGES` each. A catalog added later words
-a message of an earlier one anew, under the same id.
+`lunarlight-moth-webhook` have a `MESSAGES` each, and so has
+`lunarlight-audit`, whose errors a handler may answer with. A catalog added
+later words a message of an earlier one anew, under the same id.
 
 A message whose reason is in no catalog you added is told in English whole, so
 leave none of them out.
