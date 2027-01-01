@@ -1,5 +1,5 @@
 use super::*;
-use crate::Limits;
+use crate::{Limits, Scalar};
 
 fn read_in(text: &str) -> Yaml {
     Yaml::read(text, &Options::new()).unwrap()
