@@ -643,7 +643,9 @@ test('a zone of many changes places each of many clocks by a search', () => {
         new Date(Date.UTC(1970, 0, 1 + place)).toISOString().slice(0, 10).replace(/-/gu, '');
     const rdates = (first: number): string[] =>
         Array.from({ length: 50 }, (_, line) => {
-            const named = Array.from({ length: 500 }, (_, at) => day(2 * (500 * line + at) + first));
+            const named = Array.from({ length: 500 }, (_, at) =>
+                day(2 * (500 * line + at) + first),
+            );
             return `RDATE:${named.map((each) => `${each}T120000`).join(',')}`;
         });
     const { zone, cutShort } = here([
