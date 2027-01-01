@@ -1,7 +1,7 @@
 // What this package says to a person, each message a function of its arguments.
 //
-// Written from the crate's `messages/en.toml` by `lunarlight-check messages --write`, and never by
-// hand: a test fails where the two differ.
+// Written from the crate's `messages/en.toml` by `lunarlight-catalog`, and never by hand: a test
+// fails where the two differ.
 
 import * as said from '@nightworksio/lunarlight-said';
 
@@ -114,7 +114,7 @@ export function partStatus(what: said.Message, status: number | bigint): said.Me
     ]);
 }
 
-/** What is one of the messages under `reason`, or one around it. What was said is the platform's code for its refusal, such as invalid_auth, and stays as it is. */
+/** What is one of the messages under `reason`, or one around it. What was said is the platform's code for its refusal, such as `invalid_auth`, and stays as it is. */
 export function partSaid(what: said.Message, said_: string): said.Message {
     return new said.Message('gateway.part.said', `${what.english}, saying ${said_}`, [
         said.publicly('what', said.nested(what.said)),
