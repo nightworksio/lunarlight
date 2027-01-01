@@ -450,8 +450,7 @@ export class Models {
      * reports its `judging` names. It throws a `RangeError` where `now` is no moment a timestamp holds.
      */
     refuses(model: Model, now: Date): boolean {
-        const statuses =
-            this.judging === 'latest' ? model.latestAt(now) : model.statusesAt(now);
+        const statuses = this.judging === 'latest' ? model.latestAt(now) : model.statusesAt(now);
         return statuses.some((status) => this.refused.includes(status));
     }
 

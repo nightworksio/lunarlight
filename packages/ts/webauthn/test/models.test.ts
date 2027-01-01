@@ -233,7 +233,11 @@ test('a list that may be overdue vouches, and still says that it is', () => {
     expect([allowed.overdue, allowed.standsAt(NOW)]).toEqual(['allowed', false]);
     expect(roots(allowed)).toEqual([root]);
     // What is done to the list keeps the choice, and the rest of what it keeps.
-    for (const kept of [allowed.only(() => true), allowed.refusing([]), allowed.withJudging('latest')]) {
+    for (const kept of [
+        allowed.only(() => true),
+        allowed.refusing([]),
+        allowed.withJudging('latest'),
+    ]) {
         expect([kept.overdue, kept.number, kept.nextUpdate]).toEqual(['allowed', 1, '2027-01-14']);
     }
     expect(roots(allowed.withOverdue('refused'))).toBe('models_expired');
@@ -346,7 +350,8 @@ test('a list is read within its bounds', () => {
     const longest = json.padEnd(MOST_CONFIGURATION_BYTES, ' ');
     expect(Models.fromJson(longest).models).toEqual([]);
     expect(thrown(() => Models.fromJson(`${longest} `))).toBe('models');
-    const model = '{"aaguid":null,"attachments":[],"description":null,"keys":[],"reports":[],"roots":[]}';
+    const model =
+        '{"aaguid":null,"attachments":[],"description":null,"keys":[],"reports":[],"roots":[]}';
     const of = (count: number) =>
         json.replace(
             '"models":[]',
