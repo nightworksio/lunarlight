@@ -35,9 +35,11 @@
 # SHARDS (0 of 1 where they are unset), each file of packages/*/src whose
 # place in their sorted list is SHARD modulo SHARDS; and where BASE names a
 # commit, only those changed since it. A shard with no such file says so
-# and passes. python.yml mutates a push's change in shards, and whole.yml
-# every file over a week of nights. Both build the extension as the vectors
-# step does, so `check` leaves them out.
+# and passes. A mutant no test can notice is named with its reason in
+# packages/python/mutants.toml (python-mutants.py). python.yml mutates a
+# change in the shards the shards step prints, one for each file of it up to
+# 32, and whole.yml every file over a week of nights. Both build the
+# extension as the vectors step does, so `check` leaves them out.
 #
 # native-coverage is the extension's suite, bindings/python/tests/suite.rs,
 # under cargo llvm-cov, which builds the library instrumented: the suite
@@ -114,7 +116,8 @@ mutable() {
 
 # Cosmic Ray over each package of the shard's files: the package's tests
 # unmutated first, which must pass and give the timeout, then every mutant,
-# and the session read for what survived or ran out of time.
+# and the session read for what survived or ran out of time
+# (python-mutants.py).
 mutated() {
   cd packages/python
   local files=() file
@@ -158,32 +161,7 @@ TOML
     echo "python: ${package}: ${count} files to mutate, each mutant's tests given ${timeout} seconds"
     uv run --no-sync cosmic-ray init "${work}/${package}.toml" "${work}/${package}.sqlite"
     uv run --no-sync cosmic-ray exec "${work}/${package}.toml" "${work}/${package}.sqlite"
-    uv run --no-sync python - "${work}/${package}.sqlite" <<'PYTHON' || failed=1
-import sys
-
-from cosmic_ray.work_db import WorkDB, use_db
-from cosmic_ray.work_item import TestOutcome, WorkerOutcome
-
-with use_db(sys.argv[1], WorkDB.Mode.open) as db:
-    def said(item, why):
-        return [f"{each.module_path}:{each.start_pos[0]} {each.operator_name} #{each.occurrence}: {why}"
-                for each in item.mutations]
-
-    missed = [line for item in db.pending_work_items for line in said(item, "never run")]
-    count = 0
-    for item, result in db.completed_work_items:
-        count += 1
-        if result.test_outcome == TestOutcome.SURVIVED:
-            missed += said(item, "survived")
-        elif result.output == "timeout":
-            missed += said(item, "its tests ran out of time")
-        elif result.worker_outcome not in (WorkerOutcome.NORMAL, WorkerOutcome.SKIPPED):
-            missed += said(item, f"the worker ended {result.worker_outcome}")
-    print(f"python: {count} mutants, {len(missed)} missed")
-    for line in missed:
-        print(f"  {line}")
-    sys.exit(1 if missed else 0)
-PYTHON
+    uv run --no-sync python ../../.github/scripts/python-mutants.py "${work}/${package}.sqlite" mutants.toml || failed=1
   done
   rm -rf "$work"
   return "$failed"
@@ -193,6 +171,16 @@ step() {
   local name="$1"
   if [[ "$name" == list ]]; then
     printf '%s\n' "${packages[@]}"
+    return
+  fi
+  if [[ "$name" == shards ]]; then
+    if [[ -n "${BASE:-}" ]] && ! git cat-file -e "${BASE}^{commit}"; then
+      echo "python: ${BASE} is no commit here, so what changed since it is not known" >&2
+      exit 2
+    fi
+    local files
+    files="$(cd packages/python && { SHARD=0 SHARDS=1 mutable || true; } | wc -l)"
+    jq -cn --argjson files "$files" '[range([[$files, 1] | max, 32] | min)]'
     return
   fi
   echo "python: ${name}"

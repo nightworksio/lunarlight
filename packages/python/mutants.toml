@@ -1,0 +1,11 @@
+# The mutants of the packages that no test can notice, which python.sh's
+# mutants step passes over (.github/scripts/python-mutants.py), each with why:
+#
+# [[skip]]
+# file = "secret/src/lunarlight/secret/_names.py"
+# operator = "core/ReplaceComparisonOperator_Eq_LtE"
+# line = "if len(names) == 0:"
+# reason = "a length is never below nought"
+#
+# The line is as it is written, without its indent. An entry whose file holds
+# no such line fails the step.

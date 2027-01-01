@@ -150,7 +150,8 @@ jobs:
   # base with the newest commit pushed to main where every shard passed, or
   # that landed what a pull request answered (green-base.sh), so what one
   # push left missed is asked of the next until a run passes; on a pull
-  # request, its base. An empty one takes everything.
+  # request, its base; on a preflight branch, its merge base with main. An
+  # empty one takes everything. And the shards its files are dealt over.
   bases:
     if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
@@ -160,6 +161,7 @@ jobs:
       actions: read
     outputs:
       mutants: ${{ steps.bases.outputs.mutants }}
+      shards: ${{ steps.bases.outputs.shards }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -177,10 +179,13 @@ jobs:
         run: |
           set -euo pipefail
           base="$BASE"
-          if [ "$EVENT" = push ]; then
+          if [[ "$GITHUB_REF" == refs/heads/preflight/* ]]; then
+            base="$(git merge-base origin/main HEAD)"
+          elif [ "$EVENT" = push ]; then
             base="$(SKIPPED="python-mutants [0-9]+" DECIDES="bases|reach" .github/scripts/green-base.sh "python-mutants [0-9]+" "$BEFORE")"
           fi
           echo "mutants=${base}" >> "$GITHUB_OUTPUT"
+          echo "shards=$(BASE="$base" .github/scripts/python.sh shards)" >> "$GITHUB_OUTPUT"
 
   # Every line of each package, and of the extension's Python glue, run by
   # the packages' tests (python.sh coverage, coverage.py): the floor is 100%.
@@ -208,22 +213,23 @@ jobs:
       - run: .github/scripts/python.sh coverage
 
   # The packages' mutants (python.sh mutants, Cosmic Ray): those of the files
-  # a change added or changed since its base, each file in one of eight
-  # shards by its place in the sorted list, each mutant made in place and the
-  # tests of its package run with it. A mutant they do not notice fails its
-  # shard, as one whose tests run out of time does. whole.yml mutates every
-  # file over a week of nights. A shard with no file of the change passes at
-  # once.
+  # a change added or changed since its base, each file in a shard of its
+  # own up to 32 of them, each mutant made in place and the tests of its
+  # package run with it. A mutant they do not notice fails its shard, as one
+  # whose tests run out of time does, but for those packages/python/mutants.toml
+  # names. whole.yml mutates every file over a week of nights. A stopped shard
+  # keeps nothing, and a file's mutants cannot be dealt, so a shard has the
+  # longest a hosted runner gives: the largest file has some 1,600 mutants.
   python-mutants:
     needs: [bases, reach]
     if: ${{ contains(fromJSON(needs.reach.outputs.suites), 'python') }}
     name: python-mutants ${{ matrix.shard }}
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 350
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+        shard: ${{ fromJSON(needs.bases.outputs.shards) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -236,7 +242,7 @@ jobs:
       - env:
           BASE: ${{ needs.bases.outputs.mutants }}
           SHARD: ${{ matrix.shard }}
-          SHARDS: 8
+          SHARDS: ${{ strategy.job-total }}
         run: .github/scripts/python.sh mutants
 
   # lunarlight-native measured as the main workspace's crates are, by the

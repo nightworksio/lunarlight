@@ -866,7 +866,8 @@ binding, package, vector and tool lives.
   skips are in `bindings/python/.cargo/mutants.toml`. The other languages
   are mutated by a tool of each, with no surviving mutant: the PHP
   package's adapters by Infection, every one on each run (`php.yml`); the
-  Python packages by Cosmic Ray (`python.yml`), the Go module by gremlins
+  Python packages by Cosmic Ray (`python.yml`), with the skips of
+  `packages/python/mutants.toml`, the Go module by gremlins
   and the JVM packages by PIT (`mutants.yml`), a change's in shards and
   every one over a week of nights (`whole.yml`).
 - Code behind an optional feature is held to every gate: the suite, clippy,
