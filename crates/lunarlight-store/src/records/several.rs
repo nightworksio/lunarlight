@@ -5,7 +5,7 @@ use std::marker::PhantomData;
 
 use lunarlight_secret::REDACTED;
 
-use super::{Change, Record, RecordError, Records};
+use super::{Change, Record, RecordError, Records, Unfit};
 use crate::error::{FailedKind, StoreError};
 use crate::kv::{Kv, Stamped, Versionstamp};
 use crate::together::{Together, Write};
@@ -87,27 +87,30 @@ pub trait Several: sealed::Sealed {
     fn keys(&self) -> Vec<Vec<String>>;
 
     /// The records `held` holds, which answers what each of
-    /// [`keys`](Self::keys) holds, in their order.
+    /// [`keys`](Self::keys) holds, in their order, beside its place.
     ///
     /// # Errors
     ///
-    /// Where one is not a record of its type.
+    /// [`RecordError::Unreadable`] at the place of the first that is not a
+    /// record of its type.
     fn read(
         &self,
-        held: &mut dyn Iterator<Item = Option<Stamped>>,
+        held: &mut dyn Iterator<Item = (usize, Option<Stamped>)>,
     ) -> Result<Self::Held, RecordError>;
 
     /// The writes that make `changes`, one for each of
     /// [`keys`](Self::keys) in their order, each as [`Change::write_at`]
-    /// holds it to the versionstamp `expected` answers for its key.
+    /// holds it to the versionstamp `expected` answers for its key, beside
+    /// its place.
     ///
     /// # Errors
     ///
-    /// Where a record that is kept cannot be written as bytes.
+    /// [`RecordError::Unwritable`] at the place of the first that is kept and
+    /// cannot be written as bytes.
     fn writes(
         &self,
         changes: &Self::Changes,
-        expected: &mut dyn Iterator<Item = Option<Versionstamp>>,
+        expected: &mut dyn Iterator<Item = (usize, Option<Versionstamp>)>,
     ) -> Result<Vec<Write>, RecordError>;
 }
 
@@ -123,20 +126,22 @@ impl<R: Record> Several for At<R> {
 
     fn read(
         &self,
-        held: &mut dyn Iterator<Item = Option<Stamped>>,
+        held: &mut dyn Iterator<Item = (usize, Option<Stamped>)>,
     ) -> Result<Self::Held, RecordError> {
-        let held = held.next().flatten();
+        let (place, held) = held.next().unwrap_or_default();
         held.map(|held| R::from_bytes(&held.value))
             .transpose()
-            .map_err(RecordError::Unreadable)
+            .map_err(|unfit| RecordError::Unreadable { place, unfit })
     }
 
     fn writes(
         &self,
         changes: &Self::Changes,
-        expected: &mut dyn Iterator<Item = Option<Versionstamp>>,
+        expected: &mut dyn Iterator<Item = (usize, Option<Versionstamp>)>,
     ) -> Result<Vec<Write>, RecordError> {
-        let write = changes.write_at(&self.key, expected.next().flatten())?;
+        let (place, expected) = expected.next().unwrap_or_default();
+        let write = changes.held_to(&self.key, expected);
+        let write = write.map_err(|unfit| RecordError::Unwritable { place, unfit })?;
         Ok(vec![write])
     }
 }
@@ -153,7 +158,7 @@ impl<A: Several, B: Several> Several for (A, B) {
 
     fn read(
         &self,
-        held: &mut dyn Iterator<Item = Option<Stamped>>,
+        held: &mut dyn Iterator<Item = (usize, Option<Stamped>)>,
     ) -> Result<Self::Held, RecordError> {
         Ok((self.0.read(held)?, self.1.read(held)?))
     }
@@ -161,7 +166,7 @@ impl<A: Several, B: Several> Several for (A, B) {
     fn writes(
         &self,
         changes: &Self::Changes,
-        expected: &mut dyn Iterator<Item = Option<Versionstamp>>,
+        expected: &mut dyn Iterator<Item = (usize, Option<Versionstamp>)>,
     ) -> Result<Vec<Write>, RecordError> {
         let first = self.0.writes(&changes.0, expected)?;
         let second = self.1.writes(&changes.1, expected)?;
@@ -181,7 +186,7 @@ impl<A: Several, B: Several, C: Several> Several for (A, B, C) {
 
     fn read(
         &self,
-        held: &mut dyn Iterator<Item = Option<Stamped>>,
+        held: &mut dyn Iterator<Item = (usize, Option<Stamped>)>,
     ) -> Result<Self::Held, RecordError> {
         Ok((self.0.read(held)?, self.1.read(held)?, self.2.read(held)?))
     }
@@ -189,7 +194,7 @@ impl<A: Several, B: Several, C: Several> Several for (A, B, C) {
     fn writes(
         &self,
         changes: &Self::Changes,
-        expected: &mut dyn Iterator<Item = Option<Versionstamp>>,
+        expected: &mut dyn Iterator<Item = (usize, Option<Versionstamp>)>,
     ) -> Result<Vec<Write>, RecordError> {
         let first = self.0.writes(&changes.0, expected)?;
         let second = self.1.writes(&changes.1, expected)?;
@@ -216,11 +221,16 @@ impl<R: Record> Change<R> {
         key: &[String],
         expected: Option<Versionstamp>,
     ) -> Result<Write, RecordError> {
+        self.held_to(key, expected).map_err(RecordError::unwritable)
+    }
+
+    /// As [`write_at`](Self::write_at), and why the record has no bytes.
+    fn held_to(&self, key: &[String], expected: Option<Versionstamp>) -> Result<Write, Unfit> {
         let key = key.to_vec();
         Ok(match (self, expected) {
             (Self::Keep(record), expected) => Write::Set {
                 key,
-                value: record.to_bytes().map_err(RecordError::Unwritable)?,
+                value: record.to_bytes()?,
                 expected,
             },
             (Self::Remove, Some(expected)) => Write::Delete { key, expected },
@@ -266,7 +276,7 @@ impl<K: Kv> Records<K> {
             return Ok(None);
         };
         Ok(Some(Versioned {
-            record: R::from_bytes(&held.value).map_err(RecordError::Unreadable)?,
+            record: R::from_bytes(&held.value).map_err(RecordError::unreadable)?,
             versionstamp: held.versionstamp,
         }))
     }
@@ -335,8 +345,8 @@ impl<K: Kv> Records<K> {
     /// # Errors
     ///
     /// As [`update`](Self::update) says, for any one of the records, and
-    /// with none of them written. No error says which record it is of: where
-    /// one is unreadable, [`get`](Self::get) of each tells.
+    /// with none of them written. One that cannot be read or written is told
+    /// by [`RecordError::place`], its place among the keys of `several`.
     ///
     /// [`RecordError::Unsettled`] where the store did not answer the batch
     /// and the records do not tell whether it was kept: all of it was, or
@@ -360,8 +370,8 @@ impl<K: Kv> Records<K> {
                 (_, Some(batch)) => return Err(RecordError::Unsettled(batch.failed.clone())),
             };
             let expected = stamps(&held);
-            let changes = change(several.read(&mut held.into_iter())?);
-            let writes = several.writes(&changes, &mut expected.iter().cloned());
+            let changes = change(several.read(&mut held.into_iter().enumerate())?);
+            let writes = several.writes(&changes, &mut expected.iter().cloned().enumerate());
             let replaces_any = writes
                 .as_ref()
                 .is_ok_and(|writes| changing(writes).any(|write| write.expected().is_some()));

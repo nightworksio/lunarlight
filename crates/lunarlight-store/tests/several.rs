@@ -419,11 +419,13 @@ mod several {
 
     #[test]
     fn an_unreadable_record_writes_none_and_is_not_handed_over() {
-        for name in ["stock", "hold"] {
+        for (place, name) in ["stock", "hold"].into_iter().enumerate() {
             let records = shop([]);
             records.kv().put(name, Some("seven"));
             let made = done(records.update_together(&all(), |_| panic!("it was asked")));
-            assert_eq!(made.unwrap_err().kind(), "unreadable", "{name}");
+            let unreadable = made.unwrap_err();
+            assert_eq!(unreadable.kind(), "unreadable", "{name}");
+            assert_eq!(unreadable.place(), Some(place));
             assert_eq!(records.kv().calls(), ["get", "get", "get"]);
             // Read as its bytes, it is replaced with the others.
             let bytes = (
@@ -456,7 +458,9 @@ mod several {
                     (small, large)
                 }
             }));
-            assert_eq!(made.unwrap_err().kind(), "unwritable");
+            let unwritable = made.unwrap_err();
+            assert_eq!(unwritable.kind(), "unwritable");
+            assert_eq!(unwritable.place(), Some(usize::from(!first)));
             assert_eq!(records.kv().calls(), ["get", "get"]);
         }
     }
@@ -643,6 +647,10 @@ mod several {
         for (key, count) in keys.iter().zip([10, 20, 30, 40, 50]) {
             assert_eq!(done(records.get(key)), Ok(Some(Count(count))));
         }
+        // A place is counted through the pairs and triples, as the keys are.
+        done(records.keep(&key("d"), &"many".to_owned())).unwrap();
+        let unread = done(records.update_together(&nested, |_| panic!("it was asked")));
+        assert_eq!(unread.unwrap_err().place(), Some(3));
     }
 
     #[test]

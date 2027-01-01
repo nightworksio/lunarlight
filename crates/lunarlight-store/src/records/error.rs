@@ -43,7 +43,7 @@ impl fmt::Display for Unfit {
 ///
 /// No variant names the key: a session is kept under its own token as often
 /// as not, so a key is no safer to print than a value. The caller knows
-/// which key it asked for.
+/// which key it asked for, and of several by [`place`](Self::place).
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum RecordError {
@@ -55,9 +55,21 @@ pub enum RecordError {
     Unsettled(StoreError),
     /// What the store holds at the key is not a record of the type that was
     /// asked for. Nothing was written.
-    Unreadable(Unfit),
+    Unreadable {
+        /// Which of the records it is, counted from 0: 0 for a call about
+        /// one.
+        place: usize,
+        /// Why the bytes are no such record.
+        unfit: Unfit,
+    },
     /// The record cannot be written as bytes. Nothing was written.
-    Unwritable(Unfit),
+    Unwritable {
+        /// Which of the records it is, counted from 0: 0 for a call about
+        /// one.
+        place: usize,
+        /// Why the record has no bytes.
+        unfit: Unfit,
+    },
     /// Every try lost to another writer, so the record holds what the last
     /// of them wrote, or of several records changed together, one of them
     /// does. Nothing waited between the tries.
@@ -75,10 +87,32 @@ impl RecordError {
         match self {
             Self::Store(error) => error.kind(),
             Self::Unsettled(_) => "unsettled",
-            Self::Unreadable(_) => "unreadable",
-            Self::Unwritable(_) => "unwritable",
+            Self::Unreadable { .. } => "unreadable",
+            Self::Unwritable { .. } => "unwritable",
             Self::Contended { .. } => "contended",
         }
+    }
+
+    /// Which record the error is about, where it is about one: its place,
+    /// counted from 0, among the keys of
+    /// [`Several`](super::Several::keys), and 0 for a call about one record.
+    /// The message does not say it, as it says no key.
+    #[must_use]
+    pub const fn place(&self) -> Option<usize> {
+        match self {
+            Self::Unreadable { place, .. } | Self::Unwritable { place, .. } => Some(*place),
+            Self::Store(_) | Self::Unsettled(_) | Self::Contended { .. } => None,
+        }
+    }
+
+    /// That the one record a call is about was not read, for `unfit`.
+    pub(super) const fn unreadable(unfit: Unfit) -> Self {
+        Self::Unreadable { place: 0, unfit }
+    }
+
+    /// That the one record a call is about was not written, for `unfit`.
+    pub(super) const fn unwritable(unfit: Unfit) -> Self {
+        Self::Unwritable { place: 0, unfit }
     }
 }
 
@@ -93,8 +127,8 @@ impl RecordError {
         match self {
             Self::Store(error) => Message::of(error),
             Self::Unsettled(error) => messages::record_unsettled(error),
-            Self::Unreadable(unfit) => messages::record_unreadable(unfit.reason()),
-            Self::Unwritable(unfit) => messages::record_unwritable(unfit.reason()),
+            Self::Unreadable { unfit, .. } => messages::record_unreadable(unfit.reason()),
+            Self::Unwritable { unfit, .. } => messages::record_unwritable(unfit.reason()),
             Self::Contended { attempts } => messages::record_contended(attempts.get()),
         }
     }
@@ -106,7 +140,7 @@ impl std::error::Error for RecordError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Store(error) | Self::Unsettled(error) => Some(error),
-            Self::Unreadable(_) | Self::Unwritable(_) | Self::Contended { .. } => None,
+            Self::Unreadable { .. } | Self::Unwritable { .. } | Self::Contended { .. } => None,
         }
     }
 }
@@ -142,14 +176,14 @@ mod tests {
             Some(away.to_string())
         );
 
-        let unreadable = RecordError::Unreadable(Unfit::new("expected a number at byte 3"));
+        let unreadable = RecordError::unreadable(Unfit::new("expected a number at byte 3"));
         assert_eq!(
             unreadable.to_string(),
             "what the store holds is not a record of the type asked for: expected a number at byte 3"
         );
         assert!(unreadable.source().is_none());
 
-        let unwritable = RecordError::Unwritable(Unfit::new("a map key is not text"));
+        let unwritable = RecordError::unwritable(Unfit::new("a map key is not text"));
         assert_eq!(
             unwritable.to_string(),
             "the record cannot be written as bytes: a map key is not text"
@@ -194,8 +228,8 @@ mod tests {
                 RecordError::Unsettled(StoreError::unavailable("away")),
                 "unsettled",
             ),
-            (RecordError::Unreadable(Unfit::new("bad")), "unreadable"),
-            (RecordError::Unwritable(Unfit::new("bad")), "unwritable"),
+            (RecordError::unreadable(Unfit::new("bad")), "unreadable"),
+            (RecordError::unwritable(Unfit::new("bad")), "unwritable"),
             (
                 RecordError::Contended {
                     attempts: Attempts::DEFAULT,
@@ -204,6 +238,34 @@ mod tests {
             ),
         ] {
             assert_eq!(error.kind(), kind, "{error}");
+        }
+    }
+
+    #[test]
+    fn an_error_about_one_record_says_which_and_its_message_does_not() {
+        let unfit = || Unfit::new("bad");
+        let read = |place| RecordError::Unreadable {
+            place,
+            unfit: unfit(),
+        };
+        let written = |place| RecordError::Unwritable {
+            place,
+            unfit: unfit(),
+        };
+        assert_eq!(read(2).place(), Some(2));
+        assert_eq!(written(1).place(), Some(1));
+        assert_eq!(RecordError::unreadable(unfit()), read(0));
+        assert_eq!(RecordError::unwritable(unfit()), written(0));
+        assert_eq!(read(2).to_string(), read(0).to_string());
+        let away = StoreError::unavailable("away");
+        for error in [
+            RecordError::Store(away.clone()),
+            RecordError::Unsettled(away),
+            RecordError::Contended {
+                attempts: Attempts::DEFAULT,
+            },
+        ] {
+            assert_eq!(error.place(), None, "{error}");
         }
     }
 
@@ -219,8 +281,8 @@ mod tests {
         let login = a_credential();
         let unfit = Unfit::new(format_args!("unexpected password={login} at line 1"));
         for error in [
-            RecordError::Unreadable(unfit.clone()),
-            RecordError::Unwritable(unfit.clone()),
+            RecordError::unreadable(unfit.clone()),
+            RecordError::unwritable(unfit.clone()),
         ] {
             let said = format!("{error} {error:?} {unfit} {unfit:?} {}", unfit.reason());
             assert!(!said.contains(&login), "{said}");
