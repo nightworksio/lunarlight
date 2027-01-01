@@ -185,7 +185,7 @@ fn a_moment_that_came_is_due_until_a_run_began_and_again_after_the_pause() {
 async fn a_job_of_a_moment_runs_once_it_came_though_the_ledger_did_not_know_it() {
     let ledger = laid_out().await;
     assert_eq!(posted(&ledger, at(45), at(30)).await, Taken::NotDue);
-    assert!(rows(&ledger.sql).await.is_empty());
+    assert_eq!(rows(&ledger.sql).await.len(), 0);
     assert_eq!(posted(&ledger, at(45), at(50)).await, Taken::Run(at(45)));
     assert_eq!(rows(&ledger.sql).await, [("post".to_owned(), ms(50))]);
     // A process that looks a moment later runs nothing another began.
