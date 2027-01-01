@@ -61,8 +61,7 @@ const environed = async (send) => {
 };
 
 // The shared suite, the work after an answer, a job one wakes, the environment, and
-// after them a
-// panic, which ends its instance.
+// after them a panic, which ends its instance.
 const asked = async (port) => {
   const send = overHttp(port);
   const held = { unwinds: false, clients: false, leave: leaving(port, () => log()) };
