@@ -6,8 +6,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::Skips;
 use super::skipped::{Reason, Skipped};
 use crate::contract::Contract;
-use crate::error::Error;
+use crate::error::{Error, Kind};
 use crate::format::Formats;
+use crate::limits::Limits;
 
 /// How many types are left out for a schema that does not read, each
 /// after the model of every type was read anew, before the document is
@@ -33,10 +34,11 @@ pub(super) struct Candidate {
 /// The contract of the types among `candidates` that read as types, and
 /// their names. A type is left out, and listed in `skips`, where it holds
 /// a reference to no type, where its schema is refused, and where it names
-/// one left out.
+/// one left out. The contract reads them within `limits`.
 pub(super) fn kept(
     candidates: &[Candidate],
     skips: &mut Skips,
+    limits: Limits,
 ) -> Result<(Contract, BTreeSet<String>), Error> {
     let by: BTreeMap<&str, usize> = candidates
         .iter()
@@ -78,14 +80,18 @@ pub(super) fn kept(
             .enumerate()
             .filter(|(at, _)| !left.out.contains(at))
             .map(|(_, candidate)| (candidate.name.as_str(), candidate.schema.as_str()));
-        let error = match Contract::new().naming(held.clone(), Formats::Any) {
+        let error = match Contract::new()
+            .within(limits)
+            .naming(held.clone(), Formats::Any)
+        {
             Ok(contract) => {
                 let names = held.map(|(name, _)| name.to_owned()).collect();
                 return Ok((contract, names));
             }
             Err(error) => error,
         };
-        let refused = by.get(error.at()).copied().filter(|_| rounds < ROUNDS);
+        let alone = error.reason() != Kind::TooLarge && rounds < ROUNDS;
+        let refused = by.get(error.at()).copied().filter(|_| alone);
         let Some((at, candidate)) = refused.and_then(|at| Some((at, candidates.get(at)?))) else {
             return Err(error);
         };

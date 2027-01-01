@@ -655,8 +655,10 @@ comes round is listed, and what holds it is left out.
 
 The document is at most a megabyte, 128 levels deep, 1024 operations
 and 1024 webhooks, and the components its references name are 32
-megabytes, each counted as often as it is named. A larger one is refused,
-as is any version but 3.2, 3.1 and 3.0. An operation of `query`, or of a
+megabytes, each counted as often as it is named. Raise the limit a longer
+document passes with `Contract::read_any_within(document,
+Limits::new().bytes(4 * 1024 * 1024))`. A larger one is refused, as is any
+version but 3.2, 3.1 and 3.0. An operation of `query`, or of a
 method `additionalOperations` names, is listed as an operation left out.
 
 ## Clients

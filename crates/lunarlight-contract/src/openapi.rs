@@ -51,7 +51,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use lunarlight_codegen::Casing;
 use lunarlight_http::{Keyed, PathTemplate};
 use lunarlight_json::{
-    Document, Indent, LineEnd, New, Node, Options, Pointer, Value, parse, parse_unique,
+    Document, Indent, Limits as Bounds, LineEnd, New, Node, Options, Pointer, Value, parse,
+    parse_unique,
 };
 use lunarlight_typed::refs::{moved, tree};
 use lunarlight_typed::{DEFS, Types};
@@ -61,6 +62,7 @@ use crate::contract::Contract;
 use crate::error::{Error, Kind};
 use crate::format::Formats;
 use crate::keyed::{self, HEADER};
+use crate::limits::Limits;
 use crate::media::{EVENTS, FILE, JSON, STREAMED, is_json};
 use crate::operation::{Carried, Form, Held, Method, Operation, Query, Success};
 use crate::retirement::{self, RETIREMENT};
@@ -237,7 +239,8 @@ impl Contract {
     ///
     /// # Errors
     ///
-    /// [`Error`] of the kind [`Kind::Unread`] where the document is not
+    /// [`Error`] of the kind [`Kind::TooLarge`] where the document is longer
+    /// than a megabyte; [`Kind::Unread`] where it is not
     /// JSON with each key once, is not of `OpenAPI` 3.1 or 3.2, has a path that
     /// holds more than its operations, or an operation in other parts than
     /// the ones written: an `x-retirement` that says no retirement, a body
@@ -257,8 +260,20 @@ impl Contract {
     /// [`Kind::Format`]: a document another wrote names the formats it
     /// will, and each is kept as it is written.
     pub fn read(openapi: &str) -> Result<Self, Error> {
-        let document =
-            parse_unique(openapi, &Options::new()).map_err(|_| Error::new(Kind::Unread, ""))?;
+        Self::read_within(openapi, Limits::new())
+    }
+
+    /// The contract a document holds, as [`read`](Self::read) reads one,
+    /// within `limits` in place of the default ones: of them, the length of
+    /// the document, and the schemas and the work of its types, as the
+    /// others are of another writer's document. The contract keeps them, as
+    /// [`within`](Self::within) has it.
+    ///
+    /// # Errors
+    ///
+    /// As [`read`](Self::read), each bound the one of `limits`.
+    pub fn read_within(openapi: &str, limits: Limits) -> Result<Self, Error> {
+        let document = opened_within(openapi, limits)?;
         let root = document.root();
         let version = root
             .get("openapi".into())
@@ -275,7 +290,7 @@ impl Contract {
                 types.insert(schema.name(), &tree(schema, &moved).compact());
             }
         }
-        let mut contract = Self::new().taking(&types, Formats::Any)?;
+        let mut contract = Self::new().within(limits).taking(&types, Formats::Any)?;
         let guarded = guarded(root)?;
         if let Some((_, carrier)) = &guarded {
             contract = contract.guarded_by(carrier.clone())?;
@@ -305,6 +320,17 @@ impl Contract {
         }
         Ok(contract)
     }
+}
+
+/// The document `openapi` is, where it is no longer than `limits` say and
+/// JSON with each key once.
+pub(crate) fn opened_within(openapi: &str, limits: Limits) -> Result<Document<'_>, Error> {
+    let most = limits.most_bytes();
+    if openapi.len() > most {
+        return Err(Error::new(Kind::TooLarge, ""));
+    }
+    let options = Options::new().limits(Bounds::new().bytes(most));
+    parse_unique(openapi, &options).map_err(|_| Error::new(Kind::Unread, ""))
 }
 
 /// The places a type is named in an operation's document, written once

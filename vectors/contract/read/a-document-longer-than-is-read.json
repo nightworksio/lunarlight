@@ -1,0 +1,11 @@
+{
+  "component": "contract",
+  "case": "read/a-document-longer-than-is-read",
+  "input": {
+    "document": "{\"openapi\": \"3.1.0\", \"paths\": {}}",
+    "bytes": 32
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

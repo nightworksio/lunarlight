@@ -146,7 +146,7 @@ fn a_document_of_3_0_has_no_webhooks() {
 fn many(count: usize) -> String {
     let each: Vec<String> = (0..count)
         .map(|at| {
-            let named = if at == DELIVERIES { "Gone" } else { "Note" };
+            let named = if at == Limits::WEBHOOKS { "Gone" } else { "Note" };
             format!(
                 r##""w{at}": {{"post": {{"requestBody": {{"$ref": "#/components/requestBodies/{named}"}}}}}}"##
             )
@@ -157,10 +157,14 @@ fn many(count: usize) -> String {
 
 #[test]
 fn a_document_of_as_many_webhooks_as_are_read_is_read_and_nothing_of_one_more() {
-    let (contract, skipped) = sent("3.1.0", &many(DELIVERIES));
-    assert_eq!(contract.deliveries().len(), DELIVERIES);
+    let (contract, skipped) = sent("3.1.0", &many(Limits::WEBHOOKS));
+    assert_eq!(contract.deliveries().len(), Limits::WEBHOOKS);
     assert_eq!(skipped, Vec::<Skipped>::new());
-    let more = sending("3.1.0", &many(DELIVERIES.saturating_add(1)), COMPONENTS);
+    let more = sending(
+        "3.1.0",
+        &many(Limits::WEBHOOKS.saturating_add(1)),
+        COMPONENTS,
+    );
     let error = Contract::read_any(&more).unwrap_err();
     assert_eq!((error.reason(), error.at()), (Kind::TooLarge, "/webhooks"));
     // Were the one past the most read, its reference would be listed.
@@ -184,7 +188,7 @@ fn what_the_webhooks_name_is_read_as_far_as_its_bound_and_no_further() {
         r#"{{"schemas": {{"Note": {{"type": "object", "properties": {{"text": {{"type": "string"}}}}}}}}, "requestBodies": {{"Note": {}}}}}"#,
         body(&pad)
     );
-    let room = REACHED / long;
+    let room = Limits::REACHED / long;
     // 32 megabytes in all, as `Contract::read_any` says.
     assert_eq!(room, 512);
     let (contract, skipped) =

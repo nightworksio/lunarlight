@@ -87,6 +87,9 @@
 //! - [`Contract::read_any`] reads a document of any writer, of `OpenAPI`
 //!   3.2, 3.1 or 3.0: it keeps what a contract holds, and lists each part it
 //!   does not as a [`Skipped`], by its place and its [`Reason`].
+//!   [`Contract::read_any_within`] and [`Contract::read_within`] read a
+//!   document within [`Limits`] of the caller's, a longer one than the
+//!   megabyte read by default.
 //! - [`diff`] compares the contract released with the one a service
 //!   builds, and [`Diff::holds`] fails where a change breaks a client
 //!   written against the first: a release's check. An operation that is
@@ -186,6 +189,7 @@ mod diff;
 mod error;
 mod format;
 mod keyed;
+mod limits;
 mod media;
 mod members;
 mod openapi;
@@ -204,6 +208,7 @@ pub use contract::Contract;
 pub use delivery::Delivery;
 pub use diff::{Breaking, Change, Diff, Difference, diff, diff_on};
 pub use error::{Error, Kind};
+pub use limits::Limits;
 /// The languages a client is written in: `lunarlight-codegen`'s, so that a
 /// caller names one as every generator does.
 pub use lunarlight_codegen::Language;

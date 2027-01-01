@@ -189,7 +189,8 @@ Pointer and a reason named in snake case. Nothing is left out unsaid.
   it says `x-streamed`. A body of another media type alone leaves its
   operation out.
 - A document is a megabyte, 128 levels, 1024 operations and 1024 webhooks
-  at most. The components its references name are 32 megabytes at most,
+  at most, unless its caller says otherwise: `read_any_within` and
+  `read_within` take `Limits`, and only the 128 levels stay. The components its references name are 32 megabytes at most,
   each counted as often as it is named, so that one long component many
   operations name is not read past that.
 
