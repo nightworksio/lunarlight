@@ -166,7 +166,7 @@ test('a delivery is handed over as the module reads it', async () => {
     );
     await verify({ kind: 'stamped', header: 'h', prefix: 'p' } as never, {
         ...delivery,
-        clock: new StoppedClock(new Date(Number.NaN)),
+        clock: { now: () => new Date(Number.NaN) },
     });
     // A label is a stamped scheme's alone, and one beside a token is not handed over.
     await verify({ kind: 'token', header: 'h', label: 'v1' } as never, {
