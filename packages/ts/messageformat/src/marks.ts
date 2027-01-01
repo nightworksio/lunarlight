@@ -125,17 +125,18 @@ class Tags {
     }
 }
 
+/**
+ * A tag's name after its `<`, or its `</`, and what ends it. The name is a letter and then letters,
+ * digits, `-`, `_`, `.` and `:`, as HTML's custom elements and XML's prefixes write one. White
+ * space, a `/`, a `>` or the end of the text is after it, and what has anything else there is no
+ * tag: `<ann@example.org>` is an address in brackets.
+ */
+const NAMED = /^(\/?)([A-Za-z][\w.:-]*)(?=[\t\n\f\r />]|$)/;
+
 /** The tag whose `<` is before `text`, if it is one. */
 function tag(text: string, part: Text): Mark | undefined {
-    const close = text.startsWith('/');
-    const rest = close ? text.slice(1) : text;
-    // What holds an `@` before it ends or has an attribute is an address in brackets, as in
-    // `Ann <ann@example.org>`, and no tag.
-    if (/^[^\t\n\f\r />]*@/.test(rest)) {
-        return undefined;
-    }
-    const name = rest.replace(/[^A-Za-z0-9-][\s\S]*/, '');
-    return /^[A-Za-z]/.test(name)
-        ? [close ? 'close' : 'open', name, part.start, part.end]
-        : undefined;
+    const found = NAMED.exec(text);
+    return found === null
+        ? undefined
+        : [found[1] === '/' ? 'close' : 'open', String(found[2]), part.start, part.end];
 }
