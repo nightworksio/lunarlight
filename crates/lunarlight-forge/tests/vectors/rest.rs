@@ -12,7 +12,7 @@ use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
 use crate::call::{Call, Made, acted, got, listed, polled};
-use crate::item::{account, info, time};
+use crate::item::{account, info, properties, time};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -364,7 +364,8 @@ pub(crate) fn owned_repository(repository: &OwnedRepository) -> Json {
         "description": repository.description(), "url": repository.url(),
         "visibility": repository.visibility().name(), "archived": repository.archived(),
         "fork": repository.fork(), "default_branch": repository.default_branch(),
-        "topics": repository.topics(), "template": repository.template(),
+        "topics": repository.topics(), "properties": properties(repository.properties()),
+        "template": repository.template(),
         "language": repository.language(), "created": time(repository.created()),
         "updated": time(repository.updated()), "pushed": time(repository.pushed()),
     })

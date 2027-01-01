@@ -223,7 +223,8 @@
 //!   "repository_id", "ref", "ref_kind", "created" }`; an owner's
 //!   repository: `{ "id", "name", "path", "description", "url",
 //!   "visibility", "archived", "fork", "default_branch", "topics",
-//!   "template", "language", "created", "updated", "pushed" }`; and an
+//!   "properties", "template", "language", "created", "updated",
+//!   "pushed" }`, `properties` as a `source` writes them; and an
 //!   entry of a merge queue: `{ "number", "state", "said", "position",
 //!   "queued", "estimate", "by", "head", "url" }`, `estimate` in whole
 //!   seconds and `by` an account.

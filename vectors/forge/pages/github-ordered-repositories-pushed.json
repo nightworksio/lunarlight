@@ -32,6 +32,7 @@
           "topics": [
             "rust"
           ],
+          "properties": null,
           "created": "2026-01-01T00:00:00Z",
           "updated": "2026-01-02T00:00:00Z",
           "template": true,
@@ -49,6 +50,7 @@
           "fork": false,
           "default_branch": null,
           "topics": [],
+          "properties": null,
           "created": null,
           "updated": null,
           "template": false,

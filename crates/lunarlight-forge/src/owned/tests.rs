@@ -393,6 +393,27 @@ fn a_repository_says_whether_it_is_a_template_its_language_and_its_last_push() {
 }
 
 #[test]
+fn a_repository_says_its_custom_properties_where_its_listing_does() {
+    let body = |more: &str| {
+        format!(r#"[{{"id": 1, "name": "app", "full_name": "acme/app", "html_url": "u"{more}}}]"#)
+    };
+    let read = |more| listed(Forge::GitHub, body(more).as_bytes()).unwrap().0;
+    let set =
+        read(r#", "custom_properties": {"team": "core", "langs": ["rust", "ts"], "unset": null}"#);
+    let expected = [
+        ("langs".to_owned(), vec!["rust".to_owned(), "ts".to_owned()]),
+        ("team".to_owned(), vec!["core".to_owned()]),
+    ];
+    assert_eq!(set[0].properties(), Some(&expected[..]));
+    let none = read(r#", "custom_properties": {}"#);
+    assert_eq!(none[0].properties(), Some(&[][..]));
+    assert_eq!(read("")[0].properties(), None);
+    let refused = body(r#", "custom_properties": {"team": 1}"#);
+    let error = listed(Forge::GitHub, refused.as_bytes()).unwrap_err();
+    assert_eq!(error.reason(), Kind::Malformed);
+}
+
+#[test]
 fn a_github_organization_lists_its_repositories_custom_properties() {
     let organization = Api::github().organization("acme").unwrap();
     let body = json!([
