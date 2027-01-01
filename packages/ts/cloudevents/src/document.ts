@@ -3,7 +3,7 @@
 
 import { textOf } from '@nightworksio/lunarlight-shared';
 import { base64, fromBase64 } from '@nightworksio/lunarlight-encoding';
-import { type Node, parseUnique, quoted } from '@nightworksio/lunarlight-json';
+import { type Node, itemised, parseUnique, quoted } from '@nightworksio/lunarlight-json';
 
 import { Data, unread } from './data.ts';
 import { CloudEventError } from './error.ts';
@@ -39,22 +39,71 @@ export function readEvent(document: Uint8Array, limits: Limits = new Limits()): 
  * @throws {@link CloudEventError}, which names the attribute it is about and the place of its event
  */
 export function readBatch(document: Uint8Array, limits: Limits = new Limits()): CloudEvent[] {
-    const events = root(document, limits);
-    if (events.kind !== 'array') {
-        throw new CloudEventError('not_a_batch');
-    }
-    if (events.children.length > limits.mostEvents()) {
-        throw new CloudEventError('too_many_events');
-    }
-    return events.children.map((event, place) => {
+    return eventsOf(root(document, limits), limits).map((event, place) => {
         try {
             return one(document, event, limits);
         } catch (error) {
-            // Nothing else is thrown: `one` reads what is parsed already.
-            const { kind, attribute } = error as CloudEventError;
-            throw new CloudEventError(kind, attribute, place);
+            throw placed(error, place);
         }
     });
+}
+
+/**
+ * The answer for each event the bytes of a JSON document of a batch write, in their order: the
+ * event, or why it is none.
+ *
+ * {@link readBatch} reads a batch whole or not at all, so one producer's event that is off loses
+ * every other in its batch. Here it loses itself alone, whether it breaks a rule, nests past the
+ * limits, writes a name twice or is no JSON inside. A caller that acknowledges the batch has dealt
+ * with the refused ones too, as nobody sends them again.
+ *
+ * @throws {@link CloudEventError} where there is no batch to read events from: the document is too
+ *     large, no JSON around its events or no array, or has more events than the limits allow
+ */
+export function readEachOfBatch(
+    document: Uint8Array,
+    limits: Limits = new Limits(),
+): (CloudEvent | CloudEventError)[] {
+    const batch = reading(() => itemised(document, limits.json()));
+    return eventsOf(batch.outer().root(), limits).map((event, place) => {
+        try {
+            const item = batch.item(event);
+            if (item === undefined) {
+                // What stands for no item is a scalar.
+                throw new CloudEventError('not_an_event');
+            }
+            return one(item.bytes(), reading(() => item.read()).root(), limits);
+        } catch (error) {
+            return placed(error, place);
+        }
+    });
+}
+
+/** The values of the batch that `batch` is, no more than `limits` allow. */
+function eventsOf(batch: Node, limits: Limits): readonly Node[] {
+    if (batch.kind !== 'array') {
+        throw new CloudEventError('not_a_batch');
+    }
+    if (batch.children.length > limits.mostEvents()) {
+        throw new CloudEventError('too_many_events');
+    }
+    return batch.children;
+}
+
+/** `error`, why an event is none, of the event at `place` of its batch. */
+function placed(error: unknown, place: number): CloudEventError {
+    // Nothing else is thrown of an event that is being read.
+    const { kind, attribute } = error as CloudEventError;
+    return new CloudEventError(kind, attribute, place);
+}
+
+/** What `read` reads of a document, refused as the reader of JSON refuses it. */
+function reading<T>(read: () => T): T {
+    try {
+        return read();
+    } catch (error) {
+        throw new CloudEventError(unread(error));
+    }
 }
 
 /**
@@ -104,11 +153,7 @@ function root(document: Uint8Array, limits: Limits): Node {
     if (text === undefined) {
         throw new CloudEventError('json');
     }
-    try {
-        return parseUnique(text, limits.json()).root();
-    } catch (error) {
-        throw new CloudEventError(unread(error));
-    }
+    return reading(() => parseUnique(text, limits.json()).root());
 }
 
 /** The event `node` of `document` writes. */

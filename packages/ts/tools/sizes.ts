@@ -62,7 +62,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // An event, its data and its message, the JSON format and its batch, and the HTTP binding with
     // the words of each refusal, near 700 of it; JSON is `json`'s, a media type, a URI and a span's
     // context `http`'s and a moment `calendar`'s.
-    cloudevents: 4_600,
+    cloudevents: 4_800,
     // A `.env` and an INI reader and editor, Qt's escapes and typed values with them, regions, the
     // marker, dotted paths, the check that a value set reads back, an error's column and key path,
     // and a refusal of the TOML made this package's. YAML is `yaml`'s, TOML `toml`'s and SHA-256

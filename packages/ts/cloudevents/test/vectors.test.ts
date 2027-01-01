@@ -6,7 +6,7 @@ import { cases } from './cases.ts';
 
 test('every vector of vectors/cloudevents/ is answered', async () => {
     const all = cases();
-    expect(all).toHaveLength(176);
+    expect(all).toHaveLength(190);
     expect(await failures(all, answer, places)).toEqual([]);
 });
 

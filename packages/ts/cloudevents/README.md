@@ -30,7 +30,8 @@ events[0]?.data()?.text(); // '{"total":1250}'
 ```
 
 - `readEvent` and `writeEvent` are the JSON event format, `readBatch` and
-  `writeBatch` its batch.
+  `writeBatch` its batch. `readEachOfBatch` answers for each event of a batch
+  by itself, the event or a `CloudEventError`.
 - `Message.binary`, `structured` and `batched` write an event over HTTP, and
   `received` reads one in whichever mode it came.
 - An extension is a boolean, a whole number of 32 bits or a text, and is kept
