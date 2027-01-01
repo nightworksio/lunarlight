@@ -11,8 +11,8 @@ use fastly::http::{HeaderName, HeaderValue};
 use fastly::{Backend, Body};
 use lunarlight_egress::{Egress, Failed, NoResolver, Policy, Timeout, Unkept};
 use lunarlight_http::{
-    BodyPieces, Headers, Http, HttpError, Method, Request, Response, Streamed, StreamedHttp,
-    UnansweredKind,
+    BodyPieces, Headers, Http, HttpError, Method, Request, Response, ShownHeaders, Streamed,
+    StreamedHttp, UnansweredKind,
 };
 use lunarlight_secret::SecretText;
 
@@ -32,6 +32,7 @@ const PART: usize = 1 << 16;
 pub struct FastlyHttp {
     limits: Limits,
     total: Option<Duration>,
+    shown: ShownHeaders,
 }
 
 /// A client that sends what `policy` allows, as far as Fastly can keep it.
@@ -47,6 +48,7 @@ pub fn client(policy: Policy) -> Result<Egress<FastlyHttp, NoResolver>, Unkept> 
     let http = FastlyHttp {
         limits: Limits::of(&policy),
         total: policy.total.map(Timeout::get),
+        shown: policy.shown.clone(),
     };
     Egress::hosted(http, policy)
 }
@@ -142,11 +144,10 @@ impl FastlyHttp {
             .send(backend)
             .map_err(|error| deadline.unsent(error.root_cause(), now.elapsed()))?;
         deadline.kept()?;
-        let headers = Headers::received_bytes(
-            answer
-                .get_headers()
-                .map(|(name, value)| (name.as_str().to_owned(), value.as_bytes())),
-        );
+        let headers = answer
+            .get_headers()
+            .map(|(name, value)| (name.as_str().to_owned(), value.as_bytes()));
+        let headers = Headers::received_bytes_showing(headers, &self.shown);
         let status = answer.get_status().as_u16();
         let head = Response::new(status, headers, Vec::new()).within(request.reads());
         if !request.method.answered_with_body() {
