@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["robots-txt", "sitemap", "crawler", "rfc9309", "seo"]
+categories = ["web-programming", "parser-implementations"]
 
 [features]
 # `Error` and `WriteError` convert into a `lunarlight_problem::Problem`. Off
@@ -41,3 +43,6 @@ serde_json.workspace = true
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
