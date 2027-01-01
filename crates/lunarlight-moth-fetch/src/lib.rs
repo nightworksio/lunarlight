@@ -132,7 +132,8 @@
 //!   `cloudflare:sockets`' `connect` has, which `Ports::sockets` makes one
 //!   of `lunarlight-egress-workers` of. Each is held to an egress policy.
 //! - **Configuration**: `vars`, read by `Ports::var`, and `secret(name)`,
-//!   by `Ports::secret`, kept where it cannot be printed.
+//!   by `Ports::secret`, which waits where it answers a promise, as a store
+//!   of secrets does, kept where it cannot be printed.
 //! - **Stores**: `sql(kind)` and `kv(kind)`, the binding of the kind, which
 //!   the application makes the adapter of that kind of.
 //! - **The rest**: `ai` and `streams`, and any other member by

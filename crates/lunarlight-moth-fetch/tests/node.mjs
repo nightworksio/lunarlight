@@ -38,7 +38,12 @@ for (const level of ["debug", "info", "warn", "error"]) {
 // `fetch`.
 const ports = {
   vars: { REGION: "eu-west" },
-  secret: (name) => (name === "TOKEN" ? "hunter2" : undefined),
+  // One secret is held, one answered by a promise, and one refused by one.
+  secret: (name) => {
+    if (name === "LATER") return Promise.resolve("correct horse");
+    if (name === "REFUSED") return Promise.reject(new Error("the store refused hunter2"));
+    return name === "TOKEN" ? "hunter2" : undefined;
+  },
   fetch: (request) => fetch(request),
   // What the application makes ports of its own from: a model, a stream handed in as
   // `null`, which is none, and a database of one kind alone.
@@ -78,7 +83,7 @@ try {
     const token = await get("/token");
     check(`the secret handed in: ${token.status} ${token.body}`, token.status === 200 && token.body === "7");
     const probed = await get("/ports");
-    const told = "Ports { .. }\npacks false\na model\nunbound streams unbound: no port `streams` was handed in\na database\nunbound sql(pg) unbound: no port `sql(pg)` was handed in\na store\nunported unbound true: no port `connect` was handed in";
+    const told = "Ports { .. }\npacks false\na model\nunbound streams unbound: no port `streams` was handed in\na database\nunbound sql(pg) unbound: no port `sql(pg)` was handed in\na store\nunported unbound true: no port `connect` was handed in\n13\nunbound secret(REFUSED) unbound: no port `secret(REFUSED)` was handed in";
     check(`each other port: ${probed.status} ${JSON.stringify(probed.body)}`, probed.status === 200 && probed.body === told);
 
     // The limits the host keeps to.

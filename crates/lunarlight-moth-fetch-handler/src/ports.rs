@@ -6,13 +6,14 @@
 use std::error::Error;
 use std::fmt;
 
-use js_sys::Function;
+use js_sys::{Function, Promise};
 use lunarlight_egress::{Egress, NoResolver, Policy, Timed, Unkept};
 use lunarlight_egress_fetch::{FetchHttp, FetchTimer, client_through};
 use lunarlight_egress_workers::Workers;
 use lunarlight_secret::Secret;
 use lunarlight_store_js::member;
 use wasm_bindgen::{JsCast, JsValue};
+use wasm_bindgen_futures::JsFuture;
 use web_sys::TransformStream;
 
 use crate::written::{Piping, transform};
@@ -25,7 +26,8 @@ use crate::written::{Piping, transform};
 /// - `connect({ hostname, port }, options)`: a TCP connection opened, as
 ///   the socket port's opener is on a Worker; Deno, Node and Bun hand in one
 ///   of the same shape over their own sockets.
-/// - `secret(name)`: a secret's text, or `undefined`.
+/// - `secret(name)`: a secret's text or `undefined`, or a promise of either,
+///   as a store of secrets that is asked over the network answers.
 /// - `vars`: an object of the variables, each a text.
 /// - `sql(kind)` and `kv(kind)`: the binding of a database or of a
 ///   key-value store of that kind, which the adapter of that kind is made
@@ -133,14 +135,21 @@ impl Ports {
 
     /// The secret `name`, kept where it cannot be printed.
     ///
+    /// It waits, as JavaScript's `await` does, for what `secret` answers: a
+    /// runtime that holds its secrets answers a text at once, and one that
+    /// asks a store for them a promise. So an application is written once for
+    /// both, and a build that reads a secret is an `async fn`.
+    ///
     /// # Errors
     ///
-    /// [`Unbound`] where `secret` answers no text of the name.
-    pub fn secret(&self, name: &str) -> Result<Secret<String>, Unbound> {
-        let value = self
-            .asked("secret", name)?
-            .as_string()
-            .ok_or_else(|| Unbound(format!("secret({name})")))?;
+    /// [`Unbound`] where `secret` answers no text of the name, or a promise
+    /// that is refused, whose reason is not read: it is the store's, and may
+    /// quote what it was asked with.
+    pub async fn secret(&self, name: &str) -> Result<Secret<String>, Unbound> {
+        let unbound = || Unbound(format!("secret({name})"));
+        let answer = Promise::resolve(&self.asked("secret", name)?);
+        let value = JsFuture::from(answer).await.map_err(|_| unbound())?;
+        let value = value.as_string().ok_or_else(unbound)?;
         Ok(Secret::named(name, value))
     }
 

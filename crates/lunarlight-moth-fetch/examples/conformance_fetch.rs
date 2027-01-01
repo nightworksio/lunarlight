@@ -82,9 +82,13 @@ mod module {
         let receipts = vec!["receipts".to_owned()];
         let once = Once::new(MemoryKv::new(), SystemClock, SystemRandom, receipts);
         let region = ports.var("REGION")?;
-        let token = ports.secret("TOKEN")?;
+        let token = ports.secret("TOKEN").await?;
         let length = token.expose().len().to_string();
-        let probe = probed(ports);
+        let later = told(ports.secret("LATER").await, |later| {
+            Some(later.expose().len().to_string())
+        });
+        let refused = told(ports.secret("REFUSED").await, |_| None);
+        let probe = [probed(ports), later, refused].join("\n");
         let app = conformance::reading_within(limiter, once, Duration::from_secs(5))?;
         let app = conformance::later(app)?;
         let app = conformance::streaming(app)?
