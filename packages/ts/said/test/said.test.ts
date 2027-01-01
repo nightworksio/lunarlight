@@ -138,6 +138,14 @@ test('a sentence keeps its arguments as they were when it was checked', () => {
     expect(frozen.said.isOpen()).toBe(true);
 });
 
+test('a frozen list of which one argument is not frozen is copied', () => {
+    const loose = publicly('path', text('/run'));
+    const given = Object.freeze([Object.freeze(publicly('name', text('a'))), loose]);
+    const sentence = new Sentence('acme.what', 'Not sent.', given);
+    Object.assign(loose, { marking: 'private' });
+    expect(sentence.said.isOpen()).toBe(true);
+});
+
 test('a number that is not whole, or not held exactly, is no argument', () => {
     for (const value of [1.5, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 53]) {
         expect(() => whole(value), String(value)).toThrow(
