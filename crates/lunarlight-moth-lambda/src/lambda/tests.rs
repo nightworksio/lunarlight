@@ -696,6 +696,7 @@ fn an_application_that_writes_webhooks_and_has_no_database_for_them_is_not_start
         refused.to_string().contains("the webhooks it sends"),
         "{refused}"
     );
+    http.finish().unwrap();
 }
 
 /// A database that is not there.
