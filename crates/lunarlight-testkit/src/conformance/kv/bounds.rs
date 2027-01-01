@@ -13,10 +13,10 @@ use lunarlight_store::{Kv, StoreError, Together, Write, key_bytes, key_held, val
 
 use super::{Failure, cleared, ensure, key, made, under, value};
 
-/// The largest value a case writes. A store that keeps more, such as one in
+/// The largest value a case writes, 4 MiB. A store that keeps more, such as one in
 /// memory or a SQL database's, is held to its number by its own tests: a
 /// value as large would take more than a run has.
-pub(super) const MOST_TRIED_VALUE: usize = 4 * 1024 * 1024;
+pub(super) const MOST_TRIED_VALUE: usize = 4_194_304;
 
 /// A byte no store writes as it is, so a store that escapes the parts of a
 /// key writes the longest name it may be asked for.
