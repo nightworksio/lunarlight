@@ -326,6 +326,7 @@ mod tests {
         assert_eq!(last_of_both("ab", "cd", 3), ("bcd".to_owned(), true));
         assert_eq!(last_of_both("ab", "cd", 4), ("abcd".to_owned(), false));
         assert_eq!(last_of_both("ab", "cd", 1), ("d".to_owned(), true));
+        assert_eq!(last_of_both("", "cd", 1), ("d".to_owned(), true));
     }
 
     #[test]
