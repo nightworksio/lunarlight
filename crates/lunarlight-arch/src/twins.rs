@@ -48,7 +48,7 @@ fn identifiers(stream: TokenStream, into: &mut Vec<String>) {
 /// The name of the first public constant `source` declares: a `pub const`
 /// of a module or of a type, named in capitals. One a crate keeps to
 /// itself, `const` or `pub(crate) const`, is none, and neither is a
-/// `pub const fn` or [`CATALOG`]. `None` too when the text is not Rust.
+/// `pub const fn` or `MESSAGES`, a catalog. `None` too when the text is not Rust.
 #[must_use]
 pub fn constant(source: &str) -> Option<String> {
     let mut names = Vec::new();
