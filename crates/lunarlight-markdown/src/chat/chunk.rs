@@ -710,14 +710,13 @@ fn places(piece: &Piece, level: Level) -> Vec<usize> {
     let bytes = text.as_bytes();
     // Where each character or grapheme starts but the first, which starts
     // the piece, where no cut is.
-    let starts: Vec<usize> = match level {
-        Level::Characters => text.char_indices().skip(1).map(|(at, _)| at).collect(),
-        _ => {
-            let mut ends: Vec<usize> = grapheme::ends(&text).collect();
-            // The last ends the piece, where no cut is either.
-            ends.pop();
-            ends
-        }
+    let starts: Vec<usize> = if matches!(level, Level::Characters) {
+        text.char_indices().skip(1).map(|(at, _)| at).collect()
+    } else {
+        let mut ends: Vec<usize> = grapheme::ends(&text).collect();
+        // The last ends the piece, where no cut is either.
+        ends.pop();
+        ends
     };
     let starts = starts.into_iter().filter(|&at| {
         let before = bytes.get(at.saturating_sub(1)).copied();
