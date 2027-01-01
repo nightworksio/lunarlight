@@ -537,9 +537,11 @@ The other engines that speak to a service are in
   pages answer `304` to the validators a poll kept, in the same orders
   and with a GitLab group's subgroups. `repositories` asks GraphQL where
   that says more.
-- `found_branch` makes a GitHub branch with no history of `Files`, however
-  many: the bytes that are no text as blobs, the tree, a commit with no
-  parent, and the branch last, so a refusal leaves none half made.
+- `found_branch` makes a branch with no history of `Files`, however many, in
+  one commit. On GitHub: the bytes that are no text as blobs, the tree, a
+  commit with no parent, and the branch last, so a refusal leaves none half
+  made. On GitLab and Forgejo it is the first commit of a repository that
+  holds none, and in any other `unsupported`.
 - `commit_at` and `replace_tree` write `Files` on a GitHub branch from the
   full sha of the head the caller knows, no revision of each named and no
   bound on how many. `commit_at` writes some in one `createCommitOnBranch`.
