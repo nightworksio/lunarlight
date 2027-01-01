@@ -54,9 +54,10 @@ The same problem said many times is said once, with its count:
 ```rust
 let closed = Problem::new(ACME_E0001, "The warehouse is closed.", "Nothing ships.", "Wait.");
 let once = folded([closed.clone()]);
-assert_eq!(once[0].said(), None);
+assert_eq!(once[0].times_said(), None);
 let twice = folded([closed.clone(), closed]);
-assert_eq!(twice[0].said().as_deref(), Some("this happened 2 times"));
+let said = twice[0].times_said().expect("it came twice");
+assert_eq!(said.english(), "this happened 2 times");
 ```
 
 A problem that ended some work part-way says what each step came to, so a
