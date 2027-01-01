@@ -224,11 +224,30 @@ fn run(profile: &Profile, pieces: &[&Piece]) -> Message {
         }
         let joined = pieces.get(from..=index).unwrap_or_default();
         let before = joined.first().map_or(&[][..], |piece| &piece.before);
-        let events = joined.iter().flat_map(|piece| &piece.events);
-        all.extend(framed(before, events, &piece.after));
+        all.extend(framed(before, rejoined(joined).iter(), &piece.after));
         from = index.saturating_add(1);
     }
     super::write(profile, all.iter())
+}
+
+/// The steps of `pieces`, in order, a text or a code that was cut between two
+/// of them whole again. Left in two, a code's marks would stand within it and
+/// take room that a part has for more, and the spaces at the end of a part
+/// would be taken off the last of them alone.
+fn rejoined(pieces: &[&Piece]) -> Vec<Event> {
+    let mut events: Vec<Event> = Vec::new();
+    for piece in pieces {
+        let mut own = piece.events.as_slice();
+        if let Some((first, rest)) = own.split_first()
+            && let (Some(Event::Code(held)), Event::Code(more))
+            | (Some(Event::Text(held)), Event::Text(more)) = (events.last_mut(), first)
+        {
+            held.push_str(more);
+            own = rest;
+        }
+        events.extend_from_slice(own);
+    }
+    events
 }
 
 /// The steps that open `open` again. A numbered list goes on from the item
@@ -812,7 +831,8 @@ fn first(profile: &Profile, pieces: &[Piece], count: usize) -> (Message, usize, 
 ///
 /// A part is counted in units: a piece, or each of the runs a gathered
 /// piece holds, so a part may end within a gathered piece, as it would
-/// between the pieces it was gathered of.
+/// between the pieces it was gathered of. A part that would show nothing is
+/// left out.
 fn pack(profile: &Profile, mut pieces: Vec<Piece>, test: Fits<'_>) -> Vec<Message> {
     let mut parts = Vec::new();
     let mut left = pieces
@@ -829,7 +849,11 @@ fn pack(profile: &Profile, mut pieces: Vec<Piece>, test: Fits<'_>) -> Vec<Messag
         let fits = |count: usize| test(&first(profile, rest, count).0, part);
         let count = longest(left, &fits).max(1);
         let (message, whole, tail) = first(profile, rest, count);
-        parts.push(message);
+        // Spaces with no room beside what is around them are what a cut leaves
+        // at an edge: a message of nothing, which no service takes.
+        if !message.body.is_empty() {
+            parts.push(message);
+        }
         start = start.saturating_add(whole);
         if let Some(tail) = tail
             && let Some(cut) = pieces.get_mut(start)
