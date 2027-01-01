@@ -3,10 +3,10 @@ import { days } from '@nightworksio/lunarlight-calendar';
 import { expect, test } from 'vitest';
 
 import { Rule } from '../src/rule.ts';
+import { DAY } from '../src/value.ts';
 import {
     Budget,
     CYCLE,
-    DAY,
     type Ends,
     MOST_STEPS_OF_AN_EXPANSION,
     MOST_TIMES,

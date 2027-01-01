@@ -4,7 +4,8 @@ import { days } from '@nightworksio/lunarlight-calendar';
 import { expect, test } from 'vitest';
 
 import { Rule } from '../src/rule.ts';
-import { Budget, DAY, type Ends, type Walked, walk } from '../src/walk.ts';
+import { DAY } from '../src/value.ts';
+import { Budget, type Ends, type Walked, walk } from '../src/walk.ts';
 
 const wall = (year: number, month: number, day: number, hour = 0): number =>
     Date.UTC(year, month - 1, day, hour) / 1000;
