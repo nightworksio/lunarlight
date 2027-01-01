@@ -33,7 +33,7 @@ final class YamlNoTraceShowsTest extends TestCase
             ],
             'an edit at no path' => [
                 static function (): mixed {
-                    Yaml\Edit::read(self::SECRET . ': 1')->set([self::SECRET], self::SECRET);
+                    Yaml\Edit::read(self::SECRET . ': 1')->set([self::SECRET, self::SECRET], self::SECRET);
 
                     return null;
                 },
