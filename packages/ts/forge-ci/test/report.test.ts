@@ -641,6 +641,11 @@ describe('a check run changed', () => {
         const cause = refused.cause as ForgeError;
         expect([cause.kind, cause.status, cause.answered]).toEqual(['forbidden', 403, 'no']);
         expect(refused.message).toBe(`${cause.message}, after 50 annotations were sent`);
+        // The refusal's own message is within this one, and the forge's words in neither.
+        const { given } = refused.said;
+        expect(refused.said.id).toBe('forge.annotated.refused');
+        expect(JSON.stringify(refused.said)).toContain(JSON.stringify(cause.said));
+        expect(given).toHaveLength(2);
         // What a caller's own client threw is no refusal of the forge's.
         const hung = new Error('hung up');
         const unanswered = new AnnotateError(hung, 2);
@@ -650,6 +655,7 @@ describe('a check run changed', () => {
             hung,
         ]);
         expect(unanswered.message).toBe('nothing answered, after 2 annotations were sent');
+        expect(JSON.stringify(unanswered.said)).toContain('"forge.reason.unanswered"');
     });
 
     test('begins again where it is started again, and runs through a client', async () => {

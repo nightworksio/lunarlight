@@ -207,7 +207,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // written on a commit: a status as each forge names its state, GitHub's check run made and
     // changed, each text held to what GitHub documents, and its annotations sent fifty to a
     // request with those sent counted where one is refused.
-    'forge-ci': 6_500,
+    // Raised for the id and the arguments of what each error says.
+    'forge-ci': 6_700,
     // Raised for a branch made with no history, its first commit through GitHub's Git data API or
     // in an empty repository through GitLab's and Forgejo's, and one ensured, made only where a
     // read finds none; and for a set of files written, each read and asked of, and those that
