@@ -171,10 +171,7 @@ export class Found {
      * where it is: `before` the window, `in` it, `past` its end, which every later one is too, or
      * `after` the latest held once one past the most are held, so that it is let go at once.
      */
-    #keep(
-        at: number | undefined,
-        firing: Omit<Firing, 'at'>,
-    ): 'before' | 'in' | 'past' | 'after' {
+    #keep(at: number | undefined, firing: Omit<Firing, 'at'>): 'before' | 'in' | 'past' | 'after' {
         if (at === undefined) {
             return 'past';
         }

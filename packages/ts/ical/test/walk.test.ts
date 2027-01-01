@@ -233,10 +233,7 @@ test('a period before the window is one step once one of its shape was examined'
         wall(1980, 1, 1),
         ends([2026, 12, 31], wall(2026, 1, 1)),
     );
-    expect([yearlyWalked.times.map(iso), yearly]).toEqual([
-        ['2026-01-01T00:00:00'],
-        1 + 366 + 365,
-    ]);
+    expect([yearlyWalked.times.map(iso), yearly]).toEqual([['2026-01-01T00:00:00'], 1 + 366 + 365]);
     // A rule with no count takes no period before the window's but the one that holds it, which is
     // examined: April ends before June, its 30 days, and July is past the last day.
     const quarters = ends([2026, 6, 30], wall(2026, 6, 1));

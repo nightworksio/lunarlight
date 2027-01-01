@@ -246,10 +246,18 @@ class Defined implements Zone {
         const skipping = new Heap<Skipped>((a, b) => a.rank < b.rank);
         let [nextHeld, nextGap] = [0, 0];
         for (const point of points) {
-            for (; nextHeld < held.length && (held[nextHeld] as Held).start <= point; nextHeld += 1) {
+            for (
+                ;
+                nextHeld < held.length && (held[nextHeld] as Held).start <= point;
+                nextHeld += 1
+            ) {
                 holding.push(held[nextHeld] as Held);
             }
-            for (; nextGap < gaps.length && (gaps[nextGap] as Skipped).start <= point; nextGap += 1) {
+            for (
+                ;
+                nextGap < gaps.length && (gaps[nextGap] as Skipped).start <= point;
+                nextGap += 1
+            ) {
                 skipping.push(gaps[nextGap] as Skipped);
             }
             while ((holding.peek()?.end ?? Number.POSITIVE_INFINITY) <= point) {
@@ -286,7 +294,10 @@ class Defined implements Zone {
     offsets(at: number): readonly [number, number] {
         const [early, late] = [at - THREE_DAYS, at + THREE_DAYS];
         const transitions = this.#transitions;
-        const first = search(transitions.length, (place) => Number(transitions[place]?.at) <= early);
+        const first = search(
+            transitions.length,
+            (place) => Number(transitions[place]?.at) <= early,
+        );
         const last = search(transitions.length, (place) => Number(transitions[place]?.at) <= late);
         const near = transitions
             .slice(first, last)
