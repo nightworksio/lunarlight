@@ -115,6 +115,10 @@
 //! `0` where the files were written, and `1` where a step failed: the command
 //! names the step, what went wrong and what to do about it. A module larger
 //! than `--budget`, as its smallest form is downloaded, is such a failure.
+//!
+//! With the `problem` feature, which is off by default, the `Failed` a program
+//! that builds through this crate is handed explains itself as a
+//! `lunarlight_problem::Problem`.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so each
@@ -133,6 +137,8 @@ mod options;
 mod output;
 mod pack;
 mod pins;
+#[cfg(feature = "problem")]
+mod problem;
 mod programs;
 mod sheet;
 

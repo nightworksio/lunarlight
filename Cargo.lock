@@ -2174,6 +2174,7 @@ dependencies = [
  "brotli",
  "lunarlight-crypto",
  "lunarlight-gzip",
+ "lunarlight-problem",
  "lunarlight-spa",
  "lunarlight-testkit",
  "serde",

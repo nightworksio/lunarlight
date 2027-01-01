@@ -118,6 +118,10 @@ name one.
 names the step, what went wrong and what to do about it. A module larger
 than `--budget`, as its smallest form is downloaded, is such a failure.
 
+With the `problem` feature, which is off by default, the `Failed` a program
+that builds through this crate is handed explains itself as a
+`lunarlight_problem::Problem`.
+
 ## Lunarlight
 
 One of [Lunarlight](../../README.md)'s independent components: take it alone,
