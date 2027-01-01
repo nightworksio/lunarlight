@@ -64,7 +64,7 @@ const environed = async (send) => {
 // after them a panic, which ends its instance.
 const asked = async (port) => {
   const send = overHttp(port);
-  const held = { unwinds: false, clients: false, leave: leaving(port, () => log()) };
+  const held = { unwinds: false, holds: false, clients: false, leave: leaving(port, () => log()) };
   const conforms = await conform(send, held);
   return [
     ...conforms,
