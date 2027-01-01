@@ -8,7 +8,7 @@ use crate::{Calendar, Limits};
 
 /// A place on line `line`, its byte made up.
 fn on(line: usize) -> Place {
-    Place::at(line * 10, line)
+    Place::at(line.saturating_mul(10), line)
 }
 
 fn at(text: &str) -> Timestamp {
