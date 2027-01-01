@@ -396,7 +396,7 @@ grant. A link is a secret until it expires.
 
 See the
 [crate README](../../crates/lunarlight-files/README.md) and
-[the spec](../spec/l3-storage.md).
+[the spec](../spec/l3-files.md).
 
 ## `claim`
 

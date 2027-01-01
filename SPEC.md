@@ -500,6 +500,7 @@ Each layer's components are described in a file of their own:
   `places`, `said`, `textmark`, `forges`.
 - [L1 values](.docs/spec/l1.md), [those of HTTP](.docs/spec/l1-http.md),
   [those that read and write a written form](.docs/spec/l1-formats.md),
+  [schemas and the code written from them](.docs/spec/l1-schemas.md),
   [versions, identifiers and URLs](.docs/spec/l1-names.md), [those that read
   an archive](.docs/spec/l1-archives.md), and [keys, signatures and sealed
   values](.docs/spec/l1-crypto.md): `http`, `socket`, `problem`, `locale`,
@@ -527,7 +528,8 @@ Each layer's components are described in a file of their own:
   `translate`, `mcp`, `browser`, `prose`, `spa`, `client`, `shortcuts`,
   `parts`, `dom`, `leptos`, `promql`, `contract`, `activitypub` and `chat`.
 - [L3 edges](.docs/spec/l3.md), [those that keep
-  data](.docs/spec/l3-storage.md), [those that carry an application's
+  data](.docs/spec/l3-storage.md), [the one that keeps
+  files](.docs/spec/l3-files.md), [those that carry an application's
   work](.docs/spec/l3-work.md), and [sign-in](.docs/spec/l3-signin.md): `egress`, `native`, `trace-grpc`, `stop-tokio`, `mcp-tokio`, `open`, `prompt`, `pace`, `store`, `cache`,
   `store-js`, `store-postgres-dialect`, `store-sqlite-dialect`, `audit`, `files`,
   `files-std`, `files-s3`, `files-r2`, `files-forge`, `claim`, `claim-std`,
