@@ -68,12 +68,20 @@ guarded thing that keeps no fence is guarded but for that moment.
 A claim is as good as the disk's promise that of two that make one file
 one succeeds. Files that cannot make it refuse the claim, so it is an
 error there and never held by two. `lunarlight-files-std` asks the file
-system for the step that makes it, a hard link on NFS, or the name taken
-before the file is filled where there is none. A file that holds nothing
-is therefore nobody's claim, and its number is passed.
+system for the step that makes it, and for a hard link where it has none,
+as on NFS.
+
+A file system with neither, as FAT, could have the name taken by an empty
+file before it is filled. Another holder would take that for nobody's while
+its maker still writes it. So a claim there is refused, as
+`FilesErrorKind::Unsupported` with the reason, before anybody holds it.
+
+An empty file that stands at a number all the same, as a disk may leave
+one, is nobody's claim: its number is passed, so it locks nobody out.
 
 What another machine wrote is seen once the disk's cache lets it be, a
-minute on some, so the lifetime is chosen well above that. Holders on other machines are judged by their silence.
+minute on some, so the lifetime is chosen well above that. Holders on other
+machines are judged by their silence.
 
 ```rust
 use std::time::Duration;

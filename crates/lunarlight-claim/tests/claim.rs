@@ -421,6 +421,21 @@ mod claim {
     }
 
     #[test]
+    fn files_that_cannot_name_one_whole_refuse_the_claim_with_nobody_holding_it() {
+        let machine = Machine::default();
+        let claim = machine.claim();
+        let refusal = || {
+            let detail = "its file system has no hard links";
+            FilesError::new(FilesErrorKind::Unsupported, &at(1), detail)
+        };
+        machine.files.fail_writes(&at(1), Fails::Once, refusal());
+        let refused = machine.ran(claim.take("one")).unwrap_err();
+        assert_eq!(refused, ClaimError::Files(refusal()));
+        assert_eq!(machine.ran(claim.standing()), Ok(None));
+        assert_eq!(machine.presence.known(), Vec::<String>::new());
+    }
+
+    #[test]
     fn a_claim_is_seized_from_a_holder_that_lives_and_they_find_out() {
         let machine = Machine::default();
         let claim = machine.claim();
@@ -923,12 +938,19 @@ mod claim {
 
     #[test]
     fn the_files_are_made_as_the_caller_says() {
+        // A claim takes its name in one step beside, and its release needs none.
         let machine = Machine::default();
         drop(held(machine.ran(machine.claim().take("one"))));
-        assert_eq!(machine.files.kept(&at(1)), Some(Kept::OWNER));
+        assert_eq!(
+            machine.files.kept(&at(1)),
+            Some(Kept::OWNER.named_whole(true))
+        );
         let shared = machine.claim().kept(Kept::SHARED);
         let second = held(machine.ran(shared.take("two")));
-        assert_eq!(machine.files.kept(&at(2)), Some(Kept::SHARED));
+        assert_eq!(
+            machine.files.kept(&at(2)),
+            Some(Kept::SHARED.named_whole(true))
+        );
         assert_eq!(machine.ran(shared.release(second)), Ok(true));
         assert_eq!(machine.files.kept(&at(2)), Some(Kept::SHARED));
     }
