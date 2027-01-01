@@ -4,7 +4,7 @@
 //! Matrix has no buttons: a member presses one by giving its command.
 
 use jiff::Timestamp;
-use lunarlight_json::{Node, Value};
+use lunarlight_json::{Itemised, Limits, Node, Options, Toward, Value};
 
 use super::rules::Word;
 use super::{
@@ -12,7 +12,6 @@ use super::{
     Reply, Taking, To, user_id,
 };
 use crate::answer::shaped;
-use crate::apart::{Apart, Step};
 use crate::history::{at, list_at, text_at};
 use crate::request::MATRIX_MESSAGE;
 use crate::target::room_id;
@@ -134,37 +133,40 @@ pub(super) fn read(
     rules: CommandRules,
     body: &[u8],
 ) -> Option<Vec<Interaction>> {
-    let apart = apart(body, rules.most_transaction(), &[Step::Named("events")])?;
+    let events = itemised(body, rules.most_transaction(), &[Toward::Named("events")])?;
     let word = rules.word(prefix);
-    let outer = apart.outer()?;
+    let outer = events.outer().ok()?;
     let said = list_at(&outer.root(), "events")?
-        .filter_map(|event| said(word, own, None, &apart, &event))
+        .filter_map(|event| said(word, own, None, &events, &event))
         .collect();
     Some(said)
 }
 
-/// `body`, of at most `most` bytes, taken apart at the lists of events `way`
+/// `body`, of at most `most` bytes, read event by event of the lists `way`
 /// leads to. A homeserver bounds the bytes of an event and not its depth,
 /// and sends a transaction it has no answer to again, so one that nests deep
 /// takes itself alone out of what is read. None where the body is longer, or
 /// is not JSON around its events.
-pub(super) fn apart<'b>(body: &'b [u8], most: usize, way: &[Step<'_>]) -> Option<Apart<'b>> {
-    (body.len() <= most)
-        .then(|| Apart::of(body, MOST_DELIVERY_DEPTH, way, &[]))
-        .flatten()
+pub(super) fn itemised<'b>(
+    body: &'b [u8],
+    most: usize,
+    way: &[Toward<'_>],
+) -> Option<Itemised<'b>> {
+    let limits = Limits::default().bytes(most).depth(MOST_DELIVERY_DEPTH);
+    Itemised::of(body, &Options::new().limits(limits), way, &[]).ok()
 }
 
-/// What `event`, one of a list of `apart`, says: the command it gives in the
+/// What `event`, one of a list of `events`, says: the command it gives in the
 /// room `room`, or in the one it names where the list is of many, and
 /// [`Interaction::Unreadable`] where it cannot be read.
 pub(super) fn said(
     word: Word<'_>,
     own: &Own,
     room: Option<&str>,
-    apart: &Apart<'_>,
+    events: &Itemised<'_>,
     event: &Node<'_>,
 ) -> Option<Interaction> {
-    let Some(read) = apart.item(event) else {
+    let Some(read) = events.item(event).and_then(|item| item.read().ok()) else {
         return Some(Interaction::Unreadable);
     };
     let event = read.root();

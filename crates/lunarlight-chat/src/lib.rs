@@ -238,7 +238,6 @@
 
 mod act;
 mod answer;
-mod apart;
 mod app;
 mod bot;
 mod button;
