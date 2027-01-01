@@ -46,6 +46,7 @@ use Lunarlight\Http\Percent;
 use Lunarlight\Http\PercentError;
 use Lunarlight\Http\Plain;
 use Lunarlight\Http\Proxy;
+use Lunarlight\Http\QueryReading;
 use Lunarlight\Http\Reference;
 use Lunarlight\Http\SameSite;
 use Lunarlight\Http\Scope;
@@ -137,7 +138,10 @@ final class HttpVectorsTest extends VectorsTestCase
                 'resolve' => Reference::resolve($input->text('base'), $input->text('reference')),
                 'segment' => PathTemplate::isSegmentValue($input->text('text')),
                 'structured' => self::dictionary($input->text('field')),
-                'target' => self::target($input->text('target')),
+                'target' => self::target(
+                    $input->text('target'),
+                    QueryReading::from($input->maybe('query_reading') ?? 'strict'),
+                ),
                 'template' => self::template($path, $input),
                 'token' => Headers::isToken($input->text('text')),
                 default => throw new RuntimeException("no kind of case {$kind}"),
@@ -679,10 +683,10 @@ final class HttpVectorsTest extends VectorsTestCase
     }
 
     /** @return array<string, mixed> */
-    private static function target(string $text): array
+    private static function target(string $text, QueryReading $query): array
     {
         try {
-            $target = Target::read($text);
+            $target = Target::read($text, query: $query);
         } catch (TargetError $refused) {
             return ['kind' => $refused->kind(), 'at' => $refused->at];
         }

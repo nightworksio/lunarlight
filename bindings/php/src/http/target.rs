@@ -13,11 +13,22 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::ZendHashTable;
 
-use super::refusal::Refusal as _;
+use super::refusal::{Refusal as _, kinds};
 use super::{TargetError, held, listed, secret_text, text_from};
 use crate::number;
 use crate::secret::{Secret, SecretText};
 use crate::thrown::made_by_factories;
+
+kinds!(
+    /// How the query of a target is read. Its path is read one way.
+    QueryReading = "Lunarlight\\Http\\QueryReading", default Strict, into lunarlight_http::QueryReading, [
+        /// As RFC 3986 writes a query.
+        Strict = "Strict": "strict",
+        /// As its client wrote it: every byte of ASCII that is seen but
+        /// `#`, and no name that holds a `%`.
+        AsWritten = "AsWritten": "as_written",
+    ]
+);
 
 /// A request's target in origin form (RFC 9112, section 3.2.1), as its
 /// bytes arrived, in the normal form: a path of segments that are none of
@@ -37,16 +48,18 @@ impl Target {
     /// what RFC 9112 asks every server to take.
     const MOST_BYTES: i64 = 8000;
 
-    /// `raw` read as a request's target, within `most` bytes.
+    /// `raw` read as a request's target, within `most` bytes, its query as
+    /// `query` says.
     ///
     /// # Errors
     ///
     /// A `TargetError` naming the first rule of the normal form it breaks,
     /// and the first byte that breaks it, and a `ValueError` where `most`
     /// is below zero.
-    #[php(sensitive(raw), defaults(most = 8000))]
-    pub fn read(raw: &str, most: i64) -> Result<Self, PhpException> {
-        lunarlight_http::Target::read_within(raw, number::count(most, "the most bytes")?)
+    #[php(sensitive(raw), defaults(most = 8000, query = QueryReading::Strict))]
+    pub fn read(raw: &str, most: i64, query: QueryReading) -> Result<Self, PhpException> {
+        let most = number::count(most, "the most bytes")?;
+        lunarlight_http::Target::read_as(raw, most, query.read())
             .map(|target| Self(Some(target)))
             .map_err(TargetError::thrown)
     }

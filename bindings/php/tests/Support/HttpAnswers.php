@@ -18,6 +18,7 @@ use Lunarlight\Http\PartError;
 use Lunarlight\Http\Request;
 use Lunarlight\Http\Response;
 use Lunarlight\Http\UnansweredKind;
+use Lunarlight\Http\UnconnectedKind;
 use Lunarlight\Http\WrittenLink;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
@@ -282,7 +283,11 @@ final class HttpAnswers
         }
         $url = $input->text('url');
         $reason = $input->text('reason');
-        $error = HttpError::of($kind, $url, $reason)->after($input->number('attempts'));
+        $why = $input->maybe('unconnected');
+        $error = $why === null
+            ? HttpError::of($kind, $url, $reason)
+            : HttpError::unconnecting($url, UnconnectedKind::from($why), $reason);
+        $error = $error->after($input->number('attempts'));
 
         return ['ok' => [
             'kind' => $error->kind(),
@@ -290,6 +295,7 @@ final class HttpAnswers
             'reason' => $error->reason,
             'attempts' => $error->attempts,
             'connected' => $error->connected,
+            'unconnected' => $error->unconnected()?->value,
         ]];
     }
 

@@ -22,6 +22,7 @@ use Lunarlight\Http\NextPageError;
 use Lunarlight\Http\NextPageFault;
 use Lunarlight\Http\PartError;
 use Lunarlight\Http\PartKind;
+use Lunarlight\Http\QueryReading;
 use Lunarlight\Http\ReadBack;
 use Lunarlight\Http\Request;
 use Lunarlight\Http\Response;
@@ -32,7 +33,9 @@ use Lunarlight\Http\SessionKind;
 use Lunarlight\Http\Stamped;
 use Lunarlight\Http\Step;
 use Lunarlight\Http\Target;
+use Lunarlight\Http\TargetError;
 use Lunarlight\Http\UnansweredKind;
+use Lunarlight\Http\UnconnectedKind;
 use Lunarlight\Http\Untaken;
 use Lunarlight\Http\Validators;
 use Lunarlight\Http\WrittenLink;
@@ -149,6 +152,35 @@ final class HttpAnswersTest extends TestCase
                 ],
             ],
         );
+    }
+
+    public function testAConnectionNotMadeSaysWhyAndNoOtherFailureDoes(): void
+    {
+        $error = HttpError::unconnecting(
+            'https://ana:hunter2@api.example/',
+            UnconnectedKind::Untrusted,
+            'invalid peer certificate: UnknownIssuer',
+            2,
+        );
+
+        self::assertSame(
+            [UnansweredKind::Unconnected, UnconnectedKind::Untrusted, 2, 'https://[REDACTED]@api.example/'],
+            [$error->unanswered, $error->unconnected(), $error->attempts, $error->url],
+        );
+        self::assertSame(UnconnectedKind::Untrusted, $error->after(3)->unconnected());
+        $untold = HttpError::of(UnansweredKind::Unconnected, 'https://api.example/', 'down');
+        self::assertSame(UnconnectedKind::Other, $untold->unconnected());
+        $late = HttpError::of(UnansweredKind::TimedOut, 'https://api.example/', 'late');
+        self::assertNull($late->unconnected());
+    }
+
+    public function testATargetsQueryIsLeftAsItWasWrittenWhereAskedSo(): void
+    {
+        $target = Target::read('/items?ids[]=1&sort=name|asc', query: QueryReading::AsWritten);
+
+        self::assertSame('ids[]=1&sort=name|asc', $target->query()?->expose());
+        $this->expectException(TargetError::class);
+        Target::read('/items?ids[]=1&sort=name|asc');
     }
 
     public function testAResponseSaysWhatAClientReadsOfIt(): void

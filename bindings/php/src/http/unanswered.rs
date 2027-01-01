@@ -1,5 +1,6 @@
-//! `Lunarlight\Http\HttpError`: nothing answered a request, and
-//! `UnansweredKind`, how far it got before it went unanswered.
+//! `Lunarlight\Http\HttpError`: nothing answered a request;
+//! `UnansweredKind`, how far it got before it went unanswered; and
+//! `UnconnectedKind`, why no connection was made.
 //!
 //! A client's own account of a failure quotes the URL it failed on, so the
 //! error holds both without their credentials, as the crate makes it: its
@@ -39,6 +40,18 @@ kinds!(
     ]
 );
 
+kinds!(
+    /// Why no connection to a host was made.
+    UnconnectedKind = "Lunarlight\\Http\\UnconnectedKind", default Other, into lunarlight_http::UnconnectedKind, [
+        /// The time a connection may take to open passed first.
+        TimedOut = "TimedOut": "timed_out",
+        /// The certificate the host, or a proxy on the way, showed was refused.
+        Untrusted = "Untrusted": "untrusted",
+        /// Anything else, or the client does not tell.
+        Other = "Other": "other",
+    ]
+);
+
 /// Nothing answered: how far the request got, the URL that was tried and
 /// the client's account of why, each without its credentials, and how many
 /// times it was tried. A status code, a refusal among them, is a
@@ -74,6 +87,24 @@ impl HttpError {
         attempts: i64,
     ) -> Result<Zval, PhpException> {
         let made = lunarlight_http::HttpError::new(unanswered.read(), &url_of(url)?, reason);
+        Self::object(made.after(crate::number::count(attempts, "attempts")?))
+    }
+
+    /// No connection to the host of `url` was made, as `why` tells the
+    /// caller and for the `reason` the client gives, after `attempts` in
+    /// all. The URL and the reason are withheld as `of()` withholds them.
+    ///
+    /// # Errors
+    ///
+    /// As `of()`.
+    #[php(sensitive(url, reason), defaults(attempts = 1))]
+    pub fn unconnecting(
+        url: &Zval,
+        why: UnconnectedKind,
+        reason: &str,
+        attempts: i64,
+    ) -> Result<Zval, PhpException> {
+        let made = lunarlight_http::HttpError::unconnecting(&url_of(url)?, why.read(), reason);
         Self::object(made.after(crate::number::count(attempts, "attempts")?))
     }
 
@@ -127,6 +158,17 @@ impl HttpError {
     #[php(getter)]
     pub fn get_connected(&self) -> Result<bool, PhpException> {
         Ok(held(self.0.as_ref())?.connected())
+    }
+
+    /// Why no connection was made, `Other` where the client does not tell,
+    /// or `null` for every other failure.
+    ///
+    /// # Errors
+    ///
+    /// As `unanswered`.
+    pub fn unconnected(&self) -> Result<Option<UnconnectedKind>, PhpException> {
+        let why = held(self.0.as_ref())?.unconnected();
+        Ok(why.and_then(|why| UnconnectedKind::of(why.name())))
     }
 
     /// The bound secret the request would have taken where it may not go,
