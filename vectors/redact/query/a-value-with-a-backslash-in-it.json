@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "query/a-value-with-a-backslash-in-it",
+  "input": {
+    "text": "GET https://h.example/?token=ab\\cd&shown=1"
+  },
+  "expect": {
+    "ok": {
+      "text": "GET https://h.example/?token=[REDACTED]&shown=1",
+      "report": {
+        "key:token": 1
+      }
+    }
+  }
+}
