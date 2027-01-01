@@ -7,6 +7,7 @@
 //! these escapes, and a value found in a reading is taken out of the bytes
 //! it was read from. One reading answers for every encoder of its kind.
 
+use std::cmp::Ordering;
 use std::collections::HashSet;
 use std::ops::Range;
 
@@ -97,15 +98,12 @@ impl Escapes {
         while let Some(rest) = line.get(at..)
             && let Some(first) = rest.first()
         {
-            let length = match self.read(rest, &mut reading.bytes) {
-                Some(length) => {
-                    escaped = true;
-                    length
-                }
-                None => {
-                    reading.bytes.push(*first);
-                    1
-                }
+            let length = if let Some(length) = self.read(rest, &mut reading.bytes) {
+                escaped = true;
+                length
+            } else {
+                reading.bytes.push(*first);
+                1
             };
             let end = at.saturating_add(length);
             reading.from.resize(reading.bytes.len(), at..end);
@@ -186,17 +184,17 @@ pub(crate) fn quiet(text: &[u8], at: usize) -> usize {
     };
     let (mut percent, mut json, mut quiet) = (0, 0, 0);
     while percent <= at && json <= at {
-        if percent == json {
-            quiet = percent;
-            if percent == text.len() {
-                break;
+        match percent.cmp(&json) {
+            Ordering::Equal => {
+                quiet = percent;
+                if percent == text.len() {
+                    break;
+                }
+                percent = next(Escapes::Percent, percent);
+                json = next(Escapes::Json, json);
             }
-            percent = next(Escapes::Percent, percent);
-            json = next(Escapes::Json, json);
-        } else if percent < json {
-            percent = next(Escapes::Percent, percent);
-        } else {
-            json = next(Escapes::Json, json);
+            Ordering::Less => percent = next(Escapes::Percent, percent),
+            Ordering::Greater => json = next(Escapes::Json, json),
         }
     }
     quiet
