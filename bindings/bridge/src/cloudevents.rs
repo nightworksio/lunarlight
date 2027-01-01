@@ -17,7 +17,8 @@
 //! [`received`] is every way in: a document of one event or of a batch is
 //! the body of a message whose one header is its media type,
 //! [`EVENT_JSON`] or [`BATCH_JSON`]. [`message`] is every way out: a
-//! document is the body it answers. [`checked`] holds parts a host wrote to
+//! document is the body it answers. [`each`] reads a batch event by event.
+//! [`checked`] holds parts a host wrote to
 //! the rules, for a package whose events are made in its own language.
 //!
 //! A message's headers cross as text, so a package hands over those of the
@@ -238,6 +239,45 @@ pub fn received(headers: &str, body: &[u8], limits: &str) -> Result<String, Fail
     ))
 }
 
+/// What is answered for each event of the batch `document` writes in JSON,
+/// read within `limits` as [`received`] reads them, in their order: the
+/// parts of the event, or why it is none.
+///
+/// # Errors
+///
+/// A [`Failure`] of the kind of the engine's error where there is no batch to
+/// read events from, and of kind `request` where `limits` is not JSON of that
+/// shape.
+pub fn judged(document: &[u8], limits: &str) -> Result<Vec<Result<Json, Failure>>, Failure> {
+    let read = Event::each_of_batch(document, &Bounds::read(limits)?)?;
+    Ok(read
+        .into_iter()
+        .map(|event| event.map(|event| parts(&event)).map_err(Failure::from))
+        .collect())
+}
+
+/// The same as JSON, `{ "events" }`, each `{ "event" }`, its parts, or `{
+/// "refused" }`, the failure as [`Failure::json`] writes one.
+///
+/// # Errors
+///
+/// As [`judged`]'s.
+pub fn each(document: &[u8], limits: &str) -> Result<String, Failure> {
+    let events: Vec<Json> = judged(document, limits)?
+        .into_iter()
+        .map(|event| match event {
+            Ok(parts) => json!({ "event": parts }),
+            Err(Failure {
+                kind,
+                message,
+                detail,
+                ..
+            }) => json!({ "refused": { "kind": kind, "message": message, "detail": detail } }),
+        })
+        .collect();
+    Ok(written(&json!({ "events": events })))
+}
+
 /// The parts of the event `event`, its parts as JSON, each held to its rule:
 /// what is answered is what was handed over, a value of JSON without the
 /// space around it.
@@ -440,5 +480,29 @@ mod tests {
         assert_eq!(Json::from(failure.detail), json!({ "event": 0 }));
         let bounded = received(&headers, &body, r#"{"events":1}"#).unwrap_err();
         assert_eq!(bounded.kind, "too_many_events");
+    }
+    #[test]
+    fn each_event_of_a_batch_is_answered_or_refused_by_itself() {
+        let batch = br#"[{"specversion":"1.0","id":"1","source":"/s","type":"t"},{"specversion":"1.0","id":"2","source":"/s","type":"t","time":"noon"}]"#;
+        let read = answer(&each(batch, "{}").unwrap());
+        let refused = Failure::from(
+            Event::each_of_batch(batch, &Limits::new())
+                .unwrap()
+                .pop()
+                .unwrap()
+                .unwrap_err(),
+        );
+        assert_eq!(
+            read,
+            json!({ "events": [{ "event": least() }, { "refused": answer(&refused.json()) }] })
+        );
+        assert_eq!(refused.detail["event"], 1);
+        assert_eq!(refused.detail["attribute"], "time");
+        assert_eq!(each(b"{}", "{}").unwrap_err().kind, "not_a_batch");
+        assert_eq!(
+            each(batch, r#"{"events":1}"#).unwrap_err().kind,
+            "too_many_events"
+        );
+        assert_eq!(each(batch, "[]").unwrap_err().kind, "request");
     }
 }
