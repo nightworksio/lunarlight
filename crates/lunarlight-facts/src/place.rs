@@ -2,6 +2,11 @@
 
 use crate::{Declaration, DeclarationKind, Facts, Literal, Location, Piece, Position, Text};
 
+/// How many steps an error is followed in. Each one reads what is in it again,
+/// and an error deeper than this says no more than where it is.
+#[cfg(any(feature = "rust", feature = "script"))]
+pub(crate) const FOLLOWED: usize = 8;
+
 /// What an expression is there for, handed down while a tree is read.
 #[derive(Clone, Copy)]
 pub(crate) struct Place {

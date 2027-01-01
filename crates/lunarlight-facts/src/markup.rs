@@ -3,7 +3,6 @@
 
 use std::ops::Range;
 
-#[cfg(feature = "php")]
 use crate::location::next;
 
 /// The elements whose inside is no text to a person, up to their own
@@ -110,6 +109,43 @@ pub(crate) fn opening(source: &str, open: usize) -> Option<Tag<'_>> {
         empty: source.get(..at)?.ends_with("/>"),
         closed,
     })
+}
+
+/// The byte after the comment that is at `open` of `source`, where it is
+/// closed. `<!-->` is one already.
+pub(crate) fn comment_end(source: &str, open: usize) -> Option<usize> {
+    let close = next(source, open.saturating_add(2), "-->")?;
+    Some(close.saturating_add(3))
+}
+
+/// What a `<` of HTML starts.
+#[cfg(feature = "php")]
+pub(crate) enum Starts<'source> {
+    Comment,
+    Element(Tag<'source>),
+    /// A closing tag, `<!DOCTYPE …>` or another declaration.
+    Nothing,
+}
+
+/// What is at `open` of `source`, as a browser reads it, and the byte after
+/// it where it is closed: after the closing tag of a script or a style sheet,
+/// whose inside is no text. Nothing where the `<` there is text.
+#[cfg(feature = "php")]
+pub(crate) fn starting(source: &str, open: usize) -> Option<(Starts<'_>, Option<usize>)> {
+    let rest = source.get(open..)?;
+    if rest.starts_with("<!--") {
+        return Some((Starts::Comment, comment_end(source, open)));
+    }
+    if rest.starts_with("<!") || opens(rest, "</") {
+        let end = next(source, open, ">");
+        return Some((Starts::Nothing, end.map(|end| end.saturating_add(1))));
+    }
+    let tag = opening(source, open)?;
+    let end = tag.end;
+    let end = tag
+        .closed
+        .then(|| raw(source, tag.name, end).unwrap_or(end));
+    Some((Starts::Element(tag), end))
 }
 
 /// Whether `rest` starts with `prefix` and a letter: a tag.
