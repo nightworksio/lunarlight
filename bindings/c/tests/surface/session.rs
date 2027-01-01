@@ -5,7 +5,7 @@ use lunarlight_c::session::{
     lunarlight_session_standing,
 };
 
-use super::secret::{Answer, Secret, handles, lent, made};
+use super::secret::{Answer, Secret, handles, made};
 use super::{Failure, called, text};
 
 pub fn draw(random: &[u8]) -> Result<Answer, Failure> {
@@ -23,7 +23,8 @@ pub fn key(request: &str, secrets: &[&Secret]) -> Result<String, Failure> {
             lunarlight_session_key(
                 request.as_ptr(),
                 request.len(),
-                lent(&handles),
+                handles.as_ptr(),
+                handles.len(),
                 out,
                 failure,
             )
@@ -48,7 +49,8 @@ pub fn check(request: &str, secrets: &[&Secret]) -> Result<String, Failure> {
             lunarlight_session_check(
                 request.as_ptr(),
                 request.len(),
-                lent(&handles),
+                handles.as_ptr(),
+                handles.len(),
                 out,
                 failure,
             )

@@ -19,7 +19,7 @@ use crate::abi::{
     handed, handle, held,
 };
 use crate::redact::learned::LunarlightTold;
-use crate::secret::LunarlightSecrets;
+use crate::secret::LunarlightSecret;
 use crate::task::{self, LunarlightTask};
 
 /// Recorded HTTP exchanges.
@@ -99,11 +99,12 @@ pub unsafe extern "C" fn lunarlight_cassette_scrubbed(
     cassette: Option<&LunarlightCassette>,
     scrub: *const u8,
     scrub_len: usize,
-    secrets: LunarlightSecrets,
+    secrets: *const *const LunarlightSecret,
+    secrets_len: usize,
     out: Option<&mut MaybeUninit<Option<Box<LunarlightCassette>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    boundary!(failure, place[out], held[cassette "the cassette"], read[text(scrub, scrub_len), secrets(secrets)] => {
+    boundary!(failure, place[out], held[cassette "the cassette"], read[text(scrub, scrub_len), secrets(secrets, secrets_len)] => {
         let scrubbed = cassette.0.scrubbed(scrub, &secrets)?;
         Ok(handed(out, LunarlightCassette::of(scrubbed)))
     })
@@ -148,11 +149,12 @@ pub unsafe extern "C" fn lunarlight_replay_send(
     replay: Option<&LunarlightReplay>,
     request: *const u8,
     request_len: usize,
-    secrets: LunarlightSecrets,
+    secrets: *const *const LunarlightSecret,
+    secrets_len: usize,
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    boundary!(failure, place[out], held[replay "the replay"], read[text(request, request_len), secrets(secrets)] => {
+    boundary!(failure, place[out], held[replay "the replay"], read[text(request, request_len), secrets(secrets, secrets_len)] => {
         Ok(answered(out, replay.0.send(request, &secrets)?))
     })
 }
@@ -188,12 +190,13 @@ pub extern "C" fn lunarlight_replay_free(_replay: Option<Box<LunarlightReplay>>)
 pub unsafe extern "C" fn lunarlight_recorder_new(
     recording: *const u8,
     recording_len: usize,
-    secrets: LunarlightSecrets,
+    secrets: *const *const LunarlightSecret,
+    secrets_len: usize,
     told: Option<&LunarlightTold>,
     out: Option<&mut MaybeUninit<Option<Box<LunarlightRecorder>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    boundary!(failure, place[out], read[text(recording, recording_len), secrets(secrets)] => {
+    boundary!(failure, place[out], read[text(recording, recording_len), secrets(secrets, secrets_len)] => {
         let told = held(told, "the clock")?.0.clone();
         let recorder = Recorder::new(recording, &secrets, move || told.now())?;
         Ok(handed(out, LunarlightRecorder::of(recorder)))
@@ -216,12 +219,13 @@ pub unsafe extern "C" fn lunarlight_recorder_send(
     recorder: Option<&LunarlightRecorder>,
     request: *const u8,
     request_len: usize,
-    secrets: LunarlightSecrets,
+    secrets: *const *const LunarlightSecret,
+    secrets_len: usize,
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     task: Option<&mut MaybeUninit<Option<Box<LunarlightTask>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    boundary!(failure, place[out, task], held[recorder "the recorder"], read[text(request, request_len), secrets(secrets)] => {
+    boundary!(failure, place[out, task], held[recorder "the recorder"], read[text(request, request_len), secrets(secrets, secrets_len)] => {
         task::stepped(out, task, || recorder.0.send(request, &secrets))
     })
 }

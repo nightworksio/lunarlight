@@ -20,7 +20,7 @@ use crate::abi::{
     Broken, LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, answered_or_none,
     boundary, handed, handle, held, refused, told,
 };
-use crate::secret::LunarlightSecrets;
+use crate::secret::LunarlightSecret;
 
 /// An ID token that was checked. What it says is asked for, and never
 /// shown.
@@ -56,11 +56,12 @@ pub unsafe extern "C" fn lunarlight_openid_is_algorithm(
 pub unsafe extern "C" fn lunarlight_openid_check(
     request: *const u8,
     request_len: usize,
-    secrets: LunarlightSecrets,
+    secrets: *const *const LunarlightSecret,
+    secrets_len: usize,
     out: Option<&mut MaybeUninit<Option<Box<LunarlightIdToken>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    boundary!(failure, place[out], read[text(request, request_len), secrets(secrets)] => {
+    boundary!(failure, place[out], read[text(request, request_len), secrets(secrets, secrets_len)] => {
         let token = openid::check(request, &secrets)?;
         Ok(handed(out, LunarlightIdToken::of(token)))
     })
@@ -77,11 +78,12 @@ pub unsafe extern "C" fn lunarlight_openid_check(
 pub unsafe extern "C" fn lunarlight_openid_screen(
     request: *const u8,
     request_len: usize,
-    secrets: LunarlightSecrets,
+    secrets: *const *const LunarlightSecret,
+    secrets_len: usize,
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    boundary!(failure, place[out], read[text(request, request_len), secrets(secrets)] => {
+    boundary!(failure, place[out], read[text(request, request_len), secrets(secrets, secrets_len)] => {
         Ok(answered(out, openid::screen(request, &secrets)?))
     })
 }

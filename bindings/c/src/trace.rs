@@ -22,7 +22,7 @@ use crate::abi::{
     boundary, called, handed, handle, held, place, text, told,
 };
 use crate::redact::LunarlightRedactor;
-use crate::secret::{LunarlightSecret, LunarlightSecrets};
+use crate::secret::LunarlightSecret;
 
 /// The most random bytes a span draws: a trace's id and its own. Written
 /// out, as cbindgen writes a number and no path, and held to the bridge's.
@@ -154,11 +154,12 @@ pub unsafe extern "C" fn lunarlight_trace_carried(
 pub unsafe extern "C" fn lunarlight_trace_endpoint_new(
     given: *const u8,
     given_len: usize,
-    secrets: LunarlightSecrets,
+    secrets: *const *const LunarlightSecret,
+    secrets_len: usize,
     out: Option<&mut MaybeUninit<Option<Box<LunarlightTraceEndpoint>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    boundary!(failure, place[out], read[text(given, given_len), secrets(secrets)] => {
+    boundary!(failure, place[out], read[text(given, given_len), secrets(secrets, secrets_len)] => {
         let endpoint = Endpoint::new(given, &secrets)?;
         Ok(handed(out, LunarlightTraceEndpoint::of(endpoint)))
     })

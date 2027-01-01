@@ -11,7 +11,7 @@ use lunarlight_bridge::webhook;
 use crate::abi::{
     LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, boundary, refused,
 };
-use crate::secret::LunarlightSecrets;
+use crate::secret::LunarlightSecret;
 
 /// The headers that sign the delivery the JSON at `request` describes,
 /// whose body is the bytes at `body`, with the key it names among
@@ -26,11 +26,12 @@ pub unsafe extern "C" fn lunarlight_webhook_sign(
     request_len: usize,
     body: *const u8,
     body_len: usize,
-    secrets: LunarlightSecrets,
+    secrets: *const *const LunarlightSecret,
+    secrets_len: usize,
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    boundary!(failure, place[out], read[text(request, request_len), bytes(body, body_len), secrets(secrets)] => {
+    boundary!(failure, place[out], read[text(request, request_len), bytes(body, body_len), secrets(secrets, secrets_len)] => {
         Ok(answered(out, webhook::sign(request, body, &secrets)?))
     })
 }

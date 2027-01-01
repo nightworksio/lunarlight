@@ -21,7 +21,7 @@ use crate::abi::{
     Broken, LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, boundary, handed,
     handle, refused, told,
 };
-use crate::secret::{LunarlightSecret, LunarlightSecretList, LunarlightSecrets};
+use crate::secret::{LunarlightSecret, LunarlightSecretList};
 
 /// A redactor, made once from its rules and used for every text.
 pub struct LunarlightRedactor(pub(crate) Redactor, Broken);
@@ -78,11 +78,12 @@ pub unsafe extern "C" fn lunarlight_redact_check_shape(
 pub unsafe extern "C" fn lunarlight_redactor_new(
     rules: *const u8,
     rules_len: usize,
-    secrets: LunarlightSecrets,
+    secrets: *const *const LunarlightSecret,
+    secrets_len: usize,
     out: Option<&mut MaybeUninit<Option<Box<LunarlightRedactor>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    boundary!(failure, place[out], read[text(rules, rules_len), secrets(secrets)] => {
+    boundary!(failure, place[out], read[text(rules, rules_len), secrets(secrets, secrets_len)] => {
         Ok(handed(
             out,
             LunarlightRedactor::of(Redactor::new(rules, &secrets)?),

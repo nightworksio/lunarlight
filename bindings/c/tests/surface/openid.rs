@@ -7,7 +7,7 @@ use lunarlight_c::openid::{
     lunarlight_openid_screen,
 };
 
-use super::secret::{Secret, handles, lent};
+use super::secret::{Secret, handles};
 use super::{Failure, Owned, called, text};
 
 /// An ID token that was checked.
@@ -38,7 +38,8 @@ pub fn check(request: &str, secrets: &[&Secret]) -> Result<IdToken, Failure> {
             lunarlight_openid_check(
                 request.as_ptr(),
                 request.len(),
-                lent(&handles),
+                handles.as_ptr(),
+                handles.len(),
                 out,
                 failure,
             )
@@ -55,7 +56,8 @@ pub fn screen(request: &str, secrets: &[&Secret]) -> Result<String, Failure> {
             lunarlight_openid_screen(
                 request.as_ptr(),
                 request.len(),
-                lent(&handles),
+                handles.as_ptr(),
+                handles.len(),
                 out,
                 failure,
             )

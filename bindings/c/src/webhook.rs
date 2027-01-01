@@ -30,7 +30,7 @@ use crate::abi::{
     Broken, LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, boundary, handed,
     handle, held, refused,
 };
-use crate::secret::LunarlightSecrets;
+use crate::secret::LunarlightSecret;
 use crate::task::{self, LunarlightTask};
 
 /// A delivery that is its vendor's.
@@ -62,11 +62,12 @@ pub unsafe extern "C" fn lunarlight_webhook_verify(
     request_len: usize,
     body: *const u8,
     body_len: usize,
-    secrets: LunarlightSecrets,
+    secrets: *const *const LunarlightSecret,
+    secrets_len: usize,
     out: Option<&mut MaybeUninit<Option<Box<LunarlightVerified>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    boundary!(failure, place[out], read[text(request, request_len), bytes(body, body_len), secrets(secrets)] => {
+    boundary!(failure, place[out], read[text(request, request_len), bytes(body, body_len), secrets(secrets, secrets_len)] => {
         let verified = webhook::verify(request, body, &secrets)?;
         Ok(handed(out, LunarlightVerified::of(verified)))
     })
@@ -82,11 +83,12 @@ pub unsafe extern "C" fn lunarlight_webhook_verify(
 pub unsafe extern "C" fn lunarlight_webhook_verify_token(
     request: *const u8,
     request_len: usize,
-    secrets: LunarlightSecrets,
+    secrets: *const *const LunarlightSecret,
+    secrets_len: usize,
     out: Option<&mut MaybeUninit<Option<Box<LunarlightVerified>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    boundary!(failure, place[out], read[text(request, request_len), secrets(secrets)] => {
+    boundary!(failure, place[out], read[text(request, request_len), secrets(secrets, secrets_len)] => {
         let verified = webhook::verify_token(request, &secrets)?;
         Ok(handed(out, LunarlightVerified::of(verified)))
     })

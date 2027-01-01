@@ -13,7 +13,7 @@ use std::mem::MaybeUninit;
 use lunarlight_bridge::session;
 
 use crate::abi::{LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, boundary};
-use crate::secret::{LunarlightSecretList, LunarlightSecrets, made};
+use crate::secret::{LunarlightSecret, LunarlightSecretList, made};
 
 /// A new session's id drawn from the `random_len` bytes at `random`, of
 /// which it takes 32: `{ "id": { "secret": 0 }, "key" }` at `out`, and the
@@ -45,11 +45,12 @@ pub unsafe extern "C" fn lunarlight_session_draw(
 pub unsafe extern "C" fn lunarlight_session_key(
     request: *const u8,
     request_len: usize,
-    secrets: LunarlightSecrets,
+    secrets: *const *const LunarlightSecret,
+    secrets_len: usize,
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    boundary!(failure, place[out], read[text(request, request_len), secrets(secrets)] => {
+    boundary!(failure, place[out], read[text(request, request_len), secrets(secrets, secrets_len)] => {
         Ok(answered(out, session::key(request, &secrets)?))
     })
 }
@@ -83,11 +84,12 @@ pub unsafe extern "C" fn lunarlight_session_standing(
 pub unsafe extern "C" fn lunarlight_session_check(
     request: *const u8,
     request_len: usize,
-    secrets: LunarlightSecrets,
+    secrets: *const *const LunarlightSecret,
+    secrets_len: usize,
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    boundary!(failure, place[out], read[text(request, request_len), secrets(secrets)] => {
+    boundary!(failure, place[out], read[text(request, request_len), secrets(secrets, secrets_len)] => {
         Ok(answered(out, session::check(request, &secrets)?))
     })
 }

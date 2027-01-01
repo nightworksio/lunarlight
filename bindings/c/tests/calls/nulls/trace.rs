@@ -63,7 +63,7 @@ fn every_call_refuses_an_answer_with_nowhere_to_go() {
     });
     unplaced(|failure| {
         // SAFETY: nothing is lent.
-        unsafe { lunarlight_trace_endpoint_new(NOTHING, 0, NO_SECRETS, None, failure) }
+        unsafe { lunarlight_trace_endpoint_new(NOTHING, 0, NO_SECRETS, 0, None, failure) }
     });
     unplaced(|failure| lunarlight_trace_endpoint_host(None, None, failure));
     unplaced(|failure| lunarlight_trace_export_signal(None, None, failure));

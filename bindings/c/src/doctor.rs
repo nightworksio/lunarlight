@@ -14,7 +14,7 @@ use crate::abi::{
     Broken, LunarlightBuffer, LunarlightFailure, LunarlightStatus, LunarlightStr, answered,
     boundary, called, handed, handle, held, place, told,
 };
-use crate::secret::LunarlightSecrets;
+use crate::secret::LunarlightSecret;
 
 /// What a doctor found, made once and rendered as often as it is asked.
 pub struct LunarlightReport(Report, Broken);
@@ -32,11 +32,12 @@ handle!(LunarlightReport(Report));
 pub unsafe extern "C" fn lunarlight_report_new(
     report: *const u8,
     report_len: usize,
-    secrets: LunarlightSecrets,
+    secrets: *const *const LunarlightSecret,
+    secrets_len: usize,
     out: Option<&mut MaybeUninit<Option<Box<LunarlightReport>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    boundary!(failure, place[out], read[text(report, report_len), secrets(secrets)] => {
+    boundary!(failure, place[out], read[text(report, report_len), secrets(secrets, secrets_len)] => {
         Ok(handed(
             out,
             LunarlightReport::of(Report::new(report, &secrets)?),

@@ -25,7 +25,7 @@ fn a_redactor_s_calls_refuse_a_null_and_free_one() {
     unplaced(|failure| lunarlight_redact_standard(None, failure));
     unplaced(|failure| {
         // SAFETY: the rules are lent for the call.
-        unsafe { lunarlight_redactor_new(b"{}".as_ptr(), 2, NO_SECRETS, None, failure) }
+        unsafe { lunarlight_redactor_new(b"{}".as_ptr(), 2, NO_SECRETS, 0, None, failure) }
     });
     unplaced(|failure| {
         // SAFETY: nothing is lent.

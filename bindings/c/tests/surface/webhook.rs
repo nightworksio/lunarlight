@@ -16,7 +16,7 @@ use lunarlight_c::webhook::{
 
 #[cfg(feature = "webhook-id-token")]
 use super::openid::IdToken;
-use super::secret::{Secret, handles, lent};
+use super::secret::{Secret, handles};
 use super::{Failure, Owned, Step, called, stepped, text};
 
 /// A delivery that is its vendor's. Accepting it once answers what it
@@ -82,7 +82,8 @@ pub fn verify(request: &str, body: &[u8], secrets: &[&Secret]) -> Result<Verifie
                 request.len(),
                 body.as_ptr(),
                 body.len(),
-                lent(&handles),
+                handles.as_ptr(),
+                handles.len(),
                 out,
                 failure,
             )
@@ -99,7 +100,8 @@ pub fn verify_token(request: &str, secrets: &[&Secret]) -> Result<Verified, Fail
             lunarlight_webhook_verify_token(
                 request.as_ptr(),
                 request.len(),
-                lent(&handles),
+                handles.as_ptr(),
+                handles.len(),
                 out,
                 failure,
             )
@@ -117,7 +119,8 @@ pub fn check_bot_framework(request: &str, secrets: &[&Secret]) -> Result<IdToken
             lunarlight_webhook_check_bot_framework(
                 request.as_ptr(),
                 request.len(),
-                lent(&handles),
+                handles.as_ptr(),
+                handles.len(),
                 out,
                 failure,
             )
@@ -156,7 +159,8 @@ pub fn sign(request: &str, body: &[u8], secrets: &[&Secret]) -> Result<String, F
                 request.len(),
                 body.as_ptr(),
                 body.len(),
-                lent(&handles),
+                handles.as_ptr(),
+                handles.len(),
                 out,
                 failure,
             )

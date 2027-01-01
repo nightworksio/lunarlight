@@ -4,10 +4,10 @@
 use std::ptr;
 
 use lunarlight_c::secret::{
-    LunarlightSecret, LunarlightSecretList, LunarlightSecrets, lunarlight_secret_bound_to,
-    lunarlight_secret_expose, lunarlight_secret_free, lunarlight_secret_hosts,
-    lunarlight_secret_list_free, lunarlight_secret_list_len, lunarlight_secret_list_secret,
-    lunarlight_secret_new, lunarlight_secret_with_expires,
+    LunarlightSecret, LunarlightSecretList, lunarlight_secret_bound_to, lunarlight_secret_expose,
+    lunarlight_secret_free, lunarlight_secret_hosts, lunarlight_secret_list_free,
+    lunarlight_secret_list_len, lunarlight_secret_list_secret, lunarlight_secret_new,
+    lunarlight_secret_with_expires,
 };
 
 use super::{Failure, Owned, bytes, called, text};
@@ -77,20 +77,12 @@ impl Secret {
 }
 
 /// The handles of `secrets`, in their order, which a call is lent as a
-/// list with [`lent`] for as long as they are held.
+/// pointer and a count for as long as they are held.
 pub fn handles(secrets: &[&Secret]) -> Vec<*const LunarlightSecret> {
     let handles = secrets.iter().map(|secret| secret.0.lent());
     handles
         .map(|handle| handle.map_or(ptr::null(), ptr::from_ref))
         .collect()
-}
-
-/// `handles`, lent to a call as a list.
-pub fn lent(handles: &[*const LunarlightSecret]) -> LunarlightSecrets {
-    LunarlightSecrets {
-        ptr: handles.as_ptr(),
-        len: handles.len(),
-    }
 }
 
 /// Each secret of the list the library handed over, in its order, as a

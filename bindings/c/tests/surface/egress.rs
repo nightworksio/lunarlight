@@ -5,7 +5,7 @@ use lunarlight_c::egress::{
     lunarlight_egress_opening, lunarlight_egress_ranges,
 };
 
-use super::secret::{Secret, handles, lent};
+use super::secret::{Secret, handles};
 use super::{Failure, Owned, Step, called, stepped, text};
 
 /// The ranges a policy refuses as internal.
@@ -35,7 +35,8 @@ impl Egress {
                         self.0.lent(),
                         dial.as_ptr(),
                         dial.len(),
-                        lent(&handles),
+                        handles.as_ptr(),
+                        handles.len(),
                         out,
                         task,
                         failure,
@@ -57,7 +58,8 @@ impl Egress {
                         self.0.lent(),
                         handshake.as_ptr(),
                         handshake.len(),
-                        lent(&handles),
+                        handles.as_ptr(),
+                        handles.len(),
                         out,
                         task,
                         failure,

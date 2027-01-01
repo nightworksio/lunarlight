@@ -14,7 +14,7 @@ use std::ptr;
     feature = "redact",
     feature = "webhook"
 ))]
-use lunarlight_c::secret::LunarlightSecrets;
+use lunarlight_c::secret::LunarlightSecret;
 
 #[cfg(any(
     feature = "cassette",
@@ -66,10 +66,7 @@ const NOTHING: *const u8 = ptr::null();
     feature = "redact",
     feature = "webhook"
 ))]
-const NO_SECRETS: LunarlightSecrets = LunarlightSecrets {
-    ptr: ptr::null(),
-    len: 0,
-};
+const NO_SECRETS: *const *const LunarlightSecret = ptr::null();
 
 #[test]
 fn the_versions_and_a_buffer_refuse_an_answer_with_nowhere_to_go() {

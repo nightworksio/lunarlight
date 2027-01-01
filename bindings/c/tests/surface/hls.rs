@@ -5,7 +5,7 @@ use lunarlight_c::hls::{
     lunarlight_hls_rewrite_every, lunarlight_hls_value,
 };
 
-use super::secret::{Secret, handles, lent};
+use super::secret::{Secret, handles};
 use super::{Failure, called, text};
 
 pub fn read(bytes: &[u8], options: &str, secrets: &[&Secret]) -> Result<String, Failure> {
@@ -19,7 +19,8 @@ pub fn read(bytes: &[u8], options: &str, secrets: &[&Secret]) -> Result<String, 
                 bytes.len(),
                 options.as_ptr(),
                 options.len(),
-                lent(&handles),
+                handles.as_ptr(),
+                handles.len(),
                 out,
                 failure,
             )
@@ -46,7 +47,8 @@ pub fn rewrite(
                 options.len(),
                 replace.as_ptr(),
                 replace.len(),
-                lent(&handles),
+                handles.as_ptr(),
+                handles.len(),
                 out,
                 failure,
             )
@@ -66,7 +68,8 @@ pub fn every(bytes: &[u8], options: &str, secrets: &[&Secret]) -> Result<String,
                 bytes.len(),
                 options.as_ptr(),
                 options.len(),
-                lent(&handles),
+                handles.as_ptr(),
+                handles.len(),
                 out,
                 failure,
             )
@@ -93,7 +96,8 @@ pub fn rewrite_every(
                 options.len(),
                 replace.as_ptr(),
                 replace.len(),
-                lent(&handles),
+                handles.as_ptr(),
+                handles.len(),
                 out,
                 failure,
             )

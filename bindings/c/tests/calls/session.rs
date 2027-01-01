@@ -2,6 +2,8 @@
 //! handed back as a handle in a list, and a text that is none, or an answer
 //! with nowhere to go, refused.
 
+use std::ptr;
+
 use lunarlight_bridge::secret::Secret as Held;
 use lunarlight_bridge::session as bridge;
 use lunarlight_c::session::{
@@ -9,7 +11,7 @@ use lunarlight_c::session::{
     lunarlight_session_standing,
 };
 
-use super::surface::secret::{Secret, lent, made};
+use super::surface::secret::{Secret, made};
 use super::surface::session::{check, draw, key, standing};
 use super::surface::{Out, called};
 use super::{NOT_UTF8, NOWHERE, UNREAD, declined, said, unplaced};
@@ -61,7 +63,7 @@ fn a_text_that_is_none_is_refused() {
     let (none, none_len) = (NOT_UTF8.as_ptr(), NOT_UTF8.len());
     let keyed = declined(called(|out, failure| {
         // SAFETY: the request is lent for the call.
-        unsafe { lunarlight_session_key(none, none_len, lent(&[]), out, failure) }
+        unsafe { lunarlight_session_key(none, none_len, ptr::null(), 0, out, failure) }
     }));
     assert_eq!(said(&keyed), UNREAD);
     let judged = declined(called(|out, failure| {
@@ -71,7 +73,7 @@ fn a_text_that_is_none_is_refused() {
     assert_eq!(said(&judged), UNREAD);
     let checked = declined(called(|out, failure| {
         // SAFETY: the request is lent for the call.
-        unsafe { lunarlight_session_check(none, none_len, lent(&[]), out, failure) }
+        unsafe { lunarlight_session_check(none, none_len, ptr::null(), 0, out, failure) }
     }));
     assert_eq!(said(&checked), UNREAD);
 }
@@ -99,7 +101,7 @@ fn an_answer_with_nowhere_to_go_is_refused() {
     assert_eq!(said(&unlisted), ("request", NOWHERE));
     unplaced(|failure| {
         // SAFETY: the request is lent for the call.
-        unsafe { lunarlight_session_key(NOT_UTF8.as_ptr(), 2, lent(&[]), None, failure) }
+        unsafe { lunarlight_session_key(NOT_UTF8.as_ptr(), 2, ptr::null(), 0, None, failure) }
     });
     unplaced(|failure| {
         // SAFETY: the request is lent for the call.
@@ -107,6 +109,6 @@ fn an_answer_with_nowhere_to_go_is_refused() {
     });
     unplaced(|failure| {
         // SAFETY: the request is lent for the call.
-        unsafe { lunarlight_session_check(NOT_UTF8.as_ptr(), 2, lent(&[]), None, failure) }
+        unsafe { lunarlight_session_check(NOT_UTF8.as_ptr(), 2, ptr::null(), 0, None, failure) }
     });
 }

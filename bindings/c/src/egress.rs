@@ -18,7 +18,7 @@ use crate::abi::{
     Broken, LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, boundary, handed,
     handle,
 };
-use crate::secret::LunarlightSecrets;
+use crate::secret::LunarlightSecret;
 use crate::task::{self, LunarlightTask};
 
 /// A policy of where a connection may be made.
@@ -61,12 +61,13 @@ pub unsafe extern "C" fn lunarlight_egress_dialing(
     egress: Option<&LunarlightEgress>,
     dial: *const u8,
     dial_len: usize,
-    secrets: LunarlightSecrets,
+    secrets: *const *const LunarlightSecret,
+    secrets_len: usize,
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     task: Option<&mut MaybeUninit<Option<Box<LunarlightTask>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    boundary!(failure, place[out, task], held[egress "the policy"], read[text(dial, dial_len), secrets(secrets)] => {
+    boundary!(failure, place[out, task], held[egress "the policy"], read[text(dial, dial_len), secrets(secrets, secrets_len)] => {
         task::stepped(out, task, || egress.0.dialing(dial, &secrets))
     })
 }
@@ -88,12 +89,13 @@ pub unsafe extern "C" fn lunarlight_egress_opening(
     egress: Option<&LunarlightEgress>,
     handshake: *const u8,
     handshake_len: usize,
-    secrets: LunarlightSecrets,
+    secrets: *const *const LunarlightSecret,
+    secrets_len: usize,
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     task: Option<&mut MaybeUninit<Option<Box<LunarlightTask>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    boundary!(failure, place[out, task], held[egress "the policy"], read[text(handshake, handshake_len), secrets(secrets)] => {
+    boundary!(failure, place[out, task], held[egress "the policy"], read[text(handshake, handshake_len), secrets(secrets, secrets_len)] => {
         task::stepped(out, task, || egress.0.opening(handshake, &secrets))
     })
 }

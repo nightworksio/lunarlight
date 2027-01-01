@@ -15,7 +15,7 @@ use lunarlight_bridge::token;
 use crate::abi::{
     LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, boundary, handed,
 };
-use crate::secret::{LunarlightSecret, LunarlightSecretList, LunarlightSecrets, made};
+use crate::secret::{LunarlightSecret, LunarlightSecretList, made};
 
 /// The token the JSON at `request` asks for, signed with the key it names
 /// among `secrets`, its `jti` drawn from the `random_len` bytes at
@@ -31,12 +31,13 @@ pub unsafe extern "C" fn lunarlight_token_mint(
     request_len: usize,
     random: *const u8,
     random_len: usize,
-    secrets: LunarlightSecrets,
+    secrets: *const *const LunarlightSecret,
+    secrets_len: usize,
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     minted: Option<&mut MaybeUninit<Option<Box<LunarlightSecretList>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    boundary!(failure, place[out, minted], read[text(request, request_len), bytes(random, random_len), secrets(secrets)] => {
+    boundary!(failure, place[out, minted], read[text(request, request_len), bytes(random, random_len), secrets(secrets, secrets_len)] => {
         Ok(made(out, minted, token::mint(request, random, &secrets)?))
     })
 }
@@ -52,11 +53,12 @@ pub unsafe extern "C" fn lunarlight_token_mint(
 pub unsafe extern "C" fn lunarlight_token_read(
     request: *const u8,
     request_len: usize,
-    secrets: LunarlightSecrets,
+    secrets: *const *const LunarlightSecret,
+    secrets_len: usize,
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    boundary!(failure, place[out], read[text(request, request_len), secrets(secrets)] => {
+    boundary!(failure, place[out], read[text(request, request_len), secrets(secrets, secrets_len)] => {
         Ok(answered(out, token::read_token(request, &secrets)?))
     })
 }
@@ -93,11 +95,12 @@ pub unsafe extern "C" fn lunarlight_token_random(
 pub unsafe extern "C" fn lunarlight_token_hash(
     request: *const u8,
     request_len: usize,
-    secrets: LunarlightSecrets,
+    secrets: *const *const LunarlightSecret,
+    secrets_len: usize,
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    boundary!(failure, place[out], read[text(request, request_len), secrets(secrets)] => {
+    boundary!(failure, place[out], read[text(request, request_len), secrets(secrets, secrets_len)] => {
         Ok(answered(out, token::hash(request, &secrets)?))
     })
 }
@@ -116,12 +119,13 @@ pub unsafe extern "C" fn lunarlight_token_code_mint(
     request_len: usize,
     random: *const u8,
     random_len: usize,
-    secrets: LunarlightSecrets,
+    secrets: *const *const LunarlightSecret,
+    secrets_len: usize,
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     minted: Option<&mut MaybeUninit<Option<Box<LunarlightSecretList>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    boundary!(failure, place[out, minted], read[text(request, request_len), bytes(random, random_len), secrets(secrets)] => {
+    boundary!(failure, place[out, minted], read[text(request, request_len), bytes(random, random_len), secrets(secrets, secrets_len)] => {
         Ok(made(
             out,
             minted,
@@ -140,11 +144,12 @@ pub unsafe extern "C" fn lunarlight_token_code_mint(
 pub unsafe extern "C" fn lunarlight_token_code_kept(
     request: *const u8,
     request_len: usize,
-    secrets: LunarlightSecrets,
+    secrets: *const *const LunarlightSecret,
+    secrets_len: usize,
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    boundary!(failure, place[out], read[text(request, request_len), secrets(secrets)] => {
+    boundary!(failure, place[out], read[text(request, request_len), secrets(secrets, secrets_len)] => {
         Ok(answered(out, token::code_kept(request, &secrets)?))
     })
 }
@@ -159,11 +164,12 @@ pub unsafe extern "C" fn lunarlight_token_code_kept(
 pub unsafe extern "C" fn lunarlight_token_code_holds(
     request: *const u8,
     request_len: usize,
-    secrets: LunarlightSecrets,
+    secrets: *const *const LunarlightSecret,
+    secrets_len: usize,
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    boundary!(failure, place[out], read[text(request, request_len), secrets(secrets)] => {
+    boundary!(failure, place[out], read[text(request, request_len), secrets(secrets, secrets_len)] => {
         Ok(answered(out, token::code_holds(request, &secrets)?))
     })
 }
@@ -179,11 +185,12 @@ pub unsafe extern "C" fn lunarlight_token_code_holds(
 pub unsafe extern "C" fn lunarlight_token_totp_code(
     request: *const u8,
     request_len: usize,
-    secrets: LunarlightSecrets,
+    secrets: *const *const LunarlightSecret,
+    secrets_len: usize,
     out: Option<&mut MaybeUninit<Option<Box<LunarlightSecret>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    boundary!(failure, place[out], read[text(request, request_len), secrets(secrets)] => {
+    boundary!(failure, place[out], read[text(request, request_len), secrets(secrets, secrets_len)] => {
         let code = token::totp_code(request, &secrets)?;
         Ok(handed(out, LunarlightSecret::of(code)))
     })
@@ -199,11 +206,12 @@ pub unsafe extern "C" fn lunarlight_token_totp_code(
 pub unsafe extern "C" fn lunarlight_token_totp_check(
     request: *const u8,
     request_len: usize,
-    secrets: LunarlightSecrets,
+    secrets: *const *const LunarlightSecret,
+    secrets_len: usize,
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    boundary!(failure, place[out], read[text(request, request_len), secrets(secrets)] => {
+    boundary!(failure, place[out], read[text(request, request_len), secrets(secrets, secrets_len)] => {
         Ok(answered(out, token::totp_check(request, &secrets)?))
     })
 }
