@@ -211,7 +211,7 @@ def _number(number: int | float | str | Decimal | Number) -> str:
     if isinstance(number, bool):
         raise TypeError("a bool is no number")
     if isinstance(number, float):
-        return json.dumps(number, allow_nan=False)
+        return json.dumps(number)
     return str(number)
 
 
@@ -540,7 +540,7 @@ class Formatter:
         if self._isolate is not None:
             request["isolate"] = self._isolate
         try:
-            done = lunarlight_native.asked(message._native.format(json.dumps(request, allow_nan=False)), self._answer)
+            done = lunarlight_native.asked(message._native.format(json.dumps(request)), self._answer)
         except Failure as failure:
             raise _raised(failure) from None
         written = json.loads(str(done))
@@ -549,23 +549,30 @@ class Formatter:
     def _answer(self, question: dict[str, Any]) -> dict[str, Any]:
         """The answer to the engine's question about a call of a function."""
         function = self._functions[question["name"]]
+        calls = {"select": _selected, "format": _written}
         try:
-            if question["call"] == "select":
-                if not isinstance(function, MessageFunction):
-                    raise TypeError("a function that selects is a MessageFunction")
-                selected = function.select(_input(question["value"]), list(question["keys"]), question["locale"])
-                return {"ok": _selection(selected)}
-            operand = question["operand"]
-            call = Call(
-                question["locale"],
-                None if operand is None else _input(operand),
-                {name: _input(option) for name, option in question["options"].items()},
-                question["variable"],
-            )
-            answered = function.format(call) if isinstance(function, MessageFunction) else function(call)
-            return {"ok": _resolved(answered)}
+            return {"ok": calls[question["call"]](function, question)}
         except FunctionError as refused:
             return {"error": refused.kind}
+
+
+def _selected(function: MessageFunction | FormatFunction, question: dict[str, Any]) -> Any:
+    """What ``function`` selects by, as ``question`` asks it."""
+    if not isinstance(function, MessageFunction):
+        raise TypeError("a function that selects is a MessageFunction")
+    return _selection(function.select(_input(question["value"]), list(question["keys"]), question["locale"]))
+
+
+def _written(function: MessageFunction | FormatFunction, question: dict[str, Any]) -> Any:
+    """What ``function`` resolves the call ``question`` tells it of to."""
+    operand = question["operand"]
+    call = Call(
+        question["locale"],
+        None if operand is None else _input(operand),
+        {name: _input(option) for name, option in question["options"].items()},
+        question["variable"],
+    )
+    return _resolved(function.format(call) if isinstance(function, MessageFunction) else function(call))
 
 
 def _input(given: Mapping[str, Any]) -> Input:
@@ -616,7 +623,7 @@ def _text(text: object) -> str | dict[str, str]:
     """How a resolved value is written: its text, or ``{"error": kind}``."""
     if isinstance(text, str):
         return text
-    if isinstance(text, Mapping) and len(text) == 1 and isinstance(text.get("error"), str):
+    if isinstance(text, Mapping) and list(text) == ["error"] and isinstance(text["error"], str):
         return {"error": _kind(text["error"])}
     raise TypeError("a function resolves to a text or the error that stops it")
 

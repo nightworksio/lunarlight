@@ -7,7 +7,9 @@ from collections.abc import Callable
 
 import pytest
 
+from lunarlight import messageformat
 from lunarlight.messageformat import Formatter, Message, Number, PluralForms, PluralRules, Unreadable
+from lunarlight_testing import unmade
 
 
 @pytest.mark.parametrize("made", [Message, PluralRules, PluralForms])
@@ -18,6 +20,13 @@ def test_each_is_made_by_its_factories_alone(made: Callable[[], object]) -> None
 
 def test_a_number_is_a_value_of_its_text() -> None:
     assert {Number("1.0"), Number("1.0")} == {Number("1.0")}
+    assert Number("1") != Number("2")
+    assert Number("2") != Number("1")
+    assert Number("1") != "1"
+
+
+def test_what_is_not_made_yet_is_shown_as_that() -> None:
+    assert unmade(messageformat) == {"Number": "Number(not made)", "PluralForms": "PluralForms(not made)"}
 
 
 def test_a_bool_is_neither_a_number_nor_a_count() -> None:
@@ -47,6 +56,8 @@ _LONG = "a" * 9
         lambda: Formatter(_LONG).format(Message.parse("Hello")),
         lambda: PluralRules.cardinal(_LONG),
         lambda: PluralRules.cardinal("en").category("many"),
+        lambda: PluralRules.cardinal("en").category(float("nan")),
+        lambda: Formatter("en").format(Message.parse("{$x}", "mf2"), {"x": float("inf")}),
         lambda: PluralForms.parse("nplurals=2; plural=n!=1;").categories(_LONG),
     ],
 )
