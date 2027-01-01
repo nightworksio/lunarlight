@@ -7,14 +7,16 @@
 //! answer as the native ones do, and a change to it is no change to the ports of
 //! `lunarlight-store`.
 //!
-//! Every binding runs each statement of a text it is given, so each holds its
-//! statements to being one by `lunarlight-store-sqlite-dialect`'s
-//! [`checked`](sqlite::checked), as every backend over SQLite does. [`failed`]
-//! words what the database said without a value it said it about, and
-//! [`number`] and [`integer`] carry an integer exactly or not at all, the
-//! second naming the column it would not read. On `wasm32-unknown-unknown`,
-//! `bound`, `read` and `message` convert values and what was thrown, and
-//! `member` reads a member of what a binding answers.
+//! Every binding runs each statement of a text it is given, so each holds
+//! its statements to being one by `lunarlight-store-sqlite-dialect`'s
+//! [`checked`](sqlite::checked), as every backend over SQLite does.
+//! [`failed`] words what the database said without a value it said it
+//! about, and [`number`] and [`integer`] carry an integer exactly or not at
+//! all, the second naming the column it would not read.
+//!
+//! On `wasm32-unknown-unknown`, `bound`, `read` and `message` convert
+//! values and what was thrown, and `member` reads a member of what a
+//! binding answers.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so each

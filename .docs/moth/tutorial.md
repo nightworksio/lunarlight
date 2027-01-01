@@ -49,8 +49,8 @@ It writes eight files:
 
 ## The crates it takes
 
-Moth's core, the host, the contract, the store's port, and the environment
-its settings are read from. Each is taken at the version of the `moth` that
+Moth's core, the host, the contract and the types it describes, the store's
+port, and the environment its settings are read from. Each is taken at the version of the `moth` that
 wrote the project:
 
 <!-- from: crates/lunarlight-moth-tokio/tests/starter/field-notes/Cargo.toml.txt -->
@@ -64,6 +64,7 @@ lunarlight-moth-contract = "0.0.0"
 lunarlight-moth-tokio = "0.0.0"
 lunarlight-secret = "0.0.0"
 lunarlight-store = "0.0.0"
+lunarlight-typed = "0.0.0"
 serde = { version = "1", features = ["derive"] }
 tokio = { version = "1", features = ["macros", "rt"] }
 ```

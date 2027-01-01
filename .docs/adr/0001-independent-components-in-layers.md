@@ -45,14 +45,15 @@ not bring the others with it.
    | L3 edges | `egress`, `pace`, `store`, `files`, `open`, which opens a page in the person's browser, `prompt`, questions asked at a terminal, and `stop-tokio`, the signals a process stops by; then `mcp-tokio`, the runtime adapter that serves `mcp` on a program's own streams, over `stop-tokio`, `cache` and `audit`, over `store`, `native`, what the native adapters share, `store-postgres-dialect` and `store-sqlite-dialect`, the backends that hold what the stores over one database share, the backends `store-dynamodb`, `store-forge`, `files-s3` and `files-forge`, `workflow`, `mailer`, `signin`, `tuf`, `claim`, a lock between processes over `files`, `daemon`, a program a machine keeps running, `queue`, `sql` and `ledger`, and the adapters that use none of the three; then the adapters that use one of them, `store-js`, the glue of the JavaScript backends, among them, `trace-grpc`, the runtime adapter `trace` sends gRPC through, `signin-mailer`, and `webhook-sender`, over `queue`; then the backends that use `store-js` |
    | L4 proof | `cassette`, `doctor`; then `testkit` |
 
-   A rank is no choice. A component that names none of its own layer is
-   at rank 0, and any other is one rank above the highest it names there.
-   So what is at rank 0 brings nothing of its layer with it, and a rank
-   says how long the chain beneath a component is. A rank is not counted
-   from an adapter of the layer that a component's tests alone run over
-   and its row lists in `tested_over`, as `queue`, `sql` and
-   `webhook-sender` run theirs over SQLite: what a test runs a component
-   over is no part of the chain it ships.
+   A rank is no choice. A component that names none of its own layer is at
+   rank 0, and any other is one rank above the highest it names there. So
+   what is at rank 0 brings nothing of its layer with it, and a rank says
+   how long the chain beneath a component is.
+
+   A rank is not counted from an adapter of the layer that a component's
+   tests alone run over and its row lists in `tested_over`, as `queue`,
+   `sql` and `webhook-sender` run theirs over SQLite: what a test runs a
+   component over is no part of the chain it ships.
 
    Above the five stand Moth's three layers, its core `moth`, its feature
    crates and its hosts: a framework built over the components, which no
@@ -79,13 +80,15 @@ not bring the others with it.
      dev-dependency, to answer its vectors. The adapter is built on
      `crypto`, and cargo takes that circle from a dev-dependency alone.
 
-   An adapter names the component it adapts, so it stands a rank above
-   it. The adapter exists to keep a runtime, or a library that does not
-   build everywhere, out of that component. A backend carries out a
-   component's port over other ports and reaches neither, and stands a
-   rank above that component too. No core crate names an adapter or a
-   backend but as a dev-dependency, unless its row in the table lists it:
-   whoever calls the core crate chooses what carries out its port.
+   An adapter names the component it adapts, so it stands a rank above it.
+   The adapter exists to keep a runtime, or a library that does not build
+   everywhere, out of that component. A backend carries out a component's
+   port over other ports and reaches neither, and stands a rank above that
+   component too.
+
+   No core crate names an adapter or a backend but as a dev-dependency,
+   unless its row in the table lists it: whoever calls the core crate
+   chooses what carries out its port.
 
 4. **`problem` is always optional, and `testkit` is for tests alone.** A
    dependency on `problem` sits behind a feature that is off by default. A

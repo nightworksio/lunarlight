@@ -8,8 +8,9 @@ answer read as its translations or a refusal of a known kind.
 
 Nothing here sends a request. A `Call` is the request a service's API
 reads and the reading of what it answers, so the same code runs on any
-client, in any runtime and against a recording: `lunarlight-http`'s
-`run` sends it through an
+client, in any runtime and against a recording.
+
+`lunarlight-http`'s `run` sends it through an
 `Http`, and a caller that sends in its own way
 takes its `request` and hands the answer to
 `read`.

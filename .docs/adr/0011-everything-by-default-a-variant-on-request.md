@@ -142,13 +142,14 @@ for a host that does not count bytes. The budgets of SPEC 2.3 hold the
 builds of one engine and of `redact` with `webhook`, which a Worker builds
 with `just wasm`.
 
-**A new component is added in one place by hand,** its row in the table,
-in the same commit as its crate. Its feature, its parts, its layer's
-feature, its dependency and its re-export in the `lunarlight` crate are
-written from the table and its manifest by `lunarlight-arch umbrella
---write`, and the architecture tests fail a file that is not as written.
-A binding that carries it adds it to its default and its layer's feature
-by hand.
+**A new component is added in one place by hand,** its row in the table, in
+the same commit as its crate. Its feature, its parts, its layer's feature,
+its dependency and its re-export in the `lunarlight` crate are written from
+the table and its manifest by `lunarlight-arch umbrella --write`, and the
+architecture tests fail a file that is not as written.
+
+A binding that carries it adds it to its default and its layer's feature by
+hand.
 
 **What the `lunarlight` crate leaves out.** It carries every component of
 the root workspace but `testkit`, which is never shipped, and none of the
