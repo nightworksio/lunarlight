@@ -93,7 +93,7 @@ fn one_english_text_is_said_one_way_in_every_catalog() {
             Catalog::read(files, Limits::new()).ok()
         })
         .collect();
-    assert!(!catalogs.is_empty());
+    assert_ne!(catalogs.len(), 0);
     let catalogs: Vec<&Catalog> = catalogs.iter().collect();
     let found: Vec<String> = lunarlight_catalog::agreed(&catalogs)
         .iter()
