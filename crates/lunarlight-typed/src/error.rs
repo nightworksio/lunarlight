@@ -35,6 +35,8 @@ impl Kind {
     }
 }
 
+lunarlight_named::named!(Kind);
+
 impl Kind {
     const fn message(self) -> Message<'static> {
         match self {
@@ -174,6 +176,15 @@ mod tests {
     use lunarlight_schema::Schema;
 
     use super::*;
+
+    #[test]
+    fn a_kind_is_read_back_by_its_name() {
+        for kind in Kind::ALL {
+            assert_eq!(Kind::named(kind.name()), Some(kind));
+        }
+        assert_eq!(Kind::named("Conflict"), None);
+        assert_eq!(Kind::nearest("conflct"), Some(Kind::Conflict));
+    }
 
     #[test]
     fn each_kind_has_its_name_and_its_sentence() {
