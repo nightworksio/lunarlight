@@ -65,7 +65,10 @@ UTS46 = (
     "and 5891 define it, in NFC and of PVALID characters, so what the mapping would change is refused"
 )
 SUBSET = "regex takes the crate's subset of ECMA 262 patterns, which refuses lookaround and backreferences"
+HIDDEN = "a control character is not taken in an address, as no character that hides or reorders text is"
 SKIPPED = {
+    ("format-idn-email.json", "validation of an internationalized e-mail addresses",
+     "a C1 control in the local part is valid"): HIDDEN,
     ("format-idn-email.json", "validation of an internationalized e-mail addresses",
      "a domain label that is not in Unicode NFC is valid"): UTS46,
     ("format-idn-hostname.json", "validation of internationalized host names", "fullwidth digits are mapped to ASCII digits"): UTS46,
