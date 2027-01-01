@@ -1,10 +1,8 @@
-use std::future::ready;
-
-use lunarlight_crypto::{CryptoError, PublicKey};
+use lunarlight_crypto::CryptoError;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::Headers;
 use lunarlight_secret::Secret;
-use lunarlight_testkit::{FakeRandom, StoppedClock, answered};
+use lunarlight_testkit::{FakeCrypto, FakeRandom, StoppedClock, answered};
 
 use super::*;
 use crate::scheme::Part;
@@ -460,43 +458,22 @@ fn each_refusal_has_a_kind_and_a_sentence() {
     assert_eq!(kinds.len(), all.len());
 }
 
-/// A signer that refuses every key, as one does that does not sign
-/// with Ed25519 at all.
-struct Refusing;
-
-impl Signer for Refusing {
-    fn sign(
-        &self,
-        algorithm: lunarlight_crypto::Algorithm,
-        _key: SigningKey<'_>,
-        _message: &[u8],
-    ) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send {
-        ready(Err(CryptoError::Unsupported { algorithm }))
-    }
-
-    fn public(
-        &self,
-        _key: &PrivateKey,
-    ) -> impl Future<Output = Result<PublicKey, CryptoError>> + Send {
-        ready(Err(CryptoError::Refused { name: None }))
-    }
-}
-
 #[test]
 fn a_key_the_signer_refuses_signs_nothing_and_a_shared_key_never_asks_it() {
+    let refusing = FakeCrypto::refusing();
     let private = PrivateKey::from_ed25519(&Secret::new(vec![7; 32])).unwrap();
     let outgoing = Outgoing::new(b"{}", at());
     let refused = sign(
-        &Refusing,
+        &refusing,
         &vendors::DISCORD,
         SendingKey::Private(&private, None),
         &outgoing,
     );
     assert_eq!(answered(refused).unwrap(), Err(Unsigned::UnusableKey));
-    assert!(answered(Refusing.public(&private)).unwrap().is_err());
+    assert!(answered(refusing.public(&private)).unwrap().is_err());
     let key = Key::new(Secret::new(SECRET));
     let shared = sign(
-        &Refusing,
+        &refusing,
         &vendors::GITHUB,
         SendingKey::Shared(&key),
         &outgoing,
