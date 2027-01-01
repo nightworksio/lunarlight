@@ -30,6 +30,7 @@ use crate::incoming::Incoming;
 use crate::log::{Level, Logger};
 use crate::panics::caught;
 use crate::refusal::Refusal;
+use crate::wake::{Done, Wake, unwoken};
 use crate::wiring::{Need, Wiring};
 
 /// How much work an application's handlers may leave to be done once their
@@ -239,6 +240,9 @@ impl From<Busy> for Refusal {
     }
 }
 
+/// What takes the job a piece of work wakes, as its host keeps one.
+type Keep = Arc<dyn Fn(Wake) -> Boxed<'static, ()> + Send + Sync>;
+
 /// What a handler's left work is told where it is left undone, boxed as
 /// the store keeps it.
 type Hook = Box<dyn FnOnce(Undone) -> Boxed<'static, ()> + Send>;
@@ -246,7 +250,7 @@ type Hook = Box<dyn FnOnce(Undone) -> Boxed<'static, ()> + Send>;
 /// A piece of work waiting for its host to start it.
 struct Piece {
     id: u64,
-    work: Boxed<'static, ()>,
+    work: Boxed<'static, Option<Wake>>,
     timer: Arc<dyn DynTimer + Send>,
 }
 
@@ -274,6 +278,10 @@ struct Kept {
     next: u64,
     /// What waits for a piece to be left.
     wakers: Vec<Waker>,
+    /// What takes the jobs the pieces wake, where the host runs one.
+    keep: Option<Keep>,
+    /// Whether the host stopped: nothing more is taken.
+    stopped: bool,
 }
 
 impl Kept {
@@ -311,10 +319,15 @@ impl Leftovers {
         self.kept.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// A place taken, where one is left.
+    /// Has `keep` take each job a piece wakes.
+    pub(crate) fn waking(&self, keep: Keep) {
+        self.kept().keep = Some(keep);
+    }
+
+    /// A place taken, where one is left and the host has not stopped.
     fn take(&self) -> Result<(), Busy> {
         let mut kept = self.kept();
-        if kept.held >= self.later.places.get() {
+        if kept.stopped || kept.held >= self.later.places.get() {
             return Err(Busy {
                 wait: self.later.retry_after,
             });
@@ -334,7 +347,7 @@ impl Leftovers {
     fn fill(
         &self,
         name: String,
-        work: Boxed<'static, ()>,
+        work: Boxed<'static, Option<Wake>>,
         hook: Hook,
         timer: Arc<dyn DynTimer + Send>,
     ) {
@@ -409,13 +422,42 @@ impl Leftovers {
         }))
     }
 
+    /// Whether a place is held that no piece fills yet.
+    fn unfilled(&self) -> bool {
+        let kept = self.kept();
+        kept.held > kept.undone.values().filter(|piece| piece.holds).count()
+    }
+
+    /// What each piece left since the host stopped is to be told, none of which
+    /// starts.
+    fn late(&self) -> Vec<Hook> {
+        let (hooks, waited) = {
+            let mut kept = self.kept();
+            let waited: Vec<Piece> = kept.waiting.drain(..).collect();
+            let mut hooks = Vec::new();
+            for piece in &waited {
+                kept.let_go(piece.id);
+                let gone = kept.undone.remove(&piece.id);
+                hooks.extend(gone.and_then(|piece| piece.hook));
+            }
+            (hooks, waited)
+        };
+        drop(waited);
+        hooks
+    }
+
     /// Each piece not yet done named, by the name its handler gave it, in
     /// the order they were left, and told [`Undone::Stopped`]: those that
     /// waited are let go of, as no host starts them now, and those that run
     /// are told now, as their host waits for them no longer.
-    pub(crate) fn undone(&self) -> Unfinished {
+    ///
+    /// No place is taken from then on, in a request or outside one. A piece
+    /// left meanwhile in a place taken before is told as well, where it is left
+    /// before the telling ends.
+    pub(crate) fn undone(self: &Arc<Self>) -> Unfinished {
         let (names, hooks, waited) = {
             let mut kept = self.kept();
+            kept.stopped = true;
             let waited: Vec<Piece> = kept.waiting.drain(..).collect();
             let mut names = Vec::new();
             let mut hooks = Vec::new();
@@ -435,9 +477,17 @@ impl Leftovers {
         // What waited is dropped once the lock is let go of, as dropping it
         // may run code that reaches the store again.
         drop(waited);
-        let telling = (!hooks.is_empty()).then(|| -> Boxed<'static, ()> {
-            let told = hooks.into_iter().map(|hook| hook(Undone::Stopped));
-            Box::pin(all(told.collect()))
+        let left = Arc::clone(self);
+        // A place that is held and not filled may be yet.
+        let telling = (!hooks.is_empty() || self.unfilled()).then(|| -> Boxed<'static, ()> {
+            Box::pin(async move {
+                let mut hooks = hooks;
+                while !hooks.is_empty() {
+                    let told = hooks.into_iter().map(|hook| hook(Undone::Stopped));
+                    all(told.collect()).await;
+                    hooks = left.late();
+                }
+            })
         });
         Unfinished { names, telling }
     }
@@ -460,6 +510,10 @@ impl Drop for Started {
 /// Runs the piece `started` stands for once it has its turn, unless a stop told
 /// it by then that it is not done, and tells it where it was cut or panicked.
 ///
+/// The job the work wakes is kept before the piece counts as done, so that no
+/// end of the process loses it unsaid: none where the work was cut, panicked or
+/// was told by a stop that it is not done.
+///
 /// A panic of it, and one of what it is told, ends here: the pieces beside it
 /// go on. What was said is written through `logger`.
 async fn run(started: Started, piece: Piece, logger: Logger) {
@@ -473,10 +527,19 @@ async fn run(started: Started, piece: Piece, logger: Logger) {
     // The work is dropped inside what is caught, as dropping it runs code of
     // the application's too.
     let raced = caught(async move { first(work, timer.sleep(deadline)).await }).await;
+    if let Ok(Raced::One(Some(wake))) = &raced
+        && left.awaited(id).is_some()
+    {
+        let keep = left.kept().keep.clone();
+        match keep {
+            Some(keep) => keep(wake.clone()).await,
+            None => unwoken(&logger, wake),
+        }
+    }
     let hook = left.done(id);
     drop(turn);
     let why = match raced {
-        Ok(Raced::One(())) => return,
+        Ok(Raced::One(_)) => return,
         Ok(Raced::Other(())) => Undone::Late,
         Err(panic) => {
             let text = format!("the work `{name}` a handler left: {}", panic.line());
@@ -641,7 +704,8 @@ impl Leave {
     /// # Errors
     ///
     /// [`Busy`] where as many pieces are left and not yet done as the
-    /// application's [`Later`] allows, or held for: it answers the request
+    /// application's [`Later`] allows, or held for, and once the host stopped,
+    /// whether a request asks or not, as it would not be done: it answers the request
     /// `503`, with a `Retry-After`, through `?` into a [`Refusal`].
     pub fn place(&self) -> Result<Place, Busy> {
         self.left.take()?;
@@ -694,18 +758,43 @@ impl Place {
     /// undone, with why: what gives it back, such as a delivery let go of so
     /// that its sender's next one is taken.
     ///
+    /// The work may answer a [`Wake`], as a job does and as [`Done`] says: a job
+    /// to be run later, at an instant learned only as the work is done. Its host
+    /// keeps it before the piece counts as done, as it keeps one of an answer
+    /// before that is sent. Work that was cut, panicked or was stopped leaves
+    /// none.
+    ///
+    /// ```
+    /// use std::time::SystemTime;
+    ///
+    /// use lunarlight_moth::{Leave, Refusal, Wake};
+    ///
+    /// /// Takes a post, and learns when it is to appear once it has answered.
+    /// async fn post(leave: Leave) -> Result<&'static str, Refusal> {
+    ///     let work = async {
+    ///         let held: Option<SystemTime> = None;
+    ///         held.map(|at| Wake::at("post", at))
+    ///     };
+    ///     leave.place()?.leave("read the post", work, |_| async {});
+    ///     Ok("taken")
+    /// }
+    /// # drop(post);
+    /// ```
+    ///
     /// `name` is written into the host's log where the work is left undone,
     /// so it names the work and holds no secret.
-    pub fn leave<W, U, G>(mut self, name: impl Into<String>, work: W, undone: U)
+    pub fn leave<W, R, U, G>(mut self, name: impl Into<String>, work: W, undone: U)
     where
-        W: Future<Output = ()> + Send + 'static,
+        W: Future<Output = R> + Send + 'static,
+        R: Done,
         U: FnOnce(Undone) -> G + Send + 'static,
         G: Future<Output = ()> + Send + 'static,
     {
         self.filled = true;
         let hook: Hook = Box::new(move |why| Box::pin(undone(why)));
         let timer = Arc::clone(&self.timer);
-        self.left.fill(name.into(), Box::pin(work), hook, timer);
+        let work = Box::pin(async move { work.await.wake() });
+        self.left.fill(name.into(), work, hook, timer);
     }
 }
 

@@ -1,8 +1,8 @@
 use http::Request;
 
 use super::*;
-use crate::Line;
 use crate::testing::answered;
+use crate::{Line, TestHost};
 
 /// The application of [`waking`], and the texts of the lines it writes.
 fn woken() -> (App<()>, Arc<Mutex<Vec<String>>>) {
@@ -76,4 +76,25 @@ fn an_application_that_wakes_already_is_refused_another_wake() {
         })
         .unwrap();
     assert!(waking(ticking).is_err());
+}
+
+#[test]
+fn left_work_wakes_tick_once_it_is_done() {
+    let (app, lines) = woken();
+    let host = TestHost::start(super::super::later(app).unwrap());
+    let host = lunarlight_testkit::answered(host).unwrap().unwrap();
+    let post = |path: &str| {
+        let request = Request::post(path).header("host", "localhost");
+        let answer = host.answer(request.body(Vec::new()).unwrap());
+        lunarlight_testkit::answered(answer).unwrap()
+    };
+    let answer = post("/wake/left?at=1500");
+    assert_eq!(
+        (answer.status().as_u16(), answer.body().as_slice()),
+        (200, &b"woken"[..])
+    );
+    // The test host runs no woken job, so the application says so.
+    let said = "the job `tick` was to be woken, and is not: its host waits for no instant";
+    assert!(lines.lock().unwrap().iter().any(|line| line == said));
+    assert_eq!(post("/wake/left").status(), 400);
 }

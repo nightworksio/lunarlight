@@ -14,7 +14,7 @@ use lunarlight_schedule::When;
 
 use crate::log::Logger;
 use crate::start::Fault;
-use crate::wake::Wake;
+use crate::wake::{Done, Wake};
 
 /// What a run of a job comes to, its types forgotten: the job it wakes, where
 /// it wakes one.
@@ -136,53 +136,6 @@ where
                 .map_err(|fault| Box::new(fault) as Fault)
         })
     })
-}
-
-/// What a job answers once it did its work: nothing, `()`, or the job it
-/// leaves to be run later, a [`Wake`], or an `Option` of one where there may be
-/// none.
-///
-/// The host takes the wake as it takes one a handler puts on its answer, and
-/// does the same with it. A job that failed answers its error and wakes
-/// nothing.
-///
-/// ```
-/// use std::sync::Arc;
-/// use std::time::SystemTime;
-///
-/// use lunarlight_moth::{App, Fired, Wake};
-/// use lunarlight_schedule::Interval;
-///
-/// /// Sends the posts that are due, and wakes itself for the next.
-/// async fn post(next: Arc<Option<SystemTime>>, _: Fired) -> Result<Option<Wake>, std::io::Error> {
-///     Ok(next.map(|at| Wake::at("post", at)))
-/// }
-///
-/// let app = App::new(None).schedule("post", Interval::minutes(60)?, post)?;
-/// # drop(app);
-/// # Ok::<(), Box<dyn std::error::Error>>(())
-/// ```
-pub trait Done: Send + 'static {
-    /// The job it leaves to be run later, where it leaves one.
-    fn wake(self) -> Option<Wake>;
-}
-
-impl Done for () {
-    fn wake(self) -> Option<Wake> {
-        None
-    }
-}
-
-impl Done for Wake {
-    fn wake(self) -> Option<Wake> {
-        Some(self)
-    }
-}
-
-impl Done for Option<Wake> {
-    fn wake(self) -> Option<Wake> {
-        self
-    }
 }
 
 /// The instants of `when` after `after` and no later than
