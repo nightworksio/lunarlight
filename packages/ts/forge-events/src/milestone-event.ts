@@ -11,7 +11,7 @@ import {
 import type { Node } from '@nightworksio/lunarlight-json';
 
 import type { IssueAction } from './issue-event.ts';
-import { Happened, type Told, hubRepository, hubTold } from './delivered.ts';
+import { Happened, type Told, hookAtAny, hubRepository, hubTold } from './delivered.ts';
 
 /**
  * GitHub's words for the actions, each with the action it names: it says `created` of one opened,
@@ -65,7 +65,7 @@ export class MilestoneEvent extends Happened {
                 project === undefined ? undefined : labInfo(project),
                 { said, actor: undefined },
                 GITLAB_ACTIONS.get(said),
-                Milestone.read(forge, needed(found, 'object_attributes')),
+                Milestone.read(forge, needed(found, 'object_attributes'), hookAtAny),
             );
         }
         const told = hubTold(forge, found);
