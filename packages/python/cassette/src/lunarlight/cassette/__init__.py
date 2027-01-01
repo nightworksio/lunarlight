@@ -159,7 +159,7 @@ def _length(body: bytes | None) -> str:
 
 
 @final
-@dataclass(frozen=True, slots=True, repr=False)
+@dataclass(frozen=True, slots=True)
 class Body:
     """A body as a cassette holds it: its bytes, ``held``, and whether
     scrubbing changed them, or ``None`` and why it was ``omitted``,
@@ -175,7 +175,7 @@ class Body:
 
 
 @final
-@dataclass(frozen=True, slots=True, repr=False)
+@dataclass(frozen=True, slots=True)
 class Asked:
     """A request as a cassette holds it."""
 
@@ -190,7 +190,7 @@ class Asked:
 
 
 @final
-@dataclass(frozen=True, slots=True, repr=False)
+@dataclass(frozen=True, slots=True)
 class Answered:
     """A response as a cassette holds it."""
 
@@ -390,7 +390,7 @@ class Cassette:
 
 
 @final
-@dataclass(frozen=True, slots=True, repr=False)
+@dataclass(frozen=True, slots=True)
 class Request:
     """A request as it is sent: its ``method``, its ``url`` and ``headers``,
     each of which may carry a secret, its ``body``, and whether that is
@@ -422,7 +422,7 @@ class Request:
 
 
 @final
-@dataclass(frozen=True, slots=True, repr=False)
+@dataclass(frozen=True, slots=True)
 class Response:
     """What a request was answered: its ``status``, its ``headers`` as they
     were answered, and its ``body``, ``None`` where it was not kept."""

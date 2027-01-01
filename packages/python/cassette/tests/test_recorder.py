@@ -75,6 +75,20 @@ def test_a_recorder_sends_a_credential_and_hands_none_over() -> None:
     replay.finish()
 
 
+def test_a_secret_is_named_and_an_order_held_to_where_that_is_asked_for() -> None:
+    recorder = Recorder(fine, clock=at_nine)
+    other = Request("GET", "https://api.example/v1/tags")
+    recorder.send(SIGNED)
+    recorder.send(other)
+    cassette = recorder.cassette()
+    assert "API_TOKEN" not in cassette.written()
+    replay = Replay(cassette)
+    assert (replay.send(other).status, replay.send(SIGNED).status) == (200, 200)
+    replay.finish()
+    with pytest.raises(Unanswered):
+        Replay(cassette, in_order=True).send(other)
+
+
 def test_a_scrub_writes_what_it_is_told_in_place_of_a_secret() -> None:
     account = Secret("acme-corporation")
     scrub = Scrub(
@@ -300,20 +314,23 @@ def test_a_cassette_longer_than_is_read_is_not_written() -> None:
 
 
 class _Asking:
-    """An engine whose send asks the host what no client answers."""
+    """An engine whose send asks the host ``question``, which no client
+    answers."""
+
+    def __init__(self, question: str) -> None:
+        self.question = question
 
     def send(self, *_: object) -> object:
         return self
-
-    question = '{"port": "clock", "call": "now"}'
 
     def answer(self, _: str) -> object:
         raise AssertionError("it was answered")
 
 
-def test_a_question_that_is_none_of_a_client_is_a_fault(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("question", ['{"port": "clock", "call": "now"}', '{"port": "http", "call": "trace"}'])
+def test_a_question_that_is_none_of_a_client_is_a_fault(question: str, monkeypatch: pytest.MonkeyPatch) -> None:
     recorder = Recorder(lambda request: Response(200))
     monkeypatch.setattr(_native, "Task", _Asking)
-    object.__setattr__(recorder, "_native", _Asking())
+    object.__setattr__(recorder, "_native", _Asking(question))
     with pytest.raises(Fault, match="does not answer"):
         recorder.send(SIGNED)
