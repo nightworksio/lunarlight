@@ -59,7 +59,8 @@ pub enum RecordError {
     /// The record cannot be written as bytes. Nothing was written.
     Unwritable(Unfit),
     /// Every try lost to another writer, so the record holds what the last
-    /// of them wrote. Nothing waited between the tries.
+    /// of them wrote, or of several records changed together, one of them
+    /// does. Nothing waited between the tries.
     Contended {
         /// How many times the change was tried.
         attempts: Attempts,

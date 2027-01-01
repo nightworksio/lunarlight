@@ -92,6 +92,8 @@ lunarlight-webhook = { workspace = true, optional = true, features = ["sign"] }
 serde_json = { workspace = true, optional = true }
 
 [dev-dependencies]
+# The clock a record's own expiry is judged by in `tests/several.rs`.
+lunarlight-clock.workspace = true
 # The HMAC a remote database's requests and answers are checked with,
 # carried out for real.
 lunarlight-crypto-rustcrypto.workspace = true

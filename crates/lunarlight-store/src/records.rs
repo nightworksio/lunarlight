@@ -22,15 +22,21 @@
 //! against a limit counts again, as once too often errs on its side, and one
 //! that gives back does not. One that keeps something of its own in the record,
 //! as an id drawn for each change, reads the record and finds it there or not.
+//!
+//! What one thing keeps over several records is changed by
+//! [`Records::update_together`]: each is read, one decision is made on all of
+//! them, and all are written or none, over a store that writes keys together.
 
 mod error;
 #[cfg(feature = "problem")]
 mod problem;
+mod several;
 
 use std::fmt;
 use std::num::NonZeroU32;
 
 pub use error::{RecordError, Unfit};
+pub use several::{At, Several, Versioned};
 
 use crate::error::{FailedKind, StoreError};
 use crate::kv::{Kv, Stamped, Versionstamp};
@@ -121,7 +127,8 @@ impl fmt::Display for Attempts {
     }
 }
 
-/// What a record becomes, as [`Records::update`] is told and as it answers.
+/// What a record becomes, as [`Records::update`] is told and as it answers,
+/// and [`Records::update_together`] for each of several.
 ///
 /// The record is not shown by `Debug`: the application may keep a credential
 /// in it.
@@ -220,10 +227,8 @@ impl<K: Kv> Records<K> {
     /// When the store fails, or holds there what is not a record of the
     /// type.
     pub async fn get<R: Record>(&self, key: &[String]) -> Result<Option<R>, RecordError> {
-        let held = self.kv.get(key).await?;
-        held.map(|held| R::from_bytes(&held.value))
-            .transpose()
-            .map_err(RecordError::Unreadable)
+        let held = self.versioned(key).await?;
+        Ok(held.map(|held| held.record))
     }
 
     /// Every record under `prefix`, as [`Kv::list`] finds them.
