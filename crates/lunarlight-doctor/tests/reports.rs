@@ -11,6 +11,7 @@ use std::time::Duration;
 use lunarlight_clock::Timer;
 use lunarlight_doctor::{Check, DynCheck, ExitCodes, Finding, Report, Status};
 use lunarlight_port::poll_once;
+use lunarlight_said::Said;
 use lunarlight_testkit::{FakeCheck, StillWaiting, answered, sendable};
 
 fn ran<C: Check>(checks: &[C]) -> Result<Report, StillWaiting> {
@@ -219,13 +220,27 @@ fn a_check_that_gives_no_answer_in_time_fails_and_the_next_runs() {
     let checks: [&dyn DynCheck; 2] = [&never, &last];
     let within = Duration::from_millis(2_500);
     let report = answered(Report::run_within("doctor", &checks, &Now, within)).unwrap();
+    let late = report.checks()[0].finding();
+    assert_eq!(late.status(), Status::Fail);
+    assert_eq!(late.what(), "The check gave no answer within 2500 ms.");
     assert_eq!(
-        report.checks()[0].finding(),
-        &Finding::fail(
-            "The check gave no answer within 2500 ms.",
-            "What it looks at may wait on a service that does not answer, so what it would have found is not known.",
-            "Find out what it waits on, or give it more time.",
+        late.means(),
+        Some(
+            "What it looks at may wait on a service that does not answer, so what it would have found is not known."
         )
+    );
+    assert_eq!(
+        late.todo(),
+        Some("Find out what it waits on, or give it more time.")
+    );
+    let ids = [late.what_said(), late.means_said(), late.todo_said()];
+    assert_eq!(
+        ids.map(|said| said.map(Said::id)),
+        [
+            Some("doctor.late.what"),
+            Some("doctor.late.means"),
+            Some("doctor.late.todo"),
+        ]
     );
     assert_eq!(report.checks()[0].id(), never.id());
     assert_eq!(report.checks()[1].finding(), &Finding::ok("It reads."));

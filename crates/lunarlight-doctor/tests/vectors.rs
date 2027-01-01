@@ -17,7 +17,8 @@
 //!                 "status": "ok" | "warn" | "fail" | "skip",
 //!                 "what": "…", "means": "…" | null, "todo": "…" | null,
 //!                 "location": { "file": "app.toml", "line": 9 | null, "column": 1 | null } | null,
-//!                 "evidence": [ { "name": "cache.url", "value": [ segment, … ] | null } ] } ],
+//!                 "evidence": [ { "name": "cache.url", "value": [ segment, … ] | null } ],
+//!                 "said": "{ \"what\": { \"id\": \"…\", \"arguments\": { … } } }" } ],
 //!   "extension": "{ \"zone\": \"eu west\" }" | null,
 //!   "within": 1048576,
 //!   "unplaced": "doctor.toml" | null,
@@ -36,6 +37,11 @@
 //! points at no file at, none where it is `null` or left out; and `root` is
 //! the directory the SARIF log names as the root of its files, none where
 //! it is `null` or left out.
+//!
+//! `said` is the JSON text of the messages the check's sentences are said
+//! by, each under the name of its sentence, and is left out of a check said in
+//! words alone. The JSON report writes it, and every other rendering says the
+//! English of the check.
 //!
 //! An evidence value of `null` is a value that was never handed over. One
 //! that was is a list of segments in their order, each `{ "plain": "…" }`
@@ -106,6 +112,8 @@ struct Checked {
     todo: Option<String>,
     location: Option<Place>,
     evidence: Vec<Seen>,
+    #[serde(default)]
+    said: Option<String>,
 }
 
 /// How a check came out, as the vector spells it.
@@ -202,11 +210,16 @@ fn finding(checked: &Checked) -> Finding {
     finding
 }
 
-/// The report `input` describes, where its extension is one JSON object.
+/// The report `input` describes, where its extension is one JSON object and
+/// each `said` holds the messages of its check.
 fn report(input: &Input) -> Option<Report> {
     let mut report = Report::new(&input.name);
     for checked in &input.checks {
-        report.push(&checked.id, &checked.title, finding(checked));
+        let (id, title, found) = (&checked.id, &checked.title, finding(checked));
+        match &checked.said {
+            Some(said) => report.push_said(id, title, found, said).ok()?,
+            None => report.push(id, title, found),
+        }
     }
     if let Some(object) = &input.extension {
         report.set_extension(object).ok()?;
@@ -296,6 +309,8 @@ fn a_vector_that_asks_what_no_report_holds_is_refused() {
     assert!(told[0].1.contains("  means: means\n"), "{}", told[0].1);
     let unobject = text.replace("} ] }", r#"} ], "extension": "[]" }"#);
     assert!(answers(&serde_json::from_str(&unobject).unwrap()).is_none());
+    let unsaid = text.replace("\"evidence\": []", r#""evidence": [], "said": "[]""#);
+    assert!(answers(&serde_json::from_str(&unsaid).unwrap()).is_none());
     let unknown = text.replace("\"warn\"", "\"error\"");
     // Each is refused for the one thing that is wrong with it.
     let refused = |text: &str| {
@@ -321,10 +336,11 @@ fn a_vector_that_asks_what_no_report_holds_is_refused() {
 fn the_directory_holds_vectors_and_each_is_read_by_its_case() {
     let vectors = lunarlight_testkit::vectors::read(VECTORS).unwrap();
     let cases: Vec<String> = vectors.into_iter().map(|(case, _)| case).collect();
-    assert!(cases.len() >= 18, "{cases:?}");
+    assert!(cases.len() >= 25, "{cases:?}");
     for case in [
         "empty",
         "every-status",
+        "said-by-messages",
         "said-in-one-sentence",
         "secrets",
         "unseen-characters",

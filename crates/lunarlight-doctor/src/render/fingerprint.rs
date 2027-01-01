@@ -21,7 +21,9 @@ const TAG: &str = "lunarlight-doctor/fingerprint/1";
 /// it, a check that answers once for each of several things, such as each
 /// unknown key of a file, gives each its own fingerprint, and repairing
 /// one leaves the others' alone; a finding whose `what` quotes a value
-/// that changes is a new finding each time the value does.
+/// that changes is a new finding each time the value does. It is the
+/// English of `what`, so a report put in another language keeps its
+/// fingerprints.
 ///
 /// Two checks of a report may still say the same thing with the same id
 /// about the same file, so the last part is how many checks before it in
@@ -42,7 +44,7 @@ pub(crate) fn fingerprints(report: &Report) -> Vec<String> {
         .iter()
         .map(|checked| {
             let file = file(checked);
-            let what = checked.finding().what();
+            let what = checked.finding().english();
             let before = seen.entry((checked.id(), file, what)).or_insert(0);
             let occurrence = *before;
             *before = occurrence.saturating_add(1);

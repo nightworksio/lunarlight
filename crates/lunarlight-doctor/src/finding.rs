@@ -2,12 +2,14 @@
 
 use std::fmt;
 
+use lunarlight_said::Said;
 use lunarlight_secret::SecretText;
 use serde::Serialize;
 
 use crate::evidence::Evidence;
 use crate::location::Location;
 use crate::status::Status;
+use crate::words::{Held, Words};
 
 /// What one check found: how it came out, what was found, what that means
 /// and what to do about it.
@@ -28,6 +30,10 @@ use crate::status::Status;
 /// fact with its consequence and its repair, makes it with
 /// [`said`](Self::said) and leaves `means` and `todo` out, rather than
 /// cutting a sentence that reads well into three that do not.
+///
+/// Each of them is a text or a message of a catalog, as [`Words`] says. A
+/// finding serialises as its words; the messages that say them are written by
+/// the report it is in.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 #[cfg_attr(test, schemars(transform = crate::schema::every_key))]
@@ -35,14 +41,17 @@ pub struct Finding {
     /// How the check came out.
     status: Status,
     /// What was found, as a fact. Where the check was skipped, why.
-    what: String,
+    #[cfg_attr(test, schemars(with = "String"))]
+    what: Words,
     /// What that means for whoever runs the system. Null where the finding
     /// says nothing more than the fact, or where `what` says it in the one
     /// sentence a `warn` or a `fail` was said in.
-    means: Option<String>,
+    #[cfg_attr(test, schemars(with = "Option<String>"))]
+    means: Option<Words>,
     /// What to do about it. Null where there is nothing to do, or where
     /// `what` says it in the one sentence a `warn` or a `fail` was said in.
-    todo: Option<String>,
+    #[cfg_attr(test, schemars(with = "Option<String>"))]
+    todo: Option<Words>,
     /// Where in a file the finding points. Null where it is about no file.
     location: Option<Location>,
     /// What the check saw that led to the finding, in the order it saw it.
@@ -52,24 +61,20 @@ pub struct Finding {
 impl Finding {
     /// What was checked holds, and `what` says what that was.
     #[must_use]
-    pub fn ok(what: impl Into<String>) -> Self {
+    pub fn ok(what: impl Into<Words>) -> Self {
         Self::said(Status::Ok, what)
     }
 
     /// The check did not run, and `what` says why, so a reader does not take
     /// its silence for a pass.
     #[must_use]
-    pub fn skip(what: impl Into<String>) -> Self {
+    pub fn skip(what: impl Into<Words>) -> Self {
         Self::said(Status::Skip, what)
     }
 
     /// It holds, at a cost or a risk worth knowing.
     #[must_use]
-    pub fn warn(
-        what: impl Into<String>,
-        means: impl Into<String>,
-        todo: impl Into<String>,
-    ) -> Self {
+    pub fn warn(what: impl Into<Words>, means: impl Into<Words>, todo: impl Into<Words>) -> Self {
         Self::said(Status::Warn, what)
             .with_means(means)
             .with_todo(todo)
@@ -77,11 +82,7 @@ impl Finding {
 
     /// It does not hold, and something will not work until `todo` is done.
     #[must_use]
-    pub fn fail(
-        what: impl Into<String>,
-        means: impl Into<String>,
-        todo: impl Into<String>,
-    ) -> Self {
+    pub fn fail(what: impl Into<Words>, means: impl Into<Words>, todo: impl Into<Words>) -> Self {
         Self::said(Status::Fail, what)
             .with_means(means)
             .with_todo(todo)
@@ -119,7 +120,7 @@ impl Finding {
     /// # Ok::<(), lunarlight_json::Error>(())
     /// ```
     #[must_use]
-    pub fn said(status: Status, sentence: impl Into<String>) -> Self {
+    pub fn said(status: Status, sentence: impl Into<Words>) -> Self {
         Self {
             status,
             what: sentence.into(),
@@ -133,7 +134,7 @@ impl Finding {
     /// The finding, saying also what it means. For a finding that holds or
     /// was skipped and has more to say than the fact.
     #[must_use]
-    pub fn with_means(mut self, means: impl Into<String>) -> Self {
+    pub fn with_means(mut self, means: impl Into<Words>) -> Self {
         self.means = Some(means.into());
         self
     }
@@ -141,7 +142,7 @@ impl Finding {
     /// The finding, saying also what to do: what would let a skipped check
     /// run, for one.
     #[must_use]
-    pub fn with_todo(mut self, todo: impl Into<String>) -> Self {
+    pub fn with_todo(mut self, todo: impl Into<Words>) -> Self {
         self.todo = Some(todo.into());
         self
     }
@@ -191,19 +192,40 @@ impl Finding {
     /// What was found.
     #[must_use]
     pub fn what(&self) -> &str {
-        &self.what
+        self.what.as_str()
+    }
+
+    /// What was found, in no language, where a message of this program says
+    /// it.
+    #[must_use]
+    pub const fn what_said(&self) -> Option<&Said<'static>> {
+        self.what.said()
     }
 
     /// What that means, where the finding says.
     #[must_use]
     pub fn means(&self) -> Option<&str> {
-        self.means.as_deref()
+        self.means.as_ref().map(Words::as_str)
+    }
+
+    /// What that means, in no language, where a message of this program says
+    /// it.
+    #[must_use]
+    pub fn means_said(&self) -> Option<&Said<'static>> {
+        self.means.as_ref()?.said()
     }
 
     /// What to do about it, where the finding says.
     #[must_use]
     pub fn todo(&self) -> Option<&str> {
-        self.todo.as_deref()
+        self.todo.as_ref().map(Words::as_str)
+    }
+
+    /// What to do about it, in no language, where a message of this program
+    /// says it.
+    #[must_use]
+    pub fn todo_said(&self) -> Option<&Said<'static>> {
+        self.todo.as_ref()?.said()
     }
 
     /// Where in a file the finding points, where it points at one.
@@ -216,6 +238,44 @@ impl Finding {
     #[must_use]
     pub fn evidence(&self) -> &[Evidence] {
         &self.evidence
+    }
+
+    /// The English of what was found, whatever language it was put in: what
+    /// the finding is known by from one run to the next.
+    #[cfg(feature = "ci")]
+    pub(crate) fn english(&self) -> &str {
+        self.what.english()
+    }
+
+    /// The message each of its sentences is said by, where one says it:
+    /// `what`, `means` and `todo`, in that order.
+    pub(crate) fn held(&self) -> [Option<&Held>; 3] {
+        [
+            self.what.held(),
+            self.means.as_ref().and_then(Words::held),
+            self.todo.as_ref().and_then(Words::held),
+        ]
+    }
+
+    /// The sentence of the name `name`, where the finding says one.
+    pub(crate) fn sentence(&mut self, name: &str) -> Option<&mut Words> {
+        match name {
+            "what" => Some(&mut self.what),
+            "means" => self.means.as_mut(),
+            "todo" => self.todo.as_mut(),
+            _ => None,
+        }
+    }
+
+    /// The same finding, each of its sentences as `say` puts it.
+    pub(crate) fn told(&self, say: &dyn Fn(&Said<'_>) -> Option<String>) -> Self {
+        let told = |words: &Words| words.told(say);
+        Self {
+            what: told(&self.what),
+            means: self.means.as_ref().map(told),
+            todo: self.todo.as_ref().map(told),
+            ..self.clone()
+        }
     }
 }
 
@@ -339,6 +399,34 @@ mod tests {
                 "location": null,
                 "evidence": [],
             })
+        );
+    }
+
+    #[test]
+    fn a_finding_says_which_message_says_each_of_its_sentences() {
+        use lunarlight_said::Message;
+
+        let ids = |finding: &Finding| {
+            [
+                finding.what_said().map(Said::id),
+                finding.means_said().map(Said::id),
+                finding.todo_said().map(Said::id),
+            ]
+        };
+        let said = Finding::fail(
+            Message::plain("acme.what", "what"),
+            Message::plain("acme.means", "means"),
+            Message::plain("acme.todo", "todo"),
+        );
+        assert_eq!(
+            ids(&said),
+            [Some("acme.what"), Some("acme.means"), Some("acme.todo")]
+        );
+        assert_eq!(ids(&Finding::fail("what", "means", "todo")), [None; 3]);
+        assert_eq!(ids(&Finding::ok("what")), [None; 3]);
+        assert_eq!(
+            (said.what(), said.means(), said.todo()),
+            ("what", Some("means"), Some("todo"))
         );
     }
 }
