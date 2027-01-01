@@ -186,7 +186,7 @@ fn whole(path: &str, entry: &Value) -> Option<File> {
     let sha = blob.get("oid")?.as_str()?.to_owned();
     Some(File {
         path: path.to_owned(),
-        revision: Revision(sha.clone()),
+        revision: Revision::new(sha.clone()),
         sha,
         content: text(blob.get("text")?, blob.get("byteSize")?)?,
         etag: None,
