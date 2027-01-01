@@ -31,9 +31,10 @@ mutate nothing. A shard that left no file, as one cancelled, timed out or
 failed before its verdict leaves none, failed: what it would have tested
 went untested. <reported> is a directory below the working directory,
 where the job downloaded the shards' files: a path that leads out of it,
-by `..`, a symlink or from the root, is refused, so `verdict` reads no file
-it was not run beside. `verdict` exits 1 where a shard did not pass, and
-each exits 2 when it is given what it cannot read."""
+by `..`, a symlink or from the root, is refused where a shard's file is
+opened, so no command reads a file it was not run beside. `verdict` exits 1
+where a shard did not pass, and each exits 2 when it is given what it cannot
+read."""
 import json
 import os
 import pathlib
@@ -93,10 +94,17 @@ def plan(argv: list[str]) -> int:
     return 0
 
 
-def said(reported: pathlib.Path, shard: int) -> str:
-    """How `shard` ended, by the file it left, or nothing."""
-    path = reported / str(shard)
-    return path.read_text(encoding="utf-8").strip() if path.is_file() else ""
+def said(reported: str, shard: int) -> str:
+    """How `shard` ended, by the file it left in the directory `reported`, or
+    nothing."""
+    here = os.path.realpath(os.getcwd())
+    path = os.path.realpath(os.path.join(here, reported, str(shard)))
+    if not path.startswith(here.rstrip(os.sep) + os.sep):
+        raise ValueError(f"{reported} is not below the working directory {here}")
+    if not os.path.isfile(path):
+        return ""
+    with open(path, encoding="utf-8") as file:
+        return file.read().strip()
 
 
 def listed(given: str) -> list[int]:
@@ -104,24 +112,15 @@ def listed(given: str) -> list[int]:
     return [] if given.strip() == "[]" else indices(given)
 
 
-def below(given: str) -> pathlib.Path:
-    """The directory `given`, which is below the working directory."""
-    here = os.path.realpath(os.getcwd())
-    found = os.path.realpath(os.path.join(here, given))
-    if os.path.commonpath([here, found]) != here:
-        raise ValueError(f"{given} is not below the working directory {here}")
-    return pathlib.Path(found)
-
-
 def passed(argv: list[str]) -> int:
-    reported, shards = below(argv[1]), count(argv[2])
+    reported, shards = argv[1], count(argv[2])
     found = [shard for shard in listed(argv[0]) if said(reported, shard) == "success"]
     print(json.dumps({"base": argv[3], "passed": found, "shards": shards}))
     return 0
 
 
 def verdict(argv: list[str]) -> int:
-    reported = below(argv[1])
+    reported = argv[1]
     failed = []
     shards = listed(argv[0])
     if not shards:

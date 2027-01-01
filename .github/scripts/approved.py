@@ -23,13 +23,17 @@ leaves it out: the environment without a reviewer takes the tags `v*` alone,
 which a ruleset lets the owner and the train's App alone make.
 
 It needs GH_TOKEN, a token that may read the repository's actions. It exits 0
-where all of it holds, 1 naming what does not, and 2 on a wrong call."""
+where all of it holds, 1 naming what does not, and 2 on a wrong call, which is
+any but for an environment of FIRST and its job."""
 import json
 import os
 import subprocess
 import sys
 
 WORKFLOW = ".github/workflows/release.yml"
+# The environments a later job goes on with the approval of, each with its
+# first job.
+FIRST = {"crates": "crates-publish"}
 PAGE = 100
 
 
@@ -91,17 +95,20 @@ def faults(environment: str, first: str) -> list[str]:
 
 
 def main(arguments: list[str]) -> int:
-    if len(arguments) != 2:
+    # What is asked of GitHub is the list's own word, never the argument's.
+    asks = [(environment, first) for environment, first in FIRST.items() if arguments == [environment, first]]
+    if not asks:
         print(__doc__, file=sys.stderr)
         return 2
+    [(environment, first)] = asks
     try:
-        wrong = faults(*arguments)
+        wrong = faults(environment, first)
     except (Refused, KeyError, TypeError, ValueError, AttributeError) as refused:
         wrong = [f"what GitHub says of this run cannot be read: {refused}"]
     for each in wrong:
         print(f"::error::approved: {each}")
     if not wrong:
-        print(f"approved: a reviewer of {arguments[0]} approved this run")
+        print(f"approved: a reviewer of {environment} approved this run")
     return 1 if wrong else 0
 
 
