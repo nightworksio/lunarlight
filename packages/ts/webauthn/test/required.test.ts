@@ -2,10 +2,17 @@
 // long as the package is loaded, so these run in a file of their own, in the order written.
 import { expect, test } from 'vitest';
 
-import { ModuleRequired, RelyingParty, WebAuthnError, requireWasm, useWasm } from '../src/index.ts';
+import {
+    Ceremony,
+    ModuleRequired,
+    RegistrationResponse,
+    RelyingParty,
+    WebAuthnError,
+    requireWasm,
+    useWasm,
+} from '../src/index.ts';
 import { cases } from './cases.ts';
 import { fake } from './fake.ts';
-import { RegistrationResponse, Ceremony } from '../src/index.ts';
 
 const PARTY = { id: 'example.org', name: 'Example', origins: ['https://example.org'] };
 const NOW = new Date(1_800_000_000_000);
