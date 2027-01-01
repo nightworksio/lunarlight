@@ -417,6 +417,49 @@ namespace Lunarlight\Codegen {
     }
 
     /**
+     * The types of a schema that hold a secret, where a {@see Generator} is asked for shapes: an array
+     * and a dict print whole whatever holds them, so it writes no file.
+     */
+    final class Shown extends RuntimeException implements Explain, Refusal
+    {
+        private function __construct()
+        {
+        }
+
+        /**
+         * The name of each type that holds a secret, as the language writes it.
+         *
+         * @return non-empty-list<string>
+         */
+        public function types(): array
+        {
+        }
+
+        /** Its kind, `shown`: the same in every language. */
+        public function kind(): string
+        {
+        }
+
+        /**
+         * This refusal, explained as the problem `code`: what happened, what it means and what to do,
+         * with its message as the detail.
+         */
+        public function explain(Code $code): Problem
+        {
+        }
+
+        /**
+         * What it said in no language, by the id of its message in the crate's catalog and its
+         * arguments by name, each private one `null`; or `null` where it said it in words alone.
+         *
+         * @return array{id: string, arguments: array<string, mixed>}|null
+         */
+        public function said(): ?array
+        {
+        }
+    }
+
+    /**
      * Writes the types of a JSON Schema in one language, a file for each type, as a client reads and
      * writes the JSON the schema checks: serde's structs and enums in Rust, interfaces in TypeScript,
      * final readonly classes with phpstan's types in PHP, and dataclasses in Python. A field that may
@@ -487,10 +530,42 @@ namespace Lunarlight\Codegen {
          * `@phpstan-import-type`. An object is `array{…}` by the names the JSON has, without what the
          * schema allows and does not name, a closed set of strings is a union of them, and a number is
          * `float|int`. What an open type holds beside what it names is `_Unrecognised`, a string no
-         * value is, and types that name one another in a circle are `mixed` where it closes. The other
-         * languages write what they do without it.
+         * value is, and types that name one another in a circle are `mixed` where it closes.
+         *
+         * Python is written as a `TypedDict` for each object, as `json.loads` makes its dict. The other
+         * languages write what they do without it. A schema that holds a secret has no shapes, and is
+         * refused as {@see Shown}.
          */
         public function shapes(): self
+        {
+        }
+
+        /**
+         * This generator, writing a field that may be left out as what its schema's `default` says where
+         * it is, rather than as left out: the constructor's default in PHP, where a list and a map are
+         * `[]` and a string of a closed set is its enum's case. Whoever reads the value cannot tell one
+         * left out from one that says its default. A `default` the field's type does not hold is passed
+         * over, and so is a list or an object of something, and one of a union, of any value or of a
+         * secret.
+         */
+        public function defaults(): self
+        {
+        }
+
+        /**
+         * This generator, writing Rust with one `Option` for a field that may be left out or null, which
+         * are then read alike. The other languages write what they do without it.
+         */
+        public function singleOption(): self
+        {
+        }
+
+        /**
+         * This generator, writing Rust with the fields of a tagged union's variant in the variant, rather
+         * than in a struct of its own, but of an open union. The other languages write what they do
+         * without it.
+         */
+        public function fieldsInPlace(): self
         {
         }
 
@@ -519,14 +594,23 @@ namespace Lunarlight\Codegen {
          * the one `entry` names, or from the first, in the order of their paths. A name PHP keeps as
          * an integer key is read as its digits.
          *
+         * `secret` names a keyword of the caller's that marks a secret, such as `x-secret`. What it marks
+         * is in no printed form of a type: in PHP a parameter is kept out of a trace, and `var_dump` and
+         * `print_r` show `[REDACTED]`. `var_export`, `json_encode` and a cast to an array go over
+         * every property by itself, and show it.
+         *
          * @param array<array-key, string> $documents
          * @return list<File>
          * @throws Collided where two names are written alike and this generator does not number them
+         * @throws Shown where it writes shapes and the schema holds a secret
          * @throws ValueError where the documents are not a schema, or a text is not UTF-8
          * @throws TypeError where a document's text is no string
          */
-        public function files(#[SensitiveParameter] array $documents, ?string $entry = null): array
-        {
+        public function files(
+            #[SensitiveParameter] array $documents,
+            ?string $entry = null,
+            ?string $secret = null,
+        ): array {
         }
 
         /**
@@ -538,13 +622,18 @@ namespace Lunarlight\Codegen {
          * @param callable(File): ?string $grammar
          * @return list<File>
          * @throws Collided where two names are written alike and this generator does not number them
+         * @throws Shown where it writes shapes and the schema holds a secret
          * @throws Unread for the first file `grammar` does not read
          * @throws ValueError where the documents are not a schema, or a text is not UTF-8
          * @throws TypeError where a document's text is no string, `grammar` is no callable, or it
          *                   answers neither null nor a string
          */
-        public function kept(#[SensitiveParameter] array $documents, callable $grammar, ?string $entry = null): array
-        {
+        public function kept(
+            #[SensitiveParameter] array $documents,
+            callable $grammar,
+            ?string $entry = null,
+            ?string $secret = null,
+        ): array {
         }
     }
 
@@ -558,13 +647,17 @@ namespace Lunarlight\Codegen {
         /**
          * The types of the schema `documents` hold, each its name and its text, read from the one
          * `entry` names, or from the first. A name PHP keeps as an integer key is read as its digits.
+         * `secret` names a keyword of the caller's that marks a secret.
          *
          * @param array<array-key, string> $documents
          * @throws ValueError where the documents are not a schema, or a text is not UTF-8
          * @throws TypeError where a document's text is no string
          */
-        public function __construct(#[SensitiveParameter] array $documents, ?string $entry = null)
-        {
+        public function __construct(
+            #[SensitiveParameter] array $documents,
+            ?string $entry = null,
+            ?string $secret = null,
+        ) {
         }
 
         /**

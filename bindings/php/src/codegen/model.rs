@@ -35,7 +35,8 @@ pub struct Model(lunarlight_schema::Model);
 impl Model {
     /// The types of the schema `documents` hold, each a name and its text,
     /// read from the one `entry` names, or from the first. A name PHP keeps
-    /// as an integer key is read as its digits.
+    /// as an integer key is read as its digits. `secret` names the keyword
+    /// that marks a secret, and none is marked where it is null.
     ///
     /// # Errors
     ///
@@ -46,8 +47,9 @@ impl Model {
     pub fn __construct(
         documents: &ZendHashTable,
         entry: Option<&str>,
+        secret: Option<&str>,
     ) -> Result<Self, PhpException> {
-        generate::model(documents, entry).map(Self)
+        generate::model(documents, entry, secret).map(Self)
     }
 
     /// The name `language` writes each object a value of the type `name`
@@ -201,6 +203,8 @@ impl Found<'_, '_> {
             }
             Type::Map(value) => self.ty(value, &within(at, &["value"])),
             Type::Nullable(inner) => self.ty(inner, &within(at, &["inner"])),
+            // Where it is in the schema is where what it marks is.
+            Type::Secret(inner) => self.ty(inner, at),
             Type::Inline(shape) => self.shape(shape, at),
             // Nothing else holds a closed set of strings or a union.
             _ => {}

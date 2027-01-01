@@ -1,6 +1,6 @@
 //! `Lunarlight\Codegen\Generator`, the `File`s it writes, and `Unread`, a
 //! file its language's grammar did not read back. What it refuses a schema
-//! for is `collided`'s.
+//! for is `collided`'s and `shown`'s.
 
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
@@ -8,7 +8,7 @@ use ext_php_rs::types::{ZendHashTable, Zval};
 use lunarlight_codegen::Unkept;
 use lunarlight_schema::{Limits, Model, Schema};
 
-use super::{Collided, Language};
+use super::{Collided, Language, Shown};
 use crate::asked::Asked;
 use crate::entries::runtime_exception;
 use crate::failure;
@@ -98,11 +98,40 @@ impl Generator {
     }
 
     /// This generator, writing PHP as phpstan's types of the arrays
-    /// `json_decode` gives, as `lunarlight-codegen`'s `shapes` says it.
+    /// `json_decode` gives, and Python as types of the dicts `json.loads`
+    /// does, as `lunarlight-codegen`'s `shapes` says it.
     pub fn shapes(&self) -> Self {
         Self {
             language: self.language,
             generator: self.generator.clone().shapes(),
+        }
+    }
+
+    /// This generator, writing a field that may be left out as what its
+    /// schema's `default` says, as `lunarlight-codegen`'s `defaults` says it.
+    pub fn defaults(&self) -> Self {
+        Self {
+            language: self.language,
+            generator: self.generator.clone().defaults(),
+        }
+    }
+
+    /// This generator, writing Rust with one `Option` for a field that may be
+    /// left out or null, as `lunarlight-codegen`'s `single_option` says it.
+    pub fn single_option(&self) -> Self {
+        Self {
+            language: self.language,
+            generator: self.generator.clone().single_option(),
+        }
+    }
+
+    /// This generator, writing Rust with the fields of a tagged union's
+    /// variant in the variant, as `lunarlight-codegen`'s `fields_in_place`
+    /// says it.
+    pub fn fields_in_place(&self) -> Self {
+        Self {
+            language: self.language,
+            generator: self.generator.clone().fields_in_place(),
         }
     }
 
@@ -122,12 +151,14 @@ impl Generator {
     /// and its text, read from the one `entry` names, or from the first,
     /// in the order of their paths. A name PHP keeps as an integer key is
     /// read as its digits. The documents are kept out of a trace, as a
-    /// schema's examples may hold anything.
+    /// schema's examples may hold anything. `secret` names the keyword that
+    /// marks a secret, and none is marked where it is null.
     ///
     /// # Errors
     ///
     /// A `Collided` where the language writes two names of the schema alike
-    /// and this generator does not number them, a `ValueError` where the
+    /// and this generator does not number them, a `Shown` where it writes
+    /// shapes of a schema that holds a secret, a `ValueError` where the
     /// documents are not a schema, which says why and where as the schema
     /// crate does, and a `TypeError` where a
     /// document's text is no string.
@@ -136,8 +167,9 @@ impl Generator {
         &self,
         documents: &ZendHashTable,
         entry: Option<&str>,
+        secret: Option<&str>,
     ) -> Result<Vec<File>, PhpException> {
-        let model = model(documents, entry)?;
+        let model = model(documents, entry, secret)?;
         let files = self.generator.files(&model).map_err(unkept)?;
         Ok(files.iter().map(File::of).collect())
     }
@@ -158,9 +190,10 @@ impl Generator {
         documents: &ZendHashTable,
         grammar: &Zval,
         entry: Option<&str>,
+        secret: Option<&str>,
     ) -> Result<Vec<File>, PhpException> {
         let asked = Asked::of(grammar, "a grammar is a callable that is handed a File")?;
-        let model = model(documents, entry)?;
+        let model = model(documents, entry, secret)?;
         let kept = self.generator.kept(&model, |file| {
             match asked.ask(&File::of(file), said, "a grammar answers null or a string") {
                 Said::Read => Ok(()),
@@ -173,13 +206,16 @@ impl Generator {
     }
 }
 
-/// Why no file is kept, to be thrown. A reason PHP has no class for is an
+/// Why there is no file, to be thrown. A reason PHP has no class for is an
 /// `Error` that names it, which no build of the extension's own crate makes.
 fn unkept(unkept: Unkept) -> PhpException {
     let kind = unkept.kind();
     let mut thrown = None;
     if let Unkept::Unread(unread) = &unkept {
         thrown = Some(super::thrown(unread.clone(), Unread));
+    }
+    if let Unkept::Shown(shown) = &unkept {
+        thrown = Some(super::thrown(shown.clone(), Shown));
     }
     if let Unkept::Collided(collided) = unkept {
         thrown = Some(Collided::thrown(collided));
@@ -210,13 +246,18 @@ fn said(answer: &Zval) -> Option<Said> {
 }
 
 /// The model of the schema `documents` hold, read from the one `entry`
-/// names, or from the first, within the schema crate's own limits.
+/// names, or from the first, within the schema crate's own limits, with
+/// what the keyword `secret` marks a secret.
 ///
 /// # Errors
 ///
 /// A `TypeError` where a document's text is no string, and a `ValueError`
 /// where it is not UTF-8 or the documents are not a schema.
-pub(super) fn model(documents: &ZendHashTable, entry: Option<&str>) -> Result<Model, PhpException> {
+pub(super) fn model(
+    documents: &ZendHashTable,
+    entry: Option<&str>,
+    secret: Option<&str>,
+) -> Result<Model, PhpException> {
     let mut texts = Vec::with_capacity(documents.len());
     for (name, text) in documents {
         let read = match text.str() {
@@ -231,7 +272,11 @@ pub(super) fn model(documents: &ZendHashTable, entry: Option<&str>) -> Result<Mo
         .map(|(name, text)| (name.as_str(), *text))
         .collect();
     let entry = entry.or_else(|| named.first().map(|(name, _)| *name));
-    let schema = Schema::read_all(entry.unwrap_or_default(), &named, Limits::new());
+    let (entry, limits) = (entry.unwrap_or_default(), Limits::new());
+    let schema = match secret {
+        Some(secret) => Schema::read_marking(entry, &named, limits, secret),
+        None => Schema::read_all(entry, &named, limits),
+    };
     let model = schema.and_then(|schema| schema.model());
     model.map_err(|refused| {
         failure::value_error(format!("the documents are not a schema: {refused}"))

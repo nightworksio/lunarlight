@@ -67,6 +67,14 @@ final class CodegenPrintsNothingTest extends TestCase
                 static fn(): object => self::collided()->collisions()[0],
                 self::SHOWN,
             ],
+            Codegen\Shown::class => [
+                static fn(): object => Printing::thrown(
+                    static fn(): mixed => new Codegen\Generator(Codegen\Language::Php)
+                        ->shapes()
+                        ->files(self::schema(), secret: 'x-secret'),
+                ),
+                self::SHOWN,
+            ],
             Codegen\Unread::class => [
                 static fn(): object => Printing::thrown(
                     static fn(): mixed => new Codegen\Generator(Codegen\Language::Php)
@@ -108,6 +116,7 @@ final class CodegenPrintsNothingTest extends TestCase
     private static function schema(): array
     {
         $schema = ['type' => 'object', 'description' => self::SECRET, 'properties' => ['a' => ['type' => 'string']]];
+        $schema['properties']['a']['x-secret'] = true;
 
         return ['' => json_encode([...$schema, 'required' => ['a']], JSON_THROW_ON_ERROR)];
     }
