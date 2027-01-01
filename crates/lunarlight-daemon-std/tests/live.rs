@@ -50,6 +50,35 @@ mod live {
         installs_asks_after_and_removes(Scope::Machine, "lunarlight-daemon-live-machine");
     }
 
+    #[test]
+    fn a_real_manager_runs_a_person_s_program_every_minute() {
+        if !cfg!(windows) && std::env::var_os("LUNARLIGHT_DAEMON_LIVE").is_none() {
+            return;
+        }
+        let owner = Name::new("lunarlight-tests").unwrap();
+        let name = Name::new("lunarlight-daemon-live-turns").unwrap();
+        let ours = installer(owner, Scope::User, Sleeps).unwrap();
+        waited(ours.remove(&name)).unwrap();
+
+        let daemon = waits(name.clone()).every(Duration::from_mins(1));
+        let installed = waited(ours.install(&daemon));
+        // The first turn is at once.
+        let ran = (0..50).any(|_| {
+            std::thread::sleep(Duration::from_millis(100));
+            let known = waited(ours.known(&name));
+            matches!(known, Ok(known) if known.state.running == Some(true))
+        });
+        let again = waited(ours.install(&daemon));
+        let removed = waited(ours.remove(&name));
+        let gone = waited(ours.known(&name));
+
+        assert_eq!(installed, Ok(Installed::New));
+        assert!(ran, "the first turn did not come");
+        assert_eq!(again, Ok(Installed::Same));
+        assert_eq!(removed, Ok(true));
+        assert_eq!(gone.unwrap().whose, Whose::Nobody);
+    }
+
     /// Takes a program called `name` through all that is done with one, for
     /// whoever `scope` says.
     fn installs_asks_after_and_removes(scope: Scope, name: &str) {
