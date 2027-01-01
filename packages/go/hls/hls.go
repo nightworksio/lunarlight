@@ -137,9 +137,11 @@ func Rewrite(ctx context.Context, data []byte, options Options, replace []*secre
 
 // Every is every address a player might find in data, whether or not it is a
 // playlist, found with options: each line that is no tag and no comment, and
-// each quoted URI of a tag, known or not, as [Playlist] writes an address. It
-// is for a proxy whose player takes what [Read] refuses, and it refuses with
-// an [*Error] only what bounds the work and data that is not UTF-8.
+// each URI of a tag, known or not, in quotes or not, as [Playlist] writes an
+// address. One that is the whole value of a tag names the tag and no
+// attribute. It is for a proxy whose player takes what [Read] refuses, and it
+// refuses with an [*Error] only what bounds the work and data that is not
+// UTF-8.
 func Every(ctx context.Context, data []byte, options Options) ([]map[string]any, error) {
 	var secrets []secret.Secret
 	asked := options.written(&secrets)
