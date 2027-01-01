@@ -828,7 +828,7 @@ in [L1 names](l1-names.md), the readers of archives in
 - An untagged union whose options each have a key of their own, as `open`
   reads one, is compared by those keys, wherever each option is written: one
   added breaks neither, and one taken out both. An object is at `|key`, and
-  a string at ` = "string"`. Any other is compared option by option, at
+  a string at the union's place with `= "string"` after it. Any other is compared option by option, at
   `|n`, and one with an option more or fewer is retyped, since an option
   added can change which one a value is read as.
 - The official JSON Schema Test Suite's cases for 2020-12 are vectors,
