@@ -4,8 +4,10 @@
 import { expect, test } from 'vitest';
 
 import {
+    compare,
     type Field,
     Limits,
+    type Model,
     Schema,
     SchemaError,
     type Shape,
@@ -488,4 +490,43 @@ test('a type weighs each type, field, variant and constant, and each character',
     ).toBe(14);
     expect(weight(inline({ kind: 'untagged', options: [ANY, { kind: 'null' }] }))).toBe(3);
     expect(weight(inline({ kind: 'alias', type: { kind: 'boolean' } }))).toBe(2);
+});
+
+test('who may see a value is no change of what it is, and what it is changes as any does', () => {
+    const marked = (schema: unknown): Model =>
+        Schema.readAll('', [['', JSON.stringify(schema)]], new Limits(), 'x-secret').model();
+    const of = (mark: object): Model =>
+        marked({
+            $defs: {
+                Token: { type: 'string', ...mark },
+                Login: { type: 'object', properties: { user: { type: 'string' } }, ...mark },
+                App: {
+                    type: 'object',
+                    properties: {
+                        keys: { type: 'array', items: { type: 'string', ...mark } },
+                        kind: { type: ['string', 'null'], ...mark },
+                    },
+                    additionalProperties: { type: 'integer', ...mark },
+                },
+            },
+        });
+    const [plainly, secretly] = [of({}), of({ 'x-secret': true })];
+    expect(compare(plainly, secretly)).toEqual([]);
+    expect(compare(secretly, plainly)).toEqual([]);
+
+    const set = { Set: { enum: ['x'], 'x-secret': true } };
+    const field = (type: object): Model =>
+        marked({ $defs: set, properties: { a: { ...type, 'x-secret': true } } });
+    const told = (before: object, after: object): string[] =>
+        compare(field(before), field(after)).map((change) => change.what);
+    expect(told({ type: 'string' }, { enum: ['x'] })).toEqual(['narrowed']);
+    expect(told({ enum: ['x'] }, { type: 'string' })).toEqual(['widened']);
+    expect(told({ type: 'string' }, { $ref: '#/$defs/Set' })).toEqual(['narrowed']);
+
+    const any = { additionalProperties: { 'x-secret': true } };
+    const gone = compare(
+        marked({ properties: { a: {} }, ...any }),
+        marked({ properties: { b: {} }, ...any }),
+    );
+    expect(gone[0]?.breaksWriter).toBe(false);
 });

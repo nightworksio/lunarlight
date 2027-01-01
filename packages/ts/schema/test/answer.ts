@@ -10,6 +10,7 @@ import {
     type Failure,
     Limits,
     type Model,
+    type Preset,
     Schema,
     SchemaError,
     type Shape,
@@ -24,7 +25,7 @@ export function answer(input: Fields): unknown {
         case 'suite':
             return suite(rest);
         case 'read':
-            read(fields(rest, ['documents', 'entry', 'limits']));
+            read(fields(rest, ['documents', 'entry', 'limits', 'secret']));
             return null;
         case 'check': {
             const { value, formats, ...reading } = fields(rest, [
@@ -67,7 +68,9 @@ export function answer(input: Fields): unknown {
             );
         }
         case 'model':
-            return written(read(fields(rest, ['documents', 'entry', 'limits'])).model());
+            return written(
+                read(fields(rest, ['documents', 'entry', 'limits', 'secret'])).model(),
+            );
         case 'compare': {
             const { before, after } = fields(rest, ['before', 'after']);
             const was = read({ documents: before }).model();
@@ -118,12 +121,18 @@ export function places(error: unknown): Readonly<Record<string, unknown>> {
 
 /** The schema `input` names, read. */
 function read(input: Fields): Schema {
-    const { documents, entry, limits } = fields(input, ['documents', 'entry', 'limits']);
+    const { documents, entry, limits, secret } = fields(input, [
+        'documents',
+        'entry',
+        'limits',
+        'secret',
+    ]);
     const given = list(documents).map((pair): readonly [string, string] => {
         const [name, said] = list(pair);
         return [text(name), text(said)];
     });
-    return Schema.readAll(optional(entry) ?? given[0]?.[0] ?? '', given, limitsOf(limits));
+    const first = optional(entry) ?? given[0]?.[0] ?? '';
+    return Schema.readAll(first, given, limitsOf(limits), optional(secret));
 }
 
 /** The defaults, with what `given` sets set. */
@@ -226,6 +235,8 @@ function typeOf(type: Type): unknown {
             return { map: typeOf(type.value) };
         case 'nullable':
             return { nullable: typeOf(type.inner) };
+        case 'secret':
+            return { secret: typeOf(type.inner) };
         case 'named':
             return { named: type.name };
         case 'inline':
@@ -268,6 +279,11 @@ function shapeOf(shape: Shape): unknown {
     }
 }
 
+/** A default as a vector writes it: a constant under `constant`, and any other by its kind. */
+function presetOf(preset: Preset): unknown {
+    return preset.kind === 'constant' ? { constant: constantOf(preset.value) } : preset.kind;
+}
+
 function structure(fields: Struct): unknown {
     const { rest } = fields;
     return {
@@ -276,6 +292,7 @@ function structure(fields: Struct): unknown {
             type: typeOf(field.type),
             required: field.required,
             doc: field.doc ?? null,
+            ...(field.preset === undefined ? {} : { default: presetOf(field.preset) }),
         })),
         rest: rest.kind === 'typed' ? { typed: typeOf(rest.type) } : rest.kind,
     };

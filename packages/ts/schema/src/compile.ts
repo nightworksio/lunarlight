@@ -8,9 +8,9 @@ import { append } from '@nightworksio/lunarlight-shared';
 import { checked, checkedEvery, type Every, type Failure } from './check.ts';
 import { type Kind, type Past, SchemaError } from './error.ts';
 import { held, Index, type Place, type Text, textOf, uriOf } from './found.ts';
-import { TYPES } from './keyword.ts';
+import { TYPES, taken } from './keyword.ts';
 import { Limits } from './limits.ts';
-import type { Model } from './model.ts';
+import type { Model, Preset } from './model.ts';
 import { modelOf } from './modelled.ts';
 import { DIVISOR_DIGITS, Decimal } from './number.ts';
 import { Regex } from './regex.ts';
@@ -68,6 +68,10 @@ export interface Keywords {
     title: string | undefined;
     description: string | undefined;
     format: string | undefined;
+    /** What `default` says, as far as a type holds one. */
+    preset: Preset | undefined;
+    /** Whether the keyword the caller marks a secret by says it is one. */
+    secret: boolean;
     /** Every keyword it has, in the order they are written. */
     readonly present: string[];
     /**
@@ -142,6 +146,8 @@ function blank(): Keywords {
         title: undefined,
         description: undefined,
         format: undefined,
+        preset: undefined,
+        secret: false,
         present: [],
         inPlace: [],
     };
@@ -207,11 +213,17 @@ export class Schema {
      * where a schema reaches itself without reading into the value; and `too_large` where there are
      * more documents, schemas or instructions of a pattern than the limits take. Each is the first
      * found, in the order the documents are given and their text is written.
+     *
+     * `secret` is the keyword the caller marks a secret by, such as `x-secret`: one that is taken
+     * beside the others, says `true` or `false` and nothing else, which is `invalid`, and asserts
+     * nothing of a value. The {@link Schema.model} of the schema has what is so marked as a `secret`
+     * type.
      */
     static readAll(
         entry: string,
         documents: readonly (readonly [string, string])[],
         limits: Limits = new Limits(),
+        secret?: string,
     ): Schema {
         const past = documents[limits.mostDocuments()];
         if (past !== undefined) {
@@ -233,7 +245,7 @@ export class Schema {
         if (first < 0) {
             throw new SchemaError('remote', { document: entry });
         }
-        const index = new Index(texts, limits);
+        const index = new Index(texts, limits, secret);
         const compiled = index.places.map((place) => readSchema(index, place));
         const schema = new Schema({
             compiled,
@@ -456,6 +468,24 @@ function isOf<Key extends string>(set: ReadonlySet<Key>, key: string): key is Ke
     return (set as ReadonlySet<string>).has(key);
 }
 
+/** What the `default` `node` says, as far as a type holds one. */
+function presetOf(node: Node): Preset {
+    switch (node.kind) {
+        case 'null':
+            return { kind: 'constant', value: { kind: 'null' } };
+        case 'bool':
+            return { kind: 'constant', value: { kind: 'bool', value: node.said === true } };
+        case 'number':
+            return { kind: 'constant', value: { kind: 'number', written: String(node.said) } };
+        case 'string':
+            return { kind: 'constant', value: { kind: 'string', text: String(node.said) } };
+        case 'array':
+            return node.children.length === 0 ? { kind: 'empty_list' } : { kind: 'other' };
+        case 'object':
+            return node.children.length === 0 ? { kind: 'empty_map' } : { kind: 'other' };
+    }
+}
+
 /** What reads the keywords of one schema. */
 class Reader {
     readonly keywords: Keywords = blank();
@@ -550,6 +580,18 @@ class Reader {
     member(member: Node): void {
         const key = member.name();
         const keywords = this.keywords;
+        if (key === this.#index.secret) {
+            if (member.kind !== 'bool') {
+                throw this.#error('invalid', key);
+            }
+            keywords.secret = member.said === true;
+            if (!taken(key)) {
+                return;
+            }
+        }
+        if (key === 'default') {
+            keywords.preset = presetOf(member);
+        }
         // The index refused a key that is not taken.
         keywords.present.push(key);
         const inPlace = IN_PLACE.get(key);

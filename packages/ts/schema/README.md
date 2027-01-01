@@ -79,5 +79,7 @@ schema.assertsFormats(); // true
   reads values of a type, one that writes them, or both. The options of an
   untagged union are matched by the key each has of its own, where every one
   has, so that an option added is an addition.
+- `readAll` takes a keyword of the caller's that marks a secret, such as
+  `x-secret`, and the model has what is so marked as a `secret` type.
 - A `Schema` shows how many documents and schemas it holds and nothing they
   say, and an error names places in a schema and bytes of a value.

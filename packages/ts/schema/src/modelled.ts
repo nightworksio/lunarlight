@@ -11,6 +11,7 @@ import {
     type Definition,
     type Field,
     Model,
+    type Preset,
     type Rest,
     type Shape,
     same,
@@ -69,6 +70,30 @@ const ONLY_DEFINITIONS: ReadonlySet<string> = new Set([
 
 /** Any value. */
 const ANY: Type = { kind: 'any' };
+
+/**
+ * `type` as a secret: where it may be null, what it is where it is not, as that it is null is no
+ * secret of its own, and `null` alone holds none.
+ */
+function secret(type: Type): Type {
+    switch (type.kind) {
+        case 'null':
+        case 'secret':
+            return type;
+        case 'nullable':
+            return { kind: 'nullable', inner: secret(type.inner) };
+        default:
+            return { kind: 'secret', inner: type };
+    }
+}
+
+/** `fields`, each and every other member a secret. */
+function secretStruct({ fields, rest }: Struct): Struct {
+    return {
+        fields: fields.map((field) => ({ ...field, type: secret(field.type) })),
+        rest: rest.kind === 'typed' ? { kind: 'typed', type: secret(rest.type) } : rest,
+    };
+}
 
 /** @internal The types of `schema`, as {@link Schema.model} says. */
 export function modelOf(schema: Schema): Model {
@@ -129,6 +154,8 @@ interface Branch {
      * that may hold a tag is.
      */
     readonly object: boolean;
+    /** Whether the option, or a schema it reaches by references alone, is marked a secret. */
+    readonly secret: boolean;
 }
 
 /** A tagged union's tag, and each of its branches with the value it holds under the tag. */
@@ -238,6 +265,7 @@ export function weight(type: Type): number {
         case 'map':
             return 1 + weight(type.value);
         case 'nullable':
+        case 'secret':
             return 1 + weight(type.inner);
         case 'tuple':
             return 1 + weights(type.items);
@@ -259,6 +287,14 @@ function constantWeight(value: Constant): number {
         case 'string':
             return 1 + characters(value.text);
     }
+}
+
+/** The weight of a default: that of the value it is, or one. */
+function presetWeight(preset: Preset | undefined): number {
+    if (preset === undefined) {
+        return 0;
+    }
+    return preset.kind === 'constant' ? constantWeight(preset.value) : 1;
 }
 
 /** The weight of what a type written in place is made of. */
@@ -295,7 +331,12 @@ function weights(types: readonly Type[]): number {
 function structWeight({ fields, rest }: Struct): number {
     return fields.reduce(
         (sum, field) =>
-            sum + 1 + characters(field.name) + textWeight(field.doc) + weight(field.type),
+            sum +
+            1 +
+            characters(field.name) +
+            textWeight(field.doc) +
+            presetWeight(field.preset) +
+            weight(field.type),
         rest.kind === 'typed' ? weight(rest.type) : 0,
     );
 }
@@ -400,8 +441,17 @@ class Reader {
         return type;
     }
 
-    /** The type the schema `id` itself says, one work spent for reading it. */
+    /**
+     * The type the schema `id` itself says, one work spent for reading it, a secret where the schema
+     * is marked as one.
+     */
     body(id: number): Type {
+        const type = this.#said(id);
+        return this.#schema.keywords(id)?.secret === true ? secret(type) : type;
+    }
+
+    /** The type the schema `id` itself says, whoever may see it. */
+    #said(id: number): Type {
         this.#spend(1);
         const keywords = this.#schema.compiled[id];
         if (keywords === false) {
@@ -606,8 +656,10 @@ class Reader {
             .filter(([name]) => name !== leaving)
             .map(([name, id]) => {
                 const doc = this.doc(id);
-                this.#spend(1 + characters(name) + textWeight(doc));
-                return { name, type: this.refer(id), required: required.includes(name), doc };
+                const preset = this.#schema.keywords(id)?.preset;
+                this.#spend(1 + characters(name) + textWeight(doc) + presetWeight(preset));
+                const type = this.refer(id);
+                return { name, type, required: required.includes(name), doc, preset };
             });
     }
 
@@ -671,7 +723,7 @@ class Reader {
             throw this.#refused(id, keyword);
         }
         // An option with no keywords stands for itself, and reaches none.
-        const target = this.#through(option);
+        const { target, marked } = this.#through(option);
         const reached = this.#schema.keywords(target);
         if (reached === undefined) {
             return undefined;
@@ -684,6 +736,7 @@ class Reader {
                 reached.additionalProperties ??
                 (joined ? keywords.additionalProperties : undefined),
             object: isObject(reached),
+            secret: marked,
         };
     }
 
@@ -703,7 +756,8 @@ class Reader {
             }
             const fields = this.#fields(branch.properties, branch.required, undefined);
             const rest = this.#rest(branch.additional);
-            return { kind: 'inline', shape: { kind: 'struct', fields, rest } };
+            const own: Type = { kind: 'inline', shape: { kind: 'struct', fields, rest } };
+            return branch.secret ? secret(own) : own;
         });
         const merged = mergedEnums(types);
         const [only] = merged;
@@ -720,8 +774,9 @@ class Reader {
             tag,
             variants: variants.map(([branch, value]): Variant => {
                 const fields = this.#fields(branch.properties, branch.required, tag);
-                const rest = this.#rest(branch.additional);
-                return { value, doc: branch.doc, fields: { fields, rest } };
+                const own = { fields, rest: this.#rest(branch.additional) };
+                const said = branch.secret ? secretStruct(own) : own;
+                return { value, doc: branch.doc, fields: said };
             }),
         };
     }
@@ -735,16 +790,19 @@ class Reader {
      * place by the option's own reading or, where it has a name, in its turn.
      *
      * A schema that reaches itself through references alone is refused as a cycle when it is read,
-     * so every chain ends.
+     * so every chain ends. With it is said whether one of them is `marked` a secret, which each
+     * before it then is.
      */
-    #through(id: number): number {
-        let reached = id;
+    #through(id: number): { readonly target: number; readonly marked: boolean } {
+        let target = id;
+        let marked = false;
         for (;;) {
-            const keywords = this.#schema.keywords(reached);
+            const keywords = this.#schema.keywords(target);
+            marked ||= keywords?.secret === true;
             if (keywords?.reference === undefined || shapesBesides(keywords, '$ref')) {
-                return reached;
+                return { target, marked };
             }
-            reached = keywords.reference;
+            target = keywords.reference;
         }
     }
 

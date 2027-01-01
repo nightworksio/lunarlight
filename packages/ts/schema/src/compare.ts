@@ -34,6 +34,7 @@ import {
     type Field,
     isStrings,
     type Model,
+    plain,
     type Rest,
     same,
     type Shape,
@@ -132,6 +133,15 @@ function written(value: Constant): string {
     }
 }
 
+/** `shape`, or the shape a named type marked a secret has in place. */
+function bare(shape: Shape): Shape {
+    if (shape.kind !== 'alias') {
+        return shape;
+    }
+    const type = plain(shape.type);
+    return shape.type.kind === 'secret' && type.kind === 'inline' ? type.shape : shape;
+}
+
 /** What compares two models. */
 class Comparer {
     readonly changes: Change[] = [];
@@ -147,7 +157,9 @@ class Comparer {
         this.changes.push({ at, what, breaksReader, breaksWriter });
     }
 
-    shape(at: string, before: Shape, after: Shape): void {
+    shape(at: string, was: Shape, now: Shape): void {
+        const before = bare(was);
+        const after = bare(now);
         const union = before.kind === 'untagged' || after.kind === 'untagged';
         if (union && this.#keyed(at, choices(before), choices(after))) {
             return;
@@ -254,7 +266,7 @@ class Comparer {
             // A writer that still sends it has it held to what the other members may be: refused
             // where they are closed, and held to their type where they are typed.
             const held =
-                rest.kind === 'closed' || (rest.kind === 'typed' && rest.type.kind !== 'any');
+                rest.kind === 'closed' || (rest.kind === 'typed' && plain(rest.type).kind !== 'any');
             this.push(place, 'removed', true, held);
             return;
         }
@@ -284,7 +296,10 @@ class Comparer {
         }
     }
 
-    type(at: string, before: Type, after: Type): void {
+    /** Who may see a value is no part of what it is, so a secret is compared as what it marks. */
+    type(at: string, was: Type, now: Type): void {
+        const before = plain(was);
+        const after = plain(now);
         if (same(before, after)) {
             return;
         }
@@ -389,7 +404,7 @@ class Comparer {
             return isStrings(type);
         }
         const shape = model.definition(type.name)?.shape;
-        return shape?.kind === 'alias' && isStrings(shape.type);
+        return shape?.kind === 'alias' && isStrings(plain(shape.type));
     }
 }
 

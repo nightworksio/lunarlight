@@ -37,6 +37,8 @@ export {
     type Field,
     isStrings,
     Model,
+    type Preset,
+    plain,
     type Rest,
     type Shape,
     type Struct,
