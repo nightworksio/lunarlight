@@ -17,7 +17,13 @@
 // Each certificate is in base64 with its padding, as section 4.1.6 writes it, and there are at
 // most `MOST_CHAIN`.
 
-import { type Bytes, jsonUnique, longerThan, utf8 } from '@nightworksio/lunarlight-shared';
+import {
+    type Bytes,
+    jsonUnique,
+    longerThan,
+    thrownAs,
+    utf8,
+} from '@nightworksio/lunarlight-shared';
 import { base64url, fromBase64, fromBase64url } from '@nightworksio/lunarlight-encoding';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { KindedError, type Message, messageOf } from '@nightworksio/lunarlight-said';
@@ -319,7 +325,7 @@ export class Compact {
             await check.verify(verify, chain);
         } catch (error) {
             // The check refuses a chain with nothing but the rule it breaks.
-            throw new JwsError(error as ChainError);
+            throw new JwsError(thrownAs(error, ChainError));
         }
         const [own] = chain as [Certificate];
         if (own.key().kind() !== keyOf(algorithm)) {
