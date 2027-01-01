@@ -40,6 +40,15 @@ namespace Lunarlight\Toml {
         /** The table has the key already. */
         case KeyExists = 'key_exists';
 
+        /** The path names no value of the file a section is taken from. */
+        case NoSource = 'no_source';
+
+        /**
+         * The path names no section of the file one is taken from: it steps into a value of
+         * another kind there, or names one.
+         */
+        case SourceMismatch = 'source_mismatch';
+
         /** The file is no TOML. */
         case Toml = 'toml';
 
@@ -541,7 +550,8 @@ namespace Lunarlight\Toml {
          *
          * @param list<string> $path
          * @param list<string> $from_path
-         * @throws TomlError as `put()`
+         * @throws TomlError as `put()`, and `no_source` or `source_mismatch` where `$from_path`
+         *                   names no table of `$from`
          */
         public function splice(
             #[SensitiveParameter]

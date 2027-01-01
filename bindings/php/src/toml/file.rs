@@ -306,8 +306,8 @@ impl Toml {
     ///
     /// # Errors
     ///
-    /// As `put()`, and a `TomlError` of `no_path` or `mismatch` where
-    /// `from_path` names no table of `from`.
+    /// As `put()`, and a `TomlError` of `no_source` or
+    /// `source_mismatch` where `from_path` names no table of `from`.
     #[php(sensitive(path, from_path))]
     pub fn splice(
         &self,

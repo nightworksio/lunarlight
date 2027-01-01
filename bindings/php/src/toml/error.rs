@@ -43,6 +43,13 @@ pub enum Reason {
     /// The table has the key already.
     #[php(value = "key_exists")]
     KeyExists,
+    /// The path names no value of the file a section is taken from.
+    #[php(value = "no_source")]
+    NoSource,
+    /// The path names no section of the file one is taken from: it steps
+    /// into a value of another kind there, or names one.
+    #[php(value = "source_mismatch")]
+    SourceMismatch,
     /// The file is no TOML.
     #[php(value = "toml")]
     Toml,

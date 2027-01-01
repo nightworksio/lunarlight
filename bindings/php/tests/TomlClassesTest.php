@@ -314,7 +314,13 @@ final class TomlClassesTest extends TestCase
                 static function () use ($file): void {
                     $file()->splice(['x'], $file(), ['client']);
                 },
-                Reason::NoPath,
+                Reason::NoSource,
+            ],
+            'a table spliced from a value' => [
+                static function () use ($file): void {
+                    $file()->splice(['x'], $file(), ['server', 'port']);
+                },
+                Reason::SourceMismatch,
             ],
         ];
     }
