@@ -246,7 +246,7 @@ fn a_rate_limit_s_reset_is_read_unless_it_is_turned_off() {
 
 #[test]
 fn a_breaker_that_reads_no_reset_pauses_for_its_own_wait() {
-    let reset = || answered(429, &[("ratelimit-reset", "45")]);
+    let reset = || answered(429, &[("ratelimit-reset", "35")]);
     let http = ScriptedHttp::default()
         .answering(Method::Get, NOTES, reset())
         .answering(Method::Get, NOTES, reset());
@@ -257,7 +257,7 @@ fn a_breaker_that_reads_no_reset_pauses_for_its_own_wait() {
     assert_eq!(sent(&blind), Ok(429));
     assert_eq!(
         read.breaker().open_until(),
-        Some(Timestamp::UNIX_EPOCH + Duration::from_secs(45))
+        Some(Timestamp::UNIX_EPOCH + Duration::from_secs(35))
     );
     assert_ne!(read.breaker().open_until(), unread.breaker().open_until());
     http.finish().unwrap();
