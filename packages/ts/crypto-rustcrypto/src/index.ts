@@ -73,5 +73,5 @@ export {
     type Unbundling,
     unbundled,
 } from './pkcs12/read.ts';
-export { open, seal } from './sealing.ts';
+export { open, openUnder, seal, sealUnder } from './sealing.ts';
 export { type MacHash, hmac, hmacHolds, mac, macHolds, publicOf, sign, verify } from './signing.ts';

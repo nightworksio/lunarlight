@@ -3,6 +3,7 @@ import {
     type Cipher,
     CryptoError,
     type Sealing,
+    SealingKey,
     SharedKey,
     fromHex,
     hex,
@@ -16,7 +17,7 @@ import {
     chacha20Poly1305Sealed,
     poly1305,
 } from '../src/chacha.ts';
-import { open, seal } from '../src/index.ts';
+import { open, openUnder, seal, sealUnder } from '../src/index.ts';
 import { tables } from '../../tools/files.ts';
 import { leftovers } from '../../tools/leftovers.ts';
 import { handed, wiped } from './handed.ts';
@@ -255,5 +256,37 @@ describe('the Sealer port', () => {
                 expect(derived.map((bits) => [bits.length, wiped(bits)])).toEqual([[64, true]]);
             }
         }
+    });
+});
+
+describe('a sealing key', () => {
+    const held = SealingKey.of(SecretBytes.named('INVITE_KEY', COUNTING));
+    const [bound, plain] = [utf8('invitation 42'), utf8('ada@example.com')];
+
+    test('a value is sealed with a nonce of its own, and refused by the name of its key', async () => {
+        const sealed = await sealUnder(held, bound, plain);
+        const again = await sealUnder(held, bound, plain);
+        expect(sealed).toHaveLength(1 + SALT + NONCE + plain.length + TAG);
+        expect([sealed[0], again[0]]).toEqual([1, 1]);
+        expect(again.subarray(1, 1 + SALT)).not.toEqual(sealed.subarray(1, 1 + SALT));
+        expect((await openUnder(held, bound, sealed)).expose()).toEqual(plain);
+        const unsealed = { kind: 'unsealed', secretName: 'INVITE_KEY' };
+        for (const [data, value] of [
+            [utf8('invitation 43'), sealed],
+            [bound, sealed.subarray(1)],
+            [bound, new Uint8Array()],
+        ] as const) {
+            await expect(openUnder(held, data, value)).rejects.toMatchObject(unsealed);
+        }
+    });
+
+    test('nothing is sealed where no bytes are drawn', async () => {
+        const undrawn = (): void => {
+            throw new RangeError('no bytes');
+        };
+        await expect(sealUnder(held, bound, plain, undrawn)).rejects.toMatchObject({
+            kind: 'unsealable',
+            secretName: 'INVITE_KEY',
+        });
     });
 });

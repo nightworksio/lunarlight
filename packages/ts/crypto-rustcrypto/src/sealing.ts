@@ -4,11 +4,14 @@
 // and the info `sealingInfo` writes, which names the cipher where it is not AES-256-GCM. So each
 // value has a key of its own, and no count of values under one shared key nears GCM's bound.
 
-import { type Bytes, HOST_RANDOM, type Random } from '@nightworksio/lunarlight-shared';
+import { type Bytes, HOST_RANDOM, type Random, joined } from '@nightworksio/lunarlight-shared';
 import {
     type Cipher,
     CryptoError,
+    SEALING_KEY_PURPOSE,
+    SEALING_KEY_VERSION,
     type Sealing,
+    type SealingKey,
     type SharedKey,
     cipherNamed,
     sealingInfo,
@@ -138,4 +141,39 @@ export async function open(key: SharedKey, sealing: Sealing, sealed: Bytes): Pro
             : chacha20Poly1305Opened(under, nonce, sealing.bound, body),
     );
     return plain === undefined ? unsealed() : SecretBytes.of(plain);
+}
+
+/**
+ * `plain` sealed under `key` and bound to `bound`, data that is not in what is sealed and without
+ * which it does not open, as the Rust crate's `SealingKey::seal` seals it: the version of the form
+ * as one byte, and then what {@link seal} makes of it with AES-256-GCM. The salt and the nonce are
+ * drawn from `random`, which is for a test to hand in. It throws what {@link seal} does.
+ */
+export async function sealUnder(
+    key: SealingKey,
+    bound: Bytes,
+    plain: Bytes,
+    random: Random = HOST_RANDOM,
+): Promise<Bytes> {
+    const sealing = { purpose: SEALING_KEY_PURPOSE, bound };
+    return joined([
+        Uint8Array.of(SEALING_KEY_VERSION),
+        await seal(key.shared(), sealing, plain, random),
+    ]);
+}
+
+/**
+ * What `sealed` holds, sealed under `key` by {@link sealUnder} and bound to `bound`, as a secret
+ * with no name. It throws a `CryptoError` of `unsealed` where it is of another version, was sealed
+ * under another key or bound to other data, or was changed since.
+ */
+export async function openUnder(
+    key: SealingKey,
+    bound: Bytes,
+    sealed: Bytes,
+): Promise<SecretBytes> {
+    if (sealed[0] !== SEALING_KEY_VERSION) {
+        return throwing(new CryptoError('unsealed', key.name()));
+    }
+    return open(key.shared(), { purpose: SEALING_KEY_PURPOSE, bound }, sealed.subarray(1));
 }

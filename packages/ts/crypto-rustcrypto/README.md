@@ -65,8 +65,9 @@ await verify('EcdsaP256Sha256', published, message, signature); // true
 
 - `seal` and `open` are the `Sealer` port: a value sealed under a
   `SharedKey` for a purpose, bound to data, as the crate writes it, the
-  12 bytes of a nonce, the ciphertext and the 16 bytes of the tag, under
-  the key HKDF-SHA256 derives from the shared key for the purpose, and for
+  16 bytes of a salt, the 12 bytes of a nonce, the ciphertext and the 16 bytes of the tag, under
+  the key HKDF-SHA256 derives from the shared key with the salt for the
+  purpose, and for
   ChaCha20-Poly1305 its name too, so one key never seals under two
   algorithms. The `Sealing` names the cipher: AES-256-GCM, by WebCrypto,
   where it names none, or ChaCha20-Poly1305 of RFC 8439, by code of its
@@ -75,6 +76,9 @@ await verify('EcdsaP256Sha256', published, message, signature); // true
   a `SecretBytes`; `open` throws a `CryptoError` of `unsealed` for a value
   sealed otherwise, changed or cut, and `seal` one of `unsealable` where no
   nonce is drawn.
+- `sealUnder` and `openUnder` seal and open a value under a `SealingKey`,
+  32 bytes of yours, bound to data, with a version as the first byte. The
+  nonce is drawn here and is never yours to hand over.
 - `bundled` writes an `x509.Certificate` and its private key in a PKCS#12
   bundle, as a server built on .NET or the JVM reads the two as one file,
   answered as a `SecretBytes` named as the key is. It is laid out as RFC
@@ -145,7 +149,8 @@ The crypto package keeps what reads a key and names an algorithm; this one
 is what signs and verifies with a key, as the Rust adapter is beside the
 core crate.
 
-Its answers are every case of `vectors/crypto/sign/`, `verify/`, `seal/`,
+Its answers are every case of `vectors/crypto/sign/`, `verify/`, `seal/`, `seal-under/`,
+`open-under/`,
 `open/`, `agree/`, `agreement-public/`, `push-seal/`, `push-open/`,
 `coded-seal/`, `coded-open/`, `vapid/token/`, `x509/chain/`, `x509/make/`,
 `x509/issue/`, `x509/authority/`, `pkcs12/`, `pkcs12-read/`, `drawn/` and `x5c/`, here and inside workerd.
