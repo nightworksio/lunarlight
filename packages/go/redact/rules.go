@@ -451,17 +451,15 @@ func written(options []Option) (map[string]any, []secret.Secret) {
 		known = append(known, lend.Place(held, &secrets))
 	}
 	out["known"] = known
-	if len(made.replaced) > 0 {
-		texts := make([]map[string]any, 0, len(made.replaced))
-		for _, one := range made.replaced {
-			places := make([]int, 0, len(one.known))
-			for _, held := range one.known {
-				places = append(places, lend.Place(held, &secrets))
-			}
-			texts = append(texts, map[string]any{"text": one.text, "known": places})
+	texts := make([]map[string]any, 0, len(made.replaced))
+	for _, one := range made.replaced {
+		places := make([]int, 0, len(one.known))
+		for _, held := range one.known {
+			places = append(places, lend.Place(held, &secrets))
 		}
-		out["replaced"] = texts
+		texts = append(texts, map[string]any{"text": one.text, "known": places})
 	}
+	out["replaced"] = texts
 	if made.shortestKnown != nil {
 		out["shortest_known"] = *made.shortestKnown
 	}
