@@ -7,8 +7,8 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use lunarlight_idna::host::{Rules, check};
 
 use super::made::{
-    Dates, NAME_CONSTRAINTS, Part, Purpose, common_name, extension, identified, key_purposes,
-    subject, under,
+    Dates, NAME_CONSTRAINTS, Part, Purpose, Purposes, common_name, extension, identified, subject,
+    under,
 };
 use super::{Certificate, LAST_SECOND, MOST_NAMES, MadeError};
 use crate::algorithm::Algorithm;
@@ -165,8 +165,7 @@ pub struct SelfSignedAuthority {
     networks: Vec<Network>,
     path_length: u32,
     dates: Dates,
-    server: bool,
-    client: bool,
+    purposes: Purposes,
     algorithm: Option<Algorithm>,
 }
 
@@ -225,8 +224,7 @@ impl SelfSignedAuthority {
             networks: Vec::new(),
             path_length: 0,
             dates: Dates::new(0, LAST_SECOND)?,
-            server: false,
-            client: false,
+            purposes: Purposes::default(),
             algorithm: None,
         })
     }
@@ -269,8 +267,7 @@ impl SelfSignedAuthority {
     /// either it bounds nothing: the names and the addresses do.
     #[must_use]
     pub fn for_purposes(mut self, purposes: &[Purpose]) -> Self {
-        self.server = purposes.contains(&Purpose::Server);
-        self.client = purposes.contains(&Purpose::Client);
+        self.purposes = Purposes::of(purposes);
         self
     }
 
@@ -325,7 +322,7 @@ impl SelfSignedAuthority {
             extension(super::made::BASIC_CONSTRAINTS, true, &constraints),
             extension(super::made::KEY_USAGE, true, SIGNS_CERTIFICATES),
         ];
-        written.extend(key_purposes(self.server, self.client));
+        written.extend(self.purposes.extension());
         if let Some(constraints) = self.constraints() {
             written.push(extension(NAME_CONSTRAINTS, true, &constraints));
         }

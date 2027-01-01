@@ -235,6 +235,42 @@ pub enum Purpose {
     Client,
 }
 
+/// Which purposes a certificate names, each once whatever a caller lists.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(super) struct Purposes {
+    server: bool,
+    client: bool,
+}
+
+impl Purposes {
+    /// Those of `purposes`.
+    pub(super) fn of(purposes: &[Purpose]) -> Self {
+        Self {
+            server: purposes.contains(&Purpose::Server),
+            client: purposes.contains(&Purpose::Client),
+        }
+    }
+
+    /// The extended key usage that names them, and nothing where there are
+    /// none.
+    pub(super) fn extension(self) -> Option<Vec<u8>> {
+        let purposes: Vec<Vec<u8>> = [(self.server, SERVER_AUTH), (self.client, CLIENT_AUTH)]
+            .into_iter()
+            .filter(|(named, _)| *named)
+            .map(|(_, purpose)| oid(purpose))
+            .collect();
+        let purposes: Vec<&[u8]> = purposes.iter().map(Vec::as_slice).collect();
+        let named = !purposes.is_empty();
+        named.then(|| {
+            extension(
+                EXTENDED_KEY_USAGE,
+                false,
+                &der::write(Tag::SEQUENCE, &purposes),
+            )
+        })
+    }
+}
+
 /// A certificate to be made, signed by its own key: the names and addresses
 /// it is made out to, its common name, the dates it holds between, the
 /// purposes of its key and the algorithm it is signed under.
@@ -288,8 +324,7 @@ pub struct SelfSigned {
     names: Vec<Named>,
     common_name: Option<String>,
     dates: Dates,
-    server: bool,
-    client: bool,
+    purposes: Purposes,
     algorithm: Option<Algorithm>,
 }
 
@@ -309,8 +344,7 @@ impl SelfSigned {
             names,
             common_name: None,
             dates: Dates::new(0, LAST_SECOND)?,
-            server: true,
-            client: false,
+            purposes: Purposes::of(&[Purpose::Server]),
             algorithm: None,
         })
     }
@@ -344,8 +378,7 @@ impl SelfSigned {
     /// named where they are none, which leaves its extended key usage out.
     #[must_use]
     pub fn for_purposes(mut self, purposes: &[Purpose]) -> Self {
-        self.server = purposes.contains(&Purpose::Server);
-        self.client = purposes.contains(&Purpose::Client);
+        self.purposes = Purposes::of(purposes);
         self
     }
 
@@ -454,7 +487,7 @@ impl SelfSigned {
             extension(BASIC_CONSTRAINTS, true, NO_AUTHORITY),
             extension(KEY_USAGE, true, usage),
         ];
-        written.extend(key_purposes(self.server, self.client));
+        written.extend(self.purposes.extension());
         written.push(extension(
             SUBJECT_ALT_NAME,
             self.common().is_none(),
@@ -658,25 +691,6 @@ fn identifier(algorithm: Algorithm) -> Option<Vec<u8>> {
     };
     let parameters: &[u8] = if null { &der::NULL_ELEMENT } else { &[] };
     Some(der::write(Tag::SEQUENCE, &[&oid(named), parameters]))
-}
-
-/// The extended key usage that names a server's purpose where `server` is
-/// true and a client's where `client` is, and nothing where neither is.
-pub(super) fn key_purposes(server: bool, client: bool) -> Option<Vec<u8>> {
-    let purposes: Vec<Vec<u8>> = [(server, SERVER_AUTH), (client, CLIENT_AUTH)]
-        .into_iter()
-        .filter(|(named, _)| *named)
-        .map(|(_, purpose)| oid(purpose))
-        .collect();
-    let purposes: Vec<&[u8]> = purposes.iter().map(Vec::as_slice).collect();
-    let named = !purposes.is_empty();
-    named.then(|| {
-        extension(
-            EXTENDED_KEY_USAGE,
-            false,
-            &der::write(Tag::SEQUENCE, &purposes),
-        )
-    })
 }
 
 /// The extension that identifies the key whose `SubjectPublicKeyInfo` is
