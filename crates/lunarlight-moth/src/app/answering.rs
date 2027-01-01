@@ -330,6 +330,10 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             if self.pipeline.streams {
                 parts.extensions.insert(Streamed);
             }
+            #[cfg(feature = "idempotency")]
+            if !self.pipeline.asking.is_empty() {
+                parts.extensions.insert(self.pipeline.forms());
+            }
             let logger = logger.clone();
             let incoming = Incoming::new(parts, body, template.clone(), values, logger, limits);
             Ok::<Answered, Refusal>((answers.handler)(incoming, &self.context).await)

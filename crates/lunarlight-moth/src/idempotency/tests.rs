@@ -1,3 +1,5 @@
+mod waiting;
+
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -26,9 +28,15 @@ impl Bench {
     /// Keys kept on the bench, each the key of whom `x-account` names, as
     /// an admission would.
     fn idempotent(&self) -> Idempotent {
+        self.process(1)
+    }
+
+    /// The same of a process of its own, whose random bytes `seed` tells from
+    /// another's.
+    fn process(&self, seed: u64) -> Idempotent {
         let keys = vec!["once".to_owned()];
         let (kv, clock) = (Arc::clone(&self.kv), Arc::clone(&self.clock));
-        let once = Once::new(kv, clock, FakeRandom::seeded(1), keys);
+        let once = Once::new(kv, clock, FakeRandom::seeded(seed), keys);
         Idempotent::new(once.working(WORKING), |Account(name): Account| name)
     }
 
@@ -668,7 +676,8 @@ fn each_refusal_says_what_happened_and_what_to_do() {
 fn it_shows_what_it_lets_past_alone() {
     let bench = Bench::default();
     let idempotent = bench.idempotent().optional();
-    let shown = "Idempotent { optional: true, rolls_back: false, .. }";
+    let shown =
+        "Idempotent { optional: true, rolls_back: false, finishing: false, waiting: 0ns, .. }";
     assert_eq!(format!("{idempotent:?}"), shown);
     let group = Group::new("/work").idempotent(idempotent);
     let group = format!("{group:?}");
