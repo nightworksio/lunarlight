@@ -303,12 +303,18 @@ a platform's cron or a timer, and runs what it claims.
   instant before every other where it never ran, and a run is claimed as
   above. A moment a run left where it was is due again after the pause the
   caller names.
+- **A wake.** A job asked to run at an instant beside its own trigger's is a
+  row of `lunarlight_wakes`, its name and the instant in whole milliseconds,
+  rounded up, until a caller claims the run by deleting it. One run does what
+  every wake that has come by it asked for, and is handed the last of their
+  instants. A claim of a schedule's run or a moment's deletes those wakes in
+  its own transaction, so a job that is due both ways runs once.
 - **A fault.** A row the ledger does not write is refused as `row`, a
   table that cannot be made as `layout`, and a read or write that fails
   as `store`. A run whose claim failed is not run, and is due at the next
   take.
 - `vectors/ledger/` holds which instant is due and what takes in turn come
-  to, of a schedule and of a moment.
+  to, of a schedule, of a moment and of wakes.
 
 ## L3 `lunarlight-workflow` (Rust only)
 

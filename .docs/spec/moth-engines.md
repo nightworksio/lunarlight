@@ -61,8 +61,8 @@ What an engine writes to a store or a client is under a name that is part
 of its stored form, the same whoever runs it:
 
 - `queue`'s table is `lunarlight_queue`;
-- `ledger`'s table is `lunarlight_cron`, its layout under the history
-  `lunarlight-cron`;
+- `ledger`'s tables are `lunarlight_cron` and `lunarlight_wakes`, their
+  layout under the history `lunarlight-cron`;
 - `sql`'s record of migrations is `lunarlight_sql_migrations`, its own
   layout under the history `lunarlight-sql`, and a cursor is signed for
   `lunarlight-sql.cursor.v1`;
