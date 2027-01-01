@@ -41,6 +41,9 @@ pub fn random(random: &[u8]) -> Result<Answer, Failure> {
 pub fn hash(request: &str, secrets: &[&Secret]) -> Result<String, Failure> {
     let request: Value = serde_json::from_str(request).unwrap();
     let token = lent(&request, "token", secrets);
+    if let Some(hex) = request["hex"].as_str() {
+        return Ok(written(&wit::holds_hex(token, hex)?));
+    }
     Ok(match request["written"].as_str() {
         Some(kept) => written(&wit::holds(token, kept)?),
         None => written(&wit::hash(token)?),

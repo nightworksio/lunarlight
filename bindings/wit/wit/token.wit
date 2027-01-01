@@ -99,6 +99,9 @@ interface token {
   /// Whether a token is the one `written`, a kept hash, is of.
   holds: func(token: borrow<secret>, written: string) -> result<bool, failure>;
 
+  /// Whether a token is the one of the kept hash whose digits alone are `hex`.
+  holds-hex: func(token: borrow<secret>, hex: string) -> result<bool, failure>;
+
   /// A code drawn from `random`, up to 32 bytes.
   code-mint: func(coding: coding, random: list<u8>) -> result<coded, failure>;
 
