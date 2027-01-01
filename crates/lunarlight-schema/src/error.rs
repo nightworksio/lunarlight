@@ -325,8 +325,8 @@ impl fmt::Debug for Error {
             .field("document", &self.document)
             .field("at", &self.at)
             .field("keyword", &self.keyword)
-            .field("offset", &self.offset())
-            .field("line", &self.line())
+            .field("offset", &self.place.map(|(offset, _)| offset))
+            .field("line", &self.place.map(|(_, line)| line))
             .finish()
     }
 }
