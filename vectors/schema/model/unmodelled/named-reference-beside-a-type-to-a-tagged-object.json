@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "model/unmodelled/named-reference-beside-a-type-to-a-tagged-object",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"A\": {\"oneOf\": [{\"$ref\": \"#/$defs/B\"}, {\"type\": \"object\", \"properties\": {\"kind\": {\"const\": \"b\"}}, \"required\": [\"kind\"]}]}, \"B\": {\"$ref\": \"#/$defs/C\", \"type\": \"object\"}, \"C\": {\"type\": \"object\", \"properties\": {\"kind\": {\"const\": \"a\"}, \"other\": {\"not\": {}}}, \"required\": [\"kind\"]}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "unmodelled",
+    "at": "/$defs/B/$ref",
+    "keyword": "$ref"
+  }
+}
