@@ -442,4 +442,8 @@ others are in [L2 engines](l2.md).
   escaped, or of JSON already written, held to 1 MiB, 64 deep, no key twice
   and no byte order mark (`bad_payload`). A refusal that is `transient` may
   be sent again, and a receiver that took it before it failed is told twice.
+- What a refusal says is a message of the crate's catalog, and
+  `Says::said(&error)` is its id with its arguments. The vendor's own code and
+  the scopes it names are private arguments, and its words are in none:
+  `Error::said` holds those.
 - Vectors under `vectors/chat/`, from each vendor's pages and answers.

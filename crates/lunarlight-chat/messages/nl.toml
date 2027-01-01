@@ -97,6 +97,11 @@ message = "een Matrix-bericht heeft de sleutel van de post nodig, en de post hee
 state = "draft"
 source = "734341f81eead5bf"
 
+[reason.no_token]
+message = "het verzoek heeft een token nodig, en het doel heeft er geen"
+state = "draft"
+source = "dc5c5355e3ca3a36"
+
 [reason.rate_limited]
 message = "de leverancier weigerde vanwege zijn limiet"
 state = "draft"
@@ -162,10 +167,25 @@ message = "het profiel houdt niet vast wat het eigen profiel van de leverancier 
 state = "draft"
 source = "9ce41b82be1693c4"
 
+[reason.bad_payload]
+message = "de body is geen JSON die binnen de grenzen één ding zegt"
+state = "draft"
+source = "05551967760903b0"
+
+[reason.bad_reason]
+message = "de reden is leeg, te lang of niet op één regel geschreven"
+state = "draft"
+source = "64fb9b623ef27ee0"
+
 [part.vendor]
 message = "{$vendor}: {$what}"
 state = "draft"
 source = "211d0df300a7d3b1"
+
+[part.webhook]
+message = "een webhook: {$what}"
+state = "draft"
+source = "69e7ec1419013b3a"
 
 [part.markdown]
 message = "{$what} ({$reason})"
@@ -276,6 +296,36 @@ source = "1e083cef49108deb"
 message = "Begin het profiel bij dat van de leverancier en verander alleen hoe het eruitziet: de markeringen naar één of twee van *, _ of ~, het opsommingsteken, de taken en de lijn naar spaties, -, *, +, _, =, ., ,, ;, ?, ^, % en tekens zoals streepjes, opsommingstekens, pijlen, wiskundige operatoren, kaderlijnen, vormen, dingbats en emoji, en de omheiningen alleen waar die van de leverancier code omheinen."
 state = "draft"
 source = "9de2dd0285c4ffd7"
+
+[explained.no_token.what]
+message = "Het verzoek heeft een token nodig, en het doel heeft er geen."
+state = "draft"
+source = "45058807bcb1aa3e"
+
+[explained.no_token.todo]
+message = "Geef het doel het token van de bot, of vraag het alleen om antwoorden op commando's en op knoppen die zijn ingedrukt, die er geen nodig hebben."
+state = "draft"
+source = "4c09afe4cec6d374"
+
+[explained.payload.what]
+message = "De body is geen JSON die aan een ontvanger wordt gestuurd."
+state = "draft"
+source = "23849ab52748c8aa"
+
+[explained.payload.todo]
+message = "Schrijf de body met een programma dat JSON schrijft, elke sleutel van een object één keer, zonder byte order mark ervoor, hoogstens 64 diep genest en hoogstens 1 MiB lang."
+state = "draft"
+source = "65b1306c235f3be2"
+
+[explained.reason.what]
+message = "De reden voor de handeling is er geen die het auditlogboek van de server bewaart."
+state = "draft"
+source = "52c54c7ab9aaded3"
+
+[explained.reason.todo]
+message = "Zeg waarom, in één regel van hoogstens 512 tekens."
+state = "draft"
+source = "504157d5043c77fd"
 
 [explained.markdown.what]
 message = "De Markdown van de post kan niet worden gelezen."

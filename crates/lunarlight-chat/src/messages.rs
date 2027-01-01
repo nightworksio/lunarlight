@@ -1,7 +1,7 @@
 //! What this crate says to a person, each message a function of its arguments.
 //!
-//! Written from `messages/en.toml` by `lunarlight-check messages --write`, and never by hand: a test
-//! fails where the two differ.
+//! Written from `messages/en.toml` by `lunarlight-catalog`, and never by hand: a test fails
+//! where the two differ.
 
 use lunarlight_said::{Decimal, Message, Says, Whole};
 #[cfg(feature = "problem")]
@@ -102,6 +102,11 @@ pub(crate) const fn reason_no_key() -> Message<'static> {
     Message::plain("chat.reason.no_key", "a Matrix message needs the post's key, and the post has none")
 }
 
+/// It is said of what a chat is asked. The target is the chat, as the program reaches it, and a token what the chat knows the program by.
+pub(crate) const fn reason_no_token() -> Message<'static> {
+    Message::plain("chat.reason.no_token", "the request needs a token, and the target holds none")
+}
+
 /// It is said of a post to a chat, and the vendor is the one that runs the chat.
 pub(crate) const fn reason_rate_limited() -> Message<'static> {
     Message::plain("chat.reason.rate_limited", "the vendor refused for its rate limit")
@@ -167,11 +172,28 @@ pub(crate) const fn reason_bad_profile() -> Message<'static> {
     Message::plain("chat.reason.bad_profile", "the profile does not keep what the vendor's own profile keeps")
 }
 
+/// The body is what is sent to a program that takes JSON. JSON is the name of a format, and stays as it is.
+pub(crate) const fn reason_bad_payload() -> Message<'static> {
+    Message::plain("chat.reason.bad_payload", "the body is not JSON that says one thing within its bounds")
+}
+
+/// The reason is why a bot did something, which a server's log keeps.
+pub(crate) const fn reason_bad_reason() -> Message<'static> {
+    Message::plain("chat.reason.bad_reason", "the reason is blank, too long or not written on one line")
+}
+
 /// What is one of the messages under `reason`, or one around it. The vendor is the chat's name, such as Slack, and stays as it is.
 pub(crate) fn part_vendor<'m>(vendor: &'m str, what: &'m dyn Says) -> Message<'m> {
     let english = format!("{vendor}: {what}");
     Message::new("chat.part.vendor", english)
         .public("vendor", vendor)
+        .public("what", what.said())
+}
+
+/// What is one of the messages under `reason`. The webhook is an address of the reader's own that takes posts, and not a chat with a name.
+pub(crate) fn part_webhook(what: &dyn Says) -> Message<'_> {
+    let english = format!("a webhook: {what}");
+    Message::new("chat.part.webhook", english)
         .public("what", what.said())
 }
 
@@ -338,6 +360,42 @@ pub(crate) const fn explained_profile_what() -> Sentence<'static> {
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_profile_todo() -> Sentence<'static> {
     Sentence::plain("chat.explained.profile.todo", "Start the profile from the vendor's own and change only how it looks: its marks to one or two of *, _ or ~, its bullet, tasks and rule to spaces, -, *, +, _, =, ., ,, ;, ?, ^, % and signs such as dashes, bullets, arrows, mathematical operators, box drawing, shapes, dingbats and emoji, and its fences only where the vendor's fences code.")
+}
+
+/// A token is what a chat knows a program by, and the target the chat as the program reaches it.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_no_token_what() -> Sentence<'static> {
+    Sentence::plain("chat.explained.no_token.what", "The request needs a token, and the target holds none.")
+}
+
+/// A bot is a program that is a member of a chat. A press is one of a button.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_no_token_todo() -> Sentence<'static> {
+    Sentence::plain("chat.explained.no_token.todo", "Sign the target with the bot's token, or ask it only for the answers to commands and presses, which need none.")
+}
+
+/// The receiver is a program that takes JSON, which is the name of a format and stays as it is.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_payload_what() -> Sentence<'static> {
+    Sentence::plain("chat.explained.payload.what", "The body is not JSON a receiver is sent.")
+}
+
+/// A byte order mark is an invisible character at the start of a text. MiB is a size, and stays as it is.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_payload_todo() -> Sentence<'static> {
+    Sentence::plain("chat.explained.payload.todo", "Write the body with a JSON writer, each key of an object once, with no byte order mark before it, nested at most 64 deep and at most 1 MiB long.")
+}
+
+/// The act is what a bot did, such as giving a role, and the audit log where a server keeps who did what.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_reason_what() -> Sentence<'static> {
+    Sentence::plain("chat.explained.reason.what", "The reason for the act is not one the server's audit log keeps.")
+}
+
+/// It is the reason a server's audit log keeps.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_reason_todo() -> Sentence<'static> {
+    Sentence::plain("chat.explained.reason.todo", "Say why in one line of at most 512 characters.")
 }
 
 /// Markdown is the markup the post is written in.

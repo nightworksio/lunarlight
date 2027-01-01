@@ -2271,6 +2271,7 @@ dependencies = [
  "lunarlight-oauth",
  "lunarlight-openid",
  "lunarlight-problem",
+ "lunarlight-said",
  "lunarlight-secret",
  "lunarlight-slack",
  "lunarlight-testkit",

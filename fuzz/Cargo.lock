@@ -933,6 +933,7 @@ dependencies = [
  "lunarlight-markdown",
  "lunarlight-oauth",
  "lunarlight-openid",
+ "lunarlight-said",
  "lunarlight-secret",
  "lunarlight-slack",
  "lunarlight-webhook",
