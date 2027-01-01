@@ -45,17 +45,17 @@ final class JsonLdClassesTest extends TestCase
         $tables = Tables::of('jsonld');
         self::assertSame(
             [
-                Limits::PAGE_BYTES,
-                Limits::HTML_DEPTH,
-                Limits::DEPTH,
+                [
+                    'depth' => Limits::DEPTH,
+                    'html_depth' => Limits::HTML_DEPTH,
+                    'page_bytes' => Limits::PAGE_BYTES,
+                ],
                 Page::TYPE,
                 new Options()->vocabularyIris(),
                 (string) Duration::MOST_SECONDS,
             ],
             [
-                $tables['PAGE_BYTES'],
-                $tables['HTML_DEPTH'],
-                $tables['DEPTH'],
+                $tables['LIMITS'],
                 $tables['TYPE'],
                 $tables['VOCABULARIES'],
                 $tables['MOST_SECONDS'],
