@@ -14,7 +14,7 @@
 //! use lunarlight_crypto::SharedKey;
 //! use lunarlight_crypto_rustcrypto::RustCrypto;
 //! use lunarlight_secret::Secret;
-//! use lunarlight_testkit::{StoppedClock, FakeRandom};
+//! use lunarlight_testkit::{FakeRandom, StoppedClock};
 //! use lunarlight_token::{Expect, Keys, Mint, Signing};
 //!
 //! # lunarlight_testkit::answered(async {
