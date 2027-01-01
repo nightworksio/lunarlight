@@ -747,6 +747,34 @@ fn many_alarms(before: usize, more: usize) -> Calendar {
 }
 
 #[test]
+fn a_time_of_an_event_looks_at_the_alarms_set_from_it_alone() {
+    let text = [
+        "BEGIN:VEVENT",
+        "DTSTART:20260102T000000Z",
+        "BEGIN:VALARM",
+        "ACTION:AUDIO",
+        "TRIGGER;VALUE=DATE-TIME:20260101T000000Z",
+        "END:VALARM",
+        "BEGIN:VALARM",
+        "ACTION:AUDIO",
+        "TRIGGER;RELATED=END:-PT5M",
+        "END:VALARM",
+        "END:VEVENT",
+    ];
+    let events = calendar(&text).events().strict().unwrap();
+    let event = events.first().unwrap();
+    let apart = Apart::of(event);
+    let shared = |index: usize| Arc::new(event.alarms().get(index).unwrap().clone());
+    assert_eq!(
+        apart,
+        Apart {
+            from_a_time: vec![(1, shared(1), length("-PT5M"), Related::End)],
+            at_a_moment: vec![(0, shared(0), at("2026-01-01T00:00:00Z"))],
+        }
+    );
+}
+
+#[test]
 fn the_instants_worked_out_for_alarms_are_bounded_in_the_window_or_not() {
     // The 5,003 times from the 2nd up to 5,003 days on are expanded, and
     // the one 5,000 days on is the one whose alarm fires on the 1st.
