@@ -57,7 +57,7 @@ func TestWhatASpanWasToldIsSentOnceItIsDue(t *testing.T) {
 	if due, err := tracer.Due(t.Context()); err != nil || due {
 		t.Errorf("a tracer that holds nothing is due: %v", err)
 	}
-	carried, err := tracer.CarriedOn(t.Context(), []trace.Header{{Name: "traceparent", Value: parent}})
+	carried, err := tracer.CarriedOn(t.Context(), []lunarlight.Header{{Name: "traceparent", Value: parent}})
 	if err != nil || carried == nil || carried.Traceparent() != parent || !carried.Remote {
 		t.Fatalf("the trace carried on is %+v: %v", carried, err)
 	}
@@ -245,7 +245,7 @@ func TestAContextIsCarriedOnInItsHeaders(t *testing.T) {
 		t.Errorf("the state is shown as %s, and to Go as %s", stands.State, stands.State.GoString())
 	}
 	carried, err := stands.Carried(t.Context())
-	want := []trace.Header{{Name: "traceparent", Value: parent}, {Name: "tracestate", Value: "vendor=opaque,other=more"}}
+	want := []lunarlight.Header{{Name: "traceparent", Value: parent}, {Name: "tracestate", Value: "vendor=opaque,other=more"}}
 	if err != nil || !slices.Equal(carried, want) {
 		t.Errorf("the context is carried on in %v: %v", carried, err)
 	}

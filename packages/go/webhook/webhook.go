@@ -244,37 +244,14 @@ func told(clock func() time.Time) string {
 	return instant(clock())
 }
 
-// Header is one header of a delivery, as it arrived: a delivery may carry
-// a header more than once, and its order is kept.
-type Header struct {
-	Name  string
-	Value string
-}
-
-// String names the header by its name and the length of its value, which
-// may be a signature or a token. Its JSON is the two as they are, for
-// whoever keeps a delivery to verify it later.
-func (h Header) String() string {
-	return "Header(" + h.Name + ", " + strconv.Itoa(len(h.Value)) + " bytes)"
-}
-
-// GoString is as String.
-func (h Header) GoString() string { return h.String() }
-
-// Format writes String, whatever the verb.
-func (h Header) Format(state fmt.State, _ rune) { _, _ = io.WriteString(state, h.String()) }
-
-// LogValue is String.
-func (h Header) LogValue() slog.Value { return slog.StringValue(h.String()) }
-
 // HeadersOf is the headers of an http.Header, each value of a name in its
 // order and the names in the order of their text: an http.Header keeps no
 // order between names, which no scheme reads.
-func HeadersOf(header http.Header) []Header {
-	var headers []Header
+func HeadersOf(header http.Header) []lunarlight.Header {
+	var headers []lunarlight.Header
 	for _, name := range slices.Sorted(maps.Keys(header)) {
 		for _, value := range header[name] {
-			headers = append(headers, Header{Name: name, Value: value})
+			headers = append(headers, lunarlight.Header{Name: name, Value: value})
 		}
 	}
 	return headers
@@ -283,7 +260,7 @@ func HeadersOf(header http.Header) []Header {
 // written is headers as the engine reads them: a list of pairs, but the
 // value of an Authorization header, a credential, which is added to
 // secrets and written as the piece that names its place.
-func written(headers []Header, secrets *[]secret.Secret) [][2]any {
+func written(headers []lunarlight.Header, secrets *[]secret.Secret) [][2]any {
 	pairs := make([][2]any, 0, len(headers))
 	for _, header := range headers {
 		if strings.EqualFold(header.Name, "authorization") {
@@ -572,7 +549,7 @@ func (v *Verified) Release(ctx context.Context, seen Seen) error {
 // rest passed over.
 type Delivery struct {
 	Body           []byte
-	Headers        []Header
+	Headers        []lunarlight.Header
 	Keys           []Key
 	Clock          func() time.Time
 	Vendor         string
@@ -694,7 +671,7 @@ func (s Signing) LogValue() slog.Value { return slog.StringValue(s.String()) }
 // Sign is the headers that sign the delivery. It refuses, with an
 // [*UnsignedError], where the scheme does not sign with the key, or signs
 // nothing.
-func Sign(ctx context.Context, signing Signing) ([]Header, error) {
+func Sign(ctx context.Context, signing Signing) ([]lunarlight.Header, error) {
 	if signing.Key == nil {
 		return nil, lunarlight.NewError(lunarlight.Request, "a delivery is signed with a key", nil)
 	}
@@ -714,9 +691,5 @@ func Sign(ctx context.Context, signing Signing) ([]Header, error) {
 	if err != nil {
 		return nil, unsigned(err)
 	}
-	headers := make([]Header, 0, len(pairs))
-	for _, pair := range pairs {
-		headers = append(headers, Header{Name: pair[0], Value: pair[1]})
-	}
-	return headers, nil
+	return native.Headers(pairs), nil
 }

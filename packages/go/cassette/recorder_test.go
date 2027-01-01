@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	lunarlight "github.com/nightworksio/lunarlight-go"
 	"github.com/nightworksio/lunarlight-go/cassette"
 	"github.com/nightworksio/lunarlight-go/secret"
 )
@@ -19,7 +20,7 @@ func signed() cassette.Request {
 	return cassette.Request{
 		Method: "GET",
 		URL:    secret.TextOf(secret.Plain("https://api.example/v1/notes")),
-		Headers: []cassette.Header{{
+		Headers: []secret.Header{{
 			Name:  "authorization",
 			Value: secret.TextOf(secret.Plain("Bearer ")).AndSecret(secret.NewNamed("API_TOKEN", bearer)),
 		}},
@@ -30,7 +31,7 @@ func TestARecorderSendsThroughTheClientAndHandsOverNoCredential(t *testing.T) {
 	var sent []cassette.Request
 	client := func(_ context.Context, request cassette.Request) (cassette.Response, error) {
 		sent = append(sent, request)
-		return cassette.Response{Status: 200, Headers: [][2]string{{"content-type", "text/plain"}}, Body: []byte("ok"), Kept: true}, nil
+		return cassette.Response{Status: 200, Headers: []lunarlight.Header{{Name: "content-type", Value: "text/plain"}}, Body: []byte("ok"), Kept: true}, nil
 	}
 	clock := func() time.Time { return time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC) }
 	recorder, err := cassette.NewRecorder(t.Context(), cassette.Recording{Naming: true}, client, clock)

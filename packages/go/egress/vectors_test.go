@@ -130,9 +130,9 @@ func answer(ctx context.Context, name string, given map[string]any) (any, error)
 	case "handshake":
 		url, _ := given["url"].(string)
 		cleartext, _ := given["cleartext"].(bool)
-		var headers []egress.Header
+		var headers []secret.Header
 		if given["signed"] == true {
-			headers = append(headers, egress.Header{Name: "authorization", Value: secret.TextOf(secret.Of(carried))})
+			headers = append(headers, secret.Header{Name: "authorization", Value: secret.TextOf(secret.Of(carried))})
 		}
 		handshake := egress.Handshake{URL: secret.TextOf(secret.Plain(url)), Headers: headers, Cleartext: cleartext, Held: held}
 		passed, err = judge.Opening(ctx, handshake, resolve)

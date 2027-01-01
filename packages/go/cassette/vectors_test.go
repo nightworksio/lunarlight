@@ -9,6 +9,7 @@ import (
 
 	lunarlight "github.com/nightworksio/lunarlight-go"
 	"github.com/nightworksio/lunarlight-go/cassette"
+	"github.com/nightworksio/lunarlight-go/internal/native"
 	"github.com/nightworksio/lunarlight-go/internal/vectors"
 	"github.com/nightworksio/lunarlight-go/redact"
 	"github.com/nightworksio/lunarlight-go/secret"
@@ -90,7 +91,7 @@ func request(asked map[string]any) cassette.Request {
 		}
 		name, _ := pair[0].(string)
 		value, _ := pair[1].(string)
-		made.Headers = append(made.Headers, cassette.Header{Name: name, Value: secret.TextOf(secret.Plain(value))})
+		made.Headers = append(made.Headers, secret.Header{Name: name, Value: secret.TextOf(secret.Plain(value))})
 	}
 	return made
 }
@@ -115,7 +116,7 @@ func replayed(ctx context.Context, given map[string]any, held *cassette.Cassette
 		var went *cassette.UnansweredError
 		switch {
 		case err == nil:
-			answers = append(answers, map[string]any{"status": response.Status, "headers": response.Headers, "body": kept(response)})
+			answers = append(answers, map[string]any{"status": response.Status, "headers": native.Pairs(response.Headers), "body": kept(response)})
 		case now > before:
 			answers = append(answers, nil)
 		case errors.As(err, &went):

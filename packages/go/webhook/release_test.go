@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	lunarlight "github.com/nightworksio/lunarlight-go"
 	"github.com/nightworksio/lunarlight-go/secret"
 	"github.com/nightworksio/lunarlight-go/webhook"
 )
@@ -115,7 +116,7 @@ func TestAStoreThatFailsToForgetRefusesAsUnkept(t *testing.T) {
 func TestADeliveryThatNamesNoIDAsksTheStoreNothing(t *testing.T) {
 	token := "a-token-made-for-this-test"
 	verified, err := webhook.Verify(t.Context(), webhook.Delivery{
-		Body: []byte(`{}`), Headers: []webhook.Header{{Name: "X-Gitlab-Token", Value: token}},
+		Body: []byte(`{}`), Headers: []lunarlight.Header{{Name: "X-Gitlab-Token", Value: token}},
 		Keys: []webhook.Key{webhook.NewKey(secret.New(token))}, Clock: stopped(at), Vendor: "gitlab_token",
 	})
 	if err != nil {

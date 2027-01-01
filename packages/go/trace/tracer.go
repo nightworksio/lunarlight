@@ -7,6 +7,7 @@ import (
 	"io"
 	"time"
 
+	lunarlight "github.com/nightworksio/lunarlight-go"
 	"github.com/nightworksio/lunarlight-go/internal/native"
 	"github.com/nightworksio/lunarlight-go/redact"
 )
@@ -281,8 +282,8 @@ func (t *Tracer) Begin(ctx context.Context, name string, kind Kind, parent *Span
 // CarriedOn is the context of the trace a request carries on, its headers
 // in the order they came: nil where it carries none, or the tracer begins
 // a trace of its own for every request.
-func (t *Tracer) CarriedOn(ctx context.Context, headers []Header) (*SpanContext, error) {
-	written := writtenHeaders(headers)
+func (t *Tracer) CarriedOn(ctx context.Context, headers []lunarlight.Header) (*SpanContext, error) {
+	written := native.Pairs(headers)
 	read, err := native.Run(ctx, component, func(f *native.Frame) (*shown, error) {
 		return native.JSONOf[*shown](f, "lunarlight_trace_tracer_carried_on", f.Handle(t.handle), f.JSON(written))
 	})

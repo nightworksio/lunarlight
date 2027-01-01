@@ -262,12 +262,6 @@ func (c *Cassette) Scrubbed(ctx context.Context, scrub Scrub) (*Cassette, error)
 	return &Cassette{handle: handle}, nil
 }
 
-// Header is a header of a request, whose Value may carry a credential.
-type Header struct {
-	Name  string
-	Value secret.Text
-}
-
 // Request is a request as it is sent: its Method, its URL and Headers,
 // each of which may carry a credential, its Body, none where it is nil,
 // and whether the body is Sealed, carrying a secret, so that it is not
@@ -275,7 +269,7 @@ type Header struct {
 type Request struct {
 	Method  string
 	URL     secret.Text
-	Headers []Header
+	Headers []secret.Header
 	Body    []byte
 	Sealed  bool
 }
@@ -322,12 +316,11 @@ func (r Request) written(secrets *[]secret.Secret) map[string]any {
 	return written
 }
 
-// Response is what a request was answered: its Status, its Headers as
-// name and value pairs, and its Body, which is nil and not Kept where it
-// was not kept.
+// Response is what a request was answered: its Status, its Headers in their
+// order, and its Body, which is nil and not Kept where it was not kept.
 type Response struct {
 	Status  int
-	Headers [][2]string
+	Headers []lunarlight.Header
 	Body    []byte
 	Kept    bool
 }
@@ -348,7 +341,7 @@ type kept struct {
 
 // read is the response as the caller is handed it.
 func (r response) read() (Response, error) {
-	made := Response{Status: r.Status, Headers: r.Headers}
+	made := Response{Status: r.Status, Headers: native.Headers(r.Headers)}
 	if r.Body == nil {
 		return made, nil
 	}
@@ -366,11 +359,7 @@ func (r response) read() (Response, error) {
 
 // written is the response as the engine reads one from a client.
 func (r Response) written() map[string]any {
-	headers := r.Headers
-	if headers == nil {
-		headers = [][2]string{}
-	}
-	written := map[string]any{"status": r.Status, "headers": headers, "body": nil}
+	written := map[string]any{"status": r.Status, "headers": native.Pairs(r.Headers), "body": nil}
 	if r.Kept || r.Body != nil {
 		written["body"] = form(r.Body)
 	}

@@ -506,7 +506,7 @@ func answers(given map[string]any) (any, error) {
 	body, _ := given["body"].(string)
 	answer := trace.Sent{
 		Status:  200,
-		Headers: []trace.Header{{Name: "content-type", Value: "application/json"}},
+		Headers: []lunarlight.Header{{Name: "content-type", Value: "application/json"}},
 		Body:    []byte(body),
 	}
 	sending, err := trace.JSONEndpoint(context.Background(), secret.New(collector))
@@ -673,13 +673,13 @@ func refused(err error) (string, bool) {
 // received is the answer to a context/ case: what its headers hand on.
 func received(given map[string]any) (any, error) {
 	listed, _ := given["headers"].([]any)
-	var headers []trace.Header
+	var headers []lunarlight.Header
 	for _, one := range listed {
 		pair, _ := vectors.Texts(one)
 		if len(pair) != 2 {
 			return nil, fmt.Errorf("%v is no header", one)
 		}
-		headers = append(headers, trace.Header{Name: pair[0], Value: pair[1]})
+		headers = append(headers, lunarlight.Header{Name: pair[0], Value: pair[1]})
 	}
 	read, err := trace.Received(context.Background(), headers)
 	if err != nil {

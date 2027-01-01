@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	lunarlight "github.com/nightworksio/lunarlight-go"
 	"github.com/nightworksio/lunarlight-go/secret"
 	"github.com/nightworksio/lunarlight-go/webhook"
 )
@@ -100,7 +101,7 @@ func askedOnce(t *testing.T, name string, check func(clock func() time.Time) err
 
 func TestEveryCheckOfATokenAsksItsClockOnce(t *testing.T) {
 	token := "not.a.token"
-	carried := []webhook.Header{{Name: "Authorization", Value: "Bearer " + token}}
+	carried := []lunarlight.Header{{Name: "Authorization", Value: "Bearer " + token}}
 	askedOnce(t, "VerifyToken", func(clock func() time.Time) error {
 		_, err := webhook.VerifyToken(t.Context(), webhook.PushedToken{
 			Headers: carried, JWKS: []byte(noKeys), Audience: "app", Email: "it@example.com", Clock: clock,

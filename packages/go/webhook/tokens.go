@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	lunarlight "github.com/nightworksio/lunarlight-go"
 	"github.com/nightworksio/lunarlight-go/internal/lend"
 	"github.com/nightworksio/lunarlight-go/internal/native"
 	"github.com/nightworksio/lunarlight-go/openid"
@@ -27,7 +28,7 @@ func keys(jwks []byte) any {
 // tells: the host's clock, where it is nil. Issuers are the names the
 // issuer calls itself by, Google's where they are nil.
 type PushedToken struct {
-	Headers  []Header
+	Headers  []lunarlight.Header
 	JWKS     []byte
 	Audience string
 	Email    string
@@ -98,7 +99,7 @@ func FromIDToken(ctx context.Context, token *openid.IDToken) (*Verified, error) 
 // `us_government`, at the instant Clock tells: the host's clock, where it
 // is nil.
 type Activity struct {
-	Headers []Header
+	Headers []lunarlight.Header
 	JWKS    []byte
 	AppID   string
 	Channel string

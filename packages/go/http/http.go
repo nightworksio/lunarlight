@@ -311,15 +311,9 @@ func ReadContentRange(ctx context.Context, field string) (ContentRange, error) {
 	return content(read)
 }
 
-// Header is one field of a request or an answer: its name, in any case,
-// and its value.
-type Header struct {
-	Name, Value string
-}
-
 // named is the fields of headers named name, in any case: the one the
 // engine reads, and none that may hold a credential.
-func named(name string, headers []Header) [][2]string {
+func named(name string, headers []lunarlight.Header) [][2]string {
 	kept := [][2]string{}
 	for _, one := range headers {
 		if strings.EqualFold(one.Name, name) {
@@ -362,7 +356,7 @@ type answerRead struct {
 // a whole of length bytes: a range is answered for GET alone, and the
 // whole otherwise, or where the Range cannot be read. An If-Range is the
 // caller's to weigh first.
-func AnswerRange(ctx context.Context, method string, headers []Header, length uint64) (RangeAnswer, error) {
+func AnswerRange(ctx context.Context, method string, headers []lunarlight.Header, length uint64) (RangeAnswer, error) {
 	request := map[string]any{
 		"method": method, "headers": named("range", headers), "length": strconv.FormatUint(length, 10),
 	}
@@ -386,7 +380,7 @@ func AnswerRange(ctx context.Context, method string, headers []Header, length ui
 // It refuses what is not what was asked for with a [*PartError], whatever
 // its body, and a range no Range reads with an error of kind
 // [lunarlight.Request].
-func ReceivedRange(ctx context.Context, asked *ByteRange, status uint16, headers []Header) (*ContentRange, error) {
+func ReceivedRange(ctx context.Context, asked *ByteRange, status uint16, headers []lunarlight.Header) (*ContentRange, error) {
 	var sent any
 	if asked != nil {
 		sent = "bytes=" + asked.String()

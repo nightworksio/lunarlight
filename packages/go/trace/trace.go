@@ -114,22 +114,6 @@ const (
 	Logs    Signal = "logs"
 )
 
-// Header is a header of a request, its name and its value.
-type Header struct {
-	Name  string
-	Value string
-}
-
-// writtenHeaders is headers as the engine reads them: each a name and
-// its value.
-func writtenHeaders(headers []Header) [][2]string {
-	written := make([][2]string, 0, len(headers))
-	for _, header := range headers {
-		written = append(written, [2]string{header.Name, header.Value})
-	}
-	return written
-}
-
 // Attribute is what is said of a span, a metric's point or a record under
 // a key: a text, a whole number of 64 bits, a flag or a double, or a list of
 // one of these. Two attributes of lists are not compared with ==, as Go
@@ -425,7 +409,7 @@ func (c SpanContext) handed() map[string]any {
 
 // Carried is the headers a request carries it on to the service it is
 // sent to in: its traceparent, and its tracestate where it holds a member.
-func (c SpanContext) Carried(ctx context.Context) ([]Header, error) {
+func (c SpanContext) Carried(ctx context.Context) ([]lunarlight.Header, error) {
 	handed := c.handed()
 	written, err := native.Run(ctx, component, func(f *native.Frame) ([][2]string, error) {
 		return native.JSONOf[[][2]string](f, "lunarlight_trace_carried", f.JSON(handed))
@@ -433,11 +417,7 @@ func (c SpanContext) Carried(ctx context.Context) ([]Header, error) {
 	if err != nil {
 		return nil, raised(err)
 	}
-	headers := make([]Header, 0, len(written))
-	for _, header := range written {
-		headers = append(headers, Header{Name: header[0], Value: header[1]})
-	}
-	return headers, nil
+	return native.Headers(written), nil
 }
 
 // shown is a context as the engine writes one.
@@ -480,8 +460,8 @@ func ReadTraceparent(ctx context.Context, text string) (SpanContext, error) {
 // Received is the context a request was sent with, its headers in the order
 // they came: nil where it carries no traceparent, more than one, or one
 // that cannot be read.
-func Received(ctx context.Context, headers []Header) (*SpanContext, error) {
-	written := writtenHeaders(headers)
+func Received(ctx context.Context, headers []lunarlight.Header) (*SpanContext, error) {
+	written := native.Pairs(headers)
 	read, err := native.Run(ctx, component, func(f *native.Frame) (*shown, error) {
 		return native.JSONOf[*shown](f, "lunarlight_trace_received", f.JSON(written))
 	})
