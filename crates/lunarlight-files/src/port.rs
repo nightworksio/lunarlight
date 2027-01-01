@@ -132,7 +132,9 @@ lunarlight_port::port! {
         /// [`FilesErrorKind::Escaped`] where a link, or something that is
         /// neither a plain file nor a directory, stands at `from` or on the
         /// way to either name, as [`write`](Self::write) is refused on the
-        /// way to `to`, [`FilesErrorKind::Unflushed`] where it is moved and
+        /// way to `to`, [`FilesErrorKind::Refused`] where `to` lies below
+        /// `from`, as a directory is not moved into itself,
+        /// [`FilesErrorKind::Unflushed`] where it is moved and
         /// a directory was not flushed, and
         /// [`FilesErrorKind::Unsupported`] where the implementation has no
         /// move that refuses to replace.
@@ -140,6 +142,7 @@ lunarlight_port::port! {
         /// [`FilesErrorKind::Unflushed`]: crate::FilesErrorKind::Unflushed
         /// [`FilesErrorKind::Absent`]: crate::FilesErrorKind::Absent
         /// [`FilesErrorKind::Escaped`]: crate::FilesErrorKind::Escaped
+        /// [`FilesErrorKind::Refused`]: crate::FilesErrorKind::Refused
         /// [`FilesErrorKind::Unsupported`]: crate::FilesErrorKind::Unsupported
         fn rename(
             &self,
