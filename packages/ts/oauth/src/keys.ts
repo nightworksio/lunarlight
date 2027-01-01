@@ -219,8 +219,8 @@ export class ProviderKeys {
      * `unfit_key` where the key it publishes is for another algorithm or use, or cannot be read, or
      * the token names none and there is not one alone; an algorithm of a shared secret fits no key a
      * provider publishes. Where the set could not be fetched and none that is kept has the key, it is
-     * rejected with `unanswered` where `send` threw; `busy` and `refused` for a status that is no
-     * success, a redirect not followed among them; `too_large` for an answer past the limits; and
+     * rejected with `unanswered` where `send` threw; `rate_limited`, `busy` and `refused` for a
+     * status that is no success, a redirect not followed among them; `too_large` for an answer past the limits; and
      * `malformed` for one that is no key set. The last failure is answered again until the provider
      * may be asked again.
      */

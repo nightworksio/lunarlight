@@ -83,8 +83,8 @@ export class TokenInfo {
      * What `response` says of the token.
      *
      * It throws `refused` where GitLab refuses it, named by its code: `invalid_token` for a token
-     * that expired, was revoked or is none; `busy` for `429` and `503`; `too_large` where the answer
-     * is longer than is read; and `malformed` where it is not what a token is described by, as where
+     * that expired, was revoked or is none; `rate_limited` for `429` and `busy` for `503`;
+     * `too_large` where the answer is longer than is read; and `malformed` where it is not what a token is described by, as where
      * it names no scopes.
      */
     static read(response: HttpResponse): TokenInfo {

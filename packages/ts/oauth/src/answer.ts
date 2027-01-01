@@ -25,10 +25,11 @@ export const MOST_DEPTH = 16;
 export const MOST_CODE = 64;
 
 /**
- * The body of `response`, where it is no refusal and is not too long: `busy` for `429` and `503`,
- * with the wait the service asked for; `refused` for any other status that is no success, named by
- * its error code where the body names one; and `too_large` where the body of a success was dropped
- * or is longer than {@link MOST_ANSWER_BYTES}, naming the least of the two limits, the one that held.
+ * The body of `response`, where it is no refusal and is not too long: `rate_limited` for `429` and
+ * `busy` for `503`, with the wait the service asked for; `refused` for any other status that is no
+ * success, named by its error code where the body names one; and `too_large` where the body of a
+ * success was dropped or is longer than {@link MOST_ANSWER_BYTES}, naming the least of the two
+ * limits, the one that held.
  */
 export function body(response: HttpResponse): Uint8Array {
     return bodyWithin(response, MOST_ANSWER_BYTES);
@@ -51,14 +52,14 @@ export function bodyWithin(response: HttpResponse, most: number): Uint8Array {
 }
 
 /**
- * Why `response` is no success, where it is none: `busy` for `429` and `503`, with the wait the
- * service asked for, and `refused` for any other status outside `2xx`, named by its error code
- * where the body names one.
+ * Why `response` is no success, where it is none: `rate_limited` for `429` and `busy` for `503`,
+ * with the wait the service asked for, and `refused` for any other status outside `2xx`, named by
+ * its error code where the body names one.
  */
 export function failure(response: HttpResponse): Failure | undefined {
     if (response.status === 429 || response.status === 503) {
         const wait = retryAfterOf(response);
-        return new Failure('busy', {
+        return new Failure(response.status === 429 ? 'rate_limited' : 'busy', {
             status: response.status,
             ...(wait === undefined ? {} : { retryAfter: wait }),
         });
