@@ -607,7 +607,7 @@ impl Provide for Rotating {
 async fn each_request_is_signed_with_what_the_provider_answers_then() {
     let http = scripted(&[(200, json!({})), (200, json!({}))]);
     let provider = Rotating::new(&["first", "second"]);
-    let (clock, random) = (FakeClock::default(), FakeRandom::of([]));
+    let (clock, random) = (StoppedClock::default(), FakeRandom::of([]));
     let kv = DynamoDb::one_region_or_mrsc(table(None), &provider, http, clock, random).unwrap();
     kv.get(&key(&["a"])).await.unwrap();
     kv.get(&key(&["a"])).await.unwrap();
@@ -635,7 +635,7 @@ async fn credentials_that_cannot_be_had_send_nothing_and_are_told_by_their_kind(
             failing: Some(kind),
             ..Rotating::new(&[])
         };
-        let (clock, random) = (FakeClock::default(), FakeRandom::of([]));
+        let (clock, random) = (StoppedClock::default(), FakeRandom::of([]));
         let http = ScriptedHttp::default();
         let kv = DynamoDb::one_region_or_mrsc(table(None), provider, http, clock, random).unwrap();
         let error = kv.get(&key(&["a"])).await.unwrap_err();
@@ -645,7 +645,7 @@ async fn credentials_that_cannot_be_had_send_nothing_and_are_told_by_their_kind(
     }
     // Credentials no header carries are refused as the request is signed.
     let broken = Credentials::new(Secret::new("the\nid"), Secret::new("key"));
-    let (clock, random) = (FakeClock::default(), FakeRandom::of([]));
+    let (clock, random) = (StoppedClock::default(), FakeRandom::of([]));
     let http = ScriptedHttp::default();
     let kv = DynamoDb::one_region_or_mrsc(table(None), broken, http, clock, random).unwrap();
     let error = kv.get(&key(&["a"])).await.unwrap_err();
@@ -656,7 +656,7 @@ async fn credentials_that_cannot_be_had_send_nothing_and_are_told_by_their_kind(
 /// The URL of the store in `table`, in a private network.
 fn opened_privately(table: Table) -> Result<String, StoreError> {
     let http = ScriptedHttp::default();
-    let (clock, random) = (FakeClock::default(), FakeRandom::of([]));
+    let (clock, random) = (StoppedClock::default(), FakeRandom::of([]));
     let kv = DynamoDb::in_private_network(table, credentials(), http, clock, random)?;
     assert_eq!(kv.http.finish(), Ok(()), "opening sends nothing");
     Ok(kv.url)
