@@ -81,10 +81,10 @@ mod tests {
         assert_eq!(quoted.to_string(), quoted.as_str());
     }
 
-    /// A URL's password is known by the `@` after it, which a cut before
-    /// the `@` takes away.
-    fn addressed(password: usize) -> String {
-        format!("refused https://ana:{}@host.example", "x".repeat(password))
+    /// A URL whose password is `length` characters. It is known by the `@`
+    /// after it, which a cut before the `@` takes away.
+    fn addressed(length: usize) -> String {
+        format!("refused https://ana:{}@host.example", "x".repeat(length))
     }
 
     #[test]
