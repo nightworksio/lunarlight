@@ -57,7 +57,8 @@ fn token_random(random: &[u8]) -> PyResult<(String, Vec<String>)> {
 }
 
 /// The hash of the token the JSON `request` names, or whether it is the one
-/// a kept hash is of, as JSON.
+/// a kept hash is of, `written` with its prefix or `hex` without it, as
+/// JSON.
 #[pyfunction]
 fn token_hash(request: &str, secrets: Vec<Lent>) -> PyResult<String> {
     let secrets = held(secrets, &[]);

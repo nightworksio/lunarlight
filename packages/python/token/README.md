@@ -20,7 +20,8 @@ Totp.from_base32(shared).check(now, typed, after=last_step)
 `mint` signs a token for one purpose under a key of HMAC or Ed25519, and `read`
 holds one to a ring of keys, its purpose, issuer and audience at the instant it
 is handed. `random_token` draws a token of random bytes alone, kept by
-`hash_of` and held to it by `hash_holds`.
+`hash_of` and held to it by `hash_holds`, or by `hash_hex_holds` where a store
+keeps the digits alone.
 
 `Codes` mints a one-time code for a purpose and a subject and keeps it by an
 HMAC. `Totp` works out and checks the codes an authenticator app shows, and
