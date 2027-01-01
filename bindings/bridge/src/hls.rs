@@ -32,7 +32,9 @@
 //! - each variable it defines, as `[name, value]`.
 //!
 //! Every address a player might find, in a text that need not be a playlist,
-//! is read as the list of them, each of the shape above.
+//! is read as the list of them, each of the shape above. One that is the
+//! whole value of a tag is of the role `attribute`, with its `tag` and no
+//! `attribute`; and one with no quotes around it is replaced by one in them.
 //!
 //! The addresses are the playlist's own words, resolved, so a signed one is
 //! answered with its signature: a host logs none of them.
