@@ -71,6 +71,8 @@ extend-ignore-re = [
 ]
 
 [default.extend-words]
+# The code of the Vai language, which Mastodon lists.
+vai = "vai"
 # Dutch for a second, which catalog's tests expect a length of time said
 # in.
 seconde = "seconde"

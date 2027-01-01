@@ -315,8 +315,8 @@ pub use server::StatusLimits;
 pub use standing::Standing;
 pub use status::WrittenStatus;
 pub use target::{
-    ArchiveAfter, DISCORD_API, MOST_NTFY_TOPIC_BYTES, MOST_PLACE_BYTES, Statuses, Target, Tone,
-    Visibility,
+    ArchiveAfter, DISCORD_API, MASTODON_LANGUAGES, MOST_NTFY_TOPIC_BYTES, MOST_PLACE_BYTES,
+    Statuses, Target, Tone, Visibility,
 };
 pub use thread::Thread;
 pub use vendor::{

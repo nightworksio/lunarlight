@@ -218,19 +218,26 @@ fn a_status_is_written_as_the_caller_says() {
     assert_eq!(statuses.url_length(), crate::MASTODON_URL_LENGTH);
     let statuses = statuses
         .visibility(Visibility::Private)
-        .language("nld")
+        .language("zh-TW")
         .unwrap()
         .warning("  spoilers\nahead ")
         .counting_urls_as(30);
     assert_eq!(statuses.seen_by().name(), "private");
-    assert_eq!(statuses.language_code(), Some("nld"));
+    assert_eq!(statuses.language_code(), Some("zh-TW"));
     assert_eq!(statuses.content_warning(), Some("spoilers ahead"));
     assert_eq!(statuses.url_length(), 30);
     assert_eq!(Statuses::new().warning(" \n").content_warning(), None);
-    for code in ["e", "engl", "EN", "e1", ""] {
+    for code in crate::MASTODON_LANGUAGES {
+        let statuses = Statuses::new().language(code).unwrap();
+        assert_eq!(statuses.language_code(), Some(code));
+    }
+    for code in [
+        "e", "engl", "EN", "e1", "", "nld", "zh-tw", "zh_TW", "en-GB",
+    ] {
         assert_eq!(
             Statuses::new().language(code).unwrap_err().reason(),
-            Kind::BadLanguage
+            Kind::BadLanguage,
+            "{code}"
         );
     }
     let names: Vec<&str> = [
