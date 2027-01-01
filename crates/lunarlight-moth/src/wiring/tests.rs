@@ -658,7 +658,7 @@ fn what_a_change_needs_is_needed_of_a_route_that_changes_something_alone() {
     let vouched = App::new(())
         .fallback(|_: Vouched, _: Acting| async {})
         .unwrap();
-    assert!(unwired(vouched).is_empty());
+    assert_eq!(unwired(vouched), [""; 0]);
 }
 
 #[test]
@@ -676,7 +676,7 @@ fn what_a_group_reads_of_a_change_is_needed_of_its_routes_that_change_something(
     let what = "takes a vouch, which `Vouched` or `Unvouched` gives";
     assert_eq!(unwired(app), [format!("POST /a {what}")]);
     let given = Wiring::changing(Need::given::<Vouch>("a vouch", "")).given(TypeId::of::<Vouch>());
-    assert!(given.changing.is_empty());
+    assert_eq!(given.changing.len(), 0);
     let met = Wiring::changing(Need::given::<Vouch>("a vouch", "")).meeting::<Team>();
     assert_eq!(met.changes(true).needs.len(), 1);
 }
