@@ -169,9 +169,7 @@ export class Address {
 
     /** The IPv4 address an ISATAP interface identifier carries, under whatever prefix it sits. */
     #isatap(): Address | undefined {
-        if (this.#bytes.length !== 16) {
-            return undefined;
-        }
+        // An IPv4 address has no group this far.
         const s = this.#groups();
         return (s[4] === 0 || s[4] === 0x200) && s[5] === 0x5efe
             ? new Address(this.#bytes.slice(12))
