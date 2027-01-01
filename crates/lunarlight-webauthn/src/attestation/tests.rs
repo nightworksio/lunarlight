@@ -1,6 +1,8 @@
 use super::*;
 use crate::testing::{NONE, SELF, hex};
 
+mod named;
+
 #[test]
 fn an_attestation_object_is_its_format_statement_and_data() {
     let none = AttestationObject::read(&hex(NONE.attestation_object)).unwrap();
