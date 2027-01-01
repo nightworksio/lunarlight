@@ -69,7 +69,7 @@ pub(crate) fn removed(
     let written = list
         .without(index)
         .map(|cuts| applied(text, &cuts))
-        .filter(|written| but(&old, &events(written), item, |fresh| fresh.is_empty()))
+        .filter(|written| but(&old, &events(written), item, <[_]>::is_empty))
         .ok_or_else(|| list.refused(Kind::Layout))?;
     let document = read(&written, options)?;
     Ok((written, document))
