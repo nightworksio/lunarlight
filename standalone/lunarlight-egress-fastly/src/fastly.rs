@@ -9,10 +9,10 @@ use fastly::backend::BackendCreationError;
 use fastly::http::request::SendErrorCause;
 use fastly::http::{HeaderName, HeaderValue};
 use fastly::{Backend, Body};
-use lunarlight_egress::{Egress, NoResolver, Policy, Timeout, Unkept};
+use lunarlight_egress::{Egress, Failed, NoResolver, Policy, Timeout, Unkept};
 use lunarlight_http::{
     BodyPieces, Headers, Http, HttpError, Method, Request, Response, Streamed, StreamedHttp,
-    UnansweredKind, UnconnectedKind,
+    UnansweredKind,
 };
 use lunarlight_secret::SecretText;
 
@@ -67,39 +67,6 @@ impl StreamedHttp for FastlyHttp {
     }
 }
 
-/// How far a request got, and why no further.
-enum Failed {
-    /// No connection was made, for why.
-    Unconnected(UnconnectedKind, String),
-    /// It ended otherwise.
-    Ended(UnansweredKind, String),
-}
-
-impl Failed {
-    /// The error of the request to `url` that failed so.
-    fn of(self, url: &SecretText) -> HttpError {
-        match self {
-            Self::Unconnected(why, reason) => HttpError::unconnecting(url, why, reason),
-            Self::Ended(unanswered, reason) => HttpError::new(unanswered, url, reason),
-        }
-    }
-
-    fn refused(why: impl Into<String>) -> Self {
-        Self::Ended(UnansweredKind::Refused, why.into())
-    }
-
-    /// A request that took longer than the policy's total.
-    fn timed_out() -> Self {
-        Self::Ended(UnansweredKind::TimedOut, Policy::TOTAL_PASSED.to_owned())
-    }
-
-    /// A request whose service sent nothing back for longer than the
-    /// policy's idle.
-    fn quiet() -> Self {
-        Self::Ended(UnansweredKind::TimedOut, Policy::IDLE_PASSED.to_owned())
-    }
-}
-
 /// The moment by which a request must have been answered to its end, and
 /// the longest Fastly waits for any one part of the answer.
 struct Deadline {
@@ -112,7 +79,7 @@ impl Deadline {
     /// answer, so one that is sent a little at a time still ends.
     fn kept(&self) -> Result<(), Failed> {
         match self.end {
-            Some(end) if Instant::now() > end => Err(Failed::timed_out()),
+            Some(end) if Instant::now() > end => Err(Failed::timed_out(Policy::TOTAL_PASSED)),
             _ => Ok(()),
         }
     }
@@ -124,7 +91,7 @@ impl Deadline {
     fn ran_out(&self, waited: Duration) -> Option<Failed> {
         match self.kept() {
             Err(failed) => Some(failed),
-            Ok(()) => (waited >= self.wait).then(Failed::quiet),
+            Ok(()) => (waited >= self.wait).then(|| Failed::timed_out(Policy::IDLE_PASSED)),
         }
     }
 
@@ -296,6 +263,8 @@ impl BodyPieces for Arriving {
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_http::UnconnectedKind;
+
     use super::*;
 
     /// A policy whose wait for one part is shorter than its wait to connect.
