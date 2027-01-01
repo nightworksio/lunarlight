@@ -436,6 +436,12 @@ contract-clients:
 tuf:
     .github/scripts/tuf-suite.sh
 
+# It needs macOS, which mounts an image of each format for it.
+
+# Files and claims on exFAT and FAT32, as an external drive has them.
+disks:
+    .github/scripts/disks.sh
+
 # It needs the pinned toolchain's rustfmt and the TypeScript packages'
 # Prettier, each at the version codegen_layout.py names. `just
 # codegen-layout ''` writes the file.

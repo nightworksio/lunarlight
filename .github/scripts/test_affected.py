@@ -83,6 +83,9 @@ class Workflows(unittest.TestCase):
         self.assertIn("      - run: .github/scripts/tuf-suite.sh\n", adapters["tuf"])
         built = set(re.findall(PACKAGE, (HERE / "tuf-suite.sh").read_text()))
         self.assertEqual(built | {"lunarlight-tuf"}, affected.CRATES["tuf"])
+        self.assertIn("    runs-on: macos-latest\n", adapters["disks"])
+        self.assertIn("      - run: .github/scripts/disks.sh\n", adapters["disks"])
+        self.assertEqual(set(re.findall(PACKAGE, (HERE / "disks.sh").read_text())), affected.CRATES["disks"])
         # The layout job builds no crate: it makes the fixture of the one its suite names.
         self.assertEqual(affected.CRATES["codegen-layout"], {"lunarlight-codegen"})
         self.assertIn("      - run: python3 .github/scripts/codegen_layout.py --check\n", jobs("ci")["codegen-layout"])
@@ -172,7 +175,7 @@ class Suites(unittest.TestCase):
 
     def test_the_files_adapter_and_what_it_builds_from_reach_its_tests_on_windows(self):
         found = suites(["crates/lunarlight-files-std/src/looked.rs"], "crate lunarlight-files-std\n")
-        self.assertEqual(found, {"clippy", "rust", "coverage", "windows"})
+        self.assertEqual(found, {"clippy", "rust", "coverage", "windows", "disks"})
         below = "crate lunarlight-glob\ncrate lunarlight-files\ncrate lunarlight-files-std\n"
         self.assertIn("windows", suites(["crates/lunarlight-glob/src/lib.rs"], below))
         self.assertNotIn("windows", suites(["crates/lunarlight-url/src/lib.rs"], "crate lunarlight-url\n"))

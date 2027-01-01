@@ -76,6 +76,7 @@ CRATES = {
     "c": {"lunarlight-c"},
     "go": {"lunarlight-c"},
     "jvm": {"lunarlight-c"},
+    "disks": {"lunarlight-claim-std", "lunarlight-files-std"},
     "windows": {
         "lunarlight-claim-std",
         "lunarlight-daemon-std",
@@ -112,7 +113,7 @@ RULES = "lunarlight-arch"
 # A workflow no suite but its own is run by. ci.yml and the kit's are every
 # suite's.
 WORKFLOWS = {
-    "adapters": {"contract-clients", "deno-kv", "dynamodb", "jvm", "postgres", "spin", "tuf", "wasmtime",
+    "adapters": {"contract-clients", "deno-kv", "disks", "dynamodb", "jvm", "postgres", "spin", "tuf", "wasmtime",
                  "workerd"},
     "php": {"php", "php-platforms"},
     "python": {"python", "wheels"},
