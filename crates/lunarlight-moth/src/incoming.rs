@@ -171,7 +171,7 @@ impl Incoming {
     ///     Answer, Answering, App, Fails, Handler, Incoming, RateLimits, Wiring,
     /// };
     /// use lunarlight_store::{Limit, Limiter, Rate};
-    /// use lunarlight_testkit::{StoppedClock, FakeKv, answered};
+    /// use lunarlight_testkit::{FakeKv, StoppedClock, answered};
     ///
     /// /// Answers how many lines a request holds, each counted.
     /// struct Lines;

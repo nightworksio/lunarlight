@@ -166,7 +166,7 @@ impl<K: Kv + Send, C: Clock + Send, R: Random + Send> Repeating for Once<K, C, R
 /// use http::request::Parts;
 /// use lunarlight_moth::{Admission, App, Extract, Group, Idempotent, Incoming, Need, Refusal, Wiring};
 /// use lunarlight_store::Once;
-/// use lunarlight_testkit::{StoppedClock, FakeKv, FakeRandom};
+/// use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock};
 ///
 /// /// The account that sent a request, which [`Accounts`] puts beside it.
 /// #[derive(Clone)]
