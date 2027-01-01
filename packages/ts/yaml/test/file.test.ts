@@ -1,19 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
-import { Limits, Options, YamlError, Yaml } from '../src/index.ts';
-
-/** The reason and the byte of the refusal `edit` ends in. */
-function refused(edit: () => unknown): [string, number] {
-    try {
-        edit();
-    } catch (error) {
-        if (error instanceof YamlError) {
-            return [error.kind, error.at];
-        }
-        throw error;
-    }
-    throw new Error('the edit was made');
-}
+import { Limits, Options, Yaml } from '../src/index.ts';
+import { refused } from './edits.ts';
 
 describe('a Yaml file', () => {
     test('is read once and edited one edit after another', () => {
@@ -38,11 +26,31 @@ describe('a Yaml file', () => {
     test('is left as it was by an edit that is refused', () => {
         const file = Yaml.read('a: [1]\n');
 
-        expect(refused(() => file.set(['b'], null))).toEqual(['no_path', 0]);
-        expect(refused(() => file.push(['a', '0'], null))[0]).toBe('mismatch');
-        expect(refused(() => file.removeAt(['a'], 1))[0]).toBe('no_path');
-        expect(refused(() => file.insertAt(['a'], 2, null))[0]).toBe('no_path');
-        expect(refused(() => file.put(['a', 'b'], null))[0]).toBe('mismatch');
+        expect(
+            refused(() => {
+                file.set(['b'], null);
+            }),
+        ).toEqual(['no_path', 0]);
+        expect(
+            refused(() => {
+                file.push(['a', '0'], null);
+            })[0],
+        ).toBe('mismatch');
+        expect(
+            refused(() => {
+                file.removeAt(['a'], 1);
+            })[0],
+        ).toBe('no_path');
+        expect(
+            refused(() => {
+                file.insertAt(['a'], 2, null);
+            })[0],
+        ).toBe('no_path');
+        expect(
+            refused(() => {
+                file.put(['a', 'b'], null);
+            })[0],
+        ).toBe('mismatch');
         expect(file.text).toBe('a: [1]\n');
         expect(file.get(['a', '0'])?.asInteger()).toBe(1n);
     });
@@ -52,12 +60,32 @@ describe('a Yaml file', () => {
 
         expect(file.document).toBeUndefined();
         expect(file.get([])).toBeUndefined();
-        expect(refused(() => file.set(['a'], null))).toEqual(['empty', 3]);
-        expect(refused(() => file.push(['a'], null))).toEqual(['empty', 3]);
-        expect(refused(() => file.insertAt(['a'], 0, null))).toEqual(['empty', 3]);
-        expect(refused(() => file.removeAt(['a'], 0))).toEqual(['empty', 3]);
+        expect(
+            refused(() => {
+                file.set(['a'], null);
+            }),
+        ).toEqual(['empty', 3]);
+        expect(
+            refused(() => {
+                file.push(['a'], null);
+            }),
+        ).toEqual(['empty', 3]);
+        expect(
+            refused(() => {
+                file.insertAt(['a'], 0, null);
+            }),
+        ).toEqual(['empty', 3]);
+        expect(
+            refused(() => {
+                file.removeAt(['a'], 0);
+            }),
+        ).toEqual(['empty', 3]);
         // The empty path names the document's own value, which is not there.
-        expect(refused(() => file.put([], null))).toEqual(['empty', 3]);
+        expect(
+            refused(() => {
+                file.put([], null);
+            }),
+        ).toEqual(['empty', 3]);
         file.put(['a'], 1n);
         expect(file.text).toBe('# a\na: 1\n');
         expect(file.get(['a'])?.asInteger()).toBe(1n);
@@ -74,7 +102,11 @@ describe('a Yaml file', () => {
     test('holds every edit to the options it was read within', () => {
         const file = Yaml.read('a: 1\n', new Options({ limits: new Limits().bytes(8).depth(4) }));
 
-        expect(refused(() => file.set(['a'], 'longer'))[0]).toBe('too_large');
+        expect(
+            refused(() => {
+                file.set(['a'], 'longer');
+            })[0],
+        ).toBe('too_large');
         file.set(['a'], 'ab');
         expect(file.text).toBe('a: ab\n');
     });
@@ -110,4 +142,27 @@ describe('half a character', () => {
             '"k\uFFFD": x\uFFFD\nl\uFFFD:\n  - d\uFFFD\n  - b\n  - c\uFFFD\nn\uFFFD: v\uFFFD\n',
         );
     });
+});
+
+test('a collection that holds nothing is written in place, and a comment is passed by its column', () => {
+    const edited = (text: string, edit: (yaml: Yaml) => void): string => {
+        const yaml = Yaml.read(text);
+        edit(yaml);
+        return yaml.text;
+    };
+    expect(
+        edited('- a\n', (yaml) => {
+            yaml.push([], new Map([['k', []]]));
+        }),
+    ).toBe('- a\n- k: []\n');
+    expect(
+        edited('a: 1\n', (yaml) => {
+            yaml.put(['b'], new Map([['k', new Map()]]));
+        }),
+    ).toBe('a: 1\nb:\n  k: {}\n');
+    expect(
+        edited('a:\n  - b\n   \t # c\nd: 1\n', (yaml) => {
+            yaml.push(['a'], 'x');
+        }),
+    ).toBe('a:\n  - b\n   \t # c\n  - x\nd: 1\n');
 });

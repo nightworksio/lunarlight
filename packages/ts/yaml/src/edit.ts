@@ -256,11 +256,11 @@ export function but(
     );
 }
 
-/** The events of the document that `events` are, without where it starts and ends; none of anything else. */
+/** The events of `events`, which are of a text read as one document, without where it starts and ends. */
 function inDocument(events: readonly Read[]): readonly Read[] {
-    const framed =
-        events[0]?.event.kind === 'DocumentStart' && events.at(-1)?.event.kind === 'DocumentEnd';
-    return framed ? events.slice(1, -1) : [];
+    return events.filter(
+        ({ event }) => event.kind !== 'DocumentStart' && event.kind !== 'DocumentEnd',
+    );
 }
 
 /**
