@@ -22,12 +22,19 @@
 //! breaks neither: a client reads a value it does not know as one it was
 //! not written with, as a generated client does, rather than failing on
 //! it. A value taken out breaks both, since a client may be matching on it
-//! or sending it. An untagged union is compared option by option, and one
-//! with an option more or fewer is retyped, breaking both: nothing names
-//! its options, so an option added can change which one a value it held
-//! is read as.
+//! or sending it.
+//!
+//! An untagged union whose every option has a key of its own is compared by
+//! those keys: each string of a closed set, and the one member of an object
+//! that is always there, as serde writes an enum that no attribute tags. Its
+//! key says which option a value is, so an option added breaks neither and
+//! one taken out breaks both, wherever each is written. Any other is
+//! compared option by option, and one with an option more or fewer is
+//! retyped, breaking both: nothing names its options, so an option added can
+//! change which one a value it held is read as.
 
 use std::cmp::Ordering;
+use std::collections::{BTreeMap, BTreeSet};
 
 use lunarlight_json::quoted;
 
@@ -96,9 +103,11 @@ impl What {
 pub struct Change {
     /// Where it is, as a client addresses it: a type's name, `.` and a
     /// field's, `[]` for a list's items, `{}` for a map's values, `[n]` for
-    /// a tuple's place, `|n` for an untagged union's option, `(value)` for
-    /// a tagged union's variant, and ` = value` for a value of a closed
-    /// set. `#` is the type of the document the schema checks.
+    /// a tuple's place, `|key` for the option of an untagged union that is an
+    /// object known by its one member, and `|n` for one known by its place,
+    /// `(value)` for a tagged union's variant, and ` = value` for a value of
+    /// a closed set, and for a string an untagged union's option is. `#` is
+    /// the type of the document the schema checks.
     pub at: String,
     /// How it changed.
     pub what: What,
@@ -173,6 +182,8 @@ impl Comparer<'_> {
                     }
                 }
             }
+            (Shape::Untagged(_), _) | (_, Shape::Untagged(_))
+                if self.keyed(at, &options(before), &options(after)) => {}
             (Shape::Untagged(was), Shape::Untagged(now)) if was.len() == now.len() => {
                 for (place, (one, other)) in was.iter().zip(now).enumerate() {
                     self.ty(&format!("{at}|{place}"), one, other);
@@ -181,6 +192,40 @@ impl Comparer<'_> {
             (Shape::Alias(was), Shape::Alias(now)) => self.ty(at, was, now),
             _ => self.push(at, What::Retyped, true, true),
         }
+    }
+
+    /// Compares two unions of `before` and `after` by the keys of their
+    /// options, and says whether it did: where an option of either has none,
+    /// nothing is compared.
+    fn keyed(&mut self, at: &str, before: &[Choice<'_>], after: &[Choice<'_>]) -> bool {
+        let keys = (Keys::of(self.before, before), Keys::of(self.after, after));
+        let (Some(was), Some(now)) = keys else {
+            return false;
+        };
+        for (key, choice, fields) in &was.members {
+            let place = format!("{at}|{key}");
+            match (choice, now.member(key)) {
+                (_, None) => self.push(&place, What::Removed, true, true),
+                (Choice::Type(one), Some((Choice::Type(other), _))) => {
+                    self.ty(&place, one, other);
+                }
+                (_, Some((_, kept))) => self.fields(&place, fields, kept),
+            }
+        }
+        for word in was.beside(&now) {
+            let place = format!("{at} = {}", quoted(word));
+            self.push(&place, What::ValueRemoved, true, true);
+        }
+        for (key, ..) in &now.members {
+            if was.member(key).is_none() {
+                self.push(&format!("{at}|{key}"), What::Added, false, false);
+            }
+        }
+        for word in now.beside(&was) {
+            let place = format!("{at} = {}", quoted(word));
+            self.push(&place, What::ValueAdded, false, false);
+        }
+        true
     }
 
     fn fields(&mut self, at: &str, before: &Struct, after: &Struct) {
@@ -248,6 +293,12 @@ impl Comparer<'_> {
                 }
             }
             (Type::Inline(was), Type::Inline(now)) => self.shape(at, was, now),
+            (Type::Inline(was), Type::Enum(_))
+                if matches!(**was, Shape::Untagged(_))
+                    && self.keyed(at, &options(was), &[Choice::Type(after)]) => {}
+            (Type::Enum(_), Type::Inline(now))
+                if matches!(**now, Shape::Untagged(_))
+                    && self.keyed(at, &[Choice::Type(before)], &options(now)) => {}
             (Type::Enum(was), Type::Enum(now)) => {
                 for value in was {
                     if !now.iter().any(|one| same(one, value)) {
@@ -291,6 +342,139 @@ impl Comparer<'_> {
             ),
             other => other.is_strings(),
         }
+    }
+}
+
+/// One option of an untagged union, or what stands in the place of a union of
+/// one.
+#[derive(Clone, Copy)]
+enum Choice<'m> {
+    /// A type, as a union holds its options.
+    Type(&'m Type),
+    /// The fields of a type that is an object and no union.
+    Fields(&'m Struct),
+}
+
+/// The options of `shape`, one where it is no union. A tagged union has none:
+/// its tag is no key of an option.
+fn options(shape: &Shape) -> Vec<Choice<'_>> {
+    match shape {
+        Shape::Struct(fields) => vec![Choice::Fields(fields)],
+        Shape::Tagged(_) => Vec::new(),
+        Shape::Untagged(options) => options.iter().map(Choice::Type).collect(),
+        Shape::Alias(ty) => vec![Choice::Type(ty)],
+    }
+}
+
+/// What tells the options of an untagged union apart, where each has a key of
+/// its own. It is what a client generated to hold an option it does not know
+/// tells them apart by, too.
+#[derive(Default)]
+struct Keys<'m> {
+    /// The options that are objects, in their order, each with its one member
+    /// and its fields.
+    members: Vec<(&'m str, Choice<'m>, &'m Struct)>,
+    /// The strings the others hold, in their order, each with the name of the
+    /// type that holds it, where it has one.
+    words: Vec<(&'m str, Option<&'m str>)>,
+    /// Every key: where its option is among `members`, or none for a string.
+    places: BTreeMap<&'m str, Option<usize>>,
+}
+
+impl<'m> Keys<'m> {
+    /// The keys of `options`, whose named types are those of `model`, or
+    /// `None` where there is no option, one has no key, or two have one.
+    fn of(model: &'m Model, options: &[Choice<'m>]) -> Option<Self> {
+        let mut keys = Self::default();
+        for choice in options {
+            let (reached, name) = match *choice {
+                Choice::Fields(fields) => (Reached::Fields(fields), None),
+                Choice::Type(ty) => {
+                    let name = match ty {
+                        Type::Named(name) => Some(name.as_str()),
+                        _ => None,
+                    };
+                    (reach(model, ty)?, name)
+                }
+            };
+            match reached {
+                Reached::Fields(fields) => {
+                    let key = own(fields)?;
+                    let place = Some(keys.members.len());
+                    if keys.places.insert(key, place).is_some() {
+                        return None;
+                    }
+                    keys.members.push((key, *choice, fields));
+                }
+                Reached::Words(words) => {
+                    for word in words {
+                        if keys.places.insert(word, None).is_some() {
+                            return None;
+                        }
+                        keys.words.push((word, name));
+                    }
+                }
+            }
+        }
+        (!options.is_empty()).then_some(keys)
+    }
+
+    /// The option that is an object of the one member `key`.
+    fn member(&self, key: &str) -> Option<(Choice<'m>, &'m Struct)> {
+        let place = self.places.get(key).copied().flatten()?;
+        let (_, choice, fields) = self.members.get(place)?;
+        Some((*choice, *fields))
+    }
+
+    /// The strings of these that `other` has not, but for those of a named
+    /// type that is an option of both, which is compared by its name.
+    fn beside(&self, other: &Self) -> Vec<&'m str> {
+        let named: BTreeSet<&str> = other.words.iter().filter_map(|(_, name)| *name).collect();
+        self.words
+            .iter()
+            .filter(|(word, _)| other.places.get(word) != Some(&None))
+            .filter(|(_, name)| !name.is_some_and(|name| named.contains(name)))
+            .map(|(word, _)| *word)
+            .collect()
+    }
+}
+
+/// What an option that may have a key is.
+enum Reached<'m> {
+    Fields(&'m Struct),
+    Words(Vec<&'m str>),
+}
+
+/// What `ty` is, itself or by the name of a type of `model`, where that is an
+/// object or a closed set of strings. A model holds no alias that names
+/// itself through aliases alone, so every chain of them ends.
+fn reach<'m>(model: &'m Model, ty: &'m Type) -> Option<Reached<'m>> {
+    let shape = match ty {
+        Type::Inline(shape) => shape.as_ref(),
+        Type::Named(name) => &model.definition(name)?.shape,
+        Type::Enum(values) if ty.is_strings() => {
+            let words = values.iter().filter_map(|value| match value {
+                Constant::String(word) => Some(word.as_str()),
+                _ => None,
+            });
+            return Some(Reached::Words(words.collect()));
+        }
+        _ => return None,
+    };
+    match shape {
+        Shape::Struct(fields) => Some(Reached::Fields(fields)),
+        Shape::Alias(ty) => reach(model, ty),
+        Shape::Tagged(_) | Shape::Untagged(_) => None,
+    }
+}
+
+/// The one member an object of `fields` always has, where it names no other
+/// and none it does not name has a type: any of those could be a member of
+/// another option.
+fn own(fields: &Struct) -> Option<&str> {
+    match (fields.fields.as_slice(), &fields.rest) {
+        ([field], Rest::Closed | Rest::Open) if field.required => Some(&field.name),
+        _ => None,
     }
 }
 

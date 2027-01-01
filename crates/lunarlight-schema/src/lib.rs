@@ -52,6 +52,8 @@
 //! - [`compare`] tells what changed between two models, and for each
 //!   [`Change`] whether it breaks a client that reads values of that type,
 //!   one that writes them, or both.
+//!   The options of an untagged union are matched by the key each has of its
+//!   own, where every one has, so that an option added is an addition.
 //!
 //! Numbers are read as they are written, in decimal and not through a
 //! double, so `0.1` is a multiple of `0.01` and `1e400` is greater than
