@@ -1,0 +1,26 @@
+{
+  "component": "catalog",
+  "case": "translation/another-function-and-bare-words",
+  "input": {
+    "english": "[door.asked]\nnote = \"On the door.\"\nmessage = '{$n} at the door: {$who}'\nmost = 30\narguments.n = { kind = \"whole\", shown = \"public\", most = 2 }\narguments.who = { kind = \"text\", holds = \"words\", shown = \"public\", most = 8 }\n",
+    "language": "nl",
+    "message": "voor de deur staan {$n :date} {$who}",
+    "state": "reviewed"
+  },
+  "expect": {
+    "ok": [
+      {
+        "kind": "misused_argument",
+        "file": "nl.toml",
+        "id": "door.asked",
+        "what": "$n is a whole, which :date does not write"
+      },
+      {
+        "kind": "bare_words",
+        "file": "nl.toml",
+        "id": "door.asked",
+        "what": "$who is somebody else's words, and no colon or quote introduces them"
+      }
+    ]
+  }
+}
