@@ -106,6 +106,11 @@ test('an inbox demands what it is told, within the window it is told', async () 
     const later = new StoppedClock(new Date(NOW.getTime() + 600_000));
     await expect(inbox.check(delivery, later)).rejects.toMatchObject({ kind: 'stale' });
     await expect(inbox.within(-900_000).check(delivery, later)).resolves.toBeDefined();
+    for (const endless of [Number.NaN, Number.POSITIVE_INFINITY]) {
+        expect(() => inbox.within(endless)).toThrow(
+            new RangeError('a window is a length of time, which has an end'),
+        );
+    }
     await expect(
         inbox.bounded({ most: 64, covered: 16 }).check(delivery, clock),
     ).rejects.toMatchObject({

@@ -131,8 +131,16 @@ export class Inbox {
         );
     }
 
-    /** The inbox, taking a delivery signed within `milliseconds` of now either way. */
+    /**
+     * The inbox, taking a delivery signed within `milliseconds` of now either way.
+     *
+     * @throws RangeError where `milliseconds` is no number, or one with no end: no time is outside
+     * such a window, so a delivery kept for years would be taken.
+     */
     within(milliseconds: number): Inbox {
+        if (!Number.isFinite(milliseconds)) {
+            throw new RangeError('a window is a length of time, which has an end');
+        }
         return new Inbox(this.#host, this.#covered, Math.abs(milliseconds), this.#bounds);
     }
 
