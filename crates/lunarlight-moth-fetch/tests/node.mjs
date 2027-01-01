@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { conform, leaving, listening, overHttp, said } from "../../lunarlight-moth/tests/hosts.mjs";
+import { conform, leaving, listening, overHttp, said, waking } from "../../lunarlight-moth/tests/hosts.mjs";
 
 const crate = join(import.meta.dirname, "..");
 const built = execFileSync(
@@ -88,7 +88,7 @@ try {
 
     // The jobs, run by their names.
     const jobs = JSON.stringify(await served.jobs());
-    check(`the jobs: ${jobs}`, jobs === JSON.stringify([{ name: "tick", every: 3_600_000 }, { name: "post" }]));
+    check(`the jobs: ${jobs}`, jobs === JSON.stringify([{ name: "tick", every: 3_600_000 }, { name: "chime", every: 3_600_000 }, { name: "post" }]));
     // The moment of `post`, which came long ago, is due before the next tick at a
     // first look. After a run, it is looked at again a minute later, unless the
     // tick comes sooner.
@@ -141,6 +141,21 @@ try {
     const woke = log.slice(ticked);
     const afterTick = woke.indexOf("after the tick");
     check("the work after the job it wakes is done after it", afterTick >= 0 && afterTick > woke.indexOf("ticked"));
+
+    // A job that wakes another as it is run by its name: handed to `wake`, or run
+    // within `waitUntil`.
+    const left = [];
+    await served.run("chime", now, { wake: (job, when) => left.push([job, when]) });
+    check(`the job a job wakes is handed to wake: ${JSON.stringify(left)}`, left.length === 1 && left[0][0] === "tick" && left[0][1] >= now);
+    const chained = [];
+    const chimed = log.length;
+    await served.run("chime", now, { waitUntil: (work) => chained.push(work) });
+    await Promise.all(chained);
+    const chime = log.slice(chimed);
+    check("the job a job wakes runs after it", chime.includes("chimed") && chime.indexOf("ticked") > chime.indexOf("chimed"));
+
+    // And the suite's own way of asking, over HTTP, where the work runs by itself.
+    failures.push(...(await waking(send, () => log)));
 
     // A body that trickles in, a byte a second, past the five seconds the application
     // reads one in is answered 408, and the stream it came through is cancelled.
