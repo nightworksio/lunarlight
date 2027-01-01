@@ -102,7 +102,7 @@ fn a_lazy_cut_answers_as_a_cut_at_every_place_does() {
 fn a_lazy_cut_of_a_hostile_text_answers_as_a_cut_at_every_place_does() {
     let mut seed = Seeded::new(0x0DDB_1A5E_5BAD_0002);
     for _ in 0..200 {
-        let markdown = crate::chat::tests::hostile(&mut seed, 16);
+        let markdown = lunarlight_testkit::inert::hostile(&mut seed, 16);
         let first = usize::try_from(seed.number() % 64 + 8).unwrap();
         let rest = usize::try_from(seed.number() % 64 + 8).unwrap();
         for profile in all() {
