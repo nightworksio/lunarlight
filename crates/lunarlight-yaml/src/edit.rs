@@ -689,7 +689,7 @@ impl Walker<'_, '_> {
         // the walk ends at the value that step names, or deeper. One that
         // closes does not have it.
         if let Some(depth) = closed.depth {
-            let place = (closed.mapping && !closed.flow).then(|| Place {
+            let place = (closed.mapping && !closed.flow).then_some(Place {
                 column: closed.column,
                 end: last,
             });
