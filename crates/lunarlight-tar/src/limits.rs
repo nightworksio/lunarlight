@@ -1,5 +1,19 @@
 //! What an archive is read within.
 
+/// Which names an archive may give its entries.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum Names {
+    /// UTF-8 alone. Any other refuses the archive, by
+    /// [`Kind::NotText`](crate::Kind::NotText).
+    #[default]
+    Text,
+    /// Any bytes a Unix file system takes, for an archive that gives back
+    /// what was on one. Each is held to every other rule of a path, and one
+    /// that is no text is told by
+    /// [`Head::path_bytes`](crate::Head::path_bytes) alone.
+    Bytes,
+}
+
 /// What an archive is read within: how many entries, how many bytes in one
 /// and in all of them, and how long and how deep a path.
 ///
@@ -14,6 +28,8 @@ pub struct Limits {
     total_bytes: u64,
     path_bytes: usize,
     depth: usize,
+    header_bytes: u64,
+    names: Names,
 }
 
 impl Limits {
@@ -37,6 +53,11 @@ impl Limits {
     /// bound.
     pub const DEPTH: usize = 64;
 
+    /// The most bytes of one header's that says more of the entry after it
+    /// read where the caller names no other bound: a mebibyte. They are held
+    /// whole, in a stream too, and a path is the longest thing they say.
+    pub const HEADER_BYTES: u64 = 1 << 20;
+
     /// The reader's own limits, each the constant of its name.
     #[must_use]
     pub const fn new() -> Self {
@@ -46,6 +67,8 @@ impl Limits {
             total_bytes: Self::TOTAL_BYTES,
             path_bytes: Self::PATH_BYTES,
             depth: Self::DEPTH,
+            header_bytes: Self::HEADER_BYTES,
+            names: Names::Text,
         }
     }
 
@@ -85,6 +108,21 @@ impl Limits {
         self
     }
 
+    /// The same limits, reading at most `most` bytes of one header that says
+    /// more of the entry after it. One is held to the bound on an entry too.
+    #[must_use]
+    pub const fn header_bytes(mut self, most: u64) -> Self {
+        self.header_bytes = most;
+        self
+    }
+
+    /// The same limits, reading the names that `names` says.
+    #[must_use]
+    pub const fn names(mut self, names: Names) -> Self {
+        self.names = names;
+        self
+    }
+
     /// The most entries that are read.
     #[must_use]
     pub const fn most_entries(self) -> usize {
@@ -113,6 +151,23 @@ impl Limits {
     #[must_use]
     pub const fn most_depth(self) -> usize {
         self.depth
+    }
+
+    /// The most bytes of one header that says more of an entry that are read:
+    /// the less of the bound on one and that on an entry.
+    #[must_use]
+    pub const fn most_header_bytes(self) -> u64 {
+        if self.header_bytes < self.entry_bytes {
+            self.header_bytes
+        } else {
+            self.entry_bytes
+        }
+    }
+
+    /// Which names are read.
+    #[must_use]
+    pub const fn which_names(self) -> Names {
+        self.names
     }
 }
 
@@ -167,5 +222,18 @@ mod tests {
             (own.0, own.1, own.2, 4, own.4)
         );
         assert_eq!(all(Limits::new().depth(5)), (own.0, own.1, own.2, own.3, 5));
+    }
+
+    #[test]
+    fn a_header_holds_no_more_than_an_entry_and_a_name_is_text_unless_it_is_said() {
+        let own = Limits::new();
+        assert_eq!(own.most_header_bytes(), 1_048_576);
+        assert_eq!(own.header_bytes(7).most_header_bytes(), 7);
+        assert_eq!(own.entry_bytes(7).most_header_bytes(), 7);
+        assert_eq!(all(own.header_bytes(7)), all(own));
+        assert_eq!(own.which_names(), Names::Text);
+        let any = own.names(Names::Bytes);
+        assert_eq!(any.which_names(), Names::Bytes);
+        assert_eq!(all(any), all(own));
     }
 }

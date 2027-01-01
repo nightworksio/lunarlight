@@ -1,6 +1,6 @@
 //! The path an entry names, held below the directory it is unpacked into.
 
-use crate::{Kind, Limits};
+use crate::{Kind, Limits, Names};
 
 /// The path `raw` names, its segments joined by `/`, the empty ones and
 /// each `.` passed over; nothing where it names the directory itself, as
@@ -22,27 +22,29 @@ use crate::{Kind, Limits};
 /// [`Kind::Absolute`], [`Kind::Backslash`], [`Kind::Parent`],
 /// [`Kind::TooDeep`] and [`Kind::EmptyPath`] that `raw` breaks, in that
 /// order.
-pub(crate) fn read(raw: &[u8], limits: Limits) -> Result<Option<String>, Kind> {
+pub(crate) fn read(raw: &[u8], limits: Limits) -> Result<Option<Vec<u8>>, Kind> {
     let most = limits.most_path_bytes();
     if raw.len() > most {
         return Err(Kind::PathTooLong { most });
     }
-    let text = str::from_utf8(raw).map_err(|_| Kind::NotText)?;
-    if text.contains('\0') {
+    if limits.which_names() == Names::Text && str::from_utf8(raw).is_err() {
+        return Err(Kind::NotText);
+    }
+    if raw.contains(&0) {
         return Err(Kind::Nul);
     }
-    below(text)?;
-    let segments: Vec<&str> = text
-        .split('/')
-        .filter(|segment| !segment.is_empty() && *segment != ".")
+    below(raw)?;
+    let segments: Vec<&[u8]> = raw
+        .split(|byte| *byte == b'/')
+        .filter(|segment| !segment.is_empty() && *segment != b".")
         .collect();
-    let joined = segments.join("/");
+    let joined = segments.join(&b'/');
     below(&joined)?;
     let most = limits.most_depth();
     if segments.len() > most {
         return Err(Kind::TooDeep { most });
     }
-    if text.is_empty() {
+    if raw.is_empty() {
         return Err(Kind::EmptyPath);
     }
     Ok(Some(joined).filter(|path| !path.is_empty()))
@@ -50,8 +52,13 @@ pub(crate) fn read(raw: &[u8], limits: Limits) -> Result<Option<String>, Kind> {
 
 /// Holds `path` to the rule of paths, by the kind an archive that breaks
 /// it is refused by.
-fn below(path: &str) -> Result<(), Kind> {
-    lunarlight_glob::stays_below(path).map_err(|leaves| match leaves {
+///
+/// The rule is of characters of ASCII alone: a `/`, a `\`, a `..` and a
+/// drive's letter and `:`. What stands in for the bytes that are no text is
+/// none of them, and every byte that is one is kept in its place.
+fn below(path: &[u8]) -> Result<(), Kind> {
+    let shown = String::from_utf8_lossy(path);
+    lunarlight_glob::stays_below(&shown).map_err(|leaves| match leaves {
         lunarlight_glob::Error::Absolute => Kind::Absolute,
         lunarlight_glob::Error::Backslash => Kind::Backslash,
         _ => Kind::Parent,
@@ -60,10 +67,16 @@ fn below(path: &str) -> Result<(), Kind> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Kind, Limits, Names};
 
     fn named(raw: &[u8]) -> Result<Option<String>, Kind> {
-        read(raw, Limits::new())
+        as_text(raw, Limits::new())
+    }
+
+    /// What [`super::read`] answers, which is text where names are.
+    fn as_text(raw: &[u8], limits: Limits) -> Result<Option<String>, Kind> {
+        let path = super::read(raw, limits)?;
+        Ok(path.map(|path| String::from_utf8(path).unwrap()))
     }
 
     #[test]
@@ -138,7 +151,7 @@ mod tests {
         }
         // Too deep is said of a path that stays, and a drive before it.
         let flat = Limits::new().depth(1);
-        assert_eq!(read(b"./C:/a/b", flat), Err(Kind::Absolute));
+        assert_eq!(as_text(b"./C:/a/b", flat), Err(Kind::Absolute));
     }
 
     #[test]
@@ -147,34 +160,68 @@ mod tests {
         // Too long before anything else, and not text before what the text
         // would hold.
         assert_eq!(
-            read(b"/\xff\0\\", short),
+            as_text(b"/\xff\0\\", short),
             Err(Kind::PathTooLong { most: 3 })
         );
-        assert_eq!(read(b"/\xff\0", short), Err(Kind::NotText));
-        assert_eq!(read(b"/\0\\", short), Err(Kind::Nul));
-        assert_eq!(read(b"/\\a", short), Err(Kind::Absolute));
-        assert_eq!(read(b"\\..", short), Err(Kind::Absolute));
-        assert_eq!(read(b"a\\b", short), Err(Kind::Backslash));
-        assert_eq!(read(b"../", short), Err(Kind::Parent));
-        assert_eq!(read(b"a/b", short), Err(Kind::TooDeep { most: 1 }));
+        assert_eq!(as_text(b"/\xff\0", short), Err(Kind::NotText));
+        assert_eq!(as_text(b"/\0\\", short), Err(Kind::Nul));
+        assert_eq!(as_text(b"/\\a", short), Err(Kind::Absolute));
+        assert_eq!(as_text(b"\\..", short), Err(Kind::Absolute));
+        assert_eq!(as_text(b"a\\b", short), Err(Kind::Backslash));
+        assert_eq!(as_text(b"../", short), Err(Kind::Parent));
+        assert_eq!(as_text(b"a/b", short), Err(Kind::TooDeep { most: 1 }));
     }
 
     #[test]
     fn a_path_is_as_long_and_as_deep_as_its_limits_and_no_more() {
         let limits = Limits::new().path_bytes(5).depth(2);
-        assert_eq!(read(b"ab/cd", limits), Ok(Some("ab/cd".to_owned())));
-        assert_eq!(read(b"a/b", limits), Ok(Some("a/b".to_owned())));
-        assert_eq!(read(b"ab/cde", limits), Err(Kind::PathTooLong { most: 5 }));
-        assert_eq!(read(b"a/b/c", limits), Err(Kind::TooDeep { most: 2 }));
+        assert_eq!(as_text(b"ab/cd", limits), Ok(Some("ab/cd".to_owned())));
+        assert_eq!(as_text(b"a/b", limits), Ok(Some("a/b".to_owned())));
+        assert_eq!(
+            as_text(b"ab/cde", limits),
+            Err(Kind::PathTooLong { most: 5 })
+        );
+        assert_eq!(as_text(b"a/b/c", limits), Err(Kind::TooDeep { most: 2 }));
         // The length is that of the path as written, and the depth that of
         // the segments that name something.
-        assert_eq!(read(b"./a/b", limits), Ok(Some("a/b".to_owned())));
-        assert_eq!(read(b"./a//b", limits), Err(Kind::PathTooLong { most: 5 }));
+        assert_eq!(as_text(b"./a/b", limits), Ok(Some("a/b".to_owned())));
+        assert_eq!(
+            as_text(b"./a//b", limits),
+            Err(Kind::PathTooLong { most: 5 })
+        );
         let none = Limits::new().path_bytes(0).depth(0);
-        assert_eq!(read(b"", none), Err(Kind::EmptyPath));
-        assert_eq!(read(b"a", none), Err(Kind::PathTooLong { most: 0 }));
+        assert_eq!(as_text(b"", none), Err(Kind::EmptyPath));
+        assert_eq!(as_text(b"a", none), Err(Kind::PathTooLong { most: 0 }));
         let flat = Limits::new().depth(0);
-        assert_eq!(read(b"a", flat), Err(Kind::TooDeep { most: 0 }));
-        assert_eq!(read(b".", flat), Ok(None));
+        assert_eq!(as_text(b"a", flat), Err(Kind::TooDeep { most: 0 }));
+        assert_eq!(as_text(b".", flat), Ok(None));
+    }
+
+    #[test]
+    fn a_name_that_is_no_text_is_held_to_every_other_rule() {
+        let any = Limits::new().names(Names::Bytes);
+        for (raw, path) in [
+            (&b"caf\xe9"[..], &b"caf\xe9"[..]),
+            (b"./\xff//b/", b"\xff/b"),
+            (b"a/\xc3", b"a/\xc3"),
+            (b"\xe9:x", b"\xe9:x"),
+            (b"text", b"text"),
+        ] {
+            assert_eq!(super::read(raw, any), Ok(Some(path.to_vec())), "{raw:?}");
+        }
+        for (raw, kind) in [
+            (&b"/\xff"[..], Kind::Absolute),
+            (b"C:\xff", Kind::Absolute),
+            (b"./C:\xff", Kind::Absolute),
+            (b"\xff/../b", Kind::Parent),
+            (b"\xff/..", Kind::Parent),
+            (b"\xff\\b", Kind::Backslash),
+            (b"\xc3\\b", Kind::Backslash),
+            (b"\xff\0", Kind::Nul),
+        ] {
+            assert_eq!(super::read(raw, any), Err(kind), "{raw:?}");
+        }
+        let flat = any.depth(1);
+        assert_eq!(super::read(b"\xff/b", flat), Err(Kind::TooDeep { most: 1 }));
     }
 }

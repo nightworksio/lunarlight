@@ -1,5 +1,5 @@
 use super::*;
-use crate::{Kind, Limits, header, read};
+use crate::{Kind, Limits, Names, header, read};
 
 fn file<'a>(path: &str, bytes: &'a [u8]) -> Entry<'a> {
     Entry::file(path, 0o644, bytes).unwrap()
@@ -76,7 +76,8 @@ fn a_name_a_header_holds_is_in_it_and_a_longer_one_in_a_pax_record_before_it() {
 
 #[test]
 fn a_header_holds_each_field_at_its_place_and_its_own_checksum() {
-    let block = header(b"name", b'5', 0o4755, 0o1234);
+    let (nobody, never) = (Owner::default(), Time::default());
+    let block = header(b"name", b'5', 0o4755, 0o1234, nobody, never);
 
     assert_eq!(block.len(), 512);
     assert_eq!(&block[..5], b"name\0");
@@ -125,7 +126,8 @@ fn a_size_is_octal_where_eleven_digits_hold_it_and_base_256_past_them() {
         [0x80, 0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255]
     );
     for size in [0, 1, MOST_OCTAL, MOST_OCTAL + 1, u64::MAX] {
-        let block = header(b"sized", b'0', 0o644, size);
+        let (nobody, never) = (Owner::default(), Time::default());
+        let block = header(b"sized", b'0', 0o644, size, nobody, never);
         assert_eq!(block.len(), 512);
         assert_eq!(header::read(&block).unwrap().size, size);
     }
@@ -147,7 +149,7 @@ fn a_record_counts_its_own_length_its_digits_among_it() {
 #[test]
 fn an_entry_to_write_is_held_to_the_path_rule_and_keeps_twelve_bits_of_its_mode() {
     let made = Entry::file("./a//b/", 0o107_777, b"held").unwrap();
-    assert_eq!((made.path(), made.kind()), ("a/b", EntryKind::File));
+    assert_eq!((made.path(), made.kind()), (Some("a/b"), EntryKind::File));
     assert_eq!(
         (made.mode(), made.size(), made.bytes()),
         (0o7777, 4, &b"held"[..])
@@ -173,7 +175,10 @@ fn an_entry_to_write_is_held_to_the_path_rule_and_keeps_twelve_bits_of_its_mode(
     }
     // No limit of a reader's holds a path that is written.
     let long = vec!["s"; 3000].join("/");
-    assert_eq!(Entry::of(&long, EntryKind::File, 0).unwrap().path(), long);
+    assert_eq!(
+        Entry::of(&long, EntryKind::File, 0).unwrap().path(),
+        Some(long.as_str())
+    );
 }
 
 #[test]
@@ -219,4 +224,112 @@ fn every_entry_that_is_made_is_written_as_an_archive_that_is_read_as_it() {
         7 * EntryKind::ALL.len(),
         "seven of the paths are entries"
     );
+}
+
+#[test]
+fn whose_an_entry_is_and_when_it_was_changed_are_written_and_read_back() {
+    let of = |user, group| Owner { user, group };
+    let at = |seconds, nanos| Time::new(seconds, nanos).unwrap();
+    for (owner, time, blocks) in [
+        (of(1000, 100), at(1_700_000_000, 0), 3),
+        (of(MOST_OWNER, 0), at(8_589_934_591, 0), 3),
+        // What a field does not hold is said in a header of its own.
+        (of(MOST_OWNER + 1, 0), at(0, 0), 5),
+        (of(0, u64::MAX), at(0, 0), 5),
+        (of(0, 0), at(8_589_934_592, 0), 5),
+        (of(0, 0), at(1_700_000_000, 1), 5),
+        (of(0, 0), at(-1, 0), 5),
+        (of(0, 0), at(-2, 500_000_000), 5),
+        (of(0, 0), at(i64::MIN, 0), 5),
+        (of(0, 0), at(i64::MAX, 999_999_999), 5),
+    ] {
+        let entry = file("a", b"").owned_by(owner).modified_at(time);
+        let archive = write(std::slice::from_ref(&entry));
+        assert_eq!(archive.len(), blocks * 512, "{owner:?} {time:?}");
+        let read = read(&archive, Limits::new()).unwrap();
+        assert_eq!(read[0].head().owner(), Some(owner));
+        assert_eq!(read[0].head().modified(), Some(time));
+        assert_eq!(read, [entry]);
+    }
+    let block = header(b"a", b'0', 0, 0, of(1000, 100), at(1_700_000_000, 0));
+    assert_eq!(&block[108..124], b"0001750\x000000144\0");
+    assert_eq!(&block[136..148], b"14524770400\0");
+}
+
+#[test]
+fn a_time_is_written_in_decimal_with_no_more_digits_than_it_has() {
+    for (seconds, nanos, said) in [
+        (-1, 0, "-1"),
+        (-1, 750_000_000, "-0.25"),
+        (-2, 999_999_999, "-1.000000001"),
+        (0, 1, "0.000000001"),
+        (1, 500_000_000, "1.5"),
+        (1 << 33, 0, "8589934592"),
+    ] {
+        assert_eq!(decimal(Time::new(seconds, nanos).unwrap()), said);
+    }
+}
+
+#[test]
+fn a_name_that_is_no_text_is_written_as_it_is_and_read_where_it_is_asked_for() {
+    let any = Limits::new().names(Names::Bytes);
+    let long = [b'\xe9'; 101];
+    for name in [&b"caf\xe9"[..], &long] {
+        let entry = Entry::file(name, 0o644, b"x").unwrap();
+        assert_eq!((entry.path(), entry.head().path_bytes()), (None, name));
+        let archive = write(std::slice::from_ref(&entry));
+        assert_eq!(read(&archive, any), Ok(vec![entry]));
+        let refused = read(&archive, Limits::new()).unwrap_err();
+        assert_eq!(refused.reason(), Kind::NotText);
+    }
+    let archive = write(&[Entry::of(long, EntryKind::File, 0).unwrap()]);
+    assert_eq!(
+        &archive[512..544],
+        b"21 hdrcharset=BINARY\n111 path=\xe9\xe9"
+    );
+}
+
+#[test]
+fn an_archive_written_in_pieces_is_the_one_written_whole() {
+    let bytes = [7_u8; 1300];
+    let entries = [
+        of("d", EntryKind::Directory),
+        file("d/none", b""),
+        file("d/block", &bytes[..512]),
+        file("d/over", &bytes),
+        file(&"n".repeat(101), b"1"),
+    ];
+    let whole = write(&entries);
+    for cut in [1, 7, 512, 2000] {
+        let mut packer = Packer::new();
+        let mut archive = Vec::new();
+        for entry in &entries {
+            archive.extend(packer.entry(entry.head()).unwrap());
+            for piece in entry.bytes().chunks(cut) {
+                archive.extend(packer.push(piece).unwrap());
+            }
+            assert_eq!(packer.push(b""), Ok(Vec::new()));
+        }
+        archive.extend(packer.finish().unwrap());
+        assert_eq!(archive, whole, "{cut}");
+    }
+    assert_eq!(Packer::new().finish(), Ok(write(&[])));
+}
+
+#[test]
+fn an_entry_given_more_or_fewer_bytes_than_it_says_is_refused() {
+    let wrong = |at| Error::new(Kind::WrongSize, at);
+    let mut packer = Packer::new();
+    assert_eq!(packer.push(b"x"), Err(wrong(0)));
+    packer.entry(&Head::file("a", 0o644, 4).unwrap()).unwrap();
+    assert_eq!(packer.push(b"12").unwrap(), b"12");
+    assert_eq!(packer.push(b"345"), Err(wrong(1)));
+    let next = Head::of("b", EntryKind::File, 0o644).unwrap();
+    assert_eq!(packer.entry(&next), Err(wrong(1)));
+    assert_eq!(format!("{packer:?}"), "Packer { entries: 1, left: 2, .. }");
+    // What was refused was not written, so it goes on where it was.
+    assert_eq!(packer.push(b"34").unwrap().len(), 510);
+    packer.entry(&next).unwrap();
+    packer.entry(&Head::file("c", 0o644, 1).unwrap()).unwrap();
+    assert_eq!(packer.finish(), Err(wrong(3)));
 }
