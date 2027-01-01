@@ -54,7 +54,7 @@ lunarlight-bridge.workspace = true
 
 [dev-dependencies]
 # Its test that runs every engine's module through its vectors in Node.
-lunarlight-testkit.workspace = true
+lunarlight-testkit = { workspace = true, features = ["vectors"] }
 serde_json.workspace = true
 
 [target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
