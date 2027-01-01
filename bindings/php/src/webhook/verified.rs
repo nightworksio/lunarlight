@@ -175,7 +175,9 @@ impl Relay {
     /// What the application's store answered, or, before it was asked, that
     /// it did not answer.
     fn answered(&self) -> Result<bool, SeenError> {
-        self.answer.clone().unwrap_or_else(|| Err(unanswered()))
+        self.answer
+            .clone()
+            .unwrap_or_else(|| Err(SeenError::unanswered()))
     }
 }
 
@@ -196,14 +198,6 @@ impl lunarlight_webhook::Seen for Relay {
         self.note(Asked::Release { id: id.to_owned() });
         std::future::ready(self.answered().map(drop))
     }
-}
-
-/// That the application's store failed, as the crate is told it: a store
-/// that answers no boolean, or whose method cannot be called. What a store
-/// says of its failure is never quoted, as it can name what it connects
-/// with.
-fn unanswered() -> SeenError {
-    SeenError::new("the store did not answer")
 }
 
 /// The application's store, as the crate asks one.
@@ -274,6 +268,6 @@ impl Store<'_> {
         if let Some(thrown) = ExecutorGlobals::take_exception() {
             return Err(unkept(&thrown)?.thrown());
         }
-        Ok(answered.ok_or_else(unanswered))
+        Ok(answered.ok_or_else(SeenError::unanswered))
     }
 }
