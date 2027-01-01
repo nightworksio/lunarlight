@@ -77,7 +77,7 @@ use std::collections::BTreeMap;
 use std::ops::Range;
 
 use markdown::ParseOptions;
-use markdown::mdast::{AttributeContent, AttributeValue, Node};
+use markdown::mdast::{AttributeContent, AttributeValue, Image, ImageReference, Node};
 use markdown::unist::Position;
 
 use crate::guard::{parsed, without_text};
@@ -226,7 +226,8 @@ impl<'t> Titles<'t> {
                     let from = text.map_or(whole.start, |text| cut.written(&text).end);
                     real.extend(own(from).next());
                 }
-                Node::Image(_) | Node::ImageReference(_) => {
+                Node::Image(Image { alt, .. })
+                | Node::ImageReference(ImageReference { alt, .. }) => {
                     let titled = matches!(node, Node::Image(image) if image.title.is_some());
                     let mut owns = own(whole.start).filter(|_| titled);
                     let described = match (owns.next(), owns.next()) {
@@ -242,7 +243,7 @@ impl<'t> Titles<'t> {
                     let held =
                         held.find(|title| title.end <= whole.end && !title.blanks.is_empty());
                     let title = held.map(|title| (Kind::UnclearTitle, title.label));
-                    let link = self.described(node, &whole);
+                    let link = self.described(alt, &whole);
                     unclear = unclear.or(title).or(link);
                 }
                 _ => {}
@@ -256,18 +257,13 @@ impl<'t> Titles<'t> {
         Ok((!all).then(|| Cut::of(self.text, told, links)))
     }
 
-    /// The first bracket within `image`, which is at `whole`, that may start
-    /// a link with a `^` and an image, if one may.
+    /// The first bracket within the image at `whole`, whose description is
+    /// `alt`, that may start a link with a `^` and an image, if one may.
     ///
     /// None does where the description shows every bracket of the image but
     /// the first, as a link shows none of its own. A character reference
     /// could be one more that is shown.
-    fn described(&self, image: &Node, whole: &Range<usize>) -> Option<(Kind, usize)> {
-        let alt = match image {
-            Node::Image(image) => &image.alt,
-            Node::ImageReference(image) => &image.alt,
-            _ => return None,
-        };
+    fn described(&self, alt: &str, whole: &Range<usize>) -> Option<(Kind, usize)> {
         let within = self.carets.get(numbers(&self.carets, |at| *at, whole))?;
         let written = self.text.get(whole.clone())?;
         let brackets = |text: &str| text.matches('[').count();
