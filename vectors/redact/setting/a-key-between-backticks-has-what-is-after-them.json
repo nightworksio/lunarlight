@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-key-between-backticks-has-what-is-after-them",
+  "input": {
+    "text": "password = `a password: `;one"
+  },
+  "expect": {
+    "ok": {
+      "text": "password = [REDACTED]",
+      "report": {
+        "key:password": 1
+      }
+    }
+  }
+}

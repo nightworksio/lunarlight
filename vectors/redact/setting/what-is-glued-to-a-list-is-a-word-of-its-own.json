@@ -1,0 +1,16 @@
+{
+  "component": "redact",
+  "case": "setting/what-is-glued-to-a-list-is-a-word-of-its-own",
+  "input": {
+    "text": "password: [token=]--password one --host shown\npassword: [token=]mysql -pone shown\n\"a\": {\"b\": 1}--token one; shown"
+  },
+  "expect": {
+    "ok": {
+      "text": "password: [REDACTED] [REDACTED] --host shown\npassword: [REDACTED] -p[REDACTED] shown\n\"a\": {\"b\": 1}--token [REDACTED] shown",
+      "report": {
+        "key:password": 4,
+        "key:token": 1
+      }
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "component": "redact",
+  "case": "setting/a-here-document-whose-word-is-a-key-names-what-is-after-it-in-pieces",
+  "input": {
+    "pieces": [
+      "--tok",
+      "en ",
+      "<<MIN",
+      "Epa",
+      "s",
+      "sword:",
+      " one\nM",
+      "INEpas",
+      "sw",
+      "or",
+      "d",
+      ":"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "--token <<[REDACTED]\n[REDACTED]",
+      "report": {
+        "key:token": 2
+      }
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "setting/a-key-between-backticks-has-what-is-after-them-in-pieces",
+  "input": {
+    "pieces": [
+      "pa",
+      "ss",
+      "w",
+      "ord =",
+      " ",
+      "`a pas",
+      "swor",
+      "d: `;",
+      "one"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "password = [REDACTED]",
+      "report": {
+        "key:password": 1
+      }
+    }
+  }
+}

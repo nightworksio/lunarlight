@@ -1,0 +1,29 @@
+{
+  "component": "redact",
+  "case": "setting/what-begins-a-value-is-none-for-the-setting-before-it-in-pieces",
+  "input": {
+    "pieces": [
+      "pass",
+      "word= ",
+      "Hunter",
+      "=`[RE",
+      "DACTED",
+      "]\npas",
+      "sw",
+      "o",
+      "rd",
+      "=",
+      " H",
+      "OST=sh",
+      "own"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "password= [REDACTED][REDACTED]\npassword= HOST=shown",
+      "report": {
+        "key:password": 1
+      }
+    }
+  }
+}

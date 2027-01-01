@@ -1,0 +1,47 @@
+{
+  "component": "redact",
+  "case": "setting/what-is-glued-to-a-list-is-a-word-of-its-own-in-pieces",
+  "input": {
+    "pieces": [
+      "passwo",
+      "rd: ",
+      "[tok",
+      "en=",
+      "]--pa",
+      "s",
+      "sword",
+      " one ",
+      "--host",
+      " sho",
+      "wn\npas",
+      "swor",
+      "d: [to",
+      "ken=]m",
+      "ysql ",
+      "-p",
+      "one s",
+      "hown",
+      "\n",
+      "\"a\":",
+      " {\"b\"",
+      ": ",
+      "1}",
+      "--t",
+      "ok",
+      "e",
+      "n on",
+      "e",
+      "; ",
+      "shown"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "password: [REDACTED] [REDACTED] --host shown\npassword: [REDACTED] -p[REDACTED] shown\n\"a\": {\"b\": 1}--token [REDACTED] shown",
+      "report": {
+        "key:password": 4,
+        "key:token": 1
+      }
+    }
+  }
+}
