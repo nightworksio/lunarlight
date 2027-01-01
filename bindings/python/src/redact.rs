@@ -28,10 +28,8 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add("REDACT_MARKER", bridge::MARKER)?;
     module.add("REDACT_MOST_VALUES", bridge::MOST_VALUES)?;
     module.add("REDACT_REFERENCE_MOST_BYTES", bridge::REFERENCE_MOST_BYTES)?;
-    module.add(
-        "REDACT_REFERENCE_MOST_WORD_BYTES",
-        bridge::REFERENCE_MOST_WORD_BYTES,
-    )?;
+    let most_word = bridge::REFERENCE_MOST_WORD_BYTES;
+    module.add("REDACT_REFERENCE_MOST_WORD_BYTES", most_word)?;
     asked::register(module)
 }
 

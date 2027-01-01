@@ -48,9 +48,7 @@ impl Verified {
     /// remembered until `until`, an instant in RFC 3339.
     fn once(&self, py: Python<'_>, until: &str) -> PyResult<Py<PyAny>> {
         let step = answered(|| self.0.once(until))?;
-        stepped(py, step, Asked::Accepted, |py, verified| {
-            Ok(Bound::new(py, Self(verified))?.into_any().unbind())
-        })
+        stepped(py, step, Asked::Accepted, accepted)
     }
 
     /// Forgets the delivery in the host's store, which `once` remembered,
@@ -60,6 +58,11 @@ impl Verified {
         let step = answered(|| self.0.release())?;
         stepped(py, step, Asked::Released, |py, ()| Ok(py.None()))
     }
+}
+
+/// The delivery `verified` as Python is handed it.
+pub(crate) fn accepted(py: Python<'_>, verified: bridge::Verified) -> PyResult<Py<PyAny>> {
+    Ok(Bound::new(py, Verified(verified))?.into_any().unbind())
 }
 
 /// The names of the vendors in the catalogue, as JSON.

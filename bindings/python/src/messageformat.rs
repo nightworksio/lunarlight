@@ -20,14 +20,10 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(messageformat_pseudo, module)?)?;
     module.add_function(wrap_pyfunction!(messageformat_pseudo_laravel, module)?)?;
     module.add_function(wrap_pyfunction!(messageformat_pseudo_keeping, module)?)?;
-    module.add_function(wrap_pyfunction!(
-        messageformat_pseudo_write_keeping,
-        module
-    )?)?;
-    module.add_function(wrap_pyfunction!(
-        messageformat_pseudo_laravel_keeping,
-        module
-    )?)?;
+    let write_keeping = wrap_pyfunction!(messageformat_pseudo_write_keeping, module)?;
+    module.add_function(write_keeping)?;
+    let laravel_keeping = wrap_pyfunction!(messageformat_pseudo_laravel_keeping, module)?;
+    module.add_function(laravel_keeping)?;
     Ok(())
 }
 

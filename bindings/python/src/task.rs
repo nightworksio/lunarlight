@@ -69,11 +69,7 @@ impl Task {
             #[cfg(feature = "webhook")]
             Asked::Accepted(task) => {
                 let step = answered(|| task.answer(answer))?;
-                stepped(py, step, Asked::Accepted, |py, verified| {
-                    Ok(Bound::new(py, crate::webhook::Verified(verified))?
-                        .into_any()
-                        .unbind())
-                })
+                stepped(py, step, Asked::Accepted, crate::webhook::accepted)
             }
             #[cfg(feature = "webhook")]
             Asked::Released(task) => {
