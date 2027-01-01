@@ -1,0 +1,46 @@
+{
+  "component": "hls",
+  "case": "every/unquoted/after-other-attributes",
+  "input": {
+    "playlist": "#EXT-X-NEW:A=1 URI=a\n#EXT-X-NEW:A=\"1\"URI=b\n#EXT-X-NEW:A=1,B,URI=c\n",
+    "replace": {
+      "a": "/a",
+      "b": "/b",
+      "c": "/c"
+    }
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "line": 1,
+          "role": "attribute",
+          "tag": "EXT-X-NEW",
+          "attribute": "URI",
+          "written": "a",
+          "reference": "a",
+          "resolved": null
+        },
+        {
+          "line": 2,
+          "role": "attribute",
+          "tag": "EXT-X-NEW",
+          "attribute": "URI",
+          "written": "b",
+          "reference": "b",
+          "resolved": null
+        },
+        {
+          "line": 3,
+          "role": "attribute",
+          "tag": "EXT-X-NEW",
+          "attribute": "URI",
+          "written": "c",
+          "reference": "c",
+          "resolved": null
+        }
+      ],
+      "written": "#EXT-X-NEW:A=1 URI=\"/a\"\n#EXT-X-NEW:A=\"1\"URI=\"/b\"\n#EXT-X-NEW:A=1,B,URI=\"/c\"\n"
+    }
+  }
+}

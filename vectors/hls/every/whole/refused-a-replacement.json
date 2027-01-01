@@ -1,0 +1,13 @@
+{
+  "component": "hls",
+  "case": "every/whole/refused-a-replacement",
+  "input": {
+    "playlist": "#EXT-X-PREFETCH:a\n",
+    "replace": {
+      "a": "b "
+    }
+  },
+  "expect": {
+    "error": "bad_replacement"
+  }
+}

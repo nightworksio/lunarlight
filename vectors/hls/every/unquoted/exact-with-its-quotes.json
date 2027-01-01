@@ -1,0 +1,31 @@
+{
+  "component": "hls",
+  "case": "every/unquoted/exact-with-its-quotes",
+  "input": {
+    "playlist": "#EXT:URI=k\n",
+    "limits": {
+      "bytes": 13,
+      "lines": 9,
+      "expanded": 9
+    },
+    "replace": {
+      "k": "l"
+    }
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "line": 1,
+          "role": "attribute",
+          "tag": "EXT",
+          "attribute": "URI",
+          "written": "k",
+          "reference": "k",
+          "resolved": null
+        }
+      ],
+      "written": "#EXT:URI=\"l\"\n"
+    }
+  }
+}

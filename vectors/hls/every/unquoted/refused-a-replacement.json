@@ -1,0 +1,13 @@
+{
+  "component": "hls",
+  "case": "every/unquoted/refused-a-replacement",
+  "input": {
+    "playlist": "#EXT-X-KEY:URI=key\n",
+    "replace": {
+      "key": "a\"b"
+    }
+  },
+  "expect": {
+    "error": "bad_replacement"
+  }
+}

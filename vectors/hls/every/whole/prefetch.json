@@ -1,0 +1,47 @@
+{
+  "component": "hls",
+  "case": "every/whole/prefetch",
+  "input": {
+    "playlist": "#EXT-X-PREFETCH:next.ts?a=1,b\n#ext-x-other-prefetch : far.ts \n#EXT-X-PREFETCH:URI=\"named.ts\"\n#EXT-X-PREFETCH\n#EXT-X-PREFETCHED:no.ts\n",
+    "address": "https://origin.example/a/main.m3u8",
+    "replace": {
+      "next.ts?a=1,b": "https://proxy.example/fetch?u=n",
+      "far.ts": "https://proxy.example/fetch?u=f",
+      "named.ts": "https://proxy.example/fetch?u=d"
+    }
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "line": 1,
+          "role": "attribute",
+          "tag": "EXT-X-PREFETCH",
+          "attribute": null,
+          "written": "next.ts?a=1,b",
+          "reference": "next.ts?a=1,b",
+          "resolved": "https://origin.example/a/next.ts?a=1,b"
+        },
+        {
+          "line": 2,
+          "role": "attribute",
+          "tag": "EXT-X-OTHER-PREFETCH",
+          "attribute": null,
+          "written": "far.ts",
+          "reference": "far.ts",
+          "resolved": "https://origin.example/a/far.ts"
+        },
+        {
+          "line": 3,
+          "role": "attribute",
+          "tag": "EXT-X-PREFETCH",
+          "attribute": "URI",
+          "written": "named.ts",
+          "reference": "named.ts",
+          "resolved": "https://origin.example/a/named.ts"
+        }
+      ],
+      "written": "#EXT-X-PREFETCH:https://proxy.example/fetch?u=n\n#ext-x-other-prefetch : https://proxy.example/fetch?u=f \n#EXT-X-PREFETCH:URI=\"https://proxy.example/fetch?u=d\"\n#EXT-X-PREFETCH\n#EXT-X-PREFETCHED:no.ts\n"
+    }
+  }
+}
