@@ -32,6 +32,9 @@ What is here:
 - `serve`, the program's whole work: the application built, started,
   and run until Lambda's runtime API is gone, on one thread of a
   runtime of tokio's; and `Ended`, why it ended.
+- With the `problem` feature, which is off by default, `Ended`, `RuleError`,
+  `Unnamable` and `Unset` explain themselves as a
+  `lunarlight_problem::Problem`.
 
 ```rust
 use std::process::ExitCode;
