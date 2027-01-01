@@ -124,7 +124,7 @@ pub(super) fn placed(
         // Windows refuses a directory made at any name that is taken. One
         // that is renamed goes over an empty directory alone.
         (calls.make)(to)?;
-        return over_empty(from, to, std::fs::remove_dir, calls);
+        return over_empty(from, to, |at| std::fs::remove_dir(at), calls);
     }
     match (calls.link)(from, to) {
         Ok(()) => return Ok(Placed::Both),

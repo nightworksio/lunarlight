@@ -867,7 +867,7 @@ fn a_file_whose_old_name_cannot_be_taken_away_is_not_moved() {
     let config = root.join("config");
     let closed = |bits| {
         std::fs::set_permissions(&config, std::os::unix::fs::PermissionsExt::from_mode(bits))
-            .unwrap()
+            .unwrap();
     };
     closed(0o500);
     let calls = Calls {
