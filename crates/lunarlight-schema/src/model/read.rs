@@ -2,9 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::{
-    Constant, Definition, Field, Model, Preset, Rest, Shape, Struct, Tagged, Type, Variant,
-};
+use super::{Constant, Definition, Field, Model, Rest, Shape, Struct, Tagged, Type, Variant};
 use crate::compile::{Compiled, Keywords, Schema, TYPES};
 use crate::error::{Error, Kind};
 use crate::value::{Json, Value, characters};
