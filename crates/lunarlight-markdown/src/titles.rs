@@ -1,5 +1,5 @@
-//! The title of a link or an image written over more than one line, and a
-//! link whose text starts with a `^` and an image.
+//! The title or the label of a link or an image written over more than one
+//! line, and a link whose text starts with a `^` and an image.
 //!
 //! # A title over more than one line
 //!
@@ -9,6 +9,13 @@
 //! leaves those blanks out of every title it reads, so it is handed the
 //! text without them, and each place in the tree is then put where it is in
 //! the text as written.
+//!
+//! It stops in the same way on the label of a full reference, as in
+//! `[a][b ` over `c]` where `b c` is defined, so what is said of a title
+//! here holds for such a label too. A label reads each run of blanks and
+//! line ends as one space, so the parser matches it with its definition
+//! without those before a line end as it does with them. A text with no
+//! definition has no such reference, and none is looked for.
 //!
 //! What may be a title is found in the bytes, and may be none: the same
 //! bytes in code, or after a bracket that closes nothing. There a blank
@@ -42,10 +49,11 @@
 //!   line among them, so one that holds what may be a title might be a
 //!   label only once its blanks are left out.
 //! - With GitHub's additions, the parser looks for email addresses in an
-//!   image's title too, and stops the process on one in a title over more
-//!   than one line, whatever its blanks are. So what may be such a title is
-//!   refused where an image may start before it in its paragraph. A link's
-//!   title is not searched, and an image's on one line is read.
+//!   image's title and its label too, and stops the process on one in
+//!   either over more than one line, whatever its blanks are. So what may
+//!   be such a title is refused where an image may start before it in its
+//!   paragraph. A link's title is not searched, and an image's on one line
+//!   is read.
 
 //!
 //! # A link whose text starts with a `^` and an image
@@ -77,7 +85,9 @@ use std::collections::BTreeMap;
 use std::ops::Range;
 
 use markdown::ParseOptions;
-use markdown::mdast::{AttributeContent, AttributeValue, Image, ImageReference, Node};
+use markdown::mdast::{
+    AttributeContent, AttributeValue, Image, ImageReference, LinkReference, Node, ReferenceKind,
+};
 use markdown::unist::Position;
 
 use crate::guard::{parsed, without_text};
@@ -88,12 +98,12 @@ use crate::{Error, Kind, Options};
 const LABEL: usize = 999;
 
 /// What may be a title, after what may be the bracket that closes a link's
-/// text and its destination.
+/// text and its destination, or what may be a label, straight after it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Title {
     /// Where the `]` is.
     label: usize,
-    /// Where the link or the image ends, after the `)`.
+    /// Where the link or the image ends, after the `)` or the label's `]`.
     end: usize,
     /// Where it is, from the mark that opens it to the one that closes it.
     written: Range<usize>,
@@ -134,7 +144,7 @@ impl<'t> Titles<'t> {
         let blanks = ending(text);
         let mut titles = Self {
             text,
-            found: titles(text, &blanks),
+            found: written(text, &blanks),
             blanks,
             carets: Vec::new(),
         };
@@ -226,9 +236,17 @@ impl<'t> Titles<'t> {
                     let from = text.map_or(whole.start, |text| cut.written(&text).end);
                     real.extend(own(from).next());
                 }
+                Node::LinkReference(LinkReference {
+                    reference_kind: ReferenceKind::Full,
+                    ..
+                }) => real.extend(own(whole.start).next()),
                 Node::Image(Image { alt, .. })
                 | Node::ImageReference(ImageReference { alt, .. }) => {
-                    let titled = matches!(node, Node::Image(image) if image.title.is_some());
+                    let titled = match node {
+                        Node::Image(image) => image.title.is_some(),
+                        Node::ImageReference(image) => image.reference_kind == ReferenceKind::Full,
+                        _ => false,
+                    };
                     let mut owns = own(whole.start).filter(|_| titled);
                     let described = match (owns.next(), owns.next()) {
                         (Some(title), None) => {
@@ -484,15 +502,7 @@ fn blocks(
     options: &Options,
 ) -> Result<Vec<Range<usize>>, Error> {
     let root = parsed(text, &|| without_text(parser()), options)?;
-    let mut found = Vec::new();
-    tree::walk(&root, |node, _| {
-        if matches!(
-            node,
-            Node::Paragraph(_) | Node::Heading(_) | Node::TableCell(_)
-        ) {
-            found.extend(span(node));
-        }
-    });
+    let found = tree::blocks(&root);
     tree::release(root);
     Ok(found)
 }
@@ -568,6 +578,43 @@ fn overlong(text: &str, blanks: &[Range<usize>]) -> Option<usize> {
         escaped = byte == b'\\' && !escaped;
     }
     None
+}
+
+/// What may be each title and each label in `text`, whose lines end in
+/// `blanks`, in the order of the brackets before them.
+fn written(text: &str, blanks: &[Range<usize>]) -> Vec<Title> {
+    let mut found = titles(text, blanks);
+    found.extend(labels(text, blanks));
+    found.sort_by_key(|title| title.label);
+    found
+}
+
+/// What may be the label of each full reference in `text`, whose lines end
+/// in `blanks`: after a `][`, up to the first bracket no backslash escapes,
+/// where that closes it. None is one where nothing may be a definition.
+fn labels(text: &str, blanks: &[Range<usize>]) -> Vec<Title> {
+    if !text.contains("]:") {
+        return Vec::new();
+    }
+    let bytes = text.as_bytes();
+    let label = |(label, bracket): (usize, &str)| {
+        let from = label.saturating_add(bracket.len());
+        let rest = bytes.get(from..)?;
+        let mut escaped = false;
+        let length = rest.iter().position(|byte| {
+            let ends = !escaped && matches!(byte, b'[' | b']');
+            escaped = *byte == b'\\' && !escaped;
+            ends
+        })?;
+        let written = from..from.saturating_add(length);
+        (bytes.get(written.end) == Some(&b']')).then(|| Title {
+            label,
+            end: written.end.saturating_add(1),
+            blanks: numbers(blanks, |run| run.start, &written),
+            written,
+        })
+    };
+    text.match_indices("][").filter_map(label).collect()
 }
 
 /// What may be each title in `text`, whose lines end in `blanks`, in the

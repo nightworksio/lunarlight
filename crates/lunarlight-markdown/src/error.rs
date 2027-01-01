@@ -64,17 +64,17 @@ pub enum Kind {
     /// process on what it built. A blank line after the table makes it
     /// Markdown the parser reads.
     UnendedTable,
-    /// What may be the title of a link or an image has a space or a tab
-    /// before one of its line ends, which the parser stops the process on,
-    /// and whether it is a title cannot be told without that parse: it is
+    /// What may be the title or the label of a link or an image has a space
+    /// or a tab before one of its line ends, which the parser stops the
+    /// process on, and whether it is one cannot be told without that parse: it is
     /// in an image's description, which is read as text alone, or after
     /// one of two brackets that may each end it, or in square brackets
     /// around more than 999 bytes, which are a label only without the
-    /// blank. Every other such title is read. With GitHub's additions, what
-    /// may be an image's title over more than one line with an email
-    /// address in it is refused too, as the parser stops on that as well.
-    /// [`Error::at`] is the bracket before the title, or the one that opens
-    /// the label.
+    /// blank. Every other such title and label is read. With GitHub's
+    /// additions, what may be an image's title or label over more than one
+    /// line with an email address in it is refused too, as the parser stops
+    /// on that as well. [`Error::at`] is the bracket before the title or the
+    /// label, or the one that opens the label of more than 999 bytes.
     UnclearTitle,
     /// The front matter is not written in its language: YAML between `---`
     /// lines, TOML between `+++` lines.

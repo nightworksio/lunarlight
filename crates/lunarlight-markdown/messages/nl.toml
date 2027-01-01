@@ -24,9 +24,9 @@ state = "reviewed"
 source = "d187b820be0b2c13"
 
 [kind.unclear_title]
-message = "of een tekst na het adres van een link de titel ervan is, valt hier niet te zeggen"
+message = "of een tekst na een link de titel of het label ervan is, valt hier niet te zeggen"
 state = "draft"
-source = "5ad4ad63b6a0eb1a"
+source = "29ef6b0b62609bd2"
 
 [kind.unclear_link]
 message = "of in de beschrijving van een afbeelding een link staat die met een afbeelding begint, valt niet te zeggen"
@@ -199,9 +199,9 @@ state = "reviewed"
 source = "72233f0ff8abdd0c"
 
 [explained.todo.unclear_title]
-message = "Schrijf de titel na die plek op één regel, of haal de link uit de beschrijving van de afbeelding."
+message = "Schrijf de titel of het label na die plek op één regel, of haal de link uit de beschrijving van de afbeelding."
 state = "draft"
-source = "911362a23de6fcd7"
+source = "4a2fb4bd0f55d52d"
 
 [explained.todo.unclear_link]
 message = "Haal het teken `^` of de link uit de beschrijving van de afbeelding op die plek."

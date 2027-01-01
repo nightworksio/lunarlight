@@ -32,9 +32,9 @@ pub(crate) const fn kind_unended_table() -> Message<'static> {
     Message::plain("markdown.kind.unended_table", "a line that opens a container straight after a table may be read as its row")
 }
 
-/// A title is a text a link or an image shows beside its address, written between quotes after it. An image's description is the text shown where the image is not.
+/// A title is a text a link or an image shows beside its address, written between quotes after it. A label is the name, in square brackets, by which a link finds its address elsewhere in the document. An image's description is the text shown where the image is not.
 pub(crate) const fn kind_unclear_title() -> Message<'static> {
-    Message::plain("markdown.kind.unclear_title", "whether a text after a link's address is its title cannot be told here")
+    Message::plain("markdown.kind.unclear_title", "whether a text after a link is its title or its label cannot be told here")
 }
 
 /// An image's description is the text shown where the image is not.
@@ -241,10 +241,10 @@ pub(crate) const fn explained_todo_unended_table() -> Sentence<'static> {
     Sentence::plain("markdown.explained.todo.unended_table", "Put a blank line between the table and the block quote, list item or footnote at that line.")
 }
 
-/// A title is a text a link or an image shows beside its address, written between quotes after it. An image's description is the text shown where the image is not.
+/// A title is a text a link or an image shows beside its address, written between quotes after it. A label is the name, in square brackets, by which a link finds its address elsewhere in the document. An image's description is the text shown where the image is not.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_todo_unclear_title() -> Sentence<'static> {
-    Sentence::plain("markdown.explained.todo.unclear_title", "Write the title after that place on one line, or take the link out of the image's description.")
+    Sentence::plain("markdown.explained.todo.unclear_title", "Write the title or the label after that place on one line, or take the link out of the image's description.")
 }
 
 /// An image's description is the text shown where the image is not. What is in backquotes is written so and stays as it is.

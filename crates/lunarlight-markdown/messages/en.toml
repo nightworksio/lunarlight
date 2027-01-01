@@ -25,8 +25,8 @@ note = "A container is a block quote, a list item or a footnote."
 message = "a line that opens a container straight after a table may be read as its row"
 
 [kind.unclear_title]
-note = "A title is a text a link or an image shows beside its address, written between quotes after it. An image's description is the text shown where the image is not."
-message = "whether a text after a link's address is its title cannot be told here"
+note = "A title is a text a link or an image shows beside its address, written between quotes after it. A label is the name, in square brackets, by which a link finds its address elsewhere in the document. An image's description is the text shown where the image is not."
+message = "whether a text after a link is its title or its label cannot be told here"
 
 [kind.unclear_link]
 note = "An image's description is the text shown where the image is not."
@@ -175,8 +175,8 @@ note = "Markdown is a way to write a formatted text in plain characters."
 message = "Put a blank line between the table and the block quote, list item or footnote at that line."
 
 [explained.todo.unclear_title]
-note = "A title is a text a link or an image shows beside its address, written between quotes after it. An image's description is the text shown where the image is not."
-message = "Write the title after that place on one line, or take the link out of the image's description."
+note = "A title is a text a link or an image shows beside its address, written between quotes after it. A label is the name, in square brackets, by which a link finds its address elsewhere in the document. An image's description is the text shown where the image is not."
+message = "Write the title or the label after that place on one line, or take the link out of the image's description."
 
 [explained.todo.unclear_link]
 note = "An image's description is the text shown where the image is not. What is in backquotes is written so and stays as it is."

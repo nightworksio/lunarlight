@@ -27,7 +27,7 @@ fn each_kind_has_a_name_and_a_message() {
         (
             Kind::UnclearTitle,
             "unclear_title",
-            "whether a text after a link's address is its title cannot be told here",
+            "whether a text after a link is its title or its label cannot be told here",
         ),
         (
             Kind::UnclearLink,

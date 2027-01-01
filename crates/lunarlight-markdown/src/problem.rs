@@ -227,7 +227,7 @@ mod tests {
         let problem = error("![[a](b \"c \nd\")](e)", &Options::new()).explain(NO_PAGE);
         assert_eq!(problem.what(), "The document cannot be read.");
         assert_eq!(problem.means(), UNREAD);
-        let todo = "Write the title after that place on one line";
+        let todo = "Write the title or the label after that place on one line";
         assert!(problem.todo().starts_with(todo));
     }
 

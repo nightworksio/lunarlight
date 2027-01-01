@@ -128,6 +128,78 @@ fn as_cut(text: &str, options: &Options) {
     );
 }
 
+/// Where each link of `text` is and where it leads.
+fn led(text: &str, options: &Options) -> Vec<(Range<usize>, String)> {
+    let linked = crate::links(text, options).expect("it is read");
+    let of = |link: &crate::Link| (link.span(), link.destination().to_owned());
+    linked.links().iter().map(of).collect()
+}
+
+#[test]
+fn a_label_is_read_without_the_blanks_that_end_a_line() {
+    for (text, span) in [
+        ("[x][a \nb]\n\n[a b]: u", 0..9),
+        ("[x][a\t\nb]\n\n[a b]: u", 0..9),
+        ("[x][a  \nb]\n\n[a b]: u", 0..10),
+        ("[x][a \r\nb]\n\n[a b]: u", 0..10),
+        ("[x][a \nb]\n\n[a \nb]: u", 0..9),
+        ("[x][a \nb \nc]\n\n[a b c]: u", 0..12),
+        ("[x][a\\] \nb]\n\n[a\\] b]: u", 0..11),
+        ("![x][a \nb]\n\n[a b]: u", 0..10),
+        ("[a b]: u\n\n- y [x][a \n  b]", 14..25),
+        ("# y\n\n[x][a \nb]\n===\n\n[a b]: u", 5..14),
+    ] {
+        for options in [Options::new(), gfm(), mdx()] {
+            assert_eq!(
+                led(text, &options),
+                [(span.clone(), "u".to_owned())],
+                "{text:?}"
+            );
+        }
+        as_cut(text, &gfm());
+    }
+}
+
+#[test]
+fn what_is_no_label_is_read_as_it_is_written() {
+    for text in [
+        // None is defined, or not this one.
+        "[x][a  \nb]",
+        "[x][a  \nb]\n\n[c]: u",
+        // No label holds a bracket, and one in code is none.
+        "[x][a [ \nb]\n\n[a b]: u",
+        "`[x][a  \nb]`\n\n[a b]: u",
+        // A link is in the text before it, so it is a link of its own.
+        "[[y](z) x][a  \nb]\n\n[a b]: u",
+        "[a  \nb][]\n\n[a b]: u",
+    ] {
+        as_the_parser(text, &gfm());
+    }
+    // One label is read, and the break of the other kept.
+    let text = "[x][a \nb] [y][c  \nd]\n\n[a b]: u";
+    let document = read(text, &gfm());
+    let mut breaks = 0_usize;
+    tree::walk(document.tree(), |node, _| {
+        breaks += usize::from(matches!(node, Node::Break(_)));
+    });
+    assert_eq!(breaks, 1);
+    assert_eq!(led(text, &gfm()), [(0..9, "u".to_owned())]);
+}
+
+#[test]
+fn a_label_in_an_image_s_description_or_with_an_address_is_refused() {
+    let text = "![p [x][a \nb]](c)\n\n[a b]: u";
+    assert_eq!(unclear(text, &Options::new()), 6);
+    // An email address is one only with GitHub's additions.
+    let text = "![x][n@a.b\nc]\n\n[n@a.b c]: u";
+    assert_eq!(unclear(text, &gfm()), 3);
+    read(text, &Options::new());
+    // A link's label is not searched for one, and none is a label where
+    // nothing is defined.
+    read("[x][n@a.b\nc]\n\n[n@a.b c]: u", &gfm());
+    read("![x][n@a.b\nc]", &gfm());
+}
+
 #[test]
 fn every_node_is_where_it_is_written() {
     let text = |end: &str| {
