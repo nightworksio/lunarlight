@@ -65,6 +65,7 @@ def exchange(read: Exchange) -> dict[str, Any]:
         },
         **answer,
         "latency_ms": read.latency_ms,
+        **({} if read.unconnected is None else {"unconnected": read.unconnected}),
     }
 
 
