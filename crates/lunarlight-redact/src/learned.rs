@@ -15,6 +15,9 @@
 //! save memory is a value that is written. Past a count the caller chose,
 //! that is said once instead.
 
+use std::borrow::Borrow;
+use std::cmp::Ordering;
+use std::collections::BTreeMap;
 use std::fmt;
 use std::future::Future;
 use std::num::NonZeroUsize;
@@ -34,7 +37,16 @@ use crate::spelling::spellings;
 ///
 /// Its `Debug` names each value it holds and until when, and shows none.
 #[derive(Clone)]
-pub struct Learned(Arc<Mutex<Held>>);
+pub struct Learned(Arc<Shared>);
+
+/// What every clone shares.
+struct Shared {
+    held: Mutex<Held>,
+    /// Held while a redactor is built, so that one is built at a time and
+    /// whoever waited for it is handed it. The values are learned, and asked
+    /// about, under the other lock alone, which is never held for a build.
+    building: Mutex<()>,
+}
 
 /// How long a value is held: until a time, or for as long as the process
 /// runs.
@@ -46,10 +58,42 @@ enum Until {
     Ever,
 }
 
-/// One value held, and the latest time it was learned to expire at, where
-/// it was: a sending that says none keeps to it.
+/// A value held, found by its text alone. It is the one copy of the value
+/// held here, which is wiped when it is let go.
+struct Known(Secret<String>);
+
+impl Borrow<str> for Known {
+    fn borrow(&self) -> &str {
+        self.0.expose()
+    }
+}
+
+impl PartialEq for Known {
+    fn eq(&self, other: &Self) -> bool {
+        self.cmp(other) == Ordering::Equal
+    }
+}
+
+impl Eq for Known {}
+
+impl PartialOrd for Known {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for Known {
+    fn cmp(&self, other: &Self) -> Ordering {
+        self.0.expose().cmp(other.0.expose())
+    }
+}
+
+/// How one value is held, and the latest time it was learned to expire at,
+/// where it was: a sending that says none keeps to it.
+#[derive(Clone, Copy)]
 struct Entry {
-    secret: Secret<String>,
+    /// Its place among the values, in the order they were first learned.
+    place: u64,
     until: Until,
     expires: Option<Timestamp>,
 }
@@ -146,19 +190,26 @@ impl LearnedBuilder {
     /// clone.
     #[must_use]
     pub fn build(self) -> Learned {
-        Learned(Arc::new(Mutex::new(Held {
-            settings: self,
-            values: Vec::new(),
-            next: None,
-            built: None,
-            crowded: Crowded::Not,
-        })))
+        Learned(Arc::new(Shared {
+            held: Mutex::new(Held {
+                settings: self,
+                values: BTreeMap::new(),
+                changes: 0,
+                next: None,
+                built: None,
+                crowded: Crowded::Not,
+            }),
+            building: Mutex::new(()),
+        }))
     }
 }
 
 struct Held {
     settings: LearnedBuilder,
-    values: Vec<Entry>,
+    values: BTreeMap<Known, Entry>,
+    /// How often the values changed: what a redactor built of them is held
+    /// to, and the place the next value has.
+    changes: u64,
     /// The soonest time a value is held through.
     next: Option<Timestamp>,
     /// The redactor of the rules and the values, until they change.
@@ -172,7 +223,7 @@ impl fmt::Debug for Learned {
         let mut values: Vec<(String, Until)> = held
             .values
             .iter()
-            .map(|value| (value.secret.redacted(), value.until))
+            .map(|(known, value)| (known.0.redacted(), value.until))
             .collect();
         values.sort();
         f.debug_struct("Learned")
@@ -196,31 +247,43 @@ impl Held {
         if secret.expose().trim().is_empty() {
             return;
         }
-        let found = self
-            .values
-            .iter_mut()
-            .find(|value| value.secret.expose() == secret.expose());
-        match found {
-            Some(value) => {
-                value.expires = value.expires.max(expires);
-                if value.until >= until {
-                    return;
-                }
-                value.secret = secret.clone();
-                value.until = until;
+        let text = secret.expose().as_str();
+        if let Some(value) = self.values.get_mut(text) {
+            value.expires = value.expires.max(expires);
+            if value.until >= until {
+                return;
             }
-            None => self.values.push(Entry {
-                secret: secret.clone(),
-                until,
-                expires,
-            }),
         }
-        self.built = None;
+        // A map keeps the key it has, and the name is the key's: what is held
+        // for longer takes the place of what was held.
+        let before = self.values.remove(text);
+        let entry = Entry {
+            place: before.map_or(self.changes, |value| value.place),
+            until,
+            expires: before.map_or(expires, |value| value.expires),
+        };
+        self.values.insert(Known(secret.clone()), entry);
+        self.changed();
         if let Until::At(at) = until {
             self.next = Some(self.next.map_or(at, |next| next.min(at)));
         }
         if self.values.len() > self.settings.many.get() && self.crowded == Crowded::Not {
             self.crowded = Crowded::Unsaid;
+        }
+    }
+
+    /// What was built is of other values than are held from here on.
+    fn changed(&mut self) {
+        self.built = None;
+        self.changes = self.changes.wrapping_add(1);
+    }
+
+    /// Keeps `built` for the next caller, where it is of the values held:
+    /// those there were after as many `changes` as there are. One that is not
+    /// would leave a value learned since in every text.
+    fn keep(&mut self, built: &Redactor, changes: u64) {
+        if self.changes == changes {
+            self.built = Some(built.clone());
         }
     }
 
@@ -235,13 +298,13 @@ impl Held {
         }
         let before = self.values.len();
         self.values
-            .retain(|value| !matches!(value.until, Until::At(at) if at < now));
+            .retain(|_, value| !matches!(value.until, Until::At(at) if at < now));
         if self.values.len() != before {
-            self.built = None;
+            self.changed();
         }
         self.next = self
             .values
-            .iter()
+            .values()
             .filter_map(|value| match value.until {
                 Until::At(at) => Some(at),
                 Until::Ever => None,
@@ -255,10 +318,7 @@ impl Held {
     /// The latest time the value `value` was learned to expire at, where it
     /// is held and was learned so.
     fn expires(&self, value: &str) -> Option<Timestamp> {
-        self.values
-            .iter()
-            .find(|held| held.secret.expose() == value)
-            .and_then(|held| held.expires)
+        self.values.get(value).and_then(|held| held.expires)
     }
 
     /// How long a value that expires at `expires` is held: the margin past
@@ -277,13 +337,15 @@ impl Held {
     }
 
     /// Each value held of at least the shortest length, in each spelling
-    /// where it is to be spelled.
+    /// where it is to be spelled, in the order they were first learned: where
+    /// two are spelled alike, the one learned first names both.
     fn known(&self) -> Vec<Secret<String>> {
         let shortest = self.settings.shortest.get();
-        let long = self
-            .values
-            .iter()
-            .map(|value| &value.secret)
+        let mut values: Vec<_> = self.values.iter().collect();
+        values.sort_by_key(|(_, value)| value.place);
+        let long = values
+            .into_iter()
+            .map(|(known, _)| &known.0)
             .filter(|secret| secret.expose().chars().count() >= shortest);
         if self.settings.spelled {
             long.flat_map(spellings).collect()
@@ -333,7 +395,7 @@ impl Learned {
     fn held(&self) -> MutexGuard<'_, Held> {
         // A panic while the lock was held leaves values that are all still
         // to be removed, so the lock is taken all the same.
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        self.0.held.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// `secret` held for as long as the process runs, and each line of a
@@ -425,21 +487,33 @@ impl Learned {
     /// A redactor of the rules and every value held now, built again only
     /// where they changed since it was last asked for.
     ///
+    /// It knows every value that was learned before this was called, as the
+    /// values are read after it was. One learned while it is built, by
+    /// another thread, is in the next: nobody waits for a build to learn a
+    /// value, and what was built is kept for the next caller only where none
+    /// was.
+    ///
     /// # Errors
     ///
     /// [`RuleError`] where the rules are none a redactor can be made of, or
     /// the values are too many to be looked for at once. Write nothing then:
     /// what is not redacted is not written.
     pub fn redactor(&self) -> Result<Redactor, RuleError> {
+        // Nothing is kept under this lock, so a panic while it was held left
+        // nothing behind.
+        let building = self.0.building.lock();
+        let _building = building.unwrap_or_else(PoisonError::into_inner);
         let mut held = self.held();
         held.prune();
         if let Some(built) = &held.built {
             return Ok(built.clone());
         }
+        let changes = held.changes;
         let mut rules = held.settings.rules.clone();
         rules.add_known(held.known());
+        drop(held);
         let built = rules.build()?;
-        held.built = Some(built.clone());
+        self.held().keep(&built, changes);
         Ok(built)
     }
 
@@ -451,7 +525,9 @@ impl Learned {
     pub fn gate(&self) -> Result<Gate, RuleError> {
         let mut held = self.held();
         held.prune();
-        Gate::new(&held.known())
+        let known = held.known();
+        drop(held);
+        Gate::new(&known)
     }
 }
 
