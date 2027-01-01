@@ -22,7 +22,8 @@ const SERVED: &str = "DELETE FROM lunarlight_wakes WHERE job = ?1 AND due <= ?2 
 const WAKE: &str = "INSERT INTO lunarlight_wakes (job, due) SELECT CAST(?1 AS TEXT), CAST(?2 AS BIGINT) WHERE (SELECT COUNT(*) FROM lunarlight_wakes WHERE job = ?3) < ?4 ON CONFLICT (job, due) DO NOTHING";
 const THERE: &str = "SELECT job, due FROM lunarlight_wakes WHERE job = ?1 AND due = ?2";
 const FORGET: &str = "DELETE FROM lunarlight_wakes WHERE due <= ?1 AND job <> ?2";
-const WAKES: &str = "SELECT job, due FROM lunarlight_wakes WHERE due <= ?1 ORDER BY due, job";
+const WAKES: &str =
+    "SELECT job, CAST(due AS TEXT) FROM lunarlight_wakes WHERE due <= ?1 ORDER BY due, job";
 const TAKE: &str = "DELETE FROM lunarlight_wakes WHERE job = ?1 AND due <= ?2";
 
 /// The ledger's answer to a claim, which `moved` the job's row or did not.
@@ -104,7 +105,7 @@ async fn a_process_runs_a_moment_where_it_claims_the_run_in_the_ledger() {
 
 #[tokio::test]
 async fn a_process_runs_a_wake_where_it_takes_it_out_of_the_ledger() {
-    let held = |job: &str, due: i64| vec![Value::from(job), Value::from(due)];
+    let held = |job: &str, due: i64| vec![Value::from(job), Value::from(due.to_string())];
     let soon = at("2026-01-01T00:00:40Z");
     let read = vec![held("tick", i64::MIN), held("tick", soon.as_millisecond())];
     let down = || StoreError::unavailable("the disk is full");
