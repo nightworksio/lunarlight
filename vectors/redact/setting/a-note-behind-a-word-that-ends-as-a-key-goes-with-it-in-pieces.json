@@ -1,0 +1,45 @@
+{
+  "component": "redact",
+  "case": "setting/a-note-behind-a-word-that-ends-as-a-key-goes-with-it-in-pieces",
+  "input": {
+    "pieces": [
+      "pa",
+      "ss",
+      "wor",
+      "d: o",
+      "ne: #",
+      " two\n",
+      "pass",
+      "wo",
+      "rd: t",
+      "hre",
+      "e",
+      "= ",
+      "# fou",
+      "r\n\"",
+      "passw",
+      "ord",
+      "\"",
+      ": &f",
+      "ive: ",
+      "#",
+      " six\np",
+      "assw",
+      "o",
+      "rd: ",
+      "s",
+      "even",
+      " # sh",
+      "o",
+      "wn"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "password: [REDACTED]\npassword: [REDACTED]\n\"password\": [REDACTED]\npassword: [REDACTED] # shown",
+      "report": {
+        "key:password": 4
+      }
+    }
+  }
+}
