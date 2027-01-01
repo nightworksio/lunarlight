@@ -1,7 +1,7 @@
 //! What a reader can do about a problem.
 
 use lunarlight_said::{Said, Sentence};
-use lunarlight_secret::withheld::{Quoted, QuotedSaid};
+use lunarlight_withheld::{Quoted, QuotedSaid};
 use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
 

@@ -425,6 +425,7 @@ dependencies = [
  "lunarlight-secret",
  "lunarlight-socket",
  "lunarlight-url",
+ "lunarlight-withheld",
 ]
 
 [[package]]
@@ -465,6 +466,7 @@ dependencies = [
  "lunarlight-said",
  "lunarlight-secret",
  "lunarlight-units",
+ "lunarlight-withheld",
 ]
 
 [[package]]
@@ -504,6 +506,7 @@ version = "0.0.0"
 dependencies = [
  "lunarlight-port",
  "lunarlight-said",
+ "lunarlight-withheld",
 ]
 
 [[package]]
@@ -571,6 +574,7 @@ dependencies = [
  "lunarlight-idna",
  "lunarlight-said",
  "lunarlight-secret",
+ "lunarlight-withheld",
 ]
 
 [[package]]

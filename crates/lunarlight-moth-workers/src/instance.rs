@@ -7,7 +7,7 @@
 //! `isomorphic_bytes`, as Fetch holds a header's value, since the platform
 //! keeps text whole and bytes as it chooses.
 
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_withheld::Quoted;
 use lunarlight_workflow::{InstanceId, Status, WorkflowName};
 
 /// The id of the instance `id` of `workflow` in Cloudflare's Workflows,

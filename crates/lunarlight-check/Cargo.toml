@@ -36,6 +36,8 @@ lunarlight-redact.workspace = true
 # The marker shown where the rules cannot be made, and a secret the leak
 # gate looks for.
 lunarlight-secret.workspace = true
+# Another system's words, held with every credential in them withheld.
+lunarlight-withheld.workspace = true
 # The manifest of the tools' pins is JSON.
 serde_json.workspace = true
 

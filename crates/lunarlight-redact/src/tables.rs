@@ -12,8 +12,8 @@
 
 use std::str;
 
-use lunarlight_secret::withheld::{CREDENTIAL_ENDINGS, CREDENTIAL_LAST_WORDS};
 use lunarlight_testkit::tables::Tables;
+use lunarlight_withheld::{CREDENTIAL_ENDINGS, CREDENTIAL_LAST_WORDS};
 use serde_json::json;
 
 use crate::block::{BODY, BODY_START, FULL, HEADER, LONGEST_EDGE, NAME, PATTERN, RUN, WITHIN};

@@ -12,8 +12,8 @@ use std::fmt::{Debug, Display};
 use serde::Serialize;
 
 use crate::testing::{a_credential, now};
-use crate::withheld::Withholder;
 use crate::{Bound, EnvSecrets, Host, Secret, SecretError, SecretText, Secrets, Segment};
+use lunarlight_withheld::Withholder;
 
 fn debugged(value: &impl Debug) -> Vec<String> {
     vec![format!("{value:?}"), format!("{value:#?}")]

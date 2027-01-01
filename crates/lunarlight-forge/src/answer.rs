@@ -3,7 +3,7 @@
 use jiff::Timestamp;
 use lunarlight_http::{Response, TooLong, status};
 use lunarlight_json::strict::{self, Strict};
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_withheld::Quoted;
 use serde::de::{DeserializeOwned, Error as _};
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;

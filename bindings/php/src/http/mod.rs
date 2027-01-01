@@ -498,6 +498,6 @@ pub(crate) fn answered_text(answered: Option<impl Into<String>>) -> Option<Strin
 #[cfg(any(feature = "ci", feature = "mail"))]
 /// What a service said of its refusal, with anything that reads as a
 /// credential withheld, where it said anything.
-pub(crate) fn answered_said(said: Option<&lunarlight_secret::withheld::Quoted>) -> Option<String> {
+pub(crate) fn answered_said(said: Option<&lunarlight_withheld::Quoted>) -> Option<String> {
     said.map(|said| said.as_str().to_owned())
 }

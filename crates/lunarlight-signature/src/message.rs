@@ -32,7 +32,7 @@
 use std::fmt;
 
 use lunarlight_http::Headers;
-use lunarlight_secret::withheld::without_credentials;
+use lunarlight_withheld::without_credentials;
 
 use crate::messages;
 

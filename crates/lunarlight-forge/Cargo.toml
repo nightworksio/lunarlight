@@ -76,6 +76,8 @@ lunarlight-problem = { workspace = true, optional = true }
 # What an error says: a message's id with its arguments.
 lunarlight-said.workspace = true
 lunarlight-secret.workspace = true
+# Another system's words, held with every credential in them withheld.
+lunarlight-withheld.workspace = true
 # Every answer, and every body sent, is JSON. A number in what a forge said
 # is read to its last bit, as every other language reads JSON.
 serde = { workspace = true, features = ["derive", "std"] }

@@ -285,7 +285,7 @@ impl Limits {
     }
 
     /// The same limits, quoting at most `characters` of what was said, as
-    /// [`Quoted::excerpt`](lunarlight_secret::withheld::Quoted::excerpt)
+    /// [`Quoted::excerpt`](lunarlight_withheld::Quoted::excerpt)
     /// cuts it: withheld again after the cut, which may lengthen a cut
     /// that reads as a credential cut short.
     #[must_use]

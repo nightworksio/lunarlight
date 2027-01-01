@@ -518,7 +518,7 @@ fn a_quote_withheld_by_hand_in_an_error_s_impl_is_named() {
     assert_eq!(
         found.first().map(ToString::to_string).as_deref(),
         Some(
-            "src/error.rs:4: `withheld_text` in an error's code; hold the other system's words as a `lunarlight_secret::withheld::Quoted`, which withholds them as it is made"
+            "src/error.rs:4: `withheld_text` in an error's code; hold the other system's words as a `lunarlight_withheld::Quoted`, which withholds them as it is made"
         )
     );
     assert_eq!(
@@ -540,7 +540,7 @@ fn a_function_that_makes_an_error_is_an_error_s_code() {
 
 #[test]
 fn a_quote_withheld_where_no_error_is_made_is_not_named() {
-    let text = "use lunarlight_secret::withheld::withheld_text;\n\
+    let text = "use lunarlight_withheld::withheld_text;\n\
         fn shown(texts: &[String]) -> String {\n    withheld_text(&texts.join(\"; \"))\n}\n\
         pub struct Problem { detail: String }\n\
         impl Problem {\n    pub fn with_detail(mut self, detail: &str) -> Self {\n        self.detail = withheld_text(detail);\n        self\n    }\n}\n\

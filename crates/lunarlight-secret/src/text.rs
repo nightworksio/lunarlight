@@ -9,7 +9,7 @@ use zeroize::{Zeroize, Zeroizing};
 
 use crate::bound::{Bound, Carried};
 use crate::secret::{REDACTED, Secret};
-use crate::withheld::Withholder;
+use lunarlight_withheld::Withholder;
 
 /// One piece of a [`SecretText`]: plain, or a secret.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -144,7 +144,7 @@ impl SecretText {
     /// scheme, such as `//host/path`, a path alone or a setting written
     /// wrongly, loses the same places.
     ///
-    /// [`without_credentials`]: crate::withheld::without_credentials
+    /// [`without_credentials`]: lunarlight_withheld::without_credentials
     ///
     /// ```
     /// use lunarlight_secret::{Secret, SecretText};

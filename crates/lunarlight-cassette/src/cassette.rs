@@ -5,7 +5,7 @@ use std::fmt;
 use jiff::Timestamp;
 use lunarlight_http::UnansweredKind;
 use lunarlight_http::base::without_login;
-use lunarlight_secret::withheld::without_credentials;
+use lunarlight_withheld::without_credentials;
 
 use crate::body::Body;
 

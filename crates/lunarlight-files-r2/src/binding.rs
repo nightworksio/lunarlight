@@ -9,7 +9,7 @@ use lunarlight_files::{
     FilesErrorKind, Keys, ObjectFiles, Objects, ObjectsError, PartedObjects, RangedObjects,
     Unfinished, Version,
 };
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_withheld::Quoted;
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
 

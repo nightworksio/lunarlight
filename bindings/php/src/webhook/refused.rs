@@ -12,7 +12,7 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendClassObject, ZendObject};
 use ext_php_rs::zend::ce;
-use lunarlight_secret::withheld::withheld_text;
+use lunarlight_withheld::withheld_text;
 
 use super::enums::{Reason, Timing, told};
 use crate::entries;

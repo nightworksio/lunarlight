@@ -58,6 +58,8 @@ lunarlight-slack.workspace = true
 # its token, or a Teams bot's token checked under the Bot Framework's
 # rules, with the keys of its set endorsed for Teams.
 lunarlight-webhook = { workspace = true, features = ["id-token"] }
+# Another system's words, held with every credential in them withheld.
+lunarlight-withheld.workspace = true
 
 [dev-dependencies]
 # The signatures and tokens of what a chat sends in, checked as a host

@@ -47,6 +47,8 @@ lunarlight-said.workspace = true
 lunarlight-secret.workspace = true
 # The host a URL names, read as the client that sends the request reads it.
 lunarlight-url.workspace = true
+# Another system's words, held with every credential in them withheld.
+lunarlight-withheld.workspace = true
 # The tag of a part, as the text of an element of what joins an upload.
 lunarlight-xml.workspace = true
 # The hash an HMAC signs with.

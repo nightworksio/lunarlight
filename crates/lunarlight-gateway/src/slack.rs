@@ -25,8 +25,8 @@ use lunarlight_http::{
 };
 use lunarlight_json::{Document, Limits as JsonLimits, Node, Options, Value, parse, parse_frame};
 use lunarlight_rand::{Random, draw};
-use lunarlight_secret::withheld::Quoted;
 use lunarlight_secret::{Secret, SecretText};
+use lunarlight_withheld::Quoted;
 // Where Slack's Web API is, with no `/` at its end, which the request for a
 // connection goes to where the session is told nowhere else.
 use lunarlight_slack::{API, Refusal, is_code};

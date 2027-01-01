@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use lunarlight_http::{Credential, ServiceAnswer, TooLong, UnansweredKind};
 use lunarlight_said::Message;
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_withheld::Quoted;
 
 use crate::Limits;
 use crate::answer::{Usage, word};

@@ -20,7 +20,7 @@ use std::time::Duration;
 
 use lunarlight_json::{New, Node, Options, Step, parse_unique};
 use lunarlight_queue::{Failure, MOST_REASON_CHARS, Message};
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_withheld::Quoted;
 
 /// Why a call to an object was not answered with its reply.
 #[derive(Debug, Clone, PartialEq, Eq)]

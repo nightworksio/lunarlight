@@ -7,8 +7,8 @@ use std::net::{Ipv4Addr, Ipv6Addr};
 use std::ops::{Bound, RangeBounds};
 use std::str::FromStr;
 
-use lunarlight_secret::withheld::without_credentials;
 use lunarlight_secret::{REDACTED, Secret};
+use lunarlight_withheld::without_credentials;
 
 use crate::error::Error;
 use crate::host::Host;

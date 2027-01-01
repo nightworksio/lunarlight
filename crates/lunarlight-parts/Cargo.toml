@@ -22,7 +22,7 @@ lunarlight-named.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # Whether the name of a value kept in a browser's storage names a
 # credential, by the rule a path's segment is read by.
-lunarlight-secret.workspace = true
+lunarlight-withheld.workspace = true
 # Which way a text runs, which a list across a page and tabs are walked by.
 lunarlight-unicode.workspace = true
 

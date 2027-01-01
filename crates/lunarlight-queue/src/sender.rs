@@ -6,8 +6,8 @@ use std::time::Duration;
 
 use lunarlight_cloudevents::Event;
 use lunarlight_http::trace_context::{SpanContext, TraceState};
-use lunarlight_secret::withheld::Quoted;
 use lunarlight_store::{FailedKind, StoreError};
+use lunarlight_withheld::Quoted;
 
 use crate::Tries;
 use crate::event::Envelope;

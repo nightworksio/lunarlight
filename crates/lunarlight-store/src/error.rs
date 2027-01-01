@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use lunarlight_said::Message;
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_withheld::Quoted;
 
 use crate::messages;
 use crate::said::Said;

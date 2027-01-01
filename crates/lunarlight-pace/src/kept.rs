@@ -5,7 +5,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use lunarlight_backoff::Breaker;
 use lunarlight_said::Message;
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_withheld::Quoted;
 
 use crate::messages;
 

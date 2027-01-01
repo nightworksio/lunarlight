@@ -23,8 +23,8 @@ lunarlight-ip.workspace = true
 lunarlight-port.workspace = true
 # What a refusal says: a message's id with its arguments.
 lunarlight-said.workspace = true
-# The rules that take a credential out of a text, which `withheld` hands
-# on.
+# The rules that take a credential out of a text, which a store's own
+# words in an error are held to.
 lunarlight-withheld.workspace = true
 serde.workspace = true
 # Each byte of two values compared in time that no optimisation shortens.

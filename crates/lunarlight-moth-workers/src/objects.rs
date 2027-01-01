@@ -8,8 +8,8 @@ use std::pin::Pin;
 
 use js_sys::{Array, Function, Promise, Reflect};
 use lunarlight_queue::{Failure, Message};
-use lunarlight_secret::withheld::Quoted;
 use lunarlight_store_js::message;
+use lunarlight_withheld::Quoted;
 use send_wrapper::SendWrapper;
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::JsFuture;

@@ -177,7 +177,7 @@
 //! A path names a file and holds no secret, so [`Below`] prints as it is
 //! written. What a file holds may be one, and is handed back as bytes that
 //! this crate never prints. A [`FilesError`] quotes the platform's words
-//! through `lunarlight_secret::withheld::Quoted`. A link is a credential
+//! through `lunarlight_withheld::Quoted`. A link is a credential
 //! until it expires, and is a secret.
 //!
 //! With the `problem` feature, which is off by default, the errors explain

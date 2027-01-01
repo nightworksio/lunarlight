@@ -1,6 +1,6 @@
 //! Keys whose value is removed whatever it looks like.
 
-use lunarlight_secret::withheld::{
+use lunarlight_withheld::{
     ACCOUNT_WORDS, CREDENTIAL_ENDINGS, CREDENTIAL_LAST_WORDS, CREDENTIAL_WORDS, WHOLE_WORDS,
     plain_name,
 };

@@ -405,10 +405,7 @@ fn a_detail_that_is_a_message_keeps_what_it_says_and_is_in_no_document() {
     assert!(!problem.to_string().contains("carrier"));
     assert_eq!(
         problem.detail(),
-        Some(
-            lunarlight_secret::withheld::withheld_text("the carrier said password=hunter2")
-                .as_str()
-        )
+        Some(lunarlight_withheld::withheld_text("the carrier said password=hunter2").as_str())
     );
     assert_eq!(problem.detail_said().map(Said::id), Some("acme.carrier"));
     assert_eq!(problem.document(), a_problem().document());

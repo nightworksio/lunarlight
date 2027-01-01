@@ -38,6 +38,8 @@ lunarlight-rand.workspace = true
 lunarlight-said.workspace = true
 # A store's own words, with any credential in them withheld.
 lunarlight-secret.workspace = true
+# Another system's words, held with every credential in them withheld.
+lunarlight-withheld.workspace = true
 
 [dev-dependencies]
 # The fakes, a store of a breaker that fails among them, and the tables the

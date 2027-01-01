@@ -22,8 +22,8 @@ use lunarlight_moth_fetch_handler::{
 use lunarlight_queue::Polled;
 use lunarlight_rand::SystemRandom;
 use lunarlight_secret::SecretText;
-use lunarlight_secret::withheld::Quoted;
 use lunarlight_store_js::{member, message as thrown_message};
+use lunarlight_withheld::Quoted;
 use lunarlight_workflow::{InstanceId, WorkflowName};
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;

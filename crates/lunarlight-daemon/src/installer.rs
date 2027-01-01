@@ -6,7 +6,7 @@ use std::time::Duration;
 use lunarlight_clock::Timer;
 use lunarlight_config::{Marker, Standing};
 use lunarlight_files::{Below, Files, FilesErrorKind, Kept};
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_withheld::Quoted;
 
 use crate::commands::{Commands, Program, Ran};
 use crate::daemon::{Daemon, Name, STOPS, Scope};

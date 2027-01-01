@@ -36,6 +36,8 @@ lunarlight-secret.workspace = true
 # What Google's words for a refusal mean, read as every client of Google's
 # reads them.
 lunarlight-vendors.workspace = true
+# Another system's words, held with every credential in them withheld.
+lunarlight-withheld.workspace = true
 serde = { workspace = true, features = ["derive", "std"] }
 # The bodies sent and the answers read are JSON.
 serde_json.workspace = true

@@ -39,7 +39,7 @@ lunarlight-rand.workspace = true
 # What an error says: a message's id with its arguments.
 lunarlight-said.workspace = true
 # A reason kept with every credential in it withheld.
-lunarlight-secret.workspace = true
+lunarlight-withheld.workspace = true
 # How an input and a step's value are written and read back, the store
 # the engine keeps its instances in, and the lease that has one runner run
 # an instance at a time.

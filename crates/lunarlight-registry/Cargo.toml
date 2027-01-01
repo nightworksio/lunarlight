@@ -32,6 +32,8 @@ lunarlight-secret.workspace = true
 # Each version read in its registry's scheme, which tells a pre-release and
 # orders two versions.
 lunarlight-version.workspace = true
+# Another system's words, held with every credential in them withheld.
+lunarlight-withheld.workspace = true
 # A Python index's project page as PEP 503 writes it, read as WHATWG's
 # tokenizer reads HTML.
 lunarlight-xml = { workspace = true, features = ["html"] }

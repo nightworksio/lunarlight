@@ -42,6 +42,8 @@ lunarlight-secret.workspace = true
 lunarlight-signature.workspace = true
 # An id read as every server's URL parser reads it.
 lunarlight-url.workspace = true
+# Another system's words, held with every credential in them withheld.
+lunarlight-withheld.workspace = true
 
 [dev-dependencies]
 # Deliveries signed and checked by a library, with keys RFC 7515 publishes.

@@ -76,6 +76,8 @@ lunarlight-said.workspace = true
 lunarlight-secret.workspace = true
 lunarlight-textmark = { workspace = true, optional = true }
 lunarlight-units = { workspace = true, optional = true }
+# Another system's words, held with every credential in them withheld.
+lunarlight-withheld.workspace = true
 serde.workspace = true
 # A problem's document, written as text by its own serialisation, so that
 # the two never say it differently, and an extension member's JSON written

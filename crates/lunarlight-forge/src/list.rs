@@ -9,7 +9,7 @@ use lunarlight_http::{
     After, Base, Flow, Method, NextPageError, Plain, Request, Response, Stamped, Step, status,
 };
 use lunarlight_secret::SecretText;
-use lunarlight_secret::withheld::without_credentials;
+use lunarlight_withheld::without_credentials;
 use serde::Deserialize;
 use serde_json::Value;
 

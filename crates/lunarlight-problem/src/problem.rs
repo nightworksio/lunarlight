@@ -4,7 +4,7 @@ use std::fmt;
 use std::time::Duration;
 
 use lunarlight_said::{Said, Says, Sentence};
-use lunarlight_secret::withheld::{Quoted, QuotedSaid};
+use lunarlight_withheld::{Quoted, QuotedSaid};
 use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
 

@@ -46,6 +46,8 @@ lunarlight-secret.workspace = true
 serde_json = { workspace = true, optional = true }
 # A target's host read as a client reads it, and refused where it names none.
 lunarlight-url.workspace = true
+# Another system's words, held with every credential in them withheld.
+lunarlight-withheld.workspace = true
 
 [dev-dependencies]
 # RFC 9421's published signatures, checked over the bases built here by

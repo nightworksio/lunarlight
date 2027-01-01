@@ -6,7 +6,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::task::Poll;
 
 use lunarlight_http::{Headers, Http, HttpError, Request, Response, UnansweredKind};
-use lunarlight_secret::withheld::without_credentials;
+use lunarlight_withheld::without_credentials;
 
 use crate::cassette::{Answered, Cassette, Exchange};
 use crate::leak::listed;

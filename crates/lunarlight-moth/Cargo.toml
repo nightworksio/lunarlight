@@ -113,9 +113,6 @@ lunarlight-redact = { workspace = true, features = ["trace"] }
 # What a refusal says, an id with its arguments beside its English, so that
 # whoever reads it is told in a language of theirs.
 lunarlight-said.workspace = true
-# The reason a piece of work failed and what a panic said, kept with every
-# credential withheld.
-lunarlight-secret.workspace = true
 # The port a WebSocket's work is handed its socket through.
 lunarlight-socket = { workspace = true, optional = true }
 # The events of a stream written so that none starts a field of its own,
@@ -129,6 +126,9 @@ lunarlight-store = { workspace = true, optional = true, features = ["limit"] }
 lunarlight-trace.workspace = true
 # When a job fires, on a wall clock of a zone.
 lunarlight-schedule = { workspace = true, optional = true }
+# The reason a piece of work failed and what a panic said, kept with every
+# credential withheld.
+lunarlight-withheld.workspace = true
 # The types a JSON body is read into and an answer written from, which are
 # the application's own.
 serde.workspace = true

@@ -539,6 +539,7 @@ dependencies = [
  "lunarlight-port",
  "lunarlight-said",
  "lunarlight-secret",
+ "lunarlight-withheld",
  "serde_json",
 ]
 
@@ -562,8 +563,8 @@ dependencies = [
  "lunarlight-clock",
  "lunarlight-encoding",
  "lunarlight-port",
- "lunarlight-secret",
  "lunarlight-store",
+ "lunarlight-withheld",
 ]
 
 [[package]]

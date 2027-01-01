@@ -28,7 +28,7 @@ lunarlight-problem = { workspace = true, optional = true }
 # What an error says: a message's id with its arguments.
 lunarlight-said.workspace = true
 # What a host said of a failure, with any credential it quoted taken out.
-lunarlight-secret.workspace = true
+lunarlight-withheld.workspace = true
 
 [dev-dependencies]
 # Files, a timer and a presence in memory, and every vector answered.

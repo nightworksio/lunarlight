@@ -4,7 +4,7 @@ use std::fmt;
 
 use lunarlight_http::{Headers, IdempotencyKey, Method, Request, encode_segment, media};
 use lunarlight_secret::SecretText;
-use lunarlight_secret::withheld::path_without_credentials;
+use lunarlight_withheld::path_without_credentials;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 

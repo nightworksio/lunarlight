@@ -33,7 +33,7 @@ lunarlight-problem = { workspace = true, optional = true }
 # What an error says: a message's id with its arguments.
 lunarlight-said.workspace = true
 # What a manager said of a failure, with any credential it quoted taken out.
-lunarlight-secret.workspace = true
+lunarlight-withheld.workspace = true
 # A property list and a task are XML.
 lunarlight-xml.workspace = true
 

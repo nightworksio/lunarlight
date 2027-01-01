@@ -3,8 +3,8 @@
 use std::fmt;
 
 use lunarlight_said::Message;
-use lunarlight_secret::withheld::Quoted;
 use lunarlight_secret::{Misdirected, REDACTED, SecretText, without_secrets};
+use lunarlight_withheld::Quoted;
 
 use crate::messages;
 

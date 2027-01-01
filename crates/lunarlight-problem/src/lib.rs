@@ -54,7 +54,7 @@
 //!   `lunarlight_textmark::Error` with the `textmark` feature, each off by
 //!   default.
 //! - What every problem's wording passes through: `lunarlight-secret`'s
-//!   [`withheld`](lunarlight_secret::withheld), which keeps a credential out
+//!   [`withheld`](lunarlight_withheld), which keeps a credential out
 //!   of it, and [`still_failing`], for a failure that survived being tried
 //!   again.
 //! - [`Retry`], how often to try and how long to wait in between, each wait

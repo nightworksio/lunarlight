@@ -5,7 +5,7 @@ use std::fmt;
 
 use lunarlight_cloudevents::{SPEC_VERSION, Value};
 use lunarlight_json::{New, Node, Options, parse_unique};
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_withheld::Quoted;
 
 use crate::event::opened;
 use crate::messages;

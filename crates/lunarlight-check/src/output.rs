@@ -18,8 +18,8 @@ use std::fmt;
 
 use lunarlight_ci::Variables;
 use lunarlight_redact::{Redactor, spellings};
-use lunarlight_secret::withheld::is_secret;
 use lunarlight_secret::{REDACTED, Secret};
+use lunarlight_withheld::is_secret;
 
 /// The most characters of what a tool wrote that a report shows of it: its
 /// last ones, where a tool says why it ended.

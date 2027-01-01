@@ -404,9 +404,7 @@ fn a_make_refused_as_another_s_is_the_branch_there_where_it_is_read() {
     assert_eq!(found.unwrap().name(), "there");
     let refused = raced((404, "")).1.unwrap_err();
     assert_eq!(refused.reason(), Kind::Conflict);
-    let said = refused
-        .said()
-        .map(lunarlight_secret::withheld::Quoted::as_str);
+    let said = refused.said().map(lunarlight_withheld::Quoted::as_str);
     assert_eq!(said, Some("Reference already exists"));
     let flow = forgejo().ensure_orphan_branch("state", &two()).unwrap();
     let held = r#"{"empty":false}"#;

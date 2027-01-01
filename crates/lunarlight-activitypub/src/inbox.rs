@@ -63,10 +63,10 @@ use lunarlight_crypto::{
 use lunarlight_http::structured::{Member, parse_dictionary};
 use lunarlight_http::{Headers, Request};
 use lunarlight_secret::Secret;
-use lunarlight_secret::withheld::{path_without_credentials, without_credentials};
 use lunarlight_signature::cavage::{self, AlgorithmName, Bounds, Demands, Refused};
 use lunarlight_signature::digest::{self, CONTENT_DIGEST, Hash, Unnamed};
 use lunarlight_signature::message::{self, Component, Pick, SIGNATURE_INPUT};
+use lunarlight_withheld::{path_without_credentials, without_credentials};
 
 use crate::activity::Activity;
 use crate::actor::Owned;

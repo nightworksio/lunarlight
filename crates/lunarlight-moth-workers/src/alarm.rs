@@ -6,7 +6,7 @@ use std::fmt;
 use std::time::{Duration, SystemTime};
 
 use lunarlight_queue::Failure;
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_withheld::Quoted;
 
 /// How many times the platform fires an alarm again whose work failed, after
 /// waits that double from two seconds.

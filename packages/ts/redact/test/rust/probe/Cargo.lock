@@ -154,6 +154,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
+name = "lunarlight-bytes"
+version = "0.0.0"
+
+[[package]]
 name = "lunarlight-calendar"
 version = "0.0.0"
 
@@ -179,6 +183,7 @@ version = "0.0.0"
 dependencies = [
  "hmac",
  "jiff",
+ "lunarlight-bytes",
  "lunarlight-cbor",
  "lunarlight-clock",
  "lunarlight-encoding",
@@ -218,6 +223,7 @@ dependencies = [
  "lunarlight-said",
  "lunarlight-secret",
  "lunarlight-units",
+ "lunarlight-withheld",
 ]
 
 [[package]]
@@ -299,6 +305,7 @@ dependencies = [
  "lunarlight-named",
  "lunarlight-rand",
  "lunarlight-secret",
+ "lunarlight-withheld",
  "regex",
  "serde",
  "serde_json",

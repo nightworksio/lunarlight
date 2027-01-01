@@ -95,6 +95,8 @@ lunarlight-secret.workspace = true
 # as Standard Webhooks signs and checks a delivery, a replay refused by the
 # port that remembers what was taken.
 lunarlight-webhook = { workspace = true, optional = true, features = ["sign"] }
+# Another system's words, held with every credential in them withheld.
+lunarlight-withheld.workspace = true
 # A bucket and a window kept as the JSON every language keeps them as.
 serde_json = { workspace = true, optional = true }
 

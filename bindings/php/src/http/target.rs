@@ -133,7 +133,7 @@ impl Target {
     pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let target = held(self.0.as_ref())?;
         let mut shown = ZendHashTable::new();
-        let path = lunarlight_secret::withheld::path_without_credentials(target.path());
+        let path = lunarlight_withheld::path_without_credentials(target.path());
         shown.insert("path", path)?;
         shown.insert("query", target.query().map(|_| lunarlight_secret::REDACTED))?;
         Ok(shown)
