@@ -44,6 +44,9 @@
 //!   what could be read, and the errors.
 //! - The language's own tree, for what the model leaves out. It ties a caller
 //!   to the parser's version, which the model does not.
+//! - Rust's parser keeps the text of every source it reads for as long as the
+//!   thread lives. A program that reads without end calls `rust::forget` now
+//!   and then, when it holds no tree.
 //! - No files. The caller reads them, so this runs in a Worker too.
 //! - No rules and no types. What a fact means is the caller's question, and
 //!   what a name resolves to follows from the imports.
@@ -52,6 +55,10 @@
 //!
 //! Source code holds passwords it should not. The `Debug` of a [`Text`]
 //! writes how long it is and never what it says, and nothing here serialises.
+//!
+//! A parser's words in an `Error` may quote the source, so they are held as
+//! another system's words are, in `lunarlight-secret`'s `Quoted`: what reads as
+//! a credential is withheld in `Debug` and `Display` alike.
 //!
 //! With the `problem` feature, which is off by default, an [`Error`] explains
 //! itself as a `lunarlight_problem::Problem`.

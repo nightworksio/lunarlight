@@ -46,9 +46,9 @@ assert_eq!(found, [(Some("Cart"), 1), (Some("Pay"), 2)]);
   what could be read, and the errors.
 - The language's own tree, for what the model leaves out. It ties a caller
   to the parser's version, which the model does not.
-- Rust's parser keeps the text of every source it reads for as long as
-  the thread lives. A program that reads without end calls `rust::forget`
-  now and then, when it holds no tree.
+- Rust's parser keeps the text of every source it reads for as long as the
+  thread lives. A program that reads without end calls `rust::forget` now
+  and then, when it holds no tree.
 - No files. The caller reads them, so this runs in a Worker too.
 - No rules and no types. What a fact means is the caller's question, and
   what a name resolves to follows from the imports.
