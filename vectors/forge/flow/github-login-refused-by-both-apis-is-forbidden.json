@@ -1,6 +1,6 @@
 {
   "component": "forge",
-  "case": "flow/github-login-of-an-installation-token-is-forbidden",
+  "case": "flow/github-login-refused-by-both-apis-is-forbidden",
   "input": {
     "forge": "github",
     "token": {
@@ -11,9 +11,14 @@
     },
     "answers": [
       {
-        "headers": [],
         "status": 403,
+        "headers": [],
         "body": "{\"message\": \"Resource not accessible by integration\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": null, \"errors\": [{\"type\": \"FORBIDDEN\", \"message\": \"no\"}]}"
       }
     ]
   },

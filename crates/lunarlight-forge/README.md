@@ -198,7 +198,8 @@ What is here:
   list of more addresses than `MOST_EMAILS` is `Kind::TooLong`.
   `Api::login` reads the account alone in one request, a flow that is
   `ReadingLogin` a `Login`: its number, its login and its name, and
-  on GitLab with a job token the account whose job it is.
+  on GitLab with a job token the account whose job it is; on GitHub an
+  app installation's token is asked of the GraphQL API in a second.
   `Api::account` and `Api::account_by_id` read any other account so, a
   flow that is `ReadingAccount`, by its login or its number.
 - What a token may do: `Api::token_scopes`, a flow that is
