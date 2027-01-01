@@ -48,13 +48,28 @@ def test_the_rules_show_no_credential_issued_with_the_token() -> None:
         lambda: check(Secret(VALUE), jwks={"keys": []}, rules=RULES, clock=lambda: AT),
         lambda: screen(Secret(VALUE), rules=RULES, clock=lambda: AT),
         lambda: check(VALUE, jwks={"keys": []}, rules=RULES, clock=lambda: AT),
+        lambda: screen(VALUE, rules=RULES, clock=lambda: AT),
     ],
-    ids=["check", "screen", "check_text"],
+    ids=["check", "screen", "check_text", "screen_text"],
 )
 def test_no_traceback_of_a_refusal_shows_a_credential(call: Callable[[], object]) -> None:
     shown = raising(call)
     assert "lunarlight/openid/__init__.py" in shown
     assert VALUE not in shown
+
+
+def test_no_traceback_of_a_clock_that_raises_shows_a_credential() -> None:
+    def stopped() -> str:
+        raise OSError("the clock is not reachable")
+
+    calls: list[Callable[[], object]] = [
+        lambda: check(VALUE, jwks={"keys": []}, rules=RULES, clock=stopped),
+        lambda: screen(VALUE, rules=RULES, clock=stopped),
+    ]
+    for call in calls:
+        shown = raising(call)
+        assert "the clock is not reachable" in shown
+        assert VALUE not in shown
 
 
 def test_a_token_with_half_of_a_character_is_refused_and_not_shown() -> None:
@@ -66,5 +81,5 @@ def test_a_token_with_half_of_a_character_is_refused_and_not_shown() -> None:
     ):
         with pytest.raises(Refused) as refused:
             call()
-        assert refused.value.reason == "malformed"
+        assert refused.value.reason == refused.value.kind == "malformed"
         assert VALUE not in repr(refused.value)
