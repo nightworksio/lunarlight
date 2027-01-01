@@ -3,12 +3,16 @@
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod worker {
+    use std::time::Duration;
+
     use js_sys::{Array, Function, Object, Promise, Reflect, global};
-    use lunarlight_egress::{Outward, Policy, Timeout};
-    use lunarlight_egress_fetch::{client_through, page, page_origin};
-    use lunarlight_http::{Http, Method, Request, UnansweredKind};
+    use lunarlight_egress::{Outward, Policy, Timeout, Timer as _};
+    use lunarlight_egress_fetch::{FetchTimer, client_through, page, page_origin};
+    use lunarlight_http::{Http, Method, Request, StreamedHttp as _, UnansweredKind};
     use lunarlight_secret::SecretText;
-    use lunarlight_testkit::hosted::{CONFORMS, HeaderBytes, Timers, egress_conformance, said};
+    use lunarlight_testkit::hosted::{
+        CONFORMS, HeaderBytes, Timers, egress_conformance, said, streamed_conformance,
+    };
     use wasm_bindgen::prelude::*;
 
     /// What the suite does not ask of `fetch`: that a request leaves no
@@ -229,6 +233,37 @@ mod worker {
         wrong
     }
 
+    /// What the suite does not ask of a body read as it arrives: that a
+    /// reader which rests longer than the policy's idle between two pieces is
+    /// not given up on for it, and that a piece it gives up waiting for is
+    /// the next one's. What is wrong where either is not so.
+    async fn rested(service: &str) -> Result<(), String> {
+        let idle = Duration::from_millis(200);
+        let policy = Policy::STANDARD
+            .outward(Outward::InternalAllowed)
+            .idle(Timeout::new(idle).map_err(|none| none.to_string())?);
+        let client =
+            lunarlight_egress_fetch::client(policy).map_err(|unkept| unkept.to_string())?;
+        let url = SecretText::plain(format!("{service}/trickling"));
+        let streamed = client.stream(Request::new(Method::Get, url)).await;
+        let mut streamed = streamed.map_err(|error| error.to_string())?;
+        let first = streamed.piece().await;
+        first.map_err(|error| error.to_string())?;
+        // Asked for and given up on at once, and then left alone.
+        let given_up = lunarlight_testkit::answered(streamed.piece());
+        drop(given_up);
+        FetchTimer.sleep(idle.saturating_mul(2)).await;
+        let read = streamed.read();
+        let whole = streamed.whole().await.map_err(|error| error.to_string())?;
+        let rest = whole.body.unwrap_or_default().len();
+        match read.saturating_add(rest) {
+            40 => Ok(()),
+            other => Err(format!(
+                "a body read with a rest came to {other} bytes, not 40"
+            )),
+        }
+    }
+
     /// Runs the suite against `service`, with `timers` counting the timers
     /// the Worker set that wait, and answers what failed.
     #[wasm_bindgen]
@@ -237,10 +272,15 @@ mod worker {
         // each as a character of its own.
         let reads = HeaderBytes::Utf8;
         let suite = egress_conformance(lunarlight_egress_fetch::client, &service, reads).await;
+        let streamed = streamed_conformance(lunarlight_egress_fetch::client, &service, reads).await;
         let mut failures = timed(&service, &timers).await;
         failures.extend(aborted(&service).await.err());
         failures.extend(paged(&service).await);
         failures.extend(through(&service).await);
+        failures.extend(rested(&service).await.err());
+        if streamed != CONFORMS {
+            failures.insert(0, format!("streamed: {streamed}"));
+        }
         if suite != CONFORMS {
             failures.insert(0, suite);
         }

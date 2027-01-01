@@ -4,14 +4,14 @@ use std::future::Future;
 
 use js_sys::{Reflect, global};
 use lunarlight_egress::Timeout;
-use lunarlight_http::{Http, HttpError, Request, Response, UnansweredKind};
+use lunarlight_http::{Http, HttpError, Request, Response, Streamed, StreamedHttp, UnansweredKind};
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
 
 use crate::fetch::sent;
 use crate::limits::unpaged;
 
-/// [`Http`] over the `fetch` of the page this runs in, held to the page's own
+/// [`Http`] and [`StreamedHttp`] over the `fetch` of the page this runs in, held to the page's own
 /// origin.
 ///
 /// No policy stands before it, as none is left to choose: a page asks the
@@ -52,10 +52,17 @@ fn said(name: &str, member: &str) -> Option<JsValue> {
     Reflect::get(&named, &member.into()).ok()
 }
 
+/// The whole of what is streamed, so that one path sends both.
 impl Http for PageHttp {
+    async fn send(&self, request: Request) -> Result<Response, HttpError> {
+        self.stream(request).await?.whole().await
+    }
+}
+
+impl StreamedHttp for PageHttp {
     /// The future is made and awaited on the page's one thread, as
     /// `FetchHttp`'s is on a Worker's.
-    fn send(&self, request: Request) -> impl Future<Output = Result<Response, HttpError>> + Send {
+    fn stream(&self, request: Request) -> impl Future<Output = Result<Streamed, HttpError>> + Send {
         let Self { idle, total } = *self;
         SendWrapper::new(async move {
             // Only a browser that says no is offline: one that says yes may
@@ -65,14 +72,15 @@ impl Http for PageHttp {
             if let Some(refused) = unpaged(&request, origin.as_deref(), online == Some(false)) {
                 return Err(refused);
             }
-            let response = sent(&request, idle, Some(total), None).await?;
+            let url = request.url.clone();
+            let streamed = sent(request, idle, Some(total), None).await?;
             // A page is not shown where a redirect leads, nor its status: it
             // is told of one by a status there is none of.
-            if response.status == 0 {
+            if streamed.head().status == 0 {
                 let why = "it was answered with a redirect, which a page is not shown";
-                return Err(HttpError::new(UnansweredKind::Broken, &request.url, why));
+                return Err(HttpError::new(UnansweredKind::Broken, &url, why));
             }
-            Ok(response)
+            Ok(streamed)
         })
     }
 }
