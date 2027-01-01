@@ -12,7 +12,7 @@
 //! command, [`MANIFEST`] in the manifest and [`LIBRARY`] in the library:
 //! the package, its tests and its lints, and the crate doc. Everything
 //! below that line is written, each list by the components' short names.
-//! `lunarlight-arch umbrella --write` writes the files again ([`write`]),
+//! `lunarlight-arch umbrella --write` writes the files again ([`write()`]),
 //! `lunarlight-arch umbrella` names each that is not what it would write
 //! ([`check`]), and [`findings`] holds both files to it as a rule.
 
@@ -322,7 +322,7 @@ pub fn write<L: Ord>(
     Ok(wrote)
 }
 
-/// What `lunarlight-arch umbrella --write` says of the files [`write`]
+/// What `lunarlight-arch umbrella --write` says of the files [`write()`]
 /// wrote: each, a file to a line, or that none needed it.
 #[must_use]
 pub fn said(wrote: &[String]) -> String {
