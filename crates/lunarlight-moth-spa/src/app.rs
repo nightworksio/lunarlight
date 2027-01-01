@@ -30,9 +30,15 @@ pub trait AppSpa: Sized {
 
 impl<C: Send + Sync + 'static, K: Hold> AppSpa for App<C, K> {
     fn spa(self, site: Site) -> Result<Self, SpaError> {
+        let security = site.security_headers().iter();
+        let security = security.filter_map(|(name, value)| header(name, value));
+        let security: Arc<[_]> = security.collect();
         let site = Arc::new(site);
         site.paths().try_fold(self, |app, path| {
-            let serving = Serving(Arc::clone(&site));
+            let serving = Serving {
+                site: Arc::clone(&site),
+                security: Arc::clone(&security),
+            };
             let app = app.get::<Serving, Whole>(path, serving)?;
             let added = app.routes().last();
             if added.is_some_and(|(_, template)| template.as_str() == path) {
@@ -47,7 +53,19 @@ impl<C: Send + Sync + 'static, K: Hold> AppSpa for App<C, K> {
 
 /// The handler of every route of an app: the engine answers each by the path
 /// the request wrote.
-struct Serving(Arc<Site>);
+struct Serving {
+    site: Arc<Site>,
+    /// The site's security headers as `http` holds them, which each answer
+    /// shares: a page's policy is the longest of its headers by far.
+    security: Arc<[(HeaderName, HeaderValue)]>,
+}
+
+/// The header `name` of `value`, where HTTP has one: every one the engine
+/// writes.
+fn header(name: &str, value: &str) -> Option<(HeaderName, HeaderValue)> {
+    let name = HeaderName::from_bytes(name.as_bytes()).ok()?;
+    Some((name, HeaderValue::from_str(value).ok()?))
+}
 
 /// What [`Serving`] takes: the request whole.
 enum Whole {}
@@ -61,12 +79,12 @@ impl<C> Handler<C, Whole> for Serving {
         let streaming = <Option<AnswerStream> as Extract<C>>::extract(&incoming, context);
         let headers = incoming.received();
         let (method, path) = (incoming.method().as_str(), incoming.uri().path());
-        let answer = self.0.answer(method, path, &headers);
+        let answer = self.site.answer(method, path, &headers);
         // A path of a template that ends as a file of the app does is a file
         // that is not there.
         Answering::ready(answer.map_or_else(
             || Refusal::NotFound.answer(),
-            |found| said(&found, streaming.ok().flatten()),
+            |found| said(&found, &self.security, streaming.ok().flatten()),
         ))
     }
 }
@@ -87,12 +105,22 @@ impl<C> Handler<C, Whole> for Serving {
 /// holds is. Where it has none on a host that answers whole, the pipeline may
 /// have packed it, and is told of the body, so that the `304` says the tag it
 /// gave.
-fn said(answer: &Answer<'_>, streaming: Option<AnswerStream>) -> Answered {
+///
+/// What `security` holds is shared with the answer, and every other header is
+/// written for it.
+fn said(
+    answer: &Answer<'_>,
+    security: &[(HeaderName, HeaderValue)],
+    streaming: Option<AnswerStream>,
+) -> Answered {
     // The engine answers with statuses and headers HTTP has.
     let status = StatusCode::from_u16(answer.status()).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
-    let headers = answer.headers().iter().filter_map(|(name, value)| {
-        let name = HeaderName::from_bytes(name.as_bytes()).ok()?;
-        Some((name, HeaderValue::from_str(value).ok()?))
+    let headers = answer.headers().filter_map(|(name, value)| {
+        let shared = security
+            .iter()
+            .find(|(named, _)| named.as_str() == name)
+            .cloned();
+        shared.or_else(|| header(name, value))
     });
     match streaming {
         Some(stream) if matches!(status, StatusCode::OK | StatusCode::PARTIAL_CONTENT) => {
