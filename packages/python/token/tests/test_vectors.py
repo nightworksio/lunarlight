@@ -9,7 +9,7 @@ from datetime import datetime
 from typing import Any
 
 from lunarlight.secret import Secret
-from lunarlight.token import Codes, Key, TokenError, Totp, hash_holds, hash_of, mint, random_token, read
+from lunarlight.token import Codes, Key, TokenError, Totp, hash_hex_holds, hash_holds, hash_of, mint, random_token, read
 from lunarlight_testing import answer_every, files, vector
 
 
@@ -72,6 +72,8 @@ def answered(case: str, given: dict[str, Any]) -> Any:
     if kind == "hash":
         if case.startswith("hash/read/"):
             return hash_holds(Secret(given["token"]), given["written"])
+        if case.startswith("hash/hex/"):
+            return hash_hex_holds(Secret(given["token"]), given["hex"])
         return hash_of(Secret(given["token"]))
     if kind == "random":
         drawn = random_token(bytes.fromhex(given["drawn"]))

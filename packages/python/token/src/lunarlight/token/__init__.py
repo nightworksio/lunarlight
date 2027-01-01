@@ -44,6 +44,7 @@ __all__ = [
     "MintedCode",
     "TokenError",
     "Totp",
+    "hash_hex_holds",
     "hash_holds",
     "hash_of",
     "mint",
@@ -262,17 +263,15 @@ def random_token(random: bytes) -> Drawn:
     return Drawn(token, answered["hash"])
 
 
-def _hashed(token: Secret, written: str | None) -> Any:
+def _hashed(token: Secret, **kept: str) -> Any:
     lent = Lent()
-    request: dict[str, Any] = {"token": {"secret": lent.place(token)}}
-    if written is not None:
-        request["written"] = written
+    request: dict[str, Any] = {"token": {"secret": lent.place(token)}, **kept}
     return json.loads(_called(_native.token_hash, json.dumps(request), lent=lent))
 
 
 def hash_of(token: Secret) -> str:
     """The hash ``token`` is kept by."""
-    hashed: str = _hashed(token, None)
+    hashed: str = _hashed(token)
     return hashed
 
 
@@ -281,7 +280,19 @@ def hash_holds(token: Secret, written: str) -> bool:
 
     :raises TokenError: of kind ``bad_hash`` where it is not written as one.
     """
-    holds: bool = _hashed(token, written)
+    holds: bool = _hashed(token, written=written)
+    return holds
+
+
+def hash_hex_holds(token: Secret, hex: str) -> bool:
+    """Whether ``token`` is the one of the kept hash whose digits alone are
+    ``hex``, for a store that keeps them without what :func:`hash_of`
+    writes before them.
+
+    :raises TokenError: of kind ``bad_hash`` where it is not 64 lowercase
+        hex digits.
+    """
+    holds: bool = _hashed(token, hex=hex)
     return holds
 
 

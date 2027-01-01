@@ -40,7 +40,7 @@ from lunarlight.session import check as check_sent
 from lunarlight.session import draw
 from lunarlight.session import key as session_key
 from lunarlight.statement import Options
-from lunarlight.token import Codes, Totp, hash_holds, hash_of, mint, random_token, read
+from lunarlight.token import Codes, Totp, hash_hex_holds, hash_holds, hash_of, mint, random_token, read
 from lunarlight.token import Key as Signing
 from lunarlight.trace import Endpoint, Export, Logger, Meter, Sent, Tracer
 from lunarlight.webauthn import RelyingParty
@@ -240,6 +240,7 @@ CALLS: dict[str, Callable[[], object]] = {
     "token.Codes.holds": lambda: refused(lambda: Codes(JWK).holds("none", "sign-in", "ada", HELD)),
     "token.Codes.kept": lambda: refused(lambda: Codes(JWK).kept("sign-in", "ada", HELD)),
     "token.Totp.__init__": lambda: refused(lambda: Totp(HELD, None)),
+    "token.hash_hex_holds": lambda: refused(lambda: hash_hex_holds(HELD, "none")),
     "token.hash_holds": lambda: refused(lambda: hash_holds(HELD, "none")),
     "token.hash_of": lambda: hash_of(HELD),
     "token.mint": lambda: refused(lambda: mint(SIGNING, "invite", 0, AT, bytes(16))),
