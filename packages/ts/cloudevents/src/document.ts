@@ -1,7 +1,7 @@
 // The JSON event format: one event as an object, and a batch as an array of them (CloudEvents'
 // JSON format, sections 3 and 4).
 
-import { textOf } from '@nightworksio/lunarlight-shared';
+import { textOf, thrownAs } from '@nightworksio/lunarlight-shared';
 import { base64, fromBase64 } from '@nightworksio/lunarlight-encoding';
 import { type Node, itemised, parseUnique, quoted } from '@nightworksio/lunarlight-json';
 
@@ -93,7 +93,7 @@ function eventsOf(batch: Node, limits: Limits): readonly Node[] {
 /** `error`, why an event is none, of the event at `place` of its batch. */
 function placed(error: unknown, place: number): CloudEventError {
     // Nothing else is thrown of an event that is being read.
-    const { kind, attribute } = error as CloudEventError;
+    const { kind, attribute } = thrownAs(error, CloudEventError);
     return new CloudEventError(kind, attribute, place);
 }
 
