@@ -138,6 +138,9 @@ lunarlight_port::port! {
     /// [`Received::Heard`], as a pong is, so a protocol judges silence by its
     /// own clock. A message longer than the handshake allowed closes it with
     /// `1009`, and is received as that close.
+    ///
+    /// Once it is over, every receive answers a close: with the code it
+    /// closed with first, whichever side closed it, or none where it broke off.
     pub trait WebSocket: Send {
         /// Sends `text` as a text message, each secret in it as its value.
         ///

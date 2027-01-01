@@ -1207,6 +1207,7 @@ dependencies = [
  "lunarlight-bytes",
  "lunarlight-http",
  "lunarlight-port",
+ "lunarlight-rand",
  "lunarlight-said",
  "lunarlight-secret",
  "zeroize",

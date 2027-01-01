@@ -31,6 +31,10 @@ What is here:
   same rules: a message no longer than its side takes, text that is
   UTF-8, a close with a code that is sent, a client's frames masked and
   a server's not, and every buffer that held a message wiped.
+- `Session`, one WebSocket after its handshake, a client's side or a
+  server's: what it answers of itself, what may be sent and when it is
+  over, with no connection of its own. An adapter is the loop that reads
+  and writes its bytes.
 - The `Dyn…` twin of each port, for the caller that chooses one at run
   time.
 
