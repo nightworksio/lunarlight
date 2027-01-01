@@ -350,12 +350,12 @@ pub(crate) mod tests {
     #[test]
     fn a_browser_s_output_is_read_as_far_as_the_most_a_look_reads() {
         let home = Scratch::new("shots-said").unwrap();
-        let log = home.path().join("output");
-        assert_eq!(said(&log), "");
+        let output = home.path().join("output");
+        assert_eq!(said(&output), "");
         let mut long = "a".repeat(MOST_LOG_BYTES);
         long.push_str("past it");
-        std::fs::write(&log, &long).unwrap();
-        assert_eq!(said(&log), "a".repeat(MOST_LOG_BYTES));
+        std::fs::write(&output, &long).unwrap();
+        assert_eq!(said(&output), "a".repeat(MOST_LOG_BYTES));
     }
 
     #[test]
