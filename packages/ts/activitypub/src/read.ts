@@ -10,10 +10,10 @@
 // keep a different one.
 
 import type { MediaReading } from '@nightworksio/lunarlight-http';
-import { type Bytes, Limits as BytesLimits, utf8 } from '@nightworksio/lunarlight-shared';
+import { type Bytes, Limits as BytesLimits, thrownAs, utf8 } from '@nightworksio/lunarlight-shared';
 import {
     type Json,
-    type JsonError,
+    JsonError,
     JsonNumber,
     JsonObject,
     Limits as JsonLimits,
@@ -102,7 +102,7 @@ export function object(body: Body, limits: Limits): JsonObject {
         return parseObject(bytesOf(body), within).value() as JsonObject;
     } catch (error) {
         // The JSON reader refuses bytes with a `JsonError`, and nothing else.
-        const { kind } = error as JsonError;
+        const { kind } = thrownAs(error, JsonError);
         if (kind === 'not_an_object') {
             throw refused('not_object');
         }
