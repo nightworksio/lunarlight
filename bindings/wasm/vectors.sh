@@ -17,10 +17,12 @@ cd "$(dirname "$0")/../.."
 # In bytes, gzipped. A budget is raised on purpose, in the change that needs
 # it. Those of redact, session, token, webauthn and redact with webhook are
 # the size of the build and about 1% more, and the others leave more room.
-# Every module carries lunarlight-withheld, which takes a credential out of
-# an error's words, and writes what an error says more as JSON; session and
-# token hand a credential they made beside their JSON. Most of redact
-# is the regex compiler its callers' patterns need, and Aho-Corasick.
+# Every module writes what an error says more as JSON; session and token
+# hand a credential they made beside their JSON. session, token and webauthn
+# quote no other system, so they carry none of lunarlight-withheld, which
+# takes a credential out of an error's words: `withholds` below holds them to
+# it, and their budgets are to be what the builds measure without it. Most of
+# redact is the regex compiler its callers' patterns need, and Aho-Corasick.
 # openid holds the rules of an ID token and their claim patterns, and the
 # ECDSA on P-256 and P-384, the RSA and the Ed25519 a token may be signed
 # with; webhook-id-token is openid beside webhook; webhook-sign the signer and the reader of a private key. webauthn
@@ -48,6 +50,17 @@ budget() {
   esac
 }
 
+# Whether the module $1 carries lunarlight-withheld: the table of letters its
+# rules read names by is in the module as it is written. The graph of crates
+# cannot tell, since each engine depends on it and the linker drops what
+# nothing reaches. One fixed sentence handed to a `Quoted`, as a refusal of
+# random bytes may be, brings all of it in.
+letters="$(sed -n 's/^\(Alphabetic .\{40\}\).*/\1/p' crates/lunarlight-unicode/data/alphabetic.txt)"
+[[ -n "$letters" ]]
+withholds() {
+  LC_ALL=C grep -a -q -F -e "$letters" "$1"
+}
+
 workerd=()
 if [[ "${1:-}" == "--workerd" ]]; then
   workerd=(--workerd "$(.github/scripts/miniflare.sh)")
@@ -67,6 +80,20 @@ for features in openid redact webhook webhook-id-token webhook-sign statement se
   if [[ "$size" -gt "$most" ]]; then
     failed=1
   fi
+  case "$features" in
+    session | token | webauthn)
+      if withholds "${built}/engines_bg.wasm"; then
+        echo "wasm ${features}: it carries lunarlight-withheld, and quotes no other system: a fixed sentence reaches a Quoted" >&2
+        failed=1
+      fi ;;
+    # What a store says of its failure is a quote, so this one carries it:
+    # where it is not found here, the check above looks for nothing.
+    webhook)
+      if ! withholds "${built}/engines_bg.wasm"; then
+        echo "wasm ${features}: lunarlight-withheld is not found in it, so no module is known to be without" >&2
+        failed=1
+      fi ;;
+  esac
   # A part of an engine that answers vectors of its own, as webhook-id-token
   # does, is run through with every vector of its engine, which the build
   # without it passes over the part's cases of. openid is run through with
