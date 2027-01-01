@@ -23,9 +23,7 @@ const DIGITS: ReadonlyMap<string, readonly string[]> = new Map(
     lines('digits').map(([system, digits]) => [system, Array.from(digits)]),
 );
 const NUMBERS = byTag('number');
-const LISTS: ReadonlyMap<string, ReadonlyMap<string, readonly string[]>> = new Map(
-    ['and', 'or', 'unit'].map((kind) => [kind, byTag(kind)]),
-);
+const LISTS = { and: byTag('and'), or: byTag('or'), unit: byTag('unit') };
 
 /**
  * What to look for a canonical locale as, in order: its language with its script and region, with
@@ -98,7 +96,7 @@ export function numberText(locale: Tag, number: string, fewest: number): string 
     const system = numbering(tag);
     let symbols = system === undefined ? undefined : first(NUMBERS, tags, `-u-nu-${system}`);
     if (symbols === undefined || symbols.length === 0) {
-        symbols = first(NUMBERS, tags) as readonly string[];
+        symbols = first(NUMBERS, tags);
     }
     const [own, point, separator, sizes, minus, minusAfter, plus, plusAfter] = symbols as [
         string,
@@ -111,8 +109,7 @@ export function numberText(locale: Tag, number: string, fewest: number): string 
         string,
     ];
     const digits = (system === undefined ? undefined : DIGITS.get(system)) ?? DIGITS.get(own);
-    const digit = (character: string): string =>
-        (digits as readonly string[])[Number(character)] as string;
+    const digit = (character: string): string => String(digits?.[Number(character)]);
     const sign = number.startsWith('-') ? '-' : number.startsWith('+') ? '+' : '';
     const [whole, fraction] = number.slice(sign.length).split('.') as [string, string?];
     const groups = sizes.split(',').map(Number) as [number, number, number];
@@ -143,7 +140,7 @@ function eleven(item: string): boolean {
     if (found === null || /^[.,]/.test(item.slice(found[0].length))) {
         return false;
     }
-    const [first, ...rest] = (found[1] as string).split('.') as [string, ...string[]];
+    const [first, ...rest] = String(found[1]).split('.') as [string, ...string[]];
     return first.length % 3 === 0 && rest.every((group) => group.length === 3);
 }
 
@@ -176,8 +173,7 @@ function joined(pattern: string, next: string): [string, string] {
     if (condition === undefined) {
         return around(plain);
     }
-    const holds = CONDITIONS.get(condition) as (item: string) => boolean;
-    return around(holds(next) ? (other as string) : plain);
+    return around(CONDITIONS.get(condition)?.(next) === true ? String(other) : plain);
 }
 
 /**
@@ -185,10 +181,7 @@ function joined(pattern: string, next: string): [string, string] {
  * parts of one measure (`unit`). Any other style is `and`.
  */
 export function listText(locale: Tag, items: readonly string[], style?: string): string {
-    const data = LISTS.get(style === 'or' || style === 'unit' ? style : 'and') as ReadonlyMap<
-        string,
-        readonly string[]
-    >;
+    const data = LISTS[style === 'or' || style === 'unit' ? style : 'and'];
     const [start, middle, end, pair] = first(data, candidates(locale.canonical())) as [
         string,
         string,
@@ -203,7 +196,7 @@ export function listText(locale: Tag, items: readonly string[], style?: string):
         const [between, after] = joined(pair, two);
         return one + between + two + after;
     }
-    const last = rest.pop() as string;
+    const last = String(rest.pop());
     // As ICU4X writes a list, only the pattern of its end or of a pair has a condition, and only
     // that writes what is after its second item.
     let text = one + around(start)[0] + two;

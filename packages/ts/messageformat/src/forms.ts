@@ -11,11 +11,11 @@
 // A count and a value are 64-bit unsigned numbers, as C's `unsigned long` is where it has 64 bits:
 // `+`, `-` and `*` wrap around.
 import type { Tag } from '@nightworksio/lunarlight-locale';
-import { lineAt, lossy, lower, MOST_U64 } from '@nightworksio/lunarlight-shared';
+import { isBlank, isDigit, lineAt, lossy, lower, MOST_U64 } from '@nightworksio/lunarlight-shared';
 import { Place } from '@nightworksio/lunarlight-lines';
 
 import { EVALUATED_DEPTH, MOST_FORMS, MOST_FORMS_BYTES, MOST_NODES, MOST_OPEN } from './bounds.ts';
-import { isDigit, item, width } from './chars.ts';
+import { item, width } from './chars.ts';
 import { Decimal } from './decimal.ts';
 import {
     type EvaluationKind,
@@ -55,9 +55,6 @@ const OPERATORS: readonly (readonly [string, number])[] = [
     ['/', 6],
     ['%', 6],
 ];
-
-const SPACE = 0x20;
-const TAB = 0x09;
 
 /** The value for a count, or why there is none. */
 type Evaluated = bigint | EvaluationKind;
@@ -220,10 +217,6 @@ function span(bytes: Uint8Array, at: number, wanted: (byte: number) => boolean):
     return end - at;
 }
 
-function isBlank(byte: number): boolean {
-    return byte === SPACE || byte === TAB;
-}
-
 /**
  * What is wrong with a header, and the bytes of what the caller gave that it is about, before the
  * line they are on is counted: reading stops at the first, so its line is counted once, by
@@ -266,10 +259,8 @@ function placed<T>(text: Uint8Array, read: () => T): T {
     try {
         return read();
     } catch (thrown) {
-        if (!(thrown instanceof Fault)) {
-            throw thrown;
-        }
-        const { kind, start, end, expected } = thrown;
+        // What reads a header throws a `Fault` alone.
+        const { kind, start, end, expected } = thrown as Fault;
         const place = new Place(start, lineAt(text, start, false));
         throw new Unreadable({ kind, place, start, end, expected });
     }
