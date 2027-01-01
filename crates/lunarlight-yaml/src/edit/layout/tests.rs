@@ -56,3 +56,13 @@ fn a_value_under_a_wide_margin_is_refused_for_its_bytes() {
     assert_eq!(refused.reason(), crate::Kind::TooLarge { limit });
     assert_eq!(refused.at(), limit);
 }
+
+#[test]
+fn an_item_of_an_item_is_two_columns_in_however_far_the_text_indents() {
+    let one = || Tree::from(Scalar::Integer(1));
+    let value = Tree::Sequence(vec![Tree::Sequence(vec![one(), one()])]);
+    let pieces = pieces(&[], &value);
+    let layout = Layout { step: 4, dash: 3 };
+    let block = layout.block(&pieces, 0, 99, "\n", Quoting::Core);
+    assert_eq!(block, "- - 1\n  - 1");
+}
