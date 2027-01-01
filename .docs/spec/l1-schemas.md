@@ -355,12 +355,19 @@ it; the data formats themselves are in [L1 formats](l1-formats.md).
   type that holds itself is named in a path (`/@Node`), which goes on there.
 - `_redacted(name, value)` answers a copy with `[REDACTED]` in place of each
   secret. Where a secret may be in a value and the value is not what its type
-  says, all of it is replaced. A member no type names is copied as it is.
+  says, all of it is replaced, and so is each item of a tuple that holds one.
+  Any other member no type names is copied as it is.
 - `_hiding(name, value)` holds the value in a dict that prints as that copy
   does, by `repr`, a log, `pprint` and in whatever holds it. It is else the
   dict it is: read, compared and written as JSON as the value.
 - Each dict and list read out of it hides its own, and so does what is put in
   later, a copy, a pickled one, and `|` with a plain dict on either side.
+- Both hide a marked member by its name as well, wherever it turns up in the
+  value: a newer service may send it in an object the schema does not name, in
+  another place, or in another form.
+- A dict or a list made by its own type alone, as `dataclasses.asdict` does,
+  hides every member any type of the package marks, and each text in a list
+  where any type marks the items of one.
 - A text or a number read out of it is the value and prints, and so does what
   `dict(held)`, `{**held}` or `json.dumps` makes of it. Both functions take the
   text shown in place of a secret, `[REDACTED]` by default.
