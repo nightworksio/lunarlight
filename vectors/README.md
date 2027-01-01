@@ -177,7 +177,9 @@ runtime's own, which tables of their own would make large.
 So a runtime whose Unicode is older than that crate's, or whose time zone
 database is older than the release the vectors were written from
 ([`schedule/README.md`](schedule/README.md)), can answer otherwise of what
-changed since. `packages/ts/tools/runtime.test.ts` fails on such a runtime.
+changed since. `packages/ts/tools/runtime.test.ts` fails on an older
+Unicode, and on older time zones where a vector names a zone whose rules
+changed since.
 
 ### An error
 
