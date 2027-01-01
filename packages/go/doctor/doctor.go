@@ -101,10 +101,7 @@ func NewReport(ctx context.Context, name string, checks []Check, extension strin
 		report["extension"] = extension
 	}
 	handle, err := native.Run(ctx, component, func(f *native.Frame) (*native.Handle, error) {
-		if _, err := f.Call("lunarlight_report_new", f.JSON(report), lend.Secrets(f, secrets), f.OutHandle()); err != nil {
-			return nil, err
-		}
-		return f.TakeHandle("lunarlight_report_free")
+		return f.Made("lunarlight_report_new", "lunarlight_report_free", f.JSON(report), lend.Secrets(f, secrets))
 	})
 	if err != nil {
 		return nil, err
@@ -119,10 +116,7 @@ func (r *Report) Close() { r.handle.Close() }
 // [Skip] where it has no check or every one was skipped.
 func (r *Report) Status(ctx context.Context) (Status, error) {
 	return native.Run(ctx, component, func(f *native.Frame) (Status, error) {
-		if _, err := f.Call("lunarlight_report_status", f.Handle(r.handle), f.OutStr()); err != nil {
-			return "", err
-		}
-		said, err := f.ReadStr()
+		said, err := f.StrOf("lunarlight_report_status", f.Handle(r.handle))
 		return Status(said), err
 	})
 }
@@ -131,11 +125,7 @@ func (r *Report) Status(ctx context.Context) (Status, error) {
 // and a failure with fail: 0 where it holds or was skipped.
 func (r *Report) ExitCode(ctx context.Context, warn, fail uint8) (uint8, error) {
 	return native.Run(ctx, component, func(f *native.Frame) (uint8, error) {
-		if _, err := f.Call("lunarlight_report_exit_code", f.Handle(r.handle), f.U32(uint32(warn)), f.U32(uint32(fail)), f.OutBool()); err != nil {
-			return 0, err
-		}
-		code, err := f.ReadU8()
-		return code, err
+		return f.U8Of("lunarlight_report_exit_code", f.Handle(r.handle), f.U32(uint32(warn)), f.U32(uint32(fail)))
 	})
 }
 
@@ -143,10 +133,7 @@ func (r *Report) ExitCode(ctx context.Context, warn, fail uint8) (uint8, error) 
 func (r *Report) rendering(ctx context.Context, name string, args func(f *native.Frame) []native.Arg) (string, error) {
 	return native.Run(ctx, component, func(f *native.Frame) (string, error) {
 		given := append([]native.Arg{f.Handle(r.handle)}, args(f)...)
-		if _, err := f.Call(name, append(given, f.OutBuffer())...); err != nil {
-			return "", err
-		}
-		return f.TakeText()
+		return f.TextOf(name, given...)
 	})
 }
 
