@@ -49,7 +49,7 @@ use crate::api::Forge;
 use crate::error::{Error, Kind};
 
 pub use alert::{AlertAction, AlertEvent};
-pub use check::{CheckEvent, CheckSuiteEvent};
+pub use check::{CheckEvent, CheckSuiteEvent, GITHUB_MOST_STATUS_BRANCHES};
 pub use comment::{CommentAction, CommentEvent, CommentOn};
 pub use deployment::DeploymentEvent;
 pub use issue::{IssueAction, IssueEvent};

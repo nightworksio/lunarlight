@@ -74,7 +74,15 @@
           "updated": "2019-05-15T15:20:33Z",
           "merged": null,
           "closed": null
-        }
+        },
+        "actor": {
+          "login": "Codertocat",
+          "bot": false
+        },
+        "reason": null,
+        "reviewers": null,
+        "requested_teams": null,
+        "merge_state": null
       }
     }
   }

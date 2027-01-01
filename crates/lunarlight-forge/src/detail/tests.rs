@@ -43,9 +43,14 @@ fn github_s_pull_request_says_its_node_its_repositories_and_its_merge() {
     assert_eq!(pull.head_repository(), Some("Fork/B"));
     assert_eq!(pull.fork(), Some(true));
     assert_eq!(pull.author().and_then(Account::id), Some(11));
-    let reviewers: Vec<_> = pull.reviewers().iter().map(Account::login).collect();
+    let reviewers: Vec<_> = pull
+        .reviewers()
+        .unwrap()
+        .iter()
+        .map(Account::login)
+        .collect();
     assert_eq!(reviewers, ["lead"]);
-    assert_eq!(pull.reviewers()[0].id(), Some(12));
+    assert_eq!(pull.reviewers().unwrap()[0].id(), Some(12));
     assert_eq!(pull.milestone(), Some("v2"));
     assert_eq!(pull.association(), Some("CONTRIBUTOR"));
     assert_eq!(pull.mergeable(), Some(true));
@@ -133,7 +138,7 @@ fn gitlab_s_merge_request_says_its_projects_its_pipeline_and_its_merge() {
     assert_eq!(pull.state(), State::Open);
     assert!(pull.locked());
     assert_eq!(pull.author().and_then(Account::id), Some(21));
-    assert_eq!(pull.reviewers()[0].login(), "lead");
+    assert_eq!(pull.reviewers().unwrap()[0].login(), "lead");
     assert_eq!(pull.milestone(), Some("v3"));
     assert_eq!(pull.merge_state(), Some("ci_must_pass"));
     assert_eq!(pull.conflicts(), Some(false));

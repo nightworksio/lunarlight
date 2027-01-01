@@ -741,6 +741,157 @@ fn a_gitlab_merge_request_names_who_acted_where_that_is_its_author_or_merger() {
     assert_eq!((unnamed.action(), unnamed.said()), (PullAction::Other, ""));
 }
 
+/// A merge request's event as GitLab sends it, its `reviewers` and
+/// `reviewer_ids` as they are given.
+fn hooked(action: &str, reviewers: &Value, ids: &Value) -> PullEvent {
+    let mut body = json!({
+        "user": { "username": "lead", "id": 12 },
+        "project": { "path_with_namespace": "g/a" },
+        "object_attributes": {
+            "iid": 3, "title": "x", "url": "https://gitlab.example/g/a/-/merge_requests/3",
+            "state": "opened", "action": action, "author_id": 9,
+            "detailed_merge_status": "not_approved",
+            "created_at": "2026-01-01 10:00:00 UTC",
+        },
+        "reviewers": reviewers,
+    });
+    body["object_attributes"]["reviewer_ids"] = ids.clone();
+    pull_of(read(Forge::GitLab, "Merge Request Hook", &body))
+}
+
+#[test]
+fn a_gitlab_merge_request_says_who_acted_who_reviews_and_where_its_merge_stands() {
+    let event = hooked(
+        "approval",
+        &json!([{ "username": "ana", "id": 7, "state": "unreviewed" }]),
+        &json!([7]),
+    );
+    assert_eq!(event.said(), "approval");
+    let actor = event.actor().unwrap();
+    assert_eq!((actor.login(), actor.id()), ("lead", Some(12)));
+    assert_eq!(event.reason(), None);
+    let pull = event.pull();
+    assert_eq!(pull.merge_state(), Some("not_approved"));
+    assert_eq!(pull.requested_teams(), None);
+    let reviewers: Vec<&str> = pull
+        .reviewers()
+        .unwrap()
+        .iter()
+        .map(Account::login)
+        .collect();
+    assert_eq!(reviewers, ["ana"]);
+}
+
+/// GitLab leaves `reviewers` out where there are none, and an older one
+/// names none of them either way.
+#[test]
+fn a_gitlab_merge_request_of_no_reviewers_is_told_from_one_that_does_not_say() {
+    let none = Value::Null;
+    for (reviewers, ids, told) in [
+        (&none, json!([]), Some(0)),
+        (&json!([]), Value::Null, Some(0)),
+        (&none, Value::Null, None),
+        // It names them by their ids alone, so who they are is not said.
+        (&none, json!([7]), None),
+    ] {
+        let event = hooked("update", reviewers, &ids);
+        let found = event.pull().reviewers().map(<[Account]>::len);
+        assert_eq!(found, told, "{reviewers} {ids}");
+    }
+}
+
+#[test]
+fn a_github_pull_request_s_event_says_who_did_it_and_why_it_left_the_queue() {
+    let of = |more: Value, pull: Value| {
+        let mut body = json!({
+            "action": "dequeued", "sender": { "login": "merge[bot]", "id": 5, "type": "Bot" },
+            "pull_request": {
+                "number": 3, "title": "x", "state": "open", "html_url": "u",
+                "created_at": "2026-01-01T00:00:00Z",
+            },
+            "repository": { "full_name": "acme/app" },
+        });
+        let merged = |into: &mut Value, from: Value| {
+            into.as_object_mut()
+                .unwrap()
+                .extend(from.as_object().unwrap().clone());
+        };
+        merged(&mut body, more);
+        merged(&mut body["pull_request"], pull);
+        pull_of(read(Forge::GitHub, "pull_request", &body))
+    };
+    let event = of(
+        json!({ "reason": "a word of GitHub's" }),
+        json!({
+            "requested_reviewers": [],
+            "requested_teams": [{ "slug": "core", "name": "The core" }, { "slug": "docs" }],
+        }),
+    );
+    assert_eq!(event.action(), PullAction::Other);
+    assert_eq!(event.reason(), Some("a word of GitHub's"));
+    assert_eq!(event.actor().map(Account::login), Some("merge[bot]"));
+    assert_eq!(event.pull().reviewers(), Some(&[][..]));
+    let teams = ["core".to_owned(), "docs".to_owned()];
+    assert_eq!(event.pull().requested_teams(), Some(&teams[..]));
+    let quiet = of(json!({ "sender": null }), json!({}));
+    assert_eq!((quiet.reason(), quiet.actor()), (None, None));
+    assert_eq!(quiet.pull().reviewers(), None);
+    assert_eq!(quiet.pull().requested_teams(), None);
+}
+
+#[test]
+fn a_status_says_the_branches_its_commit_is_on_and_whether_it_may_be_on_more() {
+    let of = |branches: Value| {
+        let body = json!({
+            "sha": SHA, "state": "success", "context": "ci", "branches": branches,
+            "repository": { "full_name": "acme/app" },
+        });
+        match read(Forge::GitHub, "status", &body) {
+            Event::Check(event) => event,
+            other => panic!("not a check: {other:?}"),
+        }
+    };
+    let named = |count: usize| {
+        let all: Vec<Value> = (0..count)
+            .map(|at| json!({ "name": format!("b{at}"), "commit": { "sha": SHA } }))
+            .collect();
+        of(Value::Array(all))
+    };
+    assert_eq!(named(2).branches().unwrap(), ["b0", "b1"]);
+    assert_eq!(named(0).branches(), Some(&[][..]));
+    assert_eq!(of(Value::Null).branches(), None);
+    assert!(!of(Value::Null).branches_cut_short());
+    assert!(!named(GITHUB_MOST_STATUS_BRANCHES - 1).branches_cut_short());
+    assert!(named(GITHUB_MOST_STATUS_BRANCHES).branches_cut_short());
+}
+
+#[test]
+fn a_gitlab_deployment_names_its_tier_and_what_there_is_of_its_commit() {
+    let of = |commit_url: Value| {
+        let body = json!({
+            "status": "success", "deployment_id": 15, "environment": "stage-eu",
+            "environment_tier": "staging", "short_sha": "279484c0",
+            "commit_title": "Add new file", "commit_url": commit_url,
+            "project": { "path_with_namespace": "g/a" },
+        });
+        match read(Forge::GitLab, "Deployment Hook", &body) {
+            Event::Deployment(event) => event.deployment().clone(),
+            other => panic!("not a deployment: {other:?}"),
+        }
+    };
+    let whole = format!("https://gitlab.example/g/a/-/commit/{SHA}");
+    for (url, sha) in [(json!(whole), Some(SHA)), (Value::Null, None)] {
+        let deployment = of(url);
+        assert_eq!(
+            (deployment.tier(), deployment.production()),
+            (Some("staging"), false)
+        );
+        assert_eq!(deployment.sha(), sha);
+        assert_eq!(deployment.short_sha(), Some("279484c0"));
+        assert_eq!(deployment.commit_title(), Some("Add new file"));
+    }
+}
+
 #[test]
 fn a_gitlab_merge_request_approved_is_a_review_sent_that_approves() {
     let body = json!({

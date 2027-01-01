@@ -20,8 +20,11 @@
           "id": 41,
           "environment": "staging",
           "production": false,
+          "tier": null,
           "ref": "main",
           "sha": "0123456789abcdef0123456789abcdef01234567",
+          "short_sha": null,
+          "commit_title": null,
           "task": "deploy",
           "description": null,
           "creator": {
@@ -39,8 +42,11 @@
           "id": 40,
           "environment": "production",
           "production": true,
+          "tier": null,
           "ref": "v1",
           "sha": "0123456789abcdef0123456789abcdef01234567",
+          "short_sha": null,
+          "commit_title": null,
           "task": "deploy",
           "description": "Release",
           "creator": {

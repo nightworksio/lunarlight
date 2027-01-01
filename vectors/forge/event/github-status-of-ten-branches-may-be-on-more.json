@@ -1,0 +1,67 @@
+{
+  "component": "forge",
+  "case": "event/github-status-of-ten-branches-may-be-on-more",
+  "input": {
+    "headers": [
+      [
+        "X-GitHub-Event",
+        "status"
+      ]
+    ],
+    "body": "{\"id\": 6805126730, \"sha\": \"6113728f27ae82c7b1a177c8d03f9e96e0adf246\", \"name\": \"Codertocat/Hello-World\", \"target_url\": null, \"context\": \"default\", \"description\": null, \"state\": \"success\", \"created_at\": \"2019-05-15T15:20:55+00:00\", \"updated_at\": \"2019-05-15T15:20:55+00:00\", \"repository\": {\"id\": 186853002, \"name\": \"Hello-World\", \"full_name\": \"Codertocat/Hello-World\", \"private\": false, \"html_url\": \"https://github.com/Codertocat/Hello-World\", \"description\": null, \"fork\": false, \"archived\": false, \"language\": \"Ruby\"}, \"sender\": {\"login\": \"Codertocat\", \"id\": 21031067, \"type\": \"User\"}, \"branches\": [{\"name\": \"b0\", \"commit\": {\"sha\": \"6113728f27ae82c7b1a177c8d03f9e96e0adf246\"}, \"protected\": false}, {\"name\": \"b1\", \"commit\": {\"sha\": \"6113728f27ae82c7b1a177c8d03f9e96e0adf246\"}, \"protected\": false}, {\"name\": \"b2\", \"commit\": {\"sha\": \"6113728f27ae82c7b1a177c8d03f9e96e0adf246\"}, \"protected\": false}, {\"name\": \"b3\", \"commit\": {\"sha\": \"6113728f27ae82c7b1a177c8d03f9e96e0adf246\"}, \"protected\": false}, {\"name\": \"b4\", \"commit\": {\"sha\": \"6113728f27ae82c7b1a177c8d03f9e96e0adf246\"}, \"protected\": false}, {\"name\": \"b5\", \"commit\": {\"sha\": \"6113728f27ae82c7b1a177c8d03f9e96e0adf246\"}, \"protected\": false}, {\"name\": \"b6\", \"commit\": {\"sha\": \"6113728f27ae82c7b1a177c8d03f9e96e0adf246\"}, \"protected\": false}, {\"name\": \"b7\", \"commit\": {\"sha\": \"6113728f27ae82c7b1a177c8d03f9e96e0adf246\"}, \"protected\": false}, {\"name\": \"b8\", \"commit\": {\"sha\": \"6113728f27ae82c7b1a177c8d03f9e96e0adf246\"}, \"protected\": false}, {\"name\": \"b9\", \"commit\": {\"sha\": \"6113728f27ae82c7b1a177c8d03f9e96e0adf246\"}, \"protected\": false}]}"
+  },
+  "expect": {
+    "ok": {
+      "forge": "github",
+      "name": "status",
+      "kind": "check",
+      "event": {
+        "repository": "Codertocat/Hello-World",
+        "source": {
+          "id": 186853002,
+          "name": "Hello-World",
+          "title": "Hello-World",
+          "path": "Codertocat/Hello-World",
+          "url": "https://github.com/Codertocat/Hello-World",
+          "visibility": "public",
+          "topics": null,
+          "properties": null,
+          "archived": false,
+          "fork": false,
+          "template": null,
+          "language": "Ruby"
+        },
+        "said": "",
+        "actor": {
+          "login": "Codertocat",
+          "bot": false
+        },
+        "check": {
+          "id": 6805126730,
+          "name": "default",
+          "kind": "status",
+          "state": "passed",
+          "said": "success",
+          "url": null,
+          "description": null,
+          "allowed_to_fail": false
+        },
+        "sha": "6113728f27ae82c7b1a177c8d03f9e96e0adf246",
+        "changed": "2019-05-15T15:20:55Z",
+        "branches": [
+          "b0",
+          "b1",
+          "b2",
+          "b3",
+          "b4",
+          "b5",
+          "b6",
+          "b7",
+          "b8",
+          "b9"
+        ],
+        "branches_cut_short": true
+      }
+    }
+  }
+}

@@ -40,8 +40,11 @@
           "id": 15,
           "environment": "production",
           "production": true,
+          "tier": "production",
           "ref": "master",
           "sha": "279484c09fbe69ededfced8c1bb6e6d24616b468",
+          "short_sha": "279484c0",
+          "commit_title": "Add new file",
           "task": null,
           "description": null,
           "creator": {
