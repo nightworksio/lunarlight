@@ -486,7 +486,10 @@ impl FakeFiles {
 
     /// Fails the next call with `error`, with nothing read, written or
     /// removed: a link on the way, a directory that is somebody else's, a
-    /// full disk.
+    /// full disk. One of [`FilesErrorKind::Unflushed`] is answered once the
+    /// call was done, as a disk answers it, here and from
+    /// [`fail_writes`](Self::fail_writes) and
+    /// [`fail_every_write`](Self::fail_every_write) alike.
     pub fn fail_next(&self, error: FilesError) {
         self.0.lock().fails = Some(error);
     }
@@ -632,6 +635,10 @@ impl FakeFiles {
         *count = count.saturating_add(1);
         let next = tree.fails.take();
         let answered = match next.or_else(|| tree.told.fault(place.segments(), call)) {
+            // What is not flushed is done all the same.
+            Some(error) if error.reason() == FilesErrorKind::Unflushed => {
+                answer(&mut tree).and(Err(error))
+            }
             Some(error) => Err(error),
             None => answer(&mut tree),
         };
