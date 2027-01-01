@@ -299,6 +299,16 @@ The others are in [L2 engines](l2.md),
   code, and the level. What the description says of the patch levels is
   not read. Google's sample chains are among the vectors. The
   TS package's `AndroidAttest` is built by `of` in place of `builder`.
+- `KeyDescription::unverified` reads what an Android phone says of a key
+  out of its chain by itself, for a server that never learns the challenge
+  its app drew: the challenge, the levels it was attested and is kept at,
+  its origin as the secure hardware and as the operating system say, whether
+  any app may use it, whether the phone booted verified, and the packages
+  and signers it was made for. It checks that no certificate above the
+  key's own carries a description, and nothing else: no signature, root,
+  date or status list, so it is a claim until the caller has checked those,
+  as its documentation lists. Any fault is `key_description`. The TS
+  package's is `unverifiedKeyDescription`.
 - The kinds, in that order: `configuration`, `rp_id`, `app_id`,
   `android_apps`, `origins`,
   `top_origins`, `algorithms`, `formats`, `roots`, `status_list`,
