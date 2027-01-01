@@ -12,7 +12,7 @@ import pytest
 
 from lunarlight.secret import Secret
 from lunarlight.token import MOST_SUBJECT_BYTES, TOTP_DIGITS, TOTP_STEP, Codes, Key, TokenError, Totp, mint, read
-from lunarlight_testing import tables
+from lunarlight_testing import raising, tables
 
 # The seed and the armour of a PEM are each written in two halves, and RFC
 # 6238's secret as the digits it is, so that no scanner reads them as real
@@ -46,6 +46,24 @@ def test_nothing_held_prints_its_secret() -> None:
     assert repr(totp.digits(7)) == "Totp(digits=7)"
     assert totp.base32().expose() == SECRET
     assert SECRET not in repr(totp.uri("Notes", "ada"))
+
+
+def test_no_traceback_of_a_refusal_shows_what_was_handed_as_a_text() -> None:
+    # Each is written in two halves, as a traceback shows the lines it is of.
+    shown = raising(lambda: Totp.from_base32("no-base32" + "-at-all"))
+    assert "TokenError" in shown
+    assert "no-base32-at-all" not in shown.lower()
+    past = raising(lambda: Totp.from_base32(SECRET).check(NOW, "9182" + "7364", after=-1))
+    assert "TokenError" in past
+    assert "91827364" not in past
+
+
+def test_half_of_a_character_is_in_no_secret_and_no_code() -> None:
+    # An error of Python's own would carry the whole of either.
+    with pytest.raises(TokenError) as refused:
+        Totp.from_base32(SECRET + "\udcff")
+    assert refused.value.kind == "bad_secret"
+    assert Totp.from_base32(SECRET).check(NOW, "12345\udcff") is None
 
 
 def test_what_is_written_wrong_is_refused() -> None:

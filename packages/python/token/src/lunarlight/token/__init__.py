@@ -21,7 +21,7 @@ of its own. What the engine refuses raises :class:`TokenError`, whose
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
 from datetime import UTC, datetime, timedelta
 from enum import Enum
 from typing import Any, Final, Literal, NamedTuple
@@ -29,7 +29,7 @@ from urllib.parse import quote
 
 import lunarlight_native
 from lunarlight.secret import Lent, Secret, instant
-from lunarlight_native import Failed, Failure, Fault, Refusal, _native
+from lunarlight_native import Failed, Failure, Fault, Refusal, _native, shown, whole
 
 __all__ = [
     "MOST_SUBJECT_BYTES",
@@ -97,11 +97,13 @@ def _raised(failure: Failure) -> TokenError | Fault | ValueError:
     return lunarlight_native.error(failure, {}, default=_refusal)
 
 
-def _called(call: Callable[..., Any], *given: Any) -> Any:
-    """What ``call`` answers ``given``, each refusal raised as this package
-    raises it."""
+def _called(call: Callable[..., Any], *given: Any, lent: Lent) -> Any:
+    """What ``call`` answers ``given`` and the secrets ``lent``, each refusal
+    raised as this package raises it. The secrets are exposed in the call
+    itself, so that none is a local of this frame, which a traceback that
+    shows them would show."""
     try:
-        return call(*given)
+        return call(*given, lent.expose())
     except Failure as failure:
         raise _raised(failure) from None
 
@@ -176,11 +178,13 @@ class MintedCode(NamedTuple):
     kept: str
 
 
-def _secret(written: str, made: list[str], field: str) -> tuple[dict[str, Any], Secret]:
-    """The JSON ``written`` of an answer, and the secret it names as
-    ``field`` by its place among ``made``."""
-    answered: dict[str, Any] = json.loads(written)
-    return answered, Secret(made[answered[field]["secret"]])
+def _secret(answer: Iterator[Any], field: str) -> tuple[dict[str, Any], Secret]:
+    """The JSON of an ``answer``, and the secret it names as ``field`` by its
+    place among those beside it. The answer is read a part at a time, each
+    secret held as it is read, so that none is a local of a frame."""
+    answered: dict[str, Any] = json.loads(next(answer))
+    made = list(map(Secret, next(answer)))
+    return answered, made[answered[field]["secret"]]
 
 
 def mint(
@@ -206,8 +210,7 @@ def mint(
     for name, given in (("subject", subject), ("issuer", issuer), ("audience", audience)):
         if given is not None:
             request[name] = given
-    written, made = _called(_native.token_mint, json.dumps(request), random, lent.expose())
-    answered, token = _secret(written, made, "token")
+    answered, token = _secret(iter(_called(_native.token_mint, json.dumps(request), random, lent=lent)), "token")
     return Minted(token, answered["hash"], _at(answered["issued"]), _at(answered["expires"]))
 
 
@@ -237,7 +240,7 @@ def read(
     for name, given in optional:
         if given is not None:
             request[name] = given
-    claims = json.loads(_called(_native.token_read, json.dumps(request), lent.expose()))
+    claims = json.loads(_called(_native.token_read, json.dumps(request), lent=lent))
     return Claims(
         claims["key_id"],
         claims["purpose"],
@@ -252,8 +255,10 @@ def read(
 
 def random_token(random: bytes) -> Drawn:
     """A token of 32 of ``random`` alone, and its hash."""
-    written, made = _called(_native.token_random, random)
-    answered, token = _secret(written, made, "token")
+    try:
+        answered, token = _secret(iter(_native.token_random(random)), "token")
+    except Failure as failure:
+        raise _raised(failure) from None
     return Drawn(token, answered["hash"])
 
 
@@ -262,7 +267,7 @@ def _hashed(token: Secret, written: str | None) -> Any:
     request: dict[str, Any] = {"token": {"secret": lent.place(token)}}
     if written is not None:
         request["written"] = written
-    return json.loads(_called(_native.token_hash, json.dumps(request), lent.expose()))
+    return json.loads(_called(_native.token_hash, json.dumps(request), lent=lent))
 
 
 def hash_of(token: Secret) -> str:
@@ -291,6 +296,7 @@ class Codes:
         self._key = key
         self._digits = digits
 
+    @shown
     def __repr__(self) -> str:
         return f"Codes(digits={self._digits!r})"
 
@@ -304,8 +310,7 @@ class Codes:
         """A code for ``purpose`` and ``subject``, drawn from ``random``."""
         lent = Lent()
         request = self._request(lent, purpose, subject)
-        written, made = _called(_native.token_code_mint, json.dumps(request), random, lent.expose())
-        answered, code = _secret(written, made, "code")
+        answered, code = _secret(iter(_called(_native.token_code_mint, json.dumps(request), random, lent=lent)), "code")
         return MintedCode(code, answered["kept"])
 
     def kept(self, purpose: str, subject: str, code: Secret) -> str:
@@ -313,7 +318,7 @@ class Codes:
         lent = Lent()
         request = self._request(lent, purpose, subject)
         request["code"] = {"secret": lent.place(code)}
-        kept: str = json.loads(_called(_native.token_code_kept, json.dumps(request), lent.expose()))
+        kept: str = json.loads(_called(_native.token_code_kept, json.dumps(request), lent=lent))
         return kept
 
     def holds(self, kept: str, purpose: str, subject: str, presented: Secret) -> bool:
@@ -323,7 +328,7 @@ class Codes:
         request = self._request(lent, purpose, subject)
         request["kept"] = kept
         request["presented"] = {"secret": lent.place(presented)}
-        holds: bool = json.loads(_called(_native.token_code_holds, json.dumps(request), lent.expose()))
+        holds: bool = json.loads(_called(_native.token_code_holds, json.dumps(request), lent=lent))
         return holds
 
 
@@ -363,11 +368,15 @@ class Totp:
         :raises TokenError: of kind ``bad_secret`` where it is no base32 of a
             secret of 16 to 64 bytes.
         """
-        written = text.replace(" ", "").rstrip("=").upper()
-        totp = cls(Secret(text), None)
-        # What was read is written as base32 writes it: what the engine read
-        # is whole bytes, so this is the same secret, and the same codes.
-        totp._secret = Secret(written)
+        held = Secret(whole(text))
+        # As base32 writes it: what the engine reads is whole bytes, so this
+        # is the same secret, and the same codes.
+        written = held.derived(held.expose().replace(" ", "").rstrip("=").upper())
+        # The engine may refuse it, and a traceback that shows this frame
+        # would show a secret handed as a text.
+        del text
+        totp = cls(held, None)
+        totp._secret = written
         return totp
 
     def digits(self, digits: int) -> Totp:
@@ -377,6 +386,7 @@ class Totp:
         """
         return Totp(self._secret, digits)
 
+    @shown
     def __repr__(self) -> str:
         return f"Totp(digits={self._digits!r})"
 
@@ -417,7 +427,7 @@ class Totp:
         lent = Lent()
         request = self._request(lent)
         request["step"] = step
-        return Secret(_called(_native.token_totp_code, json.dumps(request), lent.expose()))
+        return Secret(_called(_native.token_totp_code, json.dumps(request), lent=lent))
 
     def check(
         self, now: datetime, presented: str, after: int | Literal[_Untaken.UNTAKEN] = _Untaken.UNTAKEN
@@ -433,9 +443,11 @@ class Totp:
         """
         lent = Lent()
         request = self._request(lent)
+        request["presented"] = {"secret": lent.place(Secret(whole(presented)))}
+        # A code is a credential, let go of before anything can refuse.
+        del presented
         request["now"] = _milliseconds(now)
-        request["presented"] = {"secret": lent.place(Secret(presented))}
         if after is not _Untaken.UNTAKEN:
             request["after"] = after
-        held: int | None = json.loads(_called(_native.token_totp_check, json.dumps(request), lent.expose()))
+        held: int | None = json.loads(_called(_native.token_totp_check, json.dumps(request), lent=lent))
         return held
