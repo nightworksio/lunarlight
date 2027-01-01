@@ -74,8 +74,7 @@
 //!   [`ToTls`], or an application of its own, such as the health routes alone,
 //!   which is answered however many clients the process has.
 //! - **It bounds the places of one client** where `lunarlight-native`'s
-//!   [`PerClient`](lunarlight_native::clients::PerClient) is set, and leaves it to the
-//!   proxy in front otherwise. A client is an IPv4 address or a network of
+//!   `PerClient` is set, and leaves it to the proxy in front otherwise. A client is an IPv4 address or a network of
 //!   IPv6, and past its bound a connection is closed as it is accepted. Behind
 //!   a proxy the application trusts, each request counts for the client the
 //!   proxy names, and one more is answered `429`.
@@ -157,8 +156,7 @@
 //!   names none; [`Polling`], how its queues are polled.
 //! - [`Connections`], how the connections of its clients are held,
 //!   [`Full`], what becomes of one that finds no place,
-//!   [`PerClient`](lunarlight_native::clients::PerClient), how many places one
-//!   may take,
+//!   `lunarlight-native`'s `PerClient`, how many places one may take,
 //!   and [`Protocols`], what they may speak; [`trusted_proxies`], the proxies
 //!   in front of the process.
 //! - [`Host`], the process opened, with what it hands an application:
