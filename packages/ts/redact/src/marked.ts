@@ -24,7 +24,10 @@ export interface Marked {
  * Takes out the last mark of `found` where it goes on past `end` and is named, and so is not written
  * yet: a value of another name that starts further on and overlaps it would make it the plain marker.
  */
-export function leftOpen(found: Marked, end: number): (Mark & { readonly shown: Uint8Array }) | undefined {
+export function leftOpen(
+    found: Marked,
+    end: number,
+): (Mark & { readonly shown: Uint8Array }) | undefined {
     const last = found.marks.at(-1);
     if (
         found.covered <= end ||
