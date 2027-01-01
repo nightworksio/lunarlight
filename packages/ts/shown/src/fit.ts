@@ -123,42 +123,43 @@ export interface Cut {
  */
 export function shownWithin(value: string | Uint8Array, most: number, cut: Cut = {}): string {
     counted(most);
-    const [mark, marked] = held(cut.mark ?? ELLIPSIS, most);
-    const middle = cut.middle === true;
-    const back = middle ? Math.floor((most - marked) / 2) : 0;
-    const front = most - marked - back;
-    let written = '';
-    let taken = 0;
-    // What is kept of the start, and the last pieces, of which the end keeps those that fit it.
-    let kept = '';
-    const last: string[] = [];
-    for (const piece of pieces(value)) {
-        taken += columns(piece);
-        if (taken > most && !middle) {
-            break;
-        }
-        written += taken > most ? '' : piece;
-        kept = taken > front ? kept : written;
-        if (middle) {
-            last.push(piece);
-        }
+    const whole = held(value, most);
+    if (whole.all) {
+        return whole.written;
     }
-    return taken > most ? trimmedWhiteEnd(kept) + mark + ending(last, back) : written;
+    const mark = held(cut.mark ?? ELLIPSIS, most);
+    const left = most - mark.taken;
+    const back = cut.middle === true ? Math.floor(left / 2) : 0;
+    const start = trimmedWhiteEnd(held(value, left - back).written);
+    return start + mark.written + (cut.middle === true ? ending([...pieces(value)], back) : '');
 }
 
-/** As much of `mark` as `most` columns hold, as it is shown, and how many it takes. */
-function held(mark: string, most: number): readonly [string, number] {
+/** What {@link held} keeps of a text. */
+interface Kept {
+    /** It, as it is shown. */
+    readonly written: string;
+    /** How many columns it takes. */
+    readonly taken: number;
+    /** Whether it is all of the text. */
+    readonly all: boolean;
+}
+
+/**
+ * As much of the start of `text` as `most` columns hold. It is read no further than the first piece
+ * that does not fit, so a cut of a long text costs what is kept of it.
+ */
+function held(text: string | Uint8Array, most: number): Kept {
     let written = '';
     let taken = 0;
-    for (const piece of pieces(mark)) {
+    for (const piece of pieces(text)) {
         const wide = taken + columns(piece);
         if (wide > most) {
-            break;
+            return { written, taken, all: false };
         }
         written += piece;
         taken = wide;
     }
-    return [written, taken];
+    return { written, taken, all: true };
 }
 
 /** The last of `pieces` that fit `most` columns, without the white space they start with. */
