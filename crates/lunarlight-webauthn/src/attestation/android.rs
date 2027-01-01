@@ -188,6 +188,18 @@ impl<'a> Description<'a> {
         self.attested.min(self.kept)
     }
 
+    /// Where the attestation was made and where the key is kept, each
+    /// numbered as [`Description::level`] answers.
+    pub(crate) const fn levels(&self) -> [u8; 2] {
+        [self.attested, self.kept]
+    }
+
+    /// The content of the key's origin, as the operating system and as the
+    /// secure hardware write it, in that order.
+    pub(crate) const fn origins(&self) -> [Option<&'a [u8]>; 2] {
+        [self.software.origin, self.hardware.origin]
+    }
+
     /// Whether the secure hardware itself says the keystore made the key.
     pub(crate) fn generated_in_hardware(&self) -> bool {
         self.hardware.origin == Some(GENERATED)

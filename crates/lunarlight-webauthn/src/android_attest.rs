@@ -53,7 +53,7 @@ use lunarlight_crypto::x509::{Certificate, ChainError, MOST_CHAIN};
 use lunarlight_crypto::{PublicKey, Verifier, decode_base64url};
 use serde_json::{Map, Value};
 
-use crate::attestation::{Trust, X5c, certificates, described, rooted};
+use crate::attestation::{Description, Trust, X5c, certificates, described, rooted};
 use crate::error::{Error, Kind};
 use crate::party::{Keystore, MOST_CONFIGURATION_BYTES, Unrooted, listed_once, root, texts};
 use crate::status::StatusList;
@@ -111,7 +111,7 @@ impl SecurityLevel {
     }
 
     /// The level a description numbers `level`, which it reads as 0 to 2.
-    const fn numbered(level: u8) -> Self {
+    pub(crate) const fn numbered(level: u8) -> Self {
         match level {
             0 => Self::Software,
             1 => Self::TrustedEnvironment,
@@ -360,11 +360,7 @@ impl AndroidAttest {
         };
         let (own, chain) = certificates(&x5c)?;
         let description = described(&chain).ok_or(Kind::KeyDescription)?;
-        let application = match description.applications()[..] {
-            [] => None,
-            [named] => Some(Application::read(named).ok_or(Kind::KeyDescription)?),
-            _ => return Err(Kind::KeyDescription.into()),
-        };
+        let application = Application::named_by(&description)?;
         if description.challenge != challenge
             || description.for_all_applications()
             || !description.generated()
@@ -546,12 +542,30 @@ fn app_of(members: &Map<String, Value>) -> Result<AndroidApp, Error> {
 /// The app a key's description names, its `AttestationApplicationId`: the
 /// packages that share the app's user, each with its version code, and the
 /// SHA-256 of each certificate they are signed with.
-struct Application<'a> {
-    packages: Vec<(&'a [u8], i64)>,
-    digests: Vec<&'a [u8]>,
+#[derive(Default)]
+pub(crate) struct Application<'a> {
+    pub(crate) packages: Vec<(&'a [u8], i64)>,
+    pub(crate) digests: Vec<&'a [u8]>,
 }
 
 impl<'a> Application<'a> {
+    /// The app `description` names, where it names one.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::KeyDescription`] where it names one twice, or not as an app
+    /// is written.
+    pub(crate) fn named_by(description: &Description<'a>) -> Result<Option<Self>, Error> {
+        match description.applications()[..] {
+            [] => Ok(None),
+            [named] => match Self::read(named) {
+                Some(application) => Ok(Some(application)),
+                None => Err(Kind::KeyDescription.into()),
+            },
+            _ => Err(Kind::KeyDescription.into()),
+        }
+    }
+
     /// The app `field`, a field's content, names: an `OCTET STRING` holding
     /// a `SEQUENCE` of a `SET` of packages, each a `SEQUENCE` of its name,
     /// an `OCTET STRING`, and its version, an `INTEGER`, and a `SET` of
