@@ -9,6 +9,7 @@
 // to a request the server behind it finished. So the branch is read after it, and where it is says
 // what became of the move.
 
+import { thrownAs } from '@nightworksio/lunarlight-shared';
 import type { HttpRequest, HttpResponse } from '@nightworksio/lunarlight-http';
 
 import { HEADS } from './branch.ts';
@@ -104,7 +105,7 @@ export function moveUnsaid(response: HttpResponse): ForgeError | undefined {
         return moved === undefined ? malformed() : undefined;
     } catch (error) {
         // All that reading an answer throws.
-        return error as ForgeError;
+        return thrownAs(error, ForgeError);
     }
 }
 
