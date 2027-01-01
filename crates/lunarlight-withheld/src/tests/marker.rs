@@ -68,6 +68,48 @@ fn a_marker_of_several_words_is_read_back_as_the_marker_and_not_as_a_value() {
 }
 
 #[test]
+fn a_front_of_a_marker_is_a_value_and_is_withheld() {
+    // A marker made of letters has fronts that are passwords.
+    let hidden = Withholder::new("hidden").unwrap();
+    for (line, shown) in [
+        ("password: hid", "password: hidden"),
+        ("password: hidden", "password: hidden"),
+        ("password:", "password:"),
+        ("refused: api_key=h", "refused: api_key=hidden"),
+        (
+            "refused: api_key: hid twice",
+            "refused: api_key: hidden twice",
+        ),
+    ] {
+        assert_eq!(hidden.withheld(line), shown);
+    }
+    assert_eq!(hidden.path_without_credentials("/keys/h"), "/keys/hidden");
+    assert_eq!(withheld("password: [RED"), format!("password: {REDACTED}"));
+}
+
+#[test]
+fn a_marker_of_several_words_is_one_word_wherever_it_stands() {
+    let rules = worded();
+    for line in [
+        "refused: api_key: (set, not shown) twice",
+        "refused: api_key=(set, not shown) twice",
+        "refused: https://(set, not shown)@host.example/keys/(set, not shown) twice",
+    ] {
+        assert_eq!(rules.withheld(line), line);
+    }
+    assert_eq!(
+        rules.words(" a  b(set, not shown)c\td "),
+        ["a", "b(set, not shown)c", "d"]
+    );
+    assert_eq!(rules.words(" \t"), Vec::<&str>::new());
+    // White space around a marker is no part of what is read back.
+    let spaced = Withholder::new(" not shown ").unwrap();
+    for line in ["password: not shown", "refused: api_key: not shown twice"] {
+        assert_eq!(spaced.withheld(line), line);
+    }
+}
+
+#[test]
 fn a_marker_that_shows_nothing_is_refused() {
     assert_eq!(Withholder::new(""), None);
     assert_eq!(Withholder::new("  \t"), None);
