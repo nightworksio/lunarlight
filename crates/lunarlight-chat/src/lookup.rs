@@ -13,7 +13,7 @@ use lunarlight_http::status::NOT_FOUND;
 use lunarlight_http::{Request, Response};
 use lunarlight_json::Value;
 
-use crate::act::{escaped, segment};
+use crate::act::{escaped, mastodon_status, segment};
 use crate::answer::{MOST_ANSWER_BYTES, Posted, member, object};
 use crate::error::{Error, Kind};
 use crate::history::{
@@ -141,7 +141,7 @@ impl Target {
                 )
             }
             Back::Mastodon { base } => {
-                format!("{base}/api/v1/statuses/{}", segment(self.vendor, id)?)
+                format!("{base}/{}", mastodon_status(id)?)
             }
             Back::Gotify { base } => {
                 let since =

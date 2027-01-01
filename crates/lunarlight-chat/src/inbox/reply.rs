@@ -21,7 +21,7 @@ use crate::answer::MOST_ANSWER_BYTES;
 use crate::bot::MOST_TEAMS_BOT_BYTES;
 use crate::button::{self, Button, MOST_BUTTONS};
 use crate::error::{Error, Kind};
-use crate::request::{JSON, MATRIX_MESSAGE, activities_url, room_url};
+use crate::request::{JSON, MATRIX_MESSAGE, activity_url, room_url};
 use crate::target::{DISCORD_API, Sections, Target};
 use crate::vendor::{
     MOST_DISCORD_CONTENT_CHARS, MOST_MATRIX_CONTENT_BYTES, MOST_SLACK_SECTION_CHARS, Vendor,
@@ -281,11 +281,7 @@ impl Target {
                 if origin_of(base).is_none_or(|own| under(service, &own).is_none()) {
                     return Err(Error::of(Kind::BadUrl, vendor));
                 }
-                let url = format!(
-                    "{}/{}",
-                    activities_url(service, conversation)?,
-                    segment(vendor, activity)?
-                );
+                let url = activity_url(service, conversation, activity)?;
                 let request = Request::new(Method::Post, SecretText::plain(url));
                 Ok(self.sent(request, Some(teams(part.body(), activity, carried.buttons))))
             }

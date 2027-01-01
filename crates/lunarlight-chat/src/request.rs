@@ -416,9 +416,20 @@ pub(crate) fn room_url(base: &str, room: &str) -> Result<String, Error> {
 /// # Errors
 ///
 /// [`Kind::BadId`] as [`segment`].
-pub(crate) fn activities_url(base: &str, conversation: &str) -> Result<String, Error> {
+fn activities_url(base: &str, conversation: &str) -> Result<String, Error> {
     let conversation = segment(Vendor::Teams, conversation)?;
     Ok(format!("{base}/v3/conversations/{conversation}/activities"))
+}
+
+/// The URL of the activity `id` among them: one to edit, to delete or to
+/// reply to.
+///
+/// # Errors
+///
+/// [`Kind::BadId`] as [`segment`].
+pub(crate) fn activity_url(base: &str, conversation: &str, id: &str) -> Result<String, Error> {
+    let activities = activities_url(base, conversation)?;
+    Ok(format!("{activities}/{}", segment(Vendor::Teams, id)?))
 }
 
 #[cfg(test)]

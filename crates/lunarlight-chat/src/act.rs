@@ -20,7 +20,7 @@ use crate::answer::{MOST_ANSWER_BYTES, Posted, member, names_thread, object};
 use crate::error::{Error, Kind};
 use crate::forum::{DISCORD_CROSSPOSTED, DISCORD_OPENED};
 use crate::history::items;
-use crate::request::{JSON, MATRIX_MESSAGE, activities_url, room_url};
+use crate::request::{JSON, MATRIX_MESSAGE, activity_url, room_url};
 use crate::target::{Target, Way};
 use crate::thread::{Thread, narrow};
 use crate::vendor::Vendor;
@@ -289,11 +289,7 @@ impl Target {
             ),
             (Way::Api { base, place, .. }, Vendor::Teams) => Request::new(
                 Method::Put,
-                SecretText::plain(format!(
-                    "{}/{}",
-                    activities_url(base, place)?,
-                    segment(vendor, id)?
-                )),
+                SecretText::plain(activity_url(base, place, id)?),
             ),
             (Way::Api { base, place, .. }, Vendor::Matrix) => {
                 let most = self
@@ -329,11 +325,9 @@ impl Target {
                 )
                 .repeatable()
             }
-            (Way::Server { base, .. }, Vendor::Mastodon) => under(
-                Method::Put,
-                base,
-                &format!("api/v1/statuses/{}", segment(vendor, id)?),
-            ),
+            (Way::Server { base, .. }, Vendor::Mastodon) => {
+                under(Method::Put, base, &mastodon_status(id)?)
+            }
             _ => return Err(Error::of(Kind::Unsupported, vendor)),
         };
         Ok(self.sent(request, Some(body)))
@@ -379,11 +373,7 @@ impl Target {
             (Way::Api { base, place, .. }, Vendor::Teams) => (
                 Request::new(
                     Method::Delete,
-                    SecretText::plain(format!(
-                        "{}/{}",
-                        activities_url(base, place)?,
-                        segment(vendor, id)?
-                    )),
+                    SecretText::plain(activity_url(base, place, id)?),
                 ),
                 None,
             ),
@@ -395,14 +385,9 @@ impl Target {
                 let room = room_url(base, place)?;
                 (redaction(&room, id, &txn)?, Some("{}".to_owned()))
             }
-            (Way::Server { base, .. }, Vendor::Mastodon) => (
-                under(
-                    Method::Delete,
-                    base,
-                    &format!("api/v1/statuses/{}", segment(vendor, id)?),
-                ),
-                None,
-            ),
+            (Way::Server { base, .. }, Vendor::Mastodon) => {
+                (under(Method::Delete, base, &mastodon_status(id)?), None)
+            }
             _ => return Err(Error::of(Kind::Unsupported, vendor)),
         };
         Ok(self.sent(request, body))
@@ -493,8 +478,8 @@ impl Target {
                     Method::Post,
                     base,
                     &format!(
-                        "api/v1/statuses/{}/{}",
-                        segment(vendor, id)?,
+                        "{}/{}",
+                        mastodon_status(id)?,
                         if pin { "pin" } else { "unpin" }
                     ),
                 ),
@@ -738,6 +723,18 @@ fn discord_message(channel: &str, id: &str) -> Result<String, Error> {
     let channel = segment(Vendor::Discord, channel)?;
     let id = segment(Vendor::Discord, id)?;
     Ok(format!("channels/{channel}/messages/{id}"))
+}
+
+/// The path of the Mastodon status `id`.
+///
+/// # Errors
+///
+/// [`Kind::BadId`] as [`segment`].
+pub(crate) fn mastodon_status(id: &str) -> Result<String, Error> {
+    Ok(format!(
+        "api/v1/statuses/{}",
+        segment(Vendor::Mastodon, id)?
+    ))
 }
 
 /// A request of `method` to `path` under the API at `base`.
