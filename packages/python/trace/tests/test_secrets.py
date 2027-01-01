@@ -76,6 +76,15 @@ def test_an_export_hands_its_secrets_over_as_they_were_bound() -> None:
         assert handed.misdirected("evil.example", True) is not None
 
 
+def test_what_a_collector_answers_is_shown_by_its_status_and_length() -> None:
+    sent = Sent(401, [("set-cookie", TOKEN)], f"no {TOKEN}".encode())
+    assert (repr(sent), str(sent), f"{[sent]}") == (
+        "Sent(401, 16 bytes)",
+        "Sent(401, 16 bytes)",
+        "[Sent(401, 16 bytes)]",
+    )
+
+
 def test_a_collector_s_header_is_a_secret() -> None:
     endpoint = Endpoint.json(URL)
     with pytest.raises(TypeError):
