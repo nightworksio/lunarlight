@@ -45,6 +45,10 @@
 //! that is held, since the instance ends with the handler. Work that waits
 //! for what never comes is cut, and `worked` says so in a line.
 //!
+//! A job an answer wakes is not run, as a component waits for no instant past
+//! its answer, and the application logs so; a host whose platform calls it
+//! again later takes the job with `Exchange::woken` first, and keeps it.
+//!
 //! The work a handler leaves through a `Leave` is started among it, and cut
 //! at its deadline. Each piece the instance's end leaves undone is named by
 //! `unfinished`, a line each, and told so before the handler returns.

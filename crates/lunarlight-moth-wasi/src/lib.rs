@@ -91,9 +91,9 @@
 //! held: the instance ends with the handler, so nothing is kept for the
 //! next. Work that waits for what never comes is cut, and a line says so.
 //!
-//! A job an answer wakes, a `lunarlight_moth::Wake`, is left on it: the
-//! component waits for no instant past its answer, and no entry of it runs
-//! a job.
+//! A job an answer wakes, a `lunarlight_moth::Wake`, is not run: the component
+//! waits for no instant past its answer, and no entry of it runs a job. The
+//! application logs a warning that names the job.
 //!
 //! A panic traps, as WebAssembly unwinds nothing: the instance ends, the
 //! application answers nothing, and the host answers the request `500` with
