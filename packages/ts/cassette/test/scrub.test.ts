@@ -17,7 +17,7 @@ import {
 import { thrown } from '../../tools/thrown.ts';
 import { type Rewrite, rewritten } from '../src/json.ts';
 import { bytesOf } from '../src/body.ts';
-import { leaks } from '../src/leak.ts';
+import { leaks as placed } from '../src/leak.ts';
 import { COMPRESSED_MAGIC, COMPRESSED_TYPES } from '../src/scrub.ts';
 import { answered, answeredWith, asked, askedWith, exchange, exposed, headers } from './make.ts';
 
@@ -137,6 +137,9 @@ function gate(): Gate {
     return new Gate([new Secret(SECRET), new Secret('long'.repeat(9))]);
 }
 
+/** Each place {@link placed} finds, as it says itself. */
+const leaks = (...given: Parameters<typeof placed>): string[] => placed(...given).map(String);
+
 /** `text` as JSON writes it. */
 const escaped = (text: string): string => JSON.stringify(text);
 
@@ -165,6 +168,18 @@ test('each place is named and nothing is quoted', () => {
     expect(
         leaks(gate(), { exchanges: [quiet, exchange(asked(URL), answered(200, SECRET))] }, []),
     ).toEqual(['exchange 1, in the body of the response']);
+    const echoed = exchange(asked(URL, [['X-Key', SECRET]]), answered(200, SECRET));
+    expect(
+        placed(gate(), { exchanges: [echoed] }, []).map(({ exchange: at, part, of, name }) => [
+            at,
+            part,
+            of,
+            name,
+        ]),
+    ).toEqual([
+        [0, 'header', 'request', 'X-Key'],
+        [0, 'body', 'response', undefined],
+    ]);
     const sent = askedWith(asked(URL), { body: new Held(utf8(SECRET)) });
     expect(leaks(gate(), { exchanges: [{ request: sent, answer: 'broken' }] }, [])).toEqual([
         'exchange 0, in the body of the request',
@@ -263,7 +278,7 @@ test('a refusal names each place that still holds a credential, a line each', ()
     const body = answered(200, 'hunt&#47;er2');
     const recording = new Cassette([exchange(asked(URL), body), exchange(asked(URL), body)]);
     const refusal = thrown(() => knowing('hunt/er2').scrubbed(recording)) as Refused;
-    expect([refusal.message, refusal.places]).toEqual([
+    expect([refusal.message, refusal.places.map(String)]).toEqual([
         'the cassette would hold a credential:\n- exchange 0, in the body of the response\n- exchange 1, in the body of the response',
         ['exchange 0, in the body of the response', 'exchange 1, in the body of the response'],
     ]);
@@ -305,7 +320,7 @@ test('a secret written otherwise is refused', () => {
     expect(refusal.message).toBe(
         'the cassette would hold a credential:\n- exchange 0, in the body of the response',
     );
-    expect([refusal.name, refusal.kind, refusal.places]).toEqual([
+    expect([refusal.name, refusal.kind, refusal.places.map(String)]).toEqual([
         'Refused',
         'leak',
         ['exchange 0, in the body of the response'],
@@ -572,7 +587,9 @@ test('what is taken from a URL and written otherwise is refused', () => {
     ]);
     const refusal = thrown(() => resetting().scrubbed(recorded));
     expect(refusal).toBeInstanceOf(Refused);
-    expect((refusal as Refused).places).toEqual(['exchange 0, in the body of the response']);
+    expect((refusal as Refused).places.map(String)).toEqual([
+        'exchange 0, in the body of the response',
+    ]);
 });
 
 // The markers a request was recorded with stay, and what is around them is read on its own.

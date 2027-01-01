@@ -16,7 +16,7 @@ import { carries, held, masked, withholds } from './credentials.ts';
 import { Cassette } from './file.ts';
 import { Given, type Ids } from './ids.ts';
 import { type Rewrite, rewritten as rewrittenJson } from './json.ts';
-import { leaks, listed } from './leak.ts';
+import { type Place, leaks, listed } from './leak.ts';
 import { Marked, REDACTED, alone, outside } from './marker.ts';
 import * as messages from './messages.ts';
 import { parsed } from './parse.ts';
@@ -108,11 +108,11 @@ export class Refused extends Error implements Says {
     /** What it says, in no language. */
     readonly said: Said;
     readonly kind: RefusedKind;
-    /** Each place that still holds a credential, as a sentence. */
-    readonly places: readonly string[];
+    /** Each place that still holds a credential. */
+    readonly places: readonly Place[];
 
     /** @internal */
-    constructor(kind: RefusedKind, message: Told, places: readonly string[] = []) {
+    constructor(kind: RefusedKind, message: Told, places: readonly Place[] = []) {
         super(message.english);
         this.said = message.said;
         this.kind = kind;
@@ -120,7 +120,7 @@ export class Refused extends Error implements Says {
     }
 
     /** A refusal for the credentials still in each of `places`. */
-    static leak(places: readonly string[]): Refused {
+    static leak(places: readonly Place[]): Refused {
         return new Refused('leak', messages.refusedLeak(listed(places)), places);
     }
 }
