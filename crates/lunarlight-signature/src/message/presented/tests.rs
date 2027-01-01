@@ -314,7 +314,7 @@ fn a_signature_with_no_expiry_is_too_old_for_the_default_demands_after_five_minu
     let demands = Demands::new(&DEMANDED);
     let made = shown(Some(1000), None, false, None);
     let at = |second| Timestamp::from_second(second).unwrap();
-    assert_eq!(made.meets(&demands, at(1360)), Ok(()));
+    assert_eq!(made.meets(&demands, at(1360)).map(drop), Ok(()));
     assert_eq!(made.meets(&demands, at(1361)), Err(Refused::Lasting));
 }
 
