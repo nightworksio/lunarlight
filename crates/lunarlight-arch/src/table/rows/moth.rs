@@ -1,6 +1,6 @@
 //! The rows of Moth: its core, its features, its hosts and its derives.
 
-use crate::layout::{Role, Row};
+use crate::layout::{Bans, Role, Row};
 use crate::table::{Component, Layer, core};
 
 /// Every crate of Moth.
@@ -190,8 +190,11 @@ pub(super) const MOTH: &[Component] = &[
     // The custom handler of an Azure Function app, a native process over
     // `moth-hyper` that the Functions host forwards to: `http` the
     // invocations it takes ahead of the application, `jiff` the instant a
-    // timer was invoked at, `tokio` its listener.
+    // timer was invoked at, `tokio` its listener. The route prefix that keeps
+    // a client off its invocations may be a variable of the process, which it
+    // reads, the ban it lifts.
     Component {
+        bans: Bans::Lifts(&["std::env::vars_os"]),
         outside: Some(&["http", "jiff", "tokio"]),
         ..Row::new("lunarlight-moth-azure", Layer::MothHosts, Role::Host)
     },

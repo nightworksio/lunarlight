@@ -402,3 +402,44 @@ fn the_bindings_have_the_names_a_function_s_json_gives_them() {
     assert_eq!(MESSAGE, "message");
     assert_eq!(ASIDE, "aside");
 }
+
+#[test]
+fn a_timer_looks_at_a_job_of_a_moment_and_runs_it_once_that_has_come() {
+    let moment = instant("2026-12-14T03:00:00Z");
+    let held = Arc::new(Mutex::new(Some(moment)));
+    let (asked, posted) = (Arc::clone(&held), Arc::clone(&held));
+    let runs = Arc::new(Mutex::new(Vec::new()));
+    let noted = Arc::clone(&runs);
+    let app = App::new(())
+        .schedule_at(
+            "post",
+            move |_| {
+                let earliest = *asked.lock().unwrap();
+                async move { Ok::<_, io::Error>(earliest) }
+            },
+            move |_, fired: Fired| {
+                noted.lock().unwrap().push(fired.due());
+                *posted.lock().unwrap() = None;
+                async { Ok::<(), io::Error>(()) }
+            },
+        )
+        .unwrap();
+    let app = answered(app.start(Runs::nothing().jobs()))
+        .unwrap()
+        .unwrap();
+    let (notes, _) = redacted();
+    let invocations = Invocations::new(Arc::new(app), None, Wakes::none(), notes);
+    for (now, ran) in [
+        ("2026-12-14T02:59:59Z", 0),
+        ("2026-12-14T03:00:30Z", 1),
+        ("2026-12-14T03:01:30Z", 1),
+    ] {
+        let request = Request::post("/post").body(timer(now).into_bytes());
+        let request = request.unwrap();
+        assert!(invocations.takes(request.method(), request.uri().path()));
+        let answer = answered(invocations.answer(request)).unwrap();
+        assert_eq!(answer.status(), StatusCode::OK, "{now}");
+        assert_eq!(runs.lock().unwrap().len(), ran, "{now}");
+    }
+    assert_eq!(*runs.lock().unwrap(), [moment]);
+}

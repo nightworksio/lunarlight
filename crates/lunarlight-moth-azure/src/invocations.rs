@@ -40,6 +40,8 @@ pub const DUE_AFTER: Duration = Duration::from_secs(1);
 enum Function<'a> {
     /// The job of the name.
     Job(&'a str),
+    /// The job of a moment of the name, which a timer has looked at.
+    Moment(&'a str),
     /// The queue, and the consumers of each queue of the application.
     Queue(&'a Queues, QueueName),
 }
@@ -65,8 +67,8 @@ struct Invocation {
 /// function's name, a job of the application or a queue it consumes, and
 /// is the application's otherwise. The Functions host forwards a client's
 /// request under its route prefix, `api` unless `host.json` says otherwise,
-/// so no client's request reaches the path of an invocation while the
-/// prefix is not empty.
+/// so no client's request reaches the path of an invocation: the handler
+/// serves no function where the prefix is empty or a function's name.
 pub(crate) struct Invocations<C, K: Hold> {
     app: Arc<App<C, K>>,
     queues: Option<Queues>,
@@ -109,6 +111,9 @@ impl<C: Send + Sync + 'static, K: Hold> Invocations<C, K> {
         if let Some((job, _)) = self.app.jobs().find(|(job, _)| *job == name) {
             return Some(Function::Job(job));
         }
+        if let Some(job) = self.app.moments().find(|job| *job == name) {
+            return Some(Function::Moment(job));
+        }
         let queues = self.queues.as_ref()?;
         let queue = queues.names().find(|queue| queue.as_str() == name)?;
         Some(Function::Queue(queues, queue.clone()))
@@ -125,21 +130,32 @@ impl<C: Send + Sync + 'static, K: Hold> Invocations<C, K> {
             return answer(StatusCode::BAD_REQUEST, None, &[said]);
         };
         match function {
-            Function::Job(name) => self.fired(name, &invocation).await,
+            Function::Job(name) => self.fired(name, false, &invocation).await,
+            Function::Moment(name) => self.fired(name, true, &invocation).await,
             Function::Queue(queues, queue) => self.delivered(queues, queue, invocation).await,
         }
     }
 
     /// The answer to the invocation of the job `name`'s timer: the job run
-    /// for the instant it was due at, as [`due`](Self::due) says. The job it
+    /// for the instant it was due at, as [`due`](Self::due) says, or, where it
+    /// `looks`, for the moment the application names where that has come by the
+    /// instant the timer was invoked at, and not at all otherwise. The job it
     /// wakes is left for the process to run.
-    async fn fired(&self, name: &str, invocation: &Invocation) -> Response<Vec<u8>> {
+    async fn fired(&self, name: &str, looks: bool, invocation: &Invocation) -> Response<Vec<u8>> {
         let Some(at) = invocation.at else {
             let said = "the invocation of a timer names no instant it was invoked at";
             self.notes.write(Level::Warning, said);
             return answer(StatusCode::BAD_REQUEST, None, &[said]);
         };
-        match self.app.fire(name, self.due(name, at)).await {
+        let due = if looks {
+            self.app.moment(name).await.filter(|moment| *moment <= at)
+        } else {
+            Some(self.due(name, at))
+        };
+        let Some(due) = due else {
+            return answer(StatusCode::OK, None, &[]);
+        };
+        match self.app.fire(name, due).await {
             Ok(wake) => {
                 if let Some(wake) = wake {
                     let now = SystemTime::try_from(SystemClock.now()).unwrap_or(at);
