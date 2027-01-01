@@ -301,6 +301,9 @@ fn dates(shown: &[u8]) -> Option<(i64, i64)> {
     Some((first, last))
 }
 
+/// The instant the seconds of a certificate's dates are counted from.
+const EPOCH: jiff::civil::DateTime = jiff::civil::date(1970, 1, 1).at(0, 0, 0, 0);
+
 /// The moment the next element of `reader` writes, in seconds since the Unix
 /// epoch: a `UTCTime` of `YYMMDDHHMMSSZ`, whose years from 50 are of the
 /// 1900s, or a `GeneralizedTime` of `YYYYMMDDHHMMSSZ`, each in whole seconds
@@ -330,8 +333,10 @@ fn moment(reader: &mut Reader<'_>) -> Option<i64> {
     let part = |at: usize| rest.get(at..at + 2)?.parse::<i8>().ok();
     let written =
         jiff::civil::DateTime::new(year, part(0)?, part(2)?, part(4)?, part(6)?, part(8)?, 0);
-    let at = jiff::tz::Offset::UTC.to_timestamp(written.ok()?).ok()?;
-    Some(at.as_second())
+    // Counted by the calendar: the last day of 9999, which a certificate
+    // writes for no end at all (RFC 5280, 4.1.2.5), is past the last instant
+    // a `Timestamp` holds.
+    Some(written.ok()?.duration_since(EPOCH).as_secs())
 }
 
 /// Why TLS could not be made.
