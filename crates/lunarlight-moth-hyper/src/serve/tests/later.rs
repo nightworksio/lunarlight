@@ -1,7 +1,9 @@
 //! The work a handler leaves, started as it is left, and named where the
 //! stop leaves it undone.
 
-use lunarlight_moth::{Later, Leave, Refusal, Undone};
+use lunarlight_moth::{Group, Idempotent, Later, Leave, Refusal, Undone};
+use lunarlight_store::Once;
+use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock};
 
 use super::*;
 
@@ -133,4 +135,50 @@ async fn telling_the_work_left_undone_that_hangs_is_cut_and_said() {
         LAST.as_millis()
     );
     assert!(said.iter().any(|line| line.contains(&cut)), "{said:?}");
+}
+
+/// A payment with the key `a`, after which the connection closes.
+const PAYING: &[u8] = b"POST /pay HTTP/1.1\r\nHost: notes.example\r\nIdempotency-Key: a\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+
+#[tokio::test(start_paused = true)]
+async fn a_payment_whose_client_hangs_up_is_finished_and_answered_when_it_is_sent_again() {
+    let keys = vec!["once".to_owned()];
+    let once = Once::new(
+        FakeKv::default(),
+        StoppedClock::default(),
+        FakeRandom::seeded(1),
+        keys,
+    );
+    let caller = |_: http::Method| Some("7".to_owned());
+    let payments = Group::new("/pay").idempotent(Idempotent::new(once, caller).finishing());
+    let (begun, mut beginning) = mpsc::unbounded_channel();
+    let work = move || {
+        let begun = begun.clone();
+        async move {
+            begun.send(()).ok();
+            tokio::time::sleep(SECOND).await;
+            "paid"
+        }
+    };
+    let app = App::new(())
+        .later(Later::new(std::num::NonZeroUsize::MIN))
+        .group(payments, |app| app.post("", work))
+        .unwrap();
+    let (first, server) = connected(PAYING).await;
+    let (mut again, other) = duplex(65_536);
+    let listener = Given(VecDeque::from([Ok(server), Ok(other)]));
+    let asking = async {
+        beginning.recv().await.unwrap();
+        drop(first);
+        tokio::time::sleep(SECOND * 2).await;
+        again.write_all(PAYING).await.unwrap();
+        (answer(again).await, beginning.try_recv().is_err())
+    };
+    let ((answered, begun_once), said) = asked(app, listener, within(SECOND), asking).await;
+    assert!(answered.ends_with("\r\n\r\npaid"), "{answered}");
+    assert!(begun_once);
+    assert!(
+        !said.iter().any(|line| line.contains("not done")),
+        "{said:?}"
+    );
 }
