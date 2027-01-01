@@ -79,6 +79,13 @@
 //!   as `unique` then, and `not_an_object` at a value that is none. It is
 //!   `false` where it is left out, and with it `base64` may stand for
 //!   `text`, for bytes that are no UTF-8.
+//! - `itemised/…`: `input` is `{ "text", "limits", "way", "beside" }`, and
+//!   `base64` may stand for `text`. `way` is a list of the name of each
+//!   member on the way to the lists, `null` for every one, and `beside`, which
+//!   may be left out, the names of the members kept beside it. `expect` is
+//!   `{ "ok": { "outer", "items" } }` as `Itemised` reads it: the text of the
+//!   outer part, and each item, its text or `{ "error", "at" }`, the kind it
+//!   is refused for and the byte in the item.
 //! - `duration/…`: `input` is `{ "text", "unit" }`, `unit` being the symbol
 //!   of a unit of time as `units` writes it: `ms`, `s`, `m`, `h`, `d` or
 //!   `w`. `expect` is `{ "ok": "<nanoseconds>" }`, the span of time
@@ -125,8 +132,8 @@ mod runner {
         self, Answer, Batched, Call, Failure, Id, Invalid, Params, Reply, Request, Version,
     };
     use lunarlight_json::{
-        Document, Edits, Error, Indent, Integers, Limits, LineEnd, New, Node, Options, Pointer,
-        Session, Step, Unit, Value, parse, parse_object, parse_unique,
+        Document, Edits, Error, Indent, Integers, Itemised, Limits, LineEnd, New, Node, Options,
+        Pointer, Session, Step, Toward, Unit, Value, parse, parse_object, parse_unique,
     };
     use lunarlight_testkit::vectors::described::unbase64;
     use lunarlight_testkit::vectors::{Bounds, Vector};
@@ -163,6 +170,9 @@ mod runner {
         object: bool,
         base64: Option<String>,
         bits: Option<String>,
+        way: Option<Vec<Option<String>>>,
+        #[serde(default)]
+        beside: Vec<String>,
     }
 
     /// One edit of a session, with the fields its method takes.
@@ -201,13 +211,39 @@ mod runner {
             if !self.object {
                 return self.document().err();
             }
-            let bytes = match &self.base64 {
+            self.options()
+                .and_then(|options| parse_object(&self.bytes(), &options).map(drop))
+                .err()
+        }
+
+        /// The bytes the case gives: its `base64`, or its text.
+        fn bytes(&self) -> Vec<u8> {
+            match &self.base64 {
                 Some(written) => unbase64(written).expect("the base64 is base64"),
                 None => self.text.clone().into_bytes(),
-            };
-            self.options()
-                .and_then(|options| parse_object(&bytes, &options).map(drop))
-                .err()
+            }
+        }
+
+        /// The outer part of the text and each of its items.
+        fn itemised(&self) -> Result<Json, Error> {
+            let way = self.way.as_deref().expect("the vector names a way");
+            let way: Vec<Toward<'_>> = way
+                .iter()
+                .map(|step| step.as_deref().map_or(Toward::Each, Toward::Named))
+                .collect();
+            let beside: Vec<&str> = self.beside.iter().map(String::as_str).collect();
+            let bytes = self.bytes();
+            let read = Itemised::of(&bytes, &self.options()?, &way, &beside)?;
+            let outer = read.outer()?;
+            let items: Vec<Json> = read
+                .items()
+                .iter()
+                .map(|item| match item.read() {
+                    Ok(item) => json!(item.text()),
+                    Err(error) => json!({ "error": error.kind(), "at": error.at() }),
+                })
+                .collect();
+            Ok(json!({ "outer": outer.text(), "items": items }))
         }
 
         fn bounds(&self) -> Limits {
@@ -340,6 +376,8 @@ mod runner {
                 Json::Null,
                 |error| json!({ "error": error.kind(), "at": error.at(), "line": error.line() }),
             ))
+        } else if case.starts_with("itemised/") {
+            input.itemised()
         } else if case.starts_with("duration/") {
             input
                 .options()

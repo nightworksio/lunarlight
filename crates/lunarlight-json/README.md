@@ -21,6 +21,9 @@ an edit is a list of byte ranges to replace.
   is. `parse_frame` reads a text so within its reader's own limits,
   and refuses it as one of the reader's own reasons, a `Refusal`,
   which is how a message of a connection is read.
+- `Itemised` reads a list of many people's things item by item, so
+  that one nested too deep, or that is no JSON inside, costs no other: a
+  batch of events, or what every member of every room wrote.
 - `Document::set`, `put`, `insert`,
   `remove` and `rename` plan an
   edit by path as `Edits`, which a caller applies with
