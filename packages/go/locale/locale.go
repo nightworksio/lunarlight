@@ -190,15 +190,21 @@ func (t *Tag) derived(ctx context.Context, name string) (*Tag, error) {
 
 // Canonical is the one form of the tags that mean the same (RFC 5646,
 // 4.5).
-func (t *Tag) Canonical(ctx context.Context) (*Tag, error) { return t.derived(ctx, "lunarlight_tag_canonical") }
+func (t *Tag) Canonical(ctx context.Context) (*Tag, error) {
+	return t.derived(ctx, "lunarlight_tag_canonical")
+}
 
 // Maximize is the tag with the script and region it leaves out, as CLDR
 // finds them likely. It refuses with a [*TagError] of kind
 // `no_likely_subtags` a language CLDR knows nothing of.
-func (t *Tag) Maximize(ctx context.Context) (*Tag, error) { return t.derived(ctx, "lunarlight_tag_maximize") }
+func (t *Tag) Maximize(ctx context.Context) (*Tag, error) {
+	return t.derived(ctx, "lunarlight_tag_maximize")
+}
 
 // Minimize is the shortest tag that [Tag.Maximize] gives the same tag for.
-func (t *Tag) Minimize(ctx context.Context) (*Tag, error) { return t.derived(ctx, "lunarlight_tag_minimize") }
+func (t *Tag) Minimize(ctx context.Context) (*Tag, error) {
+	return t.derived(ctx, "lunarlight_tag_minimize")
+}
 
 // Validate asks the IANA registry whether each subtag exists. It refuses
 // with a [*TagError] of kind `unregistered`, with the first subtag that
@@ -229,11 +235,15 @@ func (t *Tag) name(ctx context.Context, name string) (string, bool, error) {
 
 // EnglishName is what CLDR calls the language in English, and false where
 // it calls it nothing.
-func (t *Tag) EnglishName(ctx context.Context) (string, bool, error) { return t.name(ctx, "lunarlight_tag_english_name") }
+func (t *Tag) EnglishName(ctx context.Context) (string, bool, error) {
+	return t.name(ctx, "lunarlight_tag_english_name")
+}
 
 // OwnName is what CLDR calls the language in that language, and false
 // where it calls it nothing.
-func (t *Tag) OwnName(ctx context.Context) (string, bool, error) { return t.name(ctx, "lunarlight_tag_own_name") }
+func (t *Tag) OwnName(ctx context.Context) (string, bool, error) {
+	return t.name(ctx, "lunarlight_tag_own_name")
+}
 
 // Direction is which way the language is written.
 func (t *Tag) Direction(ctx context.Context) (Direction, error) {

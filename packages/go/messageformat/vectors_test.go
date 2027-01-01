@@ -647,7 +647,9 @@ func answer(given map[string]any, expected any) (any, error) {
 		return nil, fmt.Errorf("%v asks other than one thing", asked)
 	}
 	question, held := asked[0], given[asked[0]]
-	read := func(text string) (*messageformat.Message, error) { return messageformat.Parse(context.Background(), text, syntax) }
+	read := func(text string) (*messageformat.Message, error) {
+		return messageformat.Parse(context.Background(), text, syntax)
+	}
 	switch question {
 	case "parse":
 		return underTexts(held, func(text string) (any, error) { return parse(text, syntax) })
