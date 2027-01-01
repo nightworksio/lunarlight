@@ -95,11 +95,10 @@ pub use bot_framework::{bot_framework_cloud, bot_framework_endorsement, check_bo
 #[cfg(feature = "webhook-sign")]
 pub use sign::{check_private_key, refused_to_sign, sign};
 
-use std::cmp::Ordering;
 use std::future::Future;
 use std::sync::Arc;
 
-use jiff::{SignedDuration, Timestamp};
+use jiff::Timestamp;
 use lunarlight_crypto::JwkSet;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::Headers;
@@ -221,10 +220,10 @@ pub fn verify(request: &str, body: &[u8], secrets: &[&Secret]) -> Result<Verifie
     let delivery: Delivery = read(request)?;
     let mut scheme = chosen(delivery.vendor.as_deref(), delivery.scheme.as_ref())?;
     if let Some(seconds) = delivery.tolerance {
-        scheme = scheme.tolerance(lasting(seconds));
+        scheme = scheme.tolerance_in_seconds(seconds);
     }
     if let Some(most) = delivery.most_signatures {
-        scheme = scheme.most_signatures(counted(most));
+        scheme = scheme.most_signatures_of(most);
     }
     let headers = arrived(delivery.headers, secrets)?;
     let keys: Keys = delivery
@@ -262,28 +261,6 @@ pub const MOST_TOLERANCE: i64 = lunarlight_webhook::MOST_TOLERANCE.as_secs();
 /// The most signatures of one delivery that are tried, and the most a
 /// caller may let one carry: the engine's, for a binding that names it.
 pub const MOST_SIGNATURES: usize = lunarlight_webhook::MOST_SIGNATURES;
-
-/// `seconds`, a tolerance, as a duration the engine takes in whole
-/// seconds: one past what a duration holds as the longest or the shortest
-/// there is, which the engine takes as its bound or as none.
-fn lasting(seconds: f64) -> SignedDuration {
-    SignedDuration::try_from_secs_f64(seconds).unwrap_or(match seconds.partial_cmp(&0.0) {
-        Some(Ordering::Less) => SignedDuration::MIN,
-        // Past the longest, or no number at all: the engine holds either
-        // to its own bound.
-        _ => SignedDuration::MAX,
-    })
-}
-
-/// `most`, a bound on the signatures, as the whole number the engine
-/// takes: its fraction dropped, none below none, and the engine's bound
-/// past it, however far.
-fn counted(most: f64) -> usize {
-    (1..=lunarlight_webhook::MOST_SIGNATURES)
-        .rev()
-        .find(|&count| u32::try_from(count).is_ok_and(|count| most >= f64::from(count)))
-        .unwrap_or(0)
-}
 
 /// The scheme a request names, as `vendor`, or describes, as `scheme`.
 fn chosen<'a>(vendor: Option<&str>, own: Option<&'a Own>) -> Result<Scheme<'a>, Failure> {

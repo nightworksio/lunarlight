@@ -351,19 +351,6 @@ fn the_bounds_are_the_engine_s() {
 }
 
 #[test]
-fn a_bound_is_taken_whole_and_outside_its_range_as_the_nearer_end() {
-    assert_eq!(counted(f64::MAX), 16);
-    assert_eq!(counted(16.5), 16);
-    assert_eq!(counted(15.99), 15);
-    assert_eq!(counted(0.99), 0);
-    assert_eq!(counted(-0.5), 0);
-    assert_eq!(lasting(-1e300), SignedDuration::MIN);
-    assert_eq!(lasting(1e300), SignedDuration::MAX);
-    assert_eq!(lasting(1.5), SignedDuration::from_millis(1500));
-    assert_eq!(lasting(f64::NAN), SignedDuration::MAX);
-}
-
-#[test]
 fn a_store_that_fails_is_never_quoted_and_one_that_cannot_be_read_is_the_hosts_mistake() {
     let task = asked(stripe().once(NOW));
     let unkept = done(task.answer(r#"{ "error": "unreachable" }"#)).unwrap_err();
