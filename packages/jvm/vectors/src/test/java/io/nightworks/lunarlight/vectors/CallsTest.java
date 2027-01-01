@@ -72,7 +72,7 @@ class CallsTest {
             assertEquals(held.bound(), spelling.bound());
             assertEquals(held.expires(), spelling.expires());
         }
-        assertEquals("a%20b", Spellings.spelled("a b", "url"));
+        assertEquals("YSBi", Spellings.spelled("a b", "base64"));
     }
 
     @Test
