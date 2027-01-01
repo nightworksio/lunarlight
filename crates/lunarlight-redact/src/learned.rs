@@ -22,8 +22,9 @@ use std::fmt;
 use std::future::Future;
 use std::num::NonZeroUsize;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
-use jiff::{SignedDuration, Timestamp};
+use jiff::Timestamp;
 use lunarlight_clock::Clock;
 use lunarlight_secret::{Secret, SecretError, SecretText, Secrets};
 
@@ -118,8 +119,8 @@ pub struct LearnedBuilder {
     rules: Builder,
     shortest: NonZeroUsize,
     many: NonZeroUsize,
-    margin: SignedDuration,
-    retained: SignedDuration,
+    margin: Duration,
+    retained: Duration,
     spelled: bool,
     clock: Option<Arc<dyn Clock + Send>>,
 }
@@ -142,6 +143,11 @@ impl LearnedBuilder {
     /// The same, letting go by `clock` of a value once it can no longer be
     /// valid: [`Learned::MARGIN`] after its expiry where it has one, and
     /// [`Learned::RETAINED`] after it was last sent where it was only sent.
+    ///
+    /// A clock that could not be read, or whose time no `Timestamp` holds,
+    /// tells [`Timestamp::MIN`] or [`Timestamp::MAX`]. No value is let go at
+    /// either, and one sent then is held for as long as the process runs, as
+    /// nothing says when that was.
     #[must_use]
     pub fn timed(self, clock: impl Clock + Send + 'static) -> Self {
         Self {
@@ -150,16 +156,18 @@ impl LearnedBuilder {
         }
     }
 
-    /// The same, holding a value `margin` past its expiry.
+    /// The same, holding a value `margin` past its expiry: a length of time
+    /// with no sign, as one below none would let a value go before it
+    /// expires.
     #[must_use]
-    pub fn margin(self, margin: SignedDuration) -> Self {
+    pub fn margin(self, margin: Duration) -> Self {
         Self { margin, ..self }
     }
 
     /// The same, holding a value that was only sent for `retained` after it
     /// was last sent.
     #[must_use]
-    pub fn retained(self, retained: SignedDuration) -> Self {
+    pub fn retained(self, retained: Duration) -> Self {
         Self { retained, ..self }
     }
 
@@ -236,8 +244,16 @@ impl fmt::Debug for Learned {
 }
 
 impl Held {
+    /// The time, where there is a clock: the first instant there is where it
+    /// tells none. The last there is stands for none too, as it is what a
+    /// clock tells of any time past it, and every value would be let go.
     fn now(&self) -> Option<Timestamp> {
-        self.settings.clock.as_ref().map(Clock::now)
+        let now = self.settings.clock.as_ref().map(Clock::now)?;
+        Some(if now == Timestamp::MAX {
+            Timestamp::MIN
+        } else {
+            now
+        })
     }
 
     /// `secret` held until `until`, or longer where it is held longer, and
@@ -332,7 +348,7 @@ impl Held {
 
     /// The time `by` after `from`, or for as long as the process runs where
     /// that is past the last time there is.
-    fn after(from: Timestamp, by: SignedDuration) -> Until {
+    fn after(from: Timestamp, by: Duration) -> Until {
         from.checked_add(by).map_or(Until::Ever, Until::At)
     }
 
@@ -358,12 +374,12 @@ impl Held {
 impl Learned {
     /// How long after its expiry a value is still held, for a clock that
     /// runs behind the one that set it.
-    pub const MARGIN: SignedDuration = SignedDuration::from_mins(10);
+    pub const MARGIN: Duration = Duration::from_mins(10);
 
     /// How long a value of no known expiry, known only by its sending, is
     /// held after it was last sent. A value whose expiry is known is held
     /// [`Learned::MARGIN`] past it instead, however it is sent.
-    pub const RETAINED: SignedDuration = SignedDuration::from_hours(24);
+    pub const RETAINED: Duration = Duration::from_hours(24);
 
     /// How many values are many unless the caller says otherwise: past it,
     /// every value is still held and removed, and [`Learned::crowded`] says
@@ -446,8 +462,9 @@ impl Learned {
         let mut held = self.held();
         held.prune();
         let retained = match held.now() {
-            Some(now) => Held::after(now, held.settings.retained),
-            None => Until::Ever,
+            Some(now) if now > Timestamp::MIN => Held::after(now, held.settings.retained),
+            // No clock, or one that was told no time.
+            _ => Until::Ever,
         };
         for secret in text.secrets() {
             let expires = secret.expires().or_else(|| held.expires(secret.expose()));
