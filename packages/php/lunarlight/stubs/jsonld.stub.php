@@ -484,7 +484,8 @@ namespace Lunarlight\JsonLd {
         /**
          * `json`, a JSON text, as the text of a script element: each `<` written as `\u003c` and each
          * `&` as `\u0026`, so that no value can end the element, open a comment in it or read as a
-         * reference, and a byte order mark before it left out. It is read first, within `limits`, or the JSON reader's own.
+         * reference, and a byte order mark before it left out. It is read first, within `limits`,
+         * or the JSON reader's own.
          *
          * @throws \Lunarlight\Json\JsonError where the text is not one JSON value, or is past the limits
          */
