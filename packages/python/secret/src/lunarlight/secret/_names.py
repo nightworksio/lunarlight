@@ -146,6 +146,13 @@ _KEY_NAMES: Final = frozenset(plain_name(name) for name in KEY_NAMES)
 _ENDINGS: Final = tuple(upper(plain_name(ending)) for ending in CREDENTIAL_ENDINGS)
 
 
+def holds_a_credential_word(segment: str) -> bool:
+    """Whether ``segment`` holds one of the words that name a credential
+    anywhere, read without its ``_``, ``-`` and spaces."""
+    joined = upper(plain_name(segment))
+    return any(word in joined for word in CREDENTIAL_WORDS)
+
+
 def is_secret(name: str) -> bool:
     """Whether a setting's value must be withheld when configuration is
     shown: its name holds one of the credential or account words anywhere,

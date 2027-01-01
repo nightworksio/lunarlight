@@ -3,6 +3,8 @@ case out."""
 
 from __future__ import annotations
 
+import itertools
+
 import pytest
 
 from lunarlight.secret import REDACTED, Withholder, excerpt, withheld
@@ -80,3 +82,26 @@ def test_starts_of_a_token_glued_one_to_the_next_are_read_once() -> None:
     assert withheld(glued) == glued
     named = "a-eyJhbGciOiIifQ" * 12_500 + ".eyJ"
     assert withheld(named) == named
+
+
+def test_a_strict_reading_withholds_what_only_may_be_a_credential() -> None:
+    plain = Withholder()
+    strict = plain.strict()
+    assert [plain.is_strict, strict.is_strict, strict.strict().is_strict] == [False, True, True]
+    assert plain.path_without_credentials("/rsskey/x") == "/rsskey/x"
+    assert strict.path_without_credentials("/rsskey/x") == "/rsskey/[REDACTED]"
+    assert strict.withheld("at a1a1a1a1a1a1a1a1a1a1 or abcdefghijklmnopqrstuvwxyz") == (
+        "at [REDACTED] or abcdefghijklmnopqrstuvwxyz"
+    )
+
+
+def test_what_the_rules_withhold_a_strict_reading_withholds_too() -> None:
+    parts = ["monkey", "deploy-token", "token", "x", "commit", "", "auth", "4f3c2b1a4f3c2b1a4f3c", "0123456789" * 4]
+    plain = Withholder()
+    strict = plain.strict()
+    for four in itertools.product(parts, repeat=4):
+        path = f"/{'/'.join(four)}"
+        shown = plain.path_without_credentials(path).split("/")
+        more = strict.path_without_credentials(path).split("/")
+        assert len(shown) == len(more), path
+        assert all(part in (REDACTED, held) for part, held in zip(more, shown, strict=True)), path
