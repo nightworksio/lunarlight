@@ -286,7 +286,7 @@ impl<H, C, P> S3Objects<H, C, P> {
     /// When the endpoint is not such a base URL of a host, the region is
     /// not the name of one, or the bucket's name is not one S3 gives.
     pub fn new(bucket: &Bucket, provider: P, http: H, clock: C) -> Result<Self, ObjectsError> {
-        Self::at(bucket, bucket.reached()?, provider, http, clock)
+        Self::at(bucket, &bucket.reached()?, provider, http, clock)
     }
 
     /// The same, with the endpoint the bucket names in a private network,
@@ -304,13 +304,13 @@ impl<H, C, P> S3Objects<H, C, P> {
         http: H,
         clock: C,
     ) -> Result<Self, ObjectsError> {
-        Self::at(bucket, bucket.reached_privately()?, provider, http, clock)
+        Self::at(bucket, &bucket.reached_privately()?, provider, http, clock)
     }
 
     /// The objects of `bucket`, reached at `endpoint`.
     fn at(
         bucket: &Bucket,
-        endpoint: Endpoint,
+        endpoint: &Endpoint,
         provider: P,
         http: H,
         clock: C,
@@ -321,7 +321,7 @@ impl<H, C, P> S3Objects<H, C, P> {
         Ok(Self {
             place: endpoint.at(&format!("/{}", bucket.name)),
             region: bucket.region.clone(),
-            bucket: s3::Bucket::new(&bucket.name, &endpoint).map_err(ObjectsError::refused)?,
+            bucket: s3::Bucket::new(&bucket.name, endpoint).map_err(ObjectsError::refused)?,
             provider,
             http,
             clock,
@@ -376,9 +376,9 @@ impl<H: Http, C: Clock, P: Provide> S3Objects<H, C, P> {
         let provided = self.provider.credentials().await.map_err(unprovided)?;
         let signer = Signer::new(provided.into_credentials(), &self.region, s3::SERVICE);
         let signer = signer.map_err(ObjectsError::refused)?.with_rules(Rules::S3);
-        let signed = signer.sign(request, self.clock.now());
-        let signed = signed.map_err(ObjectsError::refused)?;
-        self.http.send(signed).await.map_err(|error| {
+        let request = signer.sign(request, self.clock.now());
+        let request = request.map_err(ObjectsError::refused)?;
+        self.http.send(request).await.map_err(|error| {
             // Neither a request the policy refused nor one no client sends
             // is answered by asking again; any other may be.
             if error.unanswered().refused_before_sending() {
