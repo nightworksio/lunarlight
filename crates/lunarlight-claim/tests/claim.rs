@@ -902,12 +902,19 @@ mod claim {
 
     #[test]
     fn the_files_are_made_as_the_caller_says() {
+        // A claim takes its name in one step beside, and its release needs none.
         let machine = Machine::default();
         drop(held(machine.ran(machine.claim().take("one"))));
-        assert_eq!(machine.files.kept(&at(1)), Some(Kept::OWNER));
+        assert_eq!(
+            machine.files.kept(&at(1)),
+            Some(Kept::OWNER.named_whole(true))
+        );
         let shared = machine.claim().kept(Kept::SHARED);
         let second = held(machine.ran(shared.take("two")));
-        assert_eq!(machine.files.kept(&at(2)), Some(Kept::SHARED));
+        assert_eq!(
+            machine.files.kept(&at(2)),
+            Some(Kept::SHARED.named_whole(true))
+        );
         assert_eq!(machine.ran(shared.release(second)), Ok(true));
         assert_eq!(machine.files.kept(&at(2)), Some(Kept::SHARED));
     }
