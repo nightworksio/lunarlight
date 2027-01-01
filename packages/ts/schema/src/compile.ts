@@ -65,6 +65,8 @@ export interface Keywords {
     /** `else`. */
     otherwise: number | undefined;
     definitions: readonly (readonly [string, number])[];
+    /** `contentSchema`, what a text holds as it is read, which asserts nothing. */
+    content: number | undefined;
     title: string | undefined;
     description: string | undefined;
     format: string | undefined;
@@ -143,6 +145,7 @@ function blank(): Keywords {
         whenMet: undefined,
         otherwise: undefined,
         definitions: [],
+        content: undefined,
         title: undefined,
         description: undefined,
         format: undefined,
@@ -673,6 +676,9 @@ class Reader {
                 return;
             case '$defs':
                 keywords.definitions = this.#schemas(member);
+                return;
+            case 'contentSchema':
+                keywords.content = this.#schema(member);
                 return;
         }
     }

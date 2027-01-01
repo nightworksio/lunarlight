@@ -27,7 +27,13 @@
 // A schema read with a keyword of its caller's that marks a secret has the value of each schema so
 // marked as a `secret` type, where the mark is and wherever the schema is reached. A mark on a schema
 // that may be `null` is on what it is where it is not, and one on a variant of a tagged union on each
-// of its fields but the tag.
+// of its fields but the tag, and on any other member it may have.
+//
+// A mark is never lost where one type is made of several schemas. Where two of them say what one value
+// is and either marks it, or anything it reaches, the value is a secret: a field joined to a union's
+// options that an option says anew, and what other members an object may have. A mark the type has no
+// place for is on the whole value: on the tag of a union, on its `null`, or on what a text holds. What
+// a secret is where it is left out is as much of one, so a field that reaches a mark has no `preset`.
 
 import { isList } from '@nightworksio/lunarlight-shared';
 
