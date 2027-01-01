@@ -84,7 +84,7 @@ mod written {
             let fewer = |races: usize| races.checked_sub(1);
             let raced = self
                 .races
-                .fetch_update(Ordering::SeqCst, Ordering::SeqCst, fewer);
+                .try_update(Ordering::SeqCst, Ordering::SeqCst, fewer);
             if raced.is_ok() {
                 return Ok(None);
             }
