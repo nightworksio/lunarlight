@@ -52,8 +52,8 @@
 //! ends one that waits for another alone as code that hangs, lets none run in
 //! another's turn, and drops nothing of one it cuts, a guard among it. So a lock
 //! that several requests share is waited for inside `apart` of
-//! `lunarlight-moth-fetch-handler`, which the hosts of `lunarlight-moth` run every
-//! event through.
+//! `lunarlight-apart`, which the hosts of `lunarlight-moth` run every event
+//! through.
 //!
 //! # No poisoning
 //!
