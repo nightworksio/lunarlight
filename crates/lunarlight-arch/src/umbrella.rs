@@ -105,13 +105,16 @@ pub fn findings<L: Ord>(
     })
 }
 
+/// What is asked of a carrier, by what is known of its workspace.
+type Judge<'j, T> = &'j dyn Fn(&Judged<'_>, &Carrier) -> Result<Vec<T>, ReadError>;
+
 /// What `judge` answers of each carrier of `carriers`, one after another,
 /// over `table` and `workspace`.
 fn over_each<L: Ord, T>(
     table: &Table<L>,
     workspace: &Workspace,
     carriers: &Carriers<L>,
-    judge: &dyn Fn(&Judged<'_>, &Carrier) -> Result<Vec<T>, ReadError>,
+    judge: Judge<'_, T>,
 ) -> Result<Vec<T>, ReadError> {
     let layers: Vec<(usize, &str)> = carriers
         .layers
@@ -479,9 +482,9 @@ impl Judged<'_> {
             .iter()
             .map(|component| {
                 let short = self.short(component.name);
-                let declared = self.package(component.name).map(|crate_| &crate_.features);
+                let features = self.package(component.name).map(|crate_| &crate_.features);
                 let declares =
-                    |feature: &str| declared.is_some_and(|all| all.contains_key(feature));
+                    |feature: &str| features.is_some_and(|all| all.contains_key(feature));
                 let layer = self
                     .layers
                     .iter()
@@ -504,7 +507,7 @@ impl Judged<'_> {
                         .across
                         .iter()
                         .copied()
-                        .filter(|feature| *feature != short && declares(*feature))
+                        .filter(|feature| *feature != short && declares(feature))
                         .collect(),
                 }
             })

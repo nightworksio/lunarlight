@@ -16,7 +16,7 @@
 //! `lunarlight-arch umbrella` names each that is not what it would write
 //! ([`check`]), and [`findings`] holds both files to it as a rule.
 
-use std::fmt;
+use std::fmt::{self, Write as _};
 use std::path::PathBuf;
 
 use super::{Carriers, over_each};
@@ -166,7 +166,7 @@ pub(super) fn manifest(named: &[Named<'_>], layers: &[&str], across: &[&str]) ->
         text.push_str(&listed(one.short, &own));
         for name in &one.parts {
             let turns = [one.short.to_owned(), format!("{}?/{name}", one.name)];
-            text.push_str(&listed(&part(one, *name), &turns));
+            text.push_str(&listed(&part(one, name), &turns));
         }
     }
     text.push_str("\n[dependencies]\n");
@@ -194,7 +194,8 @@ pub(super) fn library(named: &[Named<'_>]) -> String {
             feature
         };
         let (path, alias) = (one.name.replace('-', "_"), one.short.replace('-', "_"));
-        text.push_str(&format!("\n#[cfg({cfg})]\npub use {path} as {alias};\n"));
+        // A text takes whatever is written to it.
+        let _ = writeln!(text, "\n#[cfg({cfg})]\npub use {path} as {alias};");
     }
     text
 }
