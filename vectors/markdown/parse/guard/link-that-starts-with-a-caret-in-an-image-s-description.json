@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/link-that-starts-with-a-caret-in-an-image-s-description",
+  "input": {
+    "text": "![[^![a](b)](c)](d)",
+    "syntax": [
+      "gfm"
+    ]
+  },
+  "expect": {
+    "error": "unclear_link"
+  }
+}
