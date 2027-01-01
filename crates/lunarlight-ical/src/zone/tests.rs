@@ -494,10 +494,8 @@ fn each_rdate_of_a_zone_is_a_time_the_expansion_names() {
     let today = lunarlight_calendar::days(2026, 1, 1).unwrap();
     let read = |budget: &mut Budget| {
         let mut zones = Zones::new(calendar.component(), &lookup, today, today);
-        let here = {
-            assert!(zones.reads("Here", budget).unwrap());
-            zones.get("Here").unwrap().clone()
-        };
+        assert!(zones.reads("Here", budget).unwrap());
+        let here = zones.get("Here").unwrap().clone();
         (here, zones.cut_short)
     };
     let june = |year| date(year, 6, 1).at(0, 0, 0, 0);
