@@ -9,6 +9,12 @@
 // (<https://docs.gitlab.com/api/jobs/#retrieve-job-with-a-job-token>), so a GitLab job token is
 // asked there.
 //
+// GitHub answers `/user` to no app installation's token, which a job's `GITHUB_TOKEN` is, but with
+// `403`. Its GraphQL API answers such a token the account it acts as, at `viewer`. So a token
+// refused so is asked for there once, and any other costs the one request. GitHub's documentation
+// does not say that it does: it is what it answered a job's token on the first of January 2027,
+// `github-actions[bot]`.
+//
 // Any other account is read where each forge tells one: GitHub's at `/users/{username}` and
 // `/user/{account_id}` (<https://docs.github.com/en/rest/users/users>), GitLab's at
 // `/users?username=` and `/users/:id` (<https://docs.gitlab.com/api/users/>), and Forgejo's at
@@ -29,6 +35,7 @@ import {
 } from '@nightworksio/lunarlight-forge';
 import { checked } from '@nightworksio/lunarlight-forge/family/answer';
 import { numbered, queried, segment } from '@nightworksio/lunarlight-forge/family/ask';
+import { data, graphqlRequest } from '@nightworksio/lunarlight-forge/family/graphql';
 import {
     type Members,
     given,
@@ -70,6 +77,16 @@ export class Login {
         const id = number(found, 'id');
         const login = text(found, forge === 'gitlab' ? 'username' : 'login');
         const name = given(maybeText(found, forge === 'forgejo' ? 'full_name' : 'name'));
+        return Login.of(id, login, name);
+    }
+
+    /**
+     * The account numbered `id`, of the login `login` and the name `name`.
+     *
+     * @throws {ForgeError} `too_long` where the login or the name is longer than is read
+     * @internal
+     */
+    static of(id: number, login: string, name: string | undefined): Login {
         if (
             longerThan(login, MOST_LOGIN) ||
             (name !== undefined && longerThan(name, MOST_DISPLAY_NAME))
@@ -95,36 +112,71 @@ export class Login {
     }
 }
 
-/** The flow that reads whose account its token is, by its login: one request. It shows no token. */
+/** What GitHub's GraphQL API is asked for the account a token acts as. */
+const VIEWER = '{ viewer { login databaseId } }';
+
+/** The number and the login GitHub's GraphQL API answers as `viewer`. */
+function viewer(node: Parameters<typeof members>[0]): readonly [number, string] {
+    const found = members(needed(members(node), 'viewer'));
+    const login = text(found, 'login');
+    return [number(found, 'databaseId'), login];
+}
+
+/**
+ * The flow that reads whose account its token is, by its login: one request, and on GitHub a second
+ * for an app installation's token. It shows no token.
+ */
 export class ReadingLogin implements Flow<Login> {
     readonly #forge: Forge;
     readonly #job: boolean;
     readonly #request: HttpRequest;
+    /** What is asked where GitHub refuses the token as no account's. */
+    readonly #viewer: HttpRequest | undefined;
+    /** That refusal, once it was made. */
+    #refused: ForgeError | undefined;
 
     /**
-     * The flow that asks `request` of `forge`, a GitLab job's own where `job` says so.
+     * The flow that asks `request` of `forge`, a GitLab job's own where `job` says so, and then
+     * `viewer` where GitHub refuses the token as no account's.
      *
      * @internal
      */
-    constructor(forge: Forge, job: boolean, request: HttpRequest) {
+    constructor(forge: Forge, job: boolean, request: HttpRequest, viewer?: HttpRequest) {
         this.#forge = forge;
         this.#job = job;
         this.#request = request;
+        this.#viewer = viewer;
     }
 
     start(): HttpRequest {
+        this.#refused = undefined;
         return this.#request;
     }
 
     /**
      * @throws {ForgeError} as the forge refuses the request: `unauthorized` a token it does not
-     *   take, and `forbidden` one that may not read its account, as GitHub answers an
-     *   installation's token; `malformed` where the answer is not the account, or the job, it
+     *   take, and `forbidden` one that may not read its account, on GitHub by either API;
+     *   `malformed` where the answer is not the account, or the job, it
      *   should be, or its number is not a whole number of none or more; and `too_long` where the
      *   answer, the login or the name is longer than is read
      */
     answer(response: HttpResponse): Step<Login> {
-        const body = checked(this.#forge, response);
+        const refused = this.#refused;
+        if (refused !== undefined) {
+            this.#refused = undefined;
+            return { act: 'done', found: this.#viewed(response, refused) };
+        }
+        let body: string;
+        try {
+            body = checked(this.#forge, response);
+        } catch (error) {
+            const second = this.#viewer;
+            if (second !== undefined && error instanceof ForgeError && error.kind === 'forbidden') {
+                this.#refused = error;
+                return { act: 'send', request: second };
+            }
+            throw error;
+        }
         const read = members(root(body));
         const account = this.#job ? members(needed(read, 'user')) : read;
         return { act: 'done', found: Login.read(this.#forge, account) };
@@ -134,6 +186,28 @@ export class ReadingLogin implements Flow<Login> {
     run(send: Send): Promise<Login> {
         return run(this, send);
     }
+
+    /**
+     * The account GitHub's GraphQL API answered that the token acts as.
+     *
+     * @throws {ForgeError} the first refusal, `refused`, where that API refuses the token too, and as
+     *   the answer is refused otherwise
+     */
+    #viewed(response: HttpResponse, refused: ForgeError): Login {
+        let found: readonly [number, string] | undefined;
+        try {
+            found = data(this.#forge, response, viewer);
+        } catch (error) {
+            const again =
+                error instanceof ForgeError &&
+                (error.kind === 'declined' || error.kind === 'forbidden');
+            throw again ? refused : error;
+        }
+        if (found === undefined) {
+            throw refused;
+        }
+        return Login.of(found[0], found[1], undefined);
+    }
 }
 
 /**
@@ -142,15 +216,20 @@ export class ReadingLogin implements Flow<Login> {
  * GitLab with a job token the job at `/job`, whose account it is.
  *
  * It needs a token that may read its own account: on GitHub one with `read:user`, or none for a
- * fine-grained token; GitHub answers an app installation's token, which a job's `GITHUB_TOKEN` is,
- * as `forbidden`, as it is no account's. On GitLab an access token with `read_user`, or a job
- * token; and on Forgejo one with `read:user`.
+ * fine-grained token. On GitLab an access token with `read_user`, or a job token; and on Forgejo one
+ * with `read:user`.
+ *
+ * GitHub answers `/user` with `403` to a job's `GITHUB_TOKEN`, an app installation's, as it is no
+ * account's. Its GraphQL API is then asked once whom the token acts as, and answers a job's
+ * `github-actions[bot]` with its number; no name is read there.
  */
 export function login(api: Api): ReadingLogin {
     const forge = api.forge();
     const job = forge === 'gitlab' && api.jobToken();
     const tail = job ? 'job' : 'user';
-    return new ReadingLogin(forge, job, api.request('GET', `${api.base()}/${tail}`));
+    const viewed =
+        forge === 'github' ? graphqlRequest(api, VIEWER, {}).with({ repeatable: true }) : undefined;
+    return new ReadingLogin(forge, job, api.request('GET', `${api.base()}/${tail}`), viewed);
 }
 
 /** Which account is asked for: the one of a login, or the one of a number. */
