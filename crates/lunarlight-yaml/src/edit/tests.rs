@@ -2,10 +2,10 @@ use super::places::{closing, trimmed};
 use super::*;
 use crate::{Limits, Yaml};
 
-/// `text` with the scalar `path` names set to `value`, as a file read
-/// within `options` sets it.
 mod added;
 
+/// `text` with the scalar `path` names set to `value`, as a file read
+/// within `options` sets it.
 pub(super) fn set(
     text: &str,
     path: &[&str],
