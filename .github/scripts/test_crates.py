@@ -11,6 +11,7 @@ import tempfile
 import threading
 import tomllib
 import unittest
+from unittest import mock
 from datetime import UTC, datetime, timedelta
 
 import crates
@@ -281,11 +282,36 @@ class Publish(unittest.TestCase):
 
     def test_a_run_whose_time_is_up_stops_and_the_next_goes_on(self):
         after = (datetime.now(UTC) + timedelta(hours=2)).strftime("%a, %d %b %Y %H:%M:%S GMT")
-        ran = self.published(REFUSE="lunarlight-b", AFTER=after, DEADLINE="1")
-        self.assertEqual(ran.returncode, 1)
-        self.assertIn("run the failed job again", ran.stdout)
+        output = self.top / "output"
+        ran = self.published(REFUSE="lunarlight-b", AFTER=after, DEADLINE="1", GITHUB_OUTPUT=str(output))
+        self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+        self.assertIn("the next job goes on from here", ran.stdout)
+        self.assertEqual(output.read_text(), "left=yes\n")
         self.assertFalse(any(line.startswith("publish -p lunarlight-c") for line in self.called()))
         self.assertIn("lunarlight-c.workspace = true", (self.root / "crates/lunarlight-b/Cargo.toml").read_text())
+        output.unlink()
+        self.held("lunarlight-a", "0.1.0")
+        ran = self.published(GITHUB_OUTPUT=str(output))
+        self.assertEqual((ran.returncode, output.read_text()), (0, "left=\n"), ran.stdout + ran.stderr)
+
+    def test_a_token_crates_io_hands_out_is_renewed_before_it_runs_out_and_each_is_given_back(self):
+        given, back = iter(["one", "two"]), []
+        with mock.patch.dict(os.environ, {"CARGO_REGISTRY_TOKEN": ""}), \
+                mock.patch.object(crates, "trusted", lambda: next(given)), \
+                mock.patch.object(crates, "taken_back", back.append), \
+                mock.patch.object(crates.time, "monotonic") as clock:
+            token = crates.Token()
+            clock.return_value = 0
+            self.assertEqual(token(), "one")
+            clock.return_value = crates.RENEWED
+            self.assertEqual((token(), back), ("one", []))
+            clock.return_value = crates.RENEWED + 1
+            self.assertEqual((token(), back), ("two", ["one"]))
+            token.close()
+            token.close()
+        self.assertEqual(back, ["one", "two"])
+        # crates.io's token holds for thirty minutes.
+        self.assertLess(crates.RENEWED, 30 * 60)
 
     def test_a_crate_crates_io_refuses_or_packed_without_its_licences_stops_the_run(self):
         ran = self.published(FAIL_lunarlight_a="101")

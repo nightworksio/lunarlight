@@ -2,17 +2,25 @@
 # Attaches files to the release of TAG that a published manifest names by
 # their checksums, and holds what GitHub serves to those files.
 #
-# usage: attach.sh <file>...
+# usage: attach.sh [--once] <file>...
 #
 # A file that is attached already is never replaced, as a package that was
 # published names its checksum: it is these very bytes, or the script fails.
+# With --once a file of the name that is there already is left, whatever its
+# bytes, for what no package names by a checksum: a run started again builds
+# it anew, and what was released first stays what was released.
 # It needs TAG and GH_TOKEN, a token that may write to the release, and
 # GH_REPO where the release is another repository's than the checkout's.
 set -euo pipefail
 
 tag="${TAG:?TAG names the release to attach to}"
+once=""
+if [[ "${1:-}" == --once ]]; then
+  once=yes
+  shift
+fi
 [[ "$#" -gt 0 ]] || {
-  echo "usage: attach.sh <file>..." >&2
+  echo "usage: attach.sh [--once] <file>..." >&2
   exit 2
 }
 
@@ -29,6 +37,9 @@ for file in "$@"; do
   if [[ -z "$found" ]]; then
     gh release upload "$tag" "$file"
     found="$(served "$name")"
+  elif [[ -n "$once" && "$found" != "$own" ]]; then
+    echo "attach: ${tag} holds another ${name} already, ${found}, which is left"
+    continue
   fi
   if [[ "$found" != "$own" ]]; then
     echo "attach: ${tag} serves ${name} as ${found:-nothing}, and the package names ${own}" >&2

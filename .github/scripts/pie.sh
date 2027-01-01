@@ -56,8 +56,10 @@ case "$what" in
     export GH_REPO=nightworksio/ext-lunarlight
     archives=()
     while IFS= read -r archive; do archives+=("${from}/${archive}"); done < <(expected)
+    candidate=()
+    [[ "$tag" != *-rc.* ]] || candidate=(--prerelease)
     if ! gh release view "$tag" > /dev/null 2>&1; then
-      gh release create "$tag" --verify-tag --title "ext-lunarlight ${tag}" \
+      gh release create "$tag" --verify-tag ${candidate[@]+"${candidate[@]}"} --title "ext-lunarlight ${tag}" \
         --notes "ext-lunarlight ${tag}, as https://github.com/nightworksio/lunarlight/releases/tag/${tag} builds it. Install it with \`pie install nightworksio/ext-lunarlight\`."
     fi
     .github/scripts/attach.sh "${archives[@]}"

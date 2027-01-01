@@ -111,10 +111,63 @@ class Workflow(unittest.TestCase):
         self.assertIn("run: .github/scripts/crates.py verify\n", verify)
         for held in ("secrets.", "environment:", "id-token", "write"):
             self.assertNotIn(held, verify)
-        self.assertIn("needs: [ref, crates-verify]", publish)
+        self.assertIn("needs: [ref, built, ", publish)
         runs = re.findall(r"(?m)^        run: (.+)$", publish)
         self.assertEqual(runs, [".github/scripts/publishes.sh crates", ".github/scripts/crates.py publish"])
         self.assertNotIn("uses: ./", publish)
+
+    def jobs(self) -> dict[str, str]:
+        return dict(re.findall(r"(?m)^  ([a-z-]+):\n((?:    .*\n|\n)*)", RELEASE.split("\njobs:\n", 1)[1]))
+
+    def needs(self, name: str) -> set[str]:
+        return set(re.search(r"(?m)^    needs: (.+)$", self.jobs()[name]).group(1).strip("[]").split(", "))
+
+    LEGS = ("crates-publish", "crates-second", "crates-third", "crates-fourth", "crates-fifth", "crates-sixth")
+
+    def test_nothing_is_published_before_everything_is_built(self):
+        publishing = {"npm-publish", "packagist-publish", "swift-publish", "pypi", "go-publish", "maven-publish",
+                      *self.LEGS}
+        builds = set(self.jobs()) - publishing - {"ref", "built", "lasting", "site", "sbom", "swift-linux"}
+        self.assertEqual(self.needs("built"), {"ref", *builds})
+        # swift-linux by the package made of it.
+        self.assertIn("swift-linux", self.needs("swift-package"))
+        for name in ("npm-publish", "packagist-publish", "swift-publish", "pypi", "crates-publish"):
+            self.assertIn("built", self.needs(name))
+
+    def test_what_a_registry_keeps_for_good_is_published_last(self):
+        self.assertLessEqual({"npm-publish", "packagist-publish", "swift-publish"}, self.needs("crates-publish"))
+        self.assertEqual(self.needs("lasting"),
+                         {"ref", "built", "npm-publish", "packagist-publish", "swift-publish", "pypi", *self.LEGS})
+        for name in ("go-publish", "maven-publish"):
+            self.assertIn("lasting", self.needs(name))
+            self.assertIn("needs.lasting.result == 'success'", self.jobs()[name])
+        # One passed over, as its registry was not asked, stops none after
+        # it; one that failed does.
+        for name in ("lasting", "go-publish", "maven-publish", *self.LEGS):
+            self.assertIn("    if: ${{ !cancelled() && !failure() && ", self.jobs()[name])
+
+    def test_crates_io_is_gone_on_with_in_the_same_environment_while_a_job_left_some(self):
+        jobs = self.jobs()
+        for before, name in zip(self.LEGS, self.LEGS[1:], strict=False):
+            with self.subTest(job=name):
+                self.assertIn(f"needs.{before}.outputs.left == 'yes'", jobs[name])
+                for line in (f"needs: [ref, {before}]", "environment: crates", "steps: *crates-steps",
+                             "outputs: *crates-outputs", "permissions: *crates-permissions"):
+                    self.assertIn(f"    {line}\n", jobs[name])
+        # Five crates at once and one each ten minutes, in the time the jobs
+        # have, with a job's worth to spare for a runner that is waited for.
+        minutes = int(re.search(r'DEADLINE: "(\d+)"', jobs[self.LEGS[0]]).group(1))
+        limit = int(re.search(r"timeout-minutes: (\d+)", jobs[self.LEGS[0]]).group(1))
+        self.assertLess(minutes, limit)
+        members = len(list((ROOT / "crates").glob("*/Cargo.toml")))
+        self.assertLess((members - 5) * 10, len(self.LEGS) * minutes)
+        self.assertIn("LEFT: ${{ needs.crates-sixth.outputs.left }}", jobs["lasting"])
+
+    def test_nothing_a_release_holds_is_ever_replaced(self):
+        for path in [ROOT / ".github/workflows/release.yml", *SCRIPTS.glob("*.sh")]:
+            with self.subTest(path=path.name):
+                text = re.sub(r"(?m)^ *#.*$", "", path.read_text())
+                self.assertNotIn("--clobber", text)
 
     def test_each_python_distribution_is_uploaded_by_a_job_and_none_says_it_may_not_be(self):
         listed = re.search(r"(?m)^        package: \[(.+)\]$", RELEASE).group(1).split(", ")
@@ -157,6 +210,15 @@ class Publishes(Scratch):
                 ran, output = self.asked(registry, "0.1.0", "v0.1.0")
                 self.assertEqual((ran.returncode, output), (0, "publish=yes\nversion=0.1.0\n"), ran.stderr)
 
+    def test_a_release_candidate_is_published_as_a_release_is(self):
+        for registry in SAID:
+            with self.subTest(registry=registry):
+                ran, output = self.asked(registry, "0.1.0-rc.1", "v0.1.0-rc.1")
+                self.assertEqual((ran.returncode, output), (0, "publish=yes\nversion=0.1.0-rc.1\n"), ran.stderr)
+                for version in ("0.1.0-rc.0", "0.1.0-rc1", "0.1.0-beta.1"):
+                    self.assertEqual(self.asked(registry, version, f"v{version}")[0].returncode, 1)
+                self.assertEqual(self.asked(registry, "0.1.0", "v0.1.0-rc.1")[0].returncode, 1)
+
     def test_nothing_is_published_before_0_1_0(self):
         for registry in SAID:
             with self.subTest(registry=registry):
@@ -180,7 +242,7 @@ class Publishes(Scratch):
     def test_the_files_the_versions_are_read_from_say_one(self):
         for registry, (path, text, said) in SAID.items():
             with self.subTest(registry=registry):
-                line = re.escape(text.splitlines()[said]).replace(r"\{\}", r"\d+\.\d+\.\d+")
+                line = re.escape(text.splitlines()[said]).replace(r"\{\}", r"\d+\.\d+\.\d+(-rc\.\d+)?")
                 self.assertRegex((ROOT / path).read_text(), f"(?m)^{line}$")
 
 
@@ -303,6 +365,15 @@ class Attach(Scratch):
         self.assertIn("serves a.zip as sha256:", ran.stderr)
         self.assertEqual((self.held / "a.zip").read_bytes(), b"another")
 
+    def test_a_file_attached_once_is_left_as_it_was_first_released(self):
+        self.assertEqual(self.attached("--once", self.file).returncode, 0)
+        self.file.write_bytes(b"built again")
+        ran = self.attached("--once", self.file)
+        self.assertEqual(ran.returncode, 0, ran.stderr)
+        self.assertIn("which is left", ran.stdout)
+        self.assertEqual((self.held / "a.zip").read_bytes(), b"one")
+        self.assertEqual(self.attached("--once").returncode, 2)
+
     def test_a_file_that_is_served_otherwise_than_it_was_sent_is_refused(self):
         self.assertEqual(self.attached(self.file, SPOILED="x").returncode, 1)
         self.assertEqual(self.attached().returncode, 2)
@@ -342,12 +413,16 @@ class Pie(Scratch):
         self.held.mkdir()
         self.zips = self.top / "zips"
         self.zips.mkdir()
-        for name in built("v0.1.0"):
+        self.zipped("v0.1.0")
+
+    def zipped(self, tag: str):
+        for name in built(tag):
             (self.zips / name).write_bytes(name.encode())
 
     def pie(self, what, directory, **variables):
-        return self.ran(SCRIPTS / "pie.sh", what, directory, TAG="v0.1.0", HELD=str(self.held),
-                        PATH=f"{self.top / 'bin'}{os.pathsep}{os.environ['PATH']}", **variables)
+        return self.ran(SCRIPTS / "pie.sh", what, directory,
+                        **{"TAG": "v0.1.0", "HELD": str(self.held),
+                           "PATH": f"{self.top / 'bin'}{os.pathsep}{os.environ['PATH']}", **variables})
 
     def called(self) -> list[str]:
         return (self.top / "held.called").read_text().splitlines()
@@ -383,6 +458,17 @@ class Pie(Scratch):
         self.assertEqual(sum(" release create v0.1.0 --verify-tag " in line for line in called), 1)
         self.assertEqual(sum(" release upload v0.1.0 " in line for line in called), 10)
         self.assertEqual(sorted(path.name for path in self.held.iterdir() if path.suffix == ".zip"), built("v0.1.0"))
+
+    def test_a_candidate_s_release_is_a_pre_release_there_and_no_other_is(self):
+        self.assertEqual(self.pie("release", self.zips).returncode, 0)
+        self.assertFalse(any("--prerelease" in line for line in self.called()))
+        (self.held / "released").unlink()
+        for path in self.zips.iterdir():
+            path.unlink()
+        self.zipped("v0.1.0-rc.1")
+        ran = self.pie("release", self.zips, TAG="v0.1.0-rc.1")
+        self.assertEqual(ran.returncode, 0, ran.stderr)
+        self.assertTrue(any(" release create v0.1.0-rc.1 --verify-tag --prerelease " in line for line in self.called()))
 
     def test_a_release_lacking_an_archive_is_not_made(self):
         (self.zips / built("v0.1.0")[0]).unlink()

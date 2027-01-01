@@ -15,8 +15,10 @@
 #                     at the tag's version, as the tarball npm packs:
 #                     nightworksio-lunarlight-<auth|web>-<version>.tgz.
 #                     An application installs it by its address on the
-#                     release, and its lockfile keeps its integrity, so it
-#                     is attached once and never replaced (attach.sh).
+#                     release, and its lockfile keeps its integrity.
+#
+# Each is attached once and never replaced (attach.sh --once): what a release
+# holds is what it was first given, whichever run is started again.
 #
 # It needs TAG, the release's tag, and GH_TOKEN, a token that may write to
 # the release, what bindings/php/build.sh or bindings/wasm/bundle.sh needs,
@@ -112,10 +114,4 @@ if [[ "${DRY_RUN:-}" == 1 ]]; then
   echo "release: would attach ${archive} to ${tag}"
   exit 0
 fi
-case "$what" in
-  auth | web) .github/scripts/attach.sh "$archive" ;;
-  *)
-    gh release upload "$tag" "$archive" --clobber
-    echo "release: attached $(basename "$archive") to ${tag}"
-    ;;
-esac
+.github/scripts/attach.sh --once "$archive"
