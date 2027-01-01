@@ -124,11 +124,9 @@ impl TryFrom<Time> for SystemTime {
     type Error = Time;
 
     fn try_from(time: Time) -> Result<Self, Time> {
-        let whole = Duration::from_secs(time.seconds.unsigned_abs());
-        let second = if time.seconds < 0 {
-            UNIX_EPOCH.checked_sub(whole)
-        } else {
-            UNIX_EPOCH.checked_add(whole)
+        let second = match u64::try_from(time.seconds) {
+            Ok(after) => UNIX_EPOCH.checked_add(Duration::from_secs(after)),
+            Err(_) => UNIX_EPOCH.checked_sub(Duration::from_secs(time.seconds.unsigned_abs())),
         };
         second
             .and_then(|second| second.checked_add(Duration::new(0, time.nanos)))
