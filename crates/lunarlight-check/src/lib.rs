@@ -177,7 +177,8 @@
 //! The job hands the tier its secrets as variables, and names each with
 //! `--secret-from`, never its value. Each cassette is read whole through
 //! `lunarlight-redact`'s leak gate for the value of each, as it is written and
-//! as JSON, a URL, a form, XML, HTML, Base64 and hexadecimal write one.
+//! as JSON, a URL, a form, XML, HTML, Base64, hexadecimal, quoted-printable
+//! and UTF-16 write one.
 //!
 //! Every header that carries a credential, as `lunarlight-http` knows them,
 //! holds it masked. A place names the file, the variable, the exchange and the
