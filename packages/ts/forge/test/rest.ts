@@ -26,7 +26,7 @@ import {
     Variable,
     VariableOptions,
 } from '../src/index.ts';
-import { account, info, time, whichOf } from './item.ts';
+import { account, info, propertiesWritten, time, whichOf } from './item.ts';
 
 /** What a call of the rest of a repository may be named. */
 export const REST_CALLS: readonly string[] = [
@@ -339,6 +339,7 @@ export function restWritten(found: unknown): unknown {
             fork: found.fork(),
             default_branch: found.defaultBranch() ?? null,
             topics: found.topics(),
+            properties: propertiesWritten(found.properties()),
             template: found.template(),
             language: found.language() ?? null,
             created: time(found.created()),

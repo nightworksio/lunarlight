@@ -5,16 +5,14 @@
 // what it did not say is told from what it said is not so: a filter that asks whether a repository
 // is archived must not read silence as no.
 
-import { byBytes } from '@nightworksio/lunarlight-shared';
 import type { Node } from '@nightworksio/lunarlight-json';
 
 import type { Forge } from './forge.ts';
 import { type Visibility, flagged, named } from './owned.ts';
+import { type Properties, propertiesOf } from './properties.ts';
 import {
-    type Members,
     given,
     items,
-    malformed,
     maybe,
     maybeFlag,
     maybeNumber,
@@ -22,11 +20,7 @@ import {
     members,
     text,
     textIn,
-    within,
 } from './read.ts';
-
-/** A repository's custom properties, each with its values, in the order of their names. */
-export type Properties = readonly (readonly [string, readonly string[]])[];
 
 /**
  * A repository, as a forge describes it beside a webhook delivery or a package: its full path, and of
@@ -92,33 +86,6 @@ export function infoAt(path: string, said: Said = {}): RepositoryInfo {
         template: said.template,
         language: said.language,
     };
-}
-
-/**
- * Each custom property GitHub's `custom_properties` sets, with its values, by name: one text, or
- * several for a property of several choices; one GitHub leaves unset, `null`, is left out. Nothing
- * where GitHub names none of them at all.
- */
-export function propertiesOf(found: Members): Properties | undefined {
-    const node = maybe(found, 'custom_properties');
-    if (node === undefined) {
-        return undefined;
-    }
-    if (node.kind !== 'object') {
-        throw malformed(node);
-    }
-    const set: (readonly [string, readonly string[]])[] = [];
-    for (const value of within(node)) {
-        if (value.kind === 'null') {
-            continue;
-        }
-        const values = value.kind === 'string' ? [textIn(value)] : items(value).map(textIn);
-        // A map of the crate's keeps the last of a name written twice, having read each.
-        if (!value.shadowed) {
-            set.push([value.name(), values]);
-        }
-    }
-    return set.sort(([a], [b]) => byBytes(a, b));
 }
 
 /**
