@@ -595,7 +595,14 @@ fn every_rank_above_the_engines_is_the_one_spec_2_2_writes() {
     assert_eq!(ranked(Layer::MothFeatures), []);
     assert_eq!(
         ranked(Layer::Bindings),
-        [("php", 1), ("c", 1), ("python", 1), ("wasm", 1), ("wit", 1)]
+        [
+            ("php", 1),
+            ("c", 1),
+            ("python", 1),
+            ("wasm", 1),
+            ("wit", 1),
+            ("wit-component", 2)
+        ]
     );
     let elsewhere: Vec<&str> = COMPONENTS
         .iter()
