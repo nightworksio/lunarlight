@@ -95,8 +95,9 @@ impl Report {
     /// # Errors
     ///
     /// A `TypeError` where a check is no `Check`, and a `ValueError` where
+    /// what a check is said by is no message for a sentence it has, or
     /// `extension` is not one JSON object with each key once, which quotes
-    /// nothing of it.
+    /// nothing of either.
     #[php(sensitive(extension))]
     pub fn __construct(
         name: BinarySlice<u8>,
@@ -108,7 +109,16 @@ impl Report {
             let check = check.extract::<ClassRef<Check>>();
             let check = check.ok_or_else(|| failure::type_error("a Check was expected"))?;
             let (id, title, finding) = check.finding();
-            report.push(id, title, finding);
+            match check.get_said() {
+                Some(said) => report
+                    .push_said(id, title, finding, &said)
+                    .map_err(|refused| {
+                        failure::value_error(format!(
+                            "what a check is said by is not its messages: {refused}"
+                        ))
+                    })?,
+                None => report.push(id, title, finding),
+            }
         }
         if let Some(object) = extension {
             report.set_extension(object).map_err(|refused| {

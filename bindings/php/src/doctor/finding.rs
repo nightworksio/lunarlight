@@ -146,12 +146,18 @@ pub struct Check {
     todo: Option<String>,
     location: Option<Location>,
     evidence: Vec<Evidence>,
+    said: Option<String>,
 }
 
 #[php_impl]
 impl Check {
     /// The check `id`, titled `title`, which came out as `status`: `what`
     /// it found, what that `means` and what `todo` about it.
+    ///
+    /// `said` is the JSON text of the messages its sentences are said by, each
+    /// an `id` and its `arguments` under `title`, `what`, `means` or `todo`. A
+    /// report writes them in its JSON, for a reader that has their catalog, and
+    /// refuses what is no such object.
     pub fn __construct(
         id: BinarySlice<u8>,
         title: BinarySlice<u8>,
@@ -159,6 +165,7 @@ impl Check {
         what: BinarySlice<u8>,
         means: Option<BinarySlice<u8>>,
         todo: Option<BinarySlice<u8>>,
+        said: Option<BinarySlice<u8>>,
     ) -> Self {
         Self {
             id: text(id),
@@ -169,6 +176,7 @@ impl Check {
             todo: todo.map(text),
             location: None,
             evidence: Vec::new(),
+            said: said.map(text),
         }
     }
 
@@ -222,6 +230,13 @@ impl Check {
     #[php(getter)]
     pub fn get_todo(&self) -> Option<String> {
         self.todo.clone()
+    }
+
+    /// The JSON text of the messages its sentences are said by, where it was
+    /// handed them.
+    #[php(getter)]
+    pub fn get_said(&self) -> Option<String> {
+        self.said.clone()
     }
 
     /// Where it points, where it points at a file.

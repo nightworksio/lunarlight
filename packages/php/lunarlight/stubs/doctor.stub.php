@@ -122,12 +122,19 @@ namespace Lunarlight\Doctor {
         /** What to do about it, where it says so apart. */
         public readonly ?string $todo;
 
+        /** The JSON text of the messages its sentences are said by, where it was handed them. */
+        public readonly ?string $said;
+
         /** Where it points, where it points at a file. */
         public readonly ?Location $location;
 
         /**
          * The check `id`, titled `title`, which came out as `status`: `what` it found, what that
          * `means` and what `todo` about it.
+         *
+         * `said` is the JSON text of the messages its sentences are said by, each an `id` and its
+         * `arguments` under `title`, `what`, `means` or `todo`. A report writes them in its JSON,
+         * for a reader that has their catalog, and refuses what is no such object.
          */
         public function __construct(
             string $id,
@@ -136,6 +143,7 @@ namespace Lunarlight\Doctor {
             string $what,
             ?string $means = null,
             ?string $todo = null,
+            ?string $said = null,
         ) {
         }
 
