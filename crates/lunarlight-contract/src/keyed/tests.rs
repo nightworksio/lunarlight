@@ -31,9 +31,9 @@ fn member(status: &str, member: &str) -> String {
 }
 
 #[test]
-fn a_key_is_refused_on_five_statuses_and_missing_only_where_it_must_be_named() {
+fn a_key_is_refused_on_six_statuses_and_missing_only_where_it_must_be_named() {
     let (required, optional) = (Some(Keyed::Required), Some(Keyed::Optional));
-    let every = [400, 403, 409, 422, 503];
+    let every = [400, 403, 409, 422, 429, 503];
     assert_eq!(statuses(required).collect::<Vec<_>>(), every);
     assert_eq!(statuses(optional).collect::<Vec<_>>(), every);
     assert_eq!(statuses(None).count(), 0);
@@ -43,6 +43,7 @@ fn a_key_is_refused_on_five_statuses_and_missing_only_where_it_must_be_named() {
         "idempotency_key_busy",
         "idempotency_key_unsettled",
         "idempotency_key_unkept",
+        "idempotency_key_broken",
     ];
     assert_eq!(kinds(required, 409), busy);
     assert_eq!(kinds(optional, 409), busy);
@@ -84,9 +85,11 @@ fn a_document_names_the_header_and_each_refusal_of_a_key_and_is_read_back() {
             "idempotency_key_busy",
             "idempotency_key_unsettled",
             "idempotency_key_unkept",
+            "idempotency_key_broken",
         ]);
         assert_eq!(kind("409"), Some(&open(conflicts)));
         assert_eq!(kind("422"), Some(&open(json!(["idempotency_key_reused"]))));
+        assert_eq!(kind("429"), Some(&open(json!(["idempotency_key_full"]))));
         assert_eq!(
             kind("503"),
             Some(&open(json!(["idempotency_key_unavailable"])))
@@ -116,7 +119,9 @@ fn a_status_of_a_key_s_refusal_is_one_of_the_operation_s_own_problems_too() {
     statuses.sort_unstable();
     assert_eq!(
         statuses,
-        ["204", "400", "403", "409", "410", "422", "503", "default"]
+        [
+            "204", "400", "403", "409", "410", "422", "429", "503", "default"
+        ]
     );
     let has = |status: &str, name: &str| document.pointer(&member(status, name)).is_some();
     assert!(has("409", "code") && has("409", "kind"));
