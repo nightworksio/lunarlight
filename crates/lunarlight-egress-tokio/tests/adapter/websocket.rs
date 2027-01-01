@@ -270,6 +270,36 @@ async fn a_send_given_up_on_halfway_is_finished_before_the_next_frame() {
 }
 
 #[tokio::test]
+async fn sends_given_up_on_one_after_another_leave_the_first_alone_to_wait() {
+    let (read, reading) = tokio::sync::oneshot::channel();
+    let (handshake, served, native) = serving(
+        |key| accepting(key, ""),
+        |policy| policy,
+        |mut tls| async move {
+            reading.await.unwrap();
+            frames(&mut tls).await
+        },
+    );
+    let mut socket = opened(&native, handshake).await;
+    let long = vec![7; 8 << 20];
+    for bytes in [long.clone(), vec![8], vec![9]] {
+        let sending = socket.send_binary(bytes);
+        let given_up = tokio::time::timeout(Duration::from_millis(50), sending).await;
+        assert!(given_up.is_err(), "the send was not given up on");
+    }
+    read.send(()).unwrap();
+    in_time(socket.send("after".into())).await.unwrap();
+    socket.close(1000).await;
+    let heard = in_time(served).await.unwrap();
+    assert_eq!(heard.len(), 3);
+    assert_eq!(heard[0], (0x82, long));
+    assert_eq!(
+        heard[1..],
+        [(0x81, b"after".to_vec()), (0x88, vec![0x03, 0xE8])]
+    );
+}
+
+#[tokio::test]
 async fn a_receive_given_up_on_as_it_answers_a_ping_answers_at_the_next() {
     // The ping comes at once, and the server reads nothing until it is
     // told to, so the pong waits behind a long message given up on

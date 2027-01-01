@@ -78,6 +78,9 @@ impl Blocking {
 
     /// Sends `text` as a text message, each secret in it as its value.
     ///
+    /// One that took longer than `idle` may still arrive, as what was written
+    /// of it is finished first: the same message sent again may come twice.
+    ///
     /// # Errors
     ///
     /// Where the socket is closed, broke off, or took longer than `idle`,
