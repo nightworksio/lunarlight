@@ -830,3 +830,11 @@ fn a_connection_whose_origin_nobody_checks_never_starts() {
     assert!(started(listened).is_ok());
     assert!(started(App::new(()).get("/read", || async {}).unwrap()).is_ok());
 }
+
+#[test]
+fn what_holds_a_connection_holds_it_with_anything_beside_it() {
+    let held = || Wiring::nothing().holding();
+    assert!(held().and(Wiring::nothing()).held);
+    assert!(Wiring::nothing().and(held()).held);
+    assert!(!Wiring::nothing().and(Wiring::nothing()).held);
+}
