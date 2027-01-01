@@ -1,5 +1,3 @@
-use lunarlight_clock::{Clock as _, SystemClock};
-
 use super::*;
 use crate::contract::length;
 use crate::testing::{everything, notes};
@@ -647,25 +645,30 @@ fn what_is_read_again_once_a_type_is_left_out_is_charged_to_one_bound() {
 }
 
 /// The dearest document at each of two limits, the second twice the first:
-/// what is allowed twice costs about twice, and not four times. It is timed,
-/// so it is run where it is asked for, and alone.
+/// its types are read a few times each, and as often whatever their length
+/// and however many operations name one, so what is allowed twice costs
+/// twice, and not four times.
 #[test]
-#[ignore = "it measures time, which a busy machine does not keep"]
 fn a_document_costs_in_proportion_to_what_is_allowed() {
-    let took = |kibibytes: usize| {
-        // As many operations each time, whose names cost their square, and
-        // types as long together as the limit, but for their last kibibytes.
-        let document = amplified(256, kibibytes * 1024 - 256);
-        let limits = Limits::new().types(256 * kibibytes * 1024);
-        let fastest = (0..5).map(|_| {
-            let began = SystemClock.now();
-            assert!(Contract::read_any_within(&document, limits).is_ok());
-            SystemClock.now().duration_since(began)
-        });
-        fastest.min().unwrap()
+    let cost = |operations: usize, bytes: usize| {
+        let document = amplified(operations, bytes);
+        let limits = Limits::new().types(operations * (bytes + 256));
+        crate::contract::read_since();
+        let (contract, _) = Contract::read_any_within(&document, limits).unwrap();
+        assert_eq!(contract.types().count(), operations);
+        (crate::contract::read_since(), long(&contract))
     };
-    let (one, two) = (took(8), took(16));
-    assert!(two < one.saturating_mul(3), "{one:?} and then {two:?}");
+    for (operations, bytes) in [(16, 1024), (16, 2048), (64, 1024)] {
+        // Each is taken, read as one model with the others, and looked at for
+        // what is an object. The model writes a name and a schema in quotes.
+        let (read, types) = cost(operations, bytes);
+        let quoted = operations * 8 + 16;
+        assert!(read >= types, "{operations} of {bytes}: {read} of {types}");
+        assert!(
+            read <= types * 3 + quoted,
+            "{operations} of {bytes}: {read} of {types}"
+        );
+    }
 }
 
 #[test]
