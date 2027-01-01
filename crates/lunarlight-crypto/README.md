@@ -151,6 +151,7 @@ What is here:
   compared in time that says nothing of where the two differ. An HMAC
   has one answer, as a hash has; `Signer` and `Verifier` carry it
   too, for the caller that signs with whatever key it is handed.
+  `hmac_under` is the same under a key derived by an HMAC.
 - `password`, a password's hash as other programs write and read it:
   Argon2id in the PHC string format, bcrypt in its modular crypt form,
   and PBKDF2-SHA512 in Qt's, each read within bounds and written back

@@ -149,6 +149,7 @@
 //!   compared in time that says nothing of where the two differ. An HMAC
 //!   has one answer, as a hash has; [`Signer`] and [`Verifier`] carry it
 //!   too, for the caller that signs with whatever key it is handed.
+//!   [`hmac_under`] is the same under a key derived by an HMAC.
 //! - [`password`], a password's hash as other programs write and read it:
 //!   Argon2id in the PHC string format, bcrypt in its modular crypt form,
 //!   and PBKDF2-SHA512 in Qt's, each read within bounds and written back
@@ -229,7 +230,7 @@ pub use error::{CryptoError, KeyError, Reason};
 pub use hash::Hash;
 pub use jwk::{Jwk, JwkSet, Limits};
 pub use key::Key;
-pub use mac::{hmac, hmac_holds};
+pub use mac::{hmac, hmac_holds, hmac_under};
 pub use parts::{DIGEST_LENGTH, Digest, Digesting, Framing, Parts};
 pub use pkcs8::{ED25519_PKCS8_PREFIX, Ed25519Pkcs8, P256_UNPAIRED_PKCS8_PREFIX};
 pub use port::{
