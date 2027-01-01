@@ -358,7 +358,7 @@ stop:
         std::io::stdout().write_all(document.as_bytes())?;
         return Ok(());
     }
-    host::served().await
+    Box::pin(host::served()).await
 ```
 
 The program is one file. Build it, copy it to the server, and run it
