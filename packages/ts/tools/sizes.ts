@@ -440,12 +440,12 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // the patterns of its claims, its screen with no key, what it hands the wasm module, and the
     // words of each refusal; a token and its keys are read by `crypto`, and signatures checked by
     // `crypto-rustcrypto`. What a token is read through is `openid/token`.
-    openid: 4_400,
+    openid: 4_500,
     // How a token is read, which `webhook` reads its own through: a key set, a token within its
     // bound, its signature, its times and its claims, JSON in which no object names a key twice,
     // the instants the Rust crate's clock names, and the `IdToken` of a token a module checked,
     // which brings the token and what hands the module its work.
-    'openid/token': 2_400,
+    'openid/token': 2_500,
     // A pace of a rate and a budget, a cap on requests at once, an allowance in the caller's units,
     // a retry that reads the waits an answer names, its body's through `json`, and a breaker kept
     // through a store; the bucket, the backoff and the breaker are `backoff`'s. Raised for a request
@@ -484,7 +484,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // the marker key taken as a Secret or a text, and any other shape refused. Raised near 2,500 for
     // a known value read escaped, and near 8,700 for a value followed past its line: a string, a
     // here-document, a list, an anchor and a command glued to it, as a shell and YAML read them.
-    redact: 34_500,
+    // Raised near 150 for a module that is required, and for every call into it handed on by one way.
+    redact: 34_700,
     // A message with its arguments, the JSON it leaves as, and how English writes a number, a length
     // of time, a size and a list; a text in quotes and a count with its unit are `shared`'.
     // Raised for what was said with each text in it held, and with no value. Raised for a length
@@ -585,7 +586,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     sse: 2_400,
     // Every format read by its own code, which answers where no module is, beside what it hands the
     // wasm module.
-    statement: 17_400,
+    // Raised for a module that is required.
+    statement: 17_500,
     // A marker written and read, its check, and the places of each name; UTF-8 and the white space
     // around a text are `shared`'.
     textmark: 1_900,
@@ -650,7 +652,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // keys of a set endorsed for a channel, and the signer; an ID token is checked, and a token
     // read, by `openid`, a token and its keys by `crypto`, and signatures made and checked by
     // `crypto-rustcrypto`. Raised for the id and the arguments of each refusal.
-    webhook: 8_800,
+    // Raised for the module each delivery was verified by, kept with it.
+    webhook: 8_900,
     // A relying party's configuration, each setting read as what it is, its options and
     // ceremonies, the client data, the authenticator data and the attestation object checked in
     // the crate's order, each attestation format with a TPM's structures and an Android key's
