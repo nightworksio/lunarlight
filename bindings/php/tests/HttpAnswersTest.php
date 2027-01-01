@@ -470,12 +470,16 @@ final class HttpAnswersTest extends TestCase
 
     public function testASessionsTokenGoesToItsHostsAndARequestElsewhereIsRefusedLoudly(): void
     {
-        $answers = [new Response(200, Headers::received([['X-Auth-Token', 'tok-1']])), new Response(200)];
-        $sent = [];
-        $send = static function (Request $request) use (&$answers, &$sent): Response {
+        /** @var SplQueue<Response> $answers */
+        $answers = new SplQueue();
+        $answers->enqueue(new Response(200, Headers::received([['X-Auth-Token', 'tok-1']])));
+        $answers->enqueue(new Response(200));
+        /** @var ArrayObject<int, array{string, ?string}> $sent */
+        $sent = new ArrayObject();
+        $send = static function (Request $request) use ($answers, $sent): Response {
             $sent[] = [$request->url()->expose(), $request->headers()->get('X-Auth-Token')?->expose()];
 
-            return array_shift($answers) ?? new Response(500);
+            return $answers->isEmpty() ? new Response(500) : $answers->dequeue();
         };
         $session = Session::signingIn(
             new Jar(),
@@ -487,15 +491,15 @@ final class HttpAnswersTest extends TestCase
             $session->run(new Each(['https://api.example/a', 'https://elsewhere.example/b']), $send);
             self::fail('a token is sent to a host it is not bound to');
         } catch (HttpError $refused) {
-            self::assertSame(UnansweredKind::Unsendable, $refused->unanswered);
+            self::assertSame(UnansweredKind::Refused, $refused->unanswered);
         }
         self::assertSame(
             [['https://api.example/login', null], ['https://api.example/a', 'tok-1']],
-            $sent,
+            $sent->getArrayCopy(),
         );
 
-        $answers = [new Response(200, Headers::received([['X-Auth-Token', 'tok-2']])), new Response(200)];
-        $sent = [];
+        $answers->enqueue(new Response(200, Headers::received([['X-Auth-Token', 'tok-2']])));
+        $answers->enqueue(new Response(200));
         $named = Session::signingIn(
             new Jar(),
             new Request(Method::Post, 'https://login.example/'),
@@ -506,28 +510,32 @@ final class HttpAnswersTest extends TestCase
         self::assertSame([200], $named->run(new Each(['https://uploads.example/b']), $send));
         self::assertSame(
             [['https://login.example/', null], ['https://uploads.example/b', 'tok-2']],
-            $sent,
+            \array_slice($sent->getArrayCopy(), 2),
         );
     }
 
     public function testAHandedSessionIsTakenFromTheHostThatHandedItAlone(): void
     {
-        $answers = [new Response(409, Headers::received([['X-Session-Id', 'id-1']])), new Response(200)];
-        $send = static function () use (&$answers): Response {
-            return array_shift($answers) ?? new Response(500);
+        /** @var SplQueue<Response> $answers */
+        $answers = new SplQueue();
+        $answers->enqueue(new Response(409, Headers::received([['X-Session-Id', 'id-1']])));
+        $answers->enqueue(new Response(200));
+        $send = static function () use ($answers): Response {
+            return $answers->isEmpty() ? new Response(500) : $answers->dequeue();
         };
         $session = Session::handed(new Jar(), 'X-Session-Id');
 
         self::assertSame([200], $session->run(new Each(['https://rpc.example/a']), $send));
         $session->forget();
         // Another host's refusal hands nothing: it is the flow's.
-        $answers = [new Response(409, Headers::received([['X-Session-Id', 'id-2']]))];
+        $answers->enqueue(new Response(409, Headers::received([['X-Session-Id', 'id-2']])));
         self::assertSame([409], $session->run(new Each(['https://other.example/a']), $send));
         self::assertFalse($session->isOpen());
-        self::assertSame([], $answers);
+        self::assertTrue($answers->isEmpty());
 
         $named = Session::handed(new Jar(), 'X-Session-Id', null, new Bound(['rpc.example', 'rpc2.example']));
-        $answers = [new Response(409, Headers::received([['X-Session-Id', 'id-3']])), new Response(200)];
+        $answers->enqueue(new Response(409, Headers::received([['X-Session-Id', 'id-3']])));
+        $answers->enqueue(new Response(200));
         self::assertSame([200], $named->run(new Each(['https://rpc2.example/a']), $send));
         self::assertTrue($named->isOpen());
     }
