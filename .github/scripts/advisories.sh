@@ -12,7 +12,11 @@
 # workspace's dependencies asks cargo deny for bans, licences and sources
 # only, so an advisory or a yanked crate published today turns this one job
 # red and hides nothing another job says. pnpm, npm, Composer and uv read
-# their own lockfiles with nothing installed.
+# their own lockfiles with nothing installed. Go and Gradle have no such
+# command, so osv-scanner reads a go.mod, which names the version of every
+# module a build takes and of Go itself, and what Gradle is held to: a
+# gradle.lockfile, or the verification-metadata.xml that names each file
+# a build may fetch.
 #
 # Every lockfile is read even after one has failed, and the run fails naming
 # each that did, as shipped or as tooling. Both fail it, and they are told
@@ -62,6 +66,7 @@ reader() {
     package-lock.json) echo npm ;;
     composer.lock) echo composer ;;
     uv.lock) echo uv ;;
+    go.mod | gradle.lockfile | verification-metadata.xml) echo osv ;;
     *) return 1 ;;
   esac
 }
@@ -101,6 +106,7 @@ read_from() {
     npm) printf '%s\n' "${directory}/package.json" "${directory}/.npmrc" ;;
     composer) echo "${directory}/composer.json" ;;
     uv) printf '%s\n' "${directory}/pyproject.toml" "${directory}/uv.toml" ;;
+    osv) echo "${directory}/osv-scanner.toml" ;;
     *) ;;
   esac
 }
@@ -119,7 +125,7 @@ findings() {
     /^Warning:[[:space:]]*yanked/ { print "yanked " crate "@" version; next }
     {
       line = $0
-      while (match(line, /(RUSTSEC|PYSEC|CVE|MAL)-[0-9]+-[0-9]+|(GHSA|PKSA)(-[0-9a-z][0-9a-z][0-9a-z][0-9a-z])+/)) {
+      while (match(line, /(RUSTSEC|PYSEC|CVE|MAL|GO)-[0-9]+-[0-9]+|(GHSA|PKSA)(-[0-9a-z][0-9a-z][0-9a-z][0-9a-z])+/)) {
         print substr(line, RSTART, RLENGTH)
         line = substr(line, RSTART + RLENGTH)
       }
@@ -158,6 +164,8 @@ read_one() {
       composer audit --locked ${only[@]+"${only[@]}"} --working-dir "$directory"
       ;;
     uv) (cd "$directory" && uv audit --locked) ;;
+    # Whether the code calls what is at fault is not asked, as that builds it.
+    osv) osv-scanner scan source --no-call-analysis=go --lockfile "$lockfile" ;;
     *)
       echo "advisories: no reading is written for ${kind}" >&2
       return 1
@@ -168,7 +176,8 @@ read_one() {
 lockfiles=()
 while IFS= read -r -d '' lockfile; do
   lockfiles+=("$lockfile")
-done < <(git ls-files -z -- '*.lock' '*-lock.json' '*-lock.yaml' '*.lockb' ':(exclude)vectors/')
+done < <(git ls-files -z -- '*.lock' '*-lock.json' '*-lock.yaml' '*.lockb' '*.lockfile' ':(glob)**/go.mod' \
+  ':(glob)**/gradle/verification-metadata.xml' ':(exclude)vectors/')
 
 unknown=0
 for lockfile in "${lockfiles[@]}"; do

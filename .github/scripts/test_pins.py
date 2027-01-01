@@ -97,7 +97,7 @@ class Tools(unittest.TestCase):
         # a runner of each processor.
         self.assertEqual(built, {"cargo-about": both | {"windows-x86_64"}, "cargo-zigbuild": {"linux-aarch64"}} | {tool: both for tool in [
             "cargo-llvm-cov", "cargo-deny", "cargo-audit", "gitleaks", "actionlint", "zizmor", "typos",
-            "wasm-bindgen", "wasm-bindgen-test-runner", "wac"]})
+            "wasm-bindgen", "wasm-bindgen-test-runner", "wac", "osv-scanner"]})
 
     def test_the_wasm_bindgen_pinned_is_the_library_s_in_cargo_lock(self):
         # The command writes glue for the library of one version and no

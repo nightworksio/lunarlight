@@ -118,6 +118,27 @@
       "sha256": "b5b704018b63e0f151c17a057ac53b5111e1db545d1b9f72fee79f08a545931c",
       "member": "cargo-fuzz"
     },
+    "osv-scanner": {
+      "version": "2.8.1",
+      "url": "https://github.com/google/osv-scanner/releases/download/v{version}/osv-scanner_linux_amd64",
+      "sha256": "57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f",
+      "member": "",
+      "why": "Reads the advisories against Go's go.mod and Gradle's verification-metadata.xml, which neither tool has a command of its own for (advisories.sh).",
+      "platforms": {
+        "linux-aarch64": {
+          "url": "https://github.com/google/osv-scanner/releases/download/v{version}/osv-scanner_linux_arm64",
+          "sha256": "883a9bd165b837e92a745ec87d7a307d663420009f553d1a78415a399a7d63fc",
+          "member": "",
+          "from": "the release's osv-scanner_SHA256SUMS"
+        },
+        "darwin-aarch64": {
+          "url": "https://github.com/google/osv-scanner/releases/download/v{version}/osv-scanner_darwin_arm64",
+          "sha256": "93c32a5854767fe0d99a5065ee082d9d9f62a20499b3dae2d0d7d21e62d84fe5",
+          "member": "",
+          "from": "the release's osv-scanner_SHA256SUMS"
+        }
+      }
+    },
     "cargo-zigbuild": {
       "version": "0.25.1",
       "url": "https://github.com/rust-cross/cargo-zigbuild/releases/download/v{version}/cargo-zigbuild-x86_64-unknown-linux-musl.tar.xz",
