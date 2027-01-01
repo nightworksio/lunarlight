@@ -49,3 +49,10 @@ test('no way to hold the values is set once one is learned', () => {
         );
     }
 });
+
+test('a flag in the place of a value is one where either of what it says has a value', () => {
+    // The login of `-u` is one, and the key that is glued to it has none.
+    expect(new Redactor().text('token: !x -uab:zq9x;password')).toBe(
+        'token: !x [REDACTED][REDACTED]',
+    );
+});
