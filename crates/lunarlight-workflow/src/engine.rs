@@ -360,6 +360,8 @@ pub struct Engine<K, C, R> {
     leases: Arc<Leases<Arc<K>, Arc<C>>>,
     holder: Arc<str>,
     most_lapses: u32,
+    /// The most instances of one workflow a pass runs, where it is bounded.
+    most_runs: Option<u32>,
 }
 
 /// Its clones are the same engine.
@@ -372,6 +374,7 @@ impl<K, C, R> Clone for Engine<K, C, R> {
             leases: Arc::clone(&self.leases),
             holder: Arc::clone(&self.holder),
             most_lapses: self.most_lapses,
+            most_runs: self.most_runs,
         }
     }
 }
@@ -383,6 +386,7 @@ impl<K, C, R> fmt::Debug for Engine<K, C, R> {
             .field("holder", &self.holder)
             .field("leases", &self.leases)
             .field("most_lapses", &self.most_lapses)
+            .field("most_runs", &self.most_runs)
             .finish_non_exhaustive()
     }
 }
@@ -420,6 +424,7 @@ where
             leases: Arc::new(leases),
             holder: Arc::from(holder.into()),
             most_lapses: MOST_LAPSES,
+            most_runs: None,
         })
     }
 
@@ -428,6 +433,20 @@ where
     #[must_use]
     pub fn most_lapses(mut self, most: u32) -> Self {
         self.most_lapses = most;
+        self
+    }
+
+    /// The same, running at most `most` instances of each workflow in one
+    /// pass, and at least one, those due longest first: for a host that ends a
+    /// run after a while, or counts what it asks of its store. Without it a
+    /// pass runs every instance that is due.
+    ///
+    /// The others stay due, and are the next pass's to run. One that another
+    /// runner holds, or that could not be run, is none of them, so that it
+    /// takes no other's turn.
+    #[must_use]
+    pub fn most_runs(mut self, most: u32) -> Self {
+        self.most_runs = Some(most.max(1));
         self
     }
 
@@ -459,7 +478,8 @@ where
 
     /// Runs each instance of `workflows` that is due, as
     /// [`run`](Self::run) does, one after the other, and answers what
-    /// they came to.
+    /// they came to: no more of each workflow than
+    /// [`most_runs`](Self::most_runs) says, where it is told.
     ///
     /// # Errors
     ///

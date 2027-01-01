@@ -79,7 +79,8 @@ where
 
     /// Runs each instance of `workflow` that is due, the first due first, as
     /// [`run_due_saying`](Engine::run_due_saying) says, counts what each came
-    /// to in `ran`, and answers the first stop there was.
+    /// to in `ran`, and answers the first stop there was: no more of them than
+    /// [`most_runs`](Engine::most_runs) says.
     ///
     /// The next few open instances are looked over first, so that one that
     /// has no entry and is due runs in this pass, and before them the next few
@@ -96,7 +97,8 @@ where
         let mut first = left.map_err(Stop::unreached).and(looked).err();
         let under = index(workflow.as_str());
         let mut reading = Reading::new(&*self.kv, under.clone(), self.now(), usize::MAX);
-        loop {
+        let mut runs: u32 = 0;
+        while self.most_runs.is_none_or(|most| runs < most) {
             let entry = match reading.read().await {
                 Ok(Some(entry)) => entry,
                 Ok(None) => return first,
@@ -104,10 +106,16 @@ where
             };
             let came = self.entered(workflows, workflow, &under, &entry, say).await;
             match came {
-                Ok(came) => *ran = ran.counted(came),
+                Ok(came) => {
+                    *ran = ran.counted(came);
+                    if !matches!(came, Came::Idle | Came::Elsewhere) {
+                        runs = runs.saturating_add(1);
+                    }
+                }
                 Err(stop) => first = first.or(Some(stop)),
             }
         }
+        first
     }
 
     /// Runs the instance of `workflow` that the entry at `at`, under `under`,

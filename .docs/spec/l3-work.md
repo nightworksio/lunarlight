@@ -429,7 +429,8 @@ the store's `due` keeps for a queue's messages as well.
 A pass reads the entries that are due, and no record of an instance that
 sleeps but for a few it looks over, to write an entry its writer stopped
 before. It runs each instance that is due under its lease (P9.97), so that
-of the runners that pass together one runs an instance.
+of the runners that pass together one runs an instance. `Engine::most_runs`
+bounds how many of each workflow one pass runs, and the others stay due.
 
 A start, and an instance's end, is one write of its record, its entry and
 its mark where the store makes several together, and is made in an order the

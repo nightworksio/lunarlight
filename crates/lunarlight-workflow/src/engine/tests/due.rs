@@ -303,3 +303,36 @@ fn an_instance_of_more_steps_than_a_page_is_let_go_of_whole() {
     assert_eq!(forgot, Ok(true));
     assert_eq!(shared.keys(), Vec::<String>::new());
 }
+
+#[test]
+fn a_pass_runs_no_more_of_a_workflow_than_it_is_told_and_the_next_goes_on() {
+    let (shared, log) = (Shared::new(), Log::default());
+    for of in ["o-1", "o-2", "o-3", "o-4"] {
+        started(&shared.engine("a"), of);
+        shared.clock.advance(Duration::from_secs(1));
+    }
+    // The first is no instance, and another runner holds the second: neither
+    // takes the turn of one that runs.
+    let first = key("orders", "instances", "o-1");
+    let held = kept_at(&shared.kv, &first).unwrap();
+    let over = shared
+        .kv
+        .set_if(&first, b"something else".to_vec(), Some(held.versionstamp));
+    assert!(answered(over).unwrap().unwrap().is_some());
+    let leases = Arc::clone(&shared.engine("b").leases);
+    let taken = answered(leases.lease("orders/o-2").take("b/0")).unwrap();
+    assert!(matches!(taken, Ok(Taken::Held(_))));
+    let workflows = workflows(&log, Duration::ZERO, None);
+    // None is taken for one, which is the least.
+    let engine = shared.engine("a").most_runs(0);
+    for (third, fourth) in [
+        (Status::Done, Status::Running),
+        (Status::Done, Status::Done),
+    ] {
+        let stopped = answered(engine.run_due(&workflows)).unwrap();
+        assert_eq!(stopped.unwrap_err().reason(), StopKind::Unreadable);
+        assert_eq!(status(&engine, "o-3"), Some(third));
+        assert_eq!(status(&engine, "o-4"), Some(fourth));
+    }
+    assert_eq!(status(&engine, "o-2"), Some(Status::Running));
+}
