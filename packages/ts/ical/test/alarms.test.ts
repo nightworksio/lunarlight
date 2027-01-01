@@ -608,3 +608,22 @@ test('the earliest firings are answered whenever they are found', () => {
     const last = alarms.fired.at(-1);
     expect([last?.at.toISOString(), last?.index]).toEqual(['2026-12-26T07:32:00.000Z', 1]);
 });
+
+test('no repeat is worked out past the most that are', () => {
+    const at = window('2026-12-24T00:00:00Z', '2026-12-25T00:00:00Z');
+    const found = new Found(at);
+    // One is left, which the alarm takes, and none for the first time it fires.
+    while (found.tried < MOST_FIRINGS_TRIED - 1) {
+        found.tries();
+    }
+    const one = alarmed(
+        'DTSTART:20261224T090000Z',
+        'ACTION:AUDIO',
+        'TRIGGER:-PT1H',
+        'REPEAT:2',
+        'DURATION:PT5M',
+    );
+    const alarms = fired(one.component(), one.events(), at, () => undefined, found);
+    expect([alarms.fired, alarms.cutShort]).toEqual([[], true]);
+    expect(found.tried).toBe(MOST_FIRINGS_TRIED + 1);
+});

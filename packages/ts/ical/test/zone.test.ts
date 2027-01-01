@@ -5,7 +5,7 @@ import { expect, test } from 'vitest';
 
 import { Calendar } from '../src/index.ts';
 import { Budget, DAY } from '../src/walk.ts';
-import { Database, STEP, UTC, Zones, database, offsetOf } from '../src/zone.ts';
+import { Database, Heap, STEP, UTC, Zones, database, offsetOf } from '../src/zone.ts';
 
 /** The seconds from 1970 of the moment `text` writes in UTC. */
 const at = (text: string): number => Date.parse(text) / 1000;
@@ -658,4 +658,20 @@ test('a zone of many changes places each of many clocks by a search', () => {
         expect(zone.instant(even)).toBe(even);
         expect(zone.instant(even + DAY)).toBe(even + DAY - 3600);
     }
+});
+
+test('a heap lets its items go in their order, whatever order they were put in', () => {
+    const order = [5, 3, 8, 1, 9, 2, 7, 3];
+    const heap = new Heap<number>((one, other) => one < other);
+    for (const each of order) {
+        heap.push(each);
+    }
+    const gone: (number | undefined)[] = [];
+    while (heap.peek() !== undefined) {
+        gone.push(heap.peek());
+        heap.pop();
+    }
+    expect(gone).toEqual([1, 2, 3, 3, 5, 7, 8, 9]);
+    heap.pop();
+    expect(heap.peek()).toBeUndefined();
 });

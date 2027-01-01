@@ -3,6 +3,7 @@
 // if they were UTC's, and instants seconds from 1970.
 
 import {
+    itemAt,
     EARLIEST_TIMESTAMP,
     LATEST_TIMESTAMP,
     append,
@@ -118,9 +119,9 @@ export function database(name: string): Zone {
 
 /**
  * A heap of `T`, the one `first` puts before the others on top: the stretches of clocks a defined
- * zone is read by are passed in order with those in force on one.
+ * zone is read by are passed in order with those in force on one. @internal
  */
-class Heap<T> {
+export class Heap<T> {
     readonly #all: T[] = [];
     readonly #first: (a: T, b: T) => boolean;
 
@@ -246,19 +247,11 @@ class Defined implements Zone {
         const skipping = new Heap<Skipped>((a, b) => a.rank < b.rank);
         let [nextHeld, nextGap] = [0, 0];
         for (const point of points) {
-            for (
-                ;
-                nextHeld < held.length && (held[nextHeld] as Held).start <= point;
-                nextHeld += 1
-            ) {
-                holding.push(held[nextHeld] as Held);
+            for (; nextHeld < held.length && itemAt(held, nextHeld).start <= point; nextHeld += 1) {
+                holding.push(itemAt(held, nextHeld));
             }
-            for (
-                ;
-                nextGap < gaps.length && (gaps[nextGap] as Skipped).start <= point;
-                nextGap += 1
-            ) {
-                skipping.push(gaps[nextGap] as Skipped);
+            for (; nextGap < gaps.length && itemAt(gaps, nextGap).start <= point; nextGap += 1) {
+                skipping.push(itemAt(gaps, nextGap));
             }
             while ((holding.peek()?.end ?? Number.POSITIVE_INFINITY) <= point) {
                 holding.pop();
