@@ -276,6 +276,18 @@ func HashHolds(ctx context.Context, token secret.Secret, written string) (bool, 
 	return holds, err
 }
 
+// HashHexHolds is whether token is the one of the kept hash whose digits
+// alone are hex, for a store that keeps them without what [HashOf] writes
+// before them. It refuses what is not 64 lowercase hex digits with an
+// [*Error] of kind `bad_hash`.
+func HashHexHolds(ctx context.Context, token secret.Secret, hex string) (bool, error) {
+	var secrets []secret.Secret
+	request := map[string]any{"token": place{Secret: lend.Place(token, &secrets)}, "hex": hex}
+	var holds bool
+	err := asked(ctx, "lunarlight_token_hash", request, secrets, &holds)
+	return holds, err
+}
+
 // Codes is one-time codes kept under a key, of a number of digits or the
 // engine's: each is kept by an HMAC of its purpose, its subject and
 // itself, so a kept code tells nothing of the code.
