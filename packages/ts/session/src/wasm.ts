@@ -8,7 +8,7 @@
 // request, so the module draws nothing of its own. Every call answers at once.
 
 import { HOST_RANDOM, type Random } from '@nightworksio/lunarlight-shared';
-import { Fault, handoff, through } from '@nightworksio/lunarlight-handoff';
+import { type Holding, handoff, opened, through } from '@nightworksio/lunarlight-handoff';
 
 import { KINDS, type Kind, SessionError } from './error.ts';
 import type { Standing } from './limits.ts';
@@ -21,17 +21,8 @@ import type { Carried, Sent } from './site.ts';
 export const VERSION = '0.0.0';
 
 /**
- * What the module answers where it drew an id: its JSON, which names the id by its place,
- * `{ "secret": n }`, and the id beside it, in `secrets`.
- */
-export interface Holding {
-    readonly json: string;
-    readonly secrets: readonly string[];
-}
-
-/**
  * What this package asks of the module. Each request and each answer is JSON, and an id drawn is
- * answered beside its JSON, as a {@link Holding}.
+ * answered beside its JSON, as a `Holding`.
  */
 export interface Module {
     readonly versions: () => string;
@@ -117,14 +108,8 @@ export function drawn(asked: Module, count: number, random: Random = HOST_RANDOM
         bytes = new Uint8Array();
     }
     try {
-        const holding = through(() => asked.sessionDraw(bytes), refusal);
-        const { id } = JSON.parse(holding.json) as { readonly id: { readonly secret: number } };
-        const text = holding.secrets[id.secret];
-        // A place with nothing at it is the module's fault, never an id of no text.
-        if (text === undefined) {
-            throw new Fault();
-        }
-        return text;
+        // The module answers an id it drew, or throws.
+        return String(opened(through(() => asked.sessionDraw(bytes), refusal))['id']);
     } finally {
         bytes.fill(0);
     }
