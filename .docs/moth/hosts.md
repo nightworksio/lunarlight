@@ -111,6 +111,7 @@ let server = Server::new().connections(connections);
 | Setting | Default | Change it when |
 |---|---|---|
 | `most` | 512 connections at a time | the process may open more than 1,024 files |
+| `full` | one that finds no place waits | whoever runs the process reaches it beside its clients |
 | `held` | 256 streams and WebSockets | the application is mostly these; raise `most` too |
 | `per_client` | no limit | clients reach the process with no proxy in front |
 | `head` | 30 s to send a head, or idle | your proxy keeps idle connections longer |
@@ -121,7 +122,8 @@ let server = Server::new().connections(connections);
 | `kept` | `true` | each connection should carry one request |
 | `protocols` | HTTP/1.1 alone | your proxy speaks HTTP/2 to the process |
 
-When every place is taken, the next connection waits. One stream or
+When every place is taken, the next connection waits, unless `full` says it is
+closed. One stream or
 WebSocket more than `held` is answered `503`. The host's log says both.
 
 Without `per_client`, one client that keeps connecting can take every
@@ -145,6 +147,23 @@ Behind a proxy, use the proxy's own limit, which costs the process nothing.
 request then counts for the client the proxy names, and one more is
 answered `429`. Leave it off behind a proxy you have not named, as every
 client would share one's places.
+
+Keep places for yourself where a few clients could take every one. What does
+not fit is then closed at once, so nobody waits behind them:
+
+<!-- from: crates/lunarlight-moth-hyper/src/connections.rs -->
+
+```rust
+connections.full = Full::Closes { loopback: 8 };
+```
+
+The eight are for connections from the machine itself, beside `most`, told by
+the address that connects and by no header. `per_client` and `held` do not hold
+these.
+
+A proxy on the same machine connects from it too. Name it with `App::trusting`
+and it has none of these places. One you do not name takes them for all its
+clients: keep none then.
 
 ### More than one listener
 

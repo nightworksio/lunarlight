@@ -465,7 +465,8 @@ each is the application's code to set and no variable of the environment.
 
 | Setting | Default | At the bound |
 |---|---|---|
-| `most` | 512 connections | the next one waits to be accepted |
+| `most` | 512 connections | the next one waits to be accepted, or is closed, as `full` says |
+| `full` | `Full::Waits` | `Full::Closes` closes what finds no place, and keeps `loopback` places |
 | `held` | 256 streams and WebSockets | one more is answered `503`, `crowded` |
 | `per_client` | none | a connection more is closed, a proxy's request answered `429`, `crowding` |
 | `head` | 30 seconds to send a head, or idle between two requests | closed, with no answer |
@@ -480,6 +481,17 @@ each is the application's code to set and no variable of the environment.
 - **A full process makes newcomers wait.** The operating system holds
   them, so a burst is answered late and not refused. A stream or a
   WebSocket is refused, as nobody can say when one will end.
+- **Or it closes them, where it says so.** With `Full::Closes` a connection is
+  accepted first and closed where no place is free, before a byte is read: one
+  that waited would hold up every one behind it, whoever made it.
+- **Places kept for the machine itself**, `loopback` of them beside `most`, and
+  as many again for an application aside. They are for a peer in `127.0.0.0/8`
+  or `::1`, as the socket says it and never a header. Such a connection takes
+  another place where those are taken, and is held to neither `per_client` nor
+  `held`.
+- **A proxy on the same machine has the machine's address.** One
+  `App::trusting` names has none of the places kept. One it does not name takes
+  them for each of its clients, so such a process keeps none.
 - **What is held open outlives `life`.** Both the end and the cut that
   follows a grace wait until the connection holds no stream. A client
   that is gone is found by `stalled`, the heartbeat and the pings.
