@@ -321,7 +321,7 @@ validator, and is written from the row.
 | `webhook` | [`webhook/README.md`](webhook/README.md) | the key of `input`: `vendor`, `scheme`, `openid`, `id_token`, `bot_framework`, `endorsement` or `sign` |
 | `webpush` | the head of `crates/lunarlight-webpush/tests/vectors.rs` | the directory: `endpoint/`, `topic/`, `subscription/`, `request/` or `answer/` |
 | `xml` | the head of `crates/lunarlight-xml/tests/vectors.rs` | the directories: `html/escape/`, `html/text/` or `html/tree/` |
-| `yaml` | [`yaml/README.md`](yaml/README.md) | the directories: `read/`, `stream/`, `suite/`, `where/`, `node/`, `edit/set/`, `edit/put/`, `edit/push/`, `edit/insert_at/` or `edit/remove_at/` |
+| `yaml` | [`yaml/README.md`](yaml/README.md) | the directories: `read/`, `stream/`, `suite/`, `where/`, `node/`, `edit/set/`, `edit/put/`, `edit/put_at/`, `edit/push/`, `edit/insert_at/` or `edit/remove_at/` |
 
 The examples of the CommonMark spec in `markdown/html/render/spec/` and of
 the GFM spec in `markdown/html/render/gfm-spec/` are under CC-BY-SA 4.0, as

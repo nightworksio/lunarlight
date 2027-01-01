@@ -21,7 +21,9 @@ pub enum Kind {
     /// A value or a key is written with a tag, such as `!!str`, `!!binary`
     /// or `!custom`, and refused unless [`Options::tags`](crate::Options::tags)
     /// takes a scalar's: a value is what the core schema says it is, and a
-    /// document that asks for another type is not guessed at.
+    /// document that asks for another type is not guessed at. A
+    /// [`Scalar::Tagged`](crate::Scalar::Tagged) is not written there either,
+    /// nor anywhere with a tag that YAML does not write one as.
     Tag,
     /// A mapping has a merge key, `<<` written plainly. Merging is a type of
     /// YAML 1.1 that the core schema of 1.2 does not have, and readers
@@ -73,7 +75,8 @@ pub enum Kind {
     NoPath,
     /// A path to edit steps into a scalar, or names an item of a sequence
     /// by what is no index, or names what is no sequence where an item is
-    /// added or taken out.
+    /// added or taken out. A null is taken for an empty one where an item or
+    /// a key is added.
     Mismatch,
     /// A path to edit names a sequence or a mapping, where only a scalar is
     /// written over.

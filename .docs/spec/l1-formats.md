@@ -257,7 +257,23 @@ in [L1 names](l1-names.md), the readers of archives in
   value set or the keys added: where it says anything else, the edit is
   refused as `layout`.
   `config` and `markdown`'s front matter edit YAML with it.
-- `Yaml::push`, `Yaml::insert_at` and `Yaml::remove_at` add a scalar to a
+- `Yaml::put_at` puts a key as `put` does, but before the member at an
+  index of its mapping, above the comments right above that member. A key
+  that is there is set where it stands.
+- **What is written is a `Tree`**: a `Scalar`, or a sequence or a mapping of
+  values. In a block it is lines of its own, a mapping and a sequence
+  indented past their key as far as the text's first of each is, and in
+  brackets it is in some of its own. Over a scalar it goes below the key,
+  and the comment beside the scalar stays beside the key; a sequence or a
+  mapping that is there is not written over, as its comments would go with
+  it. What is read back is held to the value asked for, item for item and
+  key for key.
+- A null, `a:` with nothing after it among them, is where a collection is
+  made: a sequence by an item pushed, and a mapping by a key put under it.
+- `Scalar::Tagged` writes a text with its tag, `!secret db_password`, where
+  the options take tags. A tag YAML does not write as one is refused as
+  `tag`.
+- `Yaml::push`, `Yaml::insert_at` and `Yaml::remove_at` add a value to a
   sequence and take any item out, in a block or in brackets, every comment
   that is not on the item's own lines kept above what it stands above.
   `[]` is left where the last item goes. The text is read again and held to

@@ -554,7 +554,7 @@ fn a_key_is_never_added_to_a_flow_mapping_or_an_item_to_a_sequence() {
     }
     assert_eq!(put_in("a: [1]\n", "a.1", Scalar::Null), Err("no_path"));
     assert_eq!(put_in("a: [1]\n", "a.x", Scalar::Null), Err("mismatch"));
-    assert_eq!(put_in("a:\n", "a.b", Scalar::Null), Err("mismatch"));
+    assert_eq!(put_in("a: 1\n", "a.b", Scalar::Null), Err("mismatch"));
 }
 
 #[test]
@@ -622,12 +622,12 @@ fn a_key_longer_than_a_reader_takes_on_its_line_is_refused_before_it_is_written(
         Err(Kind::LongKey)
     );
     // Its quotes count: an indicator first makes the key quoted.
-    let quoted = format!("-{}", "k".repeat(LONGEST_KEY - 2));
+    let quoted = format!("-{}", "k".repeat(LONGEST_KEY - 3));
     assert_eq!(
         put_at("a: 1\n", &[quoted.as_str()], &core),
         Ok(format!("a: 1\n'{quoted}': 1\n"))
     );
-    let past = format!("-{}", "k".repeat(LONGEST_KEY - 1));
+    let past = format!("-{}", "k".repeat(LONGEST_KEY - 2));
     assert_eq!(
         put_at("a: 1\n", &[past.as_str()], &core),
         Err(Kind::LongKey)
@@ -679,17 +679,18 @@ fn keys_added_are_written_only_until_the_text_passes_its_bytes() {
     let text = "x: 1\n";
     let place = Place {
         column: 0,
-        step: 2,
         end: text.len(),
     };
+    let keys = pieces(&["a", "b", "c"], &Scalar::Null.into());
+    let layout = Layout::of(text, &events(text));
     let written = |bytes: usize| {
         let options = Options::new().limits(Limits::default().bytes(bytes));
-        added(text, &place, &["a", "b", "c"], Scalar::Null, &options)
+        added(text, &place, &keys, layout, &options)
     };
     // What the text has before them counts: a line is written while the
     // whole is no longer than the bytes, as long as them included.
-    assert_eq!(written(5), "x: 1\na:\n");
-    assert_eq!(written(8), "x: 1\na:\n  b:\n");
+    assert_eq!(written(6), "x: 1\na:\n");
+    assert_eq!(written(7), "x: 1\na:\n  b:\n");
 }
 
 #[test]
@@ -704,6 +705,11 @@ fn a_scalar_shows_its_kind_and_not_what_it_says() {
     assert_eq!(format!("{:?}", Scalar::Integer(1)), "integer");
     assert_eq!(format!("{:?}", Scalar::Bool(true)), "bool");
     assert_eq!(format!("{:?}", Scalar::Null), "null");
+    let tagged = Scalar::Tagged {
+        tag: "!secret",
+        text: "db",
+    };
+    assert_eq!(format!("{tagged:?}"), "tagged");
 }
 
 #[test]
@@ -920,79 +926,74 @@ fn a_key_is_added_before_a_comment_a_block_ends_at() {
 }
 
 #[test]
-fn a_written_text_that_says_more_than_the_edit_is_refused_where_it_was_asked() {
+fn a_written_text_that_says_more_than_the_edit_is_not_kept() {
+    let three = Tree::from(Scalar::Integer(3));
+    let check = |text: &str, written: &str, at: Range<usize>, pieces: Vec<Piece<'_>>| {
+        let made = Made {
+            written: written.to_owned(),
+            pieces,
+            events: at,
+            at: 0,
+        };
+        let document = text.starts_with('a');
+        kept(&events(text), &made, document, Quoting::Core)
+    };
     let text = "a: 1\nb: 2\n";
-    let old = events(text);
-    let check = |written: &str, change: &Change, path: &[&str]| {
-        checked(
-            text,
-            &old,
-            written.to_owned(),
-            change,
-            path,
-            Scalar::Integer(3),
-            Quoting::Core,
-        )
-        .map_err(|error| (error.reason(), error.at()))
-    };
-    let Ok(Found::Scalar(target)) = walk(text, &old, &["a"]) else {
-        panic!("`a` is a scalar");
-    };
-    let set = Change::Scalar {
-        event: target.event,
-        at: target.start,
-    };
-    assert_eq!(
-        check("a: 3\nb: 2\n", &set, &["a"]).as_deref(),
-        Ok("a: 3\nb: 2\n")
-    );
-    assert_eq!(check("a: 3\nb: 4\n", &set, &["a"]), Err((Kind::Layout, 3)));
-    assert_eq!(check("a: 1\nb: 3\n", &set, &["a"]), Err((Kind::Layout, 3)));
-    let Ok(Found::Missing { close, .. }) = walk(text, &old, &["c"]) else {
-        panic!("`c` is not there");
-    };
-    let keys = Change::Keys {
-        before: close,
-        depth: 0,
-        at: 10,
-    };
-    let added = "a: 1\nb: 2\nc: 3\n";
-    assert_eq!(check(added, &keys, &["c"]).as_deref(), Ok(added));
-    assert_eq!(
-        check("a: 1\nb: 4\nc: 3\n", &keys, &["c"]),
-        Err((Kind::Layout, 10))
-    );
-    assert_eq!(
-        check("a: 1\nc: 3\nb: 2\n", &keys, &["c"]),
-        Err((Kind::Layout, 10))
-    );
-    let deeper = Change::Keys {
-        before: close,
-        depth: 1,
-        at: 10,
-    };
-    assert_eq!(check(added, &deeper, &["x", "c"]).as_deref(), Ok(added));
-    assert_eq!(check(added, &deeper, &["c", "x"]), Err((Kind::Layout, 10)));
-    let none = "# none\n";
-    let old = events(none);
-    let check = |written: &str, path: &[&str]| {
-        let change = Change::Document;
-        checked(
-            none,
-            &old,
-            written.to_owned(),
-            &change,
-            path,
-            Scalar::Integer(3),
-            Quoting::Core,
-        )
-        .map_err(|error| (error.reason(), error.at()))
-    };
-    assert_eq!(
-        check("# none\nc: 3\n", &["c"]).as_deref(),
-        Ok("# none\nc: 3\n")
-    );
-    assert_eq!(check("# none\nc: 4\n", &["c"]), Err((Kind::Layout, 7)));
-    assert_eq!(check("# none\n- c\n", &["c"]), Err((Kind::Layout, 7)));
-    assert_eq!(check("# none\n", &["c"]), Err((Kind::Layout, 7)));
+    // Of `a`'s value, the fifth event.
+    let set = |written| check(text, written, 4..5, pieces(&[], &three));
+    assert!(set("a: 3\nb: 2\n"));
+    assert!(!set("a: 3\nb: 4\n"));
+    assert!(!set("a: 1\nb: 3\n"));
+    // Before the mapping's end, the eighth.
+    let keys = |written, path: &[&str]| check(text, written, 7..7, inner(&pieces(path, &three)));
+    assert!(keys("a: 1\nb: 2\nc: 3\n", &["c"]));
+    assert!(!keys("a: 1\nb: 4\nc: 3\n", &["c"]));
+    assert!(!keys("a: 1\nc: 3\nb: 2\n", &["c"]));
+    assert!(!keys("a: 1\nb: 2\nc: 3\n", &["x"]));
+    // Before the end of the stream, of a text that holds no document.
+    let whole = |written| check("# none\n", written, 1..1, pieces(&["c"], &three));
+    assert!(whole("# none\nc: 3\n"));
+    assert!(!whole("# none\nc: 4\n"));
+    assert!(!whole("# none\n- c\n"));
+    assert!(!whole("# none\n"));
+}
+
+#[test]
+fn a_mapping_with_a_key_twice_is_refused_once_it_is_read_back() {
+    let one = || Tree::from(Scalar::Integer(1));
+    let mut yaml = Yaml::read("a: 1\n", &Options::new()).unwrap();
+    let twice = Tree::Mapping(vec![("k", one()), ("k", one())]);
+    let refused = yaml.set(&["a"], twice).unwrap_err();
+    assert_eq!(refused.reason(), Kind::DuplicateKey);
+    assert_eq!(yaml.text(), "a: 1\n");
+}
+
+#[test]
+fn a_key_is_put_before_the_member_at_an_index_or_after_the_last() {
+    assert_eq!(Adds::Last.before(2), Ok(None));
+    assert_eq!(Adds::Nothing.before(2), Ok(None));
+    assert_eq!(Adds::At(0).before(2), Ok(Some(0)));
+    assert_eq!(Adds::At(1).before(2), Ok(Some(1)));
+    assert_eq!(Adds::At(2).before(2), Ok(None));
+    assert_eq!(Adds::At(3).before(2), Err(Kind::NoPath));
+    let options = Options::new();
+    let mut yaml = Yaml::read("# none", &options).unwrap();
+    let refused = yaml.put_at::<&str>(&[], 0, Scalar::Null).unwrap_err();
+    assert_eq!((refused.reason(), refused.at()), (Kind::Empty, 6));
+    yaml.put_at(&["b"], 0, Scalar::Null).unwrap();
+    yaml.put_at(&["a"], 0, Scalar::Null).unwrap();
+    assert_eq!(yaml.text(), "a: null\n# none\nb: null\n");
+}
+
+#[test]
+fn a_key_is_added_after_a_key_written_as_nothing_whose_colon_starts_its_line() {
+    for (text, written) in [
+        (":", ":\nnew: 1\n"),
+        ("a: 1\n:\nb: 2\n", "a: 1\n:\nb: 2\nnew: 1\n"),
+        ("\r:", "\r:\rnew: 1\r"),
+        (": \n\r", ": \nnew: 1\n\r"),
+    ] {
+        let put = put_in(text, "new", Scalar::Integer(1));
+        assert_eq!(put.as_deref(), Ok(written), "{text:?}");
+    }
 }
