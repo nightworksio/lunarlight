@@ -46,6 +46,11 @@
 //! The PHP extension and the TypeScript package answer the same cases,
 //! in `vectors/messageformat/`.
 //!
+//! The `numbers`, `lists` and `dates` features write with ICU4X's data. The
+//! TypeScript package writes a number and a list from `data/locales.txt`, which
+//! holds the same data, and a date with the runtime's `Intl.DateTimeFormat`,
+//! whose release of CLDR is the runtime's own.
+//!
 //! # The languages of its dates
 //!
 //! With the `dates` feature a build carries the dates of every language in
