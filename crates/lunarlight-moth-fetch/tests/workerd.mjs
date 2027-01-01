@@ -13,7 +13,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { conform, leaving, listening, Lost, onFreePort, overHttp, said, waking } from "../../lunarlight-moth/tests/hosts.mjs";
+import { conform, leaving, listening, Lost, onFreePort, overHttp, said, waking, wakingLeft } from "../../lunarlight-moth/tests/hosts.mjs";
 
 const { Miniflare } = createRequire(join(process.env.LUNARLIGHT_MINIFLARE, "from.js"))("miniflare");
 
@@ -119,7 +119,7 @@ try {
     const told = "Ports { .. }\npacks true\nunbound ai unbound: no port `ai` was handed in\nunbound streams unbound: no port `streams` was handed in\nunbound sql(d1) unbound: no port `sql(d1)` was handed in\nunbound sql(pg) unbound: no port `sql(pg)` was handed in\nunbound kv(deno) unbound: no port `kv(deno)` was handed in\nunported unbound true: no port `connect` was handed in\nunbound secret(LATER) unbound: no port `secret(LATER)` was handed in\nunbound secret(REFUSED) unbound: no port `secret(REFUSED)` was handed in";
     if (probed.body !== told) failures.push(`each other port a Worker hands in: ${probed.status} ${JSON.stringify(probed.body)}`);
     // The jobs an answer and a job wake, kept by the object and run by its alarm.
-    failures.push(...(await waking(send, () => log)));
+    failures.push(...(await waking(send, () => log)), ...(await wakingLeft(send, () => log)));
     said(failures);
   } finally {
     await worker.dispose();

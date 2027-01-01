@@ -1,8 +1,8 @@
 use std::time::Duration;
 
 use http::HeaderName;
-use lunarlight_moth::{Feature, Limits, Stage};
-use lunarlight_testkit::answered;
+use lunarlight_moth::{Feature, Later, Leave, Limits, Stage, Then};
+use lunarlight_testkit::{StoppedTimer, answered};
 
 use super::*;
 
@@ -49,6 +49,25 @@ fn a_started_host_keeps_its_limits_and_the_headers_it_trusts() {
     assert_eq!(host.app().jobs(), []);
     let shown = format!("{host:?}");
     assert!(shown.contains("connections: 7"), "{shown}");
+}
+
+#[test]
+fn the_job_left_work_wakes_is_kept_until_an_event_takes_it() {
+    let places = std::num::NonZeroUsize::new(2).unwrap();
+    let leave = Leave::new(Later::new(places), StoppedTimer::default());
+    let fetch = Fetch::new(App::new(()).leaving(&leave));
+    let host = answered(fetch.start()).unwrap().unwrap();
+    let wake = Wake::at("tick", std::time::UNIX_EPOCH);
+    for woken in [Some(wake.clone()), None] {
+        let place = leave.place().unwrap();
+        place.leave("a job later", async move { woken }, |_| async {});
+    }
+    assert_eq!(host.woken(), []);
+    answered(host.app().afterwards(Then::Stops).unwrap()).unwrap();
+    let shown = format!("{host:?}");
+    assert!(shown.contains("left: 1"), "{shown}");
+    assert_eq!(host.woken(), [wake]);
+    assert_eq!(host.woken(), []);
 }
 
 /// A part of an application no host over Fetch runs.

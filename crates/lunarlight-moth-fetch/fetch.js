@@ -28,17 +28,19 @@ export const logged = (work) => {
 //
 // A job it leaves with `wake` is kept before the answer is sent, so that a client that
 // was answered has its job run. One that could not be kept is written, and the event
-// answered all the same, as what it did is done. A `wake` that throws as it is called
-// leaves the job to the application's host, which waits for its instant itself.
+// answered all the same, as what it did is done. One that work left after the answer
+// wakes is kept within `waitUntil`. A `wake` that throws as it is called leaves the job
+// to the application's host, which waits for its instant itself.
 const handed = async (given = {}, event) => {
   const keeping = [];
+  const waiting = { waitUntil: logged, ...given };
   const wake = (job, at) => {
-    const kept = Promise.resolve(given.wake(job, at));
-    keeping.push(
-      kept.catch((error) => console.error(`lunarlight-moth-fetch: the job \`${job}\` could not be left to run later`, error)),
-    );
+    const left = Promise.resolve(given.wake(job, at));
+    const kept = left.catch((error) => console.error(`lunarlight-moth-fetch: the job \`${job}\` could not be left to run later`, error));
+    keeping.push(kept);
+    waiting.waitUntil(kept);
   };
-  const answer = await event({ waitUntil: logged, ...given, wake: given.wake && wake });
+  const answer = await event({ ...waiting, wake: given.wake && wake });
   await Promise.all(keeping);
   return answer;
 };

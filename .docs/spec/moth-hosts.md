@@ -231,8 +231,8 @@ application log a warning that names the job, and says so in its documentation.
   object was let go of as it ran, is run again after two seconds and then after
   waits that double, six times at most, as the platform fires an alarm whose work
   failed. So it runs at least once, and may run twice.
-- **So many.** A job has at most 1,024 wakes waiting in a ledger or a native
-  process, and one more is not kept, which the host logs. A host with a ledger
+- **So many.** A job has at most 1,024 wakes waiting in a ledger, a native
+  process or a Durable Object of `object.js`, and one more is not kept, which the host logs. A host with a ledger
   lets go of those of a job the application has not, a day after they came.
 - **A stop** begins no run. The wakes `Host` holds wait for the next process.
 

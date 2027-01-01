@@ -2,11 +2,12 @@
 //! it.
 
 use std::fmt;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use lunarlight_clock::SystemClock;
 use lunarlight_moth::handover::TrustedHeaders;
-use lunarlight_moth::{App, Hold, StartError, Unheld};
+use lunarlight_moth::{App, Hold, StartError, Unheld, Wake};
 use lunarlight_rand::SystemRandom;
 
 use lunarlight_moth_fetch_handler::{Answering, runs};
@@ -146,8 +147,16 @@ impl<C: Send + Sync + 'static, K: Hold> Fetch<C, K> {
     pub(crate) async fn started(self, packs: bool) -> Result<Host, StartError> {
         let limits = self.limits();
         let app = self.app.start(runs(packs)).await?;
+        let left = Arc::new(Mutex::new(Vec::new()));
+        let keeps = Arc::clone(&left);
+        app.waking_left(move |wake| {
+            let mut keeps = keeps.lock().unwrap_or_else(PoisonError::into_inner);
+            keeps.push(wake);
+            Box::pin(std::future::ready(()))
+        });
         Ok(Host {
             app: Box::new(app),
+            left,
             limits,
             trusted: self.trusted,
         })
@@ -157,14 +166,19 @@ impl<C: Send + Sync + 'static, K: Hold> Fetch<C, K> {
 /// A started application, as a host over Fetch keeps it.
 pub struct Host {
     pub(crate) app: Box<dyn Answering>,
+    /// The jobs the work its handlers left wakes, which no event took yet.
+    left: Arc<Mutex<Vec<Wake>>>,
     pub(crate) limits: HostLimits,
     pub(crate) trusted: TrustedHeaders,
 }
 
-/// What it keeps to, and nothing of the application.
+/// What it keeps to, how many jobs left work woke and no event took yet, and
+/// nothing of the application.
 impl fmt::Debug for Host {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let left = self.left.lock().unwrap_or_else(PoisonError::into_inner);
         f.debug_struct("Host")
+            .field("left", &left.len())
             .field("limits", &self.limits)
             .field("trusted", &self.trusted)
             .finish_non_exhaustive()
@@ -182,6 +196,13 @@ impl Host {
     #[must_use]
     pub const fn limits(&self) -> HostLimits {
         self.limits
+    }
+
+    /// Takes the jobs the work its handlers left wakes, as the work is done: for
+    /// the event that did it to have each run.
+    #[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
+    pub(crate) fn woken(&self) -> Vec<Wake> {
+        std::mem::take(&mut *self.left.lock().unwrap_or_else(PoisonError::into_inner))
     }
 }
 
