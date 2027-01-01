@@ -13,7 +13,7 @@ use crate::abi::{
     LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, boundary, handed,
 };
 use crate::openid::LunarlightIdToken;
-use crate::secret::LunarlightSecrets;
+use crate::secret::LunarlightSecret;
 
 /// Checks the token Microsoft's Bot Framework sent with the delivery the
 /// JSON at `request` describes, whose headers' secrets it names among
@@ -27,11 +27,12 @@ use crate::secret::LunarlightSecrets;
 pub unsafe extern "C" fn lunarlight_webhook_check_bot_framework(
     request: *const u8,
     request_len: usize,
-    secrets: LunarlightSecrets,
+    secrets: *const *const LunarlightSecret,
+    secrets_len: usize,
     out: Option<&mut MaybeUninit<Option<Box<LunarlightIdToken>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    boundary!(failure, place[out], read[text(request, request_len), secrets(secrets)] => {
+    boundary!(failure, place[out], read[text(request, request_len), secrets(secrets, secrets_len)] => {
         let token = webhook::check_bot_framework(request, &secrets)?;
         Ok(handed(out, LunarlightIdToken::of(token)))
     })

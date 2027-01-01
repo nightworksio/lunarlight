@@ -151,8 +151,9 @@
 //! a `const` pointer.
 //!
 //! Every call that takes a credential is lent it as a `LunarlightSecret`
-//! handle in a `LunarlightSecrets`, a list of handles its JSON names by
-//! their places, so no credential crosses as text. That holds for:
+//! handle, one of a list lent as a pointer and a count, which its JSON names
+//! by its place, the first being 0, so no credential crosses as text. That
+//! holds for:
 //!
 //! - a doctor's evidence;
 //! - a handshake's URL and headers;

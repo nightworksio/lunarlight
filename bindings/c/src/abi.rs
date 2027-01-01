@@ -37,7 +37,7 @@ use zeroize::Zeroize;
     feature = "token",
     feature = "webhook"
 ))]
-use crate::secret::{LunarlightSecret, LunarlightSecrets};
+use crate::secret::LunarlightSecret;
 
 /// What a call comes to.
 #[repr(C)]
@@ -243,9 +243,9 @@ pub fn called(
 /// A name is the parameter's, which it binds to what it reads: `held` and
 /// `changed` name each handle beside what a null one is said to be, and
 /// `read` names how a pointer is read, `text(ptr, len)`, `bytes(ptr, len)`,
-/// `text_or_none(ptr, len)` or `numbers(ptr, len)`, or a list of secrets,
-/// `secrets(list)`. Each read is unsafe, and only an `unsafe extern "C" fn`
-/// names one: its `# Safety` is what each read's `SAFETY` rests on.
+/// `text_or_none(ptr, len)`, `numbers(ptr, len)` or `secrets(ptr, len)`. Each
+/// read is unsafe, and only an `unsafe extern "C" fn` names one: its
+/// `# Safety` is what each read's `SAFETY` rests on.
 ///
 /// The signature and its doc are written out beside it, as cbindgen reads
 /// the source of the crate and not what a macro writes, and the header is
@@ -276,11 +276,11 @@ macro_rules! boundary {
         // `# Safety` asks, which is what `numbers` asks.
         let $ptr = unsafe { $crate::abi::numbers(ptr, len) }?;
     };
-    (@read secrets($list:ident)) => {
-        let list = $list;
-        // SAFETY: the function's caller lends the handles the list points
-        // to as its `# Safety` asks, which is what `secrets` asks.
-        let $list = unsafe { $crate::abi::secrets(list) }?;
+    (@read secrets($ptr:ident, $len:ident)) => {
+        let (ptr, len) = ($ptr, $len);
+        // SAFETY: the function's caller lends `len` handles at `ptr` as its
+        // `# Safety` asks, which is what `secrets` asks.
+        let $ptr = unsafe { $crate::abi::secrets(ptr, len) }?;
     };
     (
         $failure:ident
@@ -427,13 +427,14 @@ pub(crate) unsafe fn text_or_none<'a>(
     unsafe { text(ptr, len) }.map(Some)
 }
 
-/// The secrets of `lent`, handles the host lends for the call, in the order
-/// a call's JSON names them by their places.
+/// The `len` secrets whose handles stand at `ptr`, which the host lends for
+/// the call, in the order its JSON names them by their places, the first
+/// being 0. Where `len` is 0 they are none, wherever `ptr` points.
 ///
 /// # Errors
 ///
-/// A [`Failure`] of kind `request` where its pointer is null and its length
-/// is not 0 or more than memory holds, where a pointer of the list is not where a pointer may start,
+/// A [`Failure`] of kind `request` where `ptr` is null and `len` is not 0
+/// or more than memory holds, where `ptr` is not where a pointer may start,
 /// or where a handle of the list is null or not where a handle may start,
 /// which names its place, and one of kind [`FAULT`] where a call a handle
 /// of the list was lent to broke off. A secret is only read, so a call that
@@ -441,9 +442,9 @@ pub(crate) unsafe fn text_or_none<'a>(
 ///
 /// # Safety
 ///
-/// Where the length is not 0 and the pointer is not null, it points to as
-/// many handles, which are not written while the call reads them, each
-/// null or one the library handed over and has not freed.
+/// Where `len` is not 0 and `ptr` is not null, `ptr` points to `len`
+/// handles, which are not written while the call reads them, each null or
+/// one the library handed over and has not freed.
 #[cfg(any(
     feature = "doctor",
     feature = "egress",
@@ -454,8 +455,10 @@ pub(crate) unsafe fn text_or_none<'a>(
     feature = "token",
     feature = "webhook"
 ))]
-pub(crate) unsafe fn secrets<'a>(lent: LunarlightSecrets) -> Result<Vec<&'a Secret>, Failure> {
-    let LunarlightSecrets { ptr, len } = lent;
+pub(crate) unsafe fn secrets<'a>(
+    ptr: *const *const LunarlightSecret,
+    len: usize,
+) -> Result<Vec<&'a Secret>, Failure> {
     if len == 0 {
         return Ok(Vec::new());
     }

@@ -17,7 +17,7 @@ use crate::abi::{
     Broken, LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, boundary, called,
     handed, handle, held, told,
 };
-use crate::secret::{LunarlightSecret, LunarlightSecrets};
+use crate::secret::LunarlightSecret;
 
 /// What looks for known secrets, however a text writes them.
 pub struct LunarlightGate(Gate, Broken);
@@ -44,11 +44,12 @@ handle!(LunarlightTold(Told));
 /// Each pointer is null or valid for what it is, as of every function.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn lunarlight_gate_new(
-    secrets: LunarlightSecrets,
+    secrets: *const *const LunarlightSecret,
+    secrets_len: usize,
     out: Option<&mut MaybeUninit<Option<Box<LunarlightGate>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    boundary!(failure, place[out], read[secrets(secrets)] => {
+    boundary!(failure, place[out], read[secrets(secrets, secrets_len)] => {
         Ok(handed(out, LunarlightGate::of(Gate::new(&secrets)?)))
     })
 }
@@ -128,11 +129,12 @@ pub unsafe extern "C" fn lunarlight_learned_new(
     rules: *const u8,
     rules_len: usize,
     shortest: u32,
-    secrets: LunarlightSecrets,
+    secrets: *const *const LunarlightSecret,
+    secrets_len: usize,
     out: Option<&mut MaybeUninit<Option<Box<LunarlightLearned>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    boundary!(failure, place[out], read[text(rules, rules_len), secrets(secrets)] => {
+    boundary!(failure, place[out], read[text(rules, rules_len), secrets(secrets, secrets_len)] => {
         let learned = Learned::new(rules, shortest, &secrets)?;
         Ok(handed(out, LunarlightLearned::of(learned)))
     })
@@ -258,10 +260,11 @@ pub unsafe extern "C" fn lunarlight_learned_sent(
     learned: Option<&LunarlightLearned>,
     text: *const u8,
     text_len: usize,
-    secrets: LunarlightSecrets,
+    secrets: *const *const LunarlightSecret,
+    secrets_len: usize,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    boundary!(failure, held[learned "the learned handle"], read[text(text, text_len), secrets(secrets)] => {
+    boundary!(failure, held[learned "the learned handle"], read[text(text, text_len), secrets(secrets, secrets_len)] => {
         learned.0.sent(text, &secrets)?;
         Ok(LunarlightStatus::Done)
     })

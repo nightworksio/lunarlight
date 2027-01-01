@@ -9,7 +9,7 @@ use lunarlight_c::doctor::{
     lunarlight_report_sarif, lunarlight_report_status, lunarlight_report_text,
 };
 
-use super::secret::{Secret, handles, lent};
+use super::secret::{Secret, handles};
 use super::{Failure, Owned, called, kept, text};
 
 /// What a doctor found, made once and rendered as often as it is asked.
@@ -27,7 +27,14 @@ impl Report {
         called(|out, failure| {
             // SAFETY: the report and the handles are lent for the call.
             unsafe {
-                lunarlight_report_new(report.as_ptr(), report.len(), lent(&handles), out, failure)
+                lunarlight_report_new(
+                    report.as_ptr(),
+                    report.len(),
+                    handles.as_ptr(),
+                    handles.len(),
+                    out,
+                    failure,
+                )
             }
         })
         .map(|made| Self(Owned::new(made, lunarlight_report_free)))

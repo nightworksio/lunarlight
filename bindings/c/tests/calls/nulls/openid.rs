@@ -18,11 +18,11 @@ fn an_id_token_refuses_a_null_and_frees_one() {
     });
     unplaced(|failure| {
         // SAFETY: nothing is lent.
-        unsafe { lunarlight_openid_check(NOTHING, 0, NO_SECRETS, None, failure) }
+        unsafe { lunarlight_openid_check(NOTHING, 0, NO_SECRETS, 0, None, failure) }
     });
     unplaced(|failure| {
         // SAFETY: nothing is lent.
-        unsafe { lunarlight_openid_screen(NOTHING, 0, NO_SECRETS, None, failure) }
+        unsafe { lunarlight_openid_screen(NOTHING, 0, NO_SECRETS, 0, None, failure) }
     });
     unplaced(|failure| {
         // SAFETY: nothing is lent.

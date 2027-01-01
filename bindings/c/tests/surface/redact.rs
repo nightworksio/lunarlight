@@ -24,7 +24,7 @@ use lunarlight_c::redact::{
 };
 use serde_json::{Value, json};
 
-use super::secret::{Secret, handed_over, handles, lent};
+use super::secret::{Secret, handed_over, handles};
 use super::{Failure, Owned, bytes, called, checked, text};
 
 /// A redactor, made once from its rules and used for every text.
@@ -36,7 +36,14 @@ impl Redactor {
         called(|out, failure| {
             // SAFETY: the rules and the handles are lent for the call.
             unsafe {
-                lunarlight_redactor_new(rules.as_ptr(), rules.len(), lent(&handles), out, failure)
+                lunarlight_redactor_new(
+                    rules.as_ptr(),
+                    rules.len(),
+                    handles.as_ptr(),
+                    handles.len(),
+                    out,
+                    failure,
+                )
             }
         })
         .map(|made| Self(Owned::new(made, lunarlight_redactor_free)))
@@ -156,7 +163,7 @@ impl Gate {
         let handles = handles(secrets);
         called(|out, failure| {
             // SAFETY: the handles are lent for the call.
-            unsafe { lunarlight_gate_new(lent(&handles), out, failure) }
+            unsafe { lunarlight_gate_new(handles.as_ptr(), handles.len(), out, failure) }
         })
         .map(|made| Self(Owned::new(made, lunarlight_gate_free)))
     }
@@ -243,7 +250,8 @@ impl Learned {
                     rules.as_ptr(),
                     rules.len(),
                     shortest,
-                    lent(&handles),
+                    handles.as_ptr(),
+                    handles.len(),
                     out,
                     failure,
                 )
@@ -296,7 +304,8 @@ impl Learned {
                     self.0.lent(),
                     text.as_ptr(),
                     text.len(),
-                    lent(&handles),
+                    handles.as_ptr(),
+                    handles.len(),
                     failure,
                 )
             }

@@ -12,7 +12,7 @@ use lunarlight_c::doctor::{
     lunarlight_report_json, lunarlight_report_markdown, lunarlight_report_new,
     lunarlight_report_sarif, lunarlight_report_status, lunarlight_report_text,
 };
-use lunarlight_c::secret::{LunarlightSecret, LunarlightSecrets};
+use lunarlight_c::secret::LunarlightSecret;
 use serde_json::json;
 
 use super::surface::doctor::Report;
@@ -42,20 +42,24 @@ fn failing() -> String {
 }
 
 /// Why the report `failing` writes is refused with the secrets `secrets`
-/// lists, which is a request of the host's written wrong.
-fn refused(secrets: LunarlightSecrets) -> String {
-    let refused = declined(made(secrets));
+/// points to, `len` of them, which is a request of the host's written wrong.
+fn refused(secrets: *const *const LunarlightSecret, len: usize) -> String {
+    let refused = declined(made(secrets, len));
     assert_eq!(refused.kind, "request");
     refused.message
 }
 
-/// The report `failing` writes, made with the secrets `secrets` lists.
-fn made(secrets: LunarlightSecrets) -> Result<Owned<LunarlightReport>, Failure> {
+/// The report `failing` writes, made with the `len` secrets `secrets`
+/// points to.
+fn made(
+    secrets: *const *const LunarlightSecret,
+    len: usize,
+) -> Result<Owned<LunarlightReport>, Failure> {
     let report = failing();
     called(|out, failure| {
         // SAFETY: the report is lent for the call, and the list is as each
         // case writes it.
-        unsafe { lunarlight_report_new(report.as_ptr(), report.len(), secrets, out, failure) }
+        unsafe { lunarlight_report_new(report.as_ptr(), report.len(), secrets, len, out, failure) }
     })
     .map(|made| Owned::new(made, lunarlight_report_free))
 }
@@ -92,33 +96,22 @@ fn a_report_renders_as_the_bridge_s_and_shows_no_secret() {
 
 #[test]
 fn a_list_of_secrets_that_is_not_there_is_refused_by_its_place() {
-    let none = LunarlightSecrets {
-        ptr: ptr::null(),
-        len: 1,
-    };
-    let why = refused(none);
+    let why = refused(ptr::null(), 1);
     assert_eq!(why, "a pointer to secrets of a length above 0 is null");
     let words = [0_usize; 2];
-    let crooked = LunarlightSecrets {
-        ptr: words.as_ptr().cast::<u8>().wrapping_add(1).cast(),
-        len: 1,
-    };
-    let why = refused(crooked);
+    let crooked = words.as_ptr().cast::<u8>().wrapping_add(1).cast();
+    let why = refused(crooked, 1);
     assert_eq!(why, "the secrets do not start where a pointer may");
     let token = Secret::new(TOKEN, None);
     let held = token.0.lent().map_or(ptr::null(), ptr::from_ref);
     let askew: *const LunarlightSecret = held.cast::<u8>().wrapping_add(1).cast();
     for handle in [ptr::null(), askew] {
         let handles = [held, handle];
-        let why = refused(lent(&handles));
+        let why = refused(handles.as_ptr(), handles.len());
         assert_eq!(why, "the secret at 1 is null or no handle");
     }
-    let unlent = LunarlightSecrets {
-        ptr: ptr::null(),
-        len: 0,
-    };
-    assert!(refused(unlent).contains("secret at 0"));
-    assert!(made(lent(&[held])).is_ok());
+    assert!(refused(ptr::null(), 0).contains("secret at 0"));
+    assert!(made([held].as_ptr(), 1).is_ok());
 }
 
 #[test]
@@ -165,13 +158,9 @@ fn a_report_or_an_answer_that_is_not_there_is_refused() {
 
 #[test]
 fn a_text_that_is_not_utf8_is_refused() {
-    let none = LunarlightSecrets {
-        ptr: ptr::null(),
-        len: 0,
-    };
     let unread = called(|out, failure| {
         // SAFETY: the bytes are lent for the call, and no secret.
-        unsafe { lunarlight_report_new(NOT_UTF8.as_ptr(), 2, none, out, failure) }
+        unsafe { lunarlight_report_new(NOT_UTF8.as_ptr(), 2, ptr::null(), 0, out, failure) }
     });
     assert_eq!(said(&declined(unread)), UNREAD);
     let token = Secret::new(TOKEN, None);

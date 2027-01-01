@@ -10,7 +10,7 @@ use lunarlight_bridge::hls;
 use crate::abi::{
     LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, boundary, secrets, text,
 };
-use crate::secret::LunarlightSecrets;
+use crate::secret::LunarlightSecret;
 
 /// The playlist the bytes at `bytes` are, read with what the JSON at
 /// `options` writes: `{ "kind", "version", "tags", "addresses", "skipped",
@@ -25,7 +25,8 @@ pub unsafe extern "C" fn lunarlight_hls_read(
     bytes_len: usize,
     options: *const u8,
     options_len: usize,
-    secrets: LunarlightSecrets,
+    secrets: *const *const LunarlightSecret,
+    secrets_len: usize,
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
@@ -35,7 +36,7 @@ pub unsafe extern "C" fn lunarlight_hls_read(
         // SAFETY: the caller lends `options_len` bytes at `options`.
         let options = unsafe { text(options, options_len) }?;
         // SAFETY: the caller lends the handles of `secrets`.
-        let secrets = unsafe { self::secrets(secrets) }?;
+        let secrets = unsafe { self::secrets(secrets, secrets_len) }?;
         Ok(answered(out, hls::read(bytes, options, &secrets)?))
     })
 }
@@ -55,7 +56,8 @@ pub unsafe extern "C" fn lunarlight_hls_rewrite(
     options_len: usize,
     replace: *const u8,
     replace_len: usize,
-    secrets: LunarlightSecrets,
+    secrets: *const *const LunarlightSecret,
+    secrets_len: usize,
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
@@ -67,7 +69,7 @@ pub unsafe extern "C" fn lunarlight_hls_rewrite(
         // SAFETY: the caller lends `replace_len` bytes at `replace`.
         let replace = unsafe { text(replace, replace_len) }?;
         // SAFETY: the caller lends the handles of `secrets`.
-        let secrets = unsafe { self::secrets(secrets) }?;
+        let secrets = unsafe { self::secrets(secrets, secrets_len) }?;
         Ok(answered(
             out,
             hls::rewrite(bytes, options, replace, &secrets)?,
@@ -88,7 +90,8 @@ pub unsafe extern "C" fn lunarlight_hls_every(
     bytes_len: usize,
     options: *const u8,
     options_len: usize,
-    secrets: LunarlightSecrets,
+    secrets: *const *const LunarlightSecret,
+    secrets_len: usize,
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
@@ -98,7 +101,7 @@ pub unsafe extern "C" fn lunarlight_hls_every(
         // SAFETY: the caller lends `options_len` bytes at `options`.
         let options = unsafe { text(options, options_len) }?;
         // SAFETY: the caller lends the handles of `secrets`.
-        let secrets = unsafe { self::secrets(secrets) }?;
+        let secrets = unsafe { self::secrets(secrets, secrets_len) }?;
         Ok(answered(out, hls::every(bytes, options, &secrets)?))
     })
 }
@@ -118,7 +121,8 @@ pub unsafe extern "C" fn lunarlight_hls_rewrite_every(
     options_len: usize,
     replace: *const u8,
     replace_len: usize,
-    secrets: LunarlightSecrets,
+    secrets: *const *const LunarlightSecret,
+    secrets_len: usize,
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
@@ -130,7 +134,7 @@ pub unsafe extern "C" fn lunarlight_hls_rewrite_every(
         // SAFETY: the caller lends `replace_len` bytes at `replace`.
         let replace = unsafe { text(replace, replace_len) }?;
         // SAFETY: the caller lends the handles of `secrets`.
-        let secrets = unsafe { self::secrets(secrets) }?;
+        let secrets = unsafe { self::secrets(secrets, secrets_len) }?;
         Ok(answered(
             out,
             hls::rewrite_every(bytes, options, replace, &secrets)?,

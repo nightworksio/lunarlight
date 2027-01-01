@@ -2,6 +2,8 @@
 //! or a TOTP code made handed back as a handle, and a text that is none, or
 //! an answer with nowhere to go, refused.
 
+use std::ptr;
+
 use lunarlight_bridge::secret::{Answer as HeldAnswer, Secret as Held};
 use lunarlight_bridge::token as bridge;
 use lunarlight_c::token::{
@@ -10,7 +12,7 @@ use lunarlight_c::token::{
     lunarlight_token_totp_check, lunarlight_token_totp_code,
 };
 
-use super::surface::secret::{Answer, Secret, lent, made};
+use super::surface::secret::{Answer, Secret, made};
 use super::surface::token::{
     code_holds, code_kept, code_mint, hash, mint, random, read_token, totp_check, totp_code,
 };
@@ -144,18 +146,38 @@ fn a_text_that_is_none_is_refused() {
         declined(made(|out, minted, failure| {
             // SAFETY: the request is lent for the call.
             unsafe {
-                lunarlight_token_mint(none, none_len, none, 0, lent(&[]), out, minted, failure)
+                lunarlight_token_mint(
+                    none,
+                    none_len,
+                    none,
+                    0,
+                    ptr::null(),
+                    0,
+                    out,
+                    minted,
+                    failure,
+                )
             }
         })),
         declined(made(|out, minted, failure| {
             // SAFETY: the request is lent for the call.
             unsafe {
-                lunarlight_token_code_mint(none, none_len, none, 0, lent(&[]), out, minted, failure)
+                lunarlight_token_code_mint(
+                    none,
+                    none_len,
+                    none,
+                    0,
+                    ptr::null(),
+                    0,
+                    out,
+                    minted,
+                    failure,
+                )
             }
         })),
         declined(called(|out, failure| {
             // SAFETY: the request is lent for the call.
-            unsafe { lunarlight_token_totp_code(none, none_len, lent(&[]), out, failure) }
+            unsafe { lunarlight_token_totp_code(none, none_len, ptr::null(), 0, out, failure) }
         })),
     ];
     for failure in &refused {
@@ -171,7 +193,7 @@ fn a_text_that_is_none_is_refused() {
     for call in texts {
         let refused = declined(called(|out, failure| {
             // SAFETY: the request is lent for the call.
-            unsafe { call(none, none_len, lent(&[]), out, failure) }
+            unsafe { call(none, none_len, ptr::null(), 0, out, failure) }
         }));
         assert_eq!(said(&refused), UNREAD);
     }
@@ -189,7 +211,8 @@ fn an_answer_with_nowhere_to_go_is_refused() {
                 none_len,
                 none,
                 0,
-                lent(&[]),
+                ptr::null(),
+                0,
                 None,
                 Some(&mut minted),
                 failure,
@@ -205,7 +228,8 @@ fn an_answer_with_nowhere_to_go_is_refused() {
                 none_len,
                 none,
                 0,
-                lent(&[]),
+                ptr::null(),
+                0,
                 None,
                 Some(&mut minted),
                 failure,
@@ -220,12 +244,24 @@ fn an_answer_with_nowhere_to_go_is_refused() {
     let unlisted = [
         declined(made(|out, _, failure| {
             // SAFETY: the request is lent for the call.
-            unsafe { lunarlight_token_mint(none, none_len, none, 0, lent(&[]), out, None, failure) }
+            unsafe {
+                lunarlight_token_mint(none, none_len, none, 0, ptr::null(), 0, out, None, failure)
+            }
         })),
         declined(made(|out, _, failure| {
             // SAFETY: the request is lent for the call.
             unsafe {
-                lunarlight_token_code_mint(none, none_len, none, 0, lent(&[]), out, None, failure)
+                lunarlight_token_code_mint(
+                    none,
+                    none_len,
+                    none,
+                    0,
+                    ptr::null(),
+                    0,
+                    out,
+                    None,
+                    failure,
+                )
             }
         })),
         declined(made(|out, _, failure| {
@@ -238,7 +274,7 @@ fn an_answer_with_nowhere_to_go_is_refused() {
     }
     unplaced(|failure| {
         // SAFETY: the request is lent for the call.
-        unsafe { lunarlight_token_totp_code(none, none_len, lent(&[]), None, failure) }
+        unsafe { lunarlight_token_totp_code(none, none_len, ptr::null(), 0, None, failure) }
     });
     let texts = [
         lunarlight_token_read,
@@ -250,7 +286,7 @@ fn an_answer_with_nowhere_to_go_is_refused() {
     for call in texts {
         unplaced(|failure| {
             // SAFETY: the request is lent for the call.
-            unsafe { call(none, none_len, lent(&[]), None, failure) }
+            unsafe { call(none, none_len, ptr::null(), 0, None, failure) }
         });
     }
 }

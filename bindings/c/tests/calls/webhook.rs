@@ -8,7 +8,7 @@ use lunarlight_bridge::secret::Secret as Held;
 use lunarlight_bridge::webhook as bridge;
 #[cfg(feature = "webhook-id-token")]
 use lunarlight_c::openid::{lunarlight_id_token_claim, lunarlight_id_token_said};
-use lunarlight_c::secret::LunarlightSecrets;
+use lunarlight_c::secret::LunarlightSecret;
 #[cfg(feature = "webhook-id-token")]
 use lunarlight_c::webhook::bot_framework::{
     lunarlight_webhook_bot_framework_cloud, lunarlight_webhook_bot_framework_endorsement,
@@ -29,10 +29,7 @@ use super::surface::{self, Out, Step, called, checked};
 use super::{NOT_UTF8, NOWHERE, answered, declined, nowhere, said};
 
 /// No secrets at all.
-const NONE: LunarlightSecrets = LunarlightSecrets {
-    ptr: ptr::null(),
-    len: 0,
-};
+const NONE: *const *const LunarlightSecret = ptr::null();
 
 #[test]
 fn the_vendors_and_the_times_are_the_bridge_s() {
@@ -98,7 +95,7 @@ fn a_token_and_a_delivery_are_refused_as_the_bridge_refuses_them() {
         // SAFETY: the request is lent for the call; the body and the
         // secrets are none.
         unsafe {
-            lunarlight_webhook_verify(NOT_UTF8.as_ptr(), 2, ptr::null(), 0, NONE, out, failure)
+            lunarlight_webhook_verify(NOT_UTF8.as_ptr(), 2, ptr::null(), 0, NONE, 0, out, failure)
         }
     });
     assert_eq!(said(&declined(lost)), ("request", "the text is not UTF-8"));
@@ -312,6 +309,7 @@ fn the_bot_framework_s_token_is_checked_as_the_bridge_checks_it() {
                 request.as_ptr(),
                 request.len(),
                 NONE,
+                0,
                 None,
                 failure,
             )

@@ -16,11 +16,11 @@ fn a_delivery_refuses_a_null_and_frees_one() {
     unplaced(|failure| lunarlight_webhook_vendors(None, failure));
     unplaced(|failure| {
         // SAFETY: nothing is lent.
-        unsafe { lunarlight_webhook_verify(NOTHING, 0, NOTHING, 0, NO_SECRETS, None, failure) }
+        unsafe { lunarlight_webhook_verify(NOTHING, 0, NOTHING, 0, NO_SECRETS, 0, None, failure) }
     });
     unplaced(|failure| {
         // SAFETY: nothing is lent.
-        unsafe { lunarlight_webhook_verify_token(NOTHING, 0, NO_SECRETS, None, failure) }
+        unsafe { lunarlight_webhook_verify_token(NOTHING, 0, NO_SECRETS, 0, None, failure) }
     });
     unplaced(|failure| lunarlight_verified_proven(None, None, failure));
     let mut task = Out::uninit();
@@ -73,7 +73,7 @@ fn the_bot_framework_refuses_a_null() {
 
     unplaced(|failure| {
         // SAFETY: nothing is lent.
-        unsafe { lunarlight_webhook_check_bot_framework(NOTHING, 0, NO_SECRETS, None, failure) }
+        unsafe { lunarlight_webhook_check_bot_framework(NOTHING, 0, NO_SECRETS, 0, None, failure) }
     });
     unplaced(|failure| {
         // SAFETY: nothing is lent.
@@ -92,7 +92,7 @@ fn signing_refuses_an_answer_with_nowhere_to_go() {
 
     unplaced(|failure| {
         // SAFETY: nothing is lent.
-        unsafe { lunarlight_webhook_sign(NOTHING, 0, NOTHING, 0, NO_SECRETS, None, failure) }
+        unsafe { lunarlight_webhook_sign(NOTHING, 0, NOTHING, 0, NO_SECRETS, 0, None, failure) }
     });
     unplaced(|failure| {
         // SAFETY: the kind is lent for the call.

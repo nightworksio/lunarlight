@@ -18,7 +18,7 @@ use lunarlight_c::redact::{
     lunarlight_redactor_texts, lunarlight_stream_finish, lunarlight_stream_push,
 };
 use lunarlight_c::secret::{
-    LunarlightSecrets, lunarlight_secret_list_free, lunarlight_secret_list_len,
+    LunarlightSecret, lunarlight_secret_list_free, lunarlight_secret_list_len,
     lunarlight_secret_list_secret,
 };
 use serde_json::{Value, json};
@@ -31,10 +31,7 @@ use super::surface::{self, Owned, called, checked};
 use super::{NOT_UTF8, NOWHERE, answered, declined, nowhere, said};
 
 /// No secrets at all.
-const NONE: LunarlightSecrets = LunarlightSecrets {
-    ptr: ptr::null(),
-    len: 0,
-};
+const NONE: *const *const LunarlightSecret = ptr::null();
 
 /// The refusal the engine tells of `kind` about `about`, read and freed.
 fn refusal(
@@ -248,7 +245,7 @@ fn a_redactor_that_is_not_there_is_refused_by_every_call() {
     assert_eq!(said(&declined(stream)), ("request", "the redactor is null"));
     let unmade = called(|out, failure| {
         // SAFETY: the rules are lent for the call.
-        unsafe { lunarlight_redactor_new(NOT_UTF8.as_ptr(), 2, NONE, out, failure) }
+        unsafe { lunarlight_redactor_new(NOT_UTF8.as_ptr(), 2, NONE, 0, out, failure) }
     });
     assert_eq!(
         said(&declined(unmade)),
@@ -256,7 +253,7 @@ fn a_redactor_that_is_not_there_is_refused_by_every_call() {
     );
     let lost = nowhere(|failure| {
         // SAFETY: the rules are lent for the call.
-        unsafe { lunarlight_redactor_new(b"{}".as_ptr(), 2, NONE, None, failure) }
+        unsafe { lunarlight_redactor_new(b"{}".as_ptr(), 2, NONE, 0, None, failure) }
     });
     assert_eq!(said(&lost), ("request", NOWHERE));
     let pushed = called(|out, failure| {
@@ -522,7 +519,7 @@ fn what_values_learned_are_made_of_is_refused_as_the_bridge_refuses_it() {
     );
     let unmade = called(|out, failure| {
         // SAFETY: the rules are lent for the call.
-        unsafe { lunarlight_learned_new(NOT_UTF8.as_ptr(), 2, 4, NONE, out, failure) }
+        unsafe { lunarlight_learned_new(NOT_UTF8.as_ptr(), 2, 4, NONE, 0, out, failure) }
     });
     assert_eq!(
         said(&declined(unmade)),

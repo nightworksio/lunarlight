@@ -31,7 +31,7 @@ use lunarlight_c::trace::{
 };
 
 use super::redact::Redactor;
-use super::secret::{Secret, handles, lent};
+use super::secret::{Secret, handles};
 use super::{Failure, Owned, bytes, called, checked, kept, text};
 
 /// What `call`, lent the text `given`, answers.
@@ -79,7 +79,8 @@ impl Endpoint {
                 lunarlight_trace_endpoint_new(
                     given.as_ptr(),
                     given.len(),
-                    lent(&handles),
+                    handles.as_ptr(),
+                    handles.len(),
                     out,
                     failure,
                 )

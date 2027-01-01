@@ -23,7 +23,7 @@ fn every_call_refuses_an_answer_with_nowhere_to_go() {
 
     unplaced(|failure| {
         // SAFETY: nothing is lent.
-        unsafe { lunarlight_gate_new(NO_SECRETS, None, failure) }
+        unsafe { lunarlight_gate_new(NO_SECRETS, 0, None, failure) }
     });
     unplaced(|failure| {
         // SAFETY: nothing is lent.
@@ -39,7 +39,7 @@ fn every_call_refuses_an_answer_with_nowhere_to_go() {
     });
     unplaced(|failure| {
         // SAFETY: the rules are lent for the call.
-        unsafe { lunarlight_learned_new(b"{}".as_ptr(), 2, 4, NO_SECRETS, None, failure) }
+        unsafe { lunarlight_learned_new(b"{}".as_ptr(), 2, 4, NO_SECRETS, 0, None, failure) }
     });
     unplaced(|failure| lunarlight_learned_told(held, told.0.lent(), None, failure));
     unplaced(|failure| lunarlight_learned_margin(held, 1.0, None, failure));
@@ -135,7 +135,7 @@ fn every_call_refuses_a_null_handle_and_frees_one() {
             "the learned handle",
             checked(|failure| {
                 // SAFETY: nothing is lent.
-                unsafe { lunarlight_learned_sent(None, NOTHING, 0, NO_SECRETS, failure) }
+                unsafe { lunarlight_learned_sent(None, NOTHING, 0, NO_SECRETS, 0, failure) }
             }),
         ),
         (

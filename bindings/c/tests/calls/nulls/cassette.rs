@@ -25,7 +25,7 @@ fn a_cassette_refuses_a_null_and_frees_one() {
     unplaced(|failure| lunarlight_cassette_written(None, None, failure));
     unplaced(|failure| {
         // SAFETY: nothing is lent.
-        unsafe { lunarlight_cassette_scrubbed(None, NOTHING, 0, NO_SECRETS, None, failure) }
+        unsafe { lunarlight_cassette_scrubbed(None, NOTHING, 0, NO_SECRETS, 0, None, failure) }
     });
     unplaced(|failure| {
         // SAFETY: nothing is lent.
@@ -33,24 +33,42 @@ fn a_cassette_refuses_a_null_and_frees_one() {
     });
     unplaced(|failure| {
         // SAFETY: nothing is lent.
-        unsafe { lunarlight_replay_send(None, NOTHING, 0, NO_SECRETS, None, failure) }
+        unsafe { lunarlight_replay_send(None, NOTHING, 0, NO_SECRETS, 0, None, failure) }
     });
     unplaced(|failure| {
         // SAFETY: nothing is lent.
-        unsafe { lunarlight_recorder_new(NOTHING, 0, NO_SECRETS, None, None, failure) }
+        unsafe { lunarlight_recorder_new(NOTHING, 0, NO_SECRETS, 0, None, None, failure) }
     });
     let mut task = Out::uninit();
     unplaced(|failure| {
         // SAFETY: nothing is lent.
         unsafe {
-            lunarlight_recorder_send(None, NOTHING, 0, NO_SECRETS, None, Some(&mut task), failure)
+            lunarlight_recorder_send(
+                None,
+                NOTHING,
+                0,
+                NO_SECRETS,
+                0,
+                None,
+                Some(&mut task),
+                failure,
+            )
         }
     });
     let mut out = Out::uninit();
     unplaced(|failure| {
         // SAFETY: nothing is lent.
         unsafe {
-            lunarlight_recorder_send(None, NOTHING, 0, NO_SECRETS, Some(&mut out), None, failure)
+            lunarlight_recorder_send(
+                None,
+                NOTHING,
+                0,
+                NO_SECRETS,
+                0,
+                Some(&mut out),
+                None,
+                failure,
+            )
         }
     });
     unplaced(|failure| lunarlight_recorder_cassette(None, None, failure));
@@ -63,7 +81,9 @@ fn a_cassette_refuses_a_null_and_frees_one() {
     });
     unheld("the cassette", |out, failure| {
         // SAFETY: the scrub is lent for the call.
-        unsafe { lunarlight_cassette_scrubbed(None, b"{}".as_ptr(), 2, NO_SECRETS, out, failure) }
+        unsafe {
+            lunarlight_cassette_scrubbed(None, b"{}".as_ptr(), 2, NO_SECRETS, 0, out, failure)
+        }
     });
     unheld("the cassette", |out, failure| {
         // SAFETY: the rules are lent for the call.
@@ -71,13 +91,13 @@ fn a_cassette_refuses_a_null_and_frees_one() {
     });
     unheld("the replay", |out, failure| {
         // SAFETY: the request is lent for the call.
-        unsafe { lunarlight_replay_send(None, b"{}".as_ptr(), 2, NO_SECRETS, out, failure) }
+        unsafe { lunarlight_replay_send(None, b"{}".as_ptr(), 2, NO_SECRETS, 0, out, failure) }
     });
     let unfinished = checked(|failure| lunarlight_replay_finish(None, failure));
     assert_eq!(unfinished.unwrap_err().message, "the replay is null");
     unheld("the clock", |out, failure| {
         // SAFETY: the recording is lent for the call.
-        unsafe { lunarlight_recorder_new(b"{}".as_ptr(), 2, NO_SECRETS, None, out, failure) }
+        unsafe { lunarlight_recorder_new(b"{}".as_ptr(), 2, NO_SECRETS, 0, None, out, failure) }
     });
     let mut task = Out::uninit();
     unheld("the recorder", |out, failure| {
@@ -88,6 +108,7 @@ fn a_cassette_refuses_a_null_and_frees_one() {
                 b"{}".as_ptr(),
                 2,
                 NO_SECRETS,
+                0,
                 out,
                 Some(&mut task),
                 failure,

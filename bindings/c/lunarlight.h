@@ -186,16 +186,6 @@ typedef struct LunarlightFailure {
   struct LunarlightBuffer said;
 } LunarlightFailure;
 
-// Secrets a call is lent, in the order its JSON names them by their
-// places, the first being 0: `len` handles at `ptr`, each one the library
-// handed over. A list of length 0 is none, whatever `ptr` is.
-typedef struct LunarlightSecrets {
-  // The first handle.
-  const struct LunarlightSecret *const *ptr;
-  // How many handles there are.
-  size_t len;
-} LunarlightSecrets;
-
 
 
 #ifdef __cplusplus
@@ -267,7 +257,8 @@ enum LunarlightStatus lunarlight_cassette_written(const struct LunarlightCassett
 enum LunarlightStatus lunarlight_cassette_scrubbed(const struct LunarlightCassette *cassette,
                                                    const uint8_t *scrub,
                                                    size_t scrub_len,
-                                                   struct LunarlightSecrets secrets,
+                                                   const struct LunarlightSecret *const *secrets,
+                                                   size_t secrets_len,
                                                    struct LunarlightCassette **out,
                                                    struct LunarlightFailure *failure);
 
@@ -297,7 +288,8 @@ enum LunarlightStatus lunarlight_replay_new(const struct LunarlightCassette *cas
 enum LunarlightStatus lunarlight_replay_send(const struct LunarlightReplay *replay,
                                              const uint8_t *request,
                                              size_t request_len,
-                                             struct LunarlightSecrets secrets,
+                                             const struct LunarlightSecret *const *secrets,
+                                             size_t secrets_len,
                                              struct LunarlightBuffer *out,
                                              struct LunarlightFailure *failure);
 
@@ -321,7 +313,8 @@ void lunarlight_replay_free(struct LunarlightReplay *_replay);
 // Each pointer is null or valid for what it is, as of every function.
 enum LunarlightStatus lunarlight_recorder_new(const uint8_t *recording,
                                               size_t recording_len,
-                                              struct LunarlightSecrets secrets,
+                                              const struct LunarlightSecret *const *secrets,
+                                              size_t secrets_len,
                                               const struct LunarlightTold *told,
                                               struct LunarlightRecorder **out,
                                               struct LunarlightFailure *failure);
@@ -340,7 +333,8 @@ enum LunarlightStatus lunarlight_recorder_new(const uint8_t *recording,
 enum LunarlightStatus lunarlight_recorder_send(const struct LunarlightRecorder *recorder,
                                                const uint8_t *request,
                                                size_t request_len,
-                                               struct LunarlightSecrets secrets,
+                                               const struct LunarlightSecret *const *secrets,
+                                               size_t secrets_len,
                                                struct LunarlightBuffer *out,
                                                struct LunarlightTask **task,
                                                struct LunarlightFailure *failure);
@@ -422,7 +416,8 @@ enum LunarlightStatus lunarlight_cloudevents_message(const uint8_t *mode,
 // Each pointer is null or valid for what it is, as of every function.
 enum LunarlightStatus lunarlight_report_new(const uint8_t *report,
                                             size_t report_len,
-                                            struct LunarlightSecrets secrets,
+                                            const struct LunarlightSecret *const *secrets,
+                                            size_t secrets_len,
                                             struct LunarlightReport **out,
                                             struct LunarlightFailure *failure);
 
@@ -536,7 +531,8 @@ enum LunarlightStatus lunarlight_egress_new(const uint8_t *policy,
 enum LunarlightStatus lunarlight_egress_dialing(const struct LunarlightEgress *egress,
                                                 const uint8_t *dial,
                                                 size_t dial_len,
-                                                struct LunarlightSecrets secrets,
+                                                const struct LunarlightSecret *const *secrets,
+                                                size_t secrets_len,
                                                 struct LunarlightBuffer *out,
                                                 struct LunarlightTask **task,
                                                 struct LunarlightFailure *failure);
@@ -556,7 +552,8 @@ enum LunarlightStatus lunarlight_egress_dialing(const struct LunarlightEgress *e
 enum LunarlightStatus lunarlight_egress_opening(const struct LunarlightEgress *egress,
                                                 const uint8_t *handshake,
                                                 size_t handshake_len,
-                                                struct LunarlightSecrets secrets,
+                                                const struct LunarlightSecret *const *secrets,
+                                                size_t secrets_len,
                                                 struct LunarlightBuffer *out,
                                                 struct LunarlightTask **task,
                                                 struct LunarlightFailure *failure);
@@ -583,7 +580,8 @@ enum LunarlightStatus lunarlight_hls_read(const uint8_t *bytes,
                                           size_t bytes_len,
                                           const uint8_t *options,
                                           size_t options_len,
-                                          struct LunarlightSecrets secrets,
+                                          const struct LunarlightSecret *const *secrets,
+                                          size_t secrets_len,
                                           struct LunarlightBuffer *out,
                                           struct LunarlightFailure *failure);
 
@@ -600,7 +598,8 @@ enum LunarlightStatus lunarlight_hls_rewrite(const uint8_t *bytes,
                                              size_t options_len,
                                              const uint8_t *replace,
                                              size_t replace_len,
-                                             struct LunarlightSecrets secrets,
+                                             const struct LunarlightSecret *const *secrets,
+                                             size_t secrets_len,
                                              struct LunarlightBuffer *out,
                                              struct LunarlightFailure *failure);
 
@@ -615,7 +614,8 @@ enum LunarlightStatus lunarlight_hls_every(const uint8_t *bytes,
                                            size_t bytes_len,
                                            const uint8_t *options,
                                            size_t options_len,
-                                           struct LunarlightSecrets secrets,
+                                           const struct LunarlightSecret *const *secrets,
+                                           size_t secrets_len,
                                            struct LunarlightBuffer *out,
                                            struct LunarlightFailure *failure);
 
@@ -632,7 +632,8 @@ enum LunarlightStatus lunarlight_hls_rewrite_every(const uint8_t *bytes,
                                                    size_t options_len,
                                                    const uint8_t *replace,
                                                    size_t replace_len,
-                                                   struct LunarlightSecrets secrets,
+                                                   const struct LunarlightSecret *const *secrets,
+                                                   size_t secrets_len,
                                                    struct LunarlightBuffer *out,
                                                    struct LunarlightFailure *failure);
 
@@ -1262,7 +1263,8 @@ enum LunarlightStatus lunarlight_openid_is_algorithm(const uint8_t *name,
 // Each pointer is null or valid for what it is, as of every function.
 enum LunarlightStatus lunarlight_openid_check(const uint8_t *request,
                                               size_t request_len,
-                                              struct LunarlightSecrets secrets,
+                                              const struct LunarlightSecret *const *secrets,
+                                              size_t secrets_len,
                                               struct LunarlightIdToken **out,
                                               struct LunarlightFailure *failure);
 
@@ -1275,7 +1277,8 @@ enum LunarlightStatus lunarlight_openid_check(const uint8_t *request,
 // Each pointer is null or valid for what it is, as of every function.
 enum LunarlightStatus lunarlight_openid_screen(const uint8_t *request,
                                                size_t request_len,
-                                               struct LunarlightSecrets secrets,
+                                               const struct LunarlightSecret *const *secrets,
+                                               size_t secrets_len,
                                                struct LunarlightBuffer *out,
                                                struct LunarlightFailure *failure);
 
@@ -1408,7 +1411,8 @@ enum LunarlightStatus lunarlight_redact_check_shape(const uint8_t *shape,
 // Each pointer is null or valid for what it is, as of every function.
 enum LunarlightStatus lunarlight_redactor_new(const uint8_t *rules,
                                               size_t rules_len,
-                                              struct LunarlightSecrets secrets,
+                                              const struct LunarlightSecret *const *secrets,
+                                              size_t secrets_len,
                                               struct LunarlightRedactor **out,
                                               struct LunarlightFailure *failure);
 
@@ -1619,7 +1623,8 @@ enum LunarlightStatus lunarlight_redact_refused(const uint8_t *kind,
 // # Safety
 //
 // Each pointer is null or valid for what it is, as of every function.
-enum LunarlightStatus lunarlight_gate_new(struct LunarlightSecrets secrets,
+enum LunarlightStatus lunarlight_gate_new(const struct LunarlightSecret *const *secrets,
+                                          size_t secrets_len,
                                           struct LunarlightGate **out,
                                           struct LunarlightFailure *failure);
 
@@ -1674,7 +1679,8 @@ void lunarlight_gate_free(struct LunarlightGate *_gate);
 enum LunarlightStatus lunarlight_learned_new(const uint8_t *rules,
                                              size_t rules_len,
                                              uint32_t shortest,
-                                             struct LunarlightSecrets secrets,
+                                             const struct LunarlightSecret *const *secrets,
+                                             size_t secrets_len,
                                              struct LunarlightLearned **out,
                                              struct LunarlightFailure *failure);
 
@@ -1734,7 +1740,8 @@ enum LunarlightStatus lunarlight_learned_keep_until(const struct LunarlightLearn
 enum LunarlightStatus lunarlight_learned_sent(const struct LunarlightLearned *learned,
                                               const uint8_t *text,
                                               size_t text_len,
-                                              struct LunarlightSecrets secrets,
+                                              const struct LunarlightSecret *const *secrets,
+                                              size_t secrets_len,
                                               struct LunarlightFailure *failure);
 
 // How many values are many, written to `many`, for a host to warn as it
@@ -2037,7 +2044,8 @@ enum LunarlightStatus lunarlight_session_draw(const uint8_t *random,
 // Each pointer is null or valid for what it is, as of every function.
 enum LunarlightStatus lunarlight_session_key(const uint8_t *request,
                                              size_t request_len,
-                                             struct LunarlightSecrets secrets,
+                                             const struct LunarlightSecret *const *secrets,
+                                             size_t secrets_len,
                                              struct LunarlightBuffer *out,
                                              struct LunarlightFailure *failure);
 
@@ -2061,7 +2069,8 @@ enum LunarlightStatus lunarlight_session_standing(const uint8_t *request,
 // Each pointer is null or valid for what it is, as of every function.
 enum LunarlightStatus lunarlight_session_check(const uint8_t *request,
                                                size_t request_len,
-                                               struct LunarlightSecrets secrets,
+                                               const struct LunarlightSecret *const *secrets,
+                                               size_t secrets_len,
                                                struct LunarlightBuffer *out,
                                                struct LunarlightFailure *failure);
 
@@ -2154,7 +2163,8 @@ enum LunarlightStatus lunarlight_token_mint(const uint8_t *request,
                                             size_t request_len,
                                             const uint8_t *random,
                                             size_t random_len,
-                                            struct LunarlightSecrets secrets,
+                                            const struct LunarlightSecret *const *secrets,
+                                            size_t secrets_len,
                                             struct LunarlightBuffer *out,
                                             struct LunarlightSecretList **minted,
                                             struct LunarlightFailure *failure);
@@ -2168,7 +2178,8 @@ enum LunarlightStatus lunarlight_token_mint(const uint8_t *request,
 // Each pointer is null or valid for what it is, as of every function.
 enum LunarlightStatus lunarlight_token_read(const uint8_t *request,
                                             size_t request_len,
-                                            struct LunarlightSecrets secrets,
+                                            const struct LunarlightSecret *const *secrets,
+                                            size_t secrets_len,
                                             struct LunarlightBuffer *out,
                                             struct LunarlightFailure *failure);
 
@@ -2195,7 +2206,8 @@ enum LunarlightStatus lunarlight_token_random(const uint8_t *random,
 // Each pointer is null or valid for what it is, as of every function.
 enum LunarlightStatus lunarlight_token_hash(const uint8_t *request,
                                             size_t request_len,
-                                            struct LunarlightSecrets secrets,
+                                            const struct LunarlightSecret *const *secrets,
+                                            size_t secrets_len,
                                             struct LunarlightBuffer *out,
                                             struct LunarlightFailure *failure);
 
@@ -2211,7 +2223,8 @@ enum LunarlightStatus lunarlight_token_code_mint(const uint8_t *request,
                                                  size_t request_len,
                                                  const uint8_t *random,
                                                  size_t random_len,
-                                                 struct LunarlightSecrets secrets,
+                                                 const struct LunarlightSecret *const *secrets,
+                                                 size_t secrets_len,
                                                  struct LunarlightBuffer *out,
                                                  struct LunarlightSecretList **minted,
                                                  struct LunarlightFailure *failure);
@@ -2224,7 +2237,8 @@ enum LunarlightStatus lunarlight_token_code_mint(const uint8_t *request,
 // Each pointer is null or valid for what it is, as of every function.
 enum LunarlightStatus lunarlight_token_code_kept(const uint8_t *request,
                                                  size_t request_len,
-                                                 struct LunarlightSecrets secrets,
+                                                 const struct LunarlightSecret *const *secrets,
+                                                 size_t secrets_len,
                                                  struct LunarlightBuffer *out,
                                                  struct LunarlightFailure *failure);
 
@@ -2236,7 +2250,8 @@ enum LunarlightStatus lunarlight_token_code_kept(const uint8_t *request,
 // Each pointer is null or valid for what it is, as of every function.
 enum LunarlightStatus lunarlight_token_code_holds(const uint8_t *request,
                                                   size_t request_len,
-                                                  struct LunarlightSecrets secrets,
+                                                  const struct LunarlightSecret *const *secrets,
+                                                  size_t secrets_len,
                                                   struct LunarlightBuffer *out,
                                                   struct LunarlightFailure *failure);
 
@@ -2249,7 +2264,8 @@ enum LunarlightStatus lunarlight_token_code_holds(const uint8_t *request,
 // Each pointer is null or valid for what it is, as of every function.
 enum LunarlightStatus lunarlight_token_totp_code(const uint8_t *request,
                                                  size_t request_len,
-                                                 struct LunarlightSecrets secrets,
+                                                 const struct LunarlightSecret *const *secrets,
+                                                 size_t secrets_len,
                                                  struct LunarlightSecret **out,
                                                  struct LunarlightFailure *failure);
 
@@ -2261,7 +2277,8 @@ enum LunarlightStatus lunarlight_token_totp_code(const uint8_t *request,
 // Each pointer is null or valid for what it is, as of every function.
 enum LunarlightStatus lunarlight_token_totp_check(const uint8_t *request,
                                                   size_t request_len,
-                                                  struct LunarlightSecrets secrets,
+                                                  const struct LunarlightSecret *const *secrets,
+                                                  size_t secrets_len,
                                                   struct LunarlightBuffer *out,
                                                   struct LunarlightFailure *failure);
 
@@ -2317,7 +2334,8 @@ enum LunarlightStatus lunarlight_trace_carried(const uint8_t *context,
 // Each pointer is null or valid for what it is, as of every function.
 enum LunarlightStatus lunarlight_trace_endpoint_new(const uint8_t *given,
                                                     size_t given_len,
-                                                    struct LunarlightSecrets secrets,
+                                                    const struct LunarlightSecret *const *secrets,
+                                                    size_t secrets_len,
                                                     struct LunarlightTraceEndpoint **out,
                                                     struct LunarlightFailure *failure);
 
@@ -2812,7 +2830,8 @@ enum LunarlightStatus lunarlight_webhook_verify(const uint8_t *request,
                                                 size_t request_len,
                                                 const uint8_t *body,
                                                 size_t body_len,
-                                                struct LunarlightSecrets secrets,
+                                                const struct LunarlightSecret *const *secrets,
+                                                size_t secrets_len,
                                                 struct LunarlightVerified **out,
                                                 struct LunarlightFailure *failure);
 
@@ -2824,7 +2843,8 @@ enum LunarlightStatus lunarlight_webhook_verify(const uint8_t *request,
 // Each pointer is null or valid for what it is, as of every function.
 enum LunarlightStatus lunarlight_webhook_verify_token(const uint8_t *request,
                                                       size_t request_len,
-                                                      struct LunarlightSecrets secrets,
+                                                      const struct LunarlightSecret *const *secrets,
+                                                      size_t secrets_len,
                                                       struct LunarlightVerified **out,
                                                       struct LunarlightFailure *failure);
 
@@ -2912,7 +2932,8 @@ enum LunarlightStatus lunarlight_webhook_timing(const uint8_t *name,
 // Each pointer is null or valid for what it is, as of every function.
 enum LunarlightStatus lunarlight_webhook_check_bot_framework(const uint8_t *request,
                                                              size_t request_len,
-                                                             struct LunarlightSecrets secrets,
+                                                             const struct LunarlightSecret *const *secrets,
+                                                             size_t secrets_len,
                                                              struct LunarlightIdToken **out,
                                                              struct LunarlightFailure *failure);
 
@@ -2953,7 +2974,8 @@ enum LunarlightStatus lunarlight_webhook_sign(const uint8_t *request,
                                               size_t request_len,
                                               const uint8_t *body,
                                               size_t body_len,
-                                              struct LunarlightSecrets secrets,
+                                              const struct LunarlightSecret *const *secrets,
+                                              size_t secrets_len,
                                               struct LunarlightBuffer *out,
                                               struct LunarlightFailure *failure);
 

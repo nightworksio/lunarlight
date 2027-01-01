@@ -6,7 +6,7 @@ use lunarlight_c::token::{
     lunarlight_token_totp_check, lunarlight_token_totp_code,
 };
 
-use super::secret::{Answer, Secret, handles, lent, made};
+use super::secret::{Answer, Secret, handles, made};
 use super::{Failure, called, text};
 
 pub fn mint(request: &str, random: &[u8], secrets: &[&Secret]) -> Result<Answer, Failure> {
@@ -20,7 +20,8 @@ pub fn mint(request: &str, random: &[u8], secrets: &[&Secret]) -> Result<Answer,
                 request.len(),
                 random.as_ptr(),
                 random.len(),
-                lent(&handles),
+                handles.as_ptr(),
+                handles.len(),
                 out,
                 minted,
                 failure,
@@ -47,7 +48,8 @@ pub fn code_mint(request: &str, random: &[u8], secrets: &[&Secret]) -> Result<An
                 request.len(),
                 random.as_ptr(),
                 random.len(),
-                lent(&handles),
+                handles.as_ptr(),
+                handles.len(),
                 out,
                 minted,
                 failure,
@@ -64,7 +66,8 @@ pub fn totp_code(request: &str, secrets: &[&Secret]) -> Result<Secret, Failure> 
             lunarlight_token_totp_code(
                 request.as_ptr(),
                 request.len(),
-                lent(&handles),
+                handles.as_ptr(),
+                handles.len(),
                 out,
                 failure,
             )
@@ -81,7 +84,8 @@ pub fn read_token(request: &str, secrets: &[&Secret]) -> Result<String, Failure>
             lunarlight_token_read(
                 request.as_ptr(),
                 request.len(),
-                lent(&handles),
+                handles.as_ptr(),
+                handles.len(),
                 out,
                 failure,
             )
@@ -98,7 +102,8 @@ pub fn hash(request: &str, secrets: &[&Secret]) -> Result<String, Failure> {
             lunarlight_token_hash(
                 request.as_ptr(),
                 request.len(),
-                lent(&handles),
+                handles.as_ptr(),
+                handles.len(),
                 out,
                 failure,
             )
@@ -115,7 +120,8 @@ pub fn code_kept(request: &str, secrets: &[&Secret]) -> Result<String, Failure> 
             lunarlight_token_code_kept(
                 request.as_ptr(),
                 request.len(),
-                lent(&handles),
+                handles.as_ptr(),
+                handles.len(),
                 out,
                 failure,
             )
@@ -132,7 +138,8 @@ pub fn code_holds(request: &str, secrets: &[&Secret]) -> Result<String, Failure>
             lunarlight_token_code_holds(
                 request.as_ptr(),
                 request.len(),
-                lent(&handles),
+                handles.as_ptr(),
+                handles.len(),
                 out,
                 failure,
             )
@@ -149,7 +156,8 @@ pub fn totp_check(request: &str, secrets: &[&Secret]) -> Result<String, Failure>
             lunarlight_token_totp_check(
                 request.as_ptr(),
                 request.len(),
-                lent(&handles),
+                handles.as_ptr(),
+                handles.len(),
                 out,
                 failure,
             )

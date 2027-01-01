@@ -14,7 +14,7 @@ use lunarlight_c::cassette::{
     lunarlight_replay_finish, lunarlight_replay_free, lunarlight_replay_new,
     lunarlight_replay_send,
 };
-use lunarlight_c::secret::LunarlightSecrets;
+use lunarlight_c::secret::LunarlightSecret;
 use serde_json::{Value, json};
 
 use super::surface::cassette::{Cassette, Recorder, Replay};
@@ -28,10 +28,7 @@ use super::{NOT_UTF8, NOWHERE, declined, nowhere, said};
 const TOKEN: &[u8] = b"tok-9f8e7d6c5b4a";
 
 /// No secrets at all.
-const NONE: LunarlightSecrets = LunarlightSecrets {
-    ptr: ptr::null(),
-    len: 0,
-};
+const NONE: *const *const LunarlightSecret = ptr::null();
 
 /// A cassette of one exchange: `GET https://api.example/v1/notes/7`,
 /// answered with a note, as its file writes it.
@@ -203,6 +200,7 @@ fn a_handle_or_a_task_that_is_not_there_is_refused() {
                 b"{}".as_ptr(),
                 2,
                 NONE,
+                0,
                 Some(&mut cassette),
                 failure,
             )
@@ -216,7 +214,9 @@ fn a_handle_or_a_task_that_is_not_there_is_refused() {
     assert_eq!(refusal(played), "the cassette is null");
     let answered = called(|out, failure| {
         // SAFETY: the request is lent for the call, and no secret.
-        unsafe { lunarlight_replay_send(None, request.as_ptr(), request.len(), NONE, out, failure) }
+        unsafe {
+            lunarlight_replay_send(None, request.as_ptr(), request.len(), NONE, 0, out, failure)
+        }
     });
     assert_eq!(refusal(answered), "the replay is null");
     let finished = checked(|failure| lunarlight_replay_finish(None, failure));
@@ -230,6 +230,7 @@ fn a_handle_or_a_task_that_is_not_there_is_refused() {
                 request.as_ptr(),
                 request.len(),
                 NONE,
+                0,
                 out,
                 Some(&mut task),
                 failure,
@@ -241,7 +242,7 @@ fn a_handle_or_a_task_that_is_not_there_is_refused() {
     assert_eq!(refusal(handed), "the recorder is null");
     let unclocked = called(|out, failure| {
         // SAFETY: the recording is lent for the call, and no secret.
-        unsafe { lunarlight_recorder_new(b"{}".as_ptr(), 2, NONE, None, out, failure) }
+        unsafe { lunarlight_recorder_new(b"{}".as_ptr(), 2, NONE, 0, None, out, failure) }
     });
     assert_eq!(refusal(unclocked), "the clock is null");
     lunarlight_recorder_free(None);
@@ -280,6 +281,7 @@ fn a_text_that_is_not_utf8_or_an_answer_with_nowhere_to_go_is_refused() {
                     NOT_UTF8.as_ptr(),
                     2,
                     NONE,
+                    0,
                     Some(&mut scrubbed),
                     failure,
                 )
@@ -292,7 +294,7 @@ fn a_text_that_is_not_utf8_or_an_answer_with_nowhere_to_go_is_refused() {
         called(|out, failure| {
             // SAFETY: the bytes are lent for the call, and no secret.
             unsafe {
-                lunarlight_replay_send(replay.0.lent(), NOT_UTF8.as_ptr(), 2, NONE, out, failure)
+                lunarlight_replay_send(replay.0.lent(), NOT_UTF8.as_ptr(), 2, NONE, 0, out, failure)
             }
         })
         .map(drop),
@@ -303,6 +305,7 @@ fn a_text_that_is_not_utf8_or_an_answer_with_nowhere_to_go_is_refused() {
                     NOT_UTF8.as_ptr(),
                     2,
                     NONE,
+                    0,
                     told.0.lent(),
                     Some(&mut made),
                     failure,
@@ -317,6 +320,7 @@ fn a_text_that_is_not_utf8_or_an_answer_with_nowhere_to_go_is_refused() {
                     NOT_UTF8.as_ptr(),
                     2,
                     NONE,
+                    0,
                     out,
                     Some(&mut task),
                     failure,

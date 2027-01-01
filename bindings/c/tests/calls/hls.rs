@@ -2,6 +2,8 @@
 //! carries lent as a handle, and a text that is none, or an answer with
 //! nowhere to go, refused.
 
+use std::ptr;
+
 use lunarlight_bridge::hls as bridge;
 use lunarlight_bridge::secret::Secret as Held;
 use lunarlight_c::hls::{
@@ -11,7 +13,7 @@ use lunarlight_c::hls::{
 
 use super::surface::called;
 use super::surface::hls::{every, read, rewrite, rewrite_every, value};
-use super::surface::secret::{Secret, lent};
+use super::surface::secret::Secret;
 use super::{NOT_UTF8, UNREAD, declined, said, unplaced};
 
 const PLAYLIST: &[u8] = b"#EXTM3U\n#EXTINF:6,\nseg.ts\n";
@@ -53,12 +55,12 @@ fn a_text_that_is_none_is_refused() {
     let (none, none_len) = (NOT_UTF8.as_ptr(), NOT_UTF8.len());
     let options = declined(called(|out, failure| {
         // SAFETY: the options are lent for the call.
-        unsafe { lunarlight_hls_read(none, 0, none, none_len, lent(&[]), out, failure) }
+        unsafe { lunarlight_hls_read(none, 0, none, none_len, ptr::null(), 0, out, failure) }
     }));
     assert_eq!(said(&options), UNREAD);
     let options = declined(called(|out, failure| {
         // SAFETY: the options are lent for the call.
-        unsafe { lunarlight_hls_every(none, 0, none, none_len, lent(&[]), out, failure) }
+        unsafe { lunarlight_hls_every(none, 0, none, none_len, ptr::null(), 0, out, failure) }
     }));
     assert_eq!(said(&options), UNREAD);
     for rewrite in [lunarlight_hls_rewrite, lunarlight_hls_rewrite_every] {
@@ -73,7 +75,8 @@ fn a_text_that_is_none_is_refused() {
                         options_len,
                         none,
                         replace_len,
-                        lent(&[]),
+                        ptr::null(),
+                        0,
                         out,
                         failure,
                     )
@@ -94,16 +97,29 @@ fn an_answer_with_nowhere_to_go_is_refused() {
     let (none, none_len) = (NOT_UTF8.as_ptr(), NOT_UTF8.len());
     unplaced(|failure| {
         // SAFETY: the options are lent for the call.
-        unsafe { lunarlight_hls_read(none, 0, none, none_len, lent(&[]), None, failure) }
+        unsafe { lunarlight_hls_read(none, 0, none, none_len, ptr::null(), 0, None, failure) }
     });
     unplaced(|failure| {
         // SAFETY: the options are lent for the call.
-        unsafe { lunarlight_hls_every(none, 0, none, none_len, lent(&[]), None, failure) }
+        unsafe { lunarlight_hls_every(none, 0, none, none_len, ptr::null(), 0, None, failure) }
     });
     for rewrite in [lunarlight_hls_rewrite, lunarlight_hls_rewrite_every] {
         unplaced(|failure| {
             // SAFETY: the options are lent for the call.
-            unsafe { rewrite(none, 0, none, none_len, none, 0, lent(&[]), None, failure) }
+            unsafe {
+                rewrite(
+                    none,
+                    0,
+                    none,
+                    none_len,
+                    none,
+                    0,
+                    ptr::null(),
+                    0,
+                    None,
+                    failure,
+                )
+            }
         });
     }
     unplaced(|failure| {

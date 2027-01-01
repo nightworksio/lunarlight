@@ -82,9 +82,9 @@ is built, what it holds and what a package over it adds.
   host that calls a C function, the mobile plugins among them, with
   `secret` as a handle: a value nothing prints, which leaves only through
   `lunarlight_secret_expose`, and which a call that takes a credential is
-  lent in a `LunarlightSecrets` list, so no credential crosses as text. A
-  feature per component and one per layer, every one by default, as the
-  bridge's, and `c.sh` builds a library of the features
+  lent in a list of handles, a pointer and a count, so no credential
+  crosses as text. A feature per component and one per layer, every one by
+  default, as the bridge's, and `c.sh` builds a library of the features
   `LUNARLIGHT_C_FEATURES` names, for a language or an application that
   carries fewer, as Go's module does. `c.sh apple` builds it as a static
   library for iOS, its simulator and macOS.
