@@ -1,6 +1,7 @@
 package redact_test
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -44,7 +45,7 @@ func TestValuesAreLetGoByTheSystemsClockByDefault(t *testing.T) {
 }
 
 func TestValuesHeldForGoodAreNeverLetGo(t *testing.T) {
-	held := func(l *redact.Learned) (*redact.Learned, error) { return l.ForGood(), nil }
+	held := func(l *redact.Learned) (*redact.Learned, error) { return l.ForGood(t.Context()) }
 	if said := redactedAfter(t, held); said != "[REDACTED]" {
 		t.Errorf("a value held for good is let go: %q", said)
 	}
@@ -58,8 +59,8 @@ func TestForGoodIsSharedByTheValuesMadeOfIt(t *testing.T) {
 		if err != nil {
 			return nil, err
 		}
-		margin.ForGood()
-		return l, nil
+		_, err = margin.ForGood(t.Context())
+		return l, err
 	}
 	if said := redactedAfter(t, shared); said != "[REDACTED]" {
 		t.Errorf("a clock turned off on one is read by the other: %q", said)
@@ -72,5 +73,34 @@ func TestATimedClockReplacesTheDefault(t *testing.T) {
 	}
 	if said := redactedAfter(t, early); said != "[REDACTED]" {
 		t.Errorf("a value is let go before its time by the given clock: %q", said)
+	}
+}
+
+// How the values are held is set before the first is learned: a setting after
+// that would say nothing of those held already.
+func TestASettingIsRefusedOnceAValueIsLearned(t *testing.T) {
+	for name, set := range map[string]func(*redact.Learned) (*redact.Learned, error){
+		"timed": func(l *redact.Learned) (*redact.Learned, error) {
+			return l.Timed(t.Context(), func() time.Time { return time.Unix(0, 0) })
+		},
+		"for good":     func(l *redact.Learned) (*redact.Learned, error) { return l.ForGood(t.Context()) },
+		"margin":       func(l *redact.Learned) (*redact.Learned, error) { return l.Margin(t.Context(), time.Minute) },
+		"retained":     func(l *redact.Learned) (*redact.Learned, error) { return l.Retained(t.Context(), time.Minute) },
+		"crowded past": func(l *redact.Learned) (*redact.Learned, error) { return l.CrowdedPast(t.Context(), 2) },
+		"spelled":      func(l *redact.Learned) (*redact.Learned, error) { return l.Spelled(t.Context()) },
+	} {
+		learned, err := redact.NewLearned(t.Context(), 8)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if learned, err = set(learned); err != nil {
+			t.Fatalf("%s is refused before a value is learned: %v", name, err)
+		}
+		if err := learned.Keep(t.Context(), secret.New(learnedValue)); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := set(learned); err == nil || !strings.Contains(err.Error(), "set before the first is learned") {
+			t.Errorf("%s is answered %v once a value is learned", name, err)
+		}
 	}
 }

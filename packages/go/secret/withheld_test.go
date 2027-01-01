@@ -74,3 +74,41 @@ func TestATextWhoseReadEndsInWhiteSpaceOrThatEndsThereKeepsItsLastWord(t *testin
 		t.Errorf("a text read whole lost its last word: %q", got)
 	}
 }
+
+func TestAStrictReadingWithholdsWhatOnlyMayBeACredential(t *testing.T) {
+	plain, _ := secret.NewWithholder(secret.Redacted)
+	strict := plain.Strict()
+	if plain.IsStrict() || !strict.IsStrict() || !strict.Strict().IsStrict() {
+		t.Error("a withholder does not say how it reads")
+	}
+	if got := plain.PathWithoutCredentials("/rsskey/x"); got != "/rsskey/x" {
+		t.Errorf("the rules alone show %q", got)
+	}
+	if got := strict.PathWithoutCredentials("/rsskey/x"); got != "/rsskey/"+secret.Redacted {
+		t.Errorf("a strict reading shows %q", got)
+	}
+}
+
+// Every segment that the rules withhold, a strict reading withholds too,
+// whatever stands in front of it.
+func TestWhatTheRulesWithholdAStrictReadingWithholdsToo(t *testing.T) {
+	parts := []string{"monkey", "deploy-token", "token", "x", "commit", "", "auth", "4f3c2b1a4f3c2b1a4f3c", strings.Repeat("0123456789", 4)}
+	plain, _ := secret.NewWithholder(secret.Redacted)
+	strict := plain.Strict()
+	for at := range len(parts) * len(parts) * len(parts) * len(parts) {
+		path := ""
+		for rest, count := at, 0; count < 4; rest, count = rest/len(parts), count+1 {
+			path += "/" + parts[rest%len(parts)]
+		}
+		shown := strings.Split(plain.PathWithoutCredentials(path), "/")
+		more := strings.Split(strict.PathWithoutCredentials(path), "/")
+		if len(shown) != len(more) {
+			t.Fatalf("%q has other segments: %q, %q", path, shown, more)
+		}
+		for place, part := range more {
+			if part != shown[place] && part != secret.Redacted {
+				t.Errorf("%q shows %q strictly and %q otherwise", path, part, shown[place])
+			}
+		}
+	}
+}

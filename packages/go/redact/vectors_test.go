@@ -79,9 +79,18 @@ func shape(given map[string]any) (redact.Shape, error) {
 		return redact.SegmentAfter(context.Background(), name, after)
 	}
 	pattern, _ := given["pattern"].(string)
-	proof, _ := given["proof"].(string)
 	checksum, _ := given["checksum"].(string)
-	return redact.NewShape(context.Background(), name, pattern, proof, redact.Checksum(checksum))
+	var proofs []string
+	switch proof := given["proof"].(type) {
+	case string:
+		proofs = []string{proof}
+	case []any:
+		var err error
+		if proofs, err = texts(proof); err != nil {
+			return redact.Shape{}, err
+		}
+	}
+	return redact.NewShape(context.Background(), name, pattern, proofs, redact.Checksum(checksum))
 }
 
 // known is a secret a vector writes, `{ "value", "name" }`.
@@ -139,7 +148,14 @@ func rules(given map[string]any) ([]redact.Option, error) {
 	}
 	listed, _ := held["known"].([]any)
 	for _, one := range listed {
-		made = append(made, redact.WithKnown(known(one)))
+		if replacement, ok := vectors.Object(one)["replacement"].(string); ok {
+			made = append(made, redact.WithKnownAs(replacement, known(one)))
+		} else {
+			made = append(made, redact.WithKnown(known(one)))
+		}
+	}
+	if shortest, ok := vectors.Int(held["shortest_known"]); ok {
+		made = append(made, redact.WithShortestKnown(uint32(shortest)))
 	}
 	if written, ok := held["references"]; ok {
 		references, err := keys(vectors.Object(written))
@@ -258,7 +274,7 @@ func learnedOf(given map[string]any, now *time.Time) (*redact.Learned, error) {
 	switch {
 	case err != nil:
 	case !ok:
-		learned = learned.ForGood()
+		learned, err = learned.ForGood(context.Background())
 	case timed != "system":
 		if *now, err = moment(timed); err == nil {
 			learned, err = learned.Timed(context.Background(), func() time.Time { return *now })
@@ -401,8 +417,14 @@ func text(redactor *redact.Redactor, given string) (any, error) {
 		return nil, err
 	}
 	raw := []byte(given)
-	for at := 0; at <= len(raw); at++ {
-		stream, err := redactor.Stream(context.Background())
+	// A stream removes a line past its bound, and a text has none. So one that is
+	// longer is read by a stream that holds all of it, cut at a few places.
+	step := 1
+	if len(raw) > redact.LongestLine {
+		step = len(raw)/16 + 1
+	}
+	for at := 0; at <= len(raw); at += step {
+		stream, err := redactor.StreamWithLongestLine(context.Background(), uint32(max(len(raw), redact.LongestLine)))
 		if err != nil {
 			return nil, err
 		}
@@ -453,6 +475,9 @@ func redacted(given map[string]any) (any, error) {
 		return nil, err
 	}
 	defer redactor.Close()
+	if given["left_out"] == true {
+		return redactor.LeftOut(context.Background())
+	}
 	if held, ok := given["value"]; ok {
 		written, err := vectors.Marshal(held)
 		if err != nil {
