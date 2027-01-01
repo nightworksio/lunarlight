@@ -62,6 +62,27 @@ impl Attribute {
             line: line(hash),
         })
     }
+
+    /// The test code this attribute of `tokens` marks, and the index
+    /// reading goes on at after it: the item it is on, with what else is
+    /// written before the item, or all that follows it where it is an
+    /// inner one. `None` where it marks none: it is no `cfg` that asks
+    /// for `test`, or what it is on is no item, which does not say where
+    /// the test code ends.
+    ///
+    /// Every rule that reads test code apart from shipped code reads it
+    /// here, so all of them draw the line at one place.
+    pub(crate) fn tested<'a>(&self, tokens: &'a [TokenTree]) -> Option<(&'a [TokenTree], usize)> {
+        if !is_cfg_test(&self.body) {
+            return None;
+        }
+        let end = if self.inner {
+            tokens.len()
+        } else {
+            item_end(tokens, self.next)?
+        };
+        Some((tokens.get(self.next..end).unwrap_or_default(), end))
+    }
 }
 
 pub(crate) fn trees(stream: TokenStream) -> Vec<TokenTree> {
@@ -136,7 +157,7 @@ pub(super) fn suppresses(body: &[TokenTree]) -> bool {
 
 /// Whether an attribute's body is a `cfg` that holds in a test build
 /// alone: `cfg(test)`, or `cfg(all(…))` with `test` among what it asks.
-pub(crate) fn is_cfg_test(body: &[TokenTree]) -> bool {
+fn is_cfg_test(body: &[TokenTree]) -> bool {
     body.len() == 2
         && is_ident(body.first(), "cfg")
         && group(body.get(1), Delimiter::Parenthesis).is_some_and(|inner| needs_test(&inner))

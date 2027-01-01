@@ -45,7 +45,7 @@ use crate::workspace::{Package, ReadError, Workspace, entries, inherits_lints};
 
 pub use strangers::{READ_PAST_JSON, ReadsPastJson, strangers};
 pub(crate) use tokens::{
-    Attribute, after_prelude, group, is_cfg_test, is_ident, is_punct, item_end, line, trees,
+    Attribute, after_prelude, group, is_ident, is_punct, item_end, line, trees,
 };
 use tokens::{
     declared_module, declares_constant, derived, identifier, lone_colon, suppresses, type_end,
@@ -581,25 +581,17 @@ impl Scanner<'_> {
                     .to_owned(),
             );
         }
-        if is_cfg_test(&attribute.body) {
-            if attribute.inner {
-                self.scan.wholly_test |= top;
-                self.level(
-                    tokens.get(attribute.next..).unwrap_or_default(),
-                    true,
-                    false,
-                    top,
-                );
-                return tokens.len();
+        if let Some((code, end)) = attribute.tested(tokens) {
+            let whole = top && attribute.inner;
+            self.scan.wholly_test |= whole;
+            if top
+                && !whole
+                && let Some(name) = declared_module(code)
+            {
+                self.scan.test_modules.push(name);
             }
-            if let Some(end) = item_end(tokens, attribute.next) {
-                let item = tokens.get(attribute.next..end).unwrap_or_default();
-                if top && let Some(name) = declared_module(item) {
-                    self.scan.test_modules.push(name);
-                }
-                self.level(item, true, false, false);
-                return end;
-            }
+            self.level(code, true, false, whole);
+            return end;
         }
         let derives = derived(&attribute.body);
         if derives

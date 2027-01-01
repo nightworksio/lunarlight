@@ -33,9 +33,7 @@ use std::path::{Path, PathBuf};
 
 use proc_macro2::{Delimiter, TokenStream, TokenTree};
 
-use crate::source::{
-    Attribute, group, is_cfg_test, is_ident, is_punct, item_end, line, read, shipped, trees,
-};
+use crate::source::{Attribute, group, is_ident, is_punct, line, read, shipped, trees};
 use crate::twice;
 use crate::workspace::{ReadError, Workspace};
 
@@ -193,17 +191,12 @@ fn walk(tokens: &[TokenTree], place: &Place<'_>, functions: &mut Vec<Function>) 
     while let Some(tree) = tokens.get(at) {
         if let Some(attribute) = Attribute::at(tokens, at) {
             at = attribute.next;
-            if is_cfg_test(&attribute.body) {
-                let end = if attribute.inner {
-                    tokens.len()
-                } else {
-                    item_end(tokens, at).unwrap_or(at)
-                };
+            if let Some((code, end)) = attribute.tested(tokens) {
                 let test = Place {
                     test: true,
                     ..place.clone()
                 };
-                walk(tokens.get(at..end).unwrap_or_default(), &test, functions);
+                walk(code, &test, functions);
                 at = end;
             }
             continue;

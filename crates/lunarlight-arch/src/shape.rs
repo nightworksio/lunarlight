@@ -51,8 +51,8 @@ use proc_macro2::{Delimiter, TokenStream, TokenTree};
 
 use crate::layout::{Facts, Table};
 use crate::source::{
-    Attribute, Finding, Rule, after_prelude, group, is_cfg_test, is_ident, is_punct, item_end,
-    line, read, shipped, trees,
+    Attribute, Finding, Rule, after_prelude, group, is_ident, is_punct, item_end, line, read,
+    shipped, trees,
 };
 use crate::workspace::{ReadError, Workspace};
 
@@ -208,25 +208,28 @@ const QUALIFIERS: &[&str] = &["async", "const", "unsafe"];
 
 /// Every item of `tokens` that is not test code, an inline module's own
 /// among them. An item under `#[cfg(test)]` is passed over with all it
-/// holds, and so is an item inside a function's body or a macro's input.
+/// holds, as is what follows a `#![cfg(test)]` in a module, and so is an item inside a function's body or a macro's input.
 fn items(file: &str, tokens: &[TokenTree]) -> Vec<Item> {
     let mut found = Vec::new();
     let mut at = 0;
     while tokens.get(at).is_some() {
         let mut attributes = Vec::new();
         let mut next = at;
+        let mut tested = None;
         while let Some(attribute) = Attribute::at(tokens, next) {
-            attributes.push(attribute.body);
+            tested = tested.or_else(|| attribute.tested(tokens));
             next = attribute.next;
+            attributes.push(attribute.body);
+        }
+        if let Some((_, end)) = tested {
+            at = end;
+            continue;
         }
         let Some(end) = item_end(tokens, next) else {
             at = next.max(at + 1);
             continue;
         };
         at = end;
-        if attributes.iter().any(|body| is_cfg_test(body)) {
-            continue;
-        }
         let mut start = after_prelude(tokens, next);
         while QUALIFIERS
             .iter()
