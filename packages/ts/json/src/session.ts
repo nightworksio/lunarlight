@@ -19,7 +19,7 @@
 // each byte of it was in the text as it was given, and lets go of the rest. A caller turns that off
 // with `compaction` false.
 
-import { joined, lossy, same, utf8 } from '@nightworksio/lunarlight-shared';
+import { itemAt, joined, lossy, same, utf8 } from '@nightworksio/lunarlight-shared';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
 import type { Document } from './document.ts';
@@ -235,11 +235,8 @@ export class Session {
         const runs: [number, number | undefined][] = [];
         const parts: Uint8Array[] = [];
         let length = 0;
+        // None is of no bytes, which would cut a run in two: a span of none is nowhere in a text.
         for (const { bytes, at } of this.#pieces()) {
-            // A part of no bytes is nowhere, and would only cut a run in two.
-            if (bytes.length === 0) {
-                continue;
-            }
             // A run goes on where it is the same kind, and where what was given goes on there too.
             const last = runs.at(-1);
             const goesOn =
@@ -281,14 +278,14 @@ function* split(runs: readonly Run[], part: Uint8Array, at: number): Generator<P
     let high = runs.length;
     while (low < high) {
         const middle = Math.floor((low + high) / 2);
-        if ((runs[middle]?.[0] ?? 0) <= at) {
+        if (itemAt(runs, middle)[0] <= at) {
             low = middle + 1;
         } else {
             high = middle;
         }
     }
     for (let index = Math.max(low - 1, 0); index < runs.length; index += 1) {
-        const [start, was] = runs[index] ?? [end, undefined];
+        const [start, was] = itemAt(runs, index);
         if (start >= end) {
             break;
         }
