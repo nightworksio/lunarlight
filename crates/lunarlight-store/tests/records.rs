@@ -469,6 +469,43 @@ mod records {
         assert_eq!(records.kv().holds(&key()), None);
     }
 
+    /// Nothing is written again that would keep the first out, so it may
+    /// still land, whatever the record was left as.
+    #[test]
+    fn a_change_of_mind_after_a_write_went_unanswered_is_unsettled() {
+        for (second, calls) in [
+            (Change::Leave, &["get", "set", "get"][..]),
+            (Change::Keep(Count(100)), &["get", "set", "get"]),
+            (Change::Remove, &["get", "set", "get", "delete"]),
+        ] {
+            let removes = second == Change::Remove;
+            let records = holding(1, [Next::Pass, Next::Fail(away())]);
+            let mut asked = 0;
+            let updated = done(records.update(&key(), |held: Option<Count>| {
+                asked += 1;
+                if asked == 1 { one_more(held) } else { second }
+            }));
+            assert_eq!(asked, 2);
+            assert_eq!(records.kv().calls(), calls);
+            if removes {
+                // A removal at the same versionstamp does keep it out.
+                assert_eq!(updated, Ok(Change::Remove));
+            } else {
+                assert_eq!(updated, Err(unsettled()));
+            }
+        }
+        // So may it where the write made again is refused.
+        let refused = StoreError::refused("the value is more than the store holds");
+        let script = [
+            Next::Pass,
+            Next::Fail(away()),
+            Next::Pass,
+            Next::Fail(refused),
+        ];
+        let records = holding(1, script);
+        assert_eq!(done(records.update(&key(), one_more)), Err(unsettled()));
+    }
+
     #[test]
     fn a_write_made_again_that_loses_is_unsettled() {
         // Read back unchanged, made again, and beaten by a write that may be

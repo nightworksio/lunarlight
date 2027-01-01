@@ -320,7 +320,9 @@ impl<K: Kv> Records<K> {
     /// When the store fails, what it holds is not a record of the type, the
     /// new record cannot be written as bytes, every try lost to another
     /// writer, or it is not known whether the change was made
-    /// ([`RecordError::Unsettled`]): it is never made twice.
+    /// ([`RecordError::Unsettled`]): it is never made twice. So it is where a
+    /// write went unanswered and `change`, asked again, answers one that
+    /// would not keep that write out: it may still land.
     pub async fn update<R: Record>(
         &self,
         key: &[String],
@@ -359,7 +361,9 @@ impl<K: Kv> Records<K> {
     /// was sent may be another writer's, who made the same of what it read. So
     /// the change is not asked for again, and is unsettled. So it is where the
     /// key cannot be read back, where the write made again loses, as what came
-    /// first may be the first one landing late, and where no try is left.
+    /// first may be the first one landing late, and where no try is left. And
+    /// so it is where nothing is written again, as the step leaves the key or
+    /// cannot be made, or the store refuses it: the first may still land.
     async fn settle(
         &self,
         key: &[String],
@@ -379,7 +383,13 @@ impl<K: Kv> Records<K> {
                 None => (None, None),
             };
             let at = versionstamp.clone();
-            let wrote = match (step(value.as_deref())?, versionstamp) {
+            let step = match (step(value.as_deref()), &before) {
+                (Ok(Step::Leave) | Err(_), Some(write)) => {
+                    return Err(RecordError::Unsettled(write.failed.clone()));
+                }
+                (step, _) => step?,
+            };
+            let wrote = match (step, versionstamp) {
                 (Step::Leave, _) | (Step::Remove, None) => return Ok(false),
                 (Step::Remove, Some(versionstamp)) => self.kv.delete_if(key, versionstamp).await,
                 (Step::Write(bytes), versionstamp) => {
@@ -389,15 +399,16 @@ impl<K: Kv> Records<K> {
             };
             match (wrote, before) {
                 (Ok(true), _) => return Ok(true),
-                // The write before may be what came first.
-                (Ok(false), Some(before)) => return Err(RecordError::Unsettled(before.failed)),
-                // Another writer came first: read what it wrote.
-                (Ok(false), None) => {}
                 (Err(failed), _) if failed.failed() == FailedKind::Unavailable => {
                     unanswered = Some(Unanswered { at, failed });
                 }
+                // The write before may be what came first, and may still
+                // land where this one was refused.
+                (_, Some(before)) => return Err(RecordError::Unsettled(before.failed)),
+                // Another writer came first: read what it wrote.
+                (Ok(false), None) => {}
                 // The store answered, and will answer the same again.
-                (Err(failed), _) => return Err(failed.into()),
+                (Err(failed), None) => return Err(failed.into()),
             }
         }
         Err(unanswered.map_or(
