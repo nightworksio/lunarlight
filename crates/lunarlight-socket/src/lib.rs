@@ -33,9 +33,10 @@
 //!   time.
 //!
 //! A connection fails in the four ways a request goes unanswered, so it
-//! fails with `lunarlight_http`'s [`HttpError`]: refused, unconnected,
-//! broken, or timed out. Its place is the dial's host and port, or the
-//! WebSocket's URL, each shown without its secrets.
+//! fails with a [`SocketError`]: refused, unconnected, broken, or timed
+//! out, as `lunarlight_http` names how far a request got. Its place is the
+//! dial's host and port, or the WebSocket's URL, each shown without its
+//! secrets.
 //!
 //! No port here has a timeout but the connection's own opening. How long a
 //! protocol waits for its next line is the protocol's to say, so a driver
@@ -43,14 +44,13 @@
 //! cancel-safe, and loses nothing when it is given up on.
 //!
 //! With the `problem` feature, which is off by default, a [`NotADial`], a
-//! [`NotASocket`] and a [`frame::Fault`] each explain themselves as a
-//! `lunarlight_problem::Problem`.
+//! [`NotASocket`], a [`SocketError`] and a [`frame::Fault`] each explain
+//! themselves as a `lunarlight_problem::Problem`.
 //!
 //! This crate opens nothing. An adapter connects: `lunarlight-egress`
 //! holds every connection to a policy as it holds every request, and its
 //! adapters make them.
 //!
-//! [`HttpError`]: lunarlight_http::HttpError
 //! [`first`]: lunarlight_port::first
 //!
 //! # A protocol written against the port
@@ -113,6 +113,7 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 mod dial;
+mod error;
 pub mod frame;
 mod guard;
 mod handshake;
@@ -128,6 +129,7 @@ mod received;
 mod tables;
 
 pub use dial::{Dial, NotADial};
+pub use error::SocketError;
 pub use guard::Guarded;
 pub use handshake::Handshake;
 pub use place::{NotASocket, Place};

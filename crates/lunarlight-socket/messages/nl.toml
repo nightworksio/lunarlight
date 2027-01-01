@@ -33,6 +33,31 @@ message = "het pad of de query ervan kan niet worden verzonden zoals het er staa
 state = "reviewed"
 source = "8401def000d4b8df"
 
+[connection.unsendable]
+message = "{$place} kan niet worden geopend zoals het is geschreven: {$reason}"
+state = "reviewed"
+source = "e34855f9e5bf7b3a"
+
+[connection.refused]
+message = "{$place} mag niet worden bereikt: {$reason}"
+state = "reviewed"
+source = "b773969fd768774c"
+
+[connection.unconnected]
+message = "{$place} kon niet worden bereikt: {$reason}"
+state = "reviewed"
+source = "c41f2f097e7343f1"
+
+[connection.broken]
+message = "{$place} brak af: {$reason}"
+state = "reviewed"
+source = "b016cb82c55a6232"
+
+[connection.timed_out]
+message = "{$place} antwoordde niet op tijd: {$reason}"
+state = "reviewed"
+source = "5647d5a4e6e05c18"
+
 [fault.protocol]
 message = "de andere kant hield zich niet aan het WebSocket-protocol: {$reason}"
 state = "reviewed"

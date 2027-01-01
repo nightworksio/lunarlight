@@ -23,8 +23,6 @@ jiff.workspace = true
 lunarlight-clock.workspace = true
 # A screenshot arrives as base64 in a frame, and is read back strictly.
 lunarlight-encoding.workspace = true
-# What a socket that could not be opened or broke off came to.
-lunarlight-http.workspace = true
 # Every frame is read as JSON that knows where each value is written, and
 # every command is written as JSON every language writes alike.
 lunarlight-json.workspace = true
@@ -46,6 +44,8 @@ lunarlight-textmark.workspace = true
 lunarlight-url.workspace = true
 
 [dev-dependencies]
+# How far a socket got that was lost.
+lunarlight-http.workspace = true
 # Every vector answered, the tables the twins read, written, and the
 # scripted sockets and fake time a driven run is held over.
 lunarlight-testkit = { workspace = true, features = ["socket", "tables", "vectors"] }

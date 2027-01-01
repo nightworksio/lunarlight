@@ -656,9 +656,11 @@ request opens. The other values are in [L1 values](l1.md).
   the handshake allows cleartext (`exposes_secret()`).
 - Every connection keeps four promises: a read is cancel-safe, nothing is
   read ahead (so `start_tls` refuses where bytes wait unread), a secret
-  leaves only through a write, and its words pass through `HttpError::new`.
-  A connection fails with `http`'s `HttpError`, its place the dial's host
-  and port or the handshake's URL without its secrets.
+  leaves only through a write, and its words hold none.
+- A connection fails with a `SocketError`: an `UnansweredKind`, a place, the
+  dial's host and port or the handshake's URL without its secrets, and a
+  reason that passes through `HttpError::new`. A request over it fails with the
+  `HttpError` it converts into, and PHP throws that one.
 - `Guarded` writes no secret over a connection that is not secured unless
   its dial or handshake allowed cleartext, whatever the adapter; plain
   text goes through, so a protocol can greet and ask for TLS.

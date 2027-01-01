@@ -57,14 +57,14 @@ fn a_dial_to_an_internal_address_is_refused_and_never_made() {
     let egress = Egress::new(&dialer, at(&[OUT_V4, "10.0.0.7"]), Policy::STANDARD);
     let refused = answered(egress.dial(plain())).unwrap().err().unwrap();
     assert_eq!(refused.unanswered(), UnansweredKind::Refused);
-    assert_eq!(refused.url(), "api.out-there:587");
+    assert_eq!(refused.place(), "api.out-there:587");
     assert_eq!(
         refused.reason(),
         "its host stands for an address that is not on the internet"
     );
     let literal = Dial::tls("127.0.0.1", 465).unwrap();
     let refused = answered(egress.dial(literal)).unwrap().err().unwrap();
-    assert_eq!(refused.url(), "127.0.0.1:465");
+    assert_eq!(refused.place(), "127.0.0.1:465");
     assert_eq!(dialer.dialed(), []);
 }
 
@@ -270,7 +270,7 @@ fn a_socket_that_is_not_secured_carries_no_secret_unless_it_allows_cleartext() {
         .unwrap()
         .err()
         .unwrap();
-    assert_eq!(refused.url(), "ws://10.0.0.1/");
+    assert_eq!(refused.place(), "ws://10.0.0.1/");
     assert_eq!(refused.unanswered(), UnansweredKind::Refused);
 }
 
@@ -461,7 +461,7 @@ fn a_dial_is_held_to_one_connect_over_the_lookup_and_the_opening() {
     };
     assert_eq!(passed.unconnected(), Some(UnconnectedKind::TimedOut));
     assert_eq!(passed.reason(), Policy::CONNECT_PASSED);
-    assert_eq!(passed.url(), "api.out-there:587");
+    assert_eq!(passed.place(), "api.out-there:587");
     assert_eq!(
         timer.waits(),
         [Duration::from_secs(6), Policy::STANDARD.connect.get()]
@@ -485,7 +485,7 @@ fn a_handshake_is_held_to_one_connect_and_one_done_as_it_passes_is_taken() {
     };
     assert_eq!(passed.unanswered(), UnansweredKind::TimedOut);
     assert_eq!(passed.reason(), Policy::CONNECT_PASSED);
-    assert_eq!(passed.url(), url);
+    assert_eq!(passed.place(), url);
 
     // Looked up as the time passes, and opened at once: it is taken.
     let clock = StoppedClock::default();

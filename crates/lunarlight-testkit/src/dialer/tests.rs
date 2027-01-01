@@ -19,7 +19,7 @@ fn login() -> SecretText {
         .and("\r\n")
 }
 
-fn read(stream: &mut dyn DynStream, most: usize) -> Result<Vec<u8>, HttpError> {
+fn read(stream: &mut dyn DynStream, most: usize) -> Result<Vec<u8>, SocketError> {
     let mut buffer = vec![0; most];
     let read = finished(stream.read(&mut buffer))?;
     buffer.truncate(read);
@@ -152,7 +152,7 @@ fn tls_where_the_script_has_silence_or_a_break_strays_and_names_the_place_dialed
     let strayed = finished(silent.start_tls()).unwrap_err();
     assert_eq!(
         strayed.to_string(),
-        "mail.example:587 broke off before it answered: the test scripted something else"
+        "mail.example:587 broke off: the test scripted something else"
     );
     let mut broken = finished(dialer.dial(other)).unwrap();
     let strayed = finished(broken.start_tls()).unwrap_err();

@@ -19,21 +19,21 @@ fn at(second: i64) -> Timestamp {
 struct Pinged(Option<bool>);
 
 impl WebSocket for Pinged {
-    async fn send(&mut self, _: SecretText) -> Result<(), HttpError> {
+    async fn send(&mut self, _: SecretText) -> Result<(), SocketError> {
         ready(Ok(())).await
     }
 
-    async fn send_binary(&mut self, _: Vec<u8>) -> Result<(), HttpError> {
+    async fn send_binary(&mut self, _: Vec<u8>) -> Result<(), SocketError> {
         ready(Ok(())).await
     }
 
-    async fn receive(&mut self) -> Result<Received, HttpError> {
+    async fn receive(&mut self) -> Result<Received, SocketError> {
         pending().await
     }
 
-    async fn ping(&mut self) -> Result<bool, HttpError> {
+    async fn ping(&mut self) -> Result<bool, SocketError> {
         let place = SecretText::plain("wss://chat.example/");
-        let broken = HttpError::new(lunarlight_http::UnansweredKind::Broken, &place, "gone");
+        let broken = SocketError::new(lunarlight_http::UnansweredKind::Broken, &place, "gone");
         ready(self.0.ok_or(broken)).await
     }
 

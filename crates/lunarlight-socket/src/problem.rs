@@ -1,9 +1,12 @@
 //! A dial no connection can be made to, a URL no WebSocket can be opened
-//! to, and a WebSocket's frame that cannot be read, explained.
+//! to, a connection that failed, and a WebSocket's frame that cannot be read,
+//! explained.
 
+use lunarlight_http::HttpError;
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::dial::NotADial;
+use crate::error::SocketError;
 use crate::frame::Fault;
 use crate::messages;
 use crate::place::NotASocket;
@@ -52,6 +55,14 @@ impl Explain for NotASocket {
     }
 }
 
+/// What it means and what to do follow from how far the connection got, as
+/// they do for a request.
+impl Explain for SocketError {
+    fn explain(&self, code: Code) -> Problem {
+        HttpError::from(self.clone()).explain(code)
+    }
+}
+
 impl Explain for Fault {
     fn explain(&self, code: Code) -> Problem {
         let what = match self {
@@ -70,6 +81,7 @@ impl Explain for Fault {
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_http::UnansweredKind;
     use lunarlight_said::{Said, Says as _};
 
     use super::*;
@@ -152,6 +164,19 @@ mod tests {
                 Some(error.said().json())
             );
         }
+    }
+
+    #[test]
+    fn a_connection_that_failed_says_what_to_do() {
+        let place = "mail.example:587".into();
+        let error = SocketError::new(UnansweredKind::Unconnected, &place, "refused");
+        let problem = error.explain(UNDIALED);
+        assert_eq!(problem.what(), "mail.example:587 could not be reached.");
+        assert_eq!(
+            problem.todo(),
+            "Check that the service is running and that its address is right, then try again."
+        );
+        assert_eq!(problem.detail(), Some("refused"));
     }
 
     #[test]

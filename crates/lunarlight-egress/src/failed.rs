@@ -10,6 +10,7 @@ use std::fmt;
 
 use lunarlight_http::{HttpError, UnansweredKind, UnconnectedKind};
 use lunarlight_secret::SecretText;
+use lunarlight_socket::SocketError;
 
 use crate::policy::Policy;
 
@@ -47,10 +48,11 @@ impl Failed {
 }
 
 /// That a connection to `place` did not open within the policy's `connect`,
-/// so nothing of what it was for left.
+/// so nothing of what it was for left. A request that waited for it fails with
+/// it, as the error it converts into.
 #[must_use]
-pub fn unopened(place: &SecretText) -> HttpError {
-    HttpError::unconnecting(place, UnconnectedKind::TimedOut, Policy::CONNECT_PASSED)
+pub fn unopened(place: &SecretText) -> SocketError {
+    SocketError::unconnecting(place, UnconnectedKind::TimedOut, Policy::CONNECT_PASSED)
 }
 
 #[cfg(test)]

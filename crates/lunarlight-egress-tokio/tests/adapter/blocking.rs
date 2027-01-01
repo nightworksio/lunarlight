@@ -9,9 +9,9 @@ use std::time::{Duration, Instant};
 use futures_util::{SinkExt as _, StreamExt as _};
 use lunarlight_egress::{Egress, Outward, Policy, Proxy, Resolver, Timeout, Timer, Unresolved};
 use lunarlight_egress_tokio::{Blocking, Native, client};
-use lunarlight_http::{HttpError, UnansweredKind};
+use lunarlight_http::UnansweredKind;
 use lunarlight_secret::{Secret, SecretText};
-use lunarlight_socket::{DynWebSocket, Handshake, Received, WebSockets};
+use lunarlight_socket::{DynWebSocket, Handshake, Received, SocketError, WebSockets};
 use tokio::net::TcpListener;
 
 /// How the server at a test's other end acts once the handshake is done.
@@ -225,7 +225,7 @@ fn a_call_on_a_thread_a_runtime_runs_is_refused_and_nothing_panics() {
         .enable_all()
         .build()
         .unwrap();
-    let inside = |refused: HttpError| {
+    let inside = |refused: SocketError| {
         assert_eq!(refused.unanswered(), UnansweredKind::Unconnected);
         assert!(refused.reason().contains("async runtime"), "{refused}");
     };
@@ -353,7 +353,7 @@ fn a_call_on_a_worker_of_either_runtime_is_refused() {
 struct Panics;
 
 impl WebSockets for Panics {
-    async fn open(&self, _handshake: Handshake) -> Result<Box<dyn DynWebSocket>, HttpError> {
+    async fn open(&self, _handshake: Handshake) -> Result<Box<dyn DynWebSocket>, SocketError> {
         panic!("the opening broke");
     }
 }

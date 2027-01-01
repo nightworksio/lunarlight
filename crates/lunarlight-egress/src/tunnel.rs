@@ -33,11 +33,11 @@ use std::fmt;
 
 use lunarlight_http::base::{AuthorityError, has_login, host_and_port};
 use lunarlight_http::{
-    Headers, HostNameError, HttpError, ShownHeaders, UnansweredKind, UnconnectedKind, is_token,
+    Headers, HostNameError, ShownHeaders, UnansweredKind, UnconnectedKind, is_token,
 };
 use lunarlight_said::{Message, Sentence};
 use lunarlight_secret::REDACTED;
-use lunarlight_socket::{Dial, NotADial};
+use lunarlight_socket::{Dial, NotADial, SocketError};
 
 use crate::egress::Egress;
 use crate::login::Admits;
@@ -529,7 +529,7 @@ impl Refused {
     /// connection was made or after, and [`Unreached`](Self::Unreached)
     /// otherwise.
     #[must_use]
-    pub const fn unreached(error: &HttpError) -> Self {
+    pub const fn unreached(error: &SocketError) -> Self {
         match (error.unanswered(), error.unconnected()) {
             (UnansweredKind::TimedOut, _) | (_, Some(UnconnectedKind::TimedOut)) => Self::TimedOut,
             _ => Self::Unreached,

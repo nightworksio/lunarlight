@@ -5,10 +5,10 @@ use std::fmt;
 use std::future::{Future, poll_fn};
 use std::task::{Context, Poll};
 
-use lunarlight_http::{HttpError, UnansweredKind};
+use lunarlight_http::UnansweredKind;
 use lunarlight_port::Boxed;
 use lunarlight_secret::SecretText;
-use lunarlight_socket::{DynWebSocket, Received, WebSocket, frame::Fault};
+use lunarlight_socket::{DynWebSocket, Received, SocketError, WebSocket, frame::Fault};
 
 use crate::pipe::{Reader, Writer, pipe};
 use crate::upgrade::{Accepted, close};
@@ -119,26 +119,26 @@ impl TestSocket {
 }
 
 impl WebSocket for TestSocket {
-    async fn send(&mut self, text: SecretText) -> Result<(), HttpError> {
+    async fn send(&mut self, text: SecretText) -> Result<(), SocketError> {
         let sent = self.end.put(Received::Text(text.expose().to_string()));
         self.ran().await;
         sent
     }
 
-    async fn send_binary(&mut self, bytes: Vec<u8>) -> Result<(), HttpError> {
+    async fn send_binary(&mut self, bytes: Vec<u8>) -> Result<(), SocketError> {
         let sent = self.end.put(Received::Binary(bytes));
         self.ran().await;
         sent
     }
 
-    fn receive(&mut self) -> impl Future<Output = Result<Received, HttpError>> + Send {
+    fn receive(&mut self) -> impl Future<Output = Result<Received, SocketError>> + Send {
         poll_fn(move |context| {
             self.run(context);
             self.end.poll_received(context)
         })
     }
 
-    async fn ping(&mut self) -> Result<bool, HttpError> {
+    async fn ping(&mut self) -> Result<bool, SocketError> {
         let sent = self.end.put(Received::Heard);
         self.ran().await;
         sent.map(|()| true)
@@ -150,19 +150,24 @@ impl WebSocket for TestSocket {
     }
 }
 
+/// The code a socket was closed with, by either end: none where it carried
+/// none or broke off.
+#[derive(Clone, Copy)]
+struct Over(Option<u16>);
+
 /// One end of a socket: what it sends, and what the other sent.
 struct End {
     sends: Writer<Received>,
     receives: Reader<Received>,
     /// The most bytes of a message it takes.
     most: usize,
-    /// The code it was closed with, by either end, once it was.
-    over: Option<Option<u16>>,
+    /// How it was closed, once it was.
+    over: Option<Over>,
 }
 
 impl End {
     /// Hands `message` to the other end.
-    fn put(&self, message: Received) -> Result<(), HttpError> {
+    fn put(&self, message: Received) -> Result<(), SocketError> {
         if self.over.is_some() {
             return Err(broken("the socket is closed"));
         }
@@ -175,13 +180,13 @@ impl End {
         if self.over.is_none() {
             // Nothing is left to do where nobody is there to be told.
             self.put(Received::Closed(Some(code))).ok();
-            self.over = Some(Some(code));
+            self.over = Some(Over(Some(code)));
         }
     }
 
     /// What the other end sent next.
-    fn poll_received(&mut self, context: &Context<'_>) -> Poll<Result<Received, HttpError>> {
-        if let Some(code) = self.over {
+    fn poll_received(&mut self, context: &Context<'_>) -> Poll<Result<Received, SocketError>> {
+        if let Some(Over(code)) = self.over {
             return Poll::Ready(Ok(Received::Closed(code)));
         }
         let Poll::Ready(received) = self.receives.poll_next(context) else {
@@ -198,18 +203,18 @@ impl End {
             return Poll::Ready(Ok(Received::Closed(Some(code))));
         }
         if let Some(Received::Closed(code)) = &received {
-            self.over = Some(*code);
+            self.over = Some(Over(*code));
         }
         Poll::Ready(received.ok_or_else(|| {
-            self.over = Some(None);
+            self.over = Some(Over(None));
             broken("the other end went without a close")
         }))
     }
 }
 
 /// The error of a socket that broke off, for `why`.
-fn broken(why: &str) -> HttpError {
-    HttpError::new(
+fn broken(why: &str) -> SocketError {
+    SocketError::new(
         UnansweredKind::Broken,
         &SecretText::plain("a test's socket"),
         why,
@@ -226,19 +231,19 @@ impl Drop for Lent {
 }
 
 impl WebSocket for Lent {
-    async fn send(&mut self, text: SecretText) -> Result<(), HttpError> {
+    async fn send(&mut self, text: SecretText) -> Result<(), SocketError> {
         self.0.put(Received::Text(text.expose().to_string()))
     }
 
-    async fn send_binary(&mut self, bytes: Vec<u8>) -> Result<(), HttpError> {
+    async fn send_binary(&mut self, bytes: Vec<u8>) -> Result<(), SocketError> {
         self.0.put(Received::Binary(bytes))
     }
 
-    fn receive(&mut self) -> impl Future<Output = Result<Received, HttpError>> + Send {
+    fn receive(&mut self) -> impl Future<Output = Result<Received, SocketError>> + Send {
         poll_fn(move |context| self.0.poll_received(context))
     }
 
-    async fn ping(&mut self) -> Result<bool, HttpError> {
+    async fn ping(&mut self) -> Result<bool, SocketError> {
         self.0.put(Received::Heard).map(|()| true)
     }
 

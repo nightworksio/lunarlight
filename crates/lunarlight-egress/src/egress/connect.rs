@@ -21,11 +21,11 @@
 use std::pin::pin;
 
 use lunarlight_clock::{Timeout, Timer};
-use lunarlight_http::{HttpError, Method, Request, UnansweredKind};
+use lunarlight_http::{Method, Request, UnansweredKind};
 use lunarlight_port::{Raced, first};
 use lunarlight_secret::SecretText;
 use lunarlight_socket::{
-    Dial, Dialer, DynStream, DynWebSocket, Guarded, Handshake, NotASocket, WebSockets,
+    Dial, Dialer, DynStream, DynWebSocket, Guarded, Handshake, NotASocket, SocketError, WebSockets,
 };
 
 use super::Egress;
@@ -87,7 +87,7 @@ impl<C, R: Resolver> Egress<C, R> {
 }
 
 impl<D: Dialer, R: Resolver + Timer> Dialer for Egress<D, R> {
-    async fn dial(&self, dial: Dial) -> Result<Box<dyn DynStream>, HttpError> {
+    async fn dial(&self, dial: Dial) -> Result<Box<dyn DynStream>, SocketError> {
         let place = dial.place();
         let dialing = pin!(async {
             let dial = self
@@ -130,10 +130,10 @@ impl<C, R: Timer> Egress<C, R> {
 
 /// That nothing was sent to `place`, for the reason `why`: a misdirected
 /// secret's refusal is kept for the caller that asks the error for it.
-pub(super) fn unsent(place: &SecretText, why: Inward) -> HttpError {
+pub(super) fn unsent(place: &SecretText, why: Inward) -> SocketError {
     match why {
-        Inward::Misdirected(refusal) => HttpError::misdirecting(place, refusal),
-        why => HttpError::new(why.unanswered(), place, why),
+        Inward::Misdirected(refusal) => SocketError::misdirecting(place, refusal),
+        why => SocketError::new(why.unanswered(), place, why),
     }
 }
 
@@ -195,7 +195,7 @@ const fn unplaced(why: NotASocket) -> Inward {
 }
 
 impl<W: WebSockets, R: Resolver + Timer> WebSockets for Egress<W, R> {
-    async fn open(&self, handshake: Handshake) -> Result<Box<dyn DynWebSocket>, HttpError> {
+    async fn open(&self, handshake: Handshake) -> Result<Box<dyn DynWebSocket>, SocketError> {
         let url = handshake.url.clone();
         let opening = pin!(async {
             let handshake = self
@@ -210,7 +210,7 @@ impl<W: WebSockets, R: Resolver + Timer> WebSockets for Egress<W, R> {
         // told apart here from a connection that never opened.
         opened.unwrap_or_else(|| {
             let passed = Policy::CONNECT_PASSED;
-            Err(HttpError::new(UnansweredKind::TimedOut, &url, passed))
+            Err(SocketError::new(UnansweredKind::TimedOut, &url, passed))
         })
     }
 }

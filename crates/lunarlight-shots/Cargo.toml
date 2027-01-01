@@ -22,8 +22,6 @@ lunarlight-clock.workspace = true
 lunarlight-egress.workspace = true
 # The WebSocket to the browser, each call of it blocking.
 lunarlight-egress-tokio.workspace = true
-# Why a socket was lost.
-lunarlight-http.workspace = true
 # A command's parameters, written as JSON, and what a reply holds.
 lunarlight-json.workspace = true
 # The browser a name names.
@@ -37,6 +35,8 @@ lunarlight-socket.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
+# How far a socket got that was lost.
+lunarlight-http.workspace = true
 # A directory of a test's own, a browser that is a script, and sockets that
 # answer as a test scripted.
 lunarlight-testkit = { workspace = true, features = ["program", "socket"] }

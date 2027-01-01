@@ -14,12 +14,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use lunarlight_crypto::Hash;
 use lunarlight_encoding::encode_base64;
-use lunarlight_http::{HttpError, UnansweredKind};
+use lunarlight_http::UnansweredKind;
 use lunarlight_native::{Carrying, Head};
 use lunarlight_rand::Random;
 use lunarlight_secret::SecretText;
 use lunarlight_socket::frame::{Arrived, Fault, Frames, Opcode, closing, frame};
-use lunarlight_socket::{Dial, Handshake, Place, Received, WebSocket};
+use lunarlight_socket::{Dial, Handshake, Place, Received, SocketError, WebSocket};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use zeroize::Zeroizing;
 
@@ -137,10 +137,10 @@ pub(crate) async fn open(
     native: &Native,
     handshake: &Handshake,
     connected: &AtomicBool,
-) -> Result<NativeSocket, HttpError> {
+) -> Result<NativeSocket, SocketError> {
     let place_of = &handshake.url;
-    let refused = |why: String| HttpError::new(UnansweredKind::Refused, place_of, why);
-    let broken = |why: String| HttpError::new(UnansweredKind::Broken, place_of, why);
+    let refused = |why: String| SocketError::new(UnansweredKind::Refused, place_of, why);
+    let broken = |why: String| SocketError::new(UnansweredKind::Broken, place_of, why);
     let at = handshake.place().map_err(|why| refused(why.to_string()))?;
     let (dial, carrying) = if at.secured() {
         (Dial::tls(at.host(), at.port()), Carrying::Https)
@@ -196,12 +196,12 @@ pub(crate) async fn open(
 }
 
 impl NativeSocket {
-    fn failed(&self, why: impl fmt::Display) -> HttpError {
-        HttpError::new(UnansweredKind::Broken, &self.place, why.to_string())
+    fn failed(&self, why: impl fmt::Display) -> SocketError {
+        SocketError::new(UnansweredKind::Broken, &self.place, why.to_string())
     }
 
     /// Nothing where a frame may be sent.
-    fn open(&self) -> Result<(), HttpError> {
+    fn open(&self) -> Result<(), SocketError> {
         if self.closed {
             Err(self.failed("it is closed"))
         } else {
@@ -211,7 +211,7 @@ impl NativeSocket {
 
     /// `payload` queued as one whole frame, masked with a key drawn for it
     /// alone.
-    fn queue(&mut self, opcode: Opcode, payload: &[u8]) -> Result<(), HttpError> {
+    fn queue(&mut self, opcode: Opcode, payload: &[u8]) -> Result<(), SocketError> {
         let mut key = [0; 4];
         self.draws.fill(&mut key).map_err(|why| self.failed(why))?;
         // A payload of ours is never longer than a control frame takes: a
@@ -243,7 +243,7 @@ impl NativeSocket {
 
     /// Writes what the last receive queued, and answers `pending`, what it
     /// came to, which is held until then.
-    async fn answered(&mut self, pending: Pending) -> Result<Received, HttpError> {
+    async fn answered(&mut self, pending: Pending) -> Result<Received, SocketError> {
         self.pending = Some(pending.clone());
         let drained = self.drain().await;
         self.pending = None;
@@ -261,7 +261,7 @@ impl NativeSocket {
 
     /// The close `code` queued, where none was sent, and nothing more sent
     /// after it.
-    fn closing(&mut self, code: Option<u16>) -> Result<(), HttpError> {
+    fn closing(&mut self, code: Option<u16>) -> Result<(), SocketError> {
         if self.closed {
             return Ok(());
         }
@@ -271,7 +271,7 @@ impl NativeSocket {
 }
 
 impl WebSocket for NativeSocket {
-    async fn send(&mut self, text: SecretText) -> Result<(), HttpError> {
+    async fn send(&mut self, text: SecretText) -> Result<(), SocketError> {
         self.open()?;
         // The only place the secrets in `text` are written out, into
         // buffers that are wiped.
@@ -282,7 +282,7 @@ impl WebSocket for NativeSocket {
         drained.map_err(|error| self.failed(error))
     }
 
-    async fn send_binary(&mut self, bytes: Vec<u8>) -> Result<(), HttpError> {
+    async fn send_binary(&mut self, bytes: Vec<u8>) -> Result<(), SocketError> {
         self.open()?;
         let bytes = Zeroizing::new(bytes);
         self.queue(Opcode::Binary, &bytes)?;
@@ -291,7 +291,7 @@ impl WebSocket for NativeSocket {
         drained.map_err(|error| self.failed(error))
     }
 
-    async fn receive(&mut self) -> Result<Received, HttpError> {
+    async fn receive(&mut self) -> Result<Received, SocketError> {
         if let Some(pending) = self.pending.take() {
             return self.answered(pending).await;
         }
@@ -342,7 +342,7 @@ impl WebSocket for NativeSocket {
         }
     }
 
-    async fn ping(&mut self) -> Result<bool, HttpError> {
+    async fn ping(&mut self) -> Result<bool, SocketError> {
         self.open()?;
         self.queue(Opcode::Ping, &[])?;
         let drained = self.drain().await;

@@ -95,7 +95,7 @@ impl WebSocket {
         };
         let sockets =
             lunarlight_egress_tokio::client(policy.clone()).map_err(BuildError::thrown)?;
-        let socket = Blocking::open(&sockets, handshake, &policy).map_err(HttpError::thrown)?;
+        let socket = Blocking::open(&sockets, handshake, &policy).map_err(failed)?;
         Ok(Self(Some(socket)))
     }
 
@@ -110,7 +110,7 @@ impl WebSocket {
     #[php(sensitive(text))]
     pub fn send(&mut self, text: &Zval) -> Result<(), PhpException> {
         let text = crate::secret::SecretText::of(text)?.0;
-        self.opened()?.send(text).map_err(HttpError::thrown)
+        self.opened()?.send(text).map_err(failed)
     }
 
     /// Sends `bytes` as a binary message.
@@ -122,9 +122,7 @@ impl WebSocket {
     pub fn send_binary(&mut self, bytes: BinarySlice<u8>) -> Result<(), PhpException> {
         let bytes: &[u8] = bytes.into();
         let socket = self.opened()?;
-        socket
-            .send_binary(bytes.to_vec())
-            .map_err(HttpError::thrown)
+        socket.send_binary(bytes.to_vec()).map_err(failed)
     }
 
     /// Sends a ping, and answers whether it could. The pong that answers
@@ -134,7 +132,7 @@ impl WebSocket {
     ///
     /// As `send()`.
     pub fn ping(&mut self) -> Result<bool, PhpException> {
-        self.opened()?.ping().map_err(HttpError::thrown)
+        self.opened()?.ping().map_err(failed)
     }
 
     /// What arrived next, waiting at most `milliseconds`, or the policy's
@@ -157,7 +155,7 @@ impl WebSocket {
         let mut left = wait.unwrap_or(socket.idle());
         loop {
             let slice = left.min(SLICE);
-            if let Some(received) = socket.receive(slice).map_err(HttpError::thrown)? {
+            if let Some(received) = socket.receive(slice).map_err(failed)? {
                 return Ok(Some(Received::of(received)));
             }
             left = left.saturating_sub(slice);
@@ -196,6 +194,12 @@ impl WebSocket {
         shown.insert("idle", whole(socket.idle().as_millis()))?;
         Ok(shown)
     }
+}
+
+/// Why the socket failed, thrown as the `HttpError` every failed connection is
+/// in PHP.
+fn failed(error: lunarlight_socket::SocketError) -> PhpException {
+    HttpError::thrown(error.into())
 }
 
 /// How long a receive waits at a time before it looks whether PHP is asked

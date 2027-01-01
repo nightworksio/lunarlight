@@ -1,15 +1,16 @@
 //! That a program may hold an open socket in a future its runtime moves
 //! between threads. Each test compiles for a future that is `Send` alone.
 
-use lunarlight_http::HttpError;
-use lunarlight_socket::{DynWebSockets, Handshake, Received, WebSocket as _, WebSockets};
+use lunarlight_socket::{
+    DynWebSockets, Handshake, Received, SocketError, WebSocket as _, WebSockets,
+};
 use lunarlight_testkit::{ScriptedWebSocket, ScriptedWebSockets, answered, sendable};
 
 const PLACE: &str = "wss://chat.example";
 
 /// A session over whichever sockets it is handed, as a program writes one:
 /// it holds the open socket over every wait.
-async fn session<S: WebSockets + ?Sized>(sockets: &S) -> Result<Received, HttpError> {
+async fn session<S: WebSockets + ?Sized>(sockets: &S) -> Result<Received, SocketError> {
     let mut socket = sockets.open(Handshake::new(PLACE)).await?;
     socket.ping().await?;
     let received = socket.receive().await?;

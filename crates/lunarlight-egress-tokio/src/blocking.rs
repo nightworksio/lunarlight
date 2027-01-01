@@ -21,9 +21,11 @@ use std::task::{Context, Wake, Waker};
 use std::time::Duration;
 
 use lunarlight_egress::Policy;
-use lunarlight_http::{HttpError, UnansweredKind};
+use lunarlight_http::UnansweredKind;
 use lunarlight_secret::{REDACTED, SecretText};
-use lunarlight_socket::{DynWebSocket, Handshake, Received, WebSocket as _, WebSockets};
+use lunarlight_socket::{
+    DynWebSocket, Handshake, Received, SocketError, WebSocket as _, WebSockets,
+};
 use tokio::runtime::{Handle, Runtime};
 
 /// A WebSocket each of whose calls blocks until it is done: text and
@@ -59,7 +61,7 @@ impl Blocking {
         sockets: &W,
         handshake: Handshake,
         policy: &Policy,
-    ) -> Result<Self, HttpError> {
+    ) -> Result<Self, SocketError> {
         let url = handshake.url.clone();
         let runtime = Background::started();
         // Made inside the runtime, where a timer an adapter starts at once is
@@ -81,7 +83,7 @@ impl Blocking {
     /// Where the socket is closed, broke off, or took longer than `idle`,
     /// and `Unconnected` where it is called on a thread an async runtime
     /// runs.
-    pub fn send(&mut self, text: SecretText) -> Result<(), HttpError> {
+    pub fn send(&mut self, text: SecretText) -> Result<(), SocketError> {
         let sent = self.runtime.within(self.idle, self.socket.send(text));
         self.waited(sent)
     }
@@ -91,7 +93,7 @@ impl Blocking {
     /// # Errors
     ///
     /// As [`send`](Self::send).
-    pub fn send_binary(&mut self, bytes: Vec<u8>) -> Result<(), HttpError> {
+    pub fn send_binary(&mut self, bytes: Vec<u8>) -> Result<(), SocketError> {
         let sent = self
             .runtime
             .within(self.idle, self.socket.send_binary(bytes));
@@ -103,7 +105,7 @@ impl Blocking {
     /// # Errors
     ///
     /// As [`send`](Self::send).
-    pub fn ping(&mut self) -> Result<bool, HttpError> {
+    pub fn ping(&mut self) -> Result<bool, SocketError> {
         let pinged = self.runtime.within(self.idle, self.socket.ping());
         self.waited(pinged)
     }
@@ -116,7 +118,7 @@ impl Blocking {
     /// Where the socket broke off without a close, and as
     /// [`send`](Self::send) where it is called on a thread an async
     /// runtime runs.
-    pub fn receive(&mut self, wait: Duration) -> Result<Option<Received>, HttpError> {
+    pub fn receive(&mut self, wait: Duration) -> Result<Option<Received>, SocketError> {
         let received = self.runtime.within(wait, self.socket.receive());
         received.map_err(|why| unrun(&self.url, why))?.transpose()
     }
@@ -143,10 +145,10 @@ impl Blocking {
 
     /// What a call held to `idle` came to: its answer, that the time
     /// passed, or why it could not be made.
-    fn waited<T>(&self, done: Ran<Option<Result<T, HttpError>>>) -> Result<T, HttpError> {
+    fn waited<T>(&self, done: Ran<Option<Result<T, SocketError>>>) -> Result<T, SocketError> {
         done.map_err(|why| unrun(&self.url, why))?
             .unwrap_or_else(|| {
-                Err(HttpError::new(
+                Err(SocketError::new(
                     UnansweredKind::TimedOut,
                     &self.url,
                     Policy::IDLE_PASSED,
@@ -168,8 +170,8 @@ impl fmt::Debug for Blocking {
 type Ran<T> = Result<T, &'static str>;
 
 /// That a call on the socket to `url` could not be made, for `why`.
-fn unrun(url: &SecretText, why: &str) -> HttpError {
-    HttpError::new(UnansweredKind::Unconnected, url, why)
+fn unrun(url: &SecretText, why: &str) -> SocketError {
+    SocketError::new(UnansweredKind::Unconnected, url, why)
 }
 
 /// A runtime of one thread, or none where it could not be started, shut

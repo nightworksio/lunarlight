@@ -12,10 +12,11 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 use lunarlight_clock::{Clock, Timer, later, wait_until};
-use lunarlight_http::HttpError;
 use lunarlight_port::Boxed;
 use lunarlight_secret::SecretText;
-use lunarlight_socket::{DynWebSocket, Handshake, Received, WebSocket as _, WebSockets};
+use lunarlight_socket::{
+    DynWebSocket, Handshake, Received, SocketError, WebSocket as _, WebSockets,
+};
 
 use crate::error::{Error, Reason};
 use crate::lost::Lost;
@@ -488,7 +489,7 @@ fn until<K: Copy + PartialEq>(
 /// What came first.
 enum Heard<K> {
     /// The socket of this key received this.
-    Received(K, Result<Received, HttpError>),
+    Received(K, Result<Received, SocketError>),
     /// The time waited for came.
     Time,
 }
@@ -508,7 +509,7 @@ where
     C: Clock,
     T: Timer,
 {
-    let mut receiving: Vec<(K, Boxed<'_, Result<Received, HttpError>>)> = links
+    let mut receiving: Vec<(K, Boxed<'_, Result<Received, SocketError>>)> = links
         .iter_mut()
         .map(|link| (link.key, link.socket.receive_boxed()))
         .collect();

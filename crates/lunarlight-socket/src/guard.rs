@@ -2,10 +2,11 @@
 
 use std::fmt;
 
-use lunarlight_http::{HttpError, UnansweredKind};
+use lunarlight_http::UnansweredKind;
 use lunarlight_secret::SecretText;
 
 use crate::dial::Dial;
+use crate::error::SocketError;
 use crate::handshake::{Handshake, secured};
 use crate::port::{Stream, WebSocket};
 use crate::received::Received;
@@ -45,7 +46,7 @@ impl<C: Stream> Guarded<C> {
     }
 
     /// Nothing where `text` may be written now.
-    fn writable(&self, text: &SecretText) -> Result<(), HttpError> {
+    fn writable(&self, text: &SecretText) -> Result<(), SocketError> {
         let open = self.cleartext || self.inner.secured() || !text.holds_secret();
         open.then_some(()).ok_or_else(|| self.refused())
     }
@@ -65,22 +66,22 @@ impl<C: WebSocket> Guarded<C> {
 
 impl<C> Guarded<C> {
     /// The refusal to write a secret here.
-    fn refused(&self) -> HttpError {
-        HttpError::new(UnansweredKind::Refused, &self.place, UNSECURED)
+    fn refused(&self) -> SocketError {
+        SocketError::new(UnansweredKind::Refused, &self.place, UNSECURED)
     }
 }
 
 impl<C: Stream> Stream for Guarded<C> {
-    async fn read(&mut self, buffer: &mut [u8]) -> Result<usize, HttpError> {
+    async fn read(&mut self, buffer: &mut [u8]) -> Result<usize, SocketError> {
         self.inner.read(buffer).await
     }
 
-    async fn write(&mut self, text: SecretText) -> Result<(), HttpError> {
+    async fn write(&mut self, text: SecretText) -> Result<(), SocketError> {
         self.writable(&text)?;
         self.inner.write(text).await
     }
 
-    async fn start_tls(&mut self) -> Result<(), HttpError> {
+    async fn start_tls(&mut self) -> Result<(), SocketError> {
         self.inner.start_tls().await
     }
 
@@ -94,22 +95,22 @@ impl<C: Stream> Stream for Guarded<C> {
 }
 
 impl<C: WebSocket> WebSocket for Guarded<C> {
-    async fn send(&mut self, text: SecretText) -> Result<(), HttpError> {
+    async fn send(&mut self, text: SecretText) -> Result<(), SocketError> {
         if !self.cleartext && text.holds_secret() && !secured(&self.place) {
             return Err(self.refused());
         }
         self.inner.send(text).await
     }
 
-    async fn send_binary(&mut self, bytes: Vec<u8>) -> Result<(), HttpError> {
+    async fn send_binary(&mut self, bytes: Vec<u8>) -> Result<(), SocketError> {
         self.inner.send_binary(bytes).await
     }
 
-    async fn receive(&mut self) -> Result<Received, HttpError> {
+    async fn receive(&mut self) -> Result<Received, SocketError> {
         self.inner.receive().await
     }
 
-    async fn ping(&mut self) -> Result<bool, HttpError> {
+    async fn ping(&mut self) -> Result<bool, SocketError> {
         self.inner.ping().await
     }
 

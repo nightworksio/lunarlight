@@ -121,7 +121,7 @@ fn each_step_strayed_from_is_named_with_the_place_opened() {
     let nothing = finished(other.receive()).unwrap_err();
     assert_eq!(
         nothing.to_string(),
-        "wss://other.example/ broke off before it answered: the test scripted something else"
+        "wss://other.example/ broke off: the test scripted something else"
     );
     assert_eq!(
         sockets.finish().unwrap_err().to_string(),
