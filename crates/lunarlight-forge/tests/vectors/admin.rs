@@ -53,7 +53,9 @@
 //!   "inherited" }`, `team` written as `teams` writes one and `inherited`
 //!   `true` where it is asked, which may be left out; each member is an
 //!   account.
-//! - `namespace`: a GitLab path, finding `user` or `group`.
+//! - `namespace`: a GitLab path, finding `user` or `group`; `group`: a
+//!   GitLab group's path, written `{ "id", "path", "name", "url",
+//!   "visibility" }`.
 //! - `workflow_permissions` `{}`, written `{ "writes", "approves" }`;
 //!   `actions_permissions` `{ "organization", "user" }`, written `{
 //!   "enabled", "selected_repositories", "allowed", "said",
@@ -73,8 +75,8 @@
 use lunarlight_encoding::{decode_base64, encode_base64};
 use lunarlight_forge::{
     AccessLevel, ActionsPermissions, ActionsSecret, AllowedActions, AppInfo, Error, GranularScope,
-    Hook, HookConfig, HookEvent, Identity, Integration, Login, Membership, NamespaceKind, NewHook,
-    OwnedRepository, Owner, Permission, Repository, RepositoryOrder, RepositoryProperties,
+    Group, Hook, HookConfig, HookEvent, Identity, Integration, Login, Membership, NamespaceKind,
+    NewHook, OwnedRepository, Owner, Permission, Repository, RepositoryOrder, RepositoryProperties,
     SelectedActions, Team, TokenInfo, TokenScopes, Validators, Variable, WorkflowPermissions,
 };
 use lunarlight_secret::Secret;
@@ -320,6 +322,15 @@ fn owners(repository: &Repository, name: &str, value: &Json) -> Option<Result<Ma
             "namespace" => {
                 let kind = repository.api().namespace(&input::<String>(name, value))?;
                 got(kind, |kind| json!(NamespaceKind::name(*kind)))
+            }
+            "group" => {
+                let found = repository.api().group(&input::<String>(name, value))?;
+                got(found, |group: &Group| {
+                    json!({
+                        "id": group.id(), "path": group.path(), "name": group.name(),
+                        "url": group.url(), "visibility": group.visibility().name(),
+                    })
+                })
             }
             "ordered_repositories" | "repositories_by_rest" => {
                 let ordered: Ordered = input(name, value);

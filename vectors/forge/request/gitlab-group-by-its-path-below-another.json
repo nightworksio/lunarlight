@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-group-by-its-path-below-another",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "group": "acme/ops"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/groups/acme%2Fops?with_projects=false",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

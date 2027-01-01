@@ -1,0 +1,22 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-group-by-its-path-found",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "group": "acme/ops"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": 4, \"name\": \"The ops\", \"path\": \"ops\", \"full_path\": \"acme/ops\", \"visibility\": \"public\", \"web_url\": \"https://gitlab.com/groups/acme/ops\"}"
+  },
+  "expect": {
+    "ok": {
+      "id": 4,
+      "path": "acme/ops",
+      "name": "The ops",
+      "url": "https://gitlab.com/groups/acme/ops",
+      "visibility": "public"
+    }
+  }
+}

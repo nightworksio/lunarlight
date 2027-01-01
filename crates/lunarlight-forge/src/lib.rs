@@ -172,7 +172,8 @@
 //!   path, whose time is when the path last changed; and a file at any
 //!   reference with its `ETag`, or as its [`Raw`] bytes alone.
 //! - Administration: an app's installations and an app by its slug, an
-//!   [`AppInfo`]; a GitLab namespace's [`NamespaceKind`]; an account's
+//!   [`AppInfo`]; a GitLab namespace's [`NamespaceKind`] and a [`Group`] by
+//!   its path; an account's
 //!   access as one [`AccessLevel`] of a [`Permission`]; a GitLab token's
 //!   account and scopes in its [`TokenInfo`], each [`GranularScope`] with
 //!   what it reaches; GitHub's [`WorkflowPermissions`] and
@@ -467,7 +468,7 @@ pub use login::{Login, ReadingAccount, ReadingLogin};
 pub use lunarlight_http::{Cursor, Flow, Polled, Step, Validators, run};
 pub use merging::{Merge, MergeMethod, Merged, Merging, Update, Updating};
 pub use milestone::Milestone;
-pub use namespace::NamespaceKind;
+pub use namespace::{Group, NamespaceKind};
 pub use owned::{OwnedRepository, RepositoryOrder, RepositoryProperties, Visibility};
 pub use owner::{Owner, OwnerKind};
 pub use package::Package;

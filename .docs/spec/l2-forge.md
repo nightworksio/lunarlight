@@ -388,7 +388,7 @@ The other engines that speak to a service are in
   make it again. A move that is not forward is `conflict`.
   `vectors/forge/request/`, `answer/`.
 - Administration of repositories and owners: an app's installations and
-  an app by slug, a GitLab namespace's kind, an account's access as one
+  an app by slug, a GitLab namespace's kind, a GitLab group by its path, an account's access as one
   `AccessLevel`, a GitLab token's scopes, granular ones among them, whose
   it is and whether it is active, GitHub's workflow and Actions
   settings, teams and members (a GitLab group's subgroups as its teams),

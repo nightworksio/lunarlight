@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-group-by-its-path-not-a-group",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "group": "acme/ops"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"kind\": \"group\"}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

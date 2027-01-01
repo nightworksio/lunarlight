@@ -173,7 +173,8 @@ What is here:
   path, whose time is when the path last changed; and a file at any
   reference with its `ETag`, or as its `Raw` bytes alone.
 - Administration: an app's installations and an app by its slug, an
-  `AppInfo`; a GitLab namespace's `NamespaceKind`; an account's
+  `AppInfo`; a GitLab namespace's `NamespaceKind` and a `Group` by
+  its path; an account's
   access as one `AccessLevel` of a `Permission`; a GitLab token's
   account and scopes in its `TokenInfo`, each `GranularScope` with
   what it reaches; GitHub's `WorkflowPermissions` and
