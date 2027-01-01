@@ -419,22 +419,27 @@ function reads(
             beyond = { lines, tail, until: close ? { is: 'never', key } : until };
         }
     } else if (until?.is === 'glued') {
+        // This, a `rest` and a `command` are what a line goes on to, and never the next one's.
         const { key } = until;
-        const rest = joined && until.isRest === true ? glue(line, 0, key) : undefined;
+        const rest = until.isRest === true ? glue(line, 0, key) : undefined;
         hide(rest && until.mayHoldKey && isKeyAt(line, 0) ? 0 : rest?.hidden, key);
-        const word = joined && until.isArgument === true ? run(view, isWord, 0) : 0;
+        const word = until.isArgument === true ? run(view, isWord, 0) : 0;
         const isArgument = until.isArgument === true && word === view.length;
         const glued = gluedOn(line, key, 0, { isArgument, mayHoldKey: until.mayHoldKey });
-        beyond = { ...beyond, until: joined ? either(rest, glued) : undefined };
+        beyond = { ...beyond, until: either(rest, glued) };
         append(parts, rest?.values.map((value) => ({ key, value })) ?? []);
         append(parts, word > 0 ? [{ key, value: [0, word] }] : []);
     } else if (until?.is === 'rest') {
-        const rest = joined ? glue(line, 0, until.key) : undefined;
-        hide(rest?.hidden, until.key);
-        beyond = { ...beyond, until: rest?.until };
-        append(parts, rest?.values.map((value) => ({ key: until.key, value })) ?? []);
+        const { key } = until;
+        const rest = glue(line, 0, key);
+        hide(rest.hidden, key);
+        beyond = { ...beyond, until: rest.until };
+        append(
+            parts,
+            rest.values.map((value) => ({ key, value })),
+        );
     } else if (until?.is === 'command') {
-        const given = joined ? givenTo(line, 0, until.key, true) : undefined;
+        const given = givenTo(line, 0, until.key, true);
         beyond = { ...beyond, until: undefined, ...given?.beyond };
         from = given?.from ?? 0;
         const { key } = until;
@@ -454,10 +459,7 @@ function reads(
         append(
             parts,
             rest && isGlued
-                ? rest.values.map(([from, end], at) => ({
-                      key,
-                      value: at === 0 ? [0, back(view, isLast, end)] : [from, end],
-                  }))
+                ? rest.values.map(([, end]) => ({ key, value: [0, back(view, isLast, end)] }))
                 : [[0, to] as const, ...(rest?.values ?? [])].map((value) => ({ key, value })),
         );
     } else if (lines && tail === undefined) {
@@ -789,10 +791,11 @@ function valueAt(
     const end = view.length;
     const start = run(view, isSpace, at);
     const isYaml = form === 'yaml';
-    if (header || (isYaml && indent !== undefined && isHeader(view.subarray(start), true))) {
+    const isBlock = header === true || (isYaml && isHeader(view.subarray(start), true));
+    if (isBlock && indent !== undefined) {
         return {
             beyond: {
-                lines: { key, indent: indent ?? 0, begun: true, isBlock: true },
+                lines: { key, indent, begun: true, isBlock },
                 tail: 'shut',
             },
             from: end + 1,

@@ -302,8 +302,9 @@ export class Stream implements Public {
         // How far `read` is written.
         let written = 0;
         for (const { now, given } of places.kept()) {
-            for (let at = firstOf(words, ([, end]) => end > given[0]); at < words.length; at++) {
-                const [wordStart, wordEnd] = words[at] ?? given;
+            let at = firstOf(words, ([, end]) => end > given[0]);
+            for (let word = words[at]; word; word = words[++at]) {
+                const [wordStart, wordEnd] = word;
                 if (wordStart >= given[1]) {
                     break;
                 }
