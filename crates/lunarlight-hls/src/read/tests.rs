@@ -573,6 +573,24 @@ fn a_tag_answers_its_parts() {
 }
 
 #[test]
+fn what_a_tag_says_outlives_the_playlist_it_was_read_in() {
+    let text = "#EXTM3U\n#EXT-X-MAP:URI=\"i\"\n#EXTINF:6.006,a title\ns\n";
+    let said: Vec<(&'static str, Option<&str>)> = {
+        let playlist = read(text.as_bytes(), &Options::new()).unwrap();
+        let tags = playlist.tags().iter();
+        tags.map(|tag| (tag.name(), tag.value())).collect()
+    };
+    assert_eq!(
+        said,
+        [
+            ("EXTM3U", None),
+            ("EXT-X-MAP", Some("URI=\"i\"")),
+            ("EXTINF", Some("6.006,a title")),
+        ]
+    );
+}
+
+#[test]
 fn a_tag_s_form_is_checked_whatever_its_value() {
     assert!(formed(Form::Bare, None));
     assert!(!formed(Form::Attributes, None));

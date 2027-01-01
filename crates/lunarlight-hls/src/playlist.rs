@@ -1,6 +1,7 @@
 //! A playlist as it was read: its tags, its addresses, the lines it
 //! skipped, and its variables.
 
+use std::borrow::Cow;
 use std::fmt;
 use std::ops::Range;
 
@@ -51,7 +52,7 @@ pub struct Playlist<'t> {
     pub(crate) text: &'t str,
     pub(crate) kind: PlaylistKind,
     pub(crate) version: Option<u64>,
-    pub(crate) tags: Vec<Tag>,
+    pub(crate) tags: Vec<Tag<'t>>,
     pub(crate) addresses: Vec<Address>,
     pub(crate) skipped: Vec<Skipped>,
     pub(crate) variables: Variables,
@@ -80,7 +81,7 @@ impl<'t> Playlist<'t> {
     /// Every tag read, `EXTM3U` first, in the order they are written. A tag
     /// that was skipped is not among them.
     #[must_use]
-    pub fn tags(&self) -> &[Tag] {
+    pub fn tags(&self) -> &[Tag<'t>] {
         &self.tags
     }
 
@@ -120,20 +121,21 @@ impl fmt::Debug for Playlist<'_> {
     }
 }
 
-/// One tag, as it was read.
+/// One tag, as it was read. Its value and its attributes' names are borrowed
+/// from the text, as the [`Playlist`] borrows it, and outlive it.
 ///
 /// Its `Debug` shows its name, its line and its attributes' names, and no
 /// value, since a value may be an address with a token in it.
 #[derive(Clone, PartialEq, Eq)]
-pub struct Tag {
+pub struct Tag<'t> {
     pub(crate) line: usize,
     pub(crate) span: Range<usize>,
-    pub(crate) name: String,
-    pub(crate) value: Option<String>,
-    pub(crate) attributes: Vec<Attribute>,
+    pub(crate) name: &'static str,
+    pub(crate) value: Option<&'t str>,
+    pub(crate) attributes: Vec<Attribute<'t>>,
 }
 
-impl Tag {
+impl<'t> Tag<'t> {
     /// The line it is on, from 1.
     #[must_use]
     pub const fn line(&self) -> usize {
@@ -148,21 +150,21 @@ impl Tag {
 
     /// Its name, without the `#`: `EXT-X-KEY`.
     #[must_use]
-    pub fn name(&self) -> &str {
-        &self.name
+    pub const fn name(&self) -> &'static str {
+        self.name
     }
 
     /// Its value, all that follows the first `:`, as it is written:
     /// `6.006,` for an `EXTINF`. `None` for a tag with no `:`.
     #[must_use]
-    pub fn value(&self) -> Option<&str> {
-        self.value.as_deref()
+    pub const fn value(&self) -> Option<&'t str> {
+        self.value
     }
 
     /// Its attributes, in the order they are written, where its value is an
     /// attribute list; none otherwise.
     #[must_use]
-    pub fn attributes(&self) -> &[Attribute] {
+    pub fn attributes(&self) -> &[Attribute<'t>] {
         &self.attributes
     }
 
@@ -176,12 +178,12 @@ impl Tag {
     }
 }
 
-impl fmt::Debug for Tag {
+impl fmt::Debug for Tag<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let names: Vec<&str> = self
             .attributes
             .iter()
-            .map(|attribute| attribute.name.as_str())
+            .map(|attribute| attribute.name)
             .collect();
         f.debug_struct("Tag")
             .field("line", &self.line)
@@ -194,16 +196,16 @@ impl fmt::Debug for Tag {
 /// One attribute of a tag: its name, and its value with its variables
 /// replaced.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Attribute {
-    pub(crate) name: String,
+pub struct Attribute<'t> {
+    pub(crate) name: &'t str,
     pub(crate) value: Value,
 }
 
-impl Attribute {
+impl<'t> Attribute<'t> {
     /// Its name.
     #[must_use]
-    pub fn name(&self) -> &str {
-        &self.name
+    pub const fn name(&self) -> &'t str {
+        self.name
     }
 
     /// Its value.
@@ -248,8 +250,11 @@ pub struct Address {
     pub(crate) line: usize,
     pub(crate) span: Range<usize>,
     pub(crate) role: Role,
-    pub(crate) tag: Option<String>,
-    pub(crate) attribute: Option<String>,
+    /// The names of its tag and its attribute: of one [`read`](crate::read)
+    /// finds, the names this crate knows them by, which a playlist of many
+    /// addresses holds no copies of.
+    pub(crate) tag: Option<Cow<'static, str>>,
+    pub(crate) attribute: Option<Cow<'static, str>>,
     /// Whether it is an attribute's value with no quotes of its own, which a
     /// new one is written in the place of with them.
     pub(crate) unquoted: bool,

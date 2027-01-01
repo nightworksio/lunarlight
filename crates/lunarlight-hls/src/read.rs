@@ -156,7 +156,7 @@ struct Reader<'t, 'o> {
     /// The bytes references may still add.
     budget: usize,
     variables: Variables,
-    tags: Vec<Tag>,
+    tags: Vec<Tag<'t>>,
     addresses: Vec<Address>,
     skipped: Vec<Skipped>,
     /// The tags read that may appear once.
@@ -263,7 +263,7 @@ impl<'t> Reader<'t, '_> {
         line: usize,
         span: Range<usize>,
         role: Role,
-        named: Option<(&str, &str)>,
+        named: Option<(&'static str, &'static str)>,
         reference: String,
     ) -> Result<(), Error> {
         if reference.is_empty() {
@@ -273,7 +273,7 @@ impl<'t> Reader<'t, '_> {
         // against itself takes its dot segments out as any base would.
         let resolved = resolve(self.base.unwrap_or(&reference), &reference);
         let (tag, attribute) = named.map_or((None, None), |(tag, attribute)| {
-            (Some(tag.to_owned()), Some(attribute.to_owned()))
+            (Some(Cow::Borrowed(tag)), Some(Cow::Borrowed(attribute)))
         });
         self.addresses.push(Address {
             line,
@@ -364,14 +364,14 @@ impl<'t> Reader<'t, '_> {
             .and_then(|attribute| attribute.value.as_quoted());
         let addressed = tags::addresses(known, class);
         for (pair, attribute) in pairs.iter().zip(&attributes) {
-            if !addressed.contains(&attribute.name.as_str()) {
+            let Some(named) = addressed.iter().find(|named| **named == attribute.name) else {
                 continue;
-            }
+            };
             let Some(reference) = attribute.value.as_quoted() else {
                 return Err(self.error(Kind::UnquotedAddress, pair.value.start));
             };
             let inside = pair.value.start.saturating_add(1)..pair.value.end.saturating_sub(1);
-            let owner = Some((known.name, attribute.name.as_str()));
+            let owner = Some((known.name, *named));
             self.found(line, inside, Role::Attribute, owner, reference.to_owned())?;
         }
         if known.name == DEFINE {
@@ -383,8 +383,8 @@ impl<'t> Reader<'t, '_> {
         self.tags.push(Tag {
             line,
             span,
-            name: known.name.to_owned(),
-            value: value.map(str::to_owned),
+            name: known.name,
+            value,
             attributes,
         });
         Ok(())
@@ -393,7 +393,7 @@ impl<'t> Reader<'t, '_> {
     /// The attributes of a tag, their quoted strings and hexadecimal
     /// sequences with their references replaced (§4.3 of the second
     /// edition).
-    fn attributes(&mut self, known: &Known, pairs: &[Pair]) -> Result<Vec<Attribute>, Error> {
+    fn attributes(&mut self, known: &Known, pairs: &[Pair]) -> Result<Vec<Attribute<'t>>, Error> {
         let mut attributes = Vec::with_capacity(pairs.len());
         for pair in pairs {
             let name = self.text.get(pair.name.clone()).unwrap_or_default();
@@ -414,17 +414,14 @@ impl<'t> Reader<'t, '_> {
             } else {
                 Value::unquoted(written.to_owned())
             };
-            attributes.push(Attribute {
-                name: name.to_owned(),
-                value,
-            });
+            attributes.push(Attribute { name, value });
         }
         Ok(attributes)
     }
 
     /// The variable an `EXT-X-DEFINE` at `at` defines (§4.4.2.3 of the
     /// second edition).
-    fn define(&mut self, attributes: &[Attribute], at: usize) -> Result<(), Error> {
+    fn define(&mut self, attributes: &[Attribute<'_>], at: usize) -> Result<(), Error> {
         let get = |name: &str| {
             attributes
                 .iter()
