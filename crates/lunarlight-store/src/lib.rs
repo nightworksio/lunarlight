@@ -65,6 +65,8 @@
 //!   `DATABASE_URL`, read alike by every host that is told which it keeps
 //!   its state in: a Postgres server, a SQLite database by its path or its
 //!   label, or one in memory, and why an address names none.
+//! - [`due`], the index by which what is due is found by its instant, and not
+//!   by reading every record: a queue's messages and a workflow's instances.
 //! - [`names`], the name of the item at a key, for every backend whose
 //!   store names an item by one text, so that each reads and writes its
 //!   names alike, and a name another program wrote otherwise is no key.
@@ -164,6 +166,7 @@
 
 pub mod address;
 mod current;
+pub mod due;
 mod error;
 mod fleeting;
 mod kv;
