@@ -786,8 +786,7 @@ export class Toml {
     /**
      * The runs of the sections within the table `source`, as {@link Toml.splice} writes them: in the
      * order the file writes them, but for an `item` its own section first, since a section of a
-     * table within an item before the item's own header would be read as within the item before
-     * it.
+     * table within an item, before the item's own header, would be read as of the item before.
      */
     #ordered(source: number, item: boolean): [number, number][] {
         const runs = this.#document.runs(source);
