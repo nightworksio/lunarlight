@@ -331,9 +331,17 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   a label of over 999 bytes. So is what may be an image's title over more
   than one line with an email address in it, with GFM, which the parser
   stops on too.
+- With GFM the parser stops on a link whose text starts with a `^` and an
+  image, as in `[^![a](b)](c)`. It is read the same way, the `^` handed over
+  as another mark and put back, and refused (`unclear_link`) where an
+  image's description may hold one.
 - The size and the depth of what is read are bounded, 256 KiB and 128 by
-  default, because the parser's time grows faster than the text for some
-  shapes. A tree is walked and let go of without recursion.
+  default. The parser's time grows faster than the text for some shapes, so
+  its lines are bounded too (`too_many_lines`), 12,288 by default, and so
+  are the marks in its text (`too_many_marks`): those of a paragraph times
+  its length, and the cells of a table squared, 2^26 for all together. Both
+  grow with the size allowed. A tree is walked and let go of without
+  recursion.
 - Front matter in YAML (between `---` lines) or TOML (between `+++` lines):
   its text fields, each with where its value starts, and one of them
   changed with every other byte as it was. YAML is read and set by
