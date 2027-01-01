@@ -11,11 +11,18 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 PHP = ROOT / "bindings/php"
-# A PHP that tells of the plants TOLD names, as the sanitizer does.
+# A PHP that tells of the plants TOLD names, as the sanitizer does, and of any
+# other what OTHER holds, where it holds something.
 FAKE = """#!/usr/bin/env bash
 log="$(sed -n 's/.*log_path=\\([^:]*\\).*/\\1/p' <<<"$ASAN_OPTIONS")"
 case "$log" in
-  *planted-*) if [[ " $TOLD " == *" ${log##*planted-} "* ]]; then echo 'ERROR: heap-use-after-free' > "${log}.1"; exit 1; fi ;;
+  */planted-*/told)
+    of="${log%/told}"
+    if [[ " $TOLD " == *" ${of##*planted-} "* ]]; then echo 'ERROR: heap-use-after-free' > "${log}.1"; exit 1; fi
+    if [[ -n "${OTHER:-}" ]]; then echo "$OTHER" > "${log}.1"; fi
+    echo 'Warning: PHP Startup: Invalid library'
+    echo 'undefined symbol' >&2
+    exit 7 ;;
 esac
 """
 
@@ -29,7 +36,9 @@ class Sanitized(unittest.TestCase):
             shutil.copy2(PHP / name, self.root / "bindings/php" / name)
         self.tool("bindings/php/tests/tools.sh", "")
         self.tool(".github/scripts/nightly.sh", "echo nightly-2026-01-01")
-        self.tool("bin/rustc", 'echo "rustc $*" >> "$TOP/called"')
+        # A library is larger than what a pipe holds.
+        self.tool("bin/rustc", 'echo "rustc $*" >> "$TOP/called"; while [[ "$1" != -o ]]; do shift; done'
+                               '; head -c 1000000 /dev/zero > "$2"')
         self.tool("bin/cargo", 'echo "cargo ${RUSTFLAGS} $*" >> "$TOP/called"; at=bindings/php/target/x86_64-unknown-linux-gnu/debug'
                                '; mkdir -p "$at"; touch "$at/liblunarlight.so"')
         self.tool("bin/clang", "echo /usr/bin/llvm-symbolizer")
@@ -76,6 +85,16 @@ class Sanitized(unittest.TestCase):
                 self.assertEqual(ran.returncode, 1)
                 self.assertIn(f"told nothing of a read of {missed}'s memory", ran.stderr)
                 self.assertFalse([line for line in self.called() if line.startswith("suite")])
+
+    def test_a_plant_not_told_of_says_what_php_said_how_it_ended_and_what_was_written(self):
+        ran = self.ran(str(self.root / "php"), TOLD="rust", OTHER="ERROR: AddressSanitizer: another")
+        self.assertEqual(ran.returncode, 1)
+        for said in ("PHP exited with 7", "Warning: PHP Startup: Invalid library", "undefined symbol", "planted.so",
+                     "told.1 says:\nERROR: AddressSanitizer: another"):
+            self.assertIn(said, ran.stderr)
+        silent = self.ran(str(self.root / "php"), TOLD="rust").stderr
+        self.assertIn("PHP exited with 7", silent)
+        self.assertNotIn("says:", silent)
 
     def test_what_any_process_was_told_of_fails_a_suite_that_passed_and_is_said(self):
         ran = self.ran(str(self.root / "php"), SUITE="ERROR: LeakSanitizer")
