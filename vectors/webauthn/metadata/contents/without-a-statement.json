@@ -15,6 +15,6 @@
     "now": 1780315200
   },
   "expect": {
-    "ok": "{\"models\":[{\"aaguid\":\"876ca4f5-2071-c3e9-b255-09ef2cdf7ed6\",\"description\":null,\"keys\":[],\"reports\":[{\"effective\":\"2026-01-01\",\"status\":\"FIDO_CERTIFIED_L1\"}],\"roots\":[]}],\"next_update\":\"2026-07-01\",\"number\":77,\"refused\":[\"USER_VERIFICATION_BYPASS\",\"ATTESTATION_KEY_COMPROMISE\",\"USER_KEY_REMOTE_COMPROMISE\",\"USER_KEY_PHYSICAL_COMPROMISE\",\"REVOKED\"],\"roots\":[]}"
+    "ok": "{\"judging\":\"history\",\"models\":[{\"aaguid\":\"876ca4f5-2071-c3e9-b255-09ef2cdf7ed6\",\"attachments\":[],\"description\":null,\"keys\":[],\"reports\":[{\"effective\":\"2026-01-01\",\"status\":\"FIDO_CERTIFIED_L1\"}],\"roots\":[]}],\"next_update\":\"2026-07-01\",\"number\":77,\"overdue\":\"refused\",\"refused\":[\"USER_VERIFICATION_BYPASS\",\"ATTESTATION_KEY_COMPROMISE\",\"USER_KEY_REMOTE_COMPROMISE\",\"USER_KEY_PHYSICAL_COMPROMISE\",\"REVOKED\"],\"roots\":[]}"
   }
 }

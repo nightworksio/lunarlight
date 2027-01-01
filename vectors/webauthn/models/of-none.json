@@ -2,9 +2,9 @@
   "component": "webauthn",
   "case": "models/of-none",
   "input": {
-    "models": "{\"models\":[],\"next_update\":null,\"number\":null,\"refused\":[\"USER_VERIFICATION_BYPASS\",\"ATTESTATION_KEY_COMPROMISE\",\"USER_KEY_REMOTE_COMPROMISE\",\"USER_KEY_PHYSICAL_COMPROMISE\",\"REVOKED\"],\"roots\":[]}"
+    "models": "{\"judging\":\"history\",\"models\":[],\"next_update\":null,\"number\":null,\"overdue\":\"refused\",\"refused\":[\"USER_VERIFICATION_BYPASS\",\"ATTESTATION_KEY_COMPROMISE\",\"USER_KEY_REMOTE_COMPROMISE\",\"USER_KEY_PHYSICAL_COMPROMISE\",\"REVOKED\"],\"roots\":[]}"
   },
   "expect": {
-    "ok": "{\"models\":[],\"next_update\":null,\"number\":null,\"refused\":[\"USER_VERIFICATION_BYPASS\",\"ATTESTATION_KEY_COMPROMISE\",\"USER_KEY_REMOTE_COMPROMISE\",\"USER_KEY_PHYSICAL_COMPROMISE\",\"REVOKED\"],\"roots\":[]}"
+    "ok": "{\"judging\":\"history\",\"models\":[],\"next_update\":null,\"number\":null,\"overdue\":\"refused\",\"refused\":[\"USER_VERIFICATION_BYPASS\",\"ATTESTATION_KEY_COMPROMISE\",\"USER_KEY_REMOTE_COMPROMISE\",\"USER_KEY_PHYSICAL_COMPROMISE\",\"REVOKED\"],\"roots\":[]}"
   }
 }
