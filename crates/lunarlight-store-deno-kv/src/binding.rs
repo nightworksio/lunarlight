@@ -94,7 +94,7 @@ impl DenoKv {
         value: Option<Vec<u8>>,
         expected: Option<Versionstamp>,
     ) -> impl Future<Output = Result<Option<Versionstamp>, StoreError>> + Send + use<> {
-        let held = key_held(key, MOST_KEY_BYTES).and_then(|()| {
+        let held = named(key).and_then(|()| {
             value
                 .as_deref()
                 .map_or(Ok(()), |value| value_held(value, MOST_VALUE))
@@ -219,6 +219,15 @@ impl DenoKv {
     }
 }
 
+/// `key`, held to what every store holds one to: Deno answers that nothing is
+/// at a key of no parts, and is not asked.
+fn named(key: &[String]) -> Result<(), StoreError> {
+    if key.is_empty() {
+        return Err(StoreError::partless());
+    }
+    key_held(key, MOST_KEY_BYTES)
+}
+
 impl fmt::Debug for DenoKv {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("DenoKv").finish_non_exhaustive()
@@ -234,7 +243,7 @@ impl Kv for DenoKv {
         &self,
         key: &[String],
     ) -> impl Future<Output = Result<Option<Stamped>, StoreError>> + Send {
-        let held = key_held(key, MOST_KEY_BYTES);
+        let held = named(key);
         let store = self.store.clone();
         let key = SendWrapper::new(parts(key));
         SendWrapper::new(async move {
