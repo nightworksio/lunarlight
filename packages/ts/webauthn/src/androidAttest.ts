@@ -36,6 +36,7 @@ import {
 import { verify as verified } from '@nightworksio/lunarlight-crypto-rustcrypto';
 
 import {
+    type Description,
     applications,
     bootedVerified,
     described,
@@ -293,13 +294,7 @@ export class AndroidAttest {
         };
         const [own, certified] = certificates(x5c);
         const description = described(certified) ?? refuse('key_description');
-        const named = applications(description);
-        if (named.length > 1) {
-            return refuse('key_description');
-        }
-        const [field] = named;
-        const application =
-            field === undefined ? undefined : (readApplication(field) ?? refuse('key_description'));
+        const application = namedBy(description);
         if (
             !same(description.challenge, challenge) ||
             description.software.allApplications ||
@@ -353,8 +348,8 @@ export class AndroidAttest {
     }
 }
 
-/** The level a description numbers `level`, which it reads as 0 to 2. */
-function numbered(level: number): SecurityLevel {
+/** The level a description numbers `level`, which it reads as 0 to 2. @internal */
+export function numbered(level: number): SecurityLevel {
     if (level === 0) {
         return 'software';
     }
@@ -424,6 +419,18 @@ function holds(app: App): boolean {
 export interface Application {
     readonly packages: readonly (readonly [Uint8Array<ArrayBuffer>, bigint])[];
     readonly digests: readonly Uint8Array<ArrayBuffer>[];
+}
+
+/**
+ * The app `description` names, where it names one: refused as `key_description` where it names one
+ * twice, or not as an app is written. @internal
+ */
+export function namedBy(description: Description): Application | undefined {
+    const [field, ...more] = applications(description);
+    if (more.length > 0) {
+        return refuse('key_description');
+    }
+    return field === undefined ? undefined : (readApplication(field) ?? refuse('key_description'));
 }
 
 /**

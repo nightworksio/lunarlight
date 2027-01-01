@@ -17,6 +17,7 @@ import {
     Models,
     RegistrationResponse,
     RelyingParty,
+    unverifiedKeyDescription,
 } from '../src/index.ts';
 
 /** What this package answers for `input`, by its kind. */
@@ -66,6 +67,8 @@ export async function answer(input: Fields): Promise<unknown> {
             return true;
         case 'android-attest/attestation':
             return androidAttestation(fields(rest, ['configuration', 'chain', 'challenge', 'now']));
+        case 'android-attest/description':
+            return androidDescription(fields(rest, ['chain']));
         default:
             throw new TypeError(`no kind of case ${String(kind)}`);
     }
@@ -122,16 +125,39 @@ async function attestation(input: Fields): Promise<unknown> {
     };
 }
 
-async function androidAttestation(input: Fields): Promise<unknown> {
-    const check = AndroidAttest.fromJson(text(input['configuration']));
-    const chain = list(input['chain']).map((certificate) => {
+/** The certificates' DER the member `chain` of `input` writes in base64url. */
+function chainOf(input: Fields): Uint8Array<ArrayBuffer>[] {
+    return list(input['chain']).map((certificate) => {
         const written = fromBase64url(text(certificate));
         if (written === undefined) {
             throw new TypeError('a certificate is not base64url');
         }
         return written;
     });
-    const attested = await check.attest(chain, bytes(input, 'challenge'), moment(input));
+}
+
+function androidDescription(input: Fields): unknown {
+    const chain = chainOf(input).map((der) => x509.Certificate.read(der));
+    const described = unverifiedKeyDescription(chain);
+    return {
+        challenge: base64url(described.challenge),
+        attestation_level: described.attestationLevel,
+        key_level: described.keyLevel,
+        hardware_origin: described.hardwareOrigin ?? null,
+        software_origin: described.softwareOrigin ?? null,
+        for_all_applications: described.forAllApplications,
+        booted_verified: described.bootedVerified,
+        packages: described.packages.map(({ name, version }) => ({
+            name,
+            version: String(version),
+        })),
+        signers: described.signers.map(base64url),
+    };
+}
+
+async function androidAttestation(input: Fields): Promise<unknown> {
+    const check = AndroidAttest.fromJson(text(input['configuration']));
+    const attested = await check.attest(chainOf(input), bytes(input, 'challenge'), moment(input));
     return {
         key: base64url(attested.key.toSpki()),
         package: attested.package,
