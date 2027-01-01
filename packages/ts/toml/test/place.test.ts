@@ -159,7 +159,11 @@ describe('a TOML reader refusal', () => {
 
 describe('a fix', () => {
     test('says how to put each reason right', () => {
-        expect(TOML_FIXES).toEqual({
+        const english = Object.entries(TOML_FIXES).map(([reason, fix]) => {
+            expect(fix().said.id).toBe(`toml.fix.${reason}`);
+            return [reason, fix().english];
+        });
+        expect(Object.fromEntries(english)).toEqual({
             toml: 'Correct the file at that place, as TOML writes it.',
             refused_setting: 'Change the setting at that place to one this application takes.',
             duplicate_key: 'Keep one of the two, or move one into the table it belongs in.',
@@ -183,12 +187,12 @@ describe('a fix', () => {
         for (const [message, reason] of said) {
             const placed = TomlError.refused('a = 1\n', { start: 4, end: 5 }, message);
             const unplaced = TomlError.refused('a = 1\n', undefined, message);
-            expect([placed.fix, unplaced.fix], message).toEqual([
-                TOML_FIXES[reason],
-                TOML_FIXES[reason],
-            ]);
+            const fix = TOML_FIXES[reason]().english;
+            expect([placed.fix?.english, unplaced.fix?.english], message).toEqual([fix, fix]);
         }
-        expect(TomlError.setting('a = 1\n', ['a']).fix).toBe(TOML_FIXES.refused_setting);
+        expect(TomlError.setting('a = 1\n', ['a']).fix?.english).toBe(
+            TOML_FIXES.refused_setting().english,
+        );
         // The fix is said apart from the message, which keeps its own words.
         expect(TomlError.refused('a = 1\n', { start: 4, end: 5 }, 'duplicate key').message).toBe(
             'line 1, column 5: a key is written twice',

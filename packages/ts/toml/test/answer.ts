@@ -39,7 +39,7 @@ export function answer(input: Fields): unknown {
             column: error.column ?? null,
             path: error.path ?? null,
             // A refusal that carries a fix answers it after where it is.
-            ...(error.fix === undefined ? {} : { fix: error.fix }),
+            ...(error.fix === undefined ? {} : { fix: error.fix.english }),
         };
     }
 }

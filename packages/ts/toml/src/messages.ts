@@ -98,6 +98,56 @@ export function reasonUnknownVariant(): said.Message {
     return new said.Message('toml.reason.unknown_variant', 'a value is not one of the names its setting takes');
 }
 
+/** It is shown beside what is wrong with the file. */
+export function fixToml(): said.Sentence {
+    return new said.Sentence('toml.fix.toml', 'Correct the file at that place, as TOML writes it.');
+}
+
+/** It is shown beside what is wrong with the file. */
+export function fixRefusedSetting(): said.Sentence {
+    return new said.Sentence('toml.fix.refused_setting', 'Change the setting at that place to one this application takes.');
+}
+
+/** It is shown beside what is wrong with the file. A table is a group of settings under one name. */
+export function fixDuplicateKey(): said.Sentence {
+    return new said.Sentence('toml.fix.duplicate_key', 'Keep one of the two, or move one into the table it belongs in.');
+}
+
+/** It is shown beside what is wrong with the file. */
+export function fixUnknownField(): said.Sentence {
+    return new said.Sentence('toml.fix.unknown_field', 'Take the setting out, or correct its name.');
+}
+
+/** It is shown beside what is wrong with the file. A table is a group of settings under one name. */
+export function fixMissingField(): said.Sentence {
+    return new said.Sentence('toml.fix.missing_field', 'Add the setting to the table it belongs in.');
+}
+
+/** It is shown beside what is wrong with the file. */
+export function fixDuplicateField(): said.Sentence {
+    return new said.Sentence('toml.fix.duplicate_field', 'Keep one of the two.');
+}
+
+/** It is shown beside what is wrong with the file. */
+export function fixInvalidType(): said.Sentence {
+    return new said.Sentence('toml.fix.invalid_type', 'Write the value as the type the setting takes, such as text in quotes.');
+}
+
+/** It is shown beside what is wrong with the file. */
+export function fixInvalidValue(): said.Sentence {
+    return new said.Sentence('toml.fix.invalid_value', 'Write a value the setting takes.');
+}
+
+/** It is shown beside what is wrong with the file. */
+export function fixInvalidLength(): said.Sentence {
+    return new said.Sentence('toml.fix.invalid_length', 'Give the setting as many items as it takes.');
+}
+
+/** It is shown beside what is wrong with the file. */
+export function fixUnknownVariant(): said.Sentence {
+    return new said.Sentence('toml.fix.unknown_variant', 'Write one of the names the setting takes.');
+}
+
 /** The setting is named by the keys that lead to it, such as server.port. */
 export function placedSetting(line: number | bigint, column: number | bigint, setting: string, fault: said.Message): said.Message {
     return new said.Message('toml.placed_setting', `line ${line}, column ${column}, setting ${setting}: ${fault.english}`, [
