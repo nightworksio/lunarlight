@@ -72,14 +72,14 @@ pub(crate) fn answer(case: &str, input: &Input) -> Json {
 /// `jar` refusing what the Public Suffix List the `psl` feature carries
 /// makes a public suffix.
 #[cfg(feature = "psl")]
-fn carried(jar: Jar<FakeClock>) -> Jar<FakeClock> {
+fn carried(jar: Jar<StoppedClock>) -> Jar<StoppedClock> {
     jar.public_suffix_list()
 }
 
 /// Without the `psl` feature there is no list to answer a case that asks
 /// for it with.
 #[cfg(not(feature = "psl"))]
-fn carried(_: Jar<FakeClock>) -> Jar<FakeClock> {
+fn carried(_: Jar<StoppedClock>) -> Jar<StoppedClock> {
     panic!("a case asks for the Public Suffix List, which the `psl` feature carries");
 }
 
