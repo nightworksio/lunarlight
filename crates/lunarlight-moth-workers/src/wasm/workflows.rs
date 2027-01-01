@@ -24,9 +24,9 @@ use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, future_to_promise};
 
-use crate::instance::{platform_id, status};
-use crate::passes::{Pass, since_epoch};
-use crate::settle::First;
+use crate::pure::instance::{platform_id, status};
+use crate::pure::passes::{Pass, since_epoch};
+use crate::pure::settle::First;
 
 /// The instances of an application's workflows in one Workflow of
 /// Cloudflare's, through the Worker's binding to it: `lunarlight-workflow`'s

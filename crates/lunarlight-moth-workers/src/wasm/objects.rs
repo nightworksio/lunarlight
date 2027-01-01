@@ -15,9 +15,9 @@ use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::JsFuture;
 use worker::worker_sys::DurableObjectNamespace;
 
-use crate::alarm::Woken;
-use crate::called::{Uncalled, asked, read, refused, replied, taken};
-use crate::connections::Object;
+use crate::pure::alarm::Woken;
+use crate::pure::called::{Uncalled, asked, read, refused, replied, taken};
+use crate::wasm::connections::Object;
 
 /// The method of the object's class a call is made to.
 const METHOD: &str = "called";

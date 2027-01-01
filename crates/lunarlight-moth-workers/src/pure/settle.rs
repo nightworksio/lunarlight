@@ -10,7 +10,7 @@ use lunarlight_store::{Current, Kv};
 use lunarlight_queue::SenderError;
 use lunarlight_workflow::{Stop, StopKind};
 
-use crate::plan::{MOST_DELAY_SECONDS, Planned, grouped, seconds, too_large};
+use crate::pure::plan::{MOST_DELAY_SECONDS, Planned, grouped, seconds, too_large};
 
 /// What a Worker does with one message. A dead letter shows its message
 /// by its length alone, so this shows none.

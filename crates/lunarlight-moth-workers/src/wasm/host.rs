@@ -18,14 +18,14 @@ use lunarlight_queue::{Backlog, Once};
 use lunarlight_rand::SystemRandom;
 use lunarlight_store::{Current, Kv};
 
-use crate::application::{Application, runs};
-use crate::connections::Connections;
-use crate::console::said;
-use crate::env::Env;
-use crate::jobs::{Crons, MINUTE};
-use crate::objects::{Alarm, Answers, Calls};
-use crate::polling::Polling;
-use crate::settle::Marked;
+use crate::pure::application::{Application, runs};
+use crate::pure::jobs::{Crons, MINUTE};
+use crate::pure::polling::Polling;
+use crate::pure::settle::Marked;
+use crate::wasm::connections::Connections;
+use crate::wasm::console::said;
+use crate::wasm::env::Env;
+use crate::wasm::objects::{Alarm, Answers, Calls};
 
 /// Writes `line` on the console: one function, so that a panic of an isolate that
 /// serves several applications is written once.

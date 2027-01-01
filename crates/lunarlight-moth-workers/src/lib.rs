@@ -496,86 +496,21 @@
 // sum is checked or saturating.
 #![deny(clippy::arithmetic_side_effects)]
 
-#[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
-mod alarm;
 pub mod analytics;
 #[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
-mod application;
-#[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
-mod called;
+mod pure;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
-mod connections;
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-mod console;
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-mod dataset;
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-mod entry;
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-mod env;
-#[cfg(all(
-    feature = "gateway",
-    any(test, all(target_family = "wasm", target_os = "unknown"))
-))]
-mod gateway;
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-mod host;
-#[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
-mod incoming;
-#[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
-mod instance;
-#[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
-mod jobs;
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-mod objects;
-#[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
-mod passes;
-#[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
-mod plan;
-#[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
-mod polling;
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-mod sender;
-#[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
-mod settle;
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-mod timer;
-#[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
-mod unserved;
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-mod workflows;
+mod wasm;
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub use crate::alarm::{ALARM_RETRIES, Unset, Woken};
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub use crate::called::Uncalled;
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub use crate::connections::{Connections, Handled, Object, Opened, Said, Socket, Unsent};
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub use crate::dataset::{Analytics, Written};
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub use crate::env::{Env, Unbound, http, sockets};
+pub use crate::wasm::{
+    ALARM_RETRIES, Alarm, Analytics, Calls, Connections, Console, Env, Handled, Object, Objects,
+    Opened, Said, Socket, Unbound, Uncalled, Unsent, Unset, Woken, Worker, WorkersQueues,
+    WorkersTimer, WorkersWorkflows, Working, Written, d1, durable_object, files_r2, http, sockets,
+};
 #[cfg(all(feature = "gateway", target_family = "wasm", target_os = "unknown"))]
-pub use crate::gateway::{DiscordGateway, GATEWAY_EVERY};
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub use crate::host::Worker;
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub use crate::objects::{Alarm, Calls, Objects, Working};
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub use crate::sender::WorkersQueues;
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub use crate::timer::WorkersTimer;
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub use crate::workflows::WorkersWorkflows;
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub use lunarlight_files_r2 as files_r2;
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub use lunarlight_moth_fetch_handler::Console;
+pub use crate::wasm::{DiscordGateway, GATEWAY_EVERY};
 pub use lunarlight_moth_fetch_handler::Told;
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub use lunarlight_store_d1 as d1;
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub use lunarlight_store_durable_object as durable_object;
 
 /// The Worker's main module: the class of its Durable Object, the class of
 /// its Workflow and the handlers the runtime calls, each handing its event
@@ -593,7 +528,7 @@ pub const ENTRY: &str = include_str!("../worker.js");
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 #[doc(hidden)]
 pub mod __private {
-    pub use crate::entry::{Held, fetch, queue, scheduled, workflow};
+    pub use crate::wasm::entry::{Held, fetch, queue, scheduled, workflow};
     pub use worker::{web_sys, worker_sys};
     pub use {js_sys, wasm_bindgen, wasm_bindgen_futures};
 }
