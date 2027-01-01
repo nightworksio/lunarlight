@@ -2,7 +2,8 @@
 # Packs one of the packages bundle.sh builds, @nightworksio/lunarlight-<bundle>,
 # from the directory bundle.sh wrote, into the tarball a release attaches
 # and an application installs by its address. The bundle is `auth` or
-# `web`, and the package of one is never packed as the other.
+# `web`, or `wasm` for the module alone, which npm.sh writes and npm takes,
+# and the package of one is never packed as another.
 #
 #   bundle-pack.sh <bundle> <directory> [<version>]
 #
@@ -20,7 +21,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 
-usage="usage: bundle-pack.sh <auth|web> <directory> [<version>]"
+usage="usage: bundle-pack.sh <auth|web|wasm> <directory> [<version>]"
 bundle="${1:-}"
 
 fail() {
@@ -29,7 +30,7 @@ fail() {
 }
 
 case "$bundle" in
-  auth | web) ;;
+  auth | web | wasm) ;;
   *)
     bundle=""
     fail "$usage"

@@ -8,7 +8,8 @@
 #                     PIE downloads for this PHP, machine, C library and
 #                     thread safety:
 #                     php_lunarlight-<tag>_php<8.4|8.5>-<arm64|x86_64>-<darwin|linux>-<glibc|musl|bsdlibc>[-zts].zip
-#   release.sh wasm   the module and its glue, as lunarlight-wasm-<tag>.tar.gz
+#   release.sh wasm   the module and its glue, as lunarlight-wasm-<tag>.tar.gz,
+#                     and as the package npm takes (bindings/wasm/npm.sh)
 #   release.sh auth   @nightworksio/lunarlight-auth and
 #   release.sh web    @nightworksio/lunarlight-web, the packages an
 #                     application installs whole (bindings/wasm/bundle.sh),
@@ -84,6 +85,17 @@ case "$what" in
     .github/scripts/licences.py put "$built"
     .github/scripts/third_party.py bindings/wasm/Cargo.toml wasm32-unknown-unknown > "${built}/NOTICE-THIRD-PARTY.txt"
     tar -czf "$archive" -C "$built" .
+    # The same build as the package npm takes, at the release's version.
+    version=()
+    if [[ "${DRY_RUN:-}" != "1" ]]; then
+      version=("${tag#v}")
+    fi
+    written="$(bindings/wasm/npm.sh "$built" ${version[@]+"${version[@]}"})"
+    package="$(bindings/wasm/bundle-pack.sh wasm "$written" ${version[@]+"${version[@]}"})"
+    .github/scripts/licences.py check "$package"
+    if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
+      echo "package=${package}" >> "$GITHUB_OUTPUT"
+    fi
     ;;
   auth | web)
     # The release's version, from its tag, as the train makes it; a run

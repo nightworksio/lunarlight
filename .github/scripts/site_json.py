@@ -507,7 +507,7 @@ def languages(src: dict, name: str, crate: str, crate_dir: str, own_publish: boo
                 entry["with"] = adds
             found.setdefault(language, []).append(entry)
 
-    add("wasm", "bindings/wasm", {"carrier": "module", "package": "lunarlight-wasm", "registry": "github"})
+    add("wasm", "bindings/wasm", {"carrier": "module", "package": "@nightworksio/lunarlight-wasm", "registry": "npm"})
     add("php", "bindings/php", {"carrier": "ext", "package": "nightworksio/ext-lunarlight", "registry": "packagist"})
     packaged = own_packages(src, name)
     if "python" in packaged:

@@ -1,0 +1,27 @@
+{
+  "name": "@nightworksio/lunarlight-wasm",
+  "version": "0.0.0",
+  "description": "Lunarlight's engines as one WebAssembly module, started when it is imported: the redactor, webhooks, bank statements, passkeys, tokens and sessions, for the packages of each to hand their work to.",
+  "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nightworksio/lunarlight.git",
+    "directory": "bindings/wasm/npm"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "workerd": "./workers.js",
+      "worker": "./workers.js",
+      "node": "./node.js",
+      "default": "./web.js"
+    },
+    "./engines_bg.wasm": "./engines_bg.wasm",
+    "./package.json": "./package.json"
+  },
+  "types": "./index.d.ts"
+}
