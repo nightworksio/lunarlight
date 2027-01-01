@@ -423,7 +423,10 @@ fn an_algorithm_nobody_checks_here_is_said_to_be_that() {
     let unsupported = Err(ChainError::UnsupportedAlgorithm);
     let roots = [other, root];
     let check = Check::new(&roots, moment());
-    assert_eq!(ready(check.verify(&Fake, &[own.clone()])), Ok(()));
+    assert_eq!(
+        ready(check.verify(&Fake, std::slice::from_ref(&own))),
+        Ok(())
+    );
     assert_eq!(ready(check.verify(&Without, &[own])), unsupported);
     let chain = [below, between];
     assert_eq!(ready(check.verify(&Fake, &chain)), Ok(()));
