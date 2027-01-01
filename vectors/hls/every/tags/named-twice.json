@@ -1,0 +1,45 @@
+{
+  "component": "hls",
+  "case": "every/tags/named-twice",
+  "input": {
+    "playlist": "#EXT-X-KEY:URI=\"a\",URI=\"b\",uri=\"a\"\n",
+    "replace": {
+      "a": "/1",
+      "b": "/2"
+    }
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "line": 1,
+          "role": "attribute",
+          "tag": "EXT-X-KEY",
+          "attribute": "URI",
+          "written": "a",
+          "reference": "a",
+          "resolved": null
+        },
+        {
+          "line": 1,
+          "role": "attribute",
+          "tag": "EXT-X-KEY",
+          "attribute": "URI",
+          "written": "b",
+          "reference": "b",
+          "resolved": null
+        },
+        {
+          "line": 1,
+          "role": "attribute",
+          "tag": "EXT-X-KEY",
+          "attribute": "URI",
+          "written": "a",
+          "reference": "a",
+          "resolved": null
+        }
+      ],
+      "written": "#EXT-X-KEY:URI=\"/1\",URI=\"/2\",uri=\"/1\"\n"
+    }
+  }
+}

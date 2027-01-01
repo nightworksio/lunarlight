@@ -1,0 +1,16 @@
+{
+  "component": "hls",
+  "case": "every/limits/expanded",
+  "input": {
+    "playlist": "#EXT-X-DEFINE:NAME=\"a\",VALUE=\"xy\"\n{$a}{$a}\n",
+    "limits": {
+      "bytes": 99,
+      "lines": 9,
+      "expanded": 3
+    },
+    "replace": {}
+  },
+  "expect": {
+    "error": "too_expanded"
+  }
+}

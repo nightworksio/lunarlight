@@ -1,0 +1,14 @@
+{
+  "component": "hls",
+  "case": "every/tags/no-address",
+  "input": {
+    "playlist": "#EXT-X-KEY:URI=key\n#EXT-X-KEY:URI=\"\"\n#EXT-X-KEY:URI=\"open\n#EXT-X-KEY:URI\"k\"\n#EXT-X-KEY:URL=\"k\",CURI=\"k\",URI-2=\"k\",URI_=\"k\"\n",
+    "replace": {}
+  },
+  "expect": {
+    "ok": {
+      "addresses": [],
+      "written": "#EXT-X-KEY:URI=key\n#EXT-X-KEY:URI=\"\"\n#EXT-X-KEY:URI=\"open\n#EXT-X-KEY:URI\"k\"\n#EXT-X-KEY:URL=\"k\",CURI=\"k\",URI-2=\"k\",URI_=\"k\"\n"
+    }
+  }
+}

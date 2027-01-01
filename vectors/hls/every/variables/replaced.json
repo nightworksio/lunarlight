@@ -1,0 +1,61 @@
+{
+  "component": "hls",
+  "case": "every/variables/replaced",
+  "input": {
+    "playlist": "{$a}.ts\n#EXT-X-DEFINE:NAME=\"a\",VALUE=\"one\"\n#ext-x-define:name=\"a\",value=\"two\"\n#EXT-X-DEFINE:NAME=\"b\",VALUE=\"{$a}+\"\n#EXT-X-DEFINE:IMPORT=\"i\"\n#EXT-X-DEFINE:IMPORT=\"j\"\n#EXT-X-DEFINE:QUERYPARAM=\"q\"\n#EXT-X-DEFINE:QUERYPARAM=\"r\"\n{$a}/{$b}/{$i}/{$q}.ts\n{$a}/{$j}.ts\n{$r}.ts\n",
+    "address": "https://origin.example/a/main.m3u8?q=que",
+    "imported": [
+      [
+        "i",
+        "imp"
+      ]
+    ],
+    "replace": {
+      "one/one+/imp/que.ts": "https://proxy.example/fetch?u=1",
+      "{$a}/{$j}.ts": "https://proxy.example/fetch?u=2"
+    }
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "line": 1,
+          "role": "segment",
+          "tag": null,
+          "attribute": null,
+          "written": "{$a}.ts",
+          "reference": "{$a}.ts",
+          "resolved": "https://origin.example/a/{$a}.ts"
+        },
+        {
+          "line": 9,
+          "role": "segment",
+          "tag": null,
+          "attribute": null,
+          "written": "{$a}/{$b}/{$i}/{$q}.ts",
+          "reference": "one/one+/imp/que.ts",
+          "resolved": "https://origin.example/a/one/one+/imp/que.ts"
+        },
+        {
+          "line": 10,
+          "role": "segment",
+          "tag": null,
+          "attribute": null,
+          "written": "{$a}/{$j}.ts",
+          "reference": "{$a}/{$j}.ts",
+          "resolved": "https://origin.example/a/{$a}/{$j}.ts"
+        },
+        {
+          "line": 11,
+          "role": "segment",
+          "tag": null,
+          "attribute": null,
+          "written": "{$r}.ts",
+          "reference": "{$r}.ts",
+          "resolved": "https://origin.example/a/{$r}.ts"
+        }
+      ],
+      "written": "{$a}.ts\n#EXT-X-DEFINE:NAME=\"a\",VALUE=\"one\"\n#ext-x-define:name=\"a\",value=\"two\"\n#EXT-X-DEFINE:NAME=\"b\",VALUE=\"{$a}+\"\n#EXT-X-DEFINE:IMPORT=\"i\"\n#EXT-X-DEFINE:IMPORT=\"j\"\n#EXT-X-DEFINE:QUERYPARAM=\"q\"\n#EXT-X-DEFINE:QUERYPARAM=\"r\"\nhttps://proxy.example/fetch?u=1\nhttps://proxy.example/fetch?u=2\n{$r}.ts\n"
+    }
+  }
+}

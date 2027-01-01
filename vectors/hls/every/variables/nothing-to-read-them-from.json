@@ -1,0 +1,24 @@
+{
+  "component": "hls",
+  "case": "every/variables/nothing-to-read-them-from",
+  "input": {
+    "playlist": "#EXT-X-DEFINE:IMPORT=\"i\"\n#EXT-X-DEFINE:QUERYPARAM=\"q\"\n#EXT-X-DEFINE:NAME=\"a b\",VALUE=\"c\"\n#EXT-X-DEFINE:NAME=\"v\"\n{$i}{$q}{$v}\n",
+    "replace": {}
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "line": 5,
+          "role": "segment",
+          "tag": null,
+          "attribute": null,
+          "written": "{$i}{$q}{$v}",
+          "reference": "{$i}{$q}{$v}",
+          "resolved": null
+        }
+      ],
+      "written": "#EXT-X-DEFINE:IMPORT=\"i\"\n#EXT-X-DEFINE:QUERYPARAM=\"q\"\n#EXT-X-DEFINE:NAME=\"a b\",VALUE=\"c\"\n#EXT-X-DEFINE:NAME=\"v\"\n{$i}{$q}{$v}\n"
+    }
+  }
+}

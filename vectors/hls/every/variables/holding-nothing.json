@@ -1,0 +1,44 @@
+{
+  "component": "hls",
+  "case": "every/variables/holding-nothing",
+  "input": {
+    "playlist": "#EXT-X-DEFINE:NAME=\"none\",VALUE=\"\"\n{$none}\n{$none}x\n#EXT-X-KEY:URI=\"{$none}\"\n",
+    "replace": {
+      "x": "/x"
+    }
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "line": 2,
+          "role": "segment",
+          "tag": null,
+          "attribute": null,
+          "written": "{$none}",
+          "reference": "{$none}",
+          "resolved": null
+        },
+        {
+          "line": 3,
+          "role": "segment",
+          "tag": null,
+          "attribute": null,
+          "written": "{$none}x",
+          "reference": "x",
+          "resolved": null
+        },
+        {
+          "line": 4,
+          "role": "attribute",
+          "tag": "EXT-X-KEY",
+          "attribute": "URI",
+          "written": "{$none}",
+          "reference": "{$none}",
+          "resolved": null
+        }
+      ],
+      "written": "#EXT-X-DEFINE:NAME=\"none\",VALUE=\"\"\n{$none}\n/x\n#EXT-X-KEY:URI=\"{$none}\"\n"
+    }
+  }
+}

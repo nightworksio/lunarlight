@@ -1,0 +1,47 @@
+{
+  "component": "hls",
+  "case": "every/limits/addresses-of-one-tag-exact",
+  "input": {
+    "playlist": "#EXT:URI=\"a\",URI=\"b\"\nc\n",
+    "limits": {
+      "bytes": 99,
+      "lines": 3,
+      "expanded": 9
+    },
+    "replace": {}
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "line": 1,
+          "role": "attribute",
+          "tag": "EXT",
+          "attribute": "URI",
+          "written": "a",
+          "reference": "a",
+          "resolved": null
+        },
+        {
+          "line": 1,
+          "role": "attribute",
+          "tag": "EXT",
+          "attribute": "URI",
+          "written": "b",
+          "reference": "b",
+          "resolved": null
+        },
+        {
+          "line": 2,
+          "role": "segment",
+          "tag": null,
+          "attribute": null,
+          "written": "c",
+          "reference": "c",
+          "resolved": null
+        }
+      ],
+      "written": "#EXT:URI=\"a\",URI=\"b\"\nc\n"
+    }
+  }
+}

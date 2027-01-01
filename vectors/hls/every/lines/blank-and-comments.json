@@ -1,0 +1,14 @@
+{
+  "component": "hls",
+  "case": "every/lines/blank-and-comments",
+  "input": {
+    "playlist": " \n\t\n#\n# x\n#EX-X:URI=\"k\"\n#comment URI=\"k\"\n",
+    "replace": {}
+  },
+  "expect": {
+    "ok": {
+      "addresses": [],
+      "written": " \n\t\n#\n# x\n#EX-X:URI=\"k\"\n#comment URI=\"k\"\n"
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "component": "hls",
+  "case": "every/limits/rewritten",
+  "input": {
+    "playlist": "a.ts\n",
+    "limits": {
+      "bytes": 5,
+      "lines": 9,
+      "expanded": 9
+    },
+    "replace": {
+      "a.ts": "ab.ts"
+    }
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

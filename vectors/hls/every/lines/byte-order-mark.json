@@ -1,0 +1,36 @@
+{
+  "component": "hls",
+  "case": "every/lines/byte-order-mark",
+  "input": {
+    "playlist": "﻿#EXTM3U\n﻿a.ts﻿\n﻿#EXT-X-KEY:URI=\"k\"\n",
+    "replace": {
+      "a.ts": "/a",
+      "k": "/k"
+    }
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "line": 2,
+          "role": "segment",
+          "tag": null,
+          "attribute": null,
+          "written": "a.ts",
+          "reference": "a.ts",
+          "resolved": null
+        },
+        {
+          "line": 3,
+          "role": "attribute",
+          "tag": "EXT-X-KEY",
+          "attribute": "URI",
+          "written": "k",
+          "reference": "k",
+          "resolved": null
+        }
+      ],
+      "written": "﻿#EXTM3U\n﻿/a﻿\n﻿#EXT-X-KEY:URI=\"/k\"\n"
+    }
+  }
+}
