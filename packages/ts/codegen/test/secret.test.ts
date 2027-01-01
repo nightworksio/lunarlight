@@ -9,7 +9,7 @@ import { Limits, Schema } from '@nightworksio/lunarlight-schema';
 import ts from 'typescript';
 import { expect, test } from 'vitest';
 
-import { type File, Generator, LANGUAGES, Shown } from '../src/index.ts';
+import { type File, Generator, GENERATED, Shown } from '../src/index.ts';
 import { namesItself } from '../src/generate/plan.ts';
 import { given } from '../src/generate/preset.ts';
 import { HIDDEN, filesOf, printed, python, SEEN } from './printed.ts';
@@ -256,7 +256,7 @@ test('a schema that holds a secret has no shapes, and the types that would print
     const shown = new Shown(['A', 'B']);
     expect(shown).toMatchObject({ name: 'Shown', kind: 'shown', types: ['A', 'B'] });
     expect(shown.message).toBe('`A`, `B` would print a secret as a shape');
-    for (const language of LANGUAGES) {
+    for (const language of GENERATED) {
         expect(new Generator(language).files(marked).length).toBeGreaterThan(2);
     }
 });

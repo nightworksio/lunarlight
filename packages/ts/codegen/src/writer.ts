@@ -9,9 +9,13 @@ export type Indent = number | 'tab';
 
 /**
  * How a level of `language`'s code is indented where nothing else is asked for: four spaces in Rust
- * (rustfmt), PHP (PSR-12) and Python (PEP 8), and two in TypeScript, as Prettier writes it.
+ * (rustfmt), PHP (PSR-12), Python (PEP 8), Java and Swift, two in TypeScript, as Prettier writes it,
+ * and a tab in Go, as gofmt does.
  */
 export function indentOf(language: Language): Indent {
+    if (language === 'go') {
+        return 'tab';
+    }
     return language === 'typescript' ? 2 : 4;
 }
 
@@ -29,10 +33,13 @@ export function indentOf(language: Language): Indent {
  * line, and `//!` in a module's doc; TypeScript and PHP write a `/**` block, on one line where the
  * text is one, with a `*` before a `/` in the text written with a backslash between them; Python
  * writes a docstring with the backslash, every `"` that follows another, and a `"` that would stand
- * against the closing quotes escaped. A comment is `//` before each line, `#` in Python, and `?>`
+ * against the closing quotes escaped. Swift writes `///` before each line of any doc, and Go, whose
+ * docs are comments, `//`. Java writes a block that is HTML, in which a backslash, which could begin
+ * an escape it reads first, a character that shows as nothing and the `/` of what would end the
+ * comment are entities. A comment is `//` before each line, `#` in Python, and `?>`
  * in PHP, which would end the PHP code there, is `?\>`. In Python's first two lines a comment that
  * names `coding:` or `coding=` would set the encoding the file is read in (PEP 263), so a space is
- * written before the `:` or `=`.
+ * written before the `:` or `=`. In a comment of Java's a backslash is written as two.
  *
  * A text that holds half of a character, a surrogate without its pair, is refused with a
  * `TypeError`.
@@ -138,13 +145,20 @@ export class Writer {
         const said = lines(text);
         switch (this.#language) {
             case 'rust':
-                for (const line of said) {
-                    this.#commented(rust, this.#shown(line));
-                }
+                this.#lined(said, rust);
+                break;
+            case 'swift':
+                this.#lined(said, '///');
+                break;
+            case 'go':
+                this.#lined(said, '//');
                 break;
             case 'typescript':
             case 'php':
-                this.#block(said);
+                this.#block(said, (line) => this.#shown(line).replaceAll('*/', String.raw`*\/`));
+                break;
+            case 'java':
+                this.#block(said, javadoc);
                 break;
             case 'python':
                 this.#docstring(said);
@@ -153,9 +167,18 @@ export class Writer {
         return this;
     }
 
-    /** Writes the lines `said` as a doc block of TypeScript or PHP, on one line where it is one. */
-    #block([first, ...more]: Lines): void {
-        const shown = (line: string): string => this.#shown(line).replaceAll('*/', String.raw`*\/`);
+    /** Writes each line of `said` as a comment after `mark`. */
+    #lined(said: Lines, mark: string): void {
+        for (const line of said) {
+            this.#commented(mark, this.#shown(line));
+        }
+    }
+
+    /**
+     * Writes the lines `said` as a doc block, on one line where it is one, each as `shown` writes it,
+     * which leaves nothing in it that ends the block.
+     */
+    #block([first, ...more]: Lines, shown: (line: string) => string): void {
         if (more.length === 0) {
             const only = shown(first);
             this.#push(only === '' ? '/** */' : `/** ${only} */`);
@@ -230,6 +253,21 @@ export function lines(text: string): Lines {
 
 /** The lines of a text, of which there is one at least. */
 type Lines = [string, ...string[]];
+
+/**
+ * `line` of a doc comment of Java's, its white space at the end dropped: a backslash and each
+ * character a literal would escape for being a control or showing as nothing but the tab are written
+ * as HTML's entities, and so is the `/` of what would end the comment.
+ */
+function javadoc(line: string): string {
+    let written = '';
+    for (const [character, point] of characters(trimmedEnd(line, ' \t'))) {
+        const entity =
+            character === '\\' || (character !== '\t' && hidden(character, point, false));
+        written += entity ? `&#x${point.toString(16)};` : character;
+    }
+    return written.replaceAll('*/', '*&#x2f;');
+}
 
 /**
  * `line` of a Python docstring, written so that the docstring reads it back: the backslash escaped,

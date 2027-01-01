@@ -119,7 +119,7 @@ test('an indent is 0 to 255 spaces or a tab', () => {
             `an indent is 0 to 255 spaces, not ${String(spaces)}`,
         );
     }
-    expect(LANGUAGES.map(indentOf)).toEqual([4, 4, 4, 2]);
+    expect(LANGUAGES.map(indentOf)).toEqual(['tab', 4, 4, 4, 4, 4, 2]);
 });
 
 test('a writer says how deep it is', () => {
@@ -132,9 +132,12 @@ test('a writer says how deep it is', () => {
 
 test('each reserved list is in the order of its bytes and names a word once', () => {
     const counts: Record<string, readonly number[]> = {
+        go: [72, 26, 72, 26],
+        java: [63, 63, 59, 54],
         php: [79, 1, 96, 1],
         python: [36, 36, 36, 36],
         rust: [53, 53, 53, 53],
+        swift: [74, 74, 76, 74],
         typescript: [48, 3, 58, 48],
     };
     for (const language of LANGUAGES) {

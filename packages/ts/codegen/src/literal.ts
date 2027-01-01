@@ -2,6 +2,9 @@
 
 import { characters, hidden, type Language, spell } from './escape.ts';
 
+/** The languages that have one quote for a string, the double one. */
+const DOUBLE: ReadonlySet<Language> = new Set(['go', 'java', 'rust', 'swift']);
+
 /** A quote a string literal may be written in: `single` (`'`) or `double` (`"`). */
 export type Quote = 'single' | 'double';
 
@@ -9,8 +12,8 @@ export type Quote = 'single' | 'double';
  * How a literal is written where the language leaves a choice: `quote`, the one to write where the
  * text gives no reason for the other, and `ascii`, whether every character beyond ASCII is written
  * as an escape, for a file that must be ASCII. By default in double quotes, with every character
- * that needs no escape written as itself, as Prettier, Black and rustfmt leave a literal. Rust has
- * one quote for a string, and writes it whatever is preferred.
+ * that needs no escape written as itself, as Prettier, Black and rustfmt leave a literal. Rust, Go,
+ * Java and Swift have one quote for a string, and write it whatever is preferred.
  */
 export interface Style {
     readonly quote?: Quote;
@@ -30,7 +33,7 @@ export interface Style {
  *   character beyond ASCII too.
  * - The quote is the preferred one unless the other needs fewer escapes (PHP's double quotes count
  *   each `$` too). PHP's single quotes give way to double ones where a character needs any escape
- *   but `\\` and `\'`, and Rust has only double quotes.
+ *   but `\\` and `\'`, and Rust, Go, Java and Swift have only double quotes.
  *
  * A text that holds half of a character, a surrogate without its pair, is refused with a
  * `TypeError`: the Rust crate takes text and nothing else.
@@ -72,7 +75,7 @@ function quoteOf(
     preferred: Quote,
     ascii: boolean,
 ): Quote {
-    if (language === 'rust') {
+    if (DOUBLE.has(language)) {
         return 'double';
     }
     const count = (wanted: string): number => text.split(wanted).length - 1;

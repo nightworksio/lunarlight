@@ -4,7 +4,7 @@
 import { byBytes } from '@nightworksio/lunarlight-shared';
 import type { Model } from '@nightworksio/lunarlight-schema';
 
-import type { Language } from './escape.ts';
+import { GENERATED, type Language } from './escape.ts';
 import { Collided } from './generate/collision.ts';
 import { type File, NAMESPACE, ROOT } from './generate/file.ts';
 import { phpFiles } from './generate/php.ts';
@@ -19,6 +19,9 @@ import { identifier } from './reserved.ts';
 export { Collided, type Collision } from './generate/collision.ts';
 export type { File } from './generate/file.ts';
 export { Shown } from './generate/secret.ts';
+
+/** A language whose types are written. */
+type Generated = (typeof GENERATED)[number];
 
 /** The languages that have types of what a JSON reader gives, beside the classes of their own. */
 const SHAPED: ReadonlySet<Language> = new Set(['php', 'python']);
@@ -115,6 +118,21 @@ export interface Options {
     readonly liveMarkdown?: boolean;
 }
 
+/**
+ * A language a generator writes no types in, so no file is written: {@link GENERATED} has those it
+ * does.
+ */
+export class Unwritten extends Error {
+    readonly kind = 'unwritten';
+    readonly language: Language;
+
+    constructor(language: Language) {
+        super(`no types are written in ${language}`);
+        this.name = 'Unwritten';
+        this.language = language;
+    }
+}
+
 /** A file that a language's grammar did not read back, and what it said of it. */
 export class Unread extends Error {
     readonly path: string;
@@ -180,28 +198,33 @@ export class Generator {
     /**
      * The files of the types of `model`, in the order of their paths.
      *
+     * @throws Unwritten where the language is none of {@link GENERATED}
      * @throws Collided where the language writes two names of the model alike, with every such two
      * @throws Shown where shapes are asked for of a model that holds a secret, and not by name
      */
     files(model: Model): File[] {
+        const language = this.language;
+        if (!isGenerated(language)) {
+            throw new Unwritten(language);
+        }
         const asked = {
             open: this.#open,
             shapes: this.#shapes,
             live: this.#live,
             defaults: this.#defaults,
         };
-        const plan = Plan.of(model, this.language, this.#root, asked);
+        const plan = Plan.of(model, language, this.#root, asked);
         if (!this.#numbered && plan.collisions.length > 0) {
             throw new Collided(plan.collisions);
         }
         if (this.#shapes && !this.#secrets && plan.secret) {
             throw new Shown(secretive(plan));
         }
-        return this.#written(plan).sort((one, other) => byBytes(one.path, other.path));
+        return this.#written(plan, language).sort((one, other) => byBytes(one.path, other.path));
     }
 
-    #written(plan: Plan): File[] {
-        switch (this.language) {
+    #written(plan: Plan, language: Generated): File[] {
+        switch (language) {
             case 'rust':
                 return rustFiles(plan, this.#styled);
             case 'typescript':
@@ -219,7 +242,7 @@ export class Generator {
      * The files of the types of `model`, each read back by `grammar`, the language's own, before
      * any is kept: `grammar` answers what it says of a file it does not read, or `undefined`.
      *
-     * @throws Collided and Shown as {@link files} does
+     * @throws Unwritten, Collided and Shown as {@link files} does
      * @throws Unread for the first file `grammar` does not read
      */
     kept(model: Model, grammar: (file: File) => string | undefined): File[] {
@@ -232,4 +255,8 @@ export class Generator {
         }
         return files;
     }
+}
+
+function isGenerated(language: Language): language is Generated {
+    return (GENERATED as readonly Language[]).includes(language);
 }
