@@ -738,7 +738,7 @@ impl<C> Extract<C> for Leave {
 }
 
 /// What a [`Leave`] takes: the application's [`Later`].
-fn need() -> Need {
+pub(crate) fn need() -> Need {
     Need::given::<Leave>("a place for work after the answer", "App::later")
 }
 

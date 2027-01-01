@@ -12,6 +12,8 @@ use super::App;
 use super::answering::{Admits, Arrived};
 use crate::handover::{Handed, HostBody};
 use crate::held::Hold;
+#[cfg(feature = "idempotency")]
+use crate::idempotency::Waits;
 use crate::later::Leave;
 use crate::stream::read::Arriving;
 
@@ -46,7 +48,8 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// `timer` is the request's own: beside its body, it cuts the work its
     /// handler leaves through a [`Leave`] at its deadline, as
     /// [`App::later`] says, so a host hands every request one that wakes
-    /// what waits for it.
+    /// what waits for it. One sent again waits by it for the first of its
+    /// `Idempotency-Key`, where its group says so.
     pub fn answer_from<'a, B, T>(
         &'a self,
         mut head: Parts,
@@ -64,6 +67,11 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             let cutting: Arc<dyn DynTimer + Send> = shared;
             head.extensions
                 .insert(Leave::within(Arc::clone(left), cutting));
+        }
+        #[cfg(feature = "idempotency")]
+        if !self.pipeline.asking.is_empty() {
+            let shared: Arc<T> = Arc::clone(&timer);
+            head.extensions.insert(Waits(shared));
         }
         let reading = if self.reads_pieces(&head) {
             Reading::Pieces(Arriving::new(body.pieces(), self.most_read(), timer))

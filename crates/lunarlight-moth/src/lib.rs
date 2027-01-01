@@ -384,7 +384,10 @@
 //!   its `Idempotency-Key` answered as the first was and carried out once,
 //!   each key its caller's own and kept through `lunarlight-store`'s `Once`:
 //!   a missing key is `400`, one used for another request `422`, and one still
-//!   under way `409`.
+//!   under way `409`, or waited for. Whether refusals are given again, whether
+//!   the work goes on where its client hangs up, what tells a request from
+//!   another and what each caller's key is held to, [`IdempotencyBounds`], are
+//!   the application's to say.
 //! - [`App::rate_limits`]: [`RateLimits`], token buckets per subject kept
 //!   in a store every instance shares, through `lunarlight-store`'s
 //!   `Limiter`; a request past one is refused `429` with a
@@ -688,7 +691,7 @@ pub use held::Events;
 pub use held::{Connection, Held, Hold, Unheld};
 pub use hosted::{Feature, Runs};
 #[cfg(feature = "idempotency")]
-pub use idempotency::{IdempotencyRefused, Idempotent};
+pub use idempotency::{IdempotencyBounds, IdempotencyRefused, Idempotent};
 pub use ids::{MOST_ID_BYTES, RequestId, RequestIds};
 pub use incoming::Incoming;
 #[cfg(feature = "schedule")]
