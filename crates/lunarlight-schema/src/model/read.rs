@@ -2,7 +2,9 @@
 
 use std::collections::BTreeMap;
 
-use super::{Constant, Definition, Field, Model, Rest, Shape, Struct, Tagged, Type, Variant};
+use super::{
+    Constant, Definition, Field, Model, Preset, Rest, Shape, Struct, Tagged, Type, Variant,
+};
 use crate::compile::{Compiled, Keywords, Schema, TYPES};
 use crate::error::{Error, Kind};
 use crate::value::{Json, Value, characters};
@@ -139,6 +141,37 @@ struct Branch {
     /// Whether the schema it stands for reads as an object and nothing
     /// else, which only a branch that may hold a tag is.
     object: bool,
+    /// Whether the option, or a schema it reaches by references alone, is
+    /// marked a secret.
+    secret: bool,
+}
+
+/// `ty` as a secret: where it may be null, what it is where it is not, as
+/// that it is null is no secret of its own, and `null` alone holds none.
+fn secret(ty: Type) -> Type {
+    match ty {
+        Type::Null | Type::Secret(_) => ty,
+        Type::Nullable(inner) => Type::Nullable(Box::new(secret(*inner))),
+        other => Type::Secret(Box::new(other)),
+    }
+}
+
+/// `own`, each of its fields and every other member a secret.
+fn secret_struct(own: Struct) -> Struct {
+    Struct {
+        fields: own
+            .fields
+            .into_iter()
+            .map(|field| Field {
+                ty: secret(field.ty),
+                ..field
+            })
+            .collect(),
+        rest: match own.rest {
+            Rest::Typed(one) => Rest::Typed(Box::new(secret(*one))),
+            rest => rest,
+        },
+    }
 }
 
 /// A tagged union's tag, and each of its branches with the value it holds
@@ -211,13 +244,9 @@ fn weight(ty: &Type) -> u64 {
             text(format.as_deref())
         }
         Type::Enum(values) => values.iter().fold(0_u64, |sum, value| {
-            let written = match value {
-                Constant::Null | Constant::Bool(_) => 0,
-                Constant::Number(written) | Constant::String(written) => characters(written),
-            };
-            sum.saturating_add(written).saturating_add(1)
+            sum.saturating_add(constant_weight(value))
         }),
-        Type::List(one) | Type::Map(one) | Type::Nullable(one) => weight(one),
+        Type::List(one) | Type::Map(one) | Type::Nullable(one) | Type::Secret(one) => weight(one),
         Type::Tuple(types) => weights(types),
         Type::Named(name) => characters(name),
         Type::Inline(shape) => match shape.as_ref() {
@@ -240,6 +269,25 @@ fn weight(ty: &Type) -> u64 {
     inner.saturating_add(1)
 }
 
+/// The weight of a constant: one, and the characters of a number or a
+/// string.
+fn constant_weight(value: &Constant) -> u64 {
+    let written = match value {
+        Constant::Null | Constant::Bool(_) => 0,
+        Constant::Number(written) | Constant::String(written) => characters(written),
+    };
+    written.saturating_add(1)
+}
+
+/// The weight of a default: that of the value it is, or one.
+fn preset_weight(preset: Option<&Preset>) -> u64 {
+    match preset {
+        None => 0,
+        Some(Preset::Constant(value)) => constant_weight(value),
+        Some(_) => 1,
+    }
+}
+
 /// The weight of each of `types`, together.
 fn weights(types: &[Type]) -> u64 {
     types
@@ -258,6 +306,7 @@ fn struct_weight(shape: &Struct) -> u64 {
         sum.saturating_add(1)
             .saturating_add(characters(&field.name))
             .saturating_add(field.doc.as_deref().map_or(0, characters))
+            .saturating_add(preset_weight(field.preset.as_ref()))
             .saturating_add(weight(&field.ty))
     })
 }
@@ -352,8 +401,19 @@ impl<'s> Reader<'s> {
         Ok(ty)
     }
 
-    /// The type the schema `id` itself says, one work spent for reading it.
+    /// The type the schema `id` itself says, one work spent for reading it,
+    /// a secret where the schema is marked as one.
     fn body(&mut self, id: usize) -> Result<Type, Error> {
+        let ty = self.said(id)?;
+        let marked = self
+            .schema
+            .keywords(id)
+            .is_some_and(|keywords| keywords.secret);
+        Ok(if marked { secret(ty) } else { ty })
+    }
+
+    /// The type the schema `id` itself says, whoever may see it.
+    fn said(&mut self, id: usize) -> Result<Type, Error> {
         self.budget.spend(1)?;
         let keywords = match self.schema.compiled.get(id) {
             Some(Compiled::Keywords(keywords)) => keywords,
@@ -534,9 +594,12 @@ impl<'s> Reader<'s> {
                 continue;
             }
             let doc = self.written(*id);
+            let schema: &'s Schema = self.schema;
+            let preset = schema.keywords(*id).and_then(|own| own.preset.as_ref());
             self.budget.spend(
                 characters(name)
                     .saturating_add(doc.map_or(0, characters))
+                    .saturating_add(preset_weight(preset))
                     .saturating_add(1),
             )?;
             fields.push(Field {
@@ -544,6 +607,7 @@ impl<'s> Reader<'s> {
                 ty: self.refer(*id)?,
                 required: required.contains(name),
                 doc: doc.map(str::to_owned),
+                preset: preset.cloned(),
             });
         }
         Ok(fields)
@@ -623,7 +687,7 @@ impl<'s> Reader<'s> {
             if joined && own.reference.is_some() {
                 return Err(self.refused(id, keyword));
             }
-            let target = self.through(*option);
+            let (target, marked) = self.through(*option);
             let Some(own) = self.schema.keywords(target) else {
                 branches.push(None);
                 continue;
@@ -656,6 +720,7 @@ impl<'s> Reader<'s> {
                     None
                 }),
                 object: is_object(own),
+                secret: marked,
             }));
         }
         Ok(branches)
@@ -672,10 +737,15 @@ impl<'s> Reader<'s> {
         for (branch, value) in branches {
             let fields = self.fields(&branch.properties, &branch.required, &[tag.as_str()])?;
             let rest = self.rest(branch.additional)?;
+            let own = Struct { fields, rest };
             variants.push(Variant {
                 value,
                 doc: branch.doc.clone(),
-                fields: Struct { fields, rest },
+                fields: if branch.secret {
+                    secret_struct(own)
+                } else {
+                    own
+                },
             });
         }
         Ok(Shape::Tagged(Tagged { tag, variants }))
@@ -696,7 +766,8 @@ impl<'s> Reader<'s> {
             types.push(if joined && let Some(branch) = branch {
                 let fields = self.fields(&branch.properties, &branch.required, &[])?;
                 let rest = self.rest(branch.additional)?;
-                Type::Inline(Box::new(Shape::Struct(Struct { fields, rest })))
+                let own = Type::Inline(Box::new(Shape::Struct(Struct { fields, rest })));
+                if branch.secret { secret(own) } else { own }
             } else {
                 one
             });
@@ -733,19 +804,23 @@ impl<'s> Reader<'s> {
     /// the option's own reading or, where it has a name, in its turn.
     ///
     /// A schema that reaches itself through references alone is refused
-    /// as a cycle when it is read, so every chain ends.
-    fn through(&self, id: usize) -> usize {
+    /// as a cycle when it is read, so every chain ends. With it is said
+    /// whether one of them is marked a secret, which each before it then is.
+    fn through(&self, id: usize) -> (usize, bool) {
         let mut reached = id;
-        while let Some(keywords) = self.schema.keywords(reached)
-            && let Some(reference) = keywords.reference
-            && !keywords
+        let mut marked = false;
+        while let Some(keywords) = self.schema.keywords(reached) {
+            marked |= keywords.secret;
+            let beside = keywords
                 .present
                 .iter()
-                .any(|key| *key != "$ref" && SHAPING.contains(key))
-        {
-            reached = reference;
+                .any(|key| *key != "$ref" && SHAPING.contains(key));
+            match keywords.reference {
+                Some(reference) if !beside => reached = reference,
+                _ => break,
+            }
         }
-        reached
+        (reached, marked)
     }
 
     /// The string constant the schema `id` is, as `const` or a one-value

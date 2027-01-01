@@ -16,8 +16,8 @@
 //!   asserts, as in the suite's cases tagged `format-assertion`; `expect` is
 //!   `{ "ok": [bool] }`, whether each test is valid, or the error reading
 //!   the schema, or checking a test, gives.
-//! - `read/`: `input` is `{ "documents", "entry"?, "limits"? }`; `expect`
-//!   is `{ "ok": null }`, or the error reading them gives.
+//! - `read/`: `input` is `{ "documents", "entry"?, "limits"?, "secret"? }`,
+//!   `secret` the keyword a secret is marked by; `expect` is `{ "ok": null }`, or the error reading them gives.
 //! - `check/`: `input` adds `"value"`, the text checked, and `"formats"`,
 //!   `true` where `format` asserts; `expect` is `{ "ok": null }` where it
 //!   meets the schema, `{ "ok": { "keyword", "document", "at", "span":
@@ -36,12 +36,13 @@
 //!   "entry": type }`. A type is `"any"`, `"null"`, `"boolean"`, `{
 //!   "integer" | "number" | "string": format }`, `{ "enum": [constant] }`
 //!   (a constant as JSON writes it, and a number as `{ "number": text }`),
-//!   `{ "list" | "map" | "nullable": type }`, `{ "tuple": [type] }`, `{
+//!   `{ "list" | "map" | "nullable" | "secret": type }`, `{ "tuple": [type] }`, `{
 //!   "named": name }` or `{ "inline": shape }`. A shape is `{ "struct": {
-//!   "fields": [{ "name", "type", "required", "doc" }], "rest": "closed" |
+//!   "fields": [{ "name", "type", "required", "doc", "default"? }], "rest": "closed" |
 //!   "open" | { "typed": type } } }`, `{ "tagged": { "tag", "variants": [{
 //!   "value", "doc", "fields": struct }] } }`, `{ "untagged": [type] }` or
-//!   `{ "alias": type }`.
+//!   `{ "alias": type }`. A default is `{ "constant": constant }`,
+//!   `"empty_list"`, `"empty_map"` or `"other"`.
 //! - `compare/`: `input` is `{ "before": documents, "after": documents }`;
 //!   `expect` is `{ "ok": [{ "at", "what", "reader", "writer" }] }`, `reader`
 //!   and `writer` whether the change breaks a client that reads or writes
@@ -59,8 +60,8 @@
 #[cfg(test)]
 mod runner {
     use lunarlight_schema::{
-        Constant, Error, Failure, Field, Kind, Limits, Model, Rest, Schema, Shape, Struct, Type,
-        compare,
+        Constant, Error, Failure, Field, Kind, Limits, Model, Preset, Rest, Schema, Shape, Struct,
+        Type, compare,
     };
     use lunarlight_testkit::vectors::Vector;
     use serde_json::{Map, Value as Json, json};
@@ -171,7 +172,11 @@ mod runner {
         let entry = input["entry"]
             .as_str()
             .unwrap_or_else(|| documents.first().map_or("", |(name, _)| *name));
-        Schema::read_all(entry, &documents, limits(&input["limits"]))
+        let limits = limits(&input["limits"]);
+        match input["secret"].as_str() {
+            Some(secret) => Schema::read_marking(entry, &documents, limits, secret),
+            None => Schema::read_all(entry, &documents, limits),
+        }
     }
 
     /// The defaults, with what `given` sets set.
@@ -298,6 +303,7 @@ mod runner {
             Type::Tuple(items) => json!({ "tuple": items.iter().map(ty).collect::<Vec<_>>() }),
             Type::Map(value) => json!({ "map": ty(value) }),
             Type::Nullable(inner) => json!({ "nullable": ty(inner) }),
+            Type::Secret(inner) => json!({ "secret": ty(inner) }),
             Type::Named(name) => json!({ "named": name }),
             Type::Inline(inner) => json!({ "inline": shape(inner) }),
             other => panic!("no vector writes the type {other:?}"),
@@ -346,11 +352,20 @@ mod runner {
     }
 
     fn field(field: &Field) -> Json {
-        json!({
+        let mut written = json!({
             "name": field.name,
             "type": ty(&field.ty),
             "required": field.required,
             "doc": field.doc,
-        })
+        });
+        if let Some(preset) = &field.preset {
+            written["default"] = match preset {
+                Preset::Constant(value) => json!({ "constant": constant(value) }),
+                Preset::EmptyList => json!("empty_list"),
+                Preset::EmptyMap => json!("empty_map"),
+                _ => json!("other"),
+            };
+        }
+        written
     }
 }

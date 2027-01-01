@@ -765,6 +765,12 @@ in [L1 names](l1-names.md), the readers of archives in
   it is the type it names. A `$ref` with a type beside it, `not`, a
   condition or a pattern of names, what has no type, is refused as
   `unmodelled` by its keyword and place.
+- A caller names a keyword that marks a secret (`read_marking`,
+  `x-secret`). It says `true` or `false`, anything else is `invalid`, and
+  the model has what it marks as a secret type, by whatever reference it is
+  reached. A comparison reads past the mark. A field also holds what its
+  schema's `default` says, where that is one value or nothing in a list or
+  an object.
 - `compare` lists what changed from one model to another, each named
   type and the entry in turn, and says for each change whether it breaks a
   client that reads values of that type, one that writes them, or both: a

@@ -655,3 +655,66 @@ fn each_kind_of_change_has_its_name() {
     assert!(same(&unread, &unread.clone()));
     assert!(!same(&unread, &Constant::Number("1".to_owned())));
 }
+
+/// A model of `schema`, whose secrets `x-secret` marks.
+fn marked(schema: &str) -> Model {
+    crate::Schema::read_marking("", &[("", schema)], crate::Limits::new(), "x-secret")
+        .unwrap()
+        .model()
+        .unwrap()
+}
+
+#[test]
+fn who_may_see_a_value_is_no_change_of_what_it_is() {
+    let of = |mark: &str| {
+        marked(&format!(
+            r##"{{"$defs": {{
+                "Token": {{"type": "string"{mark}}},
+                "Login": {{"type": "object", "properties": {{"user": {{"type": "string"}}}}{mark}}},
+                "App": {{"type": "object", "properties": {{
+                    "keys": {{"type": "array", "items": {{"type": "string"{mark}}}}},
+                    "kind": {{"type": ["string", "null"]{mark}}}
+                }}, "additionalProperties": {{"type": "integer"{mark}}}}}
+            }}}}"##
+        ))
+    };
+    let (plain, secret) = (of(""), of(r#", "x-secret": true"#));
+    assert_eq!(compare(&plain, &secret), []);
+    assert_eq!(compare(&secret, &plain), []);
+}
+
+#[test]
+fn what_a_secret_is_changes_as_any_value_does() {
+    let of = |ty: &str| {
+        marked(&format!(
+            r#"{{"properties": {{"a": {{{ty}, "x-secret": true}}}}, "additionalProperties": {{"x-secret": true}}}}"#
+        ))
+    };
+    let told = |before: &str, after: &str| {
+        let changes = compare(&of(before), &of(after));
+        let told = changes.iter().map(|change| change.what.name());
+        told.collect::<Vec<_>>()
+    };
+    let (string, words) = (r#""type": "string""#, r#""enum": ["x"]"#);
+    assert_eq!(told(string, words), ["narrowed"]);
+    assert_eq!(told(words, string), ["widened"]);
+    // A field gone is held to what the other members may be, which is any.
+    let gone = marked(r#"{"properties": {"b": {}}, "additionalProperties": {"x-secret": true}}"#);
+    let changes = compare(&of(string), &gone);
+    assert_eq!(
+        changes.first().map(|change| change.breaks_writer),
+        Some(false)
+    );
+    // By the name of an alias of a set.
+    let named = |shape: &str| {
+        marked(&format!(
+            r##"{{"$defs": {{"Set": {{"enum": ["x"], "x-secret": true}}}}, "properties": {{"a": {shape}}}}}"##
+        ))
+    };
+    let changes = compare(
+        &named(r#"{"type": "string"}"#),
+        &named(r##"{"$ref": "#/$defs/Set"}"##),
+    );
+    let told: Vec<&str> = changes.iter().map(|change| change.what.name()).collect();
+    assert_eq!(told, ["narrowed"]);
+}
