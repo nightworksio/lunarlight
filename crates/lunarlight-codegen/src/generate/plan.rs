@@ -246,17 +246,29 @@ pub(super) enum Planned {
 }
 
 impl Body {
+    /// Its fields, where it is a struct or a variant.
+    pub(super) const fn fields(&self) -> Option<&Fields> {
+        match self {
+            Self::Struct(fields) | Self::Variant { fields, .. } => Some(fields),
+            Self::Tagged { .. }
+            | Self::Untagged(_)
+            | Self::Alias(_)
+            | Self::Words(_)
+            | Self::Unrecognised { .. } => None,
+        }
+    }
+
     /// Adds every item it refers to by name to `into`.
     pub(super) fn refers<'a>(&'a self, into: &mut Vec<&'a Reference>) {
-        match self {
-            Self::Struct(fields) | Self::Variant { fields, .. } => {
-                for field in &fields.fields {
-                    field.ty.names(into);
-                }
-                if let Remaining::Typed { ty, .. } = &fields.rest {
-                    ty.names(into);
-                }
+        if let Some(fields) = self.fields() {
+            for field in &fields.fields {
+                field.ty.names(into);
             }
+            if let Remaining::Typed { ty, .. } = &fields.rest {
+                ty.names(into);
+            }
+        }
+        match self {
             Self::Tagged {
                 variants, other, ..
             } => {
@@ -269,7 +281,8 @@ impl Body {
                 }
             }
             Self::Alias(ty) => ty.names(into),
-            Self::Words(_) | Self::Unrecognised { .. } => {}
+            Self::Struct(_) | Self::Variant { .. } | Self::Words(_) | Self::Unrecognised { .. } => {
+            }
         }
     }
 }
@@ -693,10 +706,9 @@ impl<'m> Planner<'m> {
                 }
                 Body::Untagged(planned)
             }
-            Shape::Alias(ty) => self.aliased(ty, item),
             // A shape the model reads and this generator does not know is
-            // written as any value, which holds whatever it is.
-            _ => Body::Alias(Planned::Any),
+            // another name of any value, which holds whatever it is.
+            _ => self.aliased(shape.alias().unwrap_or(&Type::Any), item),
         }
     }
 

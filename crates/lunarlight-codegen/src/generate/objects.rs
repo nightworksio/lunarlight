@@ -123,7 +123,6 @@ pub fn named_objects(model: &Model) -> BTreeSet<&str> {
 /// so as well.
 fn leads(shape: &Shape) -> Option<Vec<&str>> {
     match shape {
-        Shape::Struct(_) | Shape::Tagged(_) => Some(Vec::new()),
         Shape::Untagged(options) => {
             let keys = keyed(options)?;
             let mut names = Vec::new();
@@ -138,13 +137,18 @@ fn leads(shape: &Shape) -> Option<Vec<&str>> {
         }
         Shape::Alias(ty) => match ty.plain() {
             Type::Named(other) => Some(vec![other.as_str()]),
-            Type::Inline(shape) if matches!(**shape, Shape::Struct(_) | Shape::Tagged(_)) => {
-                Some(Vec::new())
-            }
+            // A named object marked a secret is written in place.
+            Type::Inline(shape) => is_object(shape).then(Vec::new),
             _ => None,
         },
-        _ => None,
+        // No object is a shape this generator does not know.
+        _ => is_object(shape).then(Vec::new),
     }
+}
+
+/// Whether a type of the shape `shape` is an object by itself.
+const fn is_object(shape: &Shape) -> bool {
+    matches!(shape, Shape::Struct(_) | Shape::Tagged(_))
 }
 
 /// The name `language` writes each of the model's types by, by its name in
@@ -194,7 +198,6 @@ fn reach<'m>(
     let definition = model.definition(name)?;
     let item = plan.named.get(name)?;
     match &definition.shape {
-        Shape::Struct(_) | Shape::Tagged(_) => found.push(item.name.clone()),
         Shape::Untagged(options) => {
             let keys = keyed(options)?;
             let named = |option: &Type| matches!(option.plain(), Type::Named(_));
@@ -216,7 +219,7 @@ fn reach<'m>(
             Type::Named(other) => reach(model, plan, other, seen, found)?,
             // A named object marked a secret is written in place, under a
             // name of its own.
-            Type::Inline(shape) if matches!(**shape, Shape::Struct(_) | Shape::Tagged(_)) => {
+            Type::Inline(shape) if is_object(shape) => {
                 let mut items = Vec::new();
                 plan.item(item.id)?.body.refers(&mut items);
                 found.extend(items.into_iter().map(|each| each.name.clone()));
@@ -225,7 +228,7 @@ fn reach<'m>(
             _ => return None,
         },
         // Nor is a shape this generator does not know.
-        _ => return None,
+        shape => found.push(is_object(shape).then(|| item.name.clone())?),
     }
     Some(())
 }

@@ -19,7 +19,7 @@
 
 use super::layout::width;
 use super::plan::{Body, Fields, Plan, Planned, Reference, Remaining};
-use super::secret::holds;
+use super::secret::{holds, parts};
 
 /// The characters a name has none of in a path: each is written as `~` and
 /// its place here.
@@ -196,8 +196,12 @@ impl Hidden {
                 .iter()
                 .flat_map(|option| self.option(plan, option))
                 .collect(),
-            Body::Alias(ty) => self.within(ty),
-            Body::Words(_) | Body::Unrecognised { .. } => Vec::new(),
+            // The one type an alias names: a closed set holds none, and nor
+            // does what a union was not generated with.
+            Body::Alias(_) | Body::Words(_) | Body::Unrecognised { .. } => {
+                let held = parts(body).into_iter();
+                held.flat_map(|ty| self.within(ty)).collect()
+            }
         }
     }
 

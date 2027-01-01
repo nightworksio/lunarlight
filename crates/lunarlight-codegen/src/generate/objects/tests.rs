@@ -152,3 +152,23 @@ fn an_option_that_is_no_object_leads_nowhere_and_the_objects_show_their_number()
     let shown = format!("{:?}", Objects::new(&model, Language::Php));
     assert_eq!(shown, "Objects { types: 2, .. }");
 }
+
+/// A named object whose schema marks it is written in place, under a name of
+/// its own, and is the one object it was.
+#[test]
+fn an_object_marked_a_secret_is_one_and_a_text_marked_so_is_none() {
+    let text = r##"{"$defs": {
+        "Login": {"type": "object", "x-secret": true, "properties": {"word": {"type": "string"}}},
+        "Key": {"type": "string", "x-secret": true},
+        "Either": {"oneOf": [{"$ref": "#/$defs/Login"}]}
+    }}"##;
+    let limits = lunarlight_schema::Limits::new();
+    let schema = Schema::read_marking("", &[("", text)], limits, "x-secret").unwrap();
+    let model = schema.model().unwrap();
+    assert!(named_objects(&model).into_iter().eq(["Either", "Login"]));
+    let objects = Objects::new(&model, Language::Php);
+    let login = objects.named("Login").unwrap();
+    assert_eq!(login.len(), 1, "{login:?}");
+    assert_eq!(objects.named("Either"), Some(login));
+    assert_eq!(objects.named("Key"), None);
+}

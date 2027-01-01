@@ -319,10 +319,7 @@ impl<'a> Rust<'a> {
             .iter()
             .filter_map(|choice| {
                 let item = self.plan.item(choice.item.id)?;
-                match &item.body {
-                    Body::Variant { fields, .. } => Some((choice, item, fields)),
-                    _ => None,
-                }
+                Some((choice, item, item.body.fields()?))
             })
             .collect();
         if held

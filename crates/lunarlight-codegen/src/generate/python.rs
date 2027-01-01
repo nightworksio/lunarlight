@@ -635,7 +635,6 @@ fn constants(values: &[Constant]) -> String {
     let mut literals = Vec::new();
     let mut float = false;
     let mut none = false;
-    let mut any = false;
     for value in values {
         match value {
             Constant::Null => none = true,
@@ -644,9 +643,6 @@ fn constants(values: &[Constant]) -> String {
             Constant::Number(written) if whole(written) => literals.push(written.clone()),
             Constant::Number(_) => float = true,
             Constant::String(text) => literals.push(literal(text)),
-            // A constant of a kind this generator does not know is any
-            // value.
-            _ => any = true,
         }
     }
     let mut parts = Vec::with_capacity(3);
@@ -655,9 +651,6 @@ fn constants(values: &[Constant]) -> String {
     }
     if float {
         parts.push("float".to_owned());
-    }
-    if any {
-        parts.push("_typing.Any".to_owned());
     }
     if none {
         parts.push("None".to_owned());

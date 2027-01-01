@@ -1,6 +1,7 @@
 //! Which types of a plan hold a secret, and what a language that prints a
 //! value by its fields leaves out for one.
 
+use std::collections::BTreeSet;
 use std::fmt;
 
 use super::plan::{Body, Item, Plan, Planned, Remaining};
@@ -67,14 +68,11 @@ pub(super) fn secretly(body: &Body) -> bool {
 /// Whether a value of the item at `id` holds a secret, itself or through any
 /// type it names.
 pub(super) fn holds(plan: &Plan, id: usize) -> bool {
-    let mut seen = vec![false; plan.items.len()];
+    let mut seen = BTreeSet::new();
     let mut next = vec![id];
     while let Some(at) = next.pop() {
-        match seen.get_mut(at) {
-            Some(visited) if !*visited => *visited = true,
-            _ => continue,
-        }
-        let Some(item) = plan.item(at) else {
+        let unseen = plan.item(at).filter(|_| seen.insert(at));
+        let Some(item) = unseen else {
             continue;
         };
         if item.secret || secretly(&item.body) {
@@ -96,7 +94,7 @@ pub(super) fn reaches(plan: &Plan, planned: &Planned) -> bool {
 }
 
 /// Each type `body` holds.
-fn parts(body: &Body) -> Vec<&Planned> {
+pub(super) fn parts(body: &Body) -> Vec<&Planned> {
     match body {
         Body::Struct(fields) | Body::Variant { fields, .. } => {
             let mut parts: Vec<&Planned> = fields.fields.iter().map(|field| &field.ty).collect();
@@ -132,7 +130,7 @@ fn marked(planned: &Planned) -> bool {
 /// it holds a secret, or names an alias or a union that does, which has no
 /// class of its own to leave it out. A class it names leaves out its own.
 pub(super) fn hides(plan: &Plan, planned: &Planned) -> bool {
-    let mut seen = vec![false; plan.items.len()];
+    let mut seen = BTreeSet::new();
     let mut next = vec![planned];
     while let Some(at) = next.pop() {
         if marked(at) {
@@ -141,14 +139,9 @@ pub(super) fn hides(plan: &Plan, planned: &Planned) -> bool {
         let mut named = Vec::new();
         at.names(&mut named);
         for item in named {
-            let Some(body) = plan.item(item.id).map(|item| &item.body) else {
-                continue;
-            };
-            match seen.get_mut(item.id) {
-                Some(visited) if !*visited => *visited = true,
-                _ => continue,
-            }
-            if matches!(body, Body::Alias(_) | Body::Untagged(_)) {
+            let unseen = plan.item(item.id).filter(|_| seen.insert(item.id));
+            if let Some(body @ (Body::Alias(_) | Body::Untagged(_))) = unseen.map(|item| &item.body)
+            {
                 next.extend(parts(body));
             }
         }
