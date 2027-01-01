@@ -161,17 +161,10 @@ message = "{$what} ({$reason})"
 arguments.what = { kind = "message", shown = "public" }
 arguments.reason = { kind = "text", shown = "public", holds = "name" }
 
-[part.status]
-note = "What is one of the messages under `reason`, or one around it. The status is the HTTP status the vendor answered with."
-message = "{$what} ({$status :integer useGrouping=never})"
+[part.code]
+note = "What is one of the messages under `reason`, or one around it. The code is the vendor's own word for its refusal, and stays as it is."
+message = "{$what}: {$code}"
 arguments.what = { kind = "message", shown = "public" }
-arguments.status = { kind = "whole", shown = "public" }
-
-[part.status_code]
-note = "What is one of the messages under `reason`, or one around it. The status is the HTTP status the vendor answered with, and the code the vendor's own word for it."
-message = "{$what} ({$status :integer useGrouping=never} {$code})"
-arguments.what = { kind = "message", shown = "public" }
-arguments.status = { kind = "whole", shown = "public" }
 arguments.code = { kind = "text", shown = "private", holds = "name" }
 
 [part.needed]
@@ -215,10 +208,6 @@ arguments.count = { kind = "whole", shown = "public" }
 arguments.most = { kind = "whole", shown = "public" }
 
 # In three sentences: what happened, what it means and what to do.
-
-[explained.unasked]
-note = "A chat is a service such as Slack, Discord, Matrix or Mastodon."
-message = "Nothing was sent to the chat."
 
 [explained.unposted]
 note = "A chat is a service such as Slack, Discord, Matrix or Mastodon."
@@ -307,14 +296,6 @@ message = "The post does not fit the messages the chat takes."
 [explained.fit.todo]
 note = "The limits are how long a message may be."
 message = "Shorten the title, the link or the text, or raise the limits where the chat takes more."
-
-[explained.later.what]
-note = "A chat is a service such as Slack, Discord, Matrix or Mastodon."
-message = "The chat asks to be asked again later."
-
-[explained.later.todo]
-note = "The wait is the one the chat asked for."
-message = "Send the message again once the wait it asked for has passed."
 
 [explained.auth.what]
 note = "A credential is a token or a webhook the chat issued."

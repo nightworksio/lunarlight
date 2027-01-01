@@ -192,15 +192,10 @@ message = "{$what} ({$reason})"
 state = "draft"
 source = "bbb167971320ee03"
 
-[part.status]
-message = "{$what} ({$status :integer useGrouping=never})"
-state = "draft"
-source = "75a70cf555337a5e"
-
-[part.status_code]
-message = "{$what} ({$status :integer useGrouping=never} {$code})"
-state = "draft"
-source = "f9da1572a0a73909"
+[part.code]
+message = "{$what}: {$code}"
+state = "reviewed"
+source = "1aea4549bb176037"
 
 [part.needed]
 message = "{$what}, met {$needed} nodig"
@@ -231,11 +226,6 @@ source = "6ec0e7bcdb789a53"
 message = "{$what}: het zijn {$count :integer useGrouping=never} knoppen, en mogen er {$most :integer useGrouping=never} zijn"
 state = "draft"
 source = "9fe7438010d3702d"
-
-[explained.unasked]
-message = "Er is niets naar de chat verstuurd."
-state = "draft"
-source = "706c0f6187a03954"
 
 [explained.unposted]
 message = "De chat nam het bericht niet aan, en niemand leest het."
@@ -346,16 +336,6 @@ source = "332f1a6d5c66c51a"
 message = "Verkort de titel, de link of de tekst, of verhoog de limieten waar de chat meer aanneemt."
 state = "draft"
 source = "9828c6d82aaf8f5d"
-
-[explained.later.what]
-message = "De chat vraagt om het later opnieuw te vragen."
-state = "draft"
-source = "5f50d062c9d33cd7"
-
-[explained.later.todo]
-message = "Stuur het bericht opnieuw zodra de gevraagde wachttijd voorbij is."
-state = "draft"
-source = "70ffb4b6bed86299"
 
 [explained.auth.what]
 message = "De chat nam de credential niet aan, of die mag daar niet posten."

@@ -421,13 +421,10 @@ impl Error {
         if let Some(markdown) = self.markdown {
             told = messages::part_markdown(&told, markdown.name()).into_owned();
         }
-        told = match (self.answered.status(), self.answered.code()) {
-            (Some(status), Some(code)) => {
-                messages::part_status_code(&told, status, code).into_owned()
-            }
-            (Some(status), None) => messages::part_status(&told, status).into_owned(),
-            _ => told,
-        };
+        told = self.answered.around(&told);
+        if let Some(code) = self.answered.code() {
+            told = messages::part_code(&told, code).into_owned();
+        }
         if let Some(needed) = self.needed() {
             told = messages::part_needed(&told, needed).into_owned();
         }

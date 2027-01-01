@@ -205,22 +205,11 @@ pub(crate) fn part_markdown<'m>(what: &'m dyn Says, reason: &'m str) -> Message<
         .public("reason", reason)
 }
 
-/// What is one of the messages under `reason`, or one around it. The status is the HTTP status the vendor answered with.
-pub(crate) fn part_status(what: &dyn Says, status: impl Into<Whole>) -> Message<'_> {
-    let status: Whole = status.into();
-    let english = format!("{what} ({status})");
-    Message::new("chat.part.status", english)
+/// What is one of the messages under `reason`, or one around it. The code is the vendor's own word for its refusal, and stays as it is.
+pub(crate) fn part_code<'m>(what: &'m dyn Says, code: &'m str) -> Message<'m> {
+    let english = format!("{what}: {code}");
+    Message::new("chat.part.code", english)
         .public("what", what.said())
-        .public("status", status)
-}
-
-/// What is one of the messages under `reason`, or one around it. The status is the HTTP status the vendor answered with, and the code the vendor's own word for it.
-pub(crate) fn part_status_code<'m>(what: &'m dyn Says, status: impl Into<Whole>, code: &'m str) -> Message<'m> {
-    let status: Whole = status.into();
-    let english = format!("{what} ({status} {code})");
-    Message::new("chat.part.status_code", english)
-        .public("what", what.said())
-        .public("status", status)
         .private("code", code)
 }
 
@@ -282,12 +271,6 @@ pub(crate) fn part_buttons(what: &dyn Says, count: impl Into<Whole>, most: impl 
         .public("what", what.said())
         .public("count", count)
         .public("most", most)
-}
-
-/// A chat is a service such as Slack, Discord, Matrix or Mastodon.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_unasked() -> Sentence<'static> {
-    Sentence::plain("chat.explained.unasked", "Nothing was sent to the chat.")
 }
 
 /// A chat is a service such as Slack, Discord, Matrix or Mastodon.
@@ -420,18 +403,6 @@ pub(crate) const fn explained_fit_what() -> Sentence<'static> {
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_fit_todo() -> Sentence<'static> {
     Sentence::plain("chat.explained.fit.todo", "Shorten the title, the link or the text, or raise the limits where the chat takes more.")
-}
-
-/// A chat is a service such as Slack, Discord, Matrix or Mastodon.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_later_what() -> Sentence<'static> {
-    Sentence::plain("chat.explained.later.what", "The chat asks to be asked again later.")
-}
-
-/// The wait is the one the chat asked for.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_later_todo() -> Sentence<'static> {
-    Sentence::plain("chat.explained.later.todo", "Send the message again once the wait it asked for has passed.")
 }
 
 /// A credential is a token or a webhook the chat issued.

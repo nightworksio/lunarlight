@@ -1,7 +1,7 @@
 //! A post that was not cut, its request not written, or its message not
 //! posted, explained.
 
-use lunarlight_http::Credential;
+use lunarlight_http::{Credential, ServiceAnswer};
 use lunarlight_problem::{Code, Explain, Problem};
 use lunarlight_said::Sentence;
 
@@ -33,7 +33,7 @@ fn means(kind: Kind) -> Sentence<'static> {
         // A delivery was not read: nothing it asks is done.
         Kind::Unvouched | Kind::Unread => messages::explained_unheard(),
         // The post or the target was refused before the vendor was asked.
-        _ => messages::explained_unasked(),
+        _ => ServiceAnswer::explained_unasked(),
     }
 }
 
@@ -90,10 +90,11 @@ fn told(kind: Kind) -> (Sentence<'static>, Sentence<'static>) {
             messages::explained_fit_what(),
             messages::explained_fit_todo(),
         ),
-        Kind::RateLimited | Kind::Down => (
-            messages::explained_later_what(),
-            messages::explained_later_todo(),
-        ),
+        // A wait is asked for as every service asks for one.
+        Kind::RateLimited | Kind::Down => {
+            let (what, _, todo) = ServiceAnswer::explained_waiting();
+            (what, todo)
+        }
         Kind::AuthFailed => (
             messages::explained_auth_what(),
             messages::explained_auth_todo(),
@@ -132,7 +133,7 @@ mod tests {
     use super::*;
     use crate::Vendor;
 
-    const UNASKED: &str = "Nothing was sent to the chat.";
+    const UNASKED: &str = "Nothing was asked of the service.";
     const UNPOSTED: &str = "The chat did not take the message, and no one reads it.";
     const UNHEARD: &str = "Nothing it asks is done, and no answer is sent.";
 
@@ -160,8 +161,8 @@ mod tests {
         let answered =
             |kind| Error::of(kind, Vendor::Slack).answered(400, Some("no_service"), None, None);
         for (error, what) in [
-            (answered(Kind::RateLimited), "The chat asks"),
-            (answered(Kind::Down), "The chat asks"),
+            (answered(Kind::RateLimited), "The service asks"),
+            (answered(Kind::Down), "The service asks"),
             (answered(Kind::AuthFailed), "The chat did not take"),
             (answered(Kind::Gone), "The webhook or the channel is gone"),
             (answered(Kind::TooLarge), "The chat answered"),
