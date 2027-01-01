@@ -132,6 +132,9 @@ which checks RSA over SHA-1, is off unless a build opts in: SHA-1's
 collisions are within reach, and what still needs it is a TPM's
 attestation.
 
+`problem`, off by default too, has each error explain itself as a
+`lunarlight_problem::Problem`.
+
 ## Lunarlight
 
 One of [Lunarlight](../../README.md)'s independent components: take it alone,

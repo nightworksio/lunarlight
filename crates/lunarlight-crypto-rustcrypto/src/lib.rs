@@ -129,6 +129,9 @@
 //! which checks RSA over SHA-1, is off unless a build opts in: SHA-1's
 //! collisions are within reach, and what still needs it is a TPM's
 //! attestation.
+//!
+//! `problem`, off by default too, has each error explain itself as a
+//! `lunarlight_problem::Problem`.
 
 #![forbid(unsafe_code)]
 
@@ -145,6 +148,8 @@ mod keys;
 mod ml_dsa;
 #[cfg(feature = "pkcs12")]
 mod pkcs12;
+#[cfg(feature = "problem")]
+mod problem;
 #[cfg(feature = "push")]
 mod push;
 #[cfg(feature = "rsa")]
