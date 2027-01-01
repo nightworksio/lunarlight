@@ -356,6 +356,14 @@ it; the data formats themselves are in [L1 formats](l1-formats.md).
 - `_redacted(name, value)` answers a copy with `[REDACTED]` in place of each
   secret. Where a secret may be in a value and the value is not what its type
   says, all of it is replaced. A member no type names is copied as it is.
+- `_hiding(name, value)` holds the value in a dict that prints as that copy
+  does, by `repr`, a log, `pprint` and in whatever holds it. It is else the
+  dict it is: read, compared and written as JSON as the value.
+- Each dict and list read out of it hides its own, and so does what is put in
+  later, a copy, a pickled one, and `|` with a plain dict on either side.
+- A text or a number read out of it is the value and prints, and so does what
+  `dict(held)`, `{**held}` or `json.dumps` makes of it. Both functions take the
+  text shown in place of a secret, `[REDACTED]` by default.
 - `defaults` writes a field that may be left out as what its schema's
   `default` says: serde's `default` in Rust, the field's own in Python and
   PHP, `@default` in its doc in TypeScript. One its type does not hold, a list
