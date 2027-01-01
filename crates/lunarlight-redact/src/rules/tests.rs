@@ -372,6 +372,12 @@ fn a_stream_holds_back_the_lines_of_a_body_an_end_could_run_back_over() {
     let keyed = format!("{begin}{full}\n");
     assert_eq!(held(&keyed), keyed.len());
     assert_eq!(held(&format!("{end}{keyed}")), 0);
+}
+
+#[test]
+fn a_stream_holds_back_no_line_of_a_key_that_is_open() {
+    let standard = rules(&[], Shape::standard().unwrap());
+    let full = "QUJD".repeat(16);
     // The lines of a key that is open are its own, and the line that is not
     // one of them may be of another.
     let open = Carried {
@@ -392,7 +398,17 @@ fn a_stream_holds_back_the_lines_of_a_body_an_end_could_run_back_over() {
     // A key goes on past no marker, and where another begins in it, that one
     // goes on.
     let bare = joined("MIIEvQIB<>ADANBg") + &"QUJD".repeat(12);
-    assert_eq!(held(&format!("{bare}\n")), 0);
+    let unopened = format!("{bare}\n");
+    assert_eq!(
+        standard.held_back(
+            unopened.as_bytes(),
+            unopened.len(),
+            None,
+            &mut Looked::default(),
+            &mut Vec::new()
+        ),
+        0
+    );
     for (text, to) in [
         (format!("{full}\n{full}[X]{full}\n"), 65),
         (format!("[X]Version: 1{full}\n{full}\n"), 0),
