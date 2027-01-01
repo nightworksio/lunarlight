@@ -1,0 +1,11 @@
+{
+  "component": "schedule",
+  "case": "cron/refused/step-past-the-days",
+  "input": {
+    "text": "0 0 */32 * *"
+  },
+  "expect": {
+    "error": "step",
+    "field": "day"
+  }
+}
