@@ -17,10 +17,10 @@ use crate::messages;
 /// implementation reads the same numbers.
 const MOST_NUMBER: u64 = (1 << 53) - 1;
 
-/// The longest event that is read, in bytes: the most GitHub sends of a
+/// The longest event that is read, in bytes, 25 MiB: the most GitHub sends of a
 /// webhook's payload, which is what the file of a job's event holds. One
 /// longer is a stranger's text and not GitHub's, and is not read.
-pub const MOST_EVENT_BYTES: usize = 25 * 1024 * 1024;
+pub const MOST_EVENT_BYTES: usize = 26_214_400;
 
 /// The environment variables a CI set for a job, as the caller read them.
 ///
