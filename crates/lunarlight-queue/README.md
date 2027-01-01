@@ -210,6 +210,17 @@ partition of its own. `KvQueue::names` reads the name of every queue it was
 sent to from a small index under `lunarlight-queue`, for what reaches them
 all.
 
+`KvQueue` keeps a message and what is told of it in one value of the store.
+It refuses a message that leaves less than 512 bytes of the store's largest
+value, and cuts the reason one is set aside for to what is left.
+
+One sent before with less room keeps its place and holds up no other. Where
+no try of it can be counted it is listed among those set aside, and taken up
+again or let go of by hand.
+
+`Backlog::poll` handles every message it claimed of every queue, and then
+answers the first failure there was.
+
 A host whose queue carries one body sends the event
 `Outgoing::envelope` writes, and reads it back with `Queues::open`;
 it does with each delivery what its `Verdict` says, and keeps a

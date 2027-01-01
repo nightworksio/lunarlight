@@ -5,11 +5,14 @@ use lunarlight_testkit::conformance::together;
 use lunarlight_testkit::{FakeKv, FalselyCurrent, LaggingKv, StoppedClock, a_turn};
 
 use super::*;
+use crate::table::UNREADABLE;
 use crate::testing::{event, id, mail, mail_queue, note, now};
+use crate::tries::{Aside, AsideKind};
 
 mod batches;
 mod entries;
 mod overtaken;
+mod room;
 
 /// How long the tests' queue claims a message for.
 const HELD_FOR: Duration = Duration::from_secs(60);
