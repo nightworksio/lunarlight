@@ -120,7 +120,8 @@ The other engines that speak to a service are in
   and Forgejo's `X-Total-Count` or `total_count`. A page with no `Link` is
   full by the size its own URL asks for, which the listing reads back from
   it. GitHub lists at most `GITHUB_MOST_FILES` of a pull request's files, so
-  as many are never whole. A poll that ends short of the count is `cut`.
+  as many are never whole, nor as many as `GITHUB_MOST_PULL_COMMITS` of its
+  commits. A poll that ends short of the count is `cut`.
 - A listing of issues, pull requests, commits, releases, an owner's
   activity or a repository's alerts is read back by a poll with
   `List::read_back`, a `Flow` through `http`'s `ReadBack`, as
@@ -390,6 +391,20 @@ The other engines that speak to a service are in
   (`read:user`), and `identity_scopes(forge)` answers a forge's. Where a
   sign-in asks for them is `oauth`'s `vendors::forge`. The token is a secret
   the caller binds to the forge's hosts.
+- `Api::account` reads an account by its login and `Api::account_by_id` by
+  its number, as a `Login`. GitLab by a login and Forgejo by a number
+  answer a search, so the account found is the one asked for among those
+  listed, or none.
+- `Api::token_scopes` reads a token's scopes: `Told`, none of them among
+  that, or `Untold`. GitHub's are its `X-OAuth-Scopes`, and an answer
+  without it tells none, as to an app's token or a fine-grained one.
+  GitLab's are its token's own; one with granular scopes, or that is no
+  access token, is untold. Forgejo is `unsupported`. A header that is no
+  list of scopes is `malformed`.
+- `Repository::pull_commits` lists a pull request's commits. A commit names
+  the accounts its forge tied its author and its committer to, an empty
+  object among GitHub's read as none. Each name and address is what the
+  commit's maker typed.
 - A hostile answer is a refusal of a named kind. A login past
   `MOST_LOGIN`, a name past `MOST_DISPLAY_NAME`, an address taken past
   `MOST_EMAIL` and a list past `MOST_EMAILS` are `too_long`. A number

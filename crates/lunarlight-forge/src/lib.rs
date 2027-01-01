@@ -198,6 +198,16 @@
 //!   [`Api::login`] reads the account alone in one request, a flow that is
 //!   [`ReadingLogin`] a [`Login`]: its number, its login and its name, and
 //!   on GitLab with a job token the account whose job it is.
+//!   [`Api::account`] and [`Api::account_by_id`] read any other account so, a
+//!   flow that is [`ReadingAccount`], by its login or its number.
+//! - What a token may do: [`Api::token_scopes`], a flow that is
+//!   [`ReadingScopes`], reads its [`TokenScopes`], and
+//!   [`TokenScopes::of_github`] those any answer of GitHub's names in a
+//!   header. A token of no scopes is told from one whose forge tells none,
+//!   as a GitHub App's.
+//! - A pull request's commits: [`Repository::pull_commits`] lists them, and a
+//!   list as long as GitHub's longest, [`GITHUB_MOST_PULL_COMMITS`], is never
+//!   whole. Whom a commit names as its author is what its maker typed.
 //! - An answer that is not the JSON it should be is refused with the member
 //!   that did not read, [`Error::detail`], by the name this crate reads it by
 //!   and never with what the answer holds, which may be a secret.
@@ -370,6 +380,7 @@ mod repository;
 mod rerun;
 mod review;
 mod runs;
+mod scopes;
 mod single;
 mod state;
 #[cfg(test)]
@@ -406,7 +417,7 @@ pub use check::{
     Requiring,
 };
 pub use comment::Comment;
-pub use commit::{Commit, Person};
+pub use commit::{Commit, GITHUB_MOST_PULL_COMMITS, Person};
 pub use compare::{ChangedFile, CompareStatus, Compared, FileStatus, GITHUB_MOST_FILES};
 pub use counts::IssueCounts;
 pub use dated::{Dated, Dating};
@@ -444,7 +455,7 @@ pub use issue::{Issue, NewIssue};
 pub use keep::{Keeping, Kept, On};
 pub use list::{List, Listed};
 pub use located::Located;
-pub use login::{Login, ReadingLogin};
+pub use login::{Login, ReadingAccount, ReadingLogin};
 pub use lunarlight_http::{Cursor, Flow, Polled, Step, Validators, run};
 pub use merging::{Merge, MergeMethod, Merged, Merging, Update, Updating};
 pub use milestone::Milestone;
@@ -472,6 +483,7 @@ pub use report::{
 pub use repository::{MOST_GITLAB_NAMES, MOST_NAME, MOST_NUMBER, MOST_PATH, Repository};
 pub use review::{Approval, Review, ReviewState};
 pub use runs::{CheckSuite, CommitStatus, Job, JobQuery, Run, RunQuery};
+pub use scopes::{ReadingScopes, TokenScopes};
 pub use single::{Acting, Create, Get};
 pub use state::{State, Which};
 pub use tag::{ObjectKind, Tag, TagTarget, Tagging};

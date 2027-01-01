@@ -408,6 +408,18 @@ fn token(_: Forge, body: &[u8]) -> Result<Option<TokenInfo>, Error> {
     }))
 }
 
+/// The scopes of the GitLab token `body` holds, where they say what it may
+/// do: nothing of one with granular scopes, which are permissions, nor of one
+/// that names none, as GitLab gives a token one or the other and an older
+/// one does not name the granular ones to the token itself.
+pub(crate) fn token_scopes(body: &[u8]) -> Result<Option<Vec<String>>, Error> {
+    let read: LabToken = json(body)?;
+    let granular = read
+        .granular_scopes
+        .is_some_and(|scopes| !scopes.is_empty());
+    Ok(Some(read.scopes).filter(|scopes| !granular && !scopes.is_empty()))
+}
+
 impl Repository {
     /// The flow that reads the access its own token has to it, as the
     /// forge describes the repository to that token: GitHub's and

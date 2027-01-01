@@ -105,3 +105,84 @@ fn a_login_and_a_name_as_long_as_may_be_are_read() {
         (1, login.as_str(), Some(name.as_str()))
     );
 }
+
+#[test]
+fn an_account_is_read_by_its_login_or_its_number_where_each_forge_tells_one() {
+    let (lab_list, search) = (format!("[{LAB}]"), format!(r#"{{"data": [{HUB}]}}"#));
+    for (api, id, by_login, listed, by_id, one, name) in [
+        (
+            Api::github(),
+            583_231,
+            "https://api.github.com/users/Octocat",
+            HUB,
+            "https://api.github.com/user/583231",
+            HUB,
+            "The Octocat",
+        ),
+        (
+            Api::codeberg(),
+            583_231,
+            "https://codeberg.org/api/v1/users/Octocat",
+            HUB,
+            "https://codeberg.org/api/v1/users/search?uid=583231",
+            search.as_str(),
+            "Mona Lisa",
+        ),
+        (
+            Api::gitlab(),
+            7,
+            "https://gitlab.com/api/v4/users?username=Ana",
+            lab_list.as_str(),
+            "https://gitlab.com/api/v4/users/7",
+            LAB,
+            "Ana Vidal",
+        ),
+    ] {
+        let login = if id == 7 { "Ana" } else { "Octocat" };
+        let flow = api.account(login).unwrap();
+        let (sent, found) = asked(flow, &[(200, listed)]);
+        assert_eq!(sent, [format!("GET {by_login}")]);
+        let found = found.unwrap().unwrap();
+        assert_eq!(
+            read(&found),
+            (id, login.to_lowercase().as_str(), Some(name))
+        );
+        let (sent, again) = asked(api.account_by_id(id).unwrap(), &[(200, one)]);
+        assert_eq!(sent, [format!("GET {by_id}")]);
+        assert_eq!(again.unwrap(), Some(found));
+        for flow in [api.account(login), api.account_by_id(id)] {
+            let (_, gone) = asked(flow.unwrap(), &[(404, "{}")]);
+            assert_eq!(gone.unwrap(), None);
+        }
+        let (_, refused) = asked(api.account(login).unwrap(), &[(403, "{}")]);
+        assert_eq!(refused.unwrap_err().reason(), Kind::Forbidden);
+        for bad in ["", "..", "a/b"] {
+            let refused = api.account(bad).map(|_| ()).unwrap_err();
+            assert_eq!(refused.reason(), Kind::BadName, "{bad}");
+        }
+        let past = api.account_by_id(crate::MOST_NUMBER + 1).map(|_| ());
+        assert_eq!(past.unwrap_err().reason(), Kind::BadName);
+    }
+}
+
+/// A forge that does not take the search as it was asked lists everybody,
+/// and the first of them is nobody that was asked for.
+#[test]
+fn an_account_found_by_a_search_is_the_one_asked_for() {
+    let others = r#"[{"id": 1, "username": "root"}, {"id": 7, "username": "ANA"}]"#;
+    let (_, found) = asked(Api::gitlab().account("ana").unwrap(), &[(200, others)]);
+    assert_eq!(found.unwrap().map(|found| found.id()), Some(7));
+    let (_, none) = asked(Api::gitlab().account("eve").unwrap(), &[(200, others)]);
+    assert_eq!(none.unwrap(), None);
+    let all = r#"{"data": [{"id": 1, "login": "root"}, {"id": 7, "login": "ana"}]}"#;
+    let (_, found) = asked(Api::codeberg().account_by_id(7).unwrap(), &[(200, all)]);
+    assert_eq!(found.unwrap().map(|found| found.id()), Some(7));
+    let (_, none) = asked(Api::codeberg().account_by_id(2).unwrap(), &[(200, all)]);
+    assert_eq!(none.unwrap(), None);
+    let long = format!(
+        r#"[{{"id": 1, "username": "{}"}}]"#,
+        "a".repeat(MOST_LOGIN + 1)
+    );
+    let (_, refused) = asked(Api::gitlab().account("eve").unwrap(), &[(200, &long)]);
+    assert_eq!(refused.unwrap_err().reason(), Kind::TooLong);
+}

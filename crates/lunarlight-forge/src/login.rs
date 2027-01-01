@@ -1,6 +1,7 @@
-//! Whose account a token is, by its login alone: what a write that names
-//! its account, or a check of whom a CI job acts as, asks for without the
-//! account's addresses.
+//! An account by its login, its number and the name it shows: the one a
+//! token is, as a write that names its account, or a check of whom a CI job
+//! acts as, asks for without the account's addresses; or any other, asked
+//! for by its login or its number.
 //!
 //! [`Api::identity`] asks GitHub and Forgejo for the account's addresses
 //! as well, which needs a scope a token for writing seldom has and which a
@@ -10,17 +11,27 @@
 //! whose job it is
 //! (<https://docs.gitlab.com/api/jobs/#retrieve-job-with-a-job-token>), so
 //! a GitLab job token is asked there.
+//!
+//! Any other account is read where each forge tells one: GitHub's at
+//! `/users/{username}` and `/user/{account_id}`
+//! (<https://docs.github.com/en/rest/users/users>), GitLab's at
+//! `/users?username=` and `/users/:id`
+//! (<https://docs.gitlab.com/api/users/>), and Forgejo's at
+//! `/users/{username}` and, by its number, `/users/search?uid=`, which its
+//! API description names (<https://codeberg.org/api/swagger>).
 
-use lunarlight_http::{Flow, Method, Request, Response, Step};
+use lunarlight_http::{Flow, Method, Request, Response, Step, status};
 use serde::Deserialize;
 
 use crate::answer::{checked, filled, json, number};
 use crate::api::{Api, Forge};
 use crate::error::{Error, Kind};
 use crate::identity::{ForgejoSelf, HubSelf, MOST_DISPLAY_NAME, MOST_LOGIN};
+use crate::owner::login_segment;
+use crate::repository::{numbered, queried};
 
-/// The account a token is, by its number, its login and the name it shows,
-/// and none of its addresses.
+/// An account, the one a token is or one asked for, by its number, its login
+/// and the name it shows, and none of its addresses.
 ///
 /// Its login and its name are as the forge wrote them, texts their holder
 /// chose, so a caller shows them as a stranger's.
@@ -51,6 +62,47 @@ impl Login {
     #[must_use]
     pub fn name(&self) -> Option<&str> {
         self.name.as_deref()
+    }
+}
+
+impl Login {
+    /// The account numbered `id`, of the login `handle` and the name `name`.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::TooLong`] where the login or the name is longer than is read.
+    fn of(id: u64, handle: String, name: Option<String>) -> Result<Self, Error> {
+        let named_long = name
+            .as_ref()
+            .is_some_and(|name| name.len() > MOST_DISPLAY_NAME);
+        if handle.len() > MOST_LOGIN || named_long {
+            return Err(Error::new(Kind::TooLong));
+        }
+        Ok(Self { id, handle, name })
+    }
+}
+
+impl TryFrom<HubSelf> for Login {
+    type Error = Error;
+
+    fn try_from(read: HubSelf) -> Result<Self, Error> {
+        Self::of(read.id, read.login, read.name)
+    }
+}
+
+impl TryFrom<ForgejoSelf> for Login {
+    type Error = Error;
+
+    fn try_from(read: ForgejoSelf) -> Result<Self, Error> {
+        Self::of(read.id, read.login, read.full_name)
+    }
+}
+
+impl TryFrom<LabUser> for Login {
+    type Error = Error;
+
+    fn try_from(read: LabUser) -> Result<Self, Error> {
+        Self::of(read.id, read.username, read.name)
     }
 }
 
@@ -102,39 +154,148 @@ impl Flow for ReadingLogin {
     /// than is read.
     fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
         let body = checked(self.forge, &response)?;
-        let (id, login, name) = match (self.forge, self.job) {
-            (Forge::GitLab, true) => {
-                let read: LabJob = json(body)?;
-                (read.user.id, read.user.username, read.user.name)
-            }
-            (Forge::GitLab, false) => {
-                let read: LabUser = json(body)?;
-                (read.id, read.username, read.name)
-            }
-            (Forge::GitHub, _) => {
-                let read: HubSelf = json(body)?;
-                (read.id, read.login, read.name)
-            }
-            (Forge::Forgejo, _) => {
-                let read: ForgejoSelf = json(body)?;
-                (read.id, read.login, read.full_name)
-            }
+        let login = match (self.forge, self.job) {
+            (Forge::GitLab, true) => Login::try_from(json::<LabJob>(body)?.user),
+            (Forge::GitLab, false) => Login::try_from(json::<LabUser>(body)?),
+            (Forge::GitHub, _) => Login::try_from(json::<HubSelf>(body)?),
+            (Forge::Forgejo, _) => Login::try_from(json::<ForgejoSelf>(body)?),
         };
-        let named_long = name
-            .as_ref()
-            .is_some_and(|name| name.len() > MOST_DISPLAY_NAME);
-        if login.len() > MOST_LOGIN || named_long {
-            return Err(Error::new(Kind::TooLong));
+        login.map(Step::Done)
+    }
+}
+
+/// Which account is asked for.
+#[derive(Debug)]
+enum Asked {
+    /// The one of this login.
+    Login(String),
+    /// The one of this number.
+    Id(u64),
+}
+
+impl Asked {
+    /// Whether `found` is the account asked for. Every forge takes a login
+    /// for the same in either case, and a login is ASCII.
+    fn is(&self, found: &Login) -> bool {
+        match self {
+            Self::Login(login) => found.login().eq_ignore_ascii_case(login),
+            Self::Id(id) => found.id() == *id,
         }
-        Ok(Step::Done(Login {
-            id,
-            handle: login,
-            name,
-        }))
+    }
+}
+
+/// What Forgejo's search of its accounts answers.
+#[derive(Deserialize)]
+struct Searched {
+    data: Vec<ForgejoSelf>,
+}
+
+/// The flow that reads an account by its login or its number: it, or
+/// nothing where the forge has none, or shows none to the token.
+///
+/// Its `Debug` shows no token.
+#[derive(Debug)]
+pub struct ReadingAccount {
+    forge: Forge,
+    asked: Asked,
+    request: Request,
+}
+
+impl ReadingAccount {
+    /// The account asked for among those `listed`, as GitLab and Forgejo
+    /// answer a search: never another, as a search that is not taken as it
+    /// was asked lists everybody.
+    fn among<T>(&self, listed: Vec<T>) -> Result<Option<Login>, Error>
+    where
+        Login: TryFrom<T, Error = Error>,
+    {
+        let read: Vec<Login> = listed
+            .into_iter()
+            .map(Login::try_from)
+            .collect::<Result<_, _>>()?;
+        Ok(read.into_iter().find(|found| self.asked.is(found)))
+    }
+}
+
+impl Flow for ReadingAccount {
+    type Output = Option<Login>;
+    type Error = Error;
+
+    fn start(&mut self) -> Request {
+        self.request.clone()
+    }
+
+    /// # Errors
+    ///
+    /// As the forge refuses the request; [`Kind::Malformed`] where the
+    /// answer is no account or no list of them; and [`Kind::TooLong`] where
+    /// the answer, a login or a name is longer than is read.
+    fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
+        if response.status == status::NOT_FOUND {
+            return Ok(Step::Done(None));
+        }
+        let body = checked(self.forge, &response)?;
+        let found = match (self.forge, &self.asked) {
+            (Forge::GitHub, _) => Some(Login::try_from(json::<HubSelf>(body)?)?),
+            (Forge::GitLab, Asked::Login(_)) => self.among(json::<Vec<LabUser>>(body)?)?,
+            (Forge::GitLab, Asked::Id(_)) => Some(Login::try_from(json::<LabUser>(body)?)?),
+            (Forge::Forgejo, Asked::Login(_)) => Some(Login::try_from(json::<ForgejoSelf>(body)?)?),
+            (Forge::Forgejo, Asked::Id(_)) => self.among(json::<Searched>(body)?.data)?,
+        };
+        Ok(Step::Done(found))
     }
 }
 
 impl Api {
+    /// The flow that reads the account of the login `login`, in either
+    /// case: its number, which stays the same where it is renamed, its login
+    /// as the forge writes it, and the name it shows. On GitHub and Forgejo
+    /// it may be an organization's too.
+    ///
+    /// Each forge shows a token the accounts it may see, and a self-managed
+    /// GitLab shows none to no token.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadName`] where `login` is empty, `.` or `..`, longer than
+    /// is read, or holds a `/`.
+    pub fn account(&self, login: &str) -> Result<ReadingAccount, Error> {
+        let named = login_segment(login)?;
+        let tail = match self.forge() {
+            Forge::GitLab => format!("/users?username={}", queried(login)?),
+            Forge::GitHub | Forge::Forgejo => format!("/users/{named}"),
+        };
+        Ok(self.reading_account(Asked::Login(login.to_owned()), &tail))
+    }
+
+    /// The flow that reads the account numbered `id`, as
+    /// [`account`](Self::account) reads one by its login: what a caller that
+    /// kept an account's number asks for its login by, which may have been
+    /// renamed since.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadName`] where `id` is larger than
+    /// [`MOST_NUMBER`](crate::MOST_NUMBER).
+    pub fn account_by_id(&self, id: u64) -> Result<ReadingAccount, Error> {
+        let number = numbered(id)?;
+        let tail = match self.forge() {
+            Forge::GitHub => format!("/user/{number}"),
+            Forge::GitLab => format!("/users/{number}"),
+            Forge::Forgejo => format!("/users/search?uid={number}"),
+        };
+        Ok(self.reading_account(Asked::Id(id), &tail))
+    }
+
+    /// The flow that reads the account `asked` for at `tail`.
+    fn reading_account(&self, asked: Asked, tail: &str) -> ReadingAccount {
+        ReadingAccount {
+            forge: self.forge(),
+            asked,
+            request: self.request(Method::Get, format!("{}{tail}", self.base())),
+        }
+    }
+
     /// The flow that reads whose account the token it asks with is, by its
     /// number, its login and the name it shows, in one request and without
     /// the account's addresses: the account at `/user`, or on GitLab with a
