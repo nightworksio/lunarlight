@@ -427,3 +427,11 @@ test('as many commits as GitHub lists are never all a pull request has', () => {
     expect(whole(GITHUB_MOST_PULL_COMMITS - 1)).toBe(true);
     expect(() => pullCommits(Api.github().repository('a/b'), -1)).toThrow(ForgeError);
 });
+
+test('a pull request read whole names the teams asked to review it', () => {
+    const read = found(
+        pullDetailed(Api.github().repository('acme/app'), 5),
+        answered({ ...PULL, requested_teams: [{ slug: 'core' }, { slug: 'docs' }] }),
+    );
+    expect((read as Detailed).requestedTeams()).toEqual(['core', 'docs']);
+});
