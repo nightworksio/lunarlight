@@ -3,9 +3,9 @@
 # packages over it. The extension is a workspace of its own under
 # bindings/python, because PyO3 builds against a Python, which no gate of
 # the main workspace asks a machine to have; each cargo step here reads it
-# by its manifest, by the main workspace's rustfmt.toml, clippy.toml and
-# deny.toml, which cargo deny finds as the nearest above the manifest. The
-# packages are one uv workspace under packages/python, whose lockfile pins
+# by its manifest, by its own clippy.toml and by the main workspace's
+# rustfmt.toml and deny.toml, which cargo deny finds as the nearest above
+# the manifest. The packages are one uv workspace under packages/python, whose lockfile pins
 # every tool they are tested, linted and typed with. The advisories of both
 # lockfiles are advisories.sh's, which reads every lockfile git tracks.
 #
