@@ -7,10 +7,8 @@
     "value": "a b"
   },
   "expect": {
-    "ok": {
-      "at": 12,
-      "error": "unclosed",
-      "line": 3
-    }
+    "error": "unclosed",
+    "at": 12,
+    "line": 3
   }
 }

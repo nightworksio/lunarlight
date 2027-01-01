@@ -109,10 +109,6 @@
     }
   },
   "expect": {
-    "ok": {
-      "at": null,
-      "error": "too_deep",
-      "line": null
-    }
+    "error": "too_deep"
   }
 }

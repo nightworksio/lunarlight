@@ -8,10 +8,6 @@
     "value": "x"
   },
   "expect": {
-    "ok": {
-      "at": null,
-      "error": "path",
-      "line": null
-    }
+    "error": "path"
   }
 }

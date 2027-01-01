@@ -11,10 +11,8 @@
     "value": "x"
   },
   "expect": {
-    "ok": {
-      "at": 3,
-      "error": "flow",
-      "line": 1
-    }
+    "error": "flow",
+    "at": 3,
+    "line": 1
   }
 }
