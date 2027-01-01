@@ -320,7 +320,7 @@ fn fewest_runs(session: &Session) {
     assert_eq!(runs.first().map(|(start, _)| *start), Some(0));
     for pair in runs.windows(2) {
         let [(start, was), (next, then)] = pair else {
-            unreachable!("a window is two");
+            panic!("a window is two");
         };
         assert!(next > start, "{runs:?}");
         match (was, then) {
