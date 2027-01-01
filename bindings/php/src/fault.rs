@@ -23,15 +23,34 @@
 //! the payload, which no hook of PHP's can say again. No class of the
 //! extension runs code of its own as it is dropped: what each holds drops
 //! as plain data does, and zeroizing a secret's bytes cannot panic.
+//!
+//! A fatal error of PHP's is no panic and no exception: PHP says it, and
+//! jumps out of every frame to the one that catches it, a bailout. Memory
+//! past `memory_limit`, the time a script may take and a file that does not
+//! compile each end a request so. It is met in two places:
+//!
+//! - in PHP's code, which the extension calls through `calling` alone. The
+//!   call catches the jump, and `jumped` unwinds the extension's frames in
+//!   its place, with no word to the panic hook, so that each drops and wipes
+//!   what it holds. Where the handler ends the bailout goes on: in `caught`,
+//!   or, in a handler ext-php-rs wrote, in PHP's hook on a thrown exception,
+//!   as ext-php-rs throws the `Error` of a panic there. The application is
+//!   thrown nothing, and its request ends as PHP ends it;
+//! - in PHP's allocator, as an answer is made into PHP's values. That jump
+//!   goes straight to the handler's end, and leaves the memory the frames
+//!   between held to the process, unwiped. What must not outlive the
+//!   request even then is held in a `BailoutGuard`, as `lent` holds it.
 
 use std::cell::Cell;
 use std::ffi::CStr;
 use std::panic::{self, AssertUnwindSafe, catch_unwind};
+use std::ptr;
 use std::sync::OnceLock;
 
 use ext_php_rs::convert::IntoZval;
 use ext_php_rs::ffi::{zend_read_property, zend_throw_exception_hook};
 use ext_php_rs::types::{ZendObject, Zval};
+use ext_php_rs::zend::{ExecutorGlobals, bailout};
 use lunarlight_bridge::Failure;
 
 use crate::property;
@@ -42,8 +61,11 @@ type Hook = unsafe extern "C" fn(*mut ZendObject);
 thread_local! {
     /// Whether the thread panicked since the last exception it threw.
     static PANICKED: Cell<bool> = const { Cell::new(false) };
-    /// How many runs of `unwound` the thread is in: the body of a handler
-    /// the extension writes itself, or its start.
+    /// Whether the extension's frames unwind for a fatal error of PHP's,
+    /// which goes on where they end.
+    static JUMPED: Cell<bool> = const { Cell::new(false) };
+    /// How many runs of `unwound` and `caught` the thread is in: the
+    /// extension's start, or the body of a handler it writes itself.
     static ENTERED: Cell<u32> = const { Cell::new(0) };
     /// Whether PHP started a request on the thread, which it runs requests
     /// on from then on, for as long as the thread lives.
@@ -93,16 +115,18 @@ pub(crate) fn startup() {
 
 /// Marks the thread as one PHP runs requests on, as PHP starts one: a
 /// panic on it is the extension's from then on. Between two requests PHP
-/// runs nothing on it.
+/// runs nothing on it. A fatal error of the request before is over, also
+/// where PHP met another as it was handed the first.
 pub(crate) extern "C" fn request_started(_kind: i32, _module_number: i32) -> i32 {
     // A thread that is ending starts no request.
     let _ = REQUEST.try_with(|request| request.set(true));
+    let _ = JUMPED.try_with(|jumped| jumped.set(false));
     crate::module::SUCCESS
 }
 
 /// What `work` comes to, or nothing where it panicked, which is then told
 /// by whoever asked. The thread stays marked as one that panicked until it
-/// next throws: the fault `caught` throws, whose words the hook keeps.
+/// next throws.
 ///
 /// While `work` runs, the thread is in the extension's own code, and the
 /// panic hook writes nothing of a panic there.
@@ -111,7 +135,7 @@ pub(crate) fn unwound<T>(work: impl FnOnce() -> T) -> Option<T> {
     catch_unwind(AssertUnwindSafe(work)).ok()
 }
 
-/// The thread in `unwound`, for as long as the value lives: it leaves as
+/// The thread in `unwound` or `caught`, for as long as the value lives: it leaves as
 /// the value drops, whether `work` answered or panicked.
 struct Entered;
 
@@ -128,8 +152,8 @@ impl Drop for Entered {
     }
 }
 
-/// Whether a panic on this thread is the extension's: one in `unwound`, or
-/// any on a thread PHP runs requests on.
+/// Whether a panic on this thread is the extension's: one in `unwound` or
+/// `caught`, or any on a thread PHP runs requests on.
 ///
 /// On such a thread, the extension's code runs only where PHP calls into
 /// it: a function or a method it registered, a method ext-php-rs writes the
@@ -151,29 +175,83 @@ fn ours() -> bool {
 #[cfg(any(debug_assertions, fault_caught))]
 /// Runs `work`, the body of a handler the extension writes itself, and
 /// throws the fault where it panicked: an `Error` that says
-/// `Failure::FAULT_SAID`.
+/// `Failure::FAULT_SAID`. A fatal error of PHP's met in it goes on from
+/// here, once what `work` held is dropped.
 pub(crate) fn caught(work: impl FnOnce()) {
     use ext_php_rs::exception::PhpException;
+    use ext_php_rs::zend::{CatchError, try_catch};
 
-    if unwound(work).is_none() {
+    let ended = {
+        let _entered = Entered::new();
+        try_catch(AssertUnwindSafe(work))
+    };
+    let goes_on = match ended {
+        Ok(()) => return,
+        Err(CatchError::Bailout) => true,
+        Err(_) => JUMPED.replace(false),
+    };
+    if !goes_on {
         let fault = Failure::FAULT_SAID.to_owned();
         PhpException::new(fault, 0, ext_php_rs::zend::ce::error()).throw();
+        return;
     }
+    // SAFETY: PHP is in the handler it called, whose frames hold nothing
+    // that is to be dropped: `work` is, and `ended` held no memory, as
+    // what `jumped` unwinds with is an empty text. The jump goes to where
+    // the engine catches the fatal error `work` met.
+    unsafe { bailout() }
+}
+
+#[cfg(any(debug_assertions, calling))]
+/// Goes on with a fatal error of PHP's that a call into PHP's code caught,
+/// by unwinding the extension's frames, which drops what each holds.
+/// `running` is the function PHP ran as it was called, the handler's own:
+/// PHP forgot it as it jumped, and throws nothing where it runs none.
+pub(crate) fn jumped(running: *mut ext_php_rs::zend::ExecuteData) -> ! {
+    // What PHP was throwing as it met the error, as a function that threw
+    // while the time ran out: the request ends with the error, and while
+    // one is pending nothing else is thrown, which is how this goes on.
+    ExecutorGlobals::clear_exception();
+    ExecutorGlobals::get_mut().current_execute_data = running;
+    JUMPED.set(true);
+    // An empty text holds no memory, for the jump that follows to pass. The
+    // panic hook is not called.
+    panic::resume_unwind(Box::new(""))
 }
 
 /// PHP's hook on a thrown exception: where the thread panicked since it
 /// last threw, and what is thrown is the `Error` ext-php-rs made of the
 /// panic, its message is the fault's. The hook before is called after.
+///
+/// Where the extension's frames unwound for a fatal error of PHP's, that
+/// `Error` is what ext-php-rs made of it: nothing is thrown, and the fatal
+/// error goes on.
 unsafe extern "C" fn thrown(exception: *mut ZendObject) {
-    let _ = catch_unwind(AssertUnwindSafe(|| {
+    let goes_on = catch_unwind(AssertUnwindSafe(|| {
         let panicked = PANICKED.with(|panicked| panicked.replace(false));
         // SAFETY: PHP calls the hook with the object it throws, which lives
         // while it is thrown, or with null where it throws one again.
         let exception = unsafe { exception.as_mut() };
-        if let Some(exception) = exception.filter(|_| panicked) {
+        let told = panicked || JUMPED.get();
+        let Some(exception) = exception.filter(|exception| told && of_a_panic(exception)) else {
+            return false;
+        };
+        let jumped = JUMPED.replace(false);
+        if !jumped {
             said(exception);
         }
+        jumped
     }));
+    if goes_on.unwrap_or(false) {
+        // It is pending, and PHP runs no function it was told to run at the
+        // request's end while one is.
+        ExecutorGlobals::clear_exception();
+        // SAFETY: PHP calls the hook from the handler's end, as ext-php-rs
+        // throws what it caught, and neither it nor this frame holds
+        // anything that is to be dropped. The jump goes to where the engine
+        // catches the fatal error, and PHP reads the object no more.
+        unsafe { bailout() };
+    }
     if let Some(before) = BEFORE.get() {
         // SAFETY: the hook before is PHP's, another extension's or
         // `unhooked`, called with what PHP called this one with, as PHP
@@ -186,18 +264,16 @@ unsafe extern "C" fn thrown(exception: *mut ZendObject) {
 /// more to do with what is thrown.
 extern "C" fn unhooked(_: *mut ZendObject) {}
 
-/// Writes the fault's message over that of `exception`, where it is the
-/// `Error` ext-php-rs made of a panic.
-fn said(exception: &mut ZendObject) {
-    let scope = exception.ce;
+/// Whether `exception` is the `Error` ext-php-rs made of what it caught.
+fn of_a_panic(exception: &ZendObject) -> bool {
     let mut read = Zval::new();
     // SAFETY: `exception` is a live object whose class declares `message`,
     // read as the code of its own class reads it, silently; `read` outlives
     // the call. PHP answers where the property is, or `read`.
     let message = unsafe {
         zend_read_property(
-            scope,
-            exception,
+            exception.ce,
+            ptr::from_ref(exception).cast_mut(),
             MESSAGE.as_ptr(),
             MESSAGE.count_bytes(),
             true,
@@ -207,12 +283,14 @@ fn said(exception: &mut ZendObject) {
     // SAFETY: what PHP answered is the property or `read`, each of which
     // lives while `exception` and `read` do, or null.
     let message = unsafe { message.as_ref() };
-    let quoted = message
+    message
         .and_then(Zval::str)
-        .is_some_and(|message| message.starts_with(QUOTED));
-    if !quoted {
-        return;
-    }
+        .is_some_and(|message| message.starts_with(QUOTED))
+}
+
+/// Writes the fault's message over that of `exception`.
+fn said(exception: &mut ZendObject) {
+    let scope = exception.ce;
     if let Ok(mut fixed) = Failure::FAULT_SAID.into_zval(false) {
         property::written(exception, scope, "message", &mut fixed);
     }
@@ -230,3 +308,8 @@ pub(crate) use entries::tests;
 /// words of no secret outside it, which the hook before the extension's
 /// tells of.
 mod entries;
+
+#[cfg(debug_assertions)]
+/// Functions a test calls, in a build with debug assertions alone, in which
+/// PHP meets a fatal error.
+pub(crate) mod fatal;

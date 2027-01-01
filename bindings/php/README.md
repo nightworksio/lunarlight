@@ -240,12 +240,25 @@ within a function another extension registered, the hook hands to the one
 that was there before it. Code beside the extension is told of its panics
 as it would be without it.
 
-A build with debug assertions, the one the suite loads, carries two
-functions under `Lunarlight\Native\Tests\` that panic with a credential,
-one in each kind of handler, and a third that starts a thread that panics,
-which `tests/FaultTest.php` calls. A fourth, which
-`tests/EnumerationTest.php` calls, tells what each enum declares beside
-its cases. A release carries none of them.
+A build with debug assertions, the one the suite loads, carries a few
+functions under `Lunarlight\Native\Tests\`. Some panic with a credential,
+for `tests/FaultTest.php`, and some meet a fatal error of PHP's, for
+`tests/FatalErrorTest.php`. One, which `tests/EnumerationTest.php` calls,
+tells what each enum declares beside its cases. A release carries none.
+
+## A fatal error of PHP's ends the request
+
+Past `memory_limit`, out of time, or in a file that does not compile, PHP
+ends a request by jumping out of every function that runs. One met in code
+of the application's that the extension calls, such as a client, a clock or
+a randomizer's engine, drops and wipes what the extension held as it goes,
+and the request ends as it does without the extension.
+
+One met in PHP's allocator as the extension makes its answer, as a request
+near its limit may meet it, jumps straight out. What the extension held for
+that call then stays in the process's memory, unwiped, until the worker
+ends. A worker that handles secrets is best ended after so many requests,
+as `pm.max_requests` ends one.
 
 ## Objects compare by identity
 

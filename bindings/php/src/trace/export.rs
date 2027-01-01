@@ -12,7 +12,7 @@ use lunarlight_trace::Signal;
 use super::{ExportError, shown};
 use crate::secret::Secret;
 use crate::time::{self, Told};
-use crate::{failure, number};
+use crate::{calling, failure, number};
 
 /// A collector's address for one signal, how what is sent to it is
 /// written, and the headers each request to it carries. The whole address
@@ -470,7 +470,7 @@ pub(super) fn sent(
             break;
         };
         let records = taken.engine.records();
-        let answered = send.try_call(vec![&object(taken)]);
+        let answered = calling::call(&send, vec![&object(taken)]);
         let Some(answer) = answered
             .as_ref()
             .ok()

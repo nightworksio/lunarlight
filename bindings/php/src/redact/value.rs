@@ -14,7 +14,7 @@ use std::borrow::Cow;
 use ext_php_rs::convert::IntoZval;
 use ext_php_rs::exception::PhpException;
 use ext_php_rs::types::{ArrayKey, ZendHashTable, ZendObject, ZendStr, Zval};
-use ext_php_rs::zend::{ClassEntry, ExecutorGlobals};
+use ext_php_rs::zend::ExecutorGlobals;
 use lunarlight_redact::{MOST_VALUES, Redactor, Under};
 use serde_json::{Number, Value};
 
@@ -22,7 +22,7 @@ use super::Report;
 use super::TooMany;
 use super::redactor::{redacted, text};
 use crate::keys::key_bytes;
-use crate::{decoded, failure, php};
+use crate::{calling, decoded, failure, php};
 
 /// How deep a value is read. What is deeper is removed.
 const DEEPEST: usize = 256;
@@ -265,7 +265,7 @@ fn object_of(fields: &ZendHashTable) -> Result<Zval, PhpException> {
 
 fn is_kept(object: &ZendObject) -> bool {
     KEPT.iter()
-        .filter_map(|name| ClassEntry::try_find(name))
+        .filter_map(|name| calling::class(name))
         .any(|entry| object.instance_of(entry))
 }
 
@@ -290,11 +290,7 @@ fn json(value: &Zval) -> Option<Zval> {
 /// An exception as its class, its message and where it was thrown, without
 /// the arguments of its trace, and the one before it.
 fn describe(object: &ZendObject) -> Result<Zval, PhpException> {
-    let call = |method: &str| {
-        object
-            .try_call_method(method, vec![])
-            .map_err(PhpException::from)
-    };
+    let call = |method: &str| calling::method(object, method, vec![]).map_err(PhpException::from);
     let mut described = ZendHashTable::new();
     described.insert("class", object.get_class_name()?)?;
     described.insert("message", call("getMessage")?)?;

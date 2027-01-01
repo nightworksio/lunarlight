@@ -12,7 +12,7 @@ use ext_php_rs::convert::IntoZvalDyn;
 use ext_php_rs::exception::PhpException;
 use ext_php_rs::types::{ZendCallable, Zval};
 
-use crate::failure;
+use crate::{calling, failure};
 
 /// A callable to be asked, and the first thing that failed as it was asked.
 /// What failed is kept in a cell, so that a walk that takes a closure it
@@ -48,7 +48,7 @@ impl<'a> Asked<'a> {
         if self.failed.borrow().is_some() {
             return T::default();
         }
-        let answer = self.callable.try_call(vec![argument]);
+        let answer = calling::call(&self.callable, vec![argument]);
         match answer.map(|answer| read(&answer)) {
             Ok(Some(answer)) => answer,
             Ok(None) => self.failed(failure::type_error(wanted)),

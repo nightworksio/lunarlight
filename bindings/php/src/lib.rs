@@ -42,6 +42,8 @@ mod asked;
 mod at;
 #[cfg(feature = "backoff")]
 mod backoff;
+#[cfg(any(debug_assertions, calling))]
+mod calling;
 #[cfg(cases)]
 mod cases;
 #[cfg(feature = "cassette")]

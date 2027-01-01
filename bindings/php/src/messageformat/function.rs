@@ -27,7 +27,7 @@ use lunarlight_messageformat::{
 
 use crate::failure::{type_error, value_error};
 use crate::thrown::{self, Made};
-use crate::{failure, interface};
+use crate::{calling, failure, interface};
 
 /// The name of the interface a function that selects implements.
 const MESSAGE_FUNCTION: &str = "Lunarlight\\MessageFormat\\MessageFunction";
@@ -246,9 +246,9 @@ impl<'a> Hosted<'a> {
         let variable: Vec<&str> = call.variable.iter().map(String::as_str).collect();
         asked.insert("variable", variable)?;
         let answered = match selector(self.function) {
-            Some(object) => object.try_call_method("format", vec![&asked]),
+            Some(object) => calling::method(object, "format", vec![&asked]),
             None => ZendCallable::new(self.function)
-                .and_then(|callable| callable.try_call(vec![&asked])),
+                .and_then(|callable| calling::call(&callable, vec![&asked])),
         };
         match called(answered)? {
             Ok(resolved) => Ok(Ok(self::resolved(&resolved)?)),
@@ -268,7 +268,11 @@ impl<'a> Hosted<'a> {
             .ok_or_else(|| type_error("a function that selects is a MessageFunction"))?;
         let (value, keys) = (input(value)?, keys.to_vec());
         let locale = locale.as_str();
-        match called(object.try_call_method("select", vec![&value, &keys, &locale]))? {
+        match called(calling::method(
+            object,
+            "select",
+            vec![&value, &keys, &locale],
+        ))? {
             Ok(selected) => Ok(Ok(selection(&selected)?)),
             Err(kind) => Ok(Err(kind)),
         }

@@ -21,7 +21,7 @@ use ext_php_rs::zend::ExecuteData;
 use lunarlight_said::Said;
 
 use super::Made;
-use crate::property;
+use crate::{calling, property};
 
 /// The property what was said is kept in. It is not named `said`, which
 /// several exceptions answer as a getter of their own: what a service or a
@@ -88,7 +88,7 @@ extern "C" fn said(call: &mut ExecuteData, answered: &mut Zval) {
 /// None in practice: `json_decode()` is PHP's own, and the JSON is valid.
 fn array(said: &Said<'_>) -> Result<Zval, PhpException> {
     let decode = ZendCallable::try_from_name("json_decode")?;
-    Ok(decode.try_call(vec![&said.json(), &true])?)
+    Ok(calling::call(&decode, vec![&said.json(), &true])?)
 }
 
 /// The exceptions that say what a crate's error said, by its message's id.

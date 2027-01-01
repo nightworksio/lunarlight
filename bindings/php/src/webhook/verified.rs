@@ -12,7 +12,7 @@ use lunarlight_webhook::{Refused as Engine, SeenError};
 use super::refused::unkept;
 use super::{Proof, Seen, refusal};
 use crate::openid::{IdToken, at_once};
-use crate::{failure, time};
+use crate::{calling, failure, time};
 
 /// A delivery that is its vendor's.
 #[php_class]
@@ -246,7 +246,7 @@ impl Store<'_> {
     fn answer(&self, asked: &Asked) -> Result<Result<bool, SeenError>, PhpException> {
         let answered = match asked {
             Asked::Release { id } => {
-                let released = self.seen.try_call_method("release", vec![&id.as_str()]);
+                let released = calling::method(self.seen, "release", vec![&id.as_str()]);
                 released.ok().map(|_| true)
             }
             Asked::Insert { id, until } => {
@@ -260,7 +260,7 @@ impl Store<'_> {
                 };
                 let answered = until.and_then(|until| {
                     let id = id.as_str();
-                    self.seen.try_call_method("insert", vec![&id, &until]).ok()
+                    calling::method(self.seen, "insert", vec![&id, &until]).ok()
                 });
                 answered.and_then(|answer| answer.bool())
             }

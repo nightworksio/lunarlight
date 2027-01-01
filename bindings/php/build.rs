@@ -30,6 +30,13 @@ macro_rules! shared {
 
 shared! {
     asked: ["codegen", "glob", "ical", "secret"],
+    calling: [
+        "backoff", "cbor", "clock", "codegen", "codeowners", "crawl", "csv", "glob",
+        "ical", "ident", "ip", "locale", "merge", "messageformat", "openid", "schedule",
+        "secret", "sse", "statement", "toml", "units", "yaml",
+    ],
+    calling_class: ["backoff", "clock", "ical", "openid", "schedule", "secret"],
+    calling_method: ["backoff", "clock", "ical", "messageformat", "openid", "schedule", "secret"],
     case_answer: [
         "cbor", "codegen", "crypto", "ident", "ip", "locale", "named", "openid",
         "statement", "units",
