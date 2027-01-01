@@ -1,4 +1,4 @@
-use lunarlight_http::{Headers, Response, UnansweredKind};
+use lunarlight_http::{Headers, Method, Response, UnansweredKind};
 use lunarlight_secret::Secret;
 use lunarlight_store::FailedKind;
 use lunarlight_testkit::{FakeRandom, ScriptedHttp, StoppedClock, key};
@@ -504,7 +504,7 @@ fn opened(table: Table) -> Result<String, StoreError> {
     let (clock, random) = (StoppedClock::default(), FakeRandom::of([]));
     let kv = DynamoDb::one_region_or_mrsc(table, credentials(), http, clock, random)?;
     assert_eq!(kv.http.finish(), Ok(()), "opening sends nothing");
-    Ok(kv.url)
+    Ok(kv.endpoint.at("/"))
 }
 
 #[test]
@@ -623,16 +623,22 @@ impl Rotating {
             failing: None,
         }
     }
-}
 
-impl Provide for Rotating {
-    async fn credentials(&self) -> Result<lunarlight_aws::Dated, CredentialsError> {
+    fn next(&self) -> Result<lunarlight_aws::Dated, CredentialsError> {
         if let Some(kind) = self.failing {
             return Err(CredentialsError::new(kind, "the source failed"));
         }
         let token = self.tokens.lock().unwrap().pop().unwrap();
         let keys = credentials().with_session_token(Secret::new(token));
         Ok(lunarlight_aws::Dated::new(keys, None))
+    }
+}
+
+impl Provide for Rotating {
+    fn credentials(
+        &self,
+    ) -> impl Future<Output = Result<lunarlight_aws::Dated, CredentialsError>> + Send {
+        std::future::ready(self.next())
     }
 }
 
@@ -674,7 +680,7 @@ async fn credentials_that_cannot_be_had_send_nothing_and_are_told_by_their_kind(
         let error = kv.get(&key(&["a"])).await.unwrap_err();
         assert_eq!(error.failed(), failed, "{kind:?}");
         assert_eq!(kv.http.finish(), Ok(()));
-        assert!(kv.http.sent().is_empty());
+        assert_eq!(kv.http.sent().len(), 0);
     }
     // Credentials no header carries are refused as the request is signed.
     let broken = Credentials::new(Secret::new("the\nid"), Secret::new("key"));
@@ -683,7 +689,7 @@ async fn credentials_that_cannot_be_had_send_nothing_and_are_told_by_their_kind(
     let kv = DynamoDb::one_region_or_mrsc(table(None), broken, http, clock, random).unwrap();
     let error = kv.get(&key(&["a"])).await.unwrap_err();
     assert_eq!(error.failed(), FailedKind::Refused);
-    assert!(kv.http.sent().is_empty());
+    assert_eq!(kv.http.sent().len(), 0);
 }
 
 /// The URL of the store in `table`, in a private network.
@@ -692,7 +698,7 @@ fn opened_privately(table: Table) -> Result<String, StoreError> {
     let (clock, random) = (StoppedClock::default(), FakeRandom::of([]));
     let kv = DynamoDb::in_private_network(table, credentials(), http, clock, random)?;
     assert_eq!(kv.http.finish(), Ok(()), "opening sends nothing");
-    Ok(kv.url)
+    Ok(kv.endpoint.at("/"))
 }
 
 #[test]
