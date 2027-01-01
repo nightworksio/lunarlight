@@ -305,10 +305,9 @@ jobs:
   # the change's first, up to what the shards test in their time; the rest
   # is carried to the next push, and whole.yml's nightly share proves what
   # it reaches of it. Without a ledger, as on the first push, the change is
-  # the one since the green base. What a pull request's run proved at its head
-  # comes off the push that brings that head or a later one, before what the
-  # push takes is counted (kit-since.sh), so a push that lands checked work
-  # tests only what no run has proven.
+  # the one since the green base. What a pull request's runs proved comes
+  # off the push that lands it, before what the push takes is counted, so a
+  # push that lands checked work tests only what no run has proven.
   #
   # A pull request takes its change whole, less what its own earlier runs
   # proved of it and nothing since can have altered: a mutant whose function
@@ -335,7 +334,6 @@ jobs:
       mutants: ${{ steps.bases.outputs.mutants }}
       vectors: ${{ steps.bases.outputs.vectors }}
       shards: ${{ steps.shards.outputs.shards || '[0]' }}
-      checked: ${{ steps.checked.outputs.checked }}
     steps:
       - &history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -425,14 +423,6 @@ jobs:
           name: ${{ inputs.caller }}-mutants-selection
           path: ${{ runner.temp }}/mutants-selection
           retention-days: 7
-      # Whether what a pull request's run proves holds at its head: the run
-      # checks out the merge with the base, whose tree is the head's own only
-      # where the head stands on the base.
-      - id: checked
-        if: ${{ contains(format(' {0} ', inputs.tiers), ' mutants ') && github.event_name == 'pull_request' && !inputs.everything }}
-        env:
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: if git diff --quiet --end-of-options "$HEAD_SHA" HEAD; then echo "checked=yes" >> "$GITHUB_OUTPUT"; fi
 
   smoke:
     needs: kit
@@ -742,16 +732,13 @@ jobs:
           retention-days: 30
       # What a pull request's own shards proved, whatever the answer and even
       # when the run is cancelled, and nothing it took from an earlier run.
-      # Its next runs read it with the merge checked here, as the push that
-      # lands it does (kit-ledger.sh), and, where that merge is the head's own
-      # tree, that push reads it as of the head. One that is not kept is
-      # tested again, and fails nothing here.
+      # Its next runs, and the push that lands it, read it with the merge
+      # checked here (kit-ledger.sh). One that is not kept is tested again,
+      # and fails nothing here.
       - id: proven
         if: ${{ always() && github.event_name == 'pull_request' && !inputs.everything && needs.bases.result == 'success' }}
         run: |
-          python3 "${KIT}/.github/scripts/kit-ledger.py" proven "${RUNNER_TEMP}/mutants-results" "${RUNNER_TEMP}/ledger/proven.txt"
-          mkdir -p "${RUNNER_TEMP}/pull"
-          cp "${RUNNER_TEMP}/ledger/proven.txt" "${RUNNER_TEMP}/pull/proven.txt"
+          python3 "${KIT}/.github/scripts/kit-ledger.py" proven "${RUNNER_TEMP}/mutants-results" "${RUNNER_TEMP}/pull/proven.txt" "${RUNNER_TEMP}/mutants-selection"
           printf '%s\n' "$GITHUB_SHA" > "${RUNNER_TEMP}/pull/checked"
       - if: ${{ always() && steps.proven.outcome == 'success' }}
         continue-on-error: true
@@ -759,14 +746,6 @@ jobs:
         with:
           name: ${{ inputs.caller }}-mutants-ledger-pull
           path: ${{ runner.temp }}/pull
-          retention-days: 30
-          overwrite: true
-      - if: ${{ always() && needs.bases.outputs.checked == 'yes' }}
-        continue-on-error: true
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ${{ inputs.caller }}-mutants-ledger-checked
-          path: ${{ runner.temp }}/ledger/proven.txt
           retention-days: 30
           overwrite: true
       # The verdict says why mutants were left: missed, baseline, timeout,

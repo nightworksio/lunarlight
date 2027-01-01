@@ -184,18 +184,11 @@ does, keeps what it proved as `<caller>-mutants-ledger-proven`. The next push
 takes those off what is carried, where `mutants-proven-by` names that run's
 workflow and nothing below `.github` changed since.
 
-A pull request's proof counts on the branch it lands on. Its run keeps what
-its shards caught, at its head, as `<caller>-mutants-ledger-checked`, and a
-push takes those off its own change before it counts what it can test. So a
-push that lands checked work tests what no run has proven, whatever the runs
-before it left red.
-
-Such a proof is taken only where it can be trusted: the run was of the
-repository's own branch and never a fork's, the pushed history holds the
-commit, and nothing changed the mutant since, which `kit-since.sh` asks of
-the tier's own `mutants-list`. What a pull request missed, or never
-reported, is proven by nothing. Only the head of a branch that stands on
-its base is kept, as the tree the run tested is then the head's own.
+What a pull request's runs proved counts on the branch it lands on: a push
+takes it off its own change before it counts what it can test, by the same
+rules as [a pull request pushed again](#a-pull-request-pushed-again). So a push
+that lands checked work tests what no run has proven, whatever the runs before
+it left red.
 
 The bases job deals the mutants a run takes round-robin over the shards,
 and each shard's command is handed its own names alone, in the file
@@ -274,6 +267,13 @@ that moved counts as a change. Where the merge cannot be had, or what changed
 cannot be told, the run proves nothing. With no run that counts, the whole
 change is taken. The push that lands the change judges each earlier run by the
 same rules, and no run hands on what another proved.
+
+**What this does not hold off.** A shard builds and runs the code under test,
+so that code could write an outcome of its own. It can claim no mutant its run
+was not handed, as a proof keeps the names of the run's selection alone, but it
+could call one of those caught. The same code could fake the run it is in, so
+remembering a proof adds no way in: who may push a branch to the repository is
+trusted with what its tests say, and a fork's runs are never read.
 
 A proof of a mutant counts where both of these hold:
 

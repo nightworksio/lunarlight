@@ -3,7 +3,7 @@ mutants tier tests, and which it leaves unproven for the next run.
 
     python3 .github/scripts/kit-ledger.py plan <ledger> <own> <every> <out>
     python3 .github/scripts/kit-ledger.py settle <selection> <results> <out>
-    python3 .github/scripts/kit-ledger.py proven <results> <out>
+    python3 .github/scripts/kit-ledger.py proven <results> <out> [<selection>]
     python3 .github/scripts/kit-ledger.py regexes <list>
     python3 .github/scripts/kit-ledger.py lines <list>
 
@@ -68,7 +68,9 @@ baseline-said.txt (mutants.sh), each why a run was not tested, a tab and a
 mutant of it, so the mutants of one run are told once together.
 
 `proven` writes what the mutants.out directories under <results> proved, and
-nothing an earlier run did, which keeps its own.
+nothing an earlier run did, which keeps its own. With <selection> it is what
+of <selection>/selected.txt they proved, so an outcome that names a mutant the
+run never handed out proves nothing.
 
 `regexes` writes the `--re` patterns that take exactly the names of <list>, a
 hundred to a line, so no argument is longer than a system takes
@@ -390,10 +392,13 @@ def main(argv: list[str]) -> int:
             case ["settle", selection, results, out]:
                 return settle(pathlib.Path(selection), pathlib.Path(results), pathlib.Path(out),
                               sys.stdin.read().splitlines(), shards.per_shard() * shards.MOST)
-            case ["proven", results, out]:
+            case ["proven", results, out, *selection] if len(selection) <= 1:
                 found = outcomes(pathlib.Path(results))
                 pathlib.Path(out).parent.mkdir(parents=True, exist_ok=True)
-                pathlib.Path(out).write_text("".join(f"{name}\n" for name in sorted(found["caught"] | found["unviable"])))
+                proven = found["caught"] | found["unviable"]
+                for each in selection:
+                    proven &= set(names(pathlib.Path(each) / "selected.txt"))
+                pathlib.Path(out).write_text("".join(f"{name}\n" for name in sorted(proven)))
                 return 0
             case ["regexes", listed]:
                 print("".join(f"{pattern}\n" for pattern in regexes(names(pathlib.Path(listed)))), end="")

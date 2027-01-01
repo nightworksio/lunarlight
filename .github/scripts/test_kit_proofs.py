@@ -37,7 +37,7 @@ class Api(Scratch):
                              "found = bytes.fromhex(answers[sys.argv[-1]])\n"
                              "pages = {'--paginate', '--slurp'} <= set(sys.argv[1:-1])\n"
                              "sys.stdout.buffer.write(b'[' + found + b']' if pages else found)\n")
-        for name in ("proven", "checked", "pull"):
+        for name in ("proven", "pull"):
             self.listing(f"rust-mutants-ledger-{name}", [])
         self.made(9, self.new, "push")
 
@@ -53,8 +53,7 @@ class Api(Scratch):
                                  "head_repository_id": 2 if fork else 1}}
 
     # What makes each artifact: the run's event and its workflow's file.
-    MAKERS = {"proven": ("schedule", ".github/workflows/whole.yml"), "checked": ("pull_request", "ci"),
-              "pull": ("pull_request", "ci")}
+    MAKERS = {"proven": ("schedule", ".github/workflows/whole.yml"), "pull": ("pull_request", "ci")}
 
     def made(self, run: int, head: str, event: str, path: str = ".github/workflows/ci.yml", called=()) -> None:
         """What the API says of a run, which called the workflows `called`, each a path and a commit."""
@@ -139,23 +138,21 @@ class Fetch(Api):
         self.assertEqual(self.fetch().returncode, 0)
         self.assertEqual((self.root / "ledger/backlog/backlog.txt").read_text(), "kept\n")
 
-    def test_a_pull_request_s_proof_of_a_commit_after_the_backlog_s_counts_whenever_it_was_made(self):
-        """Runs 51979504522 and 51991295045: the pull requests' runs proved every mutant of their heads before
-        the pushes that landed them, so before and after the backlog both, and on branches of their own."""
+    def test_a_proof_of_a_commit_after_the_backlog_s_counts_whenever_it_was_made(self):
         landed = commit(self.repository, {"a": "3"})
         self.listing("rust-mutants-ledger", [
             self.artifact(1, self.new, "2026-12-26T01:32:10Z", {"backlog.txt": ""})])
-        self.listing("rust-mutants-ledger-checked", [
-            self.artifact(2, landed, "2026-12-26T18:00:00Z", {"proven.txt": "after\n"}, branch="integration/a"),
-            self.artifact(3, landed, "2026-12-25T18:00:00Z", {"proven.txt": "before\n"}, branch="integration/b"),
-            self.artifact(4, landed, "2026-12-26T18:00:00Z", {"proven.txt": "fork\n"}, branch="topic", fork=True),
-            self.artifact(5, "f" * 40, "2026-12-26T18:00:00Z", {"proven.txt": "elsewhere\n"}, branch="topic"),
-            self.artifact(6, landed, "2026-12-26T18:00:00Z", {"proven.txt": "gone\n"}, branch="topic", expired=True),
+        self.listing("rust-mutants-ledger-proven", [
+            self.artifact(2, landed, "2026-12-26T18:00:00Z", {"proven.txt": "after\n"}),
+            self.artifact(3, landed, "2026-12-25T18:00:00Z", {"proven.txt": "before\n"}),
+            self.artifact(4, landed, "2026-12-26T18:00:00Z", {"proven.txt": "fork\n"}, fork=True),
+            self.artifact(5, "f" * 40, "2026-12-26T18:00:00Z", {"proven.txt": "elsewhere\n"}),
+            self.artifact(6, landed, "2026-12-26T18:00:00Z", {"proven.txt": "gone\n"}, expired=True),
             # Of the backlog's own commit or one before it: the backlog was
             # made with it, so a mutant it holds was missed since.
-            self.artifact(7, self.new, "2026-12-26T01:00:00Z", {"proven.txt": "same\n"}, branch="topic"),
-            self.artifact(8, self.old, "2026-12-26T01:00:00Z", {"proven.txt": "old\n"}, branch="topic"),
-            self.artifact(9, self.new, "2026-12-26T02:00:00Z", {"proven.txt": "again\n"}, branch="topic")])
+            self.artifact(7, self.new, "2026-12-26T01:00:00Z", {"proven.txt": "same\n"}),
+            self.artifact(8, self.old, "2026-12-26T01:00:00Z", {"proven.txt": "old\n"}),
+            self.artifact(9, self.new, "2026-12-26T02:00:00Z", {"proven.txt": "again\n"})])
         run = self.fetch()
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertEqual(self.base(), f"base={self.new}")
@@ -183,19 +180,16 @@ class Fetch(Api):
 
     def test_a_proof_another_event_or_workflow_made_is_passed_over(self):
         self.listing("rust-mutants-ledger", [self.artifact(1, self.old, "2026-12-01T00:00:00Z", {"backlog.txt": ""})])
-        for name, event, path in [("checked", "pull_request", ".github/workflows/ci.yml"),
-                                  ("proven", "schedule", ".github/workflows/whole.yml")]:
-            kept = f"rust-mutants-ledger-{name}"
-            self.listing(kept, [self.artifact(2, self.new, "2026-12-02T00:00:00Z", {"proven.txt": "x\n"})])
-            self.fetch()
-            self.assertEqual(self.proofs(), ["proven-2"])
-            (self.root / "ledger").rename(self.root / f"taken-{name}")
-            for why, made in self.others(event, path):
-                with self.subTest(name=name, why=why):
-                    self.made(1002, *made)
-                    self.assertEqual(self.fetch().returncode, 0)
-                    self.assertEqual(self.proofs(), [])
-            self.listing(kept, [])
+        self.listing("rust-mutants-ledger-proven", [
+            self.artifact(2, self.new, "2026-12-02T00:00:00Z", {"proven.txt": "x\n"})])
+        self.fetch()
+        self.assertEqual(self.proofs(), ["proven-2"])
+        (self.root / "ledger").rename(self.root / "taken")
+        for why, made in self.others("schedule", ".github/workflows/whole.yml"):
+            with self.subTest(why):
+                self.made(1002, *made)
+                self.assertEqual(self.fetch().returncode, 0)
+                self.assertEqual(self.proofs(), [])
 
     def test_with_no_workflow_named_what_a_night_proved_is_not_read(self):
         self.listing("rust-mutants-ledger", [self.artifact(1, self.old, "2026-12-01T00:00:00Z", {"backlog.txt": ""})])
@@ -214,14 +208,13 @@ class Fetch(Api):
 
     def test_a_proof_made_under_other_ci_code_is_refused_and_a_backlog_is_not(self):
         self.listing("rust-mutants-ledger", [self.artifact(1, self.old, "2026-12-01T00:00:00Z", {"backlog.txt": ""})])
-        for name in ("checked", "proven"):
-            self.listing(f"rust-mutants-ledger-{name}", [
-                self.artifact(len(name), self.new, "2026-12-02T00:00:00Z", {"proven.txt": "x\n"})])
+        self.listing("rust-mutants-ledger-proven", [
+            self.artifact(2, self.new, "2026-12-02T00:00:00Z", {"proven.txt": "x\n"})])
         commit(self.repository, {".github/scripts/kit-ledger.py": "changed"})
         run = self.fetch()
         self.assertEqual((run.returncode, self.base()), (0, f"base={self.old}"), run.stderr)
         self.assertEqual(self.proofs(), [])
-        self.assertEqual(run.stdout.count("what decides a proof under .github"), 2)
+        self.assertEqual(run.stdout.count("what decides a proof under .github"), 1)
 
     def test_a_proof_under_the_nightly_s_name_is_read_of_the_pushed_branches_alone(self):
         self.listing("rust-mutants-ledger", [
@@ -234,17 +227,17 @@ class Fetch(Api):
 
     def test_without_a_backlog_the_proofs_after_the_fallback_count(self):
         self.listing("rust-mutants-ledger", [])
-        self.listing("rust-mutants-ledger-checked", [
-            self.artifact(2, self.new, "2026-12-02T00:00:00Z", {"proven.txt": "x\n"}, branch="topic"),
-            self.artifact(3, self.old, "2026-12-02T00:00:00Z", {"proven.txt": "x\n"}, branch="topic")])
+        self.listing("rust-mutants-ledger-proven", [
+            self.artifact(2, self.new, "2026-12-02T00:00:00Z", {"proven.txt": "x\n"}),
+            self.artifact(3, self.old, "2026-12-02T00:00:00Z", {"proven.txt": "x\n"})])
         self.assertEqual(self.fetch(FALLBACK=self.old).returncode, 0)
         self.assertEqual(self.base(), "base=")
         self.assertEqual(self.proofs(), ["proven-2"])
 
     def test_without_a_backlog_or_a_fallback_no_proof_counts(self):
         self.listing("rust-mutants-ledger", [])
-        self.listing("rust-mutants-ledger-checked", [
-            self.artifact(2, self.new, "2026-12-02T00:00:00Z", {"proven.txt": "x\n"}, branch="topic")])
+        self.listing("rust-mutants-ledger-proven", [
+            self.artifact(2, self.new, "2026-12-02T00:00:00Z", {"proven.txt": "x\n"})])
         self.assertEqual(self.fetch(FALLBACK="").returncode, 0)
         self.assertEqual(self.proofs(), [])
 

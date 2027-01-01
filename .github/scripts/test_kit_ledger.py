@@ -435,6 +435,16 @@ class Settle(Scratch):
         self.assertEqual(ledger.main(["proven", str(self.root / "results"), str(out)]), 0)
         self.assertEqual(ledger.names(out), ["a:1:1: x", "a:3:1: z"])
 
+    def test_an_outcome_of_a_mutant_the_run_was_never_handed_proves_nothing(self):
+        self.results(0, caught=["a:1:1: x", "forged:1:1: f"], unviable=[THIRD])
+        write(self.root / "selection/selected.txt", ["a:1:1: x", "a:2:1: y"])
+        out = self.root / "proven/proven.txt"
+        call = ["proven", str(self.root / "results"), str(out)]
+        self.assertEqual(ledger.main([*call, str(self.root / "selection")]), 0)
+        self.assertEqual(ledger.names(out), ["a:1:1: x"])
+        self.assertEqual(ledger.main(call), 0)
+        self.assertEqual(ledger.names(out), ["a:1:1: x", THIRD, "forged:1:1: f"])
+
     def test_a_wrong_call_says_how_to_call_it(self):
         with unittest.mock.patch("sys.stderr", new_callable=io.StringIO) as said:
             self.assertEqual(ledger.main(["settle"]), 2)
@@ -663,20 +673,13 @@ class Workflows(unittest.TestCase):
         self.assertIn("          pattern: ${{ inputs.caller }}-mutants-shard-*\n", kit)
         self.assertIn("          name: ${{ inputs.caller }}-mutants-shard-${{ matrix.shard }}\n", kit)
 
-    def test_a_pull_request_s_proof_is_kept_at_its_head_under_the_name_a_push_reads(self):
+    def test_the_lists_are_made_before_the_plan_reads_them(self):
         kit = self.read("workflows/kit-rust.yml")
-        script = (HERE / "kit-ledger.sh").read_text()
-        self.assertIn('listed "${name}-checked")', script)
-        keep = kit.index("          name: ${{ inputs.caller }}-mutants-ledger-checked\n")
-        step = kit[kit.rindex("\n      - if:", 0, keep):keep]
-        self.assertIn("needs.bases.outputs.checked == 'yes'", step)
-        self.assertIn("      checked: ${{ steps.checked.outputs.checked }}\n", kit)
-        checked = kit[kit.index("      - id: checked\n"):]
-        self.assertIn("github.event_name == 'pull_request' && !inputs.everything }}", checked.splitlines()[1])
-        self.assertIn('git diff --quiet --end-of-options "$HEAD_SHA" HEAD; then', checked)
         self.assertIn("          FALLBACK: ${{ steps.bases.outputs.mutants }}\n", kit)
-        # Listed before the plan reads what the lists say.
         self.assertLess(kit.index('kit-since.sh" "${RUNNER_TEMP}/ledger"'), kit.index('kit-ledger.py" plan '))
+
+    def test_a_push_reads_of_a_pull_request_what_its_runs_are_held_to_and_nothing_else(self):
+        self.assertNotIn("-checked", self.read("workflows/kit-rust.yml") + (HERE / "kit-ledger.sh").read_text())
 
     KITS = ("kit-rust", "kit-ts", "kit-php")
 
@@ -697,7 +700,8 @@ class Workflows(unittest.TestCase):
                 self.assertLess(text.index('kit-reached.sh" '), text.index("      - id: shards\n"))
 
     def test_a_run_keeps_what_its_own_shards_proved_alone(self):
-        self.assertIn('kit-ledger.py" proven "${RUNNER_TEMP}/mutants-results" "${RUNNER_TEMP}/ledger/proven.txt"\n',
+        self.assertIn('kit-ledger.py" proven "${RUNNER_TEMP}/mutants-results" "${RUNNER_TEMP}/pull/proven.txt" '
+                      '"${RUNNER_TEMP}/mutants-selection"\n',
                       self.read("workflows/kit-rust.yml"))
 
     def test_no_step_that_runs_a_caller_s_command_is_given_a_token(self):

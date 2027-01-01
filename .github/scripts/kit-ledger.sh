@@ -17,20 +17,16 @@
 # back on its green base, which FALLBACK names.
 #
 # What was proven since goes to <directory>/proven-<id> the same way, from
-# two artifacts:
-#
-#   <name>-proven    of a run on one of BRANCHES, such as whole.yml's nightly
-#                    share writes;
-#   <name>-checked   of a pull request's run, on whatever branch.
-#
-# Either counts only where the run was of a branch of this repository, never
-# a fork's, and where HEAD's history holds its commit, so the code that wrote
+# <name>-proven, of a run on one of BRANCHES, such as whole.yml's nightly
+# share writes, and from <name>-pull, of a pull request's run, below. Either
+# counts only where the run was of a branch of this repository, never a
+# fork's, and where HEAD's history holds its commit, so the code that wrote
 # it is code that landed. And it counts only where it was made after the
 # backlog, or its commit follows the backlog's: what was proven before was
 # taken off the backlog when it was made, and a mutant missed since is not
 # proven by it.
 #
-# The runs of a pull request before its last each kept what their own shards
+# The runs of a pull request each kept what their own shards
 # proved, at the merge with the base they checked, as <name>-pull, with that
 # merge's commit in `checked`. With PULL_HEAD, the head of the pull request the
 # run is of, those of its branch, PULL_BRANCH, are fetched and nothing else;
@@ -53,7 +49,7 @@
 #
 # - for the backlog, a push's, of the caller's workflow, which WORKFLOW_REF
 #   names as `github.workflow_ref` writes it;
-# - for <name>-checked and <name>-pull, a pull request's, of that workflow;
+# - for <name>-pull, a pull request's, of that workflow;
 # - for <name>-proven, one of a schedule or started by hand, of PROVEN_BY, the
 #   file of the workflow that mutates elsewhere; where it is empty none is read.
 #
@@ -248,15 +244,14 @@ follows() {
   [[ -n "$since" && "$commit" != "$since" ]] && git merge-base --is-ancestor "$since" "$commit" 2>/dev/null
 }
 
-# Fetches each proof listed on stdin that counts, made by a run of one of the
-# events named and of a workflow's file.
+# Fetches each proof of a night listed on stdin that counts.
 proofs() {
-  local events="$1" file="$2" id commit created run
+  local id commit created run
   while IFS=$'\t' read -r id commit created run; do
     [[ -n "$id" ]] || continue
     held "$commit" || continue
     if [[ -n "$made" && "$created" > "$made" ]] || follows "$commit"; then
-      made_by "$run" "$commit" "$events" "$file" || continue
+      made_by "$run" "$commit" "schedule workflow_dispatch" "${PROVEN_BY:-}" || continue
       decided "$run" "$commit" || continue
       fetch "$id" "$commit" "${directory}/proven-${id}"
       echo "kit-ledger: what was proven at ${commit}, kept ${created}"
@@ -264,8 +259,7 @@ proofs() {
   done
 }
 
-proofs "schedule workflow_dispatch" "${PROVEN_BY:-}" < <(listed "${name}-proven" "$branches")
-proofs pull_request "$workflow" < <(listed "${name}-checked")
+proofs < <(listed "${name}-proven" "$branches")
 pulls < <(listed "${name}-pull")
 if [[ -n "$base" ]]; then
   echo "kit-ledger: the backlog of ${base}, kept ${made}"
