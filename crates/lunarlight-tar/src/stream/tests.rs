@@ -1,6 +1,6 @@
 use super::*;
-use crate::testing::{USTAR, archive, end, entry, header, record};
-use crate::{Entry, EntryKind, read};
+use crate::testing::{USTAR, archive, end, entry, header, padded, put, record, summed};
+use crate::{Entry, EntryKind, Others, read};
 
 /// What a stream of `archive` cut every `cut` bytes answers: each entry with
 /// what it holds.
@@ -38,23 +38,30 @@ fn alike(archive: &[u8], limits: Limits) {
 fn a_stream_is_read_as_the_whole_is_wherever_it_is_cut() {
     let large = vec![b'x'; 1300];
     let long = "n".repeat(300);
-    let told = [record("path", "named"), record("mtime", "5.5")].concat();
+    let named = [record("path", "named"), record("mtime", "5.5")].concat();
     let whole = archive(&[
         entry(b"d/", b'5', b""),
         entry(b"none", b'0', b""),
         entry(b"g", b'g', &record("comment", "x")),
-        entry(b"p", b'x', &told),
+        entry(b"p", b'x', &named),
         entry(b"a", b'0', &large),
         entry(b"L", b'L', long.as_bytes()),
         entry(b"K", b'K', &large),
         entry(b"b", b'0', &large[..512]),
         entry(b"p", b'x', b""),
+        entry(b"own", b'Z', &large),
         entry(b"link", b'2', b""),
     ]);
-    assert_eq!(read(&whole, Limits::new()).unwrap().len(), 5);
+    let told = Limits::new().others(Others::Told);
+    assert_eq!(read(&whole, told).unwrap().len(), 6);
+    alike(&whole, told);
     alike(&whole, Limits::new());
     // What follows the end is not read, in the piece it ends in or another.
-    alike(&[whole, vec![0xff; 700]].concat(), Limits::new());
+    alike(&[whole, vec![0xff; 700]].concat(), told);
+    let more = put(vec![0; 512], 504, b"\x01");
+    let sparse = summed(put(header(USTAR, b"s", b'S', 9), 482, b"\x01"));
+    let sparse = [sparse, more, vec![0; 512], padded(b"123456789")].concat();
+    alike(&archive(&[sparse, entry(b"a", b'0', b"1")]), told);
     alike(&end(), Limits::new());
 }
 

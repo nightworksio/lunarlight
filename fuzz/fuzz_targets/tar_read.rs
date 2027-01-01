@@ -20,12 +20,12 @@
 use libfuzzer_sys::arbitrary::{self, Arbitrary};
 use libfuzzer_sys::fuzz_target;
 use lunarlight_tar::{
-    Entry, EntryKind, Error, Head, Limits, Names, Owner, Part, Time, Unpacker, read, write,
+    Entry, EntryKind, Error, Head, Limits, Names, Others, Owner, Part, Time, Unpacker, read, write,
 };
 
 /// One entry to write.
 #[derive(Debug, Arbitrary)]
-struct Part {
+struct Written {
     path: Vec<u8>,
     user: u64,
     group: u64,
@@ -39,7 +39,7 @@ struct Part {
 #[derive(Debug, Arbitrary)]
 struct Input {
     raw: Vec<u8>,
-    parts: Vec<Part>,
+    parts: Vec<Written>,
     /// Where the written archive is changed, and by which bits.
     changes: Vec<(u16, u8)>,
     /// Whether each block is given its own checksum after the changes.
@@ -55,7 +55,7 @@ struct Input {
 }
 
 /// The entry `part` names, where its path is one an entry has.
-fn entry(part: &Part) -> Option<Entry<'_>> {
+fn entry(part: &Written) -> Option<Entry<'_>> {
     let kinds = EntryKind::ALL;
     let kind = kinds[usize::from(part.kind) % kinds.len()];
     let mode = u32::from(part.mode);
@@ -151,7 +151,8 @@ fuzz_target!(|input: Input| {
         .path_bytes(usize::from(input.path_bytes))
         .depth(usize::from(input.depth))
         .header_bytes(u64::from(input.header_bytes))
-        .names(Names::Bytes);
+        .names(Names::Bytes)
+        .others(Others::Told);
     let cut = usize::from(input.cut).max(1);
     let entries: Vec<Entry<'_>> = input.parts.iter().filter_map(entry).collect();
     let mut written = write(&entries);
@@ -159,7 +160,8 @@ fuzz_target!(|input: Input| {
     let any = Limits::new()
         .path_bytes(usize::MAX)
         .depth(usize::MAX)
-        .names(Names::Bytes);
+        .names(Names::Bytes)
+        .others(Others::Told);
     assert_eq!(read(&written, any), Ok(entries));
     for (at, bits) in &input.changes {
         let at = usize::from(*at) % written.len();

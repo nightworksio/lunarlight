@@ -96,4 +96,4 @@ message = "Do not unpack it by other means: it names a file outside the director
 
 [explained.todo.repack]
 note = "It is said to whoever made the archive. A sparse file is one whose empty parts are left out."
-message = "Pack it again without sparse files and without a format of the writer's own."
+message = "Pack it again with files and directories alone, and none of them sparse."

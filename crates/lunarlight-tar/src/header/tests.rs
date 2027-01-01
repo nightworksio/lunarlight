@@ -80,15 +80,22 @@ fn each_type_flag_is_the_kind_posix_gives_it_and_any_other_is_not_read() {
         (b'g', Type::Global),
         (b'L', Type::LongName),
         (b'K', Type::LongLink),
+        (b'S', Type::Sparse),
     ];
     for (flag, kind) in kinds {
         let block = header(USTAR_FORMAT, b"name", flag, 0);
         assert_eq!(read(&block).map(|header| header.kind), Ok(kind), "{flag}");
     }
-    let unread = [
-        b'8', b'9', b'S', b'M', b'V', b'D', b'N', b'X', b'l', b'k', b'G', b' ', 1, 0xff,
+    let others = [
+        b'8', b'9', b'M', b'V', b'D', b'l', b'k', b'G', b' ', 1, 0xff,
     ];
-    for flag in unread {
+    for flag in others {
+        let block = header(USTAR_FORMAT, b"name", flag, 0);
+        let other = Type::Entry(EntryKind::Other);
+        assert_eq!(read(&block).map(|header| header.kind), Ok(other), "{flag}");
+    }
+    // Each says more of the entry after it.
+    for flag in *b"NX" {
         let block = header(USTAR_FORMAT, b"name", flag, 0);
         assert_eq!(read(&block), Err(Kind::Unsupported), "{flag}");
     }

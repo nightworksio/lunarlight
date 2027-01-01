@@ -34,8 +34,7 @@ mod tests {
 
     const WHOLE: &str = "Ask for a copy of the archive that is whole.";
     const DISTRUST: &str = "Do not unpack it by other means: it names a file outside the directory it is unpacked into.";
-    const REPACK: &str =
-        "Pack it again without sparse files and without a format of the writer's own.";
+    const REPACK: &str = "Pack it again with files and directories alone, and none of them sparse.";
     const LARGER: &str = "The file is larger in one place than this application reads.";
     const SPLIT: &str = "Check that it is the file you meant, and split it if it is.";
     const UNREAD: &str = "Nothing in the file was read.";

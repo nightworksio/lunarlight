@@ -24,6 +24,9 @@ const GNU: &[u8] = b"ustar  \0";
 pub(crate) enum Type {
     /// An entry of this kind.
     Entry(EntryKind),
+    /// A sparse file as GNU writes one, whose header may go on in the
+    /// blocks after it.
+    Sparse,
     /// pax's records about the entry after it.
     Pax,
     /// pax's records about every entry after it.
@@ -148,8 +151,10 @@ fn sum(block: &[u8]) -> u64 {
     block.iter().enumerate().map(counted).sum()
 }
 
-/// What a header with the type flag `flag` is of; nothing for a flag this
-/// reader does not know the layout of.
+/// What a header with the type flag `flag` is of; nothing for one that says
+/// more of the entry after it in a way this reader does not know, as the
+/// oldest GNU tar's long names and the records of Solaris do: that entry
+/// would be told by a name that is not its own.
 fn kind(flag: u8) -> Option<Type> {
     let kind = match flag {
         // The first tar wrote a NUL for a file, and `7` is a file a writer
@@ -165,9 +170,20 @@ fn kind(flag: u8) -> Option<Type> {
         b'g' => Type::Global,
         b'L' => Type::LongName,
         b'K' => Type::LongLink,
-        _ => return None,
+        b'S' => Type::Sparse,
+        b'N' | b'X' => return None,
+        // A type of a writer's own holds as many bytes as it says, as POSIX
+        // has a reader take one.
+        _ => Type::Entry(EntryKind::Other),
     };
     Some(kind)
+}
+
+/// Whether the header of a sparse file goes on in the block after `block`,
+/// which is that header, or a part of it where `further` says so.
+pub(crate) fn goes_on(block: &[u8], further: bool) -> bool {
+    let at = if further { 504 } else { 482 };
+    !blank(field(block, at, 1))
 }
 
 /// The header `block` is.
@@ -176,8 +192,8 @@ fn kind(flag: u8) -> Option<Type> {
 ///
 /// [`Kind::Checksum`] where its checksum is no number or not the sum of
 /// its bytes, [`Kind::Header`] where its format is none this reader knows
-/// or its mode or size is no number, and [`Kind::Unsupported`] where it is
-/// of a type this reader does not know the layout of.
+/// or its mode or size is no number, and [`Kind::Unsupported`] where it
+/// says more of the next one in a way this reader does not know.
 pub(crate) fn read(block: &[u8]) -> Result<Header<'_>, Kind> {
     // The checksum is held first: a block that is no header at all is told
     // as that, whatever its other fields happen to hold.

@@ -99,6 +99,6 @@ state = "reviewed"
 source = "0c8605850d214697"
 
 [explained.todo.repack]
-message = "Pak het opnieuw in, zonder sparse bestanden en zonder een eigen formaat van het programma."
-state = "reviewed"
-source = "737763ba7e29e6b3"
+message = "Pak het opnieuw in met alleen bestanden en mappen, en zonder sparse bestanden."
+state = "draft"
+source = "076e64723675f7b7"

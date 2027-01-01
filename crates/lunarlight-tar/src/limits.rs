@@ -14,6 +14,19 @@ pub enum Names {
     Bytes,
 }
 
+/// What is done with an entry that is neither a file nor a directory.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum Others {
+    /// It refuses the archive, as [`Kind::Unsupported`](crate::Kind::Unsupported),
+    /// so nobody takes one for the empty file it looks like.
+    #[default]
+    Refused,
+    /// It is told as an entry of its [`kind`](crate::EntryKind), with its
+    /// path and nothing it holds. An entry whose path leaves the directory
+    /// refuses the archive all the same.
+    Told,
+}
+
 /// What an archive is read within: how many entries, how many bytes in one
 /// and in all of them, and how long and how deep a path.
 ///
@@ -30,6 +43,7 @@ pub struct Limits {
     depth: usize,
     header_bytes: u64,
     names: Names,
+    others: Others,
 }
 
 impl Limits {
@@ -69,6 +83,7 @@ impl Limits {
             depth: Self::DEPTH,
             header_bytes: Self::HEADER_BYTES,
             names: Names::Text,
+            others: Others::Refused,
         }
     }
 
@@ -123,6 +138,14 @@ impl Limits {
         self
     }
 
+    /// The same limits, with `others` done with an entry that is neither a
+    /// file nor a directory.
+    #[must_use]
+    pub const fn others(mut self, others: Others) -> Self {
+        self.others = others;
+        self
+    }
+
     /// The most entries that are read.
     #[must_use]
     pub const fn most_entries(self) -> usize {
@@ -168,6 +191,12 @@ impl Limits {
     #[must_use]
     pub const fn which_names(self) -> Names {
         self.names
+    }
+
+    /// What is done with an entry that is neither a file nor a directory.
+    #[must_use]
+    pub const fn which_others(self) -> Others {
+        self.others
     }
 }
 
@@ -235,5 +264,9 @@ mod tests {
         let any = own.names(Names::Bytes);
         assert_eq!(any.which_names(), Names::Bytes);
         assert_eq!(all(any), all(own));
+        assert_eq!(own.which_others(), Others::Refused);
+        let told = own.others(Others::Told);
+        assert_eq!(told.which_others(), Others::Told);
+        assert_eq!(all(told), all(own));
     }
 }

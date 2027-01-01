@@ -1,5 +1,5 @@
 use super::*;
-use crate::{Kind, Limits, Names, header, read};
+use crate::{Kind, Limits, Names, Others, header, read};
 
 fn file<'a>(path: &str, bytes: &'a [u8]) -> Entry<'a> {
     Entry::file(path, 0o644, bytes).unwrap()
@@ -32,7 +32,8 @@ fn what_is_written_is_read_as_it_was() {
     let archive = write(&entries);
 
     assert_eq!(archive.len() % BLOCK, 0);
-    assert_eq!(read(&archive, Limits::new()), Ok(entries));
+    let told = Limits::new().others(Others::Told);
+    assert_eq!(read(&archive, told), Ok(entries));
 }
 
 #[test]
@@ -108,7 +109,7 @@ fn a_header_holds_each_field_at_its_place_and_its_own_checksum() {
 #[test]
 fn each_kind_is_written_with_its_own_type() {
     let flags: Vec<u8> = EntryKind::ALL.iter().map(|kind| flag(*kind)).collect();
-    assert_eq!(flags, b"0512346");
+    assert_eq!(flags, b"0512346Z");
 }
 
 #[test]
@@ -206,7 +207,10 @@ fn every_entry_that_is_made_is_written_as_an_archive_that_is_read_as_it() {
         "a/../b",
         "",
     ];
-    let any = Limits::new().path_bytes(usize::MAX).depth(usize::MAX);
+    let any = Limits::new()
+        .path_bytes(usize::MAX)
+        .depth(usize::MAX)
+        .others(Others::Told);
     let mut made = 0_usize;
     for path in paths {
         for kind in EntryKind::ALL {
@@ -221,8 +225,8 @@ fn every_entry_that_is_made_is_written_as_an_archive_that_is_read_as_it() {
     }
     assert_eq!(
         made,
-        7 * EntryKind::ALL.len(),
-        "seven of the paths are entries"
+        7 * (EntryKind::ALL.len() - 1),
+        "seven of the paths are entries, of every kind that is written"
     );
 }
 

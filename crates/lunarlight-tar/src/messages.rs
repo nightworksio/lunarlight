@@ -132,5 +132,5 @@ pub(crate) const fn explained_todo_distrust() -> Sentence<'static> {
 /// It is said to whoever made the archive. A sparse file is one whose empty parts are left out.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_todo_repack() -> Sentence<'static> {
-    Sentence::plain("tar.explained.todo.repack", "Pack it again without sparse files and without a format of the writer's own.")
+    Sentence::plain("tar.explained.todo.repack", "Pack it again with files and directories alone, and none of them sparse.")
 }
