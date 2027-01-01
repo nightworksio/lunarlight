@@ -25,6 +25,8 @@
 //! assert_eq!(Address::read(&unknown), Err(Unaddressed::Unknown));
 //! ```
 
+use std::time::Duration;
+
 use lunarlight_said::Message;
 use lunarlight_secret::Secret;
 
@@ -33,6 +35,11 @@ use crate::messages;
 /// The variable a database's address is read from, as most hosts of a
 /// process name it.
 pub const DATABASE_URL: &str = "DATABASE_URL";
+
+/// How long a transaction waits for another process to let go of a SQLite
+/// database, where a host is told of it by its address alone: every host's, so
+/// that one address is waited for alike wherever it is read.
+pub const BUSY: Duration = Duration::from_secs(5);
 
 /// The beginnings of a Postgres server's address.
 const POSTGRES: [&str; 2] = ["postgres://", "postgresql://"];
@@ -168,6 +175,11 @@ mod tests {
             Address::read(&named("sqlite::memory:")),
             Ok(Address::Memory)
         );
+    }
+
+    #[test]
+    fn a_sqlite_database_is_waited_for_five_seconds() {
+        assert_eq!(BUSY.as_millis(), 5_000);
     }
 
     #[test]
