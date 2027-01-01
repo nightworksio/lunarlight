@@ -110,6 +110,7 @@ mod tests {
             answered(recorder.send(asking())).unwrap().unwrap();
             let exchange = recorder.cassette().unwrap().exchanges.remove(0);
             assert_eq!(exchange.latency_ms, Some(latency), "{then}");
+            http.finish().unwrap();
         }
     }
 

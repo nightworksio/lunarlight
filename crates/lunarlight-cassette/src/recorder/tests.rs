@@ -19,4 +19,5 @@ fn a_secret_carried_by_many_requests_is_kept_once() {
     assert_eq!(recorder.taken().secrets.len(), 1);
     let file = recorder.cassette().unwrap().to_json().unwrap();
     assert!(!file.contains("hunter2"), "{file}");
+    http.finish().unwrap();
 }
