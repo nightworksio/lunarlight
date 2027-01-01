@@ -130,14 +130,6 @@ pub(crate) fn part_wait(what: &dyn Says, seconds: impl Into<Whole>) -> Message<'
         .public("seconds", seconds)
 }
 
-/// What is one of the messages under `kind`, or one around it. The words are what the service said of it, in its own language.
-pub(crate) fn part_words<'m>(what: &'m dyn Says, words: &'m str) -> Message<'m> {
-    let english = format!("{what}: {words}");
-    Message::new("translate.part.words", english)
-        .public("what", what.said())
-        .private("words", words)
-}
-
 /// A part that is kept is one of a text that a service is told to leave as it is.
 pub(crate) const fn lost_dropped() -> Message<'static> {
     Message::plain("translate.lost.dropped", "the service left out a part that is kept")
@@ -151,18 +143,6 @@ pub(crate) const fn lost_repeated() -> Message<'static> {
 /// Markup is the tags a part that is kept is sent in, such as an HTML span the service is told not to translate.
 pub(crate) const fn lost_markup() -> Message<'static> {
     Message::plain("translate.lost.markup", "the service wrote markup that was not sent")
-}
-
-/// A translation service is asked to translate texts.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_unasked() -> Sentence<'static> {
-    Sentence::plain("translate.explained.unasked", "Nothing was asked of the service.")
-}
-
-/// A translation service is asked to translate texts.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_unused() -> Sentence<'static> {
-    Sentence::plain("translate.explained.unused", "Nothing the service answered was used.")
 }
 
 /// The service is the one asked to translate. A language is asked for by its tag.
@@ -237,18 +217,6 @@ pub(crate) const fn explained_unauthorized_todo() -> Sentence<'static> {
     Sentence::plain("translate.explained.unauthorized.todo", "Give a key or a token the service issued, with access to translation.")
 }
 
-/// The service is the one asked to translate.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_wait_what() -> Sentence<'static> {
-    Sentence::plain("translate.explained.wait.what", "The service asks to be left alone for a while.")
-}
-
-/// It is the service that asked to be left alone.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_wait_todo() -> Sentence<'static> {
-    Sentence::plain("translate.explained.wait.todo", "Wait as long as it asked, then ask again.")
-}
-
 /// The account is the one the translation service charges.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_quota_what() -> Sentence<'static> {
@@ -295,36 +263,6 @@ pub(crate) const fn explained_rejected_what() -> Sentence<'static> {
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_rejected_todo() -> Sentence<'static> {
     Sentence::plain("translate.explained.rejected.todo", "Read what the service said and change the request.")
-}
-
-/// The service is the one asked to translate.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_unanswered_what() -> Sentence<'static> {
-    Sentence::plain("translate.explained.unanswered.what", "The service did not answer.")
-}
-
-/// The request is the one sent to the service.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_unanswered_means() -> Sentence<'static> {
-    Sentence::plain("translate.explained.unanswered.means", "The request may or may not have reached it.")
-}
-
-/// The service is the one asked to translate.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_unanswered_todo() -> Sentence<'static> {
-    Sentence::plain("translate.explained.unanswered.todo", "Check that the service can be reached from here, then try again.")
-}
-
-/// The answer is the service's.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_unread_what() -> Sentence<'static> {
-    Sentence::plain("translate.explained.unread.what", "The service's answer cannot be read.")
-}
-
-/// The service is the one asked to translate.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_unread_todo() -> Sentence<'static> {
-    Sentence::plain("translate.explained.unread.todo", "Try again later, and report the service if it answers the same.")
 }
 
 /// The parts that are kept are those of a text a service is told to leave as they were sent, such as a name or a placeholder.
