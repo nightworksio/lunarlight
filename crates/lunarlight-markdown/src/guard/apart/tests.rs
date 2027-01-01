@@ -98,6 +98,8 @@ fn what_cannot_be_told_is_refused_where_something_starts_after_it() {
     ] {
         assert_eq!(whole(text, false), Some(0), "{text:?}");
     }
+    // What starts something may be the first that a link could lead by.
+    assert_eq!(whole("<b ](`", false), Some(3));
     for text in [
         "<b ](a\\)",
         "](a) <b",

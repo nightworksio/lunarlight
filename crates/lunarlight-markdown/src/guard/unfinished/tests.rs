@@ -20,6 +20,8 @@ fn a_value_that_ends_in_a_reference_with_no_end_is_refused() {
         ("> <X a=\n> \"&b\"/>\n", 11),
         ("<X a='b' c=\"d'&e\"/>\n", 14),
         ("`<X a=\"&b\"/>`\n", 7),
+        // The title is looked for by a parse that reads no tag in text.
+        ("[a](b \"c \nd\")\n\n<X a=\"&b\"/>\n", 21),
     ] {
         assert_eq!(
             refused(text, &mdx),
