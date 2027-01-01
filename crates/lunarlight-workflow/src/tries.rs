@@ -66,10 +66,9 @@ impl Outcome {
         failure: &Failure,
         draw: Option<u16>,
     ) -> Self {
-        tries.decide(attempt, failure, draw).map_or_else(
-            |given_up| Self::Spent(given_up.to_string()),
-            Self::Again,
-        )
+        tries
+            .decide(attempt, failure, draw)
+            .map_or_else(|given_up| Self::Spent(given_up.to_string()), Self::Again)
     }
 
     /// The outcome as its record keeps it: a byte for its kind, and its
@@ -196,7 +195,8 @@ mod tests {
         let late = Outcome::decided(&many, 10, &down, None);
         assert_eq!(late, Outcome::Again(Duration::from_mins(10)));
         assert_eq!(STANDARD_TRIES.longest_named, Duration::from_hours(12));
-        assert!(STANDARD_TRIES.backoff.jitter);
+        let Tries { backoff, .. } = STANDARD_TRIES;
+        assert!(backoff.jitter);
     }
 
     #[test]
