@@ -115,6 +115,7 @@ impl Target {
     /// The base of Slack's Web API and the bot of `account`, where the
     /// target is one and the account has one.
     fn app_of<'a>(&'a self, account: &'a Account) -> Result<(&'a str, &'a str), Error> {
+        self.tokened()?;
         let (Some(base), Vendor::Slack) = (self.api_base(), self.vendor) else {
             return Err(Error::of(Kind::Unsupported, self.vendor));
         };

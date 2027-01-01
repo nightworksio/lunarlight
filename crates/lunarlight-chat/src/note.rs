@@ -105,6 +105,7 @@ impl Target {
         noting: Noting,
         key: Option<&IdempotencyKey>,
     ) -> Result<Request, Error> {
+        self.tokened()?;
         let vendor = self.vendor;
         let unsupported = || Error::of(Kind::Unsupported, vendor);
         let id = self.aimed(message)?;

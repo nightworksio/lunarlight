@@ -38,6 +38,7 @@ impl Target {
     /// Discord bot, and for a Slack `cursor`, as Slack's list has no
     /// later page.
     pub fn pinned_messages(&self, cursor: Option<&Cursor>) -> Result<Request, Error> {
+        self.tokened()?;
         let url = match (&self.way, self.vendor, cursor) {
             (Way::Api { base, place, .. }, Vendor::Slack, None) => format!(
                 "{base}/pins.list?channel={}{}",
@@ -121,6 +122,7 @@ impl Target {
     /// [`Kind::BadId`] where `guild` is not written as Discord writes
     /// an id.
     pub fn pinned_posts(&self, guild: &str) -> Result<Request, Error> {
+        self.tokened()?;
         let (Way::Api { base, .. }, Vendor::Discord) = (&self.way, self.vendor) else {
             return Err(Error::of(Kind::Unsupported, self.vendor));
         };

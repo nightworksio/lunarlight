@@ -259,6 +259,7 @@ impl Target {
         message: &Posted,
         keyed: Option<&IdempotencyKey>,
     ) -> Result<Request, Error> {
+        self.tokened()?;
         let vendor = self.vendor;
         if thread.vendor() != vendor {
             return Err(Error::of(Kind::Unsupported, vendor));
@@ -347,6 +348,7 @@ impl Target {
     /// Teams webhook, ntfy, Gotify, Apprise, whose application may post and not
     /// delete; [`Kind::BadId`] as [`edit`](Self::edit).
     pub fn delete(&self, message: &Posted) -> Result<Request, Error> {
+        self.tokened()?;
         let vendor = self.vendor;
         let id = self.aimed(message)?;
         let (request, body) = match (&self.way, vendor) {
@@ -448,6 +450,7 @@ impl Target {
     /// The request that pins `message`, or unpins it where `act` is
     /// [`Act::Unpin`].
     fn pinned(&self, message: &Posted, act: Act) -> Result<Request, Error> {
+        self.tokened()?;
         let vendor = self.vendor;
         if self.forum && matches!(self.way, Way::Api { .. }) {
             return self.forum_pinned(message, act);

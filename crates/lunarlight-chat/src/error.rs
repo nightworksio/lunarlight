@@ -81,6 +81,10 @@ pub enum Kind {
     /// A Matrix message is asked for and the post has no key, from which
     /// its transaction id is drawn.
     NoKey,
+    /// The target holds no token, and what is asked of it needs one: it is
+    /// [`signed`](crate::Target::signed) with one first. It is told apart
+    /// from [`Unsupported`](Self::Unsupported), which no token changes.
+    NoToken,
     /// The vendor refused for its rate limit.
     RateLimited,
     /// The vendor did not take the credential, or the credential may not
@@ -163,6 +167,7 @@ impl Kind {
             Self::NoPart => "no_part",
             Self::Unthreaded => "unthreaded",
             Self::NoKey => "no_key",
+            Self::NoToken => "no_token",
             Self::RateLimited => "rate_limited",
             Self::AuthFailed => "auth_failed",
             Self::Gone => "gone",
@@ -216,6 +221,7 @@ impl fmt::Display for Kind {
                 "the id of the message it replies to, or of its thread, is not given"
             }
             Self::NoKey => "a Matrix message needs the post's key, and the post has none",
+            Self::NoToken => "the request needs a token, and the target holds none",
             Self::RateLimited => "the vendor refused for its rate limit",
             Self::AuthFailed => "the vendor did not take the credential, or it may not post there",
             Self::Gone => "the webhook or the channel is gone",

@@ -159,6 +159,7 @@ impl Target {
         noting: Noting,
         key: Option<&IdempotencyKey>,
     ) -> Result<Request, Error> {
+        self.tokened()?;
         let vendor = self.vendor;
         let written = written.into();
         match (&self.way, vendor) {

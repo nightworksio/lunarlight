@@ -71,8 +71,10 @@ pub(crate) enum Way {
     Unplaced {
         /// The API's base, with no `/` at its end.
         base: String,
-        /// The token every request carries, checked when it was given.
-        token: Credential,
+        /// The token every request but an answer carries, checked when it
+        /// was given; none for an app that holds none, of which nothing but
+        /// answers is asked.
+        token: Option<Credential>,
     },
     /// A server at `base`, reached with `token`: Mastodon's, posting as
     /// the account the token is, or Gotify's, posting as the application
@@ -659,10 +661,10 @@ impl Target {
     /// [`matrix`](Self::matrix) refuses one.
     pub fn in_room(self, room: &str) -> Result<Self, Error> {
         let vendor = self.vendor;
-        let (base, token) = match (self.way, vendor) {
-            (Way::Api { base, token, .. }, Vendor::Matrix) => (base, token),
-            (Way::Unplaced { base, token }, Vendor::Matrix) => (base, Some(token)),
-            _ => return Err(Error::of(Kind::Unsupported, vendor)),
+        let (Way::Api { base, token, .. } | Way::Unplaced { base, token }, Vendor::Matrix) =
+            (self.way, vendor)
+        else {
+            return Err(Error::of(Kind::Unsupported, vendor));
         };
         let way = Way::Api {
             base,

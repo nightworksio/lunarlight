@@ -235,6 +235,9 @@ others are in [L2 engines](l2.md).
 - A Slack, Discord, Matrix or Teams bot may be in no place: it registers
   commands, gives roles, asks who it is and answers what it was sent, and
   every post or act in a place is refused (`unsupported`).
+- A Discord or a Slack app that holds no token is `discord_unsigned` or
+  `slack_unsigned`. It answers commands and presses with no `Authorization`,
+  and whatever needs a token is refused before it is sent (`no_token`).
 - A Discord bot's act may be `reasoned`: the reason, at most 512 characters
   of any script, is sent percent-encoded for the server's audit log, and a
   blank or a longer one is refused (`bad_reason`).

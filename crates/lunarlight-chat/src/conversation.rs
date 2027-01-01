@@ -163,6 +163,7 @@ impl Target {
     ///
     /// [`Kind::Unsupported`] for any target but Slack's Web API.
     pub fn conversation(&self) -> Result<Request, Error> {
+        self.tokened()?;
         let (Way::Api { base, place, .. }, Vendor::Slack) = (&self.way, self.vendor) else {
             return Err(Error::of(Kind::Unsupported, self.vendor));
         };

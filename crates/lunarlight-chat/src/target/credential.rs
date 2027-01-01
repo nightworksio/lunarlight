@@ -82,7 +82,10 @@ impl Target {
                 token: Some(token),
                 place,
             },
-            (Way::Unplaced { base, .. }, Ok(token)) => Way::Unplaced { base, token },
+            (Way::Unplaced { base, .. }, Ok(token)) => Way::Unplaced {
+                base,
+                token: Some(token),
+            },
             (Way::Server { base, .. }, Ok(token)) => Way::Server { base, token },
             (Way::Topic { base, topic, .. }, Ok(token)) => Way::Topic {
                 base,
@@ -144,10 +147,15 @@ impl Target {
 
     /// Whether every request it writes carries the credential its vendor
     /// asks for: any target but a bot that is
-    /// [not signed in](Self::teams_bot_unsigned).
+    /// [not signed in](Self::teams_bot_unsigned), or an app that holds no
+    /// token ([`discord_unsigned`](Self::discord_unsigned),
+    /// [`slack_unsigned`](Self::slack_unsigned)).
     #[must_use]
     pub const fn is_signed(&self) -> bool {
-        !matches!(self.way, Way::Api { token: None, .. })
+        !matches!(
+            self.way,
+            Way::Api { token: None, .. } | Way::Unplaced { token: None, .. }
+        )
     }
 
     /// A Teams Workflows webhook that is not addressed: it cuts a post as
