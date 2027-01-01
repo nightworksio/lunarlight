@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/put_at/after-the-blank-lines-of-a-block",
+  "input": {
+    "text": "a: |+\n  t\n\nb: 2\n",
+    "path": [
+      "x"
+    ],
+    "index": 1,
+    "value": 9
+  },
+  "expect": {
+    "ok": "a: |+\n  t\n\nx: 9\nb: 2\n"
+  }
+}

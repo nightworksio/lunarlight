@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "edit/set/tree/a-value-written-as-nothing-before-a-comment",
+  "input": {
+    "text": "a: # why\n",
+    "path": [
+      "a"
+    ],
+    "value": [
+      "x"
+    ]
+  },
+  "expect": {
+    "ok": "a: # why\n  - x\n"
+  }
+}

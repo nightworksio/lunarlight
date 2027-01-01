@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/put/after-a-key-written-as-nothing-whose-colon-starts-its-line",
+  "input": {
+    "text": "a: 1\n:\n",
+    "path": [
+      "b"
+    ],
+    "value": 1
+  },
+  "expect": {
+    "ok": "a: 1\n:\nb: 1\n"
+  }
+}

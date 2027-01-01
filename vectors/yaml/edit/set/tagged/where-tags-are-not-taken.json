@@ -1,0 +1,19 @@
+{
+  "component": "yaml",
+  "case": "edit/set/tagged/where-tags-are-not-taken",
+  "input": {
+    "text": "p: a\n",
+    "path": [
+      "p"
+    ],
+    "value": {
+      "$tagged": [
+        "!secret",
+        "a"
+      ]
+    }
+  },
+  "expect": {
+    "error": "tag"
+  }
+}

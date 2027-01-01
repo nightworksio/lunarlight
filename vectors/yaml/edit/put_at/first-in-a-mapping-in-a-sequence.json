@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "edit/put_at/first-in-a-mapping-in-a-sequence",
+  "input": {
+    "text": "- a: 1\n  b: 2\n",
+    "path": [
+      "0",
+      "x"
+    ],
+    "index": 0,
+    "value": 9
+  },
+  "expect": {
+    "ok": "- x: 9\n  a: 1\n  b: 2\n"
+  }
+}

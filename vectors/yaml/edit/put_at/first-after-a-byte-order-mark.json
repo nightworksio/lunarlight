@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/put_at/first-after-a-byte-order-mark",
+  "input": {
+    "text": "﻿a: 1\n",
+    "path": [
+      "x"
+    ],
+    "index": 0,
+    "value": 9
+  },
+  "expect": {
+    "ok": "﻿x: 9\na: 1\n"
+  }
+}

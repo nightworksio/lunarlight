@@ -1,0 +1,17 @@
+{
+  "component": "yaml",
+  "case": "edit/put/indented-as-a-later-mapping-is",
+  "input": {
+    "text": "a:\n- k: 1\nb:\n    c: 1\n",
+    "path": [
+      "a",
+      "0",
+      "x",
+      "y"
+    ],
+    "value": 1
+  },
+  "expect": {
+    "ok": "a:\n- k: 1\n  x:\n      y: 1\nb:\n    c: 1\n"
+  }
+}

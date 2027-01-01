@@ -1,0 +1,20 @@
+{
+  "component": "yaml",
+  "case": "edit/set/tagged/a-handle-no-directive-declares",
+  "input": {
+    "text": "p: a\n",
+    "path": [
+      "p"
+    ],
+    "tags": true,
+    "value": {
+      "$tagged": [
+        "!h!x",
+        "c"
+      ]
+    }
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

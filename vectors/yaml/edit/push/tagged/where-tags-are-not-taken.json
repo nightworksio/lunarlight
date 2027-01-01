@@ -1,0 +1,17 @@
+{
+  "component": "yaml",
+  "case": "edit/push/tagged/where-tags-are-not-taken",
+  "input": {
+    "text": "- a\n",
+    "path": [],
+    "value": {
+      "$tagged": [
+        "!secret",
+        "b"
+      ]
+    }
+  },
+  "expect": {
+    "error": "tag"
+  }
+}

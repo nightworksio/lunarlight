@@ -1,0 +1,25 @@
+{
+  "component": "yaml",
+  "case": "edit/set/tree/an-item-written-as-nothing-before-a-comment",
+  "input": {
+    "text": "- # c\n- 2\n",
+    "path": [
+      "0"
+    ],
+    "value": {
+      "$mapping": [
+        [
+          "k",
+          1
+        ],
+        [
+          "l",
+          2
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": "- # c\n  k: 1\n  l: 2\n- 2\n"
+  }
+}

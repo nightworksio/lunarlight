@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/tree/the-document-itself",
+  "input": {
+    "text": "1\n",
+    "path": [],
+    "value": [
+      "x"
+    ]
+  },
+  "expect": {
+    "ok": "- x\n"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "component": "yaml",
+  "case": "edit/push/tree/past-the-depth",
+  "input": {
+    "text": "- a\n",
+    "path": [],
+    "limits": {
+      "bytes": 1000,
+      "depth": 2,
+      "values": 100
+    },
+    "value": [
+      [
+        1
+      ]
+    ]
+  },
+  "expect": {
+    "error": "too_deep"
+  }
+}

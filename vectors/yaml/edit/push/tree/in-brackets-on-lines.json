@@ -1,0 +1,21 @@
+{
+  "component": "yaml",
+  "case": "edit/push/tree/in-brackets-on-lines",
+  "input": {
+    "text": "s: [\n  a\n]\n",
+    "path": [
+      "s"
+    ],
+    "value": {
+      "$mapping": [
+        [
+          "k",
+          1
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": "s: [\n  a,\n  {k: 1}\n]\n"
+  }
+}

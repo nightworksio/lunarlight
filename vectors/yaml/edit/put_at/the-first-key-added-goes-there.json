@@ -1,0 +1,17 @@
+{
+  "component": "yaml",
+  "case": "edit/put_at/the-first-key-added-goes-there",
+  "input": {
+    "text": "s:\n  a: 1\n  b: 2\n",
+    "path": [
+      "s",
+      "x",
+      "y"
+    ],
+    "index": 1,
+    "value": 9
+  },
+  "expect": {
+    "ok": "s:\n  a: 1\n  x:\n    y: 9\n  b: 2\n"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/push/nothing/at-the-column-the-text-writes-its-items-at",
+  "input": {
+    "text": "a:\n- b\ninclude:\n",
+    "path": [
+      "include"
+    ],
+    "value": "x"
+  },
+  "expect": {
+    "ok": "a:\n- b\ninclude:\n- x\n"
+  }
+}

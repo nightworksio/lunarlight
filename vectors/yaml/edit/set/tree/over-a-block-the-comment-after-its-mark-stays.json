@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "edit/set/tree/over-a-block-the-comment-after-its-mark-stays",
+  "input": {
+    "text": "a: | # why\n  t\n\nb: 2\n",
+    "path": [
+      "a"
+    ],
+    "value": [
+      "x"
+    ]
+  },
+  "expect": {
+    "ok": "a: # why\n  - x\n\nb: 2\n"
+  }
+}

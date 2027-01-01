@@ -1,0 +1,17 @@
+{
+  "component": "yaml",
+  "case": "edit/set/tree/a-value-on-a-line-of-its-own-gives-its-column",
+  "input": {
+    "text": "a:\n    1 # c\nb: 2\n",
+    "path": [
+      "a"
+    ],
+    "value": [
+      "x",
+      "y"
+    ]
+  },
+  "expect": {
+    "ok": "a:\n    - x\n    - y # c\nb: 2\n"
+  }
+}

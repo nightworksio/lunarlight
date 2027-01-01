@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "edit/push/tree/an-empty-sequence",
+  "input": {
+    "text": "- a\n",
+    "path": [],
+    "value": []
+  },
+  "expect": {
+    "ok": "- a\n- []\n"
+  }
+}

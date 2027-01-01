@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "edit/set/tree/an-empty-mapping-is-braces",
+  "input": {
+    "text": "a: 1 # c\n",
+    "path": [
+      "a"
+    ],
+    "value": {
+      "$mapping": []
+    }
+  },
+  "expect": {
+    "ok": "a: {} # c\n"
+  }
+}

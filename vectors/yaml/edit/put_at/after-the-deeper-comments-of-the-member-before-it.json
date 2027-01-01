@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/put_at/after-the-deeper-comments-of-the-member-before-it",
+  "input": {
+    "text": "a:\n  k: 1\n  # of a\nb: 2\n",
+    "path": [
+      "x"
+    ],
+    "index": 1,
+    "value": 9
+  },
+  "expect": {
+    "ok": "a:\n  k: 1\n  # of a\nx: 9\nb: 2\n"
+  }
+}

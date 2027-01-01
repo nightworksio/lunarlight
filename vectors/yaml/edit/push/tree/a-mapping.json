@@ -1,0 +1,25 @@
+{
+  "component": "yaml",
+  "case": "edit/push/tree/a-mapping",
+  "input": {
+    "text": "- a\n",
+    "path": [],
+    "value": {
+      "$mapping": [
+        [
+          "k",
+          1
+        ],
+        [
+          "l",
+          [
+            "x"
+          ]
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": "- a\n- k: 1\n  l:\n    - x\n"
+  }
+}

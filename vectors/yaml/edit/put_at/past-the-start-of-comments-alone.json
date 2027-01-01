@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/put_at/past-the-start-of-comments-alone",
+  "input": {
+    "text": "# c\n",
+    "path": [
+      "x"
+    ],
+    "index": 1,
+    "value": 9
+  },
+  "expect": {
+    "error": "no_path"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "component": "yaml",
+  "case": "edit/set/tree/the-document-goes-below-its-marker",
+  "input": {
+    "text": "--- 1\n",
+    "path": [],
+    "value": {
+      "$mapping": [
+        [
+          "k",
+          1
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": "---\nk: 1\n"
+  }
+}

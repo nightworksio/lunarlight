@@ -1,0 +1,26 @@
+{
+  "component": "yaml",
+  "case": "edit/insert_at/tree/first-on-the-line-of-another-dash",
+  "input": {
+    "text": "- - a\n",
+    "path": [
+      "0"
+    ],
+    "index": 0,
+    "value": {
+      "$mapping": [
+        [
+          "k",
+          1
+        ],
+        [
+          "l",
+          2
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": "- - k: 1\n    l: 2\n  - a\n"
+  }
+}

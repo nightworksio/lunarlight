@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/put/under-a-scalar",
+  "input": {
+    "text": "a: 1\n",
+    "path": [
+      "a",
+      "b"
+    ],
+    "value": 1
+  },
+  "expect": {
+    "error": "mismatch"
+  }
+}
