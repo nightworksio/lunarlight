@@ -22,9 +22,9 @@
 //!   silently lifts every ban on ambient I/O, and a copy kept by hand misses
 //!   the next ban the workspace's file gains.
 //!
-//! A manifest is read line by line rather than as TOML, because no TOML
-//! reader is in the dependency tree and these rules do not earn one. What
-//! that reading cannot see is written on [`outside_the_table`].
+//! A manifest is read as TOML, so a dependency is found however its author
+//! wrote it. What the first rule does not look at is written on
+//! [`outside_the_table`].
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -33,15 +33,9 @@ use std::path::Path;
 use crate::clippy;
 use crate::layout::{Bans, Facts, Table};
 use crate::lints::{self, Tables};
+use crate::manifest::{Manifest, within};
 use crate::source::read;
 use crate::workspace::{Package, ReadError, Workspace, inherits_lints};
-
-/// The tables of a manifest that declare dependencies. Each may also be
-/// written under `[target.<cfg>.…]`.
-const TABLES: &[&str] = &["dependencies", "dev-dependencies", "build-dependencies"];
-
-/// What the header of a table for one target starts with.
-const TARGET: &str = "target.";
 
 /// One dependency a manifest declares on its own, rather than taking it
 /// from `[workspace.dependencies]`.
@@ -70,126 +64,32 @@ impl fmt::Display for Finding {
     }
 }
 
-/// Where a line of a manifest is.
-enum Place<'a> {
-    /// In a table of dependencies, where each key is a dependency.
-    Table,
-    /// In the table of one dependency, written `[dependencies.<name>]`.
-    One(&'a str),
-    /// Anywhere else.
-    Elsewhere,
-}
-
 /// Every dependency `manifest` declares without `workspace = true`.
 ///
-/// A dependency inherits when it is written `name.workspace = true`, or
-/// `name = { workspace = true, … }`, or as a table `[dependencies.name]`
-/// holding `workspace = true`. Anything else declares a version, a path or
-/// a git source of its own. Three things are not seen:
-///
-/// - an inline table that opens on one line and says `workspace = true` on
-///   a later one is refused, although it inherits: write the key on the
-///   line that opens the table;
-/// - a dependency whose name is written in quotes is not read;
-/// - a `#` inside a string ends the line as a comment would, which no
-///   dependency's declaration is changed by.
+/// Anything but `workspace = true` declares a version, a path or a git
+/// source of its own. Not looked at is `[patch]`, which swaps a crate for
+/// the whole workspace: cargo reads it in the root manifest alone, where
+/// the one table of versions is too. A text that is not TOML declares
+/// nothing: cargo refuses it.
 #[must_use]
 pub fn outside_the_table(manifest: &str) -> Vec<Outside> {
-    // Each dependency of the table being read, with the line it is first
-    // named on and whether any of its lines inherits. A table is closed by
-    // the next header, or by the end of the manifest.
-    let mut open: BTreeMap<String, (usize, bool)> = BTreeMap::new();
-    let mut place = Place::Elsewhere;
-    let mut found = Vec::new();
-    for (index, line) in manifest.lines().enumerate() {
-        let line = line.split('#').next().unwrap_or(line).trim();
-        if let Some(header) = line
-            .strip_prefix('[')
-            .and_then(|rest| rest.strip_suffix(']'))
-        {
-            close(&mut open, &mut found);
-            place = placed(header.trim());
-            if let Place::One(name) = place {
-                open.insert(name.to_owned(), (index + 1, false));
-            }
-            continue;
-        }
-        let Some((key, value)) = line.split_once('=') else {
-            continue;
-        };
-        let (key, value) = (key.trim(), value.replace(' ', ""));
-        match place {
-            Place::Elsewhere => {}
-            Place::One(name) => {
-                if key == "workspace"
-                    && value == "true"
-                    && let Some(entry) = open.get_mut(name)
-                {
-                    entry.1 = true;
-                }
-            }
-            Place::Table => {
-                if !bare(key) {
-                    continue;
-                }
-                let (name, rest) = key.split_once('.').unwrap_or((key, ""));
-                let inherits = (rest == "workspace" && value == "true")
-                    || (rest.is_empty()
-                        && value.starts_with('{')
-                        && value.contains("workspace=true"));
-                let entry = open.entry(name.to_owned()).or_insert((index + 1, false));
-                entry.1 |= inherits;
-            }
-        }
-    }
-    close(&mut open, &mut found);
+    let Some(manifest) = Manifest::read(manifest) else {
+        return Vec::new();
+    };
+    let mut found: Vec<Outside> = manifest
+        .dependencies()
+        .iter()
+        .filter(|path| !manifest.sets(&within(path, "workspace")))
+        .filter_map(|path| {
+            let (name, table) = path.split_last()?;
+            Some(Outside {
+                line: manifest.line(&within(table, name)),
+                name: name.clone(),
+            })
+        })
+        .collect();
     found.sort_by_key(|outside| outside.line);
     found
-}
-
-/// Ends the table being read: each of its dependencies that never inherited
-/// is found.
-fn close(open: &mut BTreeMap<String, (usize, bool)>, found: &mut Vec<Outside>) {
-    found.extend(
-        std::mem::take(open)
-            .into_iter()
-            .filter(|(_, (_, inherits))| !inherits)
-            .map(|(name, (line, _))| Outside { line, name }),
-    );
-}
-
-/// Where the lines under the table header `header` are.
-fn placed(header: &str) -> Place<'_> {
-    if dependency_table(header) {
-        return Place::Table;
-    }
-    match header.rsplit_once('.') {
-        Some((before, name)) if bare(name) && dependency_table(before) => Place::One(name),
-        _ => Place::Elsewhere,
-    }
-}
-
-/// Whether `header` names a table of dependencies: one of [`TABLES`], or
-/// one of them under `target.<cfg>`. `[workspace.dependencies]` is not one:
-/// it is where a dependency is declared, and `[package.metadata.…]` is
-/// whatever its tool makes of it.
-fn dependency_table(header: &str) -> bool {
-    TABLES.iter().any(|table| {
-        header.strip_suffix(table).is_some_and(|before| {
-            before.is_empty()
-                || (before.len() > TARGET.len()
-                    && before.starts_with(TARGET)
-                    && before.ends_with('.'))
-        })
-    })
-}
-
-/// Whether `key` is written without quotes, as every crate's name can be.
-fn bare(key: &str) -> bool {
-    !key.is_empty()
-        && key.chars().all(|character| {
-            character.is_ascii_alphanumeric() || matches!(character, '_' | '-' | '.')
-        })
 }
 
 /// The paths a `clippy.toml` bans, in `disallowed-methods` and
@@ -353,9 +253,7 @@ fn copied_lints(
 
 /// Whether a manifest has a `[workspace.dependencies]` table.
 fn declares_dependencies(manifest: &str) -> bool {
-    manifest
-        .lines()
-        .any(|line| line.split('#').next().unwrap_or(line).trim() == "[workspace.dependencies]")
+    Manifest::read(manifest).is_some_and(|manifest| manifest.has(&["workspace", "dependencies"]))
 }
 
 /// The finding for a workspace in `directory` that commits no lockfile.

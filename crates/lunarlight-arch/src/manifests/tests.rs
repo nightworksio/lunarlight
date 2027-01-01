@@ -132,8 +132,6 @@ serde = { workspace = true, features = [
     \"derive\",
 ] }
 jiff.workspace = true # outside = \"1\"
-\"quoted\" = \"1\"
- = \"1\"
 ";
     assert_eq!(outside(manifest), []);
 }
@@ -158,38 +156,34 @@ fn an_inline_table_inherits_only_by_a_workspace_key_of_its_own() {
     );
 }
 
+/// A manifest may be written in any way TOML has: a name in quotes, a
+/// table in braces over several lines, a header with a space or a comment.
 #[test]
-fn a_header_names_a_dependency_table_only_by_its_last_keys() {
-    assert!(dependency_table("dependencies"));
-    assert!(dependency_table("dev-dependencies"));
-    assert!(dependency_table("target.x.build-dependencies"));
-    assert!(dependency_table("target.'cfg(unix)'.dependencies"));
-    assert!(!dependency_table("dependencies.serde"));
-    assert!(!dependency_table("workspace.dependencies"));
-    assert!(!dependency_table("target.dependencies"));
-    assert!(!dependency_table("targets.x.dependencies"));
-    assert!(!dependency_table("target.xdependencies"));
-    assert!(!dependency_table("xdependencies"));
-    assert!(matches!(placed("dependencies"), Place::Table));
-    assert!(matches!(placed("build-dependencies.cc"), Place::One("cc")));
-    assert!(matches!(placed("package"), Place::Elsewhere));
-    assert!(matches!(placed("dependencies.'quoted'"), Place::Elsewhere));
-    assert!(matches!(
-        placed("target.x.dependencies.serde"),
-        Place::One("serde")
-    ));
-    assert!(matches!(placed("dependencies.x.y"), Place::Elsewhere));
-    assert!(matches!(placed("workspace.dependencies"), Place::Elsewhere));
+fn a_dependency_is_read_however_its_author_wrote_it() {
+    let manifest = "\
+dependencies.dotted = \"1\"
+
+[ dev-dependencies ] # why
+\"quoted\" = \"1\"
+spread = { features = [
+    \"derive\",
+], workspace = true }
+fragment = { git = \"https://example.com/a#b\" }
+";
+    assert_eq!(
+        outside(manifest),
+        [named(1, "dotted"), named(4, "quoted"), named(8, "fragment")]
+    );
+    assert_eq!(outside("[dependencies\nserde = \"1\"\n"), []);
 }
 
 #[test]
-fn a_bare_key_is_letters_digits_and_the_three_marks() {
-    assert!(bare("serde_json"));
-    assert!(bare("js-sys.workspace"));
-    assert!(bare("a1"));
-    assert!(!bare(""));
-    assert!(!bare("\"quoted\""));
-    assert!(!bare("with space"));
+fn a_workspace_has_a_table_of_its_own_by_any_way_it_is_written() {
+    assert!(declares_dependencies("[workspace.dependencies] # why\n"));
+    assert!(declares_dependencies(
+        "[workspace]\ndependencies.a = \"1\"\n"
+    ));
+    assert!(!declares_dependencies("[workspace]\n[dependencies]\n"));
 }
 
 const SHARED: &str = "\

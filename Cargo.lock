@@ -2007,6 +2007,7 @@ dependencies = [
  "cargo_metadata",
  "lunarlight-catalog",
  "lunarlight-testkit",
+ "lunarlight-toml",
  "proc-macro2",
  "serde_json",
 ]

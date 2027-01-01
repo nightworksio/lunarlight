@@ -25,6 +25,7 @@ use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
+use crate::manifest::{Manifest, within};
 use crate::workspace::{NOT_OURS, ReadError, entries};
 
 /// One place a version is written by hand.
@@ -40,101 +41,32 @@ pub struct Stated {
 
 /// The version `[workspace.package]` of a root manifest gives every crate.
 #[must_use]
-pub fn of_workspace(manifest: &str) -> Option<&str> {
-    in_manifest(manifest)
-        .into_iter()
-        .find(|(_, table, _)| *table == "workspace.package")
-        .map(|(_, _, version)| version)
+pub fn of_workspace(manifest: &str) -> Option<String> {
+    let (_, version) = Manifest::read(manifest)?.text(&["workspace", "package", "version"])?;
+    Some(version)
 }
 
-/// Every version a manifest writes for a package: the `version` of
-/// `[package]` and of `[workspace.package]`, and the one each dependency
-/// written by its path on a line of a dependency table asks for, each with
-/// its line and its table. `version.workspace = true` writes none, nor
+/// Every version a manifest writes for a package, each with its line: the
+/// `version` of `[package]` and of `[workspace.package]`, and the one each
+/// dependency written by its path asks for, in a package's tables, a
+/// target's or the workspace's. `version.workspace = true` writes none, nor
 /// does a dependency on a registry's crate, which is not ours to hold.
-fn in_manifest(manifest: &str) -> Vec<(usize, &str, &str)> {
-    let mut table = "";
-    let mut found = Vec::new();
-    for (index, line) in manifest.lines().enumerate() {
-        let line = line.split('#').next().unwrap_or(line).trim();
-        if let Some(header) = line
-            .strip_prefix('[')
-            .and_then(|rest| rest.strip_suffix(']'))
-        {
-            table = header.trim();
-            continue;
-        }
-        let version = line
-            .split_once('=')
-            .filter(|(key, _)| key.trim() == "version")
-            .and_then(|(_, value)| quoted(value));
-        if let Some(version) = version
-            && matches!(table, "package" | "workspace.package")
-        {
-            found.push((index + 1, table, version));
-        }
-        let asked = line
-            .split_once('=')
-            .filter(|_| of_dependencies(table))
-            .and_then(|(_, value)| by_path(value));
-        found.extend(asked.map(|version| (index + 1, table, version)));
-    }
-    found
-}
-
-/// Whether a table of a manifest lists dependencies: those of a package,
-/// of its tests, of its build script, of a target or of its workspace.
-fn of_dependencies(table: &str) -> bool {
-    let kind = table
-        .strip_prefix("target.")
-        .and_then(|rest| rest.rsplit_once('.'))
-        .map_or(table, |(_, kind)| kind);
-    matches!(
-        kind,
-        "dependencies" | "dev-dependencies" | "build-dependencies"
-    ) || table == "workspace.dependencies"
-}
-
-/// The version an inline table such as `{ path = "a", version = "1.2.3" }`
-/// asks for a crate at, where it names the crate by its path too.
-fn by_path(value: &str) -> Option<&str> {
-    let inner = value.trim().strip_prefix('{')?;
-    let entries = top_level(inner);
-    let given = |wanted: &str| {
-        entries.iter().find_map(|entry| {
-            entry
-                .split_once('=')
-                .filter(|(key, _)| key.trim() == wanted)
-                .and_then(|(_, value)| quoted(value))
-        })
+fn in_manifest(manifest: &str) -> Vec<(usize, String)> {
+    let Some(manifest) = Manifest::read(manifest) else {
+        return Vec::new();
     };
-    given("path").and(given("version"))
-}
-
-/// The entries of an inline table's text after its `{`, apart at each
-/// comma outside a string, an array or a table within it, up to its `}`.
-fn top_level(inner: &str) -> Vec<&str> {
-    let mut entries = Vec::new();
-    let mut depth = 0_usize;
-    let mut quote = None;
-    let mut start = 0;
-    for (at, symbol) in inner.char_indices() {
-        match (quote, symbol) {
-            (Some(open), _) if symbol == open => quote = None,
-            (None, '"' | '\'') => quote = Some(symbol),
-            (None, '[' | '{') => depth += 1,
-            (None, ',' | '}') if depth == 0 => {
-                entries.extend(inner.get(start..at));
-                start = at + 1;
-                if symbol == '}' {
-                    return entries;
-                }
-            }
-            (None, ']' | '}') => depth = depth.saturating_sub(1),
-            _ => {}
-        }
-    }
-    entries
+    let table = ["workspace".to_owned(), "dependencies".to_owned()];
+    let mut dependencies = manifest.dependencies();
+    dependencies.extend(manifest.below(&table));
+    let mut found: Vec<(usize, String)> = dependencies
+        .iter()
+        .filter(|path| manifest.text(&within(path, "path")).is_some())
+        .filter_map(|path| manifest.text(&within(path, "version")))
+        .chain(manifest.text(&["package", "version"]))
+        .chain(manifest.text(&["workspace", "package", "version"]))
+        .collect();
+    found.sort();
+    found
 }
 
 /// Every version a `pyproject.toml` writes by hand, in the order of its
@@ -476,7 +408,7 @@ pub fn stated(root: &Path) -> Result<Vec<Stated>, ReadError> {
             Kind::Manifest => found.extend(
                 in_manifest(&text)
                     .into_iter()
-                    .map(|(line, _, version)| at(line, version)),
+                    .map(|(line, version)| at(line, &version)),
             ),
             Kind::Json => found.extend(in_json(&text).map(|(line, version)| at(line, &version))),
             Kind::Composer => {
@@ -595,14 +527,19 @@ mod tests {
 
     #[test]
     fn a_manifest_states_the_version_of_its_package_and_of_its_workspace() {
+        let stated = |line: usize, version: &str| (line, version.to_owned());
         let manifest = "[workspace.package]\nversion = \"1.2.3\" # Why.\nedition = \"2024\"\n\n[package]\nname = \"a\"\nversion = '0.1.0'\n\n[dependencies]\nserde = { version = \"1\" }\nversion = \"9\"\n\n[package.metadata]\nversion = \"8\"\n";
         assert_eq!(
             in_manifest(manifest),
-            [(2, "workspace.package", "1.2.3"), (7, "package", "0.1.0")]
+            [stated(2, "1.2.3"), stated(7, "0.1.0")]
         );
-        assert_eq!(of_workspace(manifest), Some("1.2.3"));
-        let inherits = "[package]\nversion.workspace = true\n# version = \"3\"\nversion = 3\nversion = \"open\n";
-        assert_eq!(in_manifest(inherits), []);
+        assert_eq!(of_workspace(manifest), Some("1.2.3".to_owned()));
+        assert_eq!(
+            in_manifest("[package]\nversion.workspace = true\n# version = \"3\"\n"),
+            []
+        );
+        assert_eq!(in_manifest("[package]\nversion = 3\n"), []);
+        assert_eq!(in_manifest("[package]\nversion = \"open\n"), []);
         let dependencies = concat!(
             "[workspace.dependencies]\n",
             "a = { path = \"crates/a\", version = \"1.2.3\" }\n",
@@ -615,26 +552,21 @@ mod tests {
             "[target.wasm32-wasip2.dependencies]\ni = { path = \"i\", version = \"1.2.9\" }\n",
             "[a]\nj = { path = \"j\", version = \"9\" }\n",
             "[target.x.y]\nk = { path = \"k\", version = \"9\" }\n",
-            "[dependencies.l]\npath = \"l\"\n",
-            "[dependencies]\nm = { pathless = \"m\", version = \"9\" }\nn = { version = \"9\" , x = { path = \"n\" } }\n",
-            "q = { path = \"q\", x = { a = \"b\" }, version = \"1.3.0\" }\n",
-            "o = { path = \"o\" }, version = \"9\" }\np = { path = \"p\", version = \"9\"\n",
+            "[dependencies.l]\npath = \"l\"\nversion = \"1.3.0\"\n",
+            "[dependencies.m]\npathless = \"m\"\nversion = \"9\"\n",
+            "[dependencies.n]\nversion = \"9\"\nx = { path = \"n\" }\n",
         );
         assert_eq!(
             in_manifest(dependencies),
             [
-                (2, "workspace.dependencies", "1.2.3"),
-                (3, "workspace.dependencies", "1.2.4"),
-                (8, "dependencies", "1.2.5"),
-                (10, "dev-dependencies", "1.2.6"),
-                (12, "build-dependencies", "1.2.7"),
-                (
-                    14,
-                    "target.'cfg(any(unix, feature = \"a.b\"))'.dev-dependencies",
-                    "1.2.8"
-                ),
-                (16, "target.wasm32-wasip2.dependencies", "1.2.9"),
-                (26, "dependencies", "1.3.0"),
+                stated(2, "1.2.3"),
+                stated(3, "1.2.4"),
+                stated(8, "1.2.5"),
+                stated(10, "1.2.6"),
+                stated(12, "1.2.7"),
+                stated(14, "1.2.8"),
+                stated(16, "1.2.9"),
+                stated(23, "1.3.0"),
             ]
         );
         assert_eq!(of_workspace("[package]\nversion = \"1\"\n"), None);
