@@ -5,7 +5,7 @@ import { type Check, type CheckSuite, forgeNamed } from '@nightworksio/lunarligh
 
 import { type Answer, type Fields, number, optional, text } from '../../tools/vectors.ts';
 import { answerWith, headersOf, written } from '../../forge/test/answer.ts';
-import { account, comment, info, review, time } from '../../forge/test/item.ts';
+import { account, comment, identified, info, review, time } from '../../forge/test/item.ts';
 import { restWritten } from '../../forge/test/rest.ts';
 import {
     AlertEvent,
@@ -138,7 +138,14 @@ function happened(found: Event): unknown {
     }
     if (found instanceof CheckEvent) {
         const changed = time(found.changed());
-        return { ...said, check: check(found.check()), sha: found.sha(), changed };
+        return {
+            ...said,
+            check: check(found.check()),
+            sha: found.sha(),
+            changed,
+            branches: found.branches() ?? null,
+            branches_cut_short: found.branchesCutShort(),
+        };
     }
     if (found instanceof CheckSuiteEvent) {
         return { ...said, suite: suite(found.suite()) };
@@ -217,6 +224,11 @@ function writtenEvent(found: Event): unknown {
             said: found.said(),
             before: found.before() ?? null,
             pull: written(found.pull()),
+            actor: account(found.actor()),
+            reason: found.reason() ?? null,
+            reviewers: found.reviewers()?.map(identified) ?? null,
+            requested_teams: found.requestedTeams() ?? null,
+            merge_state: found.mergeState() ?? null,
         };
     }
     if (found instanceof IssueEvent) {
