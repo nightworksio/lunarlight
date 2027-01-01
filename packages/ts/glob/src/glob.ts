@@ -291,7 +291,7 @@ export function keptBelow(path: string): string[] {
  * between two segments any number of segments, none among them, last everything below, and alone
  * every path. Any other run of stars, `a**` or `***`, is one `*`.
  *
- * A glob holds at most {@link MOST_BYTES} of UTF-8, unless its {@link Limits} say otherwise.
+ * A glob holds at most {@link BYTES} of UTF-8, unless its {@link Limits} say otherwise.
  * Matching never backtracks: it walks the path once, keeping every place in the glob the path so
  * far can have reached, so it takes time in proportion to the glob's length times the path's,
  * whatever the glob holds. A named slot keeps a place for each place it may have started at, so it
@@ -325,7 +325,7 @@ export class Glob {
     /**
      * The path glob `text`, read with `new Options()`.
      *
-     * @throws {GlobError} `too_long` where it is longer than {@link MOST_BYTES}
+     * @throws {GlobError} `too_long` where it is longer than {@link BYTES}
      */
     static new(text: string): Glob {
         return Glob.with(text, new Options());

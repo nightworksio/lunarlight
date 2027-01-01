@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 
 import { quick } from '../../tools/quick.ts';
 import { type Vector, failures } from '../../tools/vectors.ts';
-import { MOST_BYTES } from '../src/index.ts';
+import { BYTES } from '../src/index.ts';
 import { answer } from './answer.ts';
 import { cases } from './cases.ts';
 
@@ -15,7 +15,7 @@ const all = cases();
  */
 function costly({ input }: Vector): boolean {
     const glob = input['glob'];
-    return quick(false, typeof glob === 'string' && glob.length > MOST_BYTES / 4);
+    return quick(false, typeof glob === 'string' && glob.length > BYTES / 4);
 }
 
 /** The directories of vectors/glob/, each the vectors of a test of its own. */
