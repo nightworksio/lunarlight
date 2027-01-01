@@ -89,9 +89,11 @@ test('a refusal says its reason within its limit and its line, and holds its byt
         expect(first.message).toBe(`line 1: ${says(kind)}, which is 1 ${one}`);
         expect(second.message).toBe(`line 3: ${says(kind)}, which is 2 ${many}`);
         const said = JSON.parse(JSON.stringify(second.said)) as { arguments: { fault: unknown } };
+        // A file larger than is read is said as every reader says it.
+        const id = kind === 'too_large' ? 'said.refused.file_too_large' : `csv.kind.${kind}`;
         expect(said.arguments.fault).toEqual({
             id: `csv.part.${many}`,
-            arguments: { what: { id: `csv.kind.${kind}`, arguments: {} }, most: 2 },
+            arguments: { what: { id, arguments: {} }, most: 2 },
         });
     }
     expect(new CsvError('unclosed', 1, 0).said.id).toBe('lines.on_line');
