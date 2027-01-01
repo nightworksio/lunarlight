@@ -95,7 +95,7 @@ pub fn lent(handles: &[*const LunarlightSecret]) -> LunarlightSecrets {
 
 /// Each secret of the list the library handed over, in its order, as a
 /// handle of its own; the list is freed.
-pub fn listed(made: Option<Box<LunarlightSecretList>>) -> Vec<Secret> {
+pub fn handed_over(made: Option<Box<LunarlightSecretList>>) -> Vec<Secret> {
     let list = Owned::new(made, lunarlight_secret_list_free);
     let len = called(|out, failure| lunarlight_secret_list_len(list.lent(), out, failure)).unwrap();
     (0..len)
@@ -144,6 +144,6 @@ pub fn made(
     let list = unsafe { list.assume_init() };
     Ok(Answer {
         json: super::text(json),
-        secrets: listed(list),
+        secrets: handed_over(list),
     })
 }
