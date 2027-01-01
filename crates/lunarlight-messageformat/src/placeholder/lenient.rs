@@ -1,8 +1,9 @@
 //! A text whose syntax is not known, read leniently: what any syntax reads
 //! in it as a placeholder, and its tags, and never a refusal.
 
-use super::scan::{after, byte, char_end, run, slice};
+use super::scan::{after, char_end, slice};
 use super::{MOST_BYTES, Placeholder, Style};
+use crate::markup::tag_name;
 use crate::{MarkupKind, Span};
 
 /// The most refusals [`lenient`](super::lenient) takes from one syntax
@@ -154,32 +155,21 @@ fn tags(text: &str) -> Vec<Tag> {
     found
 }
 
-/// The tag whose `<` is at `start`, where one is. Its name is a letter and
-/// then letters, digits, `-`, `_`, `.` and `:`, or digits alone, as
-/// i18next numbers the elements of a translation; after a name of letters
-/// space may stand, and attributes after it.
+/// The tag whose `<` is at `start`, where one is, its name as [`tag_name`]
+/// reads one, a number among them. After a name of letters space may stand,
+/// and attributes after it.
 fn tag(text: &str, start: usize) -> Option<Tag> {
-    let closes = byte(text, after(start, 1)) == Some(b'/');
-    let name_start = after(start, after(1, usize::from(closes)));
-    let first = byte(text, name_start)?;
-    let numbered = first.is_ascii_digit();
-    let name_end = if numbered {
-        run(text, name_start, |next| next.is_ascii_digit())
-    } else if first.is_ascii_alphabetic() {
-        run(text, name_start, |next| {
-            next.is_ascii_alphanumeric() || matches!(next, b'-' | b'_' | b'.' | b':')
-        })
-    } else {
-        return None;
+    let opened = slice(text, after(start, 1)..text.len());
+    let (closes, opened) = match opened.strip_prefix('/') {
+        Some(opened) => (true, opened),
+        None => (false, opened),
     };
-    let rest = slice(text, name_end..text.len());
-    let close = rest.find(['<', '>'])?;
-    if byte(rest, close) != Some(b'>') {
-        return None;
-    }
-    let inside = slice(rest, 0..close);
+    let (name, rest) = tag_name(opened, true)?;
+    let numbered = name.starts_with(|first: char| first.is_ascii_digit());
+    let (inside, past) = rest.split_at_checked(rest.find(['<', '>'])?)?;
+    let past = past.strip_prefix('>')?;
     let alone = inside.trim_end().ends_with('/');
-    let spaced = inside.starts_with([' ', '\t', '\n', '\r']);
+    let spaced = inside.starts_with(|next: char| next.is_ascii_whitespace());
     let kind = match (closes, alone) {
         (true, _) if inside.trim().is_empty() => MarkupKind::Close,
         (false, true) if inside == "/" || (spaced && !numbered) => MarkupKind::Standalone,
@@ -187,8 +177,8 @@ fn tag(text: &str, start: usize) -> Option<Tag> {
         _ => return None,
     };
     Some(Tag {
-        span: start..after(name_end, after(close, 1)),
-        name: slice(text, name_start..name_end).to_owned(),
+        span: start..text.len().saturating_sub(past.len()),
+        name: name.to_owned(),
         kind,
     })
 }
