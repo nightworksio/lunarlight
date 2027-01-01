@@ -5,9 +5,8 @@ are the API, under `Lunarlight\<Component>\`. The Composer package
 `nightworksio/lunarlight` declares those classes for your editor and
 PHPStan, and holds the adapters for Monolog, Laravel and PSR-15.
 
-PHP 8.4 or 8.5, on Linux with glibc or on macOS with Apple silicon. The archives of a release are for PHP 8.4
-and 8.5, on Linux with glibc 2.17 or later, on x86_64 and arm64, and on macOS
-on arm64.
+PHP 8.4 or 8.5, on Linux with glibc 2.17 or later, on x86_64 or arm64, or on
+macOS with Apple silicon.
 
 ## Install
 
