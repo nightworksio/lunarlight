@@ -69,7 +69,7 @@ final class CiVectorsTest extends VectorsTestCase
                 $input->text('left_out'),
                 $input->has('within') ? $input->number('within') : null,
             ),
-            'output' => self::output($input),
+            'output' => self::outputOf($input),
             default => null,
         };
         if ($written !== null) {
@@ -116,7 +116,7 @@ final class CiVectorsTest extends VectorsTestCase
     }
 
     /** What a step appends to its output file, or why it cannot. */
-    private static function output(Input $input): string|OutputError
+    private static function outputOf(Input $input): string|OutputError
     {
         try {
             return Log::output($input->text('name'), $input->text('value'), $input->text('delimiter'));

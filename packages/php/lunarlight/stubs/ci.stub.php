@@ -413,11 +413,6 @@ namespace Lunarlight\Ci {
         public function written(#[SensitiveParameter] string $text, bool $ended): string
         {
         }
-
-        /** @return array{} what a dump shows: nothing of what the line holds */
-        public function __debugInfo(): array
-        {
-        }
     }
 
     /**

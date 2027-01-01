@@ -2,10 +2,8 @@
 //! its log, its step's outputs and its summary without a runner reading a
 //! command in it that the job did not mean, and the commands it does mean.
 
-use ext_php_rs::boxed::ZBox;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
-use ext_php_rs::types::ZendHashTable;
 use lunarlight_json::Options;
 
 use crate::entries::invalid_argument_exception;
@@ -119,6 +117,7 @@ impl Log {
         let within = within
             .transpose()?
             .unwrap_or(lunarlight_ci::MOST_STEP_SUMMARY_BYTES);
+        let sections = sections.into_boxed_slice();
         let summary = lunarlight_ci::Summary::new(head, &sections).within(within);
         Ok(summary.written(|cut| {
             leftOut
@@ -150,15 +149,6 @@ impl LogLine {
     #[php(sensitive(text))]
     pub fn written(&mut self, text: &str, ended: bool) -> String {
         self.0.written(text, ended)
-    }
-
-    /// What a dump shows: nothing of what the line holds.
-    ///
-    /// # Errors
-    ///
-    /// Memory for the array.
-    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
-        Ok(ZendHashTable::new())
     }
 }
 
