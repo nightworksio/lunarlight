@@ -386,7 +386,7 @@ fn one_english_said_two_ways_fails_by_each_place() {
     let project = project("messages-differ", DUTCH);
     door(&project, "", "het is dicht");
     let answer = project.run(&["messages"], &[]);
-    let place = "nl.toml: door.closed: acme.closed says the same English";
+    let place = "nl.toml: acme.closed: door.closed says the same English";
     says(
         &answer,
         1,
