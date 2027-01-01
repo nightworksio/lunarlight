@@ -587,7 +587,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         + Sync
         + 'static,
     ) -> Self {
-        self.pipeline.writer = Some(Box::new(write));
+        self.pipeline.writer = Some(Arc::new(write));
         self
     }
 

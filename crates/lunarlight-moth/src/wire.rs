@@ -1,5 +1,7 @@
 //! The form an application's problems are written in for whoever called.
 
+use std::sync::Arc;
+
 use lunarlight_problem::Wire;
 
 use crate::app::App;
@@ -61,7 +63,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// ```
     #[must_use]
     pub fn wire(mut self, wire: impl Wire + Send + Sync + 'static) -> Self {
-        self.pipeline.wire = Box::new(wire);
+        self.pipeline.wire = Arc::new(wire);
         self
     }
 }
