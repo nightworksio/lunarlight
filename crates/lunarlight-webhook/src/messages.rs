@@ -171,6 +171,16 @@ pub(crate) fn seen_failed(reason: &str) -> Message<'_> {
         .private("reason", reason)
 }
 
+/// The store of accepted deliveries, such as a database, failed or was not reached. What it said of why is left out.
+pub(crate) const fn seen_unanswered() -> Message<'static> {
+    Message::plain("webhook.seen.unanswered", "the store did not answer")
+}
+
+/// The store of accepted deliveries, such as a database, answered something the program cannot use.
+pub(crate) const fn seen_unreadable() -> Message<'static> {
+    Message::plain("webhook.seen.unreadable", "the store's answer cannot be read")
+}
+
 /// Under this scheme a delivery carries a token and no signature.
 #[cfg(feature = "sign")]
 pub(crate) const fn unsigned_presented() -> Message<'static> {
