@@ -51,6 +51,20 @@ impl Checksum {
         }
     }
 
+    /// Why there is no checksum called `name`, which says the one it most
+    /// likely meant where one is near it: the words every binding refuses such
+    /// a name in.
+    #[must_use]
+    pub fn unknown(name: &str) -> String {
+        match Self::nearest(name) {
+            Some(meant) => format!(
+                "there is no checksum {name}; the nearest is {}",
+                meant.name()
+            ),
+            None => format!("there is no checksum {name}"),
+        }
+    }
+
     /// How much of `found`, from its start, is a value whose sum holds, or
     /// nothing where none is.
     ///
