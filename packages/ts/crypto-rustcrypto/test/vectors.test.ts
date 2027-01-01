@@ -12,6 +12,7 @@ test('every case of sign/, verify/, vapid/token/, x509/chain/, x509/make/, x509/
         'agreement-public/',
         'seal/',
         'open/',
+        'open-earlier/',
         'seal-under/',
         'open-under/',
         'push-seal/',

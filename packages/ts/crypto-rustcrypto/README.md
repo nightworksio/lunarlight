@@ -76,6 +76,11 @@ await verify('EcdsaP256Sha256', published, message, signature); // true
   a `SecretBytes`; `open` throws a `CryptoError` of `unsealed` for a value
   sealed otherwise, changed or cut, and `seal` one of `unsealable` where no
   nonce is drawn.
+- `openEarlier` opens a value kept in the earlier form, which has no salt.
+  Nothing seals in it, and `open` opens none of it: ask for it by name once
+  `open` refused a value, and `seal` what it held when you next write it. A
+  build that reads the earlier form alone does not open what you sealed
+  since.
 - `sealUnder` and `openUnder` seal and open a value under a `SealingKey`,
   32 bytes of yours, bound to data, with a version as the first byte. The
   nonce is drawn here and is never yours to hand over.
@@ -150,7 +155,7 @@ is what signs and verifies with a key, as the Rust adapter is beside the
 core crate.
 
 Its answers are every case of `vectors/crypto/sign/`, `verify/`, `seal/`,
-`seal-under/`, `open/`, `open-under/`, `agree/`, `agreement-public/`,
+`seal-under/`, `open/`, `open-earlier/`, `open-under/`, `agree/`, `agreement-public/`,
 `push-seal/`, `push-open/`, `coded-seal/`, `coded-open/`, `vapid/token/`,
 `x509/chain/`, `x509/make/`, `x509/issue/`, `x509/authority/`, `pkcs12/`,
 `pkcs12-read/`, `drawn/` and `x5c/`, here and inside workerd.

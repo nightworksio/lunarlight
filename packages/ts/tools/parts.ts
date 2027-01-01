@@ -43,6 +43,7 @@ export const CRYPTO_PARTS: Readonly<Record<string, readonly string[]>> = {
         'agreement-public/',
         'seal/',
         'open/',
+        'open-earlier/',
         'seal-under/',
         'open-under/',
         'push-seal/',
