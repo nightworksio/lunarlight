@@ -50,6 +50,7 @@ mod html;
 #[cfg(test)]
 mod judged;
 mod lenient;
+mod mention;
 mod profile;
 
 pub use chunk::longest;

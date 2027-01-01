@@ -371,6 +371,11 @@ impl<'a> Profile<'a> {
     /// text alone, in place of those set before: a target that reads such
     /// a link as a mention, rather than as a place to go, names its
     /// prefixes here. None unless set.
+    ///
+    /// A prefix is compared as a browser opens an address, which a target
+    /// does before it reads a mention in it: with the host in any case, its
+    /// port written or not, and a character percent-encoded or not. A link
+    /// no browser opens is its text alone too, where a prefix is set.
     #[must_use]
     pub const fn mentions(self, prefixes: &'a [&'a str]) -> Self {
         Self {
