@@ -2,7 +2,8 @@ use std::io;
 use std::sync::Mutex;
 use std::time::Duration;
 
-use lunarlight_moth::{App, Fired};
+use http::Request;
+use lunarlight_moth::{App, Fired, Response};
 use lunarlight_testkit::schedule::utc;
 use lunarlight_testkit::{StoppedClock, StoppedTimer};
 
@@ -10,6 +11,7 @@ use super::*;
 use crate::jobs::{Job, Kept, Trigger, Turn, gathered, run};
 use crate::task::stopped;
 use crate::testing::{redacted, said};
+use crate::timer::TokioTimer;
 
 /// `seconds` into 2026.
 fn at(seconds: i64) -> Timestamp {
@@ -248,6 +250,138 @@ async fn a_job_woken_as_its_moment_comes_runs_once_for_its_moment() {
         .run(run(&app, job, &clock, &timer, stopped(told), &notes))
         .await;
     assert_eq!(*runs.lock().unwrap(), [(20, 20), (50, 50)]);
+}
+
+/// The clock of a test whose runtime lets time pass only where every task of it
+/// waits, those a run is made in among them.
+#[derive(Clone, Copy)]
+struct Paused(tokio::time::Instant);
+
+impl Clock for Paused {
+    fn now(&self) -> Timestamp {
+        at(0).checked_add(self.0.elapsed()).unwrap()
+    }
+}
+
+/// An application whose job `post` runs at the earliest post it holds, a part of
+/// a millisecond past a second. A request of `/hold` and a run of `import` each
+/// hold one back at 25, and wake `post` for it. What each run of `post` was at
+/// and due at is written down, and the post it was due for let go of.
+struct Posting {
+    app: Arc<App<()>>,
+    wakes: Wakes,
+    clock: Paused,
+    runs: Arc<Mutex<Vec<(SystemTime, SystemTime)>>>,
+}
+
+/// The post the tests hold back.
+fn held_back() -> SystemTime {
+    instant_at(25) + Duration::from_micros(300)
+}
+
+impl Posting {
+    fn new() -> Self {
+        let clock = Paused(tokio::time::Instant::now());
+        let runs = Arc::new(Mutex::new(Vec::new()));
+        let held = Arc::new(Mutex::new(None));
+        let (asked, posted) = (Arc::clone(&held), Arc::clone(&held));
+        let (holds, imports) = (Arc::clone(&held), held);
+        let (noted, seen) = (Arc::clone(&runs), clock);
+        let app = App::new(())
+            .post("/hold", move || {
+                *holds.lock().unwrap() = Some(held_back());
+                async {
+                    let mut answer = Response::new(b"held".to_vec());
+                    Wake::at("post", held_back()).on(&mut answer);
+                    answer
+                }
+            })
+            .unwrap()
+            .schedule("import", utc(NEVER).unwrap(), move |_, _| {
+                *imports.lock().unwrap() = Some(held_back());
+                async { Ok::<_, io::Error>(Wake::at("post", held_back())) }
+            })
+            .unwrap()
+            .schedule_at(
+                "post",
+                move |_| {
+                    let earliest = *asked.lock().unwrap();
+                    async move { Ok::<_, io::Error>(earliest) }
+                },
+                move |_, fired: Fired| {
+                    let now = crate::jobs::read(&seen);
+                    noted.lock().unwrap().push((now, fired.due()));
+                    *posted.lock().unwrap() = None;
+                    async { Ok::<(), io::Error>(()) }
+                },
+            )
+            .unwrap();
+        let names = ["import", "post"].map(str::to_owned).into_iter();
+        Self {
+            app: Arc::new(app),
+            wakes: Wakes::of(names, &Arc::new(Alone)),
+            clock,
+            runs,
+        }
+    }
+
+    /// Runs both jobs for five minutes beside `meanwhile`, and answers each run
+    /// of `post`.
+    async fn run_beside(
+        &self,
+        meanwhile: impl Future<Output = ()>,
+    ) -> Vec<(SystemTime, SystemTime)> {
+        let (notes, kept) = redacted();
+        let (moment, platform) = (Trigger::Moment, Trigger::Platform);
+        let running = |name, trigger| {
+            let job = Job {
+                name,
+                trigger,
+                turns: &Alone,
+                wakes: &self.wakes,
+            };
+            let stop = tokio::time::sleep(Duration::from_secs(300));
+            run(&self.app, job, &self.clock, &TokioTimer, stop, &notes)
+        };
+        let (post, import) = (running("post", &moment), running("import", &platform));
+        tokio::join!(post, import, meanwhile);
+        assert_eq!(said(&kept), Vec::<String>::new());
+        self.runs.lock().unwrap().clone()
+    }
+}
+
+/// That `runs` is the one run of the post held back, in the millisecond it is due
+/// in, though the host looked at no moment and was to look again at a minute.
+fn is_once_and_in_time(runs: &[(SystemTime, SystemTime)]) {
+    let [(now, due)] = runs else {
+        panic!("it runs once: {runs:?}");
+    };
+    assert_eq!(*due, held_back());
+    let late = now.duration_since(held_back()).unwrap();
+    assert!(late < Duration::from_millis(10), "{late:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_moment_named_sooner_runs_at_it_and_once_where_an_answer_wakes_its_job() {
+    let posting = Posting::new();
+    let holding = async {
+        tokio::time::sleep(Duration::from_secs(10)).await;
+        let request = Request::post("/hold").header("host", "notes.example");
+        let request = request.body(Vec::new()).unwrap();
+        let mut answer = posting.app.answer(request).await;
+        let wake = Wake::taken(&mut answer).unwrap();
+        let (notes, _) = redacted();
+        let now = crate::jobs::read(&posting.clock);
+        posting.wakes.leave(&wake, now, &notes).await;
+    };
+    is_once_and_in_time(&posting.run_beside(holding).await);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_moment_named_sooner_runs_at_it_and_once_where_another_job_wakes_its_job() {
+    let posting = Posting::new();
+    posting.wakes.add([("import".to_owned(), at(10))]);
+    is_once_and_in_time(&posting.run_beside(async {}).await);
 }
 
 #[tokio::test]

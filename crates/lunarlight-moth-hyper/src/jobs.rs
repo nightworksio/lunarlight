@@ -18,7 +18,7 @@ use tokio::task::JoinSet;
 use crate::notes::Notes;
 use crate::task::{isolated, stopped};
 use crate::timer::TokioTimer;
-use crate::wakes::Wakes;
+use crate::wakes::{Wakes, instant};
 
 /// The longest a wait for a job's instant lasts before the clock is read
 /// again: a minute.
@@ -399,7 +399,7 @@ impl<'a> Own<'a> {
     /// a moment as [`next_look`] says: once the process starts, once a run
     /// ended, and at least once a minute, and at the moment named where that
     /// comes first. So a moment named sooner meanwhile is run within a minute
-    /// of it, and one a run left where it was runs again a minute later, not
+    /// of it, and at it where the job is woken for it; and one a run left where it was runs again a minute later, not
     /// over and over.
     async fn next<C: Send + Sync + 'static, H: Hold>(
         &mut self,
@@ -430,7 +430,7 @@ impl<'a> Own<'a> {
             }
             Self::Moment(ran) => {
                 let look = next_look(app.moment(name).await, *ran, now);
-                Some(millisecond(look))
+                Some(instant(look).map_or(i64::MAX, Timestamp::as_millisecond))
             }
             Self::Platform => None,
         }
@@ -458,8 +458,11 @@ impl<'a> Own<'a> {
             }
             Self::Moment(ran) => {
                 let named = app.moment(name).await;
-                let moment = named.and_then(|named| Timestamp::try_from(named).ok());
-                let Some(moment) = moment.filter(|at| *at <= now) else {
+                // It comes at a whole millisecond, as a wake does, so a job woken
+                // for its moment is due both ways at once, and runs once.
+                let come = |at: &SystemTime| instant(*at).is_some_and(|at| at <= now);
+                let moment = named.filter(come);
+                let Some(moment) = moment.and_then(|at| Timestamp::try_from(at).ok()) else {
                     return Turn::Pass;
                 };
                 *ran = named;
@@ -531,13 +534,6 @@ async fn fired<C: Send + Sync + 'static, H: Hold, K: Clock>(
 /// where the machine's clock cannot hold it.
 pub(crate) fn read<K: Clock>(clock: &K) -> SystemTime {
     SystemTime::try_from(clock.now()).unwrap_or(UNIX_EPOCH)
-}
-
-/// The millisecond since the epoch `at` is, that of the epoch where it is
-/// before it, and the last there is where it is past that.
-fn millisecond(at: SystemTime) -> i64 {
-    let since = at.duration_since(UNIX_EPOCH).unwrap_or_default();
-    i64::try_from(since.as_millis()).unwrap_or(i64::MAX)
 }
 
 /// Done once `clock` reads the millisecond `due` or later, the clock read

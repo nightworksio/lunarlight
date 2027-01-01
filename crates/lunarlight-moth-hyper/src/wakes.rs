@@ -194,7 +194,7 @@ fn soonest(known: &Known, name: &str) -> Option<i64> {
 /// `at` as a whole millisecond, rounded up, so that no run is before it; that
 /// of the epoch where it is before it, and none where it is past the last
 /// instant there is.
-fn instant(at: SystemTime) -> Option<Timestamp> {
+pub(crate) fn instant(at: SystemTime) -> Option<Timestamp> {
     let since = at.duration_since(UNIX_EPOCH).unwrap_or_default();
     let whole = i64::try_from(since.as_nanos().div_ceil(1_000_000)).ok()?;
     Timestamp::from_millisecond(whole).ok()
