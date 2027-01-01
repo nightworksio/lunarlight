@@ -62,6 +62,8 @@ web-sys = { workspace = true, features = [
 [dev-dependencies]
 # The zone the tests' schedules are read in.
 jiff.workspace = true
+# A line that one request holds a turn at while others wait for it.
+lunarlight-lock.workspace = true
 # The application the tests answer with, its answer packed as a host over
 # Fetch has the application pack it.
 lunarlight-moth = { workspace = true, features = ["compression"] }

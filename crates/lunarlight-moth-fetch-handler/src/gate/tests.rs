@@ -1,4 +1,3 @@
-use std::cell::Cell;
 use std::future::poll_fn;
 use std::pin::pin;
 
@@ -71,23 +70,28 @@ fn a_start_that_fails_leaves_it_unstarted_and_the_next_event_starts_it_again() {
 }
 
 #[test]
-fn a_start_given_up_on_counts_as_failed_and_wakes_those_that_wait() {
+fn a_start_given_up_on_is_made_again_by_the_first_that_waited_and_by_no_other() {
     let gate = Gate::new();
     let (open, made) = (Cell::new(false), Cell::new(0));
     let (counted, waker) = Counted::waker();
-    let mut waiting = {
-        let mut first = Box::pin(gate.started(held(&open, &made, Some(7))));
-        assert_eq!(poll_with(first.as_mut(), Waker::noop()), Poll::Pending);
-        let mut later = Box::pin(gate.started(held(&open, &made, Some(8))));
-        assert_eq!(poll_with(later.as_mut(), &waker), Poll::Pending);
-        // The first is dropped here, its start given up on.
-        later
-    };
+    let mut first = Box::pin(gate.started(held(&open, &made, Some(7))));
+    assert_eq!(poll_with(first.as_mut(), Waker::noop()), Poll::Pending);
+    let mut second = Box::pin(gate.started(held(&open, &made, Some(8))));
+    let mut third = Box::pin(gate.started(held(&open, &made, Some(9))));
+    assert_eq!(poll_with(second.as_mut(), &waker), Poll::Pending);
+    assert_eq!(poll_with(third.as_mut(), Waker::noop()), Poll::Pending);
+    assert_eq!((made.get(), counted.woken()), (1, 0));
+    drop(first);
     assert_eq!(counted.woken(), 1);
-    assert_eq!(poll_with(waiting.as_mut(), &waker), Poll::Ready(None));
+    assert_eq!(poll_with(second.as_mut(), &waker), Poll::Pending);
+    assert_eq!(poll_with(third.as_mut(), Waker::noop()), Poll::Pending);
+    assert_eq!(made.get(), 2);
     open.set(true);
-    let next = pin!(gate.started(held(&open, &made, Some(9))));
-    assert_eq!(poll_with(next, Waker::noop()), Poll::Ready(Some(9)));
+    assert_eq!(poll_with(second.as_mut(), &waker), Poll::Ready(Some(8)));
+    assert_eq!(
+        poll_with(third.as_mut(), Waker::noop()),
+        Poll::Ready(Some(8))
+    );
     assert_eq!(made.get(), 2);
 }
 

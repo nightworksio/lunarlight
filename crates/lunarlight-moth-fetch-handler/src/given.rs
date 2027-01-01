@@ -15,6 +15,7 @@ use wasm_bindgen_futures::{future_to_promise, spawn_local};
 
 use crate::incoming::address;
 use crate::time::millis;
+use crate::turns::apart;
 
 /// What JavaScript hands in with an event, an object of these members, each
 /// of which it may leave out:
@@ -32,6 +33,9 @@ use crate::time::millis;
 ///   its client is gone and that nothing waits for, as the JavaScript in front
 ///   knows whether its runtime then cuts it.
 ///
+/// - `object`: `true` for a call of a Durable Object, whose timers wait while
+///   it reads its storage.
+///
 /// It has no `Debug`: what is handed in says who sent a request, and
 /// nothing prints it.
 #[derive(Clone)]
@@ -44,6 +48,12 @@ impl Given {
     #[must_use]
     pub const fn new(given: JsValue) -> Self {
         Self { given }
+    }
+
+    /// Whether the event is a call of a Durable Object.
+    #[must_use]
+    pub fn in_object(&self) -> bool {
+        member(&self.given, "object").is_truthy()
     }
 
     /// The function `name`, where it was handed one.
@@ -63,13 +73,13 @@ impl Given {
     /// is done, or runs it by itself where none was handed in.
     pub fn wait_until(&self, work: Boxed<'static, ()>) {
         let Some(wait_until) = self.function("waitUntil") else {
-            spawn_local(work);
+            spawn_local(apart(work));
             return;
         };
-        let promise = future_to_promise(async move {
+        let promise = future_to_promise(apart(async move {
             work.await;
             Ok(JsValue::UNDEFINED)
-        });
+        }));
         // The work runs from the moment the promise is made; a runtime that
         // refuses to wait for it lets it run unwaited for, and one that stops
         // before it is done cuts it with no word.
