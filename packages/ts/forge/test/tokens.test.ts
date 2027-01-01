@@ -1,7 +1,7 @@
 // Tokens renewed before they end, as the Rust crate renews them: these hold each rule here.
 import { inspect } from 'node:util';
 
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
 import {
     type HttpRequest,
@@ -193,6 +193,36 @@ describe('a token renewed', () => {
             expect((failed as HttpError).reason).not.toContain('t\n');
         }
         expect(sent).toEqual([]);
+    });
+
+    test('whose asking is cut with the request that began it is asked for by the one that waits', async () => {
+        const [sent, send] = kept();
+        const clock = new At();
+        const hourly = new Hourly(clock);
+        let asked = 0;
+        const tokens: Tokens = {
+            token: () => {
+                asked += 1;
+                return asked === 1 ? new Promise<Lent>(() => undefined) : hourly.token();
+            },
+        };
+        const api = Api.github();
+        const renewing = api.renewing(send, tokens, clock);
+        const get = () => renewing.send(api.request('GET', `${api.base()}/rate_limit`));
+        // What the runtime does where the request that asked is cut: its promise is rejected, and
+        // nothing that would have followed the asking is run.
+        let cut: (why: Error) => void = () => undefined;
+        const gone = new Promise<never>((_, reject) => {
+            cut = reject;
+        });
+        const spied = vi.spyOn(Promise.prototype, 'finally').mockReturnValueOnce(gone);
+        const first = get();
+        spied.mockRestore();
+        const both = Promise.allSettled([first, get()]);
+        cut(new Error('created by a request that has since ended'));
+        const [began, waited] = await both;
+        expect([began.status, waited.status, asked]).toEqual(['rejected', 'fulfilled', 2]);
+        expect(sent.map(carried)).toEqual([['Authorization: Bearer t1']]);
     });
 
     test('of an installation is lent until it expires', () => {

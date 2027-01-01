@@ -9,6 +9,7 @@ import { SecretBytes, SecretText } from '@nightworksio/lunarlight-secret';
 import { describe, expect, test } from 'vitest';
 
 import { vectorsOf } from '../../tools/files.ts';
+import { rejected } from '../../tools/thrown.ts';
 import { Api, App, Moment, Narrowing } from '../src/index.ts';
 import { refused } from './thrown.ts';
 
@@ -128,5 +129,25 @@ describe("an app's tokens", () => {
         expect(refused(() => made.narrowed(new Narrowing().repository('a/b'))).kind).toBe(
             'bad_name',
         );
+    });
+
+    test('whose installation is known are asked for again, and a refusal of it is thrown', async () => {
+        const made = Api.github().minting(App.of('1'), KEY, { repository: 'acme/app' });
+        const body = '{"token": "ghs_secret", "expires_at": "2026-11-16T12:00:10Z"}';
+        const [sent, send] = minted(
+            { status: 200, headers: [], body: '{"id": 7}' },
+            { status: 201, headers: [], body },
+            { status: 500, headers: [], body: '{}' },
+        );
+        const source = made.through(send, sign, clock);
+        await source.token();
+        const error = await rejected(source.token());
+        expect(error).toMatchObject({ status: 500 });
+        expect(sent).toHaveLength(3);
+    });
+
+    test('are none of an API at a host no secret is bound to', () => {
+        const api = Api.at('github', 'https://a_b.example/api/v3');
+        expect(refused(() => api.minting(App.of('1'), KEY, { id: 7 })).kind).toBe('bad_url');
     });
 });

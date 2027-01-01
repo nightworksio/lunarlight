@@ -5,7 +5,8 @@
  *
  * `checked` and `checkedBody` refuse an answer as the forge's, `written` a write's, and `refused`
  * is the refusal of any other; `saidIn` is what an answer's body says, `kept` keeps what a forge
- * said as a refusal keeps it, `declined` is a refusal a forge writes in a success's body, and
+ * said as a refusal keeps it, `reasonUnanswered` is what an error says where nothing answered,
+ * `declined` is a refusal a forge writes in a success's body, and
  * `limitedInBody` and `tellsLimit` tell the rate limit's from others.
  */
 
@@ -20,3 +21,4 @@ export {
     tellsLimit,
     written,
 } from '../answer.ts';
+export { reasonUnanswered } from '../messages.ts';
