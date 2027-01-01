@@ -7,8 +7,8 @@ use ext_php_rs::prelude::*;
 use super::NotADial;
 use crate::failure;
 use crate::http::held;
-use crate::http::refusal::Refusal;
 use crate::ip::Address;
+use crate::refusal::Refusal;
 use crate::secret::{Misdirected, Secret};
 use crate::thrown::made_by_factories;
 

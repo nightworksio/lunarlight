@@ -11,9 +11,9 @@ use ext_php_rs::types::ZendHashTable;
 use lunarlight_http::{quota, security};
 
 use super::csp::named;
-use super::refusal::kinds;
 use super::{Base, Csp, HostName, Nonce, changed, held, held_by, listed};
 use crate::number;
+use crate::refusal::kinds;
 use crate::thrown::made_by_factories;
 
 kinds!(

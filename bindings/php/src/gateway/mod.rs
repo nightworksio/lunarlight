@@ -30,9 +30,9 @@ use lunarlight_gateway::Error;
 use crate::crypto::drawing_or;
 use crate::failure;
 use crate::http::HostNameError;
-use crate::http::refusal::Refusal as _;
 use crate::identity::Classes;
 use crate::number::{count, ms};
+use crate::refusal::Refusal as _;
 
 pub(crate) use discord::{
     Identify, Resumable, Session as DiscordSession, Settings as DiscordSettings,

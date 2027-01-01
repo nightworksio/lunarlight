@@ -8,9 +8,7 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
 use ext_php_rs::zend::ce;
 
-use super::{
-    HeaderError, ShownHeaders, header_value_of, listed, pairs_of, refusal, secret_text, text_of,
-};
+use super::{HeaderError, ShownHeaders, header_value_of, listed, pairs_of, secret_text, text_of};
 use crate::secret::SecretText;
 
 /// Headers in the order they were given: each name as written and its
@@ -158,7 +156,7 @@ impl Headers {
     ///
     /// An `Error` where the crate names a kind PHP has no case for.
     pub fn unsendable(&self) -> Result<Zval, PhpException> {
-        refusal::object::<HeaderError>(self.0.unsendable())
+        crate::refusal::object::<HeaderError>(self.0.unsendable())
     }
 
     /// Why `name: value` cannot be written as one header, as a
@@ -172,7 +170,7 @@ impl Headers {
     /// As `unsendable()`.
     #[php(sensitive(name, value))]
     pub fn unwritable(name: &str, value: &str) -> Result<Zval, PhpException> {
-        refusal::object::<HeaderError>(lunarlight_http::Headers::unwritable(name, value))
+        crate::refusal::object::<HeaderError>(lunarlight_http::Headers::unwritable(name, value))
     }
 
     /// Why a header received, `name: value`, is not a header of RFC 9110,
@@ -184,7 +182,7 @@ impl Headers {
     /// As `unsendable()`.
     #[php(sensitive(name, value))]
     pub fn malformed(name: &str, value: &str) -> Result<Zval, PhpException> {
-        refusal::object::<HeaderError>(lunarlight_http::Headers::malformed(name, value))
+        crate::refusal::object::<HeaderError>(lunarlight_http::Headers::malformed(name, value))
     }
 
     /// Whether `text` is a token of RFC 9110, whole: what a header's name,

@@ -8,12 +8,12 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::ZendHashTable;
 use lunarlight_http::caching;
 
-use super::refusal::{Refusal as _, kinds, refusal};
 use super::{held, held_by};
 use crate::entries::invalid_argument_exception;
 use crate::number;
 #[cfg(feature = "problem")]
 use crate::problem::{Explain, PhpInterfaceExplain};
+use crate::refusal::{Refusal as _, kinds, refusal};
 use crate::thrown::{made_by_factories, thrown_by_factories};
 
 kinds!(

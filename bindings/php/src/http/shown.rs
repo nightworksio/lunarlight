@@ -5,10 +5,10 @@
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 
-use super::refusal::{Refusal as _, kinds, refusal};
 use crate::entries::invalid_argument_exception;
 #[cfg(feature = "problem")]
 use crate::problem::{Explain, PhpInterfaceExplain};
+use crate::refusal::{Refusal as _, kinds, refusal};
 use crate::thrown::thrown_by_factories;
 
 kinds!(

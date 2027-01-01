@@ -13,7 +13,7 @@ use ext_php_rs::types::{ZendHashTable, Zval};
 use lunarlight_http::structured::{self, Member};
 
 use super::StructuredError;
-use super::refusal::Refusal as _;
+use crate::refusal::Refusal as _;
 use crate::thrown::made_by_factories;
 use crate::{failure, php};
 

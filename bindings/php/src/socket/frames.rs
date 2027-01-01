@@ -15,8 +15,8 @@ use zeroize::Zeroizing;
 
 use super::{FrameError, MESSAGE, Opcode};
 use crate::failure;
-use crate::http::refusal::Refusal;
 use crate::number::{limit, whole};
+use crate::refusal::Refusal;
 use crate::thrown::made_by_factories;
 
 /// What arrived whole: a message, its fragments joined, or a control frame.
@@ -69,7 +69,7 @@ impl Arrived {
     /// Memory for the array.
     pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let mut shown = ZendHashTable::new();
-        shown.insert("kind", crate::http::refusal::Kind::value(self.kind))?;
+        shown.insert("kind", crate::refusal::Kind::value(self.kind))?;
         shown.insert("length", self.get_length())?;
         shown.insert("code", self.get_code())?;
         Ok(shown)

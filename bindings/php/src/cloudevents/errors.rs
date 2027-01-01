@@ -2,9 +2,9 @@
 //! data is, each by the names every language gives them.
 
 use crate::entries::runtime_exception;
-use crate::http::refusal::{kinds, refusal};
 #[cfg(feature = "problem")]
 use crate::problem::{Explain, PhpInterfaceExplain};
+use crate::refusal::{kinds, refusal};
 use crate::thrown::thrown_by_factories;
 
 kinds!(

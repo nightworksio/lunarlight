@@ -49,7 +49,6 @@ mod poll;
 mod proxy;
 mod range;
 mod reference;
-pub(crate) mod refusal;
 mod refused;
 mod request;
 mod response;
@@ -67,6 +66,8 @@ use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::exception::PhpException;
 use ext_php_rs::types::{ZendHashTable, Zval};
 
+#[cfg(http_kind)]
+pub(crate) use crate::refusal::Kind;
 pub(crate) use authorization::{Authorization, HeaderCredential};
 pub(crate) use base::{Base, Plain};
 pub(crate) use caching::{CacheControl, CacheControlError, CacheControlFault, CacheDirective};
@@ -105,8 +106,6 @@ pub(crate) use poll::{After, Cursor, ReadBack, Stamped, Validators};
 pub(crate) use proxy::{Client, Forwarding, Proxy};
 pub(crate) use range::{ByteRange, ByteRanges, ContentRange, Part, RangeAnswer};
 pub(crate) use reference::Reference;
-#[cfg(http_kind)]
-pub(crate) use refusal::Kind;
 pub(crate) use refused::ServiceRefusal;
 pub(crate) use request::Request;
 pub(crate) use response::Response;

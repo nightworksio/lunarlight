@@ -16,10 +16,10 @@ use lunarlight_egress::{Hosts, Identity, OneLabel, Pin, Proxy, Roots, Timeout};
 
 use super::{NotAHost, NotAPinList, NotAProxy, Outward};
 use crate::failure;
-use crate::http::refusal::Kind;
 use crate::http::{changed, held, secret_text, text_of, url_of};
 use crate::ip::{Address, Range};
 use crate::number::whole;
+use crate::refusal::Kind;
 use crate::secret::{Secret, SecretText};
 use crate::thrown::made_by_factories;
 

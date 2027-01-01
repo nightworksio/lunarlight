@@ -8,8 +8,8 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::ZendHashTable;
 use zeroize::Zeroizing;
 
-use crate::http::refusal::{Kind, kinds};
 use crate::number::whole;
+use crate::refusal::{Kind, kinds};
 use crate::thrown::made_by_factories;
 
 kinds!(

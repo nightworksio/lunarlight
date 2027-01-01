@@ -15,8 +15,8 @@ use ext_php_rs::types::{ZendHashTable, Zval};
 use jiff::Timestamp;
 use lunarlight_http::poll;
 
-use super::refusal::kinds;
 use super::{Request, Response, held, text_of};
+use crate::refusal::kinds;
 use crate::{failure, number, time};
 
 kinds!(

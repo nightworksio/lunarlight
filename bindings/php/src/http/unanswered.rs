@@ -15,12 +15,12 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::Zval;
 use ext_php_rs::zend::ExecuteData;
 
-use super::refusal::{Kind, kinds};
 use super::{held, url_of};
 use crate::cases;
 use crate::entries::runtime_exception;
 #[cfg(feature = "problem")]
 use crate::problem::{Explain, PhpInterfaceExplain};
+use crate::refusal::{Kind, kinds};
 use crate::secret::Misdirected;
 use crate::thrown::{Made, thrown_by_factories};
 

@@ -10,8 +10,8 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::ZendHashTable;
 use lunarlight_http::csp;
 
-use super::refusal::kinds;
 use super::{HostName, held};
+use crate::refusal::kinds;
 use crate::thrown::made_by_factories;
 use crate::{failure, number};
 

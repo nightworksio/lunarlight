@@ -1,18 +1,18 @@
-//! How the component's enums and refusals are made: each enum a PHP enum
+//! How a refusal and the enum of its kinds are made: each enum a PHP enum
 //! of the names every language gives its cases, and each refusal an
 //! exception of the SPL class its kind of fault extends, holding the
 //! crate's error, which it is explained by.
 //!
-//! The crate has some thirty of them, alike but for their names, so they
-//! are written once here and named where each is declared; `socket`, whose
-//! values are HTTP's, makes its own with them too. A refusal says
-//! what the crate's error says and nothing of the text it was read from:
-//! a header, a cookie, a target and a form may each carry a credential.
+//! `http` has some thirty of them, alike but for their names, and the
+//! components whose values are HTTP's have more, so they are written once
+//! here and named where each is declared. A refusal says what the crate's
+//! error says and nothing of the text it was read from: a header, a cookie,
+//! a target and a form may each carry a credential.
 
 mod kinds;
 pub(crate) use kinds::{Kind, kinds};
 
-/// A refusal of the component, as an object PHP is handed rather than
+/// A refusal of a component, as an object PHP is handed rather than
 /// thrown: a header that cannot be written, which a caller asks about.
 pub(crate) trait Refusal: Sized + ext_php_rs::class::RegisteredClass {
     /// The crate's error it holds.
@@ -120,11 +120,11 @@ macro_rules! refusal {
             /// What is wrong, in `snake_case`: the name of the reason, the
             /// same in every language.
             pub fn kind(&self) -> &'static str {
-                $crate::http::refusal::Kind::value(self.reason)
+                $crate::refusal::Kind::value(self.reason)
             }
         }
 
-        impl $crate::http::refusal::Refusal for $class {
+        impl $crate::refusal::Refusal for $class {
             type Error = $error;
 
             fn named(error: &$error) -> &'static str {
@@ -132,9 +132,9 @@ macro_rules! refusal {
             }
 
             fn made(error: $error) -> Option<$crate::thrown::Made<Self>> {
-                let reason = <$reason as $crate::http::refusal::Kind>::of(error.kind())?;
+                let reason = <$reason as $crate::refusal::Kind>::of(error.kind())?;
                 let message = error.to_string();
-                let said = $crate::http::refusal::said_of!($said, &error);
+                let said = $crate::refusal::said_of!($said, &error);
                 Some($crate::thrown::Made {
                     said,
                     ..$crate::thrown::Made::new(
@@ -167,7 +167,7 @@ macro_rules! refusal {
         $class:ident = $php:tt extends $base:ident $stub:tt,
         told $error:ty, $($rest:tt)*
     ) => {
-        $crate::http::refusal::refusal!(
+        $crate::refusal::refusal!(
             @said [Some]
             $(#[$doc])*
             $class = $php extends $base $stub,
@@ -179,7 +179,7 @@ macro_rules! refusal {
         $class:ident = $php:tt extends $base:ident $stub:tt,
         of $error:ty, $($rest:tt)*
     ) => {
-        $crate::http::refusal::refusal!(
+        $crate::refusal::refusal!(
             @said [None]
             $(#[$doc])*
             $class = $php extends $base $stub,

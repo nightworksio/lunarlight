@@ -1,7 +1,7 @@
 //! `Lunarlight\Http\Method`: what a request does to the resource it
 //! names.
 
-use super::refusal::kinds;
+use crate::refusal::kinds;
 
 kinds!(
     /// An HTTP method, by the name HTTP spells it with.

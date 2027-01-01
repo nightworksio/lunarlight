@@ -22,9 +22,9 @@ use ext_php_rs::types::{ZendHashTable, Zval};
 use jiff::Timestamp;
 use lunarlight_http::jar;
 
-use super::refusal::Refusal as _;
-use super::refusal::{Kind, kinds};
 use super::{JarError, SetCookie, held, secret_text, text_of};
+use crate::refusal::Refusal as _;
+use crate::refusal::{Kind, kinds};
 use crate::secret::SecretText;
 use crate::{failure, number, time};
 

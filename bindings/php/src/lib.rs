@@ -132,6 +132,8 @@ mod property;
 mod prose;
 #[cfg(feature = "redact")]
 mod redact;
+#[cfg(feature = "http")]
+mod refusal;
 #[cfg(refused)]
 mod refused;
 #[cfg(says)]

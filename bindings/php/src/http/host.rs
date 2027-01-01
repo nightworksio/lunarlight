@@ -5,8 +5,8 @@
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 
-use super::refusal::Refusal as _;
 use super::{HostNameError, held, text_from};
+use crate::refusal::Refusal as _;
 use crate::thrown::made_by_factories;
 
 /// A host name, checked: ASCII letters, digits and hyphens in labels of

@@ -6,8 +6,8 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 
 use crate::http::MediaReading;
-use crate::http::refusal::kinds;
 use crate::number::{limit, whole};
+use crate::refusal::kinds;
 
 /// What an id may be: an `https` URL on a host name with no port, unless it
 /// is taken over plain HTTP or with a port, as a server under test is. An

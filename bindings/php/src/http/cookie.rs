@@ -12,10 +12,10 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
 use lunarlight_http::cookie;
 
-use super::refusal::Refusal as _;
-use super::refusal::kinds;
 use super::{CookieError, held, listed, pairs_of, secret, secret_text, text_of};
 use crate::failure;
+use crate::refusal::Refusal as _;
+use crate::refusal::kinds;
 use crate::secret::{Handed, Secret, SecretText};
 use crate::thrown::made_by_factories;
 use crate::time;
