@@ -8,6 +8,7 @@ import {
     type Message,
     refused as saidRefused,
     type Sentence,
+    type Says,
     kindsOf,
     messageOf,
     saysOf,
