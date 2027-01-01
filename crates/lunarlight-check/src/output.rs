@@ -156,7 +156,7 @@ fn last(text: &str, most: usize) -> &str {
 /// is shown in part. Nothing where it is one word.
 fn whole(text: &str) -> &str {
     let after = |at: Option<(usize, char)>| {
-        at.and_then(|(at, found)| text.get(at + found.len_utf8()..))
+        at.and_then(|(at, found)| text.get(at..)?.get(found.len_utf8()..))
             .filter(|rest| !rest.trim().is_empty())
     };
     let first = |of: fn(char) -> bool| text.char_indices().find(|&(_, found)| of(found));
