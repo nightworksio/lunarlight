@@ -811,3 +811,16 @@ fn a_refusal_answered_first_is_named_by_each_operation_of_a_route_picked() {
         .unwrap_err();
     assert_eq!((error.reason(), error.at()), (Kind::Conflict, "BANNED"));
 }
+
+#[test]
+fn a_type_named_twice_beside_others_is_one_where_its_schema_is() {
+    const SCHEMA: &str = r#"{"type": "object", "properties": {"a": {"type": "string"}}}"#;
+    let named = |second: &'static str| {
+        let types = [("Extra", SCHEMA), ("Extra", second)];
+        notes().naming(types.into_iter(), Formats::Any)
+    };
+    let held = named(SCHEMA).unwrap();
+    assert_eq!(held.types().filter(|(name, _)| *name == "Extra").count(), 1);
+    let refused = named(r#"{"type": "object"}"#).unwrap_err();
+    assert_eq!((refused.reason(), refused.at()), (Kind::Conflict, "Extra"));
+}

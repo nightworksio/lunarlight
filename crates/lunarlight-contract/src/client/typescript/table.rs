@@ -54,10 +54,9 @@ impl Table<'_> {
                 }));
                 New::Object(members)
             }
-            Shape::Alias(aliased) => one("alias", self.ty(aliased)),
-            // A shape the model reads and the client does not know holds
-            // any value.
-            _ => one("alias", New::String("any")),
+            // A shape the model reads and the client does not know is another
+            // name of any value.
+            _ => one("alias", self.ty(made.alias().unwrap_or(&Type::Any))),
         }
     }
 
@@ -124,9 +123,7 @@ fn constant(value: &Constant) -> New<'_> {
         // Read from the schema's JSON, so written as JSON already.
         Constant::Number(written) => New::Raw(written),
         Constant::String(text) => New::String(text),
-        // Nothing, which a constant of a kind the client does not know is
-        // written as too.
-        _ => New::Null,
+        Constant::Null => New::Null,
     }
 }
 
