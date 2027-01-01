@@ -70,13 +70,6 @@ impl fmt::Debug for Objects<'_> {
     }
 }
 
-/// The names [`Objects::named`] answers for the type `name` of `model`, for
-/// what asks of one type alone.
-#[must_use]
-pub fn objects(model: &Model, language: Language, name: &str) -> Option<Vec<String>> {
-    Objects::new(model, language).named(name)
-}
-
 /// The name of each of the model's types a value of which is an object or
 /// one of a few: each that [`Objects::named`] names the objects of, whatever
 /// the language.

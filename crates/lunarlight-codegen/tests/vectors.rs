@@ -103,8 +103,8 @@
 #[cfg(test)]
 mod runner {
     use lunarlight_codegen::{
-        Casing, Collided, File, Generator, Indent, Language, Opened, Place, Quote, Scope, Style,
-        Unkept, Unnamed, Writer, inert, names, objects, property, span,
+        Casing, Collided, File, Generator, Indent, Language, Objects, Opened, Place, Quote, Scope,
+        Style, Unkept, Unnamed, Writer, inert, names, property, span,
     };
     use lunarlight_schema::{Limits, Model, Rest, Schema, Shape, Struct, Type};
     use lunarlight_testkit::vectors::Vector;
@@ -757,7 +757,7 @@ mod runner {
                     input.entry.as_deref(),
                     input.secret.as_deref(),
                 );
-                json!({ "objects": objects(&model, language(&input.language), &input.name) })
+                json!({ "objects": Objects::new(&model, language(&input.language)).named(&input.name) })
             }
             Some("names") => {
                 let input: Names = serde_json::from_value(input).unwrap();
