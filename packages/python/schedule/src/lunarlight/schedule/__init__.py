@@ -22,7 +22,7 @@ from enum import StrEnum
 from typing import Any, Final, NamedTuple, final
 
 import lunarlight_native
-from lunarlight_native import Failed, Failure, Fault, Refusal, _native
+from lunarlight_native import Failed, Failure, Fault, Refusal, _native, shown
 
 __all__ = [
     "VERSION",
@@ -151,6 +151,7 @@ class Zone:
         except Failure as failure:
             raise _raised(failure) from None
 
+    @shown
     def __repr__(self) -> str:
         """The zone by its name, or as read from its file."""
         return "Zone(tzif)" if self._name is None else f"Zone({self._name!r})"
