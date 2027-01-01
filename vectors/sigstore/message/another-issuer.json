@@ -10,6 +10,10 @@
     "now": 1780272000
   },
   "expect": {
-    "error": "issuer"
+    "error": "issuer",
+    "signed": {
+      "issuer": "https://issuer.example",
+      "subject": "https://code.example/acme/app/.build/release.yml@refs/tags/v1.2.3"
+    }
   }
 }
