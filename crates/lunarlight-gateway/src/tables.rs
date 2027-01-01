@@ -51,6 +51,7 @@ fn the_tables_are_the_constants() {
                 "DOMAIN": slack::DOMAIN,
                 "HELLO_WITHIN": millis(slack::HELLO_WITHIN),
                 "LINK_DISABLED": slack::LINK_DISABLED,
+                "LONGEST_LIFETIME": millis(slack::LONGEST_LIFETIME),
                 "MOST_ANSWER_BYTES": slack::MOST_ANSWER_BYTES,
                 "MOST_CODE": lunarlight_slack::MOST_CODE,
                 "OPEN": slack::OPEN,

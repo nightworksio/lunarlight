@@ -65,6 +65,11 @@ session. One that says nothing for `SILENCE` is pinged and given up
 after as long again, so a connection that died without a word is found
 without waiting for the session's next deadline.
 
+A host whose sockets cannot ping finds one by the session alone.
+`slack::Session` holds a connection for an hour at most, or what
+`slack::Settings::lasts_at_most` says, and Discord's beats go
+unanswered over one that died.
+
 Each wait before connecting again is handed to the caller with what led
 to it, a `Lost`, and how long it is: the socket's failure where it
 could not be opened or broke off, the close code, or the platform's own
