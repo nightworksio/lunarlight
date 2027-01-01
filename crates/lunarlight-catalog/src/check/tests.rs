@@ -563,12 +563,14 @@ fn of(prefix: &str, settings: &str, messages: &[(&str, &str, Option<&str>)]) -> 
     let mut english = String::new();
     let mut dutch = String::new();
     for (id, message, translated) in messages {
-        english.push_str(&format!("[{id}]\nnote = \"n\"\nmessage = \"{message}\"\n"));
+        writeln!(english, "[{id}]\nnote = \"n\"\nmessage = \"{message}\"").unwrap();
         if let Some(translated) = translated {
             let source = source_of(message);
-            dutch.push_str(&format!(
-                "[{id}]\nmessage = \"{translated}\"\nstate = \"reviewed\"\nsource = \"{source}\"\n"
-            ));
+            writeln!(
+                dutch,
+                "[{id}]\nmessage = \"{translated}\"\nstate = \"reviewed\"\nsource = \"{source}\""
+            )
+            .unwrap();
         }
     }
     let files = [
