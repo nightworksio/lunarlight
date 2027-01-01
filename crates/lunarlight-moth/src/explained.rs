@@ -281,3 +281,21 @@ pub(crate) const fn explained_limit_unkept_what() -> Sentence<'static> {
 pub(crate) const fn explained_limit_unkept_todo() -> Sentence<'static> {
     Sentence::plain("moth.explained.limit_unkept.todo", "Send it again later; if it goes on, have whoever runs the application check the store of its rate limits.")
 }
+
+/// The value is one a request names, such as a file's name. A path is the place of a file or the name of a key.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_segment_what() -> Sentence<'static> {
+    Sentence::plain("moth.explained.segment.what", "A value cannot stand in a path as one name.")
+}
+
+/// The value is one a request names, such as a file's name.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_segment_means() -> Sentence<'static> {
+    Sentence::plain("moth.explained.segment.means", "Nothing was looked up or written by it.")
+}
+
+/// It is how a name is written that can stand in a path.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_segment_todo() -> Sentence<'static> {
+    Sentence::plain("moth.explained.segment.todo", "Give a name that is not empty, holds no slash, no backslash and no control character, and is more than dots.")
+}

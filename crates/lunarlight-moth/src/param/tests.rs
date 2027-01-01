@@ -83,6 +83,7 @@ fn a_segment_is_a_value_that_names_one_thing_in_a_place() {
     assert_eq!(segment.into_string(), "token");
     let said = SegmentError.to_string();
     assert_eq!(said, "the value cannot be one segment of a path");
+    assert_eq!(SegmentError.kind(), "segment");
 }
 
 /// A file's name, read as one segment of a path.

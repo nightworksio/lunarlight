@@ -24,6 +24,7 @@ use crate::later::{BUSY, Busy};
 use crate::messages;
 use crate::nonce::NonceUndrawn;
 use crate::panics::Panicked;
+use crate::param::SegmentError;
 use crate::proxies::ProxiesError;
 use crate::redirect::RedirectError;
 use crate::refusal::Refusal;
@@ -253,6 +254,20 @@ impl Explain for FeatureRefusal {
             Problem::new(code, what, means, todo)
         };
         membered(problem.with_detail(&self.detailed()), self.members())
+    }
+}
+
+/// A value that is no segment explains itself to whoever gave it, and holds
+/// nothing of it: a value of a path may be a token.
+impl Explain for SegmentError {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::saying(
+            code,
+            &explained::explained_segment_what(),
+            &explained::explained_segment_means(),
+            &explained::explained_segment_todo(),
+        )
+        .detailed(self)
     }
 }
 

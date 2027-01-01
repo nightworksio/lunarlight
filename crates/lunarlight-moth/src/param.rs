@@ -10,6 +10,7 @@ use lunarlight_http::percent::decode_text;
 
 use crate::extract::{Extract, read};
 use crate::incoming::Incoming;
+use crate::messages;
 use crate::refusal::Refusal;
 use crate::wiring::{Need, Wiring};
 
@@ -175,11 +176,15 @@ impl fmt::Debug for Segment {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SegmentError;
 
-impl fmt::Display for SegmentError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("the value cannot be one segment of a path")
+impl SegmentError {
+    /// The kind of the error, `segment`, the same in every language.
+    #[must_use]
+    pub const fn kind(self) -> &'static str {
+        "segment"
     }
 }
+
+lunarlight_said::says!(SegmentError => messages::segment_refused());
 
 impl std::error::Error for SegmentError {}
 
