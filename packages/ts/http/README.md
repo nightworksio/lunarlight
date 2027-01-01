@@ -385,6 +385,12 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   and `after` counts the attempts. Where no connection was made,
   `unconnected` says why: `timed_out`, `untrusted`, a certificate refused, or
   `other`, and `HttpError.unconnecting` makes one that says so.
+- `receivedHeaders` holds the headers of a message that came from elsewhere, as
+  `shownHeaders` prints them: a value is shown only where its name is one of
+  a `ShownHeaders`, and reads as no credential. `ShownHeaders.STANDARD` has
+  what a message says of itself and `Accept`, `Accept-Encoding` and
+  `Accept-Language`; `with` and `without` add and take away a name, and
+  one that carries a credential, or is no token, is a `ShownHeadersError`.
 - `IdempotencyKey.new` takes the name of one attempt at a change, printable
   ASCII and spaces within up to 255 bytes, and `fromRandom` writes sixteen
   drawn bytes as a version 4 UUID; `idempotent` carries one on a request and
@@ -456,12 +462,15 @@ import { publicSuffixList } from '@nightworksio/lunarlight-http/psl';
 const jar = new Jar(systemClock).scope('host').publicSuffixes(publicSuffixList());
 ```
 
-The answers are those of `vectors/http/date/`, `date-write/`, `retry-after/`,
-`structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`,
-`link/`, `percent/`, `media/read/`, `cookie/`, `idempotency/`,
-`unanswered/`, `call/`, `authorization/read/`, `target/read/`, `form/`,
-`proxy/`, `range/`, `coding/`, `local/`, `security/`, `quota/`, `retirement/`,
-`cache-control/`, `entity-tag/` and `conditions/`.
+The answers are those of `vectors/http/date/`, `date-write/`,
+`retry-after/`, `structured/dictionary/`, `host/`, `resolve/`, `base/`,
+`rate-limit/`, `link/`, `percent/`, `media/read/`, `cookie/`,
+`idempotency/`, `unanswered/`, `call/`, `authorization/read/`,
+`target/read/` and `form/`.
+
+So are those of `proxy/`, `range/`, `received/`, `coding/`, `local/`,
+`security/`, `quota/`, `retirement/`, `cache-control/`, `entity-tag/` and
+`conditions/`.
 
 The rest of the crate, its other fields, its request builders and its port
 for a client, is Rust's alone.

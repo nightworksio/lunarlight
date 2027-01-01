@@ -1,5 +1,5 @@
 // What this package answers for a vector of `vectors/http/date/`, `mail-date/`, `retry-after/`,
-// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `refusal/`, `announced/`, `link/`, `percent/`, `media/`, `cookie/`, `idempotency/`, `unanswered/`, `call/`, `authorization/`, `credential/`, `target/`, `form/`, `multipart/`, `poll/read/`, `proxy/`, `range/`, `local/`, `session/`, `token/`, `coding/`, `bound/`, `security/`, `quota/` and `retirement/`, here and inside
+// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `refusal/`, `announced/`, `link/`, `percent/`, `media/`, `cookie/`, `idempotency/`, `unanswered/`, `call/`, `authorization/`, `credential/`, `target/`, `form/`, `multipart/`, `poll/read/`, `proxy/`, `range/`, `received/`, `local/`, `session/`, `token/`, `coding/`, `bound/`, `security/`, `quota/` and `retirement/`, here and inside
 // workerd, as the Rust crate's `tests/vectors.rs` describes them.
 
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
@@ -23,6 +23,7 @@ import { coding } from './answer-coding.ts';
 import { cookie } from './answer-cookie.ts';
 import { kept } from './answer-kept.ts';
 import { multipart } from './answer-multipart.ts';
+import { received } from './answer-received.ts';
 import { written } from './answer-written.ts';
 import {
     type After,
@@ -328,6 +329,9 @@ export function answer(input: Fields): unknown {
     }
     if (path.startsWith('range/')) {
         return range(input, path);
+    }
+    if (path.startsWith('received/')) {
+        return received(input);
     }
     if (path.startsWith('proxy/')) {
         return proxy(input, path);

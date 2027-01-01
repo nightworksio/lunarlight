@@ -430,6 +430,17 @@ function authorization(value: string): string {
     return value === '' || isMarker(value) ? value : REDACTED;
 }
 
+/**
+ * Whether `value`, of a header that is no `Authorization`, is written as one is: one of
+ * {@link AUTHORIZATION_SCHEMES}, and white space and more after it.
+ *
+ * @internal
+ */
+export function opensWithAScheme(value: string): boolean {
+    const [scheme, more] = value.split(/[ \t]/u).filter((word) => word !== '');
+    return scheme !== undefined && more !== undefined && SCHEMES.has(lower(scheme));
+}
+
 /** Whether `value` is, whole, a URL, or a path with a query. */
 function isAUrl(value: string): boolean {
     return (
@@ -450,8 +461,12 @@ function urlsWithin(value: string): string {
         .join('');
 }
 
-/** Whether `text`, of no `/`, reads as a key. */
-function isKey(text: string): boolean {
+/**
+ * Whether `text`, of no `/`, reads as a key.
+ *
+ * @internal
+ */
+export function readsAsKey(text: string): boolean {
     return pathWithoutCredentials(`/${text}`) !== `/${text}`;
 }
 
@@ -514,9 +529,9 @@ class Offered {
             // A name at its end may still announce the next.
             this.#afterAName = announces(String(protocol.split(/[.:=_-]/).pop()));
             // What stands in front may hold a key of its own.
-            return isKey(name) ? REDACTED : `${withoutFront(name)}${REDACTED}`;
+            return readsAsKey(name) ? REDACTED : `${withoutFront(name)}${REDACTED}`;
         }
-        if (isKey(protocol)) {
+        if (readsAsKey(protocol)) {
             return REDACTED;
         }
         this.#afterAName = announces(protocol);
