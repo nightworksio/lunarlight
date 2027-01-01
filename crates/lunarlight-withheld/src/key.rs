@@ -493,6 +493,35 @@ fn names_a_hash(piece: &str) -> bool {
             })
 }
 
+/// The runs of `text`, in order, each of ASCII letters and digits alone or of anything
+/// else.
+pub(super) fn runs(text: &str) -> impl Iterator<Item = &str> {
+    let mut rest = text;
+    std::iter::from_fn(move || {
+        let kind = rest.chars().next()?.is_ascii_alphanumeric();
+        let end = rest
+            .find(|character: char| character.is_ascii_alphanumeric() != kind)
+            .unwrap_or(rest.len());
+        let (run, after) = rest.split_at(end);
+        rest = after;
+        Some(run)
+    })
+}
+
+/// Whether `run`, one of [`runs`], is as long as a key and holds both letters and
+/// digits. What a strict reading takes for one, whoever wrote it.
+pub(super) fn is_a_run(run: &str) -> bool {
+    run.len() >= KEY_LENGTH
+        && run.bytes().all(|byte| byte.is_ascii_alphanumeric())
+        && run.bytes().any(|byte| byte.is_ascii_digit())
+        && run.bytes().any(|byte| byte.is_ascii_alphabetic())
+}
+
+/// Whether `text` holds a run that [`is_a_run`] takes for a key.
+pub(super) fn holds_a_run(text: &str) -> bool {
+    runs(text).any(is_a_run)
+}
+
 /// Whether `text` is, whole, written as a commit's hash is.
 pub(super) fn is_a_commit(text: &str) -> bool {
     text.len() == COMMIT && is_hexadecimal(text)
