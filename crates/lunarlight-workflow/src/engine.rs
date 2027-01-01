@@ -23,6 +23,10 @@
 //!   another's: an instance forgotten and started again under its id has
 //!   steps of its own, and a runner that lets go of one start's steps
 //!   lets go of none of the next one's.
+//! - `left`, the id and the start: a note that the steps of that start are to
+//!   go, made before what leads to them is let go of, and gone once they are.
+//!   A pass looks a few over, from its place among them at `left_looked`, and
+//!   lets go of the steps a runner that stopped left behind.
 //! - `done` and the id: that the instance came to its end, its start, and the
 //!   first steps recorded that its last run did not ask for, so that it is not
 //!   started again under its id. It is never listed.
@@ -63,6 +67,7 @@ use crate::workflow::Workflows;
 mod closing;
 mod index;
 mod ledger;
+mod left;
 mod taken;
 mod unasked;
 mod unknown;
@@ -628,6 +633,10 @@ where
         let unasked = unasked(&recorded.map_err(Stop::unreached)?, asked);
         let done = key(name, "done", id);
         let mark = mark(&kept.start, &unasked);
+        // Before the record goes, so that a runner that stops before the steps
+        // went leaves a note of them to the next pass.
+        let noted = self.leaving(name, id, &kept.start).await;
+        noted.map_err(Stop::unreached)?;
         let closed = self.closed(name, id, kept, versionstamp, &done, mark);
         if !closed.await? {
             return Ok(Came::Elsewhere);
@@ -635,7 +644,8 @@ where
         if !unasked.is_empty() {
             say(&told(workflow, instance, &unasked));
         }
-        self.removed(&steps).await.map_err(Stop::unreached)?;
+        let swept = self.swept(name, id, &kept.start).await;
+        swept.map_err(Stop::unreached)?;
         Ok(Came::Done)
     }
 
@@ -771,6 +781,7 @@ where
             let Some((versionstamp, start)) = found else {
                 continue;
             };
+            self.leaving(name, id, &start).await.map_err(unreached)?;
             if self
                 .kv
                 .delete_if(&at, versionstamp)
@@ -778,9 +789,7 @@ where
                 .map_err(unreached)?
             {
                 forgot = true;
-                self.removed(&steps(name, id, &start))
-                    .await
-                    .map_err(unreached)?;
+                self.swept(name, id, &start).await.map_err(unreached)?;
             }
         }
         Ok(forgot)

@@ -23,10 +23,11 @@ const DUE: &str = "due";
 /// from which the next pass looks them over.
 const LOOKED: &str = "looked";
 
-/// How many of a workflow's open instances a pass looks over: few, as each
-/// costs a read or two at every pass, and an instance without an entry is
-/// found all the same, in as many passes as they are times this many.
-const LOOKS: usize = 10;
+/// How many of a workflow's open instances a pass looks over, and how many of
+/// its notes of steps to let go of: few, as each costs a read or two at every
+/// pass, and an instance without an entry is found all the same, in as many
+/// passes as they are times this many.
+pub(super) const LOOKS: usize = 10;
 
 /// What each entry holds: no entry is read for it.
 const ENTRY: &[u8] = b"1";
@@ -81,7 +82,8 @@ where
     /// to in `ran`, and answers the first stop there was.
     ///
     /// The next few open instances are looked over first, so that one that
-    /// has no entry and is due runs in this pass.
+    /// has no entry and is due runs in this pass, and before them the next few
+    /// notes of steps a runner left behind.
     pub(super) async fn pass(
         &self,
         workflows: &Workflows,
@@ -89,7 +91,9 @@ where
         say: &(dyn Fn(&str) + Sync),
         ran: &mut Ran,
     ) -> Option<Stop> {
-        let mut first = self.looked_over(workflow.as_str()).await.err();
+        let left = self.left_over(workflow.as_str()).await;
+        let looked = self.looked_over(workflow.as_str()).await;
+        let mut first = left.map_err(Stop::unreached).and(looked).err();
         let under = index(workflow.as_str());
         let mut reading = Reading::new(&*self.kv, under.clone(), self.now(), usize::MAX);
         loop {
