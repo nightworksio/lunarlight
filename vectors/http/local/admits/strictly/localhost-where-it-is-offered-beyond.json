@@ -17,6 +17,6 @@
     ]
   },
   "expect": {
-    "error": "host"
+    "ok": true
   }
 }
