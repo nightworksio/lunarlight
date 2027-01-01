@@ -5,7 +5,8 @@ use crate::table::{Component, Layer, PORT, ambient, at, core};
 /// Every crate of the base layer.
 pub(super) const BASE: &[Component] = &[
     // The environment-backed `Secrets` reads the environment and the files
-    // it names. Its port is written by `port`, the hosts a secret is bound
+    // it names, and a file's metadata to tell a secret that is not in the
+    // secrets directory from a directory that cannot be asked. Its port is written by `port`, the hosts a secret is bound
     // to are read by `idna`'s grammar of a host's name and `ip`'s reading
     // of an address, and what reads as a credential in a text is
     // `withheld`'s to say. `idna` is a rank above `unicode` and `ip` and
@@ -16,7 +17,11 @@ pub(super) const BASE: &[Component] = &[
         ..ambient(
             "lunarlight-secret",
             Layer::Base,
-            &["std::env::vars_os", "std::fs::read_to_string"],
+            &[
+                "std::env::vars_os",
+                "std::fs::metadata",
+                "std::fs::read_to_string",
+            ],
         )
     },
     // Another system's words, with every credential in them withheld. A
