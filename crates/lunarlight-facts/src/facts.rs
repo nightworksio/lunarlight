@@ -488,6 +488,7 @@ pub enum Reason {
 
 impl Reason {
     /// The parser's refusal, its words withheld as they are kept.
+    #[cfg(any(test, feature = "php", feature = "rust", feature = "script"))]
     pub(crate) fn parser(words: &(impl std::fmt::Display + ?Sized)) -> Self {
         Self::Parser(Quoted::new(words))
     }
