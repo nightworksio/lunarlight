@@ -66,7 +66,7 @@ const PASSED_OVER: ReadonlySet<string> = new Set(['', '.', '..']);
 function withoutLastWord(read: string, marker: string): string {
     const characters = Array.from(read);
     let start = characters.length;
-    while (start > 0 && !isWhite(characters[start - 1] ?? ' ')) {
+    while (start > 0 && !isWhite(String(characters[start - 1]))) {
         start -= 1;
     }
     return start < characters.length ? `${characters.slice(0, start).join('')}${marker}` : read;
