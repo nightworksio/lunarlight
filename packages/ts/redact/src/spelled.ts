@@ -3,13 +3,10 @@
 
 import { lower, upper, utf8 } from '@nightworksio/lunarlight-shared';
 import {
-    FORM_KEPT,
     base64,
     base64Unpadded,
     base64url,
     base64urlPadded,
-    percentEncode,
-    percentForm,
 } from '@nightworksio/lunarlight-encoding';
 
 import type { Spelling } from './spelling.ts';
