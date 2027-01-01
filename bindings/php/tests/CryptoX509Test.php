@@ -33,6 +33,7 @@ use Lunarlight\Crypto\Name;
 use Lunarlight\Crypto\NameConstraints;
 use Lunarlight\Crypto\Named;
 use Lunarlight\Crypto\NameKind;
+use Lunarlight\Crypto\Network;
 use Lunarlight\Crypto\PrivateKey;
 use Lunarlight\Crypto\Purpose;
 use Lunarlight\Crypto\Reading;
@@ -316,6 +317,29 @@ final class CryptoX509Test extends TestCase
             $past = self::thrown(static fn(): mixed => $own->withPathLength($none));
             self::assertInstanceOf(ValueError::class, $past);
         }
+        // An address is refused below names alone, and taken within a network given.
+        $address = Named::address("\xC0\xA8\x01\x09");
+        $addressed = Authority::of($wide, $key)->issue(SelfSigned::of([$address]), $certified);
+        $check = static fn(Certificate $root): Check => new Check([$root], new DateTimeImmutable('@1800000000'));
+        $beyond = self::thrown(static fn() => $check($holder)->verify([$addressed]));
+        self::assertInstanceOf(ChainError::class, $beyond);
+        self::assertSame(ChainReason::OutsideConstraints, $beyond->reason);
+        $network = Network::of("\xC0\xA8\x01\x00", 24);
+        $check(SelfSignedAuthority::permitting('Home CA', [], [$network])->sign($key))->verify([$addressed]);
+        $alone = Network::of("\xC0\xA8\x01\x09");
+        $check(SelfSignedAuthority::permitting('Home CA', [], [$alone])->sign($key))->verify([$addressed]);
+        $networks = [25 => "\xC0\xA8\x01\x09", 33 => "\x00\x00\x00\x00", 300 => str_repeat("\0", 16)];
+        foreach ($networks as $bits => $octets) {
+            $past = self::thrown(static fn(): mixed => Network::of($octets, $bits));
+            self::assertInstanceOf(MadeError::class, $past);
+            self::assertSame(MadeReason::Network, $past->reason);
+        }
+        self::assertInstanceOf(ValueError::class, self::thrown(static fn(): mixed => Network::of('one')));
+        self::assertNull($holder->purposes());
+        self::assertSame(['1.3.6.1.5.5.7.3.1'], $own->forPurposes([Purpose::Server])->sign($key)->purposes());
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+        $stray = self::thrown(static fn(): mixed => SelfSignedAuthority::permitting('CA', [], [1]));
+        self::assertInstanceOf(TypeError::class, $stray);
         // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
         $wrong = self::thrown(static fn(): mixed => SelfSignedAuthority::permitting('CA', [1]));
         self::assertInstanceOf(TypeError::class, $wrong);
@@ -465,6 +489,7 @@ final class CryptoX509Test extends TestCase
             Named::class => Named::dns('db.internal'),
             SelfSigned::class => $made,
             SelfSignedAuthority::class => SelfSignedAuthority::ofAnyName('CA'),
+            Network::class => Network::of("\x7F\x00\x00\x01"),
             Authority::class => Authority::of(...self::authority()),
             AlternativeName::class => $read->alternativeNames()[0] ?? null,
             NameConstraints::class => self::authority()[0]->nameConstraints(),

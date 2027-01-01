@@ -568,6 +568,7 @@ pub struct Check {
     accepted: Option<Vec<lunarlight_crypto::Algorithm>>,
     keys_dates: bool,
     roots_dates: bool,
+    ends: bool,
     lists: Option<Vec<x509::RevocationList>>,
 }
 
@@ -588,6 +589,7 @@ impl Check {
             accepted: None,
             keys_dates: true,
             roots_dates: true,
+            ends: true,
             lists: None,
         })
     }
@@ -637,6 +639,16 @@ impl Check {
         }
     }
 
+    /// The same check, with the end of each certificate of the chain set
+    /// aside, and the start of none, for an issuer that says its
+    /// certificates hold past theirs.
+    pub fn ignoring_expiry(&self) -> Self {
+        Self {
+            ends: false,
+            ..self.clone()
+        }
+    }
+
     /// The same check, with each certificate of the chain but the root held
     /// to its issuer's list among `lists`, a list of `RevocationList`s: one
     /// a list names is revoked, and one no list answers for is refused too.
@@ -679,6 +691,9 @@ impl Check {
         }
         if !self.roots_dates {
             check = check.ignoring_the_roots_dates();
+        }
+        if !self.ends {
+            check = check.ignoring_expiry();
         }
         if let Some(lists) = &self.lists {
             check = check.against(lists);

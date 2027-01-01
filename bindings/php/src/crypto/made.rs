@@ -68,16 +68,40 @@ impl Named {
     ///
     /// A `ValueError` where they are neither.
     pub fn address(octets: BinarySlice<u8>) -> Result<Self, PhpException> {
-        let octets = <&[u8]>::from(octets);
-        let address = if let Ok(four) = <[u8; 4]>::try_from(octets) {
-            IpAddr::V4(Ipv4Addr::from(four))
-        } else {
-            let sixteen = <[u8; 16]>::try_from(octets)
-                .map_err(|_| failure::value_error("an address is of 4 or 16 bytes"))?;
-            IpAddr::V6(Ipv6Addr::from(sixteen))
-        };
+        let address = address_of(octets.into())?;
         Ok(Self(Some(x509::Named::Address(address))))
     }
+}
+
+/// The address whose bytes are `octets`: four of IPv4, or sixteen of IPv6.
+///
+/// # Errors
+///
+/// A `ValueError` where they are neither.
+pub(super) fn address_of(octets: &[u8]) -> Result<IpAddr, PhpException> {
+    if let Ok(four) = <[u8; 4]>::try_from(octets) {
+        return Ok(IpAddr::V4(Ipv4Addr::from(four)));
+    }
+    let sixteen = <[u8; 16]>::try_from(octets)
+        .map_err(|_| failure::value_error("an address is of 4 or 16 bytes"))?;
+    Ok(IpAddr::V6(Ipv6Addr::from(sixteen)))
+}
+
+/// The purposes `list` holds, in its order.
+///
+/// # Errors
+///
+/// A `TypeError` where one of them is no `Purpose`.
+pub(super) fn purposes_of(list: &ZendHashTable) -> Result<Vec<x509::Purpose>, PhpException> {
+    list.values()
+        .map(|purpose| match purpose.extract::<Purpose>() {
+            Some(Purpose::Server) => Ok(x509::Purpose::Server),
+            Some(Purpose::Client) => Ok(x509::Purpose::Client),
+            None => Err(failure::type_error(
+                "a purpose is a Lunarlight\\Crypto\\Purpose",
+            )),
+        })
+        .collect()
 }
 
 /// A certificate to be made, signed by its own key: the names and
@@ -152,16 +176,7 @@ impl SelfSigned {
     ///
     /// A `TypeError` where one of them is no `Purpose`.
     pub fn for_purposes(&self, purposes: &ZendHashTable) -> Result<Self, PhpException> {
-        let purposes = purposes
-            .values()
-            .map(|purpose| match purpose.extract::<Purpose>() {
-                Some(Purpose::Server) => Ok(x509::Purpose::Server),
-                Some(Purpose::Client) => Ok(x509::Purpose::Client),
-                None => Err(failure::type_error(
-                    "a purpose is a Lunarlight\\Crypto\\Purpose",
-                )),
-            })
-            .collect::<Result<Vec<_>, PhpException>>()?;
+        let purposes = purposes_of(purposes)?;
         Ok(Self(Some(self.asked()?.for_purposes(&purposes))))
     }
 

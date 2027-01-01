@@ -168,6 +168,9 @@ pub enum ChainReason {
     /// that does not fit its issuer's key.
     #[php(value = "unaccepted_algorithm")]
     UnacceptedAlgorithm,
+    /// A certificate is signed under an algorithm that is not checked here.
+    #[php(value = "unsupported_algorithm")]
+    UnsupportedAlgorithm,
     /// A certificate's signature is not its issuer's.
     #[php(value = "unsigned")]
     Unsigned,
@@ -288,6 +291,10 @@ pub enum MadeReason {
     /// A name is not one a certificate is made out to in DNS.
     #[php(value = "name")]
     Name,
+    /// A network is of more bits than its address has, or its address has a
+    /// bit set past them.
+    #[php(value = "network")]
+    Network,
     /// The common name is empty, longer than `SelfSigned::MOST_COMMON_NAME`
     /// characters, or holds a control character.
     #[php(value = "common_name")]

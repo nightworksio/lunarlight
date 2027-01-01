@@ -222,6 +222,10 @@ final class CryptoPrintsNothingTest extends TestCase
                 static fn(): object => Crypto\SelfSigned::of([Crypto\Named::dns('db.internal')]),
                 self::SHOWN,
             ],
+            Crypto\Network::class => [
+                static fn(): object => Crypto\Network::of("\xC0\xA8\x01\x00", 24),
+                self::SHOWN,
+            ],
             Crypto\SelfSignedAuthority::class => [
                 static fn(): object => Crypto\SelfSignedAuthority::permitting('CA', ['db.internal']),
                 self::SHOWN,

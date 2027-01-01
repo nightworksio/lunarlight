@@ -532,6 +532,14 @@ namespace Lunarlight\Crypto {
         }
 
         /**
+         * The same check, with the end of each certificate of the chain set aside, and the start of
+         * none, for an issuer that says its certificates hold past theirs.
+         */
+        public function ignoringExpiry(): self
+        {
+        }
+
+        /**
          * The same check, with each certificate of the chain but the root held to its issuer's list
          * among `lists`: one a list names is `revoked`, and one no list answers for is
          * `revocation_unknown`.
@@ -670,10 +678,33 @@ namespace Lunarlight\Crypto {
     }
 
     /**
+     * A network an authority may vouch for the addresses of: an address, and how many of its first
+     * bits every address in it starts with.
+     */
+    final class Network
+    {
+        private function __construct()
+        {
+        }
+
+        /**
+         * The network of the addresses whose first `bits` bits are those of `octets`, four bytes of
+         * IPv4 or sixteen of IPv6 as `inet_pton()` writes them, or that address alone where `bits`
+         * is left out.
+         *
+         * @throws MadeError of `network` for more bits than the address has, or one set past them
+         * @throws ValueError where the bytes are neither
+         */
+        public static function of(string $octets, ?int $bits = null): self
+        {
+        }
+    }
+
+    /**
      * An authority of the caller's own, to be made, signed by its own key: for an
-     * {@see Authority} to issue under. It may vouch for the names it permits alone, as its name
-     * constraints say, and has no authority below it unless `withPathLength()` says so, each marked
-     * critical. The names are names in DNS: an address is another kind, which they do not hold.
+     * {@see Authority} to issue under. It may vouch for the hosts and the networks it permits
+     * alone, each kind it is given none of excluded whole, and has no authority below it unless
+     * `withPathLength()` says so, each marked critical. OpenSSL holds a chain to both.
      */
     final class SelfSignedAuthority
     {
@@ -682,22 +713,25 @@ namespace Lunarlight\Crypto {
         }
 
         /**
-         * An authority of the common name `name` that may vouch for the hosts of `names` and those
-         * below them, and no other, holding from the Unix epoch to {@see SelfSigned::LAST_SECOND}.
+         * An authority of the common name `name` that may vouch for the hosts of `hosts` and those
+         * below them, and for the addresses in `networks`, and for no other host or address, holding
+         * from the Unix epoch to {@see SelfSigned::LAST_SECOND}.
          *
-         * @param list<string> $names
+         * @param list<string> $hosts
+         * @param list<Network> $networks
          *
          * @throws MadeError of `common_name`, of `name` where one of them is no host's name, a
-         *                   wildcard among them, and of `unreadable_constraints` where there is none
-         * @throws TypeError where one of them is no string
+         *                   wildcard among them, and of `unreadable_constraints` where there is
+         *                   neither a host nor a network
+         * @throws TypeError where a host is no string or a network no Network
          */
-        public static function permitting(string $name, array $names): self
+        public static function permitting(string $name, array $hosts, ?array $networks = null): self
         {
         }
 
         /**
-         * An authority of the common name `name` that may vouch for any name there is: whoever holds
-         * its key is every host there is to whoever trusts it.
+         * An authority of the common name `name` that may vouch for any name and address there is:
+         * whoever holds its key is every host there is to whoever trusts it.
          *
          * @throws MadeError of `common_name`
          */
@@ -721,6 +755,19 @@ namespace Lunarlight\Crypto {
          * @throws MadeError of `dates`
          */
         public function holding(int $notBefore, int $notAfter): self
+        {
+        }
+
+        /**
+         * The same authority, with the keys below it for `purposes` alone, and for no purpose named
+         * where there is none, which is how it is made. A root's own certificate is to name none
+         * (Baseline Requirements, section 7.1.2.1.2), and {@see Check} reads none.
+         *
+         * @param list<Purpose> $purposes
+         *
+         * @throws TypeError where one of them is no Purpose
+         */
+        public function forPurposes(array $purposes): self
         {
         }
 
@@ -871,6 +918,9 @@ namespace Lunarlight\Crypto {
         /** A certificate is signed under an algorithm that is not accepted or does not fit. */
         case UnacceptedAlgorithm = 'unaccepted_algorithm';
 
+        /** A certificate is signed under an algorithm that is not checked here. */
+        case UnsupportedAlgorithm = 'unsupported_algorithm';
+
         /** A certificate's signature is not its issuer's. */
         case Unsigned = 'unsigned';
 
@@ -943,6 +993,9 @@ namespace Lunarlight\Crypto {
 
         /** A name is not one a certificate is made out to in DNS. */
         case Name = 'name';
+
+        /** A network is of more bits than its address has, or has a bit set past them. */
+        case Network = 'network';
 
         /** The common name is empty, too long, or holds a control character. */
         case CommonName = 'common_name';
