@@ -124,8 +124,9 @@
 //!   code, the wait it asked for as `retry_after()`, what it `said()`,
 //!   withheld, and why nothing answered.
 //!   [`answers!`] writes a client's error
-//!   those methods, and `fmt_after` and `around` the opening of its
-//!   message.
+//!   those methods, `fmt_after` and `around` the opening of its message,
+//!   and `quoted_after` its end. What every client explains alike, such as
+//!   that nothing answered, is its `explained_unanswered()`.
 //! - A request's [`Target`] held to the one normal form every reader of it
 //!   agrees on, so a gate that checks a path and the service that serves
 //!   it read the same one, its query held to that form too or, by a

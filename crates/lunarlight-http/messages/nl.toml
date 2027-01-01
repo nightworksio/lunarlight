@@ -163,6 +163,51 @@ message = "Geef hem zoals hij is uitgegeven, van afdrukbare ASCII en spaties, zo
 state = "reviewed"
 source = "e4660e2826a2445a"
 
+[explained.service.unasked]
+message = "Er is niets aan de dienst gevraagd."
+state = "reviewed"
+source = "a03b597393e2a598"
+
+[explained.service.unused]
+message = "Niets van wat de dienst antwoordde is gebruikt."
+state = "reviewed"
+source = "bb80abb3f3e1f7ab"
+
+[explained.service.unanswered.what]
+message = "De dienst antwoordde niet."
+state = "reviewed"
+source = "1de61317697b3ccf"
+
+[explained.service.unanswered.means]
+message = "Het verzoek is misschien wel, misschien niet aangekomen."
+state = "reviewed"
+source = "467b60642b39bd62"
+
+[explained.service.unanswered.todo]
+message = "Controleer dat de dienst van hieruit te bereiken is, en probeer het dan opnieuw."
+state = "reviewed"
+source = "5fae09d457ba82ce"
+
+[explained.service.waiting.what]
+message = "De dienst vraagt een tijdje met rust gelaten te worden."
+state = "reviewed"
+source = "8fac84937d6b0fde"
+
+[explained.service.waiting.todo]
+message = "Wacht zo lang als hij vroeg, en vraag het dan opnieuw."
+state = "reviewed"
+source = "cba9fbacfb266927"
+
+[explained.service.unread.what]
+message = "Het antwoord van de dienst kan niet worden gelezen."
+state = "reviewed"
+source = "b1ef1a7b7603ca88"
+
+[explained.service.unread.todo]
+message = "Probeer het later opnieuw, en meld de dienst als hij hetzelfde antwoordt."
+state = "reviewed"
+source = "7967aafb20a50e44"
+
 [explained.name.what]
 message = "Een naam voor een beveiligingsheader is niet geschreven zoals de header er een aanneemt."
 state = "draft"
@@ -222,6 +267,11 @@ source = "3546ae42425fe8b7"
 message = "{$fault} ({$status :integer useGrouping=never})"
 state = "reviewed"
 source = "bcf58cfe9e5159ef"
+
+[answer.said]
+message = "{$fault}: {$said}"
+state = "reviewed"
+source = "e18d57e46d008b35"
 
 [traceparent.malformed]
 message = "de traceparent heeft niet de vorm die W3C Trace Context schrijft"

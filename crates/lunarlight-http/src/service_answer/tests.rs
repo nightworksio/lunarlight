@@ -245,6 +245,66 @@ fn an_answer_around_a_reason_keeps_the_reasons_id_within_its_own() {
     assert!(unanswered.contains(r#""unanswered":{"id":"http.unanswered.unconnected""#));
 }
 
+#[test]
+fn what_the_service_said_is_quoted_last_and_private() {
+    let refused = Message::plain("acme.refused", "refused");
+    let own = r#"{"id":"acme.refused","arguments":{}}"#;
+    for silent in [
+        ServiceAnswer::NONE,
+        ServiceAnswer::of(403),
+        ServiceAnswer::of(403).saying(Some(Quoted::new(""))),
+    ] {
+        let said = silent.quoted_after(&refused);
+        assert_eq!(said.english(), "refused");
+        assert_eq!(Says::said(&said).json(), own);
+    }
+    let answered = ServiceAnswer::of(403).saying(Some(Quoted::new("no scope")));
+    let said = answered.quoted_after(&refused);
+    assert_eq!(said.english(), "refused: no scope");
+    assert_eq!(
+        Says::said(&said).json(),
+        format!(r#"{{"id":"http.answer.said","arguments":{{"fault":{own},"said":null}}}}"#)
+    );
+}
+
+#[test]
+fn what_every_client_explains_alike_is_three_sentences() {
+    let unused = "Nothing the service answered was used.";
+    assert_eq!(
+        ServiceAnswer::explained_unasked().to_string(),
+        "Nothing was asked of the service."
+    );
+    assert_eq!(ServiceAnswer::explained_unused().to_string(), unused);
+    for ((what, means, todo), expected) in [
+        (
+            ServiceAnswer::explained_unanswered(),
+            [
+                "The service did not answer.",
+                "The request may or may not have reached it.",
+                "Check that the service can be reached from here, then try again.",
+            ],
+        ),
+        (
+            ServiceAnswer::explained_waiting(),
+            [
+                "The service asks to be left alone for a while.",
+                unused,
+                "Wait as long as it asked, then ask again.",
+            ],
+        ),
+        (
+            ServiceAnswer::explained_unread(),
+            [
+                "The service's answer cannot be read.",
+                unused,
+                "Try again later, and report the service if it answers the same.",
+            ],
+        ),
+    ] {
+        assert_eq!([what, means, todo].map(|one| one.to_string()), expected);
+    }
+}
+
 /// An error of a client, as one holds its answer.
 struct Held {
     answered: ServiceAnswer,

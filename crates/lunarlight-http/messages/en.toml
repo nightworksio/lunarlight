@@ -148,6 +148,42 @@ message = "No request carries it, so it is sent nowhere."
 note = "A credential is a text the program proves itself by, such as a key. It is sent in a header, a line at the head of a request."
 message = "Give it as it was issued, of printable ASCII and spaces with no space or line end at either end, as the detail says."
 
+[explained.service.unasked]
+note = "A service is what a request was sent to."
+message = "Nothing was asked of the service."
+
+[explained.service.unused]
+note = "A service is what a request was sent to."
+message = "Nothing the service answered was used."
+
+[explained.service.unanswered.what]
+note = "A service is what a request was sent to."
+message = "The service did not answer."
+
+[explained.service.unanswered.means]
+note = "The request is the one sent to a service."
+message = "The request may or may not have reached it."
+
+[explained.service.unanswered.todo]
+note = "A service is what a request was sent to."
+message = "Check that the service can be reached from here, then try again."
+
+[explained.service.waiting.what]
+note = "A service is what a request was sent to."
+message = "The service asks to be left alone for a while."
+
+[explained.service.waiting.todo]
+note = "It is the service that asked to be left alone."
+message = "Wait as long as it asked, then ask again."
+
+[explained.service.unread.what]
+note = "The answer is the service's."
+message = "The service's answer cannot be read."
+
+[explained.service.unread.todo]
+note = "A service is what a request was sent to."
+message = "Try again later, and report the service if it answers the same."
+
 [explained.name.what]
 note = "The name is one a security header holds, such as the name of a group a browser reports to."
 message = "A name for a security header is not written as the header takes one."
@@ -216,6 +252,12 @@ note = "A service is what a request was sent to. The fault is a message of its o
 message = "{$fault} ({$status :integer useGrouping=never})"
 arguments.fault = { kind = "message", shown = "public" }
 arguments.status = { kind = "whole", shown = "public" }
+
+[answer.said]
+note = "The fault is a message of its own. What is said is what the service answered of it, in its own words."
+message = "{$fault}: {$said}"
+arguments.fault = { kind = "message", shown = "public" }
+arguments.said = { kind = "text", shown = "private", holds = "words" }
 
 # Why a traceparent was not read.
 
