@@ -6,11 +6,11 @@ publish = false
 
 [dependencies]
 http = "1"
-lunarlight-contract = { git = "https://github.com/nightworksio/lunarlight" }
-lunarlight-moth = { git = "https://github.com/nightworksio/lunarlight" }
-lunarlight-moth-contract = { git = "https://github.com/nightworksio/lunarlight" }
-lunarlight-moth-fastly = { git = "https://github.com/nightworksio/lunarlight" }
-lunarlight-store = { git = "https://github.com/nightworksio/lunarlight" }
+lunarlight-contract = "{{version}}"
+lunarlight-moth = "{{version}}"
+lunarlight-moth-contract = "{{version}}"
+lunarlight-moth-fastly = "{{version}}"
+lunarlight-store = "{{version}}"
 serde = { version = "1", features = ["derive"] }
 
 [dev-dependencies]
