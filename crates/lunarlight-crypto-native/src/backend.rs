@@ -248,14 +248,6 @@ fn cipher(key: &SharedKey, sealing: Sealing<'_>, salt: &[u8]) -> Option<aead::Le
     Some(aead::LessSafeKey::new(aead::UnboundKey::from(okm)))
 }
 
-/// The refusal of a value that does not open under `key`, whichever part of
-/// it did not hold and in whichever form it was read.
-fn unsealed(key: &SharedKey) -> CryptoError {
-    CryptoError::Unsealed {
-        name: key.name().map(str::to_owned),
-    }
-}
-
 /// What `sealed`, a nonce, a ciphertext and a tag, holds, sealed under the
 /// key `key` derives with `salt` as `sealing` says, opened in a buffer that
 /// is moved into the secret it is answered as.
@@ -372,7 +364,7 @@ impl<R> Native<R> {
         sealed
             .split_at_checked(SEALED_SALT_LENGTH)
             .and_then(|(salt, rest)| opened(key, sealing, salt, rest))
-            .ok_or_else(|| unsealed(key))
+            .ok_or_else(|| CryptoError::unsealed(key.name()))
     }
 
     /// What `sealed` holds, sealed under `key` as `sealing` says in the
@@ -388,7 +380,7 @@ impl<R> Native<R> {
         sealing: Sealing<'_>,
         sealed: &[u8],
     ) -> Result<Secret<Vec<u8>>, CryptoError> {
-        opened(key, sealing, &[], sealed).ok_or_else(|| unsealed(key))
+        opened(key, sealing, &[], sealed).ok_or_else(|| CryptoError::unsealed(key.name()))
     }
 }
 
