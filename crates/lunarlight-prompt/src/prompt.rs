@@ -115,6 +115,36 @@ impl<I: BufRead, O: Write> Prompt<I, O> {
         Ok(std::mem::take(&mut *answer))
     }
 
+    /// What `check` makes of the answer to `question`, which is asked again
+    /// where it refuses one, its reason on a line of its own first.
+    ///
+    /// `check` is handed the answer as it was typed, or `default` where none
+    /// was typed but blanks and there is one. A default is checked as an
+    /// answer is, so it cannot pass what nobody could type. The reason is the
+    /// caller's own words, and is written with its control characters escaped,
+    /// so it may quote the answer.
+    ///
+    /// # Errors
+    ///
+    /// [`PromptError::Wrong`] where `check` refused [`TRIES`] answers, each
+    /// with its reason written, and the refusals of every answer.
+    pub fn ask_checked<T, R: fmt::Display>(
+        &mut self,
+        question: &str,
+        default: Option<&str>,
+        mut check: impl FnMut(&str) -> Result<T, R>,
+    ) -> Result<T, PromptError> {
+        let question = ShownLines(question);
+        let asked = default.map_or_else(
+            || format!("{question}: "),
+            |default| format!("{question} [{}]: ", Shown(default)),
+        );
+        self.until(&asked, |answer| {
+            let blank = default.filter(|_| answer.trim().is_empty());
+            check(blank.unwrap_or(answer)).map_err(|reason| Some(reason.to_string()))
+        })
+    }
+
     /// Whether `question` is answered yes: `y` or `yes`, and no for `n` or
     /// `no`, in any case. An answer of blanks is `default`, where there is
     /// one, which the question shows in capitals.
@@ -130,39 +160,57 @@ impl<I: BufRead, O: Write> Prompt<I, O> {
             Some(false) => "y/N",
         };
         let asked = format!("{} [{marks}]: ", ShownLines(question));
-        self.until(&asked, |answer| match answer {
-            "" => default,
-            yes if yes.eq_ignore_ascii_case("y") || yes.eq_ignore_ascii_case("yes") => Some(true),
-            no if no.eq_ignore_ascii_case("n") || no.eq_ignore_ascii_case("no") => Some(false),
-            _ => None,
+        self.until(&asked, |answer| match answer.trim() {
+            "" => default.ok_or(None),
+            yes if yes.eq_ignore_ascii_case("y") || yes.eq_ignore_ascii_case("yes") => Ok(true),
+            no if no.eq_ignore_ascii_case("n") || no.eq_ignore_ascii_case("no") => Ok(false),
+            _ => Err(None),
         })
     }
 
     /// Which of `choices` answers `question`, by its place among them from
     /// zero. Each is listed under the question by a number from one, and is
-    /// chosen by its number or by its whole text.
+    /// chosen by its number or by its whole text. An answer of blanks is
+    /// `default`, a place from zero too, where there is one, whose number the
+    /// question shows.
     ///
     /// # Errors
     ///
     /// [`PromptError::NoChoices`] where `choices` is empty,
+    /// [`PromptError::NoDefault`] where `default` is none of their places,
     /// [`PromptError::Wrong`] where none is chosen [`TRIES`] times over, and
     /// the refusals of every answer.
-    pub fn choose(&mut self, question: &str, choices: &[&str]) -> Result<usize, PromptError> {
+    pub fn choose(
+        &mut self,
+        question: &str,
+        choices: &[&str],
+        default: Option<usize>,
+    ) -> Result<usize, PromptError> {
         if choices.is_empty() {
             return Err(PromptError::NoChoices);
+        }
+        if default.is_some_and(|at| at >= choices.len()) {
+            return Err(PromptError::NoDefault);
         }
         let mut asked = format!("{}\n", ShownLines(question));
         for (at, choice) in choices.iter().enumerate() {
             // Writing to a String does not fail.
             let _ = writeln!(asked, "  {}) {}", at.saturating_add(1), Shown(choice));
         }
-        let _ = write!(asked, "[1-{}]: ", choices.len());
+        let _ = write!(asked, "[1-{}]", choices.len());
+        if let Some(at) = default {
+            let _ = write!(asked, " [{}]", at.saturating_add(1));
+        }
+        asked.push_str(": ");
         self.until(&asked, |answer| {
+            let answer = answer.trim();
             let numbered = answer.parse::<usize>().ok().and_then(|number| {
                 let at = number.checked_sub(1)?;
                 (at < choices.len()).then_some(at)
             });
-            numbered.or_else(|| choices.iter().position(|choice| *choice == answer))
+            let chosen = numbered.or_else(|| choices.iter().position(|choice| *choice == answer));
+            let blank = default.filter(|_| answer.is_empty());
+            chosen.or(blank).ok_or(None)
         })
     }
 
@@ -192,16 +240,19 @@ impl<I: BufRead, O: Write> Prompt<I, O> {
     }
 
     /// The answer to what `asked` writes that `read` takes, asked again
-    /// until it is one, [`TRIES`] times at most.
+    /// until it is one, [`TRIES`] times at most. What `read` refuses one for,
+    /// where it says, is written on a line of its own.
     fn until<T>(
         &mut self,
         asked: &str,
-        read: impl Fn(&str) -> Option<T>,
+        mut read: impl FnMut(&str) -> Result<T, Option<String>>,
     ) -> Result<T, PromptError> {
         for _ in 0..TRIES {
             let answer = self.answer(asked)?;
-            if let Some(taken) = read(answer.trim()) {
-                return Ok(taken);
+            match read(&answer) {
+                Ok(taken) => return Ok(taken),
+                Err(Some(reason)) => self.put(&format!("{}\n", ShownLines(&reason)))?,
+                Err(None) => {}
             }
         }
         Err(PromptError::Wrong)
