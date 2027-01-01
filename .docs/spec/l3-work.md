@@ -415,9 +415,17 @@ Any other runs `Engine`, over the store's `Kv`.
 
 The engine keeps each open instance in the store's `Kv` with the
 instant it is due at, and each step's record at a key of its own,
-written once. A pass lists each workflow's open instances and runs each
-that is due under its lease (P9.97), so that of the runners that pass
-together one runs an instance.
+written once. Beside it is an entry in an index by that instant, which
+the store's `due` keeps for a queue's messages as well.
+
+A pass reads the entries that are due, and no record of an instance that
+sleeps but for a few it looks over, to write an entry its writer stopped
+before. It runs each instance that is due under its lease (P9.97), so that
+of the runners that pass together one runs an instance.
+
+A start, and an instance's end, is one write of its record, its entry and
+its mark where the store makes several together, and is made in an order the
+next run can finish where it does not.
 
 Each run takes the lease under a name of its own, the runner's and a
 random draw, so that two runs of one runner never both hold an instance.
