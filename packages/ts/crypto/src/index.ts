@@ -37,6 +37,8 @@
  *   AES-256-GCM or ChaCha20-Poly1305, found by its name by {@link cipherNamed}, and
  *   {@link sealingInfo}, the info each cipher's key is derived with; the value is sealed by
  *   `@nightworksio/lunarlight-crypto-rustcrypto`.
+ * - {@link SealingKey}, a 32-byte key of the caller's that values are sealed under with associated
+ *   data, in a form whose first byte is its version, by that package too.
  * - {@link ed25519Weak}, the Ed25519 points a strict verifier refuses, of small order or not
  *   written canonically, which every implementation of the ports refuses before it is asked.
  * - {@link digestBy}, the digest of bytes by a {@link DigestHash}, SHA-1 or a SHA-2 hash by the name
@@ -164,6 +166,12 @@ export {
     PublicKey,
 } from './public.ts';
 export { CIPHERS, type Cipher, type Sealing, cipherNamed, sealingInfo } from './sealing.ts';
+export {
+    SEALING_KEY_LENGTH,
+    SEALING_KEY_PURPOSE,
+    SEALING_KEY_VERSION,
+    SealingKey,
+} from './sealing_key.ts';
 export {
     Claims,
     HEADER as VAPID_HEADER,

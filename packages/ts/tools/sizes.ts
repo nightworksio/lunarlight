@@ -94,9 +94,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // it; SHA-256 is `shared`'. Raised for a certificate's names read by their kinds, a chain held
     // to its authorities' name constraints, and a certificate an authority issues, near 2,400 of it.
     // Raised near 800 for a revocation list read and a chain held to its issuers' lists.
-    // Raised for an authority of the caller's own, made with the names it permits and its path.
+    // Raised for an authority of the caller's own, made with the names it permits and its path,
+    // and for a sealing key.
     // Raised for the id of what each refusal says.
-    crypto: 28_200,
+    crypto: 28_400,
     // Every signature of the ports made and checked with WebCrypto, Ed25519 checked strictly
     // before WebCrypto is asked, and ML-DSA checked without it, with SHAKE of its own, near 2,300
     // of it; ECDH on P-256, and the records of the aes128gcm coding and of a push message; and a
@@ -107,8 +108,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // seed is read out of its PKCS#8 by `crypto`'s reader. Raised for an HMAC under a shared key,
     // an RSA key drawn, and a bundle written at no fewer iterations than the floor; and
     // for a bundle read within its bounds, triple DES and RC2 with it, which WebCrypto does not
-    // carry, near 4,300 of it.
-    'crypto-rustcrypto': 14_000,
+    // carry, near 4,300 of it. Raised for a value sealed under a sealing key.
+    'crypto-rustcrypto': 14_200,
     // A file's rows cut and its delimiter found within its limits, the cells of a row among them,
     // and a row written with each cell guarded and quoted; its bytes are read as UTF-8, UTF-16 or
     // Windows-1252 by `lines`' decoders, and a text's UTF-8 is `shared`'.

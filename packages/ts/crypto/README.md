@@ -219,6 +219,10 @@ keyOf(fromHttp('rsa-pss-sha512') ?? 'RsaPssSha512'); // 'rsa'
   and for ChaCha20-Poly1305 a zero byte and the cipher's name, so one key
   never seals under two algorithms. The adapter package seals and opens
   the value.
+- `SealingKey` is a 32-byte key of yours that values are sealed under with
+  associated data, in a form whose first byte is its version. The adapter
+  package seals and opens the value. One key seals as many values as there
+  are, as each is sealed under a key of its own.
 - `password.PasswordHash` is a password's hash as other programs write and
   read it: Argon2id in the PHC string format, bcrypt in its modular crypt
   form (`$2b$`, and `$2a$` and `$2y$` read and written back as they were),

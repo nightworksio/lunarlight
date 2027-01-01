@@ -19,6 +19,7 @@ import {
     Jwk,
     PrivateKey,
     PublicKey,
+    SealingKey,
     SharedKey,
     Subject,
     Subscription,
@@ -60,6 +61,7 @@ import {
     seal,
     sealCoded,
     sealPush,
+    sealUnder,
     sign,
     unbundled,
     verify,
@@ -74,6 +76,8 @@ const READS: Readonly<Record<string, readonly string[]>> = {
     'agreement-public': ['private'],
     seal: ['under', 'purpose', 'bound', 'plain', 'drawn', 'cipher'],
     open: ['under', 'purpose', 'bound', 'sealed', 'cipher'],
+    'seal-under': ['key', 'bound', 'plain', 'drawn'],
+    'open-under': ['key', 'bound', 'sealed'],
     'push-seal': ['public', 'auth', 'plain', 'padding', 'drawn'],
     'push-open': ['private', 'auth', 'sealed'],
     'coded-seal': ['under', 'record_size', 'key_id', 'plain', 'drawn'],
@@ -228,6 +232,7 @@ async function pushed(kind: string, input: Fields): Promise<Bytes> {
     const publicKey = (): AgreementPublicKey => AgreementPublicKey.of(bytes(input['public']));
     const auth = (): AuthSecret => AuthSecret.of(SecretBytes.of(bytes(input['auth'])));
     const shared = (): SharedKey => SharedKey.of(SecretBytes.of(bytes(input['under'])));
+    const sealingKey = (): SealingKey => SealingKey.of(SecretBytes.of(bytes(input['key'])));
     const sealing = (): Sealing => ({
         purpose: text(input['purpose']),
         bound: bytes(input['bound']),
@@ -238,6 +243,17 @@ async function pushed(kind: string, input: Fields): Promise<Bytes> {
             return seal(shared(), sealing(), bytes(input['plain']), drawing(text(input['drawn'])));
         case 'open':
             return (await open(shared(), sealing(), bytes(input['sealed']))).expose();
+        case 'seal-under':
+            return sealUnder(
+                sealingKey(),
+                bytes(input['bound']),
+                bytes(input['plain']),
+                drawing(text(input['drawn'])),
+            );
+        case 'open-under':
+            return (
+                await openUnder(sealingKey(), bytes(input['bound']), bytes(input['sealed']))
+            ).expose();
         case 'agree':
             return (await agreed(privateKey(), publicKey())).exposeBytes();
         case 'agreement-public':
