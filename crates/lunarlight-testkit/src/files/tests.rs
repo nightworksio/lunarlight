@@ -782,7 +782,7 @@ fn what_is_not_flushed_is_done_and_what_else_fails_is_not() {
     files.fail_next(fails(FilesErrorKind::Refused));
     let refused = finished(files.write(&at, b"a".to_vec(), Kept::OWNER));
     assert_eq!(refused.unwrap_err().reason(), FilesErrorKind::Refused);
-    assert!(files.paths().is_empty());
+    assert_eq!(files.paths().len(), 0);
 
     files.fail_writes(&at, Fails::Once, fails(FilesErrorKind::Unflushed));
     let unflushed = finished(files.create(&at, b"a".to_vec(), Kept::OWNER));
