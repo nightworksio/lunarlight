@@ -168,6 +168,7 @@
 //! ```
 //! use std::sync::Arc;
 //!
+//! use lunarlight_http::{Headers, Method, Response};
 //! use lunarlight_log::field;
 //! use lunarlight_moth::{App, Logger, Then};
 //! use lunarlight_moth_otel::AppOtel;
