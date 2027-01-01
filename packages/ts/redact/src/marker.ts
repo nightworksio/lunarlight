@@ -9,6 +9,9 @@ import { isBlank } from './bytes.ts';
  */
 export const SHORTEST_MARKER = 3;
 
+/** Why a text that replaces a known value is refused. Not which, as it may hold one. */
+export const REPLACEMENT = `a text that replaces a known value cannot stand in its place; use one line of text, ${SHORTEST_MARKER} bytes or more, that holds no known value and neither begins nor ends as it or another marker does, such as [GONE]`;
+
 /**
  * Whether `marker` can be told from what is around it: one line of at least
  * {@link SHORTEST_MARKER} bytes, not blank, and not ending the way it begins. `***` beside an
@@ -26,6 +29,28 @@ export function standsAlone(marker: string): boolean {
         !isBlank(marker) &&
         !/[\n\r]/.test(marker) &&
         !beginsWithin(bytes, bytes)
+    );
+}
+
+/**
+ * Whether `text`, which replaces a known value, can be told from what is around it, and from each of
+ * `others`, the markers a redactor writes beside it: none of them begins within another, or as
+ * another does.
+ */
+export function isToldApart(text: string, others: readonly Uint8Array[]): boolean {
+    const bytes = utf8(text);
+    return (
+        standsAlone(text) &&
+        others
+            .filter((other) => !same(other, bytes))
+            .every((other) => {
+                const length = Math.min(other.length, bytes.length);
+                return !(
+                    beginsWithin(bytes, other) ||
+                    beginsWithin(other, bytes) ||
+                    same(other.subarray(0, length), bytes.subarray(0, length))
+                );
+            })
     );
 }
 

@@ -1,12 +1,13 @@
 // Credentials on a command line.
 
-import { anyOf, has, noneOf } from './bytes.ts';
-import { position } from './keys.ts';
+import { anyOf, has, members, noneOf } from './bytes.ts';
+import { type Entry, position } from './keys.ts';
+import type { Read } from './fields.ts';
 import { LineReader } from './line.ts';
+import { type Site, hereIn, withheldOf } from './opener.ts';
 import { type Range, back, quoted, run } from './scan.ts';
 import { isNamed } from './spared.ts';
 import {
-    type Found,
     SHORTEST_PASSWORD,
     isRandom,
     isReal,
@@ -75,13 +76,29 @@ const isNoColon = noneOf(':');
 const isBetween = anyOf(' \t"\'\\,');
 const isOpening = anyOf('"\'\\');
 const isGap = anyOf(' \t,');
+const isString = anyOf('"\'');
+const isLetterOfName = members((byte) => /[A-Za-z0-9-]/.test(String.fromCodePoint(byte)));
+const COMMA = 0x2c;
 const isOperator = anyOf(':=>');
 const isCommand = noneOf(' \t"\'\\/;|&($`');
 
 /** An argument: where it starts, and where it is between its quotes, if it has any. */
 interface Argument {
     readonly start: number;
+    /** Where it starts with its quote, if it has one. */
+    readonly at: number;
+    /** Where a shell has it start, at once after a flag of a letter and past the blanks after any. */
+    readonly from: number;
     readonly inQuotes: Range | undefined;
+}
+
+/** What the name of a flag ends with that is given a credential by what the command reads. */
+const STDIN = '-stdin';
+
+/** A flag that is known for what it takes: where it ends, and how its value is told. */
+interface Login {
+    readonly end: number;
+    readonly value: (argument: Argument) => Range | undefined;
 }
 
 /**
@@ -93,29 +110,83 @@ interface Argument {
 export class Flags extends LineReader {
     /** The commands that are in the line, once a flag has made them matter. */
     #commands: ReadonlySet<string> | undefined;
+    /** What a here-document that is an argument of the line is read by. */
+    readonly #site: Site;
 
-    /** The value of the flag that starts at `at`, where it is one that has a credential. */
-    read(at: number): Found | undefined {
+    constructor(
+        line: Uint8Array,
+        keys: readonly Entry[],
+        references: readonly Entry[] | undefined,
+        { ends, last }: Pick<Site, 'ends' | 'last'>,
+    ) {
+        super(line, keys, references);
+        this.#site = { isFlag: true, isSpaced: true, ends, last };
+    }
+
+    /** What the flag says that starts at `at`, where it is one that has a credential. */
+    read(at: number): Read {
         const line = this.line;
         if (isWord(line[at - 1])) {
-            return undefined;
+            return { found: [] };
         }
         const end = run(line, isFlag, at);
         // A key is compared without its dashes.
         const [key, name] = named(line, [at, end], this.keys) ?? [];
         if (key !== undefined && name !== undefined) {
-            const value = this.#named(end);
-            return value && !isNamed(this.references, name, line.subarray(...value))
-                ? { key, value }
-                : undefined;
+            return this.#given(key, end, (argument) => {
+                const value = this.#named(end, argument);
+                return value && !isNamed(this.references, name, line.subarray(...value))
+                    ? value
+                    : undefined;
+            });
         }
-        const value = this.#unnamed(at, end);
         const password = position(this.keys, 'password');
-        return value && password >= 0 ? { key: password, value } : undefined;
+        const login = this.#unnamed(at, end);
+        if (login && password >= 0) {
+            return this.#given(password, login.end, login.value);
+        }
+        // `--password-stdin <<EOF` is given the password by what it reads.
+        const [input] = named(line, [at, end - STDIN.length], this.keys) ?? [];
+        if (input !== undefined && has(line, STDIN, end - STDIN.length)) {
+            const { found, opener } = this.#given(input, end, () => undefined);
+            return found.length > 0 || this.#isHere(end) ? { found, opener } : { found: [] };
+        }
+        return { found: [] };
     }
 
-    /** The value of a flag that is known for what it takes. */
-    #unnamed(at: number, end: number): Range | undefined {
+    /**
+     * What is said of the argument after a flag for `key` that ends at `end`, whose value `valueOf`
+     * tells, where it is no here-document.
+     */
+    #given(
+        key: number,
+        end: number,
+        valueOf: (argument: Argument) => Range | undefined,
+    ): Read {
+        const argument = this.#argument(end);
+        if (!argument) {
+            return { found: [] };
+        }
+        const here = hereIn(this.line, argument.at, this.#site);
+        const value = here ? undefined : valueOf(argument);
+        const withheld = here ? withheldOf(this.line, here) : value ? [value] : [];
+        return {
+            found: withheld.map((value) => ({ key, value })),
+            opener: { key, at: argument.from, form: 'flag' },
+        };
+    }
+
+    /** Whether a here-document is the argument after a flag that ends at `end`. */
+    #isHere(end: number): boolean {
+        const argument = this.#argument(end);
+        return argument !== undefined && hereIn(this.line, argument.at, this.#site) !== undefined;
+    }
+
+    /**
+     * Where a flag ends that is known for what it takes, and how its value is told, where the line is
+     * one it takes that in.
+     */
+    #unnamed(at: number, end: number): Login | undefined {
         const attached = at + 2;
         if (LOGINS.includes(word(this.line, [at, end]))) {
             return this.#login(end, end === attached);
@@ -124,19 +195,20 @@ export class Flags extends LineReader {
         if (LOGINS.includes(word(this.line, [at, attached]))) {
             return this.#login(attached, true);
         }
-        return has(this.line, '-p', at) ? this.#password(attached, end === attached) : undefined;
+        return has(this.line, '-p', at)
+            ? this.#password(attached, end === attached && !isOpening(this.line[end]))
+            : undefined;
     }
 
     /**
-     * The value after a flag that is named for a key and ends at `end`: the word after it, unless it
-     * is one that is between two flags in a sentence. It is a value whatever it reads as where a
-     * space or a comma is before it, and it is neither an operator (`= x`, `:=`) nor a setting of
-     * its own (`id=npmrc,src=.npmrc`), and the line does not read as prose. Elsewhere it is one where
-     * it reads as random, or is before a flag.
+     * The value of a flag that is named for a key and ends at `end`, in its `argument`: the word,
+     * unless it is one that is between two flags in a sentence. It is
+     * a value whatever it reads as where a space or a comma is before it, and it is neither an
+     * operator (`= x`, `:=`) nor a setting of its own (`id=npmrc,src=.npmrc`), and the line does not
+     * read as prose. Elsewhere it is one where it reads as random, or is before a flag.
      */
-    #named(end: number): Range | undefined {
-        const argument = this.#argument(end);
-        if (!argument || argument.start === end) {
+    #named(end: number, argument: Argument): Range | undefined {
+        if (argument.start === end) {
             return undefined;
         }
         if (argument.inQuotes) {
@@ -163,33 +235,35 @@ export class Flags extends LineReader {
      * The `name:password` after a flag that ends at `end`, and is `short`, of one letter, or a long
      * one.
      */
-    #login(end: number, short: boolean): Range | undefined {
-        const argument = this.#argument(end);
-        const value = argument && (argument.inQuotes ?? this.#word(argument.start));
-        if (!value) {
-            return undefined;
-        }
+    #login(end: number, short: boolean): Login | undefined {
         const line = this.line;
-        const colon = run(line, isNoColon, value[0], value[1]);
-        const password: Range = [colon + 1, value[1]];
-        // Without a colon, the password starts past where it ends, and is no value.
-        return isReal(line, password) &&
-            (isRandom(line, password, SHORTEST_PASSWORD) ||
-                this.#has(short ? ['curl'] : LOGIN_COMMANDS))
-            ? value
-            : undefined;
+        const value = (argument: Argument) => {
+            const given = argument.inQuotes ?? this.#word(argument.start);
+            if (!given) {
+                return undefined;
+            }
+            const colon = run(line, isNoColon, given[0], given[1]);
+            const password: Range = [colon + 1, given[1]];
+            // Without a colon, the password starts past where it ends, and is no value.
+            return isReal(line, password) &&
+                (isKnown || isRandom(line, password, SHORTEST_PASSWORD))
+                ? given
+                : undefined;
+        };
+        const isKnown = this.#has(short ? ['curl'] : LOGIN_COMMANDS);
+        const argument = this.#argument(end);
+        return isKnown || (argument && value(argument)) ? { end, value } : undefined;
     }
 
     /**
      * The password after a `-p` that ends at `end`, and is a flag `alone` or has something right
      * after it.
      */
-    #password(end: number, alone: boolean): Range | undefined {
+    #password(end: number, alone: boolean): Login | undefined {
         if (!this.#has(['sshpass']) && (alone || !this.#has(DATABASES))) {
             return undefined;
         }
-        const argument = this.#argument(end);
-        return argument && (argument.inQuotes ?? this.#word(argument.start));
+        return { end, value: ({ inQuotes, start }) => inQuotes ?? this.#word(start) };
     }
 
     /**
@@ -199,12 +273,29 @@ export class Flags extends LineReader {
     #argument(end: number): Argument | undefined {
         const line = this.line;
         const start = run(line, isBetween, end);
-        // At the end of the line, the word there is empty and no value.
-        if (has(line, '-', start)) {
+        const quote = back(line, isOpening, start, end);
+        const next = run(line, isSpace, end);
+        // A shell has it start at the quote that is after the flag, whatever is after that.
+        const isOpened = isOpening(line[next]) && (next > end || has(line, '-', end - 2));
+        const isEmpty = line[next + 1] === line[next] && isSpace(line[next + 2]);
+        const isLetter = has(line, '-', end - 2);
+        // Right after a flag of a letter, and in a string of its own in a list, a dash may begin what
+        // is given.
+        const isOwn =
+            start === end
+                ? isLetter
+                : isString(line[start - 1]) &&
+                  line.subarray(end, start).includes(COMMA) &&
+                  !isFlagAt(line, start);
+        const isGiven = isOwn || (isOpened && !isEmpty);
+        // Another flag is no argument, and nor is an empty one. At the end of the line, the word there
+        // is empty and no value.
+        if (has(line, '-', start) && !isGiven) {
             return undefined;
         }
-        const quote = back(line, isOpening, start, end);
-        return { start, inQuotes: quote > end ? quoted(line, quote) : undefined };
+        return quote > end
+            ? { start, at: quote, from: isOpened ? next : quote, inQuotes: quoted(line, quote) }
+            : { start, at: start, from: isOpened ? next : start, inQuotes: undefined };
     }
 
     /** The word that starts at `start`, where it can be a value. */
@@ -218,6 +309,18 @@ export class Flags extends LineReader {
         this.#commands ??= commandsIn(this.line);
         return commands.some((command) => this.#commands?.has(command));
     }
+}
+
+/**
+ * Whether the word at `start`, which is a dash, is another flag: one that takes a credential, or
+ * `--name`.
+ */
+function isFlagAt(line: Uint8Array, start: number): boolean {
+    const end = run(line, isWord, start);
+    const flag = word(line, [start, end]);
+    const isLong = has(line, '--', start) && end > start + 2;
+    const isNamed = isLong && run(line, isLetterOfName, start) === end;
+    return flag === '-p' || LOGINS.includes(flag) || isNamed;
 }
 
 /** The words of `line` between the bytes no command has, the last one too, which may be nothing. */

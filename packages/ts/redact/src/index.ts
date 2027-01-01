@@ -10,7 +10,8 @@
  * - **The rules read the text as it arrived.** What any rule matched is removed, and where matches
  *   overlap the whole of them becomes one marker.
  * - **Redacting twice is redacting once.** A marker that is already in the text is a wall no rule reads
- *   into or across.
+ *   into or across. It ends no value that goes on past its line: what is beside it there, and on the
+ *   lines after it, goes.
  * - **A {@link Stream} answers as {@link Redactor.text} does**, wherever its input was cut.
  * - **Twice the text is twice the work**, whatever is in it. A log line is written by whoever sends the
  *   request.
@@ -62,7 +63,7 @@ export { Learned } from './learned.ts';
 export { Redactor } from './redactor.ts';
 export * as reference from './reference.ts';
 export type { Report } from './report.ts';
-export type { KnownValue, SecretValue } from './known.ts';
+export type { KnownAs, KnownValue, SecretValue } from './known.ts';
 export type { Known } from './rules.ts';
 export { type Shape, segmentAfter, shapes } from './shape.ts';
 export { SPELLINGS, type Spelling, spelled, spellings, spellingsInEitherCase } from './spelling.ts';

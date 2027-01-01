@@ -37,20 +37,30 @@ function isShown(name: string): boolean {
 }
 
 /**
- * How each of `known` is shown, where the known values are named, and the named markers that show
- * them, each once: a value of a name that is shown by the marker that names it, and one of none, or
- * of a name that is not, as the marker.
+ * How each of `known` is shown, and the markers beside `marker` that show them, each once: a value
+ * with a text of its own by that, one of a name that is shown by the marker that names it, where they
+ * are shown `byName`, and every other by the marker.
+ *
+ * Nothing is said of any where none is shown otherwise than by the marker.
  */
-export function shownBy(known: readonly { readonly name?: string | undefined }[]): {
-    walls: Uint8Array[];
-    shown: Shown[];
-} {
+export function shownBy(
+    marker: string,
+    byName: boolean,
+    known: readonly {
+        readonly name?: string | undefined;
+        readonly replacement?: string | undefined;
+    }[],
+): { walls: Uint8Array[]; shown: Shown[] } {
+    if (!byName && known.every(({ replacement }) => replacement === undefined)) {
+        return { walls: [], shown: [] };
+    }
     const walls = new Map<string, Uint8Array>();
-    const shown = known.map(({ name }): Shown => {
-        if (name === undefined || !isShown(name)) {
+    const shown = known.map(({ name, replacement }): Shown => {
+        const named = byName && name !== undefined && isShown(name) ? redaction(name) : undefined;
+        const wall = replacement ?? named;
+        if (wall === undefined || wall === marker) {
             return 'plain';
         }
-        const wall = redaction(name);
         const held = walls.get(wall) ?? utf8(wall);
         walls.set(wall, held);
         return held;

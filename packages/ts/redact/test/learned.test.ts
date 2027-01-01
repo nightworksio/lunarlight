@@ -20,9 +20,54 @@ test('what is learned is removed by the redactor it hands out, made once until i
     expect(after.text(`a ${SECRET}`)).toBe('a [REDACTED]');
     learned.keep(new Secret(SECRET));
     expect(learned.redactor()).toBe(after);
-    learned.spelled();
-    expect(learned.redactor()).not.toBe(after);
+});
+
+test('a value is removed in every spelling where it is asked to be', () => {
+    const learned = new Learned(8).spelled();
+    learned.keep(new Secret(SECRET));
     expect(learned.redactor().text(btoa(SECRET))).toBe('[REDACTED]');
+});
+
+test('how values are held is set before the first and refused after', () => {
+    const clock = new StoppedClock(new Date('1970-01-01T00:00:00Z'));
+    const secret = new Secret(SECRET);
+    const settles: ((learned: Learned) => unknown)[] = [
+        (learned) => {
+            learned.keep(secret);
+        },
+        (learned) => {
+            learned.keepUntil(secret, new Date('1970-01-01T00:00:00Z'));
+        },
+        (learned) => {
+            learned.sent(SecretText.of('Bearer ').andSecret(secret));
+        },
+        (learned) => learned.crowded(),
+        (learned) => learned.redactor(),
+        (learned) => learned.gate(),
+    ];
+    const sets: ((learned: Learned) => unknown)[] = [
+        (learned) => learned.timed(clock),
+        (learned) => learned.margin(1),
+        (learned) => learned.retained(1),
+        (learned) => learned.crowdedPast(1),
+        (learned) => learned.spelled(),
+    ];
+    for (const settle of settles) {
+        const learned = new Learned(8).crowdedPast(7);
+        // How many are many is no question to what is held, and settles nothing.
+        expect(learned.many()).toBe(7);
+        for (const set of sets) {
+            expect(set(learned)).toBe(learned);
+        }
+        learned.crowdedPast(8);
+        settle(learned);
+        for (const set of sets) {
+            expect(() => set(learned)).toThrow(
+                new TypeError('how the values are held is set before the first is learned'),
+            );
+        }
+        expect(learned.many()).toBe(8);
+    }
 });
 
 test('a gate holds what is learned', () => {
@@ -197,11 +242,10 @@ test('a value sent with no expiry known takes none of another value', () => {
 
 test('the expiry a value is remembered by is the latest it was kept with', () => {
     const clock = new StoppedClock(new Date('1970-01-01T00:00:00Z'));
-    const learned = new Learned(8).timed(clock);
+    // Held five hours past its expiry, a value sent again is held past the latest.
+    const learned = new Learned(8).timed(clock).margin(5 * 60 * 60);
     learned.keepUntil(new Secret(SECRET, 'app'), new Date('1970-01-01T02:00:00Z'));
     learned.keepUntil(new Secret(SECRET, 'app'), new Date('1970-01-01T01:00:00Z'));
-    // Held five hours past its expiry from now on, a value sent again is held past the latest.
-    learned.margin(5 * 60 * 60);
     learned.sent(SecretText.of('Bearer ').andSecret(new Secret(SECRET, 'minted')));
     clock.set(new Date('1970-01-01T06:30:00Z'));
     expect(learned.redactor().text(SECRET)).toBe('[REDACTED]');
@@ -270,13 +314,19 @@ test('a value is not spelled unless it is asked to be', () => {
     expect(learned.redactor().text('hunter2%68unter2')).toBe('[REDACTED]');
 });
 
-test('a value kept without a clock is held for good, a clock given later included', () => {
+test('a value kept without a clock is held for good, by the name it was first kept by', () => {
     const learned = new Learned(8).forGood();
     const gone = new Date('1970-01-01T00:00:00Z');
     learned.keepUntil(new Secret(SECRET), gone);
     learned.keep(new Secret('another value').withExpires(gone));
-    learned.timed(new StoppedClock(new Date('1971-01-01T00:00:00Z')));
     expect(learned.redactor().text(`${SECRET} another value`)).toBe('[REDACTED] [REDACTED]');
+    // Neither holds it longer than the other, whenever each expires.
+    const named = new Learned(8).forGood();
+    named.keepUntil(new Secret(SECRET, 'FIRST'), gone);
+    named.keepUntil(new Secret(SECRET, 'SECOND'), new Date('1971-01-01T00:00:00Z'));
+    const report = new Map<string, number>();
+    expect(named.redactor().text(SECRET, report)).toBe('[REDACTED]');
+    expect(Object.fromEntries(report)).toEqual({ 'known:FIRST': 1 });
 });
 
 test('a blank value or line is not held, and counts toward no crowd', () => {

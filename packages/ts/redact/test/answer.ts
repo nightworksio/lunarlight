@@ -64,8 +64,12 @@ export function answer(input: Fields): unknown {
         'pieces',
         'longest_line',
         'lines',
+        'left_out',
     ]);
     const redactor = redactorOf(input['rules']);
+    if ('left_out' in input) {
+        return redactor.leftOut.map((name) => name ?? null);
+    }
     if ('value' in input) {
         return valued(redactor, input['value']);
     }
@@ -226,6 +230,7 @@ function rules(given: Fields): Options {
         'keys',
         'shapes',
         'known',
+        'shortest_known',
         'references',
         'handed',
         'marker_key',
@@ -236,9 +241,14 @@ function rules(given: Fields): Options {
         keys: given['keys'] === undefined ? undefined : keys(fields(given['keys'])),
         shapes: given['shapes'] === undefined ? undefined : list(given['shapes']).map(shape),
         known: list(given['known']).map((known) => {
-            const { value, name } = fields(known, ['value', 'name']);
-            return { value: text(value), name: optional(name) };
+            const { value, name, replacement } = fields(known, ['value', 'name', 'replacement']);
+            return {
+                value: text(value),
+                name: optional(name),
+                replacement: optional(replacement),
+            };
         }),
+        shortestKnown: given['shortest_known'] as number | undefined,
         references:
             given['references'] === undefined ? undefined : keys(fields(given['references'])),
         handed: given['handed'] === undefined ? undefined : list(given['handed']).map(text),
@@ -260,7 +270,7 @@ function shape(given: unknown): Shape {
     return {
         name: text(name),
         pattern: text(pattern),
-        proof: optional(proof),
+        proof: Array.isArray(proof) ? proof.map(text) : optional(proof),
         checksum: checksum === undefined ? undefined : named(checksum),
     };
 }

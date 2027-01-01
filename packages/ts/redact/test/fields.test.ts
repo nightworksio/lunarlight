@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
 
-import { MOST_BELOW, fieldsIn, took } from '../src/fields.ts';
+import { fieldsIn } from '../src/fields.ts';
 import { listed } from '../src/keys.ts';
+import { LOOK } from '../src/scan.ts';
 import { utf8 } from './texts.ts';
 
 const keys = listed({
@@ -224,9 +225,49 @@ test('a number after a quoted key is written between its quote', () => {
     }
 });
 
-test('a value below its key takes so many lines and no more', () => {
-    let below = took({ key: 0, indent: 0, taken: MOST_BELOW - 1 });
-    expect(below?.taken).toBe(MOST_BELOW);
-    below = below && took(below);
-    expect(below).toBeUndefined();
+test('the header of a block opens the value below its key', () => {
+    const opened = (line: string, ends = true) => {
+        const { openers } = fieldsIn(utf8(line), keys, undefined, { starts: true, ends });
+        return openers.find(({ header }) => header)?.indent;
+    };
+    const long = 'a'.repeat(LOOK * 2);
+    for (const header of [
+        ...['|', '>', '|-', '>+', '|2', '|2-', '>-9', '!!str |', '! |', '!a >-', '&a |'],
+        ...['&a !!str >-', '!!str &a\t|', '!<tag:yaml.org,2002:str> |', `!${long} &${long} |`],
+    ]) {
+        expect(opened(`token: ${header}`), header).toBe(0);
+        // One that a marker follows is none, but where a comment does first.
+        expect(opened(`token: ${header}`, false), header).toBeUndefined();
+        const commented = `  token: ${header}${' '.repeat(LOOK * 2)}# a |`;
+        expect(opened(commented), header).toBe(2);
+        expect(opened(commented, false), header).toBe(2);
+    }
+    for (const [line, indent] of [
+        ['token:|', 0],
+        ['token : |', 0],
+        ['"token": |', 0],
+        ["'token' : |", 0],
+        ['- token: |', 2],
+        ['- - "token": |', 4],
+        ['? token: |', 2],
+        [': token: |', 2],
+    ] as const) {
+        expect(opened(line), line).toBe(indent);
+    }
+    for (const line of [
+        ...['token: |x', 'token: |#note', 'token: | note', 'token: |123', 'token: a | b'],
+        ...['token: ||', 'token: !a', 'token: & |', 'token: !a!b&c|', 'token: !a !b |'],
+        ...['token: &a &b |', 'token = |', 'token=|', 'a token: |', '{token: |', '? token', ': |'],
+    ]) {
+        expect(opened(line), line).toBeUndefined();
+    }
+});
+
+test('a header is at the margin or none', () => {
+    const { found, openers } = fieldsIn(utf8('token: |'), keys, undefined, {
+        starts: false,
+        ends: true,
+    });
+    expect(found).toEqual([]);
+    expect(openers.map(({ indent }) => indent)).toEqual([undefined]);
 });

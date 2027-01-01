@@ -3,6 +3,7 @@
 import { CREDENTIAL_ENDINGS, CREDENTIAL_LAST_WORDS } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
+import { ENTRY } from '../src/beyond.ts';
 import * as block from '../src/block.ts';
 import { DRAWN, DRAWN_BYTES, SHORTEST_MARKER_KEY } from '../src/drawn.ts';
 import * as fields from '../src/fields.ts';
@@ -11,9 +12,10 @@ import * as keys from '../src/keys.ts';
 import { Learned } from '../src/learned.ts';
 import { SHORTEST_MARKER } from '../src/marker.ts';
 import { LONGEST_SHOWN_NAME, SHOWN_NAME_SIGNS } from '../src/named.ts';
+import { DELIMITERS, KNOWN_TAG } from '../src/opener.ts';
 import * as reference from '../src/reference.ts';
 import { MOST_HELD_BYTES, READINGS } from '../src/rules.ts';
-import { LOOK } from '../src/scan.ts';
+import { LOOK, PREFIXES } from '../src/scan.ts';
 import * as spared from '../src/spared.ts';
 import { ESCAPED, RANDOM, SEGMENT, SLASH, shapes } from '../src/shape.ts';
 import { LONGEST } from '../src/stream.ts';
@@ -53,6 +55,10 @@ test.each([
     ['PLACE', values.PLACE],
     ['NEXT', fields.NEXT],
     ['BELOW', fields.BELOW],
+    ['ENTRY', ENTRY],
+    ['KNOWN_TAG', KNOWN_TAG],
+    ['DELIMITERS', DELIMITERS],
+    ['PREFIXES', PREFIXES],
     ['NUMBER', fields.NUMBER],
     ['LITERALS', fields.LITERALS],
     ['SOURCE_ENDS', fields.SOURCE_ENDS],
@@ -64,7 +70,6 @@ test.each([
     ['BETWEEN', flags.BETWEEN],
     ['LOGIN_COMMANDS', flags.LOGIN_COMMANDS],
     ['PROSE', flags.PROSE],
-    ['MOST_BELOW', fields.MOST_BELOW],
     ['ESCAPED_EQUALS', fields.ESCAPED_EQUALS],
     ['ESCAPED_AMPERSAND', fields.ESCAPED_AMPERSAND],
     ['CREDENTIALS', keys.CREDENTIALS],

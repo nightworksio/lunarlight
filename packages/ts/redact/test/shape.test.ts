@@ -182,6 +182,13 @@ test.each([
     expect(found(standard('bsn'), line)).toEqual([]);
 });
 
+test('every proof a shape is given has to hold', () => {
+    const shape: Shape = { name: 'id', pattern: 'id ([0-9A-Za-z]+)', proof: ['[0-9]', '[A-Z]'] };
+    expect(found(shape, 'id a1 id Ab id A1 id 1A')).toEqual(['A1', '1A']);
+    expect(found({ ...shape, proof: [] }, 'id a')).toEqual(['a']);
+    expect(() => found({ ...shape, proof: ['a', '['] }, 'id a')).toThrow(RuleError);
+});
+
 test('a checksum keeps its value and a proof is asked of it', () => {
     const checked: Shape = { name: 'account', pattern: 'account ([A-Z0-9 ]+)', checksum: 'iban' };
     expect(found(checked, 'account BE68 5390 0754 7034 2026')).toEqual(['BE68 5390 0754 7034']);

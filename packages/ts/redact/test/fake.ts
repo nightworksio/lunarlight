@@ -33,6 +33,7 @@ class Redactor {
             'known' | 'namedKnown' | 'handed' | 'markerKey'
         > & {
             known?: number[];
+            replaced?: { text: string; known: number[] }[];
             named_known?: boolean;
             handed?: number[];
             marker_key?: number;
@@ -40,9 +41,15 @@ class Redactor {
         const options: Options = {
             ...written,
             namedKnown: written.named_known,
-            known: written.known?.map((place) => ({
+            known: [
+                ...(written.known ?? []).map((place): [number, undefined] => [place, undefined]),
+                ...(written.replaced ?? []).flatMap(({ text, known }) =>
+                    known.map((place): [number, string] => [place, text]),
+                ),
+            ].map(([place, replacement]) => ({
                 value: values[place] ?? '',
                 name: names[place],
+                replacement,
             })),
             handed: written.handed?.map((place) => values[place] ?? ''),
             markerKey: written.marker_key === undefined ? undefined : values[written.marker_key],

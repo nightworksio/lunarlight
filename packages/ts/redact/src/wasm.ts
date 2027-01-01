@@ -6,7 +6,7 @@ import { REDACTED } from '@nightworksio/lunarlight-secret';
 import type { Engine, Options, Sighting, Stream } from './engine.ts';
 import { RuleError, TooMany } from './error.ts';
 import type { Keys } from './keys.ts';
-import { handedValues, knownValues, markerKeyOf } from './known.ts';
+import { handedValues, knownValues, longEnough, markerKeyOf } from './known.ts';
 import type { Finds } from './layers.ts';
 import { Own } from './own.ts';
 import { type Report, inOrder } from './report.ts';
@@ -248,7 +248,17 @@ class Streamed implements Stream {
  * know is added to `values`, with its name at the same place in `names`, and named by its place.
  */
 function written(
-    { marker, namedKnown, keys, shapes, known, references, handed, markerKey }: Options,
+    {
+        marker,
+        namedKnown,
+        keys,
+        shapes,
+        known,
+        shortestKnown,
+        references,
+        handed,
+        markerKey,
+    }: Options,
     values: string[],
     names: Named,
 ): object {
@@ -257,6 +267,10 @@ function written(
         names.push(name);
         return values.push(value) - 1;
     };
+    // What is too short is left out here, where the redactor tells of it.
+    const { long } = longEnough(knownValues(known), shortestKnown);
+    const plain = long.filter(({ replacement }) => replacement === undefined);
+    const replaced = long.filter(({ replacement }) => replacement !== undefined);
     return {
         marker,
         named_known: namedKnown,
@@ -269,9 +283,14 @@ function written(
             checksum,
         })),
         known:
-            known === undefined
+            known === undefined ? undefined : plain.map(({ value, name }) => lent(value, name)),
+        replaced:
+            replaced.length === 0
                 ? undefined
-                : knownValues(known).map(({ value, name }) => lent(value, name)),
+                : replaced.map(({ value, name, replacement }) => ({
+                      text: replacement,
+                      known: [lent(value, name)],
+                  })),
         handed: handed === undefined ? undefined : handedValues(handed).map((value) => lent(value)),
         marker_key: key === undefined ? undefined : lent(key),
     };
@@ -306,6 +325,7 @@ function through<T>(call: () => T): T {
             case 'marker':
             case 'pattern':
             case 'known':
+            case 'replacement':
             case 'marker_key':
                 return new RuleError(kind, said);
             case 'too_many':

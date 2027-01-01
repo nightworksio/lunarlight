@@ -88,6 +88,72 @@ test('a line is read whole up to 64 KiB', () => {
     expect(Object.fromEntries(stream.report)).toEqual({ overlong: 1 });
 });
 
+test('a value below its key is removed to its last line, however many and however it arrives', () => {
+    const redactor = new Redactor();
+    for (const lines of [1, 32, 33, 64, 65, 300]) {
+        const block = '    word\n'.repeat(lines);
+        const marked = '    [REDACTED]\n'.repeat(lines);
+        // The first line that is no further from the margin than the key is shown, and what is
+        // under it. A blank line ends nothing.
+        const after = '  next: shown\n    shown\n';
+        const text = `a:\n  token: |\n${block}\n  \r\n${block}${after}`;
+        const expected = [
+            `a:\n  token: |\n${marked}\n  \r\n${marked}${after}`,
+            { 'key:token': 2 * lines },
+        ];
+        expect(whole(redactor, text), String(lines)).toEqual(expected);
+        for (const size of [1, 2, 7, 64, 1000]) {
+            const answer = streamed(redactor.stream(), chunks(utf8(text), size));
+            expect(answer, `${lines} by ${size}`).toEqual(expected);
+        }
+    }
+});
+
+test('a value below its key goes on after a line too long, wherever it is cut', () => {
+    const redactor = new Redactor();
+    const text = `token: |\n  a\n  ${'x'.repeat(400)}\n  b\nnext: 1`;
+    for (let size = 1; size <= text.length; size++) {
+        const stream = redactor.stream({ longestLine: 20 });
+        expect(streamed(stream, chunks(utf8(text), size)), `by ${size}`).toEqual([
+            'token: |\n  [REDACTED]\n[REDACTED]\n  [REDACTED]\nnext: 1',
+            { 'key:token': 2, overlong: 1 },
+        ]);
+    }
+});
+
+test('a line written on one of a value below its key is of it, as when the text is read again', () => {
+    const redactor = new Redactor({ known: known('one\ntwo', 'next', 'x\n\n\ny') });
+    const begin = joined('-----BEGIN PRIV<>ATE KEY-----');
+    for (const [text, expected] of [
+        [
+            'token: |\n  a one\ntwo c\n  b\nlast: 1',
+            'token: |\n  [REDACTED]\n  [REDACTED]\nlast: 1',
+        ],
+        [
+            'token: |\n  a x\n\n\ny\n  b\nlast: 1',
+            'token: |\n  [REDACTED]\n  [REDACTED]\nlast: 1',
+        ],
+        [
+            `token: |\n  ${begin}\n  QUJD\nb c\n  d\nlast: 1`,
+            'token: |\n  [REDACTED][REDACTED]\n  [REDACTED]\nlast: 1',
+        ],
+        // One that a match begins on is where it began.
+        ['token: |\n  a\nnext: 1\n  b', 'token: |\n  [REDACTED]\n[REDACTED]: 1\n  b'],
+        [
+            'a one\ntwo\ntoken: |\n  a\nlast: 1',
+            'a [REDACTED]\ntoken: |\n  [REDACTED]\nlast: 1',
+        ],
+    ] as const) {
+        const once = whole(redactor, text);
+        expect(once[0]).toBe(expected);
+        expect(redactor.text(expected), text).toBe(expected);
+        for (let size = 1; size <= text.length; size++) {
+            const answer = streamed(redactor.stream(), chunks(utf8(text), size));
+            expect(answer, `${text} by ${size}`).toEqual(once);
+        }
+    }
+});
+
 test('a stream that finished can begin again', () => {
     const stream = new Redactor().stream({ longestLine: 3 });
     expect(together([stream.push(utf8('12345'))])).toBe('[REDACTED]');
@@ -192,6 +258,16 @@ test('a stream holds back the lines of a body an end could run back over, and no
     const words = Array.from({ length: 40 - lines }, (_, line) => line * wide.length);
     expect(standIn).toEqual(words.map((start) => [start, start + 2000]));
     expect(held(wide.repeat(lines))).toBe(0);
+    // Exactly as many bytes are held, and a byte more is not.
+    const even = `${'QUJD'.repeat(512).slice(1)}\n`;
+    const most = even.repeat(MOST_HELD_BYTES / even.length);
+    const stoodIn = (body: string): [number, [number, number][]] => {
+        const words: [number, number][] = [];
+        const to = rules.heldBack(utf8(body), body.length, undefined, undefined, words);
+        return [to, words];
+    };
+    expect(stoodIn(most)).toEqual([0, []]);
+    expect(stoodIn(`Q${most}`)).toEqual([even.length + 1, [[0, even.length]]]);
     expect(held('a b\nQUI=\n')).toBe(9);
     expect(held(`a b\nQUI=\n${full}\n`)).toBe(9);
     expect(held(`a b\n${full}\nQUI=\n${full}\n`)).toBe(74);
@@ -633,15 +709,19 @@ test('a body right after what a key or a shape took is held until its end may ha
         [`${body}\n${end}${body}\n${end}`, '[REDACTED][REDACTED]'],
         [`${begin}\n${body}\n${end}${body}\n${end}`, '[REDACTED][REDACTED]'],
         [`${begin}QUJD${end}${body}\nQUI=\n${end}`, '[REDACTED][REDACTED]'],
-        [`password="hunter2"${body}\n${end}`, 'password="[REDACTED][REDACTED]'],
-        [`password="hunter2"${body}\nno end`, `password="[REDACTED]"${body}\nno end`],
+        // What is glued to a value goes with it, and leaves nothing for a body to begin with.
+        [`password="hunter2"${body}\n${end}"`, `password="[REDACTED]"[REDACTED]\n${end}"`],
+        [`password="hunter2"${body}\nno end`, 'password="[REDACTED]"[REDACTED]\nno end'],
         // A key that a marker ends, beside a word that would be a header of it.
         [
             `${begin}\n[REDACTED]Authorization: Bearer Version: 1${body}\n${end}`,
             '[REDACTED][REDACTED]Authorization: [REDACTED] [REDACTED]',
         ],
-        // The quote a reading writes after its marker makes a full line of 39 signs.
-        [`"password":["a"]${body.slice(0, 39)}\n${end}`, '"password":"[REDACTED][REDACTED]'],
+        // And what is glued to a list.
+        [
+            `"password":["a"]${body.slice(0, 39)}\n${end}"`,
+            `"password":[REDACTED]\n${end}"`,
+        ],
     ] as const) {
         expect(cutAnywhere(redactor, text + after), text).toBe(expected + after);
     }
@@ -792,4 +872,64 @@ test('markers side by side share no text, and each is let go of as soon as it is
         ...Array.from({ length: 9 }, () => ''),
         ...['[X]', '[X]', '[X]', '[X]', 'z', 'z'.repeat(39)],
     ]);
+});
+
+test('a value that goes on past its line is read as it is written without what is gone', () => {
+    const redactor = new Redactor({ known: known('one\ntwo') });
+    for (const [text, expected] of [
+        ['token: one\ntwo rest\n  more\nnext: 1', 'token: [REDACTED] rest\n  [REDACTED]\nnext: 1'],
+        [
+            'token: one\ntwo token: "a\n  b" c\n  d\nnext: 1',
+            'token: [REDACTED] token: "[REDACTED]\n  [REDACTED]" c\n  [REDACTED]\nnext: 1',
+        ],
+        [
+            'token: | # one\ntwo token = "a\n  more\nnext: 1',
+            'token: | # [REDACTED] token = "[REDACTED]\n  [REDACTED]\nnext: 1',
+        ],
+        [
+            'token = <<EOT one\ntwo token = "a\nmore\nEOT\n"next',
+            'token = <<EOT [REDACTED] token = "[REDACTED]\n[REDACTED]\nEOT\n"next',
+        ],
+        ['token:\n  one\ntwo a\n  b\nnext: 1', 'token:\n  [REDACTED]\n  [REDACTED]\nnext: 1'],
+        ["it's one\ntwo token='a''b\nc' d", "it's [REDACTED] token='[REDACTED]\n[REDACTED]' d"],
+        [
+            "it's\none\ntwo token='a''b\nc' d\nnext",
+            "it's\n[REDACTED] token='[REDACTED]\n[REDACTED]' d\nnext",
+        ],
+        [
+            "its one\ntwo token='a''b\nc' d\nnext",
+            "its [REDACTED] token='[REDACTED]\n[REDACTED]' d\nnext",
+        ],
+        ['token=one\ntwo\\\nthree\nfour', 'token=[REDACTED]\\\n[REDACTED]\nfour'],
+        ['token=one\ntwo a\\\nthree', 'token=[REDACTED] a\\\nthree'],
+        ['token=\\\n\none\ntwo\nthree', 'token=\\\n\n[REDACTED]\nthree'],
+        ['token=\\\n \t\n  a\nthree', 'token=\\\n \t\n  [REDACTED]\nthree'],
+        ['token = "a\\\n" b', 'token = "[REDACTED]\n" b'],
+        ['token = "a one\ntwo" b "c', 'token = "[REDACTED]" b "c'],
+        ['- token: a\n  b\n   c\nd', '- token: [REDACTED]\n  b\n   c\nd'],
+        ['token = <<EOT\none\ntwo\nEOT x\ny', 'token = <<EOT\n[REDACTED]\n[REDACTED]\n[REDACTED]'],
+        ['token: "a" b\n  c', 'token: "[REDACTED]" b\n  c'],
+        ['token=one\ntwo a\n  b', 'token=[REDACTED] a\n  b'],
+        ['token=one\ntwo\n  b', 'token=[REDACTED]\n  [REDACTED]'],
+        ['token:\n- one\ntwo\n- b\n c\nd', 'token:\n- [REDACTED]\n- [REDACTED]\n [REDACTED]\nd'],
+        ['token=$(a one\ntwo <<EOT\nb\nEOT\nc', 'token=[REDACTED]\n[REDACTED]\nEOT\nc'],
+        ['token=$(one\ntwo c\nd <<EOT', 'token=[REDACTED]\nd <<EOT'],
+        ['--token <<<"one\ntwo b\nc" d', '--token <<<[REDACTED]\n[REDACTED]'],
+        ['token=<<<one\ntwo\\\nb\nc', 'token=<<<[REDACTED][REDACTED]\n[REDACTED]\nc'],
+        ['token:one\ntwo\n b\n\n\n c\nd', 'token:[REDACTED]\n [REDACTED]\n\n\n [REDACTED]\nd'],
+    ] as const) {
+        expect(cutAnywhere(redactor, text), text).toBe(expected);
+        expect(redactor.text(expected), text).toBe(expected);
+    }
+});
+
+test('a line too long to be read ends no value that goes on', () => {
+    const text = `token = "a\n${'x'.repeat(30)}" y\nb" c\n  d`;
+    for (let size = 1; size <= text.length; size++) {
+        const stream = new Redactor().stream({ longestLine: 20 });
+        expect(streamed(stream, chunks(utf8(text), size)), `by ${size}`).toEqual([
+            'token = "[REDACTED]\n[REDACTED]\n[REDACTED]" c\n  d',
+            { 'key:token': 2, overlong: 1 },
+        ]);
+    }
 });

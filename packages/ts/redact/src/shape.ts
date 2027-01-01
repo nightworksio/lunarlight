@@ -24,9 +24,10 @@ export interface Shape {
     /**
      * A pattern that has to be found in what would be removed: the second look a pattern without
      * look-ahead cannot take. `Basic` and eight letters is a header in one line and
-     * `Basic subscription` in the next.
+     * `Basic subscription` in the next. Of a list, each has to be found, in any order, as one pattern
+     * says it of none: a digit and a capital.
      */
-    readonly proof?: string | undefined;
+    readonly proof?: string | readonly string[] | undefined;
     /**
      * A sum what would be removed has to start with a value that holds to, and that value is what is
      * removed: the look no pattern can take. A number of nine digits is a BSN where its 11-test
@@ -330,7 +331,7 @@ export class Compiled {
     /** Whether what it finds may go on past its line. */
     readonly isBlock: boolean;
     readonly pattern: Pattern;
-    readonly #proof: Pattern | undefined;
+    readonly #proofs: readonly Pattern[];
     readonly #checksum: Checksum | undefined;
 
     /** @throws {@link RuleError} where a pattern cannot be read. */
@@ -342,7 +343,8 @@ export class Compiled {
         this.isBlock = pattern === PRIVATE_KEY.pattern;
         try {
             this.pattern = new Pattern(pattern);
-            this.#proof = proof === undefined ? undefined : new Pattern(proof);
+            const proofs = typeof proof === 'string' ? [proof] : (proof ?? []);
+            this.#proofs = proofs.map((written) => new Pattern(written));
         } catch (error) {
             const reason = (error as SyntaxError).message;
             throw new RuleError(
@@ -367,7 +369,8 @@ export class Compiled {
                     ? whole - start
                     : kept(this.#checksum, line.subarray(start, whole));
             const end = start + (length ?? 0);
-            if (end > start && this.#proof?.test(line.subarray(start, end)) !== false) {
+            const value = line.subarray(start, end);
+            if (end > start && this.#proofs.every((proof) => proof.test(value))) {
                 yield [start, end];
             }
             const next = Math.max(found.end, found.start + 1);

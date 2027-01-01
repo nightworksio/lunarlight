@@ -48,10 +48,20 @@ export interface Options {
      * secret, and looking for it takes an ordinary word out of every line. A blank value is left out.
      *
      * Each is a `Secret`, as the other languages take one, its name what a report calls it, or its
-     * value and name written out. Anything else is refused as `known`: a value that is no text would
+     * value and name written out, with the text that replaces it where the marker is not to. Anything else is refused as `known`: a value that is no text would
      * be looked for as nothing, and found between every two letters.
      */
     readonly known?: readonly KnownValue[] | undefined;
+    /**
+     * The fewest characters of a known value that is looked for, a whole number above 0: one letter
+     * stands for every such letter of a text. One character, unless it is given.
+     *
+     * A shorter value is **shown**, so a caller is told of each: {@link Redactor.leftOut} names them.
+     * It bounds every known value, those a {@link Learned} adds too. A `Learned` leaves its own out by
+     * the length it was made with, silently and before these rules see them, so the longer of the two
+     * lengths holds for what is learned.
+     */
+    readonly shortestKnown?: number | undefined;
     /**
      * The keys under which a secret's name is left, written as {@link keys} is, and with them a
      * marker `[REDACTED:NAME]` that names a secret. None, unless it is given; with no keys, markers

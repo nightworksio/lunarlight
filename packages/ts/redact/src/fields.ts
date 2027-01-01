@@ -19,7 +19,8 @@
 // - `Authorization: …` is a scheme and what it takes, and both go, whatever the scheme is;
 // - `--password …` may be a sentence about a flag, as `flags.ts` reads it;
 // - `<password>…</password>` is a value where the element ends, as `tags.ts` reads it;
-// - `password: |` says that the lines below it are the value.
+// - a value may go on past its line, as a block, a here-document and a string left open do. Each key
+//   is told with where its value starts, and `beyond.ts` says last how far the value goes.
 //
 // It is read once, from the front, and `scan.ts` says what keeps that linear.
 
@@ -28,8 +29,9 @@ import { append, lossy, lower } from '@nightworksio/lunarlight-shared';
 import { anyOf, has, members, noneOf } from './bytes.ts';
 import { Flags } from './flags.ts';
 import { type Entry, isAccount, isSetting, meansOtherwise } from './keys.ts';
+import { type Site, hereIn, lastHere, propertiesAt, withheldOf } from './opener.ts';
 import { Pattern } from './pattern.ts';
-import { LOOK, type Range, back, balanced, quoted, run, window } from './scan.ts';
+import { LOOK, type Range, back, balanced, closing, opening, run, window } from './scan.ts';
 import { isNamed } from './spared.ts';
 import { Tags } from './tags.ts';
 import {
@@ -64,15 +66,15 @@ export const NUMBER: string = String.raw`^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE
  */
 export const LITERALS: readonly string[] = ['true', 'false', 'null'];
 
-/** What says that the value is the lines below: the sign that opens a block in YAML. */
-export const BELOW = '^[|>][+0-9-]{0,2}$';
-
 /**
- * The most lines a value below its key is read over. A line further is part of no value that is
- * likely, and is taken as `overlong`, which ends the value: one line of `token: |` hides no more of
- * what follows it than this.
+ * What says that the value is the lines below: the header of a block scalar in YAML (1.2.2, 8.1.1),
+ * with the tag and the anchor that may stand before it, in either order (6.9), and up to the sign of
+ * the comment that may follow it, which blanks part from it (6.6).
+ *
+ * The indicators after the sign are read wider than YAML has them, as `|0` is, and so are the signs
+ * of a tag and an anchor: what is none to a reader of YAML is no reason to show what is below it.
  */
-export const MOST_BELOW = 64;
+export const BELOW: string = String.raw`^(?:![^ \t]*[ \t]+(?:&[^ \t]+[ \t]+)?|&[^ \t]+[ \t]+(?:![^ \t]*[ \t]+)?)?[|>][+0-9-]{0,2}(?:$|[ \t]+#)`;
 
 /** An `=` as a URL within a query writes it, and as JSON does, in lower case. */
 export const ESCAPED_EQUALS: readonly string[] = ['%3d', String.raw`\u003d`];
@@ -124,7 +126,7 @@ const isBeforeSingle = noneOf("'");
 const isEscapeSign = anyOf('%\\');
 const isOpening = anyOf('[{');
 const isOperator = anyOf(':=>');
-const isMargin = anyOf(' -"\'');
+const isMargin = anyOf(' -?:"\'');
 const isEscape = anyOf('"\'nrt\\');
 const isListed = noneOf(' \t,}]"\'\\');
 const isQueried = noneOf(' \t&;"\'\\');
@@ -135,6 +137,9 @@ const isPairValue = noneOf(' \t;"\'');
 const isParameterName = members((byte) => isName(byte) || byte === 0x2a);
 const isParameterValue = noneOf(' \t"\'\\,');
 const isUnquoted = noneOf('"');
+const isHash = anyOf('#');
+/** What a tag and an anchor each begin with. */
+const isProperty = anyOf('!&');
 const isSeparator = anyOf(', \t');
 const isEnding = anyOf(',;)}]');
 const isKeyQuote = anyOf('"\'\\');
@@ -143,31 +148,53 @@ const isSourceEnd = anyOf(SOURCE_ENDS);
 const isSource = anyOf(SOURCE);
 const isNothing = anyOf('');
 
-/** A value that is the lines below its key. */
-export interface Below {
+/**
+ * A key of a credential, and where what it is given starts: a value that may go on past the line it
+ * starts on, which `beyond.ts` tells once every match of the line is known.
+ */
+export interface Opener {
     readonly key: number;
-    /** How far its key is from the margin. The value is further. */
-    readonly indent: number;
-    /** How many lines of it are taken. */
-    readonly taken: number;
+    /** Where what follows the separator starts, a tag and an anchor included. */
+    readonly at: number;
+    /** How what it is given is written, which says how a here-document there ends. */
+    readonly form: Form;
+    /**
+     * How far the key is from the margin, where it is the first thing on its line: then the lines
+     * further in than it may be its value.
+     */
+    readonly indent?: number | undefined;
+    /** Whether the header of a block follows it. */
+    readonly header?: boolean;
+    /** Whether a tag or an anchor may stand before what follows it. */
+    readonly tagged?: boolean;
 }
 
 /**
- * Where in `line` there is a part of the value that is `below`, or nothing where the line is not
- * part of it. A part may be empty.
+ * What is between a key and what it is given: a flag's blank, nothing but a sign, a sign with a blank
+ * on either side, or the `:` of YAML.
  */
-export function partOf({ indent }: Below, line: Uint8Array): Range | undefined {
-    const start = run(line, isSpace, 0);
-    const end = back(line, isSpace, line.length, start);
-    return start === line.length || start > indent ? [start, end] : undefined;
+export type Form = 'flag' | 'joined' | 'spaced' | 'yaml';
+
+/** What a here-document at a value of `form` is read by, where the line's `last` one starts there. */
+export function siteOf(form: Form, ends: boolean, last: number, isApart = true): Site {
+    const isSpaced = form === 'spaced' || (form === 'yaml' && isApart);
+    return { isFlag: form === 'flag', isSpaced, ends, last };
 }
 
-/**
- * The value that is `below`, with one line more taken, or nothing where it has taken
- * `MOST_BELOW`: the line is then `overlong`, and the value ends.
- */
-export function took(below: Below): Below | undefined {
-    return below.taken < MOST_BELOW ? { ...below, taken: below.taken + 1 } : undefined;
+/** Where a piece of a line stands in it. */
+export interface Place {
+    /** Whether it is the start of the line. */
+    readonly starts: boolean;
+    /** Whether the line ends where it does, and no marker follows. */
+    readonly ends: boolean;
+}
+
+const WHOLE: Place = { starts: true, ends: true };
+
+/** What a separator or a flag says of what follows it. */
+export interface Read {
+    readonly found: readonly (Found | undefined)[];
+    readonly opener?: Opener | undefined;
 }
 
 /** How a key and its separator are written, which says what is under it. */
@@ -198,6 +225,8 @@ interface Behind {
     readonly query: boolean;
     readonly double: boolean;
     readonly single: boolean;
+    /** Whether an apostrophe before the key is open, which the next one may close. */
+    readonly apostrophe: boolean;
 }
 
 /** Whether `byte` is a quote that ends the string a key with `behind` it may be in. */
@@ -206,25 +235,30 @@ function endsString({ double, single }: Behind, byte: number | undefined): boole
 }
 
 /**
- * Where in `line` there is a value under one of `keys`, and which, and the key whose value is below
- * the line. A name under one of `references` is no value.
+ * Where in `line`, a piece of one that stands at `place`, there is a value under one of `keys`, and
+ * which, and each key whose value may go on past the line. A name under one of `references` is no
+ * value.
  */
 export function fieldsIn(
     line: Uint8Array,
     keys: readonly Entry[],
     references?: readonly Entry[],
-): { found: Found[]; below: Below | undefined } {
+    place: Place = WHOLE,
+): { found: Found[]; openers: Opener[] } {
     const found: Found[] = [];
-    let under: Below | undefined;
+    const openers: Opener[] = [];
     let answered = 0;
+    let apostrophe = false;
     const tags = new Tags(line, keys, references);
-    const flags = new Flags(line, keys, references);
+    const last = lastHere(line);
+    const flags = new Flags(line, keys, references, { ends: place.ends, last });
     // Where the query starts that every key after it is in, and the first quote of each kind, if
     // there is one.
     const query = run(line, isBeforeQuery, 0);
     const double = run(line, isBeforeDouble, 0);
     const single = run(line, isBeforeSingle, 0);
     for (const [at, byte] of line.entries()) {
+        apostrophe = apostrophe !== isSingle(byte);
         if (!isSign(byte)) {
             continue;
         }
@@ -239,21 +273,47 @@ export function fieldsIn(
         const read = has(line, '-', at)
             ? flags.read(at)
             : isEscapeSign(byte)
-              ? escaped(line, at, keys, references)
-              : separated(line, at, keys, references, {
+              ? { found: [escaped(line, at, keys, references)] }
+              : separated(line, at, keys, references, { ...place, last }, {
                     query: query < at,
                     double: double < at,
                     single: single < at,
+                    apostrophe,
                 });
-        if (read && 'indent' in read) {
-            under = read;
-        } else if (read) {
-            answered = read.value[1];
-            found.push(read);
+        if (read.opener) {
+            openers.push(read.opener);
+        }
+        for (const value of read.found) {
+            if (value) {
+                const [first, rest] = partsOf(line, value);
+                answered = rest?.value[0] ?? first.value[1];
+                append(
+                    found,
+                    [first, rest].flatMap((one) => (one && one.value[0] < one.value[1] ? [one] : [])),
+                );
+            }
         }
     }
     append(found, tags.unfinished());
-    return { found, below: under };
+    return { found, openers };
+}
+
+/**
+ * `found`, or what of it is on either side of the first single quote that a backslash is before, where
+ * it is between single quotes. A shell has the value end there, and another language does not: all of
+ * it goes but for the two signs, which are left for both to be read by, and the keys after it are
+ * looked for.
+ */
+function partsOf(line: Uint8Array, found: Found): readonly [Found, Found?] {
+    const [start, end] = found.value;
+    const at = isSingle(line[start - 1]) ? run(line, isBeforeSingle, start, end) : end;
+    const before = back(line, isBackslash, at, start);
+    return at === end || before === at
+        ? [found]
+        : [
+              { ...found, value: [start, before] },
+              { ...found, value: [at + 1, end] },
+          ];
 }
 
 /** What is said by the separator at `at`, where the name of a key is before it. */
@@ -262,8 +322,9 @@ function separated(
     at: number,
     keys: readonly Entry[],
     references: readonly Entry[] | undefined,
+    place: Place & { readonly last: number },
     behind: Behind,
-): Found | Below | undefined {
+): Read {
     const isAssigned = has(line, '=', at) && !has(line, '=>', at);
     const hasColon = has(line, ':', at) && !has(line, ':=', at);
     const separator = at + (isAssigned || hasColon ? 1 : 2);
@@ -274,32 +335,62 @@ function separated(
     const start = back(line, isName, end);
     const [key, name] = keyAt(line, [start, end], keys) ?? [];
     if (key === undefined || name === undefined) {
-        return undefined;
+        return { found: [] };
     }
     const from = run(line, isSpace, separator);
     const spaced = closed < at || from > separator;
     const written = writtenAs(end < closed && !isAssigned, hasColon, spaced, name, behind);
-    const look = window(line, from);
-    const mayBeSentence = written.as === 'colon';
-    if ((written.as === 'quoted' || mayBeSentence) && below.test(look)) {
-        const indent = indentOf(line, start);
-        return indent === undefined ? undefined : { key, indent, taken: 0 };
+    const form: Form = hasColon ? 'yaml' : from > separator ? 'spaced' : 'joined';
+    const indent = place.starts ? indentOf(line, start) : undefined;
+    const header = hasColon && indent !== undefined && isHeader(line.subarray(from), place.ends);
+    // With no blank before it, what looks like a tag begins the value, and may hold another key.
+    const tagged = header || (hasColon && from > separator);
+    const { words, at: first } = tagged
+        ? propertiesAt(line, from, place.ends)
+        : { words: [], at: from };
+    // A word between the key and its value is a tag or an anchor, or a password that looks like one.
+    const given = words
+        .filter((value) => isReal(line, value))
+        .filter((value) => written.as === 'quoted' || written.sure || isRandom(line, value))
+        .map((value): Found => ({ key, value }));
+    const opener: Opener = { key, at: from, form, indent, header, tagged };
+    // Nothing is given here, or a note alone. What is below may be the value.
+    const isNoted = from > separator && isNote(line, first);
+    if (header || first === line.length || isNoted) {
+        return { found: given, opener };
     }
+    const here = hereIn(line, first, siteOf(form, place.ends, place.last, from > separator));
+    if (here) {
+        const withheld = withheldOf(line, here).map((value): Found => ({ key, value }));
+        return { found: [...given, ...withheld], opener };
+    }
+    const look = window(line, first);
     // `DB_PASSWORD= DB_HOST=localhost` sets nothing.
     const unset = isAssigned && closed === at && from > separator && next.test(look);
-    if (unset || (mayBeSentence && isSentence(name, look))) {
-        return undefined;
+    if (unset || (written.as === 'colon' && isSentence(name, look))) {
+        return { found: given, opener: isHash(line[first]) ? opener : undefined };
     }
     // The quote that closes a quoted key says how many strings its JSON is written in, and so where
     // the string ends that all of it is in.
     const quote = written.as === 'quoted' ? quotedBy(line, [end, closed]) : undefined;
     const level = quote && quote[1] - quote[0] - 1;
-    const value = valued(line, from, written, { name, setting: isSetting(keys, name), level });
+    const value = valued(line, first, written, { name, setting: isSetting(keys, name), level });
     // A name under a key of the references says where a secret lives.
     if (value === undefined || isNamed(references, name, line.subarray(...value.range))) {
-        return undefined;
+        return { found: given, opener };
     }
-    return quotedFound(line, from, { key, value: value.range }, value.whole, quote);
+    const found = quotedFound(line, first, { key, value: value.range }, value.whole, quote);
+    return { found: [...given, found], opener };
+}
+
+/**
+ * Whether `text` begins with the header of a block, where the line `ends` with it or not. A marker
+ * that follows the sign makes it none: `|[REDACTED]` stood for a text that began with the sign. In a
+ * comment one says nothing.
+ */
+export function isHeader(text: Uint8Array, ends: boolean): boolean {
+    const header = below.search(text);
+    return header !== undefined && (ends || has(text, '#', header.end - 1));
 }
 
 /**
@@ -417,9 +508,11 @@ function valueAt(
     written: Written,
     level: number | undefined,
 ): Value | undefined {
-    const inQuotes = quoted(line, from);
-    if (inQuotes) {
-        return plain(inQuotes);
+    const { apostrophe } = written.behind;
+    const string = opening(line, from, { apostrophe, backtick: !isMarkdown(line, from, written) });
+    if (string) {
+        const [end] = closing(line, string.start, string.quote) ?? [line.length];
+        return end > string.start ? plain([string.start, end]) : undefined;
     }
     if (isOpening(line[from]) && (written.as === 'quoted' || nested.test(window(line, from)))) {
         const [end, whole] = balanced(line, from, level);
@@ -430,6 +523,12 @@ function valueAt(
         return undefined;
     }
     return plain(unlisted(line, from, written));
+}
+
+/** Whether a word between backticks is at `from`, as prose writes one after a colon. */
+function isMarkdown(line: Uint8Array, from: number, { as }: Written): boolean {
+    const string = as === 'colon' ? opening(line, from, { backtick: true }) : undefined;
+    return string !== undefined && closing(line, string.start, string.quote) !== undefined;
 }
 
 /** Where the value is from `from` on that is neither quoted nor a list or an object. */
@@ -488,10 +587,20 @@ function wordAt(
     if (line.subarray(stop, end).some(ends) || window(line.subarray(0, stop), from).some(code)) {
         return undefined;
     }
-    // A line is read without the spaces it ends with, so a space is always before something.
-    const isLast = end > stop || !isSpace(line[end]);
+    // A line is read without the spaces it ends with, so a space is always before something. In YAML
+    // that is a note where a `#` begins it, and prose has one for a number, `see #12`.
+    const isNoted = written.as === 'colon' && isNote(line, run(line, isSpace, end), line[from]);
+    const isLast = end > stop || !isSpace(line[end]) || isNoted;
     const value: Range = [from, stop];
     return (sure || isLast || isRandom(line, value)) && isReal(line, value) ? value : undefined;
+}
+
+/**
+ * Whether a note is at `at`, a `#` and a blank after it. After a word that `begins` as a tag or an
+ * anchor does, a `#` alone is one.
+ */
+function isNote(line: Uint8Array, at: number, begins?: number): boolean {
+    return isHash(line[at]) && (isSpace(line[at + 1]) || isProperty(begins));
 }
 
 /**
@@ -504,7 +613,7 @@ function isSentence(name: string, look: Uint8Array): boolean {
     if (key !== 'pass') {
         return WORDS.includes(key) && !isKey(look);
     }
-    return !quoted(look, 0) && !isRandom(look, [0, run(look, isWord, 0)], SHORTEST_PASSWORD);
+    return !opening(look, 0) && !isRandom(look, [0, run(look, isWord, 0)], SHORTEST_PASSWORD);
 }
 
 /** Whether `look` begins with what can be a key that encrypts another. */
@@ -533,7 +642,7 @@ function keyAt(
 
 /**
  * How far from the margin a key is that starts at `start`, or nothing where more is before it than a
- * list's dashes and a quote.
+ * list's dashes, a mapping's `?` and `:` and a quote.
  */
 function indentOf(line: Uint8Array, start: number): number | undefined {
     return back(line, isMargin, start) === 0 ? back(line, isQuote, start) : undefined;

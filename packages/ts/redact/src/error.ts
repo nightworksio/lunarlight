@@ -13,10 +13,11 @@ export class RuleError extends Error {
      * The name it has in every language. `known` is where the known values are too many or too long
      * to be looked for at once, which the wasm module alone refuses: the package's own code looks for
      * any number of them. It is also where a known value or a value handed is no `Secret` and no
-     * value written out, which JavaScript alone can hand over. `marker_key` is a key too short to
+     * value written out, which JavaScript alone can hand over. `replacement` is a text that cannot
+     * stand in place of a known value, and it is not said which. `marker_key` is a key too short to
      * draw markers with, or one that is neither a `Secret` nor a text.
      */
-    readonly kind: 'marker' | 'pattern' | 'known' | 'marker_key';
+    readonly kind: 'marker' | 'pattern' | 'known' | 'replacement' | 'marker_key';
 
     constructor(kind: RuleError['kind'], message: string) {
         super(message);
