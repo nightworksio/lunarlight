@@ -12,7 +12,7 @@ use lunarlight_secret::Secret;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
-use crate::answer::{Counted, json, number};
+use crate::answer::{Counted, filled, json, number};
 use crate::api::{Forge, sized};
 use crate::error::{Error, Kind};
 use crate::list::List;
@@ -33,6 +33,9 @@ const CONTENT_TYPE: &str = "json";
 /// one made on either is signed alike.
 const FORGEJO_KIND: &str = "gitea";
 
+/// The kind of a Forgejo hook that writes to a Matrix room.
+const MATRIX: &str = "matrix";
+
 /// A webhook of a repository or an owner, or a GitLab integration.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Hook {
@@ -40,6 +43,31 @@ pub struct Hook {
     url: Option<Secret<String>>,
     events: Vec<String>,
     active: Option<bool>,
+    masked: Vec<String>,
+    kind: Option<String>,
+    matrix: Option<MatrixRoom>,
+}
+
+/// The room of a Matrix server a Forgejo hook writes to. The token it
+/// writes with is a header Forgejo lists beside it, which is not read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MatrixRoom {
+    homeserver: String,
+    room: String,
+}
+
+impl MatrixRoom {
+    /// The URL of the homeserver.
+    #[must_use]
+    pub fn homeserver(&self) -> &str {
+        &self.homeserver
+    }
+
+    /// The room's id, such as `!abc:example.org`, as it was given.
+    #[must_use]
+    pub fn room(&self) -> &str {
+        &self.room
+    }
 }
 
 impl Hook {
@@ -49,10 +77,35 @@ impl Hook {
         self.id
     }
 
-    /// Where it delivers, held as a secret, where the forge says.
+    /// Where it delivers, held as a secret, where the forge says. It is not
+    /// whole where [`masked`](Self::masked) names any part of it.
     #[must_use]
     pub const fn url(&self) -> Option<&Secret<String>> {
         self.url.as_ref()
+    }
+
+    /// The names of the parts of its URL GitLab masks, its `url_variables`:
+    /// each stands in the URL as its name in braces, such as `{token}`, and
+    /// GitLab never says its value. A hook with any cannot be made again
+    /// elsewhere by its URL, which has to be asked of whoever holds it.
+    #[must_use]
+    pub fn masked(&self) -> &[String] {
+        &self.masked
+    }
+
+    /// What it writes to, by Forgejo's own name: `forgejo` or `gitea` for a
+    /// webhook, or a service whose own form it writes, such as `slack` or
+    /// `matrix`. The other forges name none.
+    #[must_use]
+    pub fn kind(&self) -> Option<&str> {
+        self.kind.as_deref()
+    }
+
+    /// The Matrix room it writes to, where it is a Forgejo hook of that
+    /// kind and Forgejo names both the homeserver and the room.
+    #[must_use]
+    pub const fn matrix(&self) -> Option<&MatrixRoom> {
+        self.matrix.as_ref()
     }
 
     /// The events it is sent, by the forge's own names: GitHub's and
@@ -364,17 +417,63 @@ struct HubHook {
     #[serde(default)]
     events: Vec<String>,
     active: Option<bool>,
+    url: Option<String>,
+    #[serde(rename = "type")]
+    kind: Option<String>,
+    metadata: Option<Value>,
 }
 
-impl From<HubHook> for Hook {
-    fn from(hook: HubHook) -> Self {
-        Self {
-            id: hook.id,
-            url: hook.config.and_then(|config| config.url).map(Secret::new),
-            events: hook.events,
-            active: hook.active,
-        }
+/// What Forgejo says of a Matrix hook beside it.
+#[derive(Deserialize)]
+struct MatrixMeta {
+    #[serde(default, deserialize_with = "filled")]
+    homeserver_url: Option<String>,
+    #[serde(default, deserialize_with = "filled")]
+    room_id: Option<String>,
+}
+
+impl HubHook {
+    /// The hook, as `forge` writes one: Forgejo names where it delivers
+    /// beside its `config` too, which it deprecates, and the kind of hook;
+    /// GitHub's `url` is the hook's own in its API, and its `type` whose it
+    /// is.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Malformed`] where what Forgejo says of a Matrix hook is not
+    /// as it writes it.
+    fn read(self, forge: Forge) -> Result<Hook, Error> {
+        let forgejo = forge == Forge::Forgejo;
+        let configured = self.config.and_then(|config| config.url);
+        let kind = self.kind.filter(|_| forgejo);
+        let matrix = match self.metadata {
+            Some(said) if kind.as_deref() == Some(MATRIX) => {
+                let said: MatrixMeta =
+                    serde_json::from_value(said).map_err(|_| Error::new(Kind::Malformed))?;
+                said.homeserver_url
+                    .zip(said.room_id)
+                    .map(|(homeserver, room)| MatrixRoom { homeserver, room })
+            }
+            _ => None,
+        };
+        Ok(Hook {
+            id: self.id,
+            url: configured
+                .or_else(|| self.url.filter(|_| forgejo))
+                .map(Secret::new),
+            events: self.events,
+            active: self.active,
+            masked: Vec::new(),
+            kind,
+            matrix,
+        })
     }
+}
+
+/// A part of a hook's URL GitLab masks, by its name alone.
+#[derive(Deserialize)]
+struct LabVariable {
+    key: String,
 }
 
 /// What GitLab writes of a hook or an integration but its flags.
@@ -386,6 +485,7 @@ struct LabHead {
     slug: Option<String>,
     title: Option<String>,
     active: Option<bool>,
+    url_variables: Option<Vec<LabVariable>>,
 }
 
 /// What `fields`, a hook or an integration as GitLab writes one, say:
@@ -427,6 +527,14 @@ fn lab_hook(fields: Map<String, Value>) -> Result<Hook, Error> {
         url: head.url.map(Secret::new),
         events,
         active: head.alert_status.map(|said| said == EXECUTABLE),
+        masked: head
+            .url_variables
+            .unwrap_or_default()
+            .into_iter()
+            .map(|variable| variable.key)
+            .collect(),
+        kind: None,
+        matrix: None,
     })
 }
 
@@ -444,8 +552,8 @@ fn hooks(forge: Forge, body: &[u8]) -> Result<(Vec<Hook>, usize), Error> {
             .collect::<Result<_, _>>()?,
         Forge::GitHub | Forge::Forgejo => json::<Vec<HubHook>>(body)?
             .into_iter()
-            .map(Hook::from)
-            .collect(),
+            .map(|hook| hook.read(forge))
+            .collect::<Result<_, _>>()?,
     };
     let listed = read.len();
     Ok((read, listed))
@@ -455,7 +563,7 @@ fn hooks(forge: Forge, body: &[u8]) -> Result<(Vec<Hook>, usize), Error> {
 fn one(forge: Forge, body: &[u8]) -> Result<Option<Hook>, Error> {
     Ok(Some(match forge {
         Forge::GitLab => lab_hook(json(body)?)?,
-        Forge::GitHub | Forge::Forgejo => json::<HubHook>(body)?.into(),
+        Forge::GitHub | Forge::Forgejo => json::<HubHook>(body)?.read(forge)?,
     }))
 }
 

@@ -23,7 +23,10 @@
             "merge_requests_events",
             "push_events"
           ],
-          "active": true
+          "active": true,
+          "masked": [],
+          "kind": null,
+          "matrix": null
         },
         {
           "id": 2,
@@ -31,13 +34,19 @@
           "events": [
             "pipeline_events"
           ],
-          "active": false
+          "active": false,
+          "masked": [],
+          "kind": null,
+          "matrix": null
         },
         {
           "id": 3,
           "url": "https://new.example/hook",
           "events": [],
-          "active": null
+          "active": null,
+          "masked": [],
+          "kind": null,
+          "matrix": null
         }
       ],
       "whole": true,

@@ -27,7 +27,8 @@
 //!   listing, each by its name; `dated_variable`: a name, read as `dated`
 //!   writes a read, the variable by its name.
 //! - `hooks` `{ "organization", "user" }`, each hook written `{ "id",
-//!   "url", "events", "active" }`, `url` in full; `integrations` `{}`,
+//!   "url", "events", "active", "masked", "kind", "matrix" }`, `url` in
+//!   full and `matrix` `{ "homeserver", "room" }` or `null`; `integrations` `{}`,
 //!   each written `{ "id", "slug", "title", "active", "events" }`;
 //!   `hook_config`: a hook's id, written `{ "url", "content_type" }`;
 //!   `create_hook` `{ "url", "secret", "events" }`, `events` the names of
@@ -423,7 +424,11 @@ fn secret(found: &ActionsSecret) -> Json {
 fn hook(found: &Hook) -> Json {
     json!({
         "id": found.id(), "url": found.url().map(|url| url.expose().as_str()),
-        "events": found.events(), "active": found.active(),
+        "events": found.events(), "active": found.active(), "masked": found.masked(),
+        "kind": found.kind(),
+        "matrix": found.matrix().map(|matrix| {
+            json!({ "homeserver": matrix.homeserver(), "room": matrix.room() })
+        }),
     })
 }
 

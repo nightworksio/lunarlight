@@ -448,7 +448,7 @@ pub use file::{
 };
 pub use gesture::{LabelEvent, PushRecord};
 pub use graphql::{GRAPHQL_RATE_LIMITED, GRAPHQL_RATE_LIMITED_AT};
-pub use hook::{Hook, HookConfig, HookEvent, Integration, NewHook};
+pub use hook::{Hook, HookConfig, HookEvent, Integration, MatrixRoom, NewHook};
 pub use hosts::{
     CODEBERG_HOST, GHE_COM, GITHUB_HOST, GITLAB_HOST, api_at, api_of, container_registry_of,
     forge_of, is_server,

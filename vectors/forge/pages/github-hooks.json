@@ -23,13 +23,19 @@
             "push",
             "pull_request"
           ],
-          "active": true
+          "active": true,
+          "masked": [],
+          "kind": null,
+          "matrix": null
         },
         {
           "id": 2,
           "url": null,
           "events": [],
-          "active": false
+          "active": false,
+          "masked": [],
+          "kind": null,
+          "matrix": null
         }
       ],
       "whole": true,
