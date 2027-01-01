@@ -58,6 +58,11 @@
 //! followed: git holds a symbolic link as a file of its own kind, and a
 //! call that meets one, or a submodule, is refused.
 //!
+//! A forge that did not answer, whose rate limit was reached, or that failed
+//! itself with a status of 500 or more is `FilesErrorKind::Unavailable`, and
+//! asking again later may pass; anything else it answered is refused in its own
+//! words.
+//!
 //! # A walk
 //!
 //! A walk of the files below a directory is of one commit. Its first page
