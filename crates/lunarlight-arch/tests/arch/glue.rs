@@ -339,6 +339,7 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/openid/enums.rs", 250),
     ("bindings/php/src/openid/mod.rs", 150),
     ("bindings/php/src/openid/refused.rs", 250),
+    ("bindings/php/src/openid/refusing.rs", 300),
     ("bindings/php/src/openid/rules.rs", 400),
     ("bindings/php/src/openid/token.rs", 150),
     ("bindings/php/src/php.rs", 150),
