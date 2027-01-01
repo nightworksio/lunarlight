@@ -1,11 +1,11 @@
 // The run's own OIDC ID token, from what its CI hands the job, as the Rust crate has it.
 
-import { jsonUnique } from '@nightworksio/lunarlight-shared';
+import { jsonUnique, thrownAs } from '@nightworksio/lunarlight-shared';
 import { Compact } from '@nightworksio/lunarlight-crypto';
 import { percentEncode } from '@nightworksio/lunarlight-encoding';
 import {
     Base,
-    type BaseError,
+    BaseError,
     CallError,
     Credential,
     type Flow,
@@ -215,7 +215,7 @@ function endpoint(url: Secret, ci: Ci): Url {
         written = Base.endpoint(url.expose(), 'loopback').toString();
     } catch (error) {
         // `Base` refuses with a `BaseError` alone.
-        throw new IdTokenError('address', ci, error as BaseError);
+        throw new IdTokenError('address', ci, thrownAs(error, BaseError));
     }
     return { secret: url.derived(written), query: written.includes('?'), added: '' };
 }
@@ -287,7 +287,8 @@ export class Asking implements Flow<Secret> {
         try {
             body = jsonBodyOf(response, 'lenient');
         } catch (error) {
-            throw new IdTokenError(called(error as CallError), this.ci, error as CallError);
+            const refused = thrownAs(error, CallError);
+            throw new IdTokenError(called(refused), this.ci, refused);
         }
         const token = member(jsonUnique(body), this.#field);
         if (typeof token !== 'string' || token === '') {
