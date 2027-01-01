@@ -112,7 +112,7 @@
         ]
       },
       {
-        "deadline_ms": null,
+        "deadline_ms": 3300200,
         "out": [
           {
             "hello": {
@@ -223,7 +223,7 @@
         ]
       },
       {
-        "deadline_ms": null,
+        "deadline_ms": 3301500,
         "out": [
           {
             "close": {
@@ -239,7 +239,7 @@
         ]
       },
       {
-        "deadline_ms": null,
+        "deadline_ms": 3301500,
         "out": [
           {
             "send": {
