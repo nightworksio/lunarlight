@@ -9,7 +9,7 @@ request opens. The other values are in [L1 values](l1.md).
 
 - Values only: `Method`, `Headers`, `Request`, `Response`, status helpers. No
   client. A verifier takes `&Headers` without a `Request`, and headers received
-  from elsewhere are held as secrets unless known to carry none. A response
+  from elsewhere are held as secrets but for those of `ShownHeaders`. A response
   body longer than the request reads is absent, never cut short, and the
   response names the most bytes of it that were read (`Response::most`,
   `mostBytes` in TypeScript): the limit that held as the client read it,
@@ -104,6 +104,21 @@ request opens. The other values are in [L1 values](l1.md).
   the bytes it came as.
   `Credential` is the narrower rule, for a token or a key written into a
   header. `call/request/` and `call/unsendable/` vectors.
+- `ShownHeaders` is the set of received headers whose values are shown
+  where a message is printed: `STANDARD`, what a message says of itself
+  (`Content-Type`, `Date`) and which format and language it asks for
+  (`Accept`, `Accept-Encoding`, `Accept-Language`), or `NONE`, and what
+  `with` and `without` make of either. It is handed over where a message
+  is received (`Headers::received_showing`, `Headers::from_http`, an egress
+  `Policy`'s `shown`), never where one is printed, and there is no global
+  one.
+- No set of them loosens two things. A name that carries a credential is
+  refused, of the kind `credential`, and one that is no token of the kind
+  `name`. A value that reads as a credential is a secret under any name:
+  one that opens with a scheme, or that `withheld` withholds, whole, and
+  each word of another that reads as a key, a browser's drawn `boundary`
+  among them. In TypeScript (`receivedHeaders`) and the extension too;
+  `received/shown/` vectors.
 - `Http` port: `send(Request) -> Future<Result<Response, HttpError>>`. A status
   code is never an `HttpError`. `HttpError` means nothing
   answered, and says how far the request got by its kind (`unsendable`,
@@ -560,7 +575,7 @@ request opens. The other values are in [L1 values](l1.md).
 - The extension's `Lunarlight\Http\…` carries `http`'s values over its
   crate and answers every case of `vectors/http/`. `Headers`
   holds each value as a `SecretText`, and a text it is given as a
-  received one is held, a secret but in a header known to carry none; an
+  received one is held, a secret but in one of the standard shown ones; an
   `Authorization`, a `Credential`, a `SetCookie`, a `Jar` and a `Form`
   hold theirs as `secret`'s secrets, show their names and their
   redactions alone in a dump, cannot be serialised, take them as a
