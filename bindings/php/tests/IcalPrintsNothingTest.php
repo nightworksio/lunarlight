@@ -27,7 +27,7 @@ final class IcalPrintsNothingTest extends TestCase
     private const array MADE_BY_IT = [
         Ical\When::class, Ical\Period::class, Ical\Param::class, Ical\Property::class, Ical\ByDay::class,
         Ical\Trigger::class, Ical\Rdate::class, Ical\Busy::class, Ical\Occurrence::class, Ical\Expansion::class,
-        Ical\Firing::class, Ical\Alarms::class,
+        Ical\Firing::class, Ical\Alarms::class, Ical\Events::class,
     ];
 
     /**
@@ -76,6 +76,7 @@ final class IcalPrintsNothingTest extends TestCase
             Ical\Busy::class => static fn(): object => $calendar()->busy($window()),
             Ical\FreeBusy::class => static fn(): object => new Ical\FreeBusy(self::SECRET, $at())
                 ->withProperty($property())->withPeriod($period()),
+            Ical\Events::class => static fn(): object => $calendar()->events(),
             Ical\Window::class => $window,
             Ical\Occurrence::class => static fn(): object => $calendar()->occurrences($window())->occurrences()[0],
             Ical\Expansion::class => static fn(): object => $calendar()->occurrences($window()),

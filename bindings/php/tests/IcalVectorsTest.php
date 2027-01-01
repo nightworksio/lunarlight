@@ -71,10 +71,7 @@ final class IcalVectorsTest extends VectorsTestCase
                     static fn(Calendar $calendar): array => self::component($calendar->component()),
                     self::calendars($input),
                 ),
-                'events' => array_merge(...array_map(
-                    static fn(Calendar $calendar): array => array_map(self::event(...), $calendar->events()),
-                    self::calendars($input),
-                )),
+                'events' => self::events($input),
                 'freebusy' => array_merge(...array_map(
                     static fn(Calendar $calendar): array => array_map(self::freeBusy(...), $calendar->freeBusy()),
                     self::calendars($input),
@@ -88,12 +85,46 @@ final class IcalVectorsTest extends VectorsTestCase
                 default => throw new RuntimeException("{$this->kind} is no kind of case ical answers"),
             }];
         } catch (IcalError $refused) {
-            $error = ['error' => $refused->kind()];
-
-            return $refused->at === null
-                ? $error
-                : [...$error, 'at' => $refused->at, 'line' => $refused->fileLine];
+            return self::refused($refused);
         }
+    }
+
+    /** @return array<string, mixed> an error as a vector writes one */
+    private static function refused(IcalError $refused): array
+    {
+        $error = ['error' => $refused->kind()];
+
+        return $refused->at === null
+            ? $error
+            : [...$error, 'at' => $refused->at, 'line' => $refused->fileLine];
+    }
+
+    /**
+     * `$answer`, with why each event that is passed over cannot be read, where any cannot.
+     *
+     * @param array<string, mixed> $answer
+     * @param list<IcalError> $unread
+     *
+     * @return array<string, mixed>
+     */
+    private static function withUnread(array $answer, array $unread): array
+    {
+        return $unread === [] ? $answer : [...$answer, 'unread' => array_map(self::refused(...), $unread)];
+    }
+
+    /** @return array<mixed> every event of the file, and why each other cannot be read, where any cannot */
+    private static function events(Input $input): array
+    {
+        $strict = $input->any('strict') === true;
+        [$all, $unread] = [[], []];
+        foreach (self::calendars($input) as $calendar) {
+            $events = $calendar->events();
+            $read = $strict ? $events->strict() : $events->events();
+            $all = [...$all, ...array_map(self::event(...), $read)];
+            $unread = [...$unread, ...$events->unread];
+        }
+
+        return $unread === [] ? $all : self::withUnread(['events' => $all], $unread);
     }
 
     /** @return list<Calendar> the calendars of the vector's file, read within its limits */
@@ -345,9 +376,10 @@ final class IcalVectorsTest extends VectorsTestCase
     private static function expanded(Input $input): array
     {
         $calendar = Calendar::read($input->text('text'));
-        $expansion = $calendar->occurrences(self::window($input), self::zones($input));
+        $answered = $calendar->occurrences(self::window($input), self::zones($input));
+        $expansion = $input->any('strict') === true ? $answered->strict() : $answered;
 
-        return self::listed(
+        $listed = self::listed(
             $input,
             'occurrences',
             $expansion->occurrences(),
@@ -359,14 +391,17 @@ final class IcalVectorsTest extends VectorsTestCase
             ]),
             $expansion->cutShort,
         );
+
+        return self::withUnread($listed, $expansion->unread);
     }
 
     /** @return array<string, mixed> */
     private static function fired(Input $input): array
     {
-        $alarms = Calendar::read($input->text('text'))->alarms(self::window($input), self::zones($input));
+        $answered = Calendar::read($input->text('text'))->alarms(self::window($input), self::zones($input));
+        $alarms = $input->any('strict') === true ? $answered->strict() : $answered;
 
-        return self::listed(
+        $listed = self::listed(
             $input,
             'fired',
             $alarms->fired(),
@@ -379,6 +414,8 @@ final class IcalVectorsTest extends VectorsTestCase
             ]),
             $alarms->cutShort,
         );
+
+        return self::withUnread($listed, $alarms->unread);
     }
 
     /** @return array<string, mixed> */
@@ -386,7 +423,10 @@ final class IcalVectorsTest extends VectorsTestCase
     {
         $busy = Calendar::read($input->text('text'))->busy(self::window($input), self::zones($input));
 
-        return ['periods' => array_map(self::stretch(...), $busy->periods()), 'cut_short' => $busy->cutShort];
+        $periods = $input->any('strict') === true ? $busy->periods() : $busy->atLeast();
+        $answer = ['periods' => array_map(self::stretch(...), $periods), 'cut_short' => $busy->cutShort];
+
+        return self::withUnread($answer, $busy->unread);
     }
 
     /** A calendar holding the zone's `VTIMEZONE` for the years given. */

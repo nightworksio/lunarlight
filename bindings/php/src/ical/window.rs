@@ -7,7 +7,7 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::Zval;
 use jiff::Timestamp;
 
-use super::{Alarm, Event, When, never_made};
+use super::{Alarm, Event, IcalError, When, never_made};
 use crate::number::whole;
 use crate::time;
 use crate::zone::zoned;
@@ -174,6 +174,28 @@ impl Expansion {
         occurrences.cloned().map(Occurrence).collect()
     }
 
+    /// Why each event that is passed over cannot be read, an `IcalError`
+    /// each, with its line, in the order of the file.
+    ///
+    /// # Errors
+    ///
+    /// None in practice: memory for the list.
+    #[php(getter)]
+    pub fn get_unread(&self) -> Result<Zval, PhpException> {
+        IcalError::listed(self.0.unread())
+    }
+
+    /// The same, read strictly: refused where an event is passed over.
+    ///
+    /// # Errors
+    ///
+    /// An `IcalError`, why the first event of the file that cannot be read is
+    /// not.
+    pub fn strict(&self) -> Result<Self, PhpException> {
+        let strict = self.0.clone().strict();
+        strict.map(Self).map_err(IcalError::thrown)
+    }
+
     /// Whether the bound of the work was met, so that times are missing.
     #[php(getter)]
     pub fn get_cut_short(&self) -> bool {
@@ -267,6 +289,28 @@ impl Alarms {
     /// The firings, in order.
     pub fn fired(&self) -> Vec<Firing> {
         self.0.fired().iter().cloned().map(Firing).collect()
+    }
+
+    /// Why each event that is passed over cannot be read, an `IcalError`
+    /// each, with its line, in the order of the file.
+    ///
+    /// # Errors
+    ///
+    /// None in practice: memory for the list.
+    #[php(getter)]
+    pub fn get_unread(&self) -> Result<Zval, PhpException> {
+        IcalError::listed(self.0.unread())
+    }
+
+    /// The same, read strictly: refused where an event is passed over.
+    ///
+    /// # Errors
+    ///
+    /// An `IcalError`, why the first event of the file that cannot be read is
+    /// not.
+    pub fn strict(&self) -> Result<Self, PhpException> {
+        let strict = self.0.clone().strict();
+        strict.map(Self).map_err(IcalError::thrown)
     }
 
     /// Whether the bound of the work was met, so that firings are missing.

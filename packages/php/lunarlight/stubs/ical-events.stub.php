@@ -365,9 +365,14 @@ namespace Lunarlight\Ical {
     final class Busy
     {
         /**
-         * Whether the bound of the work was met, so that stretches may be missing: what is missing
-         * is never told apart from what is free.
+         * Why each event that is passed over cannot be read, with its line, in the order of the
+         * file.
+         *
+         * @var list<IcalError>
          */
+        public readonly array $unread;
+
+        /** Whether the bound of the work was met, so that stretches may be missing. */
         public readonly bool $cutShort;
 
         private function __construct()
@@ -375,11 +380,26 @@ namespace Lunarlight\Ical {
         }
 
         /**
-         * The stretches, in the order they start.
+         * The stretches, in the order they start: all of them, so that what is in none of them is
+         * free.
+         *
+         * @return list<BusyPeriod>
+         * @throws IcalError where one may be missing: why the first event of the file that cannot be
+         *                   read is not, or of {@see Reason::CutShort} where the bound of the work
+         *                   was met
+         */
+        public function periods(): array
+        {
+        }
+
+        /**
+         * The stretches known to be taken, whatever is missing. Where `unread` has any, or it is
+         * `cutShort`, a time in none of them may be taken too, and is not to be called free without
+         * saying so.
          *
          * @return list<BusyPeriod>
          */
-        public function periods(): array
+        public function atLeast(): array
         {
         }
     }

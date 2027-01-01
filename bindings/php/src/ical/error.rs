@@ -1,18 +1,21 @@
 //! `Lunarlight\Ical\IcalError` and its `Reason`.
 
+use ext_php_rs::convert::IntoZval;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
+use ext_php_rs::types::{ZendHashTable, Zval};
 use lunarlight_ical::{Error, Kind};
 
 use crate::entries::runtime_exception;
 use crate::enumeration;
+use crate::failure;
 use crate::number::whole;
 #[cfg(feature = "problem")]
 use crate::problem::made::explained_if_made;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
 use crate::refused::refused;
-use crate::thrown::thrown_by_factories;
+use crate::thrown::{Made, thrown_by_factories};
 
 /// Why a calendar is not read or not written, by the name each has in every
 /// language.
@@ -64,11 +67,14 @@ pub enum Reason {
     /// An event to be written has a rule but no start, or a time it recurs
     /// at that is not of its start's kind.
     Recurrence,
+    /// The calendar has more times than are worked out, so what is known of
+    /// when it is busy may not be all.
+    CutShort,
 }
 
 impl Reason {
     /// Every case, in the order they are declared.
-    const ALL: [Self; 21] = [
+    const ALL: [Self; 22] = [
         Self::TooLarge,
         Self::LineTooLong,
         Self::TooManyComponents,
@@ -90,6 +96,7 @@ impl Reason {
         Self::Name,
         Self::Control,
         Self::Recurrence,
+        Self::CutShort,
     ];
 
     /// The name of the case, the crate's kind.
@@ -116,6 +123,7 @@ impl Reason {
             Self::Name => "name",
             Self::Control => "control",
             Self::Recurrence => "recurrence",
+            Self::CutShort => "cut_short",
         }
     }
 }
@@ -154,6 +162,7 @@ enumeration::enumeration!(Reason, "Lunarlight\\Ical\\Reason", [
     Name = "Name": "name",
     Control = "Control": "control",
     Recurrence = "Recurrence": "recurrence",
+    CutShort = "CutShort": "cut_short",
 ]);
 
 /// Why a calendar is not read or not written: the reason, where it is and
@@ -234,6 +243,27 @@ impl IcalError {
             reason,
             refusal: Some(refusal),
         })
+    }
+
+    /// Why each event of a calendar that is passed over cannot be read, a
+    /// list of the errors that `strict` throws the first of.
+    ///
+    /// # Errors
+    ///
+    /// None in practice: memory for the list, and a reason PHP has no case
+    /// for yet, which no build of the extension's own crate makes.
+    pub(super) fn listed(unread: &[Error]) -> Result<Zval, PhpException> {
+        let mut list = ZendHashTable::new();
+        for error in unread {
+            let kind = error.kind();
+            let reason = Reason::try_from(kind).map_err(|()| failure::uncased(kind))?;
+            let fields = Self {
+                reason,
+                refusal: Some(*error),
+            };
+            list.push(Made::of(fields, error).object()?.into_zval(false)?)?;
+        }
+        list.into_zval(false).map_err(PhpException::from)
     }
 }
 

@@ -10,6 +10,7 @@ use jiff::tz::TimeZone;
 use super::tree::Holds;
 use super::{
     Alarms, Busy, Component, Event, Expansion, FreeBusy, IcalError, Limits, Property, Window,
+    never_made,
 };
 use crate::asked::Asked;
 use crate::thrown::made_by_factories;
@@ -118,16 +119,9 @@ impl Calendar {
         Component(self.0.component().clone())
     }
 
-    /// Each event it holds, in order.
-    ///
-    /// # Errors
-    ///
-    /// An `IcalError` for the first event that cannot be read.
-    pub fn events(&self) -> Result<Vec<Event>, PhpException> {
-        let events = self.0.events();
-        events
-            .map(|events| events.into_iter().map(Event).collect())
-            .map_err(IcalError::thrown)
+    /// The events it holds, each that can be read and why each other cannot.
+    pub fn events(&self) -> Events {
+        Events(self.0.events())
     }
 
     /// Each free/busy answer it holds, in order.
@@ -143,46 +137,45 @@ impl Calendar {
     }
 
     /// The times its events happen within `window`, in the order they start,
-    /// each recurrence expanded on the wall clock of its start.
+    /// each recurrence expanded on the wall clock of its start. An event that
+    /// cannot be read, or that names a zone nobody knows, is passed over, and
+    /// `unread` says why.
     ///
     /// # Errors
     ///
-    /// An `IcalError` where an event cannot be read, of `Reason::Zone` where a
-    /// name is of no zone among them; a `TypeError` where `zones` is no
-    /// callable or answers neither null nor a string, and what it throws, as
-    /// it is.
+    /// A `TypeError` where `zones` is no callable or answers neither null nor
+    /// a string, and what it throws, as it is.
     pub fn occurrences(
         &self,
         window: &Window,
         zones: Option<&Zval>,
     ) -> Result<Expansion, PhpException> {
-        zoned(zones, |lookup| self.0.occurrences(&window.0, lookup)).map(Expansion)
+        zoned(zones, |lookup| Ok(self.0.occurrences(&window.0, lookup))).map(Expansion)
     }
 
     /// The instants its events' alarms fire at within `window`, in order, each
-    /// with its repeats. A cancelled event's do not fire.
+    /// with its repeats. A cancelled event's do not fire, and neither do
+    /// those of an event `occurrences` passes over.
     ///
     /// # Errors
     ///
-    /// An `IcalError` where an event cannot be read, of `Reason::Zone` where a
-    /// name is of no zone among them; a `TypeError` where `zones` is no
-    /// callable or answers neither null nor a string, and what it throws, as
-    /// it is.
+    /// A `TypeError` where `zones` is no callable or answers neither null nor
+    /// a string, and what it throws, as it is.
     pub fn alarms(&self, window: &Window, zones: Option<&Zval>) -> Result<Alarms, PhpException> {
-        zoned(zones, |lookup| self.0.alarms(&window.0, lookup)).map(Alarms)
+        zoned(zones, |lookup| Ok(self.0.alarms(&window.0, lookup))).map(Alarms)
     }
 
     /// The stretches its events take within `window`: what a booking page
-    /// leaves out of the times it offers.
+    /// leaves out of the times it offers. Nobody knows what time an event
+    /// `occurrences` passes over takes, so `periods` then throws rather than
+    /// call it free, and `atLeast` is what is known to be taken.
     ///
     /// # Errors
     ///
-    /// An `IcalError` where an event cannot be read, of `Reason::Zone` where a
-    /// name is of no zone among them; a `TypeError` where `zones` is no
-    /// callable or answers neither null nor a string, and what it throws, as
-    /// it is.
+    /// A `TypeError` where `zones` is no callable or answers neither null nor
+    /// a string, and what it throws, as it is.
     pub fn busy(&self, window: &Window, zones: Option<&Zval>) -> Result<Busy, PhpException> {
-        zoned(zones, |lookup| self.0.busy(&window.0, lookup)).map(Busy)
+        zoned(zones, |lookup| Ok(self.0.busy(&window.0, lookup))).map(Busy)
     }
 
     /// The file it is written as: content lines folded at 75 octets of UTF-8,
@@ -195,6 +188,54 @@ impl Calendar {
     /// a control character but the tab.
     pub fn write(&self) -> Result<String, PhpException> {
         self.0.write().map_err(IcalError::thrown)
+    }
+}
+
+/// The events of a calendar: each that can be read, in order, and why each
+/// other cannot. A calendar holds the invitations of strangers, so one event
+/// that cannot be read hides no other.
+#[php_class]
+#[php(name = "Lunarlight\\Ical\\Events")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
+pub struct Events(lunarlight_ical::Events);
+
+#[php_impl]
+impl Events {
+    /// Refuses to make one: only the extension does (see `never_made`).
+    ///
+    /// # Errors
+    ///
+    /// Always.
+    #[php(vis = "private")]
+    pub fn __construct() -> Result<Self, PhpException> {
+        never_made()
+    }
+
+    /// Each event that can be read, in the order of the file.
+    pub fn events(&self) -> Vec<Event> {
+        self.0.events().iter().cloned().map(Event).collect()
+    }
+
+    /// Why each event that is passed over cannot be read, an `IcalError`
+    /// each, with its line, in the order of the file.
+    ///
+    /// # Errors
+    ///
+    /// None in practice: memory for the list.
+    #[php(getter)]
+    pub fn get_unread(&self) -> Result<Zval, PhpException> {
+        IcalError::listed(self.0.unread())
+    }
+
+    /// Every event, read strictly: refused where one is passed over.
+    ///
+    /// # Errors
+    ///
+    /// An `IcalError`, why the first event of the file that cannot be read is
+    /// not.
+    pub fn strict(&self) -> Result<Vec<Event>, PhpException> {
+        let events = self.0.clone().strict().map_err(IcalError::thrown)?;
+        Ok(events.into_iter().map(Event).collect())
     }
 }
 

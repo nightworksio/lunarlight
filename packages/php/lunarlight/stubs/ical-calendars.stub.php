@@ -81,6 +81,14 @@ namespace Lunarlight\Ical {
         /** The most times one answer lists; past them it is cut short. */
         public const int MOST_OCCURRENCES = 10_000;
 
+        /**
+         * Why each event that is passed over cannot be read, with its line, in the order of the
+         * file.
+         *
+         * @var list<IcalError>
+         */
+        public readonly array $unread;
+
         /** Whether the bound of the work was met, so that times are missing. */
         public readonly bool $cutShort;
 
@@ -94,6 +102,15 @@ namespace Lunarlight\Ical {
          * @return list<Occurrence>
          */
         public function occurrences(): array
+        {
+        }
+
+        /**
+         * The same, read strictly: refused where an event is passed over.
+         *
+         * @throws IcalError why the first event of the file that cannot be read is not
+         */
+        public function strict(): self
         {
         }
     }
@@ -142,6 +159,14 @@ namespace Lunarlight\Ical {
          */
         public const int MOST_FIRINGS_TRIED = 1_000_000;
 
+        /**
+         * Why each event that is passed over cannot be read, with its line, in the order of the
+         * file.
+         *
+         * @var list<IcalError>
+         */
+        public readonly array $unread;
+
         /** Whether the bound of the work was met, so that firings are missing. */
         public readonly bool $cutShort;
 
@@ -155,6 +180,53 @@ namespace Lunarlight\Ical {
          * @return list<Firing>
          */
         public function fired(): array
+        {
+        }
+
+        /**
+         * The same, read strictly: refused where an event is passed over.
+         *
+         * @throws IcalError why the first event of the file that cannot be read is not
+         */
+        public function strict(): self
+        {
+        }
+    }
+
+    /**
+     * The events of a calendar: each that can be read, in order, and why each other cannot. A
+     * calendar holds the invitations of strangers, so one event that cannot be read hides no other.
+     */
+    final class Events
+    {
+        /**
+         * Why each event that is passed over cannot be read, with its line, in the order of the
+         * file.
+         *
+         * @var list<IcalError>
+         */
+        public readonly array $unread;
+
+        private function __construct()
+        {
+        }
+
+        /**
+         * Each event that can be read, in the order of the file.
+         *
+         * @return list<Event>
+         */
+        public function events(): array
+        {
+        }
+
+        /**
+         * Every event, read strictly: refused where one is passed over.
+         *
+         * @return list<Event>
+         * @throws IcalError why the first event of the file that cannot be read is not
+         */
+        public function strict(): array
         {
         }
     }
@@ -253,13 +325,8 @@ namespace Lunarlight\Ical {
         {
         }
 
-        /**
-         * Each event it holds, in order.
-         *
-         * @return list<Event>
-         * @throws IcalError for the first event that cannot be read
-         */
-        public function events(): array
+        /** The events it holds, each that can be read and why each other cannot. */
+        public function events(): Events
         {
         }
 
@@ -275,11 +342,10 @@ namespace Lunarlight\Ical {
 
         /**
          * The times its events happen within `window`, in the order they start, each recurrence
-         * expanded on the wall clock of its start.
+         * expanded on the wall clock of its start. An event that cannot be read, or that names a
+         * zone nobody knows, is passed over, and `unread` says why.
          *
          * @param (callable(string): ?string)|null $zones
-         * @throws IcalError where an event cannot be read, of {@see Reason::Zone} where a name is
-         *                   of no zone among them
          * @throws TypeError where `zones` is no callable or answers neither null nor a string, and
          *                   what it throws, as it is
          */
@@ -289,11 +355,10 @@ namespace Lunarlight\Ical {
 
         /**
          * The instants its events' alarms fire at within `window`, in order, each with its repeats.
-         * A cancelled event's do not fire.
+         * A cancelled event's do not fire, and neither do those of an event `occurrences` passes
+         * over.
          *
          * @param (callable(string): ?string)|null $zones
-         * @throws IcalError where an event cannot be read, of {@see Reason::Zone} where a name is
-         *                   of no zone among them
          * @throws TypeError where `zones` is no callable or answers neither null nor a string, and
          *                   what it throws, as it is
          */
@@ -303,11 +368,11 @@ namespace Lunarlight\Ical {
 
         /**
          * The stretches its events take within `window`: what a booking page leaves out of the
-         * times it offers.
+         * times it offers. Nobody knows what time an event `occurrences` passes over takes, so
+         * `periods` then throws rather than call it free, and `atLeast` is what is known to be
+         * taken.
          *
          * @param (callable(string): ?string)|null $zones
-         * @throws IcalError where an event cannot be read, of {@see Reason::Zone} where a name is
-         *                   of no zone among them
          * @throws TypeError where `zones` is no callable or answers neither null nor a string, and
          *                   what it throws, as it is
          */

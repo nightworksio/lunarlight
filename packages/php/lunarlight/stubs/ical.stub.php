@@ -90,6 +90,12 @@ namespace Lunarlight\Ical {
          * start's kind.
          */
         case Recurrence = 'recurrence';
+
+        /**
+         * The calendar has more times than are worked out, so what is known of when it is busy may
+         * not be all.
+         */
+        case CutShort = 'cut_short';
     }
 
     /**

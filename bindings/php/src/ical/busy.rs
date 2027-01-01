@@ -134,13 +134,39 @@ impl Busy {
         never_made()
     }
 
-    /// The stretches, in the order they start.
-    pub fn periods(&self) -> Vec<BusyPeriod> {
-        self.0.periods().iter().copied().map(BusyPeriod).collect()
+    /// The stretches, in the order they start: all of them, so that what is
+    /// in none of them is free.
+    ///
+    /// # Errors
+    ///
+    /// An `IcalError` where one may be missing: why the first event of the
+    /// file that cannot be read is not, or of `Reason::CutShort` where the
+    /// bound of the work was met.
+    pub fn periods(&self) -> Result<Vec<BusyPeriod>, PhpException> {
+        let periods = self.0.periods().map_err(IcalError::thrown)?;
+        Ok(periods.iter().copied().map(BusyPeriod).collect())
+    }
+
+    /// The stretches known to be taken, whatever is missing. Where `unread`
+    /// has any, or it is `cutShort`, a time in none of them may be taken too,
+    /// and is not to be called free without saying so.
+    pub fn at_least(&self) -> Vec<BusyPeriod> {
+        self.0.at_least().iter().copied().map(BusyPeriod).collect()
+    }
+
+    /// Why each event that is passed over cannot be read, an `IcalError`
+    /// each, with its line, in the order of the file.
+    ///
+    /// # Errors
+    ///
+    /// None in practice: memory for the list.
+    #[php(getter)]
+    pub fn get_unread(&self) -> Result<Zval, PhpException> {
+        IcalError::listed(self.0.unread())
     }
 
     /// Whether the bound of the work was met, so that stretches may be
-    /// missing: what is missing is never told apart from what is free.
+    /// missing.
     #[php(getter)]
     pub fn get_cut_short(&self) -> bool {
         self.0.cut_short()

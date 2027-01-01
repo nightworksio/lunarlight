@@ -119,9 +119,35 @@ final class IcalClassesTest extends TestCase
         [$found] = $calendar->occurrences($window, $zones)->occurrences();
         self::assertSame('07:00', $found->starts->format('H:i'));
         self::assertStringContainsString("BEGIN:VTIMEZONE\r\n", $calendar->withTimeZones($zones)->write());
-        $unknown = Printing::thrown(static fn(): mixed => $calendar->occurrences($window));
+        $passed = $calendar->occurrences($window);
+        self::assertSame([], $passed->occurrences());
+        $unknown = Printing::thrown(static fn(): mixed => $passed->strict());
         self::assertInstanceOf(IcalError::class, $unknown);
         self::assertSame(Reason::Zone, $unknown->reason);
+    }
+
+    public function testAnEventThatCannotBeReadHidesNoOtherAndItsTimeIsNotCalledFree(): void
+    {
+        $file = implode("\r\n", [
+            'BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'UID:bad', 'DTSTART:tomorrow', 'END:VEVENT', 'BEGIN:VEVENT', 'UID:read',
+            'DTSTART:20260701T090000Z', 'DTEND:20260701T100000Z', 'END:VEVENT', 'END:VCALENDAR', '',
+        ]);
+        $calendar = Calendar::read($file);
+        $window = new Window(new DateTimeImmutable('2026-07-01'), new DateTimeImmutable('2026-07-02'));
+        $events = $calendar->events();
+        self::assertSame(['read'], array_map(static fn(Event $event): ?string => $event->uid(), $events->events()));
+        $busy = $calendar->busy($window);
+        self::assertCount(1, $busy->atLeast());
+        foreach ([$events, $calendar->occurrences($window), $calendar->alarms($window), $busy] as $answer) {
+            [$why] = $answer->unread;
+            self::assertSame([Reason::Value, 4], [$why->reason, $why->fileLine]);
+            self::assertSame('line 4: a value cannot be read or written as its type', $why->getMessage());
+        }
+        foreach ([$events->strict(...), $busy->periods(...)] as $asked) {
+            $refused = Printing::thrown(static fn(): mixed => $asked());
+            self::assertInstanceOf(IcalError::class, $refused);
+            self::assertSame([Reason::Value, 4], [$refused->reason, $refused->fileLine]);
+        }
     }
 
     /** @return array<string, array{Closure(): mixed, class-string<Throwable>, string}> */
@@ -239,7 +265,7 @@ final class IcalClassesTest extends TestCase
             static fn(string $line): bool => str_starts_with($line, 'BEGIN:'),
         ));
         $read = Calendar::read($file);
-        [$event, $free] = [$read->events()[0], $read->freeBusy()[0]];
+        [$event, $free] = [$read->events()->strict()[0], $read->freeBusy()[0]];
         self::assertSame(
             [$event->line, $event->alarms()[0]->line, $free->line, $free->components()[0]->line],
             array_map(static fn(int $at): int => $at + 1, \array_slice($begins, 1)),

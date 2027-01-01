@@ -22,7 +22,7 @@ use ext_php_rs::builders::ModuleBuilder;
 
 pub(crate) use alarm::{Alarm, Related, Trigger};
 pub(crate) use busy::{Busy, BusyPeriod, BusyType, FreeBusy};
-pub(crate) use calendar::{Calendar, Text};
+pub(crate) use calendar::{Calendar, Events, Text};
 pub(crate) use error::{IcalError, Reason};
 pub(crate) use event::{Event, Range, Rdate, Status, Transparency};
 pub(crate) use limits::Limits;
@@ -59,6 +59,7 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .identity_class::<Alarm>()
         .identity_class::<Rdate>()
         .identity_class::<Event>()
+        .identity_class::<Events>()
         .identity_class::<BusyPeriod>()
         .identity_class::<Busy>()
         .identity_class::<FreeBusy>()
