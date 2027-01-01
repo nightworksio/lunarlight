@@ -560,9 +560,10 @@ in from JavaScript.
   both `fetch`es as ports of their own names, by `Ports::http` and
   `Ports::http_named`.
 - **A request sent again** waits for the first by the runtime's `setTimeout`,
-  and work that is `finishing` goes on with the promise of its answer: in a
-  process by itself, and in a Worker where the answer is handed to
-  `waitUntil`.
+  and work that is `finishing` goes on with the promise of its answer. It alone is
+  handed to `given.waitUntil` before it begins, by the `Lasting` beside its
+  request, as a Worker cuts a request whose client hung up. A Worker that hands
+  in no `waitUntil` is told so once, by an error on the console.
 - **An object's one alarm.** A class that extends the one of `object.js` may
   use the alarm too. The wakes set it only for sooner than it is, and never
   clear it, and its `alarm` answers the jobs it ran and when the next wake is
