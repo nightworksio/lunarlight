@@ -62,8 +62,8 @@ not.
    release of them adds and breaks nothing a caller is handed.
 
 6. **The component bounds the depth, not the parser.** Each parser calls itself
-   once for each level of a source. `php-rs-parser` stops at a depth that can
-   take four megabytes of stack, and `syn` and oxc do not stop. A thread has two
+   once for each level of a source. `php-rs-parser` stops at a depth that takes
+   about a megabyte of stack, and `syn` and oxc do not stop. A thread has two
    and a wasm module has one, and a process that passes the end of its stack is
    gone. So the tokens are read first, in a loop, and what nests too deep never
    reaches a parser. In JavaScript, only the parser knows whether a `/` divides
