@@ -130,10 +130,10 @@ pub(crate) struct Scheduled {
 /// A batch of SQS's messages is an object whose `Records` are each of the
 /// `eventSource` `aws:sqs`; a scheduled event one whose `detail-type` is
 /// `Scheduled Event` and whose `source` is `aws.events`, a rule's, or
-/// `aws.scheduler`, a schedule's of Scheduler. Anything else is [`Event::Other`]. An event that is no JSON, nests too deep or names a
-/// member twice is unreadable, as `lunarlight-aws` reads a request: a
-/// member named twice is read as the first by some readers and the last by
-/// others.
+/// `aws.scheduler`, a schedule's of Scheduler. Anything else is
+/// [`Event::Other`]. An event that is no JSON, nests too deep or names a
+/// member twice is unreadable, as `lunarlight-aws` reads a request: a member
+/// named twice is read as the first by some readers and the last by others.
 pub(crate) fn read(event: &[u8]) -> Event {
     let Ok(text) = std::str::from_utf8(event) else {
         return Event::Unreadable("the event is not UTF-8");
@@ -218,8 +218,8 @@ fn record(node: &Node<'_>) -> Option<Record> {
 /// The scheduled event `root` holds: the name of its first resource, whose
 /// ARN holds `sender`, the kind of it, after the last `/`, as a rule on
 /// another bus than the default names its bus before it, and a schedule its
-/// group; and its `time`, as RFC 3339
-/// writes an instant, where the system's clock holds it.
+/// group; and its `time`, as RFC 3339 writes an instant, where the system's
+/// clock holds it.
 fn scheduled(root: &Node<'_>, sender: &str) -> Option<Scheduled> {
     let arn = root
         .get(Step::Key("resources"))?
