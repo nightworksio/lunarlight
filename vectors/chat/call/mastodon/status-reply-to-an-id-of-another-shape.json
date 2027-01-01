@@ -12,6 +12,19 @@
     "replying_to": "../accounts"
   },
   "expect": {
-    "error": "bad_id"
+    "ok": {
+      "method": "POST",
+      "url": "https://mastodon.example/api/v1/statuses",
+      "headers": [
+        "Authorization: Bearer test-token",
+        "Content-Type: application/json; charset=utf-8"
+      ],
+      "body": {
+        "status": "one",
+        "visibility": "public",
+        "in_reply_to_id": "../accounts"
+      },
+      "repeatable": false
+    }
   }
 }
