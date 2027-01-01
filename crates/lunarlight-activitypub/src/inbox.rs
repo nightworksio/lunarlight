@@ -399,11 +399,12 @@ impl Inbox {
             demanded.components.extend(parts);
         }
         if bodied {
-            // A body is covered through either digest: `Content-Digest`,
-            // and a `Digest` where the signature covers that alone.
+            // A body is covered through either digest: a `Digest` where the
+            // signature covers that, and `Content-Digest` is demanded of any
+            // other.
             let content = Component::field(CONTENT_DIGEST);
             let digest = Component::field(DIGEST);
-            let signs = covers(&digest) && !covers(&content);
+            let signs = covers(&digest);
             demanded
                 .components
                 .push(if signs { digest } else { content });
