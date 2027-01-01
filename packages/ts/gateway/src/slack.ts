@@ -26,7 +26,9 @@ import {
     type HttpResponse,
     type Unanswered,
     httpRequest,
+    rateLimited,
     refusedBeforeSending,
+    succeeded,
     unwritable,
 } from '@nightworksio/lunarlight-http';
 import { quoted } from '@nightworksio/lunarlight-json';
@@ -735,13 +737,13 @@ export class Session {
         }
         const { status } = answer;
         const unaddressed = { again: undefined, cause: { kind: 'unaddressed', status } } as const;
+        if (rateLimited(answer)) {
+            return { ...unaddressed, again: retryAfter(answer) };
+        }
         if (status === 401 || status === 403) {
             return { stop: new GatewayError('refused', { status }) };
         }
-        if (status === 429) {
-            return { ...unaddressed, again: retryAfter(answer) };
-        }
-        if (status < 200 || status > 299) {
+        if (!succeeded(answer)) {
             return unaddressed;
         }
         const body = bodyText(answer);
