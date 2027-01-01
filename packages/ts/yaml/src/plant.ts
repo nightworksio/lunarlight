@@ -10,8 +10,9 @@
 import { trimmedEnd } from '@nightworksio/lunarlight-shared';
 
 import { headerEnd, lineStop } from './block.ts';
-import { column, dash, lineEnd, type Target } from './edit.ts';
+import type { Target } from './edit.ts';
 import { blockOf, ITEM, type Layout } from './layout.ts';
+import { column, dash, lineEnd } from './places.ts';
 import { own } from './properties.ts';
 import type { Options } from './read.ts';
 import type { Piece } from './tree.ts';
