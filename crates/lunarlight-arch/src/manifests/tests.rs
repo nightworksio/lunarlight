@@ -1,8 +1,6 @@
 use super::*;
 use crate::table::TABLE;
 
-const FILE: &str = "crates/lunarlight-arch/src/table.rs";
-
 fn outside(manifest: &str) -> Vec<(usize, String)> {
     outside_the_table(manifest)
         .into_iter()
