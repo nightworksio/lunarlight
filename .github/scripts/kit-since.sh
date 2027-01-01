@@ -32,7 +32,7 @@ git rev-list --no-walk=sorted --end-of-options "${commits[@]}" > "${scratch}/com
 while IFS= read -r commit; do
   if git diff --quiet --end-of-options "$commit" HEAD -- .; then
     : > "${scratch}/${commit}"
-  elif ! EVENT=push BASE="$commit" bash -euo pipefail -c "$LIST" > "${scratch}/listing" < /dev/null; then
+  elif ! EVENT=push BASE="$commit" env -u GH_TOKEN -u GITHUB_TOKEN bash -euo pipefail -c "$LIST" > "${scratch}/listing" < /dev/null; then
     echo "::warning::kit-since: what changed since ${commit} could not be listed, so its proof counts for no mutant of the change"
     continue
   else
