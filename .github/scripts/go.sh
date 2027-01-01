@@ -84,6 +84,11 @@ timed() {
   (cd "$module" && go test -count=1 -run '^TestALongTextIsReadOnceWhateverItRepeats$' ./secret)
 }
 
+# How long the tests of one package may take. Under the race detector redact's
+# vectors take some ten minutes, go test's own limit, a value of 14 MB and
+# each text cut at every place among them.
+longest=20m
+
 # The engine the packages embed, which no step but wasm writes.
 built() {
   if [[ ! -f "$engine" ]]; then
@@ -146,7 +151,7 @@ step() {
     vectors)
       held
       built
-      (cd "$module" && CGO_ENABLED=1 go test -race -count=1 ./...)
+      (cd "$module" && CGO_ENABLED=1 go test -race -timeout="$longest" -count=1 ./...)
       timed
       ;;
     coverage)
@@ -155,7 +160,7 @@ step() {
       local packages profile total
       packages="$(cd "$module" && go list ./... | grep -v '/internal/vectors$' | paste -sd, -)"
       profile="$(mktemp)"
-      (cd "$module" && CGO_ENABLED=1 go test -race -count=1 -coverpkg="$packages" -coverprofile="$profile" ./...)
+      (cd "$module" && CGO_ENABLED=1 go test -race -timeout="$longest" -count=1 -coverpkg="$packages" -coverprofile="$profile" ./...)
       timed
       total="$(cd "$module" && go tool cover -func="$profile" | awk '$1 == "total:" { print $3 }')"
       if [[ "$total" != 100.0% ]]; then
