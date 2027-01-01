@@ -1,0 +1,32 @@
+{
+  "component": "ledger",
+  "case": "moments/a-clock-behind-runs-nothing-already-run",
+  "input": {
+    "moment": "2026-01-01T09:00:00Z",
+    "again": 60,
+    "at": [
+      "2026-01-01T09:30:00Z",
+      "2026-01-01T09:10:00Z",
+      "2026-01-01T09:30:59Z",
+      "2026-01-01T09:31:00Z"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "taken": "run",
+        "due": "2026-01-01T09:00:00Z"
+      },
+      {
+        "taken": "not_due"
+      },
+      {
+        "taken": "not_due"
+      },
+      {
+        "taken": "run",
+        "due": "2026-01-01T09:00:00Z"
+      }
+    ]
+  }
+}
