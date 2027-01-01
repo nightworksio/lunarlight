@@ -1,0 +1,34 @@
+{
+  "component": "re2",
+  "case": "groups/each-group-by-its-name",
+  "input": {
+    "expressions": [
+      "",
+      ".*",
+      "abba",
+      "ab(b)a",
+      "ab(.*)a",
+      "(.*)ab(.*)a",
+      "(.*)(ab)(.*)a",
+      "(.*)((a)b)(.*)a",
+      "(.*)(\\(ab)(.*)a",
+      "(.*)(\\(a\\)b)(.*)a",
+      "(?P<foo>.*)(?P<bar>(a)b)(?P<foo>.*)a"
+    ]
+  },
+  "expect": {
+    "ok": [
+      [null],
+      [null],
+      [null],
+      [null, null],
+      [null, null],
+      [null, null, null],
+      [null, null, null, null],
+      [null, null, null, null, null],
+      [null, null, null, null],
+      [null, null, null, null],
+      [null, "foo", "bar", null, "foo"]
+    ]
+  }
+}
