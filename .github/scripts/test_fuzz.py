@@ -200,16 +200,16 @@ class Deadline(unittest.TestCase):
         """Each run taking the most it can, which its outer limit holds it
         to: its last input as slow as libFuzzer lets one be."""
         targets = len(fuzz("--targets"))
-        for build in (0, 300, 1200, 2400, 2990):
+        for build in (0, 300, 1200, 2400, 3290):
             with self.subTest(build=build):
-                self.assertGreaterEqual(self.ran(3000, build, targets, most)[1], 0)
+                self.assertGreaterEqual(self.ran(3300, build, targets, most)[1], 0)
 
     def test_every_target_runs_where_each_starts_as_quickly_as_it_is_planned_to(self):
         targets = len(fuzz("--targets"))
         start = 10  # fuzz.sh's `startup`, what it plans a start to take
         for build in (0, 300, 900):
             with self.subTest(build=build):
-                ran, left = self.ran(3000, build, targets, lambda each: each + start)
+                ran, left = self.ran(3300, build, targets, lambda each: each + start)
                 self.assertEqual(ran, targets)
                 self.assertGreaterEqual(left, 0)
 
