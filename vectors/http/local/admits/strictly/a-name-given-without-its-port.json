@@ -1,0 +1,24 @@
+{
+  "component": "http",
+  "case": "local/admits/strictly/a-name-given-without-its-port",
+  "input": {
+    "listening": {
+      "port": 80,
+      "encrypted": false,
+      "beyond": false,
+      "strictly": true,
+      "names": [
+        "box.home.example"
+      ]
+    },
+    "headers": [
+      [
+        "Host",
+        "box.home.example"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "host"
+  }
+}

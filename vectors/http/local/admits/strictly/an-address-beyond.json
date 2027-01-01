@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "local/admits/strictly/an-address-beyond",
+  "input": {
+    "listening": {
+      "port": 8080,
+      "encrypted": false,
+      "beyond": true,
+      "strictly": true,
+      "names": []
+    },
+    "headers": [
+      [
+        "Host",
+        "192.168.1.20:8080"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": true
+  }
+}

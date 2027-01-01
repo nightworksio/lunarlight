@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "local/admits/strictly/a-host-with-the-port-of-http",
+  "input": {
+    "listening": {
+      "port": 80,
+      "encrypted": false,
+      "beyond": false,
+      "strictly": true,
+      "names": []
+    },
+    "headers": [
+      [
+        "Host",
+        "127.0.0.1:80"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": true
+  }
+}
