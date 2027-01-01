@@ -175,13 +175,7 @@ describe('a statement', () => {
     });
 
     test('of a compound attestation vouches for what the most of them did', () => {
-        expect(STRENGTH).toEqual([
-            'none',
-            'self',
-            'uncertified',
-            'certified_expired',
-            'certified',
-        ]);
+        expect(STRENGTH).toEqual(['none', 'self', 'uncertified', 'certified_expired', 'certified']);
     });
 
     const every = ['ver', 'alg', 'x5c', 'sig', 'certInfo', 'pubArea'];
