@@ -1,5 +1,7 @@
 use std::error::Error as _;
 
+use lunarlight_store::MigrateError;
+
 use super::*;
 
 fn list() -> Migrations {
