@@ -160,12 +160,9 @@ func (t Totp) Check(ctx context.Context, now time.Time, presented string, after 
 	if after != nil {
 		request["after"] = *after
 	}
-	var held *int64
-	if err := asked(ctx, "lunarlight_token_totp_check", request, secrets, &held); err != nil {
+	held, err := asked[*int64](ctx, "lunarlight_token_totp_check", request, secrets)
+	if err != nil || held == nil {
 		return 0, false, err
-	}
-	if held == nil {
-		return 0, false, nil
 	}
 	return *held, true, nil
 }

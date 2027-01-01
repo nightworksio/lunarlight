@@ -114,16 +114,13 @@ func (z *Zone) String() string {
 	return "Zone(" + z.name + ")"
 }
 
-// asked is what the engine's function name answers request of the zone,
-// read into v.
-func (z *Zone) asked(ctx context.Context, name string, request map[string]any, v any) error {
-	_, err := native.Run(ctx, component, func(f *native.Frame) (struct{}, error) {
-		if _, err := f.Call(name, f.Handle(z.handle), f.JSON(request), f.OutBuffer()); err != nil {
-			return struct{}{}, err
-		}
-		return struct{}{}, f.TakeJSON(v)
+// asked is what the engine's function name answers request of zone, read
+// into a T.
+func asked[T any](ctx context.Context, zone *Zone, name string, request map[string]any) (T, error) {
+	read, err := native.Run(ctx, component, func(f *native.Frame) (T, error) {
+		return native.JSONOf[T](f, name, f.Handle(zone.handle), f.JSON(request))
 	})
-	return raised(err)
+	return read, raised(err)
 }
 
 // Fires is the first count instants expression fires at after the instant
@@ -131,9 +128,7 @@ func (z *Zone) asked(ctx context.Context, name string, request map[string]any, v
 // more before the end of the year 9999. It refuses an expression that is
 // none with an [*Error].
 func (z *Zone) Fires(ctx context.Context, expression, after string, count int64) ([]string, error) {
-	var fired []string
-	err := z.asked(ctx, "lunarlight_schedule_fires", map[string]any{"cron": expression, "after": after, "count": count}, &fired)
-	return fired, err
+	return asked[[]string](ctx, z, "lunarlight_schedule_fires", map[string]any{"cron": expression, "after": after, "count": count})
 }
 
 // Stretch is the stretch of a window an instant is in or comes before:
@@ -149,9 +144,7 @@ type Stretch struct {
 // each instant of at is in or comes before. It refuses a window that is
 // none with an [*Error].
 func (z *Zone) Quiet(ctx context.Context, window string, at []string) ([]Stretch, error) {
-	var stretches []Stretch
-	err := z.asked(ctx, "lunarlight_schedule_quiet", map[string]any{"window": window, "at": instants(at)}, &stretches)
-	return stretches, err
+	return asked[[]Stretch](ctx, z, "lunarlight_schedule_quiet", map[string]any{"window": window, "at": instants(at)})
 }
 
 // Weekly is a window of chosen days as every language writes it, and the
@@ -164,9 +157,7 @@ type Weekly struct {
 // Weekly is the same as [Zone.Quiet] of a window of chosen days of the
 // week, written as `Mon-Fri 22:00-07:00; Sat-Sun`.
 func (z *Zone) Weekly(ctx context.Context, window string, at []string) (Weekly, error) {
-	var weekly Weekly
-	err := z.asked(ctx, "lunarlight_schedule_weekly", map[string]any{"window": window, "at": instants(at)}, &weekly)
-	return weekly, err
+	return asked[Weekly](ctx, z, "lunarlight_schedule_weekly", map[string]any{"window": window, "at": instants(at)})
 }
 
 // instants is at as a list, empty where there are none.
