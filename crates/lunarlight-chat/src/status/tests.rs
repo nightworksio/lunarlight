@@ -75,21 +75,80 @@ fn a_written_edit_says_a_warning_only_where_there_is_one() {
 }
 
 #[test]
-fn a_link_that_claims_a_post_is_the_callers_to_vouch_for() {
+fn the_last_link_alone_is_the_callers_to_vouch_for() {
     let bare = Statuses::new();
-    let text = format!("see https://a.example/#{}-k", crate::MARKING);
     let said = |status: &WrittenStatus<'_>| {
-        let posted = sent(&mastodon().status_written(status, None).unwrap()).2;
-        let edited = sent(&mastodon().status_rewritten(&kept("1"), status).unwrap()).2;
-        assert_eq!(posted["status"], edited["status"]);
-        posted["status"].as_str().unwrap().to_owned()
+        let posted = mastodon().status_written(status, None);
+        let edited = mastodon().status_rewritten(&kept("1"), status);
+        let of = |made: Result<Request, Error>| {
+            made.map(|request| sent(&request).2["status"].as_str().unwrap().to_owned())
+                .map_err(|error| error.reason())
+        };
+        let (posted, edited) = (of(posted), of(edited));
+        assert_eq!(posted, edited);
+        posted
     };
-    let status = WrittenStatus::new(&text, &bare);
-    assert_eq!(
-        said(&status),
-        format!("see https://a.example/#{}~k", crate::MARKING)
-    );
-    assert_eq!(said(&status.vouching_for_its_links()), text);
+    let theirs = "\u{201c}see https://a.example/#lunarlight-a\u{201d}\n\n ";
+    let harmless = "\u{201c}see https://a.example/#lunarlight~a\u{201d}\n\n ";
+    for own in [
+        "https://own.example/2?a=b#lunarlight-k",
+        "http://own.example/#lunarlight-eu.k-2",
+    ] {
+        let text = format!("{theirs}{own}");
+        let status = WrittenStatus::new(&text, &bare);
+        let all = text.replace("lunarlight-", "lunarlight~");
+        assert_eq!(said(&status), Ok(all));
+        let vouched = said(&status.vouching_for_its_last_link());
+        assert_eq!(vouched, Ok(format!("{harmless}{own}")));
+        let alone = WrittenStatus::new(own, &bare).vouching_for_its_last_link();
+        assert_eq!(said(&alone), Ok(own.to_owned()));
+    }
+    for end in [
+        "",
+        "https://own.example/2",
+        "https://own.example/#other-k",
+        "https://own.example/#lunarlight-K",
+        "https://own.example/#lunarlight-k ",
+        "https://own.example/#lunarlight-k @ann@a.example",
+        "https://own.example/#lunarlight-k.",
+        "(https://own.example/#lunarlight-k",
+        "own.example/#lunarlight-k",
+        "#lunarlight-k",
+        "https://a.example/#lunarlight-a#lunarlight-k",
+    ] {
+        let text = format!("{theirs}{end}");
+        let status = WrittenStatus::new(&text, &bare).vouching_for_its_last_link();
+        assert_eq!(said(&status), Err(Kind::BadMarker), "{end}");
+    }
+}
+
+#[test]
+fn an_unusual_id_is_replied_to_in_the_body_and_goes_into_no_path() {
+    let bare = Statuses::new();
+    let status = WrittenStatus::new("one", &bare);
+    let long = "!".repeat(crate::MOST_ID_BYTES);
+    for id in ["../accounts?a=b", "a\"\n\u{202e}b", "..", long.as_str()] {
+        let before = Posted::kept_unusual(id).unwrap();
+        assert_eq!((before.id(), before.unusual_id()), (None, Some(id)));
+        let request = mastodon()
+            .status_written(&status.replying_to(&before), None)
+            .unwrap();
+        let (_, url, body) = sent(&request);
+        assert_eq!(url, "https://social.example/api/v1/statuses");
+        assert_eq!(body["in_reply_to_id"], id);
+        for refused in [
+            mastodon().status_rewritten(&before, &status),
+            mastodon().delete(&before),
+        ] {
+            assert_eq!(refused.unwrap_err().reason(), Kind::BadId, "{id}");
+        }
+    }
+    // One in Mastodon's own shape is the status kept under it.
+    assert_eq!(Posted::kept_unusual("41").unwrap(), kept("41"));
+    for id in ["", &format!("{long}!")] {
+        let refused = Posted::kept_unusual(id).unwrap_err();
+        assert_eq!(refused.reason(), Kind::BadId);
+    }
 }
 
 #[test]

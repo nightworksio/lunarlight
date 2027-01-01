@@ -47,7 +47,8 @@ pub enum Kind {
     /// tags are more than the vendor takes.
     BadTag,
     /// A post's marker, or the name a target marks posts under, is not
-    /// written as one is.
+    /// written as one is, or a status whose last link is vouched for ends
+    /// with none that carries one.
     BadMarker,
     /// A command's prefix is not one word a member writes.
     BadCommand,

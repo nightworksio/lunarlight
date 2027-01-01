@@ -35,7 +35,7 @@ fn a_status_id_of_another_shape_is_told_apart_as_the_server_gave_it() {
 }
 
 #[test]
-fn an_unusual_id_is_kept_up_to_the_longest_id_and_takes_no_request() {
+fn an_unusual_id_is_kept_up_to_the_longest_id_and_names_nothing_to_delete() {
     let [.., mastodon] = targets();
     let long = "!".repeat(MOST_ID_BYTES);
     let quoted = |id: &str| format!(r#""{id}""#);

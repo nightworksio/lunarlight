@@ -54,7 +54,9 @@ impl<'a> WrittenStatus<'a> {
         }
     }
 
-    /// The same status, in reply to `before`.
+    /// The same status, in reply to `before`, whose id may be an
+    /// [unusual](Posted::unusual_id) one: it is written into the request's
+    /// JSON alone, which escapes it, and never into an address.
     #[must_use]
     pub const fn replying_to(self, before: &'a Posted) -> Self {
         Self {
@@ -63,16 +65,22 @@ impl<'a> WrittenStatus<'a> {
         }
     }
 
-    /// The same status, each link in it the caller's own word, so that one
-    /// that ends as the target's marker does is posted as it is written.
+    /// The same status, the link it ends with the caller's own, which
+    /// carries the marker the target reads the status back by, and is posted
+    /// as it is written.
     ///
-    /// Without this such a link's fragment has its `-` written `~`, as in
-    /// the text of every post: a status is known by the marker its last
-    /// link carries, and a text that quotes a stranger may hold the link of
-    /// another post. So this is for a text whose links the caller wrote,
-    /// such as one that carries its own marker.
+    /// A status is known by the marker its last link carries, and a text
+    /// that quotes a stranger may hold the link of another post. So each
+    /// other link that carries one, and without this the last as well, has
+    /// the `-` of its marker written `~`, as in the text of every post, and
+    /// not another byte of the text is changed.
+    ///
+    /// The text must end with the link and nothing after it, white space or
+    /// the start of the text before it, and it is refused where it does not:
+    /// a mention or a stranger's link that stood last would be read in its
+    /// place.
     #[must_use]
-    pub const fn vouching_for_its_links(self) -> Self {
+    pub const fn vouching_for_its_last_link(self) -> Self {
         Self {
             vouched: true,
             ..self
@@ -86,12 +94,19 @@ impl<'a> WrittenStatus<'a> {
     }
 
     /// The text as `target` posts it.
-    fn posted(&self, target: &Target) -> Cow<'a, str> {
-        if self.vouched {
-            Cow::Borrowed(self.text)
-        } else {
-            target.unclaimed(self.text)
+    fn posted(&self, target: &Target) -> Result<Cow<'a, str>, Error> {
+        if !self.vouched {
+            return Ok(target.unclaimed(self.text));
         }
+        let before = self
+            .text
+            .trim_end_matches(|letter: char| !letter.is_whitespace());
+        let own = self
+            .text
+            .strip_prefix(before)
+            .filter(|link| target.marks(link))
+            .ok_or_else(|| Error::of(Kind::BadMarker, target.vendor))?;
+        Ok(Cow::Owned([&*target.unclaimed(before), own].concat()))
     }
 }
 
@@ -112,16 +127,21 @@ impl Target {
     ///
     /// [`Kind::Unsupported`] for a target that is not a Mastodon account;
     /// [`Kind::BadId`] where the status replied to is another vendor's or
-    /// has no id, as one whose id is [unusual](Posted::unusual_id) has
-    /// none; [`Kind::TooNarrow`], with the [`sizes`](Error::sizes), past
-    /// the target's own bound.
+    /// has no id; [`Kind::BadMarker`] where the text is
+    /// [vouched for](WrittenStatus::vouching_for_its_last_link) and ends
+    /// with no link that carries a marker of the target's;
+    /// [`Kind::TooNarrow`], with the [`sizes`](Error::sizes), past the
+    /// target's own bound.
     pub fn status_written(
         &self,
         status: &WrittenStatus<'_>,
         key: Option<&IdempotencyKey>,
     ) -> Result<Request, Error> {
         let base = self.mastodon_server()?;
-        let before = status.before.map(|before| self.aimed(before)).transpose()?;
+        let before = status
+            .before
+            .map(|before| before.unusual_id().map_or_else(|| self.aimed(before), Ok))
+            .transpose()?;
         let text = self.held_status(status)?;
         let body = post_body(status.shown, &text, before);
         let request = under(Method::Post, base, "api/v1/statuses");
@@ -144,9 +164,10 @@ impl Target {
     ///
     /// # Errors
     ///
-    /// [`Kind::Unsupported`] and [`Kind::TooNarrow`] as
-    /// [`status_written`](Self::status_written), and [`Kind::BadId`] where
-    /// `message` is another vendor's or has no id.
+    /// [`Kind::Unsupported`], [`Kind::BadMarker`] and [`Kind::TooNarrow`]
+    /// as [`status_written`](Self::status_written), and [`Kind::BadId`]
+    /// where `message` is another vendor's or has no id, as one whose id is
+    /// [unusual](Posted::unusual_id) has none: it would go into a path.
     pub fn status_rewritten(
         &self,
         message: &Posted,
@@ -163,7 +184,7 @@ impl Target {
     /// The text of `status` as it is posted, held to the target's own bound
     /// of a whole message where it sets one.
     fn held_status<'s>(&self, status: &WrittenStatus<'s>) -> Result<Cow<'s, str>, Error> {
-        let text = status.posted(self);
+        let text = status.posted(self)?;
         let count = status_counted(status.shown, &text);
         match self.limits.most_message() {
             Some(most) if count > most => {

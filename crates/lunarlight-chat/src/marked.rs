@@ -10,6 +10,7 @@
 use std::borrow::Cow;
 
 use crate::error::{Error, Kind};
+use crate::post::web;
 use crate::target::{Target, Way};
 use crate::vendor::Vendor;
 
@@ -76,6 +77,12 @@ impl Target {
         } else {
             Cow::Borrowed(text)
         }
+    }
+
+    /// Whether `link` is a web address that carries a marker as the target
+    /// writes one.
+    pub(crate) fn marks(&self, link: &str) -> bool {
+        web(link) && self.marked_link(link).is_some()
     }
 
     /// Whether it is a Discord webhook that writes a post's marker on its
