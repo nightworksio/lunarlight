@@ -98,7 +98,7 @@ fn a_delivery_that_fails_its_check_reaches_no_handler_and_says_not_why() {
     assert_eq!(
         told.map(String::as_str),
         Some(
-            "refused as unverified: the request is not a delivery the route's webhook verifies (wrong_signature)"
+            "refused as unverified: the request is not a delivery the route's webhook verifies (wrong_signature: no key verifies the delivery)"
         )
     );
 }
@@ -127,11 +127,22 @@ fn a_store_of_deliveries_that_does_not_answer_has_the_vendor_send_it_again() {
     let seen = FakeSeen::new(&clock);
     seen.fail_next(SeenError::new("the store is down"));
     let hook = github(&clock).once(seen, Duration::from_secs(60));
+    let lines = Arc::new(Mutex::new(Vec::<String>::new()));
+    let written = Arc::clone(&lines);
     let app = App::new(())
+        .log(move |line: &Line| written.lock().unwrap().push(line.text().to_owned()))
         .webhook("/hooks/github", hook, delivered)
         .unwrap();
     let unkept = sent(&app, delivery("/hooks/github", Some(SIGNATURE), BODY));
     assert_eq!(unkept.status(), StatusCode::SERVICE_UNAVAILABLE);
+    let document = String::from_utf8(unkept.body().clone()).unwrap();
+    assert!(!document.contains("down"), "{document}");
+    let lines = lines.lock().unwrap();
+    assert!(
+        lines.iter().any(|line| line.contains("the store is down")),
+        "{lines:?}"
+    );
+    drop(lines);
     let kept = sent(&app, delivery("/hooks/github", Some(SIGNATURE), BODY));
     assert_eq!(kept.status(), StatusCode::OK);
 }

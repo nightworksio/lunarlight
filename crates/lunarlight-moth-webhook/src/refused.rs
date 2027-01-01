@@ -14,7 +14,7 @@ use crate::messages;
 ///
 /// Its answer says that it was refused and never why, which would help
 /// whoever forged it; the reason, by the name `lunarlight-webhook` gives
-/// it, is in the application's log.
+/// it and in its own sentence, is in the application's log.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Unverified {
     refused: Refused,
@@ -42,11 +42,6 @@ impl Unverified {
         }
     }
 
-    /// It in one sentence, which says nothing of what was wrong.
-    const fn message(&self) -> Sentence<'static> {
-        messages::refused_unverified()
-    }
-
     /// What happened, what it means and what to do: read by whoever sent
     /// the delivery, so it names nothing that was wrong with it.
     const fn explained() -> [Sentence<'static>; 3] {
@@ -58,7 +53,8 @@ impl Unverified {
     }
 }
 
-lunarlight_said::says!(Unverified);
+// One sentence, which says nothing of what was wrong.
+lunarlight_said::says!(Unverified => messages::refused_unverified());
 
 impl std::error::Error for Unverified {}
 
@@ -71,9 +67,11 @@ impl From<Refused> for Unverified {
 impl From<Unverified> for FeatureRefusal {
     fn from(unverified: Unverified) -> Self {
         let (status, cause) = (unverified.status(), unverified.refused.kind());
-        let sentence = unverified.message();
+        let reason = unverified.refused.to_string();
+        let sentence = messages::refused_unverified();
         Self::new(unverified, Unverified::KIND, status)
             .because(Some(cause))
+            .reasoned(reason)
             .saying(sentence, Unverified::explained())
     }
 }
