@@ -37,7 +37,8 @@
 //! - `every/…`: `input` is that of `rewrite/…`, a text that need not be a
 //!   playlist. `expect` is `{ "ok": { "addresses", "written" } }`: every
 //!   address [`read_every`] finds, each as `read/…` writes one, and the text
-//!   with those `replace` names replaced.
+//!   with those `replace` names replaced. The whole value of a tag is of the
+//!   role `attribute` with its `tag`, and `null` for its `attribute`.
 //!
 //! An error is its kind: `too_large`, `too_many_lines`, `too_expanded`,
 //! `encoding`, `byte_order_mark`, `control_character`, `not_a_playlist`,

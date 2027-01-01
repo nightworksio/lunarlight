@@ -281,6 +281,7 @@ impl<'t> Reader<'t, '_> {
             role,
             tag,
             attribute,
+            unquoted: false,
             reference,
             resolved,
         });

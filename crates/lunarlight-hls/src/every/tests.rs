@@ -67,7 +67,7 @@ fn the_first_address_after_a_variant_s_tag_is_its_own() {
 }
 
 #[test]
-fn a_quoted_uri_of_any_tag_is_an_address() {
+fn a_uri_of_any_tag_is_an_address() {
     for (tag, named, reference) in [
         (r#"#EXT-X-KEY:METHOD=AES-128,URI="k""#, "EXT-X-KEY URI", "k"),
         (r#"  #ext-x-new:uri="k""#, "EXT-X-NEW URI", "k"),
@@ -97,9 +97,15 @@ fn a_quoted_uri_of_any_tag_is_an_address() {
         ]
     );
     for none in [
-        r#"#EXT-X-A:URI=k"#,
+        "#EXT-X-A:URI=",
+        "#EXT-X-A:URI= ,B=k",
+        r#"#EXT-X-A:URI=""#,
         r#"#EXT-X-A:URI="""#,
-        r#"#EXT-X-A:URI="k"#,
+        r#"#EXT-X-A:"URI=k""#,
+        "#EXT-X-A:X=URI=k",
+        "#EXT-X-A:X=https://a.example/?uri=k",
+        r#"#EXT-X-A:X="uri=k""#,
+        "#EXTINF:6,a title",
         r#"#EXT-X-A:URI"k""#,
         r#"#EXT-X-A:URL="k""#,
         r#"#EXT-X-A:CURI="k""#,
@@ -112,6 +118,110 @@ fn a_quoted_uri_of_any_tag_is_an_address() {
     ] {
         assert_eq!(found(none), [], "{none}");
     }
+}
+
+#[test]
+fn a_value_with_no_quotes_runs_to_the_next_comma() {
+    for (tag, reference, written) in [
+        ("#EXT-X-A:URI=k", "k", r#"#EXT-X-A:URI="/1""#),
+        (
+            "#EXT-X-A:uri = k l ,B=1",
+            "k l",
+            r#"#EXT-X-A:uri = "/1" ,B=1"#,
+        ),
+        ("#EXT-X-A URI=k", "k", r#"#EXT-X-A URI="/1""#),
+        ("#EXT-X-A:B=1,URI=k", "k", r#"#EXT-X-A:B=1,URI="/1""#),
+        ("#EXT-X-A:B=1 URI=k", "k", r#"#EXT-X-A:B=1 URI="/1""#),
+        (r#"#EXT-X-A:B="1"URI=k"#, "k", r#"#EXT-X-A:B="1"URI="/1""#),
+        // A quote in it, or one that nothing closes, is a part of it.
+        (
+            r#"#EXT-X-A:URI=k"l,B="1""#,
+            r#"k"l"#,
+            r#"#EXT-X-A:URI="/1",B="1""#,
+        ),
+        (r#"#EXT-X-A:URI="k"#, "k", r#"#EXT-X-A:URI="/1""#),
+        (r#"#EXT-X-A:URI="k,B=1"#, "k", r#"#EXT-X-A:URI="/1",B=1"#),
+        (
+            r#"#EXT-X-A:URI="k,B="1""#,
+            "k",
+            r#"#EXT-X-A:URI="/1",B="1""#,
+        ),
+        (r#"#EXT-X-A:B="1,URI="k""#, "k", r#"#EXT-X-A:B="1,URI="/1""#),
+        // An address is not parted at the names in its query.
+        ("#EXT-X-A:URI=k?uri=l", "k?uri=l", r#"#EXT-X-A:URI="/1""#),
+    ] {
+        let every = every(tag, &Options::new());
+        let references: Vec<_> = every.addresses().iter().map(Address::reference).collect();
+        assert_eq!(references, [reference], "{tag}");
+        let replaced = every.rewrite(|address| Some(format!("/{}", address.line())));
+        assert_eq!(replaced.as_deref(), Ok(written), "{tag}");
+        assert_eq!(every.rewrite(|_| None).as_deref(), Ok(tag), "{tag}");
+        // What is written in its place is found there again.
+        let again = self::every(written, &Options::new());
+        assert_eq!(again.addresses().len(), 1, "{written}");
+        assert_eq!(again.addresses()[0].reference(), "/1", "{written}");
+    }
+    let refused = every("#EXT-X-A:URI=k", &Options::new())
+        .rewrite(|_| Some("a\"b".to_owned()))
+        .unwrap_err();
+    assert_eq!((refused.kind(), refused.at()), ("bad_replacement", 13));
+}
+
+#[test]
+fn the_quotes_a_new_address_is_given_count_in_the_bytes() {
+    let text = "#EXT:URI=k";
+    let limits = |bytes| Options::new().limits(Limits::default().bytes(bytes));
+    let to = |_: &Address| Some("l".to_owned());
+    assert_eq!(
+        every(text, &limits(12)).rewrite(to).as_deref(),
+        Ok(r#"#EXT:URI="l""#)
+    );
+    let refused = every(text, &limits(11)).rewrite(to).unwrap_err();
+    assert_eq!((refused.kind(), refused.at()), ("too_large", 9));
+}
+
+#[test]
+fn the_whole_value_of_a_tag_may_be_an_address() {
+    for (tag, named, reference) in [
+        ("#EXT-X-PREFETCH:k.ts", "EXT-X-PREFETCH ", "k.ts"),
+        (
+            "#ext-x-new-prefetch : k.ts?uri=l ",
+            "EXT-X-NEW-PREFETCH ",
+            "k.ts?uri=l",
+        ),
+        ("#EXT-X-PREFETCH k.ts", "EXT-X-PREFETCH ", "k.ts"),
+        ("#EXT-X-PREFETCH:URI=k", "EXT-X-PREFETCH URI", "k"),
+        (
+            "#EXT-X-A:https://a.example/,URI=k",
+            "EXT-X-A ",
+            "https://a.example/,URI=k",
+        ),
+        ("#EXT-X-A:x+1-.://k", "EXT-X-A ", "x+1-.://k"),
+    ] {
+        assert_eq!(found(tag), [attribute(1, named, reference)], "{tag}");
+    }
+    for none in [
+        "#EXT-X-PREFETCH",
+        "#EXT-X-PREFETCH: ",
+        "#EXT-X-PREFETCHED:k.ts",
+        "#EXT-X-A:k.ts",
+        "#EXT-X-A:://k",
+        "#EXT-X-A:1x://k",
+        "#EXT-X-A:x_y://k",
+        "#EXTINF:6,https://a.example/",
+    ] {
+        assert_eq!(found(none), [], "{none}");
+    }
+    let every = every("#EXT-X-PREFETCH: k.ts ", &Options::new());
+    let to = |new: &'static str| every.rewrite(move |_| Some(new.to_owned()));
+    assert_eq!(to("a\"b").as_deref(), Ok("#EXT-X-PREFETCH: a\"b "));
+    assert_eq!(to(" a").unwrap_err().kind(), "bad_replacement");
+}
+
+#[test]
+fn a_variable_is_defined_by_values_with_no_quotes_too() {
+    let text = "#EXT-X-DEFINE:NAME=a,VALUE=https://a.example\n{$a}/b\n";
+    assert_eq!(found(text), [line(2, "segment", "https://a.example/b")]);
 }
 
 #[test]
@@ -216,4 +326,8 @@ fn what_bounds_the_work_is_refused() {
 fn a_line_of_many_quotes_is_read_in_one_pass() {
     let text = format!("#EXT:{}URI=\"k\"", "a \" = ".repeat(200_000));
     assert_eq!(found(&text), [attribute(1, "EXT URI", "k")]);
+    for part in ["a=", "a=\"", "= ", "a=\"b=\"c", "=", "a =  "] {
+        let text = format!("#EXT:{}", part.repeat(200_000));
+        assert_eq!(found(&text), [], "{part}");
+    }
 }
