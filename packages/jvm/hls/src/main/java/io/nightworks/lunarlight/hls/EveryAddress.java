@@ -47,7 +47,7 @@ public final class EveryAddress {
                                 frame.call("lunarlight_hls_every")
                                         .bytes(own)
                                         .text(asked)
-                                        .pointers(lent.handles(frame))
+                                        .numbers(lent.handles(frame))
                                         .read());
         List<Address> addresses = new ArrayList<>();
         for (Object item : Json.list(read)) {
@@ -75,7 +75,7 @@ public final class EveryAddress {
                                 .bytes(bytes)
                                 .text(asked)
                                 .json(replacing)
-                                .pointers(lent.handles(frame))
+                                .numbers(lent.handles(frame))
                                 .answered());
     }
 

@@ -78,7 +78,7 @@ public final class PushedToken {
                                 frame,
                                 frame.call("lunarlight_webhook_verify_token")
                                         .json(request)
-                                        .pointers(lent.handles(frame))));
+                                        .numbers(lent.handles(frame))));
     }
 
     /**

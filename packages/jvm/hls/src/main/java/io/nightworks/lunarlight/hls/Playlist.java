@@ -59,7 +59,7 @@ public final class Playlist {
                                 frame.call("lunarlight_hls_read")
                                         .bytes(own)
                                         .text(asked)
-                                        .pointers(lent.handles(frame))
+                                        .numbers(lent.handles(frame))
                                         .read());
         return new Playlist(own, options, Answer.of(read));
     }
@@ -84,7 +84,7 @@ public final class Playlist {
                                 .bytes(bytes)
                                 .text(asked)
                                 .json(replacing)
-                                .pointers(lent.handles(frame))
+                                .numbers(lent.handles(frame))
                                 .answered());
     }
 

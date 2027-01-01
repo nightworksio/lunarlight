@@ -59,7 +59,7 @@ public final class IdToken implements AutoCloseable {
                                 frame,
                                 frame.call("lunarlight_openid_check")
                                         .text(written)
-                                        .pointers(lent.handles(frame))));
+                                        .numbers(lent.handles(frame))));
     }
 
     /**
@@ -80,7 +80,7 @@ public final class IdToken implements AutoCloseable {
                                 frame ->
                                         frame.call("lunarlight_openid_screen")
                                                 .json(request)
-                                                .pointers(lent.handles(frame))
+                                                .numbers(lent.handles(frame))
                                                 .read())));
     }
 

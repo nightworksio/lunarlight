@@ -57,7 +57,7 @@ public final class Report implements AutoCloseable {
                         frame ->
                                 frame.call("lunarlight_report_new")
                                         .text(written)
-                                        .pointers(lent.handles(frame))
+                                        .numbers(lent.handles(frame))
                                         .made("lunarlight_report_free")));
     }
 

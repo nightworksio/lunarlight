@@ -502,7 +502,7 @@ class EngineTest {
                                         frame.call("lunarlight_hls_read")
                                                 .bytes(LENT)
                                                 .text("{}")
-                                                .pointers(new int[0])
+                                                .numbers(new int[0])
                                                 .read()));
     }
 

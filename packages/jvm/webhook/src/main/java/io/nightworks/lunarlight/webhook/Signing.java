@@ -66,7 +66,7 @@ public final class Signing {
                                 frame.call("lunarlight_webhook_sign")
                                         .json(whole)
                                         .bytes(body.get())
-                                        .pointers(lent.handles(frame))
+                                        .numbers(lent.handles(frame))
                                         .read());
         Map<String, String> headers = new LinkedHashMap<>();
         for (List<String> header : Json.each(signed, Json::pair)) {

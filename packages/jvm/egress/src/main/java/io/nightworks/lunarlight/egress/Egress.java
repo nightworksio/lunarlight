@@ -63,7 +63,7 @@ public final class Egress implements AutoCloseable {
                                 frame.call("lunarlight_egress_dialing")
                                         .handle(kept.in(frame))
                                         .json(dial.written())
-                                        .pointers(lent.handles(frame)),
+                                        .numbers(lent.handles(frame)),
                         resolver));
     }
 
@@ -79,7 +79,7 @@ public final class Egress implements AutoCloseable {
                                 frame.call("lunarlight_egress_opening")
                                         .handle(kept.in(frame))
                                         .text(written)
-                                        .pointers(lent.handles(frame)),
+                                        .numbers(lent.handles(frame)),
                         resolver),
                 lent);
     }

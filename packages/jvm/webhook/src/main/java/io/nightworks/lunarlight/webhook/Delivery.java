@@ -106,6 +106,6 @@ public final class Delivery {
                                 frame.call("lunarlight_webhook_verify")
                                         .text(asked)
                                         .bytes(body.get())
-                                        .pointers(lent.handles(frame))));
+                                        .numbers(lent.handles(frame))));
     }
 }

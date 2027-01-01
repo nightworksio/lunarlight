@@ -98,7 +98,7 @@ public final class Cassette implements AutoCloseable {
                                 frame.call("lunarlight_cassette_scrubbed")
                                         .handle(in(frame))
                                         .json(written)
-                                        .pointers(lent.handles(frame))
+                                        .numbers(lent.handles(frame))
                                         .made(FREE)));
     }
 

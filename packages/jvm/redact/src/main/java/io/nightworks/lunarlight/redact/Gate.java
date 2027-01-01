@@ -34,7 +34,7 @@ public final class Gate implements AutoCloseable {
                 PackageEngine.ENGINE.keep(
                         frame ->
                                 frame.call("lunarlight_gate_new")
-                                        .pointers(lent.handles(frame))
+                                        .numbers(lent.handles(frame))
                                         .made(FREE));
     }
 
