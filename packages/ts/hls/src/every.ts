@@ -130,8 +130,8 @@ export function readEvery(text: Uint8Array | string, options: Options = new Opti
     const read = decoded(bytes, limits);
     const finder = new Finder(bytes, options);
     for (const line of linesIn(bytes, 'all')) {
-        // The empty line after the last line end is no line.
-        if (line.number > 1 && line.whole[0] === line.whole[1]) {
+        // The empty line after the last line end is no line, and a text of nothing has none.
+        if (line.whole[0] === line.whole[1]) {
             break;
         }
         finder.counted(line.number, line.whole[0]);

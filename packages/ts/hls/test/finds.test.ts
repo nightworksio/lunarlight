@@ -57,7 +57,7 @@ test('the lines are counted to the last that is there', () => {
         }
     };
     expect([kind('a.ts\n', 1), kind('a.ts\n', 0)]).toEqual([undefined, 'too_many_lines']);
-    expect([kind('', 1), kind('', 0)]).toEqual([undefined, 'too_many_lines']);
+    expect([kind('', 1), kind('', 0)]).toEqual([undefined, undefined]);
 });
 
 test('what was found prints by its name and how many there are', () => {
