@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "template/check/the-rest-without-a-name",
+  "input": {
+    "template": "/files/{+}"
+  },
+  "expect": {
+    "error": "name"
+  }
+}

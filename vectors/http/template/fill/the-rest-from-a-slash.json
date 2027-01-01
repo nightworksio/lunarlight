@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "template/fill/the-rest-from-a-slash",
+  "input": {
+    "template": "/files/{+path}",
+    "values": {
+      "path": "/a"
+    }
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

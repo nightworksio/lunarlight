@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "template/check/the-rest-before-a-slash",
+  "input": {
+    "template": "/files/{+path}/"
+  },
+  "expect": {
+    "error": "rest"
+  }
+}
