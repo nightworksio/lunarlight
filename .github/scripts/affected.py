@@ -105,7 +105,7 @@ CRATES = {
 }
 # The suites that follow from what else is reached (`suites`).
 FOLLOWING = {"clippy", "rust", "coverage", "vectors", "ts", "wasmtime", "moth-hosts", "miri", "php",
-             "php-platforms", "python", "wheels", "wasm", "links"}
+             "php-platforms", "php-sanitized", "python", "wheels", "wasm", "links"}
 SUITES = sorted(FOLLOWING | set(CRATES))
 LANGUAGES = {
     "actions": (".yml", ".yaml"),
@@ -121,6 +121,9 @@ BINDINGS = {"bridge", "c", "wasm", "wit"}
 APART = ("bindings/php/", "bindings/python/", "packages/php/", "packages/python/", "packages/go/",
          "packages/jvm/", "packages/swift/", "fuzz/", STANDALONE)
 RULES = "lunarlight-arch"
+# What a run of the PHP extension under the address sanitizer is made of.
+SANITIZED = ("bindings/php/src/", "bindings/php/Cargo.", "bindings/php/build.rs", "bindings/php/sanitized.sh",
+             "bindings/php/toolchain.sh", "bindings/php/tests/planted/", "bindings/php/tests/leaks.supp")
 # What a package asks of the engines' module, which the module's own tests
 # read beside what the module answers.
 ASKS = re.compile(r"packages/ts/[^/]+/src/wasm\.ts")
@@ -129,7 +132,7 @@ ASKS = re.compile(r"packages/ts/[^/]+/src/wasm\.ts")
 WORKFLOWS = {
     "adapters": {"contract-clients", "deno-kv", "disks", "dynamodb", "jvm", "postgres", "spin", "tuf", "wasmtime",
                  "workerd"},
-    "php": {"php", "php-platforms"},
+    "php": {"php", "php-platforms", "php-sanitized"},
     "python": {"python", "wheels"},
 }
 OWN_WORKFLOW = re.compile(r"\.github/workflows/(?!ci\.yml|kit)[\w-]+\.yml")
@@ -330,6 +333,9 @@ def suites(reach: Reach, root: pathlib.Path, hosts: set[str], core: set[str]) ->
         # each change to what it is built from, so none lands unread.
         "miri": {"lunarlight-bridge", "lunarlight-c"} & reach.crates,
         "php-platforms": carried(reach, root, php),
+        # What the sanitizer tells of is how the extension holds memory, which
+        # its own sources say and no crate it carries; a night asks it of all.
+        "php-sanitized": under(reach, *SANITIZED),
         "wheels": carried(reach, root, python),
         "go": under(reach, "packages/go/", *answered(root, "packages/go")),
         # The Swift package's tests link the library this job builds.

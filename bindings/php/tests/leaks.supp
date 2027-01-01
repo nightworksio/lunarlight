@@ -1,0 +1,7 @@
+# What PHP itself leaves allocated as a process ends, which the sanitizer
+# tells of (sanitized.sh). Each is set aside by the name of the function of
+# PHP's, or of a library it loads, that made it, with what keeps it, and none
+# by a pattern that could take in the extension's own or PHP's allocator
+# whole. A leak of the extension's is mended.
+#
+#   leak:<function>

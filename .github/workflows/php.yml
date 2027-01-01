@@ -2,7 +2,8 @@
 # the newest: its formatting, clippy, bans and the analysis of its PHP
 # tests, and its suite, which answers the vectors of each component it
 # carries (php-ext.sh), built on Linux, on macOS and against a thread-safe
-# PHP, its clippy with each feature alone, its coverage and its mutants.
+# PHP, under the address sanitizer, its clippy with each feature alone, its
+# coverage and its mutants.
 # `just php-ext` runs the same, but for the clippy with each feature alone,
 # which is a job of its own.
 name: php
@@ -203,6 +204,70 @@ jobs:
           fi
       - run: .github/scripts/php-ext.sh vectors
       - uses: ./.github/actions/rust-cache-save # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+
+  # The suite under the address sanitizer, against a PHP built with it, as the
+  # extension is, on the nightly toolchain nightly.sh pins (sanitized.sh says
+  # how). It is what sees memory read after a fatal error or a fiber let go of
+  # it. Every night asks it, and so does a change of the extension's own
+  # sources. What a build of PHP takes is kept between runs, saved from main
+  # alone; the extension is built anew, as no other job takes what it builds.
+  php-ext-sanitized:
+    needs: reach
+    if: ${{ contains(fromJSON(needs.reach.outputs.suites), 'php-sanitized') }}
+    name: php-ext ${{ matrix.php }} ${{ matrix.threads }} sanitized
+    # Its clang and libraries are of this image, and so is the PHP kept.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ["8.4", "8.5"]
+        threads: [nts, zts]
+    env:
+      CLANG: clang-18
+      SANITIZED_PHP: ${{ github.workspace }}/sanitized-php
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      # The registry alone.
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          kind: mutants
+          target: ""
+      # The PHP that installs what the suite is run by.
+      - uses: ./.github/actions/php # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          php-version: ${{ matrix.php }}
+          extension: "true"
+          tools: bindings/php/tests
+      - run: |
+          sudo apt-get install --yes --no-install-recommends clang-18 libclang-rt-18-dev llvm-18 pkg-config \
+            libicu-dev libsodium-dev libssl-dev libxml2-dev zlib1g-dev
+      - id: kept
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: sanitized-php
+          key: php-sanitized-${{ matrix.php }}-${{ matrix.threads }}-${{ hashFiles('bindings/php/sanitized.sh', 'bindings/php/toolchain.sh') }}
+      - if: ${{ steps.kept.outputs.cache-hit != 'true' }}
+        env:
+          MINOR: ${{ matrix.php }}
+          THREADS: ${{ matrix.threads }}
+        run: bindings/php/sanitized.sh --php "$MINOR" "$THREADS" "$SANITIZED_PHP"
+      - if: ${{ steps.kept.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: sanitized-php
+          key: ${{ steps.kept.outputs.cache-primary-key }}
+      # A PHP of the other kind would prove nothing of this one.
+      - env:
+          THREADS: ${{ matrix.threads }}
+          ASAN_OPTIONS: detect_leaks=0
+        run: |
+          test "$("${SANITIZED_PHP}/bin/php" -n -r 'echo PHP_ZTS ? "zts" : "nts";')" = "$THREADS"
+      - run: .github/scripts/nightly.sh --install
+      - run: bindings/php/sanitized.sh "$SANITIZED_PHP"
 
   # ext-lunarlight's clippy without its features and with each alone
   # (php-ext.sh's features step), so a build that takes one component or
