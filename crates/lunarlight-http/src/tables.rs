@@ -30,9 +30,9 @@ use crate::structured::{self, StructuredError};
 use crate::template::{self, FillError, TemplateError};
 use crate::{
     CallKind, CredentialKind, FormKind, HeaderKind, IdempotencyKeyKind, Method, NextPageError,
-    QueryReading, Refusal, Request, RetirementError, SessionKind, TargetKind, UnansweredKind,
-    UnconnectedKind, Untaken, authorization, call, coding, form, idempotency, media, session,
-    target,
+    QueryReading, Refusal, Request, RetirementError, SessionKind, ShownHeaders, ShownHeadersError,
+    TargetKind, UnansweredKind, UnconnectedKind, Untaken, authorization, call, coding, form,
+    idempotency, media, session, target,
 };
 
 #[test]
@@ -126,6 +126,10 @@ fn the_tables_are_the_constants() {
                 "HANDED": session::HANDED,
                 "KINDS": (every!(SessionKind: Refused, Unopened).map(SessionKind::name)),
                 "SIGNED_OUT": session::SIGNED_OUT,
+            },
+            "SHOWN": {
+                "KINDS": (every!(ShownHeadersError: Name, Credential).map(ShownHeadersError::kind)),
+                "STANDARD": ShownHeaders::STANDARD.names().collect::<Vec<_>>(),
             },
             "STRUCTURED": structured(),
             "TARGET": target(),

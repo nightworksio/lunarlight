@@ -31,7 +31,10 @@ What is here:
   the secret its fault is in, where that has a name
   (`HeaderError::secret`), and never a value. What shows them
   withholds the credential of a header such as `Authorization`, by
-  `withheld`, given as plain text or not. A header received
+  `withheld`, given as plain text or not. The value of a header
+  received is shown only where its name is one of `ShownHeaders`,
+  a set an application makes its own, and never where the value reads
+  as a credential. A header received
   is held to RFC 9110 alone where it is read back, as
   `Headers::malformed` says, and one a client received as bytes is
   read a character for each byte, as Fetch reads one

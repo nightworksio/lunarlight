@@ -437,6 +437,26 @@
     ],
     "SIGNED_OUT": 401
   },
+  "SHOWN": {
+    "KINDS": [
+      "name",
+      "credential"
+    ],
+    "STANDARD": [
+      "accept",
+      "accept-encoding",
+      "accept-language",
+      "allow",
+      "content-encoding",
+      "content-length",
+      "content-type",
+      "date",
+      "deprecation",
+      "last-modified",
+      "retry-after",
+      "sunset"
+    ]
+  },
   "STRUCTURED": {
     "KINDS": [
       "malformed",

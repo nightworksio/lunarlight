@@ -22,6 +22,7 @@ use crate::jar::JarError;
 use crate::messages;
 use crate::percent::PercentError;
 use crate::retirement::RetirementError;
+use crate::shown::ShownHeadersError;
 use crate::structured::StructuredError;
 use crate::target::TargetError;
 use crate::template::{FillError, TemplateError};
@@ -141,6 +142,21 @@ impl Explain for HeaderError {
              allows, and give it a value in ASCII with no control character but a tab, and no \
              space or tab at either end, encoding what is past ASCII as the header's grammar \
              says, as the detail says.",
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
+/// Which headers are shown is the application's own to choose, but for those
+/// that exist to carry a credential.
+impl Explain for ShownHeadersError {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            "A header could not be added to those that are shown, or taken from them.",
+            "The headers that are shown stay as they were.",
+            "Name the header with a token of RFC 9110, and leave one that carries a credential \
+             withheld, as the detail says.",
         )
         .with_detail(&self.to_string())
     }

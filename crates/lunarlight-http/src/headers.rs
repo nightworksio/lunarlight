@@ -5,25 +5,8 @@ use std::fmt;
 use lunarlight_secret::{SecretText, Segment};
 
 use crate::field::{outside, tchar};
+use crate::shown::ShownHeaders;
 use crate::withheld::shown_each;
-
-/// The headers received from elsewhere whose values are shown.
-///
-/// Each says something about the message itself, in a grammar that leaves no
-/// room for a credential. Any other header may carry one, whatever it is
-/// called: a session rides in `Set-Cookie`, and a webhook's shared token in a
-/// header its sender named.
-const SHOWN: &[&str] = &[
-    "allow",
-    "content-encoding",
-    "content-length",
-    "content-type",
-    "date",
-    "deprecation",
-    "last-modified",
-    "retry-after",
-    "sunset",
-];
 
 /// The headers of a request or a response, in order.
 ///
@@ -77,20 +60,38 @@ impl Headers {
     /// web framework read them.
     ///
     /// Nobody here knows which of their values are credentials, so each is
-    /// held as one unless its header is known to carry none, such as
-    /// `Content-Type` and `Date`. What a value is shown as changes nothing
-    /// about reading it: [`get`](Self::get) and `expose` answer it whole.
+    /// held as one unless its header is one of the
+    /// [standard](ShownHeaders::STANDARD) ones that are shown, such as
+    /// `Content-Type` and `Date`, and its value reads as no credential. What
+    /// a value is shown as changes nothing about reading it:
+    /// [`get`](Self::get) and `expose` answer it whole.
     #[must_use]
     pub fn received<N, V>(headers: impl IntoIterator<Item = (N, V)>) -> Self
     where
         N: Into<String>,
         V: Into<String>,
     {
+        Self::received_showing(headers, &ShownHeaders::STANDARD)
+    }
+
+    /// As [`received`](Self::received), the headers that are shown being
+    /// those of `shown`.
+    #[must_use]
+    pub fn received_showing<N, V>(
+        headers: impl IntoIterator<Item = (N, V)>,
+        shown: &ShownHeaders,
+    ) -> Self
+    where
+        N: Into<String>,
+        V: Into<String>,
+    {
+        let held = headers.into_iter().map(|(name, value)| {
+            let name = name.into();
+            let value = shown.hold(&name, value.into());
+            (name, value)
+        });
         Self {
-            held: headers
-                .into_iter()
-                .map(|(name, value)| one_received(name.into(), value.into()))
-                .collect(),
+            held: held.collect(),
             refused: None,
         }
     }
@@ -127,11 +128,23 @@ impl Headers {
         N: Into<String>,
         B: AsRef<[u8]>,
     {
-        Self::received(
-            headers
-                .into_iter()
-                .map(|(name, value)| (name, isomorphic(value.as_ref()))),
-        )
+        Self::received_bytes_showing(headers, &ShownHeaders::STANDARD)
+    }
+
+    /// As [`received_bytes`](Self::received_bytes), the headers that are
+    /// shown being those of `shown`.
+    #[must_use]
+    pub fn received_bytes_showing<N, B>(
+        headers: impl IntoIterator<Item = (N, B)>,
+        shown: &ShownHeaders,
+    ) -> Self
+    where
+        N: Into<String>,
+        B: AsRef<[u8]>,
+    {
+        let headers = headers.into_iter();
+        let headers = headers.map(|(name, value)| (name, isomorphic(value.as_ref())));
+        Self::received_showing(headers, shown)
     }
 
     /// Adds the header `name`, after any it already has of that name, where
@@ -473,13 +486,6 @@ pub fn isomorphic_bytes(text: &str) -> Result<Vec<u8>, usize> {
     text.char_indices()
         .map(|(at, c)| u8::try_from(u32::from(c)).map_err(|_| at))
         .collect()
-}
-
-/// One header from elsewhere, its value held as its name allows.
-fn one_received(name: String, value: String) -> (String, SecretText) {
-    let shown = SHOWN.iter().any(|shown| shown.eq_ignore_ascii_case(&name));
-    let value = SecretText::secret_if(value, !shown);
-    (name, value)
 }
 
 impl<'a> IntoIterator for &'a Headers {

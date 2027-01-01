@@ -499,6 +499,8 @@
 //! - `conditions/kept/…`: `input` has `names`, the headers of a `200`, and
 //!   `tagged`. `expect` is `{ "ok": [name, …] }`, those its `304` carries.
 //!
+//! A case of `received/shown/` is described in `vectors/received.rs`.
+//!
 //! An error is its kind. A template is refused as `too_long`, `relative`,
 //! `character`, `empty_segment`, `dot_segment`, `unclosed`, `unopened`,
 //! `nested`, `name`, `repeated` or `adjacent`; it is not filled as
@@ -567,6 +569,14 @@ mod call;
 mod bound;
 
 #[cfg(test)]
+#[path = "vectors/host.rs"]
+mod host;
+
+#[cfg(test)]
+#[path = "vectors/received.rs"]
+mod received;
+
+#[cfg(test)]
 #[path = "vectors/input.rs"]
 mod input;
 
@@ -578,10 +588,10 @@ mod runner {
     use lunarlight_http::reference::resolve;
     use lunarlight_http::target::MOST_BYTES;
     use lunarlight_http::{
-        Base, Headers, HostName, MediaReading, MediaType, PathTemplate, Plain, Response, http_date,
+        Base, Headers, MediaReading, MediaType, PathTemplate, Plain, Response, http_date,
         mail_date, write_http_date,
     };
-    use lunarlight_http::{Form, form, host, percent};
+    use lunarlight_http::{Form, form, percent};
     use lunarlight_http::{HttpError, QueryReading, Target, UnansweredKind, UnconnectedKind};
     use lunarlight_http::{IdempotencyKey, Refusal};
     use lunarlight_secret::SecretText;
@@ -593,7 +603,7 @@ mod runner {
     /// The answer to a vector of `case`, as a vector holds it.
     fn answer(case: &str, input: &Input) -> Json {
         if case.starts_with("host/") {
-            return host(case, input);
+            return crate::host::answer(case, input);
         }
         if case.starts_with("date/") {
             let text = input.text.as_deref().expect("the vector names a text");
@@ -776,6 +786,7 @@ mod runner {
             "quota" | "retirement" | "security" => crate::security::answer(case, input),
             "cache-control" | "entity-tag" | "conditions" => crate::kept::answer(case, input),
             "range" => crate::range::answer(case, input),
+            "received" => crate::received::answer(input),
             "session" => crate::session::answer(input),
             "token" => {
                 let text = input.text.as_deref().expect("the vector names a text");
@@ -941,37 +952,6 @@ mod runner {
             .map(|(name, value)| json!([name, value.expose()]))
             .collect();
         json!({ "ok": { "fields": fields, "repeated": read.repeated() } })
-    }
-
-    /// The answer to a vector of `case` below `host/`.
-    fn host(case: &str, input: &Input) -> Json {
-        let text = input.name.as_deref().expect("the vector names a host name");
-        if case.starts_with("host/special/") {
-            return json!({ "ok": {
-                "special_use": host::special_use(text),
-                "customary": host::customary(text),
-            } });
-        }
-        let read = HostName::new(text);
-        if case.starts_with("host/read/") {
-            match read {
-                Ok(name) => json!({ "ok": {
-                    "folded": name.folded(),
-                    "rooted": name.is_rooted(),
-                    "labels": name.labels().collect::<Vec<_>>(),
-                } }),
-                Err(refused) => json!({ "error": refused.kind() }),
-            }
-        } else if case.starts_with("host/refused/") {
-            let refused = read.expect_err("the vector names a text that is refused");
-            json!({ "ok": { "kind": refused.kind(), "at": refused.at() } })
-        } else if case.starts_with("host/same/") {
-            let other = input.other.as_deref().expect("the vector names another");
-            let other = HostName::new(other).expect("the other is a host name");
-            json!({ "ok": read.expect("the name is a host name") == other })
-        } else {
-            panic!("{case} is no kind of case this runner knows");
-        }
     }
 
     #[test]
