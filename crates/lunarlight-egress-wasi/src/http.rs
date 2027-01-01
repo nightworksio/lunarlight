@@ -264,7 +264,8 @@ impl Arriving {
     /// longer than that.
     fn part(&self) -> Result<Option<Vec<u8>>, Failed> {
         let quiet = self.deadline.quiet();
-        loop {
+        let mut part = Vec::new();
+        while part.is_empty() {
             // The moment and the idle end the loop by themselves too, as they
             // end the one that writes.
             if self.deadline.total.as_ref().is_some_and(Pollable::ready) {
@@ -274,17 +275,17 @@ impl Arriving {
                 return Err(Failed::timed_out(Policy::IDLE_PASSED));
             }
             self.deadline.wait_within(&self.ready, &quiet)?;
-            match self.stream.read(PART) {
-                Ok(part) if part.is_empty() => {}
-                Ok(part) => return Ok(Some(part)),
+            part = match self.stream.read(PART) {
+                Ok(read) => read,
                 Err(StreamError::Closed) => return Ok(None),
                 Err(StreamError::LastOperationFailed(error)) => {
                     let error = http_error_code(&error);
                     let error = error.unwrap_or(ErrorCode::HttpResponseIncomplete);
                     return Err(failed(&error));
                 }
-            }
+            };
         }
+        Ok(Some(part))
     }
 }
 

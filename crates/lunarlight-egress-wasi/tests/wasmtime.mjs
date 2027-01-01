@@ -31,7 +31,9 @@ try {
       if (url) found(url[0]);
     });
   });
-  const answer = await fetch(`${await listening}?${service.url}`);
+  // The suite answers within seconds, so one that reads a body without end is given up on, and
+  // said to have failed before whoever runs this gives up on it.
+  const answer = await fetch(`${await listening}?${service.url}`, { signal: AbortSignal.timeout(60_000) });
   console.log(await answer.text());
 } finally {
   host.kill();
