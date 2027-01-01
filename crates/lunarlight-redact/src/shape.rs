@@ -585,8 +585,11 @@ impl Shape {
     /// linear as long as none looks further than it removes. No shape that ships
     /// does, and their tests count it.
     pub(crate) fn found(&self, line: &[u8]) -> impl Iterator<Item = Range<usize>> {
-        self.pattern
-            .captures_iter(line)
+        // Most lines hold none, which is told without room for its groups.
+        let held = self.pattern.is_match(line);
+        held.then(|| self.pattern.captures_iter(line))
+            .into_iter()
+            .flatten()
             .filter_map(|found| found.get(1).or_else(|| found.get(0)))
             .filter_map(|found| {
                 let kept = match self.checksum {

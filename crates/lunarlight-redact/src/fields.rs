@@ -253,38 +253,49 @@ impl Fields {
     ) -> (Vec<Found>, Vec<Opener>) {
         let mut found = Vec::new();
         let mut openers = Vec::new();
+        // A line with no sign of a key or a flag in it, as most of a text is, says
+        // nothing.
+        scan::looked(line.len());
+        if !line.iter().copied().any(is_sign) {
+            return (found, openers);
+        }
         let mut answered = 0;
-        let mut apostrophe = false;
         let mut tags = tags::Tags::default();
         let last = last_here(line);
         let site = Form::Flag.site(true, place.ends, last);
         let mut flags = flags::Flags::new(self, line, keys, references, site);
-        // Where the query starts that every key after it is in, and the first
-        // quote of each kind, if there is one.
-        let first = |signs: &[u8]| scan::run(line, |byte| !signs.contains(&byte));
-        let (query, double, single) = (first(b"?&"), first(b"\""), first(b"'"));
+        // Of a key: whether a query has begun before it, and a quote of each kind.
+        let mut behind = Behind {
+            here: last,
+            query: false,
+            quotes: Quotes {
+                double: false,
+                single: false,
+            },
+            apostrophe: false,
+        };
         for (at, byte) in line.iter().enumerate() {
+            if !is_sign(*byte) {
+                match byte {
+                    b'?' | b'&' => behind.query = true,
+                    b'"' => behind.quotes.double = true,
+                    b'\'' => {
+                        behind.quotes.single = true;
+                        behind.apostrophe ^= true;
+                    }
+                    _ => {}
+                }
+                continue;
+            }
             if *byte == b'<' {
                 found.extend(tags.read(self, line, at, keys, references));
             }
-            apostrophe ^= *byte == b'\'';
             // What is written within a value that goes is gone with it.
             if at < answered {
                 continue;
             }
             let reads = match byte {
-                b'=' | b':' => {
-                    let behind = Behind {
-                        here: last,
-                        query: query < at,
-                        quotes: Quotes {
-                            double: double < at,
-                            single: single < at,
-                        },
-                        apostrophe,
-                    };
-                    [self.separated(&mut flags, at, place, behind), None]
-                }
+                b'=' | b':' => [self.separated(&mut flags, at, place, behind), None],
                 b'-' => flags.read(at),
                 b'%' | b'\\' => {
                     let escaped = self.escaped(line, at, keys, references);
@@ -760,6 +771,11 @@ struct Behind {
     /// Whether an apostrophe before the key is open, which the next one may
     /// close.
     apostrophe: bool,
+}
+
+/// Whether `byte` is one that a key, a flag, a tag or an escape is told by.
+const fn is_sign(byte: u8) -> bool {
+    matches!(byte, b'=' | b':' | b'-' | b'%' | b'\\' | b'<')
 }
 
 /// Which quotes are before a key on its line, each of which may begin the
