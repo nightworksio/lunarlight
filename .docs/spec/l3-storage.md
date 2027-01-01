@@ -43,16 +43,29 @@ in [L3 files](l3-files.md), and the others in [L3 edges](l3.md).
   after a failed check to name the one that moved. `Sealed` and `Pieced`
   say what the store beneath them does; Spin's store and a forge's
   branch write nothing together.
-- `Kv` names `MOST_KEY_BYTES`, 512, the longest key every store keeps, its
+- `Kv` names `MOST_KEY_BYTES`, 512, the longest key every store writes, its
   parts' bytes and one for each part, and a store's `most_key` and
   `most_value` say its own bounds: `MOST_KEY_BYTES` on every store but
-  `Pieced`, 28 bytes less, and Fastly's, 341, and the largest value as its database or host
-  documents it. Every store refuses a key or a value past them before it is
-  asked, in a batch as alone, through `key_held` and `value_held`, in one sentence and as
-  `refused`, and a value's bound before its versionstamp is looked at. The
-  `Sql` port's `most_bytes` says the most bytes of a row, which `SqlKv`
+  `Pieced`, 28 bytes less, and Fastly's, 341, and the largest value as its
+  database or host documents it. Every store refuses to write a key or a value
+  past them before it is asked, in a batch as alone, through `key_held` and
+  `value_held`, in one sentence and as `refused`, and a value's bound before its
+  versionstamp is looked at.
+- The bound of a key is of writing alone: a record under a longer one, written
+  before the bound stood or by another program, has to be read, moved and
+  deleted once. `get`, `list` and `delete_if` ask nothing of a key's length, and
+  a batch that deletes a longer key and writes its replacement is made. Where
+  the host can name no such key, past 1024 bytes of a name on Fastly or of a
+  sort key on DynamoDB, a read answers none and a delete does nothing, with the
+  host not asked.
+- `Kv::keeps` says whether a store writes a key, by its length alone. Fastly's
+  holds the name it writes to 1024 bytes, so a key longer than 341 is kept where
+  its name fits. `lunarlight-cache` keeps a key its store does not write under a
+  digest of it, so its own 384 bytes hold on every store.
+- The `Sql` port's `most_bytes` says the most bytes of a row, which `SqlKv`
   draws its value's bound from. `kv_conformance` holds each store at both
-  bounds and one past them.
+  bounds and past them, and `reads_a_longer_key` with a record laid past the
+  port.
 - `MemoryKv` is a `Kv` in the process's memory, for a program with no store. A
   stop empties it, and a write past its bytes, 64 MiB unless told, is not made.
 - `Kv`'s `page` answers at most a `PageSize` of the keys under a prefix,
