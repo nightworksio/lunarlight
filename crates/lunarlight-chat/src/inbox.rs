@@ -17,8 +17,8 @@ use jiff::Timestamp;
 use lunarlight_clock::Clock;
 use lunarlight_crypto::{Algorithm, JwkSet, Verifier};
 use lunarlight_gateway::discord::Dispatch;
-use lunarlight_http::Headers;
 use lunarlight_http::base::origin_of;
+use lunarlight_http::{Base, Headers, Plain};
 use lunarlight_json::{Document, Limits, New, Options, parse_object};
 use lunarlight_openid::{IdToken, Rules};
 use lunarlight_secret::Secret;
@@ -860,15 +860,17 @@ impl Inbox {
 /// URL a delivery names is held to a base this way, so that no answer goes
 /// anywhere else, whatever a delivery says.
 ///
-/// It is another question than [`Base::holds`](lunarlight_http::Base::holds)
-/// asks, and decides which deliveries are read. The base itself lies under
-/// it, as an activity may name its service by the origin alone, and so does
-/// a path with a `\` or a dot segment; `holds` refuses each. The base is
-/// compared as it is written, where `holds` takes its host in another case
-/// or with its scheme's own port, and the query is held to ASCII too.
+/// What is past the base has to be one [`Base::holds`] too: a path with a
+/// `\` or a dot segment names one place and is sent to another, and has no
+/// part in a check of where a delivery is from. That rule alone would refuse
+/// the base itself, which an activity may name its service by, and take a
+/// host in another case, a port of the scheme's own and a query past ASCII.
 pub(crate) fn under<'u>(url: &'u str, base: &str) -> Option<&'u str> {
+    // Each base was read as one where it was given, and says there where
+    // plain `http` may be sent.
+    let holds = || Base::new(base, Plain::Allowed).is_ok_and(|base| base.holds(url));
     url.strip_prefix(base)
-        .filter(|rest| rest.is_empty() || rest.starts_with('/'))
+        .filter(|rest| rest.is_empty() || (rest.starts_with('/') && holds()))
         .filter(|_| url.bytes().all(|byte| byte.is_ascii_graphic()))
 }
 
