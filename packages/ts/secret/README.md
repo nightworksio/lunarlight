@@ -85,6 +85,9 @@ await connect(url.expose()); // the one place the password is written out
   `lunarlight-unicode` has them, read through
   `@nightworksio/lunarlight-unicode`, so it is read alike in every
   runtime.
+  `strict()` withholds what only may be a credential as well: what follows a
+  path segment that holds such a word anywhere (`/rsskey/x`), and every run of
+  20 letters and digits or more that holds both.
 - `sameAs` compares two secrets, or two secrets' bytes, by their name, a
   secret's expiry, the hosts a `Secret` is bound to and every byte of their
   values, whatever the first difference. `matches(presented)` tells whether bytes a request presented

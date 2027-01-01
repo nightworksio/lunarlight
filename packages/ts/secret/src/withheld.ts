@@ -9,9 +9,15 @@ import {
 
 import { read, writtenAt } from './escaped.ts';
 import { withoutJwts } from './jwt.ts';
-import { isACommit, isLongEnough, readsAsKey } from './key.ts';
+import { isACommit, isLongEnough, readsAsKey, withoutRuns } from './key.ts';
 import { Logins } from './logins.ts';
-import { isAKeyName, isSecret, namesACommit, namesAKey } from './names.ts';
+import {
+    holdsACredentialWord,
+    isAKeyName,
+    isSecret,
+    namesACommit,
+    namesAKey,
+} from './names.ts';
 import { REDACTED } from './secret.ts';
 
 import {
@@ -37,13 +43,18 @@ export { REDACTED };
 interface Announced {
     /** That it is a credential. */
     readonly credential: boolean;
+    /**
+     * That a strict reading takes it for one, which is kept apart: what the rules withhold without
+     * that reading, they withhold with it.
+     */
+    readonly suspect: boolean;
     /** That forty hexadecimal digits in it are a commit's hash. */
     readonly commit: boolean;
     /** That it stands behind another that is shown, as a name behind its owner's does. */
     readonly owned: boolean;
 }
 
-const NOTHING: Announced = { credential: false, commit: false, owned: false };
+const NOTHING: Announced = { credential: false, suspect: false, commit: false, owned: false };
 
 /** The segments that are none: a client takes the last two out of a path. */
 const PASSED_OVER: ReadonlySet<string> = new Set(['', '.', '..']);
@@ -104,8 +115,28 @@ export class Withholder {
         return trimmedWhite(marker) === '' ? undefined : new Withholder(marker);
     }
 
-    private constructor(marker: string) {
+    /** Whether what only may be a credential is withheld too, as {@link Withholder.strict} says. */
+    readonly isStrict: boolean;
+
+    private constructor(marker: string, isStrict = false) {
         this.marker = marker;
+        this.isStrict = isStrict;
+    }
+
+    /**
+     * The same rules, withholding what only may be a credential as well, for a surface where one
+     * shown costs more than a name lost:
+     *
+     * - a path segment that holds a credential's word anywhere names the next one: `/rsskey/<key>`
+     *   and `/tokenauth/<token>`, and so `/keyboard/layout` too;
+     * - every run of 20 ASCII letters and digits or more that holds both is withheld wherever it
+     *   stands, in a path with its whole segment. A commit's hash and words joined with a number
+     *   are such runs.
+     *
+     * Whatever the rules withhold without this, they withhold with it.
+     */
+    strict(): Withholder {
+        return new Withholder(this.marker, true);
     }
 
     /**
@@ -154,6 +185,11 @@ export class Withholder {
      * value rather than a clause; a sentence is read for the credentials inside it instead.
      */
     withheldBy(given: string, vouchedFor: (name: string) => boolean): string {
+        return this.withoutRuns(this.withheldLine(given, vouchedFor));
+    }
+
+    /** {@link Withholder.withheldBy}, but for the runs a strict reading withholds. */
+    private withheldLine(given: string, vouchedFor: (name: string) => boolean): string {
         // A JWT is known by its shape wherever it stands, before the line is read for a name:
         // no list vouches for one.
         const line = withoutJwts(given, this.marker);
@@ -193,7 +229,25 @@ export class Withholder {
      */
     withoutCredentials(value: string): string {
         const shown = withinPath(this.addressed(value), (path) => this.withoutGiven(path));
-        return this.withoutFragment(this.withoutQuery(shown));
+        return this.withoutRuns(this.withoutFragment(this.withoutQuery(shown)));
+    }
+
+    /**
+     * `shown`, what the rules left of a text, without the runs that only may be a key, where the
+     * reading is strict. The marker is the project's own, whatever it holds.
+     */
+    private withoutRuns(shown: string): string {
+        return this.isStrict
+            ? shown
+                  .split(this.marker)
+                  .map((part) => withoutRuns(part, this.marker))
+                  .join(this.marker)
+            : shown;
+    }
+
+    /** Whether `standing` holds a run that a strict reading takes for a key. */
+    private holdsARun(standing: string): boolean {
+        return this.isStrict && withoutRuns(standing, '') !== standing;
     }
 
     /**
@@ -206,7 +260,7 @@ export class Withholder {
         const rest = loginWithoutScheme(path);
         const shown = this.withoutGiven(this.withoutKeys(this.withoutLogins(rest ?? path)));
         const login = rest === undefined ? '' : this.marker;
-        return `${login}${this.withoutParameters(this.withoutQuery(shown))}`;
+        return this.withoutRuns(`${login}${this.withoutParameters(this.withoutQuery(shown))}`);
     }
 
     /**
@@ -228,7 +282,9 @@ export class Withholder {
         }
         const [address, fragment] = parted;
         const standing = read(fragment);
-        return standing.includes('=') || readsAsKey(standing) ? `${address}#${this.marker}` : value;
+        const isCredential =
+            standing.includes('=') || readsAsKey(standing) || this.holdsARun(standing);
+        return isCredential ? `${address}#${this.marker}` : value;
     }
 
     /** The value with the login and the path keys of its addresses withheld. */
@@ -303,19 +359,21 @@ export class Withholder {
                     return `${this.withheldPiece(name)}${opener}${given}`;
                 }
                 // A `/` that is percent-encoded parts a name as one does a path.
+                const isSuspect = announced.suspect && !isAKeyName(name);
                 const shown = name.split(/(%2F)/i).map((piece, at) => {
                     const standing = read(piece);
                     if (at % 2 === 1 || PASSED_OVER.has(standing)) {
                         return piece;
                     }
-                    const keyed = this.isKeyed(standing, announced);
-                    announced = {
-                        credential: !keyed && namesAKey(standing),
-                        commit: !keyed && namesACommit(standing),
-                        owned: !keyed,
-                    };
-                    return keyed ? this.withheldPiece(piece) : piece;
+                    const [isKeyed, next] = this.asked(standing, announced);
+                    announced = next;
+                    return isKeyed ? this.withheldPiece(piece) : piece;
                 });
+                if (isSuspect) {
+                    // It goes whole, and what it says of the next is what it says to every reading.
+                    announced = { ...announced, suspect: false };
+                    return `${this.withheldPiece(name)}${opener}${given}`;
+                }
                 return `${shown.join('')}${opener}${given}`;
             });
         return `${segments.join('/')}${tail}`;
@@ -329,14 +387,23 @@ export class Withholder {
 
     /**
      * Whether `standing`, a part of a path, is a credential, by itself or by what is `announced` in
-     * front of it.
+     * front of it, and what it says of the next. Where only a strict reading withholds it, it says
+     * what it does without that reading.
      */
-    private isKeyed(standing: string, announced: Announced): boolean {
-        return (
-            (announced.credential && !isAKeyName(standing)) ||
+    private asked(standing: string, announced: Announced): readonly [boolean, Announced] {
+        const isNamed = !isAKeyName(standing);
+        const isSure =
+            (announced.credential && isNamed) ||
             readsAsKey(announced.owned ? beforeACommit(standing) : standing, announced.commit) ||
-            (isLongEnough(standing) && withoutJwts(standing, this.marker) !== standing)
-        );
+            (isLongEnough(standing) && withoutJwts(standing, this.marker) !== standing);
+        const isKeyed = isSure || (announced.suspect && isNamed) || this.holdsARun(standing);
+        const next = {
+            credential: !isSure && namesAKey(standing),
+            suspect: this.isStrict && !isKeyed && holdsACredentialWord(standing),
+            commit: !isSure && namesACommit(standing),
+            owned: !isSure,
+        };
+        return [isKeyed, next];
     }
 
     /**

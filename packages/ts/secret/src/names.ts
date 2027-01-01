@@ -187,6 +187,15 @@ export function namesAKey(segment: string): boolean {
 }
 
 /**
+ * Whether a path segment holds one of {@link CREDENTIAL_WORDS} anywhere, read as {@link isSecret}
+ * reads a name: `rsskey` and `tokenauth` do, and `keyboard` does too.
+ */
+export function holdsACredentialWord(segment: string): boolean {
+    const joined = plainName(segment);
+    return CREDENTIAL_WORDS.some((word) => joined.includes(lower(word)));
+}
+
+/**
  * Whether `text` is, whole, the name of a credential, `access_token` or `API-Keys`, and not a text
  * that holds such a word or ends in one: after a name, `my-secret-9f2` and `hunter2token` are the
  * credential the name announced. A route's placeholder, `{key}`, is a name too.

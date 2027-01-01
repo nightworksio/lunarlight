@@ -313,3 +313,41 @@ test('a path segment is a key where it holds letters and digits both, and in the
         'https://host.example/[REDACTED]',
     );
 });
+
+test('a strict reading withholds more, and leaves its marker', () => {
+    const plain = Withholder.of('withheld0123456789withheld');
+    const strict = plain?.strict();
+    expect([plain?.isStrict, strict?.isStrict]).toEqual([false, true]);
+    expect(strict?.marker).toBe(plain?.marker);
+    const line = 'at 4f3c2b1a4f3c2b1a4f3c done';
+    const shown = 'at withheld0123456789withheld done';
+    expect(plain?.withheld(line)).toBe(line);
+    expect(strict?.withheld(line)).toBe(shown);
+    expect(strict?.withheld(shown)).toBe(shown);
+});
+
+test('what the rules withhold, a strict reading withholds too', () => {
+    const parts = [
+        ...['monkey', 'deploy-token', 'token', 'x', 'commit', '', 'auth', '4f3c2b1a4f3c2b1a4f3c'],
+        ...['0123456789abcdef0123456789abcdef01234567', 'a@0123456789abcdef0123456789abcdef01234567'],
+    ];
+    const plain = Withholder.of();
+    const strict = plain.strict();
+    const pairs = parts.flatMap((one) => parts.map((two) => [one, two] as const));
+    for (const joint of ['/', '%2F']) {
+        for (const [one, two] of pairs) {
+            for (const [three, four] of pairs) {
+                const path = `/${one}/${two}${joint}${three}/${four}`;
+                // A segment a strict reading withholds whole is one part, where its two are shown.
+                const shown = plain.pathWithoutCredentials(path).split(/\/|%2F/);
+                const more = strict.pathWithoutCredentials(path).split(/\/|%2F/);
+                const missing = shown.length - more.length;
+                const beside = shown.toSpliced(3, missing);
+                expect(
+                    more.every((part, at) => part === plain.marker || part === beside[at]),
+                    path,
+                ).toBe(true);
+            }
+        }
+    }
+});
