@@ -3,6 +3,8 @@
 // is one of the five XML itself defines or a character by its number, so nothing a document declares
 // is ever expanded and nothing outside it is ever named.
 
+import { lower } from './text.ts';
+
 /**
  * Why a document cannot be read, and where: each reader words it as its package's refusal, so this
  * one is never seen outside them.
@@ -96,8 +98,15 @@ function local(name: string): string {
     return name.slice(name.indexOf(':') + 1);
 }
 
+/**
+ * A document read an event at a time. A byte order mark at its start is passed over, and counted in
+ * every place.
+ *
+ * A `lenient` one reads two things careless writers do, which XML allows neither of: white space
+ * before the XML declaration, and `--` within a comment.
+ */
 export class Reader {
-    #at = 0;
+    #at: number;
     readonly #open: string[] = [];
     #rooted = false;
     #closing = false;
@@ -106,10 +115,16 @@ export class Reader {
 
     readonly text: string;
     readonly depth: number;
+    readonly lenient: boolean;
+    /** What may be written before the declaration. */
+    readonly #before: RegExp;
 
-    constructor(text: string, depth: number) {
+    constructor(text: string, depth: number, lenient = false) {
         this.text = text;
         this.depth = depth;
+        this.lenient = lenient;
+        this.#before = lenient ? /^\ufeff?[ \t\n\r]*$/ : /^\ufeff?$/;
+        this.#at = text.startsWith('\ufeff') ? 1 : 0;
         const found = UNALLOWED.exec(text);
         this.#unallowed = found === null ? Infinity : found.index;
     }
@@ -164,12 +179,10 @@ export class Reader {
             return this.#characters(at);
         }
         if (text.startsWith('<?', at)) {
-            this.#at = this.#past(at, 2, '?>');
-            return { other: true };
+            return this.#instruction(at);
         }
         if (text.startsWith('<!--', at)) {
-            this.#at = this.#past(at, 4, '-->');
-            return { other: true };
+            return this.#comment(at);
         }
         if (text.startsWith('<![CDATA[', at)) {
             const end = this.#past(at, 9, ']]>');
@@ -196,6 +209,41 @@ export class Reader {
             throw new Refusal('malformed', at);
         }
         return end + close.length;
+    }
+
+    /** The comment at `at`, which XML keeps `--` out of, and so one that ends in `--->`. */
+    #comment(at: number): Event {
+        const end = this.#past(at, 4, '-->');
+        const dashed = this.text.slice(at + 4, end - 2).indexOf('--');
+        if (dashed >= 0 && !this.lenient) {
+            throw this.#wrong(at + 4 + dashed, end);
+        }
+        this.#at = end;
+        return { other: true };
+    }
+
+    /**
+     * The instruction at `at`, whose target is a name, or the document's declaration, which nothing
+     * is written before. XML keeps the name `xml`, in any case, for the declaration.
+     */
+    #instruction(at: number): Event {
+        const { text } = this;
+        const end = this.#past(at, 2, '?>');
+        const target = text.slice(at + 2, spaceOr(text, at + 2, end - 2));
+        const declares = target === 'xml' && this.#before.test(text.slice(0, at));
+        if (nameAt(target, 0) !== target || (lower(target) === 'xml' && !declares)) {
+            throw this.#wrong(at, end);
+        }
+        this.#at = end;
+        return { other: true };
+    }
+
+    /**
+     * The refusal of what ends at `end` for what is wrong in it at `at`, or, before that, for a
+     * character in it that XML does not allow.
+     */
+    #wrong(at: number, end: number): Refusal {
+        return new Refusal('malformed', this.#unallowed < end ? this.#unallowed : at);
     }
 
     #characters(at: number): Event {
@@ -278,6 +326,15 @@ export class Reader {
         const inner = this.#at;
         return { start: { ...element, inner, end: inner, empty, marked: false } };
     }
+}
+
+/** Where the first white space of `text` from `place` is, or `end` where there is none before it. */
+function spaceOr(text: string, place: number, end: number): number {
+    let at = place;
+    while (at < end && !SPACE.test(text.charAt(at))) {
+        at++;
+    }
+    return at;
 }
 
 /** Where the white space at `place` of `text` ends. */

@@ -122,5 +122,6 @@ of the crate `lunarlight-bytes`:
   reference resolves only where it is one of the five XML defines,
   `XML_ENTITIES`, or a character by its number, so nothing a document
   declares is expanded. A
-  byte order mark is the caller's to take off. An `XmlRefusal` names its
+  byte order mark is passed over and counted, and a lenient reader takes
+  white space before the declaration and `--` in a comment. An `XmlRefusal` names its
   kind and where it is, and each reader words it as its own refusal.
