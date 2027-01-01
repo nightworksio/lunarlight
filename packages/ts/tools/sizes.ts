@@ -474,8 +474,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Raised for a marker drawn from its value: the HMAC over `shared`' SHA-256, what it is drawn
     // from, and the scan that says which rule found a secret and where. Raised near 150 for the lines
     // of a key's body that a stream holds for an end still to come. Raised for a value handed and
-    // the marker key taken as a Secret or a text, and any other shape refused.
-    redact: 22_800,
+    // the marker key taken as a Secret or a text, and any other shape refused. Raised near 2,500 for
+    // a known value read escaped, and near 8,700 for a value followed past its line: a string, a
+    // here-document, a list, an anchor and a command glued to it, as a shell and YAML read them.
+    redact: 34_500,
     // A message with its arguments, the JSON it leaves as, and how English writes a number, a length
     // of time, a size and a list; a text in quotes and a count with its unit are `shared`'.
     // Raised for what was said with each text in it held, and with no value. Raised for a length
@@ -524,7 +526,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Raised for a path read by what it stands for, and for a key told from a name by its pieces.
     // Raised for the logins of a long text found by looking at it once, and for three lists: a
     // credential's names, the words before a commit, and what each vendor's keys open with.
-    secret: 8_800,
+    // Raised for a strict reading, which withholds what only may be a credential.
+    secret: 9_100,
     // A session's id drawn and the key it is kept under, the limits of its standing, and the check
     // of where a request was sent from; base64url is `crypto`'s, SHA-256 and UTF-8 `shared`', and an
     // origin's reading `http`'s. Raised for the module it hands its ids, standing and check to,
