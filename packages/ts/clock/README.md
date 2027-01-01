@@ -33,5 +33,13 @@ stamped(clock); // 2027-01-15T08:00:01.500Z
   code that waits is tested at the times it reads.
 - `wholeSecond(millis)` is the whole second an instant is in, rounded down
   as the crate's `whole_second` rounds it: half a second before 1970 is in
-  the last second before it. The crate's `Timeout` has no twin, since a
-  host's `AbortSignal` does its work.
+  the last second before it.
+
+## What is the crate's alone
+
+- `Timeout` and `NoTimeout`, how long something is waited for and why one is
+  none. No package here waits under one: a host's `AbortSignal` does its work.
+- `whole_seconds`, `later` and `wait_until`, which count with Rust's
+  `Duration` and hold a deadline to the last instant there is. A wait here is
+  a number of milliseconds.
+- `DynTimer`, as every `Timer` is an object already.
