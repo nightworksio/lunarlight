@@ -47,6 +47,17 @@ fn a_body_said_to_be_json_is_read_as_the_type() {
 }
 
 #[test]
+fn a_document_is_let_through_before_it_is_read_as_a_type() {
+    let body = "\u{feff}{\"text\": 1}".as_bytes();
+    let request = incoming(&["application/json"], body, Limits::new());
+    assert_eq!(request.json(), Ok(r#"{"text": 1}"#));
+    let twice = incoming(&["application/json"], br#"{"a":1,"a":2}"#, Limits::new());
+    assert!(matches!(twice.json(), Err(Refusal::Json { .. })));
+    let unfit = Json::<Note>::of(r#"{"text": 1}"#);
+    assert!(matches!(unfit, Err(Refusal::Unfit { line: 1, .. })));
+}
+
+#[test]
 fn a_body_not_said_to_be_json_in_one_content_type_is_not_read() {
     let body = br#"{"text":"hi","count":2}"#;
     let refused = Err(Refusal::Media {

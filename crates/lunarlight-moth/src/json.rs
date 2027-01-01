@@ -7,7 +7,8 @@ use std::sync::Arc;
 
 use http::header::CONTENT_TYPE;
 use lunarlight_http::{MediaType, media};
-use lunarlight_json::strict::{self, Mark, Unread};
+use lunarlight_json::strict::{self, Unread};
+use lunarlight_json::{Options, parse_unique};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
@@ -29,8 +30,7 @@ use crate::wiring::Wiring;
 /// application first, so a body said to be anything else is never read as
 /// JSON, and a request that changes something cannot be forged that way.
 ///
-/// The document is then read twice, both times whole, by
-/// `lunarlight_json::strict::unique`. First as
+/// The document is then read twice, both times whole. First as
 /// `lunarlight-json` reads a stranger's text, within the application's
 /// [`Limits::most_json`](crate::Limits::most_json): a body longer than its
 /// bytes or deeper than its depth, one that is no JSON, or one with an
@@ -99,22 +99,46 @@ impl<C, T: DeserializeOwned> Extract<C> for Json<T> {
     }
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Refusal> {
-        if !said_json(incoming) {
+        Self::of(incoming.json()?)
+    }
+}
+
+impl<T: DeserializeOwned> Json<T> {
+    /// `text`, a document [`Incoming::json`] let through, as a `T`.
+    ///
+    /// # Errors
+    ///
+    /// [`Refusal::Unfit`] where it is not one.
+    pub fn of(text: &str) -> Result<Self, Refusal> {
+        let read = strict::from_str(text);
+        read.map(Self).map_err(|unfit: Unread| Refusal::Unfit {
+            line: unfit.line(),
+            column: unfit.column().unwrap_or_default(),
+        })
+    }
+}
+
+impl Incoming {
+    /// Its body as the JSON it says it is, read by nobody into any type: for
+    /// an extractor that holds the document to something first, and then
+    /// reads it with [`Json::of`]. It is without a byte order mark.
+    ///
+    /// It costs one reading of the body, as [`Json`] says the first of its two.
+    ///
+    /// # Errors
+    ///
+    /// [`Refusal::Media`], [`Refusal::Text`] and [`Refusal::Json`], each where
+    /// [`Json`] says.
+    pub fn json(&self) -> Result<&str, Refusal> {
+        if !said_json(self) {
             return Err(Refusal::Media {
                 expected: media::JSON,
             });
         }
-        let text = std::str::from_utf8(incoming.body()).map_err(|_| Refusal::Text)?;
-        strict::unique(text, incoming.limits().most_json(), Mark::Passed)
-            .map(Self)
-            .map_err(|unread| match unread {
-                Unread::Json(fault) => Refusal::Json { fault },
-                // Where serde stopped, which is what else leaves it unread.
-                unfit => Refusal::Unfit {
-                    line: unfit.line(),
-                    column: unfit.column().unwrap_or_default(),
-                },
-            })
+        let text = std::str::from_utf8(self.body()).map_err(|_| Refusal::Text)?;
+        let options = Options::new().limits(self.limits().most_json());
+        parse_unique(text, &options).map_err(|fault| Refusal::Json { fault })?;
+        Ok(text.strip_prefix('\u{feff}').unwrap_or(text))
     }
 }
 
