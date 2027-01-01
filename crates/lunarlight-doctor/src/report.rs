@@ -480,9 +480,6 @@ async fn in_time(
     .await
 }
 
-/// `json`, which is JSON, with the space between its tokens taken out and
-/// every other character kept: inside a string a space is part of the
-/// value, and a quote that a backslash escapes does not end it.
 /// `unmarked`, the object of `object` without its byte order mark, as the
 /// raw text every renderer writes: compacted, and taken by `serde_json`,
 /// or refused as `unexpected` at the start of `object` where it is not.
