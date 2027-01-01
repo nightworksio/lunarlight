@@ -84,6 +84,12 @@ class PrintsTest {
         assertNotEquals(one, other);
     }
 
+    /** The same, of values whose hashes tell them apart, as a set of many asks. */
+    private static void hashed(Object one, Object again, Object other) {
+        same(one, again, other);
+        assertNotEquals(one.hashCode(), other.hashCode());
+    }
+
     private static byte[] bytes(String text) {
         return text.getBytes(StandardCharsets.UTF_8);
     }
@@ -148,10 +154,10 @@ class PrintsTest {
     void aRangePrintsItsEndsAndIsTheSameAsOneOfTheSameEnds() {
         ByteRange range = ByteRange.of(0, 9);
         prints("bytes {first=0, last=9}", range);
-        same(range, Ranges.read("bytes=0-9").get(0), ByteRange.from(0));
+        hashed(range, Ranges.read("bytes=0-9").get(0), ByteRange.from(0));
         ContentRange part = Ranges.readContentRange("bytes 0-9/20");
         prints("bytes 0-9/20", part);
-        same(
+        hashed(
                 part,
                 Ranges.readContentRange("bytes 0-9/20"),
                 Ranges.readContentRange("bytes 0-9/21"));
@@ -161,8 +167,8 @@ class PrintsTest {
     void aLanguagePrintsAsItIsWritten() {
         Range range = Range.parse("*-BE");
         prints("*-BE", range);
-        same(range, Range.parse("*-be"), Range.parse("nl"));
-        same(Tag.parse("nl-NL"), Tag.parse("nl-nl"), Tag.parse("nl"));
+        hashed(range, Range.parse("*-be"), Range.parse("nl"));
+        hashed(Tag.parse("nl-NL"), Tag.parse("nl-nl"), Tag.parse("nl"));
     }
 
     @Test
@@ -187,7 +193,7 @@ class PrintsTest {
     void aNumberOfAMessagePrintsItsDigitsAndIsTheSameAsOneOfThoseDigits() {
         MessageNumber number = MessageNumber.parse("1.50");
         prints("1.50", number);
-        same(number, MessageNumber.parse("1.50"), MessageNumber.parse("1.5"));
+        hashed(number, MessageNumber.parse("1.50"), MessageNumber.parse("1.5"));
     }
 
     @Test
@@ -238,7 +244,14 @@ class PrintsTest {
         prints("bound to api.example", one);
         prints("bound to api.example, over plain http too", one.overPlain());
         prints("bound to no host", one.narrowed(Bound.to("cdn.example")));
+        // Over plain http only where both say so.
+        prints("bound to api.example", one.overPlain().narrowed(one));
+        prints("bound to api.example", one.narrowed(one.overPlain()));
+        prints(
+                "bound to api.example, over plain http too",
+                one.overPlain().narrowed(one.overPlain()));
         same(one, Bound.to("API.example"), one.overPlain());
+        hashed(one, Bound.to("API.example"), Bound.to("cdn.example"));
         Secret secret = Secret.named("API_KEY", PRIVATE).boundTo(one);
         prints("[API_KEY, bound to api.example]", SecretText.of(secret).carried());
         prints(
@@ -279,7 +292,7 @@ class PrintsTest {
         prints("error", io.nightworks.lunarlight.trace.Status.error(PRIVATE));
         TraceState state = TraceState.parse("shop=" + PRIVATE);
         prints("[shop]", state);
-        same(state, TraceState.parse("shop=" + PRIVATE), TraceState.parse("shop=open"));
+        hashed(state, TraceState.parse("shop=" + PRIVATE), TraceState.parse("shop=open"));
         try (Redactor redactor = new Redactor(Rules.STANDARD);
                 Meter meter =
                         new Meter(

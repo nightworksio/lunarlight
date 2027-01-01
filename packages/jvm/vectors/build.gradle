@@ -23,6 +23,8 @@ dependencies {
     for (component in components) {
         implementation project(":${component}")
     }
+    // Whose handles are counted, for what is left once an object is closed.
+    testImplementation project(':engine-full')
 }
 
 def vectors = rootProject.file('../../vectors')

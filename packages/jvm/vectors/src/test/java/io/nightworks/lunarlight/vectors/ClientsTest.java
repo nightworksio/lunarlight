@@ -272,6 +272,8 @@ class ClientsTest {
                                             export -> {
                                                 throw broken;
                                             })));
+            // What the two records it had were lost to is told beside what broke.
+            assertEquals(1, broken.getSuppressed().length);
             Sent taken = new Sent(200, Collections.emptyMap(), new byte[0]);
             assertEquals(3, tracer.flush(export -> taken));
             assertEquals(4, tracer.counts().failed());

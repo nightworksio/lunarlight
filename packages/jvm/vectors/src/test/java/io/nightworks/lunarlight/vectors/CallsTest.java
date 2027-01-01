@@ -220,6 +220,7 @@ class CallsTest {
         Zone zone = Zone.of(ZoneOffset.UTC);
         Instant noon = Instant.parse("2026-03-01T12:00:00Z");
         assertTrue(zone.isQuiet("11:00-13:00", noon));
+        assertFalse(zone.isQuiet("13:00-15:00", noon));
         zone.close();
         zone.close();
         LunarlightException refused =
@@ -307,6 +308,7 @@ class CallsTest {
         assertEquals(year, Interval.ofMinutes(Interval.MOST_MINUTES));
         assertEquals(year.hashCode(), Interval.ofMinutes(Interval.MOST_MINUTES).hashCode());
         assertNotEquals(year, Interval.ofMinutes(1));
+        assertNotEquals(year.hashCode(), Interval.ofMinutes(1).hashCode());
         assertNull(year.next(Instant.parse("9999-12-30T00:00:00Z")));
     }
 

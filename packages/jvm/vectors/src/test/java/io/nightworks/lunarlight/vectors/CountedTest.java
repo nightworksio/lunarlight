@@ -101,6 +101,28 @@ class CountedTest {
         }
     }
 
+    /** A flush sends what was held as it began, so a sender that is traced itself ends it. */
+    @Test
+    void whatIsHeldWhileAFlushSendsWaitsForTheNext() {
+        Sent taken = new Sent(200, Collections.emptyMap(), new byte[0]);
+        try (Redactor redactor = new Redactor(Rules.STANDARD);
+                Endpoint endpoint = Endpoint.json(COLLECTOR);
+                Tracer tracer = new Tracer("shop", endpoint, redactor, STANDARD.batch(2))) {
+            for (int at = 0; at < 4; at++) {
+                tracer.begin("held", SpanKind.INTERNAL).close();
+            }
+            assertEquals(
+                    4,
+                    tracer.flush(
+                            export -> {
+                                tracer.begin("sent", SpanKind.CLIENT).close();
+                                tracer.begin("read", SpanKind.CLIENT).close();
+                                return taken;
+                            }));
+            assertEquals(4, tracer.pending());
+        }
+    }
+
     @Test
     void thePointsOfAnExportAreSettled() {
         IOException refused = new ConnectException("refused");
@@ -117,6 +139,7 @@ class CountedTest {
                                     LunarlightException.class,
                                     () -> counter.add(-1, Attributes.NONE))
                             .kind());
+            counter.add(0, Attributes.NONE);
             counter.add(1, Attributes.NONE);
             histogram.measure(3.5, Attributes.NONE);
             Export both = meter.take(endpoint);
@@ -174,6 +197,8 @@ class CountedTest {
             Export export = tracer.take();
             assertEquals(Signal.TRACES, export.signal());
             assertEquals("collector.example", export.host());
+            assertEquals("Export(1 traces to collector.example)", export.toString());
+            assertEquals("Endpoint(grpc, collector.example)", endpoint.toString());
             assertEquals("POST", export.method());
             assertEquals(65_536, export.most());
         }
