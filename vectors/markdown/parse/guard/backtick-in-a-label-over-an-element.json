@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/backtick-in-a-label-over-an-element",
+  "input": {
+    "text": "[a][b`c] <X>[c</X>` ](d)\n\n[b`c]: e\n",
+    "syntax": [
+      "mdx"
+    ]
+  },
+  "expect": {
+    "error": "crossing"
+  }
+}

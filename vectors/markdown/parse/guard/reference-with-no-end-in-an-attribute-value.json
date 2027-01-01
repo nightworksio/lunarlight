@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/reference-with-no-end-in-an-attribute-value",
+  "input": {
+    "text": "<a href=\"?b=1&c\">d</a>\n",
+    "syntax": [
+      "mdx"
+    ]
+  },
+  "expect": {
+    "error": "unfinished"
+  }
+}

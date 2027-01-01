@@ -1,0 +1,14 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/backtick-in-an-image-s-destination-over-an-element",
+  "input": {
+    "text": "![a [b](c`)](d) <X>[c</X>` ](d)\n",
+    "syntax": [
+      "gfm",
+      "mdx"
+    ]
+  },
+  "expect": {
+    "error": "crossing"
+  }
+}

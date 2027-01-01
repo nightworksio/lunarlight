@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/section-whose-mark-breaks-off",
+  "input": {
+    "text": "a <![CDA\u200b&amp;\n"
+  },
+  "expect": {
+    "error": "unfinished"
+  }
+}

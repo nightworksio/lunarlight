@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/label-in-an-image-s-description",
+  "input": {
+    "text": "![p [x][a \nb]](c)\n\n[a b]: u\n"
+  },
+  "expect": {
+    "error": "unclear_title"
+  }
+}

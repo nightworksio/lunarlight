@@ -1,0 +1,14 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/address-in-an-attribute-value-over-a-link-s-bracket",
+  "input": {
+    "text": "<Y c=\"https://a\">[b</Y>](c)\n",
+    "syntax": [
+      "gfm",
+      "mdx"
+    ]
+  },
+  "expect": {
+    "error": "crossing"
+  }
+}

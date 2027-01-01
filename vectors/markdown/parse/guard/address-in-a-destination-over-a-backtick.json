@@ -1,0 +1,14 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/address-in-a-destination-over-a-backtick",
+  "input": {
+    "text": "[a](https://x)`q r` <X>[c</X>` ](d)\n",
+    "syntax": [
+      "gfm",
+      "mdx"
+    ]
+  },
+  "expect": {
+    "error": "crossing"
+  }
+}

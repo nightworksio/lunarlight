@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/backtick-in-a-destination-over-an-element",
+  "input": {
+    "text": "[a](b`c) <X>[c</X>` ](d)\n",
+    "syntax": [
+      "mdx"
+    ]
+  },
+  "expect": {
+    "error": "crossing"
+  }
+}

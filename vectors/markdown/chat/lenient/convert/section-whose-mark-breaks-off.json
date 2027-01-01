@@ -1,0 +1,17 @@
+{
+  "component": "markdown",
+  "case": "chat/lenient/convert/section-whose-mark-breaks-off",
+  "input": {
+    "text": "a <![CDA\u200b&amp;",
+    "profile": {}
+  },
+  "expect": {
+    "ok": {
+      "written": {
+        "body": "a <![CDA\u200b&amp;",
+        "html": null
+      },
+      "refused": "unfinished"
+    }
+  }
+}
