@@ -34,8 +34,7 @@ fn a_text_says_what_another_does_but_for_what_an_edit_writes() {
     // One too short for what comes before it.
     assert!(!but(&old, &events("a: 1\n"), &(9..9), |_| true));
     // Nothing written in a range's place.
-    assert!(but(&old, &events("a: 1\nb: 2\n"), &(4..4), |fresh| fresh
-        .is_empty()));
+    assert!(but(&old, &events("a: 1\nb: 2\n"), &(4..4), <[_]>::is_empty));
 }
 
 #[test]
