@@ -303,7 +303,7 @@ test('each status a push service answers is read, and a rate limit and a failure
         300: 'other',
         400: 'other',
         401: 'unauthorized',
-        403: 'unauthorized',
+        403: 'rate_limited',
         405: 'other',
         411: 'other',
         413: 'too_large',
@@ -311,11 +311,12 @@ test('each status a push service answers is read, and a rate limit and a failure
         500: 'other',
         503: 'other',
     });
-    for (const status of [413, 403, 410]) {
+    for (const status of [413, 401, 410]) {
         expect(answered(status, [['Retry-After', '9']]).retryAfter).toBeUndefined();
     }
     expect(answered(429, [['retry-after', '30']]).retryAfter).toBe(30_000_000_000n);
     expect(answered(429).retryAfter).toBeUndefined();
+    expect(answered(403).kind).toBe('unauthorized');
     expect(answered(503, [['Retry-After', '120']]).retryAfter).toBe(120_000_000_000n);
     expect(answered(503, [['Retry-After', 'soon']]).retryAfter).toBeUndefined();
     expect(ANSWER_KINDS).toEqual([
