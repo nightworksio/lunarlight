@@ -1,6 +1,7 @@
 use jiff::civil::{DateTime, date};
 use lunarlight_calendar as calendar;
 
+use super::grid::by_remainder;
 use super::{
     Budget, Ends, MOST_STEPS_OF_AN_EXPANSION, MOST_TIMES, MOST_TIMES_OF_AN_EXPANSION, Walked,
     walk as walk_within,
@@ -674,6 +675,18 @@ fn a_walk_stops_at_its_until_and_at_the_end_of_the_years() {
         &ends((10_000, 2, 1), None),
     );
     assert_eq!(hourly.times, [date(9999, 12, 31).at(1, 0, 0, 0)]);
+}
+
+#[test]
+fn an_interval_is_as_much_work_as_the_periods_it_takes_them_of() {
+    // A rule of a second each day lays out one period, and holds one.
+    let one = by_remainder(&[3], 86_400);
+    assert_eq!(one.into_iter().collect::<Vec<_>>(), [(3, vec![3])]);
+    let odd_and_even = by_remainder(&[0, 1, 2, 5], 2);
+    assert_eq!(
+        odd_and_even.into_iter().collect::<Vec<_>>(),
+        [(0, vec![0, 2]), (1, vec![1, 5])]
+    );
 }
 
 #[test]

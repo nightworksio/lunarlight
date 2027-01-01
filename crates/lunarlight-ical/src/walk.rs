@@ -67,7 +67,7 @@ use crate::days::{CYCLE, DAY, first_of, of_wall, to_wall, year_length};
 use crate::rule::{Frequency, Rule};
 
 mod grid;
-use grid::Grid;
+use grid::{Grid, by_remainder};
 
 /// The most times one walk names before it is cut short.
 pub(crate) const MOST_TIMES: usize = 10_000;
@@ -921,21 +921,7 @@ impl<'a> Walk<'a> {
         };
         let interval = i64::from(self.rule.interval());
         let first_place = self.start.div_euclid(unit);
-        // The periods of a day by their remainder over the interval, so that
-        // a day's are found at once: a period counts a whole number of
-        // intervals from the start's where its remainder is the one the day
-        // asks for. An interval longer than a day leaves a day one place at
-        // most, which is looked for alone.
-        let buckets: Option<Vec<Vec<i64>>> = (interval <= per_day).then(|| {
-            let mut buckets = vec![Vec::new(); usize::try_from(interval).unwrap_or(0)];
-            for period in &periods {
-                let remainder = usize::try_from(period.rem_euclid(interval)).unwrap_or(0);
-                if let Some(bucket) = buckets.get_mut(remainder) {
-                    bucket.push(*period);
-                }
-            }
-            buckets
-        });
+        let aligned = by_remainder(&periods, interval);
         let mut day = self.start_day;
         if let (None, Some(from)) = (self.rule.count(), self.ends.from) {
             day = day.max(from.div_euclid(DAY));
@@ -953,16 +939,8 @@ impl<'a> Walk<'a> {
                 return;
             }
             if self.filter.passes(day) {
-                let aligned: &[i64] = match &buckets {
-                    Some(buckets) => usize::try_from(wanted)
-                        .ok()
-                        .and_then(|wanted| buckets.get(wanted))
-                        .map_or(&[], Vec::as_slice),
-                    None if periods.binary_search(&wanted).is_ok() => std::slice::from_ref(&wanted),
-                    None => &[],
-                };
                 let grid = Grid {
-                    units: aligned,
+                    units: aligned.get(&wanted).map_or(&[], Vec::as_slice),
                     base: day_place,
                     seconds: unit,
                     within: &picked,

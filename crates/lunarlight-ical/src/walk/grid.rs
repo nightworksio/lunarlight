@@ -1,5 +1,25 @@
 //! The times of a period, found by their place.
 
+use std::collections::BTreeMap;
+
+/// The `periods` of a day by their remainder over `interval`, so that a
+/// day's are found at once: a period counts a whole number of intervals
+/// from the start's where its remainder is the one the day asks for. Each
+/// period is a remainder of its own where the interval is as long as a day.
+///
+/// Only the remainders there are, are held: an interval is as long as a
+/// rule says and a file holds many rules, so a list of every remainder
+/// would be work that no walk counts.
+pub(super) fn by_remainder(periods: &[i64], interval: i64) -> BTreeMap<i64, Vec<i64>> {
+    let mut held: BTreeMap<i64, Vec<i64>> = BTreeMap::new();
+    for period in periods {
+        held.entry(period.rem_euclid(interval))
+            .or_default()
+            .push(*period);
+    }
+    held
+}
+
 /// The times of a period: each of its days at each time of day, or each of
 /// a day's hours, minutes or seconds at each time within one, in order. It
 /// is held as the two lists, so that the time at a place, and the place of
