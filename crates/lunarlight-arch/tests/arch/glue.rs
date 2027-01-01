@@ -236,6 +236,7 @@ const CAPS: &[(&str, usize)] = &[
     // Four enums of PHP's for the crate's, and a method for each header.
     ("bindings/php/src/http/security.rs", 500),
     ("bindings/php/src/http/session.rs", 250),
+    ("bindings/php/src/http/shown.rs", 150),
     ("bindings/php/src/http/structured.rs", 300),
     ("bindings/php/src/http/target.rs", 200),
     ("bindings/php/src/http/template.rs", 200),

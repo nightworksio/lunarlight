@@ -51,6 +51,8 @@ use Lunarlight\Http\Reference;
 use Lunarlight\Http\SameSite;
 use Lunarlight\Http\Scope;
 use Lunarlight\Http\SetCookie;
+use Lunarlight\Http\ShownHeaders;
+use Lunarlight\Http\ShownHeadersError;
 use Lunarlight\Http\Structured;
 use Lunarlight\Http\StructuredError;
 use Lunarlight\Http\Target;
@@ -135,6 +137,7 @@ final class HttpVectorsTest extends VectorsTestCase
                 'percent' => self::percent($path, $input),
                 'proxy' => self::proxy($path, $input),
                 'range' => self::range($path, $input),
+                'received' => self::received($input),
                 'resolve' => Reference::resolve($input->text('base'), $input->text('reference')),
                 'segment' => PathTemplate::isSegmentValue($input->text('text')),
                 'structured' => self::dictionary($input->text('field')),
@@ -156,6 +159,7 @@ final class HttpVectorsTest extends VectorsTestCase
             |FormError
             |HostNameError
             |NotHere
+            |ShownHeadersError
             |TemplateError $refused
         ) {
             return ['error' => $refused->kind()];
@@ -245,6 +249,30 @@ final class HttpVectorsTest extends VectorsTestCase
         $value = $scheme === null ? $credential->value() : $credential->under($scheme);
 
         return ['value' => $value->expose(), 'shown' => $value->redacted()];
+    }
+
+    /**
+     * The headers of a message from elsewhere as a dump shows them, by the set of shown ones the case
+     * makes where it makes one.
+     *
+     * @return list<array{string, string}>
+     */
+    private static function received(Input $input): array
+    {
+        $headers = self::textPairs($input->list('headers'));
+        $made = $input->has('shown') ? $input->object('shown') : null;
+        if ($made === null) {
+            return Headers::received($headers)->__debugInfo()['headers'];
+        }
+        $shown = $made->any('none') === true ? ShownHeaders::none() : new ShownHeaders();
+        foreach ($made->has('with') ? $made->texts('with') : [] as $name) {
+            $shown = $shown->with($name);
+        }
+        foreach ($made->has('without') ? $made->texts('without') : [] as $name) {
+            $shown = $shown->without($name);
+        }
+
+        return Headers::received($headers, $shown)->__debugInfo()['headers'];
     }
 
     /** `value` as a secret, under `name` where it has one. */

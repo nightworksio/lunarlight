@@ -56,6 +56,7 @@ mod response;
 mod retirement;
 mod security;
 mod session;
+mod shown;
 mod structured;
 mod target;
 mod template;
@@ -114,6 +115,7 @@ pub(crate) use security::{
     OpenerPolicy, Quota, ReferrerPolicy, ResourcePolicy, SecurityHeaders, SecurityPart,
 };
 pub(crate) use session::Session;
+pub(crate) use shown::{ShownHeaders, ShownHeadersError, ShownHeadersFault};
 pub(crate) use structured::{Bare, InnerList, Item, Structured};
 pub(crate) use target::{QueryReading, Target};
 pub(crate) use template::PathTemplate;
@@ -149,6 +151,8 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .identity_class::<FillError>()
         .identity_class::<ByteRangeError>()
         .identity_class::<NotHere>()
+        .identity_class::<ShownHeadersError>()
+        .identity_class::<ShownHeaders>()
         .identity_class::<Headers>()
         .identity_class::<HostName>()
         .identity_class::<HttpDate>()
@@ -225,6 +229,7 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
 pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
     let steps: &[fn() -> ext_php_rs::error::Result<()>] = &[
         cases::plain::<HeaderKind>,
+        cases::plain::<ShownHeadersFault>,
         cases::plain::<HostNameFault>,
         cases::plain::<CredentialKind>,
         cases::plain::<PercentKind>,
@@ -416,7 +421,7 @@ pub(crate) fn text_of(value: &Zval) -> Result<String, PhpException> {
 
 /// `value` as the value of the header `name`: itself where it is a
 /// `Secret` or a `SecretText`, and a text as a received one is held, a
-/// secret but where `name` is a header known to carry none, such as
+/// secret but where `name` is a header that is shown, such as
 /// `Content-Type`. A token handed over as a plain text is then never shown
 /// by a dump of the headers it is in, which says nothing of which header it
 /// rides in.
