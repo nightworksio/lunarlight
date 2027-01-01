@@ -9,7 +9,8 @@ use std::time::Duration;
 use lunarlight_egress::outward::literal;
 use lunarlight_egress::{Failed, Outward, Policy, Proxy, Timeout, as_judged};
 use lunarlight_http::{
-    BodyPieces, Headers, Http, HttpError, Request, Response, Streamed, StreamedHttp, UnansweredKind,
+    BodyPieces, Headers, Http, HttpError, Request, Response, ShownHeaders, Streamed, StreamedHttp,
+    UnansweredKind,
 };
 use lunarlight_native::{BuildError, Carrying, Proxied, Proxies};
 use lunarlight_secret::SecretText;
@@ -465,11 +466,11 @@ impl StreamedHttp for ReqwestHttp {
         // a total.
         let mut until = None;
         let answered = match tunnelled {
-            None => exchange(client, request, sent, None).await,
+            None => exchange(client, request, sent, None, &self.policy.shown).await,
             Some(via) => {
                 let given = request.connect_within(self.policy.connect.get());
                 let tunnel = Some((&self.tunnels, via, given));
-                let sent = exchange(client, request, sent, tunnel);
+                let sent = exchange(client, request, sent, tunnel, &self.policy.shown);
                 // A total past the longest time there is never passes.
                 let total = self.policy.total.map(Timeout::get);
                 until = total.and_then(|total| Instant::now().checked_add(total));
@@ -555,12 +556,14 @@ fn read(url: &SecretText) -> Result<(Url, reqwest::Url), &'static str> {
 
 /// What `request`, to `url`, is answered with, its head as the port has it
 /// and reqwest's own answer to read the body from: by the client, or through
-/// a tunnel where `tunnelled` says so, the client building it alone.
+/// a tunnel where `tunnelled` says so, the client building it alone. The
+/// headers of the answer that are shown are those of `shown`.
 async fn exchange(
     client: reqwest::Result<reqwest::Client>,
     request: Request,
     url: reqwest::Url,
     tunnelled: Option<(&Tunnels, &Proxied, Duration)>,
+    shown: &ShownHeaders,
 ) -> Result<(Response, reqwest::Response), Failed> {
     let client = client.map_err(failure)?;
     let method = match request.method {
@@ -585,11 +588,12 @@ async fn exchange(
         response.status().as_u16(),
         // A value's bytes are read a character for each, as Fetch reads
         // them, so a byte past ASCII is read as every client reads it.
-        Headers::received_bytes(
+        Headers::received_bytes_showing(
             response
                 .headers()
                 .iter()
                 .map(|(name, value)| (name.as_str(), value.as_bytes())),
+            shown,
         ),
         Vec::new(),
     )
