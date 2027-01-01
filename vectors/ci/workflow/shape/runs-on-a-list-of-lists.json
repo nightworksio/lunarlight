@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "workflow/shape/runs-on-a-list-of-lists",
+  "input": {
+    "text": "jobs:\n  a:\n    runs-on: [[b]]\n"
+  },
+  "expect": {
+    "error": "shape",
+    "line": 3
+  }
+}

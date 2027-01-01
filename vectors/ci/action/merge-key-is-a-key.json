@@ -8,6 +8,7 @@
     "ok": {
       "name": "setup",
       "using": "composite",
+      "image": null,
       "steps": [
         {
           "line": 5,

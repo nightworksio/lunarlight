@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "workflow/shape/environment-without-name",
+  "input": {
+    "text": "jobs:\n  a:\n    environment: {url: b}\n"
+  },
+  "expect": {
+    "error": "shape",
+    "line": 3
+  }
+}

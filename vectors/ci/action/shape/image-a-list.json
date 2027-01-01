@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "action/shape/image-a-list",
+  "input": {
+    "text": "runs:\n  using: docker\n  image: [a]\n"
+  },
+  "expect": {
+    "error": "shape",
+    "line": 3
+  }
+}

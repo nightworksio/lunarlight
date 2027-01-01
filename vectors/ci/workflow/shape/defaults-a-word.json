@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "workflow/shape/defaults-a-word",
+  "input": {
+    "text": "defaults: bash\n"
+  },
+  "expect": {
+    "error": "shape",
+    "line": 1
+  }
+}

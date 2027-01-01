@@ -1,0 +1,21 @@
+{
+  "component": "ci",
+  "case": "action/docker-image",
+  "input": {
+    "text": "runs:\n  using: docker\n  image: docker://alpine:3\n"
+  },
+  "expect": {
+    "ok": {
+      "name": null,
+      "using": "docker",
+      "image": {
+        "text": "docker://alpine:3",
+        "line": 3,
+        "file": null,
+        "digest": null,
+        "pinned": false
+      },
+      "steps": []
+    }
+  }
+}

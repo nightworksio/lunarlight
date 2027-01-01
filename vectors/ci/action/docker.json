@@ -8,6 +8,13 @@
     "ok": {
       "name": null,
       "using": "docker",
+      "image": {
+        "text": "Dockerfile",
+        "line": 3,
+        "file": "Dockerfile",
+        "digest": null,
+        "pinned": true
+      },
       "steps": []
     }
   }

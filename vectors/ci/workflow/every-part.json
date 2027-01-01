@@ -58,6 +58,7 @@
         ]
       ],
       "env": null,
+      "defaults": null,
       "jobs": [
         {
           "id": "build",
@@ -67,7 +68,14 @@
           "needs": [],
           "permissions": "read-all",
           "env": null,
+          "defaults": null,
+          "runs_on": null,
+          "environment": null,
+          "container": null,
+          "services": null,
           "uses": null,
+          "with": null,
+          "secrets": null,
           "steps": [
             {
               "line": 23,
@@ -137,6 +145,11 @@
           ],
           "permissions": null,
           "env": null,
+          "defaults": null,
+          "runs_on": null,
+          "environment": null,
+          "container": null,
+          "services": null,
           "uses": {
             "text": "acme/ci/.github/workflows/release.yml@v1",
             "line": 31,
@@ -144,6 +157,8 @@
             "form": "action",
             "error": null
           },
+          "with": null,
+          "secrets": null,
           "steps": []
         },
         {
@@ -157,7 +172,14 @@
           ],
           "permissions": [],
           "env": null,
+          "defaults": null,
+          "runs_on": null,
+          "environment": null,
+          "container": null,
+          "services": null,
           "uses": null,
+          "with": null,
+          "secrets": null,
           "steps": [
             {
               "line": 36,
@@ -180,7 +202,8 @@
             }
           ]
         }
-      ]
+      ],
+      "images": []
     }
   }
 }
