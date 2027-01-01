@@ -1,20 +1,25 @@
-"""What the tests of a Python package missed of its mutants:
-python .github/scripts/python-mutants.py <session> <skips>
+"""What a shard tests of a Python package's mutants, and what its tests missed:
+python .github/scripts/python-mutants.py deal <session> <shard> <shards>
+python .github/scripts/python-mutants.py missed <session> <skips>
 
-python.sh's mutants step runs it from packages/python once Cosmic Ray has
-tested every mutant of <session>, its database, with the Python Cosmic Ray
-is installed in. It names each mutant the tests did not notice, each whose
-tests ran out of time and each that never ran, and exits 1 where there is
-one.
+python.sh's mutants step runs both from packages/python, with the Python
+Cosmic Ray is installed in, over <session>, Cosmic Ray's database of a
+package's mutants.
 
-Two kinds are told and not held against the tests:
+`deal` leaves <session> with the mutants of <shard> of <shards> to test, each
+<shards>th of them in the order they are written, and prints how many. A
+file's mutants are so spread over every shard: one of `secret` has some 1,600,
+each tested for the better part of half a minute. A mutant inside an
+annotation of a file with `from __future__ import annotations` is no shard's:
+Python keeps such an annotation as text, so the program is the same with it,
+and mypy is what reads it.
 
-- a mutant inside an annotation of a file with `from __future__ import
-  annotations`: Python keeps such an annotation as text, so the program is
-  the same with it, and mypy is what reads it;
-- a mutant <skips> names, packages/python/mutants.toml, with its reason. An
-  entry gives the `file`, the `operator` and the `line` as it is written,
-  since a line's number moves with the code above it.
+`missed`, once Cosmic Ray has tested them, names each mutant the tests did
+not notice, each whose tests ran out of time and each that never ran, and
+exits 1 where there is one. A mutant <skips> names, packages/python/mutants.toml,
+is told with its reason and not held against the tests. An entry gives the
+`file`, the `operator` and the `line` as it is written, since a line's number
+moves with the code above it.
 
 An entry whose file holds no such line is a skip of nothing, and it exits 2
 naming it, as it does where it is given what it cannot read."""
@@ -80,63 +85,98 @@ class Source:
         return any(start <= place < end for start, end in self.annotations)
 
 
-def judged(missed: list[tuple[object, str]], skipped: dict[tuple[str, str, str], str]) -> tuple[list[str], list[str], int]:
-    """Of each mutation missed and how: what is held against the tests, what
-    <skips> names, and how many change an annotation alone."""
+def dealt(items: list, shard: int, shards: int) -> tuple[list, list]:
+    """Of the mutants of a session: those of `shard`, and every other. The
+    session gives them in no order, by a name made anew in each shard."""
     sources: dict[str, Source] = {}
-    held, named, annotated = [], [], 0
+    tested, left = [], []
+    for item in items:
+        [mutation] = item.mutations
+        file = str(mutation.module_path)
+        if file not in sources:
+            sources[file] = Source(file)
+        (left if sources[file].annotates(tuple(mutation.start_pos)) else tested).append(
+            ((file, *mutation.start_pos, mutation.operator_name, mutation.occurrence), item))
+    tested.sort(key=lambda each: each[0])
+    own = [item for _, item in tested[shard::shards]]
+    others = [item for index, (_, item) in enumerate(tested) if index % shards != shard]
+    return own, others + [item for _, item in left]
+
+
+def deal(session: str, shard: int, shards: int) -> int:
+    from cosmic_ray.work_db import WorkDB, use_db
+    from cosmic_ray.work_item import WorkerOutcome, WorkResult
+
+    with use_db(session, WorkDB.Mode.open) as db:
+        own, others = dealt(list(db.work_items), shard, shards)
+        db.set_multiple_results([item.job_id for item in others],
+                                WorkResult(worker_outcome=WorkerOutcome.SKIPPED, output="not of this shard"))
+    print(len(own))
+    return 0
+
+
+def judged(missed: list[tuple[object, str]], skipped: dict[tuple[str, str, str], str]) -> tuple[list[str], list[str]]:
+    """Of each mutation missed and how: what is held against the tests, and
+    what <skips> names."""
+    sources: dict[str, Source] = {}
+    held, named = [], []
     for mutation, why in missed:
         file = str(mutation.module_path)
         if file not in sources:
             sources[file] = Source(file)
         source = sources[file]
-        line, column = mutation.start_pos
+        line = mutation.start_pos[0]
         said = f"{file}:{line} {mutation.operator_name} #{mutation.occurrence}: {why}"
         reason = skipped.get((file, mutation.operator_name, source.lines[line - 1].strip()))
-        if source.annotates((line, column)):
-            annotated += 1
-        elif reason is not None:
+        if reason is not None:
             named.append(f"{said}, skipped: {reason}")
         else:
             held.append(said)
-    return held, named, annotated
+    return held, named
 
 
-def main(argv: list[str]) -> int:
-    if len(argv) != 2:
-        print(__doc__.split("\n\n")[0], file=sys.stderr)
-        return 2
+def missed_of(session: str, skipped: dict[tuple[str, str, str], str]) -> int:
     from cosmic_ray.work_db import WorkDB, use_db
     from cosmic_ray.work_item import TestOutcome, WorkerOutcome
 
-    try:
-        skipped = skips(pathlib.Path(argv[1]))
-        with use_db(argv[0], WorkDB.Mode.open) as db:
-            never = [(each, "never run") for item in db.pending_work_items for each in item.mutations]
-            missed, count = [], 0
-            for item, result in db.completed_work_items:
-                count += 1
-                if result.test_outcome == TestOutcome.SURVIVED:
-                    why = "survived"
-                elif result.output == "timeout":
-                    why = "its tests ran out of time"
-                elif result.worker_outcome not in (WorkerOutcome.NORMAL, WorkerOutcome.SKIPPED):
-                    why = f"the worker ended {result.worker_outcome}"
-                else:
-                    continue
-                missed += [(each, why) for each in item.mutations]
-        held, named, annotated = judged(missed, skipped)
-        # One never run was judged by nothing, so no skip answers for it.
-        held += [f"{each.module_path}:{each.start_pos[0]} {each.operator_name} #{each.occurrence}: {why}"
-                 for each, why in never]
-    except (Unreadable, SyntaxError, OSError) as error:
-        print(f"python-mutants: {error}", file=sys.stderr)
-        return 2
-    print(f"python: {count} mutants, {len(held)} missed, {len(named)} skipped with a reason, "
-          f"{annotated} of an annotation no run reads")
-    for line in held + named:
+    with use_db(session, WorkDB.Mode.open) as db:
+        never = [(each, "never run") for item in db.pending_work_items for each in item.mutations]
+        missed, count = [], 0
+        for item, result in db.completed_work_items:
+            if result.worker_outcome == WorkerOutcome.SKIPPED:
+                continue
+            count += 1
+            if result.test_outcome == TestOutcome.SURVIVED:
+                why = "survived"
+            elif result.output == "timeout":
+                why = "its tests ran out of time"
+            elif result.worker_outcome != WorkerOutcome.NORMAL:
+                why = f"the worker ended {result.worker_outcome}"
+            else:
+                continue
+            missed += [(each, why) for each in item.mutations]
+    held, named = judged(missed, skipped)
+    # One never run was judged by nothing, so no skip answers for it.
+    held += [f"{each.module_path}:{each.start_pos[0]} {each.operator_name} #{each.occurrence}: {why}"
+             for each, why in never]
+    print(f"python: {count} mutants, {len(held)} missed, {len(named)} skipped with a reason")
+    for line in sorted(held) + sorted(named):
         print(f"  {line}")
     return 1 if held else 0
+
+
+def main(argv: list[str]) -> int:
+    try:
+        match argv:
+            case ["deal", session, shard, shards] if shard.isdigit() and shards.isdigit() and int(shard) < int(shards):
+                return deal(session, int(shard), int(shards))
+            case ["missed", session, listed]:
+                return missed_of(session, skips(pathlib.Path(listed)))
+            case _:
+                print(__doc__.split("\n\n")[0], file=sys.stderr)
+    except (Unreadable, SyntaxError, OSError) as error:
+        print(f"python-mutants: {error}", file=sys.stderr)
+    return 2
 
 
 if __name__ == "__main__":

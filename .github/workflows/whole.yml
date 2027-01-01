@@ -348,8 +348,8 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  # Every mutant of the Python packages (python.sh mutants, Cosmic Ray), the
-  # files dealt over 28 shards, four a night (whole.py), each mutant made in
+  # Every mutant of the Python packages (python.sh mutants, Cosmic Ray), each
+  # file's dealt over 28 shards, four a night (whole.py), each mutant made in
   # place and its package's tests run with it. A mutant they do not notice
   # fails its shard, as one whose tests run out of time does.
   python-whole:

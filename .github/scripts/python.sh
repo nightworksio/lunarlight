@@ -31,14 +31,13 @@
 # Ray over the packages' sources, each mutant made in place and the tests of
 # its package run with it; one they do not notice fails the step, and so
 # does one whose tests run past the timeout, five times the package's
-# unmutated run and a minute at least. It takes the files of SHARD of
-# SHARDS (0 of 1 where they are unset), each file of packages/*/src whose
-# place in their sorted list is SHARD modulo SHARDS; and where BASE names a
-# commit, only those changed since it. A shard with no such file says so
-# and passes. A mutant no test can notice is named with its reason in
+# unmutated run and a minute at least. It takes the mutants of SHARD of
+# SHARDS (0 of 1 where they are unset), each file's dealt over every shard
+# (python-mutants.py); and where BASE names a commit, only those of the files
+# changed since it. With no such file it says so and passes. A mutant no test can notice is named with its reason in
 # packages/python/mutants.toml (python-mutants.py). python.yml mutates a
-# change in the shards the shards step prints, one for each file of it up to
-# 32, and whole.yml every file over a week of nights. Both build the
+# change in the shards the shards step prints, eight for each file of it up
+# to 32, and whole.yml every file over a week of nights. Both build the
 # extension as the vectors step does, so `check` leaves them out.
 #
 # native-coverage is the extension's suite, bindings/python/tests/suite.rs,
@@ -102,22 +101,33 @@ for package in "${packages[@]}"; do
   own+=(--no-binary-package "$(awk -F'"' '/^name = /{ print $2; exit }' "packages/python/${package}/pyproject.toml")")
 done
 
-# The files of packages/*/src this shard mutates, relative to
-# packages/python: every one, or those BASE's change added or changed.
+# The files of packages/*/src the step mutates, relative to packages/python: every one, or those BASE's change added or changed.
 mutable() {
-  local shard="${SHARD:-0}" shards="${SHARDS:-1}"
   if [[ -n "${BASE:-}" ]]; then
     git diff --name-only --relative --diff-filter=d "$BASE" HEAD -- .
   else
     git ls-files -- .
-  fi | grep -E '^[^/]+/src/.+[.]py$' | LC_ALL=C sort \
-    | awk -v shard="$shard" -v shards="$shards" '(NR - 1) % shards == shard'
+  fi | grep -E '^[^/]+/src/.+[.]py$' | LC_ALL=C sort
 }
 
-# Cosmic Ray over each package of the shard's files: the package's tests
-# unmutated first, which must pass and give the timeout, then every mutant,
-# and the session read for what survived or ran out of time
-# (python-mutants.py).
+# Cosmic Ray's configuration: <paths, each quoted> <timeout> <the tests>.
+configured() {
+  cat <<TOML
+[cosmic-ray]
+module-path = [$1]
+timeout = $2
+excluded-modules = []
+test-command = "$3"
+
+[cosmic-ray.distributor]
+name = "local"
+TOML
+}
+
+# Cosmic Ray over each package of those files: its mutants listed and this
+# shard's kept (python-mutants.py), the package's tests unmutated, which must
+# pass and give the timeout, then each of those mutants, and the session read
+# for what survived or ran out of time.
 mutated() {
   cd packages/python
   local files=() file
@@ -125,22 +135,28 @@ mutated() {
     files+=("$file")
   done < <(mutable)
   if [[ "${#files[@]}" -eq 0 ]]; then
-    echo "python: shard ${SHARD:-0} of ${SHARDS:-1} has no file to mutate${BASE:+ changed since ${BASE}}"
+    echo "python: there is no file to mutate${BASE:+ changed since ${BASE}}"
     return
   fi
   uv sync --all-packages --locked --no-build "${own[@]}" --group mutants --reinstall-package lunarlight-native
-  local work package started took timeout paths count file failed=0
+  local work package started took timeout paths own_mutants file failed=0
+  local judge=(uv run --no-sync python ../../.github/scripts/python-mutants.py)
   work="$(mktemp -d)"
   for package in $(printf '%s\n' "${files[@]}" | cut -d/ -f1 | sort -u); do
     paths=""
-    count=0
     for file in "${files[@]}"; do
       if [[ "${file%%/*}" == "$package" ]]; then
         paths+="${paths:+, }\"${file}\""
-        count="$((count + 1))"
       fi
     done
     local tests=(python -m pytest -x -q -p no:cacheprovider "${package}/tests")
+    configured "$paths" 60 "${tests[*]}" > "${work}/${package}.toml"
+    uv run --no-sync cosmic-ray init "${work}/${package}.toml" "${work}/${package}.sqlite"
+    own_mutants="$("${judge[@]}" deal "${work}/${package}.sqlite" "${SHARD:-0}" "${SHARDS:-1}")"
+    if [[ "$own_mutants" -eq 0 ]]; then
+      echo "python: ${package}: no mutant is this shard's"
+      continue
+    fi
     started="$(date +%s)"
     if ! uv run --no-sync "${tests[@]}" >/dev/null; then
       echo "python: the tests of ${package} fail with nothing mutated" >&2
@@ -148,20 +164,10 @@ mutated() {
     fi
     took="$(($(date +%s) - started))"
     timeout="$((took * 5 > 60 ? took * 5 : 60))"
-    cat > "${work}/${package}.toml" <<TOML
-[cosmic-ray]
-module-path = [${paths}]
-timeout = ${timeout}
-excluded-modules = []
-test-command = "${tests[*]}"
-
-[cosmic-ray.distributor]
-name = "local"
-TOML
-    echo "python: ${package}: ${count} files to mutate, each mutant's tests given ${timeout} seconds"
-    uv run --no-sync cosmic-ray init "${work}/${package}.toml" "${work}/${package}.sqlite"
+    configured "$paths" "$timeout" "${tests[*]}" > "${work}/${package}.toml"
+    echo "python: ${package}: ${own_mutants} mutants, each given ${timeout} seconds"
     uv run --no-sync cosmic-ray exec "${work}/${package}.toml" "${work}/${package}.sqlite"
-    uv run --no-sync python ../../.github/scripts/python-mutants.py "${work}/${package}.sqlite" mutants.toml || failed=1
+    "${judge[@]}" missed "${work}/${package}.sqlite" mutants.toml || failed=1
   done
   rm -rf "$work"
   return "$failed"
@@ -179,8 +185,8 @@ step() {
       exit 2
     fi
     local files
-    files="$(cd packages/python && { SHARD=0 SHARDS=1 mutable || true; } | wc -l)"
-    jq -cn --argjson files "$files" '[range([[$files, 1] | max, 32] | min)]'
+    files="$(cd packages/python && { mutable || true; } | wc -l)"
+    jq -cn --argjson files "$files" '[range([[$files * 8, 1] | max, 32] | min)]'
     return
   fi
   echo "python: ${name}"

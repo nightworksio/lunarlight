@@ -213,19 +213,19 @@ jobs:
       - run: .github/scripts/python.sh coverage
 
   # The packages' mutants (python.sh mutants, Cosmic Ray): those of the files
-  # a change added or changed since its base, each file in a shard of its
-  # own up to 32 of them, each mutant made in place and the tests of its
-  # package run with it. A mutant they do not notice fails its shard, as one
-  # whose tests run out of time does, but for those packages/python/mutants.toml
-  # names. whole.yml mutates every file over a week of nights. A stopped shard
-  # keeps nothing, and a file's mutants cannot be dealt, so a shard has the
-  # longest a hosted runner gives: the largest file has some 1,600 mutants.
+  # a change added or changed since its base, dealt over eight shards for each
+  # file up to 32, each mutant made in place and the tests of its package run
+  # with it. A mutant they do not notice fails its shard, as one whose tests
+  # run out of time does, but for those packages/python/mutants.toml names.
+  # whole.yml mutates every file over a week of nights. Run 53191593014
+  # measured 18 to 32 seconds for a mutant of `secret` and two of most others,
+  # so the 3,600 of `secret`'s eight files take a shard about 45 minutes.
   python-mutants:
     needs: [bases, reach]
     if: ${{ contains(fromJSON(needs.reach.outputs.suites), 'python') }}
     name: python-mutants ${{ matrix.shard }}
     runs-on: ubuntu-latest
-    timeout-minutes: 350
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:

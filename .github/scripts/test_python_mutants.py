@@ -1,4 +1,4 @@
-"""What the Python packages' tests missed of their mutants
+"""What a shard tests of the Python packages' mutants and what it missed
 (python-mutants.py), over sessions made for the test, what Cosmic Ray is
 installed from, and the shards python.yml deals their files over: python3 -m unittest discover .github/scripts"""
 import contextlib
@@ -7,6 +7,7 @@ import io
 import json
 import os
 import pathlib
+import random
 import re
 import subprocess
 import sys
@@ -81,7 +82,7 @@ class Verdict(unittest.TestCase):
         said = io.StringIO()
         with unittest.mock.patch.dict(sys.modules, modules), contextlib.redirect_stdout(said), \
                 contextlib.redirect_stderr(said):
-            code = mutants.main(["session.sqlite", "mutants.toml"])
+            code = mutants.main(["missed", "session.sqlite", "mutants.toml"])
         return code, said.getvalue()
 
     def test_a_mutant_the_tests_notice_passes(self):
@@ -111,19 +112,39 @@ class Verdict(unittest.TestCase):
                                    ([], [item(EQUAL, 5, 25)])]:
             self.assertEqual(self.judge(completed, pending)[0], 1)
 
-    def test_an_annotation_python_keeps_as_text_is_passed_over_and_no_other(self):
+    def test_a_mutant_of_another_shard_is_not_counted(self):
+        code, said = self.judge([(item(EQUAL, 5, 25), result(None, "not of this shard", WorkerOutcome.SKIPPED))])
+        self.assertEqual(code, 0, said)
+        self.assertIn("0 mutants, 0 missed", said)
+
+    def test_each_mutant_is_one_shard_s_whatever_order_a_session_gives_them_in(self):
+        items = [item(operator, line, column) for operator in [EQUAL, OR] for line in [5, 6] for column in range(9)]
+        found = []
+        for shard in range(5):
+            random.Random(shard).shuffle(items)
+            own, others = mutants.dealt(items, shard, 5)
+            self.assertEqual(len(own) + len(others), len(items))
+            self.assertIn(len(own), [7, 8])
+            found += [id(each) for each in own]
+        self.assertEqual(sorted(found), sorted(id(each) for each in items))
+
+    def test_an_annotation_python_keeps_as_text_is_no_shard_s_and_no_other(self):
         line = WRITTEN.split("\n")[3]
         bars = [found.start() for found in re.finditer(r"\|", line)]
         self.assertEqual(len(bars), 3)
-        code, said = self.judge([(item(OR, 4, column), SURVIVED) for column in bars])
-        self.assertEqual(code, 0, said)
-        self.assertIn("3 of an annotation no run reads", said)
         # The default beside an annotation is run, and so is the body.
-        self.assertEqual(self.judge([(item(OR, 4, line.index(" = None")), SURVIVED)])[0], 1)
-        self.assertEqual(self.judge([(item(OR, 6, 17), SURVIVED)])[0], 1)
+        run = [item(OR, 4, line.index(" = None")), item(OR, 6, 17)]
+        own, others = mutants.dealt([item(OR, 4, column) for column in bars] + run, 0, 1)
+        self.assertEqual((len(own), len(others)), (2, 3))
+        self.assertEqual({id(each) for each in own}, {id(each) for each in run})
         # Without the import Python works the annotation out.
         pathlib.Path("a.py").write_text("\n" + WRITTEN.split("\n", 1)[1], encoding="utf-8")
-        self.assertEqual(self.judge([(item(OR, 4, bars[0]), SURVIVED)])[0], 1)
+        self.assertEqual(len(mutants.dealt([item(OR, 4, bars[0])], 0, 1)[0]), 1)
+
+    def test_a_call_that_names_no_shard_there_is_is_refused(self):
+        for argv in [["deal", "s", "3", "3"], ["deal", "s", "-1", "3"], ["deal", "s", "0"], ["missed", "s"], []]:
+            with self.subTest(argv=argv), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(mutants.main(argv), 2)
 
     def test_a_skip_of_nothing_or_without_a_reason_is_refused(self):
         for written in [SKIP.replace("== 0:", "== 7:"), SKIP.replace('"a.py"', '"b.py"'),
@@ -153,7 +174,7 @@ class Shards(unittest.TestCase):
         return subprocess.run(["bash", str(root / ".github/scripts/python.sh"), "shards"], capture_output=True,
                               text=True, check=False, env={**os.environ, "BASE": base})
 
-    def test_each_file_of_a_change_has_a_shard_of_its_own_up_to_32(self):
+    def test_a_change_has_eight_shards_for_each_file_up_to_32(self):
         root = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
         git = ["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.com",
                "-c", "commit.gpgsign=false"]
@@ -171,7 +192,7 @@ class Shards(unittest.TestCase):
 
         subprocess.run([*git, "init", "-q"], check=True, capture_output=True)
         base = commit()
-        for count, shards in [(0, 1), (3, 3), (40, 32)]:
+        for count, shards in [(0, 1), (1, 8), (3, 24), (40, 32)]:
             with self.subTest(count=count):
                 for index in range(count):
                     (source / f"f{index}.py").write_text("x = 1\n")
