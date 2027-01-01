@@ -125,7 +125,8 @@ interface Quoted {
  */
 function goesOn(found: Marked, last: Mark, span: Span, shown: (order: number) => Shown): void {
     last.end = found.covered;
-    if (span.order !== MARKER && !last.taken) {
+    // Markers are apart, so what overlaps one that is left is taken.
+    if (!last.taken) {
         last.order = span.order;
         last.taken = true;
     }

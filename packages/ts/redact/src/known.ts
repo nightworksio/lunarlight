@@ -166,7 +166,7 @@ export function longEnough(
     }
     const replaced = known.filter(({ replacement }) => replacement !== undefined);
     const own = new Set(replaced.map(({ value }) => value));
-    const plain = known.filter((one) => one.replacement === undefined && !own.has(one.value));
+    const plain = known.filter(({ value }) => !own.has(value));
     const [long, leftOut]: [Known[], (string | undefined)[]] = [[], []];
     for (const one of [...plain, ...replaced]) {
         // A character is a code point, as the Rust crate counts one.
