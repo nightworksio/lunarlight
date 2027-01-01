@@ -377,7 +377,7 @@ holds the credential its caller gives it, and none prints it.
 An operation names the problems a caller acts on, each by its code and
 the status it is answered with, `4xx` or `5xx`:
 
-<!-- from: crates/lunarlight-contract/src/operation.rs -->
+<!-- from: crates/lunarlight-contract/src/operation/success.rs -->
 
 ```rust
 let forget = Operation::delete("forget note", "/notes/{id}").refuses("NOTE_SHIPPED", 409);
@@ -414,7 +414,7 @@ where it described one before, so none is left out of the document.
 A body or an answer may be a list, as a route that lists answers. The
 type named is the type of each item:
 
-<!-- from: crates/lunarlight-contract/src/operation.rs -->
+<!-- from: crates/lunarlight-contract/src/operation/success.rs -->
 
 ```rust
 let list = Operation::get("list notes", "/notes").answers_list::<Note>(200);
@@ -445,7 +445,7 @@ breaking a client.
 An operation may answer with a stream of server-sent events, each one's
 data JSON of a type. A stream is its operation's one success:
 
-<!-- from: crates/lunarlight-contract/src/operation.rs -->
+<!-- from: crates/lunarlight-contract/src/operation/success.rs -->
 
 ```rust
 let follow = Operation::get("follow notes", "/notes/events").streams::<Note>(200);
@@ -515,7 +515,7 @@ either is the same.
 An operation may answer with a file, held in memory or streamed, as the
 contract chooses:
 
-<!-- from: crates/lunarlight-contract/src/operation.rs -->
+<!-- from: crates/lunarlight-contract/src/operation/success.rs -->
 
 ```rust
 let export = Operation::get("export note", "/notes/{id}/export").answers_file(200, Held::Memory);
