@@ -17,7 +17,6 @@ categories = ["api-bindings", "authentication"]
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
-hmac.workspace = true
 # The instant a request is signed at, which its scope and its date name.
 jiff.workspace = true
 # The time what a provider answered is held against, until it nears its
@@ -51,8 +50,6 @@ lunarlight-url.workspace = true
 lunarlight-withheld.workspace = true
 # The tag of a part, as the text of an element of what joins an upload.
 lunarlight-xml.workspace = true
-# The hash an HMAC signs with.
-sha2.workspace = true
 # The keys derived from the secret access key are credentials for a day.
 zeroize.workspace = true
 

@@ -531,7 +531,6 @@ dependencies = [
 name = "lunarlight-aws"
 version = "0.0.0"
 dependencies = [
- "hmac",
  "jiff",
  "lunarlight-clock",
  "lunarlight-crypto",
@@ -546,7 +545,6 @@ dependencies = [
  "lunarlight-url",
  "lunarlight-withheld",
  "lunarlight-xml",
- "sha2 0.11.3",
  "zeroize",
 ]
 

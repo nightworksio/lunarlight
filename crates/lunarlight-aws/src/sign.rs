@@ -1,11 +1,9 @@
 //! AWS Signature Version 4, over any request.
 
-use hmac::{Hmac, KeyInit, Mac};
 use jiff::Timestamp;
-use lunarlight_crypto::Digest;
+use lunarlight_crypto::{Digest, Hash, hmac_under};
 use lunarlight_http::{Credential, Method, Request};
 use lunarlight_secret::{Misdirected, Secret, SecretText};
-use sha2::Sha256;
 use zeroize::Zeroizing;
 
 use crate::canonical::{self, encoded, target};
@@ -724,10 +722,7 @@ fn day_of(date: &str) -> &str {
 
 /// The HMAC-SHA256 of `message` under `key`.
 fn hmac(key: &[u8], message: &str) -> Zeroizing<Vec<u8>> {
-    // A key of any length is one, so there is no error to give.
-    let mac = <Hmac<Sha256> as KeyInit>::new_from_slice(key)
-        .map(|mac| mac.chain_update(message).finalize().into_bytes().to_vec());
-    Zeroizing::new(mac.unwrap_or_default())
+    Zeroizing::new(hmac_under(key, Hash::Sha256, message.as_bytes()))
 }
 
 /// The key a day's requests to `service` in `region` are signed with,
