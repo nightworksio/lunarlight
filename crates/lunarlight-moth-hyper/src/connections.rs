@@ -260,7 +260,8 @@ pub enum Full {
         /// may have this many files more open.
         ///
         /// Such a connection takes a place kept for it, or one of the others where
-        /// each of those is taken. It is held to neither
+        /// each of those is taken: it may hold more than these while there is room for
+        /// anybody, and others then have as many fewer. It is held to neither
         /// [`Connections::per_client`] nor [`Connections::held`], so its streams
         /// and its WebSockets are opened however many others are. An application
         /// served beside the process's keeps as many of its own.

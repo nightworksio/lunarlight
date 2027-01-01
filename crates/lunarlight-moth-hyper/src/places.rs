@@ -194,6 +194,19 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn this_machine_holds_more_than_are_kept_for_it_while_there_is_room() {
+        let room = Room::new(2, Full::Closes { loopback: 1 });
+        let (notes, _) = redacted();
+        let here: Vec<_> = (0..3).map(|_| room.now(true, &notes)).collect();
+        assert!(here.iter().all(Option::is_some));
+        assert!(room.now(true, &notes).is_none());
+        assert!(
+            room.now(false, &notes).is_none(),
+            "it took those of anybody"
+        );
+    }
+
+    #[tokio::test]
     async fn a_connection_from_this_machine_takes_any_place_once_those_kept_are_taken() {
         let room = Room::new(1, Full::Closes { loopback: 0 });
         let (notes, _) = redacted();
