@@ -1,6 +1,7 @@
 //! Requests sent through the host's `wasi:http`.
 
 use std::fmt;
+use std::future::ready;
 use std::time::Duration;
 
 use lunarlight_egress::{Egress, NoResolver, Policy, Timeout, Unkept};
