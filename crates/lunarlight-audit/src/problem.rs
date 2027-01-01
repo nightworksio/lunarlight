@@ -52,7 +52,7 @@ mod tests {
     use crate::Field;
 
     codes! {
-        /// The code every error here is explained under.
+        index: "https://acme.example/errors",
         REFUSED = "ACME-1" { status: 400, title: "Refused", docs: "See the detail." }
     }
 
