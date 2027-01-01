@@ -14,8 +14,8 @@ export function append<T>(list: T[], items: Iterable<NoInfer<T>>): void {
 }
 
 /** The largest of `values` and `floor`: `floor` alone where there are no values. */
-export function largest(values: Iterable<number>, floor = -Infinity): number {
-    let most = floor;
+export function largest(values: Iterable<number>, floor?: number): number {
+    let most = floor ?? -Infinity;
     for (const value of values) {
         most = Math.max(most, value);
     }
@@ -23,8 +23,8 @@ export function largest(values: Iterable<number>, floor = -Infinity): number {
 }
 
 /** The smallest of `values` and `ceiling`: `ceiling` alone where there are no values. */
-export function smallest(values: Iterable<number>, ceiling = Infinity): number {
-    let least = ceiling;
+export function smallest(values: Iterable<number>, ceiling?: number): number {
+    let least = ceiling ?? Infinity;
     for (const value of values) {
         least = Math.min(least, value);
     }
