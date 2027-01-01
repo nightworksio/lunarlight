@@ -41,11 +41,13 @@ pub(super) const BESIDE: &[Component] = &[
     // The engines as a Python extension: glue to Python through PyO3 over
     // the bridge, which maturin builds into a wheel for each platform. A
     // workspace of its own, `bindings/python`, without `unsafe`: PyO3's
-    // macros write what they need. Its README is its crate doc.
-    at(
-        1,
-        Row::new("lunarlight-python", Layer::Bindings, Role::Host),
-    ),
+    // macros write what they need. Its README is its crate doc, and its
+    // suite is Python's, which a test of its own starts a Python for.
+    Component {
+        rank: 1,
+        bans: Bans::Lifts(&["std::process::Command"]),
+        ..Row::new("lunarlight-python", Layer::Bindings, Role::Host)
+    },
     // The engines as one WebAssembly module: glue between a JavaScript host
     // and the bridge, built and run there by its own step. Its README is
     // written by hand, as the PHP extension's is.
