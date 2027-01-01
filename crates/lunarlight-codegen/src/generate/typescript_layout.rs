@@ -35,7 +35,7 @@ pub(super) enum Type {
     /// An array of an element for each of the types.
     Tuple(Vec<Self>),
     /// A secret of the type, by the name of the class that holds it.
-    Secret(&'static str, Box<Self>),
+    Hidden(&'static str, Box<Self>),
 }
 
 impl Type {
@@ -78,7 +78,7 @@ impl Type {
                 let flat: Vec<String> = elements.iter().map(Self::flat).collect();
                 format!("[{}]", flat.join(", "))
             }
-            Self::Secret(head, inner) => format!("{head}<{}>", inner.flat()),
+            Self::Hidden(head, inner) => format!("{head}<{}>", inner.flat()),
         }
     }
 
@@ -86,7 +86,7 @@ impl Type {
     /// written whole itself.
     fn whole(&self) -> bool {
         match self {
-            Self::Secret(_, inner) => inner.whole(),
+            Self::Hidden(_, inner) => inner.whole(),
             other => matches!(other, Self::Atom(_)),
         }
     }
@@ -252,7 +252,7 @@ fn lines(lead: &str, ty: &Type, indent: usize, stated: Stated) -> Option<Vec<Str
             lines.push("];".to_owned());
             Some(lines)
         }
-        Type::Atom(_) | Type::Secret(..) | Type::Tuple(_) => None,
+        Type::Atom(_) | Type::Hidden(..) | Type::Tuple(_) => None,
         Type::Union(members) => united(lead, members, indent, below, unbroken),
     }
 }

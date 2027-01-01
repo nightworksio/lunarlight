@@ -428,7 +428,7 @@ fn ty(planned: &Planned) -> Type {
 
 /// `ty` as a secret.
 fn secret_of(ty: Type) -> Type {
-    Type::Secret(SECRET, Box::new(ty))
+    Type::Hidden(SECRET, Box::new(ty))
 }
 
 /// Writes that the type `name` is `ty`.
