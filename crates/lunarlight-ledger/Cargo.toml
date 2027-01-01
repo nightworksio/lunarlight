@@ -11,10 +11,16 @@ publish.workspace = true
 keywords = ["cron", "scheduler", "jobs", "sql", "distributed"]
 categories = ["database", "concurrency"]
 
+[features]
+# Each error converts into a `lunarlight_problem::Problem`. Off by default,
+# so that taking this crate never brings in the crate of problems.
+problem = ["dep:lunarlight-problem"]
+
 [dependencies]
 # The instants a job's runs are read up to and handed, in milliseconds
 # since the Unix epoch in the table.
 jiff.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
 # When a job runs: a cron expression read in a zone, or an interval.
 lunarlight-schedule.workspace = true
 # The SQL port the table is kept through, and the migration that lays it

@@ -328,6 +328,9 @@ a platform's cron or a timer, and runs what it claims.
 - **A fault.** A table that cannot be made is refused as `layout`, and a read
   or write that fails as `store`. A run whose claim failed is not run, and is
   due at the next take.
+- A `LedgerError` is `layout`, `store`, `row` or `full`. Behind the
+  `problem` feature it explains itself as a `Problem`: what became of the
+  job, and what whoever runs the program does about it.
 - `vectors/ledger/` holds which instant is due and what takes in turn come
   to, of a schedule, of a moment and of wakes.
 

@@ -57,6 +57,9 @@ The ledger names no request, no application and no timer: a host reads
 it on its own trigger, a cron of its platform's or a timer it sleeps on,
 and runs what it claims.
 
+With the `problem` feature, which is off by default, a `LedgerError`
+explains itself as a `lunarlight_problem::Problem`.
+
 ## Lunarlight
 
 One of [Lunarlight](../../README.md)'s independent components: take it alone,
