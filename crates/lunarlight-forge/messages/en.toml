@@ -76,7 +76,7 @@ message = "the delivery's headers name no forge's event"
 
 [reason.no_token]
 note = "It is said of what a forge was asked, or what it answered."
-message = "the forge answered with no token a header can carry"
+message = "the forge answered with no token that can be used"
 
 [reason.unsigned]
 note = "It is said of what a forge was asked, or what it answered."
@@ -95,12 +95,6 @@ note = "It is said of what a forge was asked, or what it answered."
 message = "nothing answered"
 
 # What more is known, around what it says.
-
-[part.crypto]
-note = "What is one of the messages under `reason`. The error is the signer's own message of why the app's JWT was not signed."
-message = "{$what}: {$error}"
-arguments.what = { kind = "message", shown = "public" }
-arguments.error = { kind = "message", shown = "public" }
 
 [part.detail]
 note = "What is one of the messages under `reason`. The member is the name of the part of the answer that did not read, as the forge writes it."
@@ -125,6 +119,52 @@ note = "What is one of the messages under `reason`, or one around it. What was s
 message = "{$what}: {$said}"
 arguments.what = { kind = "message", shown = "public" }
 arguments.said = { kind = "text", shown = "private", holds = "words" }
+
+# Why nothing answered, in a client that holds no account of its own of it.
+
+[unanswered.unsendable]
+note = "What is one of the messages under `reason`. A forge is a service that holds repositories."
+message = "{$what}: the forge cannot be sent as it is written"
+arguments.what = { kind = "message", shown = "public" }
+
+[unanswered.refused]
+note = "What is one of the messages under `reason`. A rule of the program's own keeps the forge from being asked."
+message = "{$what}: the forge may not be reached"
+arguments.what = { kind = "message", shown = "public" }
+
+[unanswered.unconnected]
+note = "What is one of the messages under `reason`."
+message = "{$what}: the forge could not be reached"
+arguments.what = { kind = "message", shown = "public" }
+
+[unanswered.broken]
+note = "What is one of the messages under `reason`. It is the connection that broke off."
+message = "{$what}: the forge broke off before it answered"
+arguments.what = { kind = "message", shown = "public" }
+
+[unanswered.timed_out]
+note = "What is one of the messages under `reason`."
+message = "{$what}: the forge did not answer in time"
+arguments.what = { kind = "message", shown = "public" }
+
+# Why a write of many files, or a change of a check, was not all done.
+
+[write.untold]
+note = "A function says what each file of a write holds, and failed for the one at the path."
+message = "what `{$path}` should hold was not told"
+arguments.path = { kind = "text", shown = "public", holds = "name" }
+
+[write.refused]
+note = "The error is one of the messages under `reason`, or one around it. The commits are those a write of many files made before it was refused."
+message = "{$error}, after {$commits :integer useGrouping=never} commits were made"
+arguments.error = { kind = "message", shown = "public" }
+arguments.commits = { kind = "whole", shown = "public" }
+
+[annotated.refused]
+note = "The error is one of the messages under `reason`, or one around it. An annotation is a remark on a line of a file, which a check sends the forge."
+message = "{$error}, after {$sent :integer useGrouping=never} annotations were sent"
+arguments.error = { kind = "message", shown = "public" }
+arguments.sent = { kind = "whole", shown = "public" }
 
 # In three sentences: what happened, what it means and what to do.
 
@@ -234,7 +274,7 @@ message = "Send the forge's webhook here with its own headers, and read it as th
 
 [explained.no_token.what]
 note = "A token is what a forge is asked with."
-message = "The forge answered with no token a header can carry."
+message = "The forge answered with no token that can be used."
 
 [explained.no_token.todo]
 note = "To report it is to tell whoever runs the forge."

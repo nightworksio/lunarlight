@@ -583,6 +583,10 @@ The other engines that speak to a service are in
   own GraphQL queries and batches) and `forge-events` (webhook
   deliveries). Vectors under `vectors/forge/`, where a token or a JWT has
   a seam; each case is answered by the package its call is of.
+- What an error says is a message of the crate's catalog, in Rust and in
+  TypeScript, and `Says::said(&error)`, or `error.said` in TypeScript, is its
+  id with its arguments. What the forge said, and what a signer said of a
+  key, are private in it.
 
 ## L2 `lunarlight-ci` (Rust + TS, ext)
 

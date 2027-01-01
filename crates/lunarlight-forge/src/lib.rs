@@ -367,6 +367,9 @@ mod list;
 mod located;
 mod login;
 mod merging;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod milestone;
 mod namespace;
 mod owned;
@@ -501,3 +504,12 @@ pub use tokens::{DynTokens, Fixed, Lent, RENEWED_BEFORE, Renewing, Tokens};
 pub use tree::{Confirming, Entry, EntryKind};
 pub use until::{Go, Sought, Until};
 pub use variable::{GITHUB_VARIABLES_PAGE, Making, Variable, VariableOptions};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts why a
+/// forge was not asked, or its answer refused, into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

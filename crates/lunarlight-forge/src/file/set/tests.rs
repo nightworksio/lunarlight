@@ -185,6 +185,9 @@ fn a_function_that_fails_stops_the_set_before_anything_is_written() {
         failed.to_string(),
         "what `b` should hold was not told: no template"
     );
+    let said = Says::said(&failed).json();
+    assert!(said.contains("forge.write.untold"), "{said}");
+    assert!(!said.contains("no template"), "{said}");
     // The file after it was not read, and nothing was committed.
     assert_eq!(sent.len(), 2);
 }
@@ -260,7 +263,8 @@ fn a_commit_refused_names_the_commits_made_before_it() {
     // The second commit wrote one file alone, so the conflict is of it.
     assert_eq!(refused.path(), Some("f100"));
     assert!(
-        refused.to_string().ends_with(", after 1 commits were made"),
+        refused.to_string().ends_with(", after 1 commits were made")
+            && Says::said(&refused).id() == "forge.write.refused",
         "{refused}"
     );
     assert!(

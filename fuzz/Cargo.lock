@@ -1188,6 +1188,7 @@ dependencies = [
  "lunarlight-lock",
  "lunarlight-named",
  "lunarlight-port",
+ "lunarlight-said",
  "lunarlight-secret",
  "serde",
  "serde_json",

@@ -93,9 +93,9 @@ state = "draft"
 source = "290489cd8843c890"
 
 [reason.no_token]
-message = "de forge antwoordde zonder token dat een header kan dragen"
+message = "de forge antwoordde zonder token dat kan worden gebruikt"
 state = "draft"
-source = "5984cf9225ebe0a1"
+source = "1405501dfe3e20d3"
 
 [reason.unsigned]
 message = "de JWT van de app kon niet worden ondertekend"
@@ -117,11 +117,6 @@ message = "er kwam geen antwoord"
 state = "draft"
 source = "6c689b71c6a35296"
 
-[part.crypto]
-message = "{$what}: {$error}"
-state = "draft"
-source = "c8078cd38a60dd4b"
-
 [part.detail]
 message = "{$what}: `{$member}` werd niet gelezen"
 state = "draft"
@@ -141,6 +136,46 @@ source = "6007a2c80837ebfc"
 message = "{$what}: {$said}"
 state = "draft"
 source = "c6471e465fe0ecba"
+
+[unanswered.unsendable]
+message = "{$what}: wat de forge gevraagd wordt kan niet worden verstuurd zoals het is geschreven"
+state = "draft"
+source = "444802a6046afa10"
+
+[unanswered.refused]
+message = "{$what}: de forge mag niet worden bereikt"
+state = "draft"
+source = "449761a6693404ab"
+
+[unanswered.unconnected]
+message = "{$what}: de forge kon niet worden bereikt"
+state = "draft"
+source = "7f14cd5cbd3dc1bc"
+
+[unanswered.broken]
+message = "{$what}: de forge brak af voordat er een antwoord kwam"
+state = "draft"
+source = "405c96c83518812f"
+
+[unanswered.timed_out]
+message = "{$what}: de forge antwoordde niet op tijd"
+state = "draft"
+source = "ae53bd67ddc7d18f"
+
+[write.untold]
+message = "wat `{$path}` zou moeten bevatten werd niet gezegd"
+state = "draft"
+source = "8470dd01c21bbc8f"
+
+[write.refused]
+message = "{$error}, nadat {$commits :integer useGrouping=never} commits waren gemaakt"
+state = "draft"
+source = "15931c3ae3f9a3a9"
+
+[annotated.refused]
+message = "{$error}, nadat {$sent :integer useGrouping=never} annotaties waren gestuurd"
+state = "draft"
+source = "0859202eb8b5c111"
 
 [explained.unasked]
 message = "Er is niets aan de forge gevraagd."
@@ -273,9 +308,9 @@ state = "draft"
 source = "59dcbffa088ce6c1"
 
 [explained.no_token.what]
-message = "De forge antwoordde zonder token dat een header kan dragen."
+message = "De forge antwoordde zonder token dat kan worden gebruikt."
 state = "draft"
-source = "353e65c02fac41f4"
+source = "f7b7e1f03ca45e76"
 
 [explained.no_token.todo]
 message = "Vraag het token later opnieuw, en meld de forge als hij hetzelfde antwoordt."

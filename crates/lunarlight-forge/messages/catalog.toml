@@ -5,7 +5,9 @@ sentences = ["explained"]
 
 [features]
 explained = ["problem"]
+wanted = ["problem"]
 
 [[written]]
 language = "rust"
 file = "src/messages.rs"
+groups = ["annotated", "explained", "part", "reason", "wanted", "write"]

@@ -1,7 +1,7 @@
 //! What this crate says to a person, each message a function of its arguments.
 //!
-//! Written from `messages/en.toml` by `lunarlight-check messages --write`, and never by hand: a test
-//! fails where the two differ.
+//! Written from `messages/en.toml` by `lunarlight-catalog`, and never by hand: a test fails
+//! where the two differ.
 
 use lunarlight_said::{Message, Says, Whole};
 #[cfg(feature = "problem")]
@@ -99,7 +99,7 @@ pub(crate) const fn reason_not_an_event() -> Message<'static> {
 
 /// It is said of what a forge was asked, or what it answered.
 pub(crate) const fn reason_no_token() -> Message<'static> {
-    Message::plain("forge.reason.no_token", "the forge answered with no token a header can carry")
+    Message::plain("forge.reason.no_token", "the forge answered with no token that can be used")
 }
 
 /// It is said of what a forge was asked, or what it answered.
@@ -120,14 +120,6 @@ pub(crate) const fn reason_answered() -> Message<'static> {
 /// It is said of what a forge was asked, or what it answered.
 pub(crate) const fn reason_unanswered() -> Message<'static> {
     Message::plain("forge.reason.unanswered", "nothing answered")
-}
-
-/// What is one of the messages under `reason`. The error is the signer's own message of why the app's JWT was not signed.
-pub(crate) fn part_crypto<'m>(what: &'m dyn Says, error: &'m dyn Says) -> Message<'m> {
-    let english = format!("{what}: {error}");
-    Message::new("forge.part.crypto", english)
-        .public("what", what.said())
-        .public("error", error.said())
 }
 
 /// What is one of the messages under `reason`. The member is the name of the part of the answer that did not read, as the forge writes it.
@@ -161,6 +153,31 @@ pub(crate) fn part_said<'m>(what: &'m dyn Says, said: &'m str) -> Message<'m> {
     Message::new("forge.part.said", english)
         .public("what", what.said())
         .private("said", said)
+}
+
+/// A function says what each file of a write holds, and failed for the one at the path.
+pub(crate) fn write_untold(path: &str) -> Message<'_> {
+    let english = format!("what `{path}` should hold was not told");
+    Message::new("forge.write.untold", english)
+        .public("path", path)
+}
+
+/// The error is one of the messages under `reason`, or one around it. The commits are those a write of many files made before it was refused.
+pub(crate) fn write_refused(error: &dyn Says, commits: impl Into<Whole>) -> Message<'_> {
+    let commits: Whole = commits.into();
+    let english = format!("{error}, after {commits} commits were made");
+    Message::new("forge.write.refused", english)
+        .public("error", error.said())
+        .public("commits", commits)
+}
+
+/// The error is one of the messages under `reason`, or one around it. An annotation is a remark on a line of a file, which a check sends the forge.
+pub(crate) fn annotated_refused(error: &dyn Says, sent: impl Into<Whole>) -> Message<'_> {
+    let sent: Whole = sent.into();
+    let english = format!("{error}, after {sent} annotations were sent");
+    Message::new("forge.annotated.refused", english)
+        .public("error", error.said())
+        .public("sent", sent)
 }
 
 /// A forge is a service that holds repositories, such as GitHub, GitLab or Forgejo.
@@ -322,7 +339,7 @@ pub(crate) const fn explained_event_todo() -> Sentence<'static> {
 /// A token is what a forge is asked with.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_no_token_what() -> Sentence<'static> {
-    Sentence::plain("forge.explained.no_token.what", "The forge answered with no token a header can carry.")
+    Sentence::plain("forge.explained.no_token.what", "The forge answered with no token that can be used.")
 }
 
 /// To report it is to tell whoever runs the forge.
@@ -386,6 +403,7 @@ pub(crate) const fn explained_wanted_todo() -> Sentence<'static> {
 }
 
 /// The path is that of the file in the repository.
+#[cfg(feature = "problem")]
 pub(crate) fn wanted_file(path: &str) -> Message<'_> {
     let english = format!("the file at `{path}`");
     Message::new("forge.wanted.file", english)

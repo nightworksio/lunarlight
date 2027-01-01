@@ -18,10 +18,12 @@ use std::fmt;
 use std::marker::PhantomData;
 
 use lunarlight_http::{Flow, HttpError, Request, Response, Step};
+use lunarlight_said::{Message, Said, Says, joined};
 
 use super::{Change, Committing, File, MOST_CHANGED, ReadFile, Revision};
 use crate::error::{Error, Kind};
 use crate::issue::blank;
+use crate::messages;
 use crate::repository::{Repository, segment};
 
 /// The most paths one set names: each is one request to read, and the
@@ -109,16 +111,30 @@ impl<E> WriteError<E> {
     }
 }
 
-impl<E: fmt::Display> fmt::Display for WriteError<E> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl<E: fmt::Display> WriteError<E> {
+    /// What the caller's function failed with is the caller's own words, so
+    /// they are held apart from what may be shown in another language.
+    fn message(&self) -> Message<'_> {
         match self {
             Self::Wanted { path, error } => {
-                write!(f, "what `{path}` should hold was not told: {error}")
+                joined::because_words(&messages::write_untold(path), &error.to_string())
+                    .into_owned()
             }
-            Self::Refused { error, commits } => {
-                write!(f, "{error}, after {} commits were made", commits.len())
-            }
+            Self::Refused { error, commits } => messages::write_refused(&**error, commits.len()),
         }
+    }
+}
+
+impl<E: fmt::Display> fmt::Display for WriteError<E> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(&self.message(), f)
+    }
+}
+
+/// What it says, in no language.
+impl<E: fmt::Display> Says for WriteError<E> {
+    fn said(&self) -> Said<'_> {
+        self.message().into()
     }
 }
 

@@ -1,6 +1,7 @@
 use std::error::Error as _;
 
 use lunarlight_http::{Flow, HttpError, Method, Request, Step, UnansweredKind};
+use lunarlight_said::Says as _;
 use lunarlight_secret::SecretText;
 use lunarlight_testkit::exchange::{driven, response};
 use serde_json::{Value, json};
@@ -728,6 +729,7 @@ fn a_change_that_fails_part_way_counts_the_annotations_sent() {
             Error::new(Kind::Malformed)
         )
     );
+    assert_eq!(unread.said().id(), "forge.annotated.refused");
     assert_eq!(
         unread.source().map(ToString::to_string),
         Some(Error::new(Kind::Malformed).to_string())
