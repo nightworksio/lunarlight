@@ -60,7 +60,7 @@ sse = ["dep:lunarlight-sse"]
 # WebSockets: a route whose request is upgraded to a socket of
 # `lunarlight-socket`'s port, which a host that holds a connection runs.
 # On by default, as every part of an application is.
-socket = ["dep:lunarlight-crypto", "dep:lunarlight-socket"]
+socket = ["dep:lunarlight-crypto", "dep:lunarlight-secret", "dep:lunarlight-socket"]
 
 [dependencies]
 # The method, the target, the headers and the response a host hands over.
@@ -113,6 +113,8 @@ lunarlight-redact = { workspace = true, features = ["trace"] }
 # What a refusal says, an id with its arguments beside its English, so that
 # whoever reads it is told in a language of theirs.
 lunarlight-said.workspace = true
+# What a WebSocket sends, which may hold a secret.
+lunarlight-secret = { workspace = true, optional = true }
 # The port a WebSocket's work is handed its socket through.
 lunarlight-socket = { workspace = true, optional = true }
 # The events of a stream written so that none starts a field of its own,

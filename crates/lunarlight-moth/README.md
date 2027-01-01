@@ -228,7 +228,8 @@ assert_eq!(response.body(), b"Buy milk");
   headers, a body of JSON, of a form's fields or of a form's parts, and
   the `Actor` it is made as; and `TestAnswer`, whose checks each say
   what was expected and show the answer where it is another, as an
-  `Unmet`.
+  `Unmet`. Of a stream of events it holds all that was written, and of
+  a socket the client's end, a `TestSocket`.
 
 With the `problem` feature, on by default, a `Refusal`, a
 `RouteError`, a `CorsError`, a `StartError`, a `JobError` and,

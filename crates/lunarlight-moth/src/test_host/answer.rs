@@ -8,6 +8,14 @@ use lunarlight_encoding::percent::{Kept, encode};
 use lunarlight_http::{MediaType, media};
 use serde_json::Value;
 
+#[cfg(feature = "socket")]
+use super::TestSocket;
+#[cfg(feature = "sse")]
+use super::Unending;
+#[cfg(any(feature = "socket", feature = "sse"))]
+use crate::Connection;
+#[cfg(feature = "sse")]
+use crate::Writing;
 use crate::{BodyFault, Response};
 
 /// The most characters of an answer's body an [`Unmet`] shows.
@@ -255,6 +263,37 @@ impl TestAnswer {
         self.held(named, || format!("expected a file named {name:?}"))?;
         let expected = || format!("expected a file of these {} bytes", content.len());
         self.held(self.0.body() == content, expected)
+    }
+
+    /// The socket the answer upgraded its request to, whose other end the
+    /// route's work holds.
+    ///
+    /// # Errors
+    ///
+    /// [`Unmet`] where it upgraded to none, or its socket was taken before.
+    #[cfg(feature = "socket")]
+    pub fn socket(mut self) -> Result<TestSocket, Unmet> {
+        match Connection::taken(&mut self.0) {
+            Some(Connection::Socket(accepted)) => Ok(TestSocket::of(accepted)),
+            _ => Err(self.unmet("expected a socket".to_owned())),
+        }
+    }
+
+    /// The stream of events the answer holds open, as its host writes it: for
+    /// a test that reads each event as it is published. It has no heartbeat.
+    ///
+    /// # Errors
+    ///
+    /// [`Unmet`] where it holds none, as one that [`TestHost::answer`] read to
+    /// its end does not.
+    ///
+    /// [`TestHost::answer`]: crate::TestHost::answer
+    #[cfg(feature = "sse")]
+    pub fn events(mut self) -> Result<Writing, Unmet> {
+        match Connection::taken(&mut self.0) {
+            Some(Connection::Events(events)) => Ok(events.writing(Unending)),
+            _ => Err(self.unmet("expected a stream of events".to_owned())),
+        }
     }
 
     /// Each value of the header `name`.

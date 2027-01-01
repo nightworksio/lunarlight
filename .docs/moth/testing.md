@@ -115,6 +115,26 @@ hello
 The value of a `Set-Cookie` and of a challenge is withheld there. A body
 is shown by its first 2048 characters.
 
+## Events and sockets
+
+An answer that is a stream of events is read to its end, and its body is what
+was written. Where the test itself publishes, `opened()` in place of `answer()`
+leaves the stream open, and `events()` hands over its `Writing`: each `piece()`
+is an event.
+
+`upgrading()` asks for a WebSocket, and `socket()` is the client's end of it.
+It is `lunarlight-socket`'s `WebSocket`, and the route's work runs as the test
+uses it:
+
+<!-- from: crates/lunarlight-moth/src/test_host/socket.rs -->
+
+```rust
+let mut socket = host.get("/echo").upgrading().answer()?.socket()?;
+answered(socket.send(SecretText::plain("hi")))??;
+assert_eq!(answered(socket.receive())??, Received::Text("hi".to_owned()));
+answered(socket.finished())?;
+```
+
 ## Acting as someone signed in
 
 A request is made as someone by an `Actor`, which puts what says so on

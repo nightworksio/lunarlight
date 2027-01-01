@@ -227,7 +227,8 @@
 //!   headers, a body of JSON, of a form's fields or of a form's parts, and
 //!   the [`Actor`] it is made as; and [`TestAnswer`], whose checks each say
 //!   what was expected and show the answer where it is another, as an
-//!   [`Unmet`].
+//!   [`Unmet`]. Of a stream of events it holds all that was written, and of
+//!   a socket the client's end, a [`TestSocket`].
 //!
 //! With the `problem` feature, on by default, a [`Refusal`], a
 //! [`RouteError`], a [`CorsError`], a [`StartError`], a [`JobError`] and,
@@ -732,6 +733,8 @@ pub use stream::read::{BodySource, BodyStream};
 pub use stream::write::{AnswerStream, PieceWriter, Pieces, PiecesWriting};
 pub use stream::{BodyFault, PolledTimer, StreamBounds};
 pub use taken::Taken;
+#[cfg(feature = "socket")]
+pub use test_host::TestSocket;
 pub use test_host::{Actor, TestAnswer, TestHost, TestRequest, Unasked, Unmet};
 pub use unread::Unread;
 pub use unserved::Unserved;
