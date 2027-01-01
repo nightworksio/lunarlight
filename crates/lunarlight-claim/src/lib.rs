@@ -45,6 +45,10 @@
 //! holder wrote. That takes a wait of at least that long: one look never
 //! takes a claim over from a holder nobody can ask after.
 //!
+//! A claim is taken from a holder that lives where a person says so, by
+//! [`Claim::seize`] and the number they saw it held under. The one who held it
+//! finds out at its next renewal, and its work is dropped then.
+//!
 //! No clock is read. A waiter counts the time it slept, so a clock set back
 //! keeps no claim alive and one set forward ends none.
 //!
@@ -60,13 +64,14 @@
 //! # On a network disk
 //!
 //! A claim is as good as the disk's promise that of two that make one file
-//! one succeeds. `lunarlight-files-std` asks the file system for a step
-//! that makes that promise, and where there is none, as on NFS under Linux,
-//! it refuses: the claim is an error there, and never held by two.
+//! one succeeds. Files that cannot make it refuse the claim, so it is an
+//! error there and never held by two. `lunarlight-files-std` asks the file
+//! system for the step that makes it, a hard link on NFS, or the name taken
+//! before the file is filled where there is none. A file that holds nothing
+//! is therefore nobody's claim, and its number is passed.
 //!
-//! Where there is one, what another machine wrote is seen once the disk's
-//! cache lets it be, a minute on some, so the lifetime is chosen well above
-//! that. Holders on other machines are judged by their silence.
+//! What another machine wrote is seen once the disk's cache lets it be, a
+//! minute on some, so the lifetime is chosen well above that. Holders on other machines are judged by their silence.
 //!
 //! ```
 //! use std::time::Duration;

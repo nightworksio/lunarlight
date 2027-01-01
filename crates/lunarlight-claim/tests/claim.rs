@@ -421,6 +421,124 @@ mod claim {
     }
 
     #[test]
+    fn a_claim_is_seized_from_a_holder_that_lives_and_they_find_out() {
+        let machine = Machine::default();
+        let claim = machine.claim();
+        let mut first = held(machine.ran(claim.take("one")));
+        assert_eq!(busy(machine.ran(claim.take("two"))).0, 1);
+        let second = held(machine.ran(claim.seize("two", first.fence())));
+        assert_eq!(second.fence().get(), 2);
+        assert_eq!(machine.files.paths(), ["locks/import/2"]);
+
+        assert_eq!(machine.ran(claim.holds(&first)), Ok(false));
+        assert_eq!(machine.ran(claim.renew(&mut first)), Ok(false));
+        let begun = AtomicBool::new(false);
+        let work = async { begun.store(true, Ordering::SeqCst) };
+        assert_eq!(machine.ran(claim.during(&mut first, work)), Ok(None));
+        assert!(!begun.load(Ordering::SeqCst), "the claim is another's");
+        assert_eq!(machine.ran(claim.release(first)), Ok(false));
+        assert_eq!(machine.ran(claim.holds(&second)), Ok(true));
+        let refused = machine.ran(claim.seize("", second.fence()));
+        assert_eq!(refused.unwrap_err(), ClaimError::Holder);
+    }
+
+    #[test]
+    fn work_that_goes_on_is_dropped_once_its_claim_is_seized() {
+        let machine = Machine::default();
+        let claim = machine.claim();
+        let other = machine.claim();
+        let mut first = held(machine.ran(claim.take("one")));
+        let work = async {
+            lunarlight_clock::Timer::sleep(&machine.timer, LIFETIME / 2).await;
+            drop(held(other.seize("two", Fence::FIRST).await));
+            lunarlight_clock::Timer::sleep(&machine.timer, LIFETIME * 9).await;
+        };
+        assert_eq!(machine.ran(claim.during(&mut first, work)), Ok(None));
+        // At the renewal after it was seized, a third of a lifetime later
+        // at most.
+        assert!(machine.files.paths().contains(&"locks/import/2".to_owned()));
+        assert_eq!(first.record().beat(), 2);
+    }
+
+    #[test]
+    fn a_claim_is_seized_from_the_holder_that_was_seen_and_from_no_other() {
+        let machine = Machine::default();
+        let claim = machine.claim();
+        let first = held(machine.ran(claim.take("one")));
+        let seen = first.fence();
+        assert_eq!(machine.ran(claim.release(first)), Ok(true));
+        let next = held(machine.ran(claim.take("another")));
+        let taken = machine.ran(claim.seize("two", seen));
+        assert_eq!(busy(taken), (2, "another".to_owned()));
+        assert_eq!(machine.ran(claim.holds(&next)), Ok(true));
+
+        // One below it that lives is in the way as well.
+        machine
+            .files
+            .hold_file(&at(1), &written("held", 0, "slow"), Kept::OWNER)
+            .unwrap();
+        let taken = machine.ran(claim.seize("two", next.fence()));
+        assert_eq!(busy(taken), (1, "slow".to_owned()));
+    }
+
+    #[test]
+    fn a_holder_heard_as_its_claim_is_seized_loses_it_and_another_file_does_not() {
+        for (holder, seized) in [("far", true), ("other", false)] {
+            let machine = Machine::default();
+            machine
+                .files
+                .hold_file(&at(1), &written("held", 0, "far"), Kept::OWNER)
+                .unwrap();
+            machine.files.after_read(&at(1), move |files| {
+                files
+                    .hold_file(&at(1), &written("held", 1, holder), Kept::OWNER)
+                    .unwrap();
+            });
+            let claim = machine.claim();
+            let taken = machine.ran(claim.seize("near", Fence::FIRST)).unwrap();
+            assert_eq!(matches!(taken, Taken::Held(_)), seized, "{taken:?}");
+            assert_eq!(matches!(taken, Taken::Lost), !seized, "{taken:?}");
+        }
+    }
+
+    #[test]
+    fn a_file_that_holds_nothing_is_nobody_s_claim_and_its_number_is_passed() {
+        let machine = Machine::default();
+        let claim = machine.claim();
+        machine.files.hold_file(&at(3), b"", Kept::OWNER).unwrap();
+        assert_eq!(machine.ran(claim.standing()), Ok(None));
+        let first = held(machine.ran(claim.take("one")));
+        assert_eq!(first.fence().get(), 4);
+        // Its maker died, and what it left is cleared away.
+        assert_eq!(machine.files.paths(), ["locks/import/4"]);
+
+        // One that is being made above it is another's to have, or to lose.
+        machine.files.hold_file(&at(5), b"", Kept::OWNER).unwrap();
+        assert_eq!(machine.ran(claim.holds(&first)), Ok(false));
+    }
+
+    #[test]
+    fn a_claim_whose_making_was_not_flushed_is_not_held_and_a_renewal_is_heard() {
+        let machine = Machine::default();
+        let claim = machine.claim();
+        let unflushed = || FilesError::new(FilesErrorKind::Unflushed, &at(1), "an I/O error");
+        machine.files.fail_writes(&at(1), Fails::Once, unflushed());
+        let refused = machine.ran(claim.take("one")).unwrap_err();
+        assert_eq!(refused, ClaimError::Files(unflushed()));
+        assert_eq!(machine.files.paths(), Vec::<String>::new());
+        assert_eq!(machine.presence.known(), Vec::<String>::new());
+
+        let mut first = held(machine.ran(claim.take("one")));
+        machine
+            .files
+            .fail_writes(&at(1), Fails::Always, unflushed());
+        assert_eq!(machine.ran(claim.renew(&mut first)), Ok(true));
+        assert!(machine.text(1).contains("\nbeat 1\n"));
+        assert_eq!(machine.ran(claim.release(first)), Ok(true));
+        assert!(machine.text(1).contains("\nstate free\n"));
+    }
+
+    #[test]
     fn numbers_are_counted_and_not_sorted_as_text() {
         let machine = Machine::default();
         for fence in [9, 10] {
