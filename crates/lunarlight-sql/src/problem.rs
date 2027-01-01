@@ -137,6 +137,10 @@ impl Explain for MigrationError {
                 messages::explained_unfinished_what(),
                 messages::explained_unfinished_todo(),
             ),
+            Self::Moved { .. } => (
+                messages::explained_moved_what(),
+                messages::explained_moved_todo(),
+            ),
             Self::Foreign { .. } => (
                 messages::explained_foreign_what(),
                 messages::explained_foreign_todo(),
@@ -326,6 +330,11 @@ mod tests {
                 name: name.clone(),
             },
             MigrationError::Unfinished {
+                version,
+                name: name.clone(),
+                ran: Box::default(),
+            },
+            MigrationError::Moved {
                 version,
                 name: name.clone(),
                 ran: Box::default(),

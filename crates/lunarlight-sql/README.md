@@ -192,6 +192,10 @@ than the longest migration: past a lease that lapsed another runner finds
 the migration begun and says so, and it is repaired only once no runner
 runs it.
 
+One repaired as undone while its runner goes on runs to its end with no
+record of it, and that runner says so, as `MigrationError::Moved`: what it
+changed is taken back before the migrations run again.
+
 What runs migrations is the program: as it starts, before it serves,
 and from a command an operator types. Both call `Migrator::run`,
 whose future is `Send`, as a port's is, on a clone of one runner, so the

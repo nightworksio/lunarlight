@@ -220,6 +220,12 @@ message = "migration {$version :integer useGrouping=never}, \"{$name}\", was beg
 arguments.version = { kind = "whole", shown = "public" }
 arguments.name = { kind = "text", shown = "private", holds = "name" }
 
+[migration.moved]
+note = "A migration is a change to how the database is laid out, and each runs once, in order."
+message = "migration {$version :integer useGrouping=never}, \"{$name}\", ran to its end while its record was let go of, as a repair does, so nothing records that it ran; take back what it changed before the migrations run again"
+arguments.version = { kind = "whole", shown = "public" }
+arguments.name = { kind = "text", shown = "private", holds = "name" }
+
 [migration.control]
 note = "A migration is a change to how the database is laid out, and each runs once, in order. A transaction is a group of changes that are all kept, or none."
 message = "migration {$version :integer useGrouping=never}, \"{$name}\", begins or ends a transaction; each migration runs in the one its runner gives it"
@@ -402,6 +408,14 @@ message = "A migration was begun and is not recorded as done: it stopped halfway
 [explained.unfinished.todo]
 note = "A migration is a change to how the database is laid out, and each runs once, in order."
 message = "Make sure no runner is still running it, then look at what it left, and repair it as undone or done."
+
+[explained.moved.what]
+note = "A migration is a change to how the database is laid out, and each runs once, in order."
+message = "A migration ran, and its record was let go of while it did."
+
+[explained.moved.todo]
+note = "A migration is a change to how the database is laid out, and each runs once, in order."
+message = "Take back what it changed before the migrations run again, and repair a migration only once no runner runs it."
 
 [explained.foreign.what]
 note = "A migration is a change to how the database is laid out, and each runs once, in order."

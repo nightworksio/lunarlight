@@ -479,6 +479,78 @@ async fn a_migration_kept_whose_answer_was_lost_is_read_from_its_record() {
     assert!(free(&sqlite, &timer).await, "the lease was let go");
 }
 
+/// A database in which somebody does `repaired` to the migration that was
+/// begun before its statements run, as where its runner's lease lapsed.
+struct Repaired<'a> {
+    sqlite: &'a Sqlite,
+    repaired: &'static str,
+}
+
+impl Sql for Repaired<'_> {
+    fn dialect(&self) -> Dialect {
+        Dialect::Sqlite
+    }
+
+    fn transaction(
+        &self,
+        statements: Vec<Statement>,
+    ) -> impl Future<Output = Result<Vec<Answer>, StoreError>> + Send {
+        let finishes = statements
+            .last()
+            .is_some_and(|last| last.sql.starts_with("UPDATE lunarlight_sql_migrations"));
+        async move {
+            if finishes {
+                let repaired = Statement::change(self.repaired, Vec::new());
+                self.sqlite.transaction(vec![repaired]).await.unwrap();
+            }
+            self.sqlite.transaction(statements).await
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_migration_repaired_while_it_ran_is_what_its_record_says() {
+    let (version, name) = (1, "notes".to_owned());
+    let moved = MigrationError::Moved {
+        version,
+        name: name.clone(),
+        ran: Box::default(),
+    };
+    let changed = MigrationError::Changed {
+        version,
+        name,
+        ran: Box::default(),
+    };
+    let cases = [
+        // Let go of as undone, nothing says that it ran.
+        ("DELETE FROM lunarlight_sql_migrations", Err(moved), vec![]),
+        // Recorded as done as it is written, it ran.
+        (
+            "UPDATE lunarlight_sql_migrations SET state = 'done'",
+            Ok(Migrated::new(applied(&[(1, "notes")]), 0)),
+            vec![(1, "done".to_owned())],
+        ),
+        // Recorded as done as another text, it was changed.
+        (
+            "UPDATE lunarlight_sql_migrations SET state = 'done', checksum = 'x'",
+            Err(changed),
+            vec![(1, "done".to_owned())],
+        ),
+    ];
+    for (repaired, answer, states) in cases {
+        let (sqlite, timer) = (database().await, Passing::default());
+        let sql = Repaired {
+            sqlite: &sqlite,
+            repaired,
+        };
+        let runner = migrator(&sql, &sqlite, &timer, "web-1").ddl(Ddl::Kept);
+        assert_eq!(runner.run(&list(&[NOTES])).await, answer, "{repaired}");
+        assert_eq!(recorded(&sqlite).await, states, "{repaired}");
+        assert_eq!(tables(&sqlite).await, ["notes"], "{repaired}");
+        assert!(free(&sqlite, &timer).await, "the lease was let go");
+    }
+}
+
 /// What a database whose connection broke answers after.
 #[derive(Debug, Clone, Copy)]
 enum After {

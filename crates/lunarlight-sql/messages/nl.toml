@@ -213,6 +213,11 @@ message = "migratie {$version :integer useGrouping=never}, \"{$name}\", is begon
 state = "reviewed"
 source = "48873e1875c91f99"
 
+[migration.moved]
+message = "migratie {$version :integer useGrouping=never}, \"{$name}\", is helemaal uitgevoerd terwijl de registratie ervan is verwijderd, zoals een herstel doet, dus nergens staat dat hij is uitgevoerd; draai terug wat hij heeft gewijzigd voordat de migraties opnieuw lopen"
+state = "reviewed"
+source = "ac99a0997118b165"
+
 [migration.control]
 message = "migratie {$version :integer useGrouping=never}, \"{$name}\", begint of beëindigt een transactie; elke migratie loopt in de transactie die ze krijgt"
 state = "reviewed"
@@ -422,6 +427,16 @@ source = "5974bd8201893537"
 message = "Zorg dat geen proces hem nog uitvoert, bekijk dan wat hij heeft achtergelaten, en herstel hem als ongedaan of gedaan."
 state = "reviewed"
 source = "797e5ae10c6ab264"
+
+[explained.moved.what]
+message = "Een migratie is uitgevoerd, en de registratie ervan is intussen verwijderd."
+state = "reviewed"
+source = "7a47786ca983cf98"
+
+[explained.moved.todo]
+message = "Draai terug wat hij heeft gewijzigd voordat de migraties opnieuw lopen, en herstel een migratie pas als geen proces hem uitvoert."
+state = "reviewed"
+source = "65ddca0fbc63f4d1"
 
 [explained.foreign.what]
 message = "De registratie van uitgevoerde migraties bevat een rij die er geen is."

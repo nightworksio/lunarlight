@@ -81,6 +81,18 @@ pub enum MigrationError {
         /// begun as a run writes it was begun by another runner meanwhile.
         ran: Box<[Applied]>,
     },
+    /// A migration ran to its end, and the row that says it was begun was let
+    /// go of meanwhile, as a [`repair`](super::Migrator::repair) as undone
+    /// does: nothing records that it ran, and the next run runs it again over
+    /// what this one changed.
+    Moved {
+        /// Its version.
+        version: i64,
+        /// Its name.
+        name: String,
+        /// The migrations the run ran before it, in order.
+        ran: Box<[Applied]>,
+    },
     /// A migration begins or ends a transaction of its own.
     Control {
         /// Its version.
@@ -145,6 +157,7 @@ impl MigrationError {
             Self::Unlisted { .. } => "unlisted",
             Self::OutOfOrder { .. } => "out_of_order",
             Self::Unfinished { .. } => "unfinished",
+            Self::Moved { .. } => "moved",
             Self::Control { .. } => "control",
             Self::Failed { .. } => "failed",
             Self::Missing { .. } => "missing",
@@ -162,6 +175,7 @@ impl MigrationError {
             | Self::LeaseLost { ran }
             | Self::Changed { ran, .. }
             | Self::Unfinished { ran, .. }
+            | Self::Moved { ran, .. }
             | Self::Failed { ran, .. } => ran,
             _ => &[],
         }
@@ -175,6 +189,7 @@ impl MigrationError {
             | Self::LeaseLost { ran }
             | Self::Changed { ran, .. }
             | Self::Unfinished { ran, .. }
+            | Self::Moved { ran, .. }
             | Self::Failed { ran, .. } => *ran = applied.into_boxed_slice(),
             _ => {}
         }
@@ -217,6 +232,7 @@ impl MigrationError {
             Self::Unfinished { version, name, .. } => {
                 messages::migration_unfinished(*version, name)
             }
+            Self::Moved { version, name, .. } => messages::migration_moved(*version, name),
             Self::Control { version, name } => messages::migration_control(*version, name),
             Self::Failed {
                 version,
