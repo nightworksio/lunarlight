@@ -302,4 +302,4 @@ jobs:
       php-tools: bindings/php/tests
       coverage-setup: php-ext
       everything: true
-      before: ../../bindings/php/loads.sh "${RUNNER_TEMP}/lunarlight-ini"
+      before: ../../../bindings/php/loads.sh "${RUNNER_TEMP}/lunarlight-ini"
