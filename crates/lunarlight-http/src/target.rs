@@ -227,7 +227,7 @@ impl Target {
     /// The first byte of a segment's escapes that decode to no UTF-8.
     fn text_fault(&self) -> Option<usize> {
         self.raw_segments().find_map(|(start, segment)| {
-            percent::decode_text(segment)
+            crate::percent::decode_text(segment)
                 .err()
                 .map(|refused| start.saturating_add(refused.at()))
         })
