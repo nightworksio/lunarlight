@@ -320,8 +320,9 @@ impl<K: Kv, R: Random> Pieced<K, R> {
 type Written = (Vec<u8>, Vec<(Vec<String>, Versionstamp)>);
 
 impl<K: Kv, R: Random> Pieced<K, R> {
-    /// The heads of the keys of `writes`, each read and held to what its
-    /// write expects, or the write whose head is not.
+    /// What each of `writes` replaces: the head of its key, read and held to
+    /// what the write expects, and nothing for a check, which replaces none
+    /// of it. Or the write whose head is not at what it expects.
     async fn heads(
         &self,
         writes: &[Write],
@@ -333,7 +334,7 @@ impl<K: Kv, R: Random> Pieced<K, R> {
                 let key = write.key().to_vec();
                 return Ok(Err(Together::Moved { place, key }));
             }
-            heads.push(held);
+            heads.push(held.filter(|_| !matches!(write, Write::Check { .. })));
         }
         Ok(Ok(heads))
     }
@@ -366,6 +367,10 @@ impl<K: Kv, R: Random> Pieced<K, R> {
                     }
                 },
                 Write::Delete { key, expected } => swaps.push(Write::Delete {
+                    key: head(&key),
+                    expected,
+                }),
+                Write::Check { key, expected } => swaps.push(Write::Check {
                     key: head(&key),
                     expected,
                 }),

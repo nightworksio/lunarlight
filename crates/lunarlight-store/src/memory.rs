@@ -129,6 +129,7 @@ impl Rows {
         let bytes = writes.iter().fold(self.bytes, |bytes, write| match write {
             Write::Set { key, value, .. } => self.after(bytes, key, Some(value)),
             Write::Delete { key, .. } => self.after(bytes, key, None),
+            Write::Check { .. } => bytes,
         });
         if bytes > most {
             return Err(full(most, "the values"));
@@ -140,6 +141,7 @@ impl Rows {
                 self.pairs.remove(&key);
                 None
             }
+            Write::Check { .. } => None,
         });
         Ok(Together::Written(written.collect()))
     }
@@ -457,6 +459,20 @@ mod tests {
         assert_eq!(now(kv.get(&at("b"))).unwrap(), None);
         // What a delete of the batch frees is room for its other writes,
         // which may fill the store to the byte.
+        // A key that is only checked keeps the room it has.
+        let checked = vec![
+            Write::Check {
+                key: at("a"),
+                expected: Some(a.clone()),
+            },
+            Write::Set {
+                key: at("b"),
+                value: b"1234".to_vec(),
+                expected: None,
+            },
+        ];
+        let full = now(kv.write_together(checked)).unwrap_err();
+        assert!(full.reason().contains("no room for the values"), "{full}");
         let swapped = vec![
             Write::Delete {
                 key: at("a"),

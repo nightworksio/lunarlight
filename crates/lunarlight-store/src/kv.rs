@@ -280,9 +280,10 @@ lunarlight_port::port! {
 
         /// Makes every one of `writes` or none of them, each held to the
         /// versionstamp it expects as [`set_if`](Kv::set_if) and
-        /// [`delete_if`](Kv::delete_if) hold one write. Answers the
-        /// versionstamp each set gave its key, or the write whose key was not
-        /// at what it expected, as [`Together`] says.
+        /// [`delete_if`](Kv::delete_if) hold one write, and a
+        /// [`Write::Check`] to a key it only read. Answers the versionstamp
+        /// each set gave its key, or the write whose key was not at what it
+        /// expected, as [`Together`] says.
         ///
         /// Of any number of batches that expect the same of one key, one is
         /// written. A batch of no writes is written with nothing asked of the

@@ -432,5 +432,23 @@ mod sealed {
         let opened = done(FakeCrypto::new().open(&shared(7), sealing, &beneath.value)).unwrap();
         assert_eq!(opened.expose(), PLAIN);
         assert_eq!(done(store.get(&other)), Ok(None));
+        // A key that is only checked is handed on as it is.
+        let checks = vec![
+            Write::Check {
+                key: key(),
+                expected: None,
+            },
+            Write::Check {
+                key: other,
+                expected: None,
+            },
+        ];
+        let moved = Together::moved(&checks, 0).unwrap();
+        assert_eq!(done(store.write_together(checks.clone())), Ok(moved));
+        let rest = checks[1..].to_vec();
+        assert_eq!(
+            done(store.write_together(rest)),
+            Ok(Together::Written(vec![None]))
+        );
     }
 }

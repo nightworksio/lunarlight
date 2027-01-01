@@ -169,7 +169,8 @@ impl<K: Kv, S: Sealer> Kv for Sealed<K, S> {
                         expected,
                     }
                 }
-                deleted @ Write::Delete { .. } => deleted,
+                // Neither has a value to seal.
+                kept @ (Write::Delete { .. } | Write::Check { .. }) => kept,
             });
         }
         self.kv.write_together(sealed).await
