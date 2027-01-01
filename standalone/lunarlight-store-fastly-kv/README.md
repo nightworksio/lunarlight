@@ -42,6 +42,9 @@ A deleted key stays in the store for a day as an empty item, because Fastly has 
 delete that names a generation: `FastlyKv::remembering` sets another time. Values
 stay until they are deleted.
 
+A key is at most 341 bytes, and not the 512 most stores keep: Fastly names an item
+in 1024 bytes, and a byte of a key may be written as three.
+
 A page of the keys under a prefix is cut from the names of the items there, in the
 order of the keys' parts, each compared byte by byte, as Fastly promises no order
 of its own.
