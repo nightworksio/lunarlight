@@ -177,8 +177,9 @@ The others are in [L2 engines](l2.md),
   `pubArea` the passkey's key and its `certInfo` naming that key and the
   ceremony's hash, signed by a key certified as a TPM's (8.3.1), RSA over
   SHA-1 taken there alone; `android-key`, its certificate the passkey's
-  key, describing a key generated to sign for this challenge and no app
-  but this relying party's, in the secure hardware unless `keystore` says
+  key, alone in its chain describing a key, one generated to sign for this
+  challenge and no app but this relying party's, in the secure hardware
+  unless `keystore` says
   otherwise, its own dates set aside, and refused as `revoked` where the
   status list names a certificate of its chain, revoked or suspended,
   before the chain is checked to its roots; `fido-u2f`, a P-256 key's signature
@@ -280,8 +281,9 @@ The others are in [L2 engines](l2.md),
   keystore answers, 1 to `MOST_CHAIN` certificates' DER, the key's own
   first, the challenge and the moment, and checks, in that order: each
   certificate read; the key's description, read as `android-key` reads
-  it, names the app at most once, names the challenge, lets no other app
-  use the key and says the keystore made it (`key_description`); the
+  it and the only one in the chain, since one nearer to the root would be
+  of a key that may have written this one, names the app at most once, names
+  the challenge, lets no other app use the key and says the keystore made it (`key_description`); the
   lower of the levels it was attested and is kept at is the level taken or
   above, and above software the secure hardware says it made the key
   (`security_level`); where the level taken is above software and the
