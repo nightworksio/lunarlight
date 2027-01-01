@@ -235,7 +235,7 @@ fn a_buffer_the_host_writes_into_is_freed() {
 #[cfg(feature = "secret")]
 #[test]
 fn a_handle_is_one_that_is_sent_between_threads() {
-    sent::<crate::secret::LunarlightSecret>();
+    sends::sent::<crate::secret::LunarlightSecret>();
 }
 
 #[cfg(any(
