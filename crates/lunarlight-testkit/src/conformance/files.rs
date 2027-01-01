@@ -1,8 +1,8 @@
 //! What every implementation of files below a directory does.
 
 use lunarlight_files::{
-    Below, Cursor, Entry, EntryKind, Files, FilesError, FilesErrorKind, Found, Kept, Place, Walk,
-    Walked,
+    Below, Cursor, Entry, EntryKind, Files, FilesError, FilesErrorKind, Found, Kept, PassingRule,
+    Place, Walk, Walked,
 };
 
 use super::{Failure, ensure, together};
@@ -26,7 +26,9 @@ crate::suite! {
     /// order of the bytes of the paths. It goes on a page at a time after
     /// the cursor of the page before, refuses a cursor that was changed
     /// or is another listing's, and goes no deeper and names no more
-    /// files than the walk is bound to, the files of every page counted.
+    /// files than the walk is bound to, the files of every page counted. It
+    /// passes over the directories the walk names and those its rule does,
+    /// and refuses the cursor of a walk with another rule.
     ///
     /// An implementation with no move that is one step, that takes no
     /// directory away, with no listing or with no walk, refuses the call as
@@ -64,6 +66,7 @@ crate::suite! {
         a_walk_names_the_files_below_a_directory_in_the_order_of_their_paths,
         a_walk_goes_on_a_page_at_a_time_after_the_cursor_of_the_page_before,
         a_walk_goes_no_deeper_and_names_no_more_files_than_it_is_bound_to,
+        a_walk_passes_over_the_directories_it_names_and_those_its_rule_does,
 }
 
 /// Contents no text holds, so an implementation that keeps them as text
@@ -847,6 +850,53 @@ async fn a_walk_goes_no_deeper_and_names_no_more_files_than_it_is_bound_to<F: Fi
     ensure(
         refused(&rest, FilesErrorKind::TooLarge),
         "the files of the pages before were not counted in the bound of a walk",
+    )
+}
+
+/// A walk of a project that goes into what it is told to pass over reads
+/// all of it, and is refused for a bound nothing its caller asked for
+/// passes. A file is no directory, whatever its name.
+async fn a_walk_passes_over_the_directories_it_names_and_those_its_rule_does<F: Files>(
+    files: &F,
+) -> Result<(), Failure> {
+    let directory = path("passed", "directory")?;
+    let kept = [
+        path("passed", "directory/.kept")?,
+        path("passed", "directory/kept/a")?,
+        path("passed", "directory/kept/named")?,
+    ];
+    for at in &kept {
+        written(files, at, b"walked").await?;
+    }
+    for rest in ["named/b", ".cache/deep/c", "kept/.cache/d"] {
+        let at = path("passed", &format!("directory/{rest}"))?;
+        written(files, &at, b"passed over").await?;
+    }
+    let place = Place::Below(&directory);
+    let start = Cursor::start();
+    let walk = Walk::deep().within_depth(2).passing_over(&["named"]);
+    let dotted = walk.passing_over_by(PassingRule::DOTTED);
+    let walked = files.walk(place, dotted, &start).await;
+    if refused(&walked, FilesErrorKind::Unsupported) {
+        return Ok(());
+    }
+    let every: Vec<&Below> = kept.iter().collect();
+    ensure(
+        walked.is_ok_and(|page| page.is_some_and(|page| names(&page, &every))),
+        "a walk went into a directory it was to pass over, or left out a file that is in none",
+    )?;
+    let first = files.walk(place, dotted.by(1), &start).await?;
+    let given = first.and_then(|page| page.next().cloned());
+    let given = given.ok_or_else(|| {
+        Failure::new("a page of a walk that passes over directories gave no cursor to go on after")
+    })?;
+    let other = PassingRule::new("other", &|name| name.starts_with('.'));
+    let answer = files
+        .walk(place, walk.passing_over_by(other).by(1), &given)
+        .await;
+    ensure(
+        refused(&answer, FilesErrorKind::BadCursor),
+        "a cursor of a walk was taken by one that passes over directories by another rule",
     )
 }
 
