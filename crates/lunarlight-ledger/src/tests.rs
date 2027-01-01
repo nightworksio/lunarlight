@@ -42,6 +42,7 @@ async fn rows(sqlite: &Sqlite) -> Vec<(String, i64)> {
         .rows
         .into_iter()
         .map(|row| row_of(row).unwrap())
+        .map(|(job, ran_to)| (job, ran_to.unwrap()))
         .collect()
 }
 
@@ -201,7 +202,7 @@ async fn of_two_callers_that_find_one_moment_come_one_claims_the_run() {
 
 /// The wakes `ledger` holds, each its job and its seconds after [`MIDNIGHT`].
 async fn woken(ledger: &Ledger<Sqlite>) -> Vec<(String, i64)> {
-    let wakes = ledger.wakes().await.unwrap();
+    let wakes = ledger.wakes(Timestamp::MAX).await.unwrap();
     let after = |at: Timestamp| at.as_second().checked_sub(MIDNIGHT).unwrap();
     let rows = wakes.all().map(|(job, at)| (job.to_owned(), after(at)));
     rows.collect()
@@ -216,7 +217,7 @@ async fn a_wake_is_held_once_for_an_instant_and_read_the_soonest_first() {
     let named = |job: &str, seconds| (job.to_owned(), seconds);
     let held = [named("post", 30), named("sweep", 30), named("post", 60)];
     assert_eq!(woken(&ledger).await, held);
-    let wakes = ledger.wakes().await.unwrap();
+    let wakes = ledger.wakes(Timestamp::MAX).await.unwrap();
     assert_eq!(wakes.due("post", at(29)), None);
     assert_eq!(wakes.due("post", at(30)), Some(at(30)));
     assert_eq!(wakes.due("post", at(90)), Some(at(60)));
@@ -228,7 +229,7 @@ async fn a_wake_is_held_for_a_whole_millisecond_no_sooner_than_its_instant() {
     let ledger = laid_out().await;
     let part = at(30).checked_add(Duration::from_nanos(1)).unwrap();
     ledger.wake("post", part).await.unwrap();
-    let wakes = ledger.wakes().await.unwrap();
+    let wakes = ledger.wakes(Timestamp::MAX).await.unwrap();
     let next = at(30).checked_add(Duration::from_millis(1)).unwrap();
     assert_eq!(wakes.all().collect::<Vec<_>>(), [("post", next)]);
     assert_eq!(rounded_up(at(30)), ms(30));
@@ -299,28 +300,126 @@ async fn a_wake_that_cannot_be_written_read_or_claimed_is_refused_and_still_due(
         run_sql(&ledger.sql, "DROP TRIGGER refused").await;
     }
     assert_eq!(woken(&ledger).await, [("post".to_owned(), 30)]);
-    let soon = "INSERT INTO lunarlight_wakes (job, due) VALUES ('post', 'soon')";
-    run_sql(&ledger.sql, soon).await;
-    assert!(matches!(ledger.wakes().await, Err(LedgerError::Row)));
-    // An instant no timestamp holds is none the ledger writes either.
-    let never = vec![Value::from("post"), Value::from(i64::MAX)];
-    assert_eq!(wake_of(never), None);
     run_sql(&ledger.sql, "DROP TABLE lunarlight_wakes").await;
-    assert!(matches!(ledger.wakes().await, Err(LedgerError::Store(_))));
+    let unread = ledger.wakes(at(30)).await;
+    assert!(matches!(unread, Err(LedgerError::Store(_))));
 }
 
 #[tokio::test]
-async fn a_row_the_ledger_does_not_write_is_refused() {
+async fn a_wake_at_either_end_of_time_is_read_back_and_holds_back_no_other() {
     let ledger = laid_out().await;
-    let soon = "INSERT INTO lunarlight_cron (job, ran_to) VALUES ('sweep', 'soon')";
-    run_sql(&ledger.sql, soon).await;
-    let refused = ledger.read().await.unwrap_err();
+    for instant in [Timestamp::MAX, Timestamp::MIN, at(30)] {
+        ledger.wake("post", instant).await.unwrap();
+    }
+    // The last part of a millisecond there is has no whole one after it.
+    let last = Timestamp::from_millisecond(Timestamp::MAX.as_millisecond()).unwrap();
+    assert!(last < Timestamp::MAX);
+    let wakes = ledger.wakes(Timestamp::MAX).await.unwrap();
+    let held: Vec<(&str, Timestamp)> = wakes.all().collect();
+    assert_eq!(
+        held,
+        [("post", Timestamp::MIN), ("post", at(30)), ("post", last)]
+    );
+    assert_eq!(wakes.unreadable(), 0);
+    let run = ledger.take_wake("post", at(30), at(31)).await.unwrap();
+    assert_eq!(run, Taken::Run(at(30)));
+    let left = ledger.wakes(Timestamp::MAX).await.unwrap();
+    assert_eq!(left.all().collect::<Vec<_>>(), [("post", last)]);
+}
+
+#[tokio::test]
+async fn the_wakes_read_are_those_due_by_the_instant_asked_for() {
+    let ledger = laid_out().await;
+    for instant in [at(30), at(31), Timestamp::MAX] {
+        ledger.wake("post", instant).await.unwrap();
+    }
+    let wakes = ledger.wakes(at(30)).await.unwrap();
+    assert_eq!(wakes.all().collect::<Vec<_>>(), [("post", at(30))]);
+}
+
+/// A millisecond a second before the first a [`Timestamp`] holds.
+fn before_time() -> i64 {
+    Timestamp::MIN.as_millisecond().checked_sub(1_000).unwrap()
+}
+
+#[tokio::test]
+async fn a_wake_the_ledger_does_not_write_is_passed_over_and_counted() {
+    let ledger = laid_out().await;
+    ledger.wake("post", at(30)).await.unwrap();
+    let unwritten = [
+        format!("('post', {})", before_time()),
+        "('post', 1.5)".to_owned(),
+        "(x'00', 1)".to_owned(),
+    ];
+    for row in unwritten {
+        let text = format!("INSERT INTO lunarlight_wakes (job, due) VALUES {row}");
+        run_sql(&ledger.sql, &text).await;
+    }
+    ledger.wake("sweep", at(40)).await.unwrap();
+    let wakes = ledger.wakes(at(50)).await.unwrap();
+    let held: Vec<(&str, Timestamp)> = wakes.all().collect();
+    assert_eq!(held, [("post", at(30)), ("sweep", at(40))]);
+    assert_eq!(wakes.unreadable(), 3);
+}
+
+#[tokio::test]
+async fn a_row_of_no_instant_is_refused_for_its_own_job_and_holds_back_no_other() {
+    let ledger = laid_out().await;
+    ledger.meet(&["export"], at(30)).await.unwrap();
+    for row in ["('sweep', 'soon')", "('post', 1.5)", "(x'00', 1)"] {
+        let text = format!("INSERT INTO lunarlight_cron (job, ran_to) VALUES {row}");
+        run_sql(&ledger.sql, &text).await;
+    }
+    let entries = ledger.read().await.unwrap();
+    assert_eq!(entries.unreadable(), 1);
+    assert_eq!(entries.ran_to("sweep"), None);
+    let when = minutely();
+    let refused = ledger.take(&entries, "sweep", &when, at(70)).await;
+    let refused = refused.unwrap_err();
     assert!(matches!(refused, LedgerError::Row));
     assert_eq!(refused.kind(), "row");
     let said = "the table of the scheduled jobs holds a row of no job";
     assert_eq!(refused.to_string(), said);
     assert!(refused.source().is_none());
-    assert_eq!(row_of(vec![Value::Text("sweep".to_owned())]), None);
+    let refused = ledger.take_moment(&entries, "post", at(45), MINUTE, at(50));
+    assert!(matches!(refused.await, Err(LedgerError::Row)));
+    let run = ledger.take(&entries, "export", &when, at(70)).await;
+    assert_eq!(run.unwrap(), Taken::Run(at(60)));
+}
+
+#[tokio::test]
+async fn a_schedule_read_up_to_no_instant_there_is_is_met_and_runs_from_its_next() {
+    let when = minutely();
+    for ran_to in [NEVER, before_time(), i64::MAX] {
+        let ledger = laid_out().await;
+        ledger.write_in(&["sweep"], ran_to).await.unwrap();
+        let (one, other) = (ledger.read().await.unwrap(), ledger.read().await.unwrap());
+        ledger.wake("sweep", at(20)).await.unwrap();
+        let met = ledger.take(&one, "sweep", &when, at(30)).await.unwrap();
+        assert_eq!(met, Taken::Met, "{ran_to}");
+        // It began no run, so what the job is woken for is still due.
+        let left = [("sweep".to_owned(), 20)];
+        assert_eq!(woken(&ledger).await, left, "{ran_to}");
+        let second = ledger.take(&other, "sweep", &when, at(31)).await.unwrap();
+        assert_eq!(second, Taken::Elsewhere, "{ran_to}");
+        let run = taken(&ledger, "sweep", &when, at(70)).await;
+        assert_eq!(run, Taken::Run(at(60)), "{ran_to}");
+    }
+}
+
+#[tokio::test]
+async fn a_moment_last_run_at_no_instant_there_is_runs_once_it_came() {
+    for ran_to in [before_time(), i64::MAX] {
+        assert!(!moment_due(at(45), MINUTE, Some(ran_to), at(44)));
+        assert!(moment_due(at(45), MINUTE, Some(ran_to), at(45)));
+        let ledger = laid_out().await;
+        ledger.write_in(&["post"], ran_to).await.unwrap();
+        assert_eq!(posted(&ledger, at(45), at(50)).await, Taken::Run(at(45)));
+        assert_eq!(posted(&ledger, at(45), at(51)).await, Taken::NotDue);
+    }
+    // A moment at either end of time is due as any other is.
+    assert!(moment_due(Timestamp::MIN, MINUTE, None, at(0)));
+    assert!(!moment_due(Timestamp::MAX, MINUTE, None, at(0)));
 }
 
 #[tokio::test]
@@ -423,7 +522,8 @@ async fn the_statements_bind_each_value_where_the_dialect_says() {
         .await;
     assert_eq!(met.unwrap(), Taken::Met);
     let entries = Entries {
-        rows: vec![("sweep".to_owned(), ms(30))],
+        rows: vec![("sweep".to_owned(), Some(ms(30)))],
+        unreadable: 0,
     };
     let run = ledger.take(&entries, "sweep", &when, at(70)).await;
     assert_eq!(run.unwrap(), Taken::Run(at(60)));

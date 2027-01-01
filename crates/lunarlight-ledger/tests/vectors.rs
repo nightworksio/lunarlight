@@ -151,7 +151,7 @@ mod runner {
         }
         let mut answers = Vec::new();
         for now in case.at.iter().map(|now| instant(now)) {
-            let taken = match ledger.wakes().await.unwrap().due("job", now) {
+            let taken = match ledger.wakes(now).await.unwrap().due("job", now) {
                 Some(at) => ledger.take_wake("job", at, now).await.unwrap(),
                 None => Taken::NotDue,
             };
