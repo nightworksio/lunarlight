@@ -49,7 +49,7 @@ pub(crate) mod flags;
 pub(crate) mod opener;
 mod tags;
 
-use opener::{ENTRY, Form, KNOWN_TAG, here_in, last_here};
+use opener::{ENTRY, Form, KNOWN_TAG, Properties, here_in, last_here};
 pub(crate) use opener::{Opener, Place};
 
 /// A list or an object that holds something, and is no place for a value and no
@@ -336,37 +336,31 @@ impl Fields {
         let spaced = closed < at || after > 0;
         let quoted = end < closed && !assigned;
         let written = Written::of(name, quoted, colon, spaced, behind);
-        let form = if colon {
-            Form::Yaml
-        } else if after > 0 {
-            Form::Spaced
-        } else {
-            Form::Joined
-        };
+        let form = Form::of(colon, after > 0);
         let indent = place.starts.then(|| indent(before.get(..start)?)).flatten();
         let header = colon && indent.is_some() && self.is_header(rest, place.ends);
         // With no blank before it, what looks like a tag begins the value, and
         // may hold another key.
         let tagged = header || (colon && after > 0);
-        let (words, first) = if tagged {
-            self.properties(rest, place.ends, header)
+        let Properties {
+            words: given,
+            at: first,
+            stop,
+        } = if tagged {
+            self.before(rest, written, place, header, keys)
         } else {
-            (Vec::new(), 0)
+            Properties::default()
         };
-        // A word between the key and its value is a tag or an anchor, or a
-        // password that looks like one.
-        let sure = matches!(written, Written::Quoted | Written::Colon { sure: true });
-        let given = words.into_iter().filter(|word| {
-            self.real(rest, word.clone()).is_some()
-                && (sure || self.is_random(rest.get(word.clone()).unwrap_or_default()))
-        });
         // Before a flag that takes one, what looks like a tag or an anchor is the
         // value: the name of the command, or a password.
         let command = first > 0 && flags.takes(from.saturating_add(first));
         let placed =
             |range: &Range<usize>| from.saturating_add(range.start)..from.saturating_add(range.end);
         let mut read = Read {
-            found: given.map(|word| Found::new(key, placed(&word))).collect(),
+            found: given
+                .iter()
+                .map(|word| Found::new(key, placed(word)))
+                .collect(),
             opener: Some(Opener {
                 key,
                 at: from,
@@ -374,12 +368,14 @@ impl Fields {
                 indent,
                 header,
                 tagged: tagged && !command,
+                stop,
             }),
         };
         let value = rest.get(first..)?;
         // Nothing is given here, or a note alone. What is below may be the
         // value.
-        if header || command || value.is_empty() || (after > 0 && is_note(value, false)) {
+        let noted = after > 0 && is_note(value, false);
+        if header || command || stop.is_some() || value.is_empty() || noted {
             return Some(read);
         }
         let start = from.saturating_add(first);
@@ -395,6 +391,11 @@ impl Fields {
         let unset = assigned && closed == at && after > 0 && self.next.is_match(look);
         if unset || (matches!(written, Written::Colon { .. }) && self.is_sentence(name, look)) {
             read.opener = read.opener.filter(|_| value.starts_with(b"#"));
+            return Some(read);
+        }
+        if let Some(noted) = self.noted(value, written, keys) {
+            let noted = first..first.saturating_add(noted.end);
+            read.found.push(Found::new(key, placed(&noted)));
             return Some(read);
         }
         // The quote that closes a quoted key says how many strings its JSON is
@@ -419,6 +420,33 @@ impl Fields {
                 }),
         );
         Some(read)
+    }
+
+    /// The tag and the anchor that `rest`, what follows a key, begins with, and of them
+    /// each word that is hidden. Any may be a password that looks like one.
+    ///
+    /// One that ends in the sign of a key is no name for an anchor, and goes. Of one
+    /// that is a key its sign is left, and what is after that is the key's.
+    fn before(
+        &self,
+        rest: &[u8],
+        written: Written,
+        place: Place,
+        header: bool,
+        keys: &Keys,
+    ) -> Properties {
+        let known = |end| rest.get(..end).is_some_and(|text| ends_in_name(text, keys));
+        let mut read = self.properties(rest, place.ends, header, known);
+        let stopped = |stop: usize| read.at.saturating_add(1)..stop.saturating_sub(1);
+        let stopped = read.stop.map(stopped);
+        read.words.extend(stopped);
+        let sure = matches!(written, Written::Quoted | Written::Colon { sure: true });
+        read.words.retain(|word| {
+            let text = rest.get(word.clone()).unwrap_or_default();
+            self.real(rest, word.clone()).is_some()
+                && (sure || is_signed(text) || self.is_random(text))
+        });
+        read
     }
 
     /// Where the value is in `rest`, which follows the key called `name` and
@@ -562,6 +590,25 @@ impl Fields {
         Some(0..start.saturating_add(value.end))
     }
 
+    /// The word `rest` begins with that ends in the sign of a key, and the `#` after it
+    /// to the end, which is a note behind that word or the value of it: nothing says
+    /// which. Where the word ends in one of `keys`, it is that key's.
+    fn noted(&self, rest: &[u8], written: Written, keys: &Keys) -> Option<Range<usize>> {
+        // What begins with one of these is read by what starts within it, and is not
+        // read for each.
+        let other = matches!(rest.first(), Some(b'[' | b'{' | b':' | b'=' | b'>'));
+        if other || !matches!(written, Written::Colon { .. } | Written::Quoted) {
+            return None;
+        }
+        let end = scan::run(rest, is_word);
+        let (word, after) = rest.split_at_checked(end)?;
+        let after = after.get(scan::run(after, is_space)..)?;
+        let property = matches!(word.first(), Some(b'!' | b'&'));
+        let either =
+            is_signed(word) && is_note(after, property) && self.real(rest, 0..end).is_some();
+        (either && !ends_in_name(word, keys)).then_some(0..rest.len())
+    }
+
     /// The one word `rest` begins with, where it is a value: the last one, or
     /// `sure` to be, or random. Not where it reads as source code, in an
     /// assignment.
@@ -588,9 +635,7 @@ impl Fields {
             let next = rest.get(end..).unwrap_or_default();
             let next = next.get(scan::run(next, is_space)..).unwrap_or_default();
             let property = matches!(text.first(), Some(b'!' | b'&'));
-            matches!(written, Written::Colon { .. })
-                && !matches!(text.last(), Some(b':' | b'='))
-                && is_note(next, property)
+            matches!(written, Written::Colon { .. }) && !is_signed(text) && is_note(next, property)
         };
         let last = !after.is_empty() || !spaced || noted();
         (sure || last || self.is_random(word))
@@ -675,6 +720,20 @@ impl Written {
             }
         }
     }
+}
+
+/// Whether `text` ends in the sign of a key before its value.
+fn is_signed(text: &[u8]) -> bool {
+    matches!(text.last(), Some(b':' | b'='))
+}
+
+/// Whether `text`, without the sign of a key it ends in, ends in the name of one of
+/// `keys`.
+fn ends_in_name(text: &[u8], keys: &Keys) -> bool {
+    let text = text.split_last().map_or(text, |(_, before)| before);
+    let end = scan::back(text, |byte| matches!(byte, b'\\' | b'"' | b'\'' | b']'));
+    let name = text.get(..end).unwrap_or_default();
+    position(name, scan::back(name, is_name), keys).is_some()
 }
 
 /// Whether `text` begins with a note, a `#` and a blank after it. After a

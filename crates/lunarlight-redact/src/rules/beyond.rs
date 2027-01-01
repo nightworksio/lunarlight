@@ -1030,7 +1030,25 @@ fn opens(
     if left || command_in(raw).is_some() {
         opened.hidden = Some(opened.since);
     }
+    let next = opener.stop.and_then(|stop| after_stop(seen, at, stop));
+    opened.hidden = opened.hidden.or(next);
     opened
+}
+
+/// Where what follows a key starts that stands in place of a tag or an anchor and ends
+/// `stop` after the value at `at` starts, where that is a key or a flag again, or has a
+/// `#` after it. Each of them may be the value of the one before, and what is after the
+/// last of any.
+fn after_stop(seen: &Seen, at: usize, stop: usize) -> Option<usize> {
+    let blank = scan::run(seen.view.get(at..)?, is_space);
+    let end = at.saturating_add(blank).saturating_add(stop);
+    let next = end.saturating_add(scan::run(seen.raw.get(end..)?, is_space));
+    let range = word_at(&seen.raw, next);
+    let after = seen.raw.get(range.end..)?;
+    let noted = after.get(scan::run(after, is_space)) == Some(&b'#');
+    let word = seen.raw.get(range)?;
+    let signed = word.last().copied().is_some_and(is_key_sign);
+    (signed || noted || seen.is_name_at(next)).then_some(next)
 }
 
 /// As `opens`, where the value is read.
@@ -1069,7 +1087,8 @@ fn value_at(
         };
     }
     let skipped = if opener.tagged {
-        fields.properties(rest, true, false).1
+        let stop = |end| opener.stop == Some(end);
+        fields.properties(rest, true, false, stop).at
     } else {
         0
     };

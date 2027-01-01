@@ -47,6 +47,20 @@ pub(crate) struct Opener {
     pub(crate) header: bool,
     /// Whether a tag or an anchor may stand before what follows it.
     pub(crate) tagged: bool,
+    /// How far from there a word ends that begins as one of them does, and is a key
+    /// of its own.
+    pub(crate) stop: Option<usize>,
+}
+
+/// The tag and the anchor before a value, in either order.
+#[derive(Debug, Default)]
+pub(crate) struct Properties {
+    /// Each word that may be a password that begins with their sign, without it.
+    pub(crate) words: Vec<Range<usize>>,
+    /// Where what they stand before starts.
+    pub(crate) at: usize,
+    /// Where the word ends that is neither, and a key of its own.
+    pub(crate) stop: Option<usize>,
 }
 
 impl Opener {
@@ -59,6 +73,7 @@ impl Opener {
             indent: None,
             header: false,
             tagged: false,
+            stop: None,
         }
     }
 }
@@ -74,6 +89,17 @@ pub(crate) enum Form {
 }
 
 impl Form {
+    /// That of a value after a `:` or another sign, which is `apart` from it or not.
+    pub(super) const fn of(colon: bool, apart: bool) -> Self {
+        if colon {
+            Self::Yaml
+        } else if apart {
+            Self::Spaced
+        } else {
+            Self::Joined
+        }
+    }
+
     /// What a here-document at a value of this form is read by, which `apart`
     /// says a blank is before, on a line that `ends` with it or not, and whose
     /// `last` one starts there.
@@ -120,22 +146,23 @@ impl Fields {
     }
 
     /// The tag and the anchor `text` begins with, in either order, where
-    /// something follows them, or nothing does and it is a tag that is known:
-    /// each word that may be a password that begins with their sign, without
-    /// it, and where what they stand before starts. The line `ends` where
-    /// `text` does, or a marker follows. Before the `header` of a block, each is one
-    /// whatever it ends with.
+    /// something follows them, or nothing does and it is a tag that is known.
+    /// The line `ends` where `text` does, or a marker follows. Before the `header` of a
+    /// block, each is one whatever it ends with.
+    ///
+    /// One that ends in the sign of a key may be either. It is the key where `keyed`
+    /// says of its end that the rules know it.
     pub(crate) fn properties(
         &self,
         text: &[u8],
         ends: bool,
         header: bool,
-    ) -> (Vec<Range<usize>>, usize) {
-        let mut words = Vec::new();
-        let mut at = 0_usize;
+        keyed: impl Fn(usize) -> bool,
+    ) -> Properties {
+        let mut read = Properties::default();
         let signs = if text.starts_with(b"&") { b"&!" } else { b"!&" };
         for sign in signs {
-            let rest = text.get(at..).unwrap_or_default();
+            let rest = text.get(read.at..).unwrap_or_default();
             if rest.first() != Some(sign) {
                 break;
             }
@@ -147,18 +174,24 @@ impl Fields {
             // Where the line does not end with it, a marker follows, which
             // the word may go on with.
             let last = after.get(blank).map_or(ends, |next| *next == b'#');
-            // No tag and no anchor ends in what ends a word between brackets, a
-            // statement, or a key before its value.
-            let other = word.last().is_some_and(|byte| b",;)]}:=".contains(byte));
-            if !known && (last || (!header && other)) {
+            // No tag and no anchor ends in what ends a word between brackets,
+            // or a statement.
+            let flow = word.last().is_some_and(|byte| b",;)]}".contains(byte));
+            if !known && (last || (!header && flow)) {
+                break;
+            }
+            let end = read.at.saturating_add(end);
+            let signed = matches!(word.last(), Some(b':' | b'='));
+            if !header && signed && keyed(end) {
+                read.stop = Some(end);
                 break;
             }
             if !known {
-                words.push(at.saturating_add(1)..at.saturating_add(end));
+                read.words.push(read.at.saturating_add(1)..end);
             }
-            at = at.saturating_add(end).saturating_add(blank);
+            read.at = end.saturating_add(blank);
         }
-        (words, at)
+        read
     }
 }
 
