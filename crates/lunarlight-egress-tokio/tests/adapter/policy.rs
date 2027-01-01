@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use lunarlight_egress::{Outward, Policy, Proxy, Timeout};
 use lunarlight_egress_tokio::{BuildError, Native, client};
-use lunarlight_http::UnansweredKind;
+use lunarlight_http::{UnansweredKind, UnconnectedKind};
 use lunarlight_secret::SecretText;
 use lunarlight_socket::{Dial, Dialer as _, Stream as _};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
@@ -158,11 +158,11 @@ async fn nothing_listening_is_unconnected_and_silence_runs_out_of_time() {
     let (listener, dial) = listening(true);
     drop(listener);
     let none = native.dial(dial).await.err().unwrap();
-    assert_eq!(none.unanswered(), UnansweredKind::Unconnected);
+    assert_eq!(none.unconnected(), Some(UnconnectedKind::Other));
     // Accepted by the system, and never spoken to: TLS waits for an answer.
     let (listener, dial) = listening(true);
     let silent = native.dial(dial).await.err().unwrap();
-    assert_eq!(silent.unanswered(), UnansweredKind::TimedOut);
+    assert_eq!(silent.unconnected(), Some(UnconnectedKind::TimedOut));
     drop(listener);
     // TLS begun over a plain connection never spoken to waits as long.
     let (listener, dial) = listening(false);
@@ -187,7 +187,7 @@ async fn a_certificate_that_is_not_pinned_is_refused() {
         let _ = elsewhere.acceptor.accept(socket).await;
     });
     let refused = native.dial(dial).await.err().unwrap();
-    assert_eq!(refused.unanswered(), UnansweredKind::Unconnected);
+    assert_eq!(refused.unconnected(), Some(UnconnectedKind::Untrusted));
 }
 
 /// A proxy on loopback that answers one `CONNECT` with `status`, and is the

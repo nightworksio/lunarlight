@@ -11,7 +11,6 @@
 
 use std::future::{Future, poll_fn};
 use std::io;
-use std::mem;
 use std::net::SocketAddr;
 use std::task::Poll;
 use std::time::Duration;
@@ -29,13 +28,10 @@ pub(crate) type Attempt<'a, T> = lunarlight_secret::Boxed<'a, io::Result<T>>;
 /// Each attempt begins `head_start` after the one before it, or as soon as
 /// every one begun has failed; the first to connect is answered, and the
 /// others are dropped, which gives them up.
-pub(crate) async fn raced<T>(
-    attempts: Vec<Attempt<'_, T>>,
-    head_start: Duration,
-) -> Result<T, String> {
+pub(crate) async fn raced<T>(attempts: Vec<Attempt<'_, T>>, head_start: Duration) -> io::Result<T> {
     let mut waiting = attempts.into_iter();
     let mut running: Vec<Attempt<'_, T>> = Vec::new();
-    let mut last = String::from("there is nowhere to connect to");
+    let mut last = None;
     let mut failed = false;
     let mut lead = Box::pin(tokio::time::sleep(head_start));
     poll_fn(move |context| {
@@ -43,7 +39,8 @@ pub(crate) async fn raced<T>(
         // the last poll, or where the one begun last has had its head start.
         if waiting.as_slice().is_empty() {
             if running.is_empty() {
-                return Poll::Ready(Err(mem::take(&mut last)));
+                let nowhere = || io::Error::other("there is nowhere to connect to");
+                return Poll::Ready(Err(last.take().unwrap_or_else(nowhere)));
             }
         } else if running.is_empty() || failed || lead.as_mut().poll(context).is_ready() {
             running.extend(waiting.next());
@@ -56,7 +53,7 @@ pub(crate) async fn raced<T>(
             match attempt.as_mut().poll(context) {
                 Poll::Ready(Ok(connected)) => return Poll::Ready(Ok(connected)),
                 Poll::Ready(Err(error)) => {
-                    last = error.to_string();
+                    last = Some(error);
                     failed = true;
                 }
                 Poll::Pending => pending.push(attempt),
