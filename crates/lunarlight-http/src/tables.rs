@@ -103,18 +103,7 @@ fn the_tables_are_the_constants() {
             "IDEMPOTENCY": idempotency(),
             "JAR": jar(),
             "LINK": link(),
-            "MEDIA": {
-                "FORM": media::FORM,
-                "HTML": media::HTML,
-                "JSON": media::JSON,
-                "MOST_BYTES": media::MOST_BYTES,
-                "MOST_NAME_BYTES": media::MOST_NAME_BYTES,
-                "MOST_PARAMETERS": media::MOST_PARAMETERS,
-                "OCTET_STREAM": media::OCTET_STREAM,
-                "PROBLEM": media::PROBLEM,
-                "TEXT": media::TEXT,
-                "XML": media::XML,
-            },
+            "MEDIA": media(),
             "METHODS": methods,
             "MULTIPART": multipart(),
             "NEXT_PAGE": next_page(),
@@ -141,6 +130,22 @@ fn the_tables_are_the_constants() {
             "UNANSWERED_KINDS": unanswered.map(UnansweredKind::name),
         }))
         .unwrap();
+}
+
+/// The media types the crate names, and the bounds one is read within.
+fn media() -> Value {
+    json!({
+        "FORM": media::FORM,
+        "HTML": media::HTML,
+        "JSON": media::JSON,
+        "MOST_BYTES": media::MOST_BYTES,
+        "MOST_NAME_BYTES": media::MOST_NAME_BYTES,
+        "MOST_PARAMETERS": media::MOST_PARAMETERS,
+        "OCTET_STREAM": media::OCTET_STREAM,
+        "PROBLEM": media::PROBLEM,
+        "TEXT": media::TEXT,
+        "XML": media::XML,
+    })
 }
 
 /// A base's kinds of fault, an authority's and the name of a URL a service
@@ -170,11 +175,15 @@ fn date() -> Value {
         let date = crate::write_http_date(Timestamp::from_second(second).unwrap()).unwrap();
         date.get(at).unwrap().to_owned()
     };
-    let weekdays: Vec<String> = (0..7)
-        .map(|day| named(978_307_200 + day * 86_400, 0..3))
+    let weekdays: Vec<String> = (978_307_200..)
+        .step_by(86_400)
+        .take(7)
+        .map(|day| named(day, 0..3))
         .collect();
-    let months: Vec<String> = (0..12)
-        .map(|month| named(946_684_800 + month * 31 * 86_400, 8..11))
+    let months: Vec<String> = (946_684_800..)
+        .step_by(31 * 86_400)
+        .take(12)
+        .map(|month| named(month, 8..11))
         .collect();
     json!({ "MONTHS": months, "WEEKDAYS": weekdays })
 }
