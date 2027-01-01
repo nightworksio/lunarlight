@@ -1,15 +1,18 @@
 use std::collections::BTreeMap;
+use std::num::NonZeroUsize;
 use std::sync::{Arc, Mutex};
 
-use lunarlight_aws_lambda::RuntimeError;
+use lunarlight_aws_lambda::{Function, Invocation, RuntimeError};
 use lunarlight_http::Method::{Get, Post};
 use lunarlight_http::{Headers, Response};
-use lunarlight_moth::{After, App};
+use lunarlight_moth::{After, App, Later, Leave};
 use lunarlight_port::Boxed;
 use lunarlight_rand::Undrawn;
+use lunarlight_secret::SecretText;
 use lunarlight_testkit::{ScriptedHttp, StoppedClock, answered};
 
 use super::*;
+use crate::handed::Waited;
 use crate::testing::{RUNTIME, clock, handed, runtime, taken};
 
 type Tested = Host<Arc<ScriptedHttp>, StoppedClock, Undrawn>;
@@ -94,6 +97,51 @@ fn the_work_after_each_answer_is_done_before_the_next_invocation_is_asked_for() 
     .unwrap();
     assert!(matches!(ended, Ended::Stopped(Stopped::Refused(503))));
     assert_eq!(*asked.lock().unwrap(), [Then::Stops]);
+    api.finish().unwrap();
+    http.finish().unwrap();
+}
+
+/// What leaves work for each event of the program's own, and answers.
+struct Leaving(Leave, Arc<Mutex<Vec<&'static str>>>);
+
+impl Function for Leaving {
+    fn invoked(&self, _: Invocation) -> impl Future<Output = Result<SecretText, Failure>> + Send {
+        std::future::ready(self.left())
+    }
+}
+
+impl Leaving {
+    fn left(&self) -> Result<SecretText, Failure> {
+        let done = Arc::clone(&self.1);
+        let place = self.0.place().map_err(|busy| {
+            let said = busy.to_string();
+            Failure::new("Own.Busy", said)
+        })?;
+        let work = async move { done.lock().unwrap().push("worked") };
+        place.leave("release", work, |_| async {});
+        self.1.lock().unwrap().push("answered");
+        Ok(SecretText::plain("{}"))
+    }
+}
+
+#[tokio::test]
+async fn work_left_for_an_event_of_the_program_s_own_is_done_before_the_next_is_asked_for() {
+    let http = Arc::new(ScriptedHttp::default());
+    let done = Arc::new(Mutex::new(Vec::new()));
+    let next = format!("{RUNTIME}/invocation/next");
+    let gone = Response::new(503, Headers::new(), "");
+    let api = ScriptedHttp::default()
+        .answering(Get, next.clone(), handed("r-1", r#"{"release":7}"#))
+        .answering(Post, format!("{RUNTIME}/invocation/r-1/response"), taken())
+        .answering(Get, next, gone);
+    let leave = Leave::new(Later::new(NonZeroUsize::MIN), Waited);
+    let own = Leaving(leave.clone(), Arc::clone(&done));
+    let ended = served(&runtime(), &api, Ok(host(&http)), |_: Tested| async move {
+        Lambda::new(App::new(()).leaving(&leave)).map(|lambda| lambda.otherwise(own))
+    })
+    .await;
+    assert!(matches!(ended, Ended::Stopped(Stopped::Refused(503))));
+    assert_eq!(*done.lock().unwrap(), ["answered", "worked"]);
     api.finish().unwrap();
     http.finish().unwrap();
 }

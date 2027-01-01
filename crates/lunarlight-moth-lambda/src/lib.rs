@@ -115,6 +115,15 @@
 //! and runs the job for it where it has come by the instant the rule fired
 //! at, and does nothing otherwise.
 //!
+//! # An event of its own
+//!
+//! An event that is none of these goes to the function [`Lambda::otherwise`] names,
+//! which answers it as `aws-lambda`'s [`Function`](lunarlight_aws_lambda::Function) does:
+//! work the function hands itself by an invocation nobody waits for, say. The
+//! work the application does after its answers is done after that one too, and
+//! `otherwise` leaves some through a `Leave` that `App::leaving` handed the
+//! application. Without one, such an event fails as `Runtime.UnhandledEvent`.
+//!
 //! # The runtime
 //!
 //! A host crate is where a runtime lives.
