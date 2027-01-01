@@ -704,6 +704,22 @@ fn members_of_any_value_are_the_same_whether_or_not_each_is_a_secret() {
 }
 
 #[test]
+fn an_option_marked_a_secret_keeps_the_key_it_is_told_apart_by() {
+    let option = |key: &str, mark: &str| {
+        format!(r#"{{"properties": {{"{key}": {{}}}}, "required": ["{key}"]{mark}}}"#)
+    };
+    let union = |options: &[String]| marked(&format!(r#"{{"oneOf": [{}]}}"#, options.join(", ")));
+    let mark = r#", "x-secret": true"#;
+    let before = union(&[option("a", ""), option("b", "")]);
+    let after = union(&[option("c", mark), option("b", ""), option("a", mark)]);
+    let changes = compare(&before, &after);
+    let told = changes
+        .iter()
+        .map(|change| (change.at.as_str(), change.what.name()));
+    assert_eq!(told.collect::<Vec<_>>(), [("#|c", "added")]);
+}
+
+#[test]
 fn what_a_secret_is_changes_as_any_value_does() {
     let of = |ty: &str| {
         marked(&format!(
