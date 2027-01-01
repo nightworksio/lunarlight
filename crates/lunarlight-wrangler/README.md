@@ -42,6 +42,8 @@ What is here:
 - `Wrangler::environment`, the deployment of an environment of `env`,
   with what it inherits: the triggers, the assets, and a name after the
   file's. Its other bindings are its own, as Wrangler inherits none.
+- `blanked`, JSON with comments written as JSON, for another file of the
+  kind.
 - `WranglerError`, why a file was not read, by a kind. It never
   quotes the file. With the `problem` feature, which is off by
   default, it explains itself as a `lunarlight_problem::Problem`.
