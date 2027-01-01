@@ -1,7 +1,13 @@
 //! How much of a robots.txt and of a sitemap is read, and how much work a
 //! question of a robots.txt may cost.
 
-use crate::sitemap::{MOST_ENTRIES, MOST_SITEMAP_BYTES};
+/// The bytes of a sitemap that are read unless a caller says otherwise: the
+/// 50 MiB, uncompressed, the sitemap protocol allows a file.
+pub const SITEMAP_BYTES: usize = 52_428_800;
+
+/// The entries of a sitemap that are read unless a caller says otherwise, the
+/// most the sitemap protocol allows one.
+pub const ENTRIES: usize = 50_000;
 
 /// How much of a robots.txt and of a sitemap is read, and how much work
 /// one question of a robots.txt may cost.
@@ -53,8 +59,8 @@ impl Limits {
             wildcards: 16,
             path_bytes: 4096,
             steps: 1_000_000,
-            sitemap_bytes: MOST_SITEMAP_BYTES,
-            entries: MOST_ENTRIES,
+            sitemap_bytes: SITEMAP_BYTES,
+            entries: ENTRIES,
         }
     }
 
@@ -191,7 +197,9 @@ mod tests {
         assert_eq!(limits.most_path_bytes(), 4096);
         assert_eq!(limits.most_steps(), 1_000_000);
         assert_eq!(limits.most_sitemap_bytes(), 52_428_800);
+        assert_eq!(limits.most_sitemap_bytes(), SITEMAP_BYTES);
         assert_eq!(limits.most_entries(), 50_000);
+        assert_eq!(limits.most_entries(), ENTRIES);
     }
 
     #[test]
