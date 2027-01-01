@@ -27,15 +27,12 @@ says which language carries which component.
 Any language that calls C gets `lunarlight-c`, a mobile plugin's Kotlin
 among them.
 
-Python has a package of every component the bridge carries:
-`lunarlight-redact`, `lunarlight-openid`, `lunarlight-webhook`,
-`lunarlight-statement`, `lunarlight-messageformat`,
-`lunarlight-locale`, `lunarlight-trace`, `lunarlight-cloudevents`,
-`lunarlight-doctor`, `lunarlight-egress`, `lunarlight-cassette`,
-`lunarlight-problem`, `lunarlight-hls`, `lunarlight-http`,
-`lunarlight-schedule`, `lunarlight-session`, `lunarlight-token` and
-`lunarlight-webauthn`. Beside them is `lunarlight-secret`, a secret of
-Python's own that nothing prints.
+Python has a package of every component the bridge carries, each named
+`lunarlight-<component>`: `redact`, `openid`, `webhook`, `statement`,
+`messageformat`, `locale`, `trace`, `cloudevents`, `doctor`, `egress`,
+`cassette`, `problem`, `hls`, `http`, `schedule`, `session`, `token` and
+`webauthn`. Beside them is `lunarlight-secret`, a secret of Python's own
+that nothing prints.
 
 Go's module runs the engines' WebAssembly build, which the module embeds
 and wazero runs. It has a package of every component the bridge carries,
