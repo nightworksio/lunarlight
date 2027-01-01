@@ -58,7 +58,7 @@ import {
     Validators,
     forgeNamed,
 } from '../src/index.ts';
-import { Narrowed, installed, jwt, minting } from './app.ts';
+import { Narrowed, installed, jwt, minted, minting } from './app.ts';
 import { account, enterprise, person, time, whichOf } from './item.ts';
 import { type Calls, type Known, writtenBy } from './calls.ts';
 import { core, host, within } from './extra/core.ts';
@@ -144,6 +144,8 @@ function answerOf(input: Fields, known: Known): unknown {
             return host(read);
         case 'app/jwt':
             return jwt(read);
+        case 'app/minted':
+            return minted(read, pagesOf(read));
         case 'app/request':
             return request(read, known);
         case 'app/flow':
@@ -185,6 +187,7 @@ const INPUTS = [
     'at',
     'lasts',
     'key',
+    'minting',
     'host',
     'headed',
     'root',

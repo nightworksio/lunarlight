@@ -126,9 +126,9 @@ const SAID: readonly (readonly [Kind, string, readonly [string, string, string]]
     ],
     [
         'no_token',
-        'the forge answered with no token a header can carry',
+        'the forge answered with no token that can be used',
         [
-            'The forge answered with no token a header can carry.',
+            'The forge answered with no token that can be used.',
             REFUSED,
             'Ask for the token again later, and report the forge if it answers the same.',
         ],
