@@ -56,6 +56,21 @@ fn got(host: &TestHost<()>, path: &str) -> (u16, String) {
 }
 
 #[test]
+fn a_piece_of_work_that_panics_is_told_so_and_its_one_place_takes_another() {
+    let app = later(kept()).unwrap();
+    let host = answered(TestHost::start(app)).unwrap().unwrap();
+    let post = |path: &str| {
+        let request = Request::post(path).header("host", "localhost");
+        let answer = answered(host.answer(request.body(Vec::new()).unwrap())).unwrap();
+        answer.status().as_u16()
+    };
+    assert_eq!(got(&host, "/later/told"), (200, "nothing".to_owned()));
+    assert_eq!(post("/later/panicked"), 200);
+    assert_eq!(got(&host, "/later/told"), (200, "panicked".to_owned()));
+    assert_eq!(post("/later"), 200);
+}
+
+#[test]
 fn a_host_that_names_no_client_is_told_apart_and_its_requests_go_unlimited() {
     let host = hosted().peer(None);
     assert_eq!(got(&host, "/peer"), (200, "unknown".to_owned()));

@@ -81,6 +81,9 @@
 //!   `left`, which leaves a piece of work to be done once it is answered;
 //!   and `POST /later/twice`, which asks for two places where [`PLACES`]
 //!   holds one, and is answered `503` as `busy`, with a `Retry-After`.
+//!   `POST /later/panicked` leaves a piece that panics, and
+//!   `GET /later/told` answers why it was told it is not done, `panicked`,
+//!   or `nothing` until it is: a host whose process unwinds is asked both.
 //! - `GET /panicking`, which panics, on a host whose process unwinds.
 //! - `GET /staff`, `desk`, and `GET /staff/{name}`, the `name` the path
 //!   names: the routes of a group, behind its guard, which hides them,
@@ -111,7 +114,7 @@
 
 use std::hint::black_box;
 use std::num::NonZeroUsize;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use http::header::{CACHE_CONTROL, CONTENT_TYPE, SET_COOKIE};
@@ -127,7 +130,7 @@ use crate::{
     Admission, Answer, AnswerStream, Answered, App, Before, Body, BodyFault, BodyStream, Cors,
     Extract, Fails, File, FileAsked, Group, Idempotent, Incoming, Later, Leave, Limits, Need,
     Packed, Path, Peer, Pieces, Query, RateLimits, Refusal, Response, RouteError, StreamBounds,
-    TrustedProxies, Wiring, before_fn,
+    TrustedProxies, Undone, Wiring, before_fn,
 };
 
 /// The path of the script that asks a host the shared suite, in the checkout
@@ -290,9 +293,35 @@ pub fn streaming(app: App<()>) -> Result<App<()>, RouteError> {
 ///
 /// [`RouteError`] where one cannot be added, which none of them is.
 pub fn later(app: App<()>) -> Result<App<()>, RouteError> {
+    let told = Told::default();
+    let telling = Arc::clone(&told);
     app.later(Later::new(PLACES))
         .post("/later", left)?
-        .post("/later/twice", twice)
+        .post("/later/twice", twice)?
+        .post("/later/panicked", move |leave: Leave| {
+            failing(leave, Arc::clone(&telling))
+        })?
+        .get("/later/told", move || {
+            let why = *told.lock().unwrap_or_else(PoisonError::into_inner);
+            std::future::ready(why.map_or("nothing", Undone::kind))
+        })
+}
+
+/// Why the piece of work that panics was told it is not done, once it was.
+type Told = Arc<Mutex<Option<Undone>>>;
+
+/// Leaves a piece of work that panics, and writes into `told` why it was not
+/// done.
+async fn failing(leave: Leave, told: Told) -> Result<&'static str, Refusal> {
+    let work = async {
+        panicking(black_box(false));
+    };
+    leave
+        .place()?
+        .leave("conformance", work, move |why| async move {
+            *told.lock().unwrap_or_else(PoisonError::into_inner) = Some(why);
+        });
+    Ok("left")
 }
 
 /// Leaves a piece of work, which is done at once.

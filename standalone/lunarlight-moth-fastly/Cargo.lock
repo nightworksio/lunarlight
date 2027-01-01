@@ -845,6 +845,7 @@ dependencies = [
  "lunarlight-gzip",
  "lunarlight-http",
  "lunarlight-json",
+ "lunarlight-lock",
  "lunarlight-log",
  "lunarlight-port",
  "lunarlight-problem",

@@ -287,6 +287,26 @@ export const panicked = async (send, log) => {
   return failures;
 };
 
+// Asks the host through `send` to leave a piece of work that panics, and answers each
+// way it did not end alone: none where the piece was told so, and its place, the only
+// one, takes another. It is asked of every host whose process unwinds.
+export const panickedLater = async (send) => {
+  const asked = async (method, path) => {
+    const { status, body } = await send(written({ method, path }));
+    return `${status} ${body}`;
+  };
+  const left = await asked("POST", "/later/panicked");
+  if (left !== "200 left") return [`/later/panicked: ${left}, not 200 left`];
+  let told = "";
+  for (let tried = 0; tried < LOOK.most && told !== "200 panicked"; tried++) {
+    await waited(LOOK.every);
+    told = await asked("GET", "/later/told");
+  }
+  if (told !== "200 panicked") return [`/later/told: ${told}, not 200 panicked`];
+  const next = await asked("POST", "/later");
+  return next === "200 left" ? [] : [`/later after a panic: ${next}, not 200 left`];
+};
+
 // How often a job that was woken is looked for in a log, and how many times.
 const LOOK = { every: 100, most: 50 };
 

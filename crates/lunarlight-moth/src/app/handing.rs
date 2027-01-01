@@ -63,7 +63,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             let shared: Arc<T> = Arc::clone(&timer);
             let cutting: Arc<dyn DynTimer + Send> = shared;
             head.extensions
-                .insert(Leave::new(Arc::clone(left), cutting));
+                .insert(Leave::within(Arc::clone(left), cutting));
         }
         let reading = if self.reads_pieces(&head) {
             Reading::Pieces(Arriving::new(body.pieces(), self.most_read(), timer))
