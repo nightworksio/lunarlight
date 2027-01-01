@@ -37,11 +37,9 @@ const texts = (html: string): readonly string[] => read(html).blocks.map((block)
 
 test('every bound and every kind is the Rust crate’s', () => {
     expect({
-        DEPTH,
         DURATION_KINDS: DURATION_KINDS.map((kind) => [kind, durationSays(kind)]),
-        HTML_DEPTH,
+        LIMITS: { depth: DEPTH, html_depth: HTML_DEPTH, page_bytes: PAGE_BYTES },
         MOST_SECONDS: String(MOST_SECONDS),
-        PAGE_BYTES,
         STOP_KINDS: STOP_KINDS.map((kind) => [kind, stopSays(kind)]),
         TYPE,
         VOCABULARIES,
