@@ -68,6 +68,8 @@ mod limit;
 mod opened;
 #[cfg(feature = "queue")]
 mod queue;
+#[cfg(feature = "files")]
+mod read_only;
 #[cfg(feature = "socket")]
 mod socket;
 #[cfg(feature = "store")]
@@ -98,6 +100,8 @@ pub use limit::limit_conformance;
 pub use opened::opened_conformance;
 #[cfg(feature = "queue")]
 pub use queue::{Timed, TimedBacklog, queue_conformance};
+#[cfg(feature = "files")]
+pub use read_only::{READ_ONLY_FILES, read_only_files_conformance};
 #[cfg(feature = "socket")]
 pub use socket::{Acts, Said, SocketPeer, StreamPeer, stream_conformance, websocket_conformance};
 #[cfg(feature = "store")]
