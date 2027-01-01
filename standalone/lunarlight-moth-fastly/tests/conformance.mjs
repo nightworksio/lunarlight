@@ -56,7 +56,7 @@ try {
   const failures = await checked();
   // A write waits for its client in Viceroy, as in Fastly's own host, and the service
   // is told nothing meanwhile: the platform ends it, by the longest a request may run.
-  said([...failures, ...(await Promise.race([asked(port, { unwinds: false, leave: false }), gone]))]);
+  said([...failures, ...(await Promise.race([asked(port, { unwinds: false, holds: false, leave: false }), gone]))]);
 } finally {
   host?.kill();
   bucket.end();
