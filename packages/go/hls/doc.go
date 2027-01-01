@@ -5,8 +5,10 @@
 // [Read] answers a playlist's kind, version, tags, addresses, skipped
 // lines and variables, each as the engine writes it. [Rewrite] writes the
 // playlist again with each address replaced by the entry at its place, or
-// kept where the entry is nil, and every other byte as it was. [Value]
-// reads an attribute's value by each type it reads as.
+// kept where the entry is nil, and every other byte as it was. [Every] and
+// [RewriteEvery] do so for every address a player might find in a text that
+// need not be a playlist. [Value] reads an attribute's value by each type it
+// reads as.
 //
 // The address a playlist was fetched from is a [secret.Text], as a signed
 // one carries a credential: each secret in it crosses to the engine as the

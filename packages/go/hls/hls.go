@@ -132,6 +132,38 @@ func Read(ctx context.Context, data []byte, options Options) (Playlist, error) {
 // not read back as itself, and with an error of kind [lunarlight.Request]
 // a replace that is not as long as the addresses are many.
 func Rewrite(ctx context.Context, data []byte, options Options, replace []*secret.Text) (string, error) {
+	return rewritten(ctx, "lunarlight_hls_rewrite", data, options, replace)
+}
+
+// Every is every address a player might find in data, whether or not it is a
+// playlist, found with options: each line that is no tag and no comment, and
+// each quoted URI of a tag, known or not, as [Playlist] writes an address. It
+// is for a proxy whose player takes what [Read] refuses, and it refuses with
+// an [*Error] only what bounds the work and data that is not UTF-8.
+func Every(ctx context.Context, data []byte, options Options) ([]map[string]any, error) {
+	var secrets []secret.Secret
+	asked := options.written(&secrets)
+	found, err := native.Run(ctx, component, func(f *native.Frame) ([]map[string]any, error) {
+		var found []map[string]any
+		if _, err := f.Call("lunarlight_hls_every", f.Bytes(data), f.JSON(asked), lend.Secrets(f, secrets), f.OutBuffer()); err != nil {
+			return nil, err
+		}
+		err := f.TakeJSON(&found)
+		return found, err
+	})
+	return found, raised(err)
+}
+
+// RewriteEvery is the text data is, written again with each address [Every]
+// answers replaced by the entry of replace at its place, as [Rewrite] writes
+// a playlist.
+func RewriteEvery(ctx context.Context, data []byte, options Options, replace []*secret.Text) (string, error) {
+	return rewritten(ctx, "lunarlight_hls_rewrite_every", data, options, replace)
+}
+
+// rewritten is what the engine's function name answers of data, read with
+// options, and replace.
+func rewritten(ctx context.Context, name string, data []byte, options Options, replace []*secret.Text) (string, error) {
 	var secrets []secret.Secret
 	asked := options.written(&secrets)
 	replaced := make([]any, 0, len(replace))
@@ -143,7 +175,7 @@ func Rewrite(ctx context.Context, data []byte, options Options, replace []*secre
 		}
 	}
 	written, err := native.Run(ctx, component, func(f *native.Frame) (string, error) {
-		if _, err := f.Call("lunarlight_hls_rewrite", f.Bytes(data), f.JSON(asked), f.JSON(replaced), lend.Secrets(f, secrets), f.OutBuffer()); err != nil {
+		if _, err := f.Call(name, f.Bytes(data), f.JSON(asked), f.JSON(replaced), lend.Secrets(f, secrets), f.OutBuffer()); err != nil {
 			return "", err
 		}
 		return f.TakeText()
