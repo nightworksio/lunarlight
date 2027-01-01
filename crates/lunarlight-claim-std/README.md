@@ -63,7 +63,8 @@ standard library closes them in every program it starts.
 ## What is left behind
 
 A mark is a file of no bytes. The claim that is let go of or taken over
-takes its holder's mark away. The mark of a process that ended is left
+takes its holder's mark away, that of a holder who lives and whose claim
+was seized among them. The mark of a process that ended is left
 until then, and holds nothing.
 
 The work is done on the thread that calls it, a few calls to the file
@@ -72,7 +73,8 @@ system each, and the future it answers is ready.
 ## Where it is tested
 
 The tests run on Linux and on Windows, among them processes that take
-turns at one claim and one that is killed as it holds it.
+turns at one claim, one that is killed as it holds it and one whose claim
+is seized while it lives.
 
 ## Lunarlight
 
