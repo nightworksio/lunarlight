@@ -119,21 +119,7 @@ message = "{$what}; wait {$seconds :integer useGrouping=never}s"
 arguments.what = { kind = "message", shown = "public" }
 arguments.seconds = { kind = "whole", shown = "public" }
 
-[part.words]
-note = "What is one of the messages under `kind`, or one around it. The words are what the provider or the model said, in its own language."
-message = "{$what}: {$words}"
-arguments.what = { kind = "message", shown = "public" }
-arguments.words = { kind = "text", shown = "private", holds = "words" }
-
 # In three sentences: what happened, what it means and what to do.
-
-[explained.unasked]
-note = "A provider is a company that runs language models."
-message = "Nothing was asked of the provider."
-
-[explained.unused]
-note = "The model is the language model that was asked."
-message = "Nothing the model answered was used."
 
 [explained.paid]
 note = "A token is a piece of a word, which a provider charges for."
@@ -178,14 +164,6 @@ message = "The provider refused the key."
 [explained.unauthorized.todo]
 note = "The key is what says who asks the provider."
 message = "Give a key the provider issued for this API, with access to the model."
-
-[explained.wait.what]
-note = "A provider is a company that runs language models."
-message = "The provider asks to be left alone for a while."
-
-[explained.wait.todo]
-note = "It is the provider that asked to be left alone."
-message = "Wait as long as it asked, then ask again."
 
 [explained.quota.what]
 note = "The account is the one the provider charges."
@@ -242,23 +220,3 @@ message = "The model wrote an answer that takes longer to check against the sche
 [explained.too_costly.todo]
 note = "The check is of the answer against the schema. A union is a choice of shapes, such as anyOf."
 message = "Give the check more steps, or give the schema fewer unions to try each value against."
-
-[explained.unanswered.what]
-note = "A provider is a company that runs language models."
-message = "The provider did not answer."
-
-[explained.unanswered.means]
-note = "The request is the one sent to the provider."
-message = "The request may or may not have reached it."
-
-[explained.unanswered.todo]
-note = "A provider is a company that runs language models."
-message = "Check that the provider can be reached from here, then try again."
-
-[explained.unread.what]
-note = "The answer is the provider's."
-message = "The provider's answer cannot be read."
-
-[explained.unread.todo]
-note = "A provider is a company that runs language models."
-message = "Try again later, and report the provider if it answers the same."

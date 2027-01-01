@@ -153,26 +153,6 @@ pub(crate) fn part_wait(what: &dyn Says, seconds: impl Into<Whole>) -> Message<'
         .public("seconds", seconds)
 }
 
-/// What is one of the messages under `kind`, or one around it. The words are what the provider or the model said, in its own language.
-pub(crate) fn part_words<'m>(what: &'m dyn Says, words: &'m str) -> Message<'m> {
-    let english = format!("{what}: {words}");
-    Message::new("llm.part.words", english)
-        .public("what", what.said())
-        .private("words", words)
-}
-
-/// A provider is a company that runs language models.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_unasked() -> Sentence<'static> {
-    Sentence::plain("llm.explained.unasked", "Nothing was asked of the provider.")
-}
-
-/// The model is the language model that was asked.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_unused() -> Sentence<'static> {
-    Sentence::plain("llm.explained.unused", "Nothing the model answered was used.")
-}
-
 /// A token is a piece of a word, which a provider charges for.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_paid() -> Sentence<'static> {
@@ -237,18 +217,6 @@ pub(crate) const fn explained_unauthorized_what() -> Sentence<'static> {
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_unauthorized_todo() -> Sentence<'static> {
     Sentence::plain("llm.explained.unauthorized.todo", "Give a key the provider issued for this API, with access to the model.")
-}
-
-/// A provider is a company that runs language models.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_wait_what() -> Sentence<'static> {
-    Sentence::plain("llm.explained.wait.what", "The provider asks to be left alone for a while.")
-}
-
-/// It is the provider that asked to be left alone.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_wait_todo() -> Sentence<'static> {
-    Sentence::plain("llm.explained.wait.todo", "Wait as long as it asked, then ask again.")
 }
 
 /// The account is the one the provider charges.
@@ -333,34 +301,4 @@ pub(crate) const fn explained_too_costly_what() -> Sentence<'static> {
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_too_costly_todo() -> Sentence<'static> {
     Sentence::plain("llm.explained.too_costly.todo", "Give the check more steps, or give the schema fewer unions to try each value against.")
-}
-
-/// A provider is a company that runs language models.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_unanswered_what() -> Sentence<'static> {
-    Sentence::plain("llm.explained.unanswered.what", "The provider did not answer.")
-}
-
-/// The request is the one sent to the provider.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_unanswered_means() -> Sentence<'static> {
-    Sentence::plain("llm.explained.unanswered.means", "The request may or may not have reached it.")
-}
-
-/// A provider is a company that runs language models.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_unanswered_todo() -> Sentence<'static> {
-    Sentence::plain("llm.explained.unanswered.todo", "Check that the provider can be reached from here, then try again.")
-}
-
-/// The answer is the provider's.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_unread_what() -> Sentence<'static> {
-    Sentence::plain("llm.explained.unread.what", "The provider's answer cannot be read.")
-}
-
-/// A provider is a company that runs language models.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_unread_todo() -> Sentence<'static> {
-    Sentence::plain("llm.explained.unread.todo", "Try again later, and report the provider if it answers the same.")
 }
