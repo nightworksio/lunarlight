@@ -1,4 +1,4 @@
-use std::ffi::OsStr;
+use std::ffi::{CString, OsStr};
 use std::os::unix::ffi::OsStrExt as _;
 use std::os::unix::fs::symlink;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -331,7 +331,7 @@ fn a_name_taken_away_since_it_was_read_is_not_listed_and_a_refused_look_is_said(
     let entries = entered(&here, Place::Root, names).unwrap();
     assert_eq!(shown(&entries), [("kept.json", EntryKind::File)]);
 
-    let refused = entered(&here, Place::Root, vec![too_long()]).unwrap_err();
+    let refused = entered(&here, Place::Root, vec![CString::new(too_long()).unwrap()]).unwrap_err();
     assert_eq!(
         (refused.reason(), refused.path()),
         (FilesErrorKind::Refused, ".")
