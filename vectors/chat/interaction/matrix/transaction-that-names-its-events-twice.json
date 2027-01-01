@@ -1,0 +1,25 @@
+{
+  "component": "chat",
+  "case": "interaction/matrix/transaction-that-names-its-events-twice",
+  "input": {
+    "inbox": {
+      "vendor": "matrix",
+      "prefix": "!deploy",
+      "own": "@deploybot:example.org"
+    },
+    "now": "2027-01-15T08:00:00Z",
+    "headers": [
+      [
+        "Authorization",
+        "Bearer an-invented-homeserver-token"
+      ]
+    ],
+    "body": "{\"events\":[{\"type\":\"m.room.message\",\"event_id\":\"$1:example.org\",\"sender\":\"@ann:example.org\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.text\",\"body\":\"!deploy staging\"},\"room_id\":\"!room:example.org\"}],\"events\":[]}",
+    "keys": [
+      "an-invented-homeserver-token"
+    ]
+  },
+  "expect": {
+    "error": "unread"
+  }
+}
