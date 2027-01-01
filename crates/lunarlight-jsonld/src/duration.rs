@@ -73,6 +73,9 @@ enum Counts {
     Time(Unit),
 }
 
+/// The letters of parts, each and what the part counts.
+type Letters = [(u8, Counts)];
+
 /// The letters of the parts before `T`, in the order they are written, and
 /// of the parts after it.
 const DATE: [(u8, Counts); 4] = [
@@ -133,7 +136,7 @@ pub fn read_duration(text: &str) -> Result<Duration, DurationError> {
 fn parts(text: &str) -> Option<Vec<(String, Counts)>> {
     let walked = iso8601::parts(text)?;
     let mut parts = Vec::with_capacity(walked.len());
-    let (mut date, mut time): (&[(u8, Counts)], &[(u8, Counts)]) = (&DATE, &TIME);
+    let (mut date, mut time): (&Letters, &Letters) = (&DATE, &TIME);
     for part in &walked {
         let letters = if part.timed() { &mut time } else { &mut date };
         let left = *letters;
