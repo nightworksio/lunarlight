@@ -32,8 +32,11 @@ import { tokenIn } from './permission.ts';
 /** The header GitHub names a token's scopes in. */
 const SCOPES = 'X-OAuth-Scopes';
 
-/** A scope as OAuth writes one: printable ASCII without a space, a quote or a `\`. */
-const SCOPE = /^[!#-[\]-~]+$/u;
+/** Printable ASCII without a space, which a scope is written in as OAuth writes one. */
+const PRINTABLE = /^[!-~]+$/u;
+
+/** What no scope holds of that: a quote and a `\`. */
+const UNTAKEN = /["\\]/u;
 
 /** What is not of a scope around one: spaces and tabs. */
 const AROUND = ' \t';
@@ -79,7 +82,7 @@ export class TokenScopes {
             return new TokenScopes([]);
         }
         const scopes = listed.split(',').map((scope) => trimmed(scope, AROUND));
-        if (!scopes.every((scope) => SCOPE.test(scope))) {
+        if (!scopes.every((scope) => PRINTABLE.test(scope) && !UNTAKEN.test(scope))) {
             throw malformed(SCOPES);
         }
         return new TokenScopes(scopes);
