@@ -122,11 +122,11 @@ impl SealingKey {
         bound: &[u8],
         plain: &[u8],
     ) -> Result<Vec<u8>, CryptoError> {
-        let sealed = sealer.seal(&self.0, sealing(bound), plain).await?;
-        Ok([&[SEALING_KEY_VERSION], sealed.as_slice()].concat())
+        let kept = sealer.seal(&self.0, sealing(bound), plain).await?;
+        Ok([&[SEALING_KEY_VERSION], kept.as_slice()].concat())
     }
 
-    /// What `sealed` holds, opened by `sealer`, which was sealed under this
+    /// What `kept` holds, opened by `sealer`, which was sealed under this
     /// key and bound to `bound`.
     ///
     /// # Errors
@@ -137,9 +137,9 @@ impl SealingKey {
         &'a self,
         sealer: &'a S,
         bound: &'a [u8],
-        sealed: &'a [u8],
+        kept: &'a [u8],
     ) -> impl Future<Output = Result<Secret<Vec<u8>>, CryptoError>> + Send + 'a {
-        self.opened(sealer, bound, sealed)
+        self.opened(sealer, bound, kept)
     }
 
     /// What [`SealingKey::open`] answers, as [`SealingKey::sealed`] is what
@@ -148,13 +148,13 @@ impl SealingKey {
         &self,
         sealer: &S,
         bound: &[u8],
-        sealed: &[u8],
+        kept: &[u8],
     ) -> Result<Secret<Vec<u8>>, CryptoError> {
-        let Some((&SEALING_KEY_VERSION, sealed)) = sealed.split_first() else {
+        let Some((&SEALING_KEY_VERSION, kept)) = kept.split_first() else {
             let name = self.name().map(str::to_owned);
             return Err(CryptoError::Unsealed { name });
         };
-        sealer.open(&self.0, sealing(bound), sealed).await
+        sealer.open(&self.0, sealing(bound), kept).await
     }
 }
 
