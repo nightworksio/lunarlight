@@ -80,8 +80,8 @@ Four promises hold for every one of them:
 What it leaves:
 
 - a known value in a JSON number, or in another encoding. A secret that is
-  also written as Base64 is handed over in that spelling too: `spellings`
-  are the ways Base64 writes it;
+  also written as Base64 is handed over in that spelling too:
+  `spellings` are the ways Base64 writes it;
 - in text, an unquoted value of several plain words: `password: correct
   horse` reads as a sentence, and `password=correct horse` loses its first
   word alone. Under a key spelled as no word is, `DB_PASSWORD=correct
