@@ -326,12 +326,12 @@ where
     }
 
     /// The records of what `to` was sent, at most `most` of them, the latest
-    /// first.
+    /// first. A row this version did not write and does not read is passed
+    /// over.
     ///
     /// # Errors
     ///
-    /// When the database fails, as [`StoreError`] says, or holds a row this
-    /// did not write.
+    /// When the database fails, as [`StoreError`] says.
     pub async fn records(&self, to: &SubscriberId, most: u32) -> Result<Vec<Record>, StoreError> {
         self.records.listed(to, most).await
     }
