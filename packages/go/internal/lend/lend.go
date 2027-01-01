@@ -8,6 +8,7 @@
 package lend
 
 import (
+	"math"
 	"time"
 
 	"github.com/nightworksio/lunarlight-go/internal/native"
@@ -41,8 +42,13 @@ func bound(f *native.Frame, made uint32, held secret.Secret) uint32 {
 }
 
 // millis is moment as a host's date gives it: the milliseconds since the
-// Unix epoch, to the microsecond.
+// Unix epoch, to the microsecond. One past the year 9999 is past every
+// instant the engine reads, and its microseconds may be past what a whole
+// number holds.
 func millis(moment time.Time) float64 {
+	if moment.Year() > 9999 {
+		return math.Inf(1)
+	}
 	return float64(moment.UnixMicro()) / 1000
 }
 
