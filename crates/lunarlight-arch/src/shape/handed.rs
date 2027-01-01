@@ -245,10 +245,8 @@ struct Top {
 /// The items at the top level of a crate's root, in order, but its inner
 /// attributes, its crate doc among them. A macro's call is no item.
 fn tops(table: &Facts, file: &str, text: &str) -> Vec<Top> {
-    let Ok(stream) = text.parse::<TokenStream>() else {
-        return Vec::new();
-    };
-    let tokens = trees(stream);
+    // A root that is no Rust has no item, as the crate's own have none.
+    let tokens = text.parse::<TokenStream>().map(trees).unwrap_or_default();
     let mut found = Vec::new();
     let mut at = 0;
     while tokens.get(at).is_some() {
@@ -286,23 +284,23 @@ fn tops(table: &Facts, file: &str, text: &str) -> Vec<Top> {
 /// is no doc comment stands on the line directly above the first.
 fn grouped(file: &str, text: &str, tops: &[Top]) -> Vec<Finding> {
     let mut found = Vec::new();
-    let first = tops.iter().position(|top| top.hands);
-    let last = tops.iter().rposition(|top| top.hands);
-    let (Some(first), Some(last)) = (first, last) else {
+    let Some(top) = tops.iter().find(|top| top.hands) else {
         return found;
     };
-    let run = tops.get(first..=last).unwrap_or_default();
-    if let Some(top) = run.iter().find(|top| !top.hands) {
+    let first = tops.iter().position(|top| top.hands);
+    let last = tops.iter().rposition(|top| top.hands);
+    let run = first
+        .zip(last)
+        .and_then(|(first, last)| tops.get(first..=last));
+    let run = run.unwrap_or_default();
+    if let Some(stray) = run.iter().find(|top| !top.hands) {
         found.push(Finding {
             file: file.to_owned(),
-            line: top.line,
+            line: stray.line,
             rule: Rule::Handed,
             what: "stands among what the crate hands on of the components; list those as one run in lib.rs, under the one comment that says why".to_owned(),
         });
     }
-    let Some(top) = tops.get(first) else {
-        return found;
-    };
     let commented = top
         .from
         .checked_sub(2)

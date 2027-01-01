@@ -124,8 +124,7 @@ impl Scanner<'_> {
             Some(TokenTree::Group(inner)) if inner.delimiter() == Delimiter::Brace => {
                 trees(inner.stream())
             }
-            Some(tree) => vec![tree.clone()],
-            None => Vec::new(),
+            tree => tree.cloned().into_iter().collect(),
         };
         for tree in &named {
             let TokenTree::Ident(reader) = tree else {

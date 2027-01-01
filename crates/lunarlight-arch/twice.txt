@@ -168,12 +168,6 @@ crates/lunarlight-codegen/tests/secret/types/mod.rs:<_Secret as Deserialize>::de
 crates/lunarlight-codegen/tests/secret/open/tokens.rs:<Tokens as Deserialize>::deserialize
 crates/lunarlight-codegen/tests/secret/types/tokens.rs:<Tokens as Deserialize>::deserialize
 
-# Kept apart: forge holds where an app is installed as a type nobody names,
-# and the runner of its vectors reads the same from a case as a type of its
-# own, as every runner does.
-crates/lunarlight-forge/src/app/minted.rs:Place::installed
-crates/lunarlight-forge/tests/vectors/app.rs:Installing::installed
-
 # Kept apart: what a test unwraps before it goes on. testkit is where two
 # crates' tests share a helper, and what it ships panics nowhere, so a
 # helper that unwraps is written beside its test.
