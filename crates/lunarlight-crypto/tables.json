@@ -52,6 +52,11 @@
     "salt_length": 16,
     "tag_length": 16
   },
+  "SEALING_KEY": {
+    "length": 32,
+    "purpose": "lunarlight/sealing-key/1",
+    "version": 1
+  },
   "VAPID_LIFETIME_SECONDS": 43200,
   "VAPID_MOST_AUDIENCE_BYTES": 512,
   "VAPID_MOST_LIFETIME_SECONDS": 86400,

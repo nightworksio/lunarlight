@@ -120,6 +120,14 @@
 //! - `open/…`: `input` is `{ "under", "purpose", "bound", "sealed", "cipher"
 //!   }`, the cipher as `seal/` names it, and `expect` is `{ "ok": "<what was
 //!   sealed>" }` or the error `unsealed`.
+//! - `seal-under/…`: `input` is `{ "key", "bound", "plain", "drawn" }`, the
+//!   bytes of a `SealingKey` and the 28 bytes drawn as `seal/` has them.
+//!   `expect` is `{ "ok": "<the sealed value>" }`, whose first byte is the
+//!   version, or the error `invalid` for a key that is not 32 bytes, or
+//!   `unsealable` where too few bytes are drawn.
+//! - `open-under/…`: `input` is `{ "key", "bound", "sealed" }`, and `expect`
+//!   is `{ "ok": "<what was sealed>" }` or the error `invalid` or
+//!   `unsealed`.
 //! - `box-seal/…`: `input` is `{ "to", "plain", "drawn" }`: the public key
 //!   a value is sealed in a sealed box for, the value, and in hex the 32
 //!   bytes the implementation draws as the private half of the box's own
@@ -430,7 +438,9 @@
 //! purpose as the info, and for ChaCha20-Poly1305 a zero byte and the
 //! cipher's name after it, and its AES-256-GCM and ChaCha20-Poly1305 of RFC
 //! 8439; a value of `open/` that was changed was changed by a byte of the
-//! salt, the nonce, the text or the tag, or cut. Every digest, hash, bucket and rollout was worked out by
+//! salt, the nonce, the text or the tag, or cut. Every value of
+//! `seal-under/` and `open-under/` was sealed by it too, with the purpose
+//! the form names, the version put before it. Every digest, hash, bucket and rollout was worked out by
 //! Python's `hashlib` from the rules above. Every sealed box, and every box refused, was made or
 //! refused by libsodium, each box made opened by its `crypto_box_seal_open`;
 //! a box sealed with the bytes drawn is libsodium's `crypto_box_easy` under
@@ -839,6 +849,8 @@ mod runner {
         ("verify/", |_, input, _| verify(input)),
         ("seal/", |_, input, _| sealing::seal(input)),
         ("open/", |_, input, _| sealing::open(input)),
+        ("seal-under/", |_, input, _| sealing::seal_under(input)),
+        ("open-under/", |_, input, _| sealing::open_under(input)),
         ("box-seal/", |_, input, _| sealing::box_seal(input)),
         ("box-open/", |_, input, _| sealing::box_open(input)),
         ("box-public/", |_, input, _| sealing::box_public(input)),
