@@ -798,3 +798,29 @@ fn a_quoted_value_keeps_the_comment_after_it() {
     assert_eq!(closing("'open", 0), None);
     assert_eq!(closing("x", 9), None);
 }
+
+#[test]
+fn a_text_that_says_anything_but_what_the_edit_writes_is_refused_where_that_goes() {
+    let text = "a: b\nc: d\n";
+    let old = events(text);
+    // The value of `a`, past the starts of the stream, its document and its
+    // mapping, and past its key.
+    let value = 4..5;
+    assert_eq!(old[value.start].start, 3);
+    let edited = |written: &str| {
+        let made = Made {
+            written: written.to_owned(),
+            pieces: vec![Piece::Scalar(Scalar::Text("x"))],
+            events: value.clone(),
+            at: 3,
+        };
+        let edited = checked(text, &old, made, true, &Options::new());
+        let edited = edited.map(|(written, _)| written);
+        edited.map_err(|error| (error.reason(), error.at()))
+    };
+    assert_eq!(edited("a: x\nc: d\n").as_deref(), Ok("a: x\nc: d\n"));
+    // Another value changed with it, another was written, or none was.
+    for wrong in ["a: x\nc: y\n", "a: y\nc: d\n", text] {
+        assert_eq!(edited(wrong), Err((Kind::Layout, 3)), "{wrong}");
+    }
+}

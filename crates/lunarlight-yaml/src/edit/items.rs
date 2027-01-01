@@ -125,14 +125,7 @@ pub(crate) fn added(
     if written.len() > options.limits.most_bytes() {
         return read(&written, options).map(|document| (written, document));
     }
-    let kept = but(&old, &events(&written), &(at..at), |fresh| {
-        writes(fresh, &written, &pieces, options.quoting)
-    });
-    if !kept {
-        return Err(list.refused(Kind::Layout));
-    }
-    let document = read(&written, options)?;
-    Ok((written, document))
+    list.checked(written, at, &pieces, options)
 }
 
 /// `text`, which reads as `events`, with the members of the mapping `pieces`
@@ -295,6 +288,25 @@ impl<'t, 'e> List<'t, 'e> {
     fn refused(&self, kind: Kind) -> Error {
         let at = self.events.get(self.node).map_or(0, |read| read.start);
         Error::new(kind, self.text, at)
+    }
+
+    /// `written` and the document it reads as, where it says what the text did
+    /// but for `pieces` before the event `at`: no other is handed back.
+    fn checked(
+        &self,
+        written: String,
+        at: usize,
+        pieces: &[Piece<'_>],
+        options: &Options,
+    ) -> Result<(String, Document), Error> {
+        let kept = but(self.events, &events(&written), &(at..at), |fresh| {
+            writes(fresh, &written, pieces, options.quoting)
+        });
+        if !kept {
+            return Err(self.refused(Kind::Layout));
+        }
+        let document = read(&written, options)?;
+        Ok((written, document))
     }
 
     /// The cuts that write `pieces` as the item at `index`.

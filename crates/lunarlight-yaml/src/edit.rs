@@ -204,13 +204,29 @@ pub(crate) fn edited(
     } else {
         asked.whole(&old)
     };
-    let refused = |(kind, at): Fault| Error::new(kind, text, at);
-    let made = made.map_err(refused)?;
+    let made = made.map_err(|(kind, at): Fault| Error::new(kind, text, at))?;
+    checked(text, &old, made, document, options)
+}
+
+/// The text `made` writes and the document it reads as, where that says what
+/// `text` did but for what the edit says it writes: no other is handed back.
+///
+/// # Errors
+///
+/// [`Kind::Layout`] where it says anything else, and as the text it writes is
+/// refused.
+fn checked(
+    text: &str,
+    old: &[Read<'_>],
+    made: Made<'_>,
+    document: bool,
+    options: &Options,
+) -> Result<(String, Document), Error> {
     let now = read(&made.written, options)?;
-    if kept(&old, &made, document, options.quoting) {
+    if kept(old, &made, document, options.quoting) {
         Ok((made.written, now))
     } else {
-        Err(refused((Kind::Layout, made.at)))
+        Err(Error::new(Kind::Layout, text, made.at))
     }
 }
 
