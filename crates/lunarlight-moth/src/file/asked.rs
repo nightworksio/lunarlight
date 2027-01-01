@@ -64,7 +64,7 @@ impl<C> Extract<C> for FileAsked {
 /// The conditions `incoming` is to be answered under.
 pub(crate) fn conditions(incoming: &Incoming) -> Conditions {
     let method = incoming.method().as_str();
-    Conditions::read(method, &Headers::from(incoming.headers()))
+    Conditions::read(method, &incoming.received())
 }
 
 /// What a file answers a request's conditions with.

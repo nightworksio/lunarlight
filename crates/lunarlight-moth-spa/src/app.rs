@@ -3,7 +3,6 @@
 use std::sync::Arc;
 
 use http::{HeaderName, HeaderValue, StatusCode};
-use lunarlight_http::Headers;
 use lunarlight_moth::{
     Answer as _, AnswerStream, Answered, Answering, App, Extract, Handler, Hold, Incoming, Piece,
     Refusal, Response, Wiring,
@@ -60,7 +59,7 @@ impl<C> Handler<C, Whole> for Serving {
 
     fn call(&self, incoming: Incoming, context: &Arc<C>) -> Answering {
         let streaming = <Option<AnswerStream> as Extract<C>>::extract(&incoming, context);
-        let headers = Headers::from(incoming.headers());
+        let headers = incoming.received();
         let (method, path) = (incoming.method().as_str(), incoming.uri().path());
         let answer = self.0.answer(method, path, &headers);
         // A path of a template that ends as a file of the app does is a file

@@ -122,8 +122,8 @@ mod service {
     }
 
     /// The body it was handed.
-    async fn echo(Body(body): Body) -> Vec<u8> {
-        body
+    async fn echo(body: Body) -> Vec<u8> {
+        body.into_vec()
     }
 
     /// The name of the setting a path names.
@@ -180,17 +180,13 @@ mod service {
 
     /// The note at the key made or replaced with the body: `204`, or `409`
     /// where another writer came between the read and the write.
-    async fn write(
-        Param(key): Param<NoteKey>,
-        Body(note): Body,
-        service: Arc<Service>,
-    ) -> StatusCode {
+    async fn write(Param(key): Param<NoteKey>, note: Body, service: Arc<Service>) -> StatusCode {
         let key = [key];
         let expected = match service.notes.get(&key).await {
             Ok(found) => found.map(|stamped| stamped.versionstamp),
             Err(_) => return StatusCode::SERVICE_UNAVAILABLE,
         };
-        match service.notes.set_if(&key, note, expected).await {
+        match service.notes.set_if(&key, note.into_vec(), expected).await {
             Ok(Some(_)) => StatusCode::NO_CONTENT,
             Ok(None) => StatusCode::CONFLICT,
             Err(_) => StatusCode::SERVICE_UNAVAILABLE,

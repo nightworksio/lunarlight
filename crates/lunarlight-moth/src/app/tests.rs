@@ -68,8 +68,8 @@ async fn echo(Text(text): Text) -> String {
     text
 }
 
-async fn size(Body(bytes): Body) -> String {
-    bytes.len().to_string()
+async fn size(body: Body) -> String {
+    body.len().to_string()
 }
 
 async fn nothing() {}

@@ -36,7 +36,7 @@ fn app() -> App<()> {
         .limits(Limits::new().body(1).reading(bounds))
         .post("/measured", measured)
         .unwrap()
-        .post("/echo", |Body(body): Body| async move { body })
+        .post("/echo", |body: Body| async move { body.into_vec() })
         .unwrap()
         .fallback(measured)
         .unwrap()
@@ -80,7 +80,7 @@ fn what_reads_its_body_piece_by_piece_is_told_from_the_rest() {
     assert!(!reads(&app, "POST", "/echo"));
     assert!(!reads(&app, "GET", "/measured"));
     let whole = App::new(())
-        .fallback(|Body(body): Body| async move { body })
+        .fallback(|body: Body| async move { body.into_vec() })
         .unwrap();
     assert!(!reads(&whole, "GET", "/elsewhere"));
     assert!(!reads(&App::new(()), "GET", "/elsewhere"));

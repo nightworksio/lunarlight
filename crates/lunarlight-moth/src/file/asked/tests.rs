@@ -1,9 +1,10 @@
 use http::header::{
     AUTHORIZATION, HeaderName, IF_MATCH, IF_NONE_MATCH, IF_RANGE, IF_UNMODIFIED_SINCE,
 };
-use lunarlight_http::{EntityTag, PathTemplate};
+use lunarlight_http::{EntityTag, PathTemplate, ShownHeaders};
 
 use super::*;
+use crate::extract::Body;
 use crate::log::{Logger, Logs};
 use crate::pipeline::Limits;
 
@@ -18,11 +19,12 @@ pub(in crate::file) fn asking(method: Method, headers: &[(HeaderName, &str)]) ->
     let logger = Logger::new(Arc::new(Logs::new()), None, None);
     let incoming = Incoming::new(
         parts,
-        Vec::new(),
+        Body::default(),
         Some(template),
         Vec::new(),
         logger,
         Limits::new(),
+        Arc::new(ShownHeaders::STANDARD),
     );
     FileAsked::extract(&incoming, &Arc::new(())).unwrap()
 }

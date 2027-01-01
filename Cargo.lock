@@ -3783,7 +3783,6 @@ name = "lunarlight-moth-spa"
 version = "0.0.0"
 dependencies = [
  "http",
- "lunarlight-http",
  "lunarlight-moth",
  "lunarlight-problem",
  "lunarlight-spa",

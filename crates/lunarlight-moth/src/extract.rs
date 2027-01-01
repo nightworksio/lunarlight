@@ -3,6 +3,7 @@
 
 use std::convert::Infallible;
 use std::fmt;
+use std::ops::Deref;
 use std::str::FromStr;
 use std::sync::Arc;
 
@@ -144,8 +145,8 @@ impl<C> Extract<C> for HeaderMap {
 }
 
 /// The headers as `lunarlight-http` holds headers received, each value a
-/// secret unless its name is known to carry none: what a verifier of a
-/// webhook's signature reads.
+/// secret but those [`App::showing`](crate::App::showing) says are shown:
+/// what a verifier of a webhook's signature reads, and what a handler prints.
 impl<C> Extract<C> for Headers {
     type Refused = Infallible;
 
@@ -154,7 +155,7 @@ impl<C> Extract<C> for Headers {
     }
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Infallible> {
-        Ok(Self::from(incoming.headers()))
+        Ok(incoming.received())
     }
 }
 
@@ -366,13 +367,47 @@ impl<C> Extract<C> for Query {
 }
 
 /// The request's whole body, as bytes.
-#[derive(Clone, PartialEq, Eq)]
-pub struct Body(pub Vec<u8>);
+///
+/// It is the bytes the request holds, and no copy of them, so a body of many
+/// mebibytes is in memory once however many of a handler's arguments take
+/// it. It is read as a slice, and [`into_vec`](Self::into_vec) hands the
+/// bytes over.
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct Body(Arc<Vec<u8>>);
+
+impl Body {
+    /// Its bytes, as a vector: the request's own where nothing else holds
+    /// them, as in a handler that took them once, and otherwise a copy.
+    #[must_use]
+    pub fn into_vec(self) -> Vec<u8> {
+        Arc::unwrap_or_clone(self.0)
+    }
+}
+
+impl Deref for Body {
+    type Target = [u8];
+
+    fn deref(&self) -> &[u8] {
+        &self.0
+    }
+}
+
+impl AsRef<[u8]> for Body {
+    fn as_ref(&self) -> &[u8] {
+        self
+    }
+}
+
+impl From<Vec<u8>> for Body {
+    fn from(bytes: Vec<u8>) -> Self {
+        Self(Arc::new(bytes))
+    }
+}
 
 /// Its length alone: a body may carry a credential.
 impl fmt::Debug for Body {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "Body({} bytes)", self.0.len())
+        write!(f, "Body({} bytes)", self.len())
     }
 }
 
@@ -384,7 +419,7 @@ impl<C> Extract<C> for Body {
     }
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Infallible> {
-        Ok(Self(incoming.body().to_vec()))
+        Ok(incoming.held_body().clone())
     }
 }
 
@@ -392,9 +427,9 @@ impl<C> Extract<C> for Body {
 /// `http` crate holds one: for a handler that hands it on, as one before
 /// another service does, or that answers more than one path or method.
 ///
-/// It is a copy, its body among it, and shows what it holds where it is
-/// printed, a credential among its headers as well.
-impl<C> Extract<C> for Request<Vec<u8>> {
+/// Its head is a copy, and its body the request's own. It shows its headers
+/// where it is printed, a credential among them as well.
+impl<C> Extract<C> for Request<Body> {
     type Refused = Infallible;
 
     fn wiring() -> Wiring {
@@ -402,13 +437,14 @@ impl<C> Extract<C> for Request<Vec<u8>> {
     }
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Infallible> {
-        let body = incoming.body().to_vec();
+        let body = incoming.held_body().clone();
         Ok(Self::from_parts(incoming.parts().clone(), body))
     }
 }
 
 /// The request's whole body, as UTF-8 text; a body that is not refuses
-/// the request as [`Refusal::Text`].
+/// the request as [`Refusal::Text`]. The text is the handler's own, a copy
+/// of the body; a handler that reads a long one takes [`Body`].
 #[derive(Clone, PartialEq, Eq)]
 pub struct Text(pub String);
 

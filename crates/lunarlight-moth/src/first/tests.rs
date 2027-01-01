@@ -96,7 +96,7 @@ fn app(counted: &Counted) -> App<()> {
         .unwrap()
         .get("/plain", || async { "plain" })
         .unwrap()
-        .post("/echo", |Body(body): Body| async move { body })
+        .post("/echo", |body: Body| async move { body.into_vec() })
         .unwrap()
         .post("/pieces", |body: BodyStream| async move {
             body.read().to_string()

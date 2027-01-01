@@ -11,7 +11,7 @@ use crate::{App, Body};
 /// A host of an application that answers a `POST` to `/echo` with its
 /// body, and never answers a `GET` of `/never`.
 fn host() -> TestHost<()> {
-    let echo = |Body(body): Body| async move { body };
+    let echo = |body: Body| async move { body.into_vec() };
     let app = App::new(()).post("/echo", echo).unwrap();
     let app = app.get("/never", pending::<&'static str>).unwrap();
     answered(TestHost::start(app)).unwrap().unwrap()

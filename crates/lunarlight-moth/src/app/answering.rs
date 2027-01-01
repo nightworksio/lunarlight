@@ -335,7 +335,16 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
                 parts.extensions.insert(self.pipeline.forms());
             }
             let logger = logger.clone();
-            let incoming = Incoming::new(parts, body, template.clone(), values, logger, limits);
+            let shown = Arc::clone(&self.pipeline.shown);
+            let incoming = Incoming::new(
+                parts,
+                body.into(),
+                template.clone(),
+                values,
+                logger,
+                limits,
+                shown,
+            );
             Ok::<Answered, Refusal>((answers.handler)(incoming, &self.context).await)
         };
         let answered = match caught(work).await {

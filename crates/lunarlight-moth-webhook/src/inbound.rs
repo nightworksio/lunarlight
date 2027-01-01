@@ -8,7 +8,6 @@ use std::time::Duration;
 
 use lunarlight_clock::Clock;
 use lunarlight_crypto::{DynVerifier, Verifier};
-use lunarlight_http::Headers;
 use lunarlight_moth::{Answer, Answering, Extract, Handler, Incoming, Need, Refusal, Wiring};
 use lunarlight_webhook::{DynSeen, Keys, Refused, Scheme, Seen, Sent, Verified};
 
@@ -108,7 +107,7 @@ impl Webhook {
 
     /// What was proven of `incoming`, or why it was refused.
     pub(crate) async fn check(&self, incoming: &Incoming) -> Result<Verified, Refused> {
-        let headers = Headers::from(incoming.headers());
+        let headers = incoming.received();
         let body = incoming.body();
         let verified = if let Some(origin) = &self.origin {
             let target = incoming

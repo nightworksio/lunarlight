@@ -11,7 +11,7 @@ use lunarlight_http::PathTemplate;
 
 use crate::answer::{Answer, Answered};
 use crate::app::App;
-use crate::extract::Extract;
+use crate::extract::{Body, Extract};
 use crate::held::Hold;
 use crate::incoming::Incoming;
 use crate::log::Logger;
@@ -63,7 +63,9 @@ impl<C: Send + Sync + 'static> First<C> {
         let (blank, ()) = Request::new(()).into_parts();
         let parts = std::mem::replace(request, blank);
         let (logger, limits) = (logger.clone(), app.pipeline.limits);
-        let mut incoming = Incoming::new(parts, Vec::new(), None, Vec::new(), logger, limits);
+        let shown = Arc::clone(&app.pipeline.shown);
+        let body = Body::default();
+        let mut incoming = Incoming::new(parts, body, None, Vec::new(), logger, limits, shown);
         for put in &self.kept {
             put(incoming.extensions_mut());
         }
