@@ -144,6 +144,9 @@ lunarlight_port::port! {
     pub trait WebSocket: Send {
         /// Sends `text` as a text message, each secret in it as its value.
         ///
+        /// A send given up on before it is done may still arrive, so the same
+        /// message sent again may come twice.
+        ///
         /// # Errors
         ///
         /// Where the socket is closed or broke off.

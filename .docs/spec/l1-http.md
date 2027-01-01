@@ -691,7 +691,8 @@ request opens. The other values are in [L1 values](l1.md).
   to a ping, until the other side's close came. Every receive
   after the end answers the code the socket closed with first.
 - Any wait around a `Session` may be given up on. A client finishes the frame it
-  gave up sending; a server is `torn` by it and lets the connection go, as a
+  gave up sending, so the same message sent again may come twice, and refuses
+  one where more than `most` bytes would wait; a server is `torn` by it and lets the connection go, as a
   client that takes nothing would hold it. Time is the adapter's: `silent()`
   pings a side that says nothing, and fails where it said nothing since.
   `egress-tokio` and `moth-hyper` are the loops around it, and
