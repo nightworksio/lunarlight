@@ -165,18 +165,18 @@ it; the data formats themselves are in [L1 formats](l1-formats.md).
 ## L1 `lunarlight-codegen` (Rust + TS, ext)
 
 - `codegen` is what a code generator writes for Rust, TypeScript (which
-  JavaScript reads alike), PHP, Python, Go, Java and Swift. A name is split by `words` and
-  joined by a `Casing`, which are `named`'s and exported here too, so a
-  generated name holds no letter that looks like another and is cased the
-  same in every language.
+  JavaScript reads alike), PHP, Python, Go, Java and Swift. A name is split
+  by `words` and joined by a `Casing`, which are `named`'s and exported here
+  too, so a generated name holds no letter that looks like another and is
+  cased the same in every language.
 - Each language's reserved words for a type, a function, a variable and a
   member are written out from the source each cites: the Rust Reference
   (edition 2024), ECMAScript 2025 and TypeScript's checker, the PHP Manual
   (read in any case), Python 3.13's `keyword.kwlist`, and the
-  specifications of Go, Java and Swift. `unreserved`
-  writes a raw identifier in Rust where one can be and `_` after the word
-  elsewhere; `identifier` cases a text, puts `_` before a leading digit,
-  and gives none for a text without a word or in kebab case.
+  specifications of Go, Java and Swift. `unreserved` writes a raw
+  identifier in Rust where one can be and `_` after the word elsewhere;
+  `identifier` cases a text, puts `_` before a leading digit, and gives none
+  for a text without a word or in kebab case.
 - `Scope` holds the names of one scope, of one place in one language, and
   no two of them are one name. `numbered` writes a name as `identifier`
   does and gives one that is taken the first number from 2 that frees it,
