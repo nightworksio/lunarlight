@@ -5,7 +5,7 @@ use lunarlight_testkit::exchange::header;
 use serde_json::{Value as Json, json};
 
 use super::*;
-use crate::inbox::{Command, MOST_SYNC_BYTES, MOST_SYNC_WAIT_MS, SYNC_MESSAGES};
+use crate::inbox::{Command, MOST_SYNC_BYTES, MOST_SYNC_WAIT_MS};
 use crate::testing::{matrix as room, matrix_text as message, slack};
 
 const DEPLOYS: &str = "!deploys:m.example";
@@ -287,7 +287,9 @@ fn a_sync_of_every_room_asks_for_more_messages_and_reads_more_bytes() {
     let since = Syncing::new().since(Cursor::new("s1")).messages(100);
     let request = room().sync_joined(&since).unwrap();
     assert_eq!(asked(&request).0["room"]["timeline"]["limit"], 100);
-    let most = MOST_JOINED_BYTES / SYNC_MESSAGES * 100;
+    // What lies beside the messages grows no longer with them.
+    let most = (11 + 5 * 20) * 1024 * 1024;
+    assert_eq!(MOST_JOINED_BYTES, (11 + 20) * 1024 * 1024);
     assert_eq!(request.most, Some(most));
     let mut whole = br#"{"next_batch":"s2"}"#.to_vec();
     whole.resize(MOST_JOINED_BYTES + 1, b' ');

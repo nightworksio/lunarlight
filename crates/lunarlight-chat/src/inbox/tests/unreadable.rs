@@ -158,6 +158,53 @@ fn a_transaction_is_bounded_whole_whatever_is_passed_over_in_it() {
         body.resize(bytes, b' ');
         matrix::read("!deploy", &bot(), &body)
     };
-    assert!(read(crate::MOST_DELIVERY_BYTES).is_some());
-    assert!(read(crate::MOST_DELIVERY_BYTES + 1).is_none());
+    assert!(read(crate::MOST_TRANSACTION_BYTES).is_some());
+    assert!(read(crate::MOST_TRANSACTION_BYTES + 1).is_none());
+}
+
+#[test]
+fn a_hundred_events_at_their_longest_are_one_transaction_and_one_sync() {
+    let inbox = Inbox::matrix("!deploy", "@bot:example.org").unwrap();
+    // As dense as an event may be written, and after them a command.
+    let long = |bytes: usize| {
+        let (open, close) = (r#"{"type":"m.room.message","content":{"x":["#, "0]}}");
+        let held = bytes - open.len() - close.len();
+        format!("{open}{}{close}", "0,".repeat(held / 2))
+    };
+    let (long, given) = (long(65_536), given("$1", "one"));
+    assert!(long.len() > 65_000);
+    let events: Vec<&str> = std::iter::repeat_n(long.as_str(), 99)
+        .chain([given.as_str()])
+        .collect();
+    let body = transaction(&events);
+    assert!(body.len() > crate::MOST_DELIVERY_BYTES);
+    let verified = matrix_verified(&body);
+    let read = inbox
+        .read(Vouched::Delivery(&verified), body.as_bytes())
+        .unwrap();
+    assert_eq!(said(&read), [Some("one")]);
+    // A hundred messages a stranger sent the bot's device, beside the one
+    // command of a room.
+    let sent = events.join(",");
+    let body = format!(
+        r#"{{"next_batch":"s2","to_device":{{"events":[{sent}]}},"rooms":{{"join":{{"{ROOM}":{{"timeline":{{"events":[{given}]}}}}}}}}}}"#
+    );
+    let since = Syncing::new().since(Cursor::new("s1"));
+    for read in [
+        inbox.read_sync(ROOM, &since, body.as_bytes()),
+        inbox.read_joined(&since, body.as_bytes()),
+    ] {
+        assert_eq!(said(read.unwrap().interactions()), [Some("one")]);
+    }
+}
+
+#[test]
+fn a_homeserver_s_delivery_is_read_further_than_any_other() {
+    let matrix = Inbox::matrix("!deploy", "@bot:example.org").unwrap();
+    assert_eq!(matrix.most_bytes(), 16 * 1024 * 1024);
+    let teams = Inbox::teams("app", crate::Cloud::Public).unwrap();
+    let discord = Inbox::discord("1566184281406177531").unwrap();
+    for other in [Inbox::slack(), discord, teams] {
+        assert_eq!(other.most_bytes(), 1024 * 1024);
+    }
 }

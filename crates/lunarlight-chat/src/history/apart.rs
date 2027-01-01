@@ -11,26 +11,14 @@
 //! Slack, Discord and Mastodon write every member of a message themselves, so
 //! their pages are read as they are.
 
-use std::borrow::Cow;
+use lunarlight_http::Response;
+use lunarlight_json::Node;
 
-use lunarlight_json::{Node, Value};
-
-use super::{MOST_PAGE_DEPTH, Page};
-use crate::members::items;
-use crate::sifted::{Step, sifted};
-use crate::vendor::Vendor;
-
-/// `body`, a page of `vendor`'s history, each message that cannot be read
-/// taken out of it, where the vendor bounds not how deep one nests. None
-/// where what is around the messages is not JSON.
-pub(super) fn apart(vendor: Vendor, body: &[u8]) -> Option<Cow<'_, [u8]>> {
-    let (list, beside): (_, &[&str]) = match vendor {
-        Vendor::Matrix => ("chunk", &[]),
-        Vendor::Gotify => ("messages", &["paging"]),
-        _ => return Some(Cow::Borrowed(body)),
-    };
-    sifted(body, MOST_PAGE_DEPTH, &[Step::Named(list)], beside).map(Cow::Owned)
-}
+use super::{Account, Back, Cursor, MOST_PAGE_DEPTH, Page};
+use crate::apart::{Apart, Step};
+use crate::error::Error;
+use crate::members::list_at;
+use crate::target::Target;
 
 impl Page {
     /// How many messages of it could not be read and are passed over: a
@@ -42,15 +30,39 @@ impl Page {
     pub const fn unreadable(&self) -> usize {
         self.unreadable
     }
+}
 
-    /// The page, which passes over each message of `list` that was not read.
-    pub(super) fn passing_over(self, list: &Node<'_>) -> Self {
-        let unreadable = items(list).map_or(0, |messages| {
-            messages
-                .filter(|message| !matches!(message.value(), Value::Object(_)))
-                .count()
-        });
-        Self { unreadable, ..self }
+impl Target {
+    /// The messages of `account` on the page `response`, read back from
+    /// `back`, each message of its list `list` by itself, and the page after
+    /// it as `next` reads it from what is around the messages, the member
+    /// `beside` among it.
+    pub(super) fn page_apart(
+        &self,
+        back: Back<'_>,
+        account: &Account,
+        response: &Response,
+        (list, beside): (&str, &[&str]),
+        next: impl FnOnce(&Node<'_>) -> Option<Option<Cursor>>,
+    ) -> Result<Page, Error> {
+        let body = self.page_body(response)?;
+        let read = || {
+            let apart = Apart::of(body, MOST_PAGE_DEPTH, &[Step::Named(list)], beside)?;
+            let outer = apart.outer()?;
+            let root = outer.root();
+            let (mut found, mut unreadable) = (Vec::new(), 0_usize);
+            for message in list_at(&root, list)? {
+                match apart.item(&message) {
+                    Some(read) => found.extend(self.found(back, account, &read.root())),
+                    None => unreadable = unreadable.saturating_add(1),
+                }
+            }
+            Some(Page {
+                unreadable,
+                ..Page::of(found, next(&root)?)
+            })
+        };
+        read().ok_or_else(|| self.unlisted(response))
     }
 }
 

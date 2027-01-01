@@ -46,15 +46,16 @@ mod written;
 use callback::Valued;
 pub use callback::{Callback, Completing, MOST_CHOICE_CHARS, MOST_CHOICES};
 pub use joined::MOST_JOINED_BYTES;
+pub use matrix::MOST_TRANSACTION_BYTES;
 pub use press::Pressing;
 pub use reply::MOST_SLACK_ANSWERS;
 pub use sync::{
     MOST_SYNC_BYTES, MOST_SYNC_MESSAGES, MOST_SYNC_WAIT_MS, SYNC_MESSAGES, Synced, Syncing,
 };
 
-/// The most bytes of a delivery that is read: a Slack press carries the
-/// whole message its button is on, blocks and all, and a Matrix
-/// transaction many events, each well within this.
+/// The most bytes of a delivery of Slack, Discord or Teams that is read: a
+/// Slack press carries the whole message its button is on, blocks and all,
+/// well within this.
 pub const MOST_DELIVERY_BYTES: usize = 1024 * 1024;
 /// The most bytes of a Matrix command's prefix.
 pub const MOST_PREFIX_BYTES: usize = 64;
@@ -696,7 +697,7 @@ impl Inbox {
     /// than Teams, one another issuer issued or one for another bot, or one
     /// that vouches for another service URL than the activity names, or
     /// one off the service's origin; [`Kind::Unread`]
-    /// where the body is longer than [`MOST_DELIVERY_BYTES`], is not what
+    /// where the body is longer than [`most_bytes`](Self::most_bytes), is not what
     /// the service sends in, or names no place or member, or a Slack
     /// response URL that is not Slack's.
     pub fn read(&self, vouched: Vouched<'_>, body: &[u8]) -> Result<Vec<Interaction>, Error> {

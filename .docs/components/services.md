@@ -392,6 +392,33 @@ sent it: `webhook-sender` signs. No test posts to a running ntfy or Apprise
 server: the requests and the answers are held to vectors written from their
 pages and their source.
 
+### Take a Matrix transaction
+
+A homeserver sends what was said in its rooms in transactions of up to
+16 MiB, and sends one you refuse again until you take it. So let a body of
+`Inbox::most_bytes` through: in your proxy, and in your host's own bound.
+A lower one lets a few long messages stop every command.
+
+Check the token first, so that no stranger sends you as much. It is in the
+`Authorization` header: `verify` it over no body, then read the body and
+verify that. In Moth, take a `BodyStream` and read it `at_most` that many
+bytes, rather than raise the body limit of every route.
+
+| Host | The longest body it takes |
+|---|---|
+| A native process | what you set, and your proxy's own bound: nginx's is 1 MB unless you say |
+| Cloudflare Workers | 100 MB, or 200 MB and more on a larger plan; an isolate has 128 MB of memory |
+| Azure Functions | 210 MB, or `FUNCTIONS_REQUEST_BODY_SIZE_LIMIT` |
+| AWS Lambda | 6 MB for the whole event, the body written as a JSON string in it, and handed over whole |
+
+Lambda is too small for the longest, and a homeserver has no setting for
+it: Synapse's 100 events are fixed. Read the rooms through the bot's own
+sync there, whose answer you fetch, rather than as an application service.
+
+Where you must take transactions on Lambda, keep Synapse's `rc_message` at
+its default or below, ten messages at once and then one in five seconds for
+each user. That makes a transaction past 6 MB rare, and not impossible.
+
 See the [crate README](../../crates/lunarlight-chat/README.md),
 [`slack`](../../crates/lunarlight-slack/README.md) and
 [the spec](../spec/l2-chat.md).

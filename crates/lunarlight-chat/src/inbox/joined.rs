@@ -17,21 +17,26 @@ use lunarlight_http::Request;
 use lunarlight_json::Node;
 
 use super::matrix::{Own, apart, said};
-use super::sync::{Synced, Syncing, sync_url, timeline, timeline_events};
-use super::{Inbox, Interaction, Taking, document, user_id};
+use super::sync::{
+    MOST_BESIDE_BYTES, MOST_MESSAGE_BYTES, SYNC_MESSAGES, Synced, Syncing, sync_url, timeline,
+    timeline_events,
+};
+use super::{Inbox, Interaction, Taking, user_id};
 use crate::answer::MOST_ID_BYTES;
+use crate::apart::Step;
 use crate::error::{Error, Kind};
 use crate::history::{Account, Cursor, at, text_at};
-use crate::sifted::Step;
 use crate::target::{Target, room_id};
 use crate::vendor::Vendor;
 
 /// The most bytes of the answer to a sync of every room joined that is
-/// read: as a page of a room's history, which holds the latest messages
-/// of a room at their longest three times over. An answer to a sync that
-/// asks for more than [`SYNC_MESSAGES`](super::SYNC_MESSAGES) of each room
-/// is read to as many times more.
-pub const MOST_JOINED_BYTES: usize = 4 * 1024 * 1024;
+/// read, 31 MiB: the latest messages of four rooms at their longest, at 5 MiB
+/// each, or of many more at the length messages have, and the 11 MiB
+/// [`MOST_SYNC_BYTES`](super::MOST_SYNC_BYTES) keeps for what the filter
+/// cannot leave out. An answer to a sync that asks for more than
+/// [`SYNC_MESSAGES`] of each room is read to as many times more for its
+/// messages.
+pub const MOST_JOINED_BYTES: usize = MOST_BESIDE_BYTES + 4 * SYNC_MESSAGES * MOST_MESSAGE_BYTES;
 
 impl Target {
     /// The request for what was said in every room the target's user is
@@ -41,10 +46,11 @@ impl Target {
     /// The first sync asks for no message at all, as none of them is read:
     /// it answers where the next begins, however many rooms there are.
     ///
-    /// An answer longer than [`MOST_JOINED_BYTES`], or as many times that
-    /// as it asks for more messages, is not read, and the same sync asked
-    /// again is as long. One that asks for fewer messages is shorter; the
-    /// first one again passes over what was said meanwhile.
+    /// An answer longer than [`MOST_JOINED_BYTES`], or than what more
+    /// messages take, is not read, and the same sync asked again is as long,
+    /// so a caller whose syncs go unread asks for fewer messages: down to one
+    /// of each room, which is shorter by nineteen parts in twenty. The first
+    /// sync again passes over what was said meanwhile.
     ///
     /// # Errors
     ///
@@ -129,8 +135,8 @@ impl Inbox {
         };
         let unread = || Error::of(Kind::Unread, Vendor::Matrix);
         let most = asked.most_bytes(MOST_JOINED_BYTES);
-        let sifted = apart(body, most, &timeline(Step::Each)).ok_or_else(unread)?;
-        let read = document(&sifted, most).ok_or_else(unread)?;
+        let apart = apart(body, most, &timeline(Step::Each)).ok_or_else(unread)?;
+        let read = apart.outer().ok_or_else(unread)?;
         let answer = read.root();
         let next = text_at(&answer, "next_batch")
             .filter(|next| !next.is_empty())
@@ -144,7 +150,7 @@ impl Inbox {
                 interactions.extend(
                     given
                         .iter()
-                        .filter_map(|event| said(prefix, own, Some(name), event)),
+                        .filter_map(|event| said(prefix, own, Some(name), &apart, event)),
                 );
             }
         }

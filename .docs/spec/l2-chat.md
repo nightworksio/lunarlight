@@ -377,8 +377,21 @@ others are in [L2 engines](l2.md).
   read through the bot's own sync; the first sync gives no command, as
   each message it carries was given before anything listened. A `Syncing`
   says since when, how long it waits, 30 seconds at most, and how many of
-  a room's messages it asks for: 20, or 1 to 100 as the caller sets. The
-  bytes read of an answer grow with what is asked past 20.
+  a room's messages it asks for: 20, or 1 to 100 as the caller sets.
+- A homeserver's transaction is read to 16 MiB, `MOST_TRANSACTION_BYTES`:
+  Synapse sends 100 events at once, each at most 64 KiB, and a state event
+  with the content it replaced beside it. One refused for its length comes
+  again as it was, so a lower bound lets a few long messages stop every
+  command. What stands in front of the application lets as many through.
+- A body that long is read from a homeserver alone: its token is in a
+  header, and is checked over no body before the body is read, where the
+  host hands over the head first. `Inbox::most_bytes` says how much is read.
+- The answer to a sync is read to 16 MiB for one room and 31 MiB for every
+  room, and further where more than 20 messages are asked for: 256 KiB for
+  each message, an event with its edit and its thread's latest beside it,
+  and 11 MiB for what the filter cannot leave out. That is what any user may
+  send the bot's device, 100 messages of 64 KiB at a time, and it is passed
+  over unread.
 - Matrix bounds the bytes of an event and not its depth, and a transaction
   or a sync that is refused comes again as it was. So each event is read by
   itself, and one that cannot be read, nested too deep or with a member

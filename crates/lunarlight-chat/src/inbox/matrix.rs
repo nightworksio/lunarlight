@@ -7,17 +7,30 @@ use jiff::Timestamp;
 use lunarlight_json::{Node, Value};
 
 use super::{
-    Command, Context, Interaction, MOST_DELIVERY_BYTES, MOST_DELIVERY_DEPTH, Reply, To, document,
-    user_id,
+    Command, Context, Inbox, Interaction, MOST_DELIVERY_BYTES, MOST_DELIVERY_DEPTH, Reply, Taking,
+    To, user_id,
 };
 use crate::answer::shaped;
+use crate::apart::{Apart, Step};
 use crate::history::{at, list_at, text_at};
 use crate::request::MATRIX_MESSAGE;
-use crate::sifted::{Step, sifted};
 use crate::target::room_id;
 use crate::vendor::Vendor;
 use crate::write::{MATRIX_REPLACE, MATRIX_THREAD};
 
+/// The most bytes of an event, as Matrix bounds one
+/// (<https://spec.matrix.org/latest/client-server-api/#size-limits>).
+pub(super) const MOST_EVENT_BYTES: usize = 65_536;
+/// The most bytes of a Matrix transaction that is read, 16 MiB. A homeserver
+/// names no bound of one, and sends one that is refused again as it was, so
+/// one too long to read would stop every command for good.
+///
+/// Synapse sends up to 100 events at once
+/// (`MAX_PERSISTENT_EVENTS_PER_TRANSACTION`), each at most 65,536 bytes: some
+/// 6.25 MiB. A state event comes with the content it replaced beside it, as
+/// long again, which makes 12.5 MiB, and the rest is for what a homeserver
+/// says of each event and for what it sends beside them.
+pub const MOST_TRANSACTION_BYTES: usize = 16 * 1024 * 1024;
 /// The kind of message a member writes as text.
 const TEXT: &str = "m.text";
 
@@ -53,49 +66,100 @@ impl Own {
     }
 }
 
+impl Inbox {
+    /// The most bytes of a delivery it reads: [`MOST_TRANSACTION_BYTES`]
+    /// from a homeserver, and [`MOST_DELIVERY_BYTES`] from any other service.
+    /// What stands in front of the application, a proxy or its host's own
+    /// bound of a body, has to let as many through.
+    ///
+    /// A homeserver presents its token in a header, so the token is checked
+    /// before any of a body that long is read: `lunarlight_webhook::verify`
+    /// over no body at all refuses a stranger's. What it answers vouches for
+    /// no delivery, and the body, once read, is verified as any is.
+    ///
+    /// ```
+    /// use lunarlight_chat::{Inbox, MOST_TRANSACTION_BYTES, Vouched};
+    /// # use lunarlight_clock::Clock;
+    /// # use lunarlight_crypto_rustcrypto::RustCrypto;
+    /// # use lunarlight_http::Headers;
+    /// # use lunarlight_secret::Secret;
+    /// # use lunarlight_testkit::{StoppedClock, answered};
+    /// use lunarlight_webhook::{Keys, vendors::MATRIX_APPSERVICE, verify};
+    /// # let crypto = RustCrypto::verifying();
+    /// # let clock = StoppedClock::at("2027-01-15T08:00:00Z".parse()?);
+    /// # let headers = Headers::received([("Authorization", "Bearer hs-token")]);
+    /// # let stranger = Headers::received([("Authorization", "Bearer guessed")]);
+    /// # let body = br#"{"events":[]}"#;
+    ///
+    /// let inbox = Inbox::matrix("!deploy", "@bot:example.org")?;
+    /// assert_eq!(inbox.most_bytes(), MOST_TRANSACTION_BYTES);
+    /// let keys = Keys::from(Secret::new("hs-token".to_owned()));
+    ///
+    /// // The headers are there, and none of the body is read.
+    /// let token = verify(&crypto, &MATRIX_APPSERVICE, &headers, b"", &keys, &clock);
+    /// let token = answered(token)??;
+    /// # let guessed = verify(&crypto, &MATRIX_APPSERVICE, &stranger, b"", &keys, &clock);
+    /// # assert!(answered(guessed)?.is_err());
+    /// assert!(inbox.read(Vouched::Delivery(&token), body).is_err());
+    ///
+    /// // The token is the homeserver's, so its body is read, and verified.
+    /// let verified = verify(&crypto, &MATRIX_APPSERVICE, &headers, body, &keys, &clock);
+    /// let verified = answered(verified)??;
+    /// assert!(inbox.read(Vouched::Delivery(&verified), body)?.is_empty());
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    #[must_use]
+    pub const fn most_bytes(&self) -> usize {
+        match self.taking {
+            Taking::Matrix { .. } => MOST_TRANSACTION_BYTES,
+            Taking::Slack { .. } | Taking::Discord { .. } | Taking::Teams { .. } => {
+                MOST_DELIVERY_BYTES
+            }
+        }
+    }
+}
+
 /// The commands of the transaction `body`: each text message that starts
 /// with the word `prefix`, sent by anyone but `own`, in the order they were
 /// sent. An edit is passed over, so a command is not given again by
 /// correcting a typo in it. An event that cannot be read is
 /// [`Interaction::Unreadable`] in its place. None where it is no transaction.
 pub(super) fn read(prefix: &str, own: &Own, body: &[u8]) -> Option<Vec<Interaction>> {
-    let sifted = apart(body, MOST_DELIVERY_BYTES, &[Step::Named("events")])?;
-    let read = document(&sifted, MOST_DELIVERY_BYTES)?;
-    let events: Vec<Node<'_>> = list_at(&read.root(), "events")?.collect();
-    Some(
-        events
-            .iter()
-            .filter_map(|event| said(prefix, own, None, event))
-            .collect(),
-    )
+    let apart = apart(body, MOST_TRANSACTION_BYTES, &[Step::Named("events")])?;
+    let outer = apart.outer()?;
+    let said = list_at(&outer.root(), "events")?
+        .filter_map(|event| said(prefix, own, None, &apart, &event))
+        .collect();
+    Some(said)
 }
 
-/// `body`, of at most `most` bytes, each event of the lists `way` leads to
-/// read apart from the others, as [`sifted`] writes it, and nothing beside
-/// them. A homeserver bounds the bytes of an event and not its depth, and
-/// sends a transaction it has no answer to again, so one that nests deep
+/// `body`, of at most `most` bytes, taken apart at the lists of events `way`
+/// leads to. A homeserver bounds the bytes of an event and not its depth,
+/// and sends a transaction it has no answer to again, so one that nests deep
 /// takes itself alone out of what is read. None where the body is longer, or
 /// is not JSON around its events.
-pub(super) fn apart(body: &[u8], most: usize, way: &[Step<'_>]) -> Option<Vec<u8>> {
+pub(super) fn apart<'b>(body: &'b [u8], most: usize, way: &[Step<'_>]) -> Option<Apart<'b>> {
     (body.len() <= most)
-        .then(|| sifted(body, MOST_DELIVERY_DEPTH, way, &[]))
+        .then(|| Apart::of(body, MOST_DELIVERY_DEPTH, way, &[]))
         .flatten()
 }
 
-/// What `event`, of the list [`apart`] read, says: the command it gives in
-/// the room `room`, or in the one it names where the list is of many, and
-/// [`Interaction::Unreadable`] where it was not read.
+/// What `event`, one of a list of `apart`, says: the command it gives in the
+/// room `room`, or in the one it names where the list is of many, and
+/// [`Interaction::Unreadable`] where it cannot be read.
 pub(super) fn said(
     prefix: &str,
     own: &Own,
     room: Option<&str>,
+    apart: &Apart<'_>,
     event: &Node<'_>,
 ) -> Option<Interaction> {
-    if !matches!(event.value(), Value::Object(_)) {
+    let Some(read) = apart.item(event) else {
         return Some(Interaction::Unreadable);
-    }
-    let room = room.or_else(|| text_at(event, "room_id"))?;
-    command(prefix, own, room, event)
+    };
+    let event = read.root();
+    let room = room.or_else(|| text_at(&event, "room_id"))?;
+    command(prefix, own, room, &event)
 }
 
 /// The command the event `event` in the room `room` gives, where it is

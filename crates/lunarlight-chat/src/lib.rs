@@ -196,6 +196,11 @@
 //!   one room stops the commands of all: one that cannot be read is
 //!   [`Interaction::Unreadable`], and passed over in a page of history,
 //!   which counts them ([`Page::unreadable`]).
+//! - A homeserver's transaction is read to 16 MiB, and sent again for good
+//!   where it is refused, so what stands in front of the application has to
+//!   let a body of [`Inbox::most_bytes`] through. The token is checked before
+//!   the body is read, as that method shows, and a host that takes less, such
+//!   as AWS Lambda with its 6 MB, reads the rooms through the bot's own sync.
 //! - An [`Error`] keeps the vendor's own words for why
 //!   ([`Error::message`]) and the scopes Slack says a token lacks
 //!   ([`Error::needed`]), and one for a post too narrow says how long
@@ -223,6 +228,7 @@
 
 mod act;
 mod answer;
+mod apart;
 mod app;
 mod bot;
 mod button;
@@ -249,7 +255,6 @@ mod problem;
 mod request;
 mod room;
 mod server;
-mod sifted;
 mod standing;
 #[cfg(test)]
 mod tables;
@@ -286,8 +291,8 @@ pub use history::{
 pub use inbox::{
     Callback, Command, Completing, Inbox, Interaction, MOST_CHOICE_CHARS, MOST_CHOICES,
     MOST_DELIVERY_BYTES, MOST_JOINED_BYTES, MOST_PREFIX_BYTES, MOST_SLACK_ANSWERS, MOST_SYNC_BYTES,
-    MOST_SYNC_MESSAGES, MOST_SYNC_WAIT_MS, Press, Pressing, Reply, SLACK_HOOKS, SYNC_MESSAGES,
-    Seen, Synced, Syncing, TEAMS_CHANNEL, Vouched,
+    MOST_SYNC_MESSAGES, MOST_SYNC_WAIT_MS, MOST_TRANSACTION_BYTES, Press, Pressing, Reply,
+    SLACK_HOOKS, SYNC_MESSAGES, Seen, Synced, Syncing, TEAMS_CHANNEL, Vouched,
 };
 pub use limits::{ANSWER_PARTS, Limits, MOST_ANSWER_PARTS, MOST_PARTS};
 pub use mention::{MOST_MENTION_NAME_CHARS, MOST_MENTIONS, Mention, Whom};

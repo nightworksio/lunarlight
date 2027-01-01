@@ -2,9 +2,9 @@ use lunarlight_testkit::exchange::response;
 use serde_json::{Value as Json, json};
 
 use super::*;
-use crate::Target;
-use crate::history::{Account, Cursor};
+use crate::history::Cursor;
 use crate::testing::{UNREADABLE, matrix, matrix_text, nested, secret, slack};
+use crate::{Target, Vendor};
 
 fn read(target: &Target, account: &Account, body: &str) -> Option<Page> {
     target.read_history(account, &response(200, &[], body)).ok()
@@ -49,6 +49,8 @@ fn an_event_that_cannot_be_read_hides_no_message_of_a_matrix_page() {
         r#"{"chunk":[{}],"chunk":[]}"#,
         r#"{"chunk":[{}],"end":}"#,
         r#"{"chunk":{"a":{}}}"#,
+        r#"{"end":"t2"}"#,
+        r#"[{"chunk":[]}]"#,
     ] {
         assert_eq!(read(&matrix(), &own, body), None, "{body}");
     }
@@ -82,9 +84,6 @@ fn a_notice_that_cannot_be_read_hides_no_notice_of_a_gotify_page() {
 
 #[test]
 fn a_page_whose_vendor_writes_each_message_itself_is_read_as_it_is() {
-    for vendor in [Vendor::Slack, Vendor::Discord, Vendor::Mastodon] {
-        assert!(matches!(apart(vendor, b"["), Some(Cow::Borrowed(b"["))));
-    }
     let account = Account::kept(Vendor::Slack, "B1").unwrap();
     let body: Json = json!({ "ok": true, "messages": [{ "ts": "1.1", "bot_id": "B1" }] });
     let page = read(&slack(), &account, &body.to_string()).unwrap();

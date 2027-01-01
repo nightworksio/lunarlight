@@ -181,12 +181,9 @@ fn an_answer_is_read_to_the_bytes_the_messages_asked_for_may_take() {
     // Fewer messages make what the filter cannot leave out no shorter.
     assert_eq!(read(1), MOST_SYNC_BYTES);
     assert_eq!(read(SYNC_MESSAGES), MOST_SYNC_BYTES);
-    assert_eq!(
-        read(2 * SYNC_MESSAGES),
-        MOST_SYNC_BYTES / SYNC_MESSAGES * 40
-    );
-    // Each message may be as long as an event may be.
-    assert!(read(MOST_SYNC_MESSAGES) > MOST_SYNC_MESSAGES * 65_536);
+    // Each message more may be as long as an event may be, four times over.
+    assert_eq!(read(SYNC_MESSAGES + 1), MOST_SYNC_BYTES + 4 * 65_536);
+    assert_eq!(read(MOST_SYNC_MESSAGES), MOST_SYNC_BYTES + 80 * 4 * 65_536);
     // The reader holds to the same.
     let padded = |bytes: usize| {
         let mut body = br#"{"next_batch":"s2"}"#.to_vec();
