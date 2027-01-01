@@ -173,7 +173,9 @@ fn heard(panicked: &PanicHookInfo<'_>) {
     if heeded.is_empty() {
         let redactor = Redactor::builder().build().ok();
         let line = host_line(redactor.as_ref(), Level::Error, &text);
-        before.iter().for_each(|write| write(&line));
+        if let Some(write) = before {
+            write(&line);
+        }
         return;
     }
     let lines: Vec<Line> = heeded.iter().map(|one| one.line(&text)).collect();
