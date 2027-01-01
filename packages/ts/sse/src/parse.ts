@@ -260,10 +260,9 @@ export class Parser {
             }
             rest = after;
         }
-        if (rest.length > 0) {
-            this.#pending.push(rest.slice());
-            this.#pendingLength += rest.length;
-        }
+        // A copy, as its caller may fill the chunk again: a `Buffer` slices itself without one.
+        this.#pending.push(new Uint8Array(rest));
+        this.#pendingLength += rest.length;
         this.#within(this.#pendingLength);
     }
 
@@ -348,11 +347,8 @@ export class Parser {
 
 /** Where the first `\r` or `\n` of `bytes` is, or its length where it has none. */
 function lineEnd(bytes: Uint8Array): number {
-    let end = 0;
-    while (end < bytes.length && bytes[end] !== LF && bytes[end] !== CR) {
-        end += 1;
-    }
-    return end;
+    const end = bytes.findIndex((byte) => byte === LF || byte === CR);
+    return end === -1 ? bytes.length : end;
 }
 
 /** Whether `bytes` start with `prefix`: a byte of `prefix` past the end of `bytes` is none of them. */
