@@ -1,0 +1,19 @@
+{
+  "component": "markdown",
+  "case": "chat/convert/mention-link-percent-encoded",
+  "input": {
+    "text": "[Ann](https://mention%2Eexample/%40ann)\n",
+    "profile": {
+      "html": true,
+      "mentions": [
+        "https://mention.example/@"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "body": "Ann",
+      "html": "<p>Ann</p>"
+    }
+  }
+}
