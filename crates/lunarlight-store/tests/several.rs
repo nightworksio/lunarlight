@@ -129,7 +129,8 @@ mod several {
         fn put(&self, name: &str, value: Option<&str>) {
             let stamp = self.stamp(name);
             if let Some(value) = value {
-                let set = self.kv.set_if(&key(name), value.into(), stamp);
+                let at = key(name);
+                let set = self.kv.set_if(&at, value.into(), stamp);
                 done(set).unwrap().unwrap();
             } else {
                 assert!(done(self.kv.delete_if(&key(name), stamp.unwrap())).unwrap());
@@ -153,14 +154,17 @@ mod several {
             _: Vec<u8>,
             _: Option<Versionstamp>,
         ) -> Result<Option<Versionstamp>, StoreError> {
+            lunarlight_testkit::a_turn().await;
             panic!("a record was written alone")
         }
 
         async fn delete_if(&self, _: &[String], _: Versionstamp) -> Result<bool, StoreError> {
+            lunarlight_testkit::a_turn().await;
             panic!("a record was deleted alone")
         }
 
         async fn list(&self, _: &[String]) -> Result<Vec<Pair>, StoreError> {
+            lunarlight_testkit::a_turn().await;
             panic!("the store was listed")
         }
 
