@@ -39,7 +39,7 @@
 //! use lunarlight_moth::{App, Then};
 //! use lunarlight_moth_otel::{AppOtel, Endpoint, Kind, Trace, Tracing};
 //! use lunarlight_redact::Redactor;
-//! use lunarlight_testkit::{StoppedClock, FakeRandom, ScriptedHttp, answered};
+//! use lunarlight_testkit::{FakeRandom, ScriptedHttp, StoppedClock, answered};
 //!
 //! async fn show(trace: Trace) -> &'static str {
 //!     if let Some(mut span) = trace.span("read the note", Kind::Internal) {
@@ -166,7 +166,7 @@
 //! use lunarlight_moth::{App, Logger, Then, field};
 //! use lunarlight_moth_otel::{AppOtel, Endpoint, Logging};
 //! use lunarlight_redact::Redactor;
-//! use lunarlight_testkit::{StoppedClock, ScriptedHttp, answered};
+//! use lunarlight_testkit::{ScriptedHttp, StoppedClock, answered};
 //!
 //! async fn order(logger: Logger) -> &'static str {
 //!     logger.with([field("order.id", "o-17")]).info("an order was placed");
