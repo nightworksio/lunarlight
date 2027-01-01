@@ -331,7 +331,7 @@ fn an_authority_of_one_s_own_vouches_within_its_names_and_its_path_alone() {
 
 /// The subtree of every address of `length` bytes.
 fn every(length: usize) -> Vec<u8> {
-    sequence(&[&tlv(0x87, &vec![0; length * 2])])
+    sequence(&[&tlv(0x87, &[0].repeat(length.saturating_mul(2)))])
 }
 
 /// The network `bits` of the address `address` writes.
@@ -427,11 +427,17 @@ fn what_an_authority_permits_and_excludes_is_written_as_rfc_5280_has_it() {
     };
     assert_eq!(
         constraints(&[], &[four]),
-        lists(&[written_four.clone()], &[no_host.clone(), every(16)])
+        lists(
+            std::slice::from_ref(&written_four),
+            &[no_host.clone(), every(16)]
+        )
     );
     assert_eq!(
         constraints(&[], &[six]),
-        lists(&[written_six.clone()], &[no_host.clone(), every(4)])
+        lists(
+            std::slice::from_ref(&written_six),
+            &[no_host.clone(), every(4)]
+        )
     );
     assert_eq!(
         constraints(&[], &[six, four]),
@@ -552,7 +558,7 @@ fn an_authority_that_could_not_be_what_it_says_is_not_made() {
         Err(MadeError::UnreadableConstraints)
     );
     // Hosts and networks are counted together.
-    let many = [Network::of([192, 0, 2, 1].into()); MOST_NAMES + 1];
+    let many = vec![Network::of([192, 0, 2, 1].into()); MOST_NAMES + 1];
     let counted = |hosts: &[&str], networks: &[Network]| {
         SelfSignedAuthority::permitting("CA", hosts.iter().copied(), networks).map(drop)
     };
