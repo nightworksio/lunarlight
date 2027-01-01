@@ -619,7 +619,8 @@ namespace Lunarlight\Codegen {
          * @throws TypeError where a document's text is no string
          */
         public function files(
-            #[SensitiveParameter] array $documents,
+            #[SensitiveParameter]
+            array $documents,
             ?string $entry = null,
             ?string $secret = null,
         ): array {
@@ -641,7 +642,8 @@ namespace Lunarlight\Codegen {
          *                   answers neither null nor a string
          */
         public function kept(
-            #[SensitiveParameter] array $documents,
+            #[SensitiveParameter]
+            array $documents,
             callable $grammar,
             ?string $entry = null,
             ?string $secret = null,
@@ -666,7 +668,8 @@ namespace Lunarlight\Codegen {
          * @throws TypeError where a document's text is no string
          */
         public function __construct(
-            #[SensitiveParameter] array $documents,
+            #[SensitiveParameter]
+            array $documents,
             ?string $entry = null,
             ?string $secret = null,
         ) {

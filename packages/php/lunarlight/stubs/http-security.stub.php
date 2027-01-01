@@ -262,7 +262,7 @@ namespace Lunarlight\Http {
          *
          * @throws TypeError where a member of `names` is no string
          * @throws ValueError where one is empty or holds a character other than letters, digits,
-         *   `-`, `#`, `=`, `_`, `/`, `@`, `.` and `%`
+         *                    `-`, `#`, `=`, `_`, `/`, `@`, `.` and `%`
          */
         public function trustedTypes(array $names): Csp
         {
@@ -273,7 +273,7 @@ namespace Lunarlight\Http {
          * `SecurityHeaders::reportingTo()` names the address of.
          *
          * @throws ValueError where `group` is no key of a structured field: a lower-case letter or
-         *   `*`, then lower-case letters, digits, `_`, `-`, `.` and `*`
+         *                    `*`, then lower-case letters, digits, `_`, `-`, `.` and `*`
          */
         public function reportTo(string $group): Csp
         {
@@ -474,7 +474,7 @@ namespace Lunarlight\Http {
          * The same, `feature`, such as `camera`, used by no page, this one or one it frames.
          *
          * @throws ValueError where `feature` is no key of a structured field: a lower-case letter
-         *   or `*`, then lower-case letters, digits, `_`, `-`, `.` and `*`
+         *                    or `*`, then lower-case letters, digits, `_`, `-`, `.` and `*`
          */
         public function allowingNobody(string $feature): SecurityHeaders
         {

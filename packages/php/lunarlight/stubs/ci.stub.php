@@ -365,7 +365,7 @@ namespace Lunarlight\Ci {
          * value of several lines.
          *
          * @throws OutputError where the name or the delimiter cannot be written, or the delimiter is
-         *     in the value
+         *                     in the value
          */
         public static function output(string $name, #[SensitiveParameter] string $value, string $delimiter): string
         {

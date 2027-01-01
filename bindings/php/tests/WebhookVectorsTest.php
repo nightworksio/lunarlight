@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace Lunarlight\Native\Tests;
 
 use DateTimeImmutable;
+use Lunarlight\OpenId\Refused as TokenRefused;
 use Lunarlight\Tests\Support\Input;
 use Lunarlight\Tests\Support\Remembered;
 use Lunarlight\Tests\Support\Stopped;
 use Lunarlight\Tests\Support\Vector;
 use Lunarlight\Tests\Support\VectorsTestCase;
-use Lunarlight\OpenId\Refused as TokenRefused;
 use Lunarlight\Webhook\BotFramework;
 use Lunarlight\Webhook\Jwks;
 use Lunarlight\Webhook\Key;

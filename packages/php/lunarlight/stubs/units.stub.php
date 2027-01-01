@@ -379,7 +379,7 @@ namespace Lunarlight\Units {
          * {@see Duration::read()} reads it back as it was: none at all is `0s`.
          *
          * @throws ValueError where it is below zero or past {@see Duration::MOST_MILLISECONDS}, which
-         *     `read()` refuses and no language writes
+         *                    `read()` refuses and no language writes
          */
         public static function write(int $milliseconds): string
         {
