@@ -64,13 +64,15 @@
 //!   another type.
 
 use std::collections::BTreeSet;
-use std::fmt;
 use std::time::SystemTime;
 
 use lunarlight_http::Keyed;
+use lunarlight_said::Message;
 use lunarlight_schema::{Model, Rest, Shape, Struct, Type, What, compare};
+use lunarlight_shown::Shown;
 
 use crate::contract::Contract;
+use crate::messages;
 use crate::operation::{Form, Operation, Success, folded};
 
 /// Where a change of the contract's credential is.
@@ -317,21 +319,23 @@ impl Breaking {
     }
 }
 
-impl fmt::Display for Breaking {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Breaking {
+    /// How many places, and the first, which is shown with nothing hidden in
+    /// it: a contract read from a document has the names its writer chose.
+    fn message(&self) -> Message<'static> {
+        let places = messages::breaking_places(self.differences.len());
         // A breaking diff holds one change at least, so the first is named.
-        let first = self
-            .differences
-            .first()
-            .map(|first| format!(", the first at {} ({})", first.at, first.change.name()))
-            .unwrap_or_default();
-        write!(
-            f,
-            "the contract breaks a client in {} places{first}",
-            self.differences.len()
-        )
+        match self.differences.first() {
+            Some(first) => {
+                let at = Shown(&first.at).to_string();
+                messages::breaking_first(&places, &at, first.change.name()).into_owned()
+            }
+            None => places,
+        }
     }
 }
+
+lunarlight_said::says!(Breaking);
 
 impl std::error::Error for Breaking {}
 

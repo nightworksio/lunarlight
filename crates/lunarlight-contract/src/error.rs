@@ -1,9 +1,11 @@
 //! Why an operation is not taken into a contract, a contract not read
 //! back, or a client not written, and where.
 
-use std::fmt;
-
+use lunarlight_said::{Message, Says};
+use lunarlight_shown::Shown;
 use lunarlight_typed::Unknown;
+
+use crate::messages;
 
 /// What is wrong.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -153,37 +155,37 @@ impl Kind {
     }
 }
 
-impl fmt::Display for Kind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Unrouted => "the operation names no route of the application",
-            Self::Repeated => "the operation is in the contract already",
-            Self::Name => "the name is not one every client can write",
-            Self::Template => "the template is not a path template",
-            Self::Status => "the status is not one the operation can answer on",
-            Self::Parameter => "the parameter is named as another is, or as its route's is not",
-            Self::Conflict => "two of one name, types or refusals, are described otherwise",
-            Self::Reference => "the reference names no type of the contract",
-            Self::Schema => "the schema is not one that reads as types",
-            Self::Shape => "the type of a body or an answer is not an object",
-            Self::Unread => "the document is not one this contract writes",
-            Self::Namespace => "the namespace is not written as PHP writes one",
-            Self::Body => "the method or the status carries no body",
-            Self::Collided => "two names are written alike",
-            Self::Header => "the header is not one a credential can be sent in",
-            Self::Version => "the document is of no version of OpenAPI that is read",
-            Self::TooLarge => "the document holds more than is read",
-            Self::Media => "the content type is not one a file is answered with",
-            Self::Format => "the format is not one the contract knows",
-            Self::Rule => "the kind of the rule is not a word of its own",
-            Self::Retirement => "the operation goes otherwise than its route says",
-            Self::IdempotencyKey => "the operation is asked with a key otherwise than its route",
-            Self::AdmittedFirst => {
-                "the refusal of whom the application admits first is not named, or it admits nobody"
-            }
-        })
+impl Kind {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::Unrouted => messages::kind_unrouted(),
+            Self::Repeated => messages::kind_repeated(),
+            Self::Name => messages::kind_name(),
+            Self::Template => messages::kind_template(),
+            Self::Status => messages::kind_status(),
+            Self::Parameter => messages::kind_parameter(),
+            Self::Conflict => messages::kind_conflict(),
+            Self::Reference => messages::kind_reference(),
+            Self::Schema => messages::kind_schema(),
+            Self::Shape => messages::kind_shape(),
+            Self::Unread => messages::kind_unread(),
+            Self::Namespace => messages::kind_namespace(),
+            Self::Body => messages::kind_body(),
+            Self::Collided => messages::kind_collided(),
+            Self::Header => messages::kind_header(),
+            Self::Version => messages::kind_version(),
+            Self::TooLarge => messages::kind_too_large(),
+            Self::Media => messages::kind_media(),
+            Self::Format => messages::kind_format(),
+            Self::Rule => messages::kind_rule(),
+            Self::Retirement => messages::kind_retirement(),
+            Self::IdempotencyKey => messages::kind_idempotency_key(),
+            Self::AdmittedFirst => messages::kind_admitted_first(),
+        }
     }
 }
+
+lunarlight_said::says!(Kind);
 
 /// An operation that is not taken, a contract that is not read back, or a
 /// client that is not written, with where it is: an operation's or a
@@ -289,13 +291,23 @@ impl From<lunarlight_typed::Error> for Error {
     }
 }
 
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Error {
+    /// The kind, and where. A document names its operations and its types as
+    /// whoever wrote it chose, so where is shown with nothing hidden in it,
+    /// and is private.
+    fn message(&self) -> Message<'static> {
         match &self.format {
-            Some(unknown) => write!(f, "{}: {unknown}", self.reason),
-            None => write!(f, "{}: {}", self.reason, self.at),
+            Some(unknown) => placed(&self.reason, &unknown.to_string()),
+            None => placed(&self.reason, &self.at),
         }
     }
+}
+
+lunarlight_said::says!(Error);
+
+/// `what` at `at`, a place or a name a document gave.
+pub(crate) fn placed(what: &dyn Says, at: &str) -> Message<'static> {
+    messages::part_at(what, &Shown(at).to_string()).into_owned()
 }
 
 impl std::error::Error for Error {

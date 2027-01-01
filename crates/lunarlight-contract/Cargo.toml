@@ -28,8 +28,13 @@ lunarlight-http.workspace = true
 # written and read back.
 lunarlight-json.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # The types read as one schema, its model, and two models compared.
 lunarlight-schema.workspace = true
+# A name or a place of a document somebody else wrote, shown with nothing
+# hidden in it.
+lunarlight-shown.workspace = true
 # A type with its schema, which an operation reads and answers with, and the
 # formats it names held to the ones that are known.
 lunarlight-typed.workspace = true

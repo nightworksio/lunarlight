@@ -1,0 +1,248 @@
+# Why an operation is not taken into the contract of an API, a contract is not read
+# back, or a client is not written.
+
+[kind.unrouted]
+note = "It is said of an API's contract: its operations, each a request an application answers, and the types they read and answer with."
+message = "the operation names no route of the application"
+
+[kind.repeated]
+note = "It is said of an API's contract: its operations, each a request an application answers, and the types they read and answer with."
+message = "the operation is in the contract already"
+
+[kind.name]
+note = "It is said of an API's contract: its operations, each a request an application answers, and the types they read and answer with."
+message = "the name is not one every client can write"
+
+[kind.template]
+note = "It is said of an API's contract: its operations, each a request an application answers, and the types they read and answer with."
+message = "the template is not a path template"
+
+[kind.status]
+note = "It is said of an API's contract: its operations, each a request an application answers, and the types they read and answer with."
+message = "the status is not one the operation can answer on"
+
+[kind.parameter]
+note = "It is said of an API's contract: its operations, each a request an application answers, and the types they read and answer with."
+message = "the parameter is named as another is, or as its route's is not"
+
+[kind.conflict]
+note = "It is said of an API's contract: its operations, each a request an application answers, and the types they read and answer with."
+message = "two of one name, types or refusals, are described otherwise"
+
+[kind.reference]
+note = "It is said of an API's contract: its operations, each a request an application answers, and the types they read and answer with."
+message = "the reference names no type of the contract"
+
+[kind.schema]
+note = "It is said of an API's contract: its operations, each a request an application answers, and the types they read and answer with."
+message = "the schema is not one that reads as types"
+
+[kind.shape]
+note = "It is said of an API's contract: its operations, each a request an application answers, and the types they read and answer with."
+message = "the type of a body or an answer is not an object"
+
+[kind.unread]
+note = "It is said of an API's contract: its operations, each a request an application answers, and the types they read and answer with."
+message = "the document is not one this contract writes"
+
+[kind.namespace]
+note = "It is said of an API's contract: its operations, each a request an application answers, and the types they read and answer with."
+message = "the namespace is not written as PHP writes one"
+
+[kind.body]
+note = "It is said of an API's contract: its operations, each a request an application answers, and the types they read and answer with."
+message = "the method or the status carries no body"
+
+[kind.collided]
+note = "It is said of an API's contract: its operations, each a request an application answers, and the types they read and answer with."
+message = "two names are written alike"
+
+[kind.header]
+note = "It is said of an API's contract: its operations, each a request an application answers, and the types they read and answer with."
+message = "the header is not one a credential can be sent in"
+
+[kind.version]
+note = "It is said of an API's contract: its operations, each a request an application answers, and the types they read and answer with."
+message = "the document is of no version of OpenAPI that is read"
+
+[kind.too_large]
+note = "It is said of an API's contract: its operations, each a request an application answers, and the types they read and answer with."
+message = "the document holds more than is read"
+
+[kind.media]
+note = "It is said of an API's contract: its operations, each a request an application answers, and the types they read and answer with."
+message = "the content type is not one a file is answered with"
+
+[kind.format]
+note = "It is said of an API's contract: its operations, each a request an application answers, and the types they read and answer with."
+message = "the format is not one the contract knows"
+
+[kind.rule]
+note = "It is said of an API's contract: its operations, each a request an application answers, and the types they read and answer with."
+message = "the kind of the rule is not a word of its own"
+
+[kind.retirement]
+note = "It is said of an API's contract: its operations, each a request an application answers, and the types they read and answer with."
+message = "the operation goes otherwise than its route says"
+
+[kind.idempotency_key]
+note = "It is said of an API's contract: its operations, each a request an application answers, and the types they read and answer with."
+message = "the operation is asked with a key otherwise than its route"
+
+[kind.admitted_first]
+note = "It is said of an API's contract: its operations, each a request an application answers, and the types they read and answer with."
+message = "the refusal of whom the application admits first is not named, or it admits nobody"
+
+# Why a part of a document is not in the contract read from it.
+
+[reason.unheld]
+note = "It is said of a part of an OpenAPI document that the contract read from it leaves out or keeps as less."
+message = "a contract holds no such part"
+
+[reason.operation]
+note = "It is said of a part of an OpenAPI document that the contract read from it leaves out or keeps as less."
+message = "the operation is not one a contract holds"
+
+[reason.parameter]
+note = "It is said of a part of an OpenAPI document that the contract read from it leaves out or keeps as less."
+message = "the parameter is of no path and no query"
+
+[reason.parameter_schema]
+note = "It is said of a part of an OpenAPI document that the contract read from it leaves out or keeps as less."
+message = "the parameter is kept as text"
+
+[reason.optional_body]
+note = "It is said of a part of an OpenAPI document that the contract read from it leaves out or keeps as less."
+message = "the body is kept as one every request sends"
+
+[reason.media_type]
+note = "It is said of a part of an OpenAPI document that the contract read from it leaves out or keeps as less."
+message = "the media type is not the one read"
+
+[reason.sent_as_json]
+note = "It is said of a part of an OpenAPI document that the contract read from it leaves out or keeps as less."
+message = "the media type is sent and asked for as application/json"
+
+[reason.response]
+note = "It is said of a part of an OpenAPI document that the contract read from it leaves out or keeps as less."
+message = "the response names no problem by its code"
+
+[reason.security]
+note = "It is said of a part of an OpenAPI document that the contract read from it leaves out or keeps as less."
+message = "the security is not one credential of a contract"
+
+[reason.reference]
+note = "It is said of a part of an OpenAPI document that the contract read from it leaves out or keeps as less."
+message = "the reference is not followed"
+
+[reason.keyword]
+note = "It is said of a part of an OpenAPI document that the contract read from it leaves out or keeps as less."
+message = "the keyword is none of JSON Schema 2020-12"
+
+[reason.unsaid]
+note = "It is said of a part of an OpenAPI document that the contract read from it leaves out or keeps as less."
+message = "the version of OpenAPI has no word for it"
+
+# What more is known, around what it says.
+
+[part.at]
+note = "What is one of the messages under `kind` or `reason`. Where is a name, a route or a place in a document, which whoever wrote the document chose."
+message = "{$what}: {$where}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.where = { kind = "text", shown = "private", holds = "name" }
+
+# A contract that breaks a client of the one released before it.
+
+[breaking.places]
+note = "A contract is what an API says it answers, and a client a program written by it."
+message = "the contract breaks a client in {$places :integer useGrouping=never} places"
+arguments.places = { kind = "whole", shown = "public" }
+
+[breaking.first]
+note = "What says that a contract breaks a client. Where is a route or a type of the contract, and the change the name of what changed, such as removed."
+message = "{$what}, the first at {$where} ({$change})"
+arguments.what = { kind = "message", shown = "public" }
+arguments.where = { kind = "text", shown = "private", holds = "name" }
+arguments.change = { kind = "text", shown = "public", holds = "name" }
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.unwritten]
+note = "A client is a program this crate writes from a contract."
+message = "No client is written."
+
+[explained.unread.what]
+note = "It is said of an API's contract: its operations, each a request an application answers, and the types they read and answer with."
+message = "A contract could not be read back."
+
+[explained.unread.means]
+note = "It is said of an API's contract: its operations, each a request an application answers, and the types they read and answer with."
+message = "It is not compared, and no client is written from it."
+
+[explained.unread.todo]
+note = "OpenAPI is the name of a format, and stays as it is."
+message = "Keep the contract released as the OpenAPI document this crate wrote of it."
+
+[explained.document.what]
+note = "It is said of an API's contract: its operations, each a request an application answers, and the types they read and answer with."
+message = "A document could not be read as a contract."
+
+[explained.document.means]
+note = "It is said of an API's contract: its operations, each a request an application answers, and the types they read and answer with."
+message = "No contract is read from it, and no client is written."
+
+[explained.document.todo]
+note = "OpenAPI is the name of a format, and stays as it is."
+message = "Hand over an OpenAPI 3.2, 3.1 or 3.0 document within what the reader takes."
+
+[explained.namespace.what]
+note = "A namespace is what the names of a PHP program begin with."
+message = "A client's namespace is not one PHP writes."
+
+[explained.namespace.todo]
+note = "A namespace is what the names of a PHP program begin with."
+message = "Name the namespace by segments each written as PHP names a class."
+
+[explained.collided.what]
+note = "It is said of an API's contract: its operations, each a request an application answers, and the types they read and answer with."
+message = "Two names of a contract are written alike in a client."
+
+[explained.collided.todo]
+note = "It is said of an API's contract: its operations, each a request an application answers, and the types they read and answer with."
+message = "Rename one of each two in its type's schema, or ask the client to number them."
+
+[explained.rule.what]
+note = "A rule is what a body is held to beyond its type, named by a word."
+message = "A rule of a route is not named as a client can match on."
+
+[explained.rule.means]
+note = "It is said of an API's contract: its operations, each a request an application answers, and the types they read and answer with."
+message = "The route is not added, or not described."
+
+[explained.rule.todo]
+note = "snake_case is words in lower case with `_` between them."
+message = "Name the rule by a word in snake_case that is no keyword of a schema."
+
+[explained.operation.what]
+note = "It is said of an API's contract: its operations, each a request an application answers, and the types they read and answer with."
+message = "An operation could not be taken into the contract."
+
+[explained.operation.means]
+note = "It is said of an API's contract: its operations, each a request an application answers, and the types they read and answer with."
+message = "The application does not describe its routes as it was written to."
+
+[explained.operation.todo]
+note = "It is said of an API's contract: its operations, each a request an application answers, and the types they read and answer with."
+message = "Mend the operation, or the type it names, at the place the detail says."
+
+[explained.breaking.what]
+note = "It is said of an API's contract: its operations, each a request an application answers, and the types they read and answer with."
+message = "The contract breaks a client of the one released before it."
+
+[explained.breaking.means]
+note = "It is said of an API's contract: its operations, each a request an application answers, and the types they read and answer with."
+message = "A client written against the contract released fails on the service as it is."
+
+[explained.breaking.todo]
+note = "It is said of an API's contract: its operations, each a request an application answers, and the types they read and answer with."
+message = "Keep what the clients use as it was, or release the contract as a new version."

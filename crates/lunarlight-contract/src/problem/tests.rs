@@ -25,6 +25,9 @@ fn an_operation_not_taken_says_where_to_mend_it() {
         "Mend the operation, or the type it names, at the place the detail says."
     );
     assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+    assert!(problem.said().is_some());
+    let said = problem.detail_said().map(lunarlight_said::Said::id);
+    assert_eq!(said, Some("contract.part.at"));
 }
 
 #[test]
@@ -119,6 +122,9 @@ fn a_breaking_contract_says_how_to_keep_its_clients() {
         "Keep what the clients use as it was, or release the contract as a new version."
     );
     assert_eq!(problem.detail(), Some(breaking.to_string().as_str()));
+    assert!(problem.said().is_some());
+    let said = problem.detail_said().map(lunarlight_said::Said::id);
+    assert_eq!(said, Some("contract.breaking.first"));
 }
 
 #[test]
