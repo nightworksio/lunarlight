@@ -345,7 +345,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // reader can follow, and a length read by three patterns, each one a reader can follow.
     // Raised for the id and the
     // arguments of what each refusal says, and the first byte of the line it is on.
-    ical: 18_600,
+    // Raised for the events that are passed over, each with why, and for an answer that is refused
+    // where one is or where a bound was met.
+    ical: 18_900,
     // Each identifier read past its spaces and separators, with GS1's check and restricted
     // prefixes, the IBAN Registry's length of each of 89 countries, MOD 97-10 and the 11-test, the
     // check of each member state's VAT numbers, birth dates among them, and a phone number read
