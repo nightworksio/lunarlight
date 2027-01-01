@@ -459,15 +459,18 @@ async fn reached<V: Verifier + ?Sized>(
     } else {
         check.ignoring_the_keys_dates()
     };
-    match check.verify(&verifier, chain).await {
-        Ok(()) => Ok(Attestation::Certified),
-        // Whether a root signed it is not known where nobody checks the
-        // algorithm it is signed under, which such a party takes too.
+    let checked = check.verify(&verifier, chain).await;
+    // Whether a root signed it is not known where nobody checks the algorithm
+    // it is signed under, which a party that takes one with no root takes too.
+    let rootless = matches!(
+        checked,
         Err(ChainError::NoRoot | ChainError::UnsupportedAlgorithm)
-            if trust.unrooted == Unrooted::Allowed =>
-        {
-            Ok(Attestation::Uncertified)
-        }
+    );
+    if rootless && trust.unrooted == Unrooted::Allowed {
+        return Ok(Attestation::Uncertified);
+    }
+    match checked {
+        Ok(()) => Ok(Attestation::Certified),
         Err(ChainError::OutOfDate) if !dated => {
             let listed = trust.status_list.is_some();
             android::past_its_end(verifier, (roots, trust.now), chain, listed)
