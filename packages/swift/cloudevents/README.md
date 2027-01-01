@@ -13,6 +13,9 @@ let message = try EventMessage(event)            // headers and a body to send
 let read = try EventMessage(headers: headers, body: body).events()
 ```
 
+`Event.batch(json:)` reads a batch whole or not at all, and
+`Event.each(ofBatch:)` answers for each event of one by itself.
+
 `EventLimits` bounds what is read; its empty form is the crate's defaults. A
 refusal is an `EventError`, which names the attribute and the event it is
 about. An event is shown by its attributes, and never by its data.
