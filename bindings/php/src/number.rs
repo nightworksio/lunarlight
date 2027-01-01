@@ -117,6 +117,7 @@ pub(crate) fn count<T: TryFrom<i64>>(
     feature = "secret",
     feature = "shown",
     feature = "sse",
+    feature = "toml",
     feature = "units",
     feature = "yaml"
 ))]
