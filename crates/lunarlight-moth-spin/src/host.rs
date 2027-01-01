@@ -146,10 +146,10 @@ impl Host {
     /// Where the configuration's polling claims a message for no while, as
     /// [`NoVisibility`] says.
     pub fn queue(&self) -> Result<HostQueue, NoVisibility> {
-        let polling = self.config.polling;
-        let queue = SqlQueue::new(self.sql(), SystemClock, polling.visibility)?;
+        let claims = self.config.polling.claims;
+        let queue = SqlQueue::new(self.sql(), SystemClock, claims.visibility)?;
         self.handing(|handed| handed.table = true);
-        Ok(queue.batch(polling.batch).remembering(polling.remembered))
+        Ok(queue.batch(claims.batch).remembering(claims.remembered))
     }
 
     /// The queue the component keeps in the key-value store of Spin's labelled
@@ -168,10 +168,10 @@ impl Host {
     /// Where Spin has no such store or does not give it to the component, and
     /// where the configuration's polling claims a message for no while.
     pub fn kv_queue(&self, label: &str) -> Result<Arc<HostKvQueue>, StoreError> {
-        let polling = self.config.polling;
-        let queue = KvQueue::new(self.kv(label)?, SystemClock, polling.visibility);
-        let queue = queue.map_err(StoreError::refused)?.batch(polling.batch);
-        let queue = Arc::new(queue.remembering(polling.remembered));
+        let claims = self.config.polling.claims;
+        let queue = KvQueue::new(self.kv(label)?, SystemClock, claims.visibility);
+        let queue = queue.map_err(StoreError::refused)?.batch(claims.batch);
+        let queue = Arc::new(queue.remembering(claims.remembered));
         let other = Arc::clone(&queue);
         self.handing(|handed| handed.others.push(other));
         Ok(queue)
@@ -213,7 +213,7 @@ impl Host {
     /// making of the queues' table where it consumes a queue or was handed
     /// one to send to.
     pub(crate) fn readied<C: Send + Sync + 'static>(&self, app: App<C>) -> App<C> {
-        let visibility = self.config.polling.visibility;
+        let visibility = self.config.polling.claims.visibility;
         let app = lunarlight_moth_wasi_http::readied(app);
         self.handing(|handed| laid_out(app, handed, self.sql(), visibility))
     }
