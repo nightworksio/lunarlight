@@ -18,8 +18,9 @@ and variables, each as the engine writes it. `Rewrite` writes it again
 with each address replaced by the entry at its place, or kept where the
 entry is nil. `Every` and `RewriteEvery` do so for every address a player
 might find in a text that need not be a playlist, for a proxy whose player
-takes what `Read` refuses. `Value` reads an attribute's value by each type it reads as.
-`Limits` lowers or raises the bytes, the lines and the expansion a
+takes what `Read` refuses.
+
+`Value` reads an attribute's value by each type it reads as. `Limits` lowers or raises the bytes, the lines and the expansion a
 playlist is read within.
 
 The address a playlist was fetched from is a `secret.Text`, as a signed
