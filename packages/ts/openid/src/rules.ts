@@ -531,7 +531,7 @@ function claimed(claims: Readonly<Record<string, unknown>>, name: string): strin
 
 /**
  * The most bytes of UTF-8 a claim's pattern holds, as the Rust crate reads a pattern as a glob:
- * glob's `MOST_BYTES`.
+ * glob's `BYTES`.
  */
 export const MOST_PATTERN_BYTES = 4096;
 
