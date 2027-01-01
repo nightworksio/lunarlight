@@ -5141,6 +5141,7 @@ version = "0.0.0"
 dependencies = [
  "jiff",
  "lunarlight-bridge",
+ "lunarlight-clock",
  "lunarlight-encoding",
  "lunarlight-said",
  "lunarlight-testkit",
