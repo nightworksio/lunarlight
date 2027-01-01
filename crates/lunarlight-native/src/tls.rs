@@ -330,8 +330,8 @@ fn moment(reader: &mut Reader<'_>) -> Option<i64> {
     let part = |at: usize| rest.get(at..at + 2)?.parse::<i8>().ok();
     let written =
         jiff::civil::DateTime::new(year, part(0)?, part(2)?, part(4)?, part(6)?, part(8)?, 0);
-    let zoned = written.ok()?.to_zoned(jiff::tz::TimeZone::UTC).ok()?;
-    Some(zoned.timestamp().as_second())
+    let at = jiff::tz::Offset::UTC.to_timestamp(written.ok()?).ok()?;
+    Some(at.as_second())
 }
 
 /// Why TLS could not be made.
