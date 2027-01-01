@@ -8,6 +8,7 @@ names (`train.yml`'s `registries`, which names every one).
 A job's gate (`publishes.sh`) reads the version its packages say, refuses a
 tag of another, and publishes nothing at 0.0. Every registry's environment
 waits for the owner's approval, so a run asks for it where each job starts.
+crates.io is approved once, for [all its jobs](#one-approval-for-cratesio).
 
 [What is left to the owner](#the-owners-checklist) is at the end.
 
@@ -15,7 +16,7 @@ waits for the owner's approval, so a run asks for it where each job starts.
 
 | Registry | What it holds | Environment | Its secrets |
 |---|---|---|---|
-| crates.io, `crates` | every crate but `lunarlight-arch`, `lunarlight-check` and the bindings', with the three Fastly crates under `standalone/` | `crates` | `CARGO_REGISTRY_TOKEN`, only while a crate is new |
+| crates.io, `crates` | every crate but `lunarlight-arch`, `lunarlight-check` and the bindings', with the three Fastly crates under `standalone/` | `crates`, and `crates-more` for the jobs that go on | `CARGO_REGISTRY_TOKEN`, one in each, only while a crate is new |
 | npm, `npm` | every package under `packages/ts`, `@nightworksio/lunarlight-<name>`, and the module, `@nightworksio/lunarlight-wasm` | `npm` | `NPM_TOKEN`, only while a package is new |
 | Packagist, `packagist` | `nightworksio/lunarlight` from `nightworksio/lunarlight-php`, `nightworksio/ext-lunarlight` from `nightworksio/ext-lunarlight` | `packagist` | `PHP_LIBRARY_DEPLOY_KEY`, `PHP_EXTENSION_DEPLOY_KEY`, `EXT_LUNARLIGHT_RELEASE_TOKEN` |
 | PyPI, `pypi` | `lunarlight-native` and a package per component | `pypi-<package>` | none |
@@ -45,7 +46,7 @@ npm where a package has no other.
 3. **crates.io**, once npm, Packagist and Swift took the release. A version can
    be yanked there, and its name and number are taken for good.
 4. **Go and Maven Central**, which keep a version for good, once every registry
-   before them took it (the job `lasting`).
+   before them took it (the job `lasting`). Neither waits for the other.
 
 A registry the run was not asked for is passed over. Where one fails, what
 comes after it waits: mend the cause and press "Re-run failed jobs", which
@@ -120,8 +121,7 @@ three pending publishers at a time, and nothing here has run for real before. So
 6. **crates.io** takes five new crates at once and one more each ten minutes
    ([rate limits](https://crates.io/docs/rate-limits)), so 181 take some 29
    hours. The run goes on by itself: `crates-publish` stops before a job's
-   limit, and `crates-second` to `crates-sixth` go on, each once approved. Or
-   ask `help@crates.io` for a higher limit first.
+   limit, and `crates-second` to `crates-sixth` go on, asking for nothing.
 7. Once the run is green, install from each registry, and mend what is wrong in
    an `-rc.2`.
 
@@ -130,7 +130,8 @@ three pending publishers at a time, and nothing here has run for real before. So
 1. **On the day it is cut**, set the trusted publishers: `trust.py crates` and
    `trust.py npm` (below). npm drops one that published nothing within two
    days.
-2. Delete `CARGO_REGISTRY_TOKEN` and `NPM_TOKEN`, and revoke both tokens.
+2. Delete `CARGO_REGISTRY_TOKEN` from `crates` and `crates-more`, and
+   `NPM_TOKEN`, and revoke the tokens.
 3. Start the train with no `version`. It releases `0.1.0`, or a later version
    where a breaking change has landed since; set `version` to say which.
 4. Approve as before. crates.io takes new versions of crates it holds far
@@ -140,19 +141,75 @@ Where npm refuses a trusted publisher that expired, run `trust.py npm again` and
 press "Re-run failed jobs". A later release that brings a new crate or package
 sets its token again for that run.
 
-Maven Central limits what an organisation publishes in a month. Ask Sonatype
-what the limit is for `io.nightworks` before the candidate, as it and the
-release count both.
+### Where Maven Central's limit is met
+
+Sonatype counts an organisation's files, their size and its releases by the
+calendar month, and its
+[limits](https://central.sonatype.org/publish/maven-central-publishing-limits/)
+are at the top tenth of publishers, seven releases among them. A first month
+over one starts thirty days of grace, in which everything is taken. The Usage
+Center shows where the organisation stands.
+
+The JVM packages go in one bundle, which the Portal takes whole or not at all,
+after every registry but Go's. So where it refuses one, no part of the release
+is there, and the others keep theirs. `maven-publish` says so, with the Portal's
+words and whether they name a limit.
+
+To go on for Maven alone once the limit allows it, press "Re-run failed jobs".
+GitHub offers that for thirty days; after them, start `release.yml` at the tag,
+with `tag` set to it and `registries` to `maven`. Everything is built again, and
+no other registry is asked.
+
+### One approval for crates.io
+
+`crates-publish` runs in the environment `crates`, which waits for the owner.
+The jobs that go on with it run in `crates-more`, which asks nobody. Before any
+of them is given a secret, `approved.py` asks GitHub, and not the run, that:
+
+- the run is `release.yml`'s, started at the release's tag, of its commit;
+- a reviewer of `crates` approved this very run there;
+- `crates-publish` ended well in this run, as it does at its deadline.
+
+A run started by hand so waits for an approval of its own, and a failed job of
+an approved one may be started again. An approval is given, not bypassed: a run
+an administrator forced past the rule has none, and is refused.
+
+**Who could misuse it.** A tag may carry a `release.yml` without that check, and
+`crates-more` would give it the secret. It takes the tags `v*` alone, which the
+owner and the train's App alone make. Whoever can read the App's key, a secret
+of the repository, is as good as the App: anyone who may push a branch to it
+could, by a workflow there. Before someone else is given write access, move the
+key out of their reach or delete `crates-more`'s secret.
+
+**What its token can do** is narrowed by crates.io: only make new crates named
+`lunarlight*`, for three days. It can publish no version of a crate that is
+there. Trusted publishing is not set for `crates-more`, and its jobs may ask for
+no OIDC token, so once its secret is deleted they can publish nothing. A release
+without new crates ends in the first job.
 
 ### Setting up crates.io
 
-1. In `nightworksio/lunarlight`, under Settings, Environments, create
-   `crates` with the tag rule `v*`.
+1. In `nightworksio/lunarlight`, under Settings, Environments, create two:
+
+   | Setting | `crates` | `crates-more` |
+   |---|---|---|
+   | Required reviewers | the owner | none |
+   | Wait timer | none | none |
+   | Allow administrators to bypass | off | off |
+   | Deployment branches and tags | selected: the tag rule `v*` alone | the same |
+   | Secret `CARGO_REGISTRY_TOKEN` | the first token below | the second |
+
 2. At [crates.io/settings/tokens/new](https://crates.io/settings/tokens/new)
-   make a token with the scopes `publish-new` and `publish-update`, for the
-   crates `lunarlight*`, ending in a week.
-3. `gh secret set CARGO_REGISTRY_TOKEN --env crates -R nightworksio/lunarlight`
-   asks for it.
+   make two tokens for the crates `lunarlight*`, each ending in three days: one
+   with the scopes `publish-new` and `publish-update`, and one with
+   `publish-new` alone.
+3. Each of these asks for its token:
+
+   ```sh
+   gh secret set CARGO_REGISTRY_TOKEN --env crates -R nightworksio/lunarlight
+   gh secret set CARGO_REGISTRY_TOKEN --env crates-more -R nightworksio/lunarlight
+   ```
+
 4. Once the candidate is there, make a token with the scope `trusted-publishing` for
    `lunarlight*`, and from a clone at the tag run:
 
@@ -163,8 +220,9 @@ release count both.
 
    It sets `release.yml` in the environment `crates` as each crate's
    trusted publisher, through crates.io's API.
-5. `gh secret delete CARGO_REGISTRY_TOKEN --env crates -R nightworksio/lunarlight`,
-   and revoke both tokens on crates.io.
+5. Delete `CARGO_REGISTRY_TOKEN` from both environments, with
+   `gh secret delete CARGO_REGISTRY_TOKEN --env <environment> -R nightworksio/lunarlight`,
+   and revoke all three tokens on crates.io.
 
 ### Setting up npm
 
@@ -306,7 +364,8 @@ its reviewer, and give it a token that may write packages:
 ## The owner's checklist
 
 Set already: a ruleset lets the owner and the train's App alone make `v*` tags,
-and every registry's environment waits for the owner's approval.
+and every registry's environment waits for the owner's approval. `crates-more`
+is the one that does not.
 
 Before `0.1.0-rc.1`:
 
@@ -314,15 +373,16 @@ Before `0.1.0-rc.1`:
       variable `TRAIN_APP_ID` and its key in the secret `TRAIN_APP_KEY`. Without
       it the ruleset refuses the tag.
 - [ ] Each environment of [the table](#what-goes-where), with the tag rule `v*`.
-- [ ] crates.io: `CARGO_REGISTRY_TOKEN`, ending no sooner than three days on.
+- [ ] crates.io: `crates-more` [as set out](#setting-up-cratesio), and a token in
+      each environment, made the day the train leaves: both for `lunarlight*`
+      and three days, and `crates-more`'s with `publish-new` alone.
 - [ ] npm: the organization `nightworksio`, and `NPM_TOKEN`, which may only
       stage.
 - [ ] Packagist and PIE: both repositories, both deploy keys and
       `EXT_LUNARLIGHT_RELEASE_TOKEN`.
 - [ ] PyPI: the first three pending publishers.
 - [ ] Go and Swift: a repository and a deploy key each.
-- [ ] Maven Central: the namespace, the signing key, the Portal's token, and
-      what Sonatype says of the monthly limit.
+- [ ] Maven Central: the namespace, the signing key and the Portal's token.
 - [ ] `release.yml` started by hand with no tag, green: every build, and no
       registry.
 - [ ] `fuzz-hour.yml` started by hand, green: an hour for each target.
@@ -330,7 +390,7 @@ Before `0.1.0-rc.1`:
 For `0.1.0-rc.1`:
 
 - [ ] The train, with `version` set to `0.1.0-rc.1`.
-- [ ] The approval of each environment, six at most for `crates`.
+- [ ] The approval of each environment, once for `crates`.
 - [ ] npm's staged versions compared and approved.
 - [ ] PyPI's other ten pending publishers, three at a time.
 - [ ] Packagist's two submissions.
@@ -339,7 +399,7 @@ For `0.1.0-rc.1`:
 For `0.1.0`:
 
 - [ ] `trust.py crates` and `trust.py npm`, on the day itself.
-- [ ] Both tokens deleted and revoked.
+- [ ] The tokens deleted from `crates`, `crates-more` and `npm`, and revoked.
 - [ ] The train, with no `version`, and the same approvals.
 - [ ] npm's staged versions compared and approved within two days of
       `trust.py npm`.
