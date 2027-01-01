@@ -137,6 +137,29 @@ fn a_secret_file_that_cannot_be_read_is_named_with_why() {
 }
 
 #[test]
+fn a_secrets_directory_that_cannot_be_asked_makes_a_secret_unreadable_and_not_missing() {
+    // One that is not there, as a mistyped one is, and one that is a file.
+    for directory in [fixture("absent"), fixture("named/lf")] {
+        let secrets = vars(&[(SECRETS_DIR, &directory), ("OTHER", "c")]);
+        let path = format!("{directory}/TOKEN");
+        let refused = read(&secrets, "TOKEN").unwrap_err();
+        let reason = std::fs::read_to_string(&path).unwrap_err().kind();
+        assert_eq!(refused, SecretError::unreadable("TOKEN", path, reason));
+        // A secret given another way is read, as nothing is known to clash.
+        assert_eq!(read(&secrets, "OTHER").unwrap(), "c");
+        // A name no file of a directory has is looked for in none.
+        assert_eq!(read(&secrets, "../TOKEN").unwrap_err(), missing("../TOKEN"));
+    }
+    // A directory that is there and holds no such file does not have it, nor
+    // does one that holds a directory of that name.
+    let held = fixture("outside/held");
+    let secrets = vars(&[(SECRETS_DIR, &held)]);
+    for name in ["TOKEN", "sub"] {
+        assert_eq!(read(&secrets, name).unwrap_err(), missing(name));
+    }
+}
+
+#[test]
 fn a_secret_is_read_from_its_file_in_the_secrets_directory() {
     let held = fixture("held");
     let secrets = vars(&[(SECRETS_DIR, &held)]);
@@ -190,8 +213,31 @@ fn a_secret_named_outside_the_secrets_directory_is_not_read() {
     for name in ["../TOKEN", "sub/TOKEN", "sub\\TOKEN"] {
         assert_eq!(read(&secrets, name).unwrap_err(), missing(name), "{name}");
     }
-    assert!(filed("TOKEN"));
-    assert!(!filed("../TOKEN") && !filed("sub/TOKEN") && !filed("sub\\TOKEN"));
+}
+
+#[test]
+fn a_name_is_a_file_of_the_directory_where_it_is_one_name_and_nothing_else() {
+    for name in ["TOKEN", "app.token", "..token", "a b", "é"] {
+        assert!(filed(name), "{name}");
+    }
+    for name in [
+        "",
+        ".",
+        "..",
+        "/",
+        "/TOKEN",
+        "TOKEN/",
+        "TOKEN/.",
+        "./TOKEN",
+        "../TOKEN",
+        "sub/TOKEN",
+        "sub\\TOKEN",
+        "C:TOKEN",
+        "C:\\TOKEN",
+        "TOKEN:stream",
+    ] {
+        assert!(!filed(name), "{name}");
+    }
 }
 
 #[test]
