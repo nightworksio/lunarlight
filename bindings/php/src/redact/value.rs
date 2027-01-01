@@ -6,15 +6,17 @@
 //! the value is walked here, with PHP's own functions where PHP has one for
 //! it, as for an object written as JSON, and the crate's redactor is asked
 //! what it answers for each string and for each field. A field is asked of
-//! it on its own, as an object of one field, so the engine decides whether
-//! its key is a rule, and how its value reads under that key.
+//! it once, by `Redactor::field`, so the engine decides how its name is
+//! shown, whether its key is a rule, and how its value reads under that key.
+
+use std::borrow::Cow;
 
 use ext_php_rs::convert::IntoZval;
 use ext_php_rs::exception::PhpException;
 use ext_php_rs::types::{ArrayKey, ZendHashTable, ZendObject, ZendStr, Zval};
 use ext_php_rs::zend::{ClassEntry, ExecutorGlobals};
-use lunarlight_redact::{MOST_VALUES, Redactor};
-use serde_json::{Map, Number, Value};
+use lunarlight_redact::{MOST_VALUES, Redactor, Under};
+use serde_json::{Number, Value};
 
 use super::Report;
 use super::TooMany;
@@ -151,9 +153,7 @@ impl<'a> Walk<'a> {
     fn fields(&mut self, fields: &ZendHashTable, depth: usize) -> Result<ZBoxTable, PhpException> {
         let mut answer = ZendHashTable::new();
         for (name, value) in fields {
-            let name = key_bytes(&name);
-            let shown = redacted(self.engine, &name, self.report);
-            let value = self.field(&name, value, depth)?;
+            let (shown, value) = self.field(&key_bytes(&name), value, depth)?;
             let shown = ZendStr::new(shown, false);
             let key = ArrayKey::from(&shown);
             if answer.has_key(&key) {
@@ -165,78 +165,47 @@ impl<'a> Walk<'a> {
         Ok(answer)
     }
 
-    /// What is under `name` once the rules have read it there.
-    fn field(&mut self, name: &[u8], value: &Zval, depth: usize) -> Result<Zval, PhpException> {
-        let name = String::from_utf8_lossy(name).into_owned();
+    /// The field `name`: the bytes it is shown by, and what is under it once
+    /// the rules have read it there.
+    ///
+    /// Both are of one answer of the engine's. What is no JSON scalar, as a
+    /// list, a date or bytes that are no text, is asked about as an empty
+    /// list, which a key removes whatever is in it, and is walked here where
+    /// no key does.
+    fn field(
+        &mut self,
+        name: &[u8],
+        value: &Zval,
+        depth: usize,
+    ) -> Result<(Vec<u8>, Zval), PhpException> {
         let scalar = scalar(value);
-        // A value that is no JSON scalar is judged by no text at all.
-        let asked = scalar
-            .clone()
-            .unwrap_or_else(|| Value::String(String::new()));
-        let (_, alone) = text(self.engine, &name);
-        // One field of one value is fewer than the engine reads.
-        let (answered, fired) = self.asked(&name, asked)?;
-        let marked = answered
-            .as_str()
-            .is_some_and(|text| self.engine.is_marker(text));
-        let Some(scalar) = scalar else {
-            if marked {
-                self.report.0.add_all(&fired.beyond(&alone));
-                return self.marker.into_zval(false).map_err(PhpException::from);
-            }
-            self.another()?;
-            return self.redacted(value, depth);
-        };
-        if !(marked && self.removed(&name, &scalar, &answered)) {
-            self.another()?;
-        }
-        self.report.0.add_all(&fired.beyond(&alone));
-        php_of(&answered)
-    }
-
-    /// Whether the marker that stands under `name`, `answered`, stands there
-    /// because a key removed `value`, which is then not read and does not
-    /// count, and not because the rules over text left nothing else of it.
-    fn removed(&self, name: &str, value: &Value, answered: &Value) -> bool {
-        let Value::String(written) = value else {
-            // No rule over text writes the marker for a number, a boolean
-            // or nothing.
-            return true;
-        };
-        if *answered != text(self.engine, written).0 {
-            return true;
-        }
-        // The text is the marker with or without a key, so the key is asked
-        // about a value it removes whatever it holds.
-        self.asked(name, Value::Array(vec![]))
-            .is_ok_and(|(answered, _)| answered.as_str() == Some(self.marker))
-    }
-
-    /// What the engine answers for `value` under `name`, as an object of
-    /// that one field: what stands under it, and what fired.
-    ///
-    /// # Errors
-    ///
-    /// An `Error` where the engine refuses it, which it does for no value
-    /// of one field.
-    fn asked(
-        &self,
-        name: &str,
-        value: Value,
-    ) -> Result<(Value, lunarlight_redact::Report), PhpException> {
-        let mut field = Value::Object(Map::from_iter([(name.to_owned(), value)]));
+        let walked = scalar.is_none();
+        let asked = scalar.unwrap_or_else(|| Value::Array(vec![]));
+        let read = String::from_utf8_lossy(name);
         let mut fired = lunarlight_redact::Report::default();
-        self.engine
-            .value_reported(&mut field, &mut fired)
-            .ok()
-            .ok_or(("a value cannot be redacted", REFUSED))
-            .map_err(failure::unmet)?;
-        // The engine answers an object of one field for one, its key the
-        // name as the rules left it.
-        let answered = field
-            .as_object_mut()
-            .and_then(|fields| fields.values_mut().next());
-        Ok((answered.map(std::mem::take).unwrap_or_default(), fired))
+        let field = self.engine.field(&read, asked, &mut fired);
+        let shown = if let Cow::Borrowed(_) = read {
+            self.report.0.add_all(&fired);
+            field.name.into_bytes()
+        } else {
+            // Bytes that are no text are shown as bytes, which the engine does
+            // not answer: they are redacted on their own, and counted so.
+            let (_, alone) = text(self.engine, &read);
+            self.report.0.add_all(&fired.beyond(&alone));
+            redacted(self.engine, name, self.report)
+        };
+        let under = match field.value {
+            Under::Removed(marker) => marker.into_zval(false).map_err(PhpException::from)?,
+            Under::Left(left) => {
+                self.another()?;
+                if walked {
+                    self.redacted(value, depth)?
+                } else {
+                    php_of(&left)?
+                }
+            }
+        };
+        Ok((shown, under))
     }
 
     /// The marker of a value that could not be read to its end.
@@ -283,10 +252,6 @@ fn php_of(value: &Value) -> Result<Zval, PhpException> {
 
 /// Why a scalar is not redacted where the engine answers a list or a map.
 const ANOTHER: &str = "the engine answered a scalar with a list or a map";
-
-/// Why a value of one field was not redacted: the engine refused it, which
-/// it does only for a value of more values than it reads.
-const REFUSED: &str = "the engine refused a value of one field";
 
 /// `fields` as a `stdClass`, as PHP's `(object)` makes one.
 fn object_of(fields: &ZendHashTable) -> Result<Zval, PhpException> {
