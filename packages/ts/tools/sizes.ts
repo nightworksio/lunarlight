@@ -454,8 +454,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // A list with the sums of its rows' heights and what is drawn of it, tabs, a dialog, a field, a
     // notice, the plan of the focus, an answer asked for while a person types, and the guard over a
     // text that is not saved. Raised for the mark of a list: the rows that were in view read, and a
-    // list made anew brought back to them, once what was kept is found to be a mark.
-    parts: 6_200,
+    // list made anew brought back to them, once what was kept is found to be a mark. Raised for the
+    // id and the arguments of what each refusal says, and the rows walked over held by their places.
+    parts: 6_700,
     // With `Retry`, whose waits are `backoff`'s; the withholder it re-exports is `secret`'s. Raised
     // for a document's extension members: the names a document writes itself, a name, a count, a
     // length and a depth each held to its bound, and the sentence of each of the seven refusals,

@@ -104,7 +104,12 @@ test('each table is the crate’s', () => {
 test('a refusal says what is wrong and where', () => {
     const twice = new PartsError('twice', 2);
     expect([twice.name, twice.message]).toEqual(['PartsError', 'a key is in the list twice, at 2']);
-    expect(new PartsError('empty').message).toBe('the list has nothing in it');
+    expect(twice.said.id).toBe('parts.placed');
+    const empty = new PartsError('empty');
+    expect([empty.message, empty.said.id]).toEqual([
+        'the list has nothing in it',
+        'parts.kind.empty',
+    ]);
 });
 
 test('heights are summed and found again', () => {
