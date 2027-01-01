@@ -82,6 +82,11 @@
           "required": [
             "learned"
           ]
+        },
+        {
+          "required": [
+            "left_out"
+          ]
         }
       ],
       "type": "object"
