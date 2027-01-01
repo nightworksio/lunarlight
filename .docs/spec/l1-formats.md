@@ -594,7 +594,7 @@ Schemas and the code written from them are in
   a gauge of its own; it has no units and no exemplars. An exemplar whose
   labels pass 128 characters is left out, as OpenMetrics asks.
 - A family Prometheus' readers would refuse is not written: `write` answers
-  a `WriteError`, a `WriteKind` (`empty_name`, `name_label`,
+  a `WriteError`, whose `reason()` is a `WriteKind` (`empty_name`, `name_label`,
   `written_alike`, `empty_label`, `foreign_part`) and the family's place in
   the slice, with no name in it.
 - `number` holds the spellings: a number read, a bound's, Go's `%g`, a
