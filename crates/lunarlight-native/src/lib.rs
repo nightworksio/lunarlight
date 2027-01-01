@@ -12,9 +12,9 @@
 //!
 //! - [`client`], the TLS a client speaks, made from plain inputs: an
 //!   [`Accepting`] says which certificate authorities are trusted beside
-//!   Mozilla's ([`Roots`]), or which certificates are accepted in their
-//!   place, each by its [`pin`], and which [`Identity`] is shown to a
-//!   service that asks who connects. It fails with a [`TlsError`].
+//!   Mozilla's ([`Roots`]), or which certificates are accepted in their place,
+//!   each by its [`pin`] and within its dates, and which [`Identity`] is shown to
+//!   a service that asks who connects. It fails with a [`TlsError`].
 //! - [`server`], the TLS a server speaks: the certificate it shows, a
 //!   [`Shown`] another is put in while it serves, and the certificate it asks
 //!   its [`Clients`] for, where it asks. No client is let in on an
