@@ -427,8 +427,8 @@ fn a_timer_looks_at_a_job_of_a_moment_and_runs_it_once_that_has_come() {
     let app = answered(app.start(Runs::nothing().jobs()))
         .unwrap()
         .unwrap();
-    let (notes, _) = redacted();
-    let invocations = Invocations::new(Arc::new(app), None, Wakes::none(), notes);
+    let (lines, _) = redacted();
+    let invocations = Invocations::new(Arc::new(app), None, Wakes::none(), lines);
     for (now, ran) in [
         ("2026-12-14T02:59:59Z", 0),
         ("2026-12-14T03:00:30Z", 1),
