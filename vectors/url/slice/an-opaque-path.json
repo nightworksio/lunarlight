@@ -1,0 +1,85 @@
+{
+  "component": "url",
+  "case": "slice/an-opaque-path",
+  "input": {
+    "url": "mailto:a?b#c",
+    "runs": [
+      {
+        "from": "before_scheme",
+        "to": "after_scheme"
+      },
+      {
+        "from": "before_username",
+        "to": "after_username"
+      },
+      {
+        "from": "before_password",
+        "to": "after_password"
+      },
+      {
+        "from": "before_host",
+        "to": "after_host"
+      },
+      {
+        "from": "before_port",
+        "to": "after_port"
+      },
+      {
+        "from": "before_path",
+        "to": "after_path"
+      },
+      {
+        "from": "before_query",
+        "to": "after_query"
+      },
+      {
+        "from": "before_fragment",
+        "to": "after_fragment"
+      },
+      {
+        "from": "after_scheme",
+        "to": "before_path"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "slice": "mailto",
+        "exposed": "mailto"
+      },
+      {
+        "slice": "",
+        "exposed": ""
+      },
+      {
+        "slice": "",
+        "exposed": ""
+      },
+      {
+        "slice": "",
+        "exposed": ""
+      },
+      {
+        "slice": "",
+        "exposed": ""
+      },
+      {
+        "slice": "a",
+        "exposed": "a"
+      },
+      {
+        "slice": "b",
+        "exposed": "b"
+      },
+      {
+        "slice": "c",
+        "exposed": "c"
+      },
+      {
+        "slice": ":",
+        "exposed": ":"
+      }
+    ]
+  }
+}

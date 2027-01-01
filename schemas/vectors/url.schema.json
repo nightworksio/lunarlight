@@ -9,7 +9,7 @@
   "properties": {
     "case": {
       "description": "The case's path begins with the directory of its kind.",
-      "pattern": "^(?:wpt/parse/|wpt/host/|shown/|long/)"
+      "pattern": "^(?:wpt/parse/|wpt/host/|shown/|long/|slice/|origin/)"
     },
     "component": {
       "const": "url"

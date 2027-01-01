@@ -1,0 +1,29 @@
+{
+  "component": "url",
+  "case": "slice/an-address-in-brackets",
+  "input": {
+    "url": "http://[2001:db8::1]:8080/",
+    "runs": [
+      {
+        "from": "before_host",
+        "to": "after_host"
+      },
+      {
+        "from": "before_host",
+        "to": "after_port"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "slice": "[2001:db8::1]",
+        "exposed": "[2001:db8::1]"
+      },
+      {
+        "slice": "[2001:db8::1]:8080",
+        "exposed": "[2001:db8::1]:8080"
+      }
+    ]
+  }
+}

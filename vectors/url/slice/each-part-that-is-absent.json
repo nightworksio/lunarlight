@@ -1,0 +1,77 @@
+{
+  "component": "url",
+  "case": "slice/each-part-that-is-absent",
+  "input": {
+    "url": "https://example.com/",
+    "runs": [
+      {
+        "from": "before_scheme",
+        "to": "after_scheme"
+      },
+      {
+        "from": "before_username",
+        "to": "after_username"
+      },
+      {
+        "from": "before_password",
+        "to": "after_password"
+      },
+      {
+        "from": "before_host",
+        "to": "after_host"
+      },
+      {
+        "from": "before_port",
+        "to": "after_port"
+      },
+      {
+        "from": "before_path",
+        "to": "after_path"
+      },
+      {
+        "from": "before_query",
+        "to": "after_query"
+      },
+      {
+        "from": "before_fragment",
+        "to": "after_fragment"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "slice": "https",
+        "exposed": "https"
+      },
+      {
+        "slice": "",
+        "exposed": ""
+      },
+      {
+        "slice": "",
+        "exposed": ""
+      },
+      {
+        "slice": "example.com",
+        "exposed": "example.com"
+      },
+      {
+        "slice": "",
+        "exposed": ""
+      },
+      {
+        "slice": "/",
+        "exposed": "/"
+      },
+      {
+        "slice": "",
+        "exposed": ""
+      },
+      {
+        "slice": "",
+        "exposed": ""
+      }
+    ]
+  }
+}

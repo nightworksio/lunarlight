@@ -1,0 +1,37 @@
+{
+  "component": "url",
+  "case": "slice/a-run-past-no-login",
+  "input": {
+    "url": "https://example.com/a",
+    "runs": [
+      {
+        "from": null,
+        "to": null
+      },
+      {
+        "from": "before_username",
+        "to": "before_host"
+      },
+      {
+        "from": "before_scheme",
+        "to": "after_path"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "slice": "https://example.com/a",
+        "exposed": "https://example.com/a"
+      },
+      {
+        "slice": "",
+        "exposed": ""
+      },
+      {
+        "slice": "https://example.com/a",
+        "exposed": "https://example.com/a"
+      }
+    ]
+  }
+}

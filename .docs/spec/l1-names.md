@@ -207,8 +207,9 @@ The other written forms are in [L1 formats](l1-formats.md).
 - Vectors under `vectors/url/`: `wpt/parse/` and `wpt/host/`, the
   web-platform-tests' `urltestdata.json`, `toascii.json` and
   `IdnaTestV2.json` converted by `wpt/convert.py` at a pinned commit
-  under their BSD-3 licence, and `shown/`, a URL as its `Display`
-  writes it. The TypeScript package `@nightworksio/lunarlight-url`
+  under their BSD-3 licence, `shown/`, a URL as its `Display` writes it,
+  `slice/`, the runs between two places, and `origin/`, which two URLs are
+  of one origin. The TypeScript package `@nightworksio/lunarlight-url`
   carries the crate's parser, state for state, with `Position`, `Origin`
   and the error's kinds, and answers every one of the same vectors; it
   reads a host past ASCII through the `idna` package's `toAscii`.

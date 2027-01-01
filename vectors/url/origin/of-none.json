@@ -1,0 +1,67 @@
+{
+  "component": "url",
+  "case": "origin/of-none",
+  "input": {
+    "pairs": [
+      [
+        "mailto:a",
+        "mailto:a"
+      ],
+      [
+        "file:///a",
+        "file:///a"
+      ],
+      [
+        "data:,a",
+        "https://example.com/"
+      ],
+      [
+        "https://example.com/",
+        "data:,a"
+      ],
+      [
+        "app://host/",
+        "app://host/"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "tuples": [
+          false,
+          false
+        ],
+        "same": false
+      },
+      {
+        "tuples": [
+          false,
+          false
+        ],
+        "same": false
+      },
+      {
+        "tuples": [
+          false,
+          true
+        ],
+        "same": false
+      },
+      {
+        "tuples": [
+          true,
+          false
+        ],
+        "same": false
+      },
+      {
+        "tuples": [
+          false,
+          false
+        ],
+        "same": false
+      }
+    ]
+  }
+}
