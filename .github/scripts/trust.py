@@ -21,7 +21,9 @@ sets it anew.
 A crate or a package whose trusted publisher is this one already is left.
 One of npm's with another publisher is named and left for its owner to
 revoke, and so is this one where it may do more than stage, unless `again`
-is given. From then on a release publishes by trusted publishing alone, and
+is given. One is this repository's where its owner, its name, the workflow
+and the environment all are; npm that says no repository, or nothing that
+can be read, is not taken for an answer, and the package is named. From then on a release publishes by trusted publishing alone, and
 the tokens the first one used are revoked.
 
 It exits 0 when each has its trusted publisher, 1 naming each that has
@@ -72,22 +74,42 @@ def on_crates() -> list[str]:
 MAY = ["createStagedPackage"]
 
 
+def publishers(name: str) -> list[dict] | None:
+    """Each trusted publisher npm names of a package, or None where it does
+    not say. npm writes one JSON document for each, one after another."""
+    listed = subprocess.run(["npm", "trust", "list", name, "--json"], capture_output=True, text=True, check=False)
+    if listed.returncode != 0:
+        return None
+    text, at, found = listed.stdout.strip(), 0, []
+    while at < len(text):
+        try:
+            said, at = json.JSONDecoder().raw_decode(text, at)
+        except json.JSONDecodeError:
+            return None
+        found += said if isinstance(said, list) else [said]
+        at += len(text[at:]) - len(text[at:].lstrip())
+    return found if all(isinstance(each, dict) for each in found) else None
+
+
+def ours_on_npm(config: dict) -> bool:
+    return (str(config.get("repository", "")).lower(), config.get("file"),
+            config.get("environment")) == (f"{OWNER}/{REPOSITORY}", WORKFLOW, "npm")
+
+
 def on_npm(again: bool = False) -> list[str]:
     failed = []
     for name in npm.names():
-        listed = subprocess.run(["npm", "trust", "list", name, "--json"], capture_output=True, text=True,
-                                check=False)
-        try:
-            held = json.loads(listed.stdout) if listed.returncode == 0 and listed.stdout.strip() else []
-        except json.JSONDecodeError:
-            held = []
-        held = held if isinstance(held, list) else [held]
-        own = [config for config in held if config.get("file") == WORKFLOW and config.get("environment") == "npm"]
+        held = publishers(name)
+        if held is None:
+            print(f"trust: npm did not say which trusted publishers {name} has", file=sys.stderr)
+            failed.append(name)
+            continue
+        own = [config for config in held if ours_on_npm(config)]
         if again:
             for config in own:
                 subprocess.run(["npm", "trust", "revoke", name, f"--id={config.get('id')}"], check=False)
             held = [config for config in held if config not in own]
-        elif own and all(config.get("permissions") == MAY for config in own):
+        elif own == held and own and all(config.get("permissions") == MAY for config in own):
             print(f"trust: {name} is staged by {WORKFLOW} already")
             continue
         if held:

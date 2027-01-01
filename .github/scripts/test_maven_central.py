@@ -306,6 +306,31 @@ class Uploaded(unittest.TestCase):
         self.assertEqual(asked[0], ("HEAD", "https://repo1.maven.org/maven2/io/nightworks/lunarlight/"
                                     "lunarlight-engine/0.1.0/lunarlight-engine-0.1.0.pom", {}))
 
+    def test_a_version_that_is_there_is_held_to_the_sum_of_each_file(self):
+        with tempfile.TemporaryDirectory() as scratch, \
+                mock.patch.object(maven, "REPOSITORY", pathlib.Path(scratch)):
+            paths = [path for name in NAMES for path in maven.files(name, AT)]
+            sums = {}
+            for path in paths:
+                file = pathlib.Path(scratch) / path
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_text(path)
+                sums[f"{maven.CENTRAL}/{path}.sha1"] = (200, hashlib.sha1(path.encode()).hexdigest().encode())
+            self.assertEqual(maven.others(AT, NAMES, lambda _, address, __: sums[address]), [])
+            for answer in ((200, b"0" * 40), (404, b""), (200, b"")):
+                with self.subTest(answer=answer):
+                    said = sums | {f"{maven.CENTRAL}/{paths[1]}.sha1": answer}
+                    self.assertEqual(maven.others(AT, NAMES, lambda _, address, __, said=said: said[address]), [paths[1]])
+
+    def test_a_version_of_another_build_fails_the_step(self):
+        secrets = {"MAVEN_CENTRAL_USERNAME": "a name", "MAVEN_CENTRAL_PASSWORD": "a word"}
+        with (mock.patch.dict(os.environ, secrets), mock.patch.object(maven, "version", return_value=AT),
+              mock.patch.object(maven, "there", return_value=True),
+              mock.patch.object(maven, "others", return_value=["a.pom"]),
+              contextlib.redirect_stderr(io.StringIO()) as said):
+            self.assertEqual(maven.main(["upload"]), 1)
+        self.assertIn(f"Maven Central holds another {AT}", said.getvalue())
+
     def test_a_step_without_its_secret_fails_and_names_it(self):
         with mock.patch.dict(os.environ, clear=True), contextlib.redirect_stderr(io.StringIO()) as said:
             self.assertEqual(maven.main(["upload"]), 1)
@@ -319,6 +344,7 @@ class Uploaded(unittest.TestCase):
                   mock.patch.object(maven, "BUNDLE", pathlib.Path(scratch) / "a.zip"),
                   mock.patch.object(maven, "version", return_value=AT),
                   mock.patch.object(maven, "there", return_value=held),
+                  mock.patch.object(maven, "others", return_value=[]),
                   mock.patch.object(maven, "upload", lambda *given, to=uploads: to.append(given)),
                   contextlib.redirect_stdout(io.StringIO()) as said):
                 maven.BUNDLE.write_bytes(b"the zip")

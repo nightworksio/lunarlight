@@ -33,7 +33,10 @@ arguments = sys.argv[1:]
 with open(os.environ["CALLS"], "a") as calls:
     calls.write(" ".join(arguments) + "\\n")
 if arguments[:2] == ["trust", "list"]:
-    print(json.dumps(json.loads(os.environ["TRUSTED"]).get(arguments[2], [])))
+    # A JSON document for each, one after another, as npm writes them.
+    for each in json.loads(os.environ["TRUSTED"]).get(arguments[2], []):
+        print(each if isinstance(each, str) else json.dumps(each, indent=2) + "\\n")
+    sys.exit(int(os.environ.get("UNSAID", "0")))
 """
 
 
@@ -110,7 +113,26 @@ class Trust(unittest.TestCase):
                                   "--env npm --allow-stage-publish --yes")
         self.assertIn("@nightworksio/lunarlight-wasm", made[-1])
 
-    STAGES = {"id": "7", "file": "release.yml", "environment": "npm", "permissions": ["createStagedPackage"]}
+    STAGES = {"id": "7", "type": "github", "repository": "nightworksio/lunarlight", "file": "release.yml", "environment": "npm", "permissions": ["createStagedPackage"]}
+
+    def test_a_publisher_of_another_repository_or_of_none_named_is_not_ours(self):
+        root = HERE.parents[1]
+        name = json.loads(min(root.glob("packages/ts/*/package.json")).read_text())["name"]
+        unnamed = {key: value for key, value in self.STAGES.items() if key != "repository"}
+        for why, held in [("another's", [self.STAGES | {"repository": "someone/lunarlight"}]),
+                          ("another of the owner's", [self.STAGES | {"repository": "nightworksio/other"}]),
+                          ("no repository", [unnamed]),
+                          ("another beside ours", [self.STAGES, self.STAGES | {"repository": "someone/else"}]),
+                          ("what cannot be read", ["npm warn"])]:
+            for again in ([], ["again"]):
+                with self.subTest(why, again=again):
+                    self.calls.unlink(missing_ok=True)
+                    ran = self.trusted("npm", *again, TRUSTED=json.dumps({name: held}))
+                    self.assertEqual(ran.returncode, 1)
+                    self.assertIn(f"no trusted publisher was set for {name}\n", ran.stderr)
+                    made = [line for line in self.calls.read_text().splitlines() if line.startswith(f"trust github {name} ")]
+                    self.assertEqual(made, [])
+        self.assertEqual(self.trusted("npm", TRUSTED="{}", UNSAID="1").returncode, 1)
 
     def test_a_publisher_that_may_do_more_than_stage_is_named_and_one_set_again_is_taken_off_first(self):
         root = HERE.parents[1]

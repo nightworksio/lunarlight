@@ -251,6 +251,18 @@ def there(at: str, published: list[str], ask: Callable = asked) -> bool:
     return status == 200
 
 
+def others(at: str, published: list[str], ask: Callable = asked) -> list[str]:
+    """Each file of the version Maven Central serves of other bytes than the
+    build's, or without the sum it serves beside every file."""
+    wrong = []
+    for path in (path for artifact in published for path in files(artifact, at)):
+        status, answer = ask("GET", f"{CENTRAL}/{path}.sha1", {})
+        own = hashlib.sha1((REPOSITORY / path).read_bytes(), usedforsecurity=False).hexdigest()
+        if status != 200 or answer.decode(errors="replace").split()[:1] != [own]:
+            wrong.append(path)
+    return wrong
+
+
 def secret(name: str) -> str:
     if not (value := os.environ.get(name, "")):
         raise ValueError(f"{name} is not set")
@@ -282,6 +294,10 @@ def main(arguments: list[str]) -> int:
             case ["upload"]:
                 pair = f"{secret('MAVEN_CENTRAL_USERNAME')}:{secret('MAVEN_CENTRAL_PASSWORD')}"
                 if there(at, published):
+                    if wrong := others(at, published):
+                        raise ValueError("\n".join([
+                            f"Maven Central holds another {at} than this build's; where no run of this release "
+                            "published it, find out who did:", *wrong]))
                     print(f"maven: Maven Central holds {at} already")
                 else:
                     print(f"maven: {upload(BUNDLE.read_bytes(), at, base64.b64encode(pair.encode()).decode())}")

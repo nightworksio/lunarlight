@@ -58,6 +58,7 @@ index, and CARGO another cargo, for the tests.
 It exits 0 when every crate is held at its version, 1 saying why where one
 is not, and 2 on a command it does not know."""
 import email.utils
+import hashlib
 import json
 import os
 import pathlib
@@ -170,9 +171,9 @@ def index_path(name: str) -> str:
     return f"{name[:2]}/{name[2:4]}/{name}"
 
 
-def versions(name: str) -> set[str] | None:
-    """The versions the index holds of a crate, or None where it holds no
-    such crate."""
+def versions(name: str) -> dict[str, str] | None:
+    """The versions the index holds of a crate, each with the SHA-256 it says
+    of it, or None where it holds no such crate."""
     index = os.environ.get("CRATES_INDEX", "https://index.crates.io").rstrip("/")
     try:
         with urllib.request.urlopen(urllib.request.Request(f"{index}/{index_path(name)}", headers=AGENT),
@@ -187,7 +188,8 @@ def versions(name: str) -> set[str] | None:
         if isinstance(error.reason, FileNotFoundError):
             return None
         raise
-    return {json.loads(line)["vers"] for line in text.splitlines() if line.strip()}
+    said = [json.loads(line) for line in text.splitlines() if line.strip()]
+    return {each["vers"]: each.get("cksum", "") for each in said}
 
 
 def without(manifest: str, names: list[str]) -> str:
@@ -372,12 +374,33 @@ def verify() -> int:
     return 0
 
 
+def packed_as(crate: Crate, left: list[str], sha256: str) -> bool:
+    """Whether a version crates.io holds is this crate as it is packed here:
+    as its manifest is, or as it is published while crates.io holds none of
+    the dev-dependencies `left`."""
+    original = crate.manifest.read_text()
+    try:
+        for manifest in dict.fromkeys((original, without(original, left) if left else original)):
+            crate.manifest.write_text(manifest)
+            done = cargo("package", "-p", crate.name, "--allow-dirty", "--no-verify", cwd=crate.workspace)
+            if done.returncode != 0:
+                raise Stop(f"{crate.name} cannot be packed")
+            if hashlib.sha256(crate.archive().read_bytes()).hexdigest() == sha256:
+                return True
+        return False
+    finally:
+        crate.manifest.write_text(original)
+
+
 def publish_one(crate: Crate, left: list[str], token: Token, deadline: float) -> None:
+    licences("put", crate.manifest.parent)
     held = versions(crate.name)
     if held is not None and crate.version in held:
+        if not packed_as(crate, left, held[crate.version]):
+            raise Stop(f"crates.io holds another {crate.name} {crate.version} than the one packed here; where no run "
+                       "of this release published it, yank it, and find out who did")
         print(f"crates: crates.io holds {crate.name} {crate.version} already")
         return
-    licences("put", crate.manifest.parent)
     original = crate.manifest.read_text()
     # A dev-dependency crates.io holds is kept: it is the name it checks.
     absent = [name for name in left if versions(name) is None]
