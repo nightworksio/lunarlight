@@ -16,7 +16,7 @@ fn written(line: &str) -> Vec<String> {
         .map(|cluster| {
             cluster
                 .split(' ')
-                .map(|point| char::from_u32(u32::from_str_radix(point, 16).unwrap()).unwrap())
+                .filter_map(|point| char::from_u32(u32::from_str_radix(point, 16).ok()?))
                 .collect()
         })
         .collect()
