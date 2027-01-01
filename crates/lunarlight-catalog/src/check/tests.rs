@@ -1,3 +1,5 @@
+use std::fmt::Write as _;
+
 use super::*;
 use crate::{Limits, source_of};
 
@@ -759,6 +761,29 @@ fn one_translation_says_what_the_check_of_its_catalog_says_of_it() {
             assert_eq!(left(FindingKind::Stale), draft, "{message}");
             assert_eq!(alone.is_empty(), kind.is_none() && !draft, "{message}");
         }
+    }
+}
+
+/// A text a translator typed is anything, so one that is no message is
+/// something found and never a refusal.
+#[test]
+fn a_text_that_does_not_parse_is_found_and_so_is_one_too_long_or_of_other_arguments() {
+    let text = asked();
+    let files = [(SETTINGS, "prefix = \"acme\""), (SOURCE, text.as_str())];
+    let catalog = Catalog::read(files, Limits::new()).unwrap();
+    let entry = catalog.message("a").unwrap();
+    for (message, kind) in [
+        ("{$n", FindingKind::BadMessage),
+        ("}", FindingKind::BadMessage),
+        (".match", FindingKind::BadMessage),
+        ("er zijn er veel te veel {$n}: {$who}", FindingKind::TooLong),
+        ("{$n}: {$wie}", FindingKind::OtherArguments),
+        ("", FindingKind::OtherArguments),
+    ] {
+        let written = Translated::of(entry, message, State::Reviewed);
+        let found = check_translation(entry, &"nl".parse().unwrap(), &written);
+        assert!(found.iter().any(|one| one.kind() == kind), "{message}");
+        assert!(found.iter().all(|one| one.id() == "a"), "{message}");
     }
 }
 
