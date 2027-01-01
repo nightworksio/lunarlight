@@ -38,28 +38,36 @@ describe('lines', () => {
 
     test("a format's lines are one count to the bound and to its errors", () => {
         // A lone `\r` ends a line where the format says so, and not where it does not.
-        expect(said(() => within('a\rb\rc', new Limits().lines(2), 'all'))).toEqual([
-            'too_many_lines',
-            3,
-            1,
-        ]);
-        expect(said(() => within('a\rb\rc', new Limits().lines(3), 'all'))).toBeUndefined();
-        expect(said(() => within('a\rb\rc', new Limits().lines(1), 'newline'))).toBeUndefined();
-        expect(said(() => within('a\rbc', new Limits().bytes(3), 'all'))).toEqual([
-            'too_large',
-            2,
-            2,
-        ]);
-        expect(said(() => within('a\rbc', new Limits().bytes(3), 'newline'))).toEqual([
-            'too_large',
-            1,
-            4,
-        ]);
-        expect(said(() => within('a\r\nb', new Limits().lines(1), 'all'))).toEqual([
-            'too_many_lines',
-            2,
-            1,
-        ]);
+        expect(
+            said(() => {
+                within('a\rb\rc', new Limits().lines(2), 'all');
+            }),
+        ).toEqual(['too_many_lines', 3, 1]);
+        expect(
+            said(() => {
+                within('a\rb\rc', new Limits().lines(3), 'all');
+            }),
+        ).toBeUndefined();
+        expect(
+            said(() => {
+                within('a\rb\rc', new Limits().lines(1), 'newline');
+            }),
+        ).toBeUndefined();
+        expect(
+            said(() => {
+                within('a\rbc', new Limits().bytes(3), 'all');
+            }),
+        ).toEqual(['too_large', 2, 2]);
+        expect(
+            said(() => {
+                within('a\rbc', new Limits().bytes(3), 'newline');
+            }),
+        ).toEqual(['too_large', 1, 4]);
+        expect(
+            said(() => {
+                within('a\r\nb', new Limits().lines(1), 'all');
+            }),
+        ).toEqual(['too_many_lines', 2, 1]);
     });
 
     test('a line starts past a `\\r` as past a `\\n`', () => {
