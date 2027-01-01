@@ -41,8 +41,8 @@ func TestASpellingGoesWhereItsSecretMayForAsLongAsItMay(t *testing.T) {
 			t.Errorf("a spelling is bound to %v, not %v", got, hosts)
 		}
 	}
-	spelled, err := redact.Spelled(t.Context(), "a b", "url")
-	if err != nil || spelled != "a%20b" {
-		t.Errorf("a b spelled url is %q, %v", spelled, err)
+	spelled, err := redact.Spelled(t.Context(), "a b", "base64")
+	if err != nil || spelled != "YSBi" {
+		t.Errorf("a b spelled base64 is %q, %v", spelled, err)
 	}
 }
