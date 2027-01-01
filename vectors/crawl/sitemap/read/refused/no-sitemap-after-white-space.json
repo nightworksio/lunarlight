@@ -1,0 +1,11 @@
+{
+  "component": "crawl",
+  "case": "sitemap/read/refused/no-sitemap-after-white-space",
+  "input": {
+    "text": "\n\n<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<rss/>"
+  },
+  "expect": {
+    "error": "not_a_sitemap",
+    "line": 4
+  }
+}

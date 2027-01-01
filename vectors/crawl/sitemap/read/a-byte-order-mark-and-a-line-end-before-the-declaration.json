@@ -1,0 +1,22 @@
+{
+  "component": "crawl",
+  "case": "sitemap/read/a-byte-order-mark-and-a-line-end-before-the-declaration",
+  "input": {
+    "text": "﻿\n<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset><url><loc>https://e.example/</loc></url></urlset>\n"
+  },
+  "expect": {
+    "ok": {
+      "index": false,
+      "skipped": 0,
+      "entries": [
+        {
+          "loc": "https://e.example/",
+          "lastmod": null,
+          "changefreq": null,
+          "priority": null,
+          "images": []
+        }
+      ]
+    }
+  }
+}

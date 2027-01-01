@@ -1,0 +1,22 @@
+{
+  "component": "crawl",
+  "case": "sitemap/read/comments-that-hold-two-dashes",
+  "input": {
+    "text": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!-- made by x -- y -->\n<urlset><!-----><url><!-- a---><loc>https://e.example/</loc></url></urlset>\n"
+  },
+  "expect": {
+    "ok": {
+      "index": false,
+      "skipped": 0,
+      "entries": [
+        {
+          "loc": "https://e.example/",
+          "lastmod": null,
+          "changefreq": null,
+          "priority": null,
+          "images": []
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "component": "config",
+  "case": "where/path/get/xml-two-dashes-in-a-comment",
+  "input": {
+    "format": "xml",
+    "text": "<a>\n<!-- x -- y -->b</a>",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "at": 11,
+      "column": 8,
+      "error": "xml",
+      "line": 2,
+      "path": null
+    }
+  }
+}
