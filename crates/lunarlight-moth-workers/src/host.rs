@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use http::request::Parts;
 use lunarlight_clock::{Clock, SystemClock};
-use lunarlight_moth::{App, Hold, JobError, Log as _, StartError, Unheld, Wake, note_panics};
+use lunarlight_moth::{App, Hold, JobError, Line, Log as _, StartError, Unheld, Wake, note_panics};
 use lunarlight_moth_fetch_handler::{Build, Console, Erased, Gate, told};
 use lunarlight_moth_queue::AppQueues as _;
 use lunarlight_queue::{Backlog, Once};
@@ -25,6 +25,12 @@ use crate::jobs::{Crons, MINUTE};
 use crate::objects::{Alarm, Answers, Calls};
 use crate::polling::Polling;
 use crate::settle::Marked;
+
+/// Writes `line` on the console: one function, so that a panic of an isolate that
+/// serves several applications is written once.
+fn console(line: &Line) {
+    Console.write(line);
+}
 
 /// An application as a Worker serves it: the application, and what the
 /// Worker does beside it with its cron trigger, its queues and its Durable
@@ -197,7 +203,7 @@ impl<C: Send + Sync + 'static, K: Hold> Worker<C, K> {
     /// The same, started: its start steps run.
     async fn start(self) -> Result<Host, StartError> {
         let app = self.app.start(runs()).await?;
-        app.note_panics(|line| Console.write(line));
+        app.note_panics(console);
         let left = Arc::new(Mutex::new(Vec::new()));
         let keeps = Arc::clone(&left);
         app.waking_left(move |wake| {
@@ -313,8 +319,8 @@ thread_local! {
 pub(crate) async fn started(env: &Env, build: &dyn Starts) -> Option<Rc<Host>> {
     let gate = STARTED.with(Rc::clone);
     gate.started(|| async {
-        // The application's own redactor takes this over once it started.
-        note_panics(|line| Console.write(line));
+        // The rules of each application that started take this over.
+        note_panics(console);
         match build.starting(env).await {
             Ok(host) => Some(Rc::new(host)),
             Err(Unstarted::Unbuilt(None)) => {
