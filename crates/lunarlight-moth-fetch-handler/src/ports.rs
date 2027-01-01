@@ -115,7 +115,22 @@ impl Ports {
     /// [`Unported::Unbound`] where no `fetch` was handed in, and
     /// [`Unported::Unkept`] where the policy asks what `fetch` cannot keep.
     pub fn http(&self, policy: Policy) -> Result<Egress<FetchHttp, Timed<FetchTimer>>, Unported> {
-        let fetch = self.function("fetch")?;
+        self.http_named("fetch", policy)
+    }
+
+    /// The same, through the `fetch` handed in as the port `name`: for an
+    /// application that is handed two, one for its own servers and one that
+    /// checks where a name leads, for the places anybody else may name.
+    ///
+    /// # Errors
+    ///
+    /// As [`http`](Self::http), [`Unported::Unbound`] naming `name`.
+    pub fn http_named(
+        &self,
+        name: &str,
+        policy: Policy,
+    ) -> Result<Egress<FetchHttp, Timed<FetchTimer>>, Unported> {
+        let fetch = self.function(name)?;
         Ok(client_through(policy, fetch)?)
     }
 
@@ -129,7 +144,21 @@ impl Ports {
     /// [`Unported::Unkept`] where the policy asks what the opener cannot
     /// keep.
     pub fn sockets(&self, policy: Policy) -> Result<Egress<Workers, NoResolver>, Unported> {
-        let connect = self.function("connect")?;
+        self.sockets_named("connect", policy)
+    }
+
+    /// The same, through the `connect` handed in as the port `name`, as
+    /// [`http_named`](Self::http_named) does with a `fetch`.
+    ///
+    /// # Errors
+    ///
+    /// As [`sockets`](Self::sockets), [`Unported::Unbound`] naming `name`.
+    pub fn sockets_named(
+        &self,
+        name: &str,
+        policy: Policy,
+    ) -> Result<Egress<Workers, NoResolver>, Unported> {
+        let connect = self.function(name)?;
         Ok(lunarlight_egress_workers::client(policy, connect)?)
     }
 

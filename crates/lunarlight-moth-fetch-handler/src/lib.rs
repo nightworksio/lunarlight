@@ -79,6 +79,8 @@
 //!   `lunarlight-egress-fetch` of, and `connect`, a socket opener of the
 //!   shape `cloudflare:sockets`' `connect` has, which `Ports::sockets` makes
 //!   one of `lunarlight-egress-workers` of. Each is held to an egress policy.
+//!   `Ports::http_named` and `Ports::sockets_named` take one handed in under
+//!   another name, for an application that has two of a kind.
 //! - **Configuration**: `vars`, read by `Ports::var`, and `secret(name)`, by
 //!   `Ports::secret`, which waits where it answers a promise, kept where it
 //!   cannot be printed.
