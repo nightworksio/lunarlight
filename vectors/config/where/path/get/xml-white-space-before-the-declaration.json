@@ -1,0 +1,20 @@
+{
+  "component": "config",
+  "case": "where/path/get/xml-white-space-before-the-declaration",
+  "input": {
+    "format": "xml",
+    "text": "\n<?xml version=\"1.0\"?>\n<a>b</a>",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "at": 1,
+      "column": 1,
+      "error": "xml",
+      "line": 2,
+      "path": null
+    }
+  }
+}

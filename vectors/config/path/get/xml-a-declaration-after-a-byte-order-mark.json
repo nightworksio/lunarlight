@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "path/get/xml-a-declaration-after-a-byte-order-mark",
+  "input": {
+    "format": "xml",
+    "text": "﻿<?xml version=\"1.0\"?>\n<a>b</a>",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": "b"
+  }
+}
