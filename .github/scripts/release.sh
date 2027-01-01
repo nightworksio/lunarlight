@@ -23,7 +23,8 @@
 #
 # It needs TAG, the release's tag, and GH_TOKEN, a token that may write to
 # the release, what bindings/php/build.sh or bindings/wasm/bundle.sh needs,
-# and the cargo-about .github/scripts/install-tool.sh installs. With
+# and the cargo-about .github/scripts/install-tool.sh installs; for an archive
+# of the extension on Linux, docker too (bindings/php/oldest.sh). With
 # DRY_RUN=1 it builds and packs, and says what it would attach; a bundle
 # of a run that is no release's keeps the version its package.json says.
 set -euo pipefail
@@ -121,6 +122,11 @@ case "$what" in
 esac
 
 .github/scripts/licences.py check "$archive"
+# What does not load on the oldest glibc an archive is promised on is attached
+# nowhere.
+if [[ "${LUNARLIGHT_OLDEST_GLIBC:-}" == 1 ]]; then
+  bindings/php/oldest.sh "$archive"
+fi
 
 # The archive, for the step that attests where it was built.
 if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
