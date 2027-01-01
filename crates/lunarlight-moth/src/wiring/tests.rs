@@ -727,7 +727,7 @@ fn what_middleware_asks_of_a_change_is_needed_of_each_route_that_changes_somethi
         .unwrap();
     assert_eq!(unwired(first), [format!("POST /naked {what}")]);
     let met = App::new(()).admitting_first::<Vouching>(&[]).unwrap();
-    assert!(unwired(changing(met).before(VouchedActs)).is_empty());
+    assert_eq!(unwired(changing(met).before(VouchedActs)), [""; 0]);
 }
 
 /// Middleware that reads who a request acts for and vouches for it itself.
