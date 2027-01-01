@@ -346,10 +346,10 @@ fn a_model_is_judged_by_its_latest_report_where_the_list_says_so() {
         [UpdateAvailable, AttestationKeyCompromise]
     );
     assert_eq!(judged(same), (false, false));
-    let undated = dated(model(), AttestationKeyCompromise, None);
-    assert_eq!(undated.latest_at(now()), [AttestationKeyCompromise]);
-    let undated = dated(undated, FidoCertified, Some("2026-04-01"));
-    assert_eq!(judged(undated), (false, false));
+    let always = dated(model(), AttestationKeyCompromise, None);
+    assert_eq!(always.latest_at(now()), [AttestationKeyCompromise]);
+    let always = dated(always, FidoCertified, Some("2026-04-01"));
+    assert_eq!(judged(always), (false, false));
     let coming = dated(breached(), UpdateAvailable, Some("2027-01-16"));
     assert_eq!(judged(coming), (false, false));
     assert_eq!(model().latest_at(now()), []);
