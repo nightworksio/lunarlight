@@ -56,11 +56,20 @@
 //!
 //! A value among the messages that this crate did not write, or cannot read,
 //! as one cut short by its host, stops no claim. Its entry is let go of, and it
-//! is listed among those set aside, as [`AsideKind::Unreadable`] and with no
-//! body, until it is let go of: nothing here can take it up, and only whoever
+//! is listed among those set aside, as
+//! [`AsideKind::Unreadable`](crate::AsideKind::Unreadable) and with no body,
+//! until it is let go of: nothing here can take it up, and only whoever
 //! reads it knows whether it may be. A key among the messages or their marks
 //! that is no message's is passed over, and one in the index that is no entry
 //! is let go of.
+//!
+//! A message is one value with all that is told of it, and a store holds a
+//! value of so many bytes. So one is sent only where it leaves 512 of them, and
+//! the reason it is set aside for is cut to what is left. Where a store refuses
+//! to have the next claim of a message written, the claim lets go of its entry
+//! and takes the others: it is tried again once it is looked over. One that is
+//! due, and whose next claim is more than the store holds, is listed among those
+//! set aside, and is taken up again with no try counted, or let go of.
 //!
 //! A message whose work is done is written so first, which is the one write
 //! that says it, and its mark is made and its value deleted after. A consumer
@@ -89,7 +98,7 @@ use std::time::Duration;
 use lunarlight_clock::Clock;
 use lunarlight_store::due::{self, Reading, Stretch};
 use lunarlight_store::{
-    Current, Kv, MemoryKv, PageSize, Stamped, StoreError, Together, Versionstamp, Write,
+    Current, FailedKind, Kv, MemoryKv, PageSize, Stamped, StoreError, Together, Versionstamp, Write,
 };
 
 use crate::backlog::{Backlog, Claim};
@@ -98,9 +107,10 @@ use crate::consumer::Delivery;
 use crate::message::DeadLetter;
 use crate::name::{MessageId, QueueName};
 use crate::sender::{Outgoing, Sender, SenderError};
-use crate::table::{NoVisibility, UNREADABLE, later, millis};
-use crate::tries::{Aside, AsideKind, Verdict};
+use crate::table::{NoVisibility, later, millis};
+use crate::tries::Verdict;
 
+mod room;
 mod unkept;
 mod walk;
 mod written;
@@ -149,6 +159,11 @@ struct Found {
     id: MessageId,
     row: Row,
     at: Versionstamp,
+}
+
+/// Whether the store answered a write, and the answer was no.
+fn is_refused<T>(wrote: &Result<T, StoreError>) -> bool {
+    matches!(wrote, Err(error) if error.failed() == FailedKind::Refused)
 }
 
 /// A queue kept in a key-value store, its time read through a [`Clock`]: what
@@ -464,7 +479,8 @@ impl<K: Kv, C: Clock> KvQueue<K, C> {
         at: Versionstamp,
     ) -> Result<Option<Versionstamp>, StoreError> {
         let key = self.key(HELD, queue, id);
-        self.kv.set_if(&key, row.written(), Some(at)).await
+        let value = row.fitted(self.kv.most_value());
+        self.kv.set_if(&key, value, Some(at)).await
     }
 
     /// Moves the entry of a message of `queue` from `old` to `new`, once the
@@ -655,23 +671,30 @@ impl<K: Kv, C: Clock> KvQueue<K, C> {
     /// The message and its entry are one write where the store makes them
     /// together, held to there being no mark. Where it does not, or something
     /// of it was not as it was read, they are written one after another, which
-    /// tells what was not.
+    /// tells what was not. Where the store refuses the message as it is counted,
+    /// its entry is let go of, so that it is not the first of every claim.
     async fn claimed(
         &self,
         queue: &QueueName,
         found: Found,
     ) -> Result<Option<Delivery>, StoreError> {
-        let Found { id, mut row, at } = found;
+        let Found { id, row, at } = found;
         let old = Due::of(&id, &row);
-        row.state = State::Waiting(later(self.now(), self.visibility));
-        row.attempts = row.attempts.saturating_add(1);
-        row.claims = row.claims.saturating_add(1);
+        let next = self.next(&row);
+        let row = Row {
+            body: row.body,
+            ..next
+        };
         let new = Due::of(&id, &row);
         let writes = self.waiting(queue, &id, &row, Some(at.clone()));
         if Together::made(&self.kv, writes).await? == Some(true) {
             self.reindexed(queue, old.as_ref(), None).await;
         } else {
-            let Some(at) = self.wrote(queue, &id, &row, at).await? else {
+            let wrote = self.wrote(queue, &id, &row, at).await;
+            if is_refused(&wrote) {
+                self.reindexed(queue, old.as_ref(), None).await;
+            }
+            let Some(at) = wrote? else {
                 return Ok(None);
             };
             self.reindexed(queue, old.as_ref(), new.as_ref()).await;
@@ -715,16 +738,21 @@ impl<K: Kv, C: Clock> KvQueue<K, C> {
             .collect()
     }
 
-    /// Sends `message` to `queue`, once where its id was sent before: the
-    /// message and its entry in one write, held to there being no mark, where
-    /// the store makes them together. Where it does not, or something was there
-    /// already, they are written one after another.
+    /// Sends `message`, whose event is `body`, to `queue`, once where its id was
+    /// sent before: the message and its entry in one write, held to there being
+    /// no mark, where the store makes them together. Where it does not, or
+    /// something was there already, they are written one after another.
     ///
     /// The message is then written before its mark is looked for: a consumer
     /// makes the mark before it lets go of the message, or with it, so whoever
     /// finds the place free finds the mark as well. Its entry is written last,
     /// as every entry is after its message.
-    async fn sent(&self, queue: &QueueName, message: &Outgoing) -> Result<(), StoreError> {
+    async fn sent(
+        &self,
+        queue: &QueueName,
+        message: &Outgoing,
+        body: String,
+    ) -> Result<(), StoreError> {
         let now = self.now();
         let due = later(now, millis(message.delay()));
         let row = Row {
@@ -732,7 +760,7 @@ impl<K: Kv, C: Clock> KvQueue<K, C> {
             attempts: 0,
             claims: now,
             sent_at: now,
-            body: message.envelope(),
+            body,
         };
         let writes = self.waiting(queue, message.id(), &row, None);
         if Together::made(&self.kv, writes).await? == Some(true) {
@@ -777,17 +805,24 @@ impl<K: Kv, C: Clock> Backlog for KvQueue<K, C> {
             // old mark that is still there keeps no message from being done.
             let _ = self.cleared(queue).await;
         }
-        let mut claimed = Vec::with_capacity(due.len());
+        let (mut claimed, mut refused) = (Vec::with_capacity(due.len()), None);
         for found in due {
             let sent = found.row.sent_at;
             match self.claimed(queue, found).await {
                 Ok(Some(delivery)) => claimed.push((sent, delivery)),
                 Ok(None) => {}
+                // It is this message the store refuses, and none of the others.
+                Err(error) if error.failed() == FailedKind::Refused => {
+                    refused = refused.or(Some(error));
+                }
                 Err(error) if claimed.is_empty() => return Err(error),
                 // Those claimed already are handed over: their tries are
                 // counted, and nobody else is given them for a while.
                 Err(_) => break,
             }
+        }
+        if let Some(error) = refused.filter(|_| claimed.is_empty()) {
+            return Err(error);
         }
         claimed.sort_by(|(one, first), (other, second)| {
             one.cmp(other).then_with(|| first.id().cmp(second.id()))
@@ -839,27 +874,9 @@ impl<K: Kv, C: Clock> Backlog for KvQueue<K, C> {
             let (read, next) = page.read().await?;
             walk = next;
             for (id, stamped) in read {
-                match Row::read(&stamped.value) {
-                    Some(Row {
-                        state: State::Aside(at, aside),
-                        attempts,
-                        body,
-                        ..
-                    }) => {
-                        let letter =
-                            DeadLetter::new(queue.clone(), id, Some(body), attempts, aside);
-                        // Those of one instant are in the order of their ids alone.
-                        asides.take(at, at, letter);
-                    }
-                    // A value that is no message has no instant, and is told
-                    // of first: no claim takes it up, and it waits for whoever
-                    // reads it to let go of it.
-                    None => {
-                        let unreadable = Aside::new(AsideKind::Unreadable, UNREADABLE);
-                        let letter = DeadLetter::new(queue.clone(), id, None, 0, unreadable);
-                        asides.take(i64::MIN, i64::MIN, letter);
-                    }
-                    Some(_) => {}
+                // Those of one instant are in the order of their ids alone.
+                if let Some((at, letter)) = self.letter(queue, id, &stamped.value) {
+                    asides.take(at, at, letter);
                 }
             }
         }
@@ -871,7 +888,7 @@ impl<K: Kv, C: Clock> Backlog for KvQueue<K, C> {
         let Some((Some(mut row), at)) = self.held(queue, id).await? else {
             return Ok(false);
         };
-        if !matches!(row.state, State::Aside(..)) {
+        if !self.is_aside(&row) {
             return Ok(false);
         }
         row.state = State::Waiting(self.now());
@@ -901,14 +918,9 @@ impl<K: Kv, C: Clock> Backlog for KvQueue<K, C> {
         match self.held(queue, id).await? {
             // One set aside, or a value that is no message, which is listed as
             // one set aside.
-            Some((
-                None
-                | Some(Row {
-                    state: State::Aside(..),
-                    ..
-                }),
-                at,
-            )) => self.kv.delete_if(&self.key(HELD, queue, id), at).await,
+            Some((row, at)) if row.as_ref().is_none_or(|row| self.is_aside(row)) => {
+                self.kv.delete_if(&self.key(HELD, queue, id), at).await
+            }
             _ => Ok(false),
         }
     }
@@ -948,13 +960,27 @@ impl<K: Kv, C: Clock> Backlog for KvQueue<K, C> {
 /// sent, and sending all of them again under their ids sends each once. The
 /// queue's name is written in the index of their names before the first of
 /// them, so that no queue holds a message the index does not name.
+///
+/// None is sent where one of them leaves no room in a value of the store for
+/// what is told of it, 512 bytes of the largest it holds: the sending is
+/// [`Refused`](crate::SenderErrorKind::Refused). One whose id the queue holds
+/// or remembers was sent already, and is passed over whatever its size.
 impl<K: Kv, C: Clock> Sender for KvQueue<K, C> {
     async fn send(&self, queue: &QueueName, messages: Vec<Outgoing>) -> Result<(), SenderError> {
-        if !messages.is_empty() {
+        let mut fitting = Vec::with_capacity(messages.len());
+        for message in &messages {
+            let body = message.envelope();
+            if self.has_room(&body) {
+                fitting.push((message, body));
+            } else if !self.is_known(queue, message.id()).await? {
+                return Err(self.roomless().into());
+            }
+        }
+        if !fitting.is_empty() {
             self.listed(queue).await?;
         }
-        for message in &messages {
-            self.sent(queue, message).await?;
+        for (message, body) in fitting {
+            self.sent(queue, message, body).await?;
         }
         Ok(())
     }

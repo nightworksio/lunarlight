@@ -36,10 +36,23 @@ impl Row {
     /// Its value: a line of what is told of it, the reason it was set aside
     /// for where it was, by its length, and its body.
     pub(super) fn written(&self) -> Vec<u8> {
-        let (word, at, reason) = match &self.state {
-            State::Waiting(due) => ("waiting", due, ""),
-            State::Done(at) => ("done", at, ""),
-            State::Aside(at, aside) => (aside.kind().name(), at, aside.reason()),
+        self.saying(self.reason())
+    }
+
+    /// The reason it was set aside for, or nothing where it was not.
+    pub(super) fn reason(&self) -> &str {
+        match &self.state {
+            State::Waiting(_) | State::Done(_) => "",
+            State::Aside(_, aside) => aside.reason(),
+        }
+    }
+
+    /// Its value, with `reason` as the one it was set aside for.
+    pub(super) fn saying(&self, reason: &str) -> Vec<u8> {
+        let (word, at) = match &self.state {
+            State::Waiting(due) => ("waiting", due),
+            State::Done(at) => ("done", at),
+            State::Aside(at, aside) => (aside.kind().name(), at),
         };
         let Self {
             attempts,
