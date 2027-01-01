@@ -61,7 +61,9 @@
 //!   waits: the caller does, and hands over how many attempts it made. [`file`](mod@file) has the
 //!   sentences every reader of a file says when it cannot read or change one.
 //! - `index`, behind the feature of that name: the error index, and the check
-//!   that no published code is removed or reused.
+//!   that no published code is removed, reused, moved to another `type` or
+//!   answered with another status, and that each `type` points at its code's
+//!   heading on the page.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so each
