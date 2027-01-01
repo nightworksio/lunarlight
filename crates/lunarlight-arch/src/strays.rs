@@ -29,11 +29,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use proc_macro2::{Delimiter, TokenStream, TokenTree};
 
-use crate::source::{Attribute, group, is_ident, is_punct, line, read, shipped, trees};
+use crate::source::{Attribute, all, group, is_ident, is_punct, line, trees};
 use crate::twice;
 use crate::workspace::{ReadError, Workspace};
 
@@ -53,24 +53,16 @@ const ENDS: &[&str] = &["finish", "strays_answered"];
 pub fn findings(workspace: &Workspace) -> Result<Vec<String>, ReadError> {
     let mut found = Vec::new();
     for package in &workspace.packages {
-        let shipped: Vec<PathBuf> = shipped(package)?
-            .into_iter()
-            .map(|(path, _)| path)
-            .collect();
-        let mut built: BTreeMap<String, Vec<Source>> = BTreeMap::new();
-        for path in twice::files(package)? {
-            let test = !shipped.contains(&path);
-            built
-                .entry(together(&package.directory, &path))
-                .or_default()
-                .push(Source {
-                    file: workspace.label(&path),
-                    text: read(&path)?,
-                    test,
-                });
+        let mut built: BTreeMap<String, Vec<Function>> = BTreeMap::new();
+        for file in all(package)? {
+            let functions = built
+                .entry(together(&package.directory, &file.path))
+                .or_default();
+            let label = workspace.label(&file.path);
+            read_into(&label, &file.tokens, !file.shipped, functions);
         }
-        for sources in built.values() {
-            found.extend(unended(sources));
+        for functions in built.values() {
+            found.extend(unended_of(functions));
         }
     }
     Ok(found)
@@ -114,16 +106,27 @@ pub fn unended(sources: &[Source]) -> Vec<String> {
     let mut functions = Vec::new();
     for source in sources {
         if let Ok(stream) = source.text.parse::<TokenStream>() {
-            let place = Place {
-                file: &source.file,
-                owner: None,
-                test: source.test,
-            };
-            walk(&trees(stream), &place, &mut functions);
+            read_into(&source.file, &trees(stream), source.test, &mut functions);
         }
     }
-    let helpers = grown(&functions, |each| each.makes, |each| each.hands_on);
-    let ending = grown(&functions, |each| each.ends, |_| true);
+    unended_of(&functions)
+}
+
+/// Reads the functions of one file's `tokens` into `functions`, all of it
+/// being test code where `test`, and else what is under `#[cfg(test)]`.
+fn read_into(file: &str, tokens: &[TokenTree], test: bool, functions: &mut Vec<Function>) {
+    let place = Place {
+        file,
+        owner: None,
+        test,
+    };
+    walk(tokens, &place, functions);
+}
+
+/// [`unended`], over the functions of files built together.
+fn unended_of(functions: &[Function]) -> Vec<String> {
+    let helpers = grown(functions, |each| each.makes, |each| each.hands_on);
+    let ending = grown(functions, |each| each.ends, |_| true);
     functions
         .iter()
         .filter(|each| !each.hands_on && !each.ends)

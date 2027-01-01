@@ -49,12 +49,12 @@
 
 use proc_macro2::{Delimiter, TokenStream, TokenTree};
 
-use crate::layout::{Facts, Table};
+use crate::layout::{Fact, Facts, Table};
 use crate::source::{
-    Attribute, Finding, Rule, after_prelude, group, is_ident, is_punct, item_end, line, read,
-    shipped, trees,
+    Attribute, Finding, Parsed, Rule, after_prelude, group, is_ident, is_punct, item_end, line,
+    read, shipped, trees,
 };
-use crate::workspace::{ReadError, Workspace};
+use crate::workspace::{Package, ReadError, Workspace};
 
 /// The lint a core crate's root denies, as its tokens are written.
 const ARITHMETIC: [&str; 4] = ["clippy", ":", ":", "arithmetic_side_effects"];
@@ -123,46 +123,75 @@ fn findings_by(table: &Facts, workspace: &Workspace) -> Result<Vec<Finding>, Rea
                 what: "is a core crate's root without `#![deny(clippy::arithmetic_side_effects)]`; an overflow panics in a debug build and wraps in a release one, so deny it and check or saturate each sum".to_owned(),
             });
         }
-        if row.role.is_component() {
-            let items = crate_items(workspace, &shipped(package)?);
-            let closed: Vec<&str> = CLOSED
-                .iter()
-                .filter(|(owner, _)| package.name == format!("{}{owner}", table.prefix))
-                .map(|(_, name)| *name)
-                .collect();
-            found.extend(errors(&items, &closed));
-            let port_crate = package.name == format!("{}port", table.prefix);
-            found.extend(ports(&items, port_crate));
-            found.extend(bounds(&items));
-            found.extend(limits::findings(&items));
-            if package.name != format!("{}withheld", table.prefix) {
-                found.extend(quotes(&items));
-            }
-            if package.name != format!("{}http", table.prefix) {
-                found.extend(carried::findings(&items));
-            }
-            let served: Vec<&str> = SERVED
-                .iter()
-                .filter(|(owner, _)| package.name == format!("{}{owner}", table.prefix))
-                .map(|(_, name)| *name)
-                .collect();
-            found.extend(answered::findings(&items, &served));
+    }
+    let components = components(table, workspace)?;
+    for component in &components {
+        found.extend(held(component, table.prefix));
+    }
+    found.extend(explained::findings(workspace, &components, table.prefix)?);
+    Ok(found)
+}
+
+/// A component of the workspace, its shipped files read into items once for
+/// every rule of this module.
+struct Component<'a> {
+    package: &'a Package,
+    row: &'a Fact,
+    items: Vec<Item>,
+}
+
+/// Every component of the workspace, in its packages' order.
+fn components<'a>(
+    table: &'a Facts,
+    workspace: &'a Workspace,
+) -> Result<Vec<Component<'a>>, ReadError> {
+    let mut found = Vec::new();
+    for package in &workspace.packages {
+        if let Some(row) = table.row(&package.name)
+            && row.role.is_component()
+        {
+            found.push(Component {
+                package,
+                row,
+                items: crate_items(workspace, &shipped(package)?),
+            });
         }
     }
-    found.extend(explained::findings(table, workspace)?);
     Ok(found)
+}
+
+/// Every place one component breaks a rule that is read from its items
+/// alone. A crate the lists of this module name is one of the table's
+/// `prefix`.
+fn held(component: &Component<'_>, prefix: &str) -> Vec<Finding> {
+    let Component { package, items, .. } = component;
+    let short = package.name.strip_prefix(prefix).unwrap_or_default();
+    let listed = |list: &[(&str, &'static str)]| -> Vec<&'static str> {
+        list.iter()
+            .filter(|(owner, _)| *owner == short)
+            .map(|(_, name)| *name)
+            .collect()
+    };
+    let mut found = errors(items, &listed(CLOSED));
+    found.extend(ports(items, short == "port"));
+    found.extend(bounds(items));
+    found.extend(limits::findings(items));
+    if short != "withheld" {
+        found.extend(quotes(items));
+    }
+    if short != "http" {
+        found.extend(carried::findings(items));
+    }
+    found.extend(answered::findings(items, &listed(SERVED)));
+    found
 }
 
 /// Every item of a crate's shipped files. A file that is not Rust holds
 /// none: [`crate::source`] names it.
-fn crate_items(workspace: &Workspace, files: &[(std::path::PathBuf, String)]) -> Vec<Item> {
+fn crate_items(workspace: &Workspace, files: &[Parsed]) -> Vec<Item> {
     files
         .iter()
-        .filter_map(|(path, text)| {
-            let stream = text.parse::<TokenStream>().ok()?;
-            Some(items(&workspace.label(path), &trees(stream)))
-        })
-        .flatten()
+        .flat_map(|file| items(&workspace.label(&file.path), &file.tokens))
         .collect()
 }
 

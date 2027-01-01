@@ -1,4 +1,7 @@
+use std::path::Path;
+
 use super::*;
+use crate::workspace::Package;
 
 /// The pairs `copies` finds between one file and another, each written as
 /// its labels joined by `~`.
@@ -394,60 +397,6 @@ fn a_group_without_delimiters_is_written_as_its_tokens() {
     write(&[invisible], None, &mut Names::new(&kept), &mut grouped);
     assert_eq!(plain, ["$0", "+", "$1"]);
     assert_eq!(grouped, ["", "$0", "+", "$1", ""]);
-}
-
-/// A crate root outside the package's directory is read beside what lies
-/// under it, and one inside it is read once.
-#[test]
-fn a_root_outside_the_directory_is_read_with_what_is_under_it() {
-    let scratch = lunarlight_testkit::Scratch::new("lunarlight-arch-twice-files")
-        .expect("the directory is made");
-    for path in ["crates/a/src/lib.rs", "shared/root.rs"] {
-        scratch.write(path, "").expect("the file is written");
-    }
-    let directory = scratch.join("crates/a");
-    let package = Package {
-        roots: vec![directory.join("src/lib.rs"), scratch.join("shared/root.rs")],
-        directory: directory.clone(),
-        ..Package::default()
-    };
-    assert_eq!(
-        files(&package).expect("every file is read"),
-        [directory.join("src/lib.rs"), scratch.join("shared/root.rs")]
-    );
-}
-
-/// A directory with a manifest of its own is a package to itself, and so
-/// is a project a host's tests build, whose manifest is kept as
-/// `Cargo.toml.txt`: neither is read with the package around it.
-#[test]
-fn a_package_within_the_directory_is_not_read_with_it() {
-    let scratch = lunarlight_testkit::Scratch::new("lunarlight-arch-twice-apart")
-        .expect("the directory is made");
-    for path in [
-        "crates/a/src/lib.rs",
-        "crates/a/tests/inner/Cargo.toml",
-        "crates/a/tests/inner/src/lib.rs",
-        "crates/a/tests/starter/notes/Cargo.toml.txt",
-        "crates/a/tests/starter/notes/src/lib.rs",
-        "crates/a/tests/starter.rs",
-        "crates/a/target/debug/build.rs",
-    ] {
-        scratch.write(path, "").expect("the file is written");
-    }
-    let directory = scratch.join("crates/a");
-    let package = Package {
-        roots: vec![directory.join("src/lib.rs")],
-        directory: directory.clone(),
-        ..Package::default()
-    };
-    assert_eq!(
-        files(&package).expect("every file is read"),
-        [
-            directory.join("src/lib.rs"),
-            directory.join("tests/starter.rs")
-        ]
-    );
 }
 
 /// A list that cannot be read is all the rule says, and no source is read

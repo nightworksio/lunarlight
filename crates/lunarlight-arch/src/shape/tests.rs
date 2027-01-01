@@ -2,7 +2,6 @@ use std::path::{Path, PathBuf};
 
 use super::*;
 use crate::layout::{Role, Row};
-use crate::workspace::Package;
 
 #[test]
 fn a_root_denies_arithmetic_only_with_the_inner_attribute() {
