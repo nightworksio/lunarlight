@@ -68,42 +68,27 @@ type drawnRead struct {
 // Draw is a new session's id, drawn from 32 of random, and its key. It
 // refuses fewer with an [*Error] of kind `unrandom`.
 func Draw(ctx context.Context, random []byte) (Drawn, error) {
-	drawn, err := native.Run(ctx, component, func(f *native.Frame) (Drawn, error) {
-		if _, err := f.Call("lunarlight_session_draw", f.Bytes(random), f.OutBuffer(), f.OutHandle()); err != nil {
-			return Drawn{}, err
-		}
-		// The answer is read before the secrets, whose reading writes over
-		// the buffer it is handed in.
-		var read drawnRead
-		if err := f.TakeJSON(&read); err != nil {
-			return Drawn{}, err
-		}
-		made, err := lend.Taken(f)
-		if err != nil {
-			return Drawn{}, err
-		}
-		if read.ID.Secret < 0 || read.ID.Secret >= len(made) {
-			return Drawn{}, native.Fault("the engine named an id it did not hand over")
-		}
-		return Drawn{ID: secret.New(made[read.ID.Secret]), Key: read.Key}, nil
+	var read drawnRead
+	id, err := native.Run(ctx, component, func(f *native.Frame) (string, error) {
+		named := func(handed []string) (string, error) { return native.At(handed, read.ID.Secret) }
+		return lend.Drawn(f, "lunarlight_session_draw", &read, named, f.Bytes(random))
 	})
-	return drawn, raised(err)
+	if err != nil {
+		return Drawn{}, raised(err)
+	}
+	return Drawn{ID: secret.New(id), Key: read.Key}, nil
 }
 
 // keyed is the key the engine answers request with, each of secrets lent
 // by its place.
 func keyed(ctx context.Context, request map[string]any, secrets []secret.Secret) (string, error) {
-	key, err := native.Run(ctx, component, func(f *native.Frame) (string, error) {
-		if _, err := f.Call("lunarlight_session_key", f.JSON(request), lend.Secrets(f, secrets), f.OutBuffer()); err != nil {
-			return "", err
-		}
-		var read struct {
-			Key string `json:"key"`
-		}
-		err := f.TakeJSON(&read)
-		return read.Key, err
+	type kept struct {
+		Key string `json:"key"`
+	}
+	read, err := native.Run(ctx, component, func(f *native.Frame) (kept, error) {
+		return native.JSONOf[kept](f, "lunarlight_session_key", f.JSON(request), lend.Secrets(f, secrets))
 	})
-	return key, raised(err)
+	return read.Key, raised(err)
 }
 
 // Key is the key the store keeps the session of id under, whatever the
@@ -159,18 +144,14 @@ func StandingOf(ctx context.Context, created, seen, now int64, limits Limits) (S
 	if limits.Absolute != 0 {
 		request["absolute"] = limits.Absolute
 	}
-	standing, err := native.Run(ctx, component, func(f *native.Frame) (Standing, error) {
-		if _, err := f.Call("lunarlight_session_standing", f.JSON(request), f.OutBuffer()); err != nil {
-			return Standing{}, err
-		}
-		var read struct {
-			Standing Stands `json:"standing"`
-			Left     uint64 `json:"left"`
-		}
-		err := f.TakeJSON(&read)
-		return Standing{Stands: read.Standing, Left: read.Left}, err
+	type stood struct {
+		Standing Stands `json:"standing"`
+		Left     uint64 `json:"left"`
+	}
+	read, err := native.Run(ctx, component, func(f *native.Frame) (stood, error) {
+		return native.JSONOf[stood](f, "lunarlight_session_standing", f.JSON(request))
 	})
-	return standing, raised(err)
+	return Standing{Stands: read.Standing, Left: read.Left}, raised(err)
 }
 
 // Sent is where a request was sent from, as the browser says.
