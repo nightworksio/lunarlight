@@ -756,6 +756,19 @@ mod tests {
     use super::*;
 
     #[test]
+    fn an_unread_file_that_is_there_passes_each_below_it_and_one_that_is_not_none() {
+        let fence = |number| Fence::read(number).unwrap();
+        let look = Look {
+            unread: vec![fence("3")],
+            ..Look::default()
+        };
+        let unread = Seized::Unread(fence("3"));
+        assert!(unread.passes(&look, fence("2")));
+        assert!(!unread.passes(&look, fence("4")));
+        assert!(!Seized::Unread(fence("5")).passes(&look, fence("2")));
+    }
+
+    #[test]
     fn a_wait_sleeps_for_its_bound_and_no_longer() {
         let ms = Duration::from_millis;
         let slept = |bound, every| pauses(ms(bound), ms(every)).collect::<Vec<_>>();
