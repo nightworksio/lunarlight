@@ -106,7 +106,9 @@ The others are in [L2 engines](l2.md),
   its images' `loc`, an element known by its local name whatever its
   prefix, and an entry with no `loc` skipped and counted. A document type,
   an entity XML does not define and a root that is neither are refused.
-  `Sitemap::write` writes each address once, an image extension only
+  White space before the XML declaration and `--` in a comment are read
+  past, as in a feed.
+- `Sitemap::write` writes each address once, an image extension only
   where a page has an image (at most 1000 each), every text escaped so it
   closes nothing, and refuses a character XML cannot hold, more entries
   than 50,000 and more bytes than 50 MiB. An `Error` names the line and

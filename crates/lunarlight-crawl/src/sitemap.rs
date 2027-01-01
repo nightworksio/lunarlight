@@ -146,7 +146,9 @@ impl Sitemap {
     /// namespace they are written with, as the readers a site writes for
     /// read them. An entry with no `loc`, or an empty one, is no entry, and
     /// [`skipped`](Self::skipped) counts it. No document type is read, and
-    /// no entity XML does not define.
+    /// no entity XML does not define. White space before the XML declaration
+    /// and `--` in a comment, which XML does not allow and real sitemaps
+    /// have, are read past.
     ///
     /// # Errors
     ///

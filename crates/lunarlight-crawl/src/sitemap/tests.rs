@@ -63,6 +63,28 @@ fn a_prefix_or_a_namespace_does_not_change_what_an_element_is() {
 }
 
 #[test]
+fn white_space_before_the_declaration_and_dashes_in_a_comment_are_read() {
+    for text in [
+        "\n <?xml version=\"1.0\"?><urlset><url><loc>/a</loc></url></urlset>",
+        "\u{feff}\r\n<?xml version=\"1.0\"?><urlset><url><loc>/a</loc></url></urlset>",
+        "<!-- by x -- y --><urlset><url><loc>/a</loc><!----- --></url></urlset>",
+    ] {
+        assert_eq!(read(text).entries(), [Entry::new("/a")], "{text}");
+    }
+    // A place is counted in the text as it is given.
+    let error = Sitemap::read(b"\n\n<?xml version=\"1.0\"?><rss/>", Limits::new()).unwrap_err();
+    assert_eq!(
+        (error.reason(), error.at(), error.line()),
+        (Kind::NotASitemap, 23, 3)
+    );
+    // A declaration after anything but white space is none.
+    assert!(matches!(
+        refused(b"<!-- a --><?xml version=\"1.0\"?><urlset/>", Limits::new()),
+        Kind::Xml(_)
+    ));
+}
+
+#[test]
 fn what_is_no_sitemap_is_refused_by_what_it_is() {
     let limits = Limits::new();
     assert_eq!(refused(b"<rss><channel/></rss>", limits), Kind::NotASitemap);
