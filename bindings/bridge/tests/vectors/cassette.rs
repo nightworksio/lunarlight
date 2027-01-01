@@ -95,24 +95,38 @@ fn replayed(input: &Value, cassette: &Cassette) -> Value {
 }
 
 /// What a scrub of the rules `given` makes of `cassette`: the shapes it
-/// names beside those that ship, and the secrets it knows, each a handle.
+/// names beside those that ship, the secrets it knows and the names it
+/// replaces, each a handle, and what it renumbers and keeps.
 fn scrubbed(given: &Value, cassette: &Cassette) -> Value {
     let shipped: Vec<String> = serde_json::from_str(&standard().unwrap()).unwrap();
     let mut shapes: Vec<Value> = (0..shipped.len())
         .map(|place| json!({ "standard": place }))
         .collect();
     shapes.extend(given["shapes"].as_array().into_iter().flatten().cloned());
-    let known: Vec<Secret> = given["knowing"]
-        .as_array()
-        .into_iter()
-        .flatten()
+    let listed = |name: &str| given[name].as_array().cloned().unwrap_or_default();
+    let (knowing, replacing) = (listed("knowing"), listed("replacing"));
+    let held: Vec<Secret> = knowing
+        .iter()
+        .chain(replacing.iter().map(|pair| &pair[0]))
         .map(|secret| Secret::new(secret.as_str().unwrap().as_bytes(), None))
         .collect();
-    let lent: Vec<&Secret> = known.iter().collect();
-    let scrub = json!({
+    let lent: Vec<&Secret> = held.iter().collect();
+    let replaced = (knowing.len()..).zip(&replacing);
+    let mut scrub = json!({
         "rules": { "shapes": shapes },
-        "knowing": (0..known.len()).collect::<Vec<_>>(),
+        "knowing": (0..knowing.len()).collect::<Vec<_>>(),
+        "replacing": replaced.map(|(place, pair)| json!([place, pair[1]])).collect::<Vec<_>>(),
+        "keeping": listed("keeping"),
+        "showing": listed("showing"),
     });
+    let ids = &given["renumbering"];
+    if ids.is_object() {
+        scrub["renumbering"] =
+            json!({ "digits": [ids["fewest"], ids["most"]], "first": ids["first"] });
+    }
+    if given["at_most"].is_u64() {
+        scrub["at_most"] = given["at_most"].clone();
+    }
     match cassette.scrubbed(&scrub.to_string(), &lent) {
         Ok(scrubbed) => {
             json!({ "ok": serde_json::from_str::<Value>(&scrubbed.exchanges()).unwrap() })
