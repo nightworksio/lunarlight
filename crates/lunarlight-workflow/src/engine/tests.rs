@@ -3,11 +3,11 @@
 //! step it did not record, a try that waits and a sleep, and a step that
 //! fails its instance; the lease that has one runner run an instance is in
 //! `leases`, how an instance's end is written, taken back and forgotten in
-//! `ends`, the index a pass finds what is due by in `due`, what a record
-//! holds, and what is refused of one, in `records`, a store whose largest
-//! value is near an instance's in `room`, an instance another
-//! version of the application wrote in `unread`, and steps asked for at once,
-//! and what a body makes of a stop, in `stops`.
+//! `ends`, the steps a runner left behind in `left`, the index a pass finds
+//! what is due by in `due`, what a record holds, and what is refused of one,
+//! in `records`, a store whose largest value is near an instance's in `room`,
+//! an instance another version of the application wrote in `unread`, and steps
+//! asked for at once, and what a body makes of a stop, in `stops`.
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -28,6 +28,7 @@ use crate::{STANDARD_TRIES, Tries};
 mod due;
 mod ends;
 mod leases;
+mod left;
 mod records;
 mod room;
 mod stops;

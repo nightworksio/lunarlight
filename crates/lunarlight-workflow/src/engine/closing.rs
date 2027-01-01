@@ -6,7 +6,7 @@ use lunarlight_rand::Random;
 use lunarlight_store::{Current, Kv, PageSize, StoreError, Together, Versionstamp, Write};
 
 use super::index::entry;
-use super::{Engine, Kept, Mark, key, steps};
+use super::{Engine, Kept, Mark, key};
 use crate::name::{InstanceId, WorkflowName};
 use crate::stop::Stop;
 
@@ -116,6 +116,10 @@ where
         mark: &Mark,
     ) -> Result<(), StoreError> {
         let (name, id) = (workflow.as_str(), id.as_str());
+        let keeps = matches!(mark, Mark::Failed(Some(failed)) if *failed == kept.start);
+        if !keeps {
+            self.leaving(name, id, &kept.start).await?;
+        }
         let deleted = self
             .kv
             .delete_if(&key(name, "instances", id), versionstamp)
@@ -124,10 +128,10 @@ where
             return Ok(());
         }
         self.reindexed(Some(&entry(name, id, kept)), None).await;
-        if matches!(mark, Mark::Failed(Some(failed)) if *failed == kept.start) {
+        if keeps {
             return Ok(());
         }
-        self.removed(&steps(name, id, &kept.start)).await
+        self.swept(name, id, &kept.start).await
     }
 
     /// Deletes each value under `prefix`, at the versionstamp it is read

@@ -484,6 +484,10 @@ its end, so that a start racing an instance's end does not run it
 again. Forgetting deletes the mark first, at the stamp it read, and the
 steps of its start after, so that a start made meanwhile is its own.
 
+Before an instance's record, mark or failure goes, a note is made of the
+steps that go after it, and the note goes last. A pass looks a few notes
+over, and lets go of the steps a runner that stopped left behind.
+
 A record names the version of its layout, and one of another version is
 refused, by its run, by every pass and by its status, rather than read
 as this one's.
