@@ -2,10 +2,11 @@
 import { Place } from '@nightworksio/lunarlight-lines';
 import { TagError } from '@nightworksio/lunarlight-locale';
 import { codes } from '@nightworksio/lunarlight-problem';
+import { wellFormed } from '@nightworksio/lunarlight-shared';
 import { expect, test } from 'vitest';
 
 import { source } from '../../tools/files.ts';
-import { item, whole } from '../src/chars.ts';
+import { item } from '../src/chars.ts';
 import { LOCALES } from '../src/data.ts';
 import { mistaken } from '../src/mf2.ts';
 import {
@@ -233,7 +234,7 @@ test('each error explains itself as a problem', () => {
 });
 
 test('text is measured as Rust does', () => {
-    expect(whole('a\udc00')).toBe('a�');
+    expect(wellFormed('a\udc00')).toBe('a�');
     expect([item('ab', 1, 'z'), item('ab', 2, 'z'), item('ab', -1, 'z')]).toEqual(['b', 'z', 'z']);
 });
 

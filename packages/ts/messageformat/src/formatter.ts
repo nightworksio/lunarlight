@@ -1,8 +1,9 @@
 // Writing messages for a locale.
 import { Tag } from '@nightworksio/lunarlight-locale';
+import { wellFormed } from '@nightworksio/lunarlight-shared';
 
 import { MOST_CALLS } from './bounds.ts';
-import { nfc, whole } from './chars.ts';
+import { nfc } from './chars.ts';
 import type { MessageError } from './error.ts';
 import {
     Bridge,
@@ -116,7 +117,7 @@ export class Formatter {
     format(message: Message, values: Readonly<Record<string, Value>> = {}): Formatted {
         const named = new Map<string, Held>();
         for (const [name, value] of Object.entries(values)) {
-            named.set(nfc(whole(name)), given(value));
+            named.set(nfc(wellFormed(name)), given(value));
         }
         const bridge = new Bridge(this.#functions);
         const writing = Writing.format(treeOf(message), this.#tag, named, this.#isolate, bridge);

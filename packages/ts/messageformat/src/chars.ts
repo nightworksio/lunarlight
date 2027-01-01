@@ -88,8 +88,3 @@ export function isDigit(code: number): boolean {
 export function nfc(text: string): string {
     return text.normalize('NFC');
 }
-
-/** `text` with half a character as U+FFFD, which is what a string of Rust holds. */
-export function whole(text: string): string {
-    return text.replace(/\p{Cs}/gu, '�');
-}
