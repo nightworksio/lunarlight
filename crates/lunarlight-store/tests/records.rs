@@ -45,11 +45,17 @@ mod records {
     }
 
     fn unreadable() -> RecordError {
-        RecordError::Unreadable(Unfit::new("a count is written in digits"))
+        RecordError::Unreadable {
+            place: 0,
+            unfit: Unfit::new("a count is written in digits"),
+        }
     }
 
     fn unwritable() -> RecordError {
-        RecordError::Unwritable(Unfit::new("a count has two digits at most"))
+        RecordError::Unwritable {
+            place: 0,
+            unfit: Unfit::new("a count has two digits at most"),
+        }
     }
 
     /// What a change fails as that the store may have kept or not.
@@ -667,7 +673,10 @@ mod records {
         let invalid = done(records.get::<String>(&key())).unwrap_err();
         assert_eq!(
             invalid,
-            RecordError::Unreadable(Unfit::new("invalid utf-8 sequence of 1 bytes from index 0"))
+            RecordError::Unreadable {
+                place: 0,
+                unfit: Unfit::new("invalid utf-8 sequence of 1 bytes from index 0")
+            }
         );
 
         let text = "één".to_owned();

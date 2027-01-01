@@ -262,7 +262,7 @@ impl<K: Kv> Records<K> {
     /// lost to another writer, or the write went unanswered and the key holds
     /// something else since.
     pub async fn keep<R: Record>(&self, key: &[String], record: &R) -> Result<(), RecordError> {
-        let bytes = record.to_bytes().map_err(RecordError::Unwritable)?;
+        let bytes = record.to_bytes().map_err(RecordError::unwritable)?;
         let kept = self
             .settle(key, |_| Ok(Step::Write(bytes.clone())))
             .await
@@ -284,7 +284,7 @@ impl<K: Kv> Records<K> {
     /// When the record cannot be written as bytes, the store fails, every try
     /// lost to another writer, or it is not known whether this added it.
     pub async fn add<R: Record>(&self, key: &[String], record: &R) -> Result<bool, RecordError> {
-        let bytes = record.to_bytes().map_err(RecordError::Unwritable)?;
+        let bytes = record.to_bytes().map_err(RecordError::unwritable)?;
         self.settle(key, |held| {
             Ok(match held {
                 Some(_) => Step::Leave,
@@ -333,11 +333,11 @@ impl<K: Kv> Records<K> {
             let held = held
                 .map(R::from_bytes)
                 .transpose()
-                .map_err(RecordError::Unreadable)?;
+                .map_err(RecordError::unreadable)?;
             made = change(held);
             Ok(match &made {
                 Change::Keep(record) => {
-                    Step::Write(record.to_bytes().map_err(RecordError::Unwritable)?)
+                    Step::Write(record.to_bytes().map_err(RecordError::unwritable)?)
                 }
                 Change::Remove => Step::Remove,
                 Change::Leave => Step::Leave,
