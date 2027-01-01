@@ -102,8 +102,13 @@ test('a refusal says why and where, and nothing of the bytes', () => {
     const refused = new CborError('unsorted', 3);
     expect(refused.message).toBe("a map's key is written before the key it follows, at byte 3");
     expect(refused.name).toBe('CborError');
-    expect(new CborError('too_long').message).toBe('the CBOR is longer than is read');
-    expect(new CborError('too_long').at).toBeUndefined();
+    expect(refused.most).toBeUndefined();
+    const long = new CborError('too_long', undefined, 65_536);
+    expect([long.message, long.at, long.most]).toEqual([
+        'the CBOR is longer than is read, which is 65536 bytes',
+        undefined,
+        65_536,
+    ]);
 });
 
 test('an item no node is holds nothing', () => {

@@ -243,7 +243,7 @@ export class Document {
      */
     static readPrefix(given: Uint8Array, limits: Limits = new Limits()): Document {
         if (given.length > limits.mostBytes()) {
-            throw new CborError('too_long');
+            throw new CborError('too_long', undefined, limits.mostBytes());
         }
         // A copy, so that what was read cannot change under the items that borrow from it.
         const bytes = Uint8Array.from(given);
@@ -254,7 +254,7 @@ export class Document {
             const head = readHead(bytes, at);
             check(head, at);
             if (nodes.length >= limits.mostItems()) {
-                throw new CborError('items', at);
+                throw new CborError('items', at, limits.mostItems());
             }
             const node = shape(bytes, head, at, open.length, limits);
             const index = nodes.length;
@@ -413,7 +413,7 @@ function shape(
         case 4:
         case 5: {
             if (depth >= limits.mostDepth()) {
-                throw new CborError('depth', at);
+                throw new CborError('depth', at, limits.mostDepth());
             }
             const count = major === 5 ? 2n * argument : argument;
             if (count > left) {
