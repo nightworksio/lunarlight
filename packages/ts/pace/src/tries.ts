@@ -78,9 +78,19 @@ export class Tries {
         if (named > this.longestNamed) {
             // Each wait is said in whole seconds, as Rust's `Duration::as_secs` counts them, and as
             // a bigint: a service may name more of them than a number counts exactly.
-            const after = BigInt(Math.floor(named / 1000));
-            const longest = BigInt(Math.floor(this.longestNamed / 1000));
-            throw new GivenUp('too_long', messages.workTooLong(after, longest, reason));
+            const asked = BigInt(Math.floor(named / 1000));
+            const most = BigInt(Math.floor(this.longestNamed / 1000));
+            // Whole seconds would say the two are alike, or that no wait is taken. In milliseconds
+            // the one is rounded up and the other down, so the one is always said to be longer.
+            const said =
+                most === 0n || asked === most
+                    ? messages.workTooLongMillis(
+                          BigInt(Math.ceil(named)),
+                          BigInt(Math.floor(this.longestNamed)),
+                          reason,
+                      )
+                    : messages.workTooLong(asked, most, reason);
+            throw new GivenUp('too_long', said);
         }
         return named;
     }

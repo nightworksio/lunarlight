@@ -72,6 +72,12 @@ test.each([
         { after: 2, longest: 3, reason: null },
     ],
     [
+        messages.workTooLongMillis(2, 3, 'x-reason'),
+        'it asked to wait 2ms, longer than the 3ms it may wait: x-reason',
+        'pace.work.too_long_millis',
+        { after: 2, longest: 3, reason: null },
+    ],
+    [
         messages.explainedBudgetWhat(within),
         'The request was not sent: within.',
         'pace.explained.budget.what',

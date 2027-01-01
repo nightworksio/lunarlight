@@ -121,6 +121,20 @@ test('work is given up where it never passes, its tries are spent or it asks too
     expect(givenUp(() => TRIES.decide(3, Failure.after('busy', 13 * HOUR))).kind).toBe('spent');
 });
 
+test.each([
+    [900, 500, '900ms', '500ms'],
+    [1400, 1200, '1400ms', '1200ms'],
+    [1000, 0, '1000ms', '0ms'],
+    [0.002, 0.001, '1ms', '0ms'],
+    [2000, 1999, '2s', '1s'],
+])('a wait of %d ms, longer than %d, is said in %s and %s', (after, longest, asked, most) => {
+    const tries = new Tries(3, BACKOFF, longest);
+    const given = givenUp(() => tries.decide(1, Failure.after('busy', after)));
+    expect(given.message).toBe(
+        `it asked to wait ${asked}, longer than the ${most} it may wait: busy`,
+    );
+});
+
 test('a wait longer than a number counts exactly is given up, and said whole', () => {
     const endless = Failure.after('busy', 1e20);
     const given = givenUp(() => TRIES.decide(1, endless));

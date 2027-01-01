@@ -95,6 +95,15 @@ export function workTooLong(after: number | bigint, longest: number | bigint, re
     ]);
 }
 
+/** The work is one a program tries again where it fails. The numbers are milliseconds. The reason is what the application or a service said, in English. */
+export function workTooLongMillis(after: number | bigint, longest: number | bigint, reason: string): said.Message {
+    return new said.Message('pace.work.too_long_millis', `it asked to wait ${after}ms, longer than the ${longest}ms it may wait: ${reason}`, [
+        said.publicly('after', said.whole(after)),
+        said.publicly('longest', said.whole(longest)),
+        said.privately('reason', said.text(reason)),
+    ]);
+}
+
 /** A run is a piece of work of a program that sends many requests. The reason is one of the messages under `budget`. */
 export function explainedBudgetWhat(reason: said.Sentence): said.Sentence {
     return new said.Sentence('pace.explained.budget.what', `The request was not sent: ${reason.english}.`, [
