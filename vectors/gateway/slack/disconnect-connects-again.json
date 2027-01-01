@@ -95,12 +95,6 @@
         "deadline_ms": 1300,
         "out": [
           {
-            "close": {
-              "code": 1000,
-              "link": 1
-            }
-          },
-          {
             "lost": {
               "cause": "asked",
               "link": 1,
@@ -158,12 +152,6 @@
       {
         "deadline_ms": 2600,
         "out": [
-          {
-            "close": {
-              "code": 1000,
-              "link": 2
-            }
-          },
           {
             "lost": {
               "cause": "asked",
