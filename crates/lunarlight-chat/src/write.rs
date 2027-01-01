@@ -13,7 +13,7 @@ use crate::button::{self, Button};
 use crate::mention::{Mention, Whom};
 
 use crate::answer::MOST_ID_BYTES;
-use crate::target::{Target, Way};
+use crate::target::{ArchiveAfter, Target, Way};
 use crate::thread::{Head, Text};
 use crate::vendor::Vendor;
 
@@ -485,7 +485,7 @@ fn discord(target: &Target, head: &Head, part: &Text, writing: Writing<'_>, firs
     }
     if let (Some(name), true) = (opening, bot) {
         let message = New::Object(members).compact();
-        let minutes = target.archive.map(|after| after.minutes());
+        let minutes = target.archive.map(ArchiveAfter::minutes);
         let mut thread = vec![("name", New::String(name))];
         if let Some(minutes) = minutes {
             thread.push(("auto_archive_duration", New::from(minutes)));

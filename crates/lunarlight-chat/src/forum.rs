@@ -15,7 +15,7 @@ use lunarlight_json::New;
 use crate::act::{Act, segment, under};
 use crate::answer::Posted;
 use crate::error::{Error, Kind};
-use crate::target::{Target, Way};
+use crate::target::{ArchiveAfter, Target, Way};
 use crate::thread::Thread;
 use crate::vendor::{MOST_DISCORD_THREAD_NAME_CHARS, Vendor};
 
@@ -79,7 +79,7 @@ impl Target {
         }
         let id = self.aimed(message)?;
         let name = self.thread_name(name)?;
-        let minutes = self.archive.map(|after| after.minutes());
+        let minutes = self.archive.map(ArchiveAfter::minutes);
         let mut members = vec![("name", New::String(name))];
         if let Some(minutes) = minutes {
             members.push(("auto_archive_duration", New::from(minutes)));
