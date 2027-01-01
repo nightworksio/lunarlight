@@ -659,13 +659,13 @@ fn bcrypt_read(rest: &str) -> Result<PasswordHash, PasswordError> {
     ) else {
         return Err(PasswordError::Malformed);
     };
-    let cost = match cost.as_bytes() {
-        [b'$', number @ .., b'$'] if number.len() == 2 => {
-            lunarlight_bytes::decimal(number, 99).and_then(|cost| u32::try_from(cost).ok())
-        }
-        _ => None,
-    }
-    .ok_or(PasswordError::Malformed)?;
+    // Two digits are left of the four characters, between two `$`.
+    let cost = cost
+        .strip_prefix('$')
+        .and_then(|cost| cost.strip_suffix('$'))
+        .and_then(|cost| lunarlight_bytes::decimal(cost.as_bytes(), 99))
+        .and_then(|cost| u32::try_from(cost).ok())
+        .ok_or(PasswordError::Malformed)?;
     Ok(PasswordHash {
         hashing: Hashing::Bcrypt { cost },
         letter,

@@ -132,6 +132,9 @@ fn what_is_no_form_or_another_variant_is_refused_by_name() {
             PasswordError::Malformed,
         ),
         (format!("$2b$0x{}", &BCRYPT[6..]), PasswordError::Malformed),
+        // A cost that no `$` opens, or that none closes.
+        (format!("$2b+04{}", &BCRYPT[6..]), PasswordError::Malformed),
+        (format!("$2b$04+{}", &BCRYPT[7..]), PasswordError::Malformed),
         (format!("$2b$03{}", &BCRYPT[6..]), PasswordError::Invalid),
         (format!("$2b$17{}", &BCRYPT[6..]), PasswordError::TooCostly),
         (BCRYPT[..59].to_owned(), PasswordError::Malformed),
