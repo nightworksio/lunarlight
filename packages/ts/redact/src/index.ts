@@ -48,7 +48,8 @@
  * own, which shares nothing with its redactor either. The package's own code is for a host that
  * cannot afford the module, and answers the same. It also answers a spelling of a text that holds
  * half of a pair of surrogates, which the module reads as U+FFFD, and a comparison of values the
- * module cannot be handed as JSON.
+ * module cannot be handed as JSON. With {@link requireWasm} it answers nothing, and each of those is
+ * a `TypeError`.
  */
 
 export { Alike, Difference } from './alike.ts';
@@ -67,4 +68,5 @@ export type { KnownAs, KnownValue, SecretValue } from './known.ts';
 export type { Known } from './rules.ts';
 export { type Shape, segmentAfter, shapes } from './shape.ts';
 export { SPELLINGS, type Spelling, spelled, spellings, spellingsInEitherCase } from './spelling.ts';
-export { useWasm, whyNot } from './wasm.ts';
+export { VERSION, requireWasm, useWasm, whyNot } from './wasm.ts';
+export { ModuleRequired } from '@nightworksio/lunarlight-handoff';

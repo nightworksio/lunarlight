@@ -2,12 +2,14 @@
 
 import {
     type Exports,
+    type RequireWasm,
     type UseWasm,
     type WhyNot,
     handoff,
     through as handed,
 } from '@nightworksio/lunarlight-handoff';
 import { REDACTED } from '@nightworksio/lunarlight-secret';
+import { isWellFormed } from '@nightworksio/lunarlight-shared';
 
 import type { Engine, Options, Sighting, Stream } from './engine.ts';
 import { RuleError, TooMany } from './error.ts';
@@ -91,12 +93,41 @@ const taken = handoff<Module>('redact', VERSION, [
  * `import('@nightworksio/lunarlight-wasm')`. A module that is missing, not started, built without
  * the redactor, of another version or broken off is refused, and the package's own code is used,
  * which answers the same: {@link whyNot} says which of those it was. The call made last decides,
- * whichever settles first, and one that is refused puts the package's own code back.
+ * whichever settles first, and one that is refused puts the package's own code back. With
+ * `required`, it is {@link requireWasm}.
  */
 export const useWasm: UseWasm = taken.useWasm;
 
+/**
+ * Takes a module as {@link useWasm} does, and from now on requires one: where it is refused, this
+ * rejects with a `ModuleRequired`, and so does every later call that finds none in use, so that the
+ * package's own code never answers in the module's place, for as long as the package is loaded.
+ *
+ * What the module cannot be handed, a text to spell that holds half of a character or a value to
+ * compare that is no JSON, is then a `TypeError`.
+ */
+export const requireWasm: RequireWasm = taken.requireWasm;
+
 /** Why no module answers, in words for a log, or nothing where one does. */
 export const whyNot: WhyNot = taken.whyNot;
+
+/**
+ * Whether the module is asked for what it can be handed where `can` says so. What it cannot, the
+ * package's own code answers, and nothing does where a module is required.
+ *
+ * @throws TypeError, which says that a module reads `what` alone, where one is required.
+ */
+export function handable(can: boolean, what: string): boolean {
+    if (!can && taken.required()) {
+        throw new TypeError(`a module that is required reads ${what} alone`);
+    }
+    return can;
+}
+
+/** Whether the module can be handed `value` to spell: it reads half of a character as U+FFFD. */
+function spellable(value: string): boolean {
+    return handable(isWellFormed(value), 'whole characters');
+}
 
 /** The engine of a redactor made now, from `options`. */
 export function engine(options: Options): Engine {
@@ -138,19 +169,20 @@ export function alikeOf(
 }
 
 /**
- * `value` as the module writes it in `spelling`, where a module is in use. The module holds the
- * value as a secret while it spells it, and hands the spelling back as a text of its own.
+ * `value` as the module writes it in `spelling`, where a module is in use and can be handed it. The
+ * module holds the value as a secret while it spells it, and hands the spelling back as a text of
+ * its own.
  */
 export function spelledBy(value: string, spelling: string): string | undefined {
     const module = taken.module();
-    return module === undefined
+    return module === undefined || !spellable(value)
         ? undefined
         : through(module, () => module.spelled(spelling, value, undefined));
 }
 
 /**
  * Every spelling the module writes of `value`, a secret under `name` where it has one, where a
- * module is in use: each handed back as a text of its own, never inside JSON.
+ * module is in use and can be handed it: each handed back as a text of its own, never inside JSON.
  */
 export function spellingsBy(
     value: string,
@@ -158,7 +190,7 @@ export function spellingsBy(
     eitherCase: boolean,
 ): string[] | undefined {
     const module = taken.module();
-    return module === undefined
+    return module === undefined || !spellable(value)
         ? undefined
         : through(module, () => module.spellings(value, name, eitherCase));
 }

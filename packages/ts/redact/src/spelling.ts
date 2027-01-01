@@ -8,9 +8,8 @@
 //
 // Where the wasm module is in use, the module spells a value, unless it holds half of a pair of
 // surrogates: the module reads a text as UTF-8, where such a half is U+FFFD, so the package's own
-// code writes it as it is where a spelling keeps it.
+// code writes it as it is where a spelling keeps it, and refuses it where the module is required.
 
-import { isWellFormed } from '@nightworksio/lunarlight-shared';
 import type { Secret } from '@nightworksio/lunarlight-secret';
 
 import { isBlank } from './bytes.ts';
@@ -34,12 +33,11 @@ export { SPELLINGS } from './spelled.ts';
 /**
  * `value` as `spelling` writes it.
  *
- * @throws TypeError for a spelling there is not.
+ * @throws TypeError for a spelling there is not, and where the module is required and `value` holds
+ * half of a pair of surrogates.
  */
 export function spelled(value: string, spelling: Spelling): string {
-    return (
-        (isWellFormed(value) ? spelledBy(value, spelling) : undefined) ?? written(value, spelling)
-    );
+    return spelledBy(value, spelling) ?? written(value, spelling);
 }
 
 /**
@@ -72,7 +70,7 @@ export function spellingsInEitherCase(secret: Secret): Secret[] {
 function each(secret: Secret, eitherCase: boolean): Secret[] {
     const value = secret.expose();
     const spelled =
-        (isWellFormed(value) ? spellingsBy(value, secret.name, eitherCase) : undefined) ??
+        spellingsBy(value, secret.name, eitherCase) ??
         (isBlank(value) ? [] : texts(value, eitherCase));
     return spelled.map((text) => secret.derived(text));
 }

@@ -236,9 +236,12 @@ The Rust crate, built as `@nightworksio/lunarlight-wasm`, is the engine
 wherever it can be loaded. Hand it over once, started:
 
 ```ts
-import { useWasm } from '@nightworksio/lunarlight-redact';
+import { requireWasm, useWasm } from '@nightworksio/lunarlight-redact';
 
 await useWasm(import('@nightworksio/lunarlight-wasm')); // true where it is used
+
+// Or, where the package's own code must never answer in its place:
+await requireWasm(import('@nightworksio/lunarlight-wasm'));
 ```
 
 Every `Redactor`, `Gate` and `Alike` made after that, and every spelling asked
@@ -263,6 +266,16 @@ it was made with.
 A module that breaks off where it panicked is asked nothing more: that call and
 every later one throws an error of the kind `fault`, until a module started
 anew is handed over, and `whyNot()` says so.
+
+`requireWasm(module)`, or `useWasm(module, { required: true })`, requires the
+module from then on, for as long as the package is loaded. A module that is
+refused rejects with a `ModuleRequired`, whose `kind` is `module_required`, and
+so does everything made or asked for that finds no module in use.
+
+What the module cannot be handed, a value to spell with half of a pair of
+surrogates or one to compare that is no JSON, is then a `TypeError`. What was
+made before keeps its engine, so require the module before the first redactor
+is made.
 
 What JavaScript means beyond JSON is settled once, before either engine is
 asked, so the module and the package's own code are handed the same JSON:
