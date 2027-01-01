@@ -2,7 +2,8 @@
 //! description for the test that runs each client and for the test that
 //! holds the client in Rust to what its generator writes.
 
-use lunarlight_contract::{Carrier, Contract, Error, Held, Keyed, Operation, Typed, Types};
+use lunarlight_contract::{Carrier, Contract, Error, Held, Keyed, Operation, Typed};
+use lunarlight_typed::Types;
 
 /// A note, with a member whose JSON name is no identifier and a map.
 pub struct Note;

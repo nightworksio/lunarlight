@@ -212,6 +212,13 @@ pub use delivery::Delivery;
 pub use diff::{Breaking, Change, Diff, Difference, diff, diff_on};
 pub use error::{Error, Kind};
 pub use limits::Limits;
+pub use members::{ERRORS, ERRORS_CUT, POINTER, REASON};
+pub use openapi::Version;
+pub use operation::{Declined, Form, Held, Method, Operation, Query, Refusal, Success};
+pub use rules::{Ruling, is_rule_kind, rule_kinds};
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
 /// The languages a client is written in: `lunarlight-codegen`'s, so that a
 /// caller names one as every generator does.
 pub use lunarlight_codegen::Language;
@@ -224,11 +231,7 @@ pub use lunarlight_schema::What;
 /// A type and its schema, `lunarlight-typed`'s, so that a program says its
 /// types the one way whatever describes them; and a format one names that
 /// is not known.
-pub use lunarlight_typed::{Described, Typed, Types, Unknown};
-pub use members::{ERRORS, ERRORS_CUT, POINTER, REASON};
-pub use openapi::Version;
-pub use operation::{Declined, Form, Held, Method, Operation, Query, Refusal, Success};
-pub use rules::{Ruling, is_rule_kind, rule_kinds};
+pub use lunarlight_typed::{Described, Typed, Unknown};
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts why an
