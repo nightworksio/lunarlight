@@ -224,8 +224,27 @@ step() {
       ;;
     mutants) (mutated) ;;
     native-coverage)
-      (cd bindings/python && cargo llvm-cov --locked --fail-under-lines 100 --show-missing-lines \
-        --ignore-filename-regex "^$(cd ../.. && pwd)/(crates|bindings/bridge)/")
+      (
+        cd bindings/python
+        mkdir -p target
+        cargo llvm-cov --locked --lcov --output-path target/lcov.info \
+          --ignore-filename-regex "^$(cd ../.. && pwd)/(crates|bindings/bridge)/"
+        # PyO3 writes what each method is called through on the line of its
+        # block's attribute, a refusal of an object of another class among
+        # it, which Python makes before the extension is called. So that
+        # line, which holds no code of ours, is left out.
+        awk '
+          /^SF:/ {
+            file = substr($0, 4)
+            split("", written)
+            for (at = 1; (getline line < file) > 0; at++) if (line == "#[pymethods]") written[at] = 1
+            close(file)
+          }
+          /^DA:/ { split(substr($0, 4), ran, ","); if (ran[1] in written) next }
+          { print }
+        ' target/lcov.info > target/lcov.ours.info
+        python3 ../../.github/scripts/kit-coverage.py target/lcov.ours.info 100
+      )
       ;;
     native-mutants) (cd bindings/python && ../../.github/scripts/kit-mutants.sh cargo mutants --in-place --no-shuffle) ;;
     check) for each in fmt clippy deny vectors lint; do step "$each"; done ;;
