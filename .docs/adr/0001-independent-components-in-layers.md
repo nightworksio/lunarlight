@@ -80,9 +80,10 @@ not bring the others with it.
    build everywhere, out of that component. No core crate names an adapter
    but as a dev-dependency, unless its row in the table lists it.
 
-4. **`problem` is always optional, and `testkit` is never shipped.** A
+4. **`problem` is always optional, and `testkit` is for tests alone.** A
    dependency on `problem` sits behind a feature that is off by default. A
-   dependency on `testkit` is a dev-dependency and nothing else.
+   dependency on `testkit` is a dev-dependency and nothing else. It is on
+   crates.io, so a port written elsewhere runs the suites ours are held to.
 
 5. **No runtime in a core crate.** Every component that is not an
    adapter builds for `wasm32-unknown-unknown` and `wasm32-wasip2`, and

@@ -117,8 +117,8 @@ who takes a dozen components writes a dozen lines and keeps their versions
 in step by hand, while the crate costs nothing: each component is still a
 crate of its own.
 
-**`testkit` in the `lunarlight` crate.** It lost because `testkit` is never
-shipped (ADR-0001, decision 4). A test names it as a dev-dependency.
+**`testkit` in the `lunarlight` crate.** It lost because `testkit` is for
+tests alone (ADR-0001, decision 4). A test names it as a dev-dependency.
 
 ## Consequences
 

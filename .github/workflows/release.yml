@@ -316,7 +316,7 @@ jobs:
   # release that brings one.
   #
   # crates.io creates five new crates at once and one more each ten minutes,
-  # so the first release's 177 take some 28 hours and 40 minutes, and a job
+  # so the first release's 181 take some 29 hours and 20 minutes, and a job
   # may run for six. Each job stops before its limit and says it left some,
   # and the one after it goes on: six of 330 minutes hold 33 hours, and where
   # a job left none the rest are passed over. Each waits for the owner's
