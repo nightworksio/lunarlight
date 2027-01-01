@@ -159,7 +159,8 @@ pub(crate) async fn open(
         .map_err(|why| broken(why.to_string()))?;
     let key = encode_base64(nonce.as_slice());
     let asked = request(handshake, &at, &key).map_err(refused)?;
-    let mut wire = native.wire(&dial, carrying).await?;
+    // The caller's one wait is for the connection and the answer together.
+    let mut wire = native.opened(&dial, &dial.place(), carrying).await?;
     connected.store(true, Ordering::Relaxed);
     let written = async {
         wire.write_all(asked.as_bytes()).await?;

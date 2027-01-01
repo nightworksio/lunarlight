@@ -116,7 +116,9 @@ impl Native {
         opened.unwrap_or_else(|_| Err(unopened(&place)))
     }
 
-    async fn opened(
+    /// The same, for as long as it takes: for a caller that holds more than
+    /// the connection to one wait.
+    pub(crate) async fn opened(
         &self,
         dial: &Dial,
         place: &SecretText,
