@@ -602,6 +602,7 @@ problem = [
   "lunarlight-mailer?/problem",
   "lunarlight-markdown?/problem",
   "lunarlight-mcp?/problem",
+  "lunarlight-mcp-tokio?/problem",
   "lunarlight-merge?/problem",
   "lunarlight-messageformat?/problem",
   "lunarlight-oauth?/problem",
