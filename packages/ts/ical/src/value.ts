@@ -1,5 +1,7 @@
 // The values an event is placed by: a day or a time, and a length.
 
+import { civil, daysIn } from '@nightworksio/lunarlight-calendar';
+import { seconds } from '@nightworksio/lunarlight-schedule';
 import {
     EARLIEST_TIMESTAMP,
     LATEST_TIMESTAMP,
@@ -32,32 +34,8 @@ export function held(at: number): number | undefined {
 /** Which of the four forms RFC 5545 writes a time in, by the name the vectors give it. */
 export type Form = 'date' | 'floating' | 'utc' | 'zoned';
 
-/**
- * Whether `day` is a day of `month` in `year`: one the calendar keeps, and does not roll on from. A
- * day the month has not rolls into another, whose day of the month is another number, and a part of
- * a day is cut off, so the day the moment falls on is `day` only where it is one.
- */
-function named(year: number, month: number, day: number): boolean {
-    return momentOf(year, month, day, 0, 0, 0).getUTCDate() === day;
-}
-
-/**
- * The moment a wall-clock time in UTC is. A year below 100 is a year of its own, which `Date.UTC`
- * would read as one of the 1900s.
- */
-function momentOf(
-    year: number,
-    month: number,
-    day: number,
-    hour: number,
-    minute: number,
-    second: number,
-): Date {
-    const moment = new Date(0);
-    moment.setUTCFullYear(year, month - 1, day);
-    moment.setUTCHours(hour, minute, second, 0);
-    return moment;
-}
+/** The seconds of a day. */
+export const DAY = 86_400;
 
 /** A time's year, month and day, and its hour, minute and second where it has a clock. */
 type Parts = readonly [number, number, number, number?, number?, number?];
@@ -91,7 +69,7 @@ export class When {
         if (
             !wholeWithin(year, -9999, 9999) ||
             !wholeWithin(month, 1, 12) ||
-            !named(year, month, day) ||
+            !wholeWithin(day, 1, daysIn(year, month)) ||
             !wholeWithin(hour, 0, 23) ||
             !wholeWithin(minute, 0, 59) ||
             !wholeWithin(second, 0, 59) ||
@@ -137,16 +115,11 @@ export class When {
      *     9999-12-30T22:00:00Z
      */
     static utc(moment: Date): When {
-        // One past the instants held is no date, whose parts name no time.
-        const second = new Date(Number(held(secondInDate(moment))) * 1000);
-        return new When('utc', [
-            second.getUTCFullYear(),
-            second.getUTCMonth() + 1,
-            second.getUTCDate(),
-            second.getUTCHours(),
-            second.getUTCMinutes(),
-            second.getUTCSeconds(),
-        ]);
+        const second = held(secondInDate(moment));
+        if (second === undefined) {
+            throw new RangeError('the moment is past the instants there are');
+        }
+        return new When('utc', wallParts(second));
     }
 
     /**
@@ -176,7 +149,7 @@ export class When {
         if (this.form !== 'utc') {
             return undefined;
         }
-        return momentOf(this.year, this.month, this.day, this.hour, this.minute, this.second);
+        return new Date(wallSeconds(this) * 1000);
     }
 }
 
@@ -255,7 +228,7 @@ export function bareWhen(value: string): When | undefined {
         }
         const [year = 0, month = 0, day2 = 0, hour = 0, minute = 0, second = 0] = numbers(found);
         const wall = When.floating(year, month, day2, hour, minute, second);
-        return found[7] === '' ? wall : When.utc(momentOf(year, month, day2, hour, minute, second));
+        return found[7] === '' ? wall : When.utc(new Date(wallSeconds(wall) * 1000));
     } catch {
         return undefined;
     }
@@ -282,23 +255,14 @@ export function writtenBare(when: When): string | undefined {
  * clock, or the moment on UTC's clock.
  */
 export function wallSeconds(when: When): number {
-    return Math.floor(
-        momentOf(when.year, when.month, when.day, when.hour, when.minute, when.second).getTime() /
-            1000,
-    );
+    return seconds(when);
 }
 
-/** The parts of the wall clock `seconds` from 1970 as if UTC's: year, month, day, hour, minute, second. */
-export function wallParts(seconds: number): [number, number, number, number, number, number] {
-    const moment = new Date(seconds * 1000);
-    return [
-        moment.getUTCFullYear(),
-        moment.getUTCMonth() + 1,
-        moment.getUTCDate(),
-        moment.getUTCHours(),
-        moment.getUTCMinutes(),
-        moment.getUTCSeconds(),
-    ];
+/** The parts of the wall clock `at` seconds from 1970 as if UTC's: year, month, day, hour, minute, second. */
+export function wallParts(at: number): [number, number, number, number, number, number] {
+    const day = Math.floor(at / DAY);
+    const rest = at - day * DAY;
+    return [...civil(day), Math.floor(rest / 3600), Math.floor((rest % 3600) / 60), rest % 60];
 }
 
 /**

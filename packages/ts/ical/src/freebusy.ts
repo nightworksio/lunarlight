@@ -6,8 +6,7 @@ import { dateAt, epochNanos, LATEST_TIMESTAMP, nanosAt } from '@nightworksio/lun
 import { type BusyPeriod, BUSY_TYPES, busyTypeOf, merged } from './busy.ts';
 import { IcalError } from './error.ts';
 import { Component, Property } from './tree.ts';
-import { Period, readWhen, writtenUtc } from './value.ts';
-import { DAY } from './walk.ts';
+import { DAY, Period, readWhen, writtenUtc } from './value.ts';
 import { listed } from './write.ts';
 
 /** The name of a free/busy component. */
