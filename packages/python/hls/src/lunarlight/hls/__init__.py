@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterable
-from typing import Any, Final, NamedTuple
+from typing import Any, Final, NamedTuple, cast
 
 import lunarlight_native
 from lunarlight.secret import Lent, SecretText
@@ -121,17 +121,11 @@ def read(
     lent = Lent()
     options = _options(address, imported, limits, lent)
     try:
-        answered = json.loads(_native.hls_read(data, options, lent.expose()))
+        # An address resolved against a signed one may hold its secret, so
+        # the answer is a local of no frame, which a traceback would show.
+        return Playlist(**json.loads(_native.hls_read(data, options, lent.expose())))
     except Failure as failure:
         raise _raised(failure) from None
-    return Playlist(
-        answered["kind"],
-        answered["version"],
-        answered["tags"],
-        answered["addresses"],
-        answered["skipped"],
-        answered["variables"],
-    )
 
 
 def rewrite(
@@ -180,10 +174,10 @@ def every(
     lent = Lent()
     options = _options(address, imported, limits, lent)
     try:
-        found: list[dict[str, Any]] = json.loads(_native.hls_every(data, options, lent.expose()))
+        # A local of no frame, as what is read is not.
+        return cast("list[dict[str, Any]]", json.loads(_native.hls_every(data, options, lent.expose())))
     except Failure as failure:
         raise _raised(failure) from None
-    return found
 
 
 def rewrite_every(
