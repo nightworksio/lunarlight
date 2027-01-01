@@ -1,4 +1,5 @@
 use std::cell::Cell;
+use std::ffi::OsStr;
 use std::os::unix::fs::{MetadataExt as _, symlink};
 use std::path::Path;
 
@@ -410,7 +411,7 @@ fn written_through(root: &Path, calls: &Calls<'_>) -> Result<(), lunarlight_file
 fn a_hidden_name_already_taken_is_passed_over_for_the_next() {
     let (_dir, root, _elsewhere) = project("taken-once");
     let tried = Cell::new(0_u32);
-    let create = |here: &_, name: &str, mode| {
+    let create = |here: &_, name: &OsStr, mode| {
         tried.set(tried.get() + 1);
         if tried.get() == 1 {
             Err(Errno::EXIST)
@@ -440,7 +441,7 @@ fn a_hidden_name_already_taken_is_passed_over_for_the_next() {
 fn a_write_whose_every_hidden_name_is_taken_gives_up() {
     let (_dir, root, _elsewhere) = project("taken-always");
     let tried = Cell::new(0_u32);
-    let create = |_: &_, _: &str, _| {
+    let create = |_: &_, _: &OsStr, _| {
         tried.set(tried.get() + 1);
         Err(Errno::EXIST)
     };
@@ -488,7 +489,7 @@ fn a_file_that_cannot_be_given_its_mode_is_taken_away_unwritten() {
 fn a_file_that_cannot_be_written_is_taken_away_and_leaves_the_old_one() {
     let (_dir, root, _elsewhere) = project("unwritten");
     // Opened to be read alone, so that the platform refuses to write to it.
-    let create = |here: &OwnedFd, name: &str, mode| {
+    let create = |here: &OwnedFd, name: &OsStr, mode| {
         (SYSTEM.create)(here, name, mode)?;
         openat(here, name, READING, Mode::empty())
     };

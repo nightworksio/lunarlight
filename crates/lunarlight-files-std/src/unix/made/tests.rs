@@ -1,4 +1,5 @@
 use std::cell::Cell;
+use std::ffi::OsStr;
 use std::io::{Read as _, Write as _};
 use std::os::unix::fs::{MetadataExt as _, symlink};
 use std::path::Path;
@@ -189,12 +190,12 @@ fn created_through(root: &Path, calls: &Calls<'_>) -> Result<bool, FilesError> {
 }
 
 /// What a file system without the rename that refuses to replace answers.
-fn unplaced(_: &OwnedFd, _: &str, _: &OwnedFd, _: &str) -> rustix::io::Result<()> {
+fn unplaced(_: &OwnedFd, _: &OsStr, _: &OwnedFd, _: &OsStr) -> rustix::io::Result<()> {
     Err(Errno::INVAL)
 }
 
 /// What one without hard links answers, on Linux.
-fn unlinked(_: &OwnedFd, _: &str, _: &OwnedFd, _: &str) -> rustix::io::Result<()> {
+fn unlinked(_: &OwnedFd, _: &OsStr, _: &OwnedFd, _: &OsStr) -> rustix::io::Result<()> {
     Err(Errno::PERM)
 }
 
@@ -242,7 +243,7 @@ fn a_file_is_made_new_on_every_file_system_and_what_is_there_is_left() {
 #[test]
 fn a_step_the_platform_refuses_says_so_and_leaves_nothing() {
     let (_dir, root, _elsewhere) = project("create-refused");
-    let place = |_: &_, _: &str, _: &_, _: &str| Err(Errno::IO);
+    let place = |_: &_, _: &OsStr, _: &_, _: &OsStr| Err(Errno::IO);
     let refused = created_through(
         &root,
         &Calls {
@@ -417,7 +418,7 @@ fn a_handle_whose_file_cannot_be_given_its_mode_is_taken_away() {
 #[test]
 fn a_handle_the_platform_refuses_to_make_says_so() {
     let (_dir, root, _elsewhere) = project("open-denied");
-    let create = |_: &_, _: &str, _| Err(Errno::ACCESS);
+    let create = |_: &_, _: &OsStr, _| Err(Errno::ACCESS);
     let refused = opened_new(
         &Directory::new(&root),
         &below("config/new"),
@@ -798,7 +799,7 @@ fn a_file_or_a_directory_is_moved_on_every_file_system_and_never_over_anything()
 #[test]
 fn a_move_the_platform_refuses_says_so_and_moves_nothing() {
     let (_dir, root, _elsewhere) = project("move-refused");
-    let denied = |_: &_, _: &str, _: &_, _: &str| Err(Errno::ACCESS);
+    let denied = |_: &_, _: &OsStr, _: &_, _: &OsStr| Err(Errno::ACCESS);
     let refused = renamed_through(
         &root,
         &Calls {
@@ -840,7 +841,7 @@ fn what_was_swapped_in_for_what_is_moved_stays_at_its_name_on_every_file_system(
 fn a_file_written_at_the_old_name_while_it_is_moved_by_a_link_stays() {
     let (_dir, root, _elsewhere) = project("move-linked-replaced");
     let old = root.join("config/kept.json");
-    let link = |from: &OwnedFd, name: &str, to: &OwnedFd, new: &str| {
+    let link = |from: &OwnedFd, name: &OsStr, to: &OwnedFd, new: &OsStr| {
         (SYSTEM.link)(from, name, to, new)?;
         std::fs::remove_file(&old).unwrap();
         std::fs::write(&old, "newer").unwrap();
@@ -1054,7 +1055,7 @@ fn root_trusts_the_owner_of_the_root_where_it_gives_to_them_and_only_then() {
 fn another_directory_put_where_root_made_one_is_not_given_away() {
     let (_dir, root, _elsewhere) = project("inherit-swapped");
     // What its owner had there takes the place of the one that was made.
-    let make = |here: &OwnedFd, name: &str, bits| {
+    let make = |here: &OwnedFd, name: &OsStr, bits| {
         (SYSTEM.make)(here, name, bits)?;
         std::fs::write(root.join(name).join("theirs"), "theirs").unwrap();
         Ok(())
@@ -1115,7 +1116,7 @@ fn a_file_that_is_to_be_named_whole_is_refused_where_only_an_empty_one_takes_its
     assert!(refused.detail().contains("nor hard links"), "{refused}");
     assert_eq!(names(&root.join("config")), ["kept.json"]);
     // What is refused for another reason is said as that.
-    let link = |_: &_, _: &str, _: &_, _: &str| Err(Errno::IO);
+    let link = |_: &_, _: &OsStr, _: &_, _: &OsStr| Err(Errno::IO);
     let broken = Calls {
         link: &link,
         ..BARE
@@ -1172,7 +1173,7 @@ fn each_directory_made_on_the_way_is_flushed_in_its_own_and_one_that_was_there_i
     assert!(make("d/e"));
     assert_eq!(flushes.take(), ["", "d", "d/e"].map(number));
     assert!(!make("d/e"));
-    assert!(flushes.take().is_empty());
+    assert_eq!(flushes.take().len(), 0);
 }
 
 #[test]

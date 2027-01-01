@@ -85,7 +85,7 @@ fn taken<T>(path: &Below, answer: std::io::Result<T>) -> Result<Option<T>, Files
 
 /// How what was given a name stands at it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Placed {
+pub(super) enum Placed {
     /// Its old name is gone.
     Moved,
     /// It has its old name as well, which is the caller's to take away.
@@ -94,7 +94,7 @@ enum Placed {
 
 /// What is given a name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum What {
+pub(super) enum What {
     Directory,
     File,
     /// A file whose name nothing empty may take first.
@@ -114,7 +114,12 @@ enum What {
 /// [`ErrorKind::AlreadyExists`], or [`ErrorKind::DirectoryNotEmpty`], where
 /// something stands at `to`, which is left as it is, and what the system
 /// refused otherwise, with nothing at `to`.
-fn placed(from: &Path, to: &Path, what: What, calls: &Calls<'_>) -> std::io::Result<Placed> {
+pub(super) fn placed(
+    from: &Path,
+    to: &Path,
+    what: What,
+    calls: &Calls<'_>,
+) -> std::io::Result<Placed> {
     if what == What::Directory {
         // Windows refuses a directory made at any name that is taken. One
         // that is renamed goes over an empty directory alone.

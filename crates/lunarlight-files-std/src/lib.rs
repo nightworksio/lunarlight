@@ -104,9 +104,13 @@
 //!
 //! [`Directory::unpack`] unpacks a tar archive below the directory, or
 //! a gzipped one where the caller says so, read out of gzip within bounds
-//! first. The archive is read whole, by `lunarlight-tar` and within its
-//! limits, so one with a path that climbs out, or a size it does not hold,
-//! is refused before anything is made.
+//! first. [`Directory::unpacking`] takes one as it arrives, by the same rules.
+//!
+//! Either puts all of an archive in its place, or nothing. Each entry is made
+//! under a hidden directory first, where nobody else reads it, and is moved
+//! once the archive ended and every name it is to have was looked at. What a
+//! process that died left there is taken away by a sweep, once the newest in
+//! it is old.
 //!
 //! An archive's names are a stranger's on every platform, so each is held
 //! to [`Names::Everywhere`](lunarlight_files::Names::Everywhere) unless the
@@ -123,14 +127,23 @@
 //! written, are one path named twice: the second is refused as taken, by
 //! the disk itself, unless the caller has files replaced.
 //!
-//! Then each file and directory is made through the same calls as any
-//! write, a file only where nothing stands unless the caller has it
-//! replaced. A link, a device and a pipe are never made: an archive that
-//! holds one is refused, or the entry is passed over and told, as
-//! [`Unpack`] says.
+//! Each file and directory is made through the same calls as any write, and
+//! writes over no file unless the caller has it replaced. A link, a device, a
+//! pipe and an entry of a type that is not read are never made: an archive that
+//! holds one is refused, or the entry is passed over and told by its name and
+//! its kind, as [`Unpack`] says. An entry whose path leaves the directory refuses
+//! the archive either way.
 //!
-//! Unpacking stops at the first entry that is refused, and what it made
-//! stays: unpack into a directory of its own, then move it into place.
+//! - **Modes.** Of an archive's mode only whether a file is run is taken, unless
+//!   [`Unpack::permissions`] asks for its permission bits. The set-user, set-group
+//!   and sticky bits are never taken.
+//! - **Owners and times** are the archive's where [`Unpack::owners`] and
+//!   [`Unpack::times`] ask for them, each given by the handle of what was made.
+//!   Root alone gives a file away.
+//! - **Names that are no text** refuse the archive, unless [`Unpack::no_text`] has
+//!   them passed over and told, or made as they are on a Unix disk.
+//! - **What it costs.** A flush for each file, one for each directory made, and
+//!   one for each that something went into.
 //!
 //! # Where no rename refuses to replace
 //!
@@ -184,7 +197,7 @@
 //! - **Windows' renames** replace: the standard library asks for that, and
 //!   has no safe call that does not. So a file made new and a file moved
 //!   take the hard link, which `CreateHardLinkW` makes on NTFS and refuses
-//!   where the name exists. FAT has none, and ReFS has none in its older
+//!   where the name exists. FAT has none, and `ReFS` has none in its older
 //!   versions: there the name is taken first, as it is for every directory.
 //!   A rename goes over an empty directory from Windows 10 1607 on, on a file system that knows
 //!   such a rename, NTFS among them: anywhere else a directory is not
@@ -214,7 +227,8 @@
 //! answers there given by the test. Modes, whose a directory is, pipes and
 //! a file's names counted are Unix's, and tested there alone. What root
 //! gives away, and a file system without one of the steps above, are calls a
-//! test answers. Nothing is run on WASI.
+//! test answers, and root itself gives files away in a run of its own. Nothing
+//! is run on WASI.
 //!
 //! # Waiting
 //!
@@ -252,6 +266,7 @@ mod looked;
 #[cfg(not(unix))]
 use looked as platform;
 
+mod aside;
 mod hidden;
 mod opened;
 mod staged;
@@ -261,7 +276,7 @@ mod walked;
 use hidden::unhidden;
 pub use opened::OpenedFile;
 pub use staged::StagedFile;
-pub use unpack::{PassedOver, Unpack, UnpackError, Unpacked};
+pub use unpack::{NoTextNames, PassedOver, Unpack, UnpackError, Unpacked, Unpacking};
 
 /// What a listing does with a name that is no text, as a disk on Unix may
 /// hold one: no [`Below`] names it, so no call reaches what stands there.
@@ -462,6 +477,7 @@ impl Directory {
     ///
     /// As [`Files::make_directory`] says.
     pub fn make_directory_blocking(&self, path: &Below, kept: Kept) -> Result<bool, FilesError> {
+        unhidden(path)?;
         platform::make_directory(self, path, kept, &|| ())
     }
 
@@ -623,7 +639,7 @@ fn unready(path: &Below, error: std::io::Error) -> FilesError {
 /// The refusal of a directory that was not flushed, the system saying
 /// `error`, once what is at `path` was put in its place or moved.
 #[cfg(unix)]
-fn unflushed(path: &Below, error: std::io::Error) -> FilesError {
+fn unflushed(path: &Below, error: &std::io::Error) -> FilesError {
     failed(
         FilesErrorKind::Unflushed,
         path,

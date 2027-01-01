@@ -16,6 +16,8 @@
 //!    after a crash there. Who writes over the empty file in that moment is
 //!    looked for, and may still lose what they wrote: no call refuses it.
 
+use std::ffi::OsStr;
+
 use rustix::fd::OwnedFd;
 use rustix::fs::{AtFlags, FileType, Mode, Stat, renameat, statat, unlinkat};
 use rustix::io::Errno;
@@ -37,7 +39,7 @@ const LINKLESS: [Errno; 5] = [
 const UNKNOWN: [Errno; 4] = [Errno::INVAL, Errno::NOSYS, Errno::NOTSUP, Errno::OPNOTSUPP];
 
 /// A name, in the directory it is in.
-pub(super) type At<'a> = (&'a OwnedFd, &'a str);
+pub(super) type At<'a> = (&'a OwnedFd, &'a OsStr);
 
 /// What is done where the name can be taken by something empty alone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
