@@ -154,7 +154,8 @@
 //!   and [`Unaddressed`], why an address names none; [`Polling`], how its
 //!   queues are polled.
 //! - [`Connections`], how the connections of its clients are held,
-//!   [`PerClient`], how many places one may take, and [`Protocols`], what
+//!   [`Full`], what becomes of one that finds no place, [`PerClient`], how
+//!   many places one may take, and [`Protocols`], what
 //!   they may speak; [`trusted_proxies`], the
 //!   proxies in front of the process.
 //! - [`Host`], the process opened, with what it hands an application:
@@ -282,7 +283,8 @@ pub use files::TokioFiles;
 pub use host::{Host, HttpEgress, SocketEgress, TableQueue};
 pub use listen::{LISTEN, PORT, listen_address};
 pub use lunarlight_moth_hyper::{
-    At, Beside, Connections, HostError, PerClient, Protocols, Queued, Server, ToTls, TokioTimer,
+    At, Beside, Connections, Full, HostError, PerClient, Protocols, Queued, Server, ToTls,
+    TokioTimer,
 };
 #[cfg(feature = "tls")]
 pub use lunarlight_moth_hyper::{ClientCertificate, Clients, Identity, PIN, Roots, Tls, TlsError};
