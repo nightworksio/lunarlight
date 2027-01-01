@@ -40,7 +40,7 @@ fn the_tables_are_the_constants() {
             .filter(|of| TABLE.row(of).is_some_and(|other| other.layer == row.layer))
     };
     let placed: Map<String, Value> = kit()
-        .filter(|row| row.role.is_component() && beside(*row).is_none())
+        .filter(|row| row.role.is_component() && beside(row).is_none())
         .map(|row| {
             (
                 component(row.name).to_owned(),
