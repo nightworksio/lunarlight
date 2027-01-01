@@ -1,4 +1,4 @@
-use lunarlight_testkit::exchange::response as answer;
+use lunarlight_testkit::exchange::{header, response as answer};
 use serde_json::{Value as Json, json};
 
 use super::*;
@@ -304,6 +304,44 @@ fn a_role_is_given_taken_listed_and_made() {
         target.create_role("333", &long).unwrap_err().reason(),
         Kind::BadName
     );
+}
+
+#[test]
+fn an_act_names_its_reason_in_one_header_percent_encoded() {
+    let target = discord();
+    let given = || target.give_role("333", "444", "555").unwrap();
+    let reasoned = |reason: &str| {
+        target
+            .reasoned(given(), reason)
+            .map(|request| header(&request, "x-audit-log-reason"))
+            .map_err(|error| (error.reason(), error.sizes()))
+    };
+    assert_eq!(header(&given(), "x-audit-log-reason"), None);
+    assert_eq!(
+        reasoned("Asked by Zo\u{eb} / #ops"),
+        Ok(Some("Asked%20by%20Zo%C3%AB%20%2F%20%23ops".to_owned()))
+    );
+    // It is counted as it is written, and not as it is encoded.
+    let whole = "\u{eb}".repeat(MOST_REASON_CHARS);
+    assert!(reasoned(&whole).is_ok());
+    assert_eq!(
+        reasoned(&format!("{whole}x")),
+        Err((
+            Kind::BadReason,
+            Some((MOST_REASON_CHARS + 1, MOST_REASON_CHARS))
+        ))
+    );
+    for none in ["", " ", "a\r\nb"] {
+        assert_eq!(reasoned(none), Err((Kind::BadReason, None)), "{none:?}");
+    }
+    // The last reason named is the one.
+    let twice = target
+        .reasoned(target.reasoned(given(), "one").unwrap(), "two")
+        .unwrap();
+    assert_eq!(twice.headers.all("x-audit-log-reason").count(), 1);
+    assert_eq!(header(&twice, "x-audit-log-reason").as_deref(), Some("two"));
+    let refused = slack().reasoned(given(), "one").unwrap_err();
+    assert_eq!(refused.reason(), Kind::Unsupported);
 }
 
 /// A role as Discord describes one.

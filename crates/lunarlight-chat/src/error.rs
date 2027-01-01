@@ -132,6 +132,9 @@ pub enum Kind {
     /// [`MOST_PAYLOAD_BYTES`](crate::MOST_PAYLOAD_BYTES), of which
     /// [`Error::sizes`] says by how much.
     BadPayload,
+    /// The reason an act is done for is not one its vendor keeps: blank,
+    /// longer than it takes, or with a control character.
+    BadReason,
 }
 
 impl Kind {
@@ -174,6 +177,7 @@ impl Kind {
             Self::TooManyChoices => "too_many_choices",
             Self::BadProfile => "bad_profile",
             Self::BadPayload => "bad_payload",
+            Self::BadReason => "bad_reason",
         }
     }
 }
@@ -228,6 +232,7 @@ impl fmt::Display for Kind {
             }
             Self::BadProfile => "the profile does not keep what the vendor's own profile keeps",
             Self::BadPayload => "the body is not JSON that says one thing within its bounds",
+            Self::BadReason => "the reason is blank, too long or not written on one line",
         })
     }
 }
@@ -376,7 +381,8 @@ impl Error {
     /// link button opens or the id an action names is, and the most it
     /// may be.
     ///
-    /// For [`Kind::BadPayload`], how many bytes a body too long is. For
+    /// For [`Kind::BadPayload`], how many bytes a body too long is, and for
+    /// [`Kind::BadReason`], how many characters a reason too long is. For
     /// [`Kind::TooNarrow`], how long what does not fit is and how long
     /// it may be, each as the vendor counts the bound it passes: a title
     /// that keeps no grapheme beside its `…`, a field of the vendor's own,

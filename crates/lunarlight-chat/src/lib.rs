@@ -255,7 +255,7 @@ pub use button::{
 };
 pub use commands::{
     Choice, MOST_COMMAND_DESCRIPTION_CHARS, MOST_COMMAND_NAME_CHARS, MOST_COMMANDS, MOST_OPTIONS,
-    MOST_ROLE_NAME_CHARS, MOST_ROLES_BYTES, Registered, Role, Takes,
+    MOST_REASON_CHARS, MOST_ROLE_NAME_CHARS, MOST_ROLES_BYTES, Registered, Role, Takes,
 };
 pub use conversation::{Conversation, MOST_SCOPES_BYTES, Permission, Permissions};
 pub use error::{Error, Kind};

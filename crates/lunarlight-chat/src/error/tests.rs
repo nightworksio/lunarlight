@@ -35,6 +35,7 @@ const KINDS: [Kind; 32] = [
     Kind::TooManyChoices,
     Kind::BadProfile,
     Kind::BadPayload,
+    Kind::BadReason,
 ];
 
 #[test]
@@ -75,6 +76,7 @@ fn each_kind_has_a_name_of_its_own_and_says_what_it_is() {
             "too_many_choices",
             "bad_profile",
             "bad_payload",
+            "bad_reason",
         ]
     );
     let said: std::collections::BTreeSet<String> = KINDS.iter().map(ToString::to_string).collect();

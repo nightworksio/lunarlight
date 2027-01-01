@@ -7,7 +7,7 @@
 //! the list is gone and one kept keeps its id
 //! (<https://discord.com/developers/docs/interactions/application-commands#bulk-overwrite-global-application-commands>).
 
-use lunarlight_http::{Method, Request, Response};
+use lunarlight_http::{Method, Request, Response, SecretText};
 use lunarlight_json::{Limits, New, Node, Options, parse_unique};
 
 use crate::act::{segment, under};
@@ -30,6 +30,12 @@ pub const MOST_OPTIONS: usize = 25;
 /// as text, in every server or in one
 /// (<https://discord.com/developers/docs/interactions/application-commands#registering-a-command>).
 pub const MOST_COMMANDS: usize = 100;
+/// The most characters of the reason a server's audit log keeps for what a
+/// bot did
+/// (<https://discord.com/developers/docs/resources/audit-log#audit-log-entry-object>).
+pub const MOST_REASON_CHARS: usize = 512;
+/// The header Discord reads that reason from (same page).
+const AUDIT_REASON: &str = "X-Audit-Log-Reason";
 /// The most characters of a role's name
 /// (<https://discord.com/developers/docs/topics/permissions#role-object>).
 pub const MOST_ROLE_NAME_CHARS: usize = 100;
@@ -466,6 +472,47 @@ impl Target {
     /// As [`give_role`](Self::give_role).
     pub fn take_role(&self, guild: &str, user: &str, role: &str) -> Result<Request, Error> {
         self.member_role(Method::Delete, guild, user, role)
+    }
+
+    /// `request`, one this target wrote, naming `reason` as why it is done,
+    /// which Discord keeps in the server's audit log beside who did it and
+    /// shows whoever reads the log
+    /// (<https://discord.com/developers/docs/resources/audit-log#audit-log-entry-object>):
+    /// a role [given](Self::give_role), [taken](Self::take_role) or
+    /// [made](Self::create_role), a message pinned or deleted, a thread
+    /// opened or changed. A request that changes nothing the log keeps
+    /// carries it for nothing.
+    ///
+    /// It is percent-encoded, as Discord asks, so a reason of any script is
+    /// kept as it is written, and takes the place of one the request named.
+    ///
+    /// ```
+    /// use lunarlight_chat::Target;
+    /// use lunarlight_secret::Secret;
+    ///
+    /// let bot = Target::discord(Secret::new("token".to_owned()), "1")?;
+    /// let request = bot.reasoned(bot.give_role("2", "3", "4")?, "Asked with /follow")?;
+    /// let named = request.headers.get("X-Audit-Log-Reason");
+    /// assert_eq!(named.map(|value| value.expose().to_string()).as_deref(), Some("Asked%20with%20%2Ffollow"));
+    /// # Ok::<(), lunarlight_chat::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] for a target that is not a Discord bot;
+    /// [`Kind::BadReason`] where `reason` is blank or holds a control
+    /// character, or, with the [`sizes`](Error::sizes), is longer than
+    /// [`MOST_REASON_CHARS`].
+    pub fn reasoned(&self, request: Request, reason: &str) -> Result<Request, Error> {
+        self.discord_api()?;
+        let count = reason.chars().count();
+        if count > MOST_REASON_CHARS {
+            return Err(Error::of(Kind::BadReason, self.vendor).sized(count, MOST_REASON_CHARS));
+        }
+        if !shown(reason, MOST_REASON_CHARS) {
+            return Err(Error::of(Kind::BadReason, self.vendor));
+        }
+        Ok(request.replacing(AUDIT_REASON, SecretText::plain(segment(reason))))
     }
 
     /// The request that lists the roles of the server `guild`, read by

@@ -232,6 +232,9 @@ others are in [L2 engines](l2.md).
   taken, listed and made. A role says what it grants, its position, and
   whether anyone may mention it and an integration manages it; a list with
   one that does not say all of it is refused, never read without it.
+- A Discord bot's act may be `reasoned`: the reason, at most 512 characters
+  of any script, is sent percent-encoded for the server's audit log, and a
+  blank or a longer one is refused (`bad_reason`).
 - `standing` asks where a Discord bot stands in a server: whether it owns
   it, what it holds across it, and its highest role's position. `gives`
   says whether it may give a role: with Manage Roles, one strictly below
