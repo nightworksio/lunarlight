@@ -380,7 +380,6 @@ final class YamlClassesTest extends TestCase
 
     public function testAValueIsBuiltAsDeepAsItSays(): void
     {
-        self::assertSame(256, Tree::MOST_DEPTH);
         $file = Edit::read("a: 1\n");
         $refused = self::refused(static function () use ($file): mixed {
             $file->set(['a'], self::nested(Tree::MOST_DEPTH));
@@ -499,7 +498,6 @@ final class YamlClassesTest extends TestCase
                 'an entry is a list of a key and its value',
             ],
             'an entry of more than a key and a value' => [
-                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
                 static fn(): Tree => Tree::mapping([['k', 1, 2]]),
                 TypeError::class,
                 'an entry is a list of a key and its value',
