@@ -15,4 +15,5 @@ export * from './login.ts';
 export * from './namespace.ts';
 export * from './owned.ts';
 export * from './permission.ts';
+export * from './scopes.ts';
 export * from './team.ts';

@@ -9,11 +9,14 @@ import {
     type Login,
     type Permission,
     type TokenInfo,
+    account,
+    accountById,
     identity,
     login,
     memberAccess,
     ownAccess,
     permission,
+    tokenScopes,
     tokenSelf,
     userId,
 } from '../src/index.ts';
@@ -71,6 +74,12 @@ function flow(asked: Repository, name: string, value: unknown): Flow<unknown> {
             return shown(identity(asked.api()), identityWritten);
         case 'login':
             return shown(login(asked.api()), loginWritten);
+        case 'account':
+            return got(account(asked.api(), text(value)), loginWritten);
+        case 'account_by_id':
+            return got(accountById(asked.api(), number(value)), loginWritten);
+        case 'token_scopes':
+            return shown(tokenScopes(asked.api()), (found) => found.told() ?? null);
         default:
             return got(tokenSelf(asked.api()), token);
     }
@@ -86,6 +95,9 @@ export const access: Calls = {
         'token_self',
         'identity',
         'login',
+        'account',
+        'account_by_id',
+        'token_scopes',
     ],
     flow,
     written,
