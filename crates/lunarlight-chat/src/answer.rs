@@ -147,6 +147,35 @@ impl Posted {
         })
     }
 
+    /// The Mastodon status whose id is `id`, in whatever shape its server
+    /// gave it, as an earlier answer's [`id`](Self::id) or
+    /// [`unusual_id`](Self::unusual_id) did and the caller kept it. One
+    /// written as Mastodon writes it is the status [`kept`](Self::kept)
+    /// makes; any other can be
+    /// [replied to](crate::WrittenStatus::replying_to) and no more.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadId`] where `id` is empty or longer than
+    /// [`MOST_ID_BYTES`].
+    pub fn kept_unusual(id: &str) -> Result<Self, Error> {
+        let vendor = Vendor::Mastodon;
+        if shaped(vendor, id) {
+            return Self::kept(vendor, id);
+        }
+        if !bounded(id) {
+            return Err(Error::of(Kind::BadId, vendor));
+        }
+        Ok(Self {
+            vendor,
+            id: None,
+            permalink: None,
+            thread: None,
+            channel: None,
+            unusual: Some(id.to_owned()),
+        })
+    }
+
     /// The message of `vendor` whose id is `id`, found where it can be
     /// read at `permalink`.
     pub(crate) const fn found(vendor: Vendor, id: String, permalink: Option<String>) -> Self {
@@ -192,10 +221,13 @@ impl Posted {
     /// [`MOST_ID_BYTES`].
     ///
     /// The status is posted, and a caller that keeps what a server answered
-    /// keeps this. It is a stranger's text of any characters, so nothing
-    /// here takes it: no edit, deletion or reply is written by it, as
-    /// [`kept`](Self::kept) refuses it too. A caller that writes it into an
-    /// address or shows it to anybody escapes it first.
+    /// keeps this. It is a stranger's text of any characters, so no path is
+    /// ever written from it: no edit, deletion or note is made by it, as
+    /// [`kept`](Self::kept) refuses it too. A status already written may
+    /// [reply to it](crate::WrittenStatus::replying_to), as a request's JSON
+    /// escapes it, and [`kept_unusual`](Self::kept_unusual) makes the status
+    /// of it again. A caller that writes it into an address or shows it to
+    /// anybody escapes it first.
     #[must_use]
     pub fn unusual_id(&self) -> Option<&str> {
         self.unusual.as_deref()
@@ -397,7 +429,12 @@ fn unusual_id<'d>(read: &'d Document<'_>) -> Option<&'d str> {
         Value::Number(number) => number,
         _ => named.as_str()?,
     };
-    (1..=MOST_ID_BYTES).contains(&id.len()).then_some(id)
+    bounded(id).then_some(id)
+}
+
+/// Whether `id` is as long as an id kept may be, whatever it says.
+fn bounded(id: &str) -> bool {
+    (1..=MOST_ID_BYTES).contains(&id.len())
 }
 
 /// The id of the message a Discord answer `read` names, and the thread it

@@ -219,10 +219,13 @@ others are in [L2 engines](l2.md).
   under its thread's root; a Teams reply chain opens none of its own.
 - A Matrix inbox reads commands as its `CommandRules` say: how long its
   prefix may be and a transaction it reads, and, by name alone
-  (`after_blanks`), a command with white space before its prefix. A sync
-  waits past its bound only `wait_as_asked`.
+  (`after_blanks`), a command with any of Unicode's white space before its
+  prefix. A prefix is any text with neither white space nor a control
+  character in it, counted in bytes. A sync waits past its bound only
+  `wait_as_asked`.
 - A Matrix answer already written is sent under keys of the caller's own,
-  one for each part, by `answer_written_keyed`, and two parts under one
+  one for each part, by `answer_written_keyed`: each is the transaction id
+  as it is, percent-encoded and with nothing added. Two parts under one key
   are refused. `Target::read_pressed` reads a press with no inbox, given
   whose answers are pressed. `Button::unlabelled` is an action for a room
   that shows no label, which every vendor that shows buttons refuses.
@@ -230,13 +233,17 @@ others are in [L2 engines](l2.md).
   reply by `status_written`, under the caller's own `Idempotency-Key`, and
   edited by `status_rewritten`, one status and never cut. Its language,
   warning and visibility are its own `Statuses`: a language is one Mastodon
-  lists (`MASTODON_LANGUAGES`, `zh-TW` among them), and a warning kept as it is by
-  `warning_written`, and an edit without one says nothing of it. A link
-  that reads as a post's marker is rewritten unless the caller vouches for
-  its links by name.
+  lists (`MASTODON_LANGUAGES`, `zh-TW` among them), a warning is kept as it
+  is by `warning_written`, and an edit without one says nothing of it. A
+  link that reads as a post's marker is rewritten, but for the one the text
+  ends with where the caller vouches for that one by name
+  (`vouching_for_its_last_link`); a text that ends with none is then
+  refused.
 - A status id of another shape than Mastodon's is no `id`:
   `Posted::unusual_id` gives it as the server wrote it, within
-  `MOST_ID_BYTES`, and no request is written by it.
+  `MOST_ID_BYTES`, and no path is written from it. A written status may
+  reply to it, as JSON escapes it, and `Posted::kept_unusual` makes it again
+  of what the caller kept.
 - A line already written is said as it is written, by the one call: by
   a Discord bot in Discord's markup, in the thread or as a reply, to a
   Matrix room as the notice a note is, a plain body with its HTML beside

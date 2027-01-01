@@ -616,7 +616,7 @@ impl Target {
     /// fragment is the name, `-`, and the marker, or the route, `.` and
     /// the marker. Neither a marker nor a route holds a `.`, and the name
     /// holds no `-`, so the fragment is read one way alone.
-    fn marked_link<'u>(&self, url: &'u str) -> Option<(&'u str, Option<&'u str>)> {
+    pub(crate) fn marked_link<'u>(&self, url: &'u str) -> Option<(&'u str, Option<&'u str>)> {
         let (_, fragment) = url.split_once('#')?;
         let mark = fragment
             .strip_prefix(self.marking.as_str())?

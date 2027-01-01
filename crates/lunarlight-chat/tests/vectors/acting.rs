@@ -51,9 +51,10 @@
 //! - `status`: `input` is `{ "call", "target", "text" }`, a Mastodon
 //!   status already written, with `statuses` as the target has it, how the
 //!   status is shown, whose warning may be `warning_written`, as it is;
-//!   `replying_to`, the id of the status it replies to; `key`, its
-//!   `Idempotency-Key`; and `vouched`, whether its links are the caller's
-//!   own word. `expect` is the request that posts it, or, with `message`,
+//!   `replying_to`, the id of the status it replies to, in any shape a
+//!   server gives; `key`, its
+//!   `Idempotency-Key`; and `vouched`, whether the link it ends with is the
+//!   caller's own. `expect` is the request that posts it, or, with `message`,
 //!   the one that makes that status say it.
 
 use lunarlight_chat::{
@@ -474,13 +475,17 @@ fn stating(input: &Json) -> Result<Json, Error> {
     let target = target(input.target)?;
     let shown = common::statuses(input.statuses)?;
     let kept = |id: &String| Posted::kept(target.vendor(), id);
-    let before = input.replying_to.as_ref().map(kept).transpose()?;
+    let before = input
+        .replying_to
+        .as_deref()
+        .map(Posted::kept_unusual)
+        .transpose()?;
     let mut status = WrittenStatus::new(&input.text, &shown);
     if let Some(before) = &before {
         status = status.replying_to(before);
     }
     if input.vouched {
-        status = status.vouching_for_its_links();
+        status = status.vouching_for_its_last_link();
     }
     let request = if let Some(message) = &input.message {
         target.status_rewritten(&kept(message)?, &status)?
