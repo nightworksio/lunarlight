@@ -134,14 +134,13 @@ impl Log {
 #[php_class]
 #[php(name = "Lunarlight\\Ci\\LogLine")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[derive(Default)]
 pub struct LogLine(lunarlight_ci::LogLine);
 
 #[php_impl]
 impl LogLine {
     /// A line with nothing written to it.
     pub fn __construct() -> Self {
-        Self::default()
+        Self(lunarlight_ci::LogLine::default())
     }
 
     /// `text` as it is written to the line, where `ended` says that a line

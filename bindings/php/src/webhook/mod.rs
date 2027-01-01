@@ -109,6 +109,9 @@ pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
 /// The `Refused` the crate refused with, of its reason, with what it is
 /// about and which time is not accepted, in the engine's words.
 ///
+/// A store that failed is about nothing more: what it threw is the refusal
+/// `unkept` makes, and of one that threw nothing there is nothing to say.
+///
 /// A refusal of a reason or a time PHP has no case for is an `Error` that
 /// names its kind. The extension's cases are declared from the crate's own,
 /// so no build of its own crate makes one.
@@ -121,7 +124,6 @@ fn refusal(refused: lunarlight_webhook::Refused) -> PhpException {
         | Engine::Repeated { what }
         | Engine::Malformed { what }
         | Engine::WrongClaim { what } => Some(what.clone()),
-        Engine::Unkept { reason } => Some(reason.to_string()),
         _ => None,
     };
     let timing = match &refused {
