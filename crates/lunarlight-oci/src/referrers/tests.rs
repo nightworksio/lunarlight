@@ -324,6 +324,23 @@ fn a_referrer_listed_without_the_type_asked_for_is_read_for_its_own() {
 }
 
 #[test]
+fn an_untyped_referrer_that_is_an_index_after_all_is_passed_over() {
+    let itself = index(&[]);
+    let listed = index(&[untyped(&itself, media::OCI_MANIFEST)]);
+    let mut session = session(Limits::default());
+    let (found, asked) = driven(
+        session.referrers(&subject(), Some(BUNDLE)),
+        vec![
+            response(200, &[], listed),
+            response(200, &[], itself),
+            response(404, &[], b""),
+        ],
+    );
+    assert_eq!(digests(&found.unwrap()), Vec::<String>::new());
+    assert_eq!(asked.len(), 2);
+}
+
+#[test]
 fn an_untyped_referrer_is_challenged_as_any_request_and_listed_once() {
     let says = untold(Some(BUNDLE), media::OCI_EMPTY);
     let entry = untyped(&says, media::OCI_MANIFEST);
