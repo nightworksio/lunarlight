@@ -106,14 +106,14 @@ Quality report included. The sentences of a finding are plain text a
 check writes itself, and a check does not write a credential into a
 sentence.
 
-An application's own object (`Report::set_extension`) is written into
-the JSON report and the SARIF log as the application wrote it, and a
-SARIF log is uploaded to code scanning, where others read it. Nothing in
-the object is redacted, so an application writes no credential into it.
+An application's own object (`Report::set_extension`) is written into the
+JSON report and the SARIF log as the application wrote it, and a SARIF log
+is uploaded to code scanning, where others read it. Nothing in the object is
+redacted, so an application writes no credential into it.
+
 One that writes what it was configured with there keeps the object with
-`Report::set_extension_checked`, with the `redact` feature, which
-refuses an object a `lunarlight_redact::Gate` finds one of its secrets
-in.
+`Report::set_extension_checked`, with the `redact` feature, which refuses an
+object a `lunarlight_redact::Gate` finds one of its secrets in.
 
 ## Lunarlight
 
