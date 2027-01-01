@@ -9,7 +9,8 @@
 //! health: liveness, readiness over D1, and doctor's report past an
 //! operator's bearer token; a counter of its own, written to an Analytics
 //! Engine dataset once each request is answered; the webhooks it sends,
-//! kept in D1; and how its glue shows itself, none of it with a binding.
+//! kept in D1; a change that is finished where its client hangs up; and how
+//! its glue shows itself, none of it with a binding.
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 #[path = "held/object.rs"]
@@ -22,13 +23,14 @@ mod orders;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod worker {
     use std::error::Error;
+    use std::num::NonZeroUsize;
     use std::sync::{Arc, OnceLock};
     use std::time::{Duration, UNIX_EPOCH};
 
     use http::StatusCode;
     use http::request::Parts;
     use jiff::tz::TimeZone;
-    use lunarlight_clock::SystemClock;
+    use lunarlight_clock::{SystemClock, Timer as _};
     use lunarlight_crypto::SharedKey;
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_egress::{Outward, Policy, Timed};
@@ -37,8 +39,9 @@ mod worker {
     use lunarlight_json::{New, Node, Step};
     use lunarlight_moth::doctor::{Check, Finding};
     use lunarlight_moth::{
-        App, EventStream, Events, Extract, Fired, Health, Held, Holds, Limits, Logger, Param,
-        Parameter, Refusal, Response, RouteError, Text, Upgrade, Upgraded, Wiring,
+        App, EventStream, Events, Extract, Fired, Group, Health, Held, Holds, Idempotent, Later,
+        Limits, Logger, Param, Parameter, Refusal, Response, RouteError, Text, Upgrade, Upgraded,
+        Wiring,
     };
     use lunarlight_moth_auth::{AppAuth, AuthRefusal, Bearer, Session};
     use lunarlight_moth_queue::AppQueues;
@@ -62,7 +65,7 @@ mod worker {
     use lunarlight_signin::{Bearers, Sessions};
     use lunarlight_socket::{Received as Heard, WebSocket as _};
     use lunarlight_sse::Frame;
-    use lunarlight_store::{Answer, Sql, SqlKv, Statement, StoreError, Value};
+    use lunarlight_store::{Answer, MemoryKv, Once, Sql, SqlKv, Statement, StoreError, Value};
     use lunarlight_testkit::conformance::files_conformance;
     use lunarlight_testkit::hosted::said;
     use lunarlight_token::Keys;
@@ -316,6 +319,27 @@ mod worker {
             .await
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
         Ok(StatusCode::CREATED)
+    }
+
+    /// Writes the word down a second after it was asked to, whether or not who asked
+    /// is there still.
+    async fn slowly(
+        notes: Arc<Notes>,
+        Param(word): Param<Written>,
+    ) -> Result<StatusCode, StatusCode> {
+        FetchTimer.sleep(Duration::from_secs(1)).await;
+        note(notes, Text(word)).await
+    }
+
+    /// `app`, whose `/slow/{word}` is carried out once for each `Idempotency-Key`, and
+    /// goes on where its client hangs up.
+    fn finished(app: App<Notes, Held>) -> Result<App<Notes, Held>, RouteError> {
+        let keys = vec!["once".to_owned()];
+        let once = Once::new(MemoryKv::new(), SystemClock, SystemRandom, keys);
+        let anybody = |_: http::Method| Some("anybody".to_owned());
+        let slow = Group::new("/slow").idempotent(Idempotent::new(once, anybody).finishing());
+        app.later(Later::new(NonZeroUsize::MIN))
+            .group(slow, |app| app.post("/{word}", slowly))
     }
 
     async fn listed(notes: Arc<Notes>, sql: &'static str) -> Result<String, StatusCode> {
@@ -966,6 +990,7 @@ mod worker {
             .schedule("tick", every_five, tick)?
             .queue(Consumer::new(queue, worked, Undrawn))?
             .queue(Consumer::new(dead, buried, Undrawn))?;
+        let app = finished(app)?;
         let worker = Worker::new(app).cron("0 3 * * *", "nightly")?;
         let served = answering(worker)
             .polling(table, 5)
