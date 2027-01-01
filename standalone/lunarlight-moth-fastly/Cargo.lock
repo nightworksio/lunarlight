@@ -869,6 +869,7 @@ dependencies = [
  "lunarlight-redact",
  "lunarlight-said",
  "lunarlight-schedule",
+ "lunarlight-secret",
  "lunarlight-socket",
  "lunarlight-sse",
  "lunarlight-store",

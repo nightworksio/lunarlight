@@ -11,13 +11,19 @@ use lunarlight_clock::Timer;
 
 pub use self::answer::{TestAnswer, Unmet};
 pub use self::request::{Actor, TestRequest, Unasked};
+#[cfg(feature = "socket")]
+pub use self::socket::TestSocket;
 use crate::handover::HostBody;
+use crate::held;
 use crate::{
-    App, BodySource, Hold, Peer, Pieces, Response, Runs, StartError, Taken, Then, Unheld, Unread,
+    App, BodySource, Connection, Hold, Peer, Response, Runs, StartError, Taken, Then, Unheld,
+    Unread,
 };
 
 mod answer;
 mod request;
+#[cfg(feature = "socket")]
+mod socket;
 
 /// A host that runs an application in the test's own process, as every
 /// real host runs it, with no runtime, no socket and no platform: the
@@ -170,7 +176,30 @@ impl<C: Send + Sync + 'static, K: Hold> TestHost<C, K> {
     /// handed back whole: no time ends either. One that broke off has what was
     /// written before, and says why with
     /// [`TestAnswer::broke_off`](crate::TestAnswer::broke_off).
+    ///
+    /// A stream of events is read to its end too, and its body is what was
+    /// written of it, with no heartbeat in it. One that ends only as the test
+    /// has it end is opened with [`TestHost::opened`]. A socket is left open,
+    /// for [`TestAnswer::socket`](crate::TestAnswer::socket).
     pub fn answer(&self, request: Request<Vec<u8>>) -> impl Future<Output = Response> + Send + '_ {
+        self.answering(request, true)
+    }
+
+    /// The answer to `request` as [`TestHost::answer`] says, with a stream of
+    /// events it holds left open: for a test that reads it, with
+    /// [`TestAnswer::events`](crate::TestAnswer::events), beside what publishes
+    /// to it.
+    pub fn opened(&self, request: Request<Vec<u8>>) -> impl Future<Output = Response> + Send + '_ {
+        self.answering(request, false)
+    }
+
+    /// The answer to `request`, an open stream of events read to its end
+    /// where `ends`.
+    fn answering(
+        &self,
+        request: Request<Vec<u8>>,
+        ends: bool,
+    ) -> impl Future<Output = Response> + Send + '_ {
         let (mut parts, body) = request.into_parts();
         if let Some(peer) = self.peer {
             parts.extensions.insert(peer);
@@ -178,16 +207,27 @@ impl<C: Send + Sync + 'static, K: Hold> TestHost<C, K> {
         let answering = self.app.answer_from(parts, Written(body), Unending, None);
         async move {
             let mut answer = answering.await.response;
-            if let Some(pieces) = Pieces::held_by(&answer) {
-                let mut writing = pieces.writing(Unending);
-                while let Some(piece) = writing.piece().await {
-                    match piece {
-                        Ok(piece) => answer.body_mut().extend_from_slice(&piece),
-                        Err(fault) => {
-                            answer.extensions_mut().insert(fault);
+            match (Connection::taken(&mut answer), ends) {
+                (Some(Connection::Body(pieces)), _) => {
+                    let mut writing = pieces.writing(Unending);
+                    while let Some(piece) = writing.piece().await {
+                        match piece {
+                            Ok(piece) => answer.body_mut().extend_from_slice(&piece),
+                            Err(fault) => {
+                                answer.extensions_mut().insert(fault);
+                            }
                         }
                     }
                 }
+                #[cfg(feature = "sse")]
+                (Some(Connection::Events(events)), true) => {
+                    let mut writing = events.writing(Unending);
+                    while let Some(piece) = writing.piece().await {
+                        answer.body_mut().extend_from_slice(&piece);
+                    }
+                }
+                (Some(open), _) => held::hold(&mut answer, open),
+                (None, _) => {}
             }
             if let Some(after) = self.app.afterwards(Then::Stops) {
                 after.await;
@@ -225,6 +265,7 @@ impl BodySource for InPieces {
 }
 
 /// A timer no wait of which ends.
+#[derive(Clone, Copy)]
 struct Unending;
 
 impl Timer for Unending {

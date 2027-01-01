@@ -5,6 +5,8 @@ use std::task::Poll;
 
 use http::header::{CONTENT_TYPE, HOST};
 use http::{HeaderMap, HeaderName, HeaderValue, Method, Request, Uri};
+#[cfg(feature = "socket")]
+use lunarlight_encoding::encode_base64;
 use lunarlight_encoding::percent::{Kept, encode};
 use lunarlight_http::media;
 use serde::Serialize;
@@ -180,6 +182,37 @@ impl<'h, C: Send + Sync + 'static, K: Hold> TestRequest<'h, C, K> {
     pub fn acting(mut self, actor: &(impl Actor + ?Sized)) -> Self {
         actor.signs(&mut self.headers);
         self
+    }
+
+    /// The same, asking to be upgraded to a WebSocket, as RFC 6455 has a
+    /// client ask it: what a route of [`App::socket`](crate::App::socket)
+    /// answers `101`, whose socket [`TestAnswer::socket`] hands the test.
+    #[cfg(feature = "socket")]
+    pub fn upgrading(self) -> Self {
+        // A client draws its key, which tells its answer from another's: a
+        // test has one answer.
+        let key = encode_base64(&[0; 16]);
+        self.header("upgrade", "websocket")
+            .header("connection", "upgrade")
+            .header("sec-websocket-version", "13")
+            .header("sec-websocket-key", &key)
+    }
+
+    /// The answer to it, of an application that answers when it is first
+    /// polled, with a stream of events it holds left open, as
+    /// [`TestHost::opened`] says.
+    ///
+    /// # Errors
+    ///
+    /// As [`answer`](Self::answer) says.
+    #[cfg(feature = "sse")]
+    pub fn opened(self) -> Result<TestAnswer, Unasked> {
+        let host = self.host;
+        let answering = host.opened(self.written()?);
+        match lunarlight_port::poll_once(answering) {
+            Poll::Ready(answer) => Ok(TestAnswer::new(answer)),
+            Poll::Pending => Err(Unasked::Waits),
+        }
     }
 
     /// The answer to it, once the application gives one: for an

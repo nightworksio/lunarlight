@@ -3,10 +3,11 @@ use std::net::{IpAddr, Ipv6Addr};
 use std::sync::{Arc, Mutex};
 
 use lunarlight_port::Boxed;
+use lunarlight_sse::Frame;
 use lunarlight_testkit::answered;
 
 use super::*;
-use crate::{After, AnswerStream, Body, BodyStream, Limits};
+use crate::{After, AnswerStream, Body, BodyStream, EventStream, Limits, Publisher};
 
 /// `app`, started by a test host.
 fn hosted<C: Send + Sync + 'static>(app: App<C>) -> TestHost<C> {
@@ -118,4 +119,55 @@ fn a_body_is_handed_over_in_pieces_and_an_answer_read_to_its_end() {
         .text(&format!("{sent}3"))
         .unwrap();
     assert_eq!(answer.broke_off(), None);
+}
+
+#[test]
+fn a_stream_of_events_is_read_to_its_end() {
+    let counted = |stream: EventStream| async move {
+        stream.produced(1, |publisher| async move {
+            for event in ["one", "two", "three"] {
+                publisher.send(&Frame::message(event)).await.unwrap();
+            }
+        })
+    };
+    let app = App::new(()).events("/counted", counted).unwrap();
+    let host = answered(TestHost::start(app)).unwrap().unwrap();
+    let answer = host.get("/counted").answer().unwrap();
+    let wrote = "data: one\n\ndata: two\n\ndata: three\n\n";
+    answer.status(200).unwrap().text(wrote).unwrap();
+    let unmet = answer.events().unwrap_err();
+    assert_eq!(unmet.expected(), "expected a stream of events");
+}
+
+#[test]
+fn a_stream_the_test_publishes_to_is_read_as_it_is_written() {
+    let kept: Arc<Mutex<Vec<Publisher>>> = Arc::default();
+    let publishers = Arc::clone(&kept);
+    let feed = move |stream: EventStream| {
+        let (publisher, events) = stream.channel(2);
+        publishers.lock().unwrap().push(publisher);
+        std::future::ready(events)
+    };
+    let app = App::new(()).events("/feed", feed).unwrap();
+    let host = answered(TestHost::start(app)).unwrap().unwrap();
+    // It ends only once its publisher goes, which the test holds.
+    let waits = host.get("/feed").answer();
+    assert_eq!(waits.unwrap_err(), Unasked::Waits);
+    kept.lock().unwrap().clear();
+    let answer = host.get("/feed").opened().unwrap();
+    let mut events = answer.events().unwrap();
+    assert!(lunarlight_port::poll_once(events.piece()).is_pending());
+    let publisher = kept.lock().unwrap().pop().unwrap();
+    publisher.try_send(&Frame::message("one")).unwrap();
+    let wrote = answered(events.piece()).unwrap();
+    assert_eq!(wrote.as_deref(), Some(&b"data: one\n\n"[..]));
+    drop(publisher);
+    assert_eq!(answered(events.piece()).unwrap(), None);
+}
+
+#[test]
+fn a_part_that_cannot_be_written_opens_no_stream() {
+    let host = hosted(App::new(()));
+    let refused = host.get("feed").opened();
+    assert_eq!(refused.unwrap_err(), Unasked::Target);
 }
