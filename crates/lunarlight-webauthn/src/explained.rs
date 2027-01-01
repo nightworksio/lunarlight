@@ -99,7 +99,7 @@ pub(crate) const fn explained_origins_what() -> Sentence<'static> {
 /// An origin is the address of a site: its scheme, host and port. The names with a colon are how an origin begins and stay as they are.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_origins_todo() -> Sentence<'static> {
-    Sentence::plain("webauthn.explained.origins.todo", "List each origin once, as https://host with a port only where it is not 443, http://localhost while developing, or an Android app's android:apk-key-hash: origin.")
+    Sentence::plain("webauthn.explained.origins.todo", "List each origin once, as https://host with a port only where it is not 443, http://localhost while developing, or an Android app's origin, whose scheme is android.")
 }
 
 /// An origin is the address of a site: its scheme, host and port. The top origin is that of the page a frame is in.
