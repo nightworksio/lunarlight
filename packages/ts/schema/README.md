@@ -76,6 +76,8 @@ schema.assertsFormats(); // true
   lists, tuples, maps, closed sets and nullable types, with a field that may
   be left out told apart from one that may be null. `compare` lists what
   changed between two models, and whether each change breaks a client that
-  reads values of a type, one that writes them, or both.
+  reads values of a type, one that writes them, or both. The options of an
+  untagged union are matched by the key each has of its own, where every one
+  has, so that an option added is an addition.
 - A `Schema` shows how many documents and schemas it holds and nothing they
   say, and an error names places in a schema and bytes of a value.
