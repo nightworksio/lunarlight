@@ -835,6 +835,23 @@ fn a_person_is_asked_once_and_goes_the_way_they_were_going() {
 }
 
 #[test]
+fn a_question_ends_as_it_is_answered_or_as_the_person_leaves() {
+    let mut leaving = Leaving::new();
+    let stay = |ask| Leave::Stay { back: false, ask };
+    leaving.changed("body");
+    assert_eq!(leaving.leave(Way::Link), stay(true));
+    leaving.saved("body");
+    // The dialog is still open, and the person goes the way they were going.
+    assert_eq!(leaving.answered(true), Some(Way::Link));
+    leaving.changed("body");
+    assert_eq!(leaving.leave(Way::Link), stay(true));
+    leaving.saved("body");
+    assert_eq!(leaving.leave(Way::Back), Leave::Go);
+    leaving.changed("body");
+    assert_eq!(leaving.leave(Way::Link), stay(true));
+}
+
+#[test]
 fn a_shelf_names_the_prefix_it_keeps_under() {
     let shelf = Shelf::new("editor").unwrap();
     assert_eq!(shelf.prefix(), "editor");

@@ -283,6 +283,9 @@ out. What a browser lets a page do differs:
   hidden (`visibilitychange`), and the question is a courtesy over that.
 - A page listens for `beforeunload` only while something is unsaved, since a
   browser may keep a page that listens out of its back-forward cache.
+- A question stays asked until it is `answered`, though all is saved while the
+  dialog is open: whoever answers it goes the way they were going. To leave
+  without being asked ends it.
 
 ### Copying a text
 
