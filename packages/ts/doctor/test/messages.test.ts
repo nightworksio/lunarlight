@@ -1,12 +1,7 @@
 // Each message this package says, its English, its id and what of it leaves as JSON.
-import { Message } from '@nightworksio/lunarlight-said';
 import { expect, test } from 'vitest';
 
 import * as messages from '../src/messages.ts';
-
-/** A message within another, and what it leaves as. */
-const within = new Message('acme.within', 'within');
-const WITHIN = { id: 'acme.within', arguments: {} };
 
 test.each([
     [
