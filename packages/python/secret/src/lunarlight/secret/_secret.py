@@ -5,11 +5,12 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import re
 from collections.abc import Callable, Iterable, Sequence
 from datetime import datetime
 from typing import Any, Final, NoReturn, final
 
-from lunarlight_native import shown, whole
+from lunarlight_native import shown
 
 from ._bound import Bound, Carried, Misdirected, misdirected
 
@@ -31,6 +32,9 @@ nothing."""
 NAMED: Final = "[REDACTED:"
 """What a named secret is shown opening with, before its name and a ``]``:
 :data:`REDACTED_PREFIX` and a ``:``."""
+
+_HALVES: Final = re.compile("[\ud800-\udfff]")
+"""Half of a character, which a text in Python may hold and UTF-8 does not."""
 
 
 def redaction(name: str | None) -> str:
@@ -137,7 +141,7 @@ class Secret(_Redacted):
             del value
             raise TypeError("a secret's name is a str")
         if isinstance(value, str):
-            if whole(value) != value:
+            if _HALVES.search(value) is not None:
                 del value
                 raise ValueError("a secret's value holds half of a character, which is no text in UTF-8")
             object.__setattr__(self, "_value", _held(value.encode()))
@@ -314,7 +318,7 @@ class Secret(_Redacted):
         mine = hashlib.sha256(self._value()).digest()
         theirs = hashlib.sha256(other._value()).digest()
         same = hmac.compare_digest(mine, theirs)
-        return same and self._name == other._name and self._expires == other._expires and self._bound == other._bound
+        return same and (self._name, self._expires, self._bound) == (other._name, other._expires, other._bound)
 
     def matches(self, presented: str | bytes) -> bool:
         """Whether ``presented``, such as a token that came with a request,
@@ -527,7 +531,7 @@ def without_secrets(text: str, secrets: Iterable[Secret], stand_in: Callable[[Se
     Values that only touch are each taken out on their own. The text is read
     once, and a stand-in is never read again.
     """
-    held = [secret for secret in secrets if secret._text and secret.expose_bytes() != b""]
+    held = [secret for secret in secrets if secret._text and secret.expose_bytes()]
     held.sort(key=lambda secret: len(secret.expose_bytes()), reverse=True)
     said: list[str] = []
     # The run being taken out: the place it ends before, or None where there

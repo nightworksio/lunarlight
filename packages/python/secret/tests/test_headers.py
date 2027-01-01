@@ -18,6 +18,7 @@ from typing import Final
 import pytest
 
 from lunarlight.secret import SecretHeader, SecretText, _names
+from lunarlight.secret._jwt import jwt_in
 from lunarlight.secret._withheld import path_without_credentials
 from lunarlight_testing import read, tables, vector
 
@@ -203,3 +204,23 @@ def test_the_drawn_names_are_withheld_as_the_rule_says() -> None:
 def test_a_parameter_whose_escapes_are_no_utf_8_is_withheld() -> None:
     shown = str(SecretHeader("link", "<https://a.example/>; title*=%FF"))
     assert shown == f"link: <https://a.example/>; title*={REDACTED}"
+
+
+def test_a_sub_protocol_that_opens_with_a_sign_keeps_it() -> None:
+    assert str(SecretHeader("Sec-WebSocket-Protocol", ":token")) == f"Sec-WebSocket-Protocol: {REDACTED}:token"
+
+
+@pytest.mark.parametrize(
+    ("front", "withheld"),
+    [("a_b_c-", True), ("a_b_c_d-", False), ("_a_b-", True), ("_a_b_c-", False), ("a", False), (".a_", True)],
+)
+def test_a_token_is_found_behind_a_name_of_three_words_at_the_most(front: str, withheld: bool) -> None:
+    # Of one letter, so that no scanner reads it as a real one.
+    token = f"eyJ{'a' * 11}.eyJ."
+    assert jwt_in(f"{front}{token}", 0) == ((len(front), len(front) + len(token)) if withheld else None)
+
+
+def test_each_static_question_is_asked_of_a_header_too() -> None:
+    header = SecretHeader("X-Note", "a")
+    assert header.withholds("X-Api-Key")
+    assert header.shown([header]) == ["X-Note: a"]

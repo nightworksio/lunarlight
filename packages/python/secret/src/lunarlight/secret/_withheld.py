@@ -342,7 +342,7 @@ class Logins:
         if closes is not None:
             return closes
         colon = self._colon(start)
-        if colon >= ends or self._text[start] == "[" or self._digits(colon + 1) >= ends:
+        if colon >= ends or self._text.startswith("[", start) or self._digits(colon + 1) >= ends:
             return None
         # The `@` has to stand in the same word and in front of any other address.
         at = self._closes(ends)
@@ -393,7 +393,7 @@ def _login_without_scheme(url: str) -> str | None:
         # A scheme with a slash too few, `https:/<login>@host`.
         at = _login_written(url[cut.end() :], _read(url[cut.end() :]))
         at = None if at is None else cut.end() + at
-    if at is None or at == 0:
+    if not at:
         return None
     login = _read(url[:at])
     host = _read(url[at:])[1:]
@@ -446,7 +446,7 @@ def _before_a_commit(text: str) -> str:
     likely."""
     name, _, digest = text.rpartition("@")
     is_a_commit = len(digest) == _COMMIT and _SMALL_HEX.issuperset(digest)
-    return name if name != "" and is_a_commit and not names.names_a_key(name) else text
+    return name if name and is_a_commit and not names.names_a_key(name) else text
 
 
 def _reads_as_key(text: str, *, after_a_commit_word: bool = False) -> bool:
@@ -469,7 +469,7 @@ def _reads_as_key(text: str, *, after_a_commit_word: bool = False) -> bool:
     if sum(kind.search(text) is not None for kind in _ONE_KIND) < 2:
         # Of one kind of characters, each piece is a word or a number.
         return False
-    runs = [run for run in _FOREIGN.split(text) if run != ""]
+    runs = [run for run in _FOREIGN.split(text) if run]
     whole = ["_".join(runs)] if len(runs) > 1 else []
     return any(_is_drawn(run, after_a_commit_word) for run in (*runs, *whole))
 
@@ -517,8 +517,8 @@ def _is_words(piece: str) -> bool:
     if numbered is None:
         return False
     letters, number = numbered.groups()
-    if letters == "" or number == "":
-        return letters == "" or _joined(letters) or len(names.segment_words(letters)) == 1
+    if not letters or not number:
+        return not letters or _joined(letters) or len(names.segment_words(letters)) == 1
     return len(number) <= _MOST_NUMBER and _joined(letters)
 
 
@@ -542,7 +542,7 @@ def _lines(text: str) -> list[str]:
     every = text.split("\n")
     last = every.pop()
     ended = [line.removesuffix("\r") for line in every]
-    return ended if last == "" else [*ended, last]
+    return [*ended, last] if last else ended
 
 
 class _Announced(NamedTuple):
@@ -598,7 +598,7 @@ class Withholder:
         """The rules, showing ``marker`` in place of a value, or ``None``
         where the marker is blank: a value replaced by nothing reads as a
         value that was never there."""
-        if trimmed(marker) == "":
+        if not trimmed(marker):
             return None
         held = cls()
         held._marker = marker
@@ -661,18 +661,17 @@ class Withholder:
             raise TypeError("the most characters of an excerpt is an int")
         if most < 0:
             raise ValueError("the most characters of an excerpt is not negative")
-        read = said[: max(4 * most, 1024)]
-        if len(read) < len(said):
+        reads = max(4 * most, 1024)
+        read = said[:reads]
+        if said[reads:]:
             read = self._without_last_word(read)
         return self.withheld_text(self.withheld_text(read)[:most])
 
     def _without_last_word(self, read: str) -> str:
         """``read`` with its last word, what follows its last white space, as
         the marker: a word cut short is read as nothing else could be."""
-        start = len(read)
-        while start > 0 and read[start - 1] not in WHITE:
-            start -= 1
-        return read[:start] + self._marker if start < len(read) else read
+        start = max(map(read.rfind, WHITE)) + 1
+        return read[:start] + self._marker if read[start:] else read
 
     def withheld_by(self, given: str, vouched_for: Callable[[str], bool]) -> str:
         """One line as it is safe to show: a setting whose name
@@ -708,7 +707,7 @@ class Withholder:
         name, separator, value = line[:at], line[at], line[at + 1 :]
         # A name with nothing after it opens a block, and a value an earlier
         # pass withheld has nothing left to take.
-        if trimmed(value) == "" or self._already_withheld(value):
+        if not trimmed(value) or self._already_withheld(value):
             return line
         named = trimmed(name)
         if names.hides_the_line(named):
@@ -908,10 +907,10 @@ class Withholder:
         """One token that is a whole setting, ``api_key=abc123`` or
         ``api_key:abc123``, withheld, from the first ``:`` or ``=`` whose
         name is secret."""
-        for at in sorted(found for found in (token.find(":"), token.find("=")) if found >= 0):
+        for at in sorted(token.index(sign) for sign in ":=" if sign in token):
             if names.is_secret(token[:at]):
                 value = token[at + 1 :]
-                if value != "" and not self._already_withheld(value):
+                if value and not self._already_withheld(value):
                     return f"{token[: at + 1]}{self._marker}"
                 return None
         return None
