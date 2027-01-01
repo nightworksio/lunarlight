@@ -481,6 +481,7 @@ each is the application's code to set and no variable of the environment.
 | `head` | 30 seconds to send a head, or idle between two requests | closed, with no answer |
 | `body` | 30 seconds for the whole body | `408`, `late`, then closed |
 | `stalled` | 30 seconds in which a write makes no progress | closed |
+| `message` | 2 minutes to write a message of a WebSocket, 5 seconds once the process stops | the socket is broken off |
 | `life` | 5 minutes | the request under way is answered, then closed |
 | `rest` | 100 milliseconds after an accept that failed | the next accept |
 

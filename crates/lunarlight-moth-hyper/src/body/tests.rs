@@ -78,6 +78,7 @@ fn carrying() -> Carrying {
     Carrying::new(
         watch::channel(false).1,
         SECOND,
+        SECOND,
         held,
         Wakes::none(),
         Notes::new(),
