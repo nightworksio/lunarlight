@@ -15,7 +15,8 @@
 //! again.
 
 use lunarlight_http::Request;
-use lunarlight_markdown::chat::{Measure, Message};
+use lunarlight_lines::Measure;
+use lunarlight_markdown::chat::Message;
 
 use super::reply::{Carried, matrix, matrix_buttons, teams};
 use super::{Reply, Seen, To};
