@@ -3561,6 +3561,7 @@ dependencies = [
  "lunarlight-egress",
  "lunarlight-egress-fetch",
  "lunarlight-egress-workers",
+ "lunarlight-lock",
  "lunarlight-moth",
  "lunarlight-port",
  "lunarlight-redact",

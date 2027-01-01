@@ -1,18 +1,46 @@
 //! One start for every event an isolate or a process takes.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::future::Future;
 use std::pin::Pin;
+use std::rc::Rc;
 use std::task::{Context, Poll, Waker};
 
 /// Where an isolate's application stands.
 enum Stage<T> {
-    /// Nothing started it, or the last start failed.
+    /// Nothing started it, or the last start failed or was given up on.
     Unstarted,
-    /// A start is under way, and these wait for it.
-    Starting(Vec<Waker>),
+    /// A start is under way.
+    Starting(Rc<Start>),
     /// It started.
     Started(T),
+}
+
+/// How a start ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum Ended {
+    /// It is under way.
+    #[default]
+    Not,
+    /// The application did not start.
+    Failed,
+    /// It started, or the event that made the start gave it up.
+    Otherwise,
+}
+
+/// One start, and the events that wait for its end.
+#[derive(Default)]
+struct Start {
+    ended: Cell<Ended>,
+    waiting: RefCell<Vec<Waker>>,
+}
+
+impl Start {
+    /// It ended as `how`: each event that waits for it is woken.
+    fn end(&self, how: Ended) {
+        self.ended.set(how);
+        self.waiting.take().into_iter().for_each(Waker::wake);
+    }
 }
 
 /// The application an isolate serves, started once for all its events.
@@ -25,7 +53,9 @@ enum Stage<T> {
 /// two at once would only take turns at their lease. A start that fails
 /// leaves nothing started, so the next event tries again, and the events
 /// that waited on it are told it failed rather than trying at once again
-/// together.
+/// together. A start given up on before it ended, as where the runtime cut the
+/// event that made it, says nothing of the application: the first of those
+/// that waited makes another, and the others wait for that one.
 pub struct Gate<T> {
     stage: RefCell<Stage<T>>,
 }
@@ -43,48 +73,38 @@ impl<T: Clone> Gate<T> {
     /// started or starting; `None` where the start this made or waited on
     /// failed.
     ///
-    /// A start given up on before it ends, as when its event is cancelled,
-    /// counts as one that failed.
+    /// One that waited on a start that was given up on makes it itself.
     pub async fn started<F>(&self, start: impl FnOnce() -> F) -> Option<T>
     where
         F: Future<Output = Option<T>>,
     {
-        let waits = {
-            let mut stage = self.stage.borrow_mut();
-            if let Stage::Started(started) = &*stage {
-                return Some(started.clone());
-            }
-            let waits = matches!(*stage, Stage::Starting(_));
-            if !waits {
-                *stage = Stage::Starting(Vec::new());
-            }
-            waits
-        };
-        if waits {
-            Waited { gate: self }.await;
-            return match &*self.stage.borrow() {
-                Stage::Started(started) => Some(started.clone()),
-                Stage::Unstarted | Stage::Starting(_) => None,
+        loop {
+            let other = match &*self.stage.borrow() {
+                Stage::Started(started) => return Some(started.clone()),
+                Stage::Starting(other) => Rc::clone(other),
+                Stage::Unstarted => break,
             };
+            Waited { start: &other }.await;
+            if other.ended.get() == Ended::Failed {
+                return None;
+            }
         }
+        let own = Rc::new(Start::default());
+        *self.stage.borrow_mut() = Stage::Starting(Rc::clone(&own));
         let mut starting = Starting {
             gate: self,
+            own: &own,
             settled: false,
         };
         let started = start().await;
         starting.settled = true;
-        self.settle(started.clone());
+        let (stage, how) = match &started {
+            Some(started) => (Stage::Started(started.clone()), Ended::Otherwise),
+            None => (Stage::Unstarted, Ended::Failed),
+        };
+        *self.stage.borrow_mut() = stage;
+        own.end(how);
         started
-    }
-
-    /// The start ended with `started`: each event that waited for it is
-    /// woken.
-    fn settle(&self, started: Option<T>) {
-        let now = started.map_or(Stage::Unstarted, Stage::Started);
-        let before = std::mem::replace(&mut *self.stage.borrow_mut(), now);
-        if let Stage::Starting(waiting) = before {
-            waiting.into_iter().for_each(Waker::wake);
-        }
     }
 }
 
@@ -94,39 +114,40 @@ impl<T: Clone> Default for Gate<T> {
     }
 }
 
-/// A start under way, which counts as failed where it is dropped before it
-/// ends: the events that wait on it would otherwise wait for ever.
+/// A start under way, which is given up on where it is dropped before it ends:
+/// the events that wait on it would otherwise wait for ever.
 struct Starting<'a, T: Clone> {
     gate: &'a Gate<T>,
+    own: &'a Start,
     settled: bool,
 }
 
 impl<T: Clone> Drop for Starting<'_, T> {
     fn drop(&mut self) {
         if !self.settled {
-            self.gate.settle(None);
+            *self.gate.stage.borrow_mut() = Stage::Unstarted;
+            self.own.end(Ended::Otherwise);
         }
     }
 }
 
 /// The end of a start another event made.
-struct Waited<'a, T> {
-    gate: &'a Gate<T>,
+struct Waited<'a> {
+    start: &'a Start,
 }
 
-impl<T> Future for Waited<'_, T> {
+impl Future for Waited<'_> {
     type Output = ();
 
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<()> {
-        match &mut *self.gate.stage.borrow_mut() {
-            Stage::Starting(waiting) => {
-                if !waiting.iter().any(|waker| waker.will_wake(cx.waker())) {
-                    waiting.push(cx.waker().clone());
-                }
-                Poll::Pending
-            }
-            Stage::Unstarted | Stage::Started(_) => Poll::Ready(()),
+        if self.start.ended.get() != Ended::Not {
+            return Poll::Ready(());
         }
+        let mut waiting = self.start.waiting.borrow_mut();
+        if !waiting.iter().any(|waker| waker.will_wake(cx.waker())) {
+            waiting.push(cx.waker().clone());
+        }
+        Poll::Pending
     }
 }
 

@@ -566,6 +566,23 @@ in from JavaScript.
   handed to `given.waitUntil` before it begins, by the `Lasting` beside its
   request, as a Worker cuts a request whose client hung up. A Worker that hands
   in no `waitUntil` is told so once, by an error on the console.
+- **One request among others**, in an isolate of Workers, whatever one waits
+  for another with, `lunarlight-lock`, a start or a stream. `apart` of
+  `lunarlight-moth-fetch-handler` runs each event's work, here and in
+  `moth-workers`:
+  - It is polled in the turn of its own request. What wakes it resolves a
+    promise that request made, so nothing of it runs in another's turn, where it
+    may not touch its own body, sockets or `fetch`.
+  - It has a timer of its own under way, a quarter of a second at a time, so the
+    runtime does not take a wait for another request for code that hangs.
+  - Where the runtime cut its request, which drops nothing, another's timer
+    drops it after eight missed beats, and it gives back what it held. In a
+    Durable Object, whose timers wait for its storage, that is a minute.
+  - A start that was cut is made again by the first that waited.
+  - A text, a token, a key or a row may be kept for another request. A body, a
+    stream, a socket, a request or a response may not.
+  - It asks for a compatibility date of 2024-10-14 or later. Other runtimes run
+    the work as it is.
 - **An object's one alarm.** A class that extends the one of `object.js` may
   use the alarm too. The wakes set it only for sooner than it is, and never
   clear it, and its `alarm` answers the jobs it ran and when the next wake is

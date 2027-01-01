@@ -97,6 +97,26 @@ answer woke goes to, and `client`, who sent the request. `Given::lasting`
 is what a request is handed over with, so that work that goes on without
 its client is waited for from before it begins.
 
+## One request among others
+
+An isolate of Workers takes many requests at once, and one may wait for
+another: for the start of the application, for a turn at a lock or a gate
+the whole application shares, for a token another is asking for. The runtime
+cancels one that has nothing of its own under way, lets none use what
+belongs to another, and never drops what a request it cut still held.
+
+`apart` runs a future of an event so that none of that is felt: in the turn
+of its own request, with a beat of its own, and dropped by another's beat,
+some two seconds later, where its request is gone. The hosts over this crate
+run everything through it. A Worker that serves no application of Moth, and
+holds a `lunarlight_lock::Lock` or a `lunarlight_pace::AtOnce` across its
+requests, hands it each of its events' futures. `apart_in_object` is for the
+calls of a Durable Object.
+
+It needs a compatibility date of 2024-10-14 or later. A text, a token, a key
+or a row one request fetched may be kept for the others; a body, a socket, a
+stream or a response may not, as the runtime holds each to its request.
+
 ## Its lines
 
 `Console` writes the application's lines to the runtime's console, each

@@ -31,6 +31,7 @@ use crate::answering::{Admits, Answering, DynHostBody};
 use crate::asked::Asked;
 use crate::incoming::head;
 use crate::outgoing::{fetched, is_packed};
+use crate::turns::apart;
 use crate::voice::Voice;
 
 /// What a request is answered with: the application's answer, or the
@@ -246,7 +247,7 @@ where
 {
     let (writer, answer) = piped(over, response)?;
     let mut writing = events.writing(over.timer.clone());
-    spawn_local(async move {
+    spawn_local(apart(async move {
         while let Some(piece) = writing.piece().await {
             if sent_on(&writer, &piece).await.is_err() {
                 // The client went: the stream is dropped, which tells its
@@ -255,7 +256,7 @@ where
             }
         }
         let _closed = JsFuture::from(writer.close()).await;
-    });
+    }));
     Ok(answer)
 }
 
@@ -272,7 +273,7 @@ where
 {
     let (writer, answer) = piped(over, response)?;
     let mut writing = pieces.writing(over.timer.clone());
-    spawn_local(async move {
+    spawn_local(apart(async move {
         while let Some(piece) = writing.piece().await {
             let sent = match piece {
                 Ok(piece) => {
@@ -296,7 +297,7 @@ where
             }
         }
         let _closed = JsFuture::from(writer.close()).await;
-    });
+    }));
     Ok(answer)
 }
 
