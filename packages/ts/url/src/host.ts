@@ -2,8 +2,8 @@
 // opaque host or the empty host, as the Rust crate's `Host` reads it.
 
 import { hexDigit, percentDecode } from '@nightworksio/lunarlight-encoding';
-import { type IdnaError, toAscii } from '@nightworksio/lunarlight-idna';
-import { lossy } from '@nightworksio/lunarlight-shared';
+import { IdnaError, toAscii } from '@nightworksio/lunarlight-idna';
+import { lossy, thrownAs } from '@nightworksio/lunarlight-shared';
 
 import { UrlError } from './error.ts';
 import { encoded } from './percent.ts';
@@ -96,7 +96,7 @@ function domainToAscii(domain: string): string {
             ascii = toAscii(domain);
         } catch (error) {
             // `toAscii` refuses a name by an `IdnaError` alone.
-            throw new UrlError('domain', error as IdnaError);
+            throw new UrlError('domain', thrownAs(error, IdnaError));
         }
     }
     if (ascii === '') {
