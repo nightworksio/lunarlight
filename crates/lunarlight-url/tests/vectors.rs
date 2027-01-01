@@ -100,7 +100,10 @@ mod runner {
     fn written(item: &Json) -> String {
         let times = usize::try_from(item["times"].as_u64().unwrap()).unwrap();
         let run = item["run"].as_str().unwrap().repeat(times);
-        let (head, tail) = (item["head"].as_str().unwrap(), item["tail"].as_str().unwrap());
+        let (head, tail) = (
+            item["head"].as_str().unwrap(),
+            item["tail"].as_str().unwrap(),
+        );
         format!("{head}{run}{tail}")
     }
 
