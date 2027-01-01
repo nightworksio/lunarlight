@@ -276,10 +276,7 @@ impl Error {
     /// message that begins with the one before, so whichever are there are
     /// said together in another language.
     fn message(&self) -> Message<'static> {
-        let mut said = self.reason.message();
-        if let Some(most) = self.answered.most() {
-            said = messages::part_limit(&said, most).into_owned();
-        }
+        let mut said = self.answered.around(&self.reason.message());
         said = match (self.answered.code(), self.number) {
             (Some(code), Some(number)) => {
                 messages::part_code_and_number(&said, code, number).into_owned()
@@ -288,9 +285,6 @@ impl Error {
             (None, Some(number)) => messages::part_number(&said, number).into_owned(),
             (None, None) => said,
         };
-        if let Some(status) = self.answered.status() {
-            said = messages::part_status(&said, status).into_owned();
-        }
         if let Some(wait) = self.answered.retry_after() {
             said = messages::part_wait(&said, wait.as_secs()).into_owned();
         }

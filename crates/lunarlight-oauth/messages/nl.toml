@@ -73,16 +73,6 @@ message = "de provider publiceert geen sleutel die past bij hoe het token is ond
 state = "reviewed"
 source = "9edab2349b6fcd06"
 
-[part.limit]
-message = """
-.input {$most :integer useGrouping=never}
-.match $most
-one {{{$what}, namelijk {$most} byte}}
-* {{{$what}, namelijk {$most} bytes}}
-"""
-state = "reviewed"
-source = "479b6db626448b3d"
-
 [part.code]
 message = "{$what}: {$code}"
 state = "reviewed"
@@ -97,11 +87,6 @@ source = "1dbb44cc269b0662"
 message = "{$what}: {$number :integer useGrouping=never}"
 state = "reviewed"
 source = "63ecbdfb06c80c3b"
-
-[part.status]
-message = "{$what}, status {$status :integer useGrouping=never}"
-state = "reviewed"
-source = "7dc2690e2a483296"
 
 [part.wait]
 message = "{$what}, na {$seconds :integer useGrouping=never} s"

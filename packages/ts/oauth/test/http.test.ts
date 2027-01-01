@@ -11,11 +11,11 @@ describe('a failure', () => {
         expect(new Failure('refused').message).toBe('the service refused');
         expect(
             new Failure('refused', { status: 400, code: 'invalid_grant', number: 7 }).message,
-        ).toBe('the service refused: invalid_grant (7), status 400');
+        ).toBe('the service refused (400): invalid_grant (7)');
         expect(new Failure('refused', { number: 7 }).message).toBe('the service refused: 7');
         expect(
             new Failure('rate_limited', { status: 429, retryAfter: 1_500_000_000n }).message,
-        ).toBe("the service's rate limit was reached, status 429, for 1s");
+        ).toBe("the service's rate limit was reached (429), for 1s");
         const unsigned = new Failure('unsigned', { crypto: 'refused' });
         expect([unsigned.name, unsigned.kind, unsigned.crypto]).toEqual([
             'Failure',
@@ -32,8 +32,8 @@ describe('a failure', () => {
         const cut = new Failure('too_large', { mostBytes: 4096 });
         expect(cut.message).toBe(`${long}, which is 4096 bytes`);
         expect(left(cut)).toEqual({
-            id: 'oauth.part.limit',
-            arguments: { what: { id: 'oauth.reason.too_large', arguments: {} }, most: 4096 },
+            id: 'http.answer.limit',
+            arguments: { fault: { id: 'oauth.reason.too_large', arguments: {} }, most: 4096 },
         });
     });
 
@@ -42,9 +42,10 @@ describe('a failure', () => {
         const refused = what('oauth.reason.refused');
         const coded = new Failure('refused', { status: 400, code: 'invalid_grant', number: 7 });
         expect(left(coded)).toEqual(
-            what('oauth.part.status', {
-                what: what('oauth.part.code_and_number', { what: refused, code: null, number: 7 }),
-                status: 400,
+            what('oauth.part.code_and_number', {
+                what: what('http.answer.status', { fault: refused, status: 400 }),
+                code: null,
+                number: 7,
             }),
         );
         expect(left(new Failure('refused', { code: 'invalid_grant' }))).toEqual(

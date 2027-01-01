@@ -65,17 +65,6 @@ message = "the provider publishes no key that fits how the token is signed"
 
 # What is said after it, each part a sentence that begins with the one before.
 
-[part.limit]
-note = "It follows one of the messages under `reason`, or that with another part after it. The answer was longer than this many bytes."
-message = """
-.input {$most :integer useGrouping=never}
-.match $most
-one {{{$what}, which is {$most} byte}}
-* {{{$what}, which is {$most} bytes}}
-"""
-arguments.what = { kind = "message", shown = "public" }
-arguments.most = { kind = "whole", shown = "public" }
-
 [part.code]
 note = "It follows one of the messages under `reason`, or that with another part after it. The code is the word the service named its refusal by."
 message = "{$what}: {$code}"
@@ -94,12 +83,6 @@ note = "It follows one of the messages under `reason`, or that with another part
 message = "{$what}: {$number :integer useGrouping=never}"
 arguments.what = { kind = "message", shown = "public" }
 arguments.number = { kind = "whole", shown = "public" }
-
-[part.status]
-note = "It follows one of the messages under `reason`, or that with another part after it. The status is the number of an HTTP answer, such as 400."
-message = "{$what}, status {$status :integer useGrouping=never}"
-arguments.what = { kind = "message", shown = "public" }
-arguments.status = { kind = "whole", shown = "public" }
 
 [part.wait]
 note = "It follows one of the messages under `reason`, or that with another part after it. The s stands for seconds."
