@@ -1293,6 +1293,7 @@ dependencies = [
  "lunarlight-port",
  "lunarlight-promql",
  "lunarlight-prose",
+ "lunarlight-re2",
  "lunarlight-redact",
  "lunarlight-registry",
  "lunarlight-schedule",

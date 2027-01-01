@@ -120,6 +120,9 @@ This is what each target holds:
   as it.
 - `calendar_date`: any date and any count of days, each counted as the other,
   the days after one another, and RFC 3339's texts by the same calendar.
+- `re2_rust`: any text read as an expression of Go's, what is written of it
+  compiled exactly where it is read, no longer than the text allows, and a
+  quoted text written as itself.
 - `prose_kind`: any text told what it is under any thresholds, the same
   however often it is asked and for the bytes it reads alone, with and without
   the white space around them, the thresholds deciding between prose and other
