@@ -1,6 +1,7 @@
 // A page as it was measured and shot, and what the measuring function wrote read within every
 // bound, as the Rust crate's `page` module does.
 
+import { thrownAs } from '@nightworksio/lunarlight-shared';
 import { fromBase64 } from '@nightworksio/lunarlight-encoding';
 
 import type { Reason } from './error.ts';
@@ -199,7 +200,7 @@ export function attempted<T>(read: () => T): T | Reason {
         return read();
     } catch (error) {
         // Nothing else is thrown: every refusal of what a page wrote is an `Unread`.
-        return (error as Unread).reason;
+        return thrownAs(error, Unread).reason;
     }
 }
 
