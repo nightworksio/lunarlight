@@ -563,3 +563,58 @@ fn an_algorithm_that_is_checked_and_never_made_is_checked_and_not_signed_with() 
         &signature
     ));
 }
+
+#[test]
+fn one_that_refuses_signs_checks_and_seals_nothing() {
+    let (crypto, key, ed) = (FakeCrypto::refusing(), shared(1), private("ED", ED));
+    let algorithm = Algorithm::HmacSha256;
+    let unsupported = CryptoError::Unsupported { algorithm };
+    let refused = CryptoError::Refused { name: None };
+    // A key of the wrong kind is not looked at either.
+    for key in [SigningKey::from(&key), SigningKey::from(&ed)] {
+        let signed = finished(crypto.sign(algorithm, key, MESSAGE));
+        assert_eq!(signed, Err(unsupported.clone()));
+    }
+    let checked = crypto.verify(algorithm, VerifyingKey::from(&key), MESSAGE, &[0; 32]);
+    assert_eq!(finished(checked), Err(unsupported));
+    assert_eq!(finished(crypto.public(&ed)), Err(refused.clone()));
+    for _ in 0..2 {
+        let sealed = finished(crypto.seal(&key, SEALING, PLAIN));
+        assert_eq!(sealed, Err(refused.clone()));
+    }
+}
+
+#[test]
+fn one_told_its_signature_makes_it_of_every_message_and_holds_it_alone() {
+    let (crypto, key, ed) = (
+        FakeCrypto::answering(*b"said"),
+        shared(1),
+        private("ED", ED),
+    );
+    let public = finished(crypto.public(&ed)).unwrap();
+    for (algorithm, key, checking) in [
+        (
+            Algorithm::HmacSha256,
+            SigningKey::from(&key),
+            VerifyingKey::from(&key),
+        ),
+        (
+            Algorithm::Ed25519,
+            SigningKey::from(&ed),
+            VerifyingKey::from(&public),
+        ),
+    ] {
+        assert_eq!(sign(&crypto, algorithm, key), b"said");
+        for (given, held) in [(&b"said"[..], true), (b"unsaid", false)] {
+            let checked = crypto.verify(algorithm, checking, b"another", given);
+            assert_eq!(finished(checked), Ok(held));
+        }
+    }
+    let wrong = finished(crypto.sign(Algorithm::Ed25519, SigningKey::from(&key), MESSAGE));
+    assert!(matches!(wrong, Err(CryptoError::WrongKey { .. })));
+    let told = CryptoError::Refused { name: None };
+    crypto.fail_next(told.clone());
+    let algorithm = Algorithm::HmacSha256;
+    let failed = finished(crypto.sign(algorithm, SigningKey::from(&key), MESSAGE));
+    assert_eq!(failed, Err(told));
+}
