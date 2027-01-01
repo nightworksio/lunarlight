@@ -85,14 +85,6 @@ fn opened(
     }
 }
 
-/// The refusal of a value that does not open under `key`, whichever part of
-/// it did not hold and in whichever form it was read.
-fn unsealed(key: &SharedKey) -> CryptoError {
-    CryptoError::Unsealed {
-        name: key.name().map(str::to_owned),
-    }
-}
-
 /// `plain` sealed with `C` under `key` as `sealing` says, with `drawn`, its
 /// salt and its nonce: the two, the ciphertext and the tag, in one buffer
 /// of their size, which holds the plain text only until it is encrypted in
@@ -179,7 +171,7 @@ impl<R: Random> RustCrypto<R> {
         sealed
             .split_at_checked(SEALED_SALT_LENGTH)
             .and_then(|(salt, rest)| opened(key, sealing, salt, rest))
-            .ok_or_else(|| unsealed(key))
+            .ok_or_else(|| CryptoError::unsealed(key.name()))
     }
 
     /// What `sealed` holds, sealed under `key` as `sealing` says in the
@@ -197,7 +189,7 @@ impl<R: Random> RustCrypto<R> {
         sealing: Sealing<'_>,
         sealed: &[u8],
     ) -> Result<Secret<Vec<u8>>, CryptoError> {
-        opened(key, sealing, &[], sealed).ok_or_else(|| unsealed(key))
+        opened(key, sealing, &[], sealed).ok_or_else(|| CryptoError::unsealed(key.name()))
     }
 }
 

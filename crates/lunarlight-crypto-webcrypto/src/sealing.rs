@@ -50,14 +50,6 @@ fn gcm(nonce: &[u8], bound: &[u8]) -> JsValue {
     ])
 }
 
-/// The refusal of a value that does not open under `key`, whichever part of
-/// it did not hold and in whichever form it was read.
-fn unsealed(key: &SharedKey) -> CryptoError {
-    CryptoError::Unsealed {
-        name: key.name().map(str::to_owned),
-    }
-}
-
 /// What `sealed`, a nonce, a ciphertext and a tag, holds, sealed with
 /// AES-256-GCM under the key `key` derives with the salt as the sealing
 /// says; nothing where it is too short, its tag does not hold, or the host
@@ -128,7 +120,7 @@ impl<R: Random> WebCrypto<R> {
             Some((salt, rest)) => aes_opened(key, (sealing, salt), rest).await,
             None => None,
         };
-        opened.ok_or_else(|| unsealed(key))
+        opened.ok_or_else(|| CryptoError::unsealed(key.name()))
     }
 
     /// What `sealed` holds, sealed under `key` as `sealing` says in the
@@ -145,7 +137,7 @@ impl<R: Random> WebCrypto<R> {
         }
         aes_opened(key, (sealing, &[]), sealed)
             .await
-            .ok_or_else(|| unsealed(key))
+            .ok_or_else(|| CryptoError::unsealed(key.name()))
     }
 }
 

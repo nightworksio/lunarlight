@@ -185,6 +185,16 @@ pub enum CryptoError {
 }
 
 impl CryptoError {
+    /// The refusal of what does not open under the key read from the secret
+    /// `name`, where it has one: whichever part of it did not hold, and in
+    /// whichever form it was read.
+    #[must_use]
+    pub fn unsealed(name: Option<&str>) -> Self {
+        Self::Unsealed {
+            name: name.map(str::to_owned),
+        }
+    }
+
     /// The reason's name, in `snake_case`: the same in every language,
     /// whatever the message is worded as.
     #[must_use]
