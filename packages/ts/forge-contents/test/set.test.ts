@@ -308,19 +308,24 @@ describe('a set of files written', () => {
 });
 
 describe('why a set of files was not written', () => {
-    test('is the refusal it came from, or its kind where what was thrown is no error', () => {
-        const cause = new Error('the forge said no');
-        expect(new WriteError('conflict', 'a', ['c1'], cause).message).toBe(
-            'the forge said no, after 1 commits were made',
-        );
-        expect(new WriteError('unanswered', undefined, [], 'hung up').message).toBe(
-            'unanswered, after 0 commits were made',
-        );
+    test('is the refusal it came from, or that nothing answered where that is none', () => {
+        const cause = new ForgeError('conflict', { status: 409, answered: 'the forge said no' });
+        const refused = new WriteError('conflict', 'a', ['c1'], cause);
+        expect(refused.message).toBe(`${cause.message}, after 1 commits were made`);
+        expect(refused.said.id).toBe('forge.write.refused');
+        expect(JSON.stringify(refused.said)).toContain(JSON.stringify(cause.said));
+        expect(JSON.stringify(refused.said)).not.toContain('the forge said no');
+        const hung = new WriteError('unanswered', undefined, [], new Error('hung up'));
+        expect(hung.message).toBe('nothing answered, after 0 commits were made');
+        expect(hung.cause).toEqual(new Error('hung up'));
         expect(new WriteError('wanted', undefined, [], cause).message).toBe(
             'what `` should hold was not told',
         );
-        expect(new WriteError('wanted', 'a', [], 'no').message).toBe(
+        const wanted = new WriteError('wanted', 'a', [], 'no');
+        expect([wanted.message, wanted.said.id, wanted.cause]).toEqual([
             'what `a` should hold was not told',
-        );
+            'forge.write.untold',
+            'no',
+        ]);
     });
 });

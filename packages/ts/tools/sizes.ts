@@ -214,7 +214,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // read finds none; and for a set of files written, each read and asked of, and those that
     // change committed a hundred a commit, with its error of the commits made before a refusal.
     // Raised for a tree whose absence is confirmed by the directories above it.
-    'forge-contents': 6_800,
+    // Raised for the id and the arguments of what each error says.
+    'forge-contents': 7_050,
     // A webhook delivery named by its headers and its push, release, pull request, run or issue read
     // from its body; the items it holds and their readers are `forge`'s. Raised for the repository
     // each names as the delivery describes it, and for a reference made, a package published, a
