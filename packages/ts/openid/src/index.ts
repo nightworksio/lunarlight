@@ -27,5 +27,5 @@ export {
     LEEWAY,
     type ScreenedIdToken,
 } from './rules.ts';
-export { checkIdToken, requireWasm, screenIdToken, useWasm, whyNot } from './wasm.ts';
+export { VERSION, checkIdToken, requireWasm, screenIdToken, useWasm, whyNot } from './wasm.ts';
 export { ModuleRequired } from '@nightworksio/lunarlight-handoff';
