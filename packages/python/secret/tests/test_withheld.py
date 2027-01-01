@@ -118,3 +118,17 @@ def test_a_withholder_says_its_marker() -> None:
 def test_the_most_characters_of_an_excerpt_is_a_count(most: int, raised: type[Exception]) -> None:
     with pytest.raises(raised, match="the most characters of an excerpt"):
         excerpt("a", most)
+
+
+@pytest.mark.parametrize(
+    ("line", "shown"),
+    [
+        ("password: hid", "password: hidden"),
+        ("refused: api_key=h", "refused: api_key=hidden"),
+        ("password: hidden", "password: hidden"),
+    ],
+)
+def test_a_front_of_a_projects_own_marker_is_a_value(line: str, shown: str) -> None:
+    hidden = Withholder.of("hidden")
+    assert hidden is not None
+    assert hidden.withheld(line) == shown

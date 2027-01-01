@@ -81,6 +81,25 @@ def words(text: str) -> list[str]:
     return [word for word in spaced.split(" ") if word]
 
 
+def words_around(text: str, kept: str) -> list[str]:
+    """The words of ``text``, where ``kept`` is part of one word, white space
+    and all. It is a marker, and begins and ends with no white space: read
+    word by word, one of several words is withheld in half, and grows on
+    every pass."""
+    found: list[str] = []
+    start = at = 0
+    while at < len(text):
+        if text.startswith(kept, at):
+            at += len(kept)
+            continue
+        if text[at] in WHITE:
+            found.append(text[start:at])
+            start = at + 1
+        at += 1
+    found.append(text[start:])
+    return [word for word in found if word]
+
+
 def trimmed(text: str) -> str:
     """``text`` without the white space at either end, as Unicode says."""
     start = 0
