@@ -62,6 +62,34 @@ test('beyond this machine an address answers, and a name given answers anywhere'
     expect(host(named, '192.168.1.20:8443')).toBe('host');
 });
 
+test('held strictly, two addresses are here as they are written, with their port', () => {
+    const strict = Listening.here(80).strictly();
+    for (const value of ['127.0.0.1:80', '[::1]:80']) {
+        expect(host(strict, value), value).toBeUndefined();
+    }
+    for (const value of [
+        'localhost:80',
+        '127.0.0.2:80',
+        '[::ffff:127.0.0.1]:80',
+        '[0:0:0:0:0:0:0:1]:80',
+        '127.0.0.1:81',
+        '127.0.0.1',
+    ]) {
+        expect(host(strict, value), value).toBe('host');
+    }
+    expect(
+        refused(strict, [
+            ['Host', '127.0.0.1:80'],
+            ['Origin', 'http://127.0.0.1'],
+        ]),
+    ).toBe('origin');
+    const named = strict.named(HostName.of('box.home.example'));
+    expect(host(named, 'box.home.example:80')).toBeUndefined();
+    expect(host(named, 'box.home.example')).toBe('host');
+    expect(host(strict.beyond(), '192.168.1.20:80')).toBeUndefined();
+    expect(host(strict.beyond(), 'localhost:80')).toBe('host');
+});
+
 test('an origin names where the API listens, or is left out', () => {
     const here = Listening.here(8080);
     const origin = (value: string) =>
