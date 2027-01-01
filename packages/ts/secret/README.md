@@ -94,3 +94,10 @@ await connect(url.expose()); // the one place the password is written out
   are a secret's value, and `same(held, presented)` whether any two are, in
   time that follows the length presented alone and tells neither where they
   differ nor how long the held one is, as the Rust crate compares them.
+
+## What is the crate's alone
+
+- `EnvSecrets`, which finds the secrets an operator gave in the environment, a
+  file or a directory of them, and refuses one given in two ways. An
+  application here hands the values over by a `Secrets` of its own.
+- `SecretError`, why one was not found, which that reading answers.
