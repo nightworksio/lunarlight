@@ -630,7 +630,9 @@ and the platform answers a `500` of its own. On all but Workers each request
 has an instance to itself. A Workers isolate may go on with what the panic left
 in its memory.
 
-On each host, what the panic said is written through your redactor. To
+On each host, what the panic said is written through your redactor. Where a
+process serves several applications, it passes through the rules of each, and is
+withheld where they differ on it. To
 keep a panic hook of your own, build the application with
 `App::keeping_panic_hook`.
 
