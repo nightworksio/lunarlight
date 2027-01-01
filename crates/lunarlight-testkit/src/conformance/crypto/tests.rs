@@ -1,7 +1,10 @@
 use std::sync::atomic::{AtomicU8, Ordering};
 
-use lunarlight_crypto::{AGREED_LENGTH, AGREEMENT_PUBLIC_LENGTH, BoxPublicKey, PublicKey};
+use lunarlight_crypto::{
+    AGREED_LENGTH, AGREEMENT_PUBLIC_LENGTH, BOX_SEAL_BYTES, BoxPrivateKey, BoxPublicKey, PublicKey,
+};
 
+use super::boxed::box_key;
 use super::*;
 use crate::FakeCrypto;
 use crate::conformance::Failures;
