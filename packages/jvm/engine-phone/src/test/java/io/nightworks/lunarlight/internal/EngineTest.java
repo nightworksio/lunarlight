@@ -154,7 +154,7 @@ class EngineTest {
         LunarlightException missing =
                 assertThrows(
                         LunarlightException.class,
-                        () -> PhoneEngine.run(frame -> PhoneEngine.ENGINE.invoke("lunarlight_none")));
+                        () -> HLS.run(frame -> HLS.engine.invoke("lunarlight_none")));
         assertEquals(LunarlightException.FAULT, missing.kind());
         assertNull(missing.getCause());
         assertEquals("[]", quiet(zone));
