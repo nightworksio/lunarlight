@@ -52,8 +52,6 @@ lunarlight-clock.workspace = true
 lunarlight-egress-tokio = { workspace = true, optional = true }
 # The fingerprint of a client's certificate, as text.
 lunarlight-encoding = { workspace = true, optional = true }
-# The error a WebSocket's work is told its socket broke off with.
-lunarlight-http.workspace = true
 # The errands the tests' queues carry, written as JSON.
 lunarlight-json = { workspace = true, optional = true }
 # The lines the application and its host write.
@@ -84,8 +82,8 @@ lunarlight-redact.workspace = true
 lunarlight-schedule.workspace = true
 # A request's path and the key of a certificate, which may hold a secret.
 lunarlight-secret.workspace = true
-# A WebSocket's frames, read from a client and written to it, and the port
-# its work is handed it through.
+# A WebSocket's protocol, a server's side of it, and the port its work is
+# handed it through.
 lunarlight-socket.workspace = true
 # The signals a process stops on.
 lunarlight-stop-tokio.workspace = true
@@ -98,6 +96,8 @@ tokio = { workspace = true, features = ["io-util", "net", "rt", "sync", "time"] 
 tokio-rustls = { workspace = true, optional = true }
 
 [dev-dependencies]
+# The proxies a crowd of clients comes through.
+lunarlight-http.workspace = true
 # A client of HTTP/1.1 and one of HTTP/2, which no code of this crate's
 # wrote.
 hyper = { workspace = true, features = ["client", "http1", "http2"] }
