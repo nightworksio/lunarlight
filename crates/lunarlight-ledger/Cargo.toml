@@ -21,6 +21,8 @@ problem = ["dep:lunarlight-problem"]
 # since the Unix epoch in the table.
 jiff.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # When a job runs: a cron expression read in a zone, or an interval.
 lunarlight-schedule.workspace = true
 # The SQL port the table is kept through, and the migration that lays it

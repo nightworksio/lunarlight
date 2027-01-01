@@ -1,0 +1,12 @@
+# What the messages beside this file are of. The format is lunarlight-catalog's.
+prefix = "ledger"
+# What went wrong without the database's fault, for a caller that tells someone
+# who reads no log, and what a problem says to whoever called, in English.
+sentences = ["error", "explained"]
+
+[features]
+explained = ["problem"]
+
+[[written]]
+language = "rust"
+file = "src/messages.rs"

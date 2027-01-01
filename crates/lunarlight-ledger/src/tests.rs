@@ -2,6 +2,7 @@
 //! a real database keeps, and over a scripted database for the answers a
 //! real one cannot be made to give.
 
+use lunarlight_said::Says as _;
 use lunarlight_schedule::Interval;
 use lunarlight_store::{Dialect, StoreError};
 use lunarlight_store_sqlite::Sqlite;
@@ -359,7 +360,8 @@ async fn a_job_has_so_many_wakes_and_one_more_is_refused_and_another_s_is_not() 
     let full = ledger.wake("post", at(MOST_WAKES)).await.unwrap_err();
     assert!(matches!(full, LedgerError::Full));
     assert_eq!(full.kind(), "full");
-    assert_eq!(full.to_string(), full.said());
+    assert_eq!(full.to_string(), full.sentence().to_string());
+    assert_eq!(full.said().id(), "ledger.error.full");
     assert!(full.source().is_none());
     // One it has is held, and so is one of another job.
     ledger.wake("post", at(0)).await.unwrap();
@@ -461,6 +463,7 @@ async fn a_row_of_no_instant_is_refused_for_its_own_job_and_holds_back_no_other(
     assert_eq!(refused.kind(), "row");
     let said = "the table of the scheduled jobs holds a row of no job";
     assert_eq!(refused.to_string(), said);
+    assert_eq!(refused.said().id(), "ledger.error.row");
     assert!(refused.source().is_none());
     let refused = ledger.take_moment(&entries, "post", at(45), MINUTE, at(50));
     assert!(matches!(refused.await, Err(LedgerError::Row)));
@@ -511,8 +514,13 @@ async fn a_table_that_cannot_be_read_is_refused_with_its_fault() {
     assert!(matches!(refused, LedgerError::Store(_)));
     assert_eq!(refused.kind(), "store");
     let said = "the table of the scheduled jobs could not be read or written";
-    assert_eq!(refused.said(), said);
+    assert_eq!(refused.sentence().to_string(), said);
     assert!(refused.to_string().starts_with(&format!("{said}: ")));
+    // The database's own words are in the log alone.
+    assert!(refused.to_string().contains("no such table"));
+    let json = refused.said().json();
+    assert!(json.contains("ledger.error.store"), "{json}");
+    assert!(!json.contains("no such table"), "{json}");
     assert!(refused.source().is_some());
 }
 
@@ -576,8 +584,12 @@ async fn a_table_that_cannot_be_made_is_refused_with_its_fault() {
     assert!(matches!(refused, LedgerError::Layout(_)));
     assert_eq!(refused.kind(), "layout");
     let said = "the table of the scheduled jobs could not be made";
-    assert_eq!(refused.said(), said);
+    assert_eq!(refused.sentence().to_string(), said);
     assert!(refused.to_string().starts_with(&format!("{said}: ")));
+    // The database's own words are in the log alone.
+    let json = refused.said().json();
+    assert!(json.contains("ledger.error.layout"), "{json}");
+    assert!(!json.contains("no answer"), "{json}");
     assert!(refused.source().is_some());
     sql.finish().unwrap();
 }

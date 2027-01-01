@@ -63,18 +63,30 @@
 // sum is checked or saturating.
 #![deny(clippy::arithmetic_side_effects)]
 
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 #[cfg(feature = "problem")]
 mod problem;
 
 use std::error::Error;
-use std::fmt;
 use std::time::Duration;
 
 use jiff::Timestamp;
+use lunarlight_said::{Message, Sentence, joined};
 use lunarlight_schedule::When;
 use lunarlight_store::{
     Answer, MigrateError, Migration, Sql, Statement, StoreError, Value, migrate,
 };
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts why a
+/// scheduled job was not claimed or woken into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];
 
 /// The table of the instants each job's schedule was read up to: a name
 /// that is part of the ledger's stored form, the same whoever runs it.
@@ -141,28 +153,29 @@ impl LedgerError {
     /// what the database was reached by, for a caller that tells someone
     /// who reads no log.
     #[must_use]
-    pub const fn said(&self) -> &'static str {
+    pub const fn sentence(&self) -> Sentence<'static> {
         match self {
-            Self::Layout(_) => "the table of the scheduled jobs could not be made",
-            Self::Store(_) => "the table of the scheduled jobs could not be read or written",
-            Self::Row => "the table of the scheduled jobs holds a row of no job",
-            Self::Full => "the job has as many wakes as the ledger holds of one",
+            Self::Layout(_) => messages::error_layout(),
+            Self::Store(_) => messages::error_store(),
+            Self::Row => messages::error_row(),
+            Self::Full => messages::error_full(),
+        }
+    }
+
+    /// What went wrong, and why where there is a why: the line a host writes
+    /// to its log, through a redactor. The fault is withheld from what leaves
+    /// the program in another language.
+    fn message(&self) -> Message<'static> {
+        let sentence = self.sentence();
+        match self {
+            Self::Layout(fault) => joined::because_withheld(&sentence, fault).into_owned(),
+            Self::Store(fault) => joined::because_withheld(&sentence, fault).into_owned(),
+            Self::Row | Self::Full => sentence.into(),
         }
     }
 }
 
-/// What went wrong, and why where there is a why: the line a host writes
-/// to its log, through a redactor.
-impl fmt::Display for LedgerError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let said = self.said();
-        match self {
-            Self::Layout(fault) => write!(f, "{said}: {fault}"),
-            Self::Store(fault) => write!(f, "{said}: {fault}"),
-            Self::Row | Self::Full => f.write_str(said),
-        }
-    }
-}
+lunarlight_said::says!(LedgerError);
 
 impl Error for LedgerError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
