@@ -31,10 +31,8 @@ since they share an engine: a package handed an engine of another version
 refuses each of its calls as a `fault`.
 
 There are two engines. `hls`, `http`, `schedule` and `secret` are over a
-small
-one, so a phone that takes those carries no more, and the others are
-over one
-that holds every component. They are on Maven Central:
+small one, so a phone that takes those carries no more, and the others are
+over one that holds every component. They are on Maven Central:
 
 ```kotlin
 implementation("io.nightworks.lunarlight:lunarlight-redact:0.0.0")
