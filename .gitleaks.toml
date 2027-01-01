@@ -314,7 +314,7 @@ regexes = ['''^Tr0ub4dor-and-3$''']
 description = "a made-up interaction token in chat's inbox tests"
 condition = "AND"
 targetRules = ["generic-api-key"]
-paths = ['''^crates/lunarlight-chat/src/inbox/(tests|tests/fields|callback/tests)\.rs$''']
+paths = ['''^crates/lunarlight-chat/src/inbox/(tests|tests/(fields|discord_read)|callback/tests)\.rs$''']
 regexes = ['''^aW50ZXJhY3Rpb24\.dG9rZW4$''']
 
 # cassette's scrub tests, in Rust and in TypeScript: a token of a password
@@ -415,3 +415,41 @@ condition = "AND"
 targetRules = ["generic-api-key"]
 paths = ['''^bindings/php/tests/CiClassesTest\.php$''']
 regexes = ['''^eyJhbGciOiJSUzI1NiJ9\.eyJhdWQiOiJhIn0\.cw$''']
+
+# A JWT made up for the tests of a withholder in each language: its claims
+# are {"sub":"x"}, or a run of one letter, and its signature is the word
+# "signature" in Base64.
+[[allowlists]]
+description = "a made-up JWT in the tests of secret's withholder"
+condition = "AND"
+targetRules = ["generic-api-key", "jwt"]
+paths = [
+    '''^packages/go/secret/(jwt|withheld)_test\.go$''',
+    '''^packages/jvm/secret/src/test/java/io/nightworks/lunarlight/secret/WithholderTest\.java$''',
+    '''^packages/python/secret/tests/test_withheld\.py$''',
+    '''^packages/swift/tests/SecretTests\.swift$''',
+    '''^packages/ts/secret/test/jwt\.test\.ts$''',
+]
+regexes = [
+    '''^eyJhbGciOiJIUzI1NiJ9\.eyJzdWIiOiJ4In0\.c2lnbmF0dXJl$''',
+    '''^eyJhbGciOiJIUzI1NiJ9\.eyJ$''',
+]
+
+# The word a doctor's report is tested to find in Base64: "hunter2-hunter2".
+[[allowlists]]
+description = "a made-up password in Base64 in the tests of doctor's report"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = [
+    '''^crates/lunarlight-doctor/src/report\.rs$''',
+    '''^packages/ts/doctor/test/report\.test\.ts$''',
+]
+regexes = ['''^aHVudGVyMi1odW50ZXIy$''']
+
+# The value of a job's variable that check's output is tested to withhold.
+[[allowlists]]
+description = "a made-up service token in the tests of check's output"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^crates/lunarlight-check/src/output\.rs$''']
+regexes = ['''^n0t-a-r3al-s3rv1ce-t0ken$''']
