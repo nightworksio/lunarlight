@@ -194,7 +194,8 @@ impl Withholder {
         // The crate's default is of a marker that lives for ever, which the
         // shorter-lived rules of this marker take only as a value of their
         // own type.
-        let standard: lunarlight_withheld::Withholder<'_> = lunarlight_withheld::Withholder::default();
+        let standard: lunarlight_withheld::Withholder<'_> =
+            lunarlight_withheld::Withholder::default();
         let rules = lunarlight_withheld::Withholder::new(&self.marker).unwrap_or(standard);
         if self.strict { rules.strict() } else { rules }
     }
