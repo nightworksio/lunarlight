@@ -173,3 +173,5 @@ fn an_empty_plain_file_alone_is_hollow() {
         assert_eq!(is_hollow((&here, OsStr::new(name))), hollow, "{name}");
     }
 }
+
+mod empty;

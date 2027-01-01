@@ -313,3 +313,5 @@ fn a_file_whose_old_name_cannot_be_taken_away_is_not_at_its_place() {
     assert_eq!(refused.why.unwrap().0, FilesErrorKind::Absent);
     assert_eq!(names(&root.join("to")), Vec::<String>::new());
 }
+
+mod made;

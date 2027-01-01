@@ -639,3 +639,5 @@ fn what_is_put_or_taken_away_since_it_was_looked_at_is_left() {
     assert_eq!(read(root, "to/z"), "theirs");
     assert_eq!(names(&root.join("away")), ["in", "y"]);
 }
+
+mod shut;
