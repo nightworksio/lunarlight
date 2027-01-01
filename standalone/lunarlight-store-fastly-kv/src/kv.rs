@@ -114,16 +114,17 @@ impl<I: Items, R: Random> FastlyKv<I, R> {
         error.with_reason(reason)
     }
 
-    /// What `answer` says of `key`, naming the store where it is refused. A key
-    /// longer than [`most_key`](Kv::most_key) is refused before anything is asked,
-    /// in the words every store refuses one in.
-    fn held<T>(
+    /// What `answer` says of the item at `key`, naming the store where it is
+    /// refused, or `none` where Fastly has no item of a name so long.
+    fn at<T>(
         &self,
         key: &[String],
-        answer: impl FnOnce() -> Result<T, StoreError>,
+        none: T,
+        answer: impl FnOnce(&str) -> Result<T, StoreError>,
     ) -> Result<T, StoreError> {
-        key_held(key, self.most_key())?;
-        answer().map_err(|error| self.named(error))
+        let answered = key::name(self.layout.names, key)
+            .and_then(|name| name.map_or(Ok(none), |name| answer(&name)));
+        answered.map_err(|error| self.named(error))
     }
 
     /// The item `name`, deleted or not.
@@ -164,9 +165,8 @@ impl<I: Items, R: Random> FastlyKv<I, R> {
         Ok(item.filter(|item| self.stamp(item) == *expected))
     }
 
-    fn value(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
-        let name = key::name(self.layout.names, key)?;
-        Ok(self.live(&name)?.map(|item| Stamped {
+    fn value(&self, name: &str) -> Result<Option<Stamped>, StoreError> {
+        Ok(self.live(name)?.map(|item| Stamped {
             versionstamp: self.stamp(&item),
             value: item.value,
         }))
@@ -174,18 +174,17 @@ impl<I: Items, R: Random> FastlyKv<I, R> {
 
     fn set(
         &self,
-        key: &[String],
+        name: &str,
         value: Vec<u8>,
         expected: Option<&Versionstamp>,
     ) -> Result<Option<Versionstamp>, StoreError> {
-        let name = key::name(self.layout.names, key)?;
         let replaces = if let Some(expected) = expected {
-            let Some(item) = self.holding(&name, expected)? else {
+            let Some(item) = self.holding(name, expected)? else {
                 return Ok(None);
             };
             Some(item.generation)
         } else {
-            match self.item(&name)? {
+            match self.item(name)? {
                 Some(item) if !self.deleted(&item) => return Ok(None),
                 item => item.map(|deleted| deleted.generation),
             }
@@ -202,12 +201,12 @@ impl<I: Items, R: Random> FastlyKv<I, R> {
             kept: None,
             replaces,
         };
-        if !self.items.write(&name, write)? {
+        if !self.items.write(name, write)? {
             return Ok(None);
         }
         Ok(Some(match written {
             None => Versionstamp(metadata),
-            Some(written) => self.made(&name, &written)?,
+            Some(written) => self.made(name, &written)?,
         }))
     }
 
@@ -225,9 +224,8 @@ impl<I: Items, R: Random> FastlyKv<I, R> {
         Ok(item.map_or_else(|| Versionstamp(String::new()), |item| self.stamp(&item)))
     }
 
-    fn delete(&self, key: &[String], expected: &Versionstamp) -> Result<bool, StoreError> {
-        let name = key::name(self.layout.names, key)?;
-        let Some(item) = self.holding(&name, expected)? else {
+    fn delete(&self, name: &str, expected: &Versionstamp) -> Result<bool, StoreError> {
+        let Some(item) = self.holding(name, expected)? else {
             return Ok(false);
         };
         let write = Write {
@@ -236,7 +234,7 @@ impl<I: Items, R: Random> FastlyKv<I, R> {
             kept: Some(self.remembered),
             replaces: Some(item.generation),
         };
-        self.items.write(&name, write)
+        self.items.write(name, write)
     }
 
     /// The name of each item under `prefix`, deleted or not, and its key, in the
@@ -244,7 +242,12 @@ impl<I: Items, R: Random> FastlyKv<I, R> {
     fn beneath(&self, prefix: &[String]) -> Result<Vec<(String, Vec<String>)>, StoreError> {
         let names = self.layout.names;
         let mut found = Vec::new();
-        for name in self.items.names(&key::prefix(names, prefix))? {
+        let under = key::prefix(names, prefix);
+        // Fastly has no item of a name so long, and so none that starts with it.
+        if under.len() > key::MOST_NAME_BYTES {
+            return Ok(found);
+        }
+        for name in self.items.names(&under)? {
             // The key that the prefix is, and an item of another, are not under it.
             let key = key::read(names, &name)
                 .filter(|key| key.len() > prefix.len() && key.starts_with(prefix));
@@ -281,7 +284,9 @@ impl<I: Items, R: Random> FastlyKv<I, R> {
         let page = Page::cut(prefix, named.collect(), after, size)?;
         let mut keys = Vec::new();
         for key in page.keys {
-            if self.live(&key::name(self.layout.names, &key)?)?.is_some() {
+            if let Some(name) = key::name(self.layout.names, &key)?
+                && self.live(&name)?.is_some()
+            {
                 keys.push(key);
             }
         }
@@ -294,7 +299,7 @@ impl<I: Items, R: Random> FastlyKv<I, R> {
 /// first time it is asked. Each error names the store it is of.
 impl<I: Items, R: Random> Kv for FastlyKv<I, R> {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
-        ready(self.held(key, || self.value(key))).await
+        ready(self.at(key, None, |name| self.value(name))).await
     }
 
     async fn set_if(
@@ -303,11 +308,15 @@ impl<I: Items, R: Random> Kv for FastlyKv<I, R> {
         value: Vec<u8>,
         expected: Option<Versionstamp>,
     ) -> Result<Option<Versionstamp>, StoreError> {
-        ready(self.held(key, || self.set(key, value, expected.as_ref()))).await
+        // Told before anything is asked, and of the key, not of the store.
+        let set = self
+            .keeps(key)
+            .and_then(|()| self.at(key, None, |name| self.set(name, value, expected.as_ref())));
+        ready(set).await
     }
 
     async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
-        ready(self.held(key, || self.delete(key, &expected))).await
+        ready(self.at(key, false, |name| self.delete(name, &expected))).await
     }
 
     async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
@@ -331,11 +340,25 @@ impl<I: Items, R: Random> Kv for FastlyKv<I, R> {
         false
     }
 
-    /// 341 bytes: an item's name is 1024 at most, and a byte of a key is
-    /// written as three where it is no letter, digit or `-`. It is 256 where a
-    /// layout joins the parts by a character four bytes long.
+    /// 341 bytes, which are kept whatever they are: an item's name is 1024 at
+    /// most, and a byte of a key is written as three where it is no letter, digit
+    /// or `-`. It is 256 where a layout joins the parts by a character four bytes
+    /// long. A longer key is kept where its name fits, which
+    /// [`keeps`](Kv::keeps) tells.
     fn most_key(&self) -> usize {
         key::most(self.layout.names)
+    }
+
+    /// Every key whose name is at most 1024 bytes, however long the key is.
+    fn keeps(&self, key: &[String]) -> Result<(), StoreError> {
+        match key::name(self.layout.names, key) {
+            Ok(None) => key_held(key, self.most_key()).and_then(|()| {
+                let why = "a key whose first part is empty is given no name Fastly has an item of";
+                Err(StoreError::refused(why))
+            }),
+            // A key of no parts is refused where its item is asked for.
+            Ok(Some(_)) | Err(_) => Ok(()),
+        }
     }
 }
 
