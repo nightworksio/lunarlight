@@ -3,13 +3,13 @@
 import { counts } from '@nightworksio/lunarlight-shared';
 
 /** 64 KiB of bytes. */
-export const MOST_BYTES: number = 64 * 1024;
+export const BYTES: number = 64 * 1024;
 
 /** 16 levels of maps and arrays, four times the four CTAP2 lets an authenticator write. */
-export const MOST_DEPTH = 16;
+export const DEPTH = 16;
 
 /** 4096 items, each key and each value of a map one. */
-export const MOST_ITEMS = 4096;
+export const ITEMS = 4096;
 
 /**
  * How much CBOR is read: its bytes, how deep its maps and arrays nest, and how many items it holds.
@@ -26,11 +26,7 @@ export class Limits {
     readonly #items: number;
 
     /** @throws {RangeError} where a bound is not a whole number, or is negative */
-    constructor(
-        bytes: number = MOST_BYTES,
-        depth: number = MOST_DEPTH,
-        items: number = MOST_ITEMS,
-    ) {
+    constructor(bytes: number = BYTES, depth: number = DEPTH, items: number = ITEMS) {
         [this.#bytes, this.#depth, this.#items] = counts(bytes, depth, items);
     }
 

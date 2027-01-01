@@ -16,4 +16,4 @@
 
 export { Document, Entries, Integer, Item, type Shape } from './document.ts';
 export { CborError, KINDS, type Kind, says } from './error.ts';
-export { Limits, MOST_BYTES, MOST_DEPTH, MOST_ITEMS } from './limits.ts';
+export { BYTES, DEPTH, ITEMS, Limits } from './limits.ts';
