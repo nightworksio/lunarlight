@@ -94,7 +94,7 @@ export class Index {
     readonly roots: number[] = [];
     readonly limits: Limits;
     /** The keyword the caller marks a secret by, where it names one. */
-    readonly secret: string | undefined;
+    readonly marker: string | undefined;
     /**
      * Each schema's place among them, by its document and its first byte, which no other value of
      * the document starts at.
@@ -106,10 +106,10 @@ export class Index {
     readonly #anchors = new Map<string, number>();
 
     /** Every schema of `texts`, found; a {@link SchemaError} where one is not taken. */
-    constructor(texts: readonly Text[], limits: Limits, secret: string | undefined) {
+    constructor(texts: readonly Text[], limits: Limits, marker: string | undefined) {
         this.texts = texts;
         this.limits = limits;
-        this.secret = secret;
+        this.marker = marker;
         for (const [document, text] of texts.entries()) {
             if (this.#resources.has(text.uri)) {
                 throw new SchemaError('duplicate', { document: text.name });
@@ -159,7 +159,7 @@ export class Index {
         for (const member of node.children) {
             const key = member.name();
             const at = pointer.child(key);
-            if (!taken(key) && key !== this.secret) {
+            if (!taken(key) && key !== this.marker) {
                 throw this.error('untaken', document, at, key);
             }
             if (key === '$schema') {
