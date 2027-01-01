@@ -157,11 +157,6 @@ message = "{$what}, {$code}"
 state = "draft"
 source = "61246bdb7532c736"
 
-[part.words]
-message = "{$what}: {$words}"
-state = "draft"
-source = "571feff38bc74e73"
-
 [explained.unsent]
 message = "Er is niets naar AWS gestuurd, dus daar is niets veranderd."
 state = "draft"

@@ -133,12 +133,6 @@ message = "{$what}, {$code}"
 arguments.what = { kind = "message", shown = "public" }
 arguments.code = { kind = "text", shown = "private", holds = "name" }
 
-[part.words]
-note = "What is one of the messages that ends in `answered`, or one around it. The words are what the service said, in its own language."
-message = "{$what}: {$words}"
-arguments.what = { kind = "message", shown = "public" }
-arguments.words = { kind = "text", shown = "private", holds = "words" }
-
 # In three sentences: what happened, what it means and what to do.
 
 [explained.unsent]

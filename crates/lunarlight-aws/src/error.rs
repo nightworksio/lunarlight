@@ -85,10 +85,7 @@ pub(crate) fn answered_with(
     if let Some(code) = answered.code() {
         said = messages::part_code(&said, code).into_owned();
     }
-    match answered.said() {
-        Some(words) => messages::part_words(&said, words.as_str()).into_owned(),
-        None => said,
-    }
+    answered.quoted_after(&said)
 }
 
 impl std::error::Error for Error {}
