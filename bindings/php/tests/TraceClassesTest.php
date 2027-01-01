@@ -110,8 +110,8 @@ final class TraceClassesTest extends TestCase
     /** PHP's own client sends the export, and may be led elsewhere by its answer. */
     public function testAnExportHandsItsSecretsOverUnderTheirNamesAndBoundToTheirHosts(): void
     {
-        $url = (new Secret(self::URL, 'COLLECTOR_URL'))->onlyTo(['collector.example']);
-        $key = (new Secret('Bearer ' . self::TOKEN, 'COLLECTOR_KEY'))->onlyTo(['collector.example', 'cdn.example']);
+        $url = new Secret(self::URL, 'COLLECTOR_URL')->onlyTo(['collector.example']);
+        $key = new Secret('Bearer ' . self::TOKEN, 'COLLECTOR_KEY')->onlyTo(['collector.example', 'cdn.example']);
         $tracer = new Tracer('notes', Endpoint::json($url)->withHeader('authorization', $key), new Redactor());
         $tracer->begin('work')?->end();
         $export = $tracer->take();
@@ -374,21 +374,30 @@ final class TraceClassesTest extends TestCase
         return [
             'a signal' => [
                 'the signal is none of traces, metrics and logs',
+                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
                 static fn(): mixed => Endpoint::grpc(new Secret('https://collector.example'), 'profiles'),
             ],
             'a kind' => [
                 'the kind is none of internal, server, client, producer and consumer',
                 static fn(): mixed => new Tracer('notes', Endpoint::json($collector()), new Redactor())
+                    // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
                     ->begin('work', 'batch'),
             ],
             'a severity' => [
                 'the severity is none of trace, debug, info, warn, error and fatal',
-                static fn(): mixed => new Logger('notes', Endpoint::json($collector()), new Redactor())
-                    ->emit('loud', 'x'),
+                static function () use ($collector): void {
+                    $logger = new Logger('notes', Endpoint::json($collector()), new Redactor());
+                    // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                    $logger->emit('loud', 'x');
+                },
             ],
             'an address that is no text' => [
                 'a secret held in a text is not UTF-8',
                 static fn(): mixed => Endpoint::json(new Secret("https://collector.example/\xff")),
+            ],
+            'a header that is no text' => [
+                'a secret held in a text is not UTF-8',
+                static fn(): mixed => Endpoint::json($collector())->withHeader('authorization', new Secret("\xff")),
             ],
         ];
     }
@@ -428,15 +437,19 @@ final class TraceClassesTest extends TestCase
         $span = $tracer->begin('work');
         self::assertNotNull($span);
         foreach ([[1, true], [true, 1], ['a', 1]] as $mixed) {
-            $refused = Printing::thrown(static fn(): mixed => $span->set('mixed', $mixed));
+            $refused = Printing::thrown(static function () use ($span, $mixed): void {
+                $span->set('mixed', $mixed);
+            });
             self::assertInstanceOf(TypeError::class, $refused);
         }
         $span->setAll(['flags' => [true, false], 'names' => ['a', 'b']]);
         $span->end();
+        $span->setAll(['late' => 1]);
         $body = $tracer->take()?->body() ?? '';
         self::assertStringContainsString('{"values":[{"boolValue":true},{"boolValue":false}]}', $body);
         self::assertStringContainsString('{"values":[{"stringValue":"a"},{"stringValue":"b"}]}', $body);
         self::assertStringNotContainsString('mixed', $body);
+        self::assertStringNotContainsString('late', $body);
     }
 
     public function testALoggerHoldsWhatItIsToldUntilItIsSettled(): void

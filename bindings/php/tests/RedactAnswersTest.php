@@ -349,6 +349,8 @@ final class RedactAnswersTest extends TestCase
         foreach ([
             'the shortest value is 0' => static fn(): mixed => new Learned(0),
             'how many are many is 0' => static fn(): mixed => new Learned(8)->crowdedPast(-1),
+            'the key markers are drawn with is shorter than 32 bytes'
+                => static fn(): mixed => new Learned(8, new Rules()->withMarkerKey('short')),
         ] as $message => $refused) {
             try {
                 $refused();
