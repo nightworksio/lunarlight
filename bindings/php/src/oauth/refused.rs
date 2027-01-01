@@ -13,7 +13,7 @@ use crate::failure;
 use crate::problem::made::explained_if_made;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
-use crate::thrown::{Made, thrown_by_factories, unmade_object};
+use crate::thrown::{Made, held, thrown_by_factories};
 
 /// Why an access token is not taken, by the name each has in every
 /// language. Each but the last is the token's own fault.
@@ -154,7 +154,7 @@ impl Refused {
     /// no constructor does, and PHP makes none of a final class of the
     /// extension.
     pub(super) fn held(&self) -> Result<&lunarlight_oauth::Refused, PhpException> {
-        self.refused.as_ref().ok_or_else(unmade_object)
+        held(self.refused.as_ref())
     }
 
     /// The crate's refusal as an exception: one that could not be checked

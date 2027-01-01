@@ -24,7 +24,7 @@ use super::key::text;
 use super::{Algorithm, CryptoError, Curve, DrawError, KeyError, KeyKind, PublicKey, SharedKey};
 use crate::failure;
 use crate::secret::Secret;
-use crate::thrown::{made_by_factories, unmade_object};
+use crate::thrown::{held, made_by_factories};
 
 /// A private key, which signs: an RSA key, an EC key on P-256 or P-384, or
 /// an Ed25519 key. It is held as the crate holds it, as PKCS#8 in a
@@ -267,7 +267,7 @@ impl PrivateKey {
     /// no constructor does, and PHP makes none of a final class of the
     /// extension.
     pub(crate) fn key(&self) -> Result<&lunarlight_crypto::PrivateKey, PhpException> {
-        self.0.as_ref().ok_or_else(unmade_object)
+        held(self.0.as_ref())
     }
 
     /// The object of `key`.

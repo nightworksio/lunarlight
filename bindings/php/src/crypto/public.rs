@@ -15,7 +15,7 @@ use lunarlight_crypto::{
 
 use super::{CoseKey, Curve, KeyError, KeyKind};
 use crate::number::whole;
-use crate::thrown::{made_by_factories, unmade_object};
+use crate::thrown::{held, made_by_factories};
 
 /// A public key: what checks a signature, and what is published so that
 /// others can. It is read from a `SubjectPublicKeyInfo`, an RSA key's
@@ -278,7 +278,7 @@ impl PublicKey {
     /// no constructor does, and PHP makes none of a final class of the
     /// extension.
     pub(crate) fn key(&self) -> Result<&lunarlight_crypto::PublicKey, PhpException> {
-        self.0.as_ref().ok_or_else(unmade_object)
+        held(self.0.as_ref())
     }
 
     /// The object of `key`.

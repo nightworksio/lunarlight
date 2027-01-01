@@ -31,7 +31,7 @@ use crate::number::count;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem, explained};
 use crate::secret::{Secret, SecretText};
-use crate::thrown::{Made, made_by_factories, thrown_by_factories, unmade_object};
+use crate::thrown::{Made, held, made_by_factories, thrown_by_factories};
 use crate::time::instant;
 
 /// A VAPID key: a private key on P-256, and its public half as the
@@ -120,7 +120,7 @@ impl VapidKey {
 impl VapidKey {
     /// The key it holds.
     pub(crate) fn held(&self) -> Result<&vapid::VapidKey, PhpException> {
-        self.0.as_ref().ok_or_else(unmade_object)
+        held(self.0.as_ref())
     }
 }
 
@@ -161,7 +161,7 @@ impl Subject {
 impl Subject {
     /// The contact it holds.
     pub(crate) fn held(&self) -> Result<&vapid::Subject, PhpException> {
-        self.0.as_ref().ok_or_else(unmade_object)
+        held(self.0.as_ref())
     }
 }
 
@@ -239,7 +239,7 @@ impl VapidClaims {
 impl VapidClaims {
     /// The claims it holds.
     fn held(&self) -> Result<&vapid::Claims, PhpException> {
-        self.0.as_ref().ok_or_else(unmade_object)
+        held(self.0.as_ref())
     }
 }
 

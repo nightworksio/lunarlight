@@ -28,7 +28,7 @@ use crate::number::count;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem, explained};
 use crate::secret::Secret;
-use crate::thrown::{Made, made_by_factories, thrown_by_factories};
+use crate::thrown::{Made, held, made_by_factories, thrown_by_factories};
 
 /// How a password is hashed and what each hash costs, held to the floor of
 /// cost unless `belowFloor()` says otherwise. It is made by its factories
@@ -486,7 +486,7 @@ impl PasswordHash {
 impl PasswordHash {
     /// The hash it holds.
     fn held(&self) -> Result<&password::PasswordHash, PhpException> {
-        self.0.as_ref().ok_or_else(crate::thrown::unmade_object)
+        held(self.0.as_ref())
     }
 }
 

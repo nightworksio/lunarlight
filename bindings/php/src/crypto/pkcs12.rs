@@ -26,7 +26,7 @@ use crate::entries::invalid_argument_exception;
 use crate::failure;
 use crate::number::count;
 use crate::secret::Secret;
-use crate::thrown::{Made, made_by_factories, thrown_by_factories, unmade_object};
+use crate::thrown::{Made, held, made_by_factories, thrown_by_factories};
 
 /// What a bundle is written under: a password, which may be empty, a name
 /// it files the certificate and its key under, if any, and the iterations
@@ -156,7 +156,7 @@ impl Bundling {
 impl Bundling {
     /// What it holds.
     fn held(&self) -> Result<&Held, PhpException> {
-        self.0.as_ref().ok_or_else(unmade_object)
+        held(self.0.as_ref())
     }
 }
 
