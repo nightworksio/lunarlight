@@ -40,7 +40,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// request answered as [`App::answer`] answers it; one that could not be
     /// read is refused as [`App::answer_unread`] refuses it, and
     /// [`Handed::unread`] says why. A body is never read both ways, and the
-    /// route is looked for once before it is read.
+    /// route is looked for once, before it is read.
     ///
     /// `admits` reaches the request whichever way its body is read. One whose
     /// body was not read reaches no route, so nothing asks it there.
@@ -73,7 +73,8 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             let shared: Arc<T> = Arc::clone(&timer);
             head.extensions.insert(Waits(shared));
         }
-        let reading = if self.reads_pieces(&head) {
+        let routed = self.routed(&head.method, &head.uri);
+        let reading = if routed.pieces {
             Reading::Pieces(Arriving::new(body.pieces(), self.most_read(), timer))
         } else {
             Reading::Whole(body.whole(self.taken(&head.headers)))
@@ -85,7 +86,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             };
             let unread = arrived.as_ref().err().copied();
             let request = Request::from_parts(head, arrived);
-            let response = self.answering(request, admits).await;
+            let response = self.answering(request, admits, routed).await;
             Handed { response, unread }
         }
     }

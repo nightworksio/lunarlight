@@ -1,123 +1,59 @@
-//! An application's routes, as it declares them.
+//! What answers a request: its route, found once.
 
-use http::Method;
+use std::sync::Arc;
 
-use super::{App, Erased};
-use crate::handler::Handler;
+use http::{Method, Uri};
+use lunarlight_http::PathTemplate;
+
+use super::{Answers, App};
 use crate::held::Hold;
-use crate::router::RouteError;
-use crate::wiring::Wiring;
+use crate::router::Found;
+
+/// What a request's method and path lead to, looked for once, as the request
+/// reaches the application: whatever asks it afterwards, of how its body is
+/// read or of who answers it, is told the same.
+///
+/// An admission or an [`App::before`] that changes the path of a request so
+/// changes what is read of it, and not its route.
+pub(super) struct Routed<'a, C> {
+    /// What the table finds.
+    pub(super) found: Found<'a, Answers<C>>,
+    /// The value of each parameter of its route's template, by its name.
+    pub(super) values: Vec<(String, String)>,
+    /// Whether what answers it reads its body piece by piece.
+    pub(super) pieces: bool,
+}
 
 impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
-    /// The application, with `method` and the path template `template`
-    /// answered by `handler`.
-    ///
-    /// A template is `lunarlight-http`'s, such as `/notes/{id}`. Where
-    /// several routes match a path, text is tried before a parameter, and
-    /// of two segments with parameters the one with more text, then the
-    /// one added first; a route that does not answer the method gives way
-    /// to the next that does. A `HEAD` is answered by the route of a `GET`
-    /// where it has none of its own, with no body.
-    ///
-    /// # Errors
-    ///
-    /// [`RouteError::Template`] where `template` is not a path template,
-    /// and [`RouteError::Repeated`] where `method` is routed already to a
-    /// template written alike. Inside [`App::group`], the template is the
-    /// group's prefix and `template`.
-    pub fn route<H, Args>(
-        self,
-        method: Method,
-        template: &str,
-        handler: H,
-    ) -> Result<Self, RouteError>
-    where
-        H: Handler<C, Args>,
-    {
-        self.mounted(method, template, Wiring::nothing(), handler)
+    /// What the request of `method` to `uri` leads to.
+    pub(super) fn routed(&self, method: &Method, uri: &Uri) -> Routed<'_, C> {
+        let path = uri.path();
+        let found = self.router.find(method, path, &mut 0);
+        let pieces = &self.pipeline.pieces;
+        let pieces = match &found {
+            Found::Route(route) => {
+                let mut routes = pieces.routes.iter();
+                routes.any(|template| Arc::ptr_eq(template, &route.template))
+            }
+            Found::Unrouted => self.has_fallback() && pieces.fallback,
+            Found::Unallowed(_) => false,
+        };
+        let values = match &found {
+            Found::Route(route) => named(&route.template, path),
+            Found::Unrouted | Found::Unallowed(_) => Vec::new(),
+        };
+        Routed {
+            found,
+            values,
+            pieces,
+        }
     }
+}
 
-    /// The application, with `method` of `template` answered by `handler`,
-    /// which is wired to `wiring` as well as to its arguments: for a feature
-    /// crate whose handler hands a request on to others it was given, each
-    /// with extractors of its own, as a server of tools does.
-    ///
-    /// # Errors
-    ///
-    /// As [`App::route`] says.
-    pub fn mounted<H, Args>(
-        mut self,
-        method: Method,
-        template: &str,
-        wiring: Wiring,
-        handler: H,
-    ) -> Result<Self, RouteError>
-    where
-        H: Handler<C, Args>,
-    {
-        let erased: Erased<C> = Box::new(move |incoming, context| handler.call(incoming, context));
-        self.add(method, template, H::wiring().and(wiring), erased)?;
-        Ok(self)
-    }
-
-    /// The application, with a `GET` of `template` answered by `handler`.
-    ///
-    /// # Errors
-    ///
-    /// As [`App::route`] says.
-    pub fn get<H, Args>(self, template: &str, handler: H) -> Result<Self, RouteError>
-    where
-        H: Handler<C, Args>,
-    {
-        self.route(Method::GET, template, handler)
-    }
-
-    /// The application, with a `POST` of `template` answered by `handler`.
-    ///
-    /// # Errors
-    ///
-    /// As [`App::route`] says.
-    pub fn post<H, Args>(self, template: &str, handler: H) -> Result<Self, RouteError>
-    where
-        H: Handler<C, Args>,
-    {
-        self.route(Method::POST, template, handler)
-    }
-
-    /// The application, with a `PUT` of `template` answered by `handler`.
-    ///
-    /// # Errors
-    ///
-    /// As [`App::route`] says.
-    pub fn put<H, Args>(self, template: &str, handler: H) -> Result<Self, RouteError>
-    where
-        H: Handler<C, Args>,
-    {
-        self.route(Method::PUT, template, handler)
-    }
-
-    /// The application, with a `PATCH` of `template` answered by `handler`.
-    ///
-    /// # Errors
-    ///
-    /// As [`App::route`] says.
-    pub fn patch<H, Args>(self, template: &str, handler: H) -> Result<Self, RouteError>
-    where
-        H: Handler<C, Args>,
-    {
-        self.route(Method::PATCH, template, handler)
-    }
-
-    /// The application, with a `DELETE` of `template` answered by
-    /// `handler`.
-    ///
-    /// # Errors
-    ///
-    /// As [`App::route`] says.
-    pub fn delete<H, Args>(self, template: &str, handler: H) -> Result<Self, RouteError>
-    where
-        H: Handler<C, Args>,
-    {
-        self.route(Method::DELETE, template, handler)
-    }
+/// The value `path` gives each parameter of `template`, which it matches.
+fn named(template: &PathTemplate, path: &str) -> Vec<(String, String)> {
+    let values = template.matches(path).unwrap_or_default().into_iter();
+    values
+        .map(|(name, value)| (name.to_owned(), value.to_owned()))
+        .collect()
 }

@@ -60,7 +60,8 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         let preflight = crossing
             .as_mut()
             .and_then(|crossing| crossing.preflight.take());
-        let stopped = self.stopped(request, Ok(0), preflight);
+        let pieces = self.routed(&request.method, &request.uri).pieces;
+        let stopped = self.stopped(request, Ok(0), pieces, preflight);
         #[cfg(feature = "limit")]
         let asked = caught_at_once(|| self.guards.asked(request));
         async move {
@@ -76,7 +77,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
                 stopped
             } else {
                 let passing = async {
-                    let asked = match self.admitted_first(request, 0, &logger).await {
+                    let asked = match self.admitted_first(request, 0, pieces, &logger).await {
                         Ok(asked) => asked,
                         Err(answered) => return Some(answered),
                     };

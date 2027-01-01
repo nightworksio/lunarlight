@@ -509,3 +509,67 @@ fn a_route_is_admitted_first_unless_each_of_its_paths_is_open() {
     }
     assert!(!App::new(()).is_admitting_first());
 }
+
+#[test]
+fn a_route_of_the_rest_of_a_path_is_open_where_every_depth_of_it_is() {
+    let rest = PathTemplate::new("/files/{owner}/{+path}").unwrap();
+    for (open, held) in [
+        (&["/files/{+any}"][..], false),
+        (&["/files/{owner}/{+any}"], false),
+        (&["/{+any}"], false),
+        (&[], true),
+        (&["/files/{owner}/{name}"], true),
+        (&["/files/{owner}/{dir}/{+any}"], true),
+        (
+            &["/files/{owner}/{name}", "/files/{owner}/{dir}/{name}"],
+            true,
+        ),
+        // `/files/ada/a/` is neither's.
+        (
+            &["/files/{owner}/{name}", "/files/{owner}/{dir}/{+any}"],
+            true,
+        ),
+    ] {
+        let app = App::new(()).admitting_first::<Sender>(open).unwrap();
+        assert_eq!(app.admits_first(&rest), held, "{open:?}");
+    }
+}
+
+/// An admission that has each request ask for another path.
+struct Elsewhere;
+
+impl Admission for Elsewhere {
+    fn admit(&self, request: &mut Parts) -> impl Future<Output = ()> + Send {
+        request.uri = http::Uri::from_static("/b/2");
+        std::future::ready(())
+    }
+}
+
+impl<C> Extract<C> for Elsewhere {
+    type Refused = StatusCode;
+
+    fn wiring() -> Wiring {
+        Wiring::of(Need::admission::<Self>("another path", "`Elsewhere`"))
+    }
+
+    fn extract(_: &Incoming, _: &Arc<C>) -> Result<Self, StatusCode> {
+        Ok(Self)
+    }
+}
+
+#[test]
+fn a_route_is_found_once_whatever_an_admission_makes_of_the_path() {
+    let named = |route: &'static str| {
+        move |path: crate::Path| async move { format!("{route} {}", path.get("id").unwrap_or("")) }
+    };
+    let app = App::new(())
+        .admitting(Elsewhere)
+        .admitting_first::<Elsewhere>(&[])
+        .unwrap()
+        .get("/a/{id}", named("a"))
+        .unwrap()
+        .get("/b/{id}", named("b"))
+        .unwrap();
+    let answer = asked(&app, Request::get("/a/1"), b"");
+    assert_eq!(answer.body(), b"a 1");
+}

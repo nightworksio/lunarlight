@@ -2,7 +2,6 @@
 //! asks for it.
 
 use std::future::Future;
-use std::sync::Arc;
 
 use http::Request;
 use http::request::Parts;
@@ -12,7 +11,6 @@ use super::App;
 use super::answering::{Admits, Arrived};
 use crate::answer::Response;
 use crate::held::Hold;
-use crate::router::Found;
 use crate::stream::StreamBounds;
 use crate::stream::read::{Arriving, BodySource};
 
@@ -39,15 +37,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// [`App::answer_pieces`] where it does.
     #[must_use]
     pub fn reads_pieces(&self, head: &Parts) -> bool {
-        let pieces = &self.pipeline.pieces;
-        match self.router.find(&head.method, head.uri.path(), &mut 0) {
-            Found::Route(route) => {
-                let mut routes = pieces.routes.iter();
-                routes.any(|template| Arc::ptr_eq(template, &route.template))
-            }
-            Found::Unrouted => self.has_fallback() && pieces.fallback,
-            Found::Unallowed(_) => false,
-        }
+        self.routed(&head.method, &head.uri).pieces
     }
 
     /// The answer to `request`, whose body its handler reads from its host as
@@ -78,7 +68,8 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     {
         let bounds = self.most_read();
         let arriving = |source| Ok(Arrived::Pieces(Arriving::new(source, bounds, timer)));
-        self.answering(request.map(arriving), admits)
+        let routed = self.routed(request.method(), request.uri());
+        self.answering(request.map(arriving), admits, routed)
     }
 }
 

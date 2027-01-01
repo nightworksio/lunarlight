@@ -201,11 +201,25 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     pub fn admits_first(&self, template: &PathTemplate) -> bool {
         // No text of a template holds a `%`, so where one is matched it is by
         // a parameter, which takes whatever the route's own does.
+        let Some(first) = &self.first else {
+            return false;
+        };
         let mut path = template.as_str().to_owned();
         for name in template.parameters() {
             path = path.replace(&format!("{{{name}}}"), "%");
         }
-        self.first.as_ref().is_some_and(|first| first.holds(&path))
+        let Some(rest) = template.rest() else {
+            return first.holds(&path);
+        };
+        // The rest of a path is of any depth, and past the deepest of the open
+        // ones each depth is held alike.
+        let depth = |open: &PathTemplate| open.as_str().matches('/').count();
+        let deepest = first.open.iter().map(depth).max().unwrap_or_default();
+        (1..=deepest.saturating_add(1)).any(|depth| {
+            let segments = vec!["%"; depth].join("/");
+            let path = path.replace(&format!("{{+{rest}}}"), &segments);
+            first.holds(&path) || first.holds(&format!("{path}/"))
+        })
     }
 
     /// What it asks of `request` before it looks for a route, where it asks
