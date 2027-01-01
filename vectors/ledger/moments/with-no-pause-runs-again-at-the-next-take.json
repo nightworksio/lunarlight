@@ -1,0 +1,28 @@
+{
+  "component": "ledger",
+  "case": "moments/with-no-pause-runs-again-at-the-next-take",
+  "input": {
+    "moment": "2026-01-01T09:00:00Z",
+    "again": 0,
+    "at": [
+      "2026-01-01T09:00:05Z",
+      "2026-01-01T09:00:05Z",
+      "2026-01-01T09:00:06Z"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "taken": "run",
+        "due": "2026-01-01T09:00:00Z"
+      },
+      {
+        "taken": "not_due"
+      },
+      {
+        "taken": "run",
+        "due": "2026-01-01T09:00:00Z"
+      }
+    ]
+  }
+}

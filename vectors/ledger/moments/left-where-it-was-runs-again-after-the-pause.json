@@ -1,0 +1,32 @@
+{
+  "component": "ledger",
+  "case": "moments/left-where-it-was-runs-again-after-the-pause",
+  "input": {
+    "moment": "2026-01-01T09:00:00Z",
+    "again": 60,
+    "at": [
+      "2026-01-01T09:00:05Z",
+      "2026-01-01T09:01:04Z",
+      "2026-01-01T09:01:05Z",
+      "2026-01-01T09:01:06Z"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "taken": "run",
+        "due": "2026-01-01T09:00:00Z"
+      },
+      {
+        "taken": "not_due"
+      },
+      {
+        "taken": "run",
+        "due": "2026-01-01T09:00:00Z"
+      },
+      {
+        "taken": "not_due"
+      }
+    ]
+  }
+}
