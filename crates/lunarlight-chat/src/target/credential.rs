@@ -207,7 +207,7 @@ impl Target {
         if !self.is_webhook() || threaded {
             return Err(Error::of(Kind::Unsupported, vendor));
         }
-        let Self { way, .. } = Self::webhook(vendor, url)?;
+        let Self { way, .. } = Self::webhook_over(vendor, url, self.http)?;
         Ok(Self { way, ..self })
     }
 

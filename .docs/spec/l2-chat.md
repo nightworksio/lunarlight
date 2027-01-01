@@ -398,6 +398,13 @@ others are in [L2 engines](l2.md).
 - An ntfy topic is reached with a token or, `logged_in`, a user's name and
   password; an Apprise API with a login alone. Each ntfy notice may carry
   `tags`, 512 bytes of them at most, none that ntfy would read as two.
+- ntfy, Gotify, an Apprise API and a plain webhook are reached over `https`,
+  or plain `http` to this machine. An `_allowing_http` constructor of each
+  takes plain `http` to any host, which shows the credential and every
+  message to that network. It changes the scheme alone: the egress policy
+  still refuses a private address unless the caller's own lets it through.
+  No hosted vendor has one.
+- A Gotify notice is Markdown, or `plain_text`, said to be `text/plain`.
 - An ntfy topic is read back whole, or after the notice a cursor names,
   16 MiB at most. No notice says who posted it, so `Account::of_topic`
   finds every one, and an application knows its own by the marker on the

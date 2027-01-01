@@ -308,6 +308,15 @@ pub(crate) enum Sections {
     Blocks,
 }
 
+/// What a Gotify notice is written in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Notices {
+    /// Markdown.
+    Markdown,
+    /// Plain text.
+    Plain,
+}
+
 /// How much of a webhook's URL a request made from it shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Shown {
@@ -363,6 +372,11 @@ pub struct Target {
     pub(crate) reader: Option<Credential>,
     /// What each section of an answer to Slack is.
     pub(crate) sections: Sections,
+    /// Where it may be reached over plain `http`: this machine alone, but
+    /// for a server the caller runs and says may be anywhere.
+    pub(crate) http: Plain,
+    /// What a Gotify notice is written in.
+    pub(crate) notices: Notices,
     /// What a whole URL the caller gave is guarded by, where it is.
     pub(crate) guard: Option<Access>,
     /// The services an Apprise API at an address is told to notify, each a
@@ -393,6 +407,8 @@ impl Target {
             shown: Shown::Origin,
             reader: None,
             sections: Sections::Messages,
+            http: Plain::Loopback,
+            notices: Notices::Markdown,
             guard: None,
             services: Vec::new(),
         }
@@ -400,9 +416,16 @@ impl Target {
 
     /// The incoming webhook of `vendor` at `url`.
     fn webhook(vendor: Vendor, url: Secret<String>) -> Result<Self, Error> {
-        Base::endpoint(url.expose(), Plain::Loopback)
-            .map_err(|_| Error::of(Kind::BadUrl, vendor))?;
-        Ok(Self::reached(vendor, Way::Webhook { url: Some(url) }))
+        Self::webhook_over(vendor, url, Plain::Loopback)
+    }
+
+    /// The same, over plain `http` where `http` lets it be.
+    fn webhook_over(vendor: Vendor, url: Secret<String>, http: Plain) -> Result<Self, Error> {
+        Base::endpoint(url.expose(), http).map_err(|_| Error::of(Kind::BadUrl, vendor))?;
+        Ok(Self {
+            http,
+            ..Self::reached(vendor, Way::Webhook { url: Some(url) })
+        })
     }
 
     /// The API of `vendor` at `base`, reached with `token`, or unsigned
@@ -588,31 +611,34 @@ impl Target {
 
     /// The same target, its API at `base`: Slack's or Discord's somewhere
     /// else, such as a server on this machine that stands in for it in a
-    /// test, or another homeserver or server.
+    /// test, or another homeserver or server. One made to be reached over
+    /// plain `http` anywhere, as
+    /// [`ntfy_allowing_http`](Self::ntfy_allowing_http) is, may be at such a
+    /// base too, where any other is refused one.
     ///
     /// # Errors
     ///
     /// [`Kind::BadUrl`] where `base` is no base, as [`matrix`](Self::matrix)
     /// refuses one; [`Kind::Unsupported`] for a webhook, whose URL is whole.
     pub fn at(self, base_url: &str) -> Result<Self, Error> {
-        let vendor = self.vendor;
+        let (vendor, http) = (self.vendor, self.http);
         let way = match self.way {
             Way::Webhook { .. } => return Err(Error::of(Kind::Unsupported, vendor)),
             Way::Api { token, place, .. } => Way::Api {
-                base: base(base_url, vendor)?,
+                base: base_over(base_url, vendor, http)?,
                 token,
                 place,
             },
             Way::Unplaced { token, .. } => Way::Unplaced {
-                base: base(base_url, vendor)?,
+                base: base_over(base_url, vendor, http)?,
                 token,
             },
             Way::Server { token, .. } => Way::Server {
-                base: base(base_url, vendor)?,
+                base: base_over(base_url, vendor, http)?,
                 token,
             },
             Way::Topic { topic, access, .. } => Way::Topic {
-                base: base(base_url, vendor)?,
+                base: base_over(base_url, vendor, http)?,
                 topic,
                 access,
             },
@@ -964,7 +990,12 @@ pub(crate) fn carried(token: Secret<String>, vendor: Vendor) -> Result<Credentia
 
 /// `text` as the base of an API of `vendor`, with no `/` at its end.
 pub(crate) fn base(text: &str, vendor: Vendor) -> Result<String, Error> {
-    let base = Base::new(text, Plain::Loopback).map_err(|_| Error::of(Kind::BadUrl, vendor))?;
+    base_over(text, vendor, Plain::Loopback)
+}
+
+/// The same, over plain `http` where `http` lets it be.
+fn base_over(text: &str, vendor: Vendor, http: Plain) -> Result<String, Error> {
+    let base = Base::new(text, http).map_err(|_| Error::of(Kind::BadUrl, vendor))?;
     Ok(base.as_str().trim_end_matches('/').to_owned())
 }
 
