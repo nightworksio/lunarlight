@@ -57,6 +57,7 @@ import {
     open,
     openCoded,
     openPush,
+    openUnder,
     publicOf,
     seal,
     sealCoded,
