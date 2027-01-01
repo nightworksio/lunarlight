@@ -17,7 +17,8 @@
 //! - [`Server`], a process that serves a request, a stream, a WebSocket and
 //!   a scheduled job, and polls the queue it is handed.
 //! - [`Connections`], how the connections of its clients are held,
-//!   [`PerClient`], how many places one may take, and [`Protocols`], what
+//!   [`Full`], what becomes of one that finds no place, [`PerClient`], how
+//!   many places one may take, and [`Protocols`], what
 //!   they may speak.
 //! - [`Beside`], a listener beside the process's own, [`At`] an address or a
 //!   listener there is, and [`ToTls`], where a redirect sends a request on to.
@@ -81,7 +82,7 @@ mod tls;
 mod wakes;
 
 pub use ahead::Ahead;
-pub use connections::{Connections, GRACE, Protocols, Terms};
+pub use connections::{Connections, Full, GRACE, Protocols, Terms};
 pub use doors::{At, Beside, Door, Opening};
 pub use error::HostError;
 #[cfg(feature = "tls")]

@@ -31,7 +31,7 @@ use tokio_rustls::server::TlsStream;
 
 use crate::body::{Carrying, Sent, respond, taken};
 use crate::clients::{Clients, Crowding};
-use crate::connections::{Connections, Protocols, Terms};
+use crate::connections::{Connections, Full, Protocols, Terms};
 use crate::doors::Through;
 use crate::notes::Notes;
 use crate::open::Holding;
@@ -93,6 +93,10 @@ pub(crate) struct Serving<C, K: Hold> {
     pub(crate) terms: Terms,
     /// The places of what they hold open, a stream or a WebSocket each.
     held: Arc<Places>,
+    /// The places of what connections from this machine hold open, where some are
+    /// kept for them: as many as there are connections, so that none is refused
+    /// for what others hold.
+    held_here: Arc<Places>,
     /// The clients that hold a place, where each is bounded.
     clients: Option<Clients>,
     /// Whether the process stops.
@@ -113,10 +117,16 @@ impl<C: Send + Sync + 'static, K: Hold> Serving<C, K> {
         wakes: Wakes,
         notes: Notes,
     ) -> Self {
+        let Connections { most, full, .. } = terms.connections;
+        let kept = match full {
+            Full::Waits => 0,
+            Full::Closes { loopback } => loopback,
+        };
         Self {
             app,
             terms,
             held: Arc::new(Places::new(terms.connections.held)),
+            held_here: Arc::new(Places::new(most.get().saturating_add(kept))),
             clients: terms.connections.per_client.map(Clients::new),
             told,
             wakes,
@@ -124,8 +134,22 @@ impl<C: Send + Sync + 'static, K: Hold> Serving<C, K> {
         }
     }
 
+    /// Whether a connection of `client`, the address the socket says, is from the
+    /// machine the process runs on, and places are kept for those. A proxy the
+    /// application trusts carries the requests of others, wherever it runs.
+    pub(crate) fn is_here(&self, client: Option<IpAddr>) -> bool {
+        let keeps = matches!(
+            self.terms.connections.full,
+            Full::Closes { loopback } if loopback > 0
+        );
+        // A listener of both families hears IPv4 as an IPv6 address.
+        let client = client.map(|client| client.to_canonical());
+        keeps && client.is_some_and(|client| client.is_loopback() && !self.is_proxy(client))
+    }
+
     /// The place `client` takes with a connection served `through` a door,
-    /// where its places are bounded and it is no proxy the application trusts.
+    /// where its places are bounded, and it is neither from this machine, as
+    /// [`is_here`](Self::is_here) says, nor a proxy the application trusts.
     /// One to an application aside takes none.
     ///
     /// # Errors
@@ -139,7 +163,7 @@ impl<C: Send + Sync + 'static, K: Hold> Serving<C, K> {
         let (Some(clients), Some(client)) = (&self.clients, client) else {
             return Ok(None);
         };
-        if through.is_aside() || self.is_proxy(client) {
+        if through.is_aside() || self.is_proxy(client) || self.is_here(Some(client)) {
             return Ok(None);
         }
         clients.seat(Peer::new(client), &self.notes).map(Some)
@@ -281,10 +305,15 @@ impl<C: Send + Sync + 'static, K: Hold> Serving<C, K> {
     where
         S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
     {
+        let held = if self.is_here(arrived.peer.map(Peer::address)) {
+            &self.held_here
+        } else {
+            &self.held
+        };
         let carrying = Carrying::new(
             self.told.clone(),
             self.terms.connections.body,
-            Arc::clone(&self.held),
+            Arc::clone(held),
             self.wakes.clone(),
             self.notes.clone(),
         );
