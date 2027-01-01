@@ -56,4 +56,4 @@ def test_every_vector_is_answered_as_it_expects() -> None:
         given, expected = vector(texts[case], "doctor", case)
         return expected, {"ok": answer(given)}
 
-    assert answer_every(((case, case) for case in texts), one) == 22
+    assert answer_every(((case, case) for case in texts), one) == 24
