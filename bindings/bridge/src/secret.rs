@@ -582,6 +582,22 @@ mod tests {
         assert_eq!(one.expose(), b"hunter2");
     }
 
+    #[cfg(any(feature = "session", feature = "token"))]
+    #[test]
+    fn an_answer_hands_over_its_json_and_each_secret_at_its_place() {
+        let made = [b"one".as_slice(), b"two"].map(|value| Secret::new(value, None));
+        let answer = Answer::of(&serde_json::json!({ "secret": 1 }), made.to_vec());
+        let (json, secrets) = answer.into_parts();
+        assert_eq!(json, r#"{"secret":1}"#);
+        assert_eq!(secrets.len(), 2);
+        assert!(
+            secrets
+                .iter()
+                .zip(&made)
+                .all(|(one, other)| one.same(other))
+        );
+    }
+
     #[test]
     fn two_secrets_are_the_same_where_their_names_and_values_are() {
         let one = Secret::new(KEY, Some("A"));
