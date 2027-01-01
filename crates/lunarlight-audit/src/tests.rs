@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use lunarlight_said::Says as _;
-use lunarlight_store::Kv;
+use lunarlight_store::{Kv, Pair, Stamped, Versionstamp};
 use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock, answered};
 
 use super::*;
@@ -360,6 +360,47 @@ fn a_stretch_of_the_log_reads_the_entries_of_its_instants_alone() {
             .kind(),
         "store"
     );
+}
+
+/// A store whose every key is gone between the listing that names it and the
+/// read of its value, as another instance forgets one.
+struct Emptied(Arc<FakeKv>);
+
+impl Kv for Emptied {
+    fn get(
+        &self,
+        _: &[String],
+    ) -> impl Future<Output = Result<Option<Stamped>, StoreError>> + Send {
+        std::future::ready(Ok(None))
+    }
+
+    async fn set_if(
+        &self,
+        key: &[String],
+        value: Vec<u8>,
+        expected: Option<Versionstamp>,
+    ) -> Result<Option<Versionstamp>, StoreError> {
+        self.0.set_if(key, value, expected).await
+    }
+
+    async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
+        self.0.delete_if(key, expected).await
+    }
+
+    async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
+        self.0.list(prefix).await
+    }
+}
+
+#[test]
+fn an_entry_another_forgot_since_the_keys_were_listed_is_no_longer_in_the_stretch() {
+    let kv = Arc::new(FakeKv::default());
+    let (kept, clock) = log(&kv, FakeRandom::of([9; SUFFIX]));
+    let entry = ready(kept.record("u", "first", "")).unwrap();
+    let to = entry.at() + Duration::from_secs(1);
+    assert_eq!(ready(kept.between(entry.at(), to)).unwrap().len(), 1);
+    let emptied = Audit::new("audit", Emptied(kv), clock, FakeRandom::of([]));
+    assert_eq!(ready(emptied.between(entry.at(), to)).unwrap().len(), 0);
 }
 
 #[test]
