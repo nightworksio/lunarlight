@@ -33,7 +33,8 @@ two ports:
 A `Kv` that can makes several writes together or none of them with
 `write_together`, each held to the versionstamp it read, and says by
 `together` how many it makes at once; one whose host cannot says none,
-and refuses every batch.
+and refuses every batch. A `Write::Check` among them holds a key that was
+only read, and writes nothing.
 
 A transaction keeps all of its statements or none, but they may see
 what another transaction kept between them, as Postgres at its default
@@ -45,6 +46,49 @@ On them stand `SqlKv` (a `Kv` in one table of any `Sql`), `Records`
 where another writer came first), and `migrate`, which brings a
 database to the layout a program knows once, however many copies start
 together.
+
+What one thing keeps over several records is changed by
+`Records::update_together`, each record of a type of its own:
+
+<!-- from: crates/lunarlight-store/src/records/several.rs -->
+
+```rust
+use lunarlight_store::{At, Change, MemoryKv, RecordError, Records};
+
+/// Gives the person `id` the name `name` where nobody has it, and
+/// answers whether it did.
+async fn named(
+    records: &Records<MemoryKv>,
+    id: &str,
+    name: &str,
+) -> Result<bool, RecordError> {
+    let person = At::<String>::new(["people".to_owned(), id.to_owned()]);
+    let holder = At::<String>::new(["names".to_owned(), name.to_owned()]);
+    let (_, made) = records
+        .update_together(&(person, holder), |(_, holder)| match holder {
+            Some(_) => (Change::Leave, Change::Leave),
+            None => (Change::Keep(name.to_owned()), Change::Keep(id.to_owned())),
+        })
+        .await?;
+    Ok(made != Change::Leave)
+}
+
+let records = Records::new(MemoryKv::new());
+assert!(named(&records, "7", "ada").await?);
+assert!(!named(&records, "8", "ada").await?);
+```
+
+- All of them are written or none. Each is held to what was read, one that
+  is left as it is or was not there included.
+- Where one moved, all are read again and the function is asked again, as
+  often as `Attempts` says. So mail is sent from what the call answers,
+  never inside the function, and the time is read inside it.
+- A store that writes fewer keys together refuses them before the function
+  is asked: Spin's, Fastly's, a forge's branch, and a DynamoDB table that is
+  not said to be in one region.
+
+`Records::versioned` and `Change::write_at` are its two halves, for a batch
+that is put together by hand.
 
 The keys under a prefix are read a page at a time by `Kv::page`: at most
 a `PageSize` of them, never more than 1000, and a `Cursor` the next page
