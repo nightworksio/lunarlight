@@ -111,7 +111,9 @@ fn json<T: DeserializeOwned>(status: u16, body: &[u8]) -> Result<T, ClientError>
     let text = std::str::from_utf8(body).map_err(|error| off(error.valid_up_to()))?;
     let within = lunarlight_json::Limits::new().bytes(body.len());
     parse_unique(text, &Options::new().limits(within)).map_err(|refused| off(refused.at()))?;
-    strict::from_slice(body).map_err(|error| ClientError::unreadable(status, &error))
+    strict::from_slice(body).map_err(|error| {
+        ClientError::placed(status, error.line(), error.column().unwrap_or_default())
+    })
 }
 
 /// The line and the column of the byte at `at` of `body`, each counted from
@@ -119,12 +121,9 @@ fn json<T: DeserializeOwned>(status: u16, body: &[u8]) -> Result<T, ClientError>
 /// where it stops, so that a place is told alike whichever reader stopped.
 fn placed(body: &[u8], at: usize) -> (usize, usize) {
     let before = body.get(..at).unwrap_or(body);
-    let lines = before.iter().filter(|byte| **byte == b'\n').count();
-    let start = before
-        .iter()
-        .rposition(|byte| *byte == b'\n')
-        .map_or(0, |end| end + 1);
-    (lines + 1, before.len() - start + 1)
+    let lines = before.split(|byte| *byte == b'\n');
+    let last = lines.clone().next_back().unwrap_or_default();
+    (lines.count(), last.len().saturating_add(1))
 }
 
 #[cfg(test)]
