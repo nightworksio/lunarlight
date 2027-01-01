@@ -136,7 +136,8 @@ fn a_stream_that_asks_for_a_retry_writes_it_first() {
     let too_long =
         Duration::from_millis(lunarlight_sse::MOST_RETRY).saturating_add(Duration::from_millis(1));
     let events = events_of(&kept);
-    assert!(events.retry(too_long).is_err());
+    let refused = events.retry(too_long).map(drop);
+    assert_eq!(refused.unwrap_err().kind(), "retry_too_long");
 }
 
 /// Another stream of the application of `kept`.

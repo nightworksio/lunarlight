@@ -104,7 +104,8 @@ mod tests {
         // was built, takes none of its rules away.
         note_panics(second.write());
         let failing = knowing(BETA).keep(Tapes);
-        assert!(answered(failing.start(Runs::nothing())).unwrap().is_err());
+        let failed = answered(failing.start(Runs::nothing())).unwrap();
+        assert_eq!(failed.map(drop).unwrap_err().kind(), "unrun");
         broken(&format!("it held {ALPHA} here"));
         let said = at_alpha.taken();
         assert!(said[0].contains("it held ") && !said[0].contains(ALPHA));
