@@ -590,7 +590,7 @@ impl<S: Sql> Ledger<S> {
     /// [`LedgerError::Store`] where the table could not be read.
     pub async fn wakes(&self, by: Timestamp) -> Result<Wakes, LedgerError> {
         let text = format!(
-            "SELECT job, due FROM lunarlight_wakes WHERE due <= {} ORDER BY due, job",
+            "SELECT job, CAST(due AS TEXT) FROM lunarlight_wakes WHERE due <= {} ORDER BY due, job",
             self.sql.dialect().at(1)
         );
         let by = vec![by.as_millisecond().into()];
@@ -685,9 +685,13 @@ impl<S: Sql> Ledger<S> {
 /// A row of the table: a job's name and the instant its schedule was read
 /// up to, or none where it holds no whole number; nothing where it names no
 /// job.
+///
+/// The instant is read as text, as a database writes it: SQLite keeps a
+/// fraction in a column of whole numbers, and a store refuses an answer that
+/// holds one whole, so one row no ledger wrote would hold back every job.
 fn row_of(row: Vec<Value>) -> Option<(String, Option<i64>)> {
     match <[Value; 2]>::try_from(row).ok()? {
-        [Value::Text(name), Value::Integer(at)] => Some((name, Some(at))),
+        [Value::Text(name), Value::Text(at)] => Some((name, at.parse().ok())),
         [Value::Text(name), _] => Some((name, None)),
         _ => None,
     }
