@@ -249,6 +249,21 @@ fn a_job_runs_for_the_clock_s_now_where_no_instant_is_given() {
 }
 
 #[test]
+fn a_job_that_wakes_another_runs_and_the_other_is_said_to_be_left() {
+    let app = App::new(Context::default())
+        .schedule("nightly", utc(NIGHTLY), |_, fired| async move {
+            Ok::<_, io::Error>(lunarlight_moth::Wake::at("tidy", fired.due()))
+        })
+        .unwrap();
+    let ran = run(cli(app), &["job", "nightly"]);
+    assert_eq!(ran.code(), 0, "{}", ran.err());
+    assert_eq!(
+        ran.out(),
+        "the job `nightly` ran, and the job `tidy` it was to wake is not run\n"
+    );
+}
+
+#[test]
 fn a_job_the_application_does_not_have_or_an_instant_that_is_none_is_refused() {
     let kept = Context::default();
     let unknown = run(cli(app(&kept)), &["job", "weekly"]);

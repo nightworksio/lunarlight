@@ -454,7 +454,8 @@ fn jobs<C: Send + Sync + 'static, K: Hold>(app: &App<C, K>, clock: &dyn Clock) -
 /// they give or for `clock`'s now, and then the work it keeps for after,
 /// as the process stops once it is done. Its queues and its workflows are
 /// the serving program's to run, so nothing is said of a command's leaving
-/// them.
+/// them. A job it wakes is not run, as the command waits for no instant, and
+/// its answer and the application's log say so.
 fn job<C: Send + Sync + 'static, K: Hold>(
     app: App<C, K>,
     matches: &ArgMatches,
@@ -475,8 +476,14 @@ fn job<C: Send + Sync + 'static, K: Hold>(
         let app = app.start(Runs::everything()).await?;
         let fired = app.fire(&name, due?).await;
         afterwards(&app).await;
-        fired?;
-        Ok::<_, Fault>(format!("the job `{name}` ran"))
+        let woken = match fired? {
+            Some(wake) => {
+                app.unwoken(&wake);
+                format!(", and the job `{}` it was to wake is not run", wake.job())
+            }
+            None => String::new(),
+        };
+        Ok::<_, Fault>(format!("the job `{name}` ran{woken}"))
     };
     said(ran, redactor)
 }
