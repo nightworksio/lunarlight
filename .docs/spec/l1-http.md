@@ -687,7 +687,8 @@ request opens. The other values are in [L1 values](l1.md).
   `server`, sans-io. What is sent is queued whole, `unwritten()` is what the
   connection takes next, and `step()` says what a receive does: write, read, or
   answer. It answers a ping before it is received, echoes a close, closes a
-  broken frame with its code, and sends nothing after a close. Every receive
+  broken frame with its code, and sends nothing after a close but the answer
+  to a ping, until the other side's close came. Every receive
   after the end answers the code the socket closed with first.
 - Any wait around a `Session` may be given up on. A client finishes the frame it
   gave up sending; a server is `torn` by it and lets the connection go, as a
