@@ -591,12 +591,8 @@ mod runner {
             Some("answer") => {
                 let repository = repository(&input)?;
                 let headers = Headers::received(input.headers.clone());
-                let response = answered(
-                    input.status.unwrap(),
-                    headers,
-                    input.body.clone(),
-                    input.most_bytes,
-                );
+                let status = input.status.unwrap();
+                let response = answered(status, headers, input.body.clone(), input.most_bytes);
                 Ok(flow(&repository, input.call.unwrap())?
                     .driven(vec![response])
                     .0?)
