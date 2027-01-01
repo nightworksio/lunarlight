@@ -174,6 +174,9 @@ impl Found<'_, '_> {
                 }
             }
             Shape::Alias(ty) => self.ty(ty, at),
+            // A shape the crate reads and this class does not know has no
+            // place of its own to name.
+            _ => {}
         }
     }
 
