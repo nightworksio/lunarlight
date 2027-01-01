@@ -1,0 +1,30 @@
+{
+  "component": "feed",
+  "case": "rss/comments-that-hold-two-dashes",
+  "input": {
+    "text": "<?xml version=\"1.0\"?>\n<!-- made by x -- y -->\n<rss version=\"2.0\"><channel><title>Notes<!-----> of<!-- a---> mine</title><item><guid>a</guid></item></channel></rss>\n"
+  },
+  "expect": {
+    "ok": {
+      "format": "rss",
+      "title": {
+        "markup": "plain",
+        "value": "Notes of mine"
+      },
+      "link": null,
+      "next": null,
+      "entries": [
+        {
+          "id": "a",
+          "link": null,
+          "written_link": null,
+          "title": null,
+          "summary": null,
+          "content": null,
+          "published": null,
+          "updated": null
+        }
+      ]
+    }
+  }
+}

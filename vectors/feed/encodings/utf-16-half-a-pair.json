@@ -5,6 +5,8 @@
     "text_base64": "//48AHIAcwBzAD4AANg="
   },
   "expect": {
-    "error": "encoding"
+    "error": "encoding",
+    "at": 12,
+    "line": 1
   }
 }

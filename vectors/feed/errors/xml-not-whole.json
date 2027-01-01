@@ -5,6 +5,8 @@
     "text": "<rss><channel><item></channel></rss>"
   },
   "expect": {
-    "error": "xml"
+    "error": "xml",
+    "at": 20,
+    "line": 1
   }
 }
