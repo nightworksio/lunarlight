@@ -28,9 +28,10 @@
 //!   where there is none, and `caller_waits` (`true`), which leaves the
 //!   wait before it connects again to the caller;
 //!   for Slack also `api`, a URL, `agent`, the `User-Agent` the request
-//!   for a connection names, none where absent, and `renew_before_ms`, how
+//!   for a connection names, none where absent, `renew_before_ms`, how
 //!   long before a connection ends the next is asked for, five minutes
-//!   where absent.
+//!   where absent, and `lasts_at_most_ms`, how long a connection is held at
+//!   most, an hour where absent.
 //! - `steps`, a list of objects, each with `at_ms` and one key more that
 //!   says what the session is handed: `start`, `tick` and `stop` (each
 //!   `true`), `frame`, a text frame received, as text, and `closed`, the
@@ -140,6 +141,7 @@ mod runner {
         backoff: Option<Waits>,
         hello_ms: Option<u64>,
         renew_before_ms: Option<u64>,
+        lasts_at_most_ms: Option<u64>,
         limits: Option<Bounds>,
         intents: Option<u64>,
         os: Option<String>,
@@ -508,6 +510,9 @@ mod runner {
         }
         if let Some(renew) = settings.renew_before_ms {
             chosen = chosen.renew_before(Duration::from_millis(renew));
+        }
+        if let Some(lasts) = settings.lasts_at_most_ms {
+            chosen = chosen.lasts_at_most(Duration::from_millis(lasts));
         }
         if let Some(api) = &settings.api {
             chosen = chosen.api(api);

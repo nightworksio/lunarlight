@@ -237,7 +237,9 @@ fn a_silence_of_zero_pings_no_connection_and_keeps_each() {
     let sockets = ScriptedWebSockets::default().opening(ADDRESS, socket);
     let mut driven = carried(&held, &sockets, &http).silence(Duration::ZERO);
     assert_eq!(hello(held.ran(driven.next())), Some(1));
-    assert_eq!(held.within(driven.next(), Duration::from_hours(1)), None);
+    // Nothing is done until the session renews it, five minutes before the
+    // hour is over.
+    assert_eq!(held.within(driven.next(), Duration::from_mins(54)), None);
     assert_eq!(sockets.transcript(), [OPENED]);
     assert_eq!(http.finish(), Ok(()));
     assert_eq!(sockets.finish(), Ok(()));
