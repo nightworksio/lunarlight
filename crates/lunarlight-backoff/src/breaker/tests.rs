@@ -332,17 +332,38 @@ fn a_late_rate_limit_extends_the_pause_and_never_cuts_it_short() {
     let one_second = Outcome::Throttled(Some(Duration::from_secs(1)));
     breaker.settle(&TRIP, early, one_second, at(1_000), None);
     assert_eq!(breaker.open_until(), Some(at(10_000)));
-    assert_eq!(breaker.trips(), 2);
+    assert_eq!(breaker.trips(), 1);
     // A trial that is out keeps holding it through a late one.
     let trial = breaker.admit(&TRIP, at(10_000));
     let half_a_minute = Outcome::Throttled(Some(Duration::from_secs(30)));
     breaker.settle(&TRIP, earlier, half_a_minute, at(10_500), None);
     assert_eq!(breaker.open_until(), Some(at(40_500)));
     assert_eq!(breaker.trial_until(), Some(at(15_000)));
-    // That trial is still the trial, and its failure opens it again.
+    assert_eq!(breaker.trips(), 1);
+    // That trial is still the trial, and its failure opens it again, for
+    // the second pause, which ends before the one it is in.
     breaker.settle(&TRIP, trial, Outcome::Failed(None), at(11_000), None);
-    assert_eq!(breaker.trips(), 4);
-    assert_eq!(breaker.open_until(), Some(at(51_000)));
+    assert_eq!(breaker.trips(), 2);
+    assert_eq!(breaker.open_until(), Some(at(40_500)));
+    assert_eq!(breaker.trial_until(), None);
+}
+
+#[test]
+fn requests_refused_together_for_a_rate_limit_open_it_once() {
+    let mut breaker = Breaker::CLOSED;
+    let together = [0; 50].map(|now| breaker.admit(&TRIP, at(now)));
+    for (admitted, now) in together.into_iter().zip(0..) {
+        breaker.settle(&TRIP, admitted, Outcome::Throttled(None), at(now), None);
+    }
+    // The first opened it, and the rest name no wait to extend it by.
+    assert_eq!(breaker.trips(), 1);
+    assert_eq!(breaker.open_until(), Some(at(10_000)));
+    // The next pause is the second, and not the longest.
+    let trial = breaker.admit(&TRIP, at(10_000));
+    assert_eq!(trial.kind(), AdmissionKind::Trial);
+    breaker.settle(&TRIP, trial, Outcome::Throttled(None), at(10_000), None);
+    assert_eq!(breaker.trips(), 2);
+    assert_eq!(breaker.open_until(), Some(at(30_000)));
     assert_eq!(breaker.trial_until(), None);
 }
 
