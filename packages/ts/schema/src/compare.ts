@@ -142,6 +142,13 @@ function bare(shape: Shape): Shape {
     return shape.type.kind === 'secret' && type.kind === 'inline' ? type.shape : shape;
 }
 
+/** Whether `rest` lets an object have members of any value, each a secret. */
+function isSecretAny(rest: Rest): boolean {
+    return (
+        rest.kind === 'typed' && rest.type.kind === 'secret' && plain(rest.type).kind === 'any'
+    );
+}
+
 /** What compares two models. */
 class Comparer {
     readonly changes: Change[] = [];
@@ -281,6 +288,10 @@ class Comparer {
 
     /** What members beside its fields a struct may have, `was` and `now`. */
     #rest(at: string, was: Rest, now: Rest): void {
+        // Members a secret keeps are any, as those an open object has are.
+        if ((was.kind === 'open' && isSecretAny(now)) || (now.kind === 'open' && isSecretAny(was))) {
+            return;
+        }
         if (was.kind === 'typed' && now.kind === 'typed') {
             this.type(`${at}{}`, was.type, now.type);
         } else if (was.kind !== 'closed' && now.kind === 'closed') {

@@ -1,6 +1,6 @@
 // A schema read into its types, as the Rust crate reads them.
 
-import { byBytes } from '@nightworksio/lunarlight-shared';
+import { append, byBytes } from '@nightworksio/lunarlight-shared';
 
 import type { Keywords, Schema } from './compile.ts';
 import { SchemaError } from './error.ts';
@@ -87,12 +87,51 @@ function secret(type: Type): Type {
     }
 }
 
-/** `fields`, each and every other member a secret. */
+/** `fields`, each a secret, which has no default, and every other member one. */
 function secretStruct({ fields, rest }: Struct): Struct {
     return {
-        fields: fields.map((field) => ({ ...field, type: secret(field.type) })),
-        rest: rest.kind === 'typed' ? { kind: 'typed', type: secret(rest.type) } : rest,
+        fields: fields.map((field) => ({
+            ...field,
+            type: secret(field.type),
+            preset: undefined,
+        })),
+        rest: secretRest(rest),
     };
+}
+
+/** What other members `rest` lets an object have, each a secret: of any value where any is let. */
+function secretRest(rest: Rest): Rest {
+    switch (rest.kind) {
+        case 'closed':
+            return rest;
+        case 'open':
+            return { kind: 'typed', type: secret(ANY) };
+        case 'typed':
+            return { kind: 'typed', type: secret(rest.type) };
+    }
+}
+
+/**
+ * Each schema `keywords` holds within the value that its type is not read of: beside a union or a
+ * closed set, of a type it does not name, or of what a text holds. A mark in one of them is then on
+ * the whole value, as it is on no part of its type.
+ */
+function unread(keywords: Keywords): number[] {
+    const { types, properties, prefixItems, items, additionalProperties, content } = keywords;
+    const fields = properties.map(([, id]) => id);
+    const rest = additionalProperties === undefined ? [] : [additionalProperties];
+    const places = items === undefined ? prefixItems : [...prefixItems, items];
+    const held = content === undefined ? [] : [content];
+    if (keywords.anyOf.length > 0 || keywords.oneOf.length > 0) {
+        // Fields beside a union are each option's, and what other members it has with them.
+        return [...held, ...places, ...(fields.length > 0 ? [] : rest)];
+    }
+    if (keywords.enumeration !== undefined || keywords.constant !== undefined) {
+        return [...held, ...places, ...fields, ...rest];
+    }
+    const object = types === undefined ? fields.length + rest.length > 0 : (types & 4) !== 0;
+    const array = types === undefined ? !object : (types & 8) !== 0;
+    return [...held, ...(object ? [] : [...fields, ...rest]), ...(array ? [] : places)];
 }
 
 /** @internal The types of `schema`, as {@link Schema.model} says. */
@@ -146,9 +185,11 @@ function stemOf(name: string): string {
 interface Branch {
     /** The option's `description` or `title`, or else that of the schema it is a `$ref` to. */
     readonly doc: string | undefined;
-    readonly properties: readonly (readonly [string, number])[];
+    readonly properties: readonly Joined[];
     readonly required: readonly string[];
     readonly additional: number | undefined;
+    /** Whether `additional` took the place of one that marks a secret. */
+    readonly hidden: boolean;
     /**
      * Whether the schema it stands for reads as an object and nothing else, which only a branch
      * that may hold a tag is.
@@ -157,6 +198,12 @@ interface Branch {
     /** Whether the option, or a schema it reaches by references alone, is marked a secret. */
     readonly secret: boolean;
 }
+
+/**
+ * A property: its name, its schema, and whether that took the place of one that marks a secret,
+ * which it then is.
+ */
+type Joined = readonly [name: string, schema: number, hidden: boolean];
 
 /** A tagged union's tag, and each of its branches with the value it holds under the tag. */
 interface Tagging {
@@ -199,6 +246,19 @@ function shapesBesides(keywords: Keywords, besides: string): boolean {
     return keywords.present.some((key) => key !== besides && SHAPING.has(key));
 }
 
+/** Each schema `keywords` holds within the value it is of, or refers to. */
+function withinOf(keywords: Keywords): number[] {
+    const { reference, items, additionalProperties, content } = keywords;
+    return [
+        ...[reference, items, additionalProperties, content].filter((id) => id !== undefined),
+        ...keywords.prefixItems,
+        ...keywords.properties.map(([, id]) => id),
+        ...keywords.allOf,
+        ...keywords.anyOf,
+        ...keywords.oneOf,
+    ];
+}
+
 /** `type`, or `type` or `null` where `nullable`. */
 function nullableIf(nullable: boolean, type: Type): Type {
     return nullable ? { kind: 'nullable', inner: type } : type;
@@ -219,23 +279,6 @@ function mergedEnums(types: readonly Type[]): readonly Type[] {
         }
     }
     return [{ kind: 'enum', values }];
-}
-
-/** The properties of `joined` with those of `own` after them, one of `own` taking a name's place. */
-function mergedProperties(
-    joined: readonly (readonly [string, number])[],
-    own: readonly (readonly [string, number])[],
-): [string, number][] {
-    const properties = joined.map(([name, schema]): [string, number] => [name, schema]);
-    for (const [name, schema] of own) {
-        const slot = properties.find(([known]) => known === name);
-        if (slot === undefined) {
-            properties.push([name, schema]);
-        } else {
-            slot[1] = schema;
-        }
-    }
-    return properties;
 }
 
 /** The characters of `text`, and none where there is none. */
@@ -375,10 +418,54 @@ class Reader {
      */
     #deepest = 0;
     #work = 0;
+    /** Whether any schema is marked a secret, as most documents have none to look for. */
+    readonly #marks: boolean;
 
     constructor(schema: Schema, names: ReadonlyMap<number, string>) {
         this.#schema = schema;
         this.#names = names;
+        this.#marks = schema.compiled.some((one) => typeof one !== 'boolean' && one.secret);
+    }
+
+    /**
+     * Whether any of `ids`, or a schema within one of them or that one refers to, is marked a secret.
+     * One work is spent for each it looks at, as it may look at them all for each that asks.
+     */
+    #hides(ids: readonly number[]): boolean {
+        if (!this.#marks) {
+            return false;
+        }
+        const next = [...ids];
+        const seen = new Set<number>();
+        for (let id = next.pop(); id !== undefined; id = next.pop()) {
+            const keywords = this.#schema.keywords(id);
+            if (keywords === undefined || seen.has(id)) {
+                continue;
+            }
+            this.#spend(1);
+            if (keywords.secret) {
+                return true;
+            }
+            seen.add(id);
+            append(next, withinOf(keywords));
+        }
+        return false;
+    }
+
+    /** The properties of `joined` with those of `own` after them, one of `own` in a name's place. */
+    #merged(
+        joined: readonly (readonly [string, number])[],
+        own: readonly (readonly [string, number])[],
+    ): Joined[] {
+        const kept = joined.map(([name, schema]): Joined => {
+            const other = own.find(([known]) => known === name)?.[1];
+            return other === undefined
+                ? [name, schema, false]
+                : [name, other, this.#hides([schema])];
+        });
+        const known = new Set(joined.map(([name]) => name));
+        const added = own.filter(([name]) => !known.has(name));
+        return [...kept, ...added.map(([name, schema]): Joined => [name, schema, false])];
     }
 
     #refused(id: number, keyword: string): SchemaError {
@@ -447,7 +534,10 @@ class Reader {
      */
     body(id: number): Type {
         const type = this.#said(id);
-        return this.#schema.keywords(id)?.secret === true ? secret(type) : type;
+        const keywords = this.#schema.keywords(id);
+        const marked =
+            keywords !== undefined && (keywords.secret || this.#hides(unread(keywords)));
+        return marked ? secret(type) : type;
     }
 
     /** The type the schema `id` itself says, whoever may see it. */
@@ -626,7 +716,8 @@ class Reader {
     #object(keywords: Keywords): Type {
         const rest = keywords.additionalProperties;
         if (keywords.properties.length > 0) {
-            const fields = this.#fields(keywords.properties, keywords.required, undefined);
+            const own = keywords.properties.map(([name, id]): Joined => [name, id, false]);
+            const fields = this.#fields(own, keywords.required, undefined);
             return { kind: 'inline', shape: { kind: 'struct', fields, rest: this.#rest(rest) } };
         }
         if (rest === undefined) {
@@ -648,17 +739,21 @@ class Reader {
      * are written for each of its options.
      */
     #fields(
-        properties: readonly (readonly [string, number])[],
+        properties: readonly Joined[],
         required: readonly string[],
         leaving: string | undefined,
     ): Field[] {
         return properties
             .filter(([name]) => name !== leaving)
-            .map(([name, id]) => {
+            .map(([name, id, hidden]) => {
                 const doc = this.doc(id);
-                const preset = this.#schema.keywords(id)?.preset;
+                const own = this.#schema.keywords(id)?.preset;
+                // What a secret is where it is left out is as much of one.
+                const preset =
+                    own === undefined || hidden || this.#hides([id]) ? undefined : own;
                 this.#spend(1 + characters(name) + textWeight(doc) + presetWeight(preset));
-                const type = this.refer(id);
+                const said = this.refer(id);
+                const type = hidden ? secret(said) : said;
                 return { name, type, required: required.includes(name), doc, preset };
             });
     }
@@ -677,6 +772,12 @@ class Reader {
             : { kind: 'typed', type: this.refer(additional) };
     }
 
+    /** What members beside its fields `branch` may have. */
+    #restOf({ additional, hidden }: Branch): Rest {
+        const rest = this.#rest(additional);
+        return hidden ? secretRest(rest) : rest;
+    }
+
     /** The union of `options`, the fields of `keywords` joined to each. */
     #union(id: number, keywords: Keywords, options: readonly number[], keyword: string): Type {
         const joined = keywords.properties.length > 0;
@@ -685,6 +786,10 @@ class Reader {
             return own !== undefined && isNull(own);
         };
         const nullable = options.some(nullOption);
+        // That a value is null is then the secret, and what it is otherwise with it.
+        const hidden = options.some(
+            (option) => nullOption(option) && this.#schema.keywords(option)?.secret === true,
+        );
         const present = options.filter((option) => !nullOption(option));
         if (present.length === 0) {
             return { kind: 'null' };
@@ -696,12 +801,24 @@ class Reader {
             this.#branch(id, keywords, option, joined, keyword),
         );
         const tagging = this.#tagOf(branches);
-        return nullableIf(
-            nullable,
+        const one: Type =
             tagging === undefined
                 ? this.#untagged(alone, branches, joined)
-                : { kind: 'inline', shape: this.#tagged(tagging) },
-        );
+                : { kind: 'inline', shape: this.#tagged(tagging) };
+        // Which variant a value is, its tag says, so a tag that is a secret makes the union one.
+        const marked = hidden || (tagging !== undefined && this.#hidesTag(tagging));
+        return nullableIf(nullable, marked ? secret(one) : one);
+    }
+
+    /** Whether the tag of a variant of `tagging` is marked a secret, or took the place of one. */
+    #hidesTag({ tag, variants }: Tagging): boolean {
+        return variants.some(([branch]) => {
+            const [, schema, hidden] = held(
+                branch.properties,
+                branch.properties.findIndex(([name]) => name === tag),
+            );
+            return hidden || this.#hides([schema]);
+        });
     }
 
     /**
@@ -716,10 +833,10 @@ class Reader {
         joined: boolean,
         keyword: string,
     ): Branch | undefined {
-        const own = this.#schema.keywords(option);
+        const alone = this.#schema.keywords(option);
         // Fields joined to each option have no keywords to join, where an option has none, nor
         // one type, where it is a `$ref`.
-        if (joined && (own === undefined || own.reference !== undefined)) {
+        if (joined && (alone === undefined || alone.reference !== undefined)) {
             throw this.#refused(id, keyword);
         }
         // An option with no keywords stands for itself, and reaches none.
@@ -728,13 +845,14 @@ class Reader {
         if (reached === undefined) {
             return undefined;
         }
+        const beside = joined ? keywords.additionalProperties : undefined;
+        const own = reached.additionalProperties;
         return {
             doc: this.doc(option) ?? this.doc(target),
-            properties: mergedProperties(joined ? keywords.properties : [], reached.properties),
+            properties: this.#merged(joined ? keywords.properties : [], reached.properties),
             required: joined ? [...keywords.required, ...reached.required] : reached.required,
-            additional:
-                reached.additionalProperties ??
-                (joined ? keywords.additionalProperties : undefined),
+            additional: own ?? beside,
+            hidden: own !== undefined && beside !== undefined && this.#hides([beside]),
             object: isObject(reached),
             secret: marked,
         };
@@ -755,7 +873,7 @@ class Reader {
                 return one;
             }
             const fields = this.#fields(branch.properties, branch.required, undefined);
-            const rest = this.#rest(branch.additional);
+            const rest = this.#restOf(branch);
             const own: Type = { kind: 'inline', shape: { kind: 'struct', fields, rest } };
             return branch.secret ? secret(own) : own;
         });
@@ -774,7 +892,7 @@ class Reader {
             tag,
             variants: variants.map(([branch, value]): Variant => {
                 const fields = this.#fields(branch.properties, branch.required, tag);
-                const own = { fields, rest: this.#rest(branch.additional) };
+                const own = { fields, rest: this.#restOf(branch) };
                 const said = branch.secret ? secretStruct(own) : own;
                 return { value, doc: branch.doc, fields: said };
             }),

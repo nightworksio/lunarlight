@@ -514,6 +514,26 @@ test('who may see a value is no change of what it is, and what it is changes as 
     expect(compare(plainly, secretly)).toEqual([]);
     expect(compare(secretly, plainly)).toEqual([]);
 
+    const variant = (more: object): Model =>
+        marked({
+            oneOf: [
+                {
+                    type: 'object',
+                    properties: { kind: { const: 'a' } },
+                    required: ['kind'],
+                    ...more,
+                },
+            ],
+        });
+    const [open, secret] = [variant({}), variant({ 'x-secret': true })];
+    expect(open.entry()).not.toEqual(secret.entry());
+    expect(compare(open, secret)).toEqual([]);
+    expect(compare(secret, open)).toEqual([]);
+    const rest = { additionalProperties: { type: 'string' } };
+    expect(compare(open, variant({ 'x-secret': true, ...rest }))).not.toEqual([]);
+    expect(compare(variant({ 'x-secret': true, ...rest }), open)).not.toEqual([]);
+    expect(compare(open, variant(rest))).not.toEqual([]);
+
     const set = { Set: { enum: ['x'], 'x-secret': true } };
     const field = (type: object): Model =>
         marked({ $defs: set, properties: { a: { ...type, 'x-secret': true } } });
