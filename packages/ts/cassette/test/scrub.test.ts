@@ -139,36 +139,44 @@ test('each place is named and nothing is quoted', () => {
     });
     const quiet = exchange(asked(URL), answered(200, '[1]'));
     const recording: Recording = { exchanges: [quiet, exchange(request, response)] };
-    expect(leaks(gate(), recording)).toEqual([
+    expect(leaks(gate(), recording, [])).toEqual([
         'exchange 1, in the URL',
         'exchange 1, in a header of the request: Authorization',
         'exchange 1, in a header of the response: X-Echo',
         'exchange 1, in the body of the response',
     ]);
     expect(
-        leaks(gate(), { exchanges: [quiet, { request: asked(URL), answer: 'broken' }] }),
+        leaks(gate(), { exchanges: [quiet, { request: asked(URL), answer: 'broken' }] }, []),
     ).toEqual([]);
     expect(
-        leaks(gate(), { exchanges: [quiet, exchange(asked(URL), answered(200, SECRET))] }),
+        leaks(gate(), { exchanges: [quiet, exchange(asked(URL), answered(200, SECRET))] }, []),
     ).toEqual(['exchange 1, in the body of the response']);
     const sent = askedWith(asked(URL), { body: new Held(utf8(SECRET)) });
-    expect(leaks(gate(), { exchanges: [{ request: sent, answer: 'broken' }] })).toEqual([
+    expect(leaks(gate(), { exchanges: [{ request: sent, answer: 'broken' }] }, [])).toEqual([
         'exchange 0, in the body of the request',
     ]);
     expect(
-        leaks(gate(), {
-            exchanges: [exchange(asked(URL, headers('Cookie: [REDACTED]')), answered(200, ''))],
-        }),
+        leaks(
+            gate(),
+            {
+                exchanges: [exchange(asked(URL, headers('Cookie: [REDACTED]')), answered(200, ''))],
+            },
+            [],
+        ),
     ).toEqual([]);
     expect(
-        leaks(gate(), {
-            exchanges: [
-                exchange(
-                    asked(URL),
-                    answeredWith(answered(200, ''), { body: new Held(Uint8Array.of(0xff)) }),
-                ),
-            ],
-        }),
+        leaks(
+            gate(),
+            {
+                exchanges: [
+                    exchange(
+                        asked(URL),
+                        answeredWith(answered(200, ''), { body: new Held(Uint8Array.of(0xff)) }),
+                    ),
+                ],
+            },
+            [],
+        ),
     ).toEqual([]);
 });
 

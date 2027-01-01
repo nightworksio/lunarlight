@@ -16,7 +16,7 @@ import { type Rewrite, rewritten } from './json.ts';
  * Each place in `recording` that holds one of the secrets `gate` looks for, or a credential in the
  * clear but in the headers `shown`, which a test keeps. It says where, and never what.
  */
-export function leaks(gate: Gate, recording: Recording, shown: readonly string[] = []): string[] {
+export function leaks(gate: Gate, recording: Recording, shown: readonly string[]): string[] {
     const found: string[] = [];
     recording.exchanges.forEach(({ request, answer }, index) => {
         if (gate.finds(utf8(request.url))) {
