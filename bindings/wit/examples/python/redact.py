@@ -74,6 +74,8 @@ def redacted(lunarlight: Lunarlight, text: str) -> str:
         keys=None,
         shapes=None,
         known=[secret],
+        replaced=[],
+        shortest_known=None,
         references=None,
         handed=[],
         marker_key=None,
