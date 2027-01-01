@@ -410,6 +410,21 @@ async fn a_message_sent_before_the_client_s_close_in_turn_is_passed_over() {
     assert_eq!(client.next().await, None);
 }
 
+#[tokio::test(start_paused = true)]
+async fn a_ping_sent_before_the_client_s_close_in_turn_is_answered() {
+    let work = |_socket: Box<dyn DynWebSocket>| async {};
+    let (mut client, _stopping, running) = opened(accepted(64, work));
+    assert_eq!(client.next().await, Some(Arrived::Close(Some(1000))));
+    // The client's own frames end at a close, so the pong is read as it is
+    // written.
+    client.send(Opcode::Ping, b"p").await;
+    let mut pong = [0; 3];
+    client.io.read_exact(&mut pong).await.unwrap();
+    assert_eq!(pong, [0x8A, 1, b'p']);
+    client.send(Opcode::Close, &1000_u16.to_be_bytes()).await;
+    running.await.unwrap();
+}
+
 #[tokio::test]
 async fn a_client_that_ends_its_connection_without_a_close_breaks_the_socket_off() {
     let heard = Heard::default();
