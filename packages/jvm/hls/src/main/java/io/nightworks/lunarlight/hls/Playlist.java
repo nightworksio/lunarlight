@@ -77,7 +77,7 @@ public final class Playlist {
         Lent lent = new Lent();
         String asked = Json.write(options.written(lent));
         // Asked before the engine is taken, so what answers may call the kit itself.
-        List<@Nullable Object> replacing = replacing(replace, lent);
+        List<@Nullable Object> replacing = replacing(addresses, replace, lent);
         return PackageEngine.ENGINE.run(
                 frame ->
                         frame.call("lunarlight_hls_rewrite")
@@ -89,8 +89,8 @@ public final class Playlist {
     }
 
     /** What stands in for each address, or none for one that is kept. */
-    private List<@Nullable Object> replacing(
-            Function<Address, @Nullable SecretText> replace, Lent lent) {
+    static List<@Nullable Object> replacing(
+            List<Address> addresses, Function<Address, @Nullable SecretText> replace, Lent lent) {
         List<@Nullable Object> replacing = new ArrayList<>();
         for (Address address : addresses) {
             SecretText with = replace.apply(address);
@@ -162,7 +162,7 @@ public final class Playlist {
                 read.read("attributes", Playlist::pairs));
     }
 
-    private static Address address(@Nullable Object item) {
+    static Address address(@Nullable Object item) {
         Answer read = Answer.of(item);
         return new Address(
                 read.count("line"),
