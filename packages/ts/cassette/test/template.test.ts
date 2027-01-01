@@ -58,6 +58,11 @@ test('a template that is refused is refused by the rules, with the crate’s wor
         ['/{a}/{a}', 'repeated', 'a parameter is named once'],
         // Each segment is read in turn, so what is wrong first is told.
         ['/{a}/{a}/..', 'repeated', 'a parameter is named once'],
+        [
+            '/{+a}/{b}',
+            'rest',
+            'a parameter that takes the rest of a path is the whole last segment',
+        ],
         ['/{a}/../{a}', 'dot_segment', 'a path template holds no `.` or `..` segment'],
     ] as const) {
         const error = refused(template);
@@ -66,8 +71,12 @@ test('a template that is refused is refused by the rules, with the crate’s wor
     // The constructor reads the templates it is given as `path` does.
     expect(() => new Matching(['/{a}{b}'])).toThrow(TemplateError);
     expect(segments('/a/{x}-{y}.json/')).toEqual([
-        { texts: ['a'], names: [] },
-        { texts: ['', '-', '.json'], names: ['x', 'y'] },
-        { texts: [''], names: [] },
+        { texts: ['a'], names: [], rest: false },
+        { texts: ['', '-', '.json'], names: ['x', 'y'], rest: false },
+        { texts: [''], names: [], rest: false },
+    ]);
+    expect(segments('/a/{+x}')).toEqual([
+        { texts: ['a'], names: [], rest: false },
+        { texts: ['', ''], names: ['x'], rest: true },
     ]);
 });
