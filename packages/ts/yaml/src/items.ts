@@ -19,26 +19,21 @@ import { stepIndex, utf8 } from '@nightworksio/lunarlight-shared';
 
 import {
     afterDash,
-    afterLine,
     type Change,
     checked,
-    column,
     edited,
     isNull,
-    lineEnd,
     opening,
-    opensFlow,
     type Read,
     readsOf,
     refusal,
-    scalarEnd,
-    unindented,
     writes,
 } from './edit.ts';
 import type { Document } from './document.ts';
 import type { YamlError } from './error.ts';
 import { blockOf, flowOf, holdsSome, ITEM, type Layout, layoutOf } from './layout.ts';
 import type { Event } from './parser.ts';
+import { afterLine, column, lineEnd, opensFlow, scalarEnd, unindented } from './places.ts';
 import { BLANKS, blanks, own } from './properties.ts';
 import { type Options, read } from './read.ts';
 import { scalar } from './spell.ts';

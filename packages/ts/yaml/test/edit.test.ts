@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'vitest';
 
-import { added, afterLine, alike, but, checked, lineEnd, readsOf, writes } from '../src/edit.ts';
+import { added, alike, but, checked, readsOf, writes } from '../src/edit.ts';
 import { Limits, Options, read, type Scalar, Tagged, YamlError } from '../src/index.ts';
 import { layoutOf } from '../src/layout.ts';
+import { afterLine, lineEnd } from '../src/places.ts';
 import { own, properties } from '../src/properties.ts';
 import { LONGEST_KEY, pieces, type Tree } from '../src/tree.ts';
 import { put, set } from './edits.ts';

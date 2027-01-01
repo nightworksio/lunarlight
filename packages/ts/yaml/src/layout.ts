@@ -1,7 +1,8 @@
 // How a text lays its collections out, and a value written the same way, as the Rust crate's
 // `edit::layout` does both.
 
-import { column, opensFlow, type Read, scalarEnd } from './edit.ts';
+import type { Read } from './edit.ts';
+import { column, opensFlow, scalarEnd } from './places.ts';
 import { blanks } from './properties.ts';
 import type { Quoting } from './read.ts';
 import { key, scalar } from './spell.ts';
