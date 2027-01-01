@@ -1,7 +1,7 @@
 use lunarlight_http::{Headers, Method, Response, UnansweredKind};
 use lunarlight_secret::Secret;
 use lunarlight_store::FailedKind;
-use lunarlight_testkit::{FakeRandom, ScriptedHttp, StoppedClock, key};
+use lunarlight_testkit::{FakeProvide, FakeRandom, ScriptedHttp, StoppedClock, key};
 
 use super::*;
 
@@ -609,43 +609,16 @@ fn a_table_is_found_where_the_variables_say() {
     assert_eq!(empty, Err(unset));
 }
 
-/// A provider that answers the session tokens it was given, in turn, or
-/// fails as it was told to.
-struct Rotating {
-    tokens: Mutex<Vec<&'static str>>,
-    failing: Option<CredentialsKind>,
-}
-
-impl Rotating {
-    fn new(tokens: &[&'static str]) -> Self {
-        Self {
-            tokens: Mutex::new(tokens.iter().rev().copied().collect()),
-            failing: None,
-        }
-    }
-
-    fn next(&self) -> Result<lunarlight_aws::Dated, CredentialsError> {
-        if let Some(kind) = self.failing {
-            return Err(CredentialsError::new(kind, "the source failed"));
-        }
-        let token = self.tokens.lock().unwrap().pop().unwrap();
-        let keys = credentials().with_session_token(Secret::new(token));
-        Ok(lunarlight_aws::Dated::new(keys, None))
-    }
-}
-
-impl Provide for Rotating {
-    fn credentials(
-        &self,
-    ) -> impl Future<Output = Result<lunarlight_aws::Dated, CredentialsError>> + Send {
-        std::future::ready(self.next())
-    }
+/// What a provider answers, whose credentials have the session token `token`.
+fn lasting(token: &'static str) -> lunarlight_aws::Dated {
+    let keys = credentials().with_session_token(Secret::new(token));
+    lunarlight_aws::Dated::lasting(keys)
 }
 
 #[tokio::test]
 async fn each_request_is_signed_with_what_the_provider_answers_then() {
     let http = scripted(&[(200, json!({})), (200, json!({}))]);
-    let provider = Rotating::new(&["first", "second"]);
+    let provider = FakeProvide::answering(Ok(lasting("first"))).then(Ok(lasting("second")));
     let (clock, random) = (StoppedClock::default(), FakeRandom::of([]));
     let kv = DynamoDb::one_region_or_mrsc(table(None), &provider, http, clock, random).unwrap();
     kv.get(&key(&["a"])).await.unwrap();
@@ -670,10 +643,8 @@ async fn credentials_that_cannot_be_had_send_nothing_and_are_told_by_their_kind(
         (CredentialsKind::Refused, FailedKind::Refused),
         (CredentialsKind::Malformed, FailedKind::Refused),
     ] {
-        let provider = Rotating {
-            failing: Some(kind),
-            ..Rotating::new(&[])
-        };
+        let provider =
+            FakeProvide::answering(Err(CredentialsError::new(kind, "the source failed")));
         let (clock, random) = (StoppedClock::default(), FakeRandom::of([]));
         let http = ScriptedHttp::default();
         let kv = DynamoDb::one_region_or_mrsc(table(None), provider, http, clock, random).unwrap();
