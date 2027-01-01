@@ -179,6 +179,15 @@ made with the App's token does, so it would run a second time.
 - **A ruleset on the release branch** that lets the App alone push to it,
   or `github-actions[bot]` where there is no App. The `tag` job takes a
   release commit only from that bot, signed as GitHub signs the train's.
+- **A guard on whatever publishes at the tag.** A workflow started at a tag
+  runs the tag's own files, with the secrets of each environment it names. Keep
+  each publishing secret in an environment that has a required reviewer and
+  takes the tags `v*` alone, and let a ruleset restrict who makes, moves and
+  deletes those tags.
+
+  GitHub makes an environment that is not there, with no rule, for the first job
+  that names it, so make each before its workflow lands. Keep the App's key out
+  of reach of whoever may push a branch, as it makes the tags.
 
 ## Where Lunarlight publishes
 
