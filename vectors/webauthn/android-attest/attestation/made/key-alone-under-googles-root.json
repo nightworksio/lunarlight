@@ -1,0 +1,21 @@
+{
+  "component": "webauthn",
+  "case": "android-attest/attestation/made/key-alone-under-googles-root",
+  "input": {
+    "configuration": "{\"apps\":[{\"package\":\"com.example.app\",\"signatures\":[\"gTpcK3EMMRNeQNLkXRZKX44sFrKwoCQyVX4bG3ELMK0\"]}],\"roots\":[\"MIIBSDCB76ADAgECAgIQADAKBggqhkjOPQQDAjAbMRkwFwYDVQQFExBmOTIwMDllODUzYjZiMDQ1MB4XDTIyMDMyMDAwMDAwMFoXDTQyMDMxNTAwMDAwMFowGzEZMBcGA1UEBRMQZjkyMDA5ZTg1M2I2YjA0NTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABHikFUlywVFFEravdfnyRcW4bXd0URovsmOTAy90wp5ErolCdusbZhinaxutOuD5ETTIkJE/ob1KaMnz9m1LWsGjIzAhMA8GA1UdEwEB/wQFMAMBAf8wDgYDVR0PAQH/BAQDAgEGMAoGCCqGSM49BAMCA0gAMEUCICnWElk0XCq++/9kDPL0pcd3ta3Hu5bvgFOCxa6ta1MhAiEAjhBEj1qCXNoIeGxq8Fk1Vr22TLebWO47/hmXQ8rYHQU=\"],\"status_list\":{\"entries\":{}}}",
+    "chain": [
+      "MIICGzCCAcGgAwIBAgICEAEwCgYIKoZIzj0EAwIwGzEZMBcGA1UEBRMQZjkyMDA5ZTg1M2I2YjA0NTAeFw0yNzAxMDEwMDAwMDBaFw0yNzAyMDEwMDAwMDBaMB8xHTAbBgNVBAMMFEFuZHJvaWQgS2V5c3RvcmUgS2V5MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAESZ4utP4x0TQfrjwR_kls7YscUPN4Kz48oPzjzB90x2s1GR5KUlZL4SKy6Xw92J4tfjD3IfQr-spwul_ZbsDgLKOB8DCB7TAOBgNVHQ8BAf8EBAMCB4AwgdoGCisGAQQB1nkCAREEgcswgcgCAgDICgEBAgIAyAoBAQQQdmVjdG9yIGNoYWxsZW5nZQQAMES_hUVABD4wPDEWMBQED2NvbS5leGFtcGxlLmFwcAIBKjEiBCCBOlwrcQwxE15A0uRdFkpfjiwWsrCgJDJVfhsbcQswrTBeoQUxAwIBAr-FPgMCAQC_hUBMMEoEIPlE_mv3QDcD2WxYAkFrQlJSTLSg3SOAICO2dK5MuuI-AQH_CgEABCC0EIOuvoFQJG_xQmUtUhdT5LkUDFjnFu0bOh8k_lBDuTAKBggqhkjOPQQDAgNIADBFAiAw6Mnomdo77sjXNhyzRZutHix2g5ACqAaFLOL928cmUAIhAIJywiIYYZOhYz9w-Yae-gnRju91sPrXoZEjZ_4sGNlX"
+    ],
+    "challenge": "dmVjdG9yIGNoYWxsZW5nZQ",
+    "now": 1800000000
+  },
+  "expect": {
+    "ok": {
+      "key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAESZ4utP4x0TQfrjwR_kls7YscUPN4Kz48oPzjzB90x2s1GR5KUlZL4SKy6Xw92J4tfjD3IfQr-spwul_ZbsDgLA",
+      "package": "com.example.app",
+      "version": "42",
+      "security_level": "trusted_environment",
+      "factory_expired": false
+    }
+  }
+}

@@ -17,7 +17,8 @@
       "key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEOiIJ9KSUo6LrmXKSlW4iwpnsH9zCclesIozsYCwIUq5OGHsv8g_n-Qe-pFpi_SrMHQt5ikJdC-pLFnpAf5MNag",
       "package": "com.android.keychain",
       "version": "29",
-      "security_level": "trusted_environment"
+      "security_level": "trusted_environment",
+      "factory_expired": false
     }
   }
 }

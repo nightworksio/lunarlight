@@ -23,7 +23,8 @@
       "key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEHnoDjg_QaFx1eIwvYnENebivlBHctkCOCJr3TQWgOx2ob5cKGW4EGQi_tgTSq6MzvCgOBEkqnLURU07XBECRdw",
       "package": "com.example.app",
       "version": "42",
-      "security_level": "trusted_environment"
+      "security_level": "trusted_environment",
+      "factory_expired": false
     }
   }
 }
