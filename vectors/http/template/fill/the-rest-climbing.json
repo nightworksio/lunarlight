@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "template/fill/the-rest-climbing",
+  "input": {
+    "template": "/files/{+path}",
+    "values": {
+      "path": "a/../../b"
+    }
+  },
+  "expect": {
+    "error": "dot"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "template/fill/the-rest-with-an-empty-segment",
+  "input": {
+    "template": "/files/{+path}",
+    "values": {
+      "path": "a//b"
+    }
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

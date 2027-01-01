@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "template/check/the-rest-of-a-name-there-is",
+  "input": {
+    "template": "/{path}/{+path}"
+  },
+  "expect": {
+    "error": "repeated"
+  }
+}

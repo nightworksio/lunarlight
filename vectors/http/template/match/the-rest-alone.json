@@ -1,0 +1,25 @@
+{
+  "component": "http",
+  "case": "template/match/the-rest-alone",
+  "input": {
+    "template": "/{+path}",
+    "paths": [
+      "/a/b",
+      "/a",
+      "/",
+      "//"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "path": "a/b"
+      },
+      {
+        "path": "a"
+      },
+      null,
+      null
+    ]
+  }
+}

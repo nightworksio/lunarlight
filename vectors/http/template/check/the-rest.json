@@ -1,0 +1,15 @@
+{
+  "component": "http",
+  "case": "template/check/the-rest",
+  "input": {
+    "template": "/files/{owner}/{+path}"
+  },
+  "expect": {
+    "ok": {
+      "parameters": [
+        "owner",
+        "path"
+      ]
+    }
+  }
+}

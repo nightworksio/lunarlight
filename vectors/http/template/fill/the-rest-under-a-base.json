@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "template/fill/the-rest-under-a-base",
+  "input": {
+    "template": "/files/{+path}",
+    "base": "https://api.example/v1/",
+    "values": {
+      "path": "a/b"
+    }
+  },
+  "expect": {
+    "ok": "https://api.example/v1/files/a/b"
+  }
+}

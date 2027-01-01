@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "template/fill/the-rest",
+  "input": {
+    "template": "/files/{+path}",
+    "values": {
+      "path": "a b/c?d/é/%2e/"
+    }
+  },
+  "expect": {
+    "ok": "/files/a%20b/c%3Fd/%C3%A9/%252e/"
+  }
+}

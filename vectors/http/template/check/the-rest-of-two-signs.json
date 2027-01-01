@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "template/check/the-rest-of-two-signs",
+  "input": {
+    "template": "/files/{++path}"
+  },
+  "expect": {
+    "error": "name"
+  }
+}

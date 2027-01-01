@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "template/check/the-rest-after-text",
+  "input": {
+    "template": "/files/v{+path}"
+  },
+  "expect": {
+    "error": "rest"
+  }
+}

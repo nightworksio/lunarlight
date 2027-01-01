@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "template/check/the-rest-before-a-segment",
+  "input": {
+    "template": "/files/{+path}/raw"
+  },
+  "expect": {
+    "error": "rest"
+  }
+}
