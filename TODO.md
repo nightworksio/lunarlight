@@ -289,13 +289,12 @@ and O7.
       application's manifest names no `wasm-bindgen` of its own.
 - [ ] **O21 The 0.1.0 notes list each breaking change of the API.** (S)
       Among them `error.message()`, which is `to_string()`. Missing: the
-      list, as nothing writes the notes of a first release in full.
+      list in the text of the pull request that brings them, as the first
+      release has nothing before it.
 - [x] **O22 `moth`: `App::answer_from`, or what takes its place.** (S)
 - [x] **O23 `chat`: the server's roles on `Standing` and `Viewers`.** (S)
-- [ ] **O24 `forge`: an orphan branch from `Files`, and more than 100
-      files.** (M) Missing: a branch that is not there made through
-      `files-forge`, whose one commit takes 100 files. `forge` itself has
-      both.
+- [x] **O24 `forge`: an orphan branch from `Files`, and more than 100
+      files.** (M) `forge` itself has both.
 - [x] **O25 `moth`: work tied to one answer.** (M) Bounded, a `503` when
       full, a deadline, and what a stop leaves undone said.
 - [x] **O26 `moth` and `moth-tokio`: a job that wakes at a moment the
