@@ -123,3 +123,119 @@ fn a_text_is_redacted_before_it_is_checked() {
     let encoded = format!("a {} b", encode_base64(long_secret().as_bytes()));
     assert_eq!(gate().redacted(&redactor, &encoded), Err(Leak));
 }
+
+/// `text` as UTF-16 in the order `bytes` writes a unit in.
+fn utf16(text: &str, bytes: fn(u16) -> [u8; 2]) -> Vec<u8> {
+    text.encode_utf16().flat_map(bytes).collect()
+}
+
+#[test]
+fn a_secret_is_found_as_utf_16_writes_it_in_either_order_and_at_either_byte() {
+    for secret in [secret(), "日本hunter2".to_owned()] {
+        let gate = Gate::new(&[Secret::new(secret.clone())]).unwrap();
+        for bytes in [u16::to_le_bytes, u16::to_be_bytes] {
+            let written = utf16(&secret, bytes);
+            for before in [&b""[..], b"x", b"xy"] {
+                let text = [before, &written, b"z"].concat();
+                assert!(gate.finds(&text), "{text:?}");
+                // What `powershell -EncodedCommand` takes.
+                assert!(gate.finds(encode_base64(&text).as_bytes()), "{text:?}");
+            }
+        }
+    }
+    // Two characters of Latin in a row are in any bytes, and say nothing.
+    let short = Gate::new(&[Secret::new("ab")]).unwrap();
+    assert!(!short.finds(b"a\0b\0"));
+    assert!(short.finds(b"a\0b\0c\0"));
+    assert!(short.finds(b"\0a\0b\0c"));
+    assert_eq!(from_utf16(b"a\0b\0cd\0e\0").count(), 0);
+}
+
+#[test]
+fn a_secret_is_found_as_quoted_printable_writes_it() {
+    let gate = Gate::new(&[Secret::new("hunter2=é")]).unwrap();
+    for text in [
+        "hunter2=3D=C3=A9",
+        "hunter2=3d=c3=a9",
+        "hun=\r\nter2=3D=C3=A9",
+        "hun=\nter2=3D=C3=A9",
+        "hun=\rter2=3D=C3=A9",
+        "hun= \t\r\nter2=3D=C3=A9",
+    ] {
+        assert!(gate.finds(text.as_bytes()), "{text:?}");
+    }
+    for text in [
+        "hun= ter2=3D=C3=A9",
+        "hunter2=3=C3=A9",
+        "hunter2=3D=C3",
+        "=",
+    ] {
+        assert!(!gate.finds(text.as_bytes()), "{text:?}");
+    }
+}
+
+#[test]
+fn a_secret_broken_over_lines_is_found() {
+    let gate = Gate::new(&[Secret::new("hunter2 hunter3")]).unwrap();
+    let hex = encode_hex(b"hunter2 hunter3");
+    let (first, second) = hex.split_at(7);
+    for text in [
+        "hunter2 hun\nter3".to_owned(),
+        "hunter2 hun\r\nter3".to_owned(),
+        // The blank at the break is of the secret, and in the next it is not.
+        "hunter2 \nhunter3".to_owned(),
+        "  hunter2 hunt  \r\n \t er3\t".to_owned(),
+        "hunter2 hun\\nter3".to_owned(),
+        format!("{first}\n{second}"),
+        // The line before has digits of its own, and an odd number of them.
+        format!("{}\n{first}\r\n{second}", "a".repeat(31)),
+    ] {
+        assert!(gate.finds(text.as_bytes()), "{text:?}");
+    }
+    assert!(!gate.finds(b"hunter2 hun ter3"));
+    assert_eq!(unbroken(b"of one line ").count(), 0);
+    let joined: Vec<_> = unbroken(b" a \n\n\tb").collect();
+    assert_eq!(joined, [b" a \tb".to_vec(), b"ab".to_vec()]);
+}
+
+/// A run of each line is read from the same place of its own, as it is
+/// where the lines are not joined.
+#[test]
+fn hexadecimal_is_read_line_by_line_as_well_as_across_lines() {
+    let gate = Gate::new(&[Secret::new("abcd")]).unwrap();
+    assert!(gate.finds(b"f6162\nf6364"));
+    assert!(gate.finds(b"6162\n6364"));
+}
+
+#[test]
+fn a_reading_is_another_text_than_the_one_read_and_is_made_once() {
+    let all = |text: &[u8]| readings(text, 100).collect::<Vec<_>>();
+    assert!(all(b"xyz").is_empty());
+    assert!(all(b"a=b%zz&no;\n").is_empty());
+    assert_eq!(all(b"a\\/b"), [b"a/b"]);
+    assert_eq!(
+        all(b"a&amp;b\\/c"),
+        [b"a&amp;b/c".to_vec(), b"a&b\\/c".to_vec()]
+    );
+    // Four places of Base64 and two of hexadecimal, for a run long enough.
+    assert_eq!(readings(b"61626364", 8).count(), 6);
+    assert_eq!(readings(b"61626364", 9).count(), 0);
+}
+
+#[test]
+fn a_reading_that_held_nothing_is_read_again_only_deeper() {
+    let mut read = Read::new(1);
+    assert!(!read.holds(b"a", 0));
+    read.keep(b"a".to_vec(), 1);
+    assert!(read.holds(b"a", 0) && read.holds(b"a", 1));
+    assert!(!read.holds(b"a", 2) && !read.holds(b"b", 0));
+    read.keep(b"a".to_vec(), 2);
+    assert!(read.holds(b"a", 2));
+    // One byte is kept, and then the rest of the room and no more.
+    read.keep(vec![b'b'; Read::MOST], 1);
+    assert!(!read.holds(&[b'b'; Read::MOST], 1));
+    read.keep(vec![b'b'; Read::MOST - 1], 1);
+    assert!(read.holds(&[b'b'; Read::MOST - 1], 1));
+    read.keep(b"c".to_vec(), 1);
+    assert!(!read.holds(b"c", 1));
+}

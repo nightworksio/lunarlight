@@ -272,7 +272,9 @@ gives, or one drawn for the process, which tells nothing once it ends.
   a type that holds its texts as `Checked` holds nothing that was not
   checked. It shares no code with the redactor, so a fault in one is not
   hidden by the other, and it reads a text as it is and as JSON, URLs,
-  forms, XML, Base64 and hexadecimal write one, `MOST_LAYERS` deep.
+  forms, XML, Base64, hexadecimal, quoted-printable and UTF-16 write one,
+  broken over lines or not, `MOST_LAYERS` deep. It reads no other encoding,
+  such as Base32.
 - **Values learned while the process runs** (`Learned`): a token minted
   at run time, a secret read when it is first needed. They are held until
   they can no longer be valid, by a `lunarlight_clock::Clock`, and none is
