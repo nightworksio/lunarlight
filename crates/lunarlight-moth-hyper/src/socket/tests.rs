@@ -76,6 +76,12 @@ fn echoing(
     }
 }
 
+/// How long the tests' messages may take to be written, where nothing says
+/// otherwise.
+fn message() -> Duration {
+    crate::Connections::new().message
+}
+
 /// The client's side of a socket.
 struct Client {
     io: DuplexStream,
@@ -109,7 +115,13 @@ impl Client {
 fn opened(accepted: Accepted) -> (Client, watch::Sender<bool>, tokio::task::JoinHandle<()>) {
     let (server, client) = duplex(64 << 10);
     let (stopping, told) = watch::channel(false);
-    let running = tokio::spawn(run(server, accepted, told, SecretText::plain("/socket")));
+    let running = tokio::spawn(run(
+        server,
+        accepted,
+        told,
+        message(),
+        SecretText::plain("/socket"),
+    ));
     let client = Client {
         io: client,
         frames: Frames::new(1 << 20),
@@ -341,6 +353,7 @@ async fn a_socket_whose_connection_is_never_handed_back_is_noted_and_runs_no_wor
         upgrade,
         accepted(64, echoing(&heard)),
         told,
+        message(),
         SecretText::plain("/socket"),
         notes,
     )
@@ -481,6 +494,7 @@ async fn a_connection_that_cannot_be_read_breaks_the_socket_off_with_its_error()
         Reset,
         accepted(64, echoing(&heard)),
         told,
+        message(),
         SecretText::plain("/socket"),
     )
     .await;
@@ -512,4 +526,86 @@ async fn a_frame_cut_off_as_it_was_sent_is_followed_by_nothing() {
         heard[1].contains("a frame was cut off as it was sent"),
         "{heard:?}"
     );
+}
+
+/// Work that sends more than the pipe holds, and notes how that went.
+fn sending_much(
+    heard: &Heard,
+) -> impl FnOnce(Box<dyn DynWebSocket>) -> Boxed<'static, ()> + Clone + Send + Sync + 'static {
+    noting(heard, |mut socket, heard| {
+        Box::pin(async move {
+            let sent = socket.send_binary(vec![0; 1 << 17]).await;
+            heard.lock().unwrap().push(format!("{sent:?}"));
+        })
+    })
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_client_that_reads_a_byte_now_and_then_is_let_go_of_in_time() {
+    let heard = Heard::default();
+    let (mut client, _stopping, running) = opened(accepted(64, sending_much(&heard)));
+    let began = Instant::now();
+    let reading = tokio::spawn(async move {
+        while client.io.read_u8().await.is_ok() {
+            tokio::time::sleep(Duration::from_secs(20)).await;
+        }
+    });
+    running.await.unwrap();
+    assert_eq!(began.elapsed(), message());
+    reading.abort();
+    let heard = heard.lock().unwrap();
+    assert!(heard[0].contains(SLOW), "{heard:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_process_stopping_is_heard_as_a_client_reads_nothing() {
+    let heard = Heard::default();
+    let (_client, stopping, running) = opened(accepted(64, sending_much(&heard)));
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    let began = Instant::now();
+    stopping.send_replace(true);
+    running.await.unwrap();
+    assert_eq!(began.elapsed(), CLOSING);
+    let heard = heard.lock().unwrap();
+    assert!(heard[0].contains(STOPPED), "{heard:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_client_that_reads_on_as_the_process_stops_has_its_message_whole() {
+    let heard = Heard::default();
+    let (mut client, stopping, running) = opened(accepted(64, sending_much(&heard)));
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    stopping.send_replace(true);
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    assert_eq!(client.next().await, Some(Arrived::Binary(vec![0; 1 << 17])));
+    // The work was done once it was sent, so it closes as work that ends does.
+    assert_eq!(client.next().await, Some(Arrived::Close(Some(1000))));
+    client.send(Opcode::Close, &1000_u16.to_be_bytes()).await;
+    running.await.unwrap();
+    assert_eq!(*heard.lock().unwrap(), ["Ok(())"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_answer_given_up_on_again_and_again_has_the_time_of_one() {
+    let heard = Heard::default();
+    let work = noting(&heard, |mut socket, heard| {
+        Box::pin(async move {
+            // All the pipe holds, so the answer to a ping finds no room.
+            socket.send_binary(vec![0; (64 << 10) - 4]).await.unwrap();
+            loop {
+                let waiting = tokio::time::timeout(Duration::from_secs(50), socket.receive());
+                if let Ok(received) = waiting.await {
+                    heard.lock().unwrap().push(format!("{received:?}"));
+                    return;
+                }
+            }
+        })
+    });
+    let (mut client, _stopping, running) = opened(accepted(64, work));
+    let began = Instant::now();
+    client.send(Opcode::Ping, b"p").await;
+    running.await.unwrap();
+    assert_eq!(began.elapsed(), message());
+    let heard = heard.lock().unwrap();
+    assert!(heard[0].contains(SLOW), "{heard:?}");
 }

@@ -28,6 +28,11 @@ const BODY: Duration = Duration::from_secs(30);
 /// How long a write may make no progress, unless it is told.
 const STALLED: Duration = Duration::from_secs(30);
 
+/// How long a message of a WebSocket may take to be written, unless it is told:
+/// a mebibyte in it asks for 9 kilobytes a second, which a phone on a poor
+/// connection reads.
+const MESSAGE: Duration = Duration::from_mins(2);
+
 /// How long a connection is kept, unless it is told.
 const LIFE: Duration = Duration::from_mins(5);
 
@@ -170,8 +175,22 @@ pub struct Connections {
     /// connection is closed: thirty seconds unless it is set. A client that
     /// stops reading its answer, a stream or a WebSocket would keep its
     /// place for ever otherwise; one that reads slowly is written to for as
-    /// long as it reads at all.
+    /// long as it reads at all, but for a WebSocket's
+    /// [`message`](Self::message).
     pub stalled: Duration,
+    /// How long a message of a WebSocket may take to be written, from its first
+    /// byte to its last, before the socket is broken off: two minutes unless it
+    /// is set. The work that sent it is told so.
+    ///
+    /// It is the whole message's time and not a write's, so a client that reads
+    /// a byte now and then, which [`stalled`](Self::stalled) lets go on, does
+    /// not hold the work and what it sends for as long as it likes. Two minutes
+    /// write a mebibyte to a phone that reads 9 kilobytes a second: an
+    /// application that sends more at once to such clients raises it.
+    ///
+    /// Once the process stops, what is being written has five seconds more,
+    /// `lunarlight_moth::CLOSING`.
+    pub message: Duration,
     /// How long a connection is kept: five minutes unless it is set, long
     /// enough for a slow handler and short enough that no client keeps a
     /// place for good. Then it is stopped as the process stops one: the
@@ -212,6 +231,7 @@ impl Connections {
             head: HEAD,
             body: BODY,
             stalled: STALLED,
+            message: MESSAGE,
             life: LIFE,
             rest: REST,
             kept: KEPT,
@@ -329,6 +349,7 @@ mod tests {
         assert_eq!(connections.head, Duration::from_secs(30));
         assert_eq!(connections.body, Duration::from_secs(30));
         assert_eq!(connections.stalled, Duration::from_secs(30));
+        assert_eq!(connections.message, Duration::from_secs(120));
         assert_eq!(connections.life, Duration::from_secs(300));
         assert_eq!(connections.rest, Duration::from_millis(100));
         assert!(connections.kept);

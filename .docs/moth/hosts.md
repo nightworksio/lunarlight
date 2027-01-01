@@ -117,6 +117,7 @@ let server = Server::new().connections(connections);
 | `head` | 30 s to send a head, or idle | your proxy keeps idle connections longer |
 | `body` | 30 s for a whole body | you raise `Limits::body`; a body [read in pieces](large-bodies.md) has bounds of its own |
 | `stalled` | 30 s with nothing read | clients pause for longer |
+| `message` | 2 min to write one of a WebSocket's | you send more than a mebibyte at once to slow clients |
 | `life` | 5 min | a handler runs for longer |
 | `rest` | 100 ms after a failed accept | rarely |
 | `kept` | `true` | each connection should carry one request |

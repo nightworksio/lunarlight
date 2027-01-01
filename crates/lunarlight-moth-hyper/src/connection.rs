@@ -314,6 +314,7 @@ impl<C: Send + Sync + 'static, K: Hold> Serving<C, K> {
         let carrying = Carrying::new(
             self.told.clone(),
             self.terms.connections.body,
+            self.terms.connections.message,
             Arc::clone(held),
             self.wakes.clone(),
             self.notes.clone(),

@@ -46,6 +46,8 @@ pub(crate) struct Carrying {
     pub(crate) told: watch::Receiver<bool>,
     /// How long a request's body may take to arrive.
     pub(crate) body: Duration,
+    /// How long a message of a WebSocket may take to be written.
+    pub(crate) message: Duration,
     /// The streams the connection holds open.
     pub(crate) holding: Holding,
     /// The places of what the process holds open.
@@ -63,12 +65,13 @@ pub(crate) struct Carrying {
 
 impl Carrying {
     /// What carries on the answers of a connection of a process that `told`
-    /// says stops, each request's body waited `body` for, and what holds a
-    /// connection open given one of the places `held`, a job an answer wakes
+    /// says stops, each request's body waited `body` for and each message of a
+    /// WebSocket written within `message`, and what holds a connection open given one of the places `held`, a job an answer wakes
     /// left in `wakes`.
     pub(crate) fn new(
         told: watch::Receiver<bool>,
         body: Duration,
+        message: Duration,
         held: Arc<Places>,
         wakes: Wakes,
         notes: Notes,
@@ -76,6 +79,7 @@ impl Carrying {
         Self {
             told,
             body,
+            message,
             holding: Holding::none(),
             held,
             socket: Arc::default(),
@@ -288,10 +292,10 @@ fn carried(
             let Some(held) = held() else {
                 return crowded();
             };
-            let told = carrying.told.clone();
+            let (told, message) = (carrying.told.clone(), carrying.message);
             let (notes, seat) = (carrying.notes.clone(), carrying.seat.clone());
             let work = async move {
-                served(upgrade, accepted, told, place, notes).await;
+                served(upgrade, accepted, told, message, place, notes).await;
                 drop((held, seat));
             };
             *carrying

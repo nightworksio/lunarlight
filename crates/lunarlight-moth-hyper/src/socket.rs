@@ -12,6 +12,7 @@
 
 use std::convert::Infallible;
 use std::sync::Arc;
+use std::time::Duration;
 
 use hyper::upgrade::OnUpgrade;
 use hyper_util::rt::TokioIo;
@@ -22,19 +23,28 @@ use lunarlight_secret::SecretText;
 use lunarlight_socket::{Received, Session, SocketError, Step, WebSocket};
 use tokio::io::{AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _};
 use tokio::sync::{Mutex, oneshot, watch};
+use tokio::time::Instant;
 
 use crate::notes::Notes;
 use crate::task::stopped;
 
+/// Why a socket breaks off whose client read a message too slowly.
+const SLOW: &str = "it took too long to read what it was sent";
+
+/// Why one breaks off whose client was still reading once the process stopped.
+const STOPPED: &str = "the process stopped before it read what it was sent";
+
 /// Runs `accepted` over the connection `upgrade` hands back once the `101`
 /// is sent, until its work is done; then closes the socket as RFC 6455
 /// has a server close one, waiting [`CLOSING`] at most for the client's
-/// close. `told` says when the process stops, and `place` is the path the
+/// close. `told` says when the process stops, `message` how long each message
+/// may take to be written, and `place` is the path the
 /// socket was opened at, which its errors name.
 pub(crate) async fn served(
     upgrade: OnUpgrade,
     accepted: Accepted,
     told: watch::Receiver<bool>,
+    message: Duration,
     place: SecretText,
     notes: Notes,
 ) {
@@ -48,19 +58,26 @@ pub(crate) async fn served(
             return;
         }
     };
-    run(TokioIo::new(upgraded), accepted, told, place).await;
+    run(TokioIo::new(upgraded), accepted, told, message, place).await;
 }
 
 /// Runs `accepted` over `io`, the connection of a socket whose `101` was
 /// sent, until its work is done and the socket is closed.
-async fn run<S>(io: S, accepted: Accepted, told: watch::Receiver<bool>, place: SecretText)
-where
+async fn run<S>(
+    io: S,
+    accepted: Accepted,
+    told: watch::Receiver<bool>,
+    message: Duration,
+    place: SecretText,
+) where
     S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
 {
     let socket = ServedSocket {
         io,
         session: Session::server(accepted.most(), place),
         told,
+        message,
+        began: None,
     };
     let socket = Arc::new(Mutex::new(socket));
     let (held, let_go) = oneshot::channel();
@@ -82,6 +99,10 @@ struct ServedSocket<S> {
     session: Session,
     /// Whether the process stops.
     told: watch::Receiver<bool>,
+    /// How long what it writes may take, all of it.
+    message: Duration,
+    /// When it began to write what it has not written yet.
+    began: Option<Instant>,
 }
 
 impl<S: AsyncRead + AsyncWrite + Unpin + Send> ServedSocket<S> {
@@ -93,8 +114,33 @@ impl<S: AsyncRead + AsyncWrite + Unpin + Send> ServedSocket<S> {
         }
     }
 
-    /// Writes what the session holds.
+    /// Writes what the session holds, in the time a message has from its first
+    /// byte, however often the write is given up on and gone on with. Once the
+    /// process stops it has [`CLOSING`] and no more. What is not written by then
+    /// is cut off, and the socket with it.
     async fn drain(&mut self) -> Result<(), SocketError> {
+        let began = *self.began.get_or_insert_with(Instant::now);
+        let left = self.message.saturating_sub(began.elapsed());
+        let stop = stopped(self.told.clone());
+        let late = async {
+            match first(stop, tokio::time::sleep(left)).await {
+                Raced::One(()) => {
+                    tokio::time::sleep(CLOSING).await;
+                    STOPPED
+                }
+                Raced::Other(()) => SLOW,
+            }
+        };
+        let written = first(self.write(), late).await;
+        self.began = None;
+        match written {
+            Raced::One(written) => written,
+            Raced::Other(why) => Err(self.session.unwritable(why)),
+        }
+    }
+
+    /// Writes what the session holds, however long it takes.
+    async fn write(&mut self) -> Result<(), SocketError> {
         while let Some(rest) = self.session.unwritten() {
             let written = self.io.write(rest).await;
             let count = written.map_err(|error| self.session.unwritable(error))?;
