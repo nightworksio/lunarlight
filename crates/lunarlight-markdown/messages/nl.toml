@@ -184,9 +184,9 @@ state = "reviewed"
 source = "3c13c37b42ae79c0"
 
 [explained.todo.crossing]
-message = "Sluit het JSX-element aan dezelfde kant van het haakje van de link als waar het begint, of haal een haakje, backtick of accolade uit de attribuutwaarden ervan."
-state = "reviewed"
-source = "c18763d293bd107a"
+message = "Sluit het JSX-element aan dezelfde kant van het haakje van de link als waar het opent, of haal een haakje, backtick of accolade uit de attribuutwaarden ervan en uit het adres, de titel en het label van de link."
+state = "draft"
+source = "d357dc0110c617fa"
 
 [explained.todo.open_block]
 message = "Sluit het codeblok of het HTML-blok vóór het lijstitem op die regel, of laat het item inspringen zodat het binnen het blok valt."

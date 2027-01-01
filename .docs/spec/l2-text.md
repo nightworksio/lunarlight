@@ -313,18 +313,24 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   container straight after a table and starts with what the parser reads
   on past the line's end for (`unended_table`); and an MDX document in which
   a JSX element and a link's bracket cross, or in which an element is still
-  open where a heading ends, is refused. Where an MDX import or export
-  ends is found by its brackets and where its strings, comments, regular
-  expressions and JSX start and end, so a quote in a regular expression or
-  in an element's text is a character; it is read once however many blank
-  lines it holds. A fuzz target over every
-  combination of the options holds it to that.
+  open where a heading ends, is refused. So is one in which that cannot be
+  told (`crossing`): where a block with a `<` holds a link that may lead by a
+  backtick, a brace or a `<`, or, with GFM, a tag whose value ends in an
+  address with a bracket straight after the tag. A character reference with
+  no `;` at the end of an attribute's value, and the opening mark of a
+  `CDATA` section that breaks off, are refused too (`unfinished`).
+- Where an MDX import or export ends is found by its brackets and where its
+  strings, comments, regular expressions and JSX start and end, so a quote in
+  a regular expression or in an element's text is a character; it is read
+  once however many blank lines it holds. A fuzz target over every
+  combination of the options holds the guards to what they refuse.
 - One document the parser stops on is read, as wrapping a paragraph writes
-  it: a link's or an image's title with a space or a tab before one of its
-  line ends. The parser leaves those blanks out of a title, so it is handed
-  the text without them, first those of all that may be a title, which tells
-  what is one, and then those of the titles alone. Every position is as
-  written, and a blank that is in no title counts as it does elsewhere.
+  it: a link's or an image's title, or the label of its full reference, with
+  a space or a tab before one of its line ends. What is said of a title here
+  holds for the label. The parser leaves those blanks out of a title, so it
+  is handed the text without them, first those of all that may be a title,
+  which tells what is one, and then those of the titles alone. Every position
+  is as written, and a blank that is in no title counts as it does elsewhere.
 - Where that cannot tell whether what may be such a title is one, the
   document is refused (`unclear_title`): in an image's description, which the
   tree has as text alone, after one of two brackets that may end it, and in

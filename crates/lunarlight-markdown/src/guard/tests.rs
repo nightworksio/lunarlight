@@ -228,7 +228,7 @@ fn each_element_knows_its_tags_and_its_block() {
 
 #[test]
 fn only_a_value_between_quotes_hides_a_bracket() {
-    let tag = |written: &str| hidden(written, &(0..written.len()));
+    let tag = |written: &str| hidden(written, &(0..written.len()), false);
     assert_eq!(tag("<X a=\"[\">"), Some(6));
     assert_eq!(tag("<X a='`'>"), Some(6));
     assert_eq!(tag("<X a={'['}>"), None);
@@ -240,7 +240,13 @@ fn only_a_value_between_quotes_hides_a_bracket() {
     assert_eq!(tag("<X a='b' c=\"]\">"), Some(12));
     // A brace that closes nothing does not open anything either.
     assert_eq!(tag("<X } a=\"[\">"), Some(8));
-    assert_eq!(hidden("<X>", &(9..12)), None);
+    // An address ends at a blank, and hides nothing after it.
+    let addressed = |written: &str| hidden(written, &(0..written.len()), true);
+    assert_eq!(addressed("<X a=\"www.b\">["), Some(11));
+    assert_eq!(addressed("<X a=\"www.b\"> ["), None);
+    assert_eq!(addressed("<X a=\"b\">["), None);
+    assert_eq!(tag("<X a=\"www.b\">["), None);
+    assert_eq!(hidden("<X>", &(9..12), false), None);
 }
 
 #[test]

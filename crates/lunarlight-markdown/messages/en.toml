@@ -164,7 +164,7 @@ message = "Close the JSX tag, the expression or the import at that line, or esca
 
 [explained.todo.crossing]
 note = "MDX is Markdown that may hold JSX, tags such as those of a web page."
-message = "Close the JSX element on the same side of the link's bracket as it opens, or move a bracket, backtick or brace out of its attribute values."
+message = "Close the JSX element on the same side of the link's bracket as it opens, or move a bracket, backtick or brace out of its attribute values and out of the link's address, title and label."
 
 [explained.todo.open_block]
 note = "A block is a part of the text, such as a piece of code."

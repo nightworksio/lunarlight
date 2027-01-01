@@ -225,7 +225,7 @@ pub(crate) const fn explained_todo_syntax() -> Sentence<'static> {
 /// MDX is Markdown that may hold JSX, tags such as those of a web page.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_todo_crossing() -> Sentence<'static> {
-    Sentence::plain("markdown.explained.todo.crossing", "Close the JSX element on the same side of the link's bracket as it opens, or move a bracket, backtick or brace out of its attribute values.")
+    Sentence::plain("markdown.explained.todo.crossing", "Close the JSX element on the same side of the link's bracket as it opens, or move a bracket, backtick or brace out of its attribute values and out of the link's address, title and label.")
 }
 
 /// A block is a part of the text, such as a piece of code.

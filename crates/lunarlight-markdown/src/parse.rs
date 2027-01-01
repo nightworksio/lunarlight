@@ -53,15 +53,25 @@ impl Document {
 /// after a table, with what the parser reads on past its end for, as
 /// [`Kind::UnendedTable`]. An MDX document in which a JSX element and a
 /// link's bracket cross is refused as [`Kind::Crossing`], and one with a
-/// JSX element still open where a heading ends as [`Kind::Syntax`].
+/// JSX element still open where a heading ends as [`Kind::Syntax`]. A
+/// character reference with no `;` at the end of an attribute's value, and
+/// the opening mark of a `CDATA` section that breaks off, are refused as
+/// [`Kind::Unfinished`].
 ///
-/// One such document is read: a link's or an image's title with a space or
-/// a tab before one of its line ends. They are left out of the title, as
-/// the parser leaves them out of a definition's. Where it cannot be told
-/// whether that is a title, as within an image's description, the document
-/// is refused as [`Kind::UnclearTitle`]. So is one with what may be an
-/// image's title over more than one line with an email address in it, with
-/// GitHub's additions.
+/// An MDX document is refused as [`Kind::Crossing`] too where that cannot be
+/// told: where a block with a `<` in it holds a link that may lead by a
+/// backtick, a brace or a `<`. Its author writes such an address with the
+/// character percent-encoded, as `%60`, `%7B` or `%3C`, and such a label in
+/// words, or writes the link with its address in place of the label.
+///
+/// One such document is read: a link's or an image's title, or the label of
+/// its full reference, with a space or a tab before one of its line ends.
+/// They are left out of it, as the parser leaves them out of a
+/// definition's. Where it cannot be told whether that is a title or a label,
+/// as within an image's description, the document is refused as
+/// [`Kind::UnclearTitle`]. So is one with what may be an image's title or
+/// label over more than one line with an email address in it, with GitHub's
+/// additions.
 ///
 /// With GitHub's additions, a link whose text starts with a `^` and an
 /// image is read too, and refused as [`Kind::UnclearLink`] where an image's
@@ -75,10 +85,10 @@ impl Document {
 /// [`Kind::TooManyLines`] and [`Kind::TooManyMarks`] for a text of a size
 /// that is allowed with more lines or marks than the parser reads in time.
 /// [`Kind::OpenBlock`], [`Kind::LooseUnderline`], [`Kind::UnendedTable`],
-/// [`Kind::UnclearTitle`], [`Kind::UnclearLink`] and [`Kind::Crossing`] as
-/// above, and [`Kind::Syntax`] for MDX the parser refuses, and, where a
+/// [`Kind::UnclearTitle`], [`Kind::UnclearLink`], [`Kind::Unfinished`] and
+/// [`Kind::Crossing`] as above, and [`Kind::Syntax`] for MDX the parser refuses, and, where a
 /// panic unwinds, for any text the parser panics on that no guard knows yet.
-/// Every other text is Markdown: without MDX, only the five shapes the
+/// Every other text is Markdown: without MDX, only the six shapes the
 /// parser stops on are refused for what is written in them.
 pub fn parse(text: &str, options: &Options) -> Result<Document, Error> {
     parse_as(text, options, &|| options.parser())

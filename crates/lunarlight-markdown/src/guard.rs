@@ -11,6 +11,7 @@
 //! text refused. Where it aborts, on wasm and in a build with `panic = "abort"`,
 //! the guards are all that stands.
 
+mod apart;
 mod crowd;
 mod heading;
 mod open;
@@ -113,7 +114,14 @@ fn opened(content: &str, notes: bool) -> usize {
 /// and the second parse reads them as text. A bracket, a backtick or a
 /// brace in a value would make the two see different links, so where one
 /// is in a tag beside an element that holds a bracket, the document is
-/// refused rather than guessed about.
+/// refused rather than guessed about. An address in a value is one to the
+/// third parse, with GitHub's additions, so a tag it goes on past over a
+/// bracket is refused in the same way.
+///
+/// The second parse reads what a link leads by as text. So a document with
+/// a tag in a block where a link may lead by a backtick, a brace or a `<`,
+/// each of which may hide a tag from that parse, is refused, as [`apart`]
+/// tells.
 ///
 /// An image keeps its description as text alone, so where its bracket
 /// closes is read from its bytes: at a `](`. Where they hold more than
@@ -139,7 +147,19 @@ pub(crate) fn jsx(text: &str, options: &Options) -> Result<(), Error> {
     let unheaded = heading::unheaded(text, &closed);
     let root = parsed(&unheaded, &without_links, options)?;
     let elements = elements(&root);
+    let blocks = tree::blocks(&root);
     tree::release(root);
+    crossing(text, options, &elements)?;
+    match apart::led(text, &blocks, options.gfm) {
+        Some(at) => Err(Error::new(Kind::Crossing, text, at)),
+        None => Ok(()),
+    }
+}
+
+/// Refuses a text in which one of `elements`, those of its JSX, may cross a
+/// link's bracket, as [`jsx`] tells.
+fn crossing(text: &str, options: &Options, elements: &[Element]) -> Result<(), Error> {
+    let bytes = text.as_bytes();
     let holds = |range: &Range<usize>| {
         bytes
             .get(range.start.saturating_add(1)..range.end.saturating_sub(1))
@@ -152,9 +172,12 @@ pub(crate) fn jsx(text: &str, options: &Options) -> Result<(), Error> {
     if risky.is_empty() {
         return Ok(());
     }
-    for element in &elements {
+    for element in elements {
         let beside = risky.iter().any(|risky| risky.within == element.within);
-        let hiding = element.tags.iter().find_map(|tag| hidden(text, tag));
+        let hiding = element
+            .tags
+            .iter()
+            .find_map(|tag| hidden(text, tag, options.gfm));
         if let (true, Some(at)) = (beside, hiding) {
             return Err(Error::new(Kind::Crossing, text, at));
         }
@@ -303,23 +326,31 @@ fn elements(root: &Node) -> Vec<Element> {
 }
 
 /// Where in the tag at `tag` an attribute value between quotes holds a
-/// bracket, a backtick or a brace, if one does.
+/// bracket, a backtick or a brace, or, where `addresses` says the parser
+/// reads one written bare, ends in an address that goes on past the tag over
+/// one of them, if one does.
 ///
 /// A value in braces is an expression, which the parser hides in the same
 /// way whether it reads JSX or not, so only a value between quotes is read.
-fn hidden(text: &str, tag: &Range<usize>) -> Option<usize> {
+fn hidden(text: &str, tag: &Range<usize>, addresses: bool) -> Option<usize> {
     let written = text.as_bytes().get(tag.clone())?;
     let mut quote = None;
     let mut braces = 0_usize;
     for (at, byte) in written.iter().enumerate() {
+        let at = tag.start.saturating_add(at);
         match (quote, byte) {
-            (Some(open), _) if open == *byte => quote = None,
-            (Some(_), b'[' | b']' | b'`' | b'{' | b'}') => {
-                return Some(tag.start.saturating_add(at));
+            (Some((open, from)), _) if open == *byte => {
+                if addresses && apart::leaks(text, &(from..at)) {
+                    return Some(at);
+                }
+                quote = None;
             }
+            (Some(_), b'[' | b']' | b'`' | b'{' | b'}') => return Some(at),
             (None, b'{') => braces = braces.saturating_add(1),
             (None, b'}') => braces = braces.saturating_sub(1),
-            (None, b'"' | b'\'') if braces == 0 => quote = Some(*byte),
+            (None, b'"' | b'\'') if braces == 0 => {
+                quote = Some((*byte, at.saturating_add(1)));
+            }
             _ => {}
         }
     }

@@ -26,8 +26,13 @@ pub enum Kind {
     /// other, as in `[<X>a](b)</X>`. The parser stops the process on this
     /// rather than refuse it, so it is looked for before the parser runs.
     /// Beside such an element, a JSX tag whose attribute value holds a
-    /// bracket, a backtick or a brace is refused too: whether the two cross
-    /// cannot be told then without the parse that would stop the process.
+    /// bracket, a backtick or a brace is refused too, and with GitHub's
+    /// additions one whose value ends in an address with a bracket straight
+    /// after the tag: whether the two cross cannot be told then without the
+    /// parse that would stop the process. So is a document in which a link
+    /// may lead by a backtick, a brace or a `<`, in its destination, its
+    /// title or its label, where its block holds a `<`, as what those start
+    /// may hide a tag.
     /// So is an element across any `](` of an image that holds more than
     /// one, since which of them ends its description is not told either.
     Crossing,
