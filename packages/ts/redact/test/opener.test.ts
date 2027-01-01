@@ -34,11 +34,17 @@ test('a tag and an anchor stand before a value', () => {
         ['!a) b', true, [], 0],
         ['!a] b', true, [], 0],
         ['!a &b} c', true, ['a'], 3],
+        // One that ends as a key does is one of the two, but where it is a key.
+        ['&a: b', true, ['a:'], 4],
+        ['!a= b', true, ['a='], 4],
+        ['!a &key: b', true, ['a'], 3],
         ['', true, [], 0],
     ] as const) {
-        const read = propertiesAt(utf8(text), 0, ends);
+        const isKeyed = (end: number) => text.slice(0, end).endsWith('key:');
+        const read = propertiesAt(utf8(text), 0, { ends }, isKeyed);
         const found = read.words.map(([start, end]) => text.slice(start, end));
         expect([found, read.at], text).toEqual([words, at]);
+        expect(read.stop, text).toBe(text.includes('key:') ? text.indexOf('key:') + 4 : undefined);
     }
 });
 
