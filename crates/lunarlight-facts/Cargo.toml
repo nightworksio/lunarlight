@@ -65,6 +65,11 @@ serde_json.workspace = true
 name = "vectors"
 required-features = ["blade", "php", "rust", "script"]
 
+# As are the sources that nest.
+[[test]]
+name = "stack"
+required-features = ["blade", "php", "rust", "script"]
+
 [[bench]]
 name = "full_pass"
 harness = false
