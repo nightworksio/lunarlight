@@ -1,0 +1,77 @@
+{
+  "component": "store",
+  "case": "records/every-try-lost-is-contended",
+  "input": {
+    "held": [
+      {
+        "key": [
+          "notes",
+          "a"
+        ],
+        "value": "1"
+      },
+      {
+        "key": [
+          "notes",
+          "b"
+        ],
+        "value": "b"
+      }
+    ],
+    "together": 100,
+    "attempts": 2,
+    "records": [
+      {
+        "key": [
+          "notes",
+          "a"
+        ],
+        "change": {
+          "append": "0"
+        }
+      },
+      {
+        "key": [
+          "notes",
+          "b"
+        ],
+        "change": "remove"
+      },
+      {
+        "key": [
+          "notes",
+          "c"
+        ],
+        "change": {
+          "keep": "c"
+        }
+      }
+    ],
+    "raced": [
+      {
+        "key": [
+          "notes",
+          "a"
+        ],
+        "value": "2"
+      },
+      {
+        "key": [
+          "notes",
+          "a"
+        ],
+        "value": "3"
+      },
+      {
+        "key": [
+          "notes",
+          "a"
+        ],
+        "value": "4"
+      }
+    ]
+  },
+  "expect": {
+    "error": "contended"
+  }
+}

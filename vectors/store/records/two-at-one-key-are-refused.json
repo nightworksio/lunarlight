@@ -1,0 +1,48 @@
+{
+  "component": "store",
+  "case": "records/two-at-one-key-are-refused",
+  "input": {
+    "held": [
+      {
+        "key": [
+          "notes",
+          "a"
+        ],
+        "value": "a"
+      }
+    ],
+    "together": 100,
+    "attempts": 3,
+    "records": [
+      {
+        "key": [
+          "notes",
+          "a"
+        ],
+        "change": {
+          "keep": "one"
+        }
+      },
+      {
+        "key": [
+          "notes",
+          "b"
+        ],
+        "change": "leave"
+      },
+      {
+        "key": [
+          "notes",
+          "a"
+        ],
+        "change": {
+          "keep": "other"
+        }
+      }
+    ],
+    "raced": []
+  },
+  "expect": {
+    "error": "refused"
+  }
+}

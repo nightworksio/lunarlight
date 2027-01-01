@@ -1,0 +1,88 @@
+{
+  "component": "store",
+  "case": "records/one-that-is-written-moved-and-is-built-on",
+  "input": {
+    "held": [
+      {
+        "key": [
+          "notes",
+          "a"
+        ],
+        "value": "1"
+      },
+      {
+        "key": [
+          "notes",
+          "b"
+        ],
+        "value": "b"
+      }
+    ],
+    "together": 100,
+    "attempts": 3,
+    "records": [
+      {
+        "key": [
+          "notes",
+          "a"
+        ],
+        "change": {
+          "append": "3"
+        }
+      },
+      {
+        "key": [
+          "notes",
+          "b"
+        ],
+        "change": "leave"
+      },
+      {
+        "key": [
+          "notes",
+          "c"
+        ],
+        "change": {
+          "keep": "c"
+        }
+      }
+    ],
+    "raced": [
+      {
+        "key": [
+          "notes",
+          "a"
+        ],
+        "value": "2"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "asked": 2,
+      "held": [
+        {
+          "key": [
+            "notes",
+            "a"
+          ],
+          "value": "23"
+        },
+        {
+          "key": [
+            "notes",
+            "b"
+          ],
+          "value": "b"
+        },
+        {
+          "key": [
+            "notes",
+            "c"
+          ],
+          "value": "c"
+        }
+      ]
+    }
+  }
+}

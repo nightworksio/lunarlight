@@ -1,0 +1,46 @@
+{
+  "component": "store",
+  "case": "together/a-key-checked-as-absent-that-is-there-moves-the-batch",
+  "input": {
+    "held": [
+      {
+        "key": [
+          "notes",
+          "a"
+        ],
+        "value": "a"
+      }
+    ],
+    "writes": [
+      {
+        "set": [
+          "notes",
+          "b"
+        ],
+        "value": "b",
+        "expected": "absent"
+      },
+      {
+        "check": [
+          "notes",
+          "a"
+        ],
+        "expected": "absent"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "moved": 1,
+      "held": [
+        {
+          "key": [
+            "notes",
+            "a"
+          ],
+          "value": "a"
+        }
+      ]
+    }
+  }
+}

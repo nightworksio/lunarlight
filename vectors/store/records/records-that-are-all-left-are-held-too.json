@@ -1,0 +1,70 @@
+{
+  "component": "store",
+  "case": "records/records-that-are-all-left-are-held-too",
+  "input": {
+    "held": [
+      {
+        "key": [
+          "notes",
+          "a"
+        ],
+        "value": "a"
+      },
+      {
+        "key": [
+          "notes",
+          "b"
+        ],
+        "value": "b"
+      }
+    ],
+    "together": 100,
+    "attempts": 3,
+    "records": [
+      {
+        "key": [
+          "notes",
+          "a"
+        ],
+        "change": "leave"
+      },
+      {
+        "key": [
+          "notes",
+          "b"
+        ],
+        "change": "leave"
+      },
+      {
+        "key": [
+          "notes",
+          "c"
+        ],
+        "change": "leave"
+      }
+    ],
+    "raced": [
+      {
+        "key": [
+          "notes",
+          "b"
+        ],
+        "value": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "asked": 2,
+      "held": [
+        {
+          "key": [
+            "notes",
+            "a"
+          ],
+          "value": "a"
+        }
+      ]
+    }
+  }
+}
