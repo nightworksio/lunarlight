@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use lunarlight_encoding::{decode_base64, encode_base64};
+use lunarlight_forge::Forge;
 use lunarlight_http::{Method, Response};
 use serde_json::{Value, json};
 
@@ -29,6 +30,9 @@ impl State {
             };
             let branch = json!({ "name": name, "commit": { "id": head }, "protected": false });
             return Some(written(200, &branch));
+        }
+        if let (Some(sha), Method::Get) = (path.strip_prefix("/repository/commits/"), method) {
+            return Some(self.single(Forge::GitLab, &unescaped(sha)));
         }
         match (method, path) {
             (Method::Get, "/repository/tree") => self.lab_tree(query),

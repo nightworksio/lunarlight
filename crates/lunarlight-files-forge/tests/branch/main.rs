@@ -13,6 +13,7 @@ use lunarlight_testkit::StoppedTimer;
 
 use self::stand::{BRANCH, Stand};
 
+mod commit;
 mod guard;
 mod many;
 mod port;

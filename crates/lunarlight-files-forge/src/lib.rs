@@ -43,6 +43,16 @@
 //! the handle keeps the blobs it read by their sha, at most
 //! [`MOST_KEPT_BLOB_BYTES`] of them, and reads none of them again.
 //!
+//! # The files of a commit
+//!
+//! [`CommitFiles`] reads the files of one commit, named by its whole id, in
+//! as few requests: many at once, one, a directory or a walk. It is no
+//! `Files`, as a commit never changes, so nothing that writes is there to
+//! call.
+//!
+//! A commit the forge does not hold is refused as `FilesErrorKind::Absent`,
+//! and never read as one that holds nothing.
+//!
 //! # Directories
 //!
 //! Git keeps no directory that holds no file. A directory made through
@@ -149,6 +159,7 @@
 
 mod blobs;
 mod branch;
+mod commit;
 mod error;
 mod many;
 mod port;
@@ -159,6 +170,7 @@ mod walked;
 
 pub use blobs::MOST_KEPT_BLOB_BYTES;
 pub use branch::{BranchFiles, GUARD, MARKER, MESSAGE, MOST_TRIES};
+pub use commit::CommitFiles;
 pub use error::Error;
 pub use port::Held;
 pub use remembered::{MOST_HEADS, MOST_OVERRULED};

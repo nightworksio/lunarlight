@@ -445,7 +445,7 @@ of [`store`](#store). See the
 | [`files-std`](../../crates/lunarlight-files-std/README.md) | `Files` | the host's file system |
 | [`files-s3`](../../crates/lunarlight-files-s3/README.md) | `Files` | S3, or any service that speaks its API |
 | [`files-r2`](../../crates/lunarlight-files-r2/README.md) | `Files` | a Cloudflare R2 bucket |
-| [`files-forge`](../../crates/lunarlight-files-forge/README.md) | `Files` | a branch on GitHub, GitLab or Forgejo |
+| [`files-forge`](../../crates/lunarlight-files-forge/README.md) | `Files` | a branch on GitHub, GitLab or Forgejo, and the files of one commit read |
 
 Every one of them but `store-forge` answers what was last written, and is
 `Current`, as sign-in, workflows and a queue's `Once` ask. `SqlKv` is where its

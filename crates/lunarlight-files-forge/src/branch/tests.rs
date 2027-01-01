@@ -23,7 +23,7 @@ fn a_handle_is_made_of_a_branch_a_forge_is_asked_for() {
         assert_eq!(refused.path(), ".");
     }
     let files = BranchFiles::new(repository(), "feature/x", ()).unwrap();
-    assert_eq!(files.branch, "feature/x");
+    assert_eq!(files.reference, "feature/x");
     assert_eq!(files.message, MESSAGE);
     assert_eq!(files.marker, MARKER);
     assert_eq!(files.guard, GUARD);
