@@ -1,0 +1,16 @@
+{
+  "component": "redact",
+  "case": "setting/a-list-below-its-key-hides-no-key-in-it",
+  "input": {
+    "text": "password:\n- token: \"one\ntwo three\" shown"
+  },
+  "expect": {
+    "ok": {
+      "text": "password:\n- [REDACTED]\n[REDACTED]\" shown",
+      "report": {
+        "key:password": 1,
+        "key:token": 1
+      }
+    }
+  }
+}

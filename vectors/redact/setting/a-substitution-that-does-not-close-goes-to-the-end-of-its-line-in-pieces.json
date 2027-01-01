@@ -1,0 +1,38 @@
+{
+  "component": "redact",
+  "case": "setting/a-substitution-that-does-not-close-goes-to-the-end-of-its-line-in-pieces",
+  "input": {
+    "pieces": [
+      "--p",
+      "assword",
+      "-s",
+      "tdin <<<$(e",
+      "cho o",
+      "ne ",
+      "two\nsho",
+      "wn",
+      "\n--password",
+      "-stdi",
+      "n <",
+      "<<`echo",
+      " o",
+      "ne two\nshow",
+      "n\n--p",
+      "ass",
+      "word-st",
+      "di",
+      "n <<<${A:-o",
+      "ne tw",
+      "o\ns",
+      "hown"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "--password-stdin <<<[REDACTED]\nshown\n--password-stdin <<<[REDACTED]\nshown\n--password-stdin <<<[REDACTED]\nshown",
+      "report": {
+        "key:password": 3
+      }
+    }
+  }
+}

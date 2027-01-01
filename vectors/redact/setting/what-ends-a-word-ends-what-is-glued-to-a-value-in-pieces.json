@@ -1,0 +1,56 @@
+{
+  "component": "redact",
+  "case": "setting/what-ends-a-word-ends-what-is-glued-to-a-value-in-pieces",
+  "input": {
+    "pieces": [
+      "{\"p",
+      "assword",
+      "\":",
+      "\"one\",\"a\":\"",
+      "shown",
+      "\"}\n",
+      "login(p",
+      "as",
+      "sword=\"one\"",
+      ")show",
+      "n\np",
+      "assword",
+      "=\"",
+      "one\"; shown",
+      "\n?pas",
+      "swo",
+      "rd=[RED",
+      "AC",
+      "TED]&a=show",
+      "n\n<a ",
+      "pas",
+      "sword=\"",
+      "on",
+      "e\"/>shown\np",
+      "asswo",
+      "rd=",
+      "\"one\". ",
+      "Sh",
+      "own\nsh -c \"",
+      "a --p",
+      "ass",
+      "word='o",
+      "ne",
+      "'\" && shown",
+      "\n\"a\":",
+      "\"PA",
+      "SSWORD=",
+      "'o",
+      "ne'\\nA=show",
+      "n\""
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "{\"password\":\"[REDACTED]\",\"a\":\"shown\"}\nlogin(password=\"[REDACTED]\")shown\npassword=\"[REDACTED]\"; shown\n?password=[REDACTED]&a=shown\n<a password=\"[REDACTED]\"/>shown\npassword=\"[REDACTED]\". Shown\nsh -c \"a --password='[REDACTED]'\" && shown\n\"a\":\"PASSWORD='[REDACTED]'\\nA=shown\"",
+      "report": {
+        "key:password": 7
+      }
+    }
+  }
+}

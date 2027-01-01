@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "setting/a-value-that-goes-on-redacted-again-is-the-same",
+  "input": {
+    "text": "password: &[REDACTED] |\n  [REDACTED]\npassword: \"[REDACTED]\n[REDACTED]\" shown\ntoken = <<EOT\n[REDACTED]\nEOT\npassword=[REDACTED]\\\n[REDACTED]\npassword:\n  [REDACTED]\nnext: shown"
+  },
+  "expect": {
+    "ok": {
+      "text": "password: &[REDACTED] |\n  [REDACTED]\npassword: \"[REDACTED]\n[REDACTED]\" shown\ntoken = <<EOT\n[REDACTED]\nEOT\npassword=[REDACTED]\\\n[REDACTED]\npassword:\n  [REDACTED]\nnext: shown",
+      "report": {}
+    }
+  }
+}

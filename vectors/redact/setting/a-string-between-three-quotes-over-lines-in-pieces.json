@@ -1,0 +1,44 @@
+{
+  "component": "redact",
+  "case": "setting/a-string-between-three-quotes-over-lines-in-pieces",
+  "input": {
+    "pieces": [
+      "pas",
+      "sword",
+      " =",
+      " \"\"\"",
+      "\nhu",
+      "nter\"",
+      "2\n",
+      "\n  \"",
+      "\" t",
+      "wo\n\"\"",
+      "\" ",
+      "# sh",
+      "own",
+      "\ntoke",
+      "n ",
+      "= ''",
+      "'on",
+      "e\n''t",
+      "wo",
+      "''',",
+      " \"s",
+      "hown\"",
+      "\nn",
+      "ext ",
+      "= \"",
+      "shown",
+      "\""
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "password = \"\"\"\n[REDACTED]\n\n  [REDACTED]\n\"\"\" # shown\ntoken = '''[REDACTED]\n[REDACTED]''', \"shown\"\nnext = \"shown\"",
+      "report": {
+        "key:password": 2,
+        "key:token": 2
+      }
+    }
+  }
+}

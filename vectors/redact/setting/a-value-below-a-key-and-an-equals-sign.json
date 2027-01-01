@@ -1,0 +1,16 @@
+{
+  "component": "redact",
+  "case": "setting/a-value-below-a-key-and-an-equals-sign",
+  "input": {
+    "text": "password =\n  one\n  two\nnext = shown\ntoken = three\n  four\nnext = shown\ntoken=five six\n  shown\nexport token =\n  shown"
+  },
+  "expect": {
+    "ok": {
+      "text": "password =\n  [REDACTED]\n  [REDACTED]\nnext = shown\ntoken = [REDACTED]\n  [REDACTED]\nnext = shown\ntoken=[REDACTED] six\n  shown\nexport token =\n  shown",
+      "report": {
+        "key:password": 2,
+        "key:token": 3
+      }
+    }
+  }
+}

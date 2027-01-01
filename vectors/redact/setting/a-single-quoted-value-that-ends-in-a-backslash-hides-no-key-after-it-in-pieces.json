@@ -1,0 +1,24 @@
+{
+  "component": "redact",
+  "case": "setting/a-single-quoted-value-that-ends-in-a-backslash-hides-no-key-after-it-in-pieces",
+  "input": {
+    "pieces": [
+      "pas",
+      "sword='",
+      "on",
+      "e\\' token='",
+      "two t",
+      "hre",
+      "e' show",
+      "n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "password=[REDACTED]",
+      "report": {
+        "key:password": 1
+      }
+    }
+  }
+}

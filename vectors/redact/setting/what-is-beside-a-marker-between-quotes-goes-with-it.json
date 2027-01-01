@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/what-is-beside-a-marker-between-quotes-goes-with-it",
+  "input": {
+    "text": "password: \"one [REDACTED] two\" shown\ntoken = \"[REDACTED]\" shown"
+  },
+  "expect": {
+    "ok": {
+      "text": "password: \"[REDACTED][REDACTED] [REDACTED]\" shown\ntoken = \"[REDACTED]\" shown",
+      "report": {
+        "key:password": 2
+      }
+    }
+  }
+}

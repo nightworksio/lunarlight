@@ -1,0 +1,18 @@
+{
+  "component": "redact",
+  "case": "known/a-text-of-its-own-that-holds-a-known-value",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "hunter2",
+          "replacement": "<hunter2>"
+        }
+      ]
+    },
+    "text": "a"
+  },
+  "expect": {
+    "error": "replacement"
+  }
+}

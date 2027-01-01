@@ -1,0 +1,16 @@
+{
+  "component": "redact",
+  "case": "setting/a-string-left-open-goes-to-the-quote-that-closes-it",
+  "input": {
+    "text": "password: \"one\n  two \\\" three\n  \\\\\" , shown\ntoken = 'four\nfive' + \"shown\"\nconst password = `six ${seven}\n  eight` + \"shown\"\n{\"body\":\"{\\\"password\\\":\\\"nine\n ten\\\",\\\"a\\\":\\\"shown\\\"}\"}\n--password \"a b\nc\" --shown"
+  },
+  "expect": {
+    "ok": {
+      "text": "password: \"[REDACTED]\n  [REDACTED]\n  [REDACTED]\" , shown\ntoken = '[REDACTED]\n[REDACTED]' + \"shown\"\nconst password = `[REDACTED]\n  [REDACTED]` + \"shown\"\n{\"body\":\"{\\\"password\\\":\\\"[REDACTED]\n [REDACTED]\\\",\\\"a\\\":\\\"shown\\\"}\"}\n--password [REDACTED]\n[REDACTED]",
+      "report": {
+        "key:password": 9,
+        "key:token": 2
+      }
+    }
+  }
+}

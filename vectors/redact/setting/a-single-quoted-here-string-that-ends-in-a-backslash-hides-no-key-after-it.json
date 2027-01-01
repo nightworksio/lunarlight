@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-single-quoted-here-string-that-ends-in-a-backslash-hides-no-key-after-it",
+  "input": {
+    "text": "--password-stdin <<<'one\\' --password 'two three' shown"
+  },
+  "expect": {
+    "ok": {
+      "text": "--password-stdin <<<[REDACTED]",
+      "report": {
+        "key:password": 1
+      }
+    }
+  }
+}

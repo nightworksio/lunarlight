@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "setting/a-marker-after-the-header-of-a-block-in-pieces",
+  "input": {
+    "pieces": [
+      "password: |[R",
+      "EDACTED]\n  sh",
+      "own\npassword:",
+      " | [REDACTED]",
+      "\n  shown\npass",
+      "word: | # a [",
+      "REDACTED] b\n ",
+      " one\nnext: sh",
+      "own"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "password: |[REDACTED]\n  shown\npassword: | [REDACTED]\n  shown\npassword: | # a [REDACTED] b\n  [REDACTED]\nnext: shown",
+      "report": {
+        "key:password": 1
+      }
+    }
+  }
+}

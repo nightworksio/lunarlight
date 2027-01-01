@@ -1,0 +1,22 @@
+{
+  "component": "redact",
+  "case": "setting/a-value-below-its-key-ends-at-a-key-of-the-same-indent-in-pieces",
+  "input": {
+    "pieces": [
+      "app:\n  password: |\n    one\n   two\n ",
+      " name: shown\n    sh",
+      "own\n  token: |\n    thr",
+      "ee\n  password: |\n    four\n  ",
+      "\nlast: shown"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "app:\n  password: |\n    [REDACTED]\n   [REDACTED]\n  name: shown\n    shown\n  token: |\n    [REDACTED]\n  password: |\n    [REDACTED]\n  \nlast: shown",
+      "report": {
+        "key:password": 3,
+        "key:token": 1
+      }
+    }
+  }
+}

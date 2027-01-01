@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-marker-after-the-header-of-a-block",
+  "input": {
+    "text": "password: |[REDACTED]\n  shown\npassword: | [REDACTED]\n  shown\npassword: | # a [REDACTED] b\n  one\nnext: shown"
+  },
+  "expect": {
+    "ok": {
+      "text": "password: |[REDACTED]\n  shown\npassword: | [REDACTED]\n  shown\npassword: | # a [REDACTED] b\n  [REDACTED]\nnext: shown",
+      "report": {
+        "key:password": 1
+      }
+    }
+  }
+}

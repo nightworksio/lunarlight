@@ -1,0 +1,34 @@
+{
+  "component": "redact",
+  "case": "setting/what-is-beside-a-marker-between-quotes-goes-with-it-in-pieces",
+  "input": {
+    "pieces": [
+      "pas",
+      "sword",
+      ": ",
+      "\"one",
+      " [R",
+      "EDACT",
+      "ED",
+      "] tw",
+      "o\" ",
+      "shown",
+      "\nt",
+      "oken",
+      " = ",
+      "\"[RED",
+      "AC",
+      "TED]",
+      "\" s",
+      "hown"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "password: \"[REDACTED][REDACTED] [REDACTED]\" shown\ntoken = \"[REDACTED]\" shown",
+      "report": {
+        "key:password": 2
+      }
+    }
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "component": "redact",
+  "case": "setting/a-value-that-starts-below-its-key-in-pieces",
+  "input": {
+    "pieces": [
+      "pas",
+      "sword",
+      ":\n",
+      "  hu",
+      "nte",
+      "r2\n  ",
+      "on",
+      "e: t",
+      "wo\n",
+      "next:",
+      " s",
+      "hown",
+      "\nto",
+      "ken: ",
+      "# ",
+      "note",
+      "\n\n ",
+      " \"one",
+      "\n ",
+      " two",
+      "\"\nn",
+      "ext: ",
+      "sh",
+      "own\n",
+      "- p",
+      "asswo",
+      "rd",
+      ": !!",
+      "str",
+      "\n    ",
+      "hu",
+      "nter",
+      "2\n ",
+      " next",
+      ": ",
+      "show",
+      "n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "password:\n  [REDACTED]\n  [REDACTED]\nnext: shown\ntoken: # note\n\n  [REDACTED]\n  [REDACTED]\nnext: shown\n- password: !!str\n    [REDACTED]\n  next: shown",
+      "report": {
+        "key:password": 3,
+        "key:token": 2
+      }
+    }
+  }
+}

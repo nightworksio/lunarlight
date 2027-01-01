@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-list-below-its-key",
+  "input": {
+    "text": "token:\n  - one\n  - two\nnext: shown\ntoken:\n- three\n-\n- four: 1\n  five\nnext:\n- shown\n- token:\n  - six\n- shown\ntoken:\n  [seven,\n   eight]\nnext: shown"
+  },
+  "expect": {
+    "ok": {
+      "text": "token:\n  [REDACTED]\n  [REDACTED]\nnext: shown\ntoken:\n- [REDACTED]\n-\n- [REDACTED]\n  [REDACTED]\nnext:\n- shown\n- token:\n  - [REDACTED]\n- shown\ntoken:\n  [REDACTED]\n   [REDACTED]\nnext: shown",
+      "report": {
+        "key:token": 8
+      }
+    }
+  }
+}

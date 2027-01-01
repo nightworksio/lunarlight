@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-marker-in-a-here-string-ends-nothing",
+  "input": {
+    "text": "--password-stdin <<<'a [REDACTED] tail' end\n--password-stdin <<<\"[REDACTED] tail\nmore\" end"
+  },
+  "expect": {
+    "ok": {
+      "text": "--password-stdin <<<'[REDACTED][REDACTED] [REDACTED]' end\n--password-stdin <<<[REDACTED][REDACTED] [REDACTED]\n[REDACTED]",
+      "report": {
+        "key:password": 5
+      }
+    }
+  }
+}

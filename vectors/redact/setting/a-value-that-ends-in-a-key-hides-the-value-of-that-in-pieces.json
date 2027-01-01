@@ -1,0 +1,37 @@
+{
+  "component": "redact",
+  "case": "setting/a-value-that-ends-in-a-key-hides-the-value-of-that-in-pieces",
+  "input": {
+    "pieces": [
+      "pas",
+      "sword=o",
+      "ne",
+      "\"token\": tw",
+      "o thr",
+      "ee\n",
+      "shown\np",
+      "as",
+      "sword=one' ",
+      "--tok",
+      "en ",
+      "two\nsho",
+      "wn",
+      "\nAPP_KEY=b2",
+      "5lb25",
+      "lb2",
+      "5lb24= ",
+      "NA",
+      "ME=shown"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "password=[REDACTED]\nshown\npassword=[REDACTED] --token [REDACTED]\nshown\nAPP_KEY=[REDACTED] NAME=shown",
+      "report": {
+        "key:app_key": 1,
+        "key:password": 2,
+        "key:token": 1
+      }
+    }
+  }
+}

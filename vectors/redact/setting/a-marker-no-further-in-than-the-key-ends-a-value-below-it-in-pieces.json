@@ -1,0 +1,28 @@
+{
+  "component": "redact",
+  "case": "setting/a-marker-no-further-in-than-the-key-ends-a-value-below-it-in-pieces",
+  "input": {
+    "pieces": [
+      "  token",
+      ": |\n   ",
+      " a\n  [R",
+      "EDACTED",
+      "] shown",
+      "\n    sh",
+      "own\n  t",
+      "oken: |",
+      "\n    b\n",
+      " [REDAC",
+      "TED]\n  ",
+      "  shown"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "  token: |\n    [REDACTED]\n  [REDACTED] shown\n    shown\n  token: |\n    [REDACTED]\n [REDACTED]\n    shown",
+      "report": {
+        "key:token": 2
+      }
+    }
+  }
+}

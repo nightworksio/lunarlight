@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-value-that-begins-with-a-dash-is-no-flag",
+  "input": {
+    "text": "mysql -p-one shown\n[\"--password\", \"-two\"], shown\n[\"--password\", \"--host\", \"shown\"]\nmysql -p -h shown"
+  },
+  "expect": {
+    "ok": {
+      "text": "mysql -p[REDACTED] shown\n[\"--password\", \"[REDACTED]\"], shown\n[\"--password\", \"--host\", \"shown\"]\nmysql -p -h shown",
+      "report": {
+        "key:password": 2
+      }
+    }
+  }
+}

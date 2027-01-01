@@ -6,9 +6,9 @@
   },
   "expect": {
     "ok": {
-      "text": "secret=[REDACTED] secret: [REDACTED] then",
+      "text": "secret=[REDACTED]",
       "report": {
-        "key:secret": 2
+        "key:secret": 1
       }
     }
   }

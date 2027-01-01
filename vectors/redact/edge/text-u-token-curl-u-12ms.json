@@ -16,8 +16,10 @@
   },
   "expect": {
     "ok": {
-      "report": {},
-      "text": "-u{token}\"/>\"curl u.12ms"
+      "text": "-u{token}\"[X]",
+      "report": {
+        "key:token": 1
+      }
     }
   }
 }

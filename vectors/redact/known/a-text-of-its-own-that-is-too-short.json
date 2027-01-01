@@ -1,0 +1,18 @@
+{
+  "component": "redact",
+  "case": "known/a-text-of-its-own-that-is-too-short",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "hunter2",
+          "replacement": "ab"
+        }
+      ]
+    },
+    "text": "a"
+  },
+  "expect": {
+    "error": "replacement"
+  }
+}

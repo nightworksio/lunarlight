@@ -1,0 +1,58 @@
+{
+  "component": "redact",
+  "case": "setting/a-string-with-letters-or-signs-before-its-quote-in-pieces",
+  "input": {
+    "pieces": [
+      "pas",
+      "sword=b",
+      "\"o",
+      "ne two\" sho",
+      "wn\npa",
+      "ssw",
+      "ord=$'o",
+      "ne",
+      " two' shown",
+      "\npass",
+      "wor",
+      "d = f\"o",
+      "ne",
+      " two\" shown",
+      "\npass",
+      "wor",
+      "d: Rb\"o",
+      "ne",
+      " two\" shown",
+      "\npass",
+      "wor",
+      "d = @\"o",
+      "ne",
+      " two\" shown",
+      "\n--pa",
+      "ssw",
+      "ord $'o",
+      "ne",
+      " two' shown",
+      "\n--pa",
+      "ssw",
+      "ord-std",
+      "in",
+      " <<<$'one t",
+      "wo' s",
+      "how",
+      "n\npassw",
+      "or",
+      "d=r\"\"\"one t",
+      "wo\"\"\"",
+      " sh",
+      "own"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "password=b\"[REDACTED]\" shown\npassword=$'[REDACTED]' shown\npassword = f\"[REDACTED]\" shown\npassword: Rb\"[REDACTED]\" shown\npassword = @\"[REDACTED]\" shown\n--password [REDACTED]\n--password-stdin <<<[REDACTED]\npassword=r\"\"\"[REDACTED]\"\"\" shown",
+      "report": {
+        "key:password": 8
+      }
+    }
+  }
+}

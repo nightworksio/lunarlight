@@ -1,0 +1,44 @@
+{
+  "component": "redact",
+  "case": "setting/what-a-shell-reads-on-through-after-a-string-hides-the-line-in-pieces",
+  "input": {
+    "pieces": [
+      "--p",
+      "assword",
+      "-s",
+      "tdin <<<\"on",
+      "e\",tw",
+      "o t",
+      "hree\nsh",
+      "ow",
+      "n\nmysql -p'",
+      "one'}",
+      "two",
+      " three\n",
+      "sh",
+      "own\nrun --p",
+      "asswo",
+      "rd ",
+      "\"one\"]t",
+      "wo",
+      "\nshown\n[\"--",
+      "passw",
+      "ord",
+      "\", \"one",
+      "\"]",
+      ", shown\nmys",
+      "ql -p",
+      "\"on",
+      "e\"; sho",
+      "wn"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "--password-stdin <<<[REDACTED]\nshown\nmysql -p[REDACTED]\nshown\nrun --password [REDACTED]\nshown\n[\"--password\", \"[REDACTED]\"], shown\nmysql -p\"[REDACTED]\"; shown",
+      "report": {
+        "key:password": 5
+      }
+    }
+  }
+}

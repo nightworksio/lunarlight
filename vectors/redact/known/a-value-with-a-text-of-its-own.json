@@ -1,0 +1,41 @@
+{
+  "component": "redact",
+  "case": "known/a-value-with-a-text-of-its-own",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "A",
+          "value": "hunter2",
+          "replacement": "<gone>"
+        },
+        {
+          "name": "B",
+          "value": "cdef",
+          "replacement": "<gone>"
+        },
+        {
+          "name": "C",
+          "value": "fghi",
+          "replacement": "<host>"
+        },
+        {
+          "name": "PLAIN",
+          "value": "abcd"
+        }
+      ]
+    },
+    "text": "a hunter2 b hunter%32\nabcd fghi cdef\npassword=hunter2x\nabcdef cdefghi\n<gone> <host>"
+  },
+  "expect": {
+    "ok": {
+      "text": "a <gone> b <gone>\n[REDACTED] <host> <gone>\npassword=<gone>\n[REDACTED] [REDACTED]\n<gone> <host>",
+      "report": {
+        "known:A": 3,
+        "known:B": 2,
+        "known:C": 1,
+        "known:PLAIN": 2
+      }
+    }
+  }
+}

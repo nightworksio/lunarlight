@@ -1,0 +1,19 @@
+{
+  "component": "redact",
+  "case": "stream/the-rest-of-a-quoted-here-document-word-a-private-key-is-in",
+  "input": {
+    "pieces": [
+      "password: <<<\"",
+      "-----BEGIN PRIVATE KEY-----\n",
+      "|1234\none"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "password: <<<[REDACTED][REDACTED]\n[REDACTED]",
+      "report": {
+        "key:password": 3
+      }
+    }
+  }
+}

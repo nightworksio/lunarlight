@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-name-that-ends-in-a-backslash-after-a-here-string-goes-on",
+  "input": {
+    "text": "--password-stdin <<<$PREFIX\\\none two\nshown"
+  },
+  "expect": {
+    "ok": {
+      "text": "--password-stdin <<<[REDACTED]\n[REDACTED]\nshown",
+      "report": {
+        "key:password": 2
+      }
+    }
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "component": "redact",
+  "case": "known/values-shorter-than-the-shortest-are-shown",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "ONE",
+          "value": "a"
+        },
+        {
+          "value": "bc"
+        },
+        {
+          "name": "BLANK",
+          "value": " "
+        },
+        {
+          "name": "LONG",
+          "value": "def"
+        },
+        {
+          "name": "OWN",
+          "value": "éé",
+          "replacement": "<gone>"
+        }
+      ],
+      "shortest_known": 3
+    },
+    "text": "a bc def éé"
+  },
+  "expect": {
+    "ok": {
+      "text": "a bc [REDACTED] éé",
+      "report": {
+        "known:LONG": 1
+      }
+    }
+  }
+}

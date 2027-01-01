@@ -1,0 +1,41 @@
+{
+  "component": "redact",
+  "case": "setting/a-string-of-yaml-writes-its-quote-twice-in-pieces",
+  "input": {
+    "pieces": [
+      "pas",
+      "sword",
+      ": ",
+      "'it'",
+      "'s\n",
+      "  one",
+      "''",
+      "two'",
+      " sh",
+      "own\np",
+      "as",
+      "swor",
+      "d: ",
+      "'it''",
+      "s'",
+      " sho",
+      "wn\n",
+      "echo ",
+      "'p",
+      "assw",
+      "ord",
+      "='one",
+      "''",
+      " sho",
+      "wn"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "password: '[REDACTED]\n  [REDACTED]' shown\npassword: '[REDACTED]' shown\necho 'password='[REDACTED]'' shown",
+      "report": {
+        "key:password": 4
+      }
+    }
+  }
+}

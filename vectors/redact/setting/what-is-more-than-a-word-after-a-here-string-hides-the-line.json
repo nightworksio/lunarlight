@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/what-is-more-than-a-word-after-a-here-string-hides-the-line",
+  "input": {
+    "text": "--password-stdin <<<$(echo one) shown\n--password-stdin <<<one\\ two shown\n--password-stdin <<<${A:-one two} shown\n--password-stdin <<<`echo one` shown\n--password-stdin <<<one\"two three\"four shown\n--password-stdin <<<one,two shown\n--password-stdin <<<$(echo \"one)\" $(echo two)) shown\n--password-stdin <<<\"one\"two\\ three shown\nPASSWORD=$(cat <<<one\\ two) shown"
+  },
+  "expect": {
+    "ok": {
+      "text": "--password-stdin <<<[REDACTED]\n--password-stdin <<<[REDACTED]\n--password-stdin <<<[REDACTED]\n--password-stdin <<<[REDACTED]\n--password-stdin <<<[REDACTED]\n--password-stdin <<<[REDACTED] shown\n--password-stdin <<<[REDACTED]\n--password-stdin <<<[REDACTED]\nPASSWORD=[REDACTED]",
+      "report": {
+        "key:password": 9
+      }
+    }
+  }
+}

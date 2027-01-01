@@ -1,0 +1,22 @@
+{
+  "component": "redact",
+  "case": "setting/what-is-glued-to-a-string-over-lines-goes-with-it-in-pieces",
+  "input": {
+    "pieces": [
+      "pas",
+      "sword=\"",
+      "on",
+      "e\ntwo\"three",
+      " show",
+      "n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "password=\"[REDACTED]\n[REDACTED]\"[REDACTED] shown",
+      "report": {
+        "key:password": 3
+      }
+    }
+  }
+}

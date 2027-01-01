@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-here-document-within-a-command",
+  "input": {
+    "text": "export PASSWORD=\"$(cat <<'EOF'\n{\"a\":\"b\"}\nEOF\n)\"\nshown\nPASSWORD=$( cat <<EOF\none\nEOF\n)\nshown\nPASSWORD=$(echo two | base64 -d <<-EOF\n  three\n\tEOF\nshown\ndocker run --password <<EOF\nfour\nEOF\nshown\ndocker login --password-stdin <<EOF\nfive\nEOF\nshown"
+  },
+  "expect": {
+    "ok": {
+      "text": "export PASSWORD=[REDACTED]\n[REDACTED]\n[REDACTED]\n[REDACTED]\nshown\nPASSWORD=[REDACTED]\n[REDACTED]\nEOF\n)\nshown\nPASSWORD=[REDACTED]\n  [REDACTED]\n\t[REDACTED]\nshown\ndocker run --password <<EOF\n[REDACTED]\nEOF\nshown\ndocker login --password-stdin <<EOF\n[REDACTED]\nEOF\nshown",
+      "report": {
+        "key:password": 11
+      }
+    }
+  }
+}

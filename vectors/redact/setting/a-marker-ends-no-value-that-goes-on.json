@@ -1,0 +1,16 @@
+{
+  "component": "redact",
+  "case": "setting/a-marker-ends-no-value-that-goes-on",
+  "input": {
+    "text": "password: \"one [REDACTED]\n[REDACTED] two\" shown\ntoken = <<EOT\n[REDACTED] three\n[REDACTED]\nfour\nEOT\npassword=[REDACTED]\\\nfive [REDACTED]\nnext: shown\npassword: [REDACTED]\n  six\n[REDACTED]: shown"
+  },
+  "expect": {
+    "ok": {
+      "text": "password: \"[REDACTED][REDACTED]\n[REDACTED] [REDACTED]\" shown\ntoken = <<EOT\n[REDACTED] [REDACTED]\n[REDACTED]\n[REDACTED]\nEOT\npassword=[REDACTED]\\\n[REDACTED] [REDACTED]\nnext: shown\npassword: [REDACTED]\n  [REDACTED]\n[REDACTED]: shown",
+      "report": {
+        "key:password": 4,
+        "key:token": 2
+      }
+    }
+  }
+}

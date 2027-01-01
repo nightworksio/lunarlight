@@ -1,0 +1,41 @@
+{
+  "component": "redact",
+  "case": "known/a-value-with-a-text-of-its-own-and-a-name",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "A",
+          "value": "hunter2",
+          "replacement": "<gone>"
+        },
+        {
+          "name": "B",
+          "value": "cdef",
+          "replacement": "<gone>"
+        },
+        {
+          "name": "C",
+          "value": "fghi",
+          "replacement": "<host>"
+        },
+        {
+          "name": "PLAIN",
+          "value": "abcd"
+        }
+      ],
+      "named_known": true,
+      "marker_key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"
+    },
+    "text": "hunter2 abcd"
+  },
+  "expect": {
+    "ok": {
+      "text": "<gone> [REDACTED:PLAIN]",
+      "report": {
+        "known:A": 1,
+        "known:PLAIN": 1
+      }
+    }
+  }
+}

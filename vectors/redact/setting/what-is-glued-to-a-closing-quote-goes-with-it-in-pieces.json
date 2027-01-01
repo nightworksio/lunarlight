@@ -1,0 +1,42 @@
+{
+  "component": "redact",
+  "case": "setting/what-is-glued-to-a-closing-quote-goes-with-it-in-pieces",
+  "input": {
+    "pieces": [
+      "pas",
+      "sword=\"",
+      "on",
+      "e\"two shown",
+      "\npass",
+      "wor",
+      "d=\"one\"",
+      "\"t",
+      "wo\" shown\np",
+      "asswo",
+      "rd=",
+      "\"one\"'t",
+      "wo",
+      " three' sho",
+      "wn\n--",
+      "pas",
+      "sword \"",
+      "on",
+      "e\"two shown",
+      "\n--pa",
+      "ssw",
+      "ord-std",
+      "in",
+      " <<<\"one\"tw",
+      "o sho",
+      "wn"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "password=\"[REDACTED]\"[REDACTED] shown\npassword=\"[REDACTED]\"[REDACTED]\" shown\npassword=\"[REDACTED]\"[REDACTED]' shown\n--password [REDACTED]\n--password-stdin <<<[REDACTED]",
+      "report": {
+        "key:password": 8
+      }
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "component": "redact",
+  "case": "setting/a-known-value-over-the-end-of-a-line-of-a-value-that-goes-on",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "one\ntwo"
+        }
+      ]
+    },
+    "text": "password: \"a one\ntwo\" shown\nnext: shown\ntoken = <<EOT\none\ntwo EOT\n  b\nEOT\nshown\npassword=\\\none\ntwo\nshown"
+  },
+  "expect": {
+    "ok": {
+      "text": "password: \"[REDACTED]\" shown\nnext: shown\ntoken = <<EOT\n[REDACTED]\n  [REDACTED]\nEOT\nshown\npassword=\\\n[REDACTED]\nshown",
+      "report": {
+        "key:password": 1,
+        "key:token": 1,
+        "known": 2
+      }
+    }
+  }
+}

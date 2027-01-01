@@ -1,0 +1,72 @@
+{
+  "component": "redact",
+  "case": "setting/a-marker-ends-no-value-that-goes-on-in-pieces",
+  "input": {
+    "pieces": [
+      "pas",
+      "sword",
+      ": ",
+      "\"one",
+      " [R",
+      "EDACT",
+      "ED",
+      "]\n[R",
+      "EDA",
+      "CTED]",
+      " t",
+      "wo\" ",
+      "sho",
+      "wn\nto",
+      "ke",
+      "n = ",
+      "<<E",
+      "OT\n[R",
+      "ED",
+      "ACTE",
+      "D] ",
+      "three",
+      "\n[",
+      "REDA",
+      "CTE",
+      "D]\nfo",
+      "ur",
+      "\nEOT",
+      "\npa",
+      "sswor",
+      "d=",
+      "[RED",
+      "ACT",
+      "ED]\\\n",
+      "fi",
+      "ve [",
+      "RED",
+      "ACTED",
+      "]\n",
+      "next",
+      ": s",
+      "hown\n",
+      "pa",
+      "sswo",
+      "rd:",
+      " [RED",
+      "AC",
+      "TED]",
+      "\n  ",
+      "six\n[",
+      "RE",
+      "DACT",
+      "ED]",
+      ": sho",
+      "wn"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "password: \"[REDACTED][REDACTED]\n[REDACTED] [REDACTED]\" shown\ntoken = <<EOT\n[REDACTED] [REDACTED]\n[REDACTED]\n[REDACTED]\nEOT\npassword=[REDACTED]\\\n[REDACTED] [REDACTED]\nnext: shown\npassword: [REDACTED]\n  [REDACTED]\n[REDACTED]: shown",
+      "report": {
+        "key:password": 4,
+        "key:token": 2
+      }
+    }
+  }
+}
