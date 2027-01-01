@@ -807,16 +807,11 @@ def _spelled_from(secret: Secret, *, either_case: bool) -> list[Secret]:
     """Each spelling of ``secret`` the engine writes, which hands each back as
     a text of its own, made from ``secret`` so it goes where ``secret`` may,
     for as long as it may."""
-    texts = native.redact_spellings(secret.expose(), either_case, secret.name)
-    return [_made_from(secret, text) for text in texts]
-
-
-def _made_from(secret: Secret, value: str) -> Secret:
-    """A secret of ``value`` made from ``secret``: its name, its hosts and
-    when it expires."""
-    made = secret.derived(value)
+    # Each text is made a secret as it is read, and is a local of no frame: a
+    # spelling is the secret still, which a reporter's traceback would show.
+    made = map(secret.derived, native.redact_spellings(secret.expose(), either_case, secret.name))
     expires = secret.expires
-    return made if expires is None else made.with_expires(expires)
+    return list(made) if expires is None else [spelling.with_expires(expires) for spelling in made]
 
 
 def is_reference(name: str | bytes) -> bool:
