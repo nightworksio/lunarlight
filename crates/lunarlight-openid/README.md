@@ -35,12 +35,14 @@ whose modulus is from `FEWEST_RSA_BITS` to 8192 bits, counted without
 leading zero bytes, and whose exponent is at most 2^33 - 1; with ES256 and
 ES384, by a key of type `EC` on the curve `P-256` or `P-384`; or with
 Ed25519, by a key of type `OKP` on the curve `Ed25519`: `ALGORITHMS`.
+
 Every implementation refuses a key outside those bounds, as
-`Refused::UnusableKey`, and a key of another type than the algorithm
-the token names, or one that says it is for another algorithm or use, as
-`Refused::UnfitKey`. A header that marks a member as critical is
-`Refused::Critical`: each refusal of `crypto::jws` is one of its own
-here.
+`Refused::UnusableKey`, and a key of another type than the algorithm the
+token names, or one that says it is for another algorithm or use, as
+`Refused::UnfitKey`.
+
+A header that marks a member as critical is `Refused::Critical`: each
+refusal of `crypto::jws` is one of its own here.
 
 A time a token says is a whole number of seconds from 1970, read by its
 value, so `1.0` and `1e9` are times and `-1` is not: a token issued
