@@ -54,7 +54,7 @@ mod runner {
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
-    struct Reading {
+    struct ReadCase {
         format: String,
         text: Option<String>,
         base64: Option<String>,
@@ -249,7 +249,7 @@ mod runner {
     }
 
     fn read_case(input: Json) -> Json {
-        let reading: Reading = serde_json::from_value(input).unwrap();
+        let reading: ReadCase = serde_json::from_value(input).unwrap();
         let bytes = match (&reading.text, &reading.base64) {
             (Some(text), None) => text.clone().into_bytes(),
             (None, Some(encoded)) => unbase64(encoded).unwrap(),
