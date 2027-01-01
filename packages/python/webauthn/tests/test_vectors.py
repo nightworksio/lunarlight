@@ -1,7 +1,6 @@
 """Every vector of ``vectors/webauthn/`` the bridge carries, answered
-through this package as the bridge's own runner answers it. The cases of
-Apple's App Attest, Android's key attestation, and the metadata and models
-they are read from, are passed over: they are not carried."""
+through this package as the bridge's own runner answers it. What the bridge
+does not carry is marked where the vectors are, and passed over."""
 
 from __future__ import annotations
 
@@ -11,10 +10,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from lunarlight.webauthn import RelyingParty, User, WebauthnError, ceremony, record
-from lunarlight_testing import answer_every, files, vector
-
-PASSED_OVER = ("android-attest/", "app-attest/", "metadata/", "models/")
-"""The parts of the vectors that are not carried."""
+from lunarlight_testing import answer_every, shared, vector
 
 
 def at(seconds: int) -> datetime:
@@ -68,13 +64,10 @@ def answer(case: str, given: dict[str, Any]) -> Any:
 
 
 def test_every_passkey_vector_is_answered_as_it_expects() -> None:
-    every = dict(files("webauthn"))
-    cases = [
-        name.removesuffix(".json") for name in every if name.endswith(".json") and not name.startswith(PASSED_OVER)
-    ]
+    texts = dict(shared("webauthn"))
 
     def one(case: str) -> tuple[Any, Any]:
-        given, expected = vector(every[f"{case}.json"].decode(), "webauthn", case)
+        given, expected = vector(texts[case], "webauthn", case)
         return expected, answer(case, given)
 
-    assert answer_every(((case, case) for case in cases), one) > 100
+    assert answer_every(((case, case) for case in texts), one) > 100
