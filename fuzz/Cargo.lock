@@ -929,7 +929,6 @@ dependencies = [
  "jiff",
  "lunarlight-clock",
  "lunarlight-crypto",
- "lunarlight-encoding",
  "lunarlight-gateway",
  "lunarlight-http",
  "lunarlight-json",
