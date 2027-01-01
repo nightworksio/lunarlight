@@ -39,7 +39,7 @@ use lunarlight_secret::SecretText;
 use lunarlight_testkit::answered;
 use lunarlight_webauthn::{
     AndroidAttest, AppAttest, AppKey, Attestation, AuthenticationResponse, AuthenticatorData,
-    Ceremony, CredentialRecord, MOST_ID_BYTES, MetadataService, Models, RegistrationResponse,
+    Ceremony, CredentialRecord, KeyDescription, MOST_ID_BYTES, MetadataService, Models, RegistrationResponse,
     RelyingParty,
 };
 
@@ -260,5 +260,14 @@ fuzz_target!(|case: Case| {
                 .any(|app| app.package() == attested.package())
         );
         assert!(attested.security_level() >= check.security_level());
+        // What is attested is described, and by the same levels.
+        let read = chain.map(|der| Certificate::read(der).expect("a certificate attest read"));
+        let described = KeyDescription::unverified(&read);
+        if let Ok(described) = described {
+            assert_eq!(described.security_level(), attested.security_level());
+        }
+    }
+    if let Ok(certificate) = Certificate::read(&case.data) {
+        let _ = KeyDescription::unverified(&[certificate]);
     }
 });
