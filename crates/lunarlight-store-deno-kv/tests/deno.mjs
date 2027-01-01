@@ -127,11 +127,11 @@ try {
   using other = await Deno.openKv(":memory:");
   await other.set(["other"], "text");
   const expected = [
-    /Refused.*too large/,
+    /Refused.*larger than the 65536 bytes/,
     /Refused.*a value is no bytes/,
     /Refused.*a value is no bytes/,
     /^None$/,
-    /Refused.*too large/,
+    /Refused.*larger than the 65536 bytes/,
     /^Ok\(Moved \{ place: 0, /,
   ];
   const told = await refusals(other);
