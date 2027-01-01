@@ -106,7 +106,7 @@ export class Places {
     /** The places once what reads before `from` now is let go of, with no marker in its place. */
     after(from: number): void {
         const pieces: Piece[] = [];
-        this.#copied([from, this.#pieces.at(-1)?.now[1] ?? 0], 0, pieces);
+        this.#copied([from, Number.MAX_SAFE_INTEGER], 0, pieces);
         this.#pieces = pieces;
     }
 
