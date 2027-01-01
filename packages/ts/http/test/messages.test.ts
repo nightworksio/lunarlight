@@ -5,6 +5,7 @@ import { expect, test } from 'vitest';
 
 import { HostNameError } from '../src/host.ts';
 import * as messages from '../src/messages.ts';
+import { TraceStateError, TraceparentError } from '../src/trace-context.ts';
 
 /** A message within another. */
 const within = new Message('acme.within', 'within');
@@ -60,6 +61,66 @@ test.each([
         messages.explainedCredentialTodo(),
         'Give it as it was issued, of printable ASCII and spaces with no space or line end at either end, as the detail says.',
         'http.explained.credential.todo',
+        {},
+    ],
+    [
+        messages.traceparentMalformed(),
+        'the traceparent is not of the form W3C Trace Context writes',
+        'http.traceparent.malformed',
+        {},
+    ],
+    [
+        messages.traceparentForbiddenVersion(),
+        'the traceparent is of the version ff, which is none',
+        'http.traceparent.forbidden_version',
+        {},
+    ],
+    [
+        messages.traceparentTrailing(),
+        'the traceparent of version 00 has more after its flags',
+        'http.traceparent.trailing',
+        {},
+    ],
+    [
+        messages.traceparentZeroTraceId(),
+        'the traceparent names a trace that is all zero',
+        'http.traceparent.zero_trace_id',
+        {},
+    ],
+    [
+        messages.traceparentZeroParentId(),
+        'the traceparent names a parent that is all zero',
+        'http.traceparent.zero_parent_id',
+        {},
+    ],
+    [
+        messages.tracestateMember(),
+        'a member of the tracestate has no `=`',
+        'http.tracestate.member',
+        {},
+    ],
+    [
+        messages.tracestateKey(),
+        'a key of the tracestate is not of the form W3C Trace Context writes',
+        'http.tracestate.key',
+        {},
+    ],
+    [
+        messages.tracestateValue(),
+        'a value of the tracestate is not of the form W3C Trace Context writes',
+        'http.tracestate.value',
+        {},
+    ],
+    [
+        messages.tracestateRepeated(),
+        'a key of the tracestate is given twice',
+        'http.tracestate.repeated',
+        {},
+    ],
+    [
+        messages.tracestateTooMany(),
+        'the tracestate holds more than 32 members',
+        'http.tracestate.too_many',
         {},
     ],
     [
@@ -125,4 +186,9 @@ test("an error of a host's name carries the id and the arguments of what it says
     expect(JSON.stringify(new HostNameError('numeric', 4).said)).toBe(
         '{"id":"said.joined.at_byte","arguments":{"what":{"id":"idna.host.numeric","arguments":{}},"at":4}}',
     );
+});
+
+test('a trace context that was not read says which refusal it was', () => {
+    expect(new TraceparentError('trailing').said.id).toBe('http.traceparent.trailing');
+    expect(new TraceStateError('repeated').said.id).toBe('http.tracestate.repeated');
 });

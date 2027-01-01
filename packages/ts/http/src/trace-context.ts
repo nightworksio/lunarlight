@@ -4,10 +4,13 @@
 // is: a tracer reads and writes them, and so does a message that carries a trace without making
 // one, as a CloudEvent does, which needs no tracer for it.
 
-import { cut, isLowerHex, sameAscii, textOf, trimmed } from '@nightworksio/lunarlight-bytes';
+import { isLowerHex } from '@nightworksio/lunarlight-bytes';
+import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 import { SecretText, inspectedAs } from '@nightworksio/lunarlight-secret';
+import { cut, sameAscii, textOf, trimmed } from '@nightworksio/lunarlight-shared';
 
 import { type HttpRequest, replacing } from './flow.ts';
+import * as messages from './messages.ts';
 import { SpanId, TraceId } from './trace-id.ts';
 
 /** The header a span's trace and its place in it are carried in. */
@@ -44,22 +47,26 @@ export type ReceivedHeader = readonly [string, string | Uint8Array];
 export type TraceparentKind =
     'malformed' | 'forbidden_version' | 'trailing' | 'zero_trace_id' | 'zero_parent_id';
 
-const TRACEPARENT_SAYS: Readonly<Record<TraceparentKind, string>> = {
-    malformed: 'the traceparent is not of the form W3C Trace Context writes',
-    forbidden_version: 'the traceparent is of the version ff, which is none',
-    trailing: 'the traceparent of version 00 has more after its flags',
-    zero_trace_id: 'the traceparent names a trace that is all zero',
-    zero_parent_id: 'the traceparent names a parent that is all zero',
+const TRACEPARENT_SAID: Readonly<Record<TraceparentKind, () => Message>> = {
+    malformed: messages.traceparentMalformed,
+    forbidden_version: messages.traceparentForbiddenVersion,
+    trailing: messages.traceparentTrailing,
+    zero_trace_id: messages.traceparentZeroTraceId,
+    zero_parent_id: messages.traceparentZeroParentId,
 };
 
 /** Why a `traceparent` was not read. */
-export class TraceparentError extends Error {
+export class TraceparentError extends Error implements Says {
     override readonly name = 'TraceparentError';
+    /** What it says, in no language. */
+    readonly said: Said;
     /** Its kind: what a caller matches on, whatever the message is worded as. */
     readonly kind: TraceparentKind;
 
     constructor(kind: TraceparentKind) {
-        super(TRACEPARENT_SAYS[kind]);
+        const message = TRACEPARENT_SAID[kind]();
+        super(message.english);
+        this.said = message.said;
         this.kind = kind;
     }
 }
@@ -67,22 +74,26 @@ export class TraceparentError extends Error {
 /** Why a `tracestate` was not read, by the name it has in every language. */
 export type TraceStateKind = 'member' | 'key' | 'value' | 'repeated' | 'too_many';
 
-const TRACESTATE_SAYS: Readonly<Record<TraceStateKind, string>> = {
-    member: 'a member of the tracestate has no `=`',
-    key: 'a key of the tracestate is not of the form W3C Trace Context writes',
-    value: 'a value of the tracestate is not of the form W3C Trace Context writes',
-    repeated: 'a key of the tracestate is given twice',
-    too_many: 'the tracestate holds more than 32 members',
+const TRACESTATE_SAID: Readonly<Record<TraceStateKind, () => Message>> = {
+    member: messages.tracestateMember,
+    key: messages.tracestateKey,
+    value: messages.tracestateValue,
+    repeated: messages.tracestateRepeated,
+    too_many: messages.tracestateTooMany,
 };
 
 /** Why a `tracestate` was not read. */
-export class TraceStateError extends Error {
+export class TraceStateError extends Error implements Says {
     override readonly name = 'TraceStateError';
+    /** What it says, in no language. */
+    readonly said: Said;
     /** Its kind: what a caller matches on, whatever the message is worded as. */
     readonly kind: TraceStateKind;
 
     constructor(kind: TraceStateKind) {
-        super(TRACESTATE_SAYS[kind]);
+        const message = TRACESTATE_SAID[kind]();
+        super(message.english);
+        this.said = message.said;
         this.kind = kind;
     }
 }

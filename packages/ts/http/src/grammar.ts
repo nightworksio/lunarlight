@@ -4,7 +4,7 @@
 // then held to its grammar. A reader of a stranger's document, as the schema's formats and an
 // event's `source` and `dataschema` are, asks here, so every package takes the same texts.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { lower } from '@nightworksio/lunarlight-shared';
 import { Address } from '@nightworksio/lunarlight-ip';
 
 import { split } from './reference.ts';

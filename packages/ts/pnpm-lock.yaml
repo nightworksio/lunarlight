@@ -722,6 +722,9 @@ importers:
 
   http:
     dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
       '@nightworksio/lunarlight-calendar':
         specifier: workspace:^
         version: link:../calendar
@@ -1351,15 +1354,9 @@ importers:
 
   trace:
     dependencies:
-      '@nightworksio/lunarlight-bytes':
-        specifier: workspace:^
-        version: link:../bytes
       '@nightworksio/lunarlight-clock':
         specifier: workspace:^
         version: link:../clock
-      '@nightworksio/lunarlight-encoding':
-        specifier: workspace:^
-        version: link:../encoding
       '@nightworksio/lunarlight-http':
         specifier: workspace:^
         version: link:../http
