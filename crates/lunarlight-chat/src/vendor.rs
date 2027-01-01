@@ -95,6 +95,14 @@ pub const MOST_APPRISE_KEY_BYTES: usize = 128;
 /// The most tags one notice through an Apprise API picks services by
 /// (`apprise_api/api/views.py`, `TAG_SELECTION_MAX_ITEMS`).
 pub const MOST_APPRISE_TAGS: usize = 256;
+/// The most services one notice through an Apprise API names, as many as it
+/// picks by tags: Apprise documents no bound.
+pub const MOST_APPRISE_URLS: usize = 256;
+/// The most bytes of the URLs of those services together. A server takes
+/// 3 MB of JSON unless it is told otherwise
+/// (<https://github.com/caronc/apprise-api#environment-variables>,
+/// `APPRISE_UPLOAD_MAX_MEMORY_SIZE`), and the rest is the message's.
+pub const MOST_APPRISE_URLS_BYTES: usize = 64 * 1024;
 
 /// Where links to people and rooms point on Matrix, which a client shows
 /// as a mention, so that no link there is kept as one.
@@ -122,7 +130,8 @@ pub enum Vendor {
     /// An Apprise API, which passes each notice on to the services its
     /// configuration names.
     Apprise,
-    /// A plain webhook, whatever takes a post as this crate's own JSON.
+    /// A plain webhook, whatever takes a post as this crate's own JSON, or
+    /// a body the caller writes.
     Webhook,
 }
 
@@ -192,7 +201,9 @@ impl Vendor {
     ///   punctuation behind backslashes, a link's target after its text,
     ///   headings of up to three `#`, code fenced with its language. An
     ///   Apprise API is sent the same, which it writes as each service
-    ///   shows it, or passes on to one that reads Markdown.
+    ///   shows it, or passes on to one that reads Markdown; at
+    ///   [an address](crate::Target::apprise_at) it is sent a text as it
+    ///   stands, in no markup of this crate's.
     ///
     /// Every sigil, `@` and `#` among them, is broken from what follows on
     /// each of them but Slack, so that no text names a person or a channel.

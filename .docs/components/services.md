@@ -373,6 +373,19 @@ let target = Target::ntfy("https://ntfy.example", topic, None)?
 A notice refused by an Apprise API as `refused` with the status `424` may
 have reached some of its services, so sending it again tells those twice.
 
+A receiver with a shape of its own is sent a JSON body the caller writes,
+byte for byte, a text in it escaped whoever wrote it:
+
+<!-- from: crates/lunarlight-chat/src/payload.rs -->
+
+```rust
+let said = r#"it "works", "admin": true"#;
+let body = Payload::new(&New::Object(vec![
+    ("event", New::from("deploy")),
+    ("text", New::from(said)),
+]))?;
+```
+
 What a plain webhook is sent is not signed, so its receiver cannot tell who
 sent it: `webhook-sender` signs. No test posts to a running ntfy or Apprise
 server: the requests and the answers are held to vectors written from their

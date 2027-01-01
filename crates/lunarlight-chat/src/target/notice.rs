@@ -1,12 +1,15 @@
 //! The targets that take a notice and thread none: an ntfy topic, a Gotify
-//! server, an Apprise API and a plain webhook, with what each notice is
-//! given beside its words.
+//! server, an Apprise API, by a key or at an address, and a plain webhook,
+//! with what each notice is given beside its words.
 
 use lunarlight_secret::Secret;
 
 use super::{Access, MOST_NTFY_TOPIC_BYTES, Target, Way, base, carried};
 use crate::error::{Error, Kind};
-use crate::vendor::{MOST_APPRISE_KEY_BYTES, MOST_APPRISE_TAGS, MOST_NTFY_TAGS_BYTES, Vendor};
+use crate::vendor::{
+    MOST_APPRISE_KEY_BYTES, MOST_APPRISE_TAGS, MOST_APPRISE_URLS, MOST_APPRISE_URLS_BYTES,
+    MOST_NTFY_TAGS_BYTES, Vendor,
+};
 
 /// What a notice through an Apprise API tells of, which each service it is
 /// passed on to shows its own way, as a colour or an icon
@@ -151,6 +154,90 @@ impl Target {
         ))
     }
 
+    /// The Apprise API at `url`, posted to as it is given: its stateless
+    /// `/notify`, which keeps no configuration and has no key, or the path a
+    /// proxy gives it (<https://github.com/caronc/apprise-api#stateless-solution>).
+    /// It notifies the services it is given [`to_services`](Self::to_services),
+    /// or those the server names itself, and a server that asks for a login
+    /// is given one by [`logged_in`](Self::logged_in).
+    ///
+    /// Each notice is the `title` of the first, the `body`, the `type` where
+    /// it has a [`tone`](Self::tone), which the server takes as `info`
+    /// where it has none, and no `format`: Apprise then passes the text on
+    /// untouched, unless the server's `APPRISE_DEFAULT_FORMAT` names one.
+    /// So the post's text, its link and its footer go out as they stand,
+    /// whatever marks are in them.
+    ///
+    /// Nothing is escaped, so a text a stranger wrote is read by each
+    /// service as its own markup: it may mention people, or show a link
+    /// under another name. [`apprise`](Self::apprise) writes one inert.
+    ///
+    /// The URL may hold a key, so it is a secret, and a request shows its
+    /// origin alone. Each answer is read as [`apprise`](Self::apprise)'s is:
+    /// a `204`, which a server up to version 1.2 gives where it has no
+    /// service to notify, says nobody was told.
+    ///
+    /// ```
+    /// use lunarlight_chat::{Post, Target, Tone};
+    /// use lunarlight_secret::Secret;
+    ///
+    /// let url = Secret::new("https://apprise.example/notify".to_owned());
+    /// let service = Secret::new("slack://a/b/c".to_owned());
+    /// let target = Target::apprise_at(url)?
+    ///     .to_services(&[service])?
+    ///     .tone(Tone::Warning)?;
+    /// let thread = target.cut(&Post::new("Disk", "**91%** of /var_log")?)?;
+    /// let request = target.request(&thread, 0, &[])?;
+    /// assert_eq!(
+    ///     request.body,
+    ///     br#"{"title":"Disk","body":"**91%** of /var_log","type":"warning","urls":["slack://a/b/c"]}"#
+    /// );
+    /// assert!(!format!("{target:?}{request:?}").contains("slack://"));
+    /// # Ok::<(), lunarlight_chat::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// As [`slack_webhook`](Self::slack_webhook).
+    pub fn apprise_at(url: Secret<String>) -> Result<Self, Error> {
+        Self::webhook(Vendor::Apprise, url)
+    }
+
+    /// The same Apprise API, each notice naming `urls` as the services it is
+    /// passed on to, in place of those it had; with none, the server
+    /// notifies those its own `APPRISE_STATELESS_URLS` names
+    /// (<https://github.com/caronc/apprise-api#stateless-solution>). A
+    /// service's URL holds its credential, so no `Debug` shows one, and the
+    /// body that carries them is sealed.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] for any target but an Apprise API
+    /// [at an address](Self::apprise_at): a kept configuration names its
+    /// own; [`Kind::BadPlace`] where a URL is empty or holds white space or
+    /// a control character, which would end it, where there are more than
+    /// [`MOST_APPRISE_URLS`], or they are longer together than
+    /// [`MOST_APPRISE_URLS_BYTES`].
+    pub fn to_services(self, urls: &[Secret<String>]) -> Result<Self, Error> {
+        if !self.verbatim() {
+            return Err(Error::of(Kind::Unsupported, self.vendor));
+        }
+        let mut each = urls.iter().map(Secret::expose);
+        let size = each.clone().map(String::len).fold(0, usize::saturating_add);
+        let taken = urls.len() <= MOST_APPRISE_URLS
+            && size <= MOST_APPRISE_URLS_BYTES
+            && each.all(|url| {
+                !url.is_empty() && !url.contains(|at: char| at.is_whitespace() || at.is_control())
+            });
+        if !taken {
+            return Err(Error::of(Kind::BadPlace, self.vendor));
+        }
+        Ok(Self {
+            services: urls.to_vec(),
+            ..self
+        })
+    }
+
     /// Whatever takes a `POST` of JSON at `url`, such as an automation of
     /// the reader's own, sent a post as this crate's own object:
     ///
@@ -163,7 +250,21 @@ impl Target {
     /// [`limits`](Self::limits) set one, and each message after the first
     /// has a `text` alone. Any `2xx` says it was taken.
     ///
-    /// Nothing signs what is sent: whoever holds the URL can post there.
+    /// A receiver that asks for a body of another shape is sent one the
+    /// caller writes, a [`Payload`](crate::Payload), by
+    /// [`request_json`](Self::request_json).
+    ///
+    /// A receiver that asks for a credential beside its URL is given a
+    /// bearer's token by [`signed`](Self::signed), or a login by
+    /// [`logged_in`](Self::logged_in). It is a secret in the request's
+    /// `Authorization`, which goes over `https`, or plain `http` to this
+    /// machine alone, as the URL may. A redirect is an answer that refuses,
+    /// [`Kind::Refused`]: `lunarlight-egress` follows none from a `POST`,
+    /// whatever its policy, so neither the credential nor the body goes
+    /// where one leads, and a client that follows one by itself is not to.
+    ///
+    /// Nothing signs what is sent: whoever holds the URL, and the
+    /// credential where it asks for one, can post there.
     /// Events a receiver has to verify are `lunarlight-webhook-sender`'s.
     ///
     /// # Errors
@@ -214,7 +315,8 @@ impl Target {
     ///
     /// # Errors
     ///
-    /// [`Kind::Unsupported`] for any target but an Apprise API.
+    /// [`Kind::Unsupported`] for any target but an Apprise API, by a key or
+    /// at an address.
     pub fn tone(self, tone: Tone) -> Result<Self, Error> {
         if self.vendor != Vendor::Apprise {
             return Err(Error::of(Kind::Unsupported, self.vendor));

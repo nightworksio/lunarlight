@@ -134,6 +134,11 @@ them:
 - A Gotify server's notices are read back page by page, of every
   application (`Account::of_server`) or of one, with a client's token
   beside the application's that posts (`Target::reading_with`).
+- Whatever takes JSON may be sent a body the caller writes, a
+  `Payload`, byte for byte (`Target::request_json`), with a bearer's
+  token or a login beside its URL. An Apprise API may be posted to at an
+  address of its own (`Target::apprise_at`), which passes a text on as
+  it stands to the services it is given (`Target::to_services`).
 - What was posted is read back: one message by its id
   (`Target::message`), its link (`Target::permalink`), the replies
   in its thread (`Target::replies`), a channel's pins

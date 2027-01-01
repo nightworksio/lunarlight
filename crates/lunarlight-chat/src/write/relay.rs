@@ -7,9 +7,11 @@ use super::{BREAK, footer, parted};
 use crate::target::Target;
 use crate::thread::{Head, Text};
 
-/// A notice for an Apprise API: its title for the first, its message in
-/// Markdown, what it tells of and whom it is for, where the target says
+/// A notice for an Apprise API: its title for the first, its message, what
+/// it tells of and whom it is for, where the target says
 /// (<https://github.com/caronc/apprise-api#persistent-stateful-storage-solution>).
+/// The message is Markdown, and says so, but to an address, where it is the
+/// post's own text and no format is named, which passes it on untouched.
 /// Several tags parted by `,` reach the services that have any of them.
 pub(super) fn apprise(target: &Target, head: &Head, message: &str, first: bool) -> String {
     let tags = target.tags.join(",");
@@ -18,12 +20,19 @@ pub(super) fn apprise(target: &Target, head: &Head, message: &str, first: bool) 
         members.push(("title", New::String(&head.plain)));
     }
     members.push(("body", New::String(message)));
-    members.push(("format", New::String("markdown")));
+    if !target.verbatim() {
+        members.push(("format", New::String("markdown")));
+    }
     if let Some(tone) = target.tone {
         members.push(("type", New::String(tone.name())));
     }
     if !tags.is_empty() {
         members.push(("tag", New::String(&tags)));
+    }
+    if !target.services.is_empty() {
+        let services = target.services.iter();
+        let urls = services.map(|url| New::String(url.expose())).collect();
+        members.push(("urls", New::Array(urls)));
     }
     New::Object(members).compact()
 }

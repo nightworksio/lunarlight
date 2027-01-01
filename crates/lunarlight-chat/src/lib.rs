@@ -132,6 +132,11 @@
 //! - A Gotify server's notices are read back page by page, of every
 //!   application ([`Account::of_server`]) or of one, with a client's token
 //!   beside the application's that posts ([`Target::reading_with`]).
+//! - Whatever takes JSON may be sent a body the caller writes, a
+//!   [`Payload`], byte for byte ([`Target::request_json`]), with a bearer's
+//!   token or a login beside its URL. An Apprise API may be posted to at an
+//!   address of its own ([`Target::apprise_at`]), which passes a text on as
+//!   it stands to the services it is given ([`Target::to_services`]).
 //! - What was posted is read back: one message by its id
 //!   ([`Target::message`]), its link ([`Target::permalink`]), the replies
 //!   in its thread ([`Target::replies`]), a channel's pins
@@ -214,6 +219,7 @@ mod marked;
 mod members;
 mod mention;
 mod note;
+mod payload;
 mod pinned;
 mod post;
 #[cfg(feature = "problem")]
@@ -229,6 +235,7 @@ mod target;
 mod testing;
 mod thread;
 mod vendor;
+mod verbatim;
 mod viewers;
 mod write;
 mod written;
@@ -262,6 +269,7 @@ pub use inbox::{
 pub use limits::{ANSWER_PARTS, Limits, MOST_ANSWER_PARTS, MOST_PARTS};
 pub use mention::{MOST_MENTION_NAME_CHARS, MOST_MENTIONS, Mention, Whom};
 pub use note::Noting;
+pub use payload::{MOST_PAYLOAD_BYTES, Payload};
 pub use pinned::PAGE_PINS;
 pub use post::Post;
 pub use room::{HistoryVisibility, JoinRule, JoinRules, Power, PowerLevels, RoomAct};
@@ -273,10 +281,11 @@ pub use target::{
 };
 pub use thread::Thread;
 pub use vendor::{
-    MASTODON_URL_LENGTH, MOST_APPRISE_KEY_BYTES, MOST_APPRISE_TAGS, MOST_DISCORD_ALLOWED_MENTIONS,
-    MOST_DISCORD_CONTENT_CHARS, MOST_DISCORD_DESCRIPTION_CHARS, MOST_DISCORD_EMBED_CHARS,
-    MOST_DISCORD_NONCE_CHARS, MOST_DISCORD_THREAD_NAME_CHARS, MOST_DISCORD_TITLE_CHARS,
-    MOST_MASTODON_STATUS, MOST_MASTODON_TITLE, MOST_MATRIX_CONTENT_BYTES, MOST_MATRIX_TITLE_BYTES,
+    MASTODON_URL_LENGTH, MOST_APPRISE_KEY_BYTES, MOST_APPRISE_TAGS, MOST_APPRISE_URLS,
+    MOST_APPRISE_URLS_BYTES, MOST_DISCORD_ALLOWED_MENTIONS, MOST_DISCORD_CONTENT_CHARS,
+    MOST_DISCORD_DESCRIPTION_CHARS, MOST_DISCORD_EMBED_CHARS, MOST_DISCORD_NONCE_CHARS,
+    MOST_DISCORD_THREAD_NAME_CHARS, MOST_DISCORD_TITLE_CHARS, MOST_MASTODON_STATUS,
+    MOST_MASTODON_TITLE, MOST_MATRIX_CONTENT_BYTES, MOST_MATRIX_TITLE_BYTES,
     MOST_NOTICE_TITLE_BYTES, MOST_NTFY_MESSAGE_BYTES, MOST_NTFY_TAGS_BYTES, MOST_SLACK_BLOCKS,
     MOST_SLACK_SECTION_CHARS, MOST_SLACK_TEXT_CHARS, MOST_SLACK_TITLE_CHARS, MOST_TEAMS_BYTES,
     MOST_TEAMS_TITLE_BYTES, Vendor,

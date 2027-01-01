@@ -130,22 +130,14 @@ impl Target {
                 let url = url
                     .as_ref()
                     .ok_or_else(|| Error::of(Kind::BadUrl, vendor))?;
-                let url = match (vendor, &ids.root) {
-                    // A later message of a forum post goes into the thread
-                    // its first opened.
-                    (Vendor::Discord, Some(thread)) => self
-                        .waited(url)
-                        .and(format!("&thread_id={}", segment(thread))),
-                    // Discord answers with the message, and its id, only
-                    // where it is asked to wait for it, and shows its
-                    // buttons only where it is asked to.
-                    (Vendor::Discord, None) if first && !thread.head.buttons.is_empty() => {
-                        self.waited(url).and("&with_components=true")
-                    }
-                    (Vendor::Discord, None) => self.waited(url),
-                    _ => self.hooked(url, url.expose()),
-                };
-                Request::new(Method::Post, url).header("Content-Type", SecretText::plain(JSON))
+                if vendor == Vendor::Apprise {
+                    return Ok(self.relayed(self.hooked(url, url.expose()), body));
+                }
+                let buttons = first && !thread.head.buttons.is_empty();
+                let url = self.hook(url, ids.root.as_deref(), buttons);
+                self.authorized(
+                    Request::new(Method::Post, url).header("Content-Type", SecretText::plain(JSON)),
+                )
             }
             Way::Api { base, place, .. } => match vendor {
                 Vendor::Discord if first && self.forum => {
@@ -206,6 +198,25 @@ impl Target {
         Ok(request.at_most(MOST_ANSWER_BYTES))
     }
 
+    /// The URL a message is posted to through the webhook `url`: on Discord
+    /// into the thread `root` names, where it names one, and asking for the
+    /// message's `buttons` to be shown, where it has any.
+    fn hook(&self, url: &Secret<String>, root: Option<&str>, buttons: bool) -> SecretText {
+        match (self.vendor, root) {
+            // A later message of a forum post goes into the thread its first
+            // opened.
+            (Vendor::Discord, Some(thread)) => self
+                .waited(url)
+                .and(format!("&thread_id={}", segment(thread))),
+            // Discord answers with the message, and its id, only where it is
+            // asked to wait for it, and shows its buttons only where it is
+            // asked to.
+            (Vendor::Discord, None) if buttons => self.waited(url).and("&with_components=true"),
+            (Vendor::Discord, None) => self.waited(url),
+            _ => self.hooked(url, url.expose()),
+        }
+    }
+
     /// The request that posts `body` to the ntfy topic or to the Apprise
     /// configuration `topic` on the server at `base`.
     ///
@@ -213,32 +224,51 @@ impl Target {
     /// the name of a topic nothing guards may write to it. The body is
     /// bytes, so a topic bound to hosts holds the request to them by its
     /// name and hosts, kept beside the body. An Apprise configuration is
-    /// named in the URL, which holds its key as a secret, and the server
-    /// says why it refused in JSON where it is asked to.
+    /// named in the URL, which holds its key as a secret.
     fn notified(&self, base: &str, topic: &Secret<String>, body: String) -> Request {
-        let post = |url: SecretText| {
-            self.identify(self.authorized(
-                Request::new(Method::Post, url).header("Content-Type", SecretText::plain(JSON)),
-            ))
-            .at_most(MOST_ANSWER_BYTES)
-        };
         if self.vendor == Vendor::Apprise {
             let url = SecretText::plain(format!("{base}/notify/")).and_secret(topic.clone());
-            return post(url)
-                .header("Accept", SecretText::plain("application/json"))
-                .body(body);
+            return self.relayed(url, body);
         }
-        let mut request = post(SecretText::plain(format!("{base}/"))).sealed_body(body);
+        let mut request = self
+            .posting(SecretText::plain(format!("{base}/")))
+            .sealed_body(body);
         request.carries = topic.carried().into_iter().collect();
         request
+    }
+
+    /// The request that posts `body` to the Apprise API at `url`, which says
+    /// why it refused in JSON where it is asked to. A body that names the
+    /// services to notify holds their credentials, so it is sealed, and the
+    /// request is held to the hosts of each that is bound to any.
+    fn relayed(&self, url: SecretText, body: String) -> Request {
+        let request = self
+            .posting(url)
+            .header("Accept", SecretText::plain("application/json"));
+        if self.services.is_empty() {
+            return request.body(body);
+        }
+        let mut request = request.sealed_body(body);
+        request.carries = self.services.iter().filter_map(Secret::carried).collect();
+        request
+    }
+
+    /// A `POST` of JSON to `url` with the target's credential and agent,
+    /// reading at most [`MOST_ANSWER_BYTES`] of its answer, its body yet to
+    /// be given.
+    pub(crate) fn posting(&self, url: SecretText) -> Request {
+        self.identify(self.authorized(
+            Request::new(Method::Post, url).header("Content-Type", SecretText::plain(JSON)),
+        ))
+        .at_most(MOST_ANSWER_BYTES)
     }
 
     /// `request`, carrying the target's credential as its vendor takes it:
     /// a Discord bot's token under `Bot`, a Gotify application's in its own
     /// header, every other token as a bearer's, a login as it is made, and
-    /// none for a webhook, whose URL is its credential, a topic nothing
-    /// guards, or a
-    /// bot that is not signed in, whose caller adds it.
+    /// none for a chat's webhook, whose URL is its credential, a receiver or
+    /// a topic nothing guards, or a bot that is not signed in, whose caller
+    /// adds it.
     pub(crate) fn authorized(&self, request: Request) -> Request {
         match &self.way {
             Way::Api {
@@ -252,18 +282,10 @@ impl Target {
             Way::Api {
                 token: Some(token), ..
             }
-            | Way::Server { token, .. }
-            | Way::Topic {
-                access: Some(Access::Token(token)),
-                ..
-            } => request.bearer(token),
-            Way::Topic {
-                access: Some(Access::Login(login)),
-                ..
-            } => request.header("Authorization", login.clone()),
-            Way::Webhook { .. }
-            | Way::Api { token: None, .. }
-            | Way::Topic { access: None, .. } => request,
+            | Way::Server { token, .. } => request.bearer(token),
+            Way::Api { token: None, .. } => request,
+            Way::Topic { access, .. } => guarded(request, access.as_ref()),
+            Way::Webhook { .. } => guarded(request, self.guard.as_ref()),
         }
     }
 
@@ -339,6 +361,15 @@ impl Target {
             _ => (None, None),
         };
         Ok(Ids { root, before, key })
+    }
+}
+
+/// `request`, carrying `access` where there is any.
+fn guarded(request: Request, access: Option<&Access>) -> Request {
+    match access {
+        Some(Access::Token(token)) => request.bearer(token),
+        Some(Access::Login(login)) => request.header("Authorization", login.clone()),
+        None => request,
     }
 }
 
