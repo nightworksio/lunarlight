@@ -90,7 +90,9 @@ final class CsvClassesTest extends TestCase
             self::assertSame($kind, $said[$kind]->kind());
             self::assertSame(Reason::from($kind), $said[$kind]->reason());
             self::assertStringContainsString($message, $said[$kind]->getMessage());
-            self::assertContains('csv.kind.' . $kind, Said::ids($said[$kind]->said()));
+            // A file too large is refused in the words every reader shares.
+            $id = $kind === 'too_large' ? 'said.refused.file_too_large' : 'csv.kind.' . $kind;
+            self::assertContains($id, Said::ids($said[$kind]->said()));
         }
         $large = $said['too_large'];
         self::assertSame([1, 1, 1], [$large->fileLine, $large->most, $large->at]);
