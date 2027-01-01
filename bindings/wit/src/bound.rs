@@ -187,6 +187,7 @@ macro_rules! bound {
                 "nightworksio:lunarlight/cassette@0.1.0/scrub.knowing": [#[serde(default)]],
                 "nightworksio:lunarlight/cassette@0.1.0/scrub.replacing": [#[serde(default)]],
                 "nightworksio:lunarlight/cassette@0.1.0/scrub.keeping": [#[serde(default)]],
+                "nightworksio:lunarlight/cassette@0.1.0/scrub.showing": [#[serde(default)]],
                 "nightworksio:lunarlight/messageformat@0.1.0/value.number": [#[serde(with = "crate::shapes::number")]],
                 "nightworksio:lunarlight/messageformat@0.1.0/pseudo-options.own": [#[serde(untagged)]],
                 "nightworksio:lunarlight/messageformat@0.1.0/writing.arguments": [#[serde(default, with = "crate::shapes::pairs")]],
