@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/put_at/a-key-that-is-there-stays-where-it-is",
+  "input": {
+    "text": "a: 1\nb: 2\n",
+    "path": [
+      "b"
+    ],
+    "index": 0,
+    "value": 9
+  },
+  "expect": {
+    "ok": "a: 1\nb: 9\n"
+  }
+}

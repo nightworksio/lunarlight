@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "edit/put/under-a-null-the-comment-beside-it-stays",
+  "input": {
+    "text": "a: ~ # c\n",
+    "path": [
+      "a",
+      "b",
+      "c"
+    ],
+    "value": 1
+  },
+  "expect": {
+    "ok": "a: # c\n  b:\n    c: 1\n"
+  }
+}

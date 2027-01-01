@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/push/nothing/with-a-tag",
+  "input": {
+    "text": "a: !x\n",
+    "path": [
+      "a"
+    ],
+    "tags": true,
+    "value": 1
+  },
+  "expect": {
+    "error": "mismatch"
+  }
+}

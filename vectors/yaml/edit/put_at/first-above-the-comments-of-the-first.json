@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/put_at/first-above-the-comments-of-the-first",
+  "input": {
+    "text": "# of a\na: 1\n",
+    "path": [
+      "x"
+    ],
+    "index": 0,
+    "value": 9
+  },
+  "expect": {
+    "ok": "x: 9\n# of a\na: 1\n"
+  }
+}

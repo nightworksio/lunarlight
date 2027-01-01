@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "edit/put/a-sequence-into-comments-alone",
+  "input": {
+    "text": "# c\n",
+    "path": [
+      "a"
+    ],
+    "value": [
+      "x"
+    ]
+  },
+  "expect": {
+    "ok": "# c\na:\n  - x\n"
+  }
+}

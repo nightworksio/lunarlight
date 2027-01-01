@@ -1,0 +1,17 @@
+{
+  "component": "yaml",
+  "case": "edit/push/tree/a-sequence",
+  "input": {
+    "text": "s:\n  - a # c\n",
+    "path": [
+      "s"
+    ],
+    "value": [
+      "x",
+      "y"
+    ]
+  },
+  "expect": {
+    "ok": "s:\n  - a # c\n  - - x\n    - y\n"
+  }
+}

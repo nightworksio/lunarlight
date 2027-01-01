@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "edit/set/tree/no-line-end-at-the-end",
+  "input": {
+    "text": "a: 1",
+    "path": [
+      "a"
+    ],
+    "value": [
+      "x"
+    ]
+  },
+  "expect": {
+    "ok": "a:\n  - x"
+  }
+}

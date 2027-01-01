@@ -1,0 +1,20 @@
+{
+  "component": "yaml",
+  "case": "edit/set/tagged/a-tag-and-its-text",
+  "input": {
+    "text": "password: old # c\n",
+    "path": [
+      "password"
+    ],
+    "tags": true,
+    "value": {
+      "$tagged": [
+        "!secret",
+        "db_password"
+      ]
+    }
+  },
+  "expect": {
+    "ok": "password: !secret db_password # c\n"
+  }
+}

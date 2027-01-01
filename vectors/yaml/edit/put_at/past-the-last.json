@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/put_at/past-the-last",
+  "input": {
+    "text": "a: 1\nb: 2\n",
+    "path": [
+      "x"
+    ],
+    "index": 3,
+    "value": 9
+  },
+  "expect": {
+    "error": "no_path"
+  }
+}

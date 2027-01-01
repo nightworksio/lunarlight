@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "edit/set/tree/over-nothing-in-braces",
+  "input": {
+    "text": "{a: }\n",
+    "path": [
+      "a"
+    ],
+    "value": [
+      "x"
+    ]
+  },
+  "expect": {
+    "ok": "{a: [x] }\n"
+  }
+}

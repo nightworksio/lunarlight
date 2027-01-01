@@ -1,0 +1,17 @@
+{
+  "component": "yaml",
+  "case": "edit/put_at/a-sequence",
+  "input": {
+    "text": "a: 1\n",
+    "path": [
+      "x"
+    ],
+    "index": 0,
+    "value": [
+      "p"
+    ]
+  },
+  "expect": {
+    "ok": "x:\n  - p\na: 1\n"
+  }
+}

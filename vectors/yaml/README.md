@@ -26,6 +26,7 @@ A vector's case says what is asked of the text.
 | `node/…` | Where the value at `path` is written, and how. | `{ "ok": { "at", "text_at", "style", "tag" } }`, or the kind of the error. |
 | `edit/set/…` | The text with the scalar at `path` written as `value`. | `{ "ok": <text> }`, or the kind of the error. |
 | `edit/put/…` | The same, with the keys on the way that a block mapping does not have added. | `{ "ok": <text> }`, or the kind of the error. |
+| `edit/put_at/…` | The same, with the first key added before the member at `index` of its mapping. | `{ "ok": <text> }`, or the kind of the error. |
 | `edit/push/…` | The text with `value` added after the last item of the sequence at `path`. | `{ "ok": <text> }`, or the kind of the error. |
 | `edit/insert_at/…` | The text with `value` added to the sequence at `path` as its item at `index`. | `{ "ok": <text> }`, or the kind of the error. |
 | `edit/remove_at/…` | The text without the item at `index` of the sequence at `path`. | `{ "ok": <text> }`, or the kind of the error. |
@@ -44,8 +45,11 @@ it is written, or `null`.
 
 An edit's `input` also has `path`, a list of steps, each a key or, where the
 value is a sequence, an index in decimal digits; and `value`, which is
-`null`, a boolean, an integer as below, or a string. One of a sequence's
-items has `index`, from 0, and no `value` where it takes one out.
+`null`, a boolean, an integer as below, a string, a text with a tag as
+below, a sequence as an array of values, or a mapping as
+`{ "$mapping": [[<key>, <value>], …] }`, its members in their order. One of a
+sequence's items and `put_at` have `index`, from 0, and the one that takes an
+item out has no `value`.
 
 The text an edit expects is compared byte for byte: every byte the edit does
 not change is in it as it was.

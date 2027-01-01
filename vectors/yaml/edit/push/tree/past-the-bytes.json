@@ -1,0 +1,28 @@
+{
+  "component": "yaml",
+  "case": "edit/push/tree/past-the-bytes",
+  "input": {
+    "text": "- a\n",
+    "path": [],
+    "limits": {
+      "bytes": 50,
+      "depth": 9,
+      "values": 100
+    },
+    "value": [
+      "xxxxxxxxxx",
+      "xxxxxxxxxx",
+      "xxxxxxxxxx",
+      "xxxxxxxxxx",
+      "xxxxxxxxxx",
+      "xxxxxxxxxx",
+      "xxxxxxxxxx",
+      "xxxxxxxxxx",
+      "xxxxxxxxxx",
+      "xxxxxxxxxx"
+    ]
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

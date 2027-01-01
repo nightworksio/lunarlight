@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/insert_at/nothing/into-a-key-with-no-value",
+  "input": {
+    "text": "a:\n",
+    "path": [
+      "a"
+    ],
+    "index": 0,
+    "value": 1
+  },
+  "expect": {
+    "ok": "a:\n  - 1\n"
+  }
+}

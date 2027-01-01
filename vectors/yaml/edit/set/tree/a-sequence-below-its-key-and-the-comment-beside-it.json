@@ -1,0 +1,17 @@
+{
+  "component": "yaml",
+  "case": "edit/set/tree/a-sequence-below-its-key-and-the-comment-beside-it",
+  "input": {
+    "text": "a: 1 # why\nb: 2\n",
+    "path": [
+      "a"
+    ],
+    "value": [
+      "x",
+      "y"
+    ]
+  },
+  "expect": {
+    "ok": "a: # why\n  - x\n  - y\nb: 2\n"
+  }
+}

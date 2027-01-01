@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/push/nothing/the-comment-beside-it-stays",
+  "input": {
+    "text": "include: # none yet\nb: 1\n",
+    "path": [
+      "include"
+    ],
+    "value": "x"
+  },
+  "expect": {
+    "ok": "include: # none yet\n  - x\nb: 1\n"
+  }
+}

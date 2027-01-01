@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/put_at/between-explicit-keys",
+  "input": {
+    "text": "? a\n: 1\n? b\n: 2\n",
+    "path": [
+      "x"
+    ],
+    "index": 1,
+    "value": 9
+  },
+  "expect": {
+    "ok": "? a\n: 1\nx: 9\n? b\n: 2\n"
+  }
+}

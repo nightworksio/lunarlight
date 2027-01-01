@@ -1,10 +1,11 @@
 {
   "component": "yaml",
-  "case": "edit/push/refused/a-null",
+  "case": "edit/put/under-an-anchored-null",
   "input": {
-    "text": "a:\n",
+    "text": "a: &x\n",
     "path": [
-      "a"
+      "a",
+      "b"
     ],
     "value": 1
   },
