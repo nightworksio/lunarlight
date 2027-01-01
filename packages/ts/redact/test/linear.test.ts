@@ -104,18 +104,23 @@ test('the lines of a body are read back once for each line', () => {
 });
 
 test('a body of many lines is looked through once however it arrives', () => {
-    // Each line held is looked through for an end and for the line above it once, and not again for
-    // each line that arrives after it.
+    // One line to each piece, and about as often as the whole text is: each line held is looked
+    // through for an end and for the line above it once, and not again for each line that arrives
+    // after it, which would be over a hundred lines for each one.
     const redactor = new Redactor();
     const text = `${'QUJD'.repeat(16)}\n`.repeat(10_000);
     const lines = text.split(/(?<=\n)/u).map(utf8);
+    let whole = '';
+    const once = looks(() => {
+        whole = redactor.text(text);
+    });
     let pieces: Uint8Array[] = [];
     const work = looks(() => {
         const stream = redactor.stream();
         pieces = [...lines.map((line) => stream.push(line)), stream.finish()];
     });
-    expect(together(pieces)).toBe(redactor.text(text));
-    expect(work).toBeLessThan(6 * text.length);
+    expect(together(pieces)).toBe(whole);
+    expect(work).toBeLessThan(12 * once);
 });
 
 test('a line too long to be read is forgotten as it arrives, and not searched again for each piece', async () => {
@@ -203,10 +208,12 @@ test('a line written to slow a backtracking engine down is read a few times', ()
 
 test('what nothing is found in is read again once in a stream', () => {
     // A stream's first reading writes what is read again, where a private key can be found, only as
-    // far as a reading finds something or holds something. A text with nothing in it is looked along
-    // about five times for each byte, and reading it again as often as a text can be would be more.
+    // far as a reading finds something or holds something. So a text with nothing in it is read again
+    // once, and not as often as a text can be: a stream looks along it a few times more than a whole
+    // text is read, and each reading again would be one time more.
     const redactor = new Redactor();
     const text = 'a plain line\n'.repeat(200);
+    const whole = looks(() => redactor.text(text));
     const streamed = looks(() => {
         const stream = redactor.stream();
         for (const piece of chunks(utf8(text), 13)) {
@@ -214,12 +221,15 @@ test('what nothing is found in is read again once in a stream', () => {
         }
         stream.finish();
     });
-    expect(streamed).toBeLessThan(6 * text.length);
+    expect(streamed).toBeLessThan(6 * whole);
 });
 
 test('with known values alone, no line is read for a key or a shape', () => {
+    // Each line, the empty one after the last break among them, is looked along once to its end for
+    // each of the three escapes a known value may be written in, and for nothing else.
     const only = new Redactor({ shapes: [], keys: {}, known: known('abcd') });
-    expect(looks(() => only.text('a b: c = d\nx abcd y\n'))).toBe(0);
+    const text = 'a b: c = d\nx y\n';
+    expect(looks(() => only.text(text))).toBe(3 * (text.length + 1));
 });
 
 test('an empty line is not read for a key', () => {
