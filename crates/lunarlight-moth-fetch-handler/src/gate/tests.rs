@@ -87,8 +87,11 @@ fn a_start_given_up_on_is_made_again_by_the_first_that_waited_and_by_no_other() 
     assert_eq!(poll_with(third.as_mut(), Waker::noop()), Poll::Pending);
     assert_eq!(made.get(), 2);
     open.set(true);
-    assert_eq!(poll_with(second, &waker), Poll::Ready(Some(8)));
-    assert_eq!(poll_with(third, Waker::noop()), Poll::Ready(Some(8)));
+    assert_eq!(poll_with(second.as_mut(), &waker), Poll::Ready(Some(8)));
+    assert_eq!(
+        poll_with(third.as_mut(), Waker::noop()),
+        Poll::Ready(Some(8))
+    );
     assert_eq!(made.get(), 2);
 }
 
