@@ -4,31 +4,31 @@
 import { counts } from '@nightworksio/lunarlight-shared';
 
 /** 512 000 bytes of a robots.txt: the 500 KiB below which RFC 9309 lets no crawler stop reading. */
-export const MOST_BYTES = 512_000;
+export const BYTES = 512_000;
 
 /** 10 000 rules of a robots.txt, more than any site writes by hand. */
-export const MOST_RULES = 10_000;
+export const RULES = 10_000;
 
 /** 2048 bytes of a rule, once it is percent-encoded: as long as an address a browser takes. */
-export const MOST_RULE_BYTES = 2048;
+export const RULE_BYTES = 2048;
 
 /** 16 wildcards in a rule, where a real rule has one or two. */
-export const MOST_WILDCARDS = 16;
+export const WILDCARDS = 16;
 
 /** 4096 bytes of a path asked about, once it is percent-encoded. */
-export const MOST_PATH_BYTES = 4096;
+export const PATH_BYTES = 4096;
 
 /**
  * 1 000 000 steps of one question, which a file of thousands of rules never comes near and which a
  * hostile file spends in a few milliseconds.
  */
-export const MOST_STEPS = 1_000_000;
+export const STEPS = 1_000_000;
 
-/** The most bytes of a sitemap, as the sitemap protocol has it: 50 MiB, uncompressed. */
-export const MOST_SITEMAP_BYTES = 52_428_800;
+/** 52 428 800 bytes of a sitemap: the 50 MiB, uncompressed, the sitemap protocol allows a file. */
+export const SITEMAP_BYTES = 52_428_800;
 
-/** The most entries of a sitemap, as the sitemap protocol has it. */
-export const MOST_ENTRIES = 50_000;
+/** 50 000 entries of a sitemap, the most the sitemap protocol allows one. */
+export const ENTRIES = 50_000;
 
 /** The bounds of `Limits`, in the order of the methods that set them. */
 type Bounds = [
@@ -58,14 +58,14 @@ type Bounds = [
  */
 export class Limits {
     #bounds: Readonly<Bounds> = [
-        MOST_BYTES,
-        MOST_RULES,
-        MOST_RULE_BYTES,
-        MOST_WILDCARDS,
-        MOST_PATH_BYTES,
-        MOST_STEPS,
-        MOST_SITEMAP_BYTES,
-        MOST_ENTRIES,
+        BYTES,
+        RULES,
+        RULE_BYTES,
+        WILDCARDS,
+        PATH_BYTES,
+        STEPS,
+        SITEMAP_BYTES,
+        ENTRIES,
     ];
 
     /**

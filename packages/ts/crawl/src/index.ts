@@ -27,15 +27,24 @@ export {
     says,
 } from './error.ts';
 export {
+    BYTES,
+    ENTRIES,
     Limits,
-    MOST_BYTES,
-    MOST_ENTRIES,
-    MOST_PATH_BYTES,
-    MOST_RULE_BYTES,
-    MOST_RULES,
-    MOST_SITEMAP_BYTES,
-    MOST_STEPS,
-    MOST_WILDCARDS,
+    PATH_BYTES,
+    RULE_BYTES,
+    RULES,
+    SITEMAP_BYTES,
+    STEPS,
+    WILDCARDS,
 } from './limits.ts';
 export { type Availability, MOST_CRAWL_DELAY_SECONDS, Robots, Rule } from './robots.ts';
-export { Entry, IMAGE_NAMESPACE, MOST_DEPTH, MOST_IMAGES, NAMESPACE, Sitemap } from './sitemap.ts';
+export {
+    Entry,
+    IMAGE_NAMESPACE,
+    MOST_DEPTH,
+    MOST_ENTRIES,
+    MOST_IMAGES,
+    MOST_SITEMAP_BYTES,
+    NAMESPACE,
+    Sitemap,
+} from './sitemap.ts';
