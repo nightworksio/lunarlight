@@ -509,10 +509,7 @@ function extensionsOf(
     ];
     written.push(...keyPurposes(parts.purposes));
     const unnamed = common(parts) === undefined;
-    written.push(
-        extension(SUBJECT_ALT_NAME, unnamed, generalNames(asked)),
-        identified(spki),
-    );
+    written.push(extension(SUBJECT_ALT_NAME, unnamed, generalNames(asked)), identified(spki));
     if (issuer !== undefined) {
         const named = write(SEQUENCE, write(implicit(0), issuer.identifier));
         written.push(extension(AUTHORITY_KEY_IDENTIFIER, false, named));

@@ -9,16 +9,8 @@ import { type Algorithm, Jwk, x509 } from '../src/index.ts';
 import { fake, key, verify } from './certificates.ts';
 import { SEED, okp } from './keys.ts';
 
-const {
-    Authority,
-    Check,
-    MOST_NAMES,
-    MadeError,
-    Named,
-    Network,
-    SelfSigned,
-    SelfSignedAuthority,
-} = x509;
+const { Authority, Check, MOST_NAMES, MadeError, Named, Network, SelfSigned, SelfSignedAuthority } =
+    x509;
 
 const JWK = Jwk.readSecret(Secret.of(okp({ d: SEED })));
 
