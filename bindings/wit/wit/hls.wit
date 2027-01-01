@@ -125,8 +125,9 @@ interface hls {
   rewrite: func(bytes: list<u8>, reading: reading, replace: list<option<text>>) -> result<string, failure>;
 
   /// Every address a player might find in `bytes`, whether or not they are
-  /// a playlist: each line that is no tag and no comment, and each quoted
-  /// `URI` of a tag, known or not.
+  /// a playlist: each line that is no tag and no comment, and each `URI` of
+  /// a tag, known or not, in quotes or not. One that is the whole value of a
+  /// tag names the tag and no attribute.
   every: func(bytes: list<u8>, reading: reading) -> result<list<address>, failure>;
 
   /// The same text written again, with an item of `replace` for each address
