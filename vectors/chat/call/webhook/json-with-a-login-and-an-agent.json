@@ -1,0 +1,28 @@
+{
+  "component": "chat",
+  "case": "call/webhook/json-with-a-login-and-an-agent",
+  "input": {
+    "call": "json",
+    "target": {
+      "vendor": "webhook",
+      "webhook": "https://hooks.example/in/abc",
+      "user": "ann",
+      "password": "pw",
+      "agent": "app/1"
+    },
+    "json": "{}"
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://hooks.example/in/abc",
+      "headers": [
+        "Content-Type: application/json; charset=utf-8",
+        "Authorization: Basic YW5uOnB3",
+        "User-Agent: app/1"
+      ],
+      "body": "{}",
+      "repeatable": false
+    }
+  }
+}

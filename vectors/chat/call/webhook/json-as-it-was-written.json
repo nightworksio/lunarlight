@@ -1,0 +1,23 @@
+{
+  "component": "chat",
+  "case": "call/webhook/json-as-it-was-written",
+  "input": {
+    "call": "json",
+    "target": {
+      "vendor": "webhook",
+      "webhook": "https://hooks.example/in/abc"
+    },
+    "json": "{ \"b\" : 1.50,\n  \"a\": \"\\u00e9\\/ \\\"x\\\"\" }\n"
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://hooks.example/in/abc",
+      "headers": [
+        "Content-Type: application/json; charset=utf-8"
+      ],
+      "body": "{ \"b\" : 1.50,\n  \"a\": \"\\u00e9\\/ \\\"x\\\"\" }\n",
+      "repeatable": false
+    }
+  }
+}

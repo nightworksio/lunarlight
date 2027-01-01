@@ -24,7 +24,9 @@ is.
 
 `call/<vendor>/…` is each request past these, its `input` naming its `call`,
 as the head of the module of `crates/lunarlight-chat/tests/vectors/` that
-answers it says. `permalink` asks Slack for the link to a message posted.
+answers it says. `permalink` asks Slack for the link to a message posted,
+and `json` sends a plain webhook a body the caller wrote, its `body`
+expected as the text it is, byte for byte.
 
 `app` asks Slack which app a bot belongs to.
 

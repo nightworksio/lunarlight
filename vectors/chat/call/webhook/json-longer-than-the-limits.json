@@ -1,0 +1,20 @@
+{
+  "component": "chat",
+  "case": "call/webhook/json-longer-than-the-limits",
+  "input": {
+    "call": "json",
+    "target": {
+      "vendor": "webhook",
+      "webhook": "https://hooks.example/in/abc",
+      "limits": {
+        "message": 4
+      }
+    },
+    "json": "12345"
+  },
+  "expect": {
+    "error": "too_narrow",
+    "count": 5,
+    "most": 4
+  }
+}
