@@ -8,9 +8,10 @@
 // token openid checked says, which is the token's own, the instant until
 // which it is accepted, and that a store that forgets it as a delivery is
 // answered; of the one with redact, the engines it names and
-// each spelling of a value, which are the TypeScript package's; of the one
-// with webhook-sign, the headers a signed vector expects; and of the one
-// with auth, what the TypeScript packages answer with their own code: a
+// each spelling of a value, which are the TypeScript package's, which known
+// values it looks for nowhere, and that how values are held is not set once one
+// is learned; of the one with webhook-sign, the headers a signed vector
+// expects; and of the one with auth, what the TypeScript packages answer with their own code: a
 // token's hash, and a relying party's configuration, a record and a
 // ceremony, each as its vectors expect.
 import { spawnSync } from "node:child_process";
@@ -89,6 +90,8 @@ async function unvectored() {
     if (spelled !== expected) failures.push(`"a b/c" spelled ${spelling} is ${spelled}, not ${expected}`);
   }
 
+  failures.push(...learnedBy(redacting));
+
   const signing = await loaded("webhook-sign");
   const signed = JSON.parse(readFileSync(join(root, "vectors/webhook/sign/accepted.json"), "utf8"));
   const { key, body, ...asked } = signed.input.sign;
@@ -116,6 +119,29 @@ function refusedBy(glue) {
   const unread = thrownBy(() => glue.checkIdToken("{", [token]));
   if (unread?.kind !== "request" || unread.said !== null) {
     failures.push(`a request that cannot be read says ${JSON.stringify(unread?.said)}`);
+  }
+  return failures;
+}
+
+/** What the build with redact answers of the values it is given, a line for each that is wrong. */
+function learnedBy(glue) {
+  const failures = [];
+  const rules = JSON.stringify({ known: [0, 1], shortest_known: 4 });
+  const left = new glue.Redactor(rules, ["abc", "long enough"], ["SHORT", undefined]).leftOut();
+  if (left !== JSON.stringify(["SHORT"])) failures.push(`the redactor looks nowhere for ${left}`);
+
+  const setters = {
+    timed: (learned) => learned.timed({ now: () => new Date() }),
+    margin: (learned) => learned.margin(1),
+    retained: (learned) => learned.retained(1),
+    crowdedPast: (learned) => learned.crowdedPast(2),
+    spelled: (learned) => learned.spelled(),
+  };
+  for (const [name, set] of Object.entries(setters)) {
+    const learned = set(new glue.Learned("{}", 8, [], []));
+    learned.keep("held for a while", undefined, undefined);
+    const refused = thrownBy(() => set(learned));
+    if (refused?.kind !== "request") failures.push(`${name} after the first value is ${JSON.stringify(refused?.kind)}`);
   }
   return failures;
 }

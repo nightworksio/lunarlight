@@ -20,8 +20,8 @@ impl Redactor {
     ///
     /// # Errors
     ///
-    /// An `Error` of kind `marker`, `pattern`, `known`, `marker_key` or
-    /// `request`.
+    /// An `Error` of kind `marker`, `pattern`, `known`, `replacement`,
+    /// `marker_key` or `request`.
     #[wasm_bindgen(constructor)]
     pub fn new(rules: &str, values: Vec<String>, names: Vec<JsValue>) -> Result<Self, JsValue> {
         let secrets = held(values, names);
@@ -47,6 +47,14 @@ impl Redactor {
     #[must_use]
     pub fn scan(&self, text: &str) -> String {
         self.0.scan(text)
+    }
+
+    /// The names of the known values it does not look for, as each is shorter
+    /// than its rules say, as a JSON list: null for one without a name.
+    #[wasm_bindgen(js_name = leftOut)]
+    #[must_use]
+    pub fn left_out(&self) -> String {
+        self.0.left_out()
     }
 
     /// `{ "value", "report" }`, as JSON, of the JSON `value`.
@@ -144,7 +152,8 @@ impl Alike {
 
 /// Values learned while the process runs, removed by the redactor it
 /// hands out. Every method that sets something answers with the same
-/// values, so calls chain as they do in the package.
+/// values, so calls chain as they do in the package, and throws an `Error` of
+/// kind `request` once a value is learned.
 #[wasm_bindgen]
 pub struct Learned(redact::Learned);
 
@@ -171,10 +180,14 @@ impl Learned {
 
     /// The same, letting go of a value by the host's `clock`, an object
     /// whose `now()` gives a `Date`.
-    #[must_use]
-    pub fn timed(&self, clock: JsValue) -> Self {
+    ///
+    /// # Errors
+    ///
+    /// An `Error` of kind `request` once a value is learned.
+    pub fn timed(&self, clock: JsValue) -> Result<Self, JsValue> {
         let clock = SendWrapper::new(clock);
-        Self(self.0.timed(move || read(&clock)))
+        let timed = self.0.timed(move || read(&clock));
+        timed.map(Self).map_err(thrown)
     }
 
     /// The same, holding a value `seconds` past its expiry.
@@ -206,9 +219,12 @@ impl Learned {
     }
 
     /// The same, removing each value in every spelling as well.
-    #[must_use]
-    pub fn spelled(&self) -> Self {
-        Self(self.0.spelled())
+    ///
+    /// # Errors
+    ///
+    /// An `Error` of kind `request` once a value is learned.
+    pub fn spelled(&self) -> Result<Self, JsValue> {
+        self.0.spelled().map(Self).map_err(thrown)
     }
 
     /// The secret `value`, reported under `name` where it is given one,
