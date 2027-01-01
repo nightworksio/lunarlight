@@ -18,11 +18,13 @@ import {
 } from '../../tools/vectors.ts';
 import {
     CloudEvent,
+    type CloudEventError,
     Data,
     Limits,
     Message,
     type Value,
     readBatch,
+    readEachOfBatch,
     readEvent,
     received,
     writeEvent,
@@ -36,6 +38,10 @@ export function answer(input: Fields): unknown {
             return parts(readEvent(...document(rest)));
         case 'json/batch':
             return readBatch(...document(rest)).map(parts);
+        case 'json/each':
+            return readEachOfBatch(...document(rest)).map((read) =>
+                read instanceof CloudEvent ? { ok: parts(read) } : refusal(read),
+            );
         case 'json/write':
             return writeEvent(event(fields(rest, ['event'])['event']));
         case 'http/read':
@@ -45,6 +51,15 @@ export function answer(input: Fields): unknown {
         default:
             throw new TypeError(`no kind of case ${String(kind)}`);
     }
+}
+
+/** Why one event of a batch is none, as a vector writes it. */
+function refusal({ kind, attribute, event: place }: CloudEventError): unknown {
+    return {
+        error: kind,
+        ...(attribute !== undefined && { attribute }),
+        event: place,
+    };
 }
 
 /** What a refusal names beside its kind: the attribute, and the event of a batch. */

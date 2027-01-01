@@ -101,5 +101,9 @@ function whole(text: string): Uint8Array {
 export function unread(error: unknown): Kind {
     // Nothing else is thrown: the depth is bounded before it could reach the stack's.
     const { kind } = error as JsonError;
+    if (kind === 'not_an_object') {
+        // Of an event read by itself: what is no object is none.
+        return 'not_an_event';
+    }
     return kind === 'too_large' || kind === 'too_deep' || kind === 'repeated' ? kind : 'json';
 }
