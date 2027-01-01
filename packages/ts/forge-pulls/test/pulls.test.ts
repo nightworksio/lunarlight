@@ -17,6 +17,7 @@ import {
 import {
     Approval,
     Detailed,
+    GITHUB_MOST_PULL_COMMITS,
     Merge,
     Merged,
     approve,
@@ -27,6 +28,7 @@ import {
     merge,
     openPulls,
     updateBranch,
+    pullCommits,
     pullDetailed,
     keepPull,
     pullsFrom,
@@ -406,4 +408,22 @@ describe('the pull requests open across an owner', () => {
             total: undefined,
         });
     });
+});
+
+test('as many commits as GitHub lists are never all a pull request has', () => {
+    const commit = { sha: 'c', commit: { message: 'm' } };
+    const whole = (count: number): unknown => {
+        const github = Api.github();
+        const wide = github.limits(github.readWithin().items(400));
+        const listed = found(pullCommits(wide.repository('a/b'), 5), {
+            status: 200,
+            // A `Link` that names no next ends the listing, however full the page is.
+            headers: [['Link', '<https://api.github.com/x>; rel="prev"']],
+            body: JSON.stringify(Array.from({ length: count }, () => commit)),
+        });
+        return listed instanceof Listed && listed.whole();
+    };
+    expect(whole(GITHUB_MOST_PULL_COMMITS)).toBe(false);
+    expect(whole(GITHUB_MOST_PULL_COMMITS - 1)).toBe(true);
+    expect(() => pullCommits(Api.github().repository('a/b'), -1)).toThrow(ForgeError);
 });

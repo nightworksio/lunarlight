@@ -101,7 +101,7 @@ import {
     MOST_TREE_ENTRIES,
     MOST_TREE_TEXT,
 } from '../../forge-graphql/src/index.ts';
-import { MERGE_METHODS, UPDATES } from '../../forge-pulls/src/index.ts';
+import { GITHUB_MOST_PULL_COMMITS, MERGE_METHODS, UPDATES } from '../../forge-pulls/src/index.ts';
 
 test("the constants are the crate's own, each time in whole seconds", () => {
     expect(tables('forge')).toEqual({
@@ -134,6 +134,7 @@ test("the constants are the crate's own, each time in whole seconds", () => {
         GITHUB_IDENTITY_SCOPES,
         GITHUB_MEDIA,
         GITHUB_MOST_FILES,
+        GITHUB_MOST_PULL_COMMITS,
         GITHUB_PUSHED,
         GITHUB_VARIABLES_PAGE,
         GITHUB_VERSION,
