@@ -57,7 +57,7 @@ pub const MOST_ANSWER_BYTES: usize = 8 << 20;
 // `lunarlight_forges`'s, the one value every component names a forge
 // by, so a forge read for a CODEOWNERS file is the forge asked here.
 pub use lunarlight_forges::Forge;
-pub(crate) use lunarlight_gitconfig::Forge;
+pub(crate) use lunarlight_forges::Forge;
 
 /// The API of `forge`'s public instance.
 #[must_use]

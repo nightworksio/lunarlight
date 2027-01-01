@@ -503,6 +503,11 @@ pub use tree::{Confirming, Entry, EntryKind};
 pub use until::{Go, Sought, Until};
 pub use variable::{GITHUB_VARIABLES_PAGE, Making, Variable, VariableOptions};
 
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
+pub use lunarlight_forges::Forge;
+pub use lunarlight_http::{Cursor, Flow, Polled, Step, Validators};
+
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts why a
 /// forge was not asked, or its answer refused, into its reader's language.
@@ -511,7 +516,3 @@ pub const MESSAGES: [(&str, &str); 3] = [
     ("en.toml", include_str!("../messages/en.toml")),
     ("nl.toml", include_str!("../messages/nl.toml")),
 ];
-// What this crate's own signatures name of the crates below it, handed on
-// so that a caller names it without a dependency of its own.
-pub use lunarlight_gitconfig::Forge;
-pub use lunarlight_http::{Cursor, Flow, Polled, Step, Validators};
