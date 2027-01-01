@@ -1,0 +1,20 @@
+{
+  "component": "catalog",
+  "case": "translation/too-long-read-from-the-right",
+  "input": {
+    "english": "[door.asked]\nnote = \"On the door.\"\nmessage = '{$n} at the door: {$who}'\nmost = 30\narguments.n = { kind = \"whole\", shown = \"public\", most = 2 }\narguments.who = { kind = \"text\", holds = \"words\", shown = \"public\", most = 8 }\n",
+    "language": "ar",
+    "message": "{$n} at the front door: {$who}",
+    "state": "reviewed"
+  },
+  "expect": {
+    "ok": [
+      {
+        "kind": "too_long",
+        "file": "ar.toml",
+        "id": "door.asked",
+        "what": "it is 34 characters at its longest, and at most 30"
+      }
+    ]
+  }
+}
