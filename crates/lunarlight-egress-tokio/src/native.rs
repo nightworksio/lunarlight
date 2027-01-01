@@ -3,11 +3,12 @@
 use std::fmt;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use lunarlight_egress::{Outward, Policy};
-use lunarlight_http::{HttpError, UnansweredKind};
-use lunarlight_native::{Accepting, BuildError, Carrying, Link, Proxies, secure};
+use lunarlight_http::{HttpError, UnansweredKind, UnconnectedKind};
+use lunarlight_native::{Accepting, BuildError, Carrying, Link, Proxies, secure, unconnected};
 use lunarlight_rand::{Random, SystemRandom};
 use lunarlight_secret::SecretText;
 use lunarlight_socket::{Dial, Dialer, DynStream, DynWebSocket, Guarded, Handshake, WebSockets};
@@ -112,13 +113,7 @@ impl Native {
     pub(crate) async fn wire(&self, dial: &Dial, carrying: Carrying) -> Result<Wire, HttpError> {
         let place = dial.place();
         let opened = tokio::time::timeout(self.connect, self.opened(dial, &place, carrying)).await;
-        opened.unwrap_or_else(|_| {
-            Err(HttpError::new(
-                UnansweredKind::TimedOut,
-                &place,
-                Policy::CONNECT_PASSED,
-            ))
-        })
+        opened.unwrap_or_else(|_| Err(late(&place)))
     }
 
     async fn opened(
@@ -134,7 +129,7 @@ impl Native {
         let secured = secure(&self.tls, dial.host(), link).await;
         secured
             .map(|tls| Wire::Tls(Box::new(tls)))
-            .map_err(|why| HttpError::new(UnansweredKind::Unconnected, place, why))
+            .map_err(|why| HttpError::unconnecting(place, unconnected(&why), why))
     }
 
     /// A link to where `dial` is held: to the addresses it is held to,
@@ -168,15 +163,14 @@ impl Native {
             (None, Target::At(addresses)) => connections(addresses),
             (None, Target::Named(host, port)) => {
                 let found = tokio::net::lookup_host((host.as_str(), port)).await;
-                let found = found.map_err(|error| {
-                    HttpError::new(UnansweredKind::Unconnected, place, error.to_string())
-                })?;
+                let found =
+                    found.map_err(|why| HttpError::unconnecting(place, unconnected(&why), why))?;
                 connections(found.collect())
             }
         };
         raced(attempts, HEAD_START)
             .await
-            .map_err(|why| HttpError::new(UnansweredKind::Unconnected, place, why))
+            .map_err(|why| HttpError::unconnecting(place, unconnected(&why), why))
     }
 
     /// Where `dial` connects to: the addresses it is held to, its host
@@ -201,6 +195,11 @@ impl Native {
             }
         }
     }
+}
+
+/// That a connection to `place` did not open in time, so nothing was sent.
+fn late(place: &SecretText) -> HttpError {
+    HttpError::unconnecting(place, UnconnectedKind::TimedOut, Policy::CONNECT_PASSED)
 }
 
 /// A connection to each of `addresses`, in the order they are raced.
@@ -241,13 +240,18 @@ impl Dialer for Native {
 
 impl WebSockets for Native {
     async fn open(&self, handshake: Handshake) -> Result<Box<dyn DynWebSocket>, HttpError> {
-        let opened = tokio::time::timeout(self.connect, socket::open(self, &handshake)).await;
+        let connected = AtomicBool::new(false);
+        let opening = socket::open(self, &handshake, &connected);
+        let opened = tokio::time::timeout(self.connect, opening).await;
         let socket = opened.unwrap_or_else(|_| {
-            Err(HttpError::new(
-                UnansweredKind::TimedOut,
-                &handshake.url,
-                Policy::CONNECT_PASSED,
-            ))
+            // Once there is a connection the handshake may have been sent,
+            // and one that was sent is not one that never left.
+            Err(if connected.load(Ordering::Relaxed) {
+                let passed = Policy::CONNECT_PASSED;
+                HttpError::new(UnansweredKind::TimedOut, &handshake.url, passed)
+            } else {
+                late(&handshake.url)
+            })
         })?;
         Ok(Box::new(Guarded::socket(socket, &handshake)))
     }

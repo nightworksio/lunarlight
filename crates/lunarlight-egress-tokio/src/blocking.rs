@@ -52,8 +52,8 @@ impl Blocking {
     ///
     /// # Errors
     ///
-    /// What `sockets` refused it with, `TimedOut` where it did not open in
-    /// time among them, or `Unconnected` where it is opened on a thread an
+    /// What `sockets` refused it with, `TimedOut` where its handshake was not
+    /// answered in time among them, or `Unconnected` where it is opened on a thread an
     /// async runtime runs, or no runtime could be started for it.
     pub fn open<W: WebSockets>(
         sockets: &W,

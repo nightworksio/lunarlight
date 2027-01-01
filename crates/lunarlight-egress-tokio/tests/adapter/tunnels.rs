@@ -253,6 +253,45 @@ async fn a_port_no_tunnel_goes_to_is_told_the_application_and_not_repeated() {
 }
 
 #[tokio::test]
+async fn a_refused_client_hears_what_the_application_writes_and_nothing_else() {
+    let (_host, port) = bound().await;
+    let tunnels = Tunnels::to([port], Admits::Anyone);
+    let proxy = TunnelProxy::resolving(Loopback::default(), named(), tunnels).unwrap();
+    let proxy = proxy.answering(|refused| match refused {
+        Refused::UnlistedPort { .. } => refused.answer_saying("ask for another port"),
+        other => format!("HTTP/1.1 418 No\r\n\r\n{}", other.kind()).into_bytes(),
+    });
+    let proxy = Running::serving(proxy).await;
+    let port_refused = proxy.answer(&connect("db", port.wrapping_add(1))).await;
+    assert!(
+        port_refused.starts_with("HTTP/1.1 403 Forbidden\r\n"),
+        "{port_refused}"
+    );
+    assert!(
+        port_refused.ends_with("\r\n\r\nask for another port"),
+        "{port_refused}"
+    );
+    assert!(!port_refused.contains("db"), "{port_refused}");
+    let hostless = format!("CONNECT db:{port} HTTP/1.1\r\n\r\n");
+    let refused = proxy.answer(&hostless).await;
+    assert_eq!(refused, "HTTP/1.1 418 No\r\n\r\nhost_header");
+}
+
+#[tokio::test]
+async fn a_client_that_names_no_host_is_served_where_the_application_lets_it() {
+    let (host, port) = bound().await;
+    let tunnels = Tunnels::to([port], Admits::Anyone).without_host();
+    let proxy = TunnelProxy::resolving(Loopback::default(), named(), tunnels).unwrap();
+    let proxy = Running::serving(proxy).await;
+    let head = format!("CONNECT db:{port} HTTP/1.1\r\n\r\nhello");
+    let mut client = proxy.asked(&head).await;
+    opened(&mut client).await;
+    client.shutdown().await.unwrap();
+    let (mut far, _) = in_time(host.accept()).await.unwrap();
+    assert_eq!(rest(&mut far).await, "hello");
+}
+
+#[tokio::test]
 async fn a_host_that_takes_no_connection_is_answered_as_unreached() {
     let (host, port) = bound().await;
     drop(host);

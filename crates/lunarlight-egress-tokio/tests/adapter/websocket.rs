@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use lunarlight_egress::{Outward, Policy, Timeout};
 use lunarlight_egress_tokio::Native;
-use lunarlight_http::UnansweredKind;
+use lunarlight_http::{UnansweredKind, UnconnectedKind};
 use lunarlight_socket::{DynWebSocket, Handshake, Received, WebSocket as _, WebSockets as _};
 use lunarlight_testkit::FakeRandom;
 use tokio::io::{AsyncRead, AsyncReadExt as _, AsyncWriteExt as _};
@@ -377,6 +377,25 @@ async fn a_handshake_not_answered_in_time_is_given_up_on() {
         "{late}"
     );
     held.abort();
+}
+
+#[tokio::test]
+async fn a_socket_whose_connection_never_opened_is_unconnected() {
+    // Accepted by the system, and never spoken to: TLS waits for an answer.
+    let (listener, _) = listening(true);
+    let port = listener.local_addr().unwrap().port();
+    let native = Native::new(&Policy {
+        connect: Timeout::new(Duration::from_millis(200)).unwrap(),
+        ..Policy::STANDARD.outward(Outward::InternalAllowed)
+    })
+    .unwrap();
+    let late = native
+        .open(Handshake::new(format!("wss://127.0.0.1:{port}/")))
+        .await
+        .err()
+        .unwrap();
+    assert_eq!(late.unconnected(), Some(UnconnectedKind::TimedOut));
+    drop(listener);
 }
 
 #[tokio::test]

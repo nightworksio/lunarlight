@@ -181,7 +181,11 @@ pub struct TunnelProxy<R = SystemResolver> {
     native: Native,
     tunnels: Tunnels,
     bounds: TunnelBounds,
+    answer: Answer,
 }
+
+/// What a client whose tunnel is refused is answered with.
+type Answer = Box<dyn Fn(&Refused) -> Vec<u8> + Send + Sync>;
 
 impl TunnelProxy {
     /// A proxy that opens `tunnels` where `policy` lets them go, looking
@@ -213,7 +217,43 @@ impl<R: Resolver + Send + 'static> TunnelProxy<R> {
             native,
             tunnels,
             bounds: TunnelBounds::STANDARD,
+            answer: Box::new(Refused::answer),
         })
+    }
+
+    /// The same proxy, a client whose tunnel is refused answered with what
+    /// `answer` writes: a whole HTTP/1.1 response, after which the connection
+    /// is closed.
+    ///
+    /// By default it is [`Refused::answer`], which repeats nothing of the
+    /// request. What `answer` writes is sent as it is, so what it repeats is
+    /// its own to choose: a refusal holds the host of a port that was
+    /// refused, and in an [`Inward`] the internal address a name stands for
+    /// or the resolver's words, which are for the proxy's log and tell a
+    /// client of the network inside. [`Refused::answer_saying`] changes the
+    /// words alone and keeps the status and the fields a client reads; an
+    /// answer written whole keeps the `Proxy-Authenticate` of a `407`, or no
+    /// client knows to send its login, and is never a `2xx`, which tells a
+    /// client its tunnel is open.
+    ///
+    /// ```
+    /// use lunarlight_egress::{Admits, Policy, Refused, Tunnels};
+    /// use lunarlight_egress_tokio::TunnelProxy;
+    ///
+    /// let proxy = TunnelProxy::new(Policy::STANDARD, Tunnels::https(Admits::Anyone))?
+    ///     .answering(|refused| match refused {
+    ///         Refused::Login => refused.answer_saying("sign in to the proxy first"),
+    ///         _ => refused.answer(),
+    ///     });
+    /// # drop(proxy);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    #[must_use]
+    pub fn answering(self, answer: impl Fn(&Refused) -> Vec<u8> + Send + Sync + 'static) -> Self {
+        Self {
+            answer: Box::new(answer),
+            ..self
+        }
     }
 
     /// The same proxy, its clients held to `bounds`.
@@ -340,7 +380,8 @@ impl<R: Resolver + Send + 'static> TunnelProxy<R> {
                 if let Refused::UnlistedPort { host, port } = &refused {
                     end.to = Some((host.clone(), *port));
                 }
-                let told = timeout(self.bounds.head.get(), told(&mut client, &refused));
+                let answer = (self.answer)(&refused);
+                let told = timeout(self.bounds.head.get(), told(&mut client, &answer));
                 // A client that is gone, or takes no answer, is told nothing.
                 told.await.unwrap_or(Ok(())).unwrap_or_default();
                 end.how = TunnelHow::Refused(refused);
@@ -524,13 +565,13 @@ async fn written<S: AsyncWrite + Unpin>(client: &mut S, bytes: &[u8]) -> io::Res
     client.flush().await
 }
 
-/// Why its tunnel was refused, told to `client`, and what it still sends
-/// read for a moment, so that it hears the answer out.
-async fn told<S>(client: &mut S, refused: &Refused) -> io::Result<()>
+/// Why its tunnel was refused, told to `client` in `answer`, and what it
+/// still sends read for a moment, so that it hears the answer out.
+async fn told<S>(client: &mut S, answer: &[u8]) -> io::Result<()>
 where
     S: AsyncRead + AsyncWrite + Unpin,
 {
-    written(client, &refused.answer()).await?;
+    written(client, answer).await?;
     client.shutdown().await?;
     let lingered = timeout(LINGER, passed_over(client.take(LINGERING))).await;
     lingered.unwrap_or(Ok(()))

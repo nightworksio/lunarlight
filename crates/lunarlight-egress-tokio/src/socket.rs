@@ -10,6 +10,7 @@ use std::collections::VecDeque;
 use std::fmt;
 use std::io;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use lunarlight_encoding::encode_base64;
 use lunarlight_http::{HttpError, UnansweredKind};
@@ -133,10 +134,12 @@ fn unaccepted(answer: &Head, key: &str, handshake: &Handshake) -> Option<&'stati
 }
 
 /// The socket `handshake` asks for, over a connection dialed as a stream is
-/// and held to the same addresses.
+/// and held to the same addresses. `connected` is told once there is one, for
+/// whoever gives the opening up to tell what was never sent.
 pub(crate) async fn open(
     native: &Native,
     handshake: &Handshake,
+    connected: &AtomicBool,
 ) -> Result<NativeSocket, HttpError> {
     let place_of = &handshake.url;
     let refused = |why: String| HttpError::new(UnansweredKind::Refused, place_of, why);
@@ -157,6 +160,7 @@ pub(crate) async fn open(
     let key = encode_base64(nonce.as_slice());
     let asked = request(handshake, &at, &key).map_err(refused)?;
     let mut wire = native.wire(&dial, carrying).await?;
+    connected.store(true, Ordering::Relaxed);
     let written = async {
         wire.write_all(asked.as_bytes()).await?;
         wire.flush().await

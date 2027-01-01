@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use lunarlight_egress::{Identity, Policy, Proxy, Roots};
 use lunarlight_egress_tokio::Native;
-use lunarlight_http::UnansweredKind;
+use lunarlight_http::UnconnectedKind;
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_socket::{Dial, Dialer as _, Stream as _};
 use rustls::RootCertStore;
@@ -226,7 +226,7 @@ async fn a_proxy_whose_certificate_is_not_trusted_is_told_nothing() {
         .await
         .err()
         .unwrap();
-    assert_eq!(refused.unanswered(), UnansweredKind::Unconnected);
+    assert_eq!(refused.unconnected(), Some(UnconnectedKind::Untrusted));
     assert!(
         refused.to_string().contains("TLS with the proxy"),
         "{refused}"
@@ -272,8 +272,8 @@ async fn a_proxy_is_checked_against_the_policy_s_roots_and_never_the_host_s_pins
         .err()
         .unwrap();
     assert_eq!(
-        refused.unanswered(),
-        UnansweredKind::Unconnected,
+        refused.unconnected(),
+        Some(UnconnectedKind::Untrusted),
         "a host behind the proxy that is not pinned is refused"
     );
 }
