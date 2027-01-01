@@ -27,7 +27,7 @@ use lunarlight_http::{Flow, Request, Response, Step};
 
 use super::empty::empty;
 use super::{Change, Changed, Committed, Ladder, checked_change, committed};
-use crate::answer::{checked, written};
+use crate::answer::written;
 use crate::api::Forge;
 use crate::branch::{Branch, branch_name};
 use crate::error::{Error, Kind};
