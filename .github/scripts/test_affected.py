@@ -198,6 +198,39 @@ class Suites(unittest.TestCase):
                 with self.subTest(package=package):
                     self.assertIn(suite[crate["tests"]], suites([], f"crate {package}\n"))
 
+    def test_a_crate_tested_by_others_is_one_they_build_from(self):
+        """So a change of it alone reaches them, and the job of their host,
+        as `lunarlight-arch affected` names every crate that builds from a
+        changed one."""
+        manifests = {path.parent.name: affected.needs(affected.read(path)) for path in ROOT.glob("crates/*/Cargo.toml")}
+
+        def builds(name: str) -> set[str]:
+            found, waiting = set(), [name]
+            while waiting:
+                more = manifests.get(waiting.pop(), set()) & manifests.keys() - found
+                found |= more
+                waiting += more
+            return found
+
+        held = [crate for crate in affected.GLUE.crates() if crate["package"] in manifests and "test-packages" in crate]
+        self.assertTrue(held)
+        for crate in held:
+            for package in crate["test-packages"]:
+                with self.subTest(crate=crate["package"], package=package):
+                    self.assertIn(crate["package"], builds(package))
+
+    def test_what_a_package_asks_of_the_module_reaches_the_module_s_own_tests(self):
+        asks = sorted(ROOT.glob("packages/ts/*/src/wasm.ts"))
+        self.assertTrue(asks)
+        for path in asks:
+            name = path.parts[-3]
+            with self.subTest(package=name):
+                changed = [str(path.relative_to(ROOT))]
+                self.assertIn("lunarlight-wasm", reach(changed, f"crate lunarlight-arch\nts {name}\n").crates)
+                self.assertLessEqual({"rust", "ts"}, suites(changed, f"crate lunarlight-arch\nts {name}\n"))
+        other = reach(["packages/ts/redact/src/index.ts"], "crate lunarlight-arch\nts redact\n")
+        self.assertNotIn("lunarlight-wasm", other.crates)
+
     def test_a_crate_run_under_wasmtime_reaches_that_suite(self):
         script = next(iter(sorted(ROOT.glob("crates/*/tests/wasmtime.mjs"))))
         self.assertIn("wasmtime", suites([], f"crate {script.parts[-3]}\n"))

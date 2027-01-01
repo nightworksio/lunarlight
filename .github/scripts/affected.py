@@ -121,6 +121,9 @@ BINDINGS = {"bridge", "c", "wasm", "wit"}
 APART = ("bindings/php/", "bindings/python/", "packages/php/", "packages/python/", "packages/go/",
          "packages/jvm/", "packages/swift/", "fuzz/", STANDALONE)
 RULES = "lunarlight-arch"
+# What a package asks of the engines' module, which the module's own tests
+# read beside what the module answers.
+ASKS = re.compile(r"packages/ts/[^/]+/src/wasm\.ts")
 # A workflow no suite but its own is run by. ci.yml and the kit's are every
 # suite's.
 WORKFLOWS = {
@@ -260,6 +263,8 @@ def reached(paths: list[str], lock: set[str], manifest: set[str] | None, ask, ro
     affected` does."""
     reach = Reach(paths=paths, everything={"all"} if manifest is None else set())
     known = [path for path in asked_as(paths, lock, manifest or set()) if not placed(reach, path)]
+    if any(ASKS.fullmatch(path) for path in paths):
+        reach.crates.add("lunarlight-wasm")
     for owner in filter(None, (re.match(r"crates/([^/]+)/|vectors/([^/]+)/", path) for path in known)):
         reach.changed.add(owner.group(1) or f"lunarlight-{owner.group(2)}")
     kinds = {"crate": reach.crates, "ts": reach.ts, "vectors": reach.vectors, "everything": reach.everything}
