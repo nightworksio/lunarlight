@@ -51,7 +51,7 @@ impl<H, R> Egress<H, R> {
     /// ```
     /// use lunarlight_egress::{Egress, Policy};
     /// use lunarlight_http::{Headers, Http, Jar, Method, Request, Response};
-    /// use lunarlight_testkit::{StoppedClock, FakeResolver, ScriptedHttp, answered};
+    /// use lunarlight_testkit::{FakeResolver, ScriptedHttp, StoppedClock, answered};
     ///
     /// let url = "https://shop.out-there/cart";
     /// let set = Headers::received([("Set-Cookie", "basket=7; Secure")]);
