@@ -137,7 +137,9 @@ final class OpenIdClassesTest extends TestCase
         foreach (Timing::cases() as $timing) {
             self::assertSame($says[$timing->value], $timing->says());
         }
-        foreach ($refusals as [$kind, $message]) {
+        foreach ($refusals as $refusal) {
+            self::assertIsArray($refusal);
+            [$kind, $message] = $refusal;
             self::assertIsString($kind);
             self::assertIsString($message);
             $said = strtr($message, ['{what}' => 'sub', '{timing}' => $says['not_yet']]);
@@ -151,7 +153,10 @@ final class OpenIdClassesTest extends TestCase
         }
         // A time not named is one that expired, as every language makes it.
         $late = Reason::OutsideTolerance->message('');
-        self::assertStringEndsWith($says['expired'], $late);
+        $expired = $says['expired'];
+        self::assertIsString($expired);
+        self::assertNotSame('', $expired);
+        self::assertStringEndsWith($expired, $late);
         self::assertSame($late, new Refused(Reason::OutsideTolerance)->getMessage());
         foreach ([Timing::class, Reason::class] as $enum) {
             self::assertSame('string', (string) (new ReflectionEnum($enum))->getBackingType(), $enum);

@@ -307,7 +307,9 @@ final class FailuresTest extends TestCase
     public function testATokenThatIsNoTextIsMalformedInTheEnginesWords(): void
     {
         $rules = new TokenRules(['https://issuer.example'], ['us'], null, null, ['EdDSA'], [], []);
-        $said = array_column(Tables::of('openid')['REFUSALS'] ?? [], 1, 0)['malformed'] ?? null;
+        $refusals = Tables::of('openid')['REFUSALS'] ?? null;
+        self::assertIsArray($refusals);
+        $said = array_column($refusals, 1, 0)['malformed'] ?? null;
         self::assertIsString($said);
         foreach ([
             'check' => static fn(): object => $rules->check("\xFF.\xFF.\xFF", '{"keys":[]}'),
