@@ -10,7 +10,7 @@
 use std::time::Duration;
 
 use lunarlight_aws::protocol::{error_name, throttled};
-use lunarlight_http::{MediaReading, Response};
+use lunarlight_http::{MediaReading, Refusal, Response};
 use lunarlight_json::{Document, Limits, Options, Step, Value, parse_object};
 use lunarlight_vendors::{Meaning, google};
 
@@ -153,7 +153,7 @@ impl Api {
     fn refusal(&self, response: &Response, document: Option<&Document<'_>>) -> Error {
         let provider = self.provider;
         let code = coded(provider, document, response);
-        let kind = classified(provider, response.status, code.as_deref());
+        let kind = classified(provider, response, code.as_deref());
         let said = response
             .json_body(MediaReading::Strict)
             .err()
@@ -267,8 +267,9 @@ fn kept(named: String) -> Option<String> {
     word.then_some(named)
 }
 
-/// The kind of refusal `status` and the provider's `code` name.
-fn classified(provider: Provider, status: u16, code: Option<&str>) -> Kind {
+/// The kind of refusal `response` is, by the provider's `code` where it says
+/// one, or else by its status and headers.
+fn classified(provider: Provider, response: &Response, code: Option<&str>) -> Kind {
     let named = match (provider, code) {
         (Provider::Postmark, Some("406")) | (Provider::Graph, Some("ErrorInvalidRecipients")) => {
             Some(Kind::RejectedRecipient)
@@ -290,18 +291,30 @@ fn classified(provider: Provider, status: u16, code: Option<&str>) -> Kind {
         (Provider::Gmail, Some(code)) => google::meaning(code).map(gmail),
         (Provider::Graph, Some("ErrorMessageSizeExceeded")) => Some(Kind::TooLarge),
         (Provider::Resend, Some("concurrent_idempotent_requests")) => Some(Kind::Transient),
-        (Provider::Resend, Some("validation_error")) if status == 403 => Some(Kind::Refused),
+        (Provider::Resend, Some("validation_error")) if response.status == 403 => {
+            Some(Kind::Refused)
+        }
         _ => None,
     };
-    named.unwrap_or(match status {
-        401 | 403 => Kind::AuthFailed,
-        408 => Kind::Transient,
-        413 => Kind::TooLarge,
-        429 => Kind::RateLimited,
-        MAILGUN_LIMITED if provider == Provider::Mailgun => Kind::RateLimited,
-        500.. => Kind::ProviderDown,
-        _ => Kind::Refused,
-    })
+    named.unwrap_or_else(|| by_status(provider, response))
+}
+
+/// The kind the status and headers of `response` alone say, as `http` reads
+/// them: a `403` that asks for a wait is a rate limit, and not a credential
+/// refused. What a request to send makes of the rest is its own: a `408` is
+/// sent again, and any failure of the provider's is that it is down.
+fn by_status(provider: Provider, response: &Response) -> Kind {
+    match response.refusal() {
+        Some(Refusal::RateLimited) => Kind::RateLimited,
+        Some(Refusal::Unauthorized) => Kind::AuthFailed,
+        Some(Refusal::TooLarge) => Kind::TooLarge,
+        _ => match response.status {
+            408 => Kind::Transient,
+            MAILGUN_LIMITED if provider == Provider::Mailgun => Kind::RateLimited,
+            500.. => Kind::ProviderDown,
+            _ => Kind::Refused,
+        },
+    }
 }
 
 /// The kind a refusal of Gmail's is where Google's word for it means
