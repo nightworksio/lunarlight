@@ -1,0 +1,26 @@
+{
+  "component": "http",
+  "case": "local/admits/strictly/an-origin-without-its-port",
+  "input": {
+    "listening": {
+      "port": 80,
+      "encrypted": false,
+      "beyond": false,
+      "strictly": true,
+      "names": []
+    },
+    "headers": [
+      [
+        "Host",
+        "127.0.0.1:80"
+      ],
+      [
+        "Origin",
+        "http://127.0.0.1"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "origin"
+  }
+}

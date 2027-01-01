@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "local/admits/strictly/an-address-of-ipv6-written-out",
+  "input": {
+    "listening": {
+      "port": 8080,
+      "encrypted": false,
+      "beyond": false,
+      "strictly": true,
+      "names": []
+    },
+    "headers": [
+      [
+        "Host",
+        "[0:0:0:0:0:0:0:1]:8080"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "host"
+  }
+}
