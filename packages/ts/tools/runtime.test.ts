@@ -1,10 +1,11 @@
 // The runtime's own Unicode and time zones, which the twins answer by where the crates' tables would
 // be large: normalisation, case mapping and the rules of a zone (`vectors/README.md`, "What a
 // runtime answers by"). A runtime older than what the crates answer by can answer otherwise of what
-// changed since, so each is held to be no older.
+// changed since: its Unicode is held to be no older, and its time zones to have the rules of every
+// zone a vector names, as a release of Node comes weeks after one of the zones.
 import { expect, test } from 'vitest';
 
-import { source, tables } from './files.ts';
+import { source, tables, vectorsOf } from './files.ts';
 
 /**
  * The release of the IANA time zone database the zones of `vectors/schedule/` and `vectors/ical/`
@@ -12,6 +13,52 @@ import { source, tables } from './files.ts';
  * read: `vectors/schedule/README.md` says the same.
  */
 const ZONES = { tzdb: '1.0.0', release: '2026f' } as const;
+
+/**
+ * The zones whose rules each release of the time zone database changed, by the database's own
+ * notes: every release after the oldest a runtime may have, up to the one of {@link ZONES}.
+ */
+const CHANGED: readonly (readonly [release: string, zones: readonly string[]])[] = [
+    ['2026c', ['Africa/Casablanca', 'Africa/El_Aaiun', 'America/Edmonton']],
+    [
+        '2026d',
+        [
+            'America/Bogota',
+            'America/Inuvik',
+            'Asia/Tehran',
+            'CST6CDT',
+            'EST5EDT',
+            'MST7MDT',
+            'PST8PDT',
+        ],
+    ],
+    ['2026e', ['America/Winnipeg', 'Europe/Dublin']],
+    [
+        '2026f',
+        [
+            'America/Araguaina',
+            'America/Bahia',
+            'America/Belem',
+            'America/Boa_Vista',
+            'America/Campo_Grande',
+            'America/Cuiaba',
+            'America/Eirunepe',
+            'America/Fortaleza',
+            'America/Havana',
+            'America/Maceio',
+            'America/Manaus',
+            'America/Noronha',
+            'America/Porto_Velho',
+            'America/Recife',
+            'America/Rio_Branco',
+            'America/Santarem',
+            'America/Sao_Paulo',
+        ],
+    ],
+];
+
+/** The oldest release a runtime may have: what changed before {@link CHANGED} is not told here. */
+const OLDEST = '2026b';
 
 /** A version of Unicode as its numbers, `17.0` and `17.0.0` alike. */
 function unicodeOf(version: string): readonly number[] {
@@ -67,7 +114,34 @@ test('the release the zones were written from is the one jiff-tzdb bundles', () 
     expect(source('vectors/schedule/README.md')).toContain(`release ${ZONES.release}`);
 });
 
-test("the runtime's time zone database is no older than the one the zones were written from", () => {
+/** The zones whose rules changed after the release `runtime`. */
+function changedSince(runtime: string): string[] {
+    return CHANGED.filter(([release]) => olderRelease(runtime, release)).flatMap(
+        ([, zones]) => zones,
+    );
+}
+
+test('what each release changed is told in order, up to the one the zones were written from', () => {
+    const releases = [OLDEST, ...CHANGED.map(([release]) => release)];
+    expect(releases.at(-1)).toBe(ZONES.release);
+    for (const [at, release] of releases.slice(1).entries()) {
+        expect(olderRelease(String(releases[at]), release), release).toBe(true);
+    }
+    expect(changedSince(ZONES.release)).toEqual([]);
+    expect(changedSince('2026e')).toContain('America/Havana');
+    expect(changedSince('2026e')).not.toContain('America/Winnipeg');
+});
+
+test('the runtime has the rules of every zone a vector names', () => {
     const runtime = String(process.versions['tz']);
-    expect(olderRelease(runtime, ZONES.release), `${runtime} < ${ZONES.release}`).toBe(false);
+    expect(olderRelease(runtime, OLDEST), `${runtime} < ${OLDEST}`).toBe(false);
+    const changed = changedSince(runtime);
+    if (changed.length > 0) {
+        console.info(
+            `the time zones are ${runtime}'s, without the later rules of ${changed.join(', ')}`,
+        );
+    }
+    const vectors = JSON.stringify([...vectorsOf('schedule'), ...vectorsOf('ical')]);
+    expect(vectors).toContain('Europe/Amsterdam');
+    expect(changed.filter((zone) => vectors.includes(zone))).toEqual([]);
 });
