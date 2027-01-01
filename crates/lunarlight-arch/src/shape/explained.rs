@@ -1,15 +1,16 @@
-//! SPEC 2.1, principle 5: every public error of a core crate converts into
-//! a `Problem`, and nothing forces the crate of problems on a crate's user.
+//! SPEC 2.1, principle 5: every public error of a component converts into a
+//! `Problem`, and nothing forces the crate of problems on a crate's user.
 //!
 //! A caller that maps each error it meets to a `Problem` meets an error
 //! with no conversion as a hole it fills by hand, in words of its own. So a
-//! core crate with a public error has a feature named `problem` that turns
-//! on the optional crate of problems, and each of its public errors
-//! implements `Explain`. A crate of a layer below the crate of problems
-//! cannot name it, so the crate of problems names the crate instead, either
-//! always or behind a feature of the crate's short name that turns on
-//! nothing else, and explains each of its public errors in a file of that
-//! name.
+//! core crate, a backend or a runtime adapter with a public error has a
+//! feature named `problem` that turns on the optional crate of problems, and
+//! each of its public errors implements `Explain`.
+//!
+//! A crate of a layer below the crate of problems cannot name it, so the
+//! crate of problems names the crate instead, either always or behind a
+//! feature of the crate's short name that turns on nothing else, and explains
+//! each of its public errors in a file of that name.
 
 use std::path::Path;
 
@@ -27,7 +28,7 @@ const PROBLEM: &str = "problem";
 /// The trait that converts an error into a `Problem`.
 const EXPLAIN: &str = "Explain";
 
-/// The core crates whose errors need no conversion, each by its name
+/// The components whose errors need no conversion, each by its name
 /// without the table's prefix, with the reason.
 pub(super) const UNEXPLAINED: &[(&str, &str)] = &[
     (
@@ -40,7 +41,7 @@ pub(super) const UNEXPLAINED: &[(&str, &str)] = &[
     ),
 ];
 
-/// Every place a core crate's public errors are not explained.
+/// Every place a component's public errors are not explained.
 ///
 /// A crate of the table's prefix and [`PROBLEM`] is the crate of problems;
 /// a workspace without one has nothing to explain into, and nothing is
@@ -76,7 +77,7 @@ pub(super) fn findings(table: &Facts, workspace: &Workspace) -> Result<Vec<Findi
             .name
             .strip_prefix(table.prefix)
             .unwrap_or(&package.name);
-        if !row.role.is_core() || UNEXPLAINED.iter().any(|(name, _)| *name == short) {
+        if !row.role.is_component() || UNEXPLAINED.iter().any(|(name, _)| *name == short) {
             continue;
         }
         let items = crate_items(workspace, &shipped(package)?);
@@ -140,7 +141,7 @@ fn unexplained(errors: &[&Item], items: &[&Item], place: &str) -> Vec<Finding> {
         .collect()
 }
 
-/// What is wrong with a core crate's `problem` feature: it is missing, it
+/// What is wrong with a component's `problem` feature: it is missing, it
 /// does not turn on the crate of problems, or it turns on more than that
 /// and the same feature of the crate's dependencies.
 fn featured(

@@ -28,7 +28,7 @@
 //!   `lunarlight_withheld::Quoted`, and no code of an error outside
 //!   the secret crate and `lunarlight-withheld`, which holds the rules,
 //!   calls `withheld_text` itself: a type that withholds as it is made cannot be handed a text that skipped it.
-//! - Every public error of a core crate converts into a `Problem` behind a
+//! - Every public error of a component converts into a `Problem` behind a
 //!   feature, as the `explained` module says.
 //! - A header that carries a credential is written from `http`'s
 //!   `Credential`, and never given a value built from a raw secret outside
