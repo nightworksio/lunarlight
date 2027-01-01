@@ -43,13 +43,14 @@ script its likely subtags give.
 
 ## Numbers and lists
 
-The Rust crate reads none of these lines: ICU4X has the same data built
-in. The TypeScript package writes with them, and finds a locale as ICU4X
-would. It looks for its language, script and region, its language and
-script, its language and region, its language, and `und`, each in lower
-case, and the first on a line answers. `icu.py` writes the lines so that
-this gives ICU4X's answer for every locale ICU4X has data for, and those
-around them.
+The Rust crate reads none of these lines: ICU4X has the same data built in. The
+TypeScript package writes with them, and finds a locale as ICU4X would. It
+looks for its language, script and region, its language and script, its
+language and region, its language, and `und`, each in lower case, and the first
+on a line answers.
+
+`icu.py` writes the lines so that this gives ICU4X's answer for every locale
+ICU4X has data for, and those around them.
 
 A locale that asks for a numbering system, as `ar-EG-u-nu-latn`, is
 looked for the same way with `-u-nu-latn` after each tag first. A line
