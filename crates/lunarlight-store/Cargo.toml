@@ -103,9 +103,9 @@ serde_json = { workspace = true, optional = true }
 [dev-dependencies]
 # The clock a record's own expiry is judged by in `tests/several.rs`.
 lunarlight-clock.workspace = true
-# The HMAC a remote database's requests and answers are checked with,
-# carried out for real.
-lunarlight-crypto-rustcrypto.workspace = true
+# The HMAC a remote database's requests and answers are checked with, and
+# the values of the earlier sealed form opened, carried out for real.
+lunarlight-crypto-rustcrypto = { workspace = true, features = ["seal"] }
 # The key-value store in memory that the records are held to, and the sealer
 # the sealed store is held to: one that opens a value only under the key,
 # for the purpose and bound to the data it was sealed with, which is all the

@@ -10,15 +10,17 @@ mod sealed {
     use std::future::{Future, ready};
 
     use lunarlight_crypto::{
-        CryptoError, NONCE_LENGTH, SEALED_SALT_LENGTH, Sealer, Sealing, SharedKey, TAG_LENGTH,
+        Algorithm, CryptoError, NONCE_LENGTH, SEALED_SALT_LENGTH, Sealer, Sealing, SharedKey,
+        TAG_LENGTH,
     };
+    use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_secret::Secret;
     use lunarlight_store::{
         Change, Cursor, FailedKind, Kv, MemoryKv, Page, PageSize, Pair, Record, Records, Sealed,
         Stamped, StoreError, Together, Versionstamp, Write,
     };
     use lunarlight_testkit::conformance::{kv_conformance, reads_a_longer_key};
-    use lunarlight_testkit::{FakeCrypto, FakeKv, answered};
+    use lunarlight_testkit::{FakeCrypto, FakeKv, FakeRandom, answered};
 
     use crate::brief::Brief;
 
@@ -468,5 +470,90 @@ mod sealed {
             done(store.write_together(rest)),
             Ok(Together::Written(vec![None]))
         );
+    }
+
+    /// [`PLAIN`] as a store held it at [`key`] in the earlier form, sealed
+    /// by Node's OpenSSL under [`shared`]'s key of sevens for [`PURPOSE`],
+    /// bound to [`BOUND`].
+    const EARLIER: [u8; 54] = [
+        0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x03, 0xf6, 0x9c,
+        0xf4, 0x9d, 0x32, 0x83, 0xca, 0xf9, 0x30, 0xc0, 0xcb, 0xb3, 0x85, 0x7b, 0xd2, 0x64, 0xfc,
+        0x06, 0xbf, 0xc9, 0x73, 0xad, 0xa8, 0x38, 0x02, 0x7a, 0x38, 0xcc, 0xc8, 0x6c, 0xf6, 0xa0,
+        0xce, 0xbc, 0x79, 0x86, 0x3a, 0xb9, 0x9b, 0xaf, 0xfa,
+    ];
+
+    /// `two`, so held at `sessions`, `b`.
+    const EARLIER_OF_B: [u8; 31] = [
+        0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b, 0xce, 0x6d, 0xf0,
+        0x9f, 0xf0, 0xaf, 0x19, 0x5f, 0x44, 0xca, 0xc9, 0x0f, 0xef, 0x6c, 0x6c, 0xb3, 0x61, 0x85,
+        0x0f,
+    ];
+
+    /// A store over `kv` that seals with `key`, with the cryptography done.
+    fn real(kv: &FakeKv, key: SharedKey) -> Sealed<&FakeKv, RustCrypto<FakeRandom>> {
+        Sealed::new(kv, RustCrypto::new(FakeRandom::seeded(3)), key, PURPOSE)
+    }
+
+    #[test]
+    fn a_value_of_the_earlier_form_is_read_where_the_store_is_told_so_and_written_anew() {
+        let kv = FakeKv::default();
+        let other = vec!["sessions".to_owned(), "b".to_owned()];
+        done(kv.set_if(&key(), EARLIER.to_vec(), None)).unwrap();
+        done(kv.set_if(&other, EARLIER_OF_B.to_vec(), None)).unwrap();
+        let store = real(&kv, shared(7)).opening_earlier();
+        let held = done(store.get(&key())).unwrap().unwrap();
+        assert_eq!(held.value, PLAIN);
+        let mut listed: Vec<Vec<u8>> = done(store.list(&["sessions".to_owned()]))
+            .unwrap()
+            .into_iter()
+            .map(|pair| pair.value)
+            .collect();
+        listed.sort();
+        assert_eq!(listed, [b"two".to_vec(), PLAIN.to_vec()]);
+        assert_eq!(
+            raw(&kv, &key()),
+            EARLIER,
+            "a value only read stays as it is"
+        );
+
+        // What is written is opened by a store that is not told.
+        done(store.set_if(&key(), held.value, Some(held.versionstamp)))
+            .unwrap()
+            .unwrap();
+        let strict = real(&kv, shared(7));
+        assert_eq!(done(strict.get(&key())).unwrap().unwrap().value, PLAIN);
+        assert_eq!(done(store.get(&key())).unwrap().unwrap().value, PLAIN);
+        assert_eq!(done(strict.get(&other)), Err(unopened()));
+        assert_eq!(done(strict.list(&["sessions".to_owned()])), Err(unopened()));
+    }
+
+    #[test]
+    fn a_value_of_the_earlier_form_opens_under_its_key_at_its_place_alone() {
+        let kv = FakeKv::default();
+        done(kv.set_if(&key(), EARLIER.to_vec(), None)).unwrap();
+        let moved = vec!["sessions".to_owned(), "b".to_owned()];
+        done(kv.set_if(&moved, EARLIER.to_vec(), None)).unwrap();
+        let told = |key| real(&kv, key).opening_earlier();
+        assert_eq!(done(told(shared(8)).get(&key())), Err(unopened()));
+        assert_eq!(done(told(shared(7)).get(&moved)), Err(unopened()));
+        let crypto = RustCrypto::new(FakeRandom::seeded(3));
+        let tokens = Sealed::new(&kv, crypto, shared(7), "tokens").opening_earlier();
+        assert_eq!(done(tokens.get(&key())), Err(unopened()));
+        assert_eq!(raw(&kv, &key()), EARLIER);
+    }
+
+    #[test]
+    fn a_host_that_does_not_open_is_not_asked_for_the_earlier_form() {
+        let kv = FakeKv::default();
+        let earlier = FakeCrypto::sealed_earlier(&shared(7), Sealing::new(PURPOSE, BOUND), PLAIN);
+        done(kv.set_if(&key(), earlier, None)).unwrap();
+        let crypto = FakeCrypto::new();
+        let store = Sealed::new(&kv, &crypto, shared(7), PURPOSE).opening_earlier();
+        let told = CryptoError::Unsupported {
+            algorithm: Algorithm::Ed25519,
+        };
+        crypto.fail_next(told.clone());
+        assert_eq!(done(store.get(&key())), Err(StoreError::refused(told)));
+        assert_eq!(done(store.get(&key())).unwrap().unwrap().value, PLAIN);
     }
 }
