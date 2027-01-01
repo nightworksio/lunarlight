@@ -8,6 +8,7 @@ use lunarlight_port::Boxed;
 
 use super::Came;
 use crate::answer::{Answer, Answered, Outcome};
+use crate::lasting::Lasts;
 use crate::later::Place;
 use crate::log::Logger;
 use crate::panics::{Panicked, caught};
@@ -24,16 +25,19 @@ pub(super) struct Finishing {
     work: Boxed<'static, Came>,
     /// Where the work is left, until it is done.
     place: Option<Place>,
+    /// What its host waits for, until it is done or let go of.
+    lasts: Option<Lasts>,
     logger: Logger,
 }
 
 impl Finishing {
     /// `attempt`, to be left in `place` where nobody waits for it. A panic of
     /// it ends here, answered and written through `logger` as the pipeline does,
-    /// so that none is polled again.
+    /// so that none is polled again. `lasts` is what the host waits for it by.
     pub(super) fn new(
         attempt: impl Future<Output = Came> + Send + 'static,
         place: Place,
+        lasts: Option<Lasts>,
         logger: Logger,
     ) -> Self {
         let panics = logger.clone();
@@ -46,6 +50,7 @@ impl Finishing {
         Self {
             work: Box::pin(work),
             place: Some(place),
+            lasts,
             logger,
         }
     }
@@ -56,8 +61,9 @@ impl Future for Finishing {
 
     fn poll(mut self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Came> {
         let came = ready!(self.work.as_mut().poll(context));
-        // It is done, so there is nothing to leave.
+        // It is done, so there is nothing to leave or to wait for.
         self.place = None;
+        self.lasts = None;
         Poll::Ready(came)
     }
 }
