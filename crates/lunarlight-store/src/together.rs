@@ -15,7 +15,7 @@ use std::fmt;
 
 use lunarlight_secret::REDACTED;
 
-use crate::error::StoreError;
+use crate::error::{FailedKind, StoreError};
 use crate::kv::{Kv, Versionstamp, key_held, value_held};
 
 /// One write of a batch that [`Kv::write_together`] makes with the others
@@ -195,6 +195,30 @@ impl Together {
         })
     }
 
+    /// Makes `writes` together where `kv` makes as many: `Some` of whether
+    /// they were made, `false` where a key was not at what was expected of
+    /// it, and `None` where the store refuses the batch, as one does that
+    /// makes no writes together, or fewer.
+    ///
+    /// It is for a caller that has an order to write them in, one after
+    /// another, where they cannot be made together: `None` sends it there,
+    /// and a batch refused for what it holds is refused there again.
+    ///
+    /// # Errors
+    ///
+    /// As [`Kv::write_together`], but for what is refused. A store that became
+    /// unreachable may have kept every write all the same.
+    pub async fn made<K: Kv + ?Sized>(
+        kv: &K,
+        writes: Vec<Write>,
+    ) -> Result<Option<bool>, StoreError> {
+        match kv.write_together(writes).await {
+            Ok(written) => Ok(Some(matches!(written, Self::Written(_)))),
+            Err(error) if error.failed() == FailedKind::Refused => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+
     /// That the first of `writes` whose key `kv` reads at another
     /// versionstamp than it expects was not at it, or `None` where each is
     /// at what it expects by now.
@@ -226,7 +250,6 @@ impl Together {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::FailedKind;
     use crate::memory::MemoryKv;
     use crate::testing::{a_credential, now};
 
