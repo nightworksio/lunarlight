@@ -15,6 +15,7 @@ import {
     longerThan,
     lower,
     trimmed,
+    trimmedEnd,
     utf8,
 } from '@nightworksio/lunarlight-shared';
 import { base64 } from '@nightworksio/lunarlight-encoding';
@@ -417,10 +418,7 @@ function writeBare(bare: Bare): string {
         case 'decimal': {
             const sign = bare.thousandths < 0 ? '-' : '';
             const magnitude = Math.abs(bare.thousandths);
-            const fraction =
-                String(magnitude % 1000)
-                    .padStart(3, '0')
-                    .replace(/0+$/, '') || '0';
+            const fraction = trimmedEnd(String(magnitude % 1000).padStart(3, '0'), '0') || '0';
             return `${sign}${Math.floor(magnitude / 1000)}.${fraction}`;
         }
         case 'string':
