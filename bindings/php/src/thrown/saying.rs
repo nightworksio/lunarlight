@@ -117,7 +117,7 @@ impl<T: RegisteredClass> Made<T> {
         feature = "toml",
         feature = "trace",
         feature = "units",
-        feature = "webhook",
+        feature = "webhook-sign",
         feature = "yaml"
     ))]
     pub(crate) fn of(fields: T, error: &impl lunarlight_said::Says) -> Self {
