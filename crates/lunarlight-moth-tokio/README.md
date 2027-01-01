@@ -106,8 +106,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
   starts, and of the processes that share its database the one that
   claims a run there runs it, for the last instant it missed or the
   moment named; `Server`, which keeps no database, runs each itself.
-- **It runs a job an answer or a job wakes**, at the instant its `Wake`
-  names, as [Wakes](#wakes) says.
+- **It runs a job an answer or a job wakes**, at the instant its
+  `Wake` names, as Wakes says.
 - **It streams a body** its handler reads, or writes, piece by piece, as
   `hyper` has it. A connection past its life is kept until that body
   ended, and no longer than the time `Limits::reading` or
