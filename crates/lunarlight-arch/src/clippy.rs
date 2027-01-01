@@ -52,19 +52,19 @@ pub fn written(workspace: &str, reason: &str, bans: Bans) -> Option<String> {
         Bans::Lifts(lifted) => (false, lifted),
         Bans::Own => (true, &[]),
     };
-    let mut text = format!("{reason}{WRITTEN}\n");
+    let mut made = format!("{reason}{WRITTEN}\n");
     let mut keep = |line: &str| {
-        text.push_str(line);
-        text.push('\n');
+        made.push_str(line);
+        made.push('\n');
     };
     // The blank lines and comments read since the last setting, which go
     // with the line that follows them.
     let mut above: Vec<&str> = Vec::new();
     // Whether the lines read are the items of a list of bans.
-    let mut listed = false;
+    let mut within = false;
     for line in workspace.lines() {
-        if listed {
-            listed = !line.starts_with(']');
+        if within {
+            within = !line.starts_with(']');
             let lifts = banned(line).iter().any(|path| lifted.contains(path));
             if !every && !lifts {
                 keep(line);
@@ -78,14 +78,14 @@ pub fn written(workspace: &str, reason: &str, bans: Bans) -> Option<String> {
                     keep(held);
                 }
             }
-            listed = lists && line.trim_end().ends_with('[');
+            within = lists && line.trim_end().ends_with('[');
             if !lists || !every {
                 keep(line);
             }
         }
     }
     above.into_iter().for_each(keep);
-    Some(text)
+    Some(made)
 }
 
 /// How a crate's own file `own` differs from what [`written`] makes of it,
