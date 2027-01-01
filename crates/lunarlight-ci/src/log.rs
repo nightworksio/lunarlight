@@ -89,12 +89,17 @@ pub fn inert(text: &str) -> String {
 #[must_use]
 pub fn continuing(line: &str, text: &str) -> String {
     let alone = inert(text);
-    let together = inert(&[line, text].concat());
-    if together == [inert(line), alone.clone()].concat() {
+    if continues(line, text, &alone) {
         alone
     } else {
         format!("\n{alone}")
     }
+}
+
+/// Whether `line` and `text`, which is `alone` once it is made inert, are
+/// made inert together as each is alone.
+fn continues(line: &str, text: &str, alone: &str) -> bool {
+    inert(&[line, text].concat()) == [inert(line).as_str(), alone].concat()
 }
 
 /// The line a stream of a log has open, which a runner reads whole however
@@ -115,7 +120,8 @@ pub fn continuing(line: &str, text: &str) -> String {
 /// ```
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct LogLine {
-    /// What the open line holds so far, as it was given.
+    /// A line that the next write continues as it continues the open one:
+    /// what [`carried`] keeps of it, a few characters at most.
     open: String,
 }
 
@@ -124,22 +130,52 @@ impl LogLine {
     /// `ended` says that a line break is written after it, which the caller
     /// writes.
     pub fn written(&mut self, text: &str, ended: bool) -> String {
-        let written = continuing(&self.open, text);
-        let line = if written == inert(text) {
-            [self.open.as_str(), text].concat()
+        let alone = inert(text);
+        let (written, line) = if continues(&self.open, text, &alone) {
+            (alone, [self.open.as_str(), text].concat())
         } else {
-            text.to_owned()
+            (format!("\n{alone}"), text.to_owned())
         };
-        self.open = if ended {
-            String::new()
-        } else {
-            line.rsplit(['\r', '\n'])
-                .next()
-                .unwrap_or_default()
-                .to_owned()
-        };
+        let line = line.rsplit(['\r', '\n']).next().unwrap_or_default();
+        self.open = if ended { String::new() } else { carried(line) };
         written
     }
+}
+
+/// The shortest line that every text continues as it continues `line`, so a
+/// line that is written in many pieces is neither read again nor held whole.
+///
+/// A line tells of itself whether something stands on it already, which is an
+/// `x` here, and what its end may still become with the next text: the `::`
+/// or the colour of its start, or the `##` and the name of a command that
+/// starts anywhere. White space and whole colours at its start tell nothing.
+fn carried(line: &str) -> String {
+    let line: String = line
+        .chars()
+        .filter(|character| !unprintable(*character))
+        .collect();
+    let rest = line.get(leading(&line)..).unwrap_or_default();
+    let code = rest.strip_prefix("\u{1b}[");
+    let digit = |character: char| character.is_ascii_digit() || character == ';';
+    if matches!(rest, "" | ":" | "\u{1b}") {
+        return rest.to_owned();
+    }
+    if code.is_some_and(|code| code.chars().all(digit)) {
+        return "\u{1b}[".to_owned();
+    }
+    let mut ends = rest.char_indices().filter_map(|(at, _)| rest.get(at..));
+    let end = ends.find(|end| starts_command(end)).unwrap_or_default();
+    format!("x{end}")
+}
+
+/// Whether `end` is the start of a command that starts anywhere in a line, up
+/// to the `[` after its name.
+fn starts_command(end: &str) -> bool {
+    let named = |after: &str| {
+        let mut starts = ANYWHERE.iter().filter_map(|name| name.get(..after.len()));
+        starts.any(|start| start.eq_ignore_ascii_case(after))
+    };
+    end == "#" || end.strip_prefix("##").is_some_and(named)
 }
 
 /// The JSON `text` on one line of a log, which no runner reads as a
@@ -491,14 +527,92 @@ mod tests {
         assert_eq!(line.written("  ", false), "  ");
         assert_eq!(line.written(":", false), ":");
         assert_eq!(line.written(":error::x", false), "\n:error::x");
-        assert_eq!(line.open, ":error::x");
+        assert_eq!(line.open, "x");
         assert_eq!(line.written("done", true), "done");
         assert_eq!(line.open, "");
         assert_eq!(line.written("a\n:", false), "a\n:");
         assert_eq!(line.open, ":");
         assert_eq!(line.written(":x\r\nb", false), "\n:x\r\nb");
-        assert_eq!(line.open, "b");
+        assert_eq!(line.open, "x");
         assert_eq!(line.written("\r", false), "\r");
+        assert_eq!(line.open, "");
+    }
+
+    #[test]
+    fn what_is_held_of_a_line_is_what_its_end_may_become() {
+        for (line, held) in [
+            ("", ""),
+            (" \t\u{1b}[1;31m ", ""),
+            (" :", ":"),
+            ("::", "x"),
+            (" \u{1b}", "\u{1b}"),
+            ("\u{1b}[", "\u{1b}["),
+            (" \u{1b}[1;2", "\u{1b}["),
+            ("\u{1b}[1K", "x"),
+            ("a", "x"),
+            ("a:", "x"),
+            ("#", "x#"),
+            ("a\u{200b}###", "x##"),
+            ("##V\u{200b}S", "x##VS"),
+            ("##vso", "x##vso"),
+            ("##vsoa", "x"),
+            ("##vs #", "x#"),
+            ("é##teamcit", "x##teamcit"),
+            ("##é", "x"),
+        ] {
+            assert_eq!(carried(line), held, "{line:?}");
+        }
+    }
+
+    /// What is written of `texts`, each continuing the whole of the line the
+    /// ones before it leave open.
+    fn continuing_the_whole_line(texts: &[&str]) -> Vec<String> {
+        let mut open = String::new();
+        let written = |text: &&str| {
+            let written = continuing(&open, text);
+            if written != inert(text) {
+                open.clear();
+            }
+            open.push_str(text);
+            if let Some(at) = open.rfind(['\r', '\n']) {
+                open.drain(..=at);
+            }
+            written
+        };
+        texts.iter().map(written).collect()
+    }
+
+    #[test]
+    fn a_line_written_in_pieces_is_written_as_if_all_of_it_were_held() {
+        let pieces = [
+            ":", "#", "[", "v", "\u{1b}", "1", "m", " ", "x", "\n", "\u{200b}", "::x", "##VSO[a",
+        ];
+        for first in pieces {
+            for second in pieces {
+                for third in pieces {
+                    for fourth in pieces {
+                        let texts = [first, second, third, fourth];
+                        let mut line = LogLine::default();
+                        let written = texts.map(|text| line.written(text, false));
+                        let whole = continuing_the_whole_line(&texts);
+                        assert_eq!(written.as_slice(), whole, "{texts:?}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_line_that_never_ends_is_held_in_a_few_characters() {
+        let mut line = LogLine::default();
+        for _ in 0..100_000 {
+            assert_eq!(line.written(".", false), ".");
+        }
+        assert_eq!(line.open, "x");
+        assert_eq!(line.written("\u{1b}[", true), "\u{1b}[");
+        for _ in 0..1_000 {
+            assert_eq!(line.written(" \u{1b}[1m", false), " \u{1b}[1m");
+        }
         assert_eq!(line.open, "");
     }
 }
