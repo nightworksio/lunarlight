@@ -29,7 +29,7 @@ we do not help with. It is a request, and no term of a contribution.
   after, so that it goes out in a minor release and never in a patch.
 - **[just](https://just.systems)** runs the gates.
 - **cargo-nextest** runs the suite and **cargo-llvm-cov** measures it.
-  **cargo-deny**, **cargo-audit**, **typos**, **lychee**,
+  **cargo-deny**, **cargo-audit**, **osv-scanner**, **typos**, **lychee**,
   **markdownlint-cli2**, **gitleaks**, **actionlint**, **zizmor** and
   **shellcheck** run the checks beside it, and **cargo-mutants** the
   mutants. A recipe whose tool is missing fails; none is skipped.

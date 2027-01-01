@@ -315,7 +315,7 @@ jobs:
       # release train takes no commit without that run green. `just deny` and
       # `just advisories` run the same, for every one.
       supply-chain-setup: php node
-      supply-chain-tools: cargo-deny cargo-audit uv
+      supply-chain-tools: cargo-deny cargo-audit uv osv-scanner
       supply-chain: |
         cargo deny --locked check bans licenses sources
         .github/scripts/advisories.sh --since "$BASE"
