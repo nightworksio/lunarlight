@@ -24,6 +24,9 @@ The others are in [L2 engines](l2.md),
   UTF-8, or UTF-16. Bytes that are not UTF-8 and declare ISO-8859-1,
   windows-1252 or US-ASCII are read as Windows-1252, as WHATWG reads all
   three. JSON is read only as UTF-8. An error's place counts in the bytes.
+- White space before the XML declaration and a comment that holds `--` are
+  no XML, and real feeds have them, so both are passed over. Every other
+  text that is not well formed is refused.
 - A text is given as the feed declares it, plain, HTML or XHTML. Turning
   HTML into anything else is the caller's.
 - A relative link is read against its `xml:base` and the address the feed

@@ -17,8 +17,10 @@
 //! "markup", "value" }`, a time is RFC 3339 in UTC with a `Z` and with as
 //! many digits of a second as it has, and a field that is missing is
 //! `null`. `unreadable` beside the entries is how many nest too deep and
-//! are passed over, and is left out where none does. An error is its kind, and for `too_large` `most_bytes` beside
-//! it, the most bytes that were read: the limit that held.
+//! are passed over, and is left out where none does. An error is its kind,
+//! beside it its place, `at` in the bytes given from 0 and `line` from 1,
+//! and for `too_large` `most_bytes`, the most bytes that were read: the
+//! limit that held.
 //!
 //! A case whose `input` holds `answers` in place of `text`, each below
 //! `poll/`, is a feed read back by a poll. `input` is `{
@@ -41,8 +43,8 @@
 //! answered by its `Date`, an RFC 3339 time as `Timestamp` writes it, or
 //! `null`, the URL of every page asked for, and the headers the address is
 //! asked only for a change with, `[name, value]` pairs, with `unreadable`
-//! as a feed has it, of every page read. An error is the
-//! kind of a page that is no feed, as above, or `refused`. A page too long
+//! as a feed has it, of every page read. An error is the kind of a page
+//! that is no feed, without its place, or `refused`. A page too long
 //! names the least of the most bytes read of it and the limits' bytes.
 
 #[cfg(test)]
@@ -96,7 +98,12 @@ mod runner {
     fn answer(input: &Input) -> Json {
         match read(&input.bytes(), &input.options()) {
             Ok(feed) => json!({ "ok": shown(&feed) }),
-            Err(error) => refused(error.reason()),
+            Err(error) => {
+                let mut answer = refused(error.reason());
+                answer["at"] = json!(error.at());
+                answer["line"] = json!(error.line());
+                answer
+            }
         }
     }
 

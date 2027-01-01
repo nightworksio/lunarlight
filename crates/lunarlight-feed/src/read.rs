@@ -22,9 +22,10 @@ const WINDOWS_1252: [&[u8]; 3] = [b"iso-8859-1", b"windows-1252", b"us-ascii"];
 /// by a first `<`. Bytes that are not UTF-8, and whose XML declaration
 /// names ISO-8859-1, windows-1252 or US-ASCII, are read as Windows-1252,
 /// as an old site's feed often is. JSON is read only as UTF-8, as RFC 8259
-/// has it sent. A byte order mark at the start is passed over, and every
+/// has it sent. A byte order mark at the start is passed over, and white
+/// space after it, which XML allows nowhere before its declaration. Every
 /// place an error gives counts in the bytes given, from the first, the
-/// mark included, whatever they decode into.
+/// mark and the space included, whatever they decode into.
 ///
 /// # Errors
 ///
@@ -44,7 +45,13 @@ pub fn read(bytes: &[u8], options: &Options) -> Result<Feed, Error> {
     // What is left once the start is trimmed is the end of the text.
     let at = text.len().saturating_sub(start.len());
     let read = match start.chars().next() {
-        Some('<') => xml::read(text, options),
+        Some('<') => {
+            let rest = text.trim_start_matches(lunarlight_xml::is_space);
+            let passed = text.len().saturating_sub(rest.len());
+            xml::read(rest, options).map_err(|error| {
+                Error::new(error.reason(), text, passed.saturating_add(error.at()))
+            })
+        }
         Some('{') if decoded.encoding() == Encoding::Utf8 => json::read(text, options),
         Some('{') => Err(Error::new(Kind::Encoding, text, at)),
         _ => Err(Error::new(Kind::NotAFeed, text, at)),
@@ -83,10 +90,11 @@ fn decode(bytes: &[u8], most: usize) -> Result<Decoded<'_>, Error> {
 }
 
 /// The encoding the XML declaration `bytes` open with names, if they open
-/// with one that names one. It is read in the bytes, before they are
-/// text: a declaration is written in ASCII whatever the encoding is.
+/// with one that names one, white space before it passed over. It is read
+/// in the bytes, before they are text: a declaration is written in ASCII
+/// whatever the encoding is.
 fn declared(bytes: &[u8]) -> Option<&[u8]> {
-    let rest = bytes.strip_prefix(b"<?xml")?;
+    let rest = bytes.trim_ascii_start().strip_prefix(b"<?xml")?;
     // `<?xml-stylesheet` is an instruction, not the declaration.
     if !rest.first()?.is_ascii_whitespace() {
         return None;
@@ -132,6 +140,28 @@ mod tests {
         assert_eq!(rss.format(), Format::Rss);
         let json = br#" {"version": "https://jsonfeed.org/version/1.1", "items": []}"#;
         assert_eq!(read(json, &Options::new()).unwrap().format(), Format::Json);
+    }
+
+    #[test]
+    fn white_space_before_the_declaration_is_passed_over_and_counted() {
+        let rss = "<?xml version=\"1.0\"?>\n<rss><channel><title>A</title></channel></rss>";
+        for space in ["", " ", "\n", "\r\n\t ", "\u{feff}", "\u{feff}\n"] {
+            assert_eq!(title(format!("{space}{rss}").as_bytes()), "A", "{space:?}");
+        }
+        let broken = "<?xml version=\"1.0\"?>\n<rss></x>";
+        for (space, at, line) in [("", 27, 2), ("\n \n", 30, 4), ("\u{feff}\n", 31, 3)] {
+            assert_eq!(
+                refused(format!("{space}{broken}").as_bytes(), &Options::new()),
+                (Kind::Xml(lunarlight_xml::Kind::Mismatched), at, line),
+                "{space:?}"
+            );
+        }
+        // Another space than XML's is text before the root, and is refused
+        // where it is.
+        assert_eq!(
+            refused(format!("\n\u{a0}{rss}").as_bytes(), &Options::new()),
+            (Kind::Xml(lunarlight_xml::Kind::OutsideRoot), 1, 2)
+        );
     }
 
     #[test]
@@ -226,7 +256,11 @@ mod tests {
             declared(b"<?xml version=\"1.0\"?><a encoding=\"x\"/>"),
             None
         );
-        assert_eq!(declared(b" <?xml encoding=\"x\"?>"), None);
+        assert_eq!(
+            declared(b" \r\n<?xml encoding=\"x\"?>"),
+            Some(b"x".as_slice())
+        );
+        assert_eq!(declared(b"x<?xml encoding=\"x\"?>"), None);
     }
 
     #[test]

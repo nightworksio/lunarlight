@@ -25,7 +25,9 @@ Nothing is fetched: the caller fetches the feed and hands over its
 bytes.
 
 The bytes are read as XML tells its encoding: UTF-8, or UTF-16 by
-its mark or its first `<`. An old site's feed that declares
+its mark or its first `<`. White space before the XML declaration, which
+XML does not allow and real feeds have, is passed over, and so is a
+comment that holds `--`. An old site's feed that declares
 ISO-8859-1, windows-1252 or US-ASCII and is not UTF-8 is read as
 Windows-1252, as a browser reads it. JSON Feed is UTF-8 alone.
 
