@@ -1,0 +1,28 @@
+{
+  "component": "catalog",
+  "case": "render/a-value-in-a-line-read-from-the-right",
+  "input": {
+    "catalogs": [
+      {
+        "catalog.toml": "prefix = \"acme\"\n",
+        "en.toml": "[a]\nnote = \"Said.\"\nmessage = 'sent {$x}'\narguments.x = { kind = \"text\", shown = \"public\", holds = \"name\" }\n",
+        "he.toml": "[a]\nmessage = '\u05e0\u05e9\u05dc\u05d7 {$x}'\nstate = \"reviewed\"\nsource = \"6af130e2a66fd4a5\"\n"
+      }
+    ],
+    "said": {
+      "id": "acme.a",
+      "public": {
+        "x": {
+          "text": "a"
+        }
+      }
+    },
+    "language": "he"
+  },
+  "expect": {
+    "ok": {
+      "text": "\u05e0\u05e9\u05dc\u05d7 \u2068a\u2069",
+      "language": "he"
+    }
+  }
+}

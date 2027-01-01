@@ -1,0 +1,35 @@
+{
+  "component": "catalog",
+  "case": "render/a-message-within-one",
+  "input": {
+    "catalogs": [
+      {
+        "catalog.toml": "prefix = \"acme\"\n",
+        "en.toml": "[a]\nnote = \"Said.\"\nmessage = 'not sent: {$b}'\narguments.b = { kind = \"message\", shown = \"public\" }\n",
+        "nl.toml": "[a]\nmessage = 'niet verstuurd: {$b}'\nstate = \"reviewed\"\nsource = \"d7462d62d7ca404e\"\n"
+      },
+      {
+        "catalog.toml": "prefix = \"shop\"\n",
+        "en.toml": "[a]\nnote = \"Said.\"\nmessage = 'closed'\n",
+        "nl.toml": "[a]\nmessage = 'gesloten'\nstate = \"reviewed\"\nsource = \"c3eefb58d7c42440\"\n"
+      }
+    ],
+    "said": {
+      "id": "acme.a",
+      "public": {
+        "b": {
+          "said": {
+            "id": "shop.a"
+          }
+        }
+      }
+    },
+    "language": "nl"
+  },
+  "expect": {
+    "ok": {
+      "text": "niet verstuurd: gesloten",
+      "language": "nl"
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "component": "catalog",
+  "case": "render/one-of-a-plural",
+  "input": {
+    "catalogs": [
+      {
+        "catalog.toml": "prefix = \"acme\"\n",
+        "en.toml": "[a]\nnote = \"Said.\"\nmessage = '.input {$n :integer} .match $n one {{{$n} key}} * {{{$n} keys}}'\narguments.n = { kind = \"whole\", shown = \"public\" }\n",
+        "nl.toml": "[a]\nmessage = '.input {$n :integer} .match $n one {{{$n} sleutel}} * {{{$n} sleutels}}'\nstate = \"reviewed\"\nsource = \"fae19017f95c3112\"\n"
+      }
+    ],
+    "said": {
+      "id": "acme.a",
+      "public": {
+        "n": {
+          "whole": 1
+        }
+      }
+    },
+    "language": "nl"
+  },
+  "expect": {
+    "ok": {
+      "text": "1 sleutel",
+      "language": "nl"
+    }
+  }
+}
