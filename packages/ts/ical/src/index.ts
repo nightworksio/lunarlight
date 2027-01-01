@@ -38,15 +38,7 @@ export {
 export { Expansion, MOST_OCCURRENCES, Occurrence, Window } from './expand.ts';
 export { Alarms, type Firing, MOST_FIRINGS, MOST_FIRINGS_TRIED } from './fired.ts';
 export { FreeBusy } from './freebusy.ts';
-export {
-    Limits,
-    MOST_BYTES,
-    MOST_COMPONENTS,
-    MOST_DEPTH,
-    MOST_LINE_BYTES,
-    MOST_PARAMS,
-    MOST_PROPERTIES,
-} from './limits.ts';
+export { BYTES, COMPONENTS, DEPTH, Limits, LINE_BYTES, PARAMS, PROPERTIES } from './limits.ts';
 export { type ByDay, FREQUENCIES, type Frequency, Rule, WEEKDAYS } from './rule.ts';
 export { MOST_LINE_OCTETS, escaped, fold, unescaped } from './text.ts';
 export { Component, Param, Property } from './tree.ts';
