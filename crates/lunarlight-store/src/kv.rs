@@ -34,7 +34,7 @@ impl fmt::Debug for Stamped {
     }
 }
 
-/// The longest key every store keeps, in bytes: the bytes of its parts and
+/// The longest key a store keeps, in bytes: the bytes of its parts and
 /// one for each part, as a store that closes each part with a byte writes it.
 ///
 /// It is the one bound a program holds its keys to, whatever store it runs
@@ -42,8 +42,9 @@ impl fmt::Debug for Stamped {
 /// writes a byte three ways and `DynamoDB`'s sort key among them. A store
 /// refuses a longer key with the same words and kind on every backend, so a
 /// key that is too long is found where the program is tried, not where it
-/// first meets the strictest store. A store that keeps a key over several
-/// of the store beneath takes less, as its [`Kv::most_key`] says.
+/// first meets the strictest store. Two kinds take less, as their
+/// [`Kv::most_key`] says: a store that keeps a key over several of the store
+/// beneath, and one whose host gives a key a shorter name, as Fastly does.
 pub const MOST_KEY_BYTES: usize = 512;
 
 /// How long `key` is, as [`MOST_KEY_BYTES`] counts it: the bytes of its parts
@@ -117,7 +118,8 @@ lunarlight_port::port! {
     /// counts them, and a value at most [`most_value`](Kv::most_value): every
     /// store refuses a longer one before it asks anything of what it is kept
     /// in, through [`key_held`] and [`value_held`]. Every store keeps a key of
-    /// [`MOST_KEY_BYTES`] but one that keeps a key over several of another's.
+    /// [`MOST_KEY_BYTES`] but one that keeps a key over several of another's,
+    /// and one whose host's names are shorter.
     ///
     /// Nothing here writes without a condition. A write that takes no account of
     /// what is there loses whatever another writer put there in between, and the
@@ -308,7 +310,8 @@ lunarlight_port::port! {
 
         /// The longest key it keeps, as [`key_bytes`] counts it:
         /// [`MOST_KEY_BYTES`], or less for a store that keeps a key over
-        /// several of the store beneath, which adds parts to it.
+        /// several of the store beneath, which adds parts to it, and for one
+        /// whose host names an item in fewer bytes.
         fn most_key(&self) -> usize => most_key_erased {
             MOST_KEY_BYTES
         }
