@@ -249,7 +249,12 @@ impl Session {
         random: Option<&Zval>,
     ) -> Result<Self, PhpException> {
         let (token, random) = (token.text()?, randomizer(random)?);
-        let session = discord::Session::new(token, identify.0.clone(), settings.0.clone(), Drawn);
+        let session = discord::Session::new(
+            token,
+            identify.0.clone(),
+            settings.0.clone(),
+            Drawn::default(),
+        );
         Ok(Self { session, random })
     }
 
@@ -272,7 +277,8 @@ impl Session {
         let (token, random) = (token.text()?, randomizer(random)?);
         let (identify, settings, left) =
             (identify.0.clone(), settings.0.clone(), resumable.0.clone());
-        let session = discord::Session::resume_from(token, identify, settings, Drawn, left);
+        let session =
+            discord::Session::resume_from(token, identify, settings, Drawn::default(), left);
         Ok(Self { session, random })
     }
 

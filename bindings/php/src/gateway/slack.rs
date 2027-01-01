@@ -160,7 +160,7 @@ impl Session {
         random: Option<&Zval>,
     ) -> Result<Self, PhpException> {
         let (token, random) = (token.text()?, randomizer(random)?);
-        let session = slack::Session::new(token, settings.0.clone(), Drawn);
+        let session = slack::Session::new(token, settings.0.clone(), Drawn::default());
         let session = session.map_err(|refused| GatewayError::thrown(refused, None))?;
         Ok(Self { session, random })
     }

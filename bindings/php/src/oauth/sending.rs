@@ -3,8 +3,8 @@
 //!
 //! The provider's keys and an introspection are fetched inside the crate,
 //! which sends through a port that is `Sync`. A PHP value is not, so the
-//! callable is kept for the thread the call runs on, as `Drawn` keeps a
-//! randomizer, and a send on another thread finds none and is unanswered.
+//! callable is lent for the call (`lent`), as a randomizer is, and the port
+//! holds where: a send on another thread finds none and is unanswered.
 //! Whatever the callable throws is nothing answered, as in every language:
 //! it is taken, so the crate goes on, and kept as the throwable before the
 //! `OAuthError` the crate answers. An answer that is no `Response` is the
@@ -20,43 +20,34 @@ use ext_php_rs::types::{ZendCallable, ZendObject, Zval};
 use ext_php_rs::zend::ExecutorGlobals;
 use lunarlight_http::{HttpError, UnansweredKind};
 
-use crate::failure;
 use crate::http::{Request, Response, held_by};
+use crate::lent::{At, Lent};
+use crate::{calling, failure};
 
-/// What the call running on this thread was handed to send with, what it
-/// threw where it threw, and what failed where it answered no response.
+/// What a call was handed to send with, what it threw where it threw, and
+/// what failed where it answered no response.
 struct Handed {
-    send: Option<Zval>,
-    thrown: Option<ZBox<ZendObject>>,
-    failed: Option<PhpException>,
+    send: Zval,
+    thrown: RefCell<Option<ZBox<ZendObject>>>,
+    failed: RefCell<Option<PhpException>>,
 }
 
-thread_local! {
-    static HANDED: RefCell<Handed> = const {
-        RefCell::new(Handed {
-            send: None,
-            thrown: None,
-            failed: None,
-        })
-    };
-}
-
-/// A client that sends each request through what the call running on its
-/// thread was handed.
-pub(super) struct Sent;
+/// A client that sends each request through what the call it is made for
+/// was handed.
+pub(super) struct Sent(At);
 
 impl lunarlight_http::Http for Sent {
     fn send(
         &self,
         request: lunarlight_http::Request,
     ) -> impl Future<Output = Result<lunarlight_http::Response, HttpError>> + Send {
-        std::future::ready(sent(request))
+        std::future::ready(sent(self.0, request))
     }
 }
 
-/// The response the callable answers `request` with, or the error of a
-/// request nothing answered.
-fn sent(request: lunarlight_http::Request) -> Result<lunarlight_http::Response, HttpError> {
+/// The response the callable lent `at` answers `request` with, or the error
+/// of a request nothing answered.
+fn sent(at: At, request: lunarlight_http::Request) -> Result<lunarlight_http::Response, HttpError> {
     if let Some(refused) = request.unsendable() {
         return Err(refused);
     }
@@ -65,32 +56,24 @@ fn sent(request: lunarlight_http::Request) -> Result<lunarlight_http::Response, 
         &request.url,
         "the sender answered nothing",
     );
-    answered(request).ok_or(unanswered)
+    answered(at, request).ok_or(unanswered)
 }
 
-/// The response the callable answers `request` with, or none where it
+/// The response the callable lent `at` answers `request` with, or none where it
 /// threw, answered no `Response`, or there is none to call: a send on
 /// another thread than the call's, or after a sender answered no response
 /// before.
-fn answered(request: lunarlight_http::Request) -> Option<lunarlight_http::Response> {
-    // A clone of the callable, so that nothing is borrowed while PHP runs
-    // it: what it runs may check a token of its own.
-    let send = HANDED.with_borrow(|handed| {
-        let failed = handed.failed.is_some();
-        handed
-            .send
-            .as_ref()
-            .filter(|_| !failed)
-            .map(Zval::shallow_clone)
-    });
-    let callable = ZendCallable::new(send.as_ref()?).ok()?;
+fn answered(at: At, request: lunarlight_http::Request) -> Option<lunarlight_http::Response> {
+    // It is held while PHP runs the callable, and nothing is borrowed: what
+    // it runs may check a token of its own.
+    let held = at.lent::<Handed>();
+    let held = held.filter(|held| held.failed.borrow().is_none())?;
+    let callable = ZendCallable::new(&held.send).ok()?;
     let reads = request.reads();
     let handed = Request(Some(request)).into_zval(false).ok()?;
-    let answered = callable.try_call(vec![&handed]);
+    let answered = calling::call(&callable, vec![&handed]);
     if let Some(thrown) = ExecutorGlobals::take_exception() {
-        HANDED.with_borrow_mut(|handed| {
-            handed.thrown.get_or_insert(thrown);
-        });
+        held.thrown.borrow_mut().get_or_insert(thrown);
         return None;
     }
     let answered = answered.ok()?;
@@ -98,9 +81,7 @@ fn answered(request: lunarlight_http::Request) -> Option<lunarlight_http::Respon
     match held_by::<Response, _>(&answered, wanted, |response| response.0.as_ref()) {
         Ok(response) => Some(response.within(reads)),
         Err(failed) => {
-            HANDED.with_borrow_mut(|handed| {
-                handed.failed.get_or_insert(failed);
-            });
+            held.failed.borrow_mut().get_or_insert(failed);
             None
         }
     }
@@ -125,21 +106,18 @@ pub(super) fn sending<T, E>(
             "a callable that sends a Request was expected",
         ));
     }
-    let handed = Handed {
-        send: Some(send.shallow_clone()),
-        thrown: None,
-        failed: None,
-    };
-    // What was handed before is put back after, as a sender may check a
-    // token of its own while it sends for this one.
-    let before = HANDED.replace(handed);
-    let answered = work(&Sent);
-    let after = HANDED.replace(before);
-    if let Some(failed) = after.failed {
+    let handed = Lent::of(Handed {
+        send: send.shallow_clone(),
+        thrown: RefCell::new(None),
+        failed: RefCell::new(None),
+    });
+    let answered = work(&Sent(handed.at()));
+    if let Some(failed) = handed.value().failed.take() {
         return Err(failed);
     }
     answered.map_err(|error| {
-        let previous = after.thrown.and_then(|thrown| thrown.into_zval(false).ok());
+        let source = handed.value().thrown.take();
+        let previous = source.and_then(|source| source.into_zval(false).ok());
         thrown(error, previous)
     })
 }
