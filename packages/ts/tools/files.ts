@@ -46,7 +46,7 @@ export const PASSED_OVER = 'PASSED-OVER-BY-TS.md';
  * paths of the vectors below it: a marker at the top marks every vector, which the empty prefix
  * names.
  */
-export function crateOnlyIn(directory: string, marker = CRATE_ONLY): string[] {
+export function crateOnlyIn(directory: string, marker: string = CRATE_ONLY): string[] {
     return globSync(`**/${marker}`, { cwd: directory }).map((found) =>
         dirname(found) === '.' ? '' : `${dirname(found)}/`,
     );
