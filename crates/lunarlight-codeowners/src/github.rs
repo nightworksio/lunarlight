@@ -2,8 +2,11 @@
 //!
 //! GitHub's patterns follow gitignore, with what GitHub documents as not
 //! working left out: a pattern starting with `!` or `\#`, and `[ ]`. A `\`
-//! is left out too, as GitHub reads no escape. A line GitHub cannot read is
-//! skipped whole, and so is one that names an owner GitHub does not read.
+//! takes the next character as itself where that is a space, a tab, `\`,
+//! `#`, `[` or `]`, and nowhere else: GitHub's documentation does not say
+//! so, and its API does, in what it answers of a file with another `\` in
+//! it. A line GitHub cannot read is skipped whole, and so is one that names
+//! an owner GitHub does not read.
 
 use lunarlight_glob::{Glob, Options};
 
@@ -14,6 +17,12 @@ use crate::{Limits, Owner, Skipped};
 /// What begins a comment, a whole line's or the rest of one's after its
 /// pattern.
 const COMMENT: char = '#';
+
+/// What stands before a character that is taken as itself.
+const ESCAPE: char = '\\';
+
+/// The characters an [`ESCAPE`] may stand before.
+const ESCAPED: [char; 6] = [' ', '\t', ESCAPE, '#', '[', ']'];
 
 /// `text` read as GitHub reads it.
 pub(crate) fn read(text: &str, limits: Limits) -> Parts {
@@ -48,11 +57,12 @@ fn rule(line: &str, limits: Limits) -> Result<Option<Read<'_>>, Reason> {
     if line.len() > limits.most_line_bytes() {
         return Err(Reason::TooLong { bytes: line.len() });
     }
-    let mut words = line.split_whitespace();
-    let Some(pattern) = words.next().filter(|word| !word.starts_with(COMMENT)) else {
+    let (pattern, rest) = split(line.trim_start());
+    if pattern.is_empty() || pattern.starts_with(COMMENT) {
         return Ok(None);
-    };
-    let named: Vec<&str> = words
+    }
+    let named: Vec<&str> = rest
+        .split_whitespace()
         .take_while(|word| !word.starts_with(COMMENT))
         .collect();
     if named.len() > limits.most_owners() {
@@ -75,6 +85,37 @@ fn rule(line: &str, limits: Limits) -> Result<Option<Read<'_>>, Reason> {
     Ok(Some((pattern, owners, globs)))
 }
 
+/// `line` parted at its first white space that no [`ESCAPE`] takes: the
+/// pattern before it, and the rest.
+fn split(line: &str) -> (&str, &str) {
+    let mut escaped = false;
+    let end = line.find(|character: char| {
+        let ends = character.is_whitespace() && !escaped;
+        escaped = character == ESCAPE && !escaped;
+        ends
+    });
+    line.split_at(end.unwrap_or(line.len()))
+}
+
+/// Whether GitHub reads each character of `pattern`: no class, and no
+/// [`ESCAPE`] before a character that is none of [`ESCAPED`].
+fn read_whole(pattern: &str) -> Result<(), Reason> {
+    let mut characters = pattern.chars();
+    while let Some(character) = characters.next() {
+        if character == '[' {
+            return Err(Reason::Class);
+        }
+        if character == ESCAPE
+            && !characters
+                .next()
+                .is_some_and(|next| ESCAPED.contains(&next))
+        {
+            return Err(Reason::Escape);
+        }
+    }
+    Ok(())
+}
+
 /// The globs a path matches `pattern` by, any one of them, following
 /// gitignore: a `/` first or within anchors it at the root, and otherwise
 /// it matches at any depth; `**` stands for any directories; a `/` last
@@ -88,12 +129,7 @@ fn globs(pattern: &str) -> Result<Vec<Glob>, Reason> {
     if pattern.starts_with("\\#") {
         return Err(Reason::EscapedComment);
     }
-    if pattern.contains('[') {
-        return Err(Reason::Class);
-    }
-    if pattern.contains('\\') {
-        return Err(Reason::Escape);
-    }
+    read_whole(pattern)?;
     let (rooted, body) = pattern
         .strip_prefix('/')
         .map_or((false, pattern), |body| (true, body));
@@ -118,14 +154,17 @@ fn globs(pattern: &str) -> Result<Vec<Glob>, Reason> {
     };
     written
         .iter()
-        .map(|glob| Glob::with(glob, Options::new()).map_err(|_| Reason::PatternTooLong))
+        .map(|glob| {
+            let options = Options::new().escapes(true);
+            Glob::with(glob, options).map_err(|_| Reason::PatternTooLong)
+        })
         .collect()
 }
 
 /// `rules` written as GitHub reads them: each its pattern and its owners,
-/// on a line of its own. A pattern GitHub reads holds no space and does not
-/// start with `#`, and an owner it reads does not either, so each is
-/// written as it is.
+/// on a line of its own. A pattern is kept as it was written, its escapes
+/// too, so it holds no other space and does not start with `#`, and an
+/// owner GitHub reads does not either: each is written as it is.
 pub(crate) fn write(rules: &[Rule]) -> String {
     let mut written = String::new();
     for rule in rules {

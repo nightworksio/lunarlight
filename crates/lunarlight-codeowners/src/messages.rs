@@ -123,7 +123,7 @@ pub(crate) const fn reason_class() -> Message<'static> {
 
 /// GitHub is the name of a service and stays as it is. A pattern says which paths a line is about.
 pub(crate) const fn reason_escape() -> Message<'static> {
-    Message::plain("codeowners.reason.escape", "GitHub does not read `\\` in a pattern")
+    Message::plain("codeowners.reason.escape", "GitHub reads `\\` in a pattern only before a space, a tab, `\\`, `#`, `[` or `]`")
 }
 
 /// A pattern says which paths a line is about.
