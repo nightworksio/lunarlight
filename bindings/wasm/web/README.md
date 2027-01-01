@@ -30,9 +30,10 @@ const push = await sender.request(webpush.Subscription.fromJson(stored), webpush
   `webhook.vendors` names the catalogue's vendors, which
   [webhook-vendors.md](https://github.com/nightworksio/lunarlight/blob/main/.docs/webhook-vendors.md)
   lists.
-- `bytes`, `clock`, `crypto`, `http` and `secret` are the packages the
-  values they take and give are made of: bytes, a clock, a key, a request
-  with its answer, and a secret. `signing` holds `sign`, `verify`,
+- `shared`, `encoding`, `clock`, `crypto`, `http` and `secret` are the
+  packages the values they take and give are made of: bytes and the texts
+  that write them, a clock, a key, a request with its answer, and a
+  secret. `signing` holds `sign`, `verify`,
   `sealPush`, `publicOf` and `drawn`, from
   `@nightworksio/lunarlight-crypto-rustcrypto`: what a `webpush.Sender`
   signs and seals with where it is handed nothing else, a private key's
