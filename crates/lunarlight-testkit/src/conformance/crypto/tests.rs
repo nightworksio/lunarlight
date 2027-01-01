@@ -1,7 +1,8 @@
 use std::sync::atomic::{AtomicU8, Ordering};
 
 use lunarlight_crypto::{
-    AGREED_LENGTH, AGREEMENT_PUBLIC_LENGTH, BOX_SEAL_BYTES, BoxPrivateKey, BoxPublicKey, PublicKey,
+    AGREED_LENGTH, AGREEMENT_PUBLIC_LENGTH, Algorithm, BOX_SEAL_BYTES, BoxPrivateKey, BoxPublicKey,
+    PrivateKey, PublicKey, SigningKey, VerifyingKey,
 };
 
 use super::boxed::box_key;
@@ -36,6 +37,12 @@ enum Flaw {
     SignsShort,
     /// It leaves the last byte off a signature by a private key.
     SignsPrivateShort,
+    /// It leaves the last byte off a signature on P-384.
+    SignsWideShort,
+    /// It leaves out RSA over SHA-256, which every one is asked for.
+    LeavesOutRs256,
+    /// It leaves out each algorithm an implementation may, as it may.
+    LeavesOutWhatItMay,
     /// It signs one message another way each time.
     SignsAtRandom,
     /// It signs over SHA-1, which is only ever checked.
@@ -145,6 +152,27 @@ impl Flawed {
     fn counted(&self) -> u8 {
         self.2.fetch_add(1, Ordering::Relaxed).wrapping_add(1)
     }
+
+    /// Refuses `algorithm` where it leaves it out.
+    fn carries_out(&self, algorithm: Algorithm) -> Result<(), CryptoError> {
+        let out = match self.1 {
+            Flaw::LeavesOutRs256 => algorithm == Algorithm::RsaPkcs1Sha256,
+            Flaw::LeavesOutWhatItMay => matches!(
+                algorithm,
+                Algorithm::RsaPkcs1Sha384
+                    | Algorithm::RsaPkcs1Sha512
+                    | Algorithm::RsaPssSha384
+                    | Algorithm::RsaPssSha512
+                    | Algorithm::EcdsaP384Sha256
+                    | Algorithm::EcdsaP384Sha384
+            ),
+            _ => false,
+        };
+        if out {
+            return Err(CryptoError::Unsupported { algorithm });
+        }
+        Ok(())
+    }
 }
 
 impl Signer for Flawed {
@@ -154,6 +182,7 @@ impl Signer for Flawed {
         key: SigningKey<'_>,
         message: &[u8],
     ) -> Result<Vec<u8>, CryptoError> {
+        self.carries_out(algorithm)?;
         let mut signed = match self.0.sign(algorithm, key, message).await {
             Err(CryptoError::WrongKey { .. }) if self.is(Flaw::SignsWithAnyKey) => vec![0; 32],
             Err(CryptoError::WrongKey { algorithm, .. }) if self.is(Flaw::RefusesAsUnsupported) => {
@@ -176,6 +205,7 @@ impl Signer for Flawed {
         };
         if self.is(Flaw::SignsShort)
             || (self.is(Flaw::SignsPrivateShort) && matches!(key, SigningKey::Private(_)))
+            || (self.is(Flaw::SignsWideShort) && signed.len() == 96)
         {
             signed.pop();
         }
@@ -198,6 +228,7 @@ impl Verifier for Flawed {
         message: &[u8],
         signature: &[u8],
     ) -> Result<bool, CryptoError> {
+        self.carries_out(algorithm)?;
         let own = shared("HMAC_KEY", b"lunarlight-conformance-key").unwrap();
         let key = match key {
             VerifyingKey::Shared(_) if self.is(Flaw::HoldsUnderAnyKey) => {
@@ -565,6 +596,13 @@ fn the_fake_passes_every_suite_again_and_again() {
     }
 }
 
+/// What the port lets an implementation leave out is no fault of it.
+#[test]
+fn an_implementation_passes_without_the_algorithms_it_may_leave_out() {
+    let crypto = Flawed::new(Flaw::LeavesOutWhatItMay);
+    assert_eq!(finished(signing_conformance().run(&crypto)), Ok(()));
+}
+
 const WRONG_KEY: &str = "a key of another kind than the algorithm takes is a wrong key";
 const OTHER_FORM: &str = "a value of one form does not open as one of the other";
 const CHANGED_VALUE: &str = "a changed or cut sealed value does not open";
@@ -611,6 +649,21 @@ const EXPECTED: &[(Flaw, &[&str])] = &[
     (
         Flaw::SignsPrivateShort,
         &["a signature is as long as its algorithm writes it"],
+    ),
+    (
+        Flaw::SignsWideShort,
+        &[
+            "a signature by a private key holds under its public half alone",
+            "a signature is as long as its algorithm writes it",
+        ],
+    ),
+    (
+        Flaw::LeavesOutRs256,
+        &[
+            "a signature by a private key holds under its public half alone",
+            "a signature is as long as its algorithm writes it",
+            "a signature that cannot be read does not hold",
+        ],
     ),
     (
         Flaw::SignsAtRandom,
