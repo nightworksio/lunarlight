@@ -58,7 +58,7 @@ public final class Addressing {
             if (lead >= 0xf0) {
                 return 2;
             }
-            return lead >= 0xc0 || lead < 0x80 ? 1 : 0;
+            return (lead & 0xc0) == 0x80 ? 0 : 1;
         }
     }
 
