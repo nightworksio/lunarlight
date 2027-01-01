@@ -134,7 +134,8 @@ fn bearer_tokens_held_to_sessions_are_ended_with_their_subject_s() {
         get(&plain, "/api", bearing(&token)).status(),
         StatusCode::OK
     );
-    assert!(run(ports.kv.get(&["auth".to_owned()])).is_err());
+    let still = run(ports.kv.get(&["auth".to_owned()]));
+    assert_eq!(still.unwrap_err().kind(), "unavailable");
 }
 
 #[test]
