@@ -10,10 +10,8 @@
     "comment": "c"
   },
   "expect": {
-    "ok": {
-      "error": "mismatch",
-      "at": 6,
-      "line": 1
-    }
+    "error": "mismatch",
+    "at": 6,
+    "line": 1
   }
 }

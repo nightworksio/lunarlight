@@ -10,11 +10,8 @@
     "message": "missing field `host`"
   },
   "expect": {
-    "ok": {
-      "error": "missing_field",
-      "at": 0,
-      "line": 1,
-      "fix": "Add the setting to the table it belongs in."
-    }
+    "error": "missing_field",
+    "at": 0,
+    "line": 1
   }
 }

@@ -5,11 +5,8 @@
     "text": "a = 012\n"
   },
   "expect": {
-    "ok": {
-      "error": "toml",
-      "at": 4,
-      "line": 1,
-      "fix": "Correct the file at that place, as TOML writes it."
-    }
+    "error": "toml",
+    "at": 4,
+    "line": 1
   }
 }

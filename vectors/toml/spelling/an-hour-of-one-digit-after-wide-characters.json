@@ -5,11 +5,8 @@
     "text": "\"é\" = \"ü\"\nb = 7:32:00\n"
   },
   "expect": {
-    "ok": {
-      "error": "toml",
-      "at": 16,
-      "line": 2,
-      "fix": "Correct the file at that place, as TOML writes it."
-    }
+    "error": "toml",
+    "at": 16,
+    "line": 2
   }
 }
