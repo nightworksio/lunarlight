@@ -55,11 +55,18 @@ final class ConfigVectorsTest extends VectorsTestCase
         try {
             $answer = self::answered($format, $how, $input);
         } catch (ConfigError $refused) {
-            $answer = ['error' => $refused->reason, 'at' => $refused->at, 'line' => $refused->fileLine];
-            $answer = $where ? [...$answer, 'column' => $refused->column, 'path' => $refused->path()] : $answer;
-            $answer = $refused->fix === null ? $answer : [...$answer, 'fix' => $refused->fix];
+            if (!$where) {
+                return self::refusedAt($refused->reason, $refused->at, $refused->fileLine);
+            }
+            $answer = [
+                'error' => $refused->reason,
+                'at' => $refused->at,
+                'line' => $refused->fileLine,
+                'column' => $refused->column,
+                'path' => $refused->path(),
+            ];
 
-            return ['ok' => $answer];
+            return ['ok' => $refused->fix === null ? $answer : [...$answer, 'fix' => $refused->fix]];
         }
         self::assertFalse($where, 'a case of where/ asks for a refusal');
 

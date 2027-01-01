@@ -42,6 +42,19 @@ abstract class VectorsTestCase extends TestCase
         return $expected;
     }
 
+    /**
+     * A refusal as a vector writes one: its kind, and beside it the byte and the line it is at, each
+     * left out where it is at none.
+     *
+     * @return array<string, int|string>
+     */
+    final protected static function refusedAt(string $kind, ?int $at, ?int $line): array
+    {
+        $places = ['at' => $at, 'line' => $line];
+
+        return ['error' => $kind, ...array_filter($places, static fn(?int $place): bool => $place !== null)];
+    }
+
     #[DataProvider('vectors')]
     public function testTheVectorIsAnswered(string $path): void
     {
