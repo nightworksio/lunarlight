@@ -925,13 +925,9 @@ impl Repository {
     pub fn required_checks(&self, name: &str) -> Result<Requiring, Error> {
         let named = segment(name)?;
         let size = self.api().read_within().page_on(self.forge());
-        let branch = match self.forge() {
-            Forge::GitLab => format!("/repository/branches/{named}"),
-            Forge::GitHub | Forge::Forgejo => format!("/branches/{named}"),
-        };
         Ok(Requiring {
             repository: self.clone(),
-            branch: self.get(&branch),
+            branch: self.get(&self.branch_at(name)?),
             rules: List::new(
                 self,
                 &format!("/rules/branches/{named}?per_page={size}"),
