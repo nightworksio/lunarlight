@@ -1,5 +1,6 @@
 //! The canonical form of a tag.
 
+use crate::cldr::find;
 use crate::{Tag, registry};
 
 impl Tag {
@@ -13,7 +14,7 @@ impl Tag {
     #[must_use]
     pub fn canonical(&self) -> Self {
         let text = replaced(self);
-        registry::replacement("tag", &text)
+        find(registry::TAGS, &text)
             .unwrap_or(&text)
             .parse()
             .unwrap_or_else(|_| self.clone())
@@ -34,26 +35,26 @@ fn replaced(tag: &Tag) -> String {
 
     let mut variants = Vec::new();
     for variant in tag.variants() {
-        let variant = current("variant", variant.to_ascii_lowercase());
+        let variant = current(registry::VARIANTS, variant.to_ascii_lowercase());
         if !variants.contains(&variant) {
             variants.push(variant);
         }
     }
 
     let mut subtags = Vec::new();
-    subtags.extend(language.map(|language| current("language", language)));
+    subtags.extend(language.map(|language| current(registry::LANGUAGES, language)));
     subtags.extend(extlang);
     subtags.extend(lower(tag.script()));
-    subtags.extend(lower(tag.region()).map(|region| current("region", region)));
+    subtags.extend(lower(tag.region()).map(|region| current(registry::REGIONS, region)));
     subtags.extend(variants);
     subtags.extend(sorted(tag.extensions()));
     subtags.extend(lower(tag.rest()));
     subtags.join("-")
 }
 
-/// What `subtag` is called now.
-fn current(kind: &str, subtag: String) -> String {
-    registry::replacement(kind, &subtag).map_or(subtag, str::to_owned)
+/// What `subtag` is called, by the replacements `among`.
+fn current(among: &'static str, subtag: String) -> String {
+    find(among, &subtag).map_or(subtag, str::to_owned)
 }
 
 /// Each extension with its contents, in the order of their letters.

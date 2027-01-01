@@ -5,8 +5,12 @@ use super::*;
 #[test]
 fn no_replacement_is_itself_replaced() {
     let mut read = 0;
-    for (kind, before) in [("tag", ""), ("language", ""), ("region", "en-")] {
-        for (old, _) in registry::replacements(kind) {
+    for (among, before) in [
+        (registry::TAGS, ""),
+        (registry::LANGUAGES, ""),
+        (registry::REGIONS, "en-"),
+    ] {
+        for (old, _) in among.split(' ').filter_map(|word| word.split_once('=')) {
             let canonical = format!("{before}{old}").parse::<Tag>().unwrap().canonical();
             assert_eq!(canonical.canonical(), canonical, "{old}");
             read += 1;
