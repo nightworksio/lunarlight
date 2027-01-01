@@ -103,9 +103,9 @@ was told of, one the scrub knows, or a credential in a header or beside the
 name of one.
 
 The gate shares no code with what removes credentials, and reads a text as
-JSON, URLs, XML, Base64 and hexadecimal write one. A secret that nobody named,
-in a place nothing tells of, is found by neither: read a new recording before
-it is committed.
+JSON, URLs, XML, Base64, hexadecimal, quoted-printable and UTF-16 write one. A
+secret that nobody named, in a place nothing tells of, is found by neither:
+read a new recording before it is committed.
 
 ## Where it differs from the Rust crate
 

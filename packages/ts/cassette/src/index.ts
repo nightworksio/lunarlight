@@ -19,9 +19,9 @@
  * Scrubbing looks for what it knows, and what it does not know stays. So a recording is not handed
  * over while the leak gate finds in it a secret the recorder was told of, one the scrub knows, or a
  * credential in a header or beside the name of one. The gate shares no code with what removes
- * credentials, and reads a text as JSON, URLs, XML, Base64 and hexadecimal write one. A secret that
- * nobody named, in a place nothing tells of, is found by neither: read a new recording before it
- * is committed.
+ * credentials, and reads a text as JSON, URLs, XML, Base64, hexadecimal, quoted-printable and UTF-16
+ * write one. A secret that nobody named, in a place nothing tells of, is found by neither: read a new
+ * recording before it is committed.
  */
 
 export { type Body, Held, type Left, type Omission, OMISSIONS } from './body.ts';
