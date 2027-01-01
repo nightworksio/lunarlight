@@ -3,6 +3,7 @@
 use std::fmt;
 
 use lunarlight_said::{Message, Name, Says};
+use lunarlight_toml::dotted_path;
 
 use crate::messages;
 
@@ -152,7 +153,7 @@ impl Error {
         if self.path.is_empty() {
             return self.placed(&what);
         }
-        let path = dotted(&self.path);
+        let path = dotted_path(&self.path);
         self.placed(&messages::placed_path(&path, &what))
     }
 
@@ -170,24 +171,6 @@ impl Error {
             None => messages::placed_file(&self.file, what).into_owned(),
         }
     }
-}
-
-/// The key path `steps` as a dotted path is read back: a `.` or a `\` within
-/// a step has a `\` before it.
-fn dotted(steps: &[String]) -> String {
-    let mut path = String::new();
-    for (index, step) in steps.iter().enumerate() {
-        if index > 0 {
-            path.push('.');
-        }
-        for character in step.chars() {
-            if matches!(character, '.' | '\\') {
-                path.push('\\');
-            }
-            path.push(character);
-        }
-    }
-    path
 }
 
 lunarlight_said::says!(Error);
