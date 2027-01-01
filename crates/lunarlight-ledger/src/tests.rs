@@ -268,6 +268,22 @@ async fn a_run_its_own_trigger_claims_takes_the_wakes_that_have_come_away() {
 }
 
 #[tokio::test]
+async fn a_job_woken_for_its_moment_runs_once_though_that_is_part_of_a_millisecond() {
+    let ledger = laid_out().await;
+    let moment = at(45).checked_add(Duration::from_micros(300)).unwrap();
+    ledger.wake("post", moment).await.unwrap();
+    let within = at(45).checked_add(Duration::from_micros(600)).unwrap();
+    assert_eq!(posted(&ledger, moment, within).await, Taken::NotDue);
+    let whole = at(45).checked_add(Duration::from_millis(1)).unwrap();
+    let wake = ledger.wakes(whole).await.unwrap().due("post", whole);
+    assert_eq!(wake, Some(whole), "due as the moment is");
+    assert_eq!(posted(&ledger, moment, whole).await, Taken::Run(moment));
+    // Another process that knew of the wake finds it taken.
+    let other = ledger.take_wake("post", whole, whole).await.unwrap();
+    assert_eq!(other, Taken::Elsewhere);
+}
+
+#[tokio::test]
 async fn a_run_another_caller_claimed_leaves_the_wakes_that_came_after_it_began() {
     let ledger = laid_out().await;
     ledger.meet(&["sweep"], at(30)).await.unwrap();
