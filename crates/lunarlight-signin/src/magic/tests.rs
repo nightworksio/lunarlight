@@ -2,10 +2,12 @@ use std::future::{Future, ready};
 use std::sync::Arc;
 
 use jiff::Timestamp;
-use lunarlight_crypto::{Algorithm, CryptoError, PrivateKey, PublicKey, SigningKey, VerifyingKey};
+use lunarlight_crypto::{CryptoError, PrivateKey};
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_store::{FailedKind, StoreError};
-use lunarlight_testkit::{FakeKv, FakeRandom, KvCall, StoppedClock, answered as polled};
+use lunarlight_testkit::{
+    FakeCrypto, FakeKv, FakeRandom, KvCall, StoppedClock, answered as polled,
+};
 use lunarlight_token::Hash;
 
 use super::*;
@@ -67,39 +69,6 @@ fn listing(subject: &str) -> Listed {
 /// [`ADA`] signing in as [`ACCOUNT`], and nobody else.
 fn listed() -> Listed {
     listing(ACCOUNT)
-}
-
-/// What signs and checks nothing, as a host whose key is refused.
-struct Broken;
-
-impl Signer for Broken {
-    fn sign(
-        &self,
-        algorithm: Algorithm,
-        _: SigningKey<'_>,
-        _: &[u8],
-    ) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send {
-        ready(Err(CryptoError::Unsupported { algorithm }))
-    }
-
-    fn public(
-        &self,
-        _: &PrivateKey,
-    ) -> impl Future<Output = Result<PublicKey, CryptoError>> + Send {
-        ready(Err(CryptoError::Refused { name: None }))
-    }
-}
-
-impl Verifier for Broken {
-    fn verify(
-        &self,
-        algorithm: Algorithm,
-        _: VerifyingKey<'_>,
-        _: &[u8],
-        _: &[u8],
-    ) -> impl Future<Output = Result<bool, CryptoError>> + Send {
-        ready(Err(CryptoError::Unsupported { algorithm }))
-    }
 }
 
 fn crypto() -> RustCrypto<FakeRandom> {
@@ -631,9 +600,9 @@ fn a_token_that_cannot_be_signed_is_refused_as_what_was_missing() {
     }
     // A signer that refuses the key is the application's to mend.
     let held = fresh();
-    let (who, sender) = (listed(), Recorded::new());
+    let (who, sender, refusing) = (listed(), Recorded::new(), FakeCrypto::refusing());
     let kv: &FakeKv = &held.kv;
-    let ports = over(&who, kv, &Broken, &held);
+    let ports = over(&who, kv, &refusing, &held);
     assert_eq!(
         run(links().ask(&ports, &sender, ADA, None)),
         Err(SignInRefusal::Setting {
@@ -644,7 +613,7 @@ fn a_token_that_cannot_be_signed_is_refused_as_what_was_missing() {
     // It gives no public half of a key either.
     let seed = PrivateKey::from_ed25519(&Secret::new(vec![7; 32])).unwrap();
     assert_eq!(
-        polled(Broken.public(&seed)).unwrap(),
+        polled(refusing.public(&seed)).unwrap(),
         Err(CryptoError::Refused { name: None })
     );
 }
