@@ -48,7 +48,7 @@ fn part(name: &str) -> String {
 fn but<'a>(names: impl IntoIterator<Item = &'a String>) -> String {
     names
         .into_iter()
-        .map(|name| format!("!{}", part(name)))
+        .flat_map(|name| ["!".to_owned(), part(name)])
         .collect()
 }
 

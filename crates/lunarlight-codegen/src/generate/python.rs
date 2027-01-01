@@ -337,7 +337,13 @@ fn written(plan: &Plan, id: usize, item: &Item, shapes: bool) -> (String, bool) 
             body.dedent();
         }
     }
-    let body = body.finish();
+    (module(id, item, &body.finish(), dataclass, unset), unset)
+}
+
+/// The module of the item at `id`, whose definition is `body`: what it
+/// imports, and the definition. A `dataclass` needs the decorator, and one
+/// with a field that may be left out `unset`.
+fn module(id: usize, item: &Item, body: &str, dataclass: bool, unset: bool) -> String {
     let mut named = Vec::new();
     item.body.refers(&mut named);
     named.retain(|other| other.id != id);
@@ -372,8 +378,8 @@ fn written(plan: &Plan, id: usize, item: &Item, shapes: bool) -> (String, bool) 
     writer.blank();
     writer.blank();
     let mut text = writer.finish();
-    text.push_str(&body);
-    (text, unset)
+    text.push_str(body);
+    text
 }
 
 /// Writes the doc of `item` after the statement that defines it.
