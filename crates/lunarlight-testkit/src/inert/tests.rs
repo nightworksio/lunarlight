@@ -64,8 +64,8 @@ fn a_reading_is_what_the_profile_says_of_its_target() {
     assert!(!read.shown_links);
     assert!(!read.html);
     assert_eq!(read.sigils, backslash().broken_sigils());
-    assert!(!read.sigils.is_empty());
-    assert!(read.mention_prefixes.is_empty());
+    assert_ne!(read.sigils.len(), 0);
+    assert_eq!(read.mention_prefixes.len(), 0);
     assert!((read.references)("lt;b"));
     assert!(!(read.references)("b"));
     assert_eq!((read.unescaped)("a\\*b"), "a*b");
