@@ -139,7 +139,7 @@ function bare(shape: Shape): Shape {
         return shape;
     }
     const type = plain(shape.type);
-    return shape.type.kind === 'secret' && type.kind === 'inline' ? type.shape : shape;
+    return type.kind === 'inline' ? type.shape : shape;
 }
 
 /** Whether `rest` lets an object have members of any value, each a secret. */
