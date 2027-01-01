@@ -230,15 +230,17 @@ def test_how_long_an_answer_took_is_read_once_the_client_has_answered() -> None:
     assert exchange.latency_ms == 250
 
 
-def test_a_clock_that_raises_dates_the_recording_at_the_first_instant() -> None:
+def test_a_clock_that_raises_leaves_the_recording_undated() -> None:
     def clock() -> datetime:
         raise RuntimeError("no time")
 
     recorder = Recorder(fine, timing=True, clock=clock)
     recorder.send(SIGNED)
     cassette = recorder.cassette()
-    assert len(cassette.exchanges()) == 1
-    assert (cassette.recorded_at() or "").startswith("-009999-")
+    [exchange] = cassette.exchanges()
+    assert exchange.latency_ms == 0
+    assert cassette.recorded_at is None
+    assert "recorded_at" not in cassette.written()
 
 
 def test_a_clock_that_calls_back_into_its_own_recorder_waits_for_nothing() -> None:
