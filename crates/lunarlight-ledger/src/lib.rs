@@ -26,11 +26,13 @@
 //!
 //! A job may also be woken, asked to run at an instant beside those of its own
 //! trigger. The table `lunarlight_wakes` holds each job and instant until a
-//! process claims it by deleting the row, which one of those that find it
-//! come does. Whoever claims any run of a job takes away the wakes of it that
-//! have come with the same claim, as that run does what they asked for: so a
-//! job woken many times, or woken as its moment comes, runs once. A process
-//! that ends leaves its wakes to the others, and to the next that starts.
+//! process claims it by deleting the row, which one of those that find it come
+//! does.
+//!
+//! Whoever claims any run of a job takes away the wakes of it that have come
+//! with the same claim, as that run does what they asked for: so a job woken
+//! many times, or woken as its moment comes, runs once. A process that ends
+//! leaves its wakes to the others, and to the next that starts.
 //!
 //! The table does not grow without end. A job has at most [`MOST_WAKES`], and
 //! one more is refused as [`LedgerError::Full`]. Those of a job no program has,
