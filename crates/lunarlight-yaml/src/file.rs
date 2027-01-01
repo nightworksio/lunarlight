@@ -158,10 +158,10 @@ impl Yaml {
     /// with a key twice, as [`read`] refuses them. [`Kind::Layout`] where the
     /// text that would be written says anything else but the new value, at
     /// the old value.
-    pub fn set<S: AsRef<str>>(
+    pub fn set<'t, S: AsRef<str>>(
         &mut self,
         path: &[S],
-        value: impl Into<Tree<'_>>,
+        value: impl Into<Tree<'t>>,
     ) -> Result<(), Error> {
         self.held()?;
         self.placed(&steps(path), &value.into(), Adds::Nothing)
@@ -188,10 +188,10 @@ impl Yaml {
     /// reader takes for no key on its line. [`Kind::Layout`] there where
     /// the text that would be written says anything else but the keys
     /// added.
-    pub fn put<S: AsRef<str>>(
+    pub fn put<'t, S: AsRef<str>>(
         &mut self,
         path: &[S],
-        value: impl Into<Tree<'_>>,
+        value: impl Into<Tree<'t>>,
     ) -> Result<(), Error> {
         self.added(path, &value.into(), Adds::Last)
     }
@@ -220,11 +220,11 @@ impl Yaml {
     ///
     /// As [`put`](Self::put), and [`Kind::NoPath`] where `index` is past the
     /// mapping's members.
-    pub fn put_at<S: AsRef<str>>(
+    pub fn put_at<'t, S: AsRef<str>>(
         &mut self,
         path: &[S],
         index: usize,
-        value: impl Into<Tree<'_>>,
+        value: impl Into<Tree<'t>>,
     ) -> Result<(), Error> {
         self.added(path, &value.into(), Adds::At(index))
     }
@@ -256,10 +256,10 @@ impl Yaml {
     /// written there with every other value as it is.
     /// The bounds of the options over the text that would be written, as
     /// [`read`] refuses it.
-    pub fn push<S: AsRef<str>>(
+    pub fn push<'t, S: AsRef<str>>(
         &mut self,
         path: &[S],
-        value: impl Into<Tree<'_>>,
+        value: impl Into<Tree<'t>>,
     ) -> Result<(), Error> {
         self.held()?;
         let written = added_item(&self.text, &steps(path), None, value.into(), &self.options)?;
@@ -275,11 +275,11 @@ impl Yaml {
     ///
     /// As [`push`](Self::push), and [`Kind::NoPath`] where `index` is past
     /// the sequence's end.
-    pub fn insert_at<S: AsRef<str>>(
+    pub fn insert_at<'t, S: AsRef<str>>(
         &mut self,
         path: &[S],
         index: usize,
-        value: impl Into<Tree<'_>>,
+        value: impl Into<Tree<'t>>,
     ) -> Result<(), Error> {
         self.held()?;
         let steps = steps(path);
