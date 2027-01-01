@@ -23,7 +23,8 @@ fn the_tables_are_the_constants() {
         .check(&json!({
             "COMPRESSED_MAGIC": COMPRESSED_MAGIC
                 .iter()
-                .map(|magic| magic.iter().map(|byte| format!("{byte:02x}")).collect::<String>())
+                .map(|magic| magic.iter().map(|byte| format!("{byte:02x}")).collect::<Vec<_>>())
+                .map(|pairs| pairs.concat())
                 .collect::<Vec<_>>(),
             "COMPRESSED_TYPES": COMPRESSED_TYPES,
             "FAILURES": FAILURES.map(UnansweredKind::name),

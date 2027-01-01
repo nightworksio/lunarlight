@@ -313,6 +313,7 @@ fn a_value_too_large_to_read_goes_whole() {
     let none = Redactor::builder().keys(Keys::none()).build().unwrap();
     let redact = Redact {
         redactor: none,
+        shown: &[],
         texts: BTreeMap::new(),
         names: BTreeMap::new(),
     };
