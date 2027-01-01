@@ -40,3 +40,16 @@ export function graphemes(input: Fields): number[] {
 export function width(input: Fields): number {
     return columns(held(input));
 }
+
+/** What this package answers for `input`, by the kind its case's first directory names. */
+export function answer(input: Fields): number | number[] {
+    const { kind, ...rest } = input;
+    switch (text(kind)) {
+        case 'graphemes':
+            return graphemes(rest);
+        case 'columns':
+            return width(rest);
+        default:
+            throw new TypeError(`no kind of case ${String(kind)}`);
+    }
+}
