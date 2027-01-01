@@ -107,7 +107,7 @@ impl Kit {
             match private(&directory) {
                 Ok(()) => break directory,
                 Err(error) if error.kind() == ErrorKind::AlreadyExists => {
-                    tries += 1;
+                    tries = tries.saturating_add(1);
                     if tries == TRIES {
                         return Err(std::io::Error::new(
                             ErrorKind::AlreadyExists,
