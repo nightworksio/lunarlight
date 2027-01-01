@@ -107,7 +107,7 @@ fn a_store_that_could_not_answer_now_is_unavailable_and_one_that_said_no_refused
         .answering(Method::Get, KEPT, answer(428, ""))
         .answering(Method::Get, KEPT, answer(403, denied));
     let files = S3Files::new(S3Objects::new(&bucket(), keys(), &http, clock()).unwrap());
-    let mut read = || answered(files.read(&path(), 4)).unwrap().unwrap_err();
+    let read = || answered(files.read(&path(), 4)).unwrap().unwrap_err();
     let slowed = read();
     assert_eq!(slowed.reason(), FilesErrorKind::Unavailable);
     assert_eq!(
