@@ -252,6 +252,9 @@
 //! `tests/panic_hook` holds the library's panic hook in a binary of its
 //! own, whose one test is all that sets the process's hook. Miri runs it
 //! too.
+//!
+//! `tests/names` holds the library to what the bridge has: a function of the
+//! bridge's that no function here calls is listed there, with why.
 
 #![deny(clippy::arithmetic_side_effects)]
 
