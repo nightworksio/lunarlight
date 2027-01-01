@@ -202,3 +202,13 @@ fn basic_credentials_made_from_a_bound_password_are_bound_as_it_is() {
     let free = Authorization::basic_header("token", &Secret::new("hunter2".to_owned())).unwrap();
     assert!(free.secrets().all(|secret| secret.bound().is_none()));
 }
+
+#[test]
+fn a_scope_is_printable_ascii_with_no_space_quote_or_backslash() {
+    for scope in ["a", "repo:status", "https://api.example/mail.read", "!#[]~"] {
+        assert!(is_scope(scope), "{scope}");
+    }
+    for refused in ["", " ", "a b", "a\"", "a\\", "a\n", "\u{7f}", "caf\u{e9}"] {
+        assert!(!is_scope(refused), "{refused:?}");
+    }
+}
