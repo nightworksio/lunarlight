@@ -27,10 +27,11 @@ repairs>"`. Its own checks are held as any other's.
 
 ## Preflight
 
-A branch pushed as `preflight/<name>` runs `ci.yml`, `php.yml` and
-`python.yml` as its pull request would, before it is opened. Each is held
-against the branch's merge base with `main`, as a pull request is against
-its base, and the kit's tiers take that commit as `pull-request-base`.
+A branch pushed as `preflight/<name>` runs `ci.yml`, `php.yml`, `python.yml`
+and, where it changes their paths, `mutants.yml` as its pull request would,
+before it is opened. Each is held against the branch's merge base with
+`main`, as a pull request is against its base, and the kit's tiers take that
+commit as `pull-request-base`.
 
 A preflight run keeps going: a check of a job runs where one before it
 failed (`KEEP_GOING`), so one run names every fault. A run started by hand

@@ -15,8 +15,9 @@ on:
       - .github/scripts/jvm.sh
       - .github/tools.json
       - .github/workflows/mutants.yml
+  # On a preflight/* branch too, held as a pull request against main (ci.yml).
   push:
-    branches: [main]
+    branches: [main, "preflight/**"]
     paths: *paths
   # Every mutant of both, at once.
   workflow_dispatch:
@@ -24,11 +25,12 @@ on:
 permissions:
   contents: read
 
-# A pull request pushed again cancels the run on its old head. A push to main
+# A pull request or a preflight branch pushed again cancels the run on its
+# old head. A push to main
 # is grouped by its own run, so it never cancels one: each push's base is the
 # last that passed, so a cancelled one would be asked again, and wait.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  group: ${{ github.workflow }}-${{ (github.event_name == 'pull_request' || github.ref != 'refs/heads/main' && github.event_name == 'push') && github.ref || github.run_id }}
   cancel-in-progress: true
 
 env:
@@ -39,8 +41,9 @@ jobs:
   # The commit each language's mutants are held against: on a push, the
   # merge base with the newest commit pushed to main where all of its shards
   # passed (green-base.sh), so what one push left missed is asked of the next
-  # until a run passes; on a pull request, its base; and nothing on a run
-  # started by hand, which takes everything.
+  # until a run passes; on a pull request, its base; on a preflight branch,
+  # its merge base with main; and nothing on a run started by hand, which
+  # takes everything.
   bases:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -68,7 +71,8 @@ jobs:
           set -euo pipefail
           for language in go jvm; do
             base="$BASE"
-            if [ "$EVENT" = push ]; then base="$(.github/scripts/green-base.sh "${language} [0-9]+" "$BEFORE")"; fi
+            if [[ "$GITHUB_REF" == refs/heads/preflight/* ]]; then base="$(git merge-base origin/main HEAD)"
+            elif [ "$EVENT" = push ]; then base="$(.github/scripts/green-base.sh "${language} [0-9]+" "$BEFORE")"; fi
             echo "${language}=${base}" >> "$GITHUB_OUTPUT"
           done
 
@@ -78,12 +82,15 @@ jobs:
   # import it, over the engine built as ci.yml's go job builds it. A mutant
   # they do not notice or do not reach fails its shard, as one whose tests
   # run out of time again alone does. A shard with no package of the change
-  # passes at once.
+  # passes at once. A package's mutants are one shard's and a stopped shard
+  # keeps nothing, and `secret` is a package every other imports, whose
+  # mutants the whole module's tests run for, so a shard may take as long as
+  # a hosted runner gives.
   go:
     needs: bases
     name: go ${{ matrix.shard }}
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 350
     strategy:
       fail-fast: false
       matrix:
@@ -119,7 +126,7 @@ jobs:
     needs: bases
     name: jvm ${{ matrix.shard }}
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 350
     strategy:
       fail-fast: false
       matrix:

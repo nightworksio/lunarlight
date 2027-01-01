@@ -357,7 +357,7 @@ jobs:
     needs: plan
     if: ${{ needs.plan.outputs.python != '[]' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 355
     strategy:
       fail-fast: false
       max-parallel: 4
@@ -390,7 +390,7 @@ jobs:
     needs: plan
     if: ${{ needs.plan.outputs.go != '[]' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 355
     strategy:
       fail-fast: false
       max-parallel: 2
@@ -423,7 +423,7 @@ jobs:
     needs: plan
     if: ${{ needs.plan.outputs.jvm != '[]' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 355
     strategy:
       fail-fast: false
       max-parallel: 2
