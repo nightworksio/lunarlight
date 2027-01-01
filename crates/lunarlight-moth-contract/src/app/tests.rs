@@ -371,6 +371,8 @@ fn the_document_names_each_kind_moth_refuses_a_key_by_on_its_status() {
         IdempotencyRefused::Busy { wait },
         IdempotencyRefused::Unsettled,
         IdempotencyRefused::Unkept,
+        IdempotencyRefused::Broken,
+        IdempotencyRefused::Full,
         IdempotencyRefused::Unavailable,
     ];
     for refused in every {
@@ -378,7 +380,7 @@ fn the_document_names_each_kind_moth_refuses_a_key_by_on_its_status() {
         let on = named(refused.status().as_u16());
         assert!(on.contains(&kind), "{refused:?}");
     }
-    let statuses = [400, 403, 409, 422, 503];
+    let statuses = [400, 403, 409, 422, 429, 503];
     let all = statuses
         .into_iter()
         .map(|status| named(status).len())
