@@ -36,7 +36,7 @@ use crate::jobs::Job;
 use crate::later::{Later, Leave, Leftovers, Unfinished};
 #[cfg(feature = "limit")]
 use crate::limit::RateLimits;
-use crate::log::{Level, Line, Log, field};
+use crate::log::{Level, Line, Log};
 #[cfg(feature = "limit")]
 use crate::panics::caught_at_once;
 use crate::panics::{Panic, caught};
