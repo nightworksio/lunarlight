@@ -6,7 +6,7 @@ use lunarlight_bridge::secret::Secret;
 use pyo3::prelude::*;
 
 use crate::failure::{answered, guarded};
-use crate::secrets::texts;
+use crate::secrets::{text, texts};
 
 /// Adds the functions to `module`.
 pub(super) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
