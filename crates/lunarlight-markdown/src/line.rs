@@ -78,6 +78,33 @@ fn note(rest: &[u8]) -> Option<usize> {
     None
 }
 
+/// The longest label the parser reads, a link's or a footnote's, in bytes.
+pub(crate) const LABEL: usize = 999;
+
+/// Whether the parser reads `label` as a footnote's: one byte or more, at
+/// most [`LABEL`], and no space, tab or `[` but one a backslash keeps.
+pub(crate) fn label(label: &[u8]) -> bool {
+    let mut at = 0_usize;
+    while let Some(&byte) = label.get(at) {
+        match byte {
+            b' ' | b'\t' | b'[' => return false,
+            b'\\' if matches!(label.get(at.saturating_add(1)), Some(b'[' | b'\\' | b']')) => {
+                at = at.saturating_add(2);
+            }
+            _ => at = at.saturating_add(1),
+        }
+    }
+    (1..=LABEL).contains(&label.len())
+}
+
+/// A line's text, without its indent and its `>`s and without the spaces and
+/// tabs it ends in.
+pub(crate) fn body(content: &str) -> &str {
+    content
+        .trim_start_matches([' ', '\t', '>'])
+        .trim_end_matches([' ', '\t'])
+}
+
 /// Whether `written` is nothing but `=` or nothing but `-`, and at least
 /// one: what a heading's underline is, between its indent and the spaces
 /// it ends in.

@@ -34,7 +34,7 @@ use lunarlight_lines::Ends;
 use markdown::mdast::Node;
 
 use super::{parsed, without_text};
-use crate::line::{closing, ruled};
+use crate::line::{body, closing, ruled};
 use crate::tree::{self, span};
 use crate::{Error, Options};
 
@@ -133,9 +133,7 @@ pub(super) fn unheaded<'t>(text: &'t str, closed: &[Range<usize>]) -> Cow<'t, st
 /// could leave an element open, and is not parsed for its headings.
 fn could_end(text: &str) -> bool {
     lunarlight_lines::split(text, Ends::All).any(|line| {
-        let content = text.get(line.content).unwrap_or_default();
-        let body = content.trim_start_matches([' ', '\t', '>']);
-        let written = body.trim_end_matches([' ', '\t']);
+        let written = body(text.get(line.content).unwrap_or_default());
         ruled(written) || closing(written).is_some()
     })
 }

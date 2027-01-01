@@ -91,11 +91,9 @@ use markdown::mdast::{
 use markdown::unist::Position;
 
 use crate::guard::{parsed, without_text};
+use crate::line::LABEL;
 use crate::tree::{self, span};
 use crate::{Error, Kind, Options};
-
-/// The longest label the parser reads, in bytes.
-const LABEL: usize = 999;
 
 /// What may be a title, after what may be the bracket that closes a link's
 /// text and its destination, or what may be a label, straight after it.

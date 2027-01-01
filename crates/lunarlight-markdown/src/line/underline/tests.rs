@@ -124,10 +124,10 @@ fn a_definition_starts_after_the_markers_of_what_holds_it() {
 #[test]
 fn an_underline_is_one_mark_alone_on_its_line() {
     for line in ["=", "---", "  ==\t", "> > -", ">\t=== "] {
-        assert!(is_underline(line), "{line:?}");
+        assert!(ruled(body(line)), "{line:?}");
     }
     for line in ["", " ", ">", "=-", "- -", "== =", "=a", "a=", "***"] {
-        assert!(!is_underline(line), "{line:?}");
+        assert!(!ruled(body(line)), "{line:?}");
     }
 }
 

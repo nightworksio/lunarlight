@@ -22,6 +22,7 @@
 use lunarlight_lines::Ends;
 use markdown::{CompileOptions, Constructs, ParseOptions, to_html_with_options};
 
+use super::block::{Blocks, ends_fence, fence};
 use crate::line::{self, Mark, opener};
 use crate::{Error, Kind};
 
@@ -81,9 +82,6 @@ impl Fence<'_> {
     }
 }
 
-/// The HTML blocks that end only at a closing mark of their own.
-pub(super) const BLOCKS: usize = 5;
-
 /// What may be open after the lines read so far.
 ///
 /// It never holds less than is open. A block that may be open is forgotten
@@ -101,7 +99,7 @@ struct Lines<'t> {
     /// stands after a `>` or a tab.
     below: Option<usize>,
     /// The same, for each kind of HTML block.
-    blocks: [Option<usize>; BLOCKS],
+    blocks: Blocks,
     /// Whether a line since the last blank one starts with `<`: an HTML
     /// block that ends at a blank line may be open, and a fence within it
     /// opens nothing.
@@ -114,7 +112,7 @@ impl<'t> Lines<'t> {
             constructs,
             fence: None,
             below: None,
-            blocks: [None; BLOCKS],
+            blocks: Blocks::new(),
             tagged: false,
         }
     }
@@ -144,14 +142,14 @@ impl<'t> Lines<'t> {
         if self.within(content) {
             return false;
         }
-        let start = Start::of(content, self.constructs.gfm_footnote_definition);
+        let start = Markers::of(content, self.constructs.gfm_footnote_definition);
         let found = start
             .item
             .zip(self.limit())
             .is_some_and(|(item, below)| item < below);
         let rest = content.get(start.length..).unwrap_or_default();
         let column = if start.wild { usize::MAX } else { start.length };
-        self.close(rest);
+        self.blocks.close(rest);
         self.opened(content, &start, rest, column);
         self.tagged |= rest.starts_with('<');
         found
@@ -172,9 +170,7 @@ impl<'t> Lines<'t> {
             return false;
         };
         let inner = after.trim_start_matches([' ', '\t']);
-        let run = inner.bytes().take_while(|byte| *byte == fence.mark).count();
-        let closing = run >= fence.length && line::blank(inner.get(run..).unwrap_or_default());
-        if closing {
+        if ends_fence(inner, fence.mark, fence.length) {
             self.fence = None;
             // Indented further than the fence, it is a closing fence only
             // if it is not indented by four, which the fence's line cannot
@@ -195,32 +191,13 @@ impl<'t> Lines<'t> {
     /// The column below which a list item may end a block that may be
     /// open, if one may be.
     fn limit(&self) -> Option<usize> {
-        self.blocks
-            .iter()
-            .copied()
-            .chain([self.below])
-            .flatten()
-            .max()
-    }
-
-    /// Forgets each HTML block that `rest` closes if it is open.
-    fn close(&mut self, rest: &str) {
-        for (block, open) in self.blocks.iter_mut().enumerate() {
-            if open.is_some() && closes(block, rest) {
-                *open = None;
-            }
-        }
+        self.blocks.below().max(self.below)
     }
 
     /// Takes what the line may open: an HTML block that its own line does
     /// not close, or a fenced block.
-    fn opened(&mut self, content: &'t str, start: &Start, rest: &'t str, column: usize) {
-        if let (true, Some((block, after))) = (self.constructs.html_flow, block(rest)) {
-            if !closes(block, after)
-                && let Some(open) = self.blocks.get_mut(block)
-            {
-                *open = Some(open.map_or(column, |open| open.max(column)));
-            }
+    fn opened(&mut self, content: &'t str, start: &Markers, rest: &'t str, column: usize) {
+        if self.constructs.html_flow && self.blocks.open(rest, column) {
             return;
         }
         let Some((mark, length)) = fence(rest).filter(|_| self.constructs.code_fenced) else {
@@ -240,8 +217,8 @@ impl<'t> Lines<'t> {
     }
 }
 
-/// What a line starts with, before its text.
-struct Start {
+/// The spaces and markers a line starts with, before its text.
+struct Markers {
     /// How many bytes its spaces and markers are.
     length: usize,
     /// The column of the list marker it starts with after nothing but its
@@ -256,7 +233,7 @@ struct Start {
     wild: bool,
 }
 
-impl Start {
+impl Markers {
     fn of(content: &str, notes: bool) -> Self {
         let bytes = content.as_bytes();
         // Whether the line so far is its indent alone, and whether a tab
@@ -286,70 +263,6 @@ impl Start {
         start.wild |= tabbed;
         start
     }
-}
-
-/// The fence `rest` starts with, as its character and how many of them it
-/// is: three or more `~`, or three or more backticks with no backtick after
-/// them on the line.
-pub(super) fn fence(rest: &str) -> Option<(u8, usize)> {
-    let mark = rest
-        .bytes()
-        .next()
-        .filter(|byte| matches!(byte, b'`' | b'~'))?;
-    let length = rest.bytes().take_while(|byte| *byte == mark).count();
-    let info = rest.get(length..).unwrap_or_default();
-    (length >= 3 && !(mark == b'`' && info.contains('`'))).then_some((mark, length))
-}
-
-/// What opens each kind of HTML block that ends only at its own closing
-/// mark, in the order the kinds are kept. The longer of two that start
-/// alike comes first.
-const OPENS: [&str; BLOCKS] = ["<!--", "<![CDATA[", "<?", "<!", "<"];
-
-/// What closes each kind, in the same order.
-const CLOSES: [&[&str]; BLOCKS] = [
-    &["-->"],
-    &["]]>"],
-    &["?>"],
-    &[">"],
-    &["</script>", "</pre>", "</style>", "</textarea>"],
-];
-
-/// The elements whose block ends only at a closing tag.
-const RAW: [&str; 4] = ["script", "pre", "style", "textarea"];
-
-/// The kind of HTML block `rest` may open, and what follows its opening
-/// mark on the line.
-pub(super) fn block(rest: &str) -> Option<(usize, &str)> {
-    let (kind, after) = OPENS
-        .iter()
-        .enumerate()
-        .find_map(|(kind, open)| Some((kind, rest.strip_prefix(open)?)))?;
-    let named = || {
-        let name = after.get(..after.len().min(8)).unwrap_or(after);
-        RAW.iter().any(|raw| {
-            name.get(..raw.len())
-                .is_some_and(|start| start.eq_ignore_ascii_case(raw))
-        })
-    };
-    // A declaration starts with a letter, and the last kind with one of
-    // its elements' names.
-    let opens = match kind {
-        3 => after.starts_with(|char: char| char.is_ascii_alphabetic()),
-        4 => named(),
-        _ => true,
-    };
-    opens.then_some((kind, after))
-}
-
-/// Whether `rest` holds what closes the HTML block of `kind`.
-pub(super) fn closes(kind: usize, rest: &str) -> bool {
-    let marks = CLOSES.get(kind).copied().unwrap_or_default();
-    if kind == 4 {
-        let lower = rest.to_ascii_lowercase();
-        return marks.iter().any(|mark| lower.contains(mark));
-    }
-    marks.iter().any(|mark| rest.contains(mark))
 }
 
 /// Whether the lists of the parser's HTML close in the order they open.
