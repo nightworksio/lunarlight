@@ -102,6 +102,7 @@ pub mod graph;
 pub mod kinds;
 pub mod layout;
 pub mod lints;
+mod manifest;
 pub mod manifests;
 pub mod readers;
 pub mod readmes;
