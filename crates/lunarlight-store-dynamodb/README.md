@@ -43,6 +43,8 @@ A store writes keys together, up to 100 in one `TransactWriteItems`, once
 `DynamoDb::in_one_region` says the table is in one region. A global table with
 multi-Region strong consistency refuses every transaction, so a store not told
 so writes nothing together.
+A key that a batch only checks is a `ConditionCheck` of it, which a role is
+allowed as `dynamodb:ConditionCheckItem`.
 
 ## Lunarlight
 

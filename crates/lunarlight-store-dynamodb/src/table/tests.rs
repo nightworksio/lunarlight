@@ -210,6 +210,39 @@ async fn a_batch_is_one_transaction_of_a_put_or_a_delete_for_each_write() {
 }
 
 #[tokio::test]
+async fn a_key_that_is_checked_is_a_condition_of_the_transaction_and_writes_nothing() {
+    let kv = store(&[(200, json!({}))]).in_one_region();
+    let checks = vec![
+        Write::Check {
+            key: key(&["a"]),
+            expected: Some(stamp("s")),
+        },
+        Write::Check {
+            key: key(&["b"]),
+            expected: None,
+        },
+    ];
+    let written = kv.write_together(checks).await;
+    assert_eq!(written, Ok(Together::Written(vec![None, None])));
+    let asked = json!({"TransactItems": [
+        {"ConditionCheck": {
+            "TableName": "notes",
+            "Key": {"pk": {"S": "a/"}, "sk": {"S": "/"}},
+            "ConditionExpression": "#stamp = :stamp",
+            "ExpressionAttributeNames": {"#stamp": "stamp"},
+            "ExpressionAttributeValues": {":stamp": {"S": "s"}},
+        }},
+        {"ConditionCheck": {
+            "TableName": "notes",
+            "Key": {"pk": {"S": "b/"}, "sk": {"S": "/"}},
+            "ConditionExpression": "attribute_not_exists(#pk)",
+            "ExpressionAttributeNames": {"#pk": "pk"},
+        }},
+    ]});
+    assert_eq!(sent(&kv), [("TransactWriteItems".to_owned(), asked)]);
+}
+
+#[tokio::test]
 async fn a_cancelled_batch_names_the_write_whose_condition_did_not_hold() {
     let cancelled = |codes: &[&str]| {
         let reasons: Vec<Value> = codes.iter().map(|code| json!({"Code": code})).collect();
