@@ -207,8 +207,8 @@ impl Server {
     /// and each connection is served as [`Connections`] says. Once `stop` is
     /// done, no connection is accepted, no job or poll begins, and what is under way
     /// is given its grace. The process's panics are written where the
-    /// server's lines are, through the application's redactor, once it
-    /// started.
+    /// server's lines are, once it started, through the application's redactor
+    /// and that of every other the process started.
     ///
     /// # Errors
     ///
