@@ -45,7 +45,7 @@ use crate::tunnel::Tunnels;
 /// open, which is the request's own `connect` where it carries one, what
 /// the lookup of its name left of the policy's, and never more than the
 /// policy's; a shorter one is rounded down to its step, as below. The last
-/// [`HELD`] such clients are kept, each by its set of addresses and its
+/// 16 such clients are kept, each by its set of addresses and its
 /// step, so the requests a crawl or a sender makes to one host keep their
 /// connections, and none opens one it may not. The answer is held to the
 /// policy's idle and total alone.
