@@ -25,6 +25,13 @@ fn each_kind_has_its_name_and_says_what_it_is() {
         "the page nests its elements deeper than 2"
     );
     assert_eq!(StopKind::Syntax.to_string(), "the page ends inside a tag");
+    let limits = [
+        StopKind::TooLarge { limit: 10 },
+        StopKind::TooDeep { limit: 2 },
+        StopKind::Syntax,
+    ]
+    .map(StopKind::limit);
+    assert_eq!(limits, [Some(10), Some(2), None]);
 }
 
 #[test]

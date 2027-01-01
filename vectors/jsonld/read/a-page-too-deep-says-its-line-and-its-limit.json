@@ -1,0 +1,23 @@
+{
+  "component": "jsonld",
+  "case": "read/a-page-too-deep-says-its-line-and-its-limit",
+  "input": {
+    "html": "<html>\n<body><div>\r\n<div><div>",
+    "options": {
+      "html_depth": 3
+    }
+  },
+  "expect": {
+    "ok": {
+      "blocks": [],
+      "skipped": [],
+      "stop": {
+        "error": "too_deep",
+        "at": 20,
+        "line": 3,
+        "limit": 3
+      },
+      "nodes": []
+    }
+  }
+}
