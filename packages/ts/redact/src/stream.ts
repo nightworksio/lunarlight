@@ -232,8 +232,7 @@ export class Stream implements Public {
             unread.push(last);
         }
         // The first line may be one of the others, and says nothing more then.
-        const first: Range = [0, lineEnd(this.#held, 0)];
-        return this.#overlong ? [first, ...unread] : unread;
+        return this.#overlong ? [[0, lineEnd(this.#held, 0)], ...unread] : unread;
     }
 
     /**
