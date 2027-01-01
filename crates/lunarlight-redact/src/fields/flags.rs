@@ -46,7 +46,7 @@ pub(crate) const PROSE: &[&str] = &["the", "use", "flag", "flags", "option", "op
 struct Commands {
     curl: bool,
     logins: bool,
-    password: Password,
+    after_p: Password,
     prose: bool,
 }
 
@@ -180,7 +180,7 @@ impl<'l> Flags<'l> {
     /// The password after a `-p` that ends at `end`, and is a flag `alone` or has
     /// something right after it.
     fn password(&mut self, end: usize, alone: bool) -> Option<Range<usize>> {
-        let taken = match self.commands().password {
+        let taken = match self.commands().after_p {
             Password::Never => false,
             Password::Attached => !alone,
             Password::Any => true,
@@ -235,7 +235,7 @@ impl<'l> Flags<'l> {
             Commands {
                 curl: has(&["curl"]),
                 logins: has(LOGIN_COMMANDS),
-                password: if has(&["sshpass"]) {
+                after_p: if has(&["sshpass"]) {
                     Password::Any
                 } else if has(DATABASES) {
                     Password::Attached
