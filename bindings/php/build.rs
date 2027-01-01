@@ -112,9 +112,10 @@ shared! {
         "units", "yaml",
     ],
     fault_caught: [
-        "backoff", "cbor", "codeowners", "crawl", "csv", "glob", "ical", "ident", "ip",
-        "json", "jsonld", "locale", "merge", "messageformat", "named", "openid",
-        "problem", "redact", "secret", "sse", "units",
+        "backoff", "cbor", "codegen", "codeowners", "crawl", "csv", "glob", "ical",
+        "ident", "ip", "json", "jsonld", "locale", "merge", "messageformat", "named",
+        "openid", "problem", "redact", "schedule", "secret", "sse", "statement", "toml",
+        "units", "yaml",
     ],
     http_answered_number: ["activitypub", "ci", "gateway", "mail", "oauth"],
     http_kind: ["cassette", "ci", "oauth"],
