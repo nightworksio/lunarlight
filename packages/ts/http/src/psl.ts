@@ -1,8 +1,10 @@
-// The Public Suffix List as the Rust crate `lunarlight-http` carries it behind its `psl` feature.
-//
-// It is a module of its own, which nothing else in the package imports, so a bundle that never
-// asks for the list leaves its hundred kilobytes out.
+// The Public Suffix List as the Rust crate `lunarlight-http` carries it behind its `psl` feature: an
+// entry of its own, `@nightworksio/lunarlight-http/psl`, as the list is as large as the rest of the
+// package together. Nothing the package's own entry reaches imports it, so whoever needs no list loads none
+// of it, with a bundler or without one.
 import { PUBLIC_SUFFIX_LIST } from './suffix-list.ts';
+
+export { PUBLIC_SUFFIX_LIST };
 
 /**
  * Every line of the Public Suffix List this package carries, a rule or a comment, written as the

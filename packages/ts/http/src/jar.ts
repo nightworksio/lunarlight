@@ -11,7 +11,7 @@
 //
 // Which names are public suffixes is the Public Suffix List's to say. A jar knows only that a name
 // of one label is one until it is handed the list's rules (`publicSuffixes`), such as those of the
-// list this package carries (`publicSuffixList`). In host scope, without them, a `Domain` of
+// list the entry `./psl` carries (`publicSuffixList`). In host scope, without them, a `Domain` of
 // `co.uk` set from `evil.co.uk` is kept and sent to every site under `co.uk`; a client that keeps
 // cookies by host takes the list.
 
@@ -189,7 +189,8 @@ export class Jar {
      * Each is a line of the Public Suffix List as its own file writes it: a name, a `*.` wildcard of
      * every name of one label under one, or a `!` exception to a wildcard, read up to the first
      * white space, with comments (`//`) and blank lines skipped and a name in Unicode matched by its
-     * A-label. `publicSuffixList()` is the list this package carries.
+     * A-label. `publicSuffixList()` of the entry `./psl` is the list
+     * itself.
      */
     publicSuffixes(rules: Iterable<string>): this {
         for (const rule of rules) {

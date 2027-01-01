@@ -341,7 +341,7 @@ request opens. The other values are in [L1 values](l1.md).
   sets. The `psl` feature carries the list, recorded by its day and
   refreshed by `data/regenerate.py`, which the pins run names when it is
   behind; the TypeScript package carries the same file as
-  `publicSuffixList()`, and the PHP extension takes it with
+  `publicSuffixList()` of its entry `./psl`, and the PHP extension takes it with
   `public_suffix_list: true`. Expiry is read on a
   `Clock`, never past 400 days. It holds 50 cookies per origin or domain
   and 3000 in all, RFC 6265's minimums, and the one used longest ago goes
