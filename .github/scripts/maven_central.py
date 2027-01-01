@@ -192,6 +192,25 @@ def asked(method: str, address: str, headers: dict[str, str], body: bytes | None
         return refusal.code, refusal.read()
 
 
+# What the Portal's refusal of a month's limit would name; Sonatype documents
+# the limits and not the words.
+LIMITED = re.compile(r"limit|quota|threshold|grace period", re.I)
+
+
+def refused(at: str, why: str, status: int = 0) -> ValueError:
+    """A bundle the Portal did not take, and how to go on: the bundle is
+    published whole or not at all, and last, so nothing else waits for it."""
+    limited = status in (402, 429) or LIMITED.search(why) is not None
+    said = ("Maven Central's monthly publishing limit is met, by what it says: "
+            "https://central.sonatype.com shows the usage, under Publishing, Usage Center" if limited
+            else "Maven Central did not take the packages")
+    return ValueError(
+        f"{said}\n{why}\nNothing of {at} is on Maven Central, and every other registry keeps what it took. To go on "
+        f"for Maven alone, press \"Re-run failed jobs\" on this run, or, once it is thirty days old, start "
+        f"release.yml at v{at} with `tag` v{at} and `registries` maven"
+        + (", when the month is over or Sonatype raised the limit" if limited else ""))
+
+
 def deployed(deployment: str, authorized: dict[str, str], ask: Callable) -> dict | None:
     """What the Portal says of `deployment`, or None where it is to be asked
     again; what it will not answer later either raises."""
@@ -220,7 +239,8 @@ def upload(bundle: bytes, at: str, token: str, ask: Callable = asked, clock: Cal
     status, answer = ask("POST", f"{PORTAL}/upload?{query}",
                          {**authorized, "Content-Type": f"multipart/form-data; boundary={mark}"}, form)
     if status != 201:
-        raise ValueError(f"the Portal answered {status} to the bundle: {answer.decode(errors='replace')[:2000]}")
+        raise refused(at, f"the Portal answered {status} to the bundle: {answer.decode(errors='replace')[:2000]}",
+                      status)
     deployment = answer.decode().strip()
     print(f"maven: the Portal holds the bundle as deployment {deployment}", flush=True)
     until, state = clock() + PATIENCE, "PENDING"
@@ -232,7 +252,8 @@ def upload(bundle: bytes, at: str, token: str, ask: Callable = asked, clock: Cal
             state = said["deploymentState"]
             print(f"maven: {state}", flush=True)
         if state == "FAILED":
-            raise ValueError(f"the Portal refused deployment {deployment}: {json.dumps(said.get('errors'), indent=2)}")
+            raise refused(at, f"the Portal refused deployment {deployment}: "
+                              f"{json.dumps(said.get('errors'), indent=2)}")
         if state == "PUBLISHED":
             return f"{at} is published"
     if state == "PUBLISHING":
@@ -305,6 +326,8 @@ def main(arguments: list[str]) -> int:
                 print(__doc__, file=sys.stderr)
                 return 2
     except (OSError, ValueError) as wrong:
+        # The run's own page names the first line, and the log every one.
+        print(f"::error::maven: {str(wrong).partition(chr(10))[0]}")
         print(f"maven: {wrong}", file=sys.stderr)
         return 1
     return 0
