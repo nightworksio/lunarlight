@@ -31,14 +31,16 @@ export class Schedule {
         let from = wallOf(this.zone, after);
         while (from !== undefined) {
             const wall = this.cron.nextWall(from);
-            const at = wall === undefined ? undefined : instant(this.zone, wall, 'jump');
-            if (wall === undefined || at === undefined) {
+            if (wall === undefined) {
                 return undefined;
             }
+            const at = instant(this.zone, wall, 'jump');
             // A minute reached no later than `after` is passed over: the one `after` falls in, and a
             // minute the clocks repeat, which is reached first before `after` where `after` is in
-            // its second pass, and does not fire again.
-            if (at * 1000 > after.getTime()) {
+            // its second pass, and does not fire again. So is one that begins at no instant: the one
+            // the first instant there is falls in, and each past the last, which are fewer than the
+            // minutes of two days.
+            if (at !== undefined && at * 1000 > after.getTime()) {
                 return new Date(at * 1000);
             }
             from = fromSeconds(seconds(wall) + 60);
