@@ -132,7 +132,7 @@ impl Toml {
                 text
             }
         };
-        self.made(&text)
+        self.made(text)
     }
 
     /// Whether the table `table` is one a header can open a table within:

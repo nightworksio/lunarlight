@@ -46,6 +46,27 @@ impl Toml {
         }
     }
 
+    /// The text with each key of `value`, a table, in the table `table`,
+    /// which holds none, so that they are read back once, or nothing where
+    /// there is no key to write. They are where [`insert`](Self::insert)
+    /// puts one after another: in braces where the table is written so, and
+    /// otherwise the lines of its keys and then its sections, below its
+    /// header.
+    pub(super) fn filled(&self, table: usize, value: &Value) -> Option<String> {
+        let held = self.document.table(table)?;
+        if held.how == How::Inline {
+            let braces = self.document.nodes.get(table)?.value.clone();
+            return Some(self.spliced(braces, &value.written(Scalar::Basic)));
+        }
+        let mut keys = self.document.header_path(table);
+        let mut lines = String::new();
+        let (most, texts) = (self.limits.most_bytes(), self.spelt(Scalar::MultiBasic));
+        value.lines_within(&mut keys, self.line_end(), most, texts, &mut lines);
+        let at = held.last;
+        let ended = self.ended(at);
+        (!lines.is_empty()).then(|| self.spliced(at..at, &format!("{ended}{lines}")))
+    }
+
     /// The text with the line `key = written` after the last line that
     /// sets a key within `table`, with that line's indentation.
     pub(super) fn line_added(&self, table: usize, key: &str, written: &str) -> Option<String> {
