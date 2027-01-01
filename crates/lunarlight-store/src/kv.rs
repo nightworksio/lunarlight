@@ -39,7 +39,7 @@ impl fmt::Debug for Stamped {
 ///
 /// It is the one bound a program holds its keys to, whatever store it runs
 /// over: 512 fits each store of the kit, Postgres's index of a name that
-/// writes a byte three ways and DynamoDB's sort key among them. A store
+/// writes a byte three ways and `DynamoDB`'s sort key among them. A store
 /// refuses a longer key with the same words and kind on every backend, so a
 /// key that is too long is found where the program is tried, not where it
 /// first meets the strictest store. A store that keeps a key over several
