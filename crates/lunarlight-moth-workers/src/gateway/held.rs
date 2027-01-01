@@ -12,6 +12,7 @@ use lunarlight_clock::{Clock as _, SystemClock};
 use lunarlight_egress::{Egress, NoResolver};
 use lunarlight_egress_workers::Workers;
 use lunarlight_gateway::discord::{self, Identify, Session, Settings};
+use lunarlight_moth_fetch_handler::apart_in_object;
 use lunarlight_queue::Failure;
 use lunarlight_rand::SystemRandom;
 use lunarlight_secret::Secret;
@@ -143,13 +144,13 @@ impl<H: discord::Handler + 'static> Alarm for DiscordGateway<H> {
             let driven = discord::Driven::new(session, self.sockets.clone(), SystemClock, timer);
             let handler = Rc::clone(&self.handler);
             let keep = Stored(SendWrapper::new(storage));
-            spawn_local(async move {
+            spawn_local(apart_in_object(async move {
                 let served = served(driven, &*handler, &keep, &live, generation).await;
                 if let Err(stopped) = served {
                     let told = "a bot's session stopped, and the next alarm begins one afresh";
                     said(None, format_args!("{told}: {stopped}"));
                 }
-            });
+            }));
             Ok(())
         })
     }

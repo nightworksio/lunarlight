@@ -16,7 +16,8 @@ use lunarlight_moth::{
     Accepted, Events, Hold, Lasting, Level, Log as _, Response as Answer, Then, Wake,
 };
 use lunarlight_moth_fetch_handler::{
-    Admits, Answered, Build, Carried, Console, Erased, Over, fetched, instant, respond, woke,
+    Admits, Answered, Build, Carried, Console, Erased, Over, apart, apart_in_object, fetched,
+    instant, respond, woke,
 };
 use lunarlight_queue::Polled;
 use lunarlight_rand::SystemRandom;
@@ -65,6 +66,24 @@ where
     M: 'static,
     F: Build<Env, Worker<C, K>, M>,
 {
+    let request = again(request);
+    let ctx = again(ctx);
+    apart(async move { fetch_apart::<C, K, M, F>(build, &request, env, &ctx).await }).await
+}
+
+/// What [`fetch`] answers, in the turn of its own event.
+async fn fetch_apart<C, K, M, F>(
+    build: F,
+    request: &Request,
+    env: JsValue,
+    ctx: &Context,
+) -> Answered
+where
+    C: Send + Sync + 'static,
+    K: Hold,
+    M: 'static,
+    F: Build<Env, Worker<C, K>, M>,
+{
     let env = Env::new(env);
     let Some(host) = started(&env, &Erased::<F, Worker<C, K>, M>::new(build)).await else {
         return unserved(None, &Unserved::Unstarted);
@@ -93,6 +112,13 @@ where
     answer
 }
 
+/// The same value of the runtime's, held by one more, for work that goes on past
+/// what it was lent for.
+fn again<V: JsCast>(value: &V) -> V {
+    let value: &JsValue = value.as_ref();
+    value.clone().unchecked_into()
+}
+
 /// What keeps the isolate going for work no request waits for.
 enum Kept {
     /// An event, whose `waitUntil` it is handed to.
@@ -104,8 +130,7 @@ enum Kept {
 impl Kept {
     /// That of the event of `ctx`.
     fn by(ctx: &Context) -> Self {
-        let ctx: &JsValue = ctx.as_ref();
-        Self::Event(ctx.clone().unchecked_into())
+        Self::Event(again(ctx))
     }
 
     /// The same one again.
@@ -129,16 +154,16 @@ impl Kept {
     fn until(&self, work: impl Future<Output = ()> + 'static) {
         match self {
             Self::Event(ctx) => {
-                let promise = future_to_promise(async move {
+                let promise = future_to_promise(apart(async move {
                     work.await;
                     Ok(JsValue::UNDEFINED)
-                });
+                }));
                 // The work runs from the moment the promise is made; a runtime
                 // that refuses to wait for it lets it run unwaited for, and an
                 // isolate evicted before it is done cuts it with no word.
                 ctx.wait_until(&promise).ok();
             }
-            Self::Object => spawn_local(work),
+            Self::Object => spawn_local(apart_in_object(work)),
         }
     }
 }
@@ -187,6 +212,24 @@ async fn worked(host: &Rc<Host>, kept: &Kept) {
 /// firing as failed, or saying that the queue could not be polled, or that
 /// the application did not start.
 pub async fn scheduled<C, K, M, F>(
+    build: F,
+    event: &ScheduledEvent,
+    env: JsValue,
+    ctx: &Context,
+) -> Result<(), JsValue>
+where
+    C: Send + Sync + 'static,
+    K: Hold,
+    M: 'static,
+    F: Build<Env, Worker<C, K>, M>,
+{
+    let event = again(event);
+    let ctx = again(ctx);
+    apart(async move { scheduled_apart::<C, K, M, F>(build, &event, env, &ctx).await }).await
+}
+
+/// What [`scheduled`] answers, in the turn of its own event.
+async fn scheduled_apart<C, K, M, F>(
     build: F,
     event: &ScheduledEvent,
     env: JsValue,
@@ -266,6 +309,24 @@ where
     M: 'static,
     F: Build<Env, Worker<C, K>, M>,
 {
+    let batch = again(batch);
+    let ctx = again(ctx);
+    apart(async move { queue_apart::<C, K, M, F>(build, &batch, env, &ctx).await }).await
+}
+
+/// What [`queue`] answers, in the turn of its own event.
+async fn queue_apart<C, K, M, F>(
+    build: F,
+    batch: &MessageBatch,
+    env: JsValue,
+    ctx: &Context,
+) -> Result<(), JsValue>
+where
+    C: Send + Sync + 'static,
+    K: Hold,
+    M: 'static,
+    F: Build<Env, Worker<C, K>, M>,
+{
     let env = Env::new(env);
     let host = started(&env, &Erased::<F, Worker<C, K>, M>::new(build))
         .await
@@ -330,6 +391,22 @@ where
 /// run stopped because a step of the platform's threw, it throws what that
 /// step threw, which the platform deals with as its own.
 pub async fn workflow<C, K, M, F>(
+    build: F,
+    event: JsValue,
+    step: JsValue,
+    env: JsValue,
+) -> Result<JsValue, JsValue>
+where
+    C: Send + Sync + 'static,
+    K: Hold,
+    M: 'static,
+    F: Build<Env, Worker<C, K>, M>,
+{
+    apart(async move { workflow_apart::<C, K, M, F>(build, event, step, env).await }).await
+}
+
+/// What [`workflow`] answers, in the turn of its own event.
+async fn workflow_apart<C, K, M, F>(
     build: F,
     event: JsValue,
     step: JsValue,
@@ -567,7 +644,7 @@ fn upgraded(
             return respond(&Unserved::Unheld.sent());
         }
     };
-    spawn_local(accepted.run(socket));
+    spawn_local(apart(accepted.run(socket)));
     let headers = Headers::new()?;
     for (name, value) in response.headers() {
         if [UPGRADE, CONNECTION, SEC_WEBSOCKET_ACCEPT].contains(name) {
@@ -626,6 +703,12 @@ async fn forwarded(
     }
 }
 
+/// The promise of `work`, a call of a Durable Object, run by that call and by no
+/// other object's or event's.
+fn called_in_object(work: impl Future<Output = Result<JsValue, JsValue>> + 'static) -> Promise {
+    future_to_promise(apart_in_object(work))
+}
+
 /// The Durable Object that holds an application's connections: what the
 /// class `Held` of [`ENTRY`](crate::ENTRY) hands each of its calls to.
 pub struct Held {
@@ -664,7 +747,7 @@ impl Held {
     /// application's answer.
     pub fn fetch(&self, request: Request) -> Promise {
         let (env, object, build) = self.parts();
-        future_to_promise(async move {
+        called_in_object(async move {
             held_fetch(&env, &object, &*build, &request)
                 .await
                 .map(JsValue::from)
@@ -674,7 +757,7 @@ impl Held {
     /// A message `socket` sent.
     pub fn message(&self, socket: WebSocket, message: JsValue) -> Promise {
         let (env, object, build) = self.parts();
-        future_to_promise(async move {
+        called_in_object(async move {
             let host = started(&env, &*build)
                 .await
                 .ok_or_else(|| thrown(&Unserved::Unstarted))?;
@@ -689,7 +772,7 @@ impl Held {
     /// `socket`, closed by its client with `code` and `reason`.
     pub fn close(&self, socket: WebSocket, code: u16, reason: String) -> Promise {
         let (env, object, build) = self.parts();
-        future_to_promise(async move {
+        called_in_object(async move {
             closed(&env, &object, &*build, &socket, code, &reason).await?;
             // A socket the client closed waits for the server's close
             // where the runtime does not answer one itself; one that is
@@ -704,7 +787,7 @@ impl Held {
     /// WebSocket reports a close that sent no frame.
     pub fn error(&self, socket: WebSocket, error: JsValue) -> Promise {
         let (env, object, build) = self.parts();
-        future_to_promise(async move {
+        called_in_object(async move {
             said(
                 None,
                 format_args!(
@@ -721,7 +804,7 @@ impl Held {
     /// it. An application that did not start did nothing, and says so.
     pub fn called(&self, asked: String) -> Promise {
         let (env, object, build) = self.parts();
-        future_to_promise(async move {
+        called_in_object(async move {
             let Some(host) = started(&env, &*build).await else {
                 return Ok(refused("the application did not start").into());
             };
@@ -741,7 +824,7 @@ impl Held {
     /// is refused as well, so that a version that has may take it.
     pub fn alarm(&self, info: JsValue) -> Promise {
         let (env, object, build) = self.parts();
-        future_to_promise(async move {
+        called_in_object(async move {
             let host = started(&env, &*build)
                 .await
                 .ok_or_else(|| thrown(&Unserved::Unstarted))?;

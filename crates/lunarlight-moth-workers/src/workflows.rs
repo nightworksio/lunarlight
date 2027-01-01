@@ -197,9 +197,9 @@ impl Journal for Platform {
         let name = JsValue::from_str(step);
         SendWrapper::new(async move {
             let callback = Closure::once_into_js(move || {
-                future_to_promise(
-                    async move { Ok(JsValue::from_str(&isomorphic(&work.done().await))) },
-                )
+                future_to_promise(apart(async move {
+                    Ok(JsValue::from_str(&isomorphic(&work.done().await)))
+                }))
             });
             let recorded = called(&target, "do", &[name, untried(), callback])
                 .await
