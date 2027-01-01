@@ -34,6 +34,10 @@ written here once, where any layer can use it:
   the two that end a line and the blanks that are no format characters,
   for a component that drops them or escapes them otherwise, as a CI's
   log drops them.
+- `is_default_ignorable`: Unicode's own list of what a reader may pass
+  over, every variation selector among them, for a caller that refuses
+  such a character in a name. Nothing here escapes by it, as a selector
+  is ordinary in an emoji.
 
 Nothing here prints: each is a `Display` or a text, and the caller writes
 it where it is read. Where a line ends is the rule of `lunarlight-lines`,
