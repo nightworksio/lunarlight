@@ -367,15 +367,7 @@ mod tests {
                 "the interval is not 1 to 525600 minutes",
             ),
         ];
-        for (error, kind, message) in errors {
-            assert_eq!((error.kind(), error.to_string().as_str()), (kind, message));
-            // A text longer than is read is said as every reader says it.
-            let id = match kind {
-                "too_long" => "said.refused.text_too_long".to_owned(),
-                _ => format!("schedule.kind.{kind}"),
-            };
-            assert_eq!(lunarlight_said::Says::said(&error).id(), id);
-        }
+        each_says(&errors);
     }
 
     #[test]
