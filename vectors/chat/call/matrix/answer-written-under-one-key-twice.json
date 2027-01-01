@@ -1,0 +1,38 @@
+{
+  "component": "chat",
+  "case": "call/matrix/answer-written-under-one-key-twice",
+  "input": {
+    "call": "answer_written",
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "reply": {
+      "room": "!asked:matrix.example",
+      "event": "$cmd1:matrix.example"
+    },
+    "parts": [
+      {
+        "text": "Staging runs 2.1 (https://example.org/2.1)",
+        "html": "Staging runs <a href=\"https://example.org/2.1\">2.1</a>"
+      },
+      {
+        "text": "*not* <b>inert</b> @room"
+      }
+    ],
+    "buttons": [
+      {
+        "id": "deploy"
+      }
+    ],
+    "keys": [
+      "b",
+      "b"
+    ]
+  },
+  "expect": {
+    "error": "no_key"
+  }
+}
