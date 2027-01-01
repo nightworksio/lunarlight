@@ -50,6 +50,10 @@
 //! `Files`, as a commit never changes, so nothing that writes is there to
 //! call.
 //!
+//! [`ReadOnlyCommitFiles`] hands the same files to code that takes any
+//! `Files` and only reads. Each call that changes something is refused as
+//! `FilesErrorKind::Unsupported`, and the forge is asked nothing.
+//!
 //! A commit the forge does not hold is refused as `FilesErrorKind::Absent`,
 //! and never read as one that holds nothing.
 //!
@@ -163,6 +167,7 @@ mod commit;
 mod error;
 mod many;
 mod port;
+mod read_only;
 mod remembered;
 mod stage;
 mod trees;
@@ -173,6 +178,7 @@ pub use branch::{BranchFiles, GUARD, MARKER, MESSAGE, MOST_TRIES};
 pub use commit::CommitFiles;
 pub use error::Error;
 pub use port::Held;
+pub use read_only::ReadOnlyCommitFiles;
 pub use remembered::{MOST_HEADS, MOST_OVERRULED};
 pub use stage::{Expect, Landed, Stage};
 pub use trees::MOST_KEPT_ENTRIES;
