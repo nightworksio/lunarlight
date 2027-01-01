@@ -1,5 +1,6 @@
 // Text that only a credential is written as.
 
+import { thrownAs } from '@nightworksio/lunarlight-shared';
 import { ESCAPED as PREFIX_SIGNS, JWT, keyPattern } from '@nightworksio/lunarlight-secret';
 
 import { PRIVATE_KEY } from './block.ts';
@@ -346,7 +347,7 @@ export class Compiled {
             const proofs = typeof proof === 'string' ? [proof] : (proof ?? []);
             this.#proofs = proofs.map((written) => new Pattern(written));
         } catch (error) {
-            const reason = (error as SyntaxError).message;
+            const reason = thrownAs(error, SyntaxError).message;
             throw new RuleError(
                 'pattern',
                 `the pattern of the shape ${name} cannot be read: ${reason}`,
