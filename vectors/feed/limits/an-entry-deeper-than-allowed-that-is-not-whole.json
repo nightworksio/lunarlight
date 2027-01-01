@@ -9,6 +9,8 @@
     }
   },
   "expect": {
-    "error": "xml"
+    "error": "xml",
+    "at": 93,
+    "line": 1
   }
 }

@@ -10,6 +10,8 @@
     "entries": 1
   },
   "expect": {
-    "error": "too_many"
+    "error": "too_many",
+    "at": 125,
+    "line": 1
   }
 }
