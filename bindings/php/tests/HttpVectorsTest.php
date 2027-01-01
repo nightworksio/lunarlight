@@ -68,6 +68,7 @@ use Lunarlight\Tests\Support\HttpMultipart;
 use Lunarlight\Tests\Support\HttpWritten;
 use Lunarlight\Tests\Support\Input;
 use Lunarlight\Tests\Support\VectorsTestCase;
+use Override;
 use RuntimeException;
 use stdClass;
 
@@ -84,6 +85,12 @@ use stdClass;
 final class HttpVectorsTest extends VectorsTestCase
 {
     protected const string COMPONENT = 'http';
+
+    #[Override]
+    protected function wanted(mixed $expected): mixed
+    {
+        return HttpFlows::expected((string) $this->dataName(), $expected);
+    }
 
     protected function answer(Input $input): array
     {

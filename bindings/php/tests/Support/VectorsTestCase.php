@@ -36,11 +36,17 @@ abstract class VectorsTestCase extends TestCase
         return Vector::paths(static::COMPONENT);
     }
 
+    /** What `expected`, what a vector expects, is of the extension: the same, but where its component says. */
+    protected function wanted(mixed $expected): mixed
+    {
+        return $expected;
+    }
+
     #[DataProvider('vectors')]
     public function testTheVectorIsAnswered(string $path): void
     {
         $vector = Vector::read($path);
-        $expected = Vector::json($vector->expect);
+        $expected = Vector::json($this->wanted($vector->expect));
         $answered = Vector::json($this->answer($vector->input));
 
         // Compared whole and at once, and where they differ, only the first place they differ is
