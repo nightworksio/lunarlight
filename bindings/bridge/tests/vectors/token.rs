@@ -212,6 +212,9 @@ fn answer(case: &str, input: &Value) -> Value {
             if case.starts_with("hash/read/") {
                 request["written"] = input["written"].clone();
             }
+            if case.starts_with("hash/hex/") {
+                request["hex"] = input["hex"].clone();
+            }
             hash(&request.to_string(), &lent.all())
                 .map(|written| serde_json::from_str(&written).unwrap())
         }

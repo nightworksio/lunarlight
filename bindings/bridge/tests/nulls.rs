@@ -162,7 +162,7 @@ fn a_rule_of_a_connection_or_a_session_is_never_null() {
     never_null(
         "a token's hash",
         &json!({ "token": { "secret": 1 } }),
-        &["written"],
+        &["written", "hex"],
         |hashed| token::hash(hashed, &[&key, &presented]).map(drop),
     );
 }
