@@ -196,8 +196,8 @@ them:
   long it waits and how many of a room's messages it asks for.
 - Each event a homeserver sends is read by itself, so that no member of
   one room stops the commands of all: one that cannot be read is
-  `Interaction::Unreadable`, and passed over in a page of history, which
-  counts them (`Page::unreadable`).
+  `Interaction::Unreadable`, and passed over in a page of history,
+  which counts them (`Page::unreadable`).
 - A homeserver's transaction is read to 16 MiB, and sent again for good
   where it is refused, so what stands in front of the application has to
   let a body of `Inbox::most_bytes` through. The token is checked before
