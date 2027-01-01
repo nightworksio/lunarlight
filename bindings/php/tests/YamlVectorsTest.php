@@ -73,7 +73,11 @@ final class YamlVectorsTest extends VectorsTestCase
                 ),
                 str_starts_with($case, 'where/') => self::where($text, $options),
                 str_starts_with($case, 'node/') => self::node($input, $text, $options),
-                str_starts_with($case, 'edit/') => self::edited($input, $case, Edit::read($text, $options)),
+                str_starts_with($case, 'edit/') => self::edited(
+                    $input,
+                    $case,
+                    static fn(): Edit => Edit::read($text, $options),
+                ),
                 default => throw new RuntimeException("no kind of case {$case}"),
             }];
         } catch (YamlError $error) {
@@ -81,9 +85,15 @@ final class YamlVectorsTest extends VectorsTestCase
         }
     }
 
-    /** The text of the file `file` with the edit `case` names made on it, as `input` asks it. */
-    private static function edited(Input $input, string $case, Edit $file): string
+    /**
+     * The text of the file `read` reads with the edit `case` names made on it, as `input` asks it.
+     * What `input` asks is read first, as a file that is refused ends the case.
+     *
+     * @param Closure(): Edit $read
+     */
+    private static function edited(Input $input, string $case, Closure $read): string
     {
+        $op = explode('/', $case)[1];
         $path = $input->texts('path');
         if (str_starts_with($case, 'edit/set/')) {
             $file->set($path, self::written($input->any('value')));
