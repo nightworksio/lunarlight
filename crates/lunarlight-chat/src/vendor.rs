@@ -105,9 +105,14 @@ pub const MOST_APPRISE_URLS: usize = 256;
 /// `APPRISE_UPLOAD_MAX_MEMORY_SIZE`), and the rest is the message's.
 pub const MOST_APPRISE_URLS_BYTES: usize = 64 * 1024;
 
-/// Where links to people and rooms point on Matrix, which a client shows
-/// as a mention, so that no link there is kept as one.
+/// Where links to people and rooms point on Matrix, as this crate writes
+/// one.
 pub(crate) const MATRIX_TO: &str = "https://matrix.to/";
+
+/// Every address whose links a Matrix client may show as a mention, so that
+/// no link there is kept as one: [`MATRIX_TO`], and the same without TLS,
+/// which a client that looks for the host alone takes too.
+pub(crate) const MATRIX_MENTIONS: [&str; 2] = [MATRIX_TO, "http://matrix.to/"];
 
 /// A chat a post goes to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -193,7 +198,8 @@ impl Vendor {
     ///   text and no code
     ///   (<https://learn.microsoft.com/en-us/microsoftteams/platform/task-modules-and-cards/cards/cards-format>).
     /// - Matrix: plain text with HTML beside it, a link to `matrix.to`,
-    ///   which a client shows as a mention, kept as its text alone.
+    ///   over HTTP too, which a client shows as a mention, kept as its text
+    ///   alone.
     /// - Mastodon, ntfy and a plain webhook: plain text, each link's target spelled out. An
     ///   ntfy notice is not marked as Markdown, which not every client of
     ///   ntfy shows as such.
@@ -236,7 +242,7 @@ impl Vendor {
                 .targets_as_written(),
             Self::Matrix => Profile::new(Escape::Neutral, Links::Spelled)
                 .html()
-                .mentions(&[MATRIX_TO]),
+                .mentions(&MATRIX_MENTIONS),
             Self::Mastodon | Self::Ntfy | Self::Webhook => {
                 Profile::new(Escape::Neutral, Links::Spelled)
             }
