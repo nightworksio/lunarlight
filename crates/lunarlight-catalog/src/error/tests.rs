@@ -1,5 +1,3 @@
-use lunarlight_said::Says as _;
-
 use super::*;
 
 #[test]
