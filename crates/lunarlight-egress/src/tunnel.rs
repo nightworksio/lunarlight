@@ -624,7 +624,7 @@ impl Refused {
             Self::Inward(why) if looked_up(why) => None,
             _ => Sentence::of(self.whole()),
         };
-        said.unwrap_or_else(messages::tunnel_refused)
+        said.unwrap_or(messages::tunnel_refused())
     }
 
     /// What it says, before the words the client may not read are left
