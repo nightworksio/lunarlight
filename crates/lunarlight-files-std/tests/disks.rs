@@ -2,7 +2,8 @@
 //! external drive has. An empty file has another number there after each move
 //! on a Mac, and exFAT names a file or a directory in no single step.
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
+#[cfg(unix)]
 mod disks {
     use std::path::PathBuf;
 
