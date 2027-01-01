@@ -251,7 +251,7 @@
 //!   them;
 //! - a workflow run: `{ "repository", "source", "id", "number", "attempt",
 //!   "workflow", "event", "reference", "sha", "state", "said", "url",
-//!   "title", "changed", "actor" }`;
+//!   "title", "changed", "stopped", "actor" }`;
 //! - an issue's: `{ "repository", "source", "action", "said", "issue" }`;
 //! - a reference made: `{ "repository", "source", "said", "branch", "tag" }`;
 //! - a package's: `{ "source", "said", "name", "kind", "version", "url" }`,

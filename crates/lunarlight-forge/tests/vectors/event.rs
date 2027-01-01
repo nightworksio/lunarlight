@@ -176,6 +176,7 @@ pub(crate) fn ran(run: &WorkflowRun) -> Json {
         "attempt": run.attempt(), "workflow": run.workflow(), "event": run.event(),
         "reference": run.reference(), "sha": run.sha(), "state": run.state().name(),
         "said": run.said(), "url": run.url(), "title": run.title(),
-        "changed": run.changed().map(|at| at.to_string()), "actor": account(run.actor()),
+        "changed": run.changed().map(|at| at.to_string()), "stopped": time(run.stopped()),
+        "actor": account(run.actor()),
     })
 }
