@@ -319,6 +319,18 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   in an element's text is a character; it is read once however many blank
   lines it holds. A fuzz target over every
   combination of the options holds it to that.
+- One document the parser stops on is read, as wrapping a paragraph writes
+  it: a link's or an image's title with a space or a tab before one of its
+  line ends. The parser leaves those blanks out of a title, so it is handed
+  the text without them, first those of all that may be a title, which tells
+  what is one, and then those of the titles alone. Every position is as
+  written, and a blank that is in no title counts as it does elsewhere.
+- Where that cannot tell whether what may be such a title is one, the
+  document is refused (`unclear_title`): in an image's description, which the
+  tree has as text alone, after one of two brackets that may end it, and in
+  a label of over 999 bytes. So is what may be an image's title over more
+  than one line with an email address in it, with GFM, which the parser
+  stops on too.
 - The size and the depth of what is read are bounded, 256 KiB and 128 by
   default, because the parser's time grows faster than the text for some
   shapes. A tree is walked and let go of without recursion.
