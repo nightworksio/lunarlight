@@ -3,6 +3,7 @@
 
 use std::convert::Infallible;
 use std::error::Error;
+use std::future::ready;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -29,8 +30,8 @@ pub fn waking(app: App<()>) -> Result<App<()>, Box<dyn Error>> {
     let kept = ran.clone();
     let hourly = Interval::minutes(60)?;
     let app = app
-        .post("/wake", |query: Query| woken("tick", query))?
-        .post("/wake/chime", |query: Query| woken("chime", query))?
+        .post("/wake", |query: Query| ready(woken("tick", &query)))?
+        .post("/wake/chime", |query: Query| ready(woken("chime", &query)))?
         .post("/wake/left", left)?
         .schedule("tick", hourly, move |_, fired| {
             kept.tick(&fired);
@@ -74,8 +75,8 @@ async fn chime(_: Arc<()>, fired: Fired) -> Result<Wake, Infallible> {
 /// An answer that wakes `job` at the instant its query's `at` names, in
 /// whole milliseconds since the epoch: the one way of writing an instant
 /// that every runtime of JavaScript writes `Date.now()` in.
-async fn woken(job: &'static str, query: Query) -> Result<Response, Refusal> {
-    let at = named(&query)?;
+fn woken(job: &'static str, query: &Query) -> Result<Response, Refusal> {
+    let at = named(query)?;
     let mut answer = Response::new(b"woken".to_vec());
     Wake::at(job, at).on(&mut answer);
     Ok(answer)

@@ -1,4 +1,4 @@
-use std::future::pending;
+use std::future::{pending, poll_fn};
 use std::sync::Mutex;
 use std::task::Poll;
 
@@ -332,8 +332,11 @@ fn an_application_that_leaves_work_and_was_handed_no_later_does_not_start() {
 }
 
 /// Work that panics, saying a password.
-async fn broken(fails: bool) {
-    assert!(!fails, "the mail broke, password=hunter2");
+fn broken(fails: bool) -> impl Future<Output = ()> + Send {
+    poll_fn(move |_| {
+        assert!(!fails, "the mail broke, password=hunter2");
+        Poll::Ready(())
+    })
 }
 
 #[test]
@@ -425,9 +428,12 @@ struct Gate(Arc<Mutex<bool>>);
 impl Gate {
     /// Done once it is open. It is polled by hand, so it wakes nothing.
     async fn passed(self) {
-        poll_fn(|_| match *self.0.lock().unwrap() {
-            true => Poll::Ready(()),
-            false => Poll::Pending,
+        poll_fn(|_| {
+            if *self.0.lock().unwrap() {
+                Poll::Ready(())
+            } else {
+                Poll::Pending
+            }
         })
         .await;
     }
@@ -443,7 +449,8 @@ struct Asked(Arc<Mutex<u32>>);
 
 impl Timer for Asked {
     fn sleep(&self, _: Duration) -> impl Future<Output = ()> + Send {
-        *self.0.lock().unwrap() += 1;
+        let mut waits = self.0.lock().unwrap();
+        *waits = waits.saturating_add(1);
         pending()
     }
 }
@@ -662,7 +669,7 @@ fn a_place_held_and_not_filled_as_the_host_stops_has_nothing_to_be_told() {
     let (store, leave) = leave(places(1), Never);
     let held = leave.place().unwrap();
     let unfinished = store.undone();
-    assert!(unfinished.names().is_empty());
+    assert_eq!(unfinished.names().len(), 0);
     answered(unfinished.telling().unwrap()).unwrap();
     drop(held);
     assert!(store.undone().telling().is_none());
