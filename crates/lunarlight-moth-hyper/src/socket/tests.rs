@@ -5,6 +5,7 @@ use http::Request;
 use lunarlight_moth::{App, Connection, Upgrade};
 use lunarlight_port::{Boxed, poll_once};
 use lunarlight_socket::DynWebSocket;
+use lunarlight_socket::frame::{Arrived, Frames, Opcode, unmasked};
 use tokio::io::{DuplexStream, duplex};
 use tokio::time::Instant;
 
@@ -279,6 +280,20 @@ async fn a_client_that_never_closes_in_turn_is_let_go_of_after_closing() {
     assert_eq!(client.next().await, None);
 }
 
+#[tokio::test(start_paused = true)]
+async fn a_client_that_reads_nothing_is_let_go_of_after_closing() {
+    // With the four bytes of its head, all the pipe holds: the message is
+    // sent, and the close after it finds no room.
+    let work = |mut socket: Box<dyn DynWebSocket>| async move {
+        let full = vec![0; (64 << 10) - 4];
+        socket.send_binary(full).await.unwrap();
+    };
+    let (_client, _stopping, running) = opened(accepted(64, work));
+    let began = Instant::now();
+    running.await.unwrap();
+    assert_eq!(began.elapsed(), CLOSING);
+}
+
 #[tokio::test]
 async fn work_that_hands_its_socket_on_has_it_closed_once_it_is_let_go_of() {
     let (kept, keeping) = tokio::sync::oneshot::channel::<Box<dyn DynWebSocket>>();
@@ -358,7 +373,7 @@ async fn work_that_pings_sends_a_ping_and_is_refused_once_the_socket_closed() {
     running.await.unwrap();
     let heard = heard.lock().unwrap();
     assert_eq!(heard[0], "Ok(true)");
-    assert!(heard[1].contains("the socket is closed"), "{heard:?}");
+    assert!(heard[1].contains("it is closed"), "{heard:?}");
 }
 
 #[tokio::test]
@@ -403,10 +418,7 @@ async fn a_client_that_ends_its_connection_without_a_close_breaks_the_socket_off
     running.await.unwrap();
     let heard = heard.lock().unwrap();
     assert_eq!(heard.len(), 1, "{heard:?}");
-    assert!(
-        heard[0].contains("the client ended its connection without a close"),
-        "{heard:?}"
-    );
+    assert!(heard[0].contains("it ended without a close"), "{heard:?}");
 }
 
 /// A connection whose every read fails, and which takes every write.
