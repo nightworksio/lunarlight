@@ -302,6 +302,23 @@ fn github_requires_what_its_protection_and_its_rules_require() {
 }
 
 #[test]
+fn what_is_required_is_whole_unless_its_rules_were_cut() {
+    let limits = crate::Limits::default().page(1);
+    let rules = r#"[{"type":"required_status_checks","parameters":{"required_status_checks":
+        [{"context":"audit"}]}}]"#;
+    for (limits, whole) in [(limits.pages(1), false), (limits.pages(2), true)] {
+        let github = Api::github().limits(limits).repository("a/b").unwrap();
+        let (_, found) = asked(
+            github.required_checks("main").unwrap(),
+            &[(200, "{}"), (200, rules), (200, "[]")][..if whole { 3 } else { 2 }],
+        );
+        let required = found.unwrap().unwrap();
+        assert_eq!((required.whole(), required.checks().len()), (whole, 1));
+    }
+    assert!(Required::default().whole());
+}
+
+#[test]
 fn many_required_checks_are_read_in_time_linear_in_their_count() {
     let names = (0..50_000)
         .map(|n| format!("\"c{n}\""))
