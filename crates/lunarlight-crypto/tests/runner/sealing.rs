@@ -1,13 +1,14 @@
-//! The cases of `seal/`, `open/`, `box-seal/`, `box-open/`, `box-public/`,
-//! `agree/`, `agreement-public/`, `push-seal/`, `push-open/`, `coded-seal/`,
+//! The cases of `seal/`, `open/`, `seal-under/`, `open-under/`,
+//! `box-seal/`, `box-open/`, `box-public/`, `agree/`, `agreement-public/`, `push-seal/`, `push-open/`, `coded-seal/`,
 //! `coded-open/` and `coded-read/`.
 
 use lunarlight_crypto::{
     AgreementPrivateKey, AgreementPublicKey, AuthSecret, BoxPrivateKey, BoxPublicKey, Cipher,
-    Coded, Coding, Sealing, SharedKey, Subscription, encode_base64,
+    Coded, Coding, Sealing, SealingKey, SharedKey, Subscription, encode_base64,
 };
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_secret::Secret;
+use lunarlight_testkit::answered;
 use serde_json::{Value, json};
 
 use super::{bytes, pure, text, unhex};
@@ -37,6 +38,29 @@ pub(super) fn open(input: &Value) -> Result<Value, &'static str> {
     let sealing = Sealing::new(text(&input["purpose"]), &bound).with_cipher(cipher(input));
     pure(Vec::new())
         .opened(&shared(input), sealing, &bytes(&input["sealed"]))
+        .map(|plain| json!(encode_base64(plain.expose())))
+        .map_err(|error| error.kind())
+}
+
+fn sealing_key(input: &Value) -> Result<SealingKey, &'static str> {
+    SealingKey::new(Secret::new(bytes(&input["key"]))).map_err(|error| error.kind())
+}
+
+pub(super) fn seal_under(input: &Value) -> Result<Value, &'static str> {
+    let key = sealing_key(input)?;
+    let (bound, plain) = (bytes(&input["bound"]), bytes(&input["plain"]));
+    let crypto = pure(unhex(&input["drawn"]));
+    answered(key.seal(&crypto, &bound, &plain))
+        .unwrap()
+        .map(|sealed| json!(encode_base64(&sealed)))
+        .map_err(|error| error.kind())
+}
+
+pub(super) fn open_under(input: &Value) -> Result<Value, &'static str> {
+    let key = sealing_key(input)?;
+    let (bound, sealed) = (bytes(&input["bound"]), bytes(&input["sealed"]));
+    answered(key.open(&pure(Vec::new()), &bound, &sealed))
+        .unwrap()
         .map(|plain| json!(encode_base64(plain.expose())))
         .map_err(|error| error.kind())
 }

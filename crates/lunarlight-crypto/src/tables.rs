@@ -30,7 +30,8 @@ use crate::x509::{FIRST_SECOND, LAST_SECOND, MOST_COMMON_NAME, MOST_LIST_BYTES, 
 use crate::{
     AUTH_LENGTH, ED25519_PKCS8_PREFIX, FEWEST_RECORD_BYTES, Limits, ML_DSA_44_LENGTH,
     ML_DSA_65_LENGTH, ML_DSA_87_LENGTH, MOST_PUSH_BYTES, NONCE_LENGTH, P256_UNPAIRED_PKCS8_PREFIX,
-    PUSH_RECORD_SIZE, SALT_LENGTH, SEALED_SALT_LENGTH, TAG_LENGTH, encode_hex,
+    PUSH_RECORD_SIZE, SALT_LENGTH, SEALED_SALT_LENGTH, SEALING_KEY_LENGTH, SEALING_KEY_PURPOSE,
+    SEALING_KEY_VERSION, TAG_LENGTH, encode_hex,
 };
 
 /// What a way of hashing is made of: Argon2id's memory, passes and lanes,
@@ -102,6 +103,11 @@ fn the_tables_are_the_constants() {
                 "nonce_length": NONCE_LENGTH,
                 "salt_length": SEALED_SALT_LENGTH,
                 "tag_length": TAG_LENGTH,
+            },
+            "SEALING_KEY": {
+                "length": SEALING_KEY_LENGTH,
+                "purpose": SEALING_KEY_PURPOSE,
+                "version": SEALING_KEY_VERSION,
             },
             "VAPID_LIFETIME_SECONDS": LIFETIME.as_secs(),
             "VAPID_MOST_AUDIENCE_BYTES": MOST_AUDIENCE_BYTES,
