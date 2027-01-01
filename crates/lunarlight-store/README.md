@@ -31,11 +31,11 @@ What is here:
   or a value past them is refused before the store is asked, in the one
   sentence of `key_held` and `value_held`, so a key too long for one
   store is too long for all of them.
-- `Sql`, a database that runs `Statement`s in one transaction and
-  gives an `Answer` to each, its rows with the names of their columns
-  as the database reports them, with `DynSql`. Its statements may see
-  what another transaction kept between them, so a read that a write
-  depends on belongs in the write's own statement.
+- `Sql`, a database that runs `Statement`s in one transaction and gives
+  an `Answer` to each, its rows with the names of their columns as the
+  database reports them, with `DynSql`. Its statements may see what
+  another transaction kept between them, so a read that a write depends on
+  belongs in the write's own statement.
 - `SqlKv`, a `Kv` kept in one table of a `Sql` database, so that
   every host with a database has a key-value store, and what stands on
   one with it.
