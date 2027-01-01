@@ -470,11 +470,12 @@ layer's feature.
 
 The bindings and the harnesses, which run the components to prove them (the
 fuzz targets, and the probes that answer for Rust in TypeScript tests), stand
-above it. They may use any component and the `lunarlight` crate, and none
-uses them. `c`, `python`, `wasm` and `wit` reach every engine through
-`bridge`, the surface of JSON and bytes that a host which cannot call Rust
-is a layer over, and stand a rank above it. `php` calls each crate's typed
-API (ADR-0017).
+above it. They may use any component and the `lunarlight` crate, and none uses
+them.
+
+`c`, `python`, `wasm` and `wit` reach every engine through `bridge`, the
+surface of JSON and bytes that a host which cannot call Rust is a layer over,
+and stand a rank above it. `php` calls each crate's typed API (ADR-0017).
 
 Above the harnesses, the tools: programs a project that builds on
 Lunarlight runs, made of components (`check`, `shots`,
