@@ -1,7 +1,7 @@
 // What holds a tracer's spans and a logger's records once they end, in a queue of a bounded length,
 // and sends them to the collector a batch at a time.
 
-import { byteLength, least } from '@nightworksio/lunarlight-shared';
+import { byteLength, least, thrownAs } from '@nightworksio/lunarlight-shared';
 import { HttpError, type HttpResponse, type Send } from '@nightworksio/lunarlight-http';
 
 import type { Attribute, Held } from './attribute.ts';
@@ -176,7 +176,7 @@ export class Queue<R> {
         try {
             taken = settled(this.#queued.signal, records, answer);
         } catch (error) {
-            settleCounts(this.#counts, records, error as ExportError);
+            settleCounts(this.#counts, records, thrownAs(error, ExportError));
             throw error;
         }
         settleCounts(this.#counts, records, taken);

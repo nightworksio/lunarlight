@@ -12,7 +12,14 @@
 // backend that sums them itself asks for. Prometheus text is cumulative whichever is chosen, as
 // Prometheus reads nothing else.
 
-import { MOST_I64, MOST_U64, byBytes, least, utf8 } from '@nightworksio/lunarlight-shared';
+import {
+    MOST_I64,
+    MOST_U64,
+    byBytes,
+    least,
+    thrownAs,
+    utf8,
+} from '@nightworksio/lunarlight-shared';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import type { HttpError, HttpResponse, Send } from '@nightworksio/lunarlight-http';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
@@ -438,7 +445,7 @@ export class Meter {
         try {
             taken = settled('metrics', records, answer);
         } catch (error) {
-            settleCounts(this.#counts, records, error as ExportError);
+            settleCounts(this.#counts, records, thrownAs(error, ExportError));
             throw error;
         }
         settleCounts(this.#counts, records, taken);
