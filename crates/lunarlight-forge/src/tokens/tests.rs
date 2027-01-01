@@ -311,6 +311,25 @@ fn a_request_sent_once_more_is_the_one_that_was_refused() {
     http.finish().unwrap();
 }
 
+/// A `401` alone says nothing was done of a write: after any other answer,
+/// or none, it may have been, and it is sent once.
+#[test]
+fn a_write_is_sent_once_more_after_a_401_alone() {
+    let write = || Api::github().asking(Method::Post, "/rate_limit").unwrap();
+    for status in [201, 403, 407, 408, 500, 502, 504] {
+        let http =
+            ScriptedHttp::default().answering(Method::Post, RATE, response(status, &[], "{}"));
+        let renewing = Api::github().renewing(&http, Hourly::default(), At::new());
+        let answer = answered(renewing.send(write())).unwrap().unwrap();
+        assert_eq!(answer.status, status);
+        http.finish().unwrap();
+    }
+    let http = ScriptedHttp::default().failing(Method::Post, RATE, UnansweredKind::Broken);
+    let renewing = Api::github().renewing(&http, Hourly::default(), At::new());
+    answered(renewing.send(write())).unwrap().unwrap_err();
+    http.finish().unwrap();
+}
+
 #[test]
 fn a_token_lent_again_is_not_sent_again() {
     let http = answered_with(&[401]);
