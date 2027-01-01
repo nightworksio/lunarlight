@@ -448,7 +448,7 @@ test('a port of secrets is asked by name and answers the secret of the name', as
     };
     const token = await secrets.get('TOKEN');
     expect(token.name).toBe('TOKEN');
-    expect(`${token}`).toBe('[REDACTED:TOKEN]');
+    expect(String(token)).toBe('[REDACTED:TOKEN]');
 });
 
 test('each vendor’s keys are written in the pattern of the Rust crate', () => {
