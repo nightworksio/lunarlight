@@ -9,6 +9,7 @@ import { byBytes } from '@nightworksio/lunarlight-shared';
 import type { Constant } from '@nightworksio/lunarlight-schema';
 
 import { literal } from '../literal.ts';
+import { span } from '../doc.ts';
 import { isReserved } from '../reserved.ts';
 import { Writer } from '../writer.ts';
 import { type File, HEADER } from './file.ts';
@@ -22,6 +23,7 @@ import {
     refers,
     whole,
 } from './plan.ts';
+import { Hidden } from './hidden.ts';
 import { type Given, given } from './preset.ts';
 import { reaches } from './secret.ts';
 
@@ -40,15 +42,95 @@ const UNSET = [
     '"""A field that is left out."""',
 ];
 
+/** What the table of `_hidden.py` is said to be. */
+const HIDDEN_DOC =
+    'Where each type holds a secret, by the name of the type, which is its `__name__`: a tagged\n' +
+    "union by its own name, and each of its variants by the variant's too.\n\n" +
+    'A path is from a value of the type to a secret in it, each part after a `/`: a member by its\n' +
+    'name, `*` any member and `*!a` any but `a`, `#` any item of a list and `#1` the second of a\n' +
+    'tuple. `?kind=a` goes on where the member `kind` is `a`, and `?kind!a` where it is not.\n' +
+    '`@Node` goes on with the paths of the type `Node`. A path of no part is the value itself. In\n' +
+    'a name, `~0` to `~7` are `~/*?!#=@`.';
+
+/** What of `_hidden.py` is the same whatever the types are: a copy of a value with no secret in it. */
+const REDACTING = [
+    'def _redacted(shape: str, value: object) -> _typing.Any:',
+    '    """A copy of `value`, which is of the type named `shape`, to print: each secret is `[REDACTED]`.',
+    '',
+    '    Where a secret may be in a value and no path fits what the value is, all of it is',
+    '    `[REDACTED]`. What no type names, as an unknown member, is copied as it is. A `shape` that',
+    '    `_HIDDEN` has no paths of is a `KeyError`.',
+    '    """',
+    '    return _copy(value, _paths(shape))',
+    '',
+    '',
+    'def _paths(shape: str) -> list[list[str]]:',
+    '    return [path.split("/")[1:] for path in _HIDDEN[shape]]',
+    '',
+    '',
+    'def _copy(value: object, paths: list[list[str]]) -> _typing.Any:',
+    '    found: list[list[str]] = []',
+    '    named: set[str] = set()',
+    '    while paths:',
+    '        path = paths.pop()',
+    '        if not path:',
+    '            return "[REDACTED]"',
+    '        part = path[0]',
+    '        if part.startswith("@"):',
+    '            if part not in named:',
+    '                named.add(part)',
+    '                paths += _paths(part[1:])',
+    '        elif part.startswith("?"):',
+    '            if value is not None and _told(value, part[1:]):',
+    '                paths.append(path[1:])',
+    '        else:',
+    '            found.append(path)',
+    '    items = [path for path in found if path[0].startswith("#")]',
+    '    if isinstance(value, dict) and (not found or len(items) < len(found)):',
+    '        return {',
+    '            key: _copy(held, [path[1:] for path in found if _names(path[0], _part(key))])',
+    '            for key, held in value.items()',
+    '        }',
+    '    if isinstance(value, (list, tuple)) and (not found or items):',
+    '        return [',
+    '            _copy(held, [path[1:] for path in items if path[0] in ("#", f"#{at}")])',
+    '            for at, held in enumerate(value)',
+    '        ]',
+    '    return "[REDACTED]" if found and value is not None else value',
+    '',
+    '',
+    'def _names(part: str, name: str) -> bool:',
+    '    if part.startswith("*"):',
+    '        return name not in part.split("!")[1:]',
+    '    return part == name',
+    '',
+    '',
+    'def _told(value: object, asked: str) -> bool:',
+    '    tag, *others = asked.split("!")',
+    '    tag, *wanted = tag.split("=")',
+    '    held = value if isinstance(value, dict) else {}',
+    '    said = [_part(one) for name, one in held.items() if _part(name) == tag]',
+    '    return said == wanted if wanted else not said or said[0] not in others',
+    '',
+    '',
+    'def _part(name: object) -> str:',
+    '    return str(name).translate(_ESCAPED)',
+    '',
+    '',
+    '_ESCAPED: _typing.Final = {ord(one): f"~{at}" for at, one in enumerate("~/*?!#=@")}',
+];
+
 /**
  * The files of `plan`: a module for each type, `__init__.py`, and `_unset.py` where needed. As
- * `shapes`, each object is the type of the dict `json.loads` makes of it.
+ * `shapes`, each object is the type of the dict `json.loads` makes of it, and where one holds a
+ * secret, `_hidden.py` says where, since a dict prints it.
  */
 export function pythonFiles(plan: Plan, shapes = false): File[] {
     const files: File[] = [];
     let unset = false;
+    const hidden = shapes && plan.secret ? new Hidden(plan) : undefined;
     for (const item of plan.items) {
-        const [text, wanted] = written(item, shapes);
+        const [text, wanted] = written(item, shapes, hidden);
         unset ||= wanted;
         files.push({ path: `${item.stem}.py`, text });
     }
@@ -61,12 +143,15 @@ export function pythonFiles(plan: Plan, shapes = false): File[] {
         }
         files.push({ path: '_unset.py', text: writer.text });
     }
-    files.push({ path: '__init__.py', text: init(plan, unset) });
+    if (hidden !== undefined) {
+        files.push({ path: '_hidden.py', text: table(plan, hidden) });
+    }
+    files.push({ path: '__init__.py', text: init(plan, unset, hidden !== undefined) });
     return files;
 }
 
 /** `__init__.py`, of every type of `plan`, which has one at least. */
-function init(plan: Plan, unset: boolean): string {
+function init(plan: Plan, unset: boolean, hidden: boolean): string {
     const writer = new Writer('python');
     writer.comment(HEADER);
     const items = [...plan.items].sort((one, other) => byBytes(one.stem, other.stem));
@@ -75,13 +160,82 @@ function init(plan: Plan, unset: boolean): string {
         writer.line('from ._unset import _UNSET as _UNSET');
         writer.line('from ._unset import _Unset as _Unset');
     }
+    if (hidden) {
+        writer.line('from ._hidden import _HIDDEN as _HIDDEN');
+        writer.line('from ._hidden import _redacted as _redacted');
+    }
     for (const item of items) {
         writer.line(`from .${item.stem} import ${item.name} as ${item.name}`);
     }
     return writer.text;
 }
 
-function written(item: Item, shapes: boolean): [string, boolean] {
+/** `_hidden.py`: where each type of `plan` holds a secret, and what answers a copy without one. */
+function table(plan: Plan, hidden: Hidden): string {
+    const writer = new Writer('python');
+    writer.comment(HEADER);
+    writer.blank();
+    writer.line('from __future__ import annotations');
+    writer.blank();
+    writer.line('import types as _types');
+    writer.line('import typing as _typing');
+    writer.line('from collections import abc as _abc');
+    writer.blank();
+    writer.open(
+        '_HIDDEN: _typing.Final[_abc.Mapping[str, frozenset[str]]] = _types.MappingProxyType(',
+    );
+    writer.open('{');
+    const items = [...plan.items].sort((one, other) => byBytes(one.name, other.name));
+    for (const item of items) {
+        const paths = hidden.of(item);
+        if (paths.length === 0) {
+            writer.line(`${quoted(item.name)}: frozenset(),`);
+            continue;
+        }
+        writer.open(`${quoted(item.name)}: frozenset(`);
+        writer.open('{');
+        for (const path of paths) {
+            writer.line(`${quoted(path)},`);
+        }
+        writer.close('}');
+        writer.close('),');
+    }
+    writer.close('}');
+    writer.close(')');
+    writer.doc(HIDDEN_DOC);
+    writer.blank();
+    writer.blank();
+    for (const line of REDACTING) {
+        writer.line(line);
+    }
+    return writer.text;
+}
+
+/** The doc of `item`, a shape, and what of it is not to be printed where it holds a secret. */
+function warned(item: Item, hidden: Hidden): string | undefined {
+    if (hidden.of(item).length === 0) {
+        return item.doc;
+    }
+    const copy = span(`_redacted(${quoted(item.name)}, value)`);
+    const { body } = item;
+    let said = `It holds a secret, and prints whole: print ${copy} of it.`;
+    if (item.secret !== true && (body.kind === 'struct' || body.kind === 'variant')) {
+        const { fields, rest } = body.fields;
+        const held = fields
+            .filter(({ type }) => hidden.within(type).length > 0)
+            .map(({ json }) => span(json));
+        if (rest.kind === 'typed' && hidden.within(rest.type).length > 0) {
+            held.push('every member not named here');
+        }
+        said =
+            `It holds a secret, and a dict prints whole: print ${copy} of it, or leave out ` +
+            `${held.join(', ')}.`;
+    }
+    return item.doc === undefined ? said : `${item.doc}\n\n${said}`;
+}
+
+function written(own: Item, shapes: boolean, hidden: Hidden | undefined): [string, boolean] {
+    const item = hidden === undefined ? own : { ...own, doc: warned(own, hidden) };
     const body = new Writer('python');
     const name = item.name;
     let unset = false;
@@ -149,7 +303,7 @@ function written(item: Item, shapes: boolean): [string, boolean] {
     const text = body.text;
     const named: Item[] = [];
     refers(item.body, named);
-    const imported = [...new Set(named.filter((other) => other !== item))].sort((one, other) =>
+    const imported = [...new Set(named.filter((other) => other !== own))].sort((one, other) =>
         byBytes(one.stem, other.stem),
     );
     const typing = imported.length > 0 || text.includes('_typing.');

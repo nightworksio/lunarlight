@@ -101,6 +101,10 @@ new Writer('php').doc('What it says.').line(`const NOTE = ${literal('php', 'Say 
   no printed form of a type: a `_Secret` in Rust and TypeScript, and a field
   no `repr`, `var_dump` or `print_r` shows in Python and PHP. Shapes would
   print it, and are refused as `Shown`.
+- With `{ shapesWithSecrets: true }` Python's shapes are written all the same,
+  each with a doc that says what not to print. `_HIDDEN` beside them has the
+  paths of the secrets in each type by its name, and `_redacted(name, value)`
+  is a copy to print, with `[REDACTED]` in place of each.
 - TypeScript's types are gone when the code runs, so what reads the JSON makes
   a `_Secret` of each value a type says is one, and names such a field in an
   error without its value. `JSON.stringify` writes

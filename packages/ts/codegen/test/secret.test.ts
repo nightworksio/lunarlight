@@ -285,12 +285,141 @@ test('a schema that holds a secret has no shapes, and the types that would print
         expect(() => shapes.files(marked)).toThrow(new Shown(named[language]));
         expect(() => shapes.kept(marked, () => undefined)).toThrow(Shown);
     }
+    // Asked for by name, python writes them, and php refuses them all the same.
+    const told = { shapesWithSecrets: true };
+    expect(() => new Generator('php', told).files(marked)).toThrow(new Shown(named.php));
+    const files = new Generator('python', told).files(marked);
+    expect(new Generator('python', { ...told, shapes: false }).files(marked)).toEqual(files);
+    for (const language of ['rust', 'typescript'] as const) {
+        const plain = new Generator(language).files(marked);
+        expect(new Generator(language, told).files(marked)).toEqual(plain);
+    }
     const shown = new Shown(['A', 'B']);
     expect(shown).toMatchObject({ name: 'Shown', kind: 'shown', types: ['A', 'B'] });
     expect(shown.message).toBe('`A`, `B` would print a secret as a shape');
     for (const language of LANGUAGES) {
         expect(new Generator(language).files(marked).length).toBeGreaterThan(2);
     }
+});
+
+test('a copy of a shape to print holds no secret, at any depth, and all that is none', () => {
+    const said = python(
+        filesOf('python/secret-shapes-told'),
+        `
+r = "[REDACTED]"
+value = {"name": "${SEEN}", "bare": x, "nullable": x, "list": [x, x], "map": {"a": x}, "tuple": ["${SEEN}", x],
+    "deep": {"a": [[x], []]}, "object": {"a": x, "b": "${SEEN}"}, "union": {"kind": "a", "key": x},
+    "option": {"key": x}, "named": [x]}
+before = json.dumps(value)
+copy = g._redacted("Depths", value)
+print(copy)
+assert json.dumps(value) == before
+assert copy == {"name": "${SEEN}", "bare": r, "nullable": r, "list": [r, r], "map": {"a": r}, "tuple": ["${SEEN}", r],
+    "deep": {"a": [[r], []]}, "object": {"a": r, "b": "${SEEN}"}, "union": {"kind": "a", "key": r},
+    "option": {"key": r}, "named": [r]}, copy
+assert g._redacted("Depths", {"name": "a", "list": (x,), "union": {"kind": "b"}}) == {
+    "name": "a", "list": [r], "union": {"kind": "b"}}
+# What is no value of a field's type is in its place, and nothing of it is printed.
+for field in ${JSON.stringify(DEPTHS)}:
+    for wrong in [x, [x], [[x, x]], (x,), {x}, x.encode(), {"key": x}, {"key": [x]}]:
+        # A member that no type names is copied as it is, and so is the item of a tuple that is none.
+        if (field, type(wrong)) in [("tuple", list), ("tuple", tuple), ("object", dict)]:
+            continue
+        print(field, g._redacted("Depths", {field: wrong}))
+# Each shape says what not to print, one that holds no secret nothing.
+assert 'print \`_redacted("Held", value)\` of it, or leave out \`a\`.' in g.Held.__doc__, g.Held.__doc__
+assert "secret" not in (g.DepthsUnionB.__doc__ or "")
+print("done")
+`,
+    );
+    expect(said).toContain('done');
+    expect(said).not.toContain(HIDDEN);
+});
+
+test('the paths of a secret are followed through names, unions and types that hold themselves', () => {
+    const said = python(
+        filesOf('python/secret-paths'),
+        `
+r, odd = "[REDACTED]", "api/key*~?!#=@"
+login = {"user": x, "pass": x}
+node = {"name": "a", "key": x, "next": {"key": x, "all": [{"name": "b", "key": x}]}}
+account = {"name": "a", odd: x, "tokens": [x], "pair": ["a", x], "auth": {"kind": "basic", "pass": x, "note": "n"},
+    "key": {"one": x}, "either": x, "map": {"a": [x]}, "login": login, "node": node, "tree": [[{"leaf": x}], []],
+    "plain": {"kind": "x", "a": "a"}, "rest": {"x": "a", "y": x}}
+hidden = {"name": "a", odd: r, "tokens": [r], "pair": ["a", r], "auth": {"kind": "basic", "pass": r, "note": "n"},
+    "key": {"one": r}, "either": r, "map": {"a": [r]}, "login": r,
+    "node": {"name": "a", "key": r, "next": {"key": r, "all": [{"name": "b", "key": r}]}},
+    "tree": [[{"leaf": r}], []], "plain": {"kind": "x", "a": "a"}, "rest": {"x": "a", "y": r}}
+copy = g._redacted("Account", account)
+print(copy)
+assert copy == hidden, copy
+for shape, value, wanted in [
+    ("Auth", {"kind": "key", "id": x, "of": account}, {"kind": "key", "id": r, "of": hidden}),
+    ("AuthKey", {"kind": "key", "id": x, "of": account}, {"kind": "key", "id": r, "of": hidden}),
+    ("Auth", {"kind": "a!b", "any": x}, {"kind": "a!b", "any": r}),
+    ("Auth", {"kind": "none"}, {"kind": "none"}),
+    # A tag the union does not have, one that is no string, and none at all.
+    ("Auth", {"kind": "new", "any": x}, r),
+    ("Auth", {"kind": [x]}, r),
+    ("Auth", {"pass": x}, r),
+    ("Auth", x, r),
+    ("Auth", None, None),
+    ("Token", x, r),
+    ("Plain", {"kind": "x", "a": "a"}, {"kind": "x", "a": "a"}),
+    ("Node", {"next": None}, {"next": None}),
+]:
+    copy = g._redacted(shape, value)
+    print(shape, copy)
+    assert copy == wanted, (shape, copy)
+deep = {"key": x}
+for _ in range(100):
+    deep = {"key": x, "next": deep, "all": [deep]} if _ < 5 else {"key": x, "next": deep}
+print(g._redacted("Node", deep))
+# The table has every type, and none writes in it.
+assert {name for name in vars(g) if name[0].isupper()} == set(g._HIDDEN)
+assert "/auth/@Auth" in g._HIDDEN["Account"] and g._HIDDEN["Plain"] == frozenset()
+for refused, attempt in [
+    (TypeError, lambda: g._HIDDEN.__setitem__("Plain", frozenset())),
+    (KeyError, lambda: g._redacted("plain", x)),
+]:
+    try:
+        attempt()
+    except (refused, AttributeError) as error:
+        print(error)
+    else:
+        raise AssertionError(refused)
+print("done")
+`,
+    );
+    expect(said).toContain('done');
+    expect(said).not.toContain(HIDDEN);
+    const open = python(
+        filesOf('python/secret-paths-open'),
+        `
+r = "[REDACTED]"
+for shape, value, wanted in [
+    ("Key", {"one": x}, {"one": r}),
+    ("Key", {"new": x}, {"new": r}),
+    ("KeyUnrecognised", {"new": x}, r),
+    ("Plain", {"kind": "x", "a": "a"}, {"kind": "x", "a": "a"}),
+    ("Plain", {"kind": "new", "a": x}, r),
+]:
+    copy = g._redacted(shape, value)
+    print(copy)
+    assert copy == wanted, (shape, copy)
+print("done")
+`,
+    );
+    expect(open).toContain('done');
+    expect(open).not.toContain(HIDDEN);
+    const many = python(
+        filesOf('python/secret-paths-many'),
+        `
+print(g._redacted("All", {"few": {"f63": x}, "many": {"f64": x}, "short": {"a" * 255: x}, "long": {"a" * 256: x}}))
+`,
+    );
+    expect(many.match(/\[REDACTED\]/gu)).toHaveLength(4);
+    expect(many).not.toContain(HIDDEN);
 });
 
 test('a default is none of a type that names itself, or of a set of another word', () => {

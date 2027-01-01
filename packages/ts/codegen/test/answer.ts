@@ -118,6 +118,7 @@ export function answer(input: Fields): unknown {
                     'collisions',
                     'open',
                     'shapes',
+                    'shapes_with_secrets',
                     'live_markdown',
                     'secret',
                     'defaults',
@@ -261,6 +262,9 @@ function generated(input: Fields): unknown[] {
         ...(numbered === undefined ? {} : { numbered: numbered === true }),
         ...(open === undefined ? {} : { open: open === true }),
         ...(shapes === undefined ? {} : { shapes: shapes === true }),
+        ...(input['shapes_with_secrets'] === undefined
+            ? {}
+            : { shapesWithSecrets: input['shapes_with_secrets'] === true }),
         ...(live === undefined ? {} : { liveMarkdown: live === true }),
         ...(defaults === undefined ? {} : { defaults: defaults === true }),
         ...(input['single_option'] === undefined
