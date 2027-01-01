@@ -5,7 +5,12 @@
 // by the Rust crate's tables: `Intl.Segmenter` cuts by the Unicode of the runtime's ICU, which is
 // another in another runtime.
 
-import { textOf, trimmedEnd, trimmedWhiteEnd } from '@nightworksio/lunarlight-shared';
+import {
+    textOf,
+    trimmedEnd,
+    trimmedWhiteEnd,
+    trimmedWhiteStart,
+} from '@nightworksio/lunarlight-shared';
 import { clusters, columns } from '@nightworksio/lunarlight-unicode';
 
 import { escaped, shown } from './shown.ts';
@@ -85,37 +90,89 @@ export function shownBytes(bytes: Uint8Array): string {
     return written;
 }
 
+/** How a value too wide for its columns is cut by {@link shownWithin}. */
+export interface Cut {
+    /**
+     * Whether it is cut in the middle, off by default: its start and its end are kept, half of the
+     * columns each and the odd one the start's, as a path or an address is told by both.
+     */
+    readonly middle?: boolean;
+    /**
+     * What stands in the place of what is left out, {@link ELLIPSIS} by default, such as `...` for a
+     * terminal that has none. It is written as the value is, and counted in the columns; where they
+     * are fewer than its own, as much of it is written as they hold.
+     */
+    readonly mark?: string;
+}
+
 /**
  * One value, such as a name or a path, text or the bytes of one, written as {@link shown} and
  * {@link shownBytes} write it and held to `most` columns of a terminal: as it is where it fits, and
- * otherwise cut, with {@link ELLIPSIS} after what is kept, counted in `most`.
+ * otherwise cut as `cut` says, at its end with {@link ELLIPSIS} after what is kept by default, counted
+ * in `most`.
  *
- * The cut is never within a grapheme cluster or an escape, and white space before it is left out.
+ * The cut is never within a grapheme cluster or an escape, and white space beside it is left out.
  * Where nothing fits beside the ellipsis it stands alone, and in no columns at all nothing is
  * written. The bound is on columns: marks piled on one character take none, and are all kept.
  * A `most` that is no whole number from 0 throws a `RangeError`.
  *
  * ```ts
  * shownWithin('feature/login', 9); // 'feature/…'
+ * shownWithin('/srv/media/film.mkv', 12, { middle: true }); // '/srv/m…m.mkv'
  * ```
  */
-export function shownWithin(value: string | Uint8Array, most: number): string {
+export function shownWithin(value: string | Uint8Array, most: number, cut: Cut = {}): string {
     counted(most);
+    const [mark, marked] = held(cut.mark ?? ELLIPSIS, most);
+    const middle = cut.middle === true;
+    const back = middle ? Math.floor((most - marked) / 2) : 0;
+    const front = most - marked - back;
     let written = '';
     let taken = 0;
-    // What fits beside the ellipsis.
+    // What is kept of the start, and the last pieces, of which the end keeps those that fit it.
     let kept = '';
+    const last: string[] = [];
     for (const piece of pieces(value)) {
         taken += columns(piece);
-        if (taken > most) {
-            return most > 0 ? trimmedWhiteEnd(kept) + ELLIPSIS : '';
+        if (taken > most && !middle) {
+            break;
         }
-        written += piece;
-        if (taken < most) {
-            kept = written;
+        written += taken > most ? '' : piece;
+        kept = taken > front ? kept : written;
+        if (middle) {
+            last.push(piece);
         }
     }
-    return written;
+    return taken > most ? trimmedWhiteEnd(kept) + mark + ending(last, back) : written;
+}
+
+/** As much of `mark` as `most` columns hold, as it is shown, and how many it takes. */
+function held(mark: string, most: number): readonly [string, number] {
+    let written = '';
+    let taken = 0;
+    for (const piece of pieces(mark)) {
+        const wide = taken + columns(piece);
+        if (wide > most) {
+            break;
+        }
+        written += piece;
+        taken = wide;
+    }
+    return [written, taken];
+}
+
+/** The last of `pieces` that fit `most` columns, without the white space they start with. */
+function ending(pieces: readonly string[], most: number): string {
+    let from = pieces.length;
+    let taken = 0;
+    for (const piece of pieces.toReversed()) {
+        taken += columns(piece);
+        if (taken > most) {
+            break;
+        }
+        from--;
+    }
+    return trimmedWhiteStart(pieces.slice(from).join(''));
 }
 
 /**
@@ -136,14 +193,22 @@ export function shownWithin(value: string | Uint8Array, most: number): string {
  * ```ts
  * wrapped('one two three', 8); // ['one two', 'three']
  * ```
+ *
+ * Where `whole` is true, a word wider than a line is left whole on a line of its own, the only kind
+ * of line that is wider than asked: an address or a path broken in two is no longer one that can be
+ * opened or copied.
  */
-export function wrapped(text: string | Uint8Array, width: number): string[] {
+export function wrapped(
+    text: string | Uint8Array,
+    width: number,
+    { whole = false }: { readonly whole?: boolean } = {},
+): string[] {
     counted(width);
     const most = Math.max(width, LEAST_COLUMNS);
     return linesOf(text).flatMap((line) => {
-        const wrap = new Wrap(most);
+        const wrap = new Wrap(most, whole);
         for (const piece of pieces(line)) {
-            for (const part of columns(piece) > most ? piece : [piece]) {
+            for (const part of !whole && columns(piece) > most ? piece : [piece]) {
                 wrap.take(part);
             }
         }
@@ -172,6 +237,8 @@ function linesOf(text: string | Uint8Array): (string | Uint8Array)[] {
 /** A line of a text being wrapped to `width` columns. */
 class Wrap {
     readonly #width: number;
+    /** Whether a word wider than a line is left whole. */
+    readonly #whole: boolean;
     readonly #lines: string[] = [];
     /** The line as far as it is written, and its columns. */
     #line = '';
@@ -183,11 +250,12 @@ class Wrap {
     /** Whether the line goes on from the one before. */
     #goesOn = false;
 
-    constructor(width: number) {
+    constructor(width: number, whole: boolean) {
         this.#width = width;
+        this.#whole = whole;
     }
 
-    /** Writes `piece`, no wider than a line, on this line or the next. */
+    /** Writes `piece`, no wider than a line but where a word is left whole, on this line or the next. */
     take(piece: string): void {
         const wide = columns(piece);
         const space = piece === ' ';
@@ -201,12 +269,13 @@ class Wrap {
                 return;
             }
             // The word goes to the next line whole, but where it does not fit there with this
-            // piece, which then goes alone.
+            // piece, which then goes alone. A word left whole goes there all the same, and stays
+            // where it starts the line.
             const [at, before] = this.#word ?? [this.#line.length, this.#taken];
             const carried = this.#taken - before;
-            if (carried + wide <= this.#width) {
+            if (this.#whole ? this.#word !== undefined : carried + wide <= this.#width) {
                 this.#next(this.#line.slice(0, at), this.#line.slice(at), carried);
-            } else {
+            } else if (!this.#whole) {
                 this.#next(this.#line, '', 0);
             }
         }

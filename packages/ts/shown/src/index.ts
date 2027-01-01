@@ -1,3 +1,3 @@
-export { ELLIPSIS, LEAST_COLUMNS, shownBytes, shownWithin, wrapped } from './fit.ts';
+export { type Cut, ELLIPSIS, LEAST_COLUMNS, shownBytes, shownWithin, wrapped } from './fit.ts';
 export { columns } from '@nightworksio/lunarlight-unicode';
 export { isFormat, isInvisible, shown, shownLines } from './shown.ts';

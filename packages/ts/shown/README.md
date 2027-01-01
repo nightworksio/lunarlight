@@ -41,7 +41,10 @@ name backwards, so that it reads as another than it is.
   and `wrapped` breaks text of several lines into lines of a width, at a space
   where it can. Both escape first and count what the terminal is sent, and
   break no grapheme cluster or escape but one wider than a line. `columns` is
-  how many columns a text takes, for a table lined up. The columns and the
+  how many columns a text takes, for a table lined up. With `{ middle: true }`
+  `shownWithin` keeps the start and the end, with `{ mark: '...' }` it marks the
+  cut so, and with `{ whole: true }` `wrapped` leaves a word wider than a line
+  whole. The columns and the
   clusters are `@nightworksio/lunarlight-unicode`'s, by the Rust crate's
   tables, never the runtime's `Intl.Segmenter`.
 - `isFormat` says whether a character is one of the format characters of

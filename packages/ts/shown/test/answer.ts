@@ -25,10 +25,18 @@ function answers(texts: unknown, show: (text: string) => unknown): unknown {
 export function answer(input: Fields): unknown {
     const [asked = ''] = Object.keys(input);
     if (asked === 'within' || asked === 'wrapped') {
-        const given = fields(fields(input, [asked])[asked], ['columns', 'texts']);
+        const known = asked === 'within' ? ['middle', 'mark'] : ['whole'];
+        const given = fields(fields(input, [asked])[asked], ['columns', 'texts', ...known]);
         const most = number(given['columns']);
-        const hold = asked === 'within' ? shownWithin : wrapped;
-        return answers(given['texts'], (one) => hold(one, most));
+        const mark = given['mark'];
+        const cut = {
+            middle: given['middle'] === true,
+            ...(mark === undefined ? {} : { mark: text(mark) }),
+        };
+        const whole = given['whole'] === true;
+        return answers(given['texts'], (one) =>
+            asked === 'within' ? shownWithin(one, most, cut) : wrapped(one, most, { whole }),
+        );
     }
     const show = EACH.get(asked);
     const given = fields(input, show === undefined ? [] : [asked]);
