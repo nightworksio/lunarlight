@@ -575,7 +575,7 @@ fn every_rank_above_the_lowest_is_the_one_spec_2_2_writes() {
             ("schedule", 1),
             ("codegen", 3),
             ("typed", 4),
-            ("cloudevents", 4),
+            ("cloudevents", 2),
             ("log", 4),
             ("schema", 2),
             ("exposition", 2),
