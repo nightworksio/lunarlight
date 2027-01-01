@@ -196,3 +196,17 @@ fn a_cassette_that_is_no_text_or_cannot_be_opened_fails_unread() {
         assert!(answer.out.contains(said), "{said}: {}", answer.out);
     }
 }
+
+#[test]
+fn without_git_no_cassette_is_known() {
+    let project = Project::new("cassettes-no-git");
+    let bin = project.root.join(".bin").display().to_string();
+    let answer = project.run_on(&bin, &["cassettes", "--", "tests/cassettes"], &[]);
+    assert_eq!(answer.code, 1, "{}", answer.out);
+    for said in [
+        "git is on no directory of the PATH",
+        "The cassettes cannot be checked",
+    ] {
+        assert!(answer.out.contains(said), "{said}: {}", answer.out);
+    }
+}
