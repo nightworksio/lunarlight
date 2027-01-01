@@ -12,13 +12,14 @@
 //! An invocation is a `POST` to the path of the function's name, as
 //! `/nightly`.
 //!
-//! A client's request is forwarded under the route prefix,
-//! `/api` unless `host.json` says otherwise, and nothing else tells it from an
-//! invocation. So an application with a job or a queue is not served where the
-//! prefix is empty, or is the name of one of them: anyone could start it. The
-//! handler reads the prefix where the Functions host does, the app's setting
-//! `AzureFunctionsJobHost__extensions__http__routePrefix` and then `host.json`,
-//! and where it can read neither it does not serve either, unless
+//! A client's request is forwarded under the route prefix, `/api` unless
+//! `host.json` says otherwise, and nothing else tells it from an invocation. So
+//! an application with a job or a queue is not served where the prefix is
+//! empty, or is the name of one of them: anyone could start it.
+//!
+//! The handler reads the prefix where the Functions host does, the app's
+//! setting `AzureFunctionsJobHost__extensions__http__routePrefix` and then
+//! `host.json`, and where it can read neither it does not serve either, unless
 //! [`Azure::route_prefix`] names the prefix.
 //!
 //! # What is here
@@ -38,9 +39,10 @@
 //! kept in the handler's memory, and its job is run in the process at its
 //! instant, as a native process with no database runs one. The platform ends
 //! the process as it likes: one whose instant has not come by then is not run,
-//! and is named in the notes where the process is told to stop. A job that must
-//! run at an instant is a timer's function.
-//! Work left through a `Leave` wakes one alike.
+//! and is named in the notes where the process is told to stop.
+//!
+//! A job that must run at an instant is a timer's function. Work left through a
+//! `Leave` wakes one alike.
 //!
 //! # Its deployment
 //!
