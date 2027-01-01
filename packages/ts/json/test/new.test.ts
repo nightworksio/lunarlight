@@ -127,8 +127,14 @@ test('a number is made only where JSON spells one, and one handed over adds no m
         'NaN',
         '1,"admin":true',
     ]) {
-        expect(refused(() => NewValue.number(written)), written).toEqual(['spelling', 0, 1, bad]);
-        expect(refused(() => new JsonNumber(written)), written).toEqual(['spelling', 0, 1, bad]);
+        expect(
+            refused(() => NewValue.number(written)),
+            written,
+        ).toEqual(['spelling', 0, 1, bad]);
+        expect(
+            refused(() => new JsonNumber(written)),
+            written,
+        ).toEqual(['spelling', 0, 1, bad]);
     }
 });
 

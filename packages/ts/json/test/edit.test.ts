@@ -387,7 +387,10 @@ describe('an edit', () => {
         }
         // A number spelled wrong is refused where it is made, before any text is read.
         for (const number of ['1.', '.5', '+1', '1e', '0x1', '1_0', '١', '01', '', '1\n']) {
-            expect(refused(() => NewValue.number(number)), number).toEqual(['spelling', 0]);
+            expect(
+                refused(() => NewValue.number(number)),
+                number,
+            ).toEqual(['spelling', 0]);
         }
     });
 
