@@ -14,6 +14,8 @@ WORKFLOWS = sorted((ROOT / ".github/workflows").glob("*.yml"))
 EVERY = ["ci", "codeql", "php", "python", "scorecard", "security", "sonar"]
 # Those a push to a preflight/* branch runs too, as its pull request would.
 PREFLIGHT = ["ci", "php", "python"]
+# And one that does where the branch changes its paths.
+PREFLIGHT_PATHS = ["mutants"]
 # Those a push to main runs only where it changes their paths.
 PATHS = ["check-release", "check-wrappers", "fuzz", "kit", "mutants", "swift"]
 # Those a pushed tag of theirs starts, and no push to a branch.
@@ -45,7 +47,7 @@ class Branches(unittest.TestCase):
         self.assertEqual(sorted(pushed), sorted(EVERY + PATHS))
         for workflow, found in pushed.items():
             with self.subTest(workflow=workflow):
-                self.assertEqual(found, ["main", '"preflight/**"'] if workflow in PREFLIGHT else ["main"])
+                self.assertEqual(found, ["main", '"preflight/**"'] if workflow in PREFLIGHT + PREFLIGHT_PATHS else ["main"])
 
     def test_a_workflow_a_tag_starts_is_started_by_its_own_tags_alone(self):
         for path in WORKFLOWS:
@@ -167,8 +169,17 @@ class Preflight(unittest.TestCase):
                 self.assertEqual(re.findall(r"github\.event_name == '([a-z_]+)'", jobs),
                                  ["pull_request", "pull_request"])
 
+    def test_the_mutants_of_a_preflight_branch_are_those_since_its_merge_base_with_main(self):
+        # The jobs that ask green-base.sh, which reads the runs of pushes and
+        # would take every mutant where none of them passed yet.
+        for workflow in ["python", "mutants"]:
+            with self.subTest(workflow=workflow):
+                self.assertRegex(self.text(workflow),
+                                 r'if \[\[ "\$GITHUB_REF" == refs/heads/preflight/\* \]\]; then\s+'
+                                 r'base="\$\(git merge-base origin/main HEAD\)"\n\s+elif \[ "\$EVENT" = push \]')
+
     def test_a_preflight_branch_is_grouped_by_itself_and_keeps_going(self):
-        for workflow in PREFLIGHT:
+        for workflow in PREFLIGHT + PREFLIGHT_PATHS:
             with self.subTest(workflow=workflow):
                 self.assertIn("(github.event_name == 'pull_request' || github.ref != 'refs/heads/main' && "
                               "github.event_name == 'push') && github.ref", self.text(workflow))
