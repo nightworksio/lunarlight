@@ -5,7 +5,7 @@ use std::fmt;
 use std::ops::Range;
 
 use lunarlight_lines::{Ends, Lines, Place, Unit};
-use lunarlight_said::Message;
+use lunarlight_said::{Message, Sentence};
 
 use crate::{Reason, messages, path, place};
 
@@ -93,7 +93,7 @@ impl Kind {
     /// what to do about one is the caller's to say, or the `problem`
     /// feature's explanation's.
     #[must_use]
-    pub const fn fix(self) -> Option<&'static str> {
+    pub const fn fix(self) -> Option<Sentence<'static>> {
         match self {
             Self::Refused(reason) => Some(reason.fix()),
             _ => None,
@@ -190,7 +190,7 @@ impl Error {
     /// How to put it right, for the file's author to read beside the
     /// message: the [`fix`](Kind::fix) of the [`reason`](Self::reason).
     #[must_use]
-    pub const fn fix(&self) -> Option<&'static str> {
+    pub const fn fix(&self) -> Option<Sentence<'static>> {
         self.kind.fix()
     }
 

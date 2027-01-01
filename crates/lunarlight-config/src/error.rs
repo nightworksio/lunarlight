@@ -5,7 +5,7 @@ use std::fmt;
 use std::ops::Range;
 
 use lunarlight_lines::{Ends, Lines, Place, Unit};
-use lunarlight_said::Message;
+use lunarlight_said::{Message, Sentence};
 
 use crate::messages;
 
@@ -355,7 +355,7 @@ impl Error {
     /// error: what to do about one is the caller's to say, or the `problem`
     /// feature's explanation's.
     #[must_use]
-    pub const fn fix(&self) -> Option<&'static str> {
+    pub const fn fix(&self) -> Option<Sentence<'static>> {
         match self.kind {
             Kind::Toml(kind) => kind.fix(),
             _ => None,

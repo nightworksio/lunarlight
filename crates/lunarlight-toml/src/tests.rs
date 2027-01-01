@@ -319,7 +319,10 @@ fn every_reason_says_how_to_put_it_right_and_its_error_carries_it() {
         ),
     ];
     for (reason, fix) in fixes {
-        assert_eq!(reason.fix(), fix, "{reason:?}");
+        assert_eq!(reason.fix().english(), fix, "{reason:?}");
+        let fix = reason.fix();
+        let said = lunarlight_said::Says::said(&fix);
+        assert_eq!(said.id(), format!("toml.fix.{}", reason.name()));
     }
     // Each error carries its reason's, placed or not, and a program's
     // refusal of a setting its own.

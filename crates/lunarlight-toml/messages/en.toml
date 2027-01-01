@@ -80,6 +80,48 @@ message = "a value holds more or fewer items than its setting takes"
 note = "It is said of a setting that takes one of a few names."
 message = "a value is not one of the names its setting takes"
 
+# How whoever wrote the file puts it right, one sentence for each reason above.
+
+[fix.toml]
+note = "It is shown beside what is wrong with the file."
+message = "Correct the file at that place, as TOML writes it."
+
+[fix.refused_setting]
+note = "It is shown beside what is wrong with the file."
+message = "Change the setting at that place to one this application takes."
+
+[fix.duplicate_key]
+note = "It is shown beside what is wrong with the file. A table is a group of settings under one name."
+message = "Keep one of the two, or move one into the table it belongs in."
+
+[fix.unknown_field]
+note = "It is shown beside what is wrong with the file."
+message = "Take the setting out, or correct its name."
+
+[fix.missing_field]
+note = "It is shown beside what is wrong with the file. A table is a group of settings under one name."
+message = "Add the setting to the table it belongs in."
+
+[fix.duplicate_field]
+note = "It is shown beside what is wrong with the file."
+message = "Keep one of the two."
+
+[fix.invalid_type]
+note = "It is shown beside what is wrong with the file."
+message = "Write the value as the type the setting takes, such as text in quotes."
+
+[fix.invalid_value]
+note = "It is shown beside what is wrong with the file."
+message = "Write a value the setting takes."
+
+[fix.invalid_length]
+note = "It is shown beside what is wrong with the file."
+message = "Give the setting as many items as it takes."
+
+[fix.unknown_variant]
+note = "It is shown beside what is wrong with the file."
+message = "Write one of the names the setting takes."
+
 # The whole of it: where it is, and then what is wrong, one of the messages above.
 
 [placed_setting]
@@ -185,43 +227,3 @@ message = "Check the path against the file to take from."
 [explained.todo.source_mismatch]
 note = "A section of another file is taken into this one. The path names a setting in that file by the keys that lead to it."
 message = "Name a section of the file to take from: a table a header opens, or an item of an array of tables."
-
-[explained.todo.refused]
-note = "It is shown beside what is wrong with the file."
-message = "Correct the file at that place, as TOML writes it."
-
-[explained.todo.refused_setting]
-note = "It is shown beside what is wrong with the file."
-message = "Change the setting at that place to one this application takes."
-
-[explained.todo.duplicate_key]
-note = "It is shown beside what is wrong with the file. A table is a group of settings under one name."
-message = "Keep one of the two, or move one into the table it belongs in."
-
-[explained.todo.unknown_field]
-note = "It is shown beside what is wrong with the file."
-message = "Take the setting out, or correct its name."
-
-[explained.todo.missing_field]
-note = "It is shown beside what is wrong with the file. A table is a group of settings under one name."
-message = "Add the setting to the table it belongs in."
-
-[explained.todo.duplicate_field]
-note = "It is shown beside what is wrong with the file."
-message = "Keep one of the two."
-
-[explained.todo.invalid_type]
-note = "It is shown beside what is wrong with the file."
-message = "Write the value as the type the setting takes, such as text in quotes."
-
-[explained.todo.invalid_value]
-note = "It is shown beside what is wrong with the file."
-message = "Write a value the setting takes."
-
-[explained.todo.invalid_length]
-note = "It is shown beside what is wrong with the file."
-message = "Give the setting as many items as it takes."
-
-[explained.todo.unknown_variant]
-note = "It is shown beside what is wrong with the file."
-message = "Write one of the names the setting takes."

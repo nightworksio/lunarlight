@@ -385,7 +385,7 @@ mod tests {
             assert_eq!(problem.means(), UNREAD);
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
             // What to do is the fix the error carries.
-            assert_eq!(Some(problem.todo()), error.fix(), "{message}");
+            assert_eq!(problem.todo(), error.fix().unwrap().english(), "{message}");
             todos.insert(problem.todo().to_owned());
         }
         // Each says what to do of its own.
@@ -408,7 +408,7 @@ mod tests {
             problem.detail(),
             Some("line 2, column 1: the program refuses the setting")
         );
-        assert_eq!(error.fix(), Some(problem.todo()));
+        assert_eq!(error.fix().unwrap().english(), problem.todo());
     }
 
     #[test]

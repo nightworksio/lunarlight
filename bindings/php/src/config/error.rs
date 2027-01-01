@@ -78,7 +78,8 @@ impl ConfigError {
     /// TOML says how.
     #[php(getter)]
     pub fn get_fix(&self) -> Option<&'static str> {
-        self.refusal.as_ref()?.fix()
+        // A fix takes no argument, so its English is fixed.
+        self.refusal.as_ref()?.fix()?.fixed()
     }
 
     /// Whether the file, or what was to be written into it, passed a bound
