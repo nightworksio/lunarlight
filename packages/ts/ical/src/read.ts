@@ -6,7 +6,7 @@
 // letters, digits and `-`, parameters each with one or more values, quoted or not, and a value, no
 // control character but the tab in any of them. Each limit is held as the file is read.
 
-import { cut, joined, textOf, trimmed, upper, utf8 } from '@nightworksio/lunarlight-shared';
+import { joined, textOf, trimmed, upper, utf8 } from '@nightworksio/lunarlight-shared';
 import { Place } from '@nightworksio/lunarlight-lines';
 
 import { IcalError } from './error.ts';
@@ -25,8 +25,11 @@ export function isName(name: string): boolean {
     return NAME.test(name);
 }
 
-/** The name at the start of a text. */
-const LEADING_NAME = /^[A-Za-z0-9-]+/u;
+/** The name at the place a text is read from. */
+const NEXT_NAME = /[A-Za-z0-9-]+/uy;
+
+/** The characters an unquoted value of a parameter may hold, from the place a text is read from. */
+const UNQUOTED = /[^;:,"]*/uy;
 
 /** A space and a tab, the bytes a fold starts with. */
 const BLANKS = new Set([0x20, 0x09]);
@@ -157,35 +160,28 @@ class Tree {
         const syntax = (): never => {
             throw new IcalError('syntax', place);
         };
-        let rest = text;
-        const name = LEADING_NAME.exec(rest)?.[0] ?? syntax();
-        rest = rest.slice(name.length);
+        const line = new Line(text);
+        const name = line.name() ?? syntax();
         const params: Param[] = [];
-        while (rest.startsWith(';')) {
-            const paramName = LEADING_NAME.exec(rest.slice(1))?.[0] ?? syntax();
-            rest = rest.slice(1 + paramName.length);
-            if (!rest.startsWith('=')) {
+        while (line.eat(';')) {
+            const paramName = line.name() ?? syntax();
+            if (!line.eat('=')) {
                 syntax();
             }
-            rest = rest.slice(1);
             const values: string[] = [];
-            let more = true;
-            while (more) {
-                const [value, after] = paramValue(rest) ?? syntax();
-                values.push(paramRead(value));
+            do {
+                values.push(paramRead(line.paramValue() ?? syntax()));
                 this.#params += 1;
                 if (this.#params > this.#limits.mostParams()) {
                     throw new IcalError('too_many_params', place, this.#limits.mostParams());
                 }
-                more = after.startsWith(',');
-                rest = more ? after.slice(1) : after;
-            }
+            } while (line.eat(','));
             params.push(new Param(upper(paramName), values));
         }
-        if (!rest.startsWith(':')) {
+        if (!line.eat(':')) {
             syntax();
         }
-        const value = rest.slice(1);
+        const value = line.rest();
         if (controlled(value)) {
             syntax();
         }
@@ -205,27 +201,66 @@ function componentName(value: string, place: Place): string {
     return upper(name);
 }
 
-/** A parameter's value at the start of `rest`, quoted or not, without its quotes, and what follows it. */
-function paramValue(rest: string): readonly [string, string] | undefined {
-    let value: string;
-    let after: string;
-    if (rest.startsWith('"')) {
-        const quoted = cut(rest.slice(1), '"');
-        if (quoted === undefined) {
-            return undefined;
-        }
-        [value, after] = quoted;
-    } else {
-        // A value unquoted runs to the first character that ends one, or to the end of the line:
-        // the first run of others, which is at the start, if only of none.
-        after = rest.replace(/[^;:,"]*/u, '');
-        // A quote within it is refused before it is counted, as it would be refused after.
-        if (after.startsWith('"')) {
-            return undefined;
-        }
-        value = rest.slice(0, rest.length - after.length);
+/**
+ * A content line read from the left, by the place the next part starts at. What is left of it is
+ * never cut off into a text of its own before its value is read, as a line may hold as many
+ * parameter values as it has characters.
+ */
+class Line {
+    readonly #text: string;
+    #at = 0;
+
+    constructor(text: string) {
+        this.#text = text;
     }
-    return controlled(value) ? undefined : [value, after];
+
+    /** What is left of the line. */
+    rest(): string {
+        return this.#text.slice(this.#at);
+    }
+
+    /** Takes `mark`, one character, where it is next, and says whether it was. */
+    eat(mark: string): boolean {
+        const next = this.#text.startsWith(mark, this.#at);
+        if (next) {
+            this.#at += 1;
+        }
+        return next;
+    }
+
+    /** Takes a name, letters, digits and `-`, at least one. */
+    name(): string | undefined {
+        NEXT_NAME.lastIndex = this.#at;
+        const name = NEXT_NAME.exec(this.#text)?.[0];
+        this.#at += name?.length ?? 0;
+        return name;
+    }
+
+    /** Takes a parameter's value, quoted or not, without its quotes. */
+    paramValue(): string | undefined {
+        const quoted = this.eat('"');
+        const from = this.#at;
+        let end: number;
+        if (quoted) {
+            end = this.#text.indexOf('"', from);
+            if (end < 0) {
+                return undefined;
+            }
+            this.#at = end + 1;
+        } else {
+            // It matches at every place, if only none, and ends where it is left.
+            UNQUOTED.lastIndex = from;
+            UNQUOTED.test(this.#text);
+            end = UNQUOTED.lastIndex;
+            // A quote within it is refused before it is counted, as it would be refused after.
+            if (this.#text.startsWith('"', end)) {
+                return undefined;
+            }
+            this.#at = end;
+        }
+        const value = this.#text.slice(from, end);
+        return controlled(value) ? undefined : value;
+    }
 }
 
 /** A content line as its physical lines are read: those so far, their bytes, and where it starts. */

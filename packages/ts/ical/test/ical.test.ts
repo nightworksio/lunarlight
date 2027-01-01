@@ -1,7 +1,7 @@
 import { inspect } from 'node:util';
 
 import { Place } from '@nightworksio/lunarlight-lines';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
 import {
@@ -701,4 +701,27 @@ test('a zone name is read up to its most bytes, counted in UTF-8', () => {
     expect(at(most)?.zone()).toBe(most);
     expect(refused(() => at(`${most}x`))).toEqual(['value', 4]);
     expect(MOST_ZONE_NAME_BYTES).toBe(256);
+});
+
+test('a line of many parameter values is read by place, and never copied for each', () => {
+    const many = 2_000;
+    const line = `X;A=${'a,'.repeat(many)};B=${'"b",'.repeat(many)}:v`;
+    const text = `BEGIN:VCALENDAR\r\n${line}\r\nEND:VCALENDAR`;
+    // The characters of every text taken from another while the line is read.
+    const taken = [
+        vi.spyOn(String.prototype, 'slice'),
+        vi.spyOn(String.prototype, 'substring'),
+        vi.spyOn(String.prototype, 'replace'),
+    ];
+    const read = Calendar.read(text);
+    const copied = taken
+        .flatMap((spy) => spy.mock.results)
+        .reduce((sum, { value }) => sum + String(value).length, 0);
+    for (const spy of taken) {
+        spy.mockRestore();
+    }
+    const [property] = read.component().properties();
+    expect(property?.params().map((param) => param.values().length)).toEqual([many + 1, many + 1]);
+    // A few times the line: to cut its front off for each value would copy it thousands of times.
+    expect(copied).toBeLessThan(10 * line.length);
 });
