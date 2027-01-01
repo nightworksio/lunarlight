@@ -97,6 +97,10 @@ localed = "localed"
 FO = "FO"
 # The kind a transparency log gives an entry of an in-toto attestation.
 intoto = "intoto"
+# POSIX's names of opening a file to write it, and of the mode that lets
+# anybody write it, as rustix has them.
+WRONLY = "WRONLY"
+WOTH = "WOTH"
 # A vendor whose webhooks `lunarlight-webhook` verifies.
 leat = "leat"
 # WebAuthn's key form: CBOR Object Signing and Encryption (RFC 9052).
