@@ -38,6 +38,24 @@ pub fn rewrite(
     Ok(wit::rewrite(bytes, &reading(options, secrets), &replace)?)
 }
 
+pub fn every(bytes: &[u8], options: &str, secrets: &[&Secret]) -> Result<String, Failure> {
+    Ok(written(&wit::every(bytes, &reading(options, secrets))?))
+}
+
+pub fn rewrite_every(
+    bytes: &[u8],
+    options: &str,
+    replace: &str,
+    secrets: &[&Secret],
+) -> Result<String, Failure> {
+    let replace: Vec<Option<Text<'_>>> = typed(replace, secrets).unwrap();
+    Ok(wit::rewrite_every(
+        bytes,
+        &reading(options, secrets),
+        &replace,
+    )?)
+}
+
 pub fn value(value: &str) -> String {
     let read = wit::value(value).map(|value| {
         json!({
