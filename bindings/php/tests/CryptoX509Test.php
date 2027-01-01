@@ -328,7 +328,8 @@ final class CryptoX509Test extends TestCase
         $check(SelfSignedAuthority::permitting('Home CA', [], [$network])->sign($key))->verify([$addressed]);
         $alone = Network::of("\xC0\xA8\x01\x09");
         $check(SelfSignedAuthority::permitting('Home CA', [], [$alone])->sign($key))->verify([$addressed]);
-        foreach ([25 => "\xC0\xA8\x01\x09", 33 => "\x00\x00\x00\x00", 300 => str_repeat("\0", 16)] as $bits => $octets) {
+        $networks = [25 => "\xC0\xA8\x01\x09", 33 => "\x00\x00\x00\x00", 300 => str_repeat("\0", 16)];
+        foreach ($networks as $bits => $octets) {
             $past = self::thrown(static fn(): mixed => Network::of($octets, $bits));
             self::assertInstanceOf(MadeError::class, $past);
             self::assertSame(MadeReason::Network, $past->reason);
