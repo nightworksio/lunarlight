@@ -68,9 +68,7 @@ export function answer(input: Fields): unknown {
             );
         }
         case 'model':
-            return written(
-                read(fields(rest, ['documents', 'entry', 'limits', 'secret'])).model(),
-            );
+            return written(read(fields(rest, ['documents', 'entry', 'limits', 'secret'])).model());
         case 'compare': {
             const { before, after } = fields(rest, ['before', 'after']);
             const was = read({ documents: before }).model();
