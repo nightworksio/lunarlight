@@ -3,19 +3,13 @@
 use serde_json::{Value, json};
 
 use super::secret::Secret;
-use super::{Failure, failed, typed, written};
+use super::{Failure, refused, typed, written};
 use crate::caller::nightworksio::lunarlight::openid as wit;
 use crate::caller::nightworksio::lunarlight::webhook;
 
 impl From<wit::Failure> for Failure {
     fn from(failure: wit::Failure) -> Self {
-        let timed = matches!(failure.kind, wit::Refusal::OutsideTolerance(_));
-        let name = if timed { "timing" } else { "what" };
-        failed(
-            &failure.kind,
-            failure.message,
-            |about| json!({ name: about }),
-        )
+        refused(&failure.kind, failure.message)
     }
 }
 

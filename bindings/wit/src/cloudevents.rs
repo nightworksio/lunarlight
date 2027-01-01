@@ -1,25 +1,14 @@
 //! An event as CloudEvents 1.0 writes one.
 
-use lunarlight_bridge::{Failure as Failed, cloudevents};
+use lunarlight_bridge::cloudevents;
 
 use crate::Component;
 use crate::bindings::exports::nightworksio::lunarlight::cloudevents::{
     Arrived, Event, Failure, Guest, Limits, Mode, Refusal, Sent,
 };
-use crate::crossing::{Request, answered, kind};
+use crate::crossing::{Request, answered, whole};
 
-impl From<Failed> for Failure {
-    fn from(failure: Failed) -> Self {
-        // Every case an event is refused for holds what it is about, which
-        // holds nothing where the detail says nothing.
-        let about = failure.detail.clone().into();
-        Self {
-            kind: kind(&failure, Some(about), Refusal::Other),
-            said: crate::said::of(&failure),
-            message: failure.message,
-        }
-    }
-}
+refused!(Failure, Refusal, whole);
 
 /// The name of `mode`, as the bridge takes it.
 const fn name(mode: Mode) -> &'static str {

@@ -159,6 +159,14 @@ pub fn failed(
     }
 }
 
+/// The failure of `kind` of a token or a delivery, which says which of its
+/// times is not accepted or what else it is about.
+pub fn refused(kind: &impl Serialize, message: String) -> Failure {
+    let timed = serde_json::to_value(kind).unwrap();
+    let timed = timed.get("outside_tolerance").is_some();
+    failed(kind, message, named(if timed { "timing" } else { "what" }))
+}
+
 /// The operations a vector asks of with what no type of the world says.
 const UNSAYABLE: [&str; 9] = [
     // A pattern's checksum there is none of, and a set of keys.

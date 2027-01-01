@@ -10,21 +10,10 @@ use crate::bindings::exports::nightworksio::lunarlight::webhook::{
     Insertion, Once, Proven, Pushed, Refusal, Release, Removal, Signing, SigningFailure, Unsigned,
     Verified,
 };
-use crate::crossing::{Answer, Request, answered, kind, ported, quiet};
+use crate::crossing::{Answer, Request, about, answered, ported, quiet};
 use crate::openid::{Checked, published, token};
 
-impl From<Failed> for Failure {
-    fn from(failure: Failed) -> Self {
-        let detail = &failure.detail;
-        let about = detail.get("what").or_else(|| detail.get("timing")).cloned();
-        Self {
-            kind: kind(&failure, about, Refusal::Other),
-            said: crate::said::of(&failure),
-            message: failure.message,
-        }
-    }
-}
-
+refused!(Failure, Refusal, about);
 refused!(SigningFailure, Unsigned);
 
 /// A delivery that was verified.

@@ -10,19 +10,9 @@ use crate::bindings::exports::nightworksio::lunarlight::openid::{
     Failure, Guest, GuestIdToken, IdToken, Refusal, Rules, Screened,
 };
 use crate::bindings::exports::nightworksio::lunarlight::secret::SecretBorrow;
-use crate::crossing::{Answer, Request, answered, kind, quiet};
+use crate::crossing::{Answer, Request, about, answered, quiet};
 
-impl From<Failed> for Failure {
-    fn from(failure: Failed) -> Self {
-        let detail = &failure.detail;
-        let about = detail.get("what").or_else(|| detail.get("timing")).cloned();
-        Self {
-            kind: kind(&failure, about, Refusal::Other),
-            said: crate::said::of(&failure),
-            message: failure.message,
-        }
-    }
-}
+refused!(Failure, Refusal, about);
 
 /// An ID token that was checked.
 pub struct Checked(pub(crate) openid::IdToken);
