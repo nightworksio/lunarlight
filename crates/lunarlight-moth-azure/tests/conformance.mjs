@@ -11,7 +11,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { join } from "node:path";
 
-import { conform, listening, overHttp, panickedLater, said, waking } from "../../lunarlight-moth/tests/hosts.mjs";
+import { conform, listening, overHttp, panickedLater, said, waking, wakingLeft } from "../../lunarlight-moth/tests/hosts.mjs";
 
 const crate = join(import.meta.dirname, "..");
 const built = execFileSync("cargo", ["build", "--locked", "--example", "conformance", "--message-format", "json"], {
@@ -53,6 +53,7 @@ try {
     ...(await conform(send, { streams: false, files: false, leave: false })),
     ...(await panickedLater(send)),
     ...(await waking(send, () => log)),
+    ...(await wakingLeft(send, () => log)),
   ];
   said(await Promise.race([conforming(), gone]));
 } finally {
