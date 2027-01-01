@@ -536,7 +536,7 @@ struct Found<'a> {
     /// is let go once one past the most answered are held.
     kept: BTreeMap<(Timestamp, u64), Firing>,
     /// How many firings in the window were found, held or not.
-    found: u64,
+    counted: u64,
     /// How many instants were worked out.
     tried: usize,
     /// Whether [`MOST_FIRINGS_TRIED`] were, after which none is.
@@ -557,8 +557,8 @@ impl Found<'_> {
     /// Holds `firing` where it is among the earliest found: the latest held
     /// is let go for it once one past the most answered are held.
     fn keep(&mut self, firing: Firing) {
-        self.kept.insert((firing.at, self.found), firing);
-        self.found = self.found.saturating_add(1);
+        self.kept.insert((firing.at, self.counted), firing);
+        self.counted = self.counted.saturating_add(1);
         if self.kept.len() > MOST_FIRINGS.saturating_add(1) {
             self.kept.pop_last();
         }
@@ -738,7 +738,7 @@ pub(crate) fn fired(
     let mut found = Found {
         window,
         kept: BTreeMap::new(),
-        found: 0,
+        counted: 0,
         tried: 0,
         spent: false,
     };
