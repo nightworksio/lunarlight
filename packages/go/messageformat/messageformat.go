@@ -186,10 +186,7 @@ func raised(err error) error {
 // function may answer with.
 func IsFunctionError(ctx context.Context, kind string) (bool, error) {
 	is, err := native.Run(ctx, component, func(f *native.Frame) (bool, error) {
-		if _, err := f.Call("lunarlight_messageformat_is_function_error", f.Text(kind), f.OutBool()); err != nil {
-			return false, err
-		}
-		return f.ReadBool()
+		return f.BoolOf("lunarlight_messageformat_is_function_error", f.Text(kind))
 	})
 	return is, raised(err)
 }
@@ -205,10 +202,7 @@ type Number struct {
 // digits than a message takes.
 func ParseNumber(ctx context.Context, text string) (Number, error) {
 	written, err := native.Run(ctx, component, func(f *native.Frame) (string, error) {
-		if _, err := f.Call("lunarlight_messageformat_number", f.Text(text), f.OutBuffer()); err != nil {
-			return "", err
-		}
-		return f.TakeText()
+		return f.TextOf("lunarlight_messageformat_number", f.Text(text))
 	})
 	if err != nil {
 		return Number{}, raised(err)
@@ -240,10 +234,7 @@ type Message struct {
 // problem, and another syntax with an error of kind [lunarlight.Request].
 func Parse(ctx context.Context, text string, syntax Syntax) (*Message, error) {
 	handle, err := native.Run(ctx, component, func(f *native.Frame) (*native.Handle, error) {
-		if _, err := f.Call("lunarlight_message_parse", f.Text(text), f.Text(string(syntax)), f.OutHandle()); err != nil {
-			return nil, err
-		}
-		return f.TakeHandle("lunarlight_message_free")
+		return f.Made("lunarlight_message_parse", "lunarlight_message_free", f.Text(text), f.Text(string(syntax)))
 	})
 	if err != nil {
 		return nil, unreadable(err)
@@ -257,19 +248,9 @@ func (m *Message) Close() { m.handle.Close() }
 // Arguments is its arguments, by name.
 func (m *Message) Arguments(ctx context.Context) (map[string]Argument, error) {
 	arguments, err := native.Run(ctx, component, func(f *native.Frame) (map[string]Argument, error) {
-		if _, err := f.Call("lunarlight_message_arguments", f.Handle(m.handle), f.OutBuffer()); err != nil {
-			return nil, err
-		}
-		arguments := map[string]Argument{}
-		return arguments, f.TakeJSON(&arguments)
+		return native.JSONOf[map[string]Argument](f, "lunarlight_message_arguments", f.Handle(m.handle))
 	})
 	return arguments, raised(err)
-}
-
-// findings is the findings the call that wrote OutBuffer answers.
-func findings(f *native.Frame) ([]Finding, error) {
-	found := []Finding{}
-	return found, f.TakeJSON(&found)
 }
 
 // Check is what someone should look at in it, written for locale. It
@@ -277,10 +258,7 @@ func findings(f *native.Frame) ([]Finding, error) {
 // [lunarlight.Request].
 func (m *Message) Check(ctx context.Context, locale string) ([]Finding, error) {
 	found, err := native.Run(ctx, component, func(f *native.Frame) ([]Finding, error) {
-		if _, err := f.Call("lunarlight_message_check", f.Handle(m.handle), f.Text(locale), f.OutBuffer()); err != nil {
-			return nil, err
-		}
-		return findings(f)
+		return native.JSONOf[[]Finding](f, "lunarlight_message_check", f.Handle(m.handle), f.Text(locale))
 	})
 	return found, raised(err)
 }
@@ -289,10 +267,7 @@ func (m *Message) Check(ctx context.Context, locale string) ([]Finding, error) {
 // source.
 func (m *Message) Compare(ctx context.Context, source *Message) ([]Finding, error) {
 	found, err := native.Run(ctx, component, func(f *native.Frame) ([]Finding, error) {
-		if _, err := f.Call("lunarlight_message_compare", f.Handle(m.handle), f.Handle(source.handle), f.OutBuffer()); err != nil {
-			return nil, err
-		}
-		return findings(f)
+		return native.JSONOf[[]Finding](f, "lunarlight_message_compare", f.Handle(m.handle), f.Handle(source.handle))
 	})
 	return found, raised(err)
 }

@@ -173,15 +173,7 @@ func (f *Formatter) Format(ctx context.Context, message *Message, arguments map[
 		request["isolate"] = *f.isolate
 	}
 	formatted, err := native.Run(ctx, component, func(frame *native.Frame) (Formatted, error) {
-		var formatted Formatted
-		status, err := frame.Call("lunarlight_message_format", frame.Handle(message.handle), frame.JSON(request), frame.OutBuffer(), frame.OutTask())
-		if err != nil {
-			return formatted, err
-		}
-		if _, err := frame.Asked(status, frame.OutBuffer(), f.answer); err != nil {
-			return formatted, err
-		}
-		return formatted, frame.TakeJSON(&formatted)
+		return native.JSONAsking[Formatted](frame, f.answer, "lunarlight_message_format", frame.Handle(message.handle), frame.JSON(request))
 	})
 	return formatted, raised(err)
 }

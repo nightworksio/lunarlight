@@ -72,8 +72,8 @@ func pseudoOf(ctx context.Context, options map[string]any) (*Pseudo, error) {
 // an error of kind [lunarlight.Request], and a message that would be
 // written longer than one that is read with a [*PseudoRefusedError].
 func (p *Pseudo) Write(ctx context.Context, text string, syntax Syntax) (string, error) {
-	return pseudoWritten(ctx, func(f *native.Frame) (native.Status, error) {
-		return f.Call("lunarlight_messageformat_pseudo", f.Text(text), f.Text(string(syntax)), f.JSON(p.options), f.OutBuffer())
+	return pseudoWritten(ctx, func(f *native.Frame) (string, error) {
+		return f.TextOf("lunarlight_messageformat_pseudo", f.Text(text), f.Text(string(syntax)), f.JSON(p.options))
 	})
 }
 
@@ -83,8 +83,8 @@ func (p *Pseudo) Write(ctx context.Context, text string, syntax Syntax) (string,
 // message that is, or would be written, longer than one that is read with a
 // [*PseudoRefusedError].
 func (p *Pseudo) Laravel(ctx context.Context, text string) (string, error) {
-	return pseudoWritten(ctx, func(f *native.Frame) (native.Status, error) {
-		return f.Call("lunarlight_messageformat_pseudo_laravel", f.Text(text), f.JSON(p.options), f.OutBuffer())
+	return pseudoWritten(ctx, func(f *native.Frame) (string, error) {
+		return f.TextOf("lunarlight_messageformat_pseudo_laravel", f.Text(text), f.JSON(p.options))
 	})
 }
 
@@ -98,8 +98,8 @@ func (p *Pseudo) Keeping(ctx context.Context, text string, keep [][2]int) (strin
 	if keep == nil {
 		keep = [][2]int{}
 	}
-	return pseudoWritten(ctx, func(f *native.Frame) (native.Status, error) {
-		return f.Call("lunarlight_messageformat_pseudo_keeping", f.Text(text), f.JSON(keep), f.JSON(p.options), f.OutBuffer())
+	return pseudoWritten(ctx, func(f *native.Frame) (string, error) {
+		return f.TextOf("lunarlight_messageformat_pseudo_keeping", f.Text(text), f.JSON(keep), f.JSON(p.options))
 	})
 }
 
@@ -114,8 +114,8 @@ func (p *Pseudo) WriteKeeping(ctx context.Context, text string, syntax Syntax, k
 	if keep == nil {
 		keep = [][2]int{}
 	}
-	return pseudoWritten(ctx, func(f *native.Frame) (native.Status, error) {
-		return f.Call("lunarlight_messageformat_pseudo_write_keeping", f.Text(text), f.Text(string(syntax)), f.JSON(keep), f.JSON(p.options), f.OutBuffer())
+	return pseudoWritten(ctx, func(f *native.Frame) (string, error) {
+		return f.TextOf("lunarlight_messageformat_pseudo_write_keeping", f.Text(text), f.Text(string(syntax)), f.JSON(keep), f.JSON(p.options))
 	})
 }
 
@@ -129,20 +129,15 @@ func (p *Pseudo) LaravelKeeping(ctx context.Context, text string, keep [][2]int)
 	if keep == nil {
 		keep = [][2]int{}
 	}
-	return pseudoWritten(ctx, func(f *native.Frame) (native.Status, error) {
-		return f.Call("lunarlight_messageformat_pseudo_laravel_keeping", f.Text(text), f.JSON(keep), f.JSON(p.options), f.OutBuffer())
+	return pseudoWritten(ctx, func(f *native.Frame) (string, error) {
+		return f.TextOf("lunarlight_messageformat_pseudo_laravel_keeping", f.Text(text), f.JSON(keep), f.JSON(p.options))
 	})
 }
 
 // pseudoWritten is the text a call of the engine writes, or its refusal as
 // a [Pseudo] tells it.
-func pseudoWritten(ctx context.Context, call func(f *native.Frame) (native.Status, error)) (string, error) {
-	written, err := native.Run(ctx, component, func(f *native.Frame) (string, error) {
-		if _, err := call(f); err != nil {
-			return "", err
-		}
-		return f.TakeText()
-	})
+func pseudoWritten(ctx context.Context, call func(f *native.Frame) (string, error)) (string, error) {
+	written, err := native.Run(ctx, component, call)
 	if err != nil {
 		return "", pseudoRefused(err)
 	}
@@ -154,13 +149,11 @@ func pseudoWritten(ctx context.Context, call func(f *native.Frame) (native.Statu
 // it.
 func pseudoRefused(err error) error {
 	var said *lunarlight.Error
-	if !errors.As(err, &said) {
-		return err
+	if errors.As(err, &said) {
+		switch said.Kind() {
+		case "share_out_of_bounds", "bracket_too_long", "bracket_character", "pseudo_too_long", "keep_out_of_place":
+			return &PseudoRefusedError{said: said}
+		}
 	}
-	switch said.Kind() {
-	case "share_out_of_bounds", "bracket_too_long", "bracket_character", "pseudo_too_long", "keep_out_of_place":
-		return &PseudoRefusedError{said: said}
-	default:
-		return unreadable(err)
-	}
+	return unreadable(err)
 }

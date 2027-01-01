@@ -16,10 +16,7 @@ type PluralRules struct {
 // rules is the rules the call name makes for locale.
 func rules(ctx context.Context, name, locale string) (*PluralRules, error) {
 	handle, err := native.Run(ctx, component, func(f *native.Frame) (*native.Handle, error) {
-		if _, err := f.Call(name, f.Text(locale), f.OutHandle()); err != nil {
-			return nil, err
-		}
-		return f.TakeHandle("lunarlight_plural_rules_free")
+		return f.Made(name, "lunarlight_plural_rules_free", f.Text(locale))
 	})
 	if err != nil {
 		return nil, raised(err)
@@ -45,28 +42,22 @@ func (r *PluralRules) Close() { r.handle.Close() }
 // number with an error of kind [lunarlight.Request].
 func (r *PluralRules) Category(ctx context.Context, number string) (string, error) {
 	category, err := native.Run(ctx, component, func(f *native.Frame) (string, error) {
-		if _, err := f.Call("lunarlight_plural_rules_category", f.Handle(r.handle), f.Text(number), f.OutStr()); err != nil {
-			return "", err
-		}
-		return f.ReadStr()
+		return f.StrOf("lunarlight_plural_rules_category", f.Handle(r.handle), f.Text(number))
 	})
 	return category, raised(err)
 }
 
-// written is what the call name answers of handle, read into into.
-func written[T any](ctx context.Context, name string, handle *native.Handle, into T) (T, error) {
+// written is what the call name answers of handle, read into a T.
+func written[T any](ctx context.Context, name string, handle *native.Handle) (T, error) {
 	read, err := native.Run(ctx, component, func(f *native.Frame) (T, error) {
-		if _, err := f.Call(name, f.Handle(handle), f.OutBuffer()); err != nil {
-			return into, err
-		}
-		return into, f.TakeJSON(&into)
+		return native.JSONOf[T](f, name, f.Handle(handle))
 	})
 	return read, raised(err)
 }
 
 // Categories is its categories, each with the rule that chooses it.
 func (r *PluralRules) Categories(ctx context.Context) (map[string]string, error) {
-	return written(ctx, "lunarlight_plural_rules_categories", r.handle, map[string]string{})
+	return written[map[string]string](ctx, "lunarlight_plural_rules_categories", r.handle)
 }
 
 // Samples is CLDR's samples of the numbers each category is for, by
@@ -74,7 +65,7 @@ func (r *PluralRules) Categories(ctx context.Context) (map[string]string, error)
 // `more_integers` and `more_decimals`, whether CLDR's list goes on past
 // them.
 func (r *PluralRules) Samples(ctx context.Context) (map[string]any, error) {
-	return written(ctx, "lunarlight_plural_rules_samples", r.handle, map[string]any{})
+	return written[map[string]any](ctx, "lunarlight_plural_rules_samples", r.handle)
 }
 
 // PluralForms is what a Plural-Forms field says: how many forms a language
@@ -89,23 +80,12 @@ type PluralForms struct {
 // none.
 func forms(ctx context.Context, name, text string) (*PluralForms, error) {
 	read, err := native.Run(ctx, component, func(f *native.Frame) (*PluralForms, error) {
-		if _, err := f.Call(name, f.Text(text), f.OutHandle()); err != nil {
-			return nil, err
-		}
-		handle, err := f.TakeHandle("lunarlight_plural_forms_free")
+		handle, err := f.Made(name, "lunarlight_plural_forms_free", f.Text(text))
 		if err != nil || handle == nil {
 			return nil, err
 		}
-		if _, err := f.Call("lunarlight_plural_forms_written", f.Handle(handle), f.OutBuffer()); err != nil {
-			f.Free(handle)
-			return nil, err
-		}
-		text, err := f.TakeText()
-		if err != nil {
-			f.Free(handle)
-			return nil, err
-		}
-		return &PluralForms{handle: handle, written: text}, nil
+		text, err := f.TextOf("lunarlight_plural_forms_written", f.Handle(handle))
+		return &PluralForms{handle: handle, written: text}, err
 	})
 	if err != nil {
 		return nil, unreadable(err)
@@ -139,10 +119,7 @@ func (p *PluralForms) String() string { return p.written }
 // NPlurals is how many forms the language has.
 func (p *PluralForms) NPlurals(ctx context.Context) (int, error) {
 	count, err := native.Run(ctx, component, func(f *native.Frame) (uint32, error) {
-		if _, err := f.Call("lunarlight_plural_forms_nplurals", f.Handle(p.handle), f.OutSize()); err != nil {
-			return 0, err
-		}
-		return f.ReadSize()
+		return f.SizeOf("lunarlight_plural_forms_nplurals", f.Handle(p.handle))
 	})
 	return int(count), raised(err)
 }
@@ -158,18 +135,7 @@ func (p *PluralForms) Evaluate(ctx context.Context, count uint64) (uint64, error
 // kind [lunarlight.Request].
 func (p *PluralForms) EvaluateText(ctx context.Context, count string) (uint64, error) {
 	value, err := native.Run(ctx, component, func(f *native.Frame) (uint64, error) {
-		if _, err := f.Call("lunarlight_plural_forms_evaluate", f.Handle(p.handle), f.Text(count), f.OutBuffer()); err != nil {
-			return 0, err
-		}
-		text, err := f.TakeText()
-		if err != nil {
-			return 0, err
-		}
-		value, err := strconv.ParseUint(text, 10, 64)
-		if err != nil {
-			return 0, native.Fault("the engine wrote a value that is no count")
-		}
-		return value, nil
+		return native.JSONOf[uint64](f, "lunarlight_plural_forms_evaluate", f.Handle(p.handle), f.Text(count))
 	})
 	return value, raised(err)
 }
@@ -186,10 +152,7 @@ func (p *PluralForms) Form(ctx context.Context, count uint64) (int, error) {
 // of kind [lunarlight.Request].
 func (p *PluralForms) FormText(ctx context.Context, count string) (int, error) {
 	form, err := native.Run(ctx, component, func(f *native.Frame) (uint32, error) {
-		if _, err := f.Call("lunarlight_plural_forms_form", f.Handle(p.handle), f.Text(count), f.OutSize()); err != nil {
-			return 0, err
-		}
-		return f.ReadSize()
+		return f.SizeOf("lunarlight_plural_forms_form", f.Handle(p.handle), f.Text(count))
 	})
 	return int(form), raised(err)
 }
@@ -201,11 +164,7 @@ func (p *PluralForms) FormText(ctx context.Context, count string) (int, error) {
 // language tag with an error of kind [lunarlight.Request].
 func (p *PluralForms) Categories(ctx context.Context, locale string) (map[string]any, error) {
 	mapping, err := native.Run(ctx, component, func(f *native.Frame) (map[string]any, error) {
-		if _, err := f.Call("lunarlight_plural_forms_categories", f.Handle(p.handle), f.Text(locale), f.OutBuffer()); err != nil {
-			return nil, err
-		}
-		mapping := map[string]any{}
-		return mapping, f.TakeJSON(&mapping)
+		return native.JSONOf[map[string]any](f, "lunarlight_plural_forms_categories", f.Handle(p.handle), f.Text(locale))
 	})
 	return mapping, raised(err)
 }
