@@ -1,0 +1,55 @@
+{
+  "component": "cassette",
+  "case": "read/why-no-connection",
+  "input": {
+    "file": "../files/why-no-connection.cassette"
+  },
+  "expect": {
+    "ok": {
+      "recorded_at": null,
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/v1/status",
+            "headers": [],
+            "body": {
+              "text": "",
+              "scrubbed": false
+            }
+          },
+          "failure": "unconnected",
+          "latency_ms": null,
+          "unconnected": "timed_out"
+        },
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/v1/status",
+            "headers": [],
+            "body": {
+              "text": "",
+              "scrubbed": false
+            }
+          },
+          "failure": "unconnected",
+          "latency_ms": 12,
+          "unconnected": "untrusted"
+        },
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/v1/status",
+            "headers": [],
+            "body": {
+              "text": "",
+              "scrubbed": false
+            }
+          },
+          "failure": "unconnected",
+          "latency_ms": null
+        }
+      ]
+    }
+  }
+}

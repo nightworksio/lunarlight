@@ -3,8 +3,8 @@
 use std::fmt;
 
 use jiff::Timestamp;
-use lunarlight_http::UnansweredKind;
 use lunarlight_http::base::without_login;
+use lunarlight_http::{UnansweredKind, UnconnectedKind};
 use lunarlight_withheld::without_credentials;
 
 use crate::body::Body;
@@ -44,6 +44,11 @@ pub struct Exchange {
     /// is never sent, so it is no exchange, and a cassette that holds one
     /// as unsendable is not written.
     pub answer: Result<Answered, UnansweredKind>,
+    /// Why no connection was made, where the request went unanswered as
+    /// unconnected and the client that sent it told why. Nothing where it
+    /// did not: [`UnconnectedKind::Other`] says no more than that, so it is
+    /// not written, and a file that holds it is read as one that holds none.
+    pub unconnected: Option<UnconnectedKind>,
     /// How many milliseconds the answer took, where the recorder was told to
     /// keep that.
     pub latency_ms: Option<u32>,
@@ -96,6 +101,16 @@ impl Cassette {
         } else {
             self
         }
+    }
+}
+
+impl Exchange {
+    /// Why no connection was made, as the format says it: where no
+    /// connection was the failure, and for a reason that tells something.
+    pub(crate) fn why(&self) -> Option<UnconnectedKind> {
+        self.unconnected
+            .filter(|_| matches!(self.answer, Err(UnansweredKind::Unconnected)))
+            .filter(|why| *why != UnconnectedKind::Other)
     }
 }
 
@@ -154,6 +169,7 @@ mod tests {
         let exchange = |status, latency_ms| Exchange {
             request: asked("https://api.example/"),
             answer: Ok(answered(status, "")),
+            unconnected: None,
             latency_ms,
         };
         let written = Cassette {

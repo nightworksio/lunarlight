@@ -3,7 +3,7 @@
 use jiff::Timestamp;
 use lunarlight_encoding::decode_base64;
 use lunarlight_http::base::has_login;
-use lunarlight_http::{Headers, UnansweredKind};
+use lunarlight_http::{Headers, UnansweredKind, UnconnectedKind};
 use lunarlight_named::{Budget, nearest};
 use serde_json::{Map, Value};
 
@@ -359,8 +359,11 @@ fn exchange(at: &At<'_>) -> Result<Exchange, ReadError> {
         })?),
         _ => return at.wrong(Wanted::Answer),
     };
+    let unconnected = at
+        .optional("unconnected")?
+        .and_then(|why| unmade(why.value));
     let (headers, body) = message(&request)?;
-    Ok(Exchange {
+    let mut exchange = Exchange {
         request: Asked {
             method: request.field("method")?.text(Wanted::Method, method)?,
             url: request
@@ -370,11 +373,23 @@ fn exchange(at: &At<'_>) -> Result<Exchange, ReadError> {
             body,
         },
         answer,
+        unconnected,
         latency_ms: at
             .optional("latency_ms")?
             .map(|latency| latency.number(Wanted::Milliseconds))
             .transpose()?,
-    })
+    };
+    // Beside any other answer it says nothing.
+    exchange.unconnected = exchange.why();
+    Ok(exchange)
+}
+
+/// Why no connection was made, where `said` names a reason this knows. The
+/// format gains reasons as `lunarlight-http` does, and a reader that refused
+/// one it does not know would refuse a file of its own version, so such a
+/// one is passed over as a field it does not know is.
+fn unmade(said: &Value) -> Option<UnconnectedKind> {
+    UnconnectedKind::named(said.as_str()?)
 }
 
 fn answered(response: &At<'_>) -> Result<Answered, ReadError> {

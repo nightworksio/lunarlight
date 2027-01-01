@@ -248,10 +248,16 @@ impl Replay {
         };
         match &exchange.answer {
             Ok(response) => Ok(played_back(response).within(request.reads())),
-            Err(why) => unanswered(*why, "it was recorded as unanswered"),
+            Err(how) => match exchange.why() {
+                Some(why) => Err(HttpError::unconnecting(&request.url, why, RECORDED)),
+                None => unanswered(*how, RECORDED),
+            },
         }
     }
 }
+
+/// The reason of a failure that is played back.
+const RECORDED: &str = "it was recorded as unanswered";
 
 impl Http for Replay {
     /// Asks nothing of the cassette before someone waits for the answer, as no

@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "exchanges": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://api.example/v1/status",
+        "headers": [],
+        "body": {
+          "text": []
+        }
+      },
+      "failure": "unconnected",
+      "unconnected": "timed_out"
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://api.example/v1/status",
+        "headers": [],
+        "body": {
+          "text": []
+        }
+      },
+      "failure": "unconnected",
+      "unconnected": "untrusted",
+      "latency_ms": 12
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://api.example/v1/status",
+        "headers": [],
+        "body": {
+          "text": []
+        }
+      },
+      "failure": "unconnected"
+    }
+  ]
+}

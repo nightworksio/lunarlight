@@ -400,6 +400,7 @@ fn rewritten<M: Message>(exchange: &Exchange, by: &mut M) -> Exchange {
                 headers: headers(&response.headers, by),
                 body: body(&response.body, by),
             }),
+        unconnected: exchange.unconnected,
         latency_ms: exchange.latency_ms,
     }
 }

@@ -68,7 +68,7 @@ mod runner {
                 ),
                 Err(failure) => ("failure", failure.name().into()),
             };
-            json!({
+            let mut held = json!({
                 "request": {
                     "method": request.method,
                     "url": request.url,
@@ -77,7 +77,11 @@ mod runner {
                 },
                 kind: answer,
                 "latency_ms": exchange.latency_ms,
-            })
+            });
+            if let Some(why) = exchange.unconnected {
+                held["unconnected"] = why.name().into();
+            }
+            held
         });
         json!({
             "recorded_at": cassette.recorded_at.map(|at| at.to_string()),

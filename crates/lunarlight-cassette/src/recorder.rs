@@ -183,6 +183,7 @@ impl<H: Http, C: Clock> Http for Recorder<H, C> {
         let exchange = Exchange {
             request: asked,
             answer: answer.as_ref().map(answered).map_err(HttpError::unanswered),
+            unconnected: answer.as_ref().err().and_then(HttpError::unconnected),
             // A clock that went back took no time, and one past what the
             // field holds took the longest it holds.
             latency_ms: self
