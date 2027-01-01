@@ -901,6 +901,24 @@ export function statuses(asked: Repository, reference: string): Listing<CommitSt
 }
 
 /**
+ * The flow that lists GitHub's check runs of the commit `sha`, or of a branch or a tag, the most
+ * recent ones, in the order GitHub lists them, without the statuses `Repository.checks` asks for
+ * after them: for a caller that reads what GitHub Actions and other apps report alone, at one
+ * request less. What only a status says is not among them, so they do not say that a commit passed.
+ *
+ * @throws {ForgeError} `unsupported` on GitLab and Forgejo, which have statuses alone; and `bad_name`
+ *   where `sha` is empty, `.` or `..`, or longer than is read
+ */
+export function checkRuns(asked: Repository, sha: string): Listing<Check> {
+    if (asked.forge() !== 'github') {
+        throw new ForgeError('unsupported');
+    }
+    const size = String(pageSize(asked.api()));
+    const url = `${asked.url()}/commits/${segment(sha)}/check-runs?per_page=${size}`;
+    return new Listing(asked.api(), url, (_, body) => Check.runs(body));
+}
+
+/**
  * The flow that reads the checks of the commit `sha` that the GitLab pipeline `pipeline` ran: its
  * jobs and the statuses set on it from outside, the latest of each job, as `Repository.checks`
  * reads them of every pipeline on the commit. A caller tells a pipeline's own checks from those of
