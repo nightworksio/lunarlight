@@ -89,20 +89,29 @@ fn the_messages_tier_takes_its_options_and_the_directories_after_the_dashes() {
     assert_eq!(read(&["messages", "--strict"]), Ok(one(false, true)));
     assert_eq!(
         read(&["messages", "--writ"]),
-        Err(format!(
-            "`--writ` is no option of `messages`; did you mean `--write`?\n{USAGE}"
-        ))
+        Err(OptionsError::UnknownOption {
+            tier: "messages",
+            option: "--writ".to_owned(),
+            meant: Some("--write"),
+        })
     );
 }
 
 #[test]
-fn what_cannot_be_read_says_why_and_how_the_command_is_written() {
-    assert_eq!(options::<&str>(&[]), Err(USAGE.to_owned()));
+fn what_cannot_be_read_says_why() {
+    let none = options::<&str>(&[]).unwrap_err();
+    assert_eq!(
+        (none.kind(), none.to_string().as_str()),
+        ("no_tier", "no tier is named")
+    );
     for (arguments, why) in [
         (&["lint"][..], "`lint` is no tier this checks"),
         (&["smoke", "--manifest"], "--manifest names no file"),
         (&["smoke", "--sarif"], "--sarif names no file"),
         (&["smoke", "--code-quality"], "--code-quality names no file"),
+        (&["secrets", "--log-opts"], "--log-opts names no commits"),
+        (&["vectors", "--runner"], "--runner names no command"),
+        (&["vectors", "--directory"], "--directory names no file"),
         (&["smoke", "--typos"], "`--typos` is no option of `smoke`"),
         (
             &["smok"],
@@ -179,7 +188,7 @@ fn what_cannot_be_read_says_why_and_how_the_command_is_written() {
             "`--sarf` is no option of `smoke`; did you mean `--sarif`?",
         ),
     ] {
-        assert_eq!(options(arguments), Err(format!("{why}\n{USAGE}")));
+        assert_eq!(options(arguments).unwrap_err().to_string(), why);
     }
 }
 
@@ -211,7 +220,7 @@ fn a_tier_offers_its_own_options_and_is_refused_without_its_words() {
         ),
         (&["install"], "`install` is handed no tool after `--`"),
     ] {
-        assert_eq!(options(arguments), Err(format!("{why}\n{USAGE}")));
+        assert_eq!(options(arguments).unwrap_err().to_string(), why);
     }
 }
 
@@ -462,7 +471,28 @@ fn the_cassettes_tier_reads_the_variables_of_its_secrets_and_its_directories() {
         ),
     ] {
         let refused = options(arguments).unwrap_err();
-        assert_eq!(refused, format!("{why}\n{USAGE}"), "{arguments:?}");
-        assert!(!refused.contains("a+b"), "the word is not quoted");
+        assert_eq!(refused.to_string(), why, "{arguments:?}");
+        assert!(
+            !format!("{refused:?}").contains("a+b"),
+            "the word is not held"
+        );
+    }
+}
+
+#[test]
+fn each_reason_has_a_kind_of_its_own() {
+    for (arguments, kind) in [
+        (&["lint"][..], "unknown_tier"),
+        (&["smoke", "--typos"], "unknown_option"),
+        (&["smoke", "--sarif"], "no_value"),
+        (&["fuzz", "--base", "-"], "not_a_commit"),
+        (&["fuzz", "--seconds", "0"], "not_seconds"),
+        (&["coverage", "--floor", "101"], "not_a_floor"),
+        (&["cassettes", "--secret-from", "1"], "not_a_variable"),
+        (&["test", "--"], "no_command"),
+        (&["fuzz", "--", "add"], "takes_no_command"),
+        (&["install"], "lacks"),
+    ] {
+        assert_eq!(options(arguments).unwrap_err().kind(), kind);
     }
 }

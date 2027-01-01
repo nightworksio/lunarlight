@@ -122,6 +122,7 @@ fn is_digest(text: &str) -> bool {
 
 /// Why a manifest could not be read.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ManifestError {
     /// It is not JSON; the parser's reason.
     Json(String),
@@ -141,6 +142,20 @@ pub enum ManifestError {
         /// The system, as `<os>-<arch>`.
         platform: String,
     },
+}
+
+impl ManifestError {
+    /// The reason's name, in `snake_case`, whatever the sentence is worded
+    /// as.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::Json(_) => "json",
+            Self::NoTools => "no_tools",
+            Self::Incomplete { .. } => "incomplete",
+            Self::Build { .. } => "build",
+        }
+    }
 }
 
 impl fmt::Display for ManifestError {

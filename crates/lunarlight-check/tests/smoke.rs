@@ -488,7 +488,7 @@ mod smoke {
         assert_eq!(ran.status.code(), Some(i32::from(UNREAD)));
         assert_eq!(
             String::from_utf8_lossy(&ran.stderr),
-            format!("lunarlight-check: {USAGE}\n")
+            format!("lunarlight-check: no tier is named\n{USAGE}\n")
         );
     }
 

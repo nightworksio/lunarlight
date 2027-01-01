@@ -347,7 +347,7 @@ pub use kit::Kit;
 pub use manifest::{KIT, Manifest, ManifestError, Pin};
 pub use messages::{Messages, messages};
 pub use mutants::{MUTATE, Mutants, mutants};
-pub use options::{Options, Tier, USAGE, options};
+pub use options::{Options, OptionsError, Tier, USAGE, options};
 pub use output::MOST_OUTPUT;
 pub use secrets::{History, secrets};
 pub use smoke::{NAME, Smoke, smoke};
@@ -390,7 +390,7 @@ fn checked<S: AsRef<str>>(
     directory: &Path,
     out: &mut impl Write,
 ) -> Result<u8, String> {
-    let options = options(arguments)?;
+    let options = options(arguments).map_err(|error| format!("{error}\n{USAGE}"))?;
     let (name, text) = match &options.manifest {
         None => ("the kit's manifest".to_owned(), KIT.to_owned()),
         Some(named) => {
