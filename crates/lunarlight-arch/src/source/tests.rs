@@ -574,6 +574,12 @@ fn a_bool_holds_no_credential_under_any_name() {
 }
 
 #[test]
+fn what_a_schema_says_of_a_credential_holds_none() {
+    let text = "#[derive(Debug)]\nenum Kept {\n    Secret(Box<Type>),\n    Token(Type),\n    Password(Box<Text>),\n    ApiKey(Vec<Type>),\n}\n";
+    assert_eq!(rules(text), [(5, Rule::Leak), (6, Rule::Leak)]);
+}
+
+#[test]
 fn a_number_that_counts_or_measures_credentials_holds_none() {
     let counts = "#[derive(Debug, Clone, Copy)]\nenum PerRequest {\n    Tokens(u32),\n    Chars(u32),\n}\n#[derive(Serialize)]\nstruct Limits {\n    max_tokens: Option<u32>,\n    token_count: usize,\n    key_len: u8,\n    api_key_len: u16,\n    SecretSize: f64,\n    cookie_max_age: i64,\n    r#tokens: u64,\n    access_token_ttl: i32,\n}\n";
     assert_eq!(rules(counts), []);
