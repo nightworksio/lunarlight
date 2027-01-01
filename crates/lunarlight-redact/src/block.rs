@@ -150,6 +150,11 @@ impl Lines {
     /// Where keys begin and end in `text`, with the dashes after each, and
     /// where a body begins that no line before it said would.
     fn edges(&self, text: &[u8]) -> Vec<Edge> {
+        // Most lines hold neither, which is told without room for their groups.
+        let (edge, body) = (self.edge.is_match(text), self.body_start.is_match(text));
+        if !edge && !body {
+            return Vec::new();
+        }
         let said = self.edge.captures_iter(text).filter_map(|edge| {
             let range = edge.get(0)?.range();
             let rest = text.get(range.end..)?;

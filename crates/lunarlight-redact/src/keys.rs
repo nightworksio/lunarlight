@@ -101,22 +101,48 @@ struct Entry {
 }
 
 impl Entry {
+    /// Whether `compared` ends with it. Its last byte alone tells most names
+    /// apart.
+    fn ends(&self, compared: &str) -> bool {
+        let last = self.plain.as_bytes().last();
+        (last.is_none() || last == compared.as_bytes().last()) && compared.ends_with(&self.plain)
+    }
+
     /// Whether it holds `written`, which is `compared` as a key is compared.
     fn holds(&self, written: &str, compared: &str) -> bool {
         match self.how {
             How::Whole => compared == self.plain,
-            How::Holding => compared.contains(&self.plain),
-            How::Ending => compared.ends_with(&self.plain),
+            How::Holding => holds_word(compared, &self.plain),
+            How::Ending => self.ends(compared),
             How::LastWord => {
-                compared.ends_with(&self.plain)
+                self.ends(compared)
                     && (has_last_word(written, &self.plain) || is_account(written.as_bytes()))
             }
             How::Word => written
-                .split(|character: char| !character.is_ascii_alphanumeric())
-                .any(|word| word.eq_ignore_ascii_case(&self.plain)),
+                .as_bytes()
+                .split(|byte| !byte.is_ascii_alphanumeric())
+                .any(|word| word.eq_ignore_ascii_case(self.plain.as_bytes())),
         }
     }
 }
+
+/// Whether `word` is in `name`. A name is a few bytes long, where the search the
+/// standard library readies costs more than looking; a longer one is searched, as
+/// looking would cost the product of the two.
+fn holds_word(name: &str, word: &str) -> bool {
+    let Some(first) = word.as_bytes().first() else {
+        return true;
+    };
+    if name.len() > SHORT {
+        return name.contains(word);
+    }
+    name.as_bytes()
+        .windows(word.len())
+        .any(|part| part.first() == Some(first) && part == word.as_bytes())
+}
+
+/// The longest name that is looked through for each word.
+const SHORT: usize = 64;
 
 /// The keys whose value is removed whatever it contains.
 ///
