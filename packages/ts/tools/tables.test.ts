@@ -11,6 +11,9 @@
 // nobody reads holds nothing together. The architecture tests ask every crate with a package for
 // the file, but the few that declare no public constant.
 //
+// A crate's `MESSAGES` is the text of its catalog's files, which its package writes from the catalog
+// and never again, so it is no constant of these.
+//
 // The rule asks for the file and for a test that reads it, and not for each constant in it: which
 // of a crate's constants its package repeats is the package's to say, in the test that reads them.
 import { existsSync, globSync, readFileSync } from 'node:fs';
@@ -25,10 +28,10 @@ const here = join(import.meta.dirname, '..');
 /**
  * The public constants a Rust source declares, each by its name: a `pub const` of a module or of a
  * type, named in capitals. One a crate keeps to itself, `const` or `pub(crate) const`, is none, and
- * neither is a `pub const fn`.
+ * neither is a `pub const fn`, nor `MESSAGES`, the crate's catalog.
  */
 export function constants(rust: string): string[] {
-    return [...rust.matchAll(/^[ \t]*pub const ([A-Z][A-Z0-9_]*):/gm)].flatMap(
+    return [...rust.matchAll(/^[ \t]*pub const (?!MESSAGES:)([A-Z][A-Z0-9_]*):/gm)].flatMap(
         (declared) => declared[1] ?? [],
     );
 }
@@ -81,6 +84,7 @@ test.each([
     '/// As `pub const MOST_BYTES: usize` says.',
     'let said = "pub const MOST_BYTES: usize";',
     'pub const most: usize = 1024;',
+    'pub const MESSAGES: [(&str, &str); 3] = [',
 ])('%s declares no public constant', (line) => {
     expect(constants(`${line}\n    ${line}`)).toEqual([]);
 });
