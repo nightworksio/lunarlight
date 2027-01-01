@@ -34,8 +34,9 @@ What is here:
   directories it makes on the way, whether it makes them, and whether
   every directory on the way must be the writer's own. `Kept::OWNER` is
   a file only its owner can read. It also says whether the umask narrows
-  those modes, and whether what root makes goes to the owner of the
-  directory it is in.
+  those modes, whether what root makes goes to the owner of the
+  directory it is in, and whether a file made new may stand empty at its
+  name first.
 - `Files`, the port: a read with a bound on its size, a write that
   lands whole, and a removal, each of a `Below` in the directory the
   implementation is rooted at. A file is also made only where none is,

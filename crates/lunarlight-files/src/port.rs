@@ -53,7 +53,8 @@ lunarlight_port::port! {
         ///
         /// The bytes go to a new file beside it, which is flushed to the
         /// disk and renamed over it, and the directory is flushed in turn
-        /// where the platform can, so the rename survives a crash. A link
+        /// where the platform can, as is each in which a directory was made
+        /// on the way, so the rename survives a crash. A link
         /// standing at its name is replaced and not followed.
         ///
         /// # Errors
@@ -79,7 +80,11 @@ lunarlight_port::port! {
         /// # Errors
         ///
         /// Where a step on the way is a link or not a directory, or the
-        /// platform refuses the removal, as it does a directory's.
+        /// platform refuses the removal, as it does a directory's; and
+        /// [`FilesErrorKind::Unflushed`](crate::FilesErrorKind::Unflushed)
+        /// where the file is gone and its directory was not flushed, so a
+        /// power cut may bring it back. Asked again then, it answers
+        /// `false`.
         fn remove(&self, path: &Below) -> impl Future<Output = Result<bool, FilesError>> + Send => remove_boxed;
 
         /// Puts `contents` at `path`, whole, made as `kept` says, only
@@ -90,7 +95,8 @@ lunarlight_port::port! {
         /// at once one is answered `true`. Whatever stands at the name, a
         /// link among it, is left as it is and answered `false`. A reader
         /// sees no file or the whole one, or an empty one for a moment where
-        /// the implementation says that its name is taken first.
+        /// the implementation says that its name is taken first, which
+        /// [`Kept::named_whole`] refuses.
         ///
         /// # Errors
         ///
@@ -163,7 +169,8 @@ lunarlight_port::port! {
         /// # Errors
         ///
         /// [`FilesErrorKind::Escaped`] where a file or a link stands at its
-        /// name, and as [`write`](Self::write) is refused on the way.
+        /// name, and as [`write`](Self::write) is refused on the way and
+        /// where it was not flushed.
         ///
         /// [`FilesErrorKind::Escaped`]: crate::FilesErrorKind::Escaped
         fn make_directory(
@@ -194,7 +201,7 @@ lunarlight_port::port! {
         /// [`FilesErrorKind::Refused`] where it holds anything, a hidden
         /// file a write left among it, [`FilesErrorKind::Escaped`] where a
         /// file or a link stands at its name, as [`remove`](Self::remove)
-        /// is refused on the way, and [`FilesErrorKind::Unsupported`] where
+        /// is refused on the way and where it was not flushed, and [`FilesErrorKind::Unsupported`] where
         /// the implementation takes no directory away.
         ///
         /// [`FilesErrorKind::Refused`]: crate::FilesErrorKind::Refused
