@@ -35,7 +35,12 @@ impl Members {
     pub(in crate::generate) fn fields(language: Language, reserved: &[&str]) -> Self {
         let place = match language {
             Language::Php => Place::Variable,
-            Language::Rust | Language::TypeScript | Language::Python => Place::Member,
+            Language::Rust
+            | Language::TypeScript
+            | Language::Python
+            | Language::Go
+            | Language::Java
+            | Language::Swift => Place::Member,
         };
         Self::new(language, place, reserved)
     }
@@ -49,7 +54,10 @@ impl Members {
                 wanted: None,
             },
             Language::Rust | Language::Python => self.take_cased(text, fallback, Casing::Snake),
-            Language::Php => self.take_cased(text, fallback, Casing::Camel),
+            Language::Go => self.take_cased(text, fallback, Casing::Pascal),
+            Language::Php | Language::Java | Language::Swift => {
+                self.take_cased(text, fallback, Casing::Camel)
+            }
         }
     }
 

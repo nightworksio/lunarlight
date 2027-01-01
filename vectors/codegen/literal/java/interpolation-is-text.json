@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "literal/java/interpolation-is-text",
+  "input": {
+    "language": "java",
+    "text": "${x} \\(y) $z %s"
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"${x} \\\\(y) $z %s\""
+    }
+  }
+}

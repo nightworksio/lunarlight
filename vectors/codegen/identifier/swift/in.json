@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "identifier/swift/in",
+  "input": {
+    "language": "swift",
+    "place": "variable",
+    "casing": "camel",
+    "text": "in"
+  },
+  "expect": {
+    "ok": {
+      "name": "in_"
+    }
+  }
+}

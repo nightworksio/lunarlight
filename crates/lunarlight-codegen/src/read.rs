@@ -17,6 +17,9 @@ pub(crate) fn literal(language: Language, written: &str) -> Option<String> {
         Language::TypeScript => typescript(written),
         Language::Php => php(written),
         Language::Python => python(written, false),
+        Language::Go => go(written),
+        Language::Java => java(written),
+        Language::Swift => swift(written),
     }
 }
 
@@ -301,4 +304,79 @@ fn php_escape(rest: &str, next: char) -> Option<(usize, String)> {
         }
         None => Some((1, "\\".to_owned())),
     }
+}
+
+/// The text between the double quotes of `written`, each escape of a letter
+/// `\\`, `\"`, `\n`, `\r` and `\t` read, and any other by `other`, which is
+/// handed the letter after the backslash and what follows it.
+fn escaped(
+    written: &str,
+    other: fn(char, &mut std::str::Chars<'_>) -> Option<char>,
+) -> Option<String> {
+    let (_, inside) = inside(written, &['"'])?;
+    let mut read = String::new();
+    let mut characters = inside.chars();
+    while let Some(character) = characters.next() {
+        read.push(match character {
+            '"' | '\n' | '\r' => return None,
+            '\\' => match characters.next()? {
+                'n' => '\n',
+                'r' => '\r',
+                't' => '\t',
+                escape @ ('\\' | '"') => escape,
+                escape => other(escape, &mut characters)?,
+            },
+            _ => character,
+        });
+    }
+    Some(read)
+}
+
+/// Go's interpreted string literal (its specification's "String literals").
+fn go(written: &str) -> Option<String> {
+    escaped(written, |escape, characters| {
+        let length = match escape {
+            'u' => 4,
+            'U' => 8,
+            _ => return None,
+        };
+        char::from_u32(number(&fixed(characters, length)?, 16)?)
+    })
+}
+
+/// Java's string literal (section 3.10.5 of its specification), once the
+/// Unicode escapes are read, which section 3.3 has come first: a `\u` after
+/// an even number of backslashes is one, and stands for a unit of UTF-16.
+/// `opened` is whether the character before is such a backslash.
+fn java(written: &str) -> Option<String> {
+    let mut units: Vec<u16> = Vec::new();
+    let mut characters = written.chars();
+    let mut opened = false;
+    while let Some(character) = characters.next() {
+        if character == 'u' && opened {
+            units.pop();
+            let digits = fixed(&mut characters, 4)?;
+            units.push(u16::try_from(number(&digits, 16)?).ok()?);
+            opened = false;
+            continue;
+        }
+        opened = character == '\\' && !opened;
+        units.extend(character.encode_utf16(&mut [0; 2]).iter());
+    }
+    escaped(&String::from_utf16(&units).ok()?, |_, _| None)
+}
+
+/// Swift's string literal of one line (its reference's "String Literals"):
+/// `\(` would work out a value, and is refused.
+fn swift(written: &str) -> Option<String> {
+    escaped(written, |escape, characters| match escape {
+        'u' if characters.next()? == '{' => {
+            let digits = braced(characters)?;
+            if digits.len() > 8 {
+                return None;
+            }
+            char::from_u32(number(&digits, 16)?)
+        }
+        _ => None,
+    })
 }

@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "unreserved/java/notify-as-a-variable",
+  "input": {
+    "language": "java",
+    "place": "variable",
+    "word": "notify"
+  },
+  "expect": {
+    "ok": {
+      "reserved": false,
+      "name": "notify"
+    }
+  }
+}

@@ -34,11 +34,12 @@ pub(crate) fn hidden(character: char, ascii: bool) -> bool {
 /// and `\t` in every language, and any other by its code point, in lower
 /// case hexadecimal.
 ///
-/// Rust and PHP write `\u{…}`, which PHP reads as the character's UTF-8
-/// and never as a byte, as its `\x` would. TypeScript and Python write
+/// Rust, PHP and Swift write `\u{…}`, which PHP reads as the character's
+/// UTF-8 and never as a byte, as its `\x` would. TypeScript and Python write
 /// `\x` up to `U+00FF`, which both read as that code point, then four
 /// digits after `\u`; above the basic plane TypeScript writes `\u{…}` and
-/// Python eight digits after `\U`.
+/// Python eight digits after `\U`. Go writes those eight for any character,
+/// and Java four after `\u` for each unit of its UTF-16.
 pub(crate) fn spell(language: Language, character: char, into: &mut String) {
     let code = u32::from(character);
     // Writing to a `String` cannot fail, so what `write!` answers is not
@@ -53,8 +54,12 @@ pub(crate) fn spell(language: Language, character: char, into: &mut String) {
         (_, Language::TypeScript | Language::Python) if code <= 0xffff => {
             write!(into, "\\u{code:04x}")
         }
-        (_, Language::Python) => write!(into, "\\U{code:08x}"),
-        (_, Language::Rust | Language::Php | Language::TypeScript) => {
+        (_, Language::Python | Language::Go) => write!(into, "\\U{code:08x}"),
+        (_, Language::Java) => character
+            .encode_utf16(&mut [0; 2])
+            .iter()
+            .try_for_each(|unit| write!(into, "\\u{unit:04x}")),
+        (_, Language::Rust | Language::Php | Language::TypeScript | Language::Swift) => {
             write!(into, "\\u{{{code:x}}}")
         }
     };
@@ -63,10 +68,14 @@ pub(crate) fn spell(language: Language, character: char, into: &mut String) {
 /// Writes `character` into the text of a comment, which reads no escape:
 /// a tab as it is, any other character [`hidden`] finds as `language`
 /// would escape it in a string, so that it is seen and does nothing, and
-/// every other character as itself.
+/// every other character as itself. Java reads `\u` and what follows it
+/// before it reads a comment, so there a backslash is written as two, the
+/// second of which begins no escape.
 pub(crate) fn shown(language: Language, character: char, into: &mut String) {
     if character != '\t' && hidden(character, false) {
         spell(language, character, into);
+    } else if character == '\\' && language == Language::Java {
+        into.push_str("\\\\");
     } else {
         into.push(character);
     }

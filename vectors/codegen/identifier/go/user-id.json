@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "identifier/go/user-id",
+  "input": {
+    "language": "go",
+    "place": "function",
+    "casing": "pascal",
+    "text": "user id"
+  },
+  "expect": {
+    "ok": {
+      "name": "UserId"
+    }
+  }
+}

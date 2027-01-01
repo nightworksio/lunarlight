@@ -301,7 +301,7 @@ fn a_name_of_the_generator_s_own_yields_and_is_no_collision() {
 
 #[test]
 fn the_files_are_in_the_order_of_their_paths() {
-    for language in Language::ALL {
+    for language in Generator::LANGUAGES {
         let written = files(language, EVERY);
         let mut sorted = paths(&written);
         sorted.sort_unstable();
@@ -818,7 +818,7 @@ fn a_shape_that_would_print_a_secret_is_refused_and_each_that_would_is_named() {
     let told = Generator::new(Language::Python).shapes_with_secrets();
     let files = told.files(&model).unwrap();
     assert_eq!(told.shapes().files(&model), Ok(files));
-    for language in Language::ALL {
+    for language in Generator::LANGUAGES {
         assert!(Generator::new(language).files(&model).is_ok());
     }
     for language in [Language::Rust, Language::TypeScript] {

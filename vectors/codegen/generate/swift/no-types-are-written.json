@@ -1,0 +1,16 @@
+{
+  "component": "codegen",
+  "case": "generate/swift/no-types-are-written",
+  "input": {
+    "language": "swift",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Pet\": {\"type\": \"object\"}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "unwritten"
+  }
+}

@@ -17,7 +17,8 @@ few pieces again, and each gets a different one wrong:
 - a right-to-left override that shows a literal backwards.
 
 They are written once here, for `Language::Rust`,
-`Language::TypeScript`, `Language::Php` and `Language::Python`:
+`Language::TypeScript`, `Language::Php`, `Language::Python`,
+`Language::Go`, `Language::Java` and `Language::Swift`:
 
 - `lunarlight-named`'s `words` and
   `Casing`: a name split into words and joined in any case, by one

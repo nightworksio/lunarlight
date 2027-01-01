@@ -1,0 +1,29 @@
+{
+  "component": "codegen",
+  "case": "writer/go/docs-and-comments",
+  "input": {
+    "language": "go",
+    "steps": [
+      {
+        "module_doc": "Of it."
+      },
+      {
+        "open": "x {"
+      },
+      {
+        "doc": "First */.\n\n\\u002a\\u002f\u202e <b>"
+      },
+      {
+        "comment": "C:\\users\u202e"
+      },
+      {
+        "close": "}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "// Of it.\nx {\n\t// First */.\n\t//\n\t// \\u002a\\u002f\\U0000202e <b>\n\t// C:\\users\\U0000202e\n}\n"
+    }
+  }
+}

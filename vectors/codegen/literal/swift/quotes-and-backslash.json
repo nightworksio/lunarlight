@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "literal/swift/quotes-and-backslash",
+  "input": {
+    "language": "swift",
+    "text": "it's \"so\" a\\b"
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"it's \\\"so\\\" a\\\\b\""
+    }
+  }
+}

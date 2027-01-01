@@ -1,6 +1,8 @@
 //! Lines of code, indented, with doc comments and comments in the form of
 //! each language.
 
+use std::fmt::Write as _;
+
 use crate::escape::{hidden, shown, spell};
 use crate::language::Language;
 
@@ -49,15 +51,20 @@ impl Indent {
 /// matter: a text is written for those by [`inert`](crate::inert) first.
 /// Beyond that:
 ///
-/// - Rust writes `///` before each line, and `//!` in a module's doc.
+/// - Rust writes `///` before each line, and `//!` in a module's doc. Swift
+///   writes `///` in both, and Go, whose docs are comments, `//`.
 /// - TypeScript and PHP write a block, `/** … */`, on one line where the
-///   text is one, and `*/` in the text as `*\/`.
+///   text is one, and `*/` in the text as `*\/`. So does Java, whose doc
+///   comments are HTML: there `*/` is `*&#x2f;`, and a backslash, which could
+///   begin an escape Java reads first, and a character that shows as nothing
+///   are the entities they are.
 /// - Python writes a docstring, `"""…"""`, with the backslash and every
 ///   `"` that follows another escaped, as the string it is, and a `"`
 ///   that would stand against the closing quotes; a module's doc is the
 ///   same.
 /// - A comment is `//` before each line, `#` in Python, and `?>` in PHP,
-///   which would end the PHP code there, is `?\>`.
+///   which would end the PHP code there, is `?\>`. In Java a backslash is
+///   written as two, for it reads an escape in a comment too.
 /// - In Python's first two lines, a comment that names `coding:` or
 ///   `coding=` would set the encoding the file is read in (PEP 263), so a
 ///   space is written before the `:` or `=`.
@@ -195,32 +202,23 @@ impl Writer {
         self.written
     }
 
-    /// Writes `text` as a doc comment, after `rust` in Rust.
+    /// Writes `text` as a doc comment, each line after `rust` in Rust.
     fn documented(&mut self, text: &str, rust: &str) -> &mut Self {
         let said: Vec<&str> = lines(text).collect();
         match self.language {
-            Language::Rust => {
-                for line in said {
-                    let line = self.shown(line);
-                    self.commented(rust, &line);
-                }
-            }
+            Language::Rust => self.lined(&said, rust),
+            Language::Swift => self.lined(&said, "///"),
+            Language::Go => self.lined(&said, "//"),
             Language::TypeScript | Language::Php => {
                 let block: Vec<String> = said
                     .into_iter()
                     .map(|line| self.shown(line).replace("*/", "*\\/"))
                     .collect();
-                match block.as_slice() {
-                    [line] if line.is_empty() => self.push("/** */"),
-                    [line] => self.push(&format!("/** {line} */")),
-                    _ => {
-                        self.push("/**");
-                        for line in &block {
-                            self.commented(" *", line);
-                        }
-                        self.push(" */");
-                    }
-                }
+                self.block(&block);
+            }
+            Language::Java => {
+                let block: Vec<String> = said.into_iter().map(javadoc).collect();
+                self.block(&block);
             }
             Language::Python => {
                 if let [line] = said.as_slice() {
@@ -240,6 +238,30 @@ impl Writer {
             }
         }
         self
+    }
+
+    /// Writes each line of `said` as a comment after `mark`.
+    fn lined(&mut self, said: &[&str], mark: &str) {
+        for line in said {
+            let line = self.shown(line);
+            self.commented(mark, &line);
+        }
+    }
+
+    /// Writes the lines `block`, which hold nothing that ends one, as a block
+    /// `/** … */`, on one line where there is one.
+    fn block(&mut self, block: &[String]) {
+        match block {
+            [line] if line.is_empty() => self.push("/** */"),
+            [line] => self.push(&format!("/** {line} */")),
+            _ => {
+                self.push("/**");
+                for line in block {
+                    self.commented(" *", line);
+                }
+                self.push(" */");
+            }
+        }
     }
 
     /// `line` of a comment, its white space at the end dropped and each
@@ -315,6 +337,23 @@ pub(crate) fn lines(text: &str) -> impl Iterator<Item = &str> {
         rest = after.strip_prefix("\r\n").or_else(|| after.get(1..));
         Some(line)
     })
+}
+
+/// `line` of a doc comment of Java's, its white space at the end dropped: a
+/// backslash and each character a literal would escape for being a control
+/// or showing as nothing but the tab are written as HTML's entities, and so
+/// is the `/` of a `*/`.
+fn javadoc(line: &str) -> String {
+    let mut written = String::with_capacity(line.len());
+    for character in line.trim_end_matches([' ', '\t']).chars() {
+        if character == '\\' || (character != '\t' && hidden(character, false)) {
+            // Writing to a `String` cannot fail.
+            let _ = write!(written, "&#x{:x};", u32::from(character));
+        } else {
+            written.push(character);
+        }
+    }
+    written.replace("*/", "*&#x2f;")
 }
 
 /// `line` of a Python docstring, written so that the docstring reads it

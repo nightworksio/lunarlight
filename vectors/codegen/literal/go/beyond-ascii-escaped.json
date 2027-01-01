@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "literal/go/beyond-ascii-escaped",
+  "input": {
+    "language": "go",
+    "text": "caf\u00e9 \ud83d\ude00",
+    "ascii": true
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"caf\\U000000e9 \\U0001f600\""
+    }
+  }
+}

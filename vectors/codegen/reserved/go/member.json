@@ -1,0 +1,40 @@
+{
+  "component": "codegen",
+  "case": "reserved/go/member",
+  "input": {
+    "language": "go",
+    "place": "member"
+  },
+  "expect": {
+    "ok": {
+      "words": [
+        "_",
+        "break",
+        "case",
+        "chan",
+        "const",
+        "continue",
+        "default",
+        "defer",
+        "else",
+        "fallthrough",
+        "for",
+        "func",
+        "go",
+        "goto",
+        "if",
+        "import",
+        "interface",
+        "map",
+        "package",
+        "range",
+        "return",
+        "select",
+        "struct",
+        "switch",
+        "type",
+        "var"
+      ]
+    }
+  }
+}
