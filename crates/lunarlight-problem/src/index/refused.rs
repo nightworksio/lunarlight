@@ -41,20 +41,18 @@ impl Refusal {
         let Some(now) = now else {
             return vec![Self::Removed(was.code.clone())];
         };
-        let refused: [(bool, fn(String) -> Self); 4] = [
-            (
-                was.retired.is_some() && now.retired.is_none(),
-                Self::Revived,
-            ),
-            (was.uri != now.uri, Self::Moved),
-            (was.status != now.status, Self::Recast),
-            (was.title != now.title && was.docs != now.docs, Self::Reused),
-        ];
-        refused
-            .into_iter()
-            .filter(|(refused, _)| *refused)
-            .map(|(_, refusal)| refusal(was.code.clone()))
-            .collect()
+        let code = || was.code.clone();
+        let revived = was.retired.is_some() && now.retired.is_none();
+        let reused = was.title != now.title && was.docs != now.docs;
+        [
+            revived.then(|| Self::Revived(code())),
+            (was.uri != now.uri).then(|| Self::Moved(code())),
+            (was.status != now.status).then(|| Self::Recast(code())),
+            reused.then(|| Self::Reused(code())),
+        ]
+        .into_iter()
+        .flatten()
+        .collect()
     }
 }
 
