@@ -107,11 +107,16 @@ class Export:
 
 
 class Sent(NamedTuple):
-    """What a collector answered a request with."""
+    """What a collector answered a request with. It is shown by its status and
+    the length of its body: what a collector says, and its headers, may hold a
+    credential."""
 
     status: int
     headers: Sequence[tuple[str, str]] = ()
     body: bytes = b""
+
+    def __repr__(self) -> str:
+        return f"Sent({self.status}, {len(self.body)} bytes)"
 
 
 Send = Callable[[Export], Sent]
