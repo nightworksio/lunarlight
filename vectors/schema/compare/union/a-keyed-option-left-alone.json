@@ -1,0 +1,28 @@
+{
+  "component": "schema",
+  "case": "compare/union/a-keyed-option-left-alone",
+  "input": {
+    "before": [
+      [
+        "",
+        "{\"oneOf\": [{\"enum\": [\"x\"]}, {\"properties\": {\"a\": {\"type\": \"string\"}}, \"required\": [\"a\"]}]}"
+      ]
+    ],
+    "after": [
+      [
+        "",
+        "{\"enum\": [\"x\"]}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "at": "#|a",
+        "what": "removed",
+        "reader": true,
+        "writer": true
+      }
+    ]
+  }
+}

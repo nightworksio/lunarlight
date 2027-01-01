@@ -1,0 +1,28 @@
+{
+  "component": "schema",
+  "case": "compare/union/no-key-of-its-own-two-of-one-key",
+  "input": {
+    "before": [
+      [
+        "",
+        "{\"oneOf\": [{\"properties\": {\"a\": {\"type\": \"string\"}}, \"required\": [\"a\"]}, {\"properties\": {\"a\": {\"type\": \"boolean\"}}, \"required\": [\"a\"]}]}"
+      ]
+    ],
+    "after": [
+      [
+        "",
+        "{\"oneOf\": [{\"properties\": {\"a\": {\"type\": \"string\"}}, \"required\": [\"a\"]}, {\"properties\": {\"a\": {\"type\": \"boolean\"}}, \"required\": [\"a\"]}, {\"properties\": {\"c\": {\"type\": \"string\"}}, \"required\": [\"c\"]}]}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "at": "#",
+        "what": "retyped",
+        "reader": true,
+        "writer": true
+      }
+    ]
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "component": "schema",
+  "case": "compare/union/keyed-option-closed",
+  "input": {
+    "before": [
+      [
+        "",
+        "{\"oneOf\": [{\"properties\": {\"a\": {\"type\": \"string\"}}, \"required\": [\"a\"]}, {\"properties\": {\"b\": {\"type\": \"string\"}}, \"required\": [\"b\"]}]}"
+      ]
+    ],
+    "after": [
+      [
+        "",
+        "{\"oneOf\": [{\"properties\": {\"a\": {\"type\": \"string\"}}, \"required\": [\"a\"]}, {\"properties\": {\"b\": {\"type\": \"string\"}}, \"required\": [\"b\"], \"additionalProperties\": false}, {\"properties\": {\"c\": {\"type\": \"string\"}}, \"required\": [\"c\"], \"additionalProperties\": false}]}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "at": "#|b",
+        "what": "closed",
+        "reader": false,
+        "writer": true
+      },
+      {
+        "at": "#|c",
+        "what": "added",
+        "reader": false,
+        "writer": false
+      }
+    ]
+  }
+}

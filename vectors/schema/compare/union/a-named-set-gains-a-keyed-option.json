@@ -1,0 +1,28 @@
+{
+  "component": "schema",
+  "case": "compare/union/a-named-set-gains-a-keyed-option",
+  "input": {
+    "before": [
+      [
+        "",
+        "{\"$defs\": {\"U\": {\"enum\": [\"x\"]}}, \"$ref\": \"#/$defs/U\"}"
+      ]
+    ],
+    "after": [
+      [
+        "",
+        "{\"$defs\": {\"U\": {\"oneOf\": [{\"enum\": [\"x\"]}, {\"properties\": {\"a\": {\"type\": \"string\"}}, \"required\": [\"a\"]}]}}, \"$ref\": \"#/$defs/U\"}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "at": "U|a",
+        "what": "added",
+        "reader": false,
+        "writer": false
+      }
+    ]
+  }
+}
