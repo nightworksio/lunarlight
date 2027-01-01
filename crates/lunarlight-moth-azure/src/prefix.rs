@@ -31,6 +31,7 @@ use std::io::ErrorKind;
 use std::path::Path;
 
 use lunarlight_json::{Document, Node, Options, Step, Value, parse};
+use lunarlight_wrangler::blanked;
 
 /// The setting of a Function app that names the prefix over what `host.json`
 /// says, its parts parted by `:` as the Functions host reads them: a variable
@@ -99,8 +100,8 @@ impl fmt::Display for Exposed {
             ),
             Self::Unread => f.write_str(
                 "the route prefix, which keeps a client from starting the application's jobs and \
-                 queues, could not be read from host.json: put one of plain JSON, without \
-                 comments, where the handler is started, or name the prefix with \
+                 queues, could not be read from host.json: put one \
+                 where the handler is started, or name the prefix with \
                  `Azure::route_prefix`",
             ),
         }
@@ -183,9 +184,13 @@ fn only<T>(mut said: impl Iterator<Item = T>) -> Result<Option<T>, Exposed> {
 
 /// The prefix `host`, the text of a `host.json`, names, or else what `profile`,
 /// the one a setting names over the file's, leaves it at.
+///
+/// The Functions host reads its file with comments and with a comma after the
+/// last member, which are no part of JSON, so this does too.
 fn written(host: &str, profile: Option<&str>) -> Result<String, Exposed> {
     let host = host.strip_prefix('\u{feff}').unwrap_or(host);
-    let document = parse(host, &Options::new()).map_err(|_| Exposed::Unread)?;
+    let plain = blanked(host);
+    let document = parse(&plain, &Options::new()).map_err(|_| Exposed::Unread)?;
     if !matches!(document.root().value(), Value::Object(_)) {
         return Err(Exposed::Unread);
     }

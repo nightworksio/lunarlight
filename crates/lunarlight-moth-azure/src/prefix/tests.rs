@@ -43,10 +43,19 @@ fn a_host_json_names_the_prefix_or_leaves_it_at_api() {
 }
 
 #[test]
+fn a_host_json_is_read_with_its_comments_as_the_functions_host_reads_it() {
+    let commented = r#"{
+        // "extensions": { "http": { "routePrefix": "api" } },
+        "version": "2.0", /* none of its own */
+        "extensions": { "http": { "routePrefix": "", } },
+    }"#;
+    assert_eq!(written(commented, None), Ok(String::new()));
+}
+
+#[test]
 fn a_host_json_that_cannot_be_believed_names_none() {
     let twice = r#"{"extensions":{"http":{"routePrefix":"api","RoutePrefix":""}}}"#;
-    let commented = r#"{"version":"2.0" /* the prefix is api */}"#;
-    for unread in ["", commented, "[]", "{", twice, &names("null"), &names("7")] {
+    for unread in ["", "[]", "{", twice, &names("null"), &names("7")] {
         assert_eq!(written(unread, None), Err(Exposed::Unread), "{unread}");
     }
 }

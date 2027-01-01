@@ -40,6 +40,9 @@ lunarlight-redact.workspace = true
 # The settings the port the handler listens on is read from.
 lunarlight-secret.workspace = true
 lunarlight-settings.workspace = true
+# The comments of a `host.json`, taken out of it as they are of any JSON that
+# may hold some.
+lunarlight-wrangler.workspace = true
 # The listener, the tasks beside it, and the `host.json` the route prefix is
 # read from.
 tokio = { workspace = true, features = ["fs", "net", "rt", "sync"] }
