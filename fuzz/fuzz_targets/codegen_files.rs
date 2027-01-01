@@ -6,9 +6,9 @@
 //! line names the document's type, and what follows is the schema, in which
 //! `x-secret` marks a secret.
 //!
-//! What is generated is the same each time. It is refused only for two names
-//! that are one where none is numbered, and for a secret where shapes are
-//! asked for. Each file has a path of its own in any case, below the
+//! What is generated is the same each time. It is refused only in a language
+//! no types are written in, for two names that are one where none is
+//! numbered, and for a secret where shapes are asked for. Each file has a path of its own in any case, below the
 //! directory it is written to; its text ends its last line, has no space at
 //! a line's end, and holds no character that hides or turns a text around.
 //!
@@ -87,6 +87,10 @@ fn files(model: &Model, language: Language, asked: u8, root: &str) {
         Err(refused) => {
             assert!(!refused.to_string().is_empty());
             match refused {
+                Unkept::Unwritten(unwritten) => {
+                    assert_eq!(unwritten, language);
+                    assert!(!Generator::LANGUAGES.contains(&language));
+                }
                 Unkept::Collided(collided) => {
                     assert!(asked & 1 == 0 && !collided.collisions().is_empty());
                 }
@@ -105,6 +109,7 @@ fn files(model: &Model, language: Language, asked: u8, root: &str) {
         Language::Python => ".py",
         Language::Rust => ".rs",
         Language::TypeScript => ".ts",
+        other => panic!("{other:?} has files"),
     };
     for file in &files {
         let path = file.path();
@@ -131,6 +136,18 @@ fn point(digits: &str) -> Option<char> {
     u32::from_str_radix(digits, 16)
         .ok()
         .and_then(char::from_u32)
+}
+
+/// The character Java's escapes write after the `\u` of the first, one or the
+/// two units of its UTF-16, and what follows it.
+fn units(rest: &str) -> Option<(char, &str)> {
+    let unit = |rest: &str| u16::from_str_radix(rest.get(..4)?, 16).ok();
+    let first = unit(rest)?;
+    let second = rest.get(4..)?.strip_prefix("\\u").and_then(unit);
+    let units = [first].into_iter().chain(second);
+    let character = char::decode_utf16(units).next()?.ok()?;
+    let length = if character.len_utf16() == 1 { 4 } else { 10 };
+    Some((character, rest.get(length..)?))
 }
 
 /// What `language` reads of `literal`, a string literal and nothing after it,
@@ -178,18 +195,33 @@ fn read(language: Language, literal: &str) -> Option<String> {
                 });
                 continue;
             }
-            'u' if rest.starts_with('{') && language != Language::Python => {
+            'u' if language == Language::Java => {
+                let (character, after) = units(rest)?;
+                text.push(character);
+                rest = after;
+                continue;
+            }
+            'u' if rest.starts_with('{')
+                && !matches!(language, Language::Python | Language::Go) =>
+            {
                 let end = rest.find('}')?;
                 let digits = rest.get(1..end)?;
                 rest = rest.get(end + 1..)?;
                 digits
             }
-            'x' | 'u' | 'U' if matches!(language, Language::Python | Language::TypeScript) => {
+            'x' | 'u' | 'U'
+                if matches!(
+                    language,
+                    Language::Python | Language::TypeScript | Language::Go
+                ) =>
+            {
                 let length = match escape {
+                    // Go reads a byte there, and no character.
+                    'x' if language == Language::Go => return None,
                     'x' => 2,
                     'u' => 4,
-                    _ if language == Language::Python => 8,
-                    _ => return None,
+                    _ if language == Language::TypeScript => return None,
+                    _ => 8,
                 };
                 let digits = rest.get(..length)?;
                 rest = rest.get(length..)?;
@@ -261,10 +293,15 @@ fn comments(text: &str, language: Language) {
     let doc = writer.finish();
     shown(&doc);
     match language {
-        Language::Rust => {
+        Language::Rust | Language::Swift => {
             assert!(doc.lines().all(|line| line.starts_with("///")), "{doc}");
         }
-        Language::Php | Language::TypeScript => {
+        Language::Go => {
+            assert!(doc.lines().all(|line| line.starts_with("//")), "{doc}");
+        }
+        Language::Php | Language::TypeScript | Language::Java => {
+            // Java reads an escape in a comment too, and its doc writes none.
+            assert!(language != Language::Java || !doc.contains('\\'), "{doc}");
             assert!(doc.starts_with("/**"), "{doc}");
             // `/**/` would open and close a comment of no doc.
             let end = doc.get(3..).and_then(|rest| rest.find("*/"));
@@ -275,6 +312,7 @@ fn comments(text: &str, language: Language) {
             );
         }
         Language::Python => assert!(docstring(&doc), "{doc}"),
+        other => panic!("what {other:?}'s doc is, is not known here"),
     }
 }
 
@@ -304,7 +342,7 @@ fuzz_target!(|data: &[u8]| {
     let Ok(text) = std::str::from_utf8(rest) else {
         return;
     };
-    let language = Language::ALL[usize::from(how % 4)];
+    let language = Language::ALL[usize::from(how >> 4) % Language::ALL.len()];
     let quote = if how & 4 == 0 {
         Quote::Single
     } else {
