@@ -325,7 +325,10 @@ fn fewest_runs(session: &Session) {
         assert!(next > start, "{runs:?}");
         match (was, then) {
             (None, None) => panic!("two written runs in a row: {runs:?}"),
-            (Some(was), Some(then)) => assert_ne!(was + (next - start), *then, "{runs:?}"),
+            (Some(was), Some(then)) => {
+                let on = next.saturating_sub(*start);
+                assert_ne!(was.saturating_add(on), *then, "{runs:?}");
+            }
             _ => {}
         }
     }
