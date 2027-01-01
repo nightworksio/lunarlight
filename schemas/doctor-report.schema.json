@@ -72,6 +72,10 @@
             "null"
           ]
         },
+        "said": {
+          "description": "The message each of the check's sentences is said by, for a reader\nthat says it in a language of its own. A check whose every sentence\nis words alone has no `said`.",
+          "$ref": "#/$defs/Said"
+        },
         "status": {
           "description": "How the check came out.",
           "$ref": "#/$defs/Status"
@@ -156,6 +160,47 @@
         "file",
         "line"
       ]
+    },
+    "Message": {
+      "description": "A message a sentence is said by, for a reader that has its catalog.",
+      "type": "object",
+      "properties": {
+        "arguments": {
+          "description": "Each of its arguments by its name: a text, a number, a list of texts\nor another message, and null for one the report keeps back.",
+          "type": "object",
+          "additionalProperties": true
+        },
+        "id": {
+          "description": "Its id in the catalog of the application that wrote the report.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "arguments",
+        "id"
+      ]
+    },
+    "Said": {
+      "description": "The message each sentence of a check is said by, under the sentence's own\nname. A sentence that is words alone is left out.",
+      "type": "object",
+      "properties": {
+        "means": {
+          "description": "The message of what that means.",
+          "$ref": "#/$defs/Message"
+        },
+        "title": {
+          "description": "The message of the check's title.",
+          "$ref": "#/$defs/Message"
+        },
+        "todo": {
+          "description": "The message of what to do about it.",
+          "$ref": "#/$defs/Message"
+        },
+        "what": {
+          "description": "The message of what was found.",
+          "$ref": "#/$defs/Message"
+        }
+      }
     },
     "Status": {
       "description": "How a check came out.",

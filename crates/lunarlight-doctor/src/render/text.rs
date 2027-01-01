@@ -64,9 +64,9 @@ impl<'a> Text<'a> {
 impl Text<'_> {
     /// The same lines, each word this renderer says itself in the language
     /// `say` puts it into, and in English where it has none for it: the name
-    /// of each part of a finding, and the count. What a check found stays in
-    /// the words it was written in, and a status is the word it has in every
-    /// language.
+    /// of each part of a finding, and the count. What a check found is said
+    /// in it too, as [`Report::translated`] says it, and a status is the word
+    /// it has in every language.
     ///
     /// `say` is handed what a message says, as a catalog read from
     /// [`MESSAGES`](crate::MESSAGES) answers it. What it answers is written
@@ -85,7 +85,7 @@ impl Text<'_> {
     /// ```
     #[must_use]
     pub fn translated(&self, say: &dyn Fn(&Said<'_>) -> Option<String>) -> String {
-        let report = self.report;
+        let report = &self.report.translated(say);
         let say = Some(say);
         Lines { report, say }.to_string()
     }

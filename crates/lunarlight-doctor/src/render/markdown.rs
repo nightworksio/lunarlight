@@ -100,7 +100,11 @@ impl Markdown<'_> {
     /// `say` answers is no markup, as no text of the report is.
     #[must_use]
     pub fn translated(&self, say: &dyn Fn(&Said<'_>) -> Option<String>) -> String {
-        let (markdown, say) = (*self, Some(say));
+        let markdown = Markdown {
+            report: &self.report.translated(say),
+            within: self.within,
+        };
+        let say = Some(say);
         Written { markdown, say }.to_string()
     }
 }

@@ -47,8 +47,12 @@ std::process::exit(report.exit_code(ExitCodes::FAILURES).into());
 - `Display` is a report's English. `Text::translated` and
   `Markdown::translated` put the words around the findings, such as the
   name of each part and the count, into a reader's language, by a function
-  over the messages of `MESSAGES`. What a check found stays in the words
-  it was written in.
+  over the messages of `MESSAGES`.
+- `Words`, what each part of a finding, and a check's title, is said in: a
+  text, or a message of the application's own catalog. The renderers'
+  `translated` and `Report::translated` say a message in the reader's
+  language, and the JSON report writes its id and arguments as `said`. A
+  text stays as it was written.
 - `Annotated` places each check that did not simply hold on the
   line its finding points at, or on line 1 of its file, and lists one
   that points at no file apart, or puts it at a file the caller names,
