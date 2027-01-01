@@ -12,6 +12,9 @@ keywords = ["mcp", "tokio", "stdio", "server", "llm"]
 categories = ["artificial-intelligence", "asynchronous"]
 
 [features]
+# `ServeError` converts into a `lunarlight_problem::Problem`. Off by default,
+# so that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem", "lunarlight-mcp/problem"]
 # `Tools`, which takes each tool as a function whose arguments and answer are
 # types of the application's. Off by default, so that taking this crate never
 # brings in serde.
@@ -22,6 +25,7 @@ typed = ["dep:lunarlight-port", "dep:lunarlight-typed", "dep:serde", "lunarlight
 lunarlight-mcp.workspace = true
 # The future a tool runs in, boxed.
 lunarlight-port = { workspace = true, optional = true }
+lunarlight-problem = { workspace = true, optional = true }
 # Why a tool failed, held as a secret until the program's log asks for it.
 lunarlight-secret.workspace = true
 # The signals a program served on its standard streams stops by.
