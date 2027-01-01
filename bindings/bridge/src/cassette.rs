@@ -62,6 +62,7 @@ use lunarlight_cassette::{Body, Ids, Limits, Matching, Refused, Scrub};
 use lunarlight_encoding::{decode_base64, encode_base64};
 use lunarlight_http::{
     Headers, Http, HttpError, Method, PathTemplate, Request, Response, UnansweredKind,
+    UnconnectedKind,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -128,7 +129,9 @@ impl Cassette {
     /// ```
     ///
     /// An exchange that went unanswered has `"failure": "<kind>"` in place
-    /// of its `response`. A body is `{ "text": "…", "scrubbed": false }`,
+    /// of its `response`, and beside an `unconnected` one
+    /// `"unconnected": "timed_out" | "untrusted"`, why no connection was
+    /// made, where the file says. A body is `{ "text": "…", "scrubbed": false }`,
     /// `{ "base64": "…", "scrubbed": false }` where it is not UTF-8, or
     /// `{ "omitted": "too_long" | "secret" }`, and what the file does not
     /// hold is `null`. It is the file's to say: one written elsewhere may
@@ -148,7 +151,7 @@ impl Cassette {
                 ),
                 Err(failure) => ("failure", failure.name().into()),
             };
-            json!({
+            let mut written = json!({
                 "request": {
                     "method": request.method,
                     "url": request.url,
@@ -157,7 +160,11 @@ impl Cassette {
                 },
                 kind: answer,
                 "latency_ms": exchange.latency_ms,
-            })
+            });
+            if let Some(why) = exchange.unconnected {
+                written["unconnected"] = why.name().into();
+            }
+            written
         });
         written(&json!({
             "recorded_at": self.0.recorded_at.map(|at| at.to_string()),
@@ -362,9 +369,14 @@ fn answered(response: &Response) -> String {
 }
 
 /// How a request went unanswered, as the host is told it: its URL without
-/// a credential, and why.
+/// a credential, and why, with why no connection was made in its detail,
+/// `unconnected`, where the cassette says.
 fn unanswered(error: &HttpError) -> Failure {
-    Failure::new(error.unanswered().name(), error).said_by(error)
+    let failure = Failure::new(error.unanswered().name(), error).said_by(error);
+    match error.unconnected() {
+        Some(why) if why != UnconnectedKind::Other => failure.with("unconnected", why.name()),
+        _ => failure,
+    }
 }
 
 /// A replay's rules, as a host writes them.
