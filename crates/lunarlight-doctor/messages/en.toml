@@ -26,6 +26,19 @@ arguments.limit = { kind = "whole", shown = "public" }
 arguments.left = { kind = "whole", shown = "public" }
 arguments.total = { kind = "whole", shown = "public" }
 
+[late.what]
+note = "It is said of a check that was given a time to answer within. ms is milliseconds, and stays as it is."
+message = "The check gave no answer within {$millis :integer useGrouping=never} ms."
+arguments.millis = { kind = "whole", shown = "public" }
+
+[late.means]
+note = "It is what it means that a check did not answer in time."
+message = "What it looks at may wait on a service that does not answer, so what it would have found is not known."
+
+[late.todo]
+note = "It is what to do about a check that did not answer in time."
+message = "Find out what it waits on, or give it more time."
+
 [field.what]
 note = "It names a part of a finding, before what it says. What is what the check saw."
 message = "what"

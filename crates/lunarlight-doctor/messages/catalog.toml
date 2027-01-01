@@ -1,6 +1,14 @@
 # What the messages beside this file are of. The format is lunarlight-catalog's.
 prefix = "doctor"
 
+# What the renderers for a CI alone say.
+[features]
+"field.evidence" = ["ci"]
+"field.id" = ["ci"]
+"left_out" = ["ci"]
+"root" = ["ci"]
+"tally" = ["ci"]
+
 [[written]]
 language = "rust"
 file = "src/messages.rs"

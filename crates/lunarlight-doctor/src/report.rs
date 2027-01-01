@@ -12,6 +12,7 @@ use serde_json::value::RawValue;
 
 use crate::check::Check;
 use crate::finding::Finding;
+use crate::messages;
 #[cfg(feature = "ci")]
 use crate::render::{Annotated, CodeQuality, Github, Markdown, Sarif};
 use crate::render::{Json, Text};
@@ -452,23 +453,13 @@ impl std::error::Error for ExtensionError {
     }
 }
 
-/// What a check that gave no answer in time is found to be: its `what`,
-/// with `{ms}` for how many milliseconds it was given, its `means` and its
-/// `todo`. The twins read them from `tables.json`, so every language says
-/// the same.
-pub(crate) const LATE: [&str; 3] = [
-    "The check gave no answer within {ms} ms.",
-    "What it looks at may wait on a service that does not answer, so what it would have found is not known.",
-    "Find out what it waits on, or give it more time.",
-];
-
 /// The finding of a check that gave no answer within `within`.
 fn late(within: Duration) -> Finding {
-    let [what, means, todo] = LATE;
+    let millis = u64::try_from(within.as_millis()).unwrap_or(u64::MAX);
     Finding::fail(
-        what.replace("{ms}", &within.as_millis().to_string()),
-        means,
-        todo,
+        messages::late_what(millis).to_string(),
+        messages::late_means().to_string(),
+        messages::late_todo().to_string(),
     )
 }
 
@@ -642,14 +633,13 @@ mod tests {
         let checks: [&dyn DynCheck; 2] = [&Never, &last];
         let within = Duration::from_millis(2_500);
         let report = answered(Report::run_within("doctor", &checks, &Now, within)).unwrap();
-        let [what, means, todo] = LATE;
         assert_eq!(
             report.checks()[0].finding(),
-            &Finding::fail(what.replace("{ms}", "2500"), means, todo)
-        );
-        assert_eq!(
-            report.checks()[0].finding().what(),
-            "The check gave no answer within 2500 ms."
+            &Finding::fail(
+                "The check gave no answer within 2500 ms.",
+                "What it looks at may wait on a service that does not answer, so what it would have found is not known.",
+                "Find out what it waits on, or give it more time.",
+            )
         );
         assert_eq!(report.checks()[0].id(), Never.id());
         assert_eq!(report.checks()[1].finding(), &Finding::ok("It reads."));

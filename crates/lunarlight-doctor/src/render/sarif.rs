@@ -9,6 +9,7 @@ use serde_json::value::RawValue;
 
 use super::fingerprint::fingerprints;
 use super::message;
+use crate::messages;
 use crate::report::{Checked, Report};
 use crate::status::Status;
 
@@ -307,9 +308,7 @@ impl<'a> Log<'a> {
                     root: Base {
                         uri: root.map(rooted),
                         description: Text {
-                            text: String::from(
-                                "The root of what the doctor looks at, which every file is written from.",
-                            ),
+                            text: messages::root().to_string(),
                         },
                     },
                 },

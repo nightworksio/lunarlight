@@ -1,7 +1,7 @@
 //! What this crate says to a person, each message a function of its arguments.
 //!
-//! Written from `messages/en.toml` by `lunarlight-check messages --write`, and never by hand: a test
-//! fails where the two differ.
+//! Written from `messages/en.toml` by `lunarlight-catalog`, and never by hand: a test fails
+//! where the two differ.
 
 use lunarlight_said::{Message, Whole};
 
@@ -21,6 +21,7 @@ pub(crate) fn counted(name: &str, failed: impl Into<Whole>, warned: impl Into<Wh
 }
 
 /// Each number is of the checks that came out that way.
+#[cfg(feature = "ci")]
 pub(crate) fn tally(failed: impl Into<Whole>, warned: impl Into<Whole>, ok: impl Into<Whole>, skipped: impl Into<Whole>) -> Message<'static> {
     let failed: Whole = failed.into();
     let warned: Whole = warned.into();
@@ -35,6 +36,7 @@ pub(crate) fn tally(failed: impl Into<Whole>, warned: impl Into<Whole>, ok: impl
 }
 
 /// A report written within a number of bytes leaves out the checks that do not fit.
+#[cfg(feature = "ci")]
 pub(crate) fn left_out(limit: impl Into<Whole>, left: impl Into<Whole>, total: impl Into<Whole>) -> Message<'static> {
     let limit: Whole = limit.into();
     let left: Whole = left.into();
@@ -44,6 +46,24 @@ pub(crate) fn left_out(limit: impl Into<Whole>, left: impl Into<Whole>, total: i
         .public("limit", limit)
         .public("left", left)
         .public("total", total)
+}
+
+/// It is said of a check that was given a time to answer within. ms is milliseconds, and stays as it is.
+pub(crate) fn late_what(millis: impl Into<Whole>) -> Message<'static> {
+    let millis: Whole = millis.into();
+    let english = format!("The check gave no answer within {millis} ms.");
+    Message::new("doctor.late.what", english)
+        .public("millis", millis)
+}
+
+/// It is what it means that a check did not answer in time.
+pub(crate) const fn late_means() -> Message<'static> {
+    Message::plain("doctor.late.means", "What it looks at may wait on a service that does not answer, so what it would have found is not known.")
+}
+
+/// It is what to do about a check that did not answer in time.
+pub(crate) const fn late_todo() -> Message<'static> {
+    Message::plain("doctor.late.todo", "Find out what it waits on, or give it more time.")
 }
 
 /// It names a part of a finding, before what it says. What is what the check saw.
@@ -67,16 +87,19 @@ pub(crate) const fn field_at() -> Message<'static> {
 }
 
 /// It names a part of a finding, before what it says. The id is the check's own name.
+#[cfg(feature = "ci")]
 pub(crate) const fn field_id() -> Message<'static> {
     Message::plain("doctor.field.id", "id")
 }
 
 /// It names a part of a finding, before what it says. Evidence is what the check saw that led to its finding.
+#[cfg(feature = "ci")]
 pub(crate) const fn field_evidence() -> Message<'static> {
     Message::plain("doctor.field.evidence", "evidence")
 }
 
 /// It describes, in a SARIF report, the folder the doctor looks at. SARIF is a format for the findings of a tool.
+#[cfg(feature = "ci")]
 pub(crate) const fn root() -> Message<'static> {
     Message::plain("doctor.root", "The root of what the doctor looks at, which every file is written from.")
 }

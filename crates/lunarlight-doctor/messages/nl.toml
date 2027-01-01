@@ -17,6 +17,21 @@ message = "Weggelaten om in {$limit :integer useGrouping=never} bytes te passen:
 state = "draft"
 source = "901745cc81d526b8"
 
+[late.what]
+message = "De controle gaf geen antwoord binnen {$millis :integer useGrouping=never} ms."
+state = "draft"
+source = "212f8a66fa8a122c"
+
+[late.means]
+message = "Waar ze naar kijkt wacht misschien op een dienst die niet antwoordt, dus wat ze zou hebben gevonden is niet bekend."
+state = "draft"
+source = "3d9395d0a60efe84"
+
+[late.todo]
+message = "Zoek uit waar ze op wacht, of geef haar meer tijd."
+state = "draft"
+source = "fbdfe162331bf69d"
+
 [field.what]
 message = "wat"
 state = "draft"

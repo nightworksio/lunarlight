@@ -13,8 +13,7 @@ use lunarlight_testkit::every;
 use lunarlight_testkit::tables::Tables;
 use serde_json::{Value, json};
 
-use crate::report::LATE;
-use crate::{ExitCodes, Markdown, Status, VERSION};
+use crate::{ExitCodes, Markdown, Status, VERSION, messages};
 
 #[test]
 fn the_tables_are_the_constants() {
@@ -27,7 +26,11 @@ fn the_tables_are_the_constants() {
                 "FAILURES": codes(ExitCodes::FAILURES),
                 "GRADED": codes(ExitCodes::GRADED),
             },
-            "LATE": LATE,
+            "LATE": [
+                messages::late_what(0_u8).to_string().replace(" 0 ", " {ms} "),
+                messages::late_means().to_string(),
+                messages::late_todo().to_string(),
+            ],
             "STATUSES": statuses.map(Status::name),
             "STEP_SUMMARY": Markdown::STEP_SUMMARY,
             "VERSION": VERSION,
