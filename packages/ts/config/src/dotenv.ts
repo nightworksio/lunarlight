@@ -334,7 +334,7 @@ function entry(
     // a setting. A key ends at the first `=` or `:`, as Compose reads `KEY: value` as it reads
     // `KEY=value`.
     const separator = body.search(/[=:]/u);
-    if (separator < 0) {
+    if (separator === -1) {
         return alone(line, body, next);
     }
     const before = body.slice(0, separator);

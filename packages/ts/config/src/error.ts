@@ -169,7 +169,8 @@ export class ConfigError extends KindedError<string> {
      * how many values it holds and how long they say it is.
      */
     isBound(): boolean {
-        return BOUNDS.has(this.reason) || (this.reason === 'yaml' && YAML_BOUNDS.has(this.kind));
+        // No other reason is of a kind of these names.
+        return BOUNDS.has(this.reason) || YAML_BOUNDS.has(this.kind);
     }
 
     /**
@@ -193,8 +194,9 @@ export class ConfigError extends KindedError<string> {
     static read(reason: 'yaml' | 'json', error: YamlError | JsonError, text: string): ConfigError {
         const column = columnOf(utf8(text), error.at, true);
         const place = { at: error.at, line: error.line, column };
-        // A YAML text past its bytes or its depth is past a bound every format has.
-        if (reason === 'yaml' && (error.kind === 'too_large' || error.kind === 'too_deep')) {
+        // A YAML text past its bytes or its depth is past a bound every format has, as a JSON text
+        // is, which is refused for it before.
+        if (error.kind === 'too_large' || error.kind === 'too_deep') {
             const refused = ConfigError.bound(
                 error.kind,
                 Number((error as YamlError).limit),
