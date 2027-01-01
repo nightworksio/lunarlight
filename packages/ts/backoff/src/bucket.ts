@@ -155,7 +155,7 @@ export class Bucket {
         const reach = BigInt(Math.max(this.#fullAt, moment)) + every;
         const next = BigInt(Math.min(Number(reach), MOST_INSTANT));
         const wait = next - BigInt(moment) - whole;
-        return [wait > 0n ? Number(wait) : 0, new Bucket(Number(next))];
+        return [Math.max(Number(wait), 0), new Bucket(Number(next))];
     }
 
     /**
