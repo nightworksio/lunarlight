@@ -74,8 +74,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_clock::Clock;
 use lunarlight_redact::{
-    Builder, Checksum, Leak, LearnedBuilder, MOST_DEPTH, MarkerKey, Report, RuleError, Shape,
-    TooMany,
+    Builder, Checksum, LearnedBuilder, MOST_DEPTH, MarkerKey, Report, RuleError, Shape,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -971,61 +970,16 @@ fn seconds(seconds: f64) -> Result<SignedDuration, Failure> {
     })
 }
 
-/// What a refusal a host makes itself is about, as JSON describes it:
-/// `{ "marker" }`, or `{ "name", "reason" }` of a shape's pattern.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct About {
-    #[serde(default)]
-    marker: String,
-    #[serde(default)]
-    name: String,
-    #[serde(default)]
-    reason: String,
-}
-
-/// The refusal of `kind` about what `about` describes, `{ "marker" }` or
-/// `{ "name", "reason" }` as JSON, as the engine tells it: the same kind,
-/// message and detail, for a host that makes one itself, as a PHP caller
-/// constructs one. Its kind is `marker`, `pattern`, `known`, `replacement` or `marker_key`,
-/// of rules that cannot be made; `too_many`, of a value with more values
-/// than are read; or `leak`, of a text that holds a known secret.
-///
-/// # Errors
-///
-/// A [`Failure`] of kind `request` where the engine has no refusal of
-/// `kind`, or where `about` is not JSON of that shape.
-pub fn refused(kind: &str, about: &str) -> Result<Failure, Failure> {
-    let About {
-        marker,
-        name,
-        reason,
-    } = read(about)?;
-    Ok(match kind {
-        "marker" => failed(RuleError::Marker { marker }),
-        "pattern" => failed(RuleError::Pattern { name, reason }),
-        "known" => failed(RuleError::Known),
-        "replacement" => failed(RuleError::Replacement),
-        "marker_key" => failed(RuleError::MarkerKey),
-        "too_many" => Failure::new(TooMany.kind(), TooMany),
-        "leak" => Failure::new(Leak.kind(), Leak),
-        _ => {
-            return Err(Failure::new(
-                Failure::REQUEST,
-                "the engine refuses no rule and no text for a reason of that name",
-            ));
-        }
-    })
-}
-
 mod keys;
 mod reference;
+mod refused;
 mod spelling;
 mod told;
 pub mod written;
 
 pub use keys::holds;
 pub use reference::{REFERENCE_MOST_BYTES, REFERENCE_MOST_WORD_BYTES, is_reference};
+pub use refused::refused;
 pub use spelling::{spelled, spellings};
 pub use told::Told;
 
