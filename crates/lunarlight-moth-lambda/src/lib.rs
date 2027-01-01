@@ -142,9 +142,10 @@
 //!
 //! # What is not here
 //!
-//! A job an answer wakes, a [`Wake`](lunarlight_moth::Wake): Lambda
-//! freezes an invocation once it is answered, so the job is left on the
-//! answer, and runs by its `EventBridge` rule alone.
+//! A job an answer or a job wakes, a [`Wake`](lunarlight_moth::Wake): Lambda
+//! freezes the function once an invocation is answered, so it waits for no
+//! instant, and the job is not run for it. The application logs a warning that
+//! names the job, which runs by its `EventBridge` rule alone.
 //!
 //! A body read, or an answer written, piece by piece: Lambda hands an
 //! invocation over whole and answers it whole, so an application with a

@@ -680,3 +680,34 @@ fn an_application_whose_webhooks_database_is_away_is_not_started() {
     assert_eq!(refused.unwrap_err().step(), Some(JOB));
     http.finish().unwrap();
 }
+
+#[test]
+fn a_job_an_answer_or_a_job_wakes_is_not_run_and_the_application_says_so() {
+    let wake = || Wake::at("tidy", UNIX_EPOCH);
+    let fires = Fires::default();
+    let lines = Arc::new(Mutex::new(Vec::new()));
+    let written = Arc::clone(&lines);
+    let app = app(&fires)
+        .get("/wake", move || async move {
+            let mut answer = lunarlight_moth::Response::new(b"woken".to_vec());
+            wake().on(&mut answer);
+            answer
+        })
+        .unwrap()
+        .schedule("waking", nightly(), move |_, _| async move {
+            Ok::<_, io::Error>(wake())
+        })
+        .unwrap()
+        .log(move |line: &lunarlight_moth::Line| {
+            written.lock().unwrap().push(line.text().to_owned());
+        });
+    let function = Lambda::new(app).unwrap().function();
+    let answer = invoked(&function, &request("GET", "/wake", "")).unwrap();
+    assert!(answer.contains(r#""statusCode":200"#), "{answer}");
+    assert_eq!(invoked(&function, &fired("waking")).unwrap(), "{}");
+    let unwoken = "the job `tidy` was to be woken, and is not: its host waits for no instant";
+    let lines = lines.lock().unwrap();
+    let said = lines.iter().filter(|line| *line == unwoken).count();
+    assert_eq!(said, 2, "{lines:?}");
+    assert!(fires.lock().unwrap().is_empty());
+}
