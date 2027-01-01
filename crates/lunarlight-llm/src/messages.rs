@@ -12,7 +12,7 @@ pub(crate) const fn kind_bad_url() -> Message<'static> {
     Message::plain("llm.kind.bad_url", "the API is not the URL of a host over HTTPS, or over HTTP to a host allowed, on its own")
 }
 
-/// A provider is a company that runs language models, such as Anthropic or OpenAI. A model's id names one of them.
+/// A provider is a company that runs language models, such as Anthropic or `OpenAI`. A model's id names one of them.
 pub(crate) const fn kind_bad_model() -> Message<'static> {
     Message::plain("llm.kind.bad_model", "the model's id is not one a provider names a model by")
 }
@@ -136,7 +136,7 @@ pub(crate) fn part_place<'m>(what: &'m dyn Says, at: &'m str, keyword: &'m str) 
         .private("keyword", keyword)
 }
 
-/// What is one of the messages under `kind`, or one around it. The stop is the provider's word for why the model stopped, such as max_tokens, and stays as it is.
+/// What is one of the messages under `kind`, or one around it. The stop is the provider's word for why the model stopped, such as `max_tokens`, and stays as it is.
 pub(crate) fn part_stop<'m>(what: &'m dyn Says, stop: &'m str) -> Message<'m> {
     let english = format!("{what}, stopping for `{stop}`");
     Message::new("llm.part.stop", english)

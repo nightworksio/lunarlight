@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use lunarlight_http::HttpError;
-use lunarlight_said::Says as _;
+use lunarlight_said::Says;
 use lunarlight_secret::SecretText;
 
 use super::*;
@@ -48,8 +48,8 @@ fn every_kind_has_its_name_and_a_sentence_of_its_own() {
             sentences.insert(kind.to_string()),
             "{name} says what another says"
         );
-        assert_eq!(error.said(), kind.said());
-        let id = kind.said().id();
+        assert_eq!(Says::said(&error), kind.said());
+        let id = Says::said(&kind).id();
         match kind {
             Kind::BadKey => assert_eq!(id, Credential::refused().said().id()),
             _ => assert_eq!(id, format!("llm.kind.{name}")),
@@ -74,7 +74,7 @@ fn what_is_known_is_shown_after_the_reason() {
         "the provider's rate limit was reached (429); wait 30s: slow down"
     );
     assert_eq!(
-        error.said().json(),
+        Says::said(&error).json(),
         concat!(
             r#"{"id":"llm.part.words","arguments":{"what":{"id":"llm.part.wait","#,
             r#""arguments":{"what":{"id":"http.answer.status","arguments":{"fault":"#,
@@ -92,7 +92,7 @@ fn what_is_known_is_shown_after_the_reason() {
         "what the model wrote does not meet the schema at `/priority`, by `enum`, stopping for `end_turn`"
     );
     assert_eq!(
-        off.said().json(),
+        Says::said(&off).json(),
         concat!(
             r#"{"id":"llm.part.stop","arguments":{"what":{"id":"llm.part.place","#,
             r#""arguments":{"what":{"id":"llm.kind.off_schema","arguments":{}},"#,
@@ -129,6 +129,6 @@ fn an_unanswered_request_keeps_the_client_s_account() {
     );
     assert_eq!(error.unanswered_by(), Some(&http));
     assert_eq!(error.to_string(), format!("nothing answered: {http}"));
-    assert_eq!(error.said().id(), "http.answer.unanswered");
+    assert_eq!(Says::said(&error).id(), "http.answer.unanswered");
     assert_eq!(Error::new(Kind::Quota).unanswered_by(), None);
 }

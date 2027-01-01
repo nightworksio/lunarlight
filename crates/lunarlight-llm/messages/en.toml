@@ -7,7 +7,7 @@ note = "The API is the address of the provider of a model. HTTPS is the encrypte
 message = "the API is not the URL of a host over HTTPS, or over HTTP to a host allowed, on its own"
 
 [kind.bad_model]
-note = "A provider is a company that runs language models, such as Anthropic or OpenAI. A model's id names one of them."
+note = "A provider is a company that runs language models, such as Anthropic or `OpenAI`. A model's id names one of them."
 message = "the model's id is not one a provider names a model by"
 
 [kind.bad_name]
@@ -108,7 +108,7 @@ arguments.at = { kind = "text", shown = "private", holds = "name" }
 arguments.keyword = { kind = "text", shown = "private", holds = "name" }
 
 [part.stop]
-note = "What is one of the messages under `kind`, or one around it. The stop is the provider's word for why the model stopped, such as max_tokens, and stays as it is."
+note = "What is one of the messages under `kind`, or one around it. The stop is the provider's word for why the model stopped, such as `max_tokens`, and stays as it is."
 message = "{$what}, stopping for `{$stop}`"
 arguments.what = { kind = "message", shown = "public" }
 arguments.stop = { kind = "text", shown = "private", holds = "name" }
