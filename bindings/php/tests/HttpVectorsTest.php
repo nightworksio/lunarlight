@@ -131,7 +131,10 @@ final class HttpVectorsTest extends VectorsTestCase
                 'resolve' => Reference::resolve($input->text('base'), $input->text('reference')),
                 'segment' => PathTemplate::isSegmentValue($input->text('text')),
                 'structured' => self::dictionary($input->text('field')),
-                'target' => self::target($input->text('target'), QueryReading::from($input->maybe('query_reading') ?? 'strict')),
+                'target' => self::target(
+                    $input->text('target'),
+                    QueryReading::from($input->maybe('query_reading') ?? 'strict'),
+                ),
                 'template' => self::template($path, $input),
                 'token' => Headers::isToken($input->text('text')),
                 default => throw new RuntimeException("no kind of case {$kind}"),
