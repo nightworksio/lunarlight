@@ -14,6 +14,9 @@ mod held {
     const BRIDGE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../bridge/src");
     const WORLD: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/wit");
 
+    /// Why an answer's parts have no function of their own.
+    const ANSWER: &str = "an answer is a record, whose fields are what it holds";
+
     /// The bridge's functions the world has no function of the same name for.
     const APART: &[(&str, &str, &str)] = &[
         (
@@ -51,8 +54,12 @@ mod held {
         ("secret", "bound_to_listed", "it is `bound-to` over JSON"),
         ("secret", "bound_written", "it is `bound` over JSON"),
         ("secret", "held", "a list of handles is WIT's own"),
+        ("secret", "into_parts", ANSWER),
+        ("secret", "json", ANSWER),
         ("secret", "lent", "a list of handles is WIT's own"),
         ("secret", "listed", "it is `hosts` over JSON"),
+        ("secret", "owned", "it is the constructor"),
+        ("secret", "secrets", ANSWER),
         (
             "secret",
             "with_expires_if",
