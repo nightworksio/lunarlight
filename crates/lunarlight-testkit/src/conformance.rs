@@ -58,6 +58,8 @@ mod files;
 /// The stores written wrong that the suites standing on `Kv` must fail.
 #[cfg(all(test, any(feature = "lease", feature = "limit", feature = "queue")))]
 mod flawed;
+#[cfg(all(feature = "egress", feature = "http"))]
+mod http;
 #[cfg(feature = "store")]
 mod kv;
 #[cfg(feature = "lease")]
@@ -92,6 +94,14 @@ pub use crypto::{
 };
 #[cfg(feature = "files")]
 pub use files::files_conformance;
+#[cfg(all(
+    feature = "egress",
+    feature = "http",
+    any(test, target_family = "wasm")
+))]
+pub(crate) use http::came;
+#[cfg(all(feature = "egress", feature = "http"))]
+pub use http::{HeaderBytes, HttpPeer, http_conformance};
 #[cfg(feature = "store")]
 pub use kv::{kv_conformance, reads_a_longer_key, reads_a_page_alone};
 #[cfg(feature = "lease")]

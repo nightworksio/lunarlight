@@ -94,12 +94,15 @@ What is here:
   starts the host and runs the suite there, and answers whether it wrote
   `hosted::CONFORMS`. A script that says nothing for two minutes, or
   runs for four, is ended with all it started. Inside the host,
-  `hosted::said` is what the suite answers its script. `hosted::egress_conformance`, on a wasm
-  target, is the suite every egress adapter is held to inside its host,
-  told by `hosted::HeaderBytes` how the host reads a header's byte past
-  ASCII.
-  `hosted::streamed_conformance` holds a client that reads each body as
-  it arrives to the same.
+  `hosted::said` is what the suite answers its script.
+- `conformance::http_conformance`, with the `egress` and `http` features, the
+  suite of every client that keeps an egress policy, over an `HttpPeer`: the
+  client, the service it asks, and by `HeaderBytes` how it reads a header's
+  byte past ASCII. A native adapter's test runs it against a service of its
+  own. Inside a host that connects by itself `hosted::egress_conformance`, on
+  a wasm target, runs it with what such a host cannot keep and refuses, and
+  `hosted::streamed_conformance` holds a client that reads each body as it
+  arrives to the same.
 - `SilentHost`, with the `silent` feature, a port on loopback that takes
   connections and never answers one: what a client's time to open a
   connection is tested against, past TCP.
