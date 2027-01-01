@@ -327,6 +327,7 @@ fn read(row: &Row<'_>, index: usize, place: usize) -> Result<Value, StoreError> 
 #[cfg(unix)]
 mod tests {
     use std::fs::Permissions;
+    use std::io::ErrorKind;
     use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
     use std::path::Path;
     use std::time::Duration;
@@ -382,5 +383,19 @@ mod tests {
         let before = changed(&path);
         owners(&path).unwrap();
         assert_eq!(changed(&path), before);
+    }
+
+    /// A folder nobody may write in has no database made in it, and is no
+    /// folder that lacks one.
+    #[test]
+    fn why_a_database_is_not_made_is_said_as_the_system_said_it() {
+        let scratch = Scratch::new("lunarlight-store-sqlite-shut").unwrap();
+        let shut = scratch.join("shut");
+        std::fs::create_dir(&shut).unwrap();
+        let mode = |bits| std::fs::set_permissions(&shut, Permissions::from_mode(bits)).unwrap();
+        mode(0o500);
+        let refused = super::made(&shut.join("store.sqlite"));
+        mode(0o700);
+        assert_eq!(refused.unwrap_err().kind(), ErrorKind::PermissionDenied);
     }
 }
