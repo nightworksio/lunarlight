@@ -430,7 +430,7 @@ impl<C> Extract<C> for Maybe {
 }
 
 /// The words of a `405`, by who asks, and of every other refusal by its kind.
-fn worded(refusal: &Refusal, asked: &Parts, _: Option<&dyn crate::Reader>) -> Option<Response> {
+fn worded(refusal: &Refusal, asked: &Parts) -> Response {
     let whom = match asked.extensions.get::<Sender>() {
         Some(_) => "sender",
         None => "stranger",
@@ -438,7 +438,7 @@ fn worded(refusal: &Refusal, asked: &Parts, _: Option<&dyn crate::Reader>) -> Op
     let words = format!("{} by a {whom} at {}", refusal.kind(), asked.uri.path());
     let mut answer = Response::new(words.into_bytes());
     *answer.status_mut() = refusal.status();
-    Some(answer)
+    answer
 }
 
 #[test]
@@ -448,7 +448,7 @@ fn a_refusal_is_written_with_what_the_admissions_put_beside_the_request() {
         .admitting(Senders(Arc::clone(&counted.senders)))
         .admitting_first::<Maybe>(&[])
         .unwrap()
-        .refusals(worded)
+        .refusals(|refusal, asked, _| Some(worded(refusal, asked)))
         .get("/plain", || async { "plain" })
         .unwrap()
         .post("/echo", || async { Err::<(), _>(Refusal::Text) })
