@@ -48,8 +48,9 @@ final class RedactTests: XCTestCase {
     static func shape(_ given: JSON) throws -> Shape {
         let name = try given.string("name")
         if let after = given["after"]?.asText { return try Shape(name, segmentAfter: after) }
+        let proofs = given["proof"]?.asTexts ?? given["proof"]?.asText.map { [$0] } ?? []
         return try Shape(
-            name, pattern: try given.string("pattern"), proof: given["proof"]?.asText,
+            name, pattern: try given.string("pattern"), proofs: proofs,
             checksum: given["checksum"]?.asText.flatMap(Shape.Checksum.init(rawValue:)))
     }
 
@@ -66,7 +67,14 @@ final class RedactTests: XCTestCase {
         rules.namesKnown = given["named_known"]?.asBool ?? false
         rules.keys = try given["keys"].map(keys)
         rules.shapes = try given["shapes"]?.items?.map(shape)
-        rules.known = try (given["known"]?.items ?? []).map(secret)
+        for known in given["known"]?.items ?? [] {
+            if let text = known["replacement"]?.asText {
+                rules.replaced.append((text: text, known: [try secret(known)]))
+            } else {
+                rules.known.append(try secret(known))
+            }
+        }
+        rules.shortestKnown = given["shortest_known"]?.asInt
         rules.references = try given["references"].map(keys)
         rules.handed = (given["handed"]?.asTexts ?? []).map { Secret($0) }
         rules.markerKey = given["marker_key"]?.asText.map { Secret($0) }
@@ -114,6 +122,7 @@ final class RedactTests: XCTestCase {
 
     private static func redacted(_ input: JSON) throws -> JSON {
         let redactor = try Redactor(try rules(input))
+        if input["left_out"] != nil { return .list(try redactor.leftOut().map { $0.map { .text($0) } ?? .null }) }
         if let value = input["value"] {
             let (once, report) = try twice(redactor, value.bytes)
             return ["value": once, "report": report]
@@ -158,8 +167,14 @@ final class RedactTests: XCTestCase {
         }
         guard try redactor.redact([text]) == [once] else { throw Unanswerable("the batch answers otherwise") }
         let bytes = Array(text.utf8)
-        for at in 0...bytes.count {
-            let (cut, report) = try streamed(try redactor.stream(), [Array(bytes[..<at]), Array(bytes[at...])])
+        // A stream removes a line past its bound, and a text has none. So one
+        // that is longer is read by a stream that holds all of it, cut at a few
+        // places.
+        let longest = max(bytes.count, Redactor.longestLine)
+        let step = bytes.count > Redactor.longestLine ? bytes.count / 16 + 1 : 1
+        for at in stride(from: 0, through: bytes.count, by: step) {
+            let stream = try redactor.stream(longestLine: longest)
+            let (cut, report) = try streamed(stream, [Array(bytes[..<at]), Array(bytes[at...])])
             guard cut == Array(once.text.utf8), report == once.report else {
                 throw Unanswerable("cut at \(at), the stream answers otherwise")
             }

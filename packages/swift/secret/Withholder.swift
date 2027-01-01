@@ -35,15 +35,20 @@ public struct Withholder: Sendable, Hashable {
         + #"|eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]*))"#
 
     /// The rules, showing `[REDACTED]`.
-    public static let standard = Withholder(unchecked: Secret.redacted)
+    public static let standard = Withholder(unchecked: Secret.redacted, isStrict: false)
 
     /// What is shown in place of a value.
     public let marker: String
 
+    /// Whether what only may be a credential is withheld too, as ``strict()``
+    /// says.
+    public let isStrict: Bool
+
     private let mark: [UInt8]
 
-    private init(unchecked marker: String) {
+    private init(unchecked marker: String, isStrict: Bool) {
         self.marker = marker
+        self.isStrict = isStrict
         self.mark = Array(marker.utf8)
     }
 
@@ -52,8 +57,35 @@ public struct Withholder: Sendable, Hashable {
     /// never there.
     public init?(marker: String) {
         guard !trimmed(Array(marker.utf8)).isEmpty else { return nil }
-        self.init(unchecked: marker)
+        self.init(unchecked: marker, isStrict: false)
     }
+
+    /// The same rules, withholding what only may be a credential as well, for
+    /// a surface where one shown costs more than a name lost:
+    ///
+    /// - a path segment that holds a credential's word anywhere names the next
+    ///   one: `/rsskey/<key>`, and so `/keyboard/layout` too;
+    /// - every run of 20 ASCII letters and digits or more that holds both is
+    ///   withheld wherever it stands, in a path with its whole segment.
+    ///
+    /// Whatever the rules withhold without this, they withhold with it.
+    public func strict() -> Withholder { Withholder(unchecked: marker, isStrict: true) }
+
+    /// What the rules left of a text, without the runs that only may be a key,
+    /// where the reading is strict.
+    private func withoutRuns(_ shown: [UInt8]) -> [UInt8] {
+        guard isStrict else { return shown }
+        var safe: [UInt8] = []
+        var start = 0
+        while let at = find(mark, in: shown, from: start) {
+            safe += withoutRunsIn(Array(shown[start..<at]), mark) + mark
+            start = at + mark.count
+        }
+        return safe + withoutRunsIn(Array(shown[start...]), mark)
+    }
+
+    /// Whether `standing` holds a run that a strict reading takes for a key.
+    private func holdsARun(_ standing: [UInt8]) -> Bool { isStrict && withoutRunsIn(standing, []) != standing }
 
     /// One line of prose as it is safe to show.
     public func withheld(_ line: String) -> String { text(withheld(Array(line.utf8))) }
@@ -131,6 +163,10 @@ public struct Withholder: Sendable, Hashable {
     /// only where it is one and what follows is a value rather than a clause;
     /// a sentence is read for the credentials inside it instead.
     private func withheld(_ given: [UInt8], _ vouched: ([UInt8]) -> Bool) -> [UInt8] {
+        withoutRuns(withheldLine(given, vouched))
+    }
+
+    private func withheldLine(_ given: [UInt8], _ vouched: ([UInt8]) -> Bool) -> [UInt8] {
         // A JWT is known by its shape wherever it stands, before the line is
         // read for a name: no list vouches for one.
         let line = withoutTokens(given)
@@ -231,14 +267,14 @@ public struct Withholder: Sendable, Hashable {
     }
 
     private func withoutCredentials(_ value: [UInt8]) -> [UInt8] {
-        withoutFragment(withoutQuery(withinPath(addressed(value), withoutGiven)))
+        withoutRuns(withoutFragment(withoutQuery(withinPath(addressed(value), withoutGiven))))
     }
 
     func pathWithoutCredentials(_ path: [UInt8]) -> [UInt8] {
         let login = loginWithoutScheme(path)
         let rest = login.map { Array(path[$0...]) } ?? path
         let shown = withoutGiven(withoutKeys(withoutLogins(rest)))
-        return (login == nil ? [] : mark) + withoutParameters(withoutQuery(shown))
+        return withoutRuns((login == nil ? [] : mark) + withoutParameters(withoutQuery(shown)))
     }
 
     private func withoutQuery(_ value: [UInt8]) -> [UInt8] {
@@ -257,7 +293,7 @@ public struct Withholder: Sendable, Hashable {
     private func withoutParameters(_ value: [UInt8]) -> [UInt8] {
         guard let (address, fragment) = cut(value, "#") else { return value }
         let read = standing(fragment)
-        guard read.contains(UInt8(ascii: "=")) || readsAsKey(read) else { return value }
+        guard read.contains(UInt8(ascii: "=")) || readsAsKey(read) || holdsARun(read) else { return value }
         return address + Array("#".utf8) + mark
     }
 
@@ -318,6 +354,13 @@ public struct Withholder: Sendable, Hashable {
                 announced = Announced()
                 return withheldPiece(name) + opener + given
             }
+            if announced.isSuspect, !isAKeyName(name) {
+                // It goes whole, and what it says of the next is what it says
+                // to every reading.
+                _ = withoutPieces(name, &announced)
+                announced.isSuspect = false
+                return withheldPiece(name) + opener + given
+            }
             return withoutPieces(name, &announced) + opener + given
         }
         return shown + path[ends...]
@@ -337,14 +380,19 @@ public struct Withholder: Sendable, Hashable {
             if isPassedOver(read) {
                 shown += piece
             } else {
-                let isKey =
-                    announced.isCredential && !isAKeyName(read)
+                let isNamed = !isAKeyName(read)
+                let isSure =
+                    announced.isCredential && isNamed
                     || readsAsKey(
                         announced.isOwned ? beforeACommit(read) : read, afterACommitWord: announced.isCommit)
                     || withoutTokens(read) != read
+                // Where only a strict reading withholds it, it says what it
+                // does without that reading.
+                let isKey = isSure || announced.isSuspect && isNamed || holdsARun(read)
                 announced = Announced(
-                    isCredential: !isKey && namesAKey(read), isCommit: !isKey && namesACommit(read),
-                    isOwned: !isKey)
+                    isCredential: !isSure && namesAKey(read),
+                    isSuspect: isStrict && !isKey && holdsACredentialWord(read),
+                    isCommit: !isSure && namesACommit(read), isOwned: !isSure)
                 shown += isKey ? withheldPiece(piece) : piece
             }
             guard let slash else { return shown }
@@ -394,10 +442,31 @@ public struct Withholder: Sendable, Hashable {
     }
 }
 
+/// How many letters and digits a strict reading takes for a key.
+private let shortestRun = 20
+
+/// `text` with each run of letters and digits that holds both as `marker`.
+private func withoutRunsIn(_ text: [UInt8], _ marker: [UInt8]) -> [UInt8] {
+    var shown: [UInt8] = []
+    var start = 0
+    for at in 0...text.count {
+        if at < text.count, isASCIIAlphanumeric(text[at]) { continue }
+        let run = text[start..<at]
+        let isKey = run.count >= shortestRun && run.contains(where: isDigit) && !run.allSatisfy(isDigit)
+        shown += isKey ? marker : Array(run)
+        if at < text.count { shown.append(text[at]) }
+        start = at + 1
+    }
+    return shown
+}
+
 /// What a segment of a path says of the next one.
 private struct Announced {
     /// That it is a credential.
     var isCredential = false
+    /// That a strict reading takes it for one, which is kept apart: what the
+    /// rules withhold without that reading, they withhold with it.
+    var isSuspect = false
     /// That forty hexadecimal digits in it are a commit's hash.
     var isCommit = false
     /// That it stands behind another that is shown, as a name behind its

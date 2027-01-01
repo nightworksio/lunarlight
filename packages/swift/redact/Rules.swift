@@ -81,14 +81,16 @@ public struct Shape: Sendable, Hashable, CustomStringConvertible {
         self.init(name, written)
     }
 
-    /// The shape `name` of `pattern`. A proof is a text the pattern must
-    /// find, so a pattern that finds nothing is refused rather than left to
-    /// let everything through, and a checksum is asked of what it finds.
+    /// The shape `name` of `pattern`. Each of `proofs`, a pattern too, has to be
+    /// found in what it takes out, or that is left, and a checksum is asked of
+    /// it.
     ///
     /// - Throws: ``RedactError`` where the engine cannot make it.
-    public init(_ name: String, pattern: String, proof: String? = nil, checksum: Checksum? = nil) throws {
+    public init(_ name: String, pattern: String, proofs: [String] = [], checksum: Checksum? = nil) throws {
         var members: [JSON.Member] = [JSON.Member("name", .text(name)), JSON.Member("pattern", .text(pattern))]
-        if let proof { members.append(JSON.Member("proof", .text(proof))) }
+        if !proofs.isEmpty {
+            members.append(JSON.Member("proof", proofs.count == 1 ? .text(proofs[0]) : .texts(proofs)))
+        }
         if let checksum { members.append(JSON.Member("checksum", .text(checksum.rawValue))) }
         try self.init(checking: name, .object(members))
     }
@@ -138,6 +140,17 @@ public struct RedactRules: Sendable, Redacting {
     /// where it has one.
     public var known: [Secret] = []
 
+    /// Values to take out as ``known`` are, each listed under the text written
+    /// in its place, as it is. One that is known without a text too goes as
+    /// this says.
+    public var replaced: [(text: String, known: [Secret])] = []
+
+    /// The fewest characters of a known value that is looked for; 1, where it is
+    /// `nil`. One letter stands for every such letter of a text. A shorter
+    /// value is shown wherever it is written, and ``Redactor/leftOut()`` names
+    /// each.
+    public var shortestKnown: Int?
+
     /// The keys under which a secret's name is left, and with them a marker
     /// `[REDACTED:NAME]`; none, where it is `nil`.
     ///
@@ -167,7 +180,9 @@ public struct RedactRules: Sendable, Redacting {
     public init(known: [Secret]) { self.known = known }
 
     /// How many secrets the rules know, and none of them.
-    public var description: String { "RedactRules(\(known.count) known)" }
+    public var description: String {
+        "RedactRules(\(replaced.reduce(known.count) { $0 + $1.known.count }) known)"
+    }
 
     /// The rules as the engine reads them, each secret they hold by its place
     /// among `secrets`.
@@ -177,6 +192,14 @@ public struct RedactRules: Sendable, Redacting {
         if let keys { written.append(JSON.Member("keys", keys.written)) }
         if let shapes { written.append(JSON.Member("shapes", .list(shapes.map(\.written)))) }
         written.append(JSON.Member("known", .list(known.map { place($0, in: &secrets) })))
+        if !replaced.isEmpty {
+            var texts: [JSON] = []
+            for one in replaced {
+                texts.append(["text": .text(one.text), "known": .list(one.known.map { place($0, in: &secrets) })])
+            }
+            written.append(JSON.Member("replaced", .list(texts)))
+        }
+        if let shortestKnown { written.append(JSON.Member("shortest_known", .whole(shortestKnown))) }
         if let references { written.append(JSON.Member("references", references.written)) }
         if !handed.isEmpty {
             written.append(JSON.Member("handed", .list(handed.map { place($0, in: &secrets) })))
