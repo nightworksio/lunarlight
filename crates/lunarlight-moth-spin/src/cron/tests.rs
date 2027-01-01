@@ -849,11 +849,11 @@ async fn a_wake_past_the_most_of_a_job_is_said_by_the_job_s_name() {
         posting(None),
     );
     let most = lunarlight_ledger::MOST_WAKES;
-    let fill = format!(
+    let rows = format!(
         "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < {most}) INSERT INTO lunarlight_wakes (job, due) SELECT 'post', i FROM n"
     );
     Ledger::new(&sqlite).lay_out().await.unwrap();
-    run_sql(&sqlite, &fill).await;
+    run_sql(&sqlite, &rows).await;
     let full = keep(&sqlite, &clock, &app, &Wake::at("post", due(40))).await;
     assert_eq!(
         full.unwrap_err().to_string(),
@@ -876,5 +876,5 @@ async fn the_wakes_of_a_job_the_application_has_not_are_let_go_of_and_counted() 
     let ticked = tick(&sqlite, &clock, &app, Polling::new()).await;
     let said = "wakes let go of, as the application has no such job: 1";
     assert_eq!(ticked.lines(), [(false, said.to_owned())]);
-    assert!(held(&sqlite).await.is_empty());
+    assert_eq!(held(&sqlite).await.len(), 0);
 }
