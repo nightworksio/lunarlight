@@ -685,6 +685,7 @@ dependencies = [
  "fastly",
  "lunarlight-egress",
  "lunarlight-http",
+ "lunarlight-secret",
  "lunarlight-url",
  "url",
 ]
