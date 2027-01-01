@@ -1,8 +1,9 @@
 //! A document, a delivery or an answer that was refused, explained.
 
 use lunarlight_problem::{Code, Explain, Problem};
+use lunarlight_said::Sentence;
 
-use crate::{Error, Kind, messages};
+use crate::{Error, Kind, Refusal, messages};
 
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
@@ -13,11 +14,7 @@ impl Explain for Error {
             | Kind::Digest(_)
             | Kind::Forged
             | Kind::Keyless
-            | Kind::Impersonated => (
-                messages::explained_unsigned_what(),
-                messages::explained_undelivered(),
-                messages::explained_unsigned_todo(),
-            ),
+            | Kind::Impersonated => unsigned(),
             Kind::BadResource | Kind::BadId => (
                 messages::explained_unaddressed_what(),
                 messages::explained_unaddressed_means(),
@@ -36,6 +33,25 @@ impl Explain for Error {
         };
         Problem::saying(code, &what, &means, &todo).detailed(self)
     }
+}
+
+/// A signature refused by itself is explained as the delivery it refuses is:
+/// its scheme's own sentence is the detail.
+impl Explain for Refusal {
+    fn explain(&self, code: Code) -> Problem {
+        let (what, means, todo) = unsigned();
+        Problem::saying(code, &what, &means, &todo).detailed(self)
+    }
+}
+
+/// What a delivery that is not signed as its sender's says happened, what it
+/// means and what to do.
+const fn unsigned() -> (Sentence<'static>, Sentence<'static>, Sentence<'static>) {
+    (
+        messages::explained_unsigned_what(),
+        messages::explained_undelivered(),
+        messages::explained_unsigned_todo(),
+    )
 }
 
 #[cfg(test)]
@@ -67,5 +83,20 @@ mod tests {
                 Some(error.said().json())
             );
         }
+    }
+
+    #[test]
+    fn a_signature_s_refusal_explains_itself_as_the_delivery_it_refuses() {
+        let error = Error::from(Refused::Stale);
+        let refusal = error.signature().unwrap();
+        let problem = refusal.explain(FEDERATION);
+        let delivery = error.explain(FEDERATION);
+        assert_eq!(problem.code(), FEDERATION);
+        assert_eq!(
+            [problem.what(), problem.means(), problem.todo()],
+            [delivery.what(), delivery.means(), delivery.todo()]
+        );
+        assert_eq!(problem.detail(), Some(refusal.to_string().as_str()));
+        assert_eq!(problem.detail_said(), Some(&refusal.said()));
     }
 }
