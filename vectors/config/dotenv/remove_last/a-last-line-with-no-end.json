@@ -1,0 +1,11 @@
+{
+  "component": "config",
+  "case": "dotenv/remove_last/a-last-line-with-no-end",
+  "input": {
+    "text": "A=1\r\nA=2",
+    "key": "A"
+  },
+  "expect": {
+    "ok": "A=1"
+  }
+}
