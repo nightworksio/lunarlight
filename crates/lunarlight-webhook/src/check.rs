@@ -1,12 +1,9 @@
 //! The one verifier, which reads every row of the catalogue.
 
-use hmac::{Hmac, KeyInit as _, Mac as _};
 use jiff::SignedDuration;
 use lunarlight_clock::Clock;
-use lunarlight_crypto::{PublicKey, SharedKey, Verifier, VerifyingKey};
+use lunarlight_crypto::{Digest, PublicKey, SharedKey, Verifier, VerifyingKey, hmac_holds};
 use lunarlight_http::Headers;
-use sha1::Sha1;
-use sha2::{Digest as _, Sha256};
 
 use crate::delivery::{Delivery, Sent, key_bytes, one};
 use crate::key::{Key, Keys};
@@ -131,15 +128,15 @@ async fn check(
         // Without an id, a delivery is known by what was signed and not by
         // its signature: one signed with two keys has two signatures, and
         // sending the other would make it a new delivery.
-        let id = claim.id.or_else(|| {
-            (proof == ProofKind::Signed).then(|| lunarlight_crypto::Digest::of(&content).hex())
-        });
+        let id = claim
+            .id
+            .or_else(|| (proof == ProofKind::Signed).then(|| Digest::of(&content).hex()));
         return Ok(Verified {
             scheme: scheme.name.to_owned(),
             proof,
             id: id.map(|id| format!("{}:{id}", scheme.name)),
             until: claim.at.and_then(|at| at.checked_add(tolerance).ok()),
-            digest: Some(lunarlight_crypto::Digest::of(body).hex()),
+            digest: Some(Digest::of(body).hex()),
             key: key.id.clone(),
         });
     }
@@ -224,8 +221,12 @@ async fn holds(
         // The one hash here that nothing new is signed over, so it is not
         // among the algorithms the ports name, and is checked where the
         // vendors that still sign with it are.
-        Algorithm::Hmac(Hash::Sha1) => Ok(Hmac::<Sha1>::new_from_slice(bytes)
-            .is_ok_and(|mac| mac.chain_update(content).verify_slice(signature).is_ok())),
+        Algorithm::Hmac(Hash::Sha1) => Ok(hmac_holds(
+            key,
+            lunarlight_crypto::Hash::Sha1,
+            content,
+            signature,
+        )),
         Algorithm::Hmac(Hash::Sha256) => {
             let key = VerifyingKey::Shared(key);
             checked(verifier.verify(
@@ -238,7 +239,7 @@ async fn holds(
         }
         Algorithm::Ed25519 => signed(verifier, bytes, content, signature).await,
         Algorithm::Ed25519OfSha256 => {
-            signed(verifier, bytes, &Sha256::digest(content), signature).await
+            signed(verifier, bytes, Digest::of(content).as_bytes(), signature).await
         }
         // Compared as `secret` compares a credential, in time that follows
         // the length presented, so not even the length of the key shows.
