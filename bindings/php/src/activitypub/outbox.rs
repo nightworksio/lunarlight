@@ -105,6 +105,9 @@ impl Outbox {
     /// headers are used.
     const MOST_ANSWER_BYTES: usize = outbox::MOST_ANSWER_BYTES;
 
+    /// The label a signature of RFC 9421 is written under.
+    const LABEL: &str = outbox::LABEL;
+
     /// The request delivering `activity`, an activity's JSON, to `inbox`,
     /// saying it is sent by `agent`, still to be signed. An agent that
     /// cannot be written as one header is a fault the request names, which
@@ -127,14 +130,14 @@ impl Outbox {
             .map_err(ActivityPubError::thrown)
     }
 
-    /// `request` signed by `key`, whose id is `keyId`, dated the second
-    /// `clock` tells, or PHP's own clock: with its `Date`, with the `Digest`
-    /// of its body where it has one, and with its `Signature` over its
-    /// target, its host, its date, and its digest and its `Content-Type`
-    /// where it has a body, the signature held as a secret. An RSA key
-    /// names its algorithm `rsa-sha256`, and any other `hs2019`. It is
-    /// signed with aws-lc, which draws an ECDSA signature's nonce from the
-    /// system's source of random bytes.
+    /// `request` signed by the draft RFC 9421 came of with `key`, whose id
+    /// is `keyId`, dated the second `clock` tells, or PHP's own clock: with
+    /// its `Date`, with the `Digest` of its body where it has one, and with
+    /// its `Signature` over its target, its host, its date, and its digest
+    /// and its `Content-Type` where it has a body, the signature held as a
+    /// secret. An RSA key names its algorithm `rsa-sha256`, and any other
+    /// `hs2019`. It is signed with aws-lc, which draws an ECDSA signature's
+    /// nonce from the system's source of random bytes.
     ///
     /// # Errors
     ///
@@ -152,24 +155,28 @@ impl Outbox {
         key: &PrivateKey,
         clock: Option<&Zval>,
     ) -> Result<Request, PhpException> {
-        let (request, key) = (held(request.0.as_ref())?.clone(), key.key()?);
-        let clock = At(told(clock)?);
-        // aws-lc draws nothing through the source it is handed for any key a
-        // delivery is signed with, so it is handed PHP's own.
-        let signed = drawing_or(
-            None,
-            |drawn| {
-                let signer = AwsLc::new(drawn);
-                // A refusal is `Some`, and a future that waits is `None`.
-                let pending = async {
-                    let made = outbox::sign(request, keyId, &signer, key, &clock).await;
-                    made.map_err(Some)
-                };
-                at_once(pending, None)
-            },
-            ActivityPubError::after,
-        );
-        signed.map(|request| Request(Some(request)))
+        made(request, keyId, key, clock, Scheme::Draft)
+    }
+
+    /// `request` signed by RFC 9421 with `key`, whose id is `key_id`, made
+    /// at the time `clock` tells, or PHP's own clock: with the
+    /// `Content-Digest` of its body where it has one, and with its
+    /// `Signature-Input` and its `Signature` under `LABEL`, over its method
+    /// and its target URI, and its digest and its `Content-Type` where it
+    /// has a body, the signature held as a secret. Sign by `sign()` for an
+    /// inbox that refuses it. It is signed with aws-lc, as `sign()` is.
+    ///
+    /// # Errors
+    ///
+    /// As `sign()`.
+    #[php(sensitive(key))]
+    pub fn sign_message(
+        request: &Request,
+        key_id: &str,
+        key: &PrivateKey,
+        clock: Option<&Zval>,
+    ) -> Result<Request, PhpException> {
+        made(request, key_id, key, clock, Scheme::Message)
     }
 
     /// What `response`, an inbox's answer to a delivery, means: a success is
@@ -186,4 +193,51 @@ impl Outbox {
         let kind = failure::cased(read.name())?;
         Ok(Outcome { kind, read })
     }
+}
+
+/// What a request is signed by.
+#[derive(Clone, Copy)]
+enum Scheme {
+    /// The draft RFC 9421 came of.
+    Draft,
+    /// RFC 9421.
+    Message,
+}
+
+/// `request` signed by `scheme` with `key`, as `Outbox::sign` and
+/// `Outbox::sign_message` say.
+///
+/// # Errors
+///
+/// As theirs.
+fn made(
+    request: &Request,
+    key_id: &str,
+    key: &PrivateKey,
+    clock: Option<&Zval>,
+    scheme: Scheme,
+) -> Result<Request, PhpException> {
+    let (request, key) = (held(request.0.as_ref())?.clone(), key.key()?);
+    let clock = At(told(clock)?);
+    // aws-lc draws nothing through the source it is handed for any key a
+    // delivery is signed with, so it is handed PHP's own.
+    let signed = drawing_or(
+        None,
+        |drawn| {
+            let signer = AwsLc::new(drawn);
+            // A refusal is `Some`, and a future that waits is `None`.
+            let pending = async {
+                let made = match scheme {
+                    Scheme::Draft => outbox::sign(request, key_id, &signer, key, &clock).await,
+                    Scheme::Message => {
+                        outbox::sign_message(request, key_id, &signer, key, &clock).await
+                    }
+                };
+                made.map_err(Some)
+            };
+            at_once(pending, None)
+        },
+        ActivityPubError::after,
+    );
+    signed.map(|request| Request(Some(request)))
 }
