@@ -22,9 +22,13 @@ lunarlight-problem = { workspace = true, optional = true }
 lunarlight-said.workspace = true
 
 [dev-dependencies]
+# Every vector answered, and every wrong answer named at once.
+lunarlight-testkit = { workspace = true, features = ["vectors"] }
 # What each expression written is matched by. Go reads `(?i)` with
 # Unicode's case folding, which needs its table.
 regex = { workspace = true, features = ["unicode-case"] }
+serde = { workspace = true, features = ["derive", "std"] }
+serde_json.workspace = true
 
 [lints]
 workspace = true

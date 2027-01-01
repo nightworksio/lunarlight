@@ -31,7 +31,8 @@
 //!
 //! The answer is a text, and what compiles it is the caller's: the bounds
 //! on the compiled expression are set where it is built. Writing one takes
-//! time linear in its length.
+//! time linear in its length. The answers of Go's own tests are in
+//! `vectors/re2/`, for every implementation that reads them.
 //!
 //! With the `problem` feature, which is off by default, an [`Error`]
 //! explains itself as a `lunarlight_problem::Problem`.
