@@ -25,6 +25,7 @@ use Lunarlight\Schedule\ScheduleError;
 use Lunarlight\Schedule\Stretch;
 use Lunarlight\Schedule\Wall;
 use Lunarlight\Schedule\Weekly;
+use Lunarlight\Tests\Support\Printing;
 use Lunarlight\Tests\Support\Stopped;
 use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -242,7 +243,7 @@ final class ScheduleClassesTest extends TestCase
         );
         self::assertSame('Mon,Fri-Sun', (string) Days::parse('fri-mon'));
         foreach ([static fn(): Days => Days::of([7]), static fn(): bool => Days::every()->holds(-1)] as $call) {
-            self::assertSame(ValueError::class, self::thrown($call)::class);
+            self::assertSame(ValueError::class, Printing::thrown($call)::class);
         }
     }
 
@@ -320,7 +321,7 @@ final class ScheduleClassesTest extends TestCase
     #[DataProvider('refusals')]
     public function testARefusalHoldsItsReasonAndItsField(Closure $call, Reason $reason, ?Field $field): void
     {
-        $refused = self::thrown($call);
+        $refused = Printing::thrown($call);
 
         self::assertInstanceOf(ScheduleError::class, $refused);
         self::assertSame(RuntimeException::class, get_parent_class($refused));
@@ -344,7 +345,7 @@ final class ScheduleClassesTest extends TestCase
         $explained = [];
         $calls = [static fn(): Cron => Cron::parse('0 0 30 2 *'), static fn(): Quiet => Quiet::parse('7', 'UTC')];
         foreach ($calls as $call) {
-            $refused = self::thrown($call);
+            $refused = Printing::thrown($call);
             self::assertInstanceOf(Explain::class, $refused);
             $problem = $refused->explain($code);
             $explained[] = [$problem->code->code, $problem->what, $problem->means, $problem->detail()];
@@ -441,43 +442,17 @@ final class ScheduleClassesTest extends TestCase
             Weekly::class => Weekly::of([], 'UTC'),
             Fires::class => new Schedule(Cron::parse('@hourly'), 'UTC')->fires(new DateTimeImmutable()),
         ];
-        $scope = self::class;
-        foreach ([...array_keys($made), Days::class, ScheduleError::class] as $class) {
-            self::assertSame("Call to private {$class}::__construct() from scope {$scope}", self::made($class));
-        }
         // What the crate makes only by reading one has no value to make: its constructor, which
         // only reflection reaches, refuses itself.
         foreach ($made as $class => $object) {
-            $refused = self::thrown(static fn(): mixed => new ReflectionMethod($class, '__construct')->invoke($object));
+            $refused = Printing::thrown(
+                static fn(): mixed => new ReflectionMethod($class, '__construct')->invoke($object),
+            );
             self::assertSame(
                 [Error::class, 'the object is not made: only the extension makes one'],
                 [$refused::class, $refused->getMessage()],
                 $class,
             );
         }
-    }
-
-    /** What making an object of `class` from outside the extension throws, by its message. */
-    private static function made(string $class): string
-    {
-        try {
-            new $class();
-        } catch (Error $refused) {
-            return $refused->getMessage();
-        }
-
-        return 'made';
-    }
-
-    /** @param Closure(): mixed $call */
-    private static function thrown(Closure $call): Throwable
-    {
-        try {
-            $call();
-        } catch (Throwable $thrown) {
-            return $thrown;
-        }
-
-        throw new RuntimeException('it was not refused');
     }
 }

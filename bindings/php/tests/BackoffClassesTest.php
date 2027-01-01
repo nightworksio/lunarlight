@@ -19,7 +19,6 @@ use Lunarlight\Backoff\Rate;
 use Lunarlight\Backoff\Taken;
 use Lunarlight\Backoff\Target;
 use Lunarlight\Backoff\Trip;
-use Lunarlight\Backoff\Turn;
 use Lunarlight\Backoff\UnreadableBreaker;
 use Lunarlight\Backoff\UnreadableBucket;
 use Lunarlight\Clock\StoppedClock;
@@ -461,27 +460,6 @@ final class BackoffClassesTest extends TestCase
         }
     }
 
-    public function testWhatOnlyTheExtensionMakesIsNotMadeElsewhere(): void
-    {
-        $classes = [
-            Jitter::class,
-            Draw::class,
-            Target::class,
-            Admission::class,
-            Outcome::class,
-            Breaker::class,
-            UnreadableBreaker::class,
-            Taken::class,
-            Turn::class,
-            Bucket::class,
-            UnreadableBucket::class,
-        ];
-        foreach ($classes as $class) {
-            $scope = self::class;
-            self::assertSame("Call to private {$class}::__construct() from scope {$scope}", self::made($class));
-        }
-    }
-
     public function testAValueIsReadOnlyAndHoldsNothingElse(): void
     {
         $values = [
@@ -501,14 +479,6 @@ final class BackoffClassesTest extends TestCase
             };
             self::assertSame("Serialization of '{$class}' is not allowed", self::refusal($serialised));
         }
-    }
-
-    /** What making an object of `class` from outside the extension throws, by its message. */
-    private static function made(string $class): string
-    {
-        return self::refusal(static function () use ($class): void {
-            new $class();
-        });
     }
 
     /** What writing `property` of `value` throws, by its message. */

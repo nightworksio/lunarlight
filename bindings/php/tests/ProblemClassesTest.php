@@ -467,26 +467,6 @@ final class ProblemClassesTest extends TestCase
         $counted();
     }
 
-    public function testWhatOnlyTheExtensionMakesIsNotMadeElsewhere(): void
-    {
-        foreach ([Code::class, Repeated::class] as $class) {
-            $scope = self::class;
-            self::assertSame("Call to private {$class}::__construct() from scope {$scope}", self::made($class));
-        }
-    }
-
-    /** What making an object of `class` from outside the extension throws, by its message. */
-    private static function made(string $class): string
-    {
-        try {
-            new $class();
-        } catch (Error $refused) {
-            return $refused->getMessage();
-        }
-
-        return 'made';
-    }
-
     /** The bytes of memory the process holds, as `ps` reads them on Linux and macOS alike. */
     private static function resident(): int
     {

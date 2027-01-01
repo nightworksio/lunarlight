@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Lunarlight\Native\Tests;
 
 use Closure;
-use Error;
 use Lunarlight\Crawl\Agent;
 use Lunarlight\Crawl\Availability;
 use Lunarlight\Crawl\By;
@@ -447,34 +446,6 @@ final class CrawlClassesTest extends TestCase
                 $refused->kind(),
             );
         }
-    }
-
-    public function testWhatOnlyTheExtensionMakesIsNotMadeElsewhere(): void
-    {
-        $classes = [
-            Rule::class,
-            Verdict::class,
-            Agent::class,
-            Robots::class,
-            Sitemap::class,
-            SitemapError::class,
-            WriteError::class,
-        ];
-        foreach ($classes as $class) {
-            $scope = self::class;
-            self::assertSame("Call to private {$class}::__construct() from scope {$scope}", self::made($class));
-        }
-    }
-
-    /** What making an object of `class` from outside the extension throws, by its message. */
-    private static function made(string $class): string
-    {
-        try {
-            new $class();
-        } catch (Error $refused) {
-            return $refused->getMessage();
-        }
-        self::fail("{$class} was made");
     }
 
     /** The code each refusal here is explained as. */

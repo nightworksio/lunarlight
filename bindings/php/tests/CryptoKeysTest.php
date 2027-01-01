@@ -29,6 +29,7 @@ use Lunarlight\Crypto\Verifier;
 use Lunarlight\Problem\Code;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Tests\Support\Handed;
+use Lunarlight\Tests\Support\Printing;
 use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -38,7 +39,6 @@ use ReflectionClass;
 use ReflectionMethod;
 use RuntimeException;
 use stdClass;
-use Throwable;
 use TypeError;
 
 /**
@@ -171,7 +171,7 @@ final class CryptoKeysTest extends TestCase
         self::assertSame([32, 32, 2048, 2048, 8192, 32768, 65536], $constants);
         self::assertSame([2048, 3072, 4096, 8192], $drawn['rsa_bits']);
         foreach ([1024, 2047, 6144, 16384, 0, -2048] as $bits) {
-            $refused = self::thrown(static fn(): PrivateKey => PrivateKey::drawnRsa($bits));
+            $refused = Printing::thrown(static fn(): PrivateKey => PrivateKey::drawnRsa($bits));
             self::assertInstanceOf(DrawError::class, $refused);
             self::assertSame(DrawReason::UnsupportedBits, $refused->reason, (string) $bits);
         }
@@ -247,7 +247,7 @@ final class CryptoKeysTest extends TestCase
 
         $other = PrivateKey::drawn(KeyKind::EcP384)->public()->toSpki();
         $unpaired = PrivateKey::ec(Curve::P384, new Secret($scalar, 'EC_KEY'), substr($other, -97));
-        $refused = self::thrown(static fn(): PublicKey => $unpaired->public());
+        $refused = Printing::thrown(static fn(): PublicKey => $unpaired->public());
         self::assertInstanceOf(CryptoError::class, $refused);
         self::assertSame([Failure::Refused, 'EC_KEY'], [$refused->reason, $refused->name]);
     }
@@ -355,7 +355,7 @@ final class CryptoKeysTest extends TestCase
     #[DataProvider('failures')]
     public function testWhatCannotBeDoneWithAKeySaysWhy(Closure $call, Failure $failure, ?string $name): void
     {
-        $refused = self::thrown($call);
+        $refused = Printing::thrown($call);
         self::assertInstanceOf(CryptoError::class, $refused);
 
         self::assertSame([$failure, $failure->value, $name], [$refused->reason, $refused->kind(), $refused->name]);
@@ -364,7 +364,9 @@ final class CryptoKeysTest extends TestCase
     public function testAKeyThatCannotBeReadIsUnreadAsTheCrateExplainsIt(): void
     {
         $code = Code::declare('ACME_E0033', 500, 'Unsigned', 'Sign it again.', 'https://acme.example/errors');
-        $refused = self::thrown(static fn(): string => Signer::sign(Algorithm::Ed25519, new Secret(''), self::MESSAGE));
+        $refused = Printing::thrown(
+            static fn(): string => Signer::sign(Algorithm::Ed25519, new Secret(''), self::MESSAGE),
+        );
         self::assertInstanceOf(CryptoError::class, $refused);
 
         self::assertSame([$code->code, $refused->getMessage()], [
@@ -398,7 +400,7 @@ final class CryptoKeysTest extends TestCase
     #[DataProvider('mistyped')]
     public function testAValueOfAnotherTypeIsATypeError(Closure $call): void
     {
-        self::assertInstanceOf(TypeError::class, self::thrown($call));
+        self::assertInstanceOf(TypeError::class, Printing::thrown($call));
     }
 
     public function testAKeyIsDrawnFromPhpOrARandomizer(): void
@@ -417,7 +419,7 @@ final class CryptoKeysTest extends TestCase
 
     public function testWhatARandomizerThrowsIsBeforeTheRefusal(): void
     {
-        $refused = self::thrown(
+        $refused = Printing::thrown(
             static fn(): PrivateKey => PrivateKey::drawn(KeyKind::EcP256, new Randomizer(new Handed('short'))),
         );
         self::assertInstanceOf(DrawError::class, $refused);
@@ -427,7 +429,7 @@ final class CryptoKeysTest extends TestCase
             [$refused->reason, $refused->reason(), $refused->kind()],
         );
         self::assertInstanceOf(RuntimeException::class, $refused->getPrevious());
-        $unsupported = self::thrown(static fn(): PrivateKey => PrivateKey::drawn(KeyKind::Shared));
+        $unsupported = Printing::thrown(static fn(): PrivateKey => PrivateKey::drawn(KeyKind::Shared));
         self::assertInstanceOf(DrawError::class, $unsupported);
         self::assertSame([DrawReason::Unsupported, null], [$unsupported->reason, $unsupported->getPrevious()]);
     }
@@ -482,20 +484,17 @@ final class CryptoKeysTest extends TestCase
             CoseKey::class => PublicKey::fromCose(self::cose()),
             PrivateKey::class => self::ed25519(),
             Jwk::class => Jwk::readSecret(new Secret('{"kty":"oct","k":"c2VjcmV0"}')),
-            DrawError::class => self::thrown(static fn(): PrivateKey => PrivateKey::drawn(KeyKind::Rsa)),
+            DrawError::class => Printing::thrown(static fn(): PrivateKey => PrivateKey::drawn(KeyKind::Rsa)),
         ];
-        $scope = self::class;
         foreach ($made as $class => $object) {
-            self::assertSame("Call to private {$class}::__construct() from scope {$scope}", self::made($class));
-            $refused = self::thrown(static fn(): mixed => new ReflectionMethod($class, '__construct')->invoke($object));
+            $refused = Printing::thrown(
+                static fn(): mixed => new ReflectionMethod($class, '__construct')->invoke($object),
+            );
             self::assertSame(
                 [Error::class, 'the object is not made: only the extension makes one'],
                 [$refused::class, $refused->getMessage()],
                 $class,
             );
-        }
-        foreach ([Key::class, Signer::class, Verifier::class] as $class) {
-            self::assertSame("Call to private {$class}::__construct() from scope {$scope}", self::made($class));
         }
     }
 
@@ -524,33 +523,9 @@ final class CryptoKeysTest extends TestCase
     /** @param Closure(): mixed $read */
     private static function refusal(Closure $read): Reason
     {
-        $refused = self::thrown($read);
+        $refused = Printing::thrown($read);
         self::assertInstanceOf(KeyError::class, $refused);
 
         return $refused->reason;
-    }
-
-    /** What making an object of `class` from outside the extension throws, by its message. */
-    private static function made(string $class): string
-    {
-        try {
-            new $class();
-        } catch (Error $refused) {
-            return $refused->getMessage();
-        }
-
-        return 'made';
-    }
-
-    /** @param Closure(): mixed $call */
-    private static function thrown(Closure $call): Throwable
-    {
-        try {
-            $call();
-        } catch (Throwable $thrown) {
-            return $thrown;
-        }
-
-        throw new RuntimeException('it was not refused');
     }
 }

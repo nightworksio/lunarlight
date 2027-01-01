@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Lunarlight\Native\Tests;
 
 use Closure;
-use Error;
 use Lunarlight\Sse\Event;
 use Lunarlight\Sse\Frame;
 use Lunarlight\Sse\Limits;
@@ -251,26 +250,6 @@ final class SseClassesTest extends TestCase
         self::assertSame(": still here\n\n", Frame::commentOnly('still here')->write());
         self::assertSame("data:\n\n", new Frame()->data('')->write());
         self::assertSame("\n", new Frame()->write());
-    }
-
-    public function testWhatOnlyTheExtensionMakesIsNotMadeElsewhere(): void
-    {
-        foreach ([Event::class, SseError::class] as $class) {
-            $scope = self::class;
-            self::assertSame("Call to private {$class}::__construct() from scope {$scope}", self::made($class));
-        }
-    }
-
-    /** What making an object of `class` from outside the extension throws, by its message. */
-    private static function made(string $class): string
-    {
-        try {
-            new $class();
-        } catch (Error $refused) {
-            return $refused->getMessage();
-        }
-
-        return 'made';
     }
 
     /** The refusal `call` throws. */

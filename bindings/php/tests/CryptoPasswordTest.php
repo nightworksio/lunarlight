@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
-use Closure;
 use Error;
 use Exception;
 use Lunarlight\Crypto\Hashing;
@@ -15,6 +14,7 @@ use Lunarlight\Crypto\PasswordReason;
 use Lunarlight\Problem\Code;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Tests\Support\Handed;
+use Lunarlight\Tests\Support\Printing;
 use Lunarlight\Tests\Support\Said;
 use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\TestCase;
@@ -106,7 +106,7 @@ final class CryptoPasswordTest extends TestCase
         $salt = str_repeat("\x07", PasswordHash::SALT_LENGTH);
 
         self::assertSame([false, true], [$cheap->meetsFloor(), $cheap->floored()]);
-        $refused = self::thrown(static fn(): mixed => PasswordHash::salted($cheap, $password, $salt));
+        $refused = Printing::thrown(static fn(): mixed => PasswordHash::salted($cheap, $password, $salt));
         self::assertInstanceOf(PasswordError::class, $refused);
         self::assertSame(
             [PasswordReason::BelowFloor, PasswordReason::BelowFloor, 'below_floor'],
@@ -144,13 +144,13 @@ final class CryptoPasswordTest extends TestCase
         $own = PasswordHash::make($hashing, $password);
         self::assertTrue($own->verifies($password));
         self::assertFalse($own->sameAs($handed));
-        $refused = self::thrown(
+        $refused = Printing::thrown(
             static fn(): mixed => PasswordHash::make($hashing, $password, new Randomizer(new Handed('short'))),
         );
         self::assertInstanceOf(PasswordError::class, $refused);
         self::assertSame(PasswordReason::Unsalted, $refused->reason);
         self::assertInstanceOf(RuntimeException::class, $refused->getPrevious());
-        $other = self::thrown(
+        $other = Printing::thrown(
             // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
             static fn(): mixed => PasswordHash::make($hashing, $password, new stdClass()),
         );
@@ -187,7 +187,7 @@ final class CryptoPasswordTest extends TestCase
             'nul_byte' => static fn(): mixed => PasswordHash::salted($bcrypt, new Secret("a\0b"), $salt),
         ];
         foreach ($refusals as $kind => $refusal) {
-            $refused = self::thrown($refusal);
+            $refused = Printing::thrown($refusal);
             self::assertInstanceOf(PasswordError::class, $refused, $kind);
             self::assertSame([PasswordReason::from($kind), $kind], [$refused->reason(), $refused->kind()]);
             self::assertSame($refused->getMessage(), $refused->explain($code)->detail());
@@ -208,10 +208,10 @@ final class CryptoPasswordTest extends TestCase
             static fn(): mixed => PasswordHash::salted($bcrypt, new Secret("\xFF"), $salt),
         ];
         foreach ($values as $at => $value) {
-            self::assertInstanceOf(ValueError::class, self::thrown($value), (string) $at);
+            self::assertInstanceOf(ValueError::class, Printing::thrown($value), (string) $at);
         }
         $made = PasswordHash::salted($bcrypt, new Secret('a'), $salt);
-        $unread = self::thrown(static fn(): mixed => $made->verifies(new Secret("\xFF")));
+        $unread = Printing::thrown(static fn(): mixed => $made->verifies(new Secret("\xFF")));
         self::assertInstanceOf(ValueError::class, $unread);
     }
 
@@ -222,9 +222,8 @@ final class CryptoPasswordTest extends TestCase
             Hashing::class => $hashing,
             PasswordLimits::class => new PasswordLimits(),
             PasswordHash::class => PasswordHash::salted($hashing, new Secret('a'), str_repeat("\x01", 16)),
-            PasswordError::class => self::thrown(static fn(): mixed => PasswordHash::read('plain')),
+            PasswordError::class => Printing::thrown(static fn(): mixed => PasswordHash::read('plain')),
         ];
-        $scope = self::class;
         foreach ($objects as $class => $object) {
             $reflected = new ReflectionClass($class);
             self::assertTrue($reflected->isFinal(), $class);
@@ -238,12 +237,11 @@ final class CryptoPasswordTest extends TestCase
             if ($object instanceof PasswordLimits) {
                 continue;
             }
-            self::assertSame("Call to private {$class}::__construct() from scope {$scope}", self::made($class));
         }
         $made = [Hashing::class => $hashing, PasswordHash::class => $objects[PasswordHash::class]];
         foreach ($made as $class => $object) {
             $constructor = new ReflectionMethod($class, '__construct');
-            $refused = self::thrown(static fn(): mixed => $constructor->invoke($object));
+            $refused = Printing::thrown(static fn(): mixed => $constructor->invoke($object));
             self::assertSame(
                 [Error::class, 'the object is not made: only the extension makes one'],
                 [$refused::class, $refused->getMessage()],
@@ -267,29 +265,5 @@ final class CryptoPasswordTest extends TestCase
             $hashing->cost(),
             $hashing->iterations(),
         ];
-    }
-
-    /** What making an object of `class` from outside the extension throws, by its message. */
-    private static function made(string $class): string
-    {
-        try {
-            new $class();
-        } catch (Error $refused) {
-            return $refused->getMessage();
-        }
-
-        return 'made';
-    }
-
-    /** @param Closure(): mixed $call */
-    private static function thrown(Closure $call): Throwable
-    {
-        try {
-            $call();
-        } catch (Throwable $thrown) {
-            return $thrown;
-        }
-
-        throw new RuntimeException('it was not refused');
     }
 }

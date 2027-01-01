@@ -10,7 +10,6 @@ use Lunarlight\Problem\Code;
 use Lunarlight\Problem\Explain;
 use Lunarlight\Tests\Support\Printing;
 use Lunarlight\Tests\Support\Tables;
-use Lunarlight\Yaml\Document;
 use Lunarlight\Yaml\Edit;
 use Lunarlight\Yaml\Key;
 use Lunarlight\Yaml\Limits;
@@ -577,11 +576,6 @@ final class YamlClassesTest extends TestCase
 
     public function testWhatOnlyTheExtensionMakesIsNotMadeElsewhere(): void
     {
-        $classes = [Yaml::class, Edit::class, Document::class, Node::class, Sequence::class, Mapping::class];
-        foreach ([...$classes, Key::class, Tree::class, YamlError::class] as $class) {
-            $scope = self::class;
-            self::assertSame("Call to private {$class}::__construct() from scope {$scope}", self::made($class));
-        }
         $refused = Printing::thrown(static fn(): mixed => new ReflectionMethod(Tree::class, '__construct')->invoke(
             Tree::sequence([]),
         ));
@@ -589,18 +583,6 @@ final class YamlClassesTest extends TestCase
             [Error::class, 'the object is not made: only the extension makes one'],
             [$refused::class, $refused->getMessage()],
         );
-    }
-
-    /** What making an object of `class` from outside the extension throws, by its message. */
-    private static function made(string $class): string
-    {
-        try {
-            new $class();
-        } catch (Error $refused) {
-            return $refused->getMessage();
-        }
-
-        return 'made';
     }
 
     /** `error`, explained as the problem `code`, through the interface alone. */

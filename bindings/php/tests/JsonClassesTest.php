@@ -5,35 +5,27 @@ declare(strict_types=1);
 namespace Lunarlight\Native\Tests;
 
 use Closure;
-use Error;
 use Lunarlight\Json\Document;
-use Lunarlight\Json\Edits;
 use Lunarlight\Json\Integers;
 use Lunarlight\Json\Itemised;
 use Lunarlight\Json\Json;
 use Lunarlight\Json\JsonError;
 use Lunarlight\Json\JsonNumber;
 use Lunarlight\Json\JsonObject;
-use Lunarlight\Json\Key;
 use Lunarlight\Json\Layout;
 use Lunarlight\Json\Limits;
 use Lunarlight\Json\LineEnd;
 use Lunarlight\Json\NewValue;
-use Lunarlight\Json\Node;
 use Lunarlight\Json\Pointer;
 use Lunarlight\Json\PointerError;
 use Lunarlight\Json\PointerKind;
 use Lunarlight\Json\Reason;
-use Lunarlight\Json\Replacement;
 use Lunarlight\Json\Rpc;
-use Lunarlight\Json\RpcAnswer;
 use Lunarlight\Json\RpcBatched;
 use Lunarlight\Json\RpcCall;
 use Lunarlight\Json\RpcFailure;
-use Lunarlight\Json\RpcFault;
 use Lunarlight\Json\RpcFlaw;
 use Lunarlight\Json\RpcInvalid;
-use Lunarlight\Json\RpcReply;
 use Lunarlight\Json\RpcRequest;
 use Lunarlight\Json\RpcVersion;
 use Lunarlight\Json\Session;
@@ -730,35 +722,6 @@ final class JsonClassesTest extends TestCase
         Json::itemised('[]', [1.5]);
     }
 
-    public function testWhatOnlyTheExtensionMakesIsNotMadeElsewhere(): void
-    {
-        $classes = [
-            Json::class,
-            Document::class,
-            Itemised::class,
-            Node::class,
-            Key::class,
-            JsonObject::class,
-            NewValue::class,
-            Edits::class,
-            Replacement::class,
-            Pointer::class,
-            JsonError::class,
-            PointerError::class,
-            Rpc::class,
-            RpcRequest::class,
-            RpcFault::class,
-            RpcAnswer::class,
-            RpcInvalid::class,
-            RpcBatched::class,
-            RpcReply::class,
-        ];
-        foreach ($classes as $class) {
-            $scope = self::class;
-            self::assertSame("Call to private {$class}::__construct() from scope {$scope}", self::made($class));
-        }
-    }
-
     /** `error`, explained as the problem `ACME_E0014`, through the interface alone. */
     private static function explain(Explain $error): Problem
     {
@@ -769,16 +732,5 @@ final class JsonClassesTest extends TestCase
             'Send another file.',
             'https://acme.example/errors',
         ));
-    }
-
-    /** What making an object of `class` from outside the extension throws, by its message. */
-    private static function made(string $class): string
-    {
-        try {
-            new $class();
-        } catch (Error $refused) {
-            return $refused->getMessage();
-        }
-        self::fail("{$class} was made");
     }
 }

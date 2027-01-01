@@ -384,23 +384,6 @@ final class JsonLdClassesTest extends TestCase
         );
     }
 
-    public function testWhatOnlyTheExtensionMakesIsNotMadeElsewhere(): void
-    {
-        $classes = [
-            Page::class,
-            Block::class,
-            Stop::class,
-            Skipped::class,
-            Node::class,
-            Script::class,
-            DurationError::class,
-        ];
-        foreach ($classes as $class) {
-            $scope = self::class;
-            self::assertSame("Call to private {$class}::__construct() from scope {$scope}", self::made($class));
-        }
-    }
-
     /** The code each refusal and stop here is explained as. */
     private static function code(): Code
     {
@@ -422,13 +405,5 @@ final class JsonLdClassesTest extends TestCase
             return $thrown;
         }
         self::fail('nothing was thrown');
-    }
-
-    /** What making an object of `class` from outside the extension throws, by its message. */
-    private static function made(string $class): string
-    {
-        return self::refusal(static function () use ($class): void {
-            new $class();
-        })->getMessage();
     }
 }

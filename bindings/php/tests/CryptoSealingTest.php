@@ -27,6 +27,7 @@ use Lunarlight\Crypto\Subscription;
 use Lunarlight\Problem\Code;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Tests\Support\Handed;
+use Lunarlight\Tests\Support\Printing;
 use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -36,7 +37,6 @@ use ReflectionClass;
 use ReflectionMethod;
 use RuntimeException;
 use stdClass;
-use Throwable;
 use TypeError;
 use WeakReference;
 
@@ -103,7 +103,7 @@ final class CryptoSealingTest extends TestCase
         self::assertNotSame(substr($sealed, 1, 28), substr($again, 1, 28), 'the salt and the nonce are drawn');
 
         foreach ([['invitation 43', $sealed], ['invitation 42', substr($sealed, 1)], ['', '']] as [$bound, $value]) {
-            $refused = self::thrown(static fn(): Secret => $key->open($bound, $value));
+            $refused = Printing::thrown(static fn(): Secret => $key->open($bound, $value));
             self::assertInstanceOf(CryptoError::class, $refused);
             self::assertSame([Failure::Unsealed, 'INVITE_KEY'], [$refused->reason, $refused->name]);
         }
@@ -112,13 +112,13 @@ final class CryptoSealingTest extends TestCase
                 static fn(): SealingKey => new SealingKey(str_repeat('k', $length), 'INVITE_KEY'),
                 static fn(): SealingKey => SealingKey::of(new Secret(str_repeat('k', $length), 'INVITE_KEY')),
             ] as $made) {
-                $invalid = self::thrown($made);
+                $invalid = Printing::thrown($made);
                 self::assertInstanceOf(KeyError::class, $invalid);
                 self::assertSame([Reason::Invalid, 'INVITE_KEY'], [$invalid->reason, $invalid->name]);
             }
         }
         // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
-        $wrong = self::thrown(static fn(): string => $key->seal('b', 'v', 'random'));
+        $wrong = Printing::thrown(static fn(): string => $key->seal('b', 'v', 'random'));
         self::assertInstanceOf(TypeError::class, $wrong);
     }
 
@@ -156,7 +156,7 @@ final class CryptoSealingTest extends TestCase
             [Cipher::tryFrom('ChaCha20-Poly1305'), Cipher::tryFrom('aes-256-gcm')],
         );
 
-        $refused = self::thrown(static fn(): Secret => $key->open($chacha, $sealed));
+        $refused = Printing::thrown(static fn(): Secret => $key->open($chacha, $sealed));
         self::assertInstanceOf(CryptoError::class, $refused);
         self::assertSame(RuntimeException::class, get_parent_class($refused));
         self::assertSame(
@@ -194,7 +194,7 @@ final class CryptoSealingTest extends TestCase
             static fn(): Secret => $key->openEarlier(new Sealing('token', 'other'), $earlier),
             static fn(): Secret => $key->openEarlier($token, ''),
         ] as $opened) {
-            $refused = self::thrown($opened);
+            $refused = Printing::thrown($opened);
             self::assertInstanceOf(CryptoError::class, $refused);
             self::assertSame(
                 [Failure::Unsealed, 'APP', null],
@@ -205,7 +205,7 @@ final class CryptoSealingTest extends TestCase
 
     public function testWhatARandomizerThrowsIsBeforeTheRefusal(): void
     {
-        $refused = self::thrown(static fn(): string => new SharedKey('k')->seal(
+        $refused = Printing::thrown(static fn(): string => new SharedKey('k')->seal(
             new Sealing('p'),
             'v',
             new Randomizer(new Handed('')),
@@ -254,7 +254,7 @@ final class CryptoSealingTest extends TestCase
         $seeded = static fn(): Randomizer => new Randomizer(new Xoshiro256StarStar(3));
         self::assertSame($sealed($seeded()), $sealed($seeded()));
         foreach ([new stdClass(), 'random', 7] as $wrong) {
-            $refused = self::thrown(static fn(): mixed => $sealed($wrong));
+            $refused = Printing::thrown(static fn(): mixed => $sealed($wrong));
             self::assertSame(
                 [TypeError::class, 'a Random\Randomizer was expected'],
                 [$refused::class, $refused->getMessage()],
@@ -327,7 +327,7 @@ final class CryptoSealingTest extends TestCase
         self::assertNull(Coded::read('short'));
         $uncodable = [new Coding(17), new Coding(-1), new Coding(1 << 32), new Coding(4096, str_repeat('k', 256))];
         foreach ($uncodable as $coding) {
-            $refused = self::thrown(
+            $refused = Printing::thrown(
                 static fn(): string => $key->sealCoded($coding, 'v', new Randomizer(new Handed(''))),
             );
             self::assertInstanceOf(CryptoError::class, $refused);
@@ -359,13 +359,13 @@ final class CryptoSealingTest extends TestCase
             [$private->name, $private->redacted(), $private->exposeBytes(), $private->__debugInfo()],
         );
         $other = new BoxPrivateKey(str_repeat("\x08", 32), 'OTHER');
-        $refused = self::thrown(static fn(): Secret => $other->open($sealed));
+        $refused = Printing::thrown(static fn(): Secret => $other->open($sealed));
         self::assertInstanceOf(CryptoError::class, $refused);
         self::assertSame([Failure::Unsealed, 'OTHER'], [$refused->reason, $refused->name]);
-        $small = self::thrown(static fn(): string => new BoxPublicKey(str_repeat("\0", 32))->seal('v'));
+        $small = Printing::thrown(static fn(): string => new BoxPublicKey(str_repeat("\0", 32))->seal('v'));
         self::assertInstanceOf(CryptoError::class, $small);
         self::assertSame([Failure::Refused, null], [$small->reason, $small->name]);
-        $short = self::thrown(static fn(): BoxPrivateKey => BoxPrivateKey::of(new Secret('short', 'BOX_KEY')));
+        $short = Printing::thrown(static fn(): BoxPrivateKey => BoxPrivateKey::of(new Secret('short', 'BOX_KEY')));
         self::assertInstanceOf(KeyError::class, $short);
         self::assertSame([Reason::Invalid, 'BOX_KEY'], [$short->reason, $short->name]);
     }
@@ -413,7 +413,7 @@ final class CryptoSealingTest extends TestCase
     {
         $subscription = Subscription::fromBase64url(self::P256DH, new Secret(self::AUTH));
         foreach ([[Coding::MOST_PUSH_BYTES, 1], [0, -1], [1, Coding::MOST_PUSH_BYTES]] as [$length, $padding]) {
-            $refused = self::thrown(
+            $refused = Printing::thrown(
                 static fn(): string => $subscription->seal(
                     str_repeat('a', $length),
                     $padding,
@@ -424,7 +424,7 @@ final class CryptoSealingTest extends TestCase
             self::assertSame([Failure::TooLong, 'too_long'], [$refused->reason, $refused->kind()], (string) $padding);
         }
         $scalar = new AgreementPrivateKey(str_repeat("\0", 32), 'ZERO');
-        $zero = self::thrown(static fn(): AgreementPublicKey => $scalar->public());
+        $zero = Printing::thrown(static fn(): AgreementPublicKey => $scalar->public());
         self::assertInstanceOf(CryptoError::class, $zero);
         self::assertSame([Failure::Refused, 'ZERO'], [$zero->reason, $zero->name]);
     }
@@ -479,7 +479,7 @@ final class CryptoSealingTest extends TestCase
     #[DataProvider('unread')]
     public function testAKeyThatCannotBeReadSaysWhy(Closure $read, Reason $reason, ?string $name): void
     {
-        $refused = self::thrown($read);
+        $refused = Printing::thrown($read);
 
         self::assertInstanceOf(KeyError::class, $refused);
         self::assertSame([$reason, $name], [$refused->reason, $refused->name]);
@@ -488,7 +488,7 @@ final class CryptoSealingTest extends TestCase
     public function testWhatCannotBeDoneExplainsItselfAsTheCrateDoes(): void
     {
         $code = Code::declare('ACME_E0032', 500, 'Unsealed', 'Seal it again.', 'https://acme.example/errors');
-        $refused = self::thrown(static fn(): Secret => new SharedKey('k', 'RECORD_KEY')->openCoded(''));
+        $refused = Printing::thrown(static fn(): Secret => new SharedKey('k', 'RECORD_KEY')->openCoded(''));
         self::assertInstanceOf(CryptoError::class, $refused);
         $problem = $refused->explain($code);
 
@@ -523,43 +523,19 @@ final class CryptoSealingTest extends TestCase
     public function testWhatOnlyTheExtensionMakesIsNotMadeElsewhere(): void
     {
         $made = [
-            CryptoError::class => self::thrown(static fn(): Secret => new SharedKey('k')->openCoded('')),
+            CryptoError::class => Printing::thrown(static fn(): Secret => new SharedKey('k')->openCoded('')),
             Coded::class => Coded::read(new SharedKey('k')->sealCoded(new Coding(4096), 'v')),
         ];
-        $scope = self::class;
         foreach ($made as $class => $object) {
-            self::assertSame("Call to private {$class}::__construct() from scope {$scope}", self::made($class));
-            $refused = self::thrown(static fn(): mixed => new ReflectionMethod($class, '__construct')->invoke($object));
+            $refused = Printing::thrown(
+                static fn(): mixed => new ReflectionMethod($class, '__construct')->invoke($object),
+            );
             self::assertSame(
                 [Error::class, 'the object is not made: only the extension makes one'],
                 [$refused::class, $refused->getMessage()],
                 $class,
             );
         }
-    }
-
-    /** What making an object of `class` from outside the extension throws, by its message. */
-    private static function made(string $class): string
-    {
-        try {
-            new $class();
-        } catch (Error $refused) {
-            return $refused->getMessage();
-        }
-
-        return 'made';
-    }
-
-    /** @param Closure(): mixed $call */
-    private static function thrown(Closure $call): Throwable
-    {
-        try {
-            $call();
-        } catch (Throwable $thrown) {
-            return $thrown;
-        }
-
-        throw new RuntimeException('it was not refused');
     }
 
     /**

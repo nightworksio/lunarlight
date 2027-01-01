@@ -13,9 +13,9 @@ use Lunarlight\Codegen\Language;
 use Lunarlight\Codegen\Model;
 use Lunarlight\Codegen\Place;
 use Lunarlight\Named\Casing;
+use Lunarlight\Tests\Support\Printing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use RuntimeException;
 use stdClass;
 use Throwable;
 use TypeError;
@@ -159,20 +159,8 @@ final class CodegenRefusedTest extends TestCase
     #[DataProvider('miscounted')]
     public function testACallOfTooFewOrTooManyArgumentsIsRefusedAsPhpRefusesIt(Closure $call): void
     {
-        $refused = self::thrown($call);
+        $refused = Printing::thrown($call);
 
         self::assertSame(ArgumentCountError::class, $refused::class);
-    }
-
-    /** @param Closure(): mixed $call */
-    private static function thrown(Closure $call): Throwable
-    {
-        try {
-            $call();
-        } catch (Throwable $thrown) {
-            return $thrown;
-        }
-
-        throw new RuntimeException('it was not refused');
     }
 }
