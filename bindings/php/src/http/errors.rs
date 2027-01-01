@@ -384,6 +384,9 @@ kinds!(
         Repeated = "Repeated": "repeated",
         /// Two parameters are side by side, which no path tells apart.
         Adjacent = "Adjacent": "adjacent",
+        /// A parameter that takes the rest of a path is not the whole last
+        /// segment.
+        Rest = "Rest": "rest",
     ]
 );
 

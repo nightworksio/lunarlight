@@ -307,6 +307,12 @@ final class HttpFieldsAnswersTest extends TestCase
         );
     }
 
+    public function testATemplateNamesTheParameterThatTakesTheRestOfAPath(): void
+    {
+        self::assertSame('path', new PathTemplate('/files/{owner}/{+path}')->rest);
+        self::assertNull(new PathTemplate('/files/{owner}/{path}')->rest);
+    }
+
     public function testATemplateNotFilledNamesTheParameterOrNoneForItsBase(): void
     {
         $template = new PathTemplate('/notes/{id}');
