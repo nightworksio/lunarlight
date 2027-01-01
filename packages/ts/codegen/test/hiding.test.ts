@@ -26,8 +26,13 @@ def ways(value):
     holder = dataclasses.make_dataclass("Holder", ["value"])(value)
     error = ValueError(value)
     error.add_note(f"of {value}")
-    return [repr(value), str(value), f"{value}", "{}".format(value), "%s" % (value,), "%r" % (value,),
-        pprint.pformat(value), pprint.pformat([value]), reprlib.repr(value), repr([value]), repr({"a": value}),
+    try:
+        raise LookupError
+    except LookupError as failed:
+        shown = "".join(traceback.TracebackException.from_exception(failed, capture_locals=True).format())
+    assert "value = " in shown
+    return [repr(value), str(value), f"{value}", f"{value!r}", f"{value!s}", "{}".format(value), "{!r}".format(value), shown, "%s" % (value,), "%r" % (value,),
+        pprint.pformat(value), pprint.pformat(value, width=1), pprint.pformat([value], width=1), reprlib.repr(value), repr([value]), repr({"a": value}),
         repr(holder), str(error), repr(error), "".join(traceback.format_exception(error)), log.getvalue()]
 
 def hides(value):
@@ -47,9 +52,7 @@ function asked(use: string): void {
 test('a dict that hides prints as the copy to print does, in every way there is', () => {
     asked(`
 assert hides(held)
-# A list hides each item where it hides one, as an item may move.
-wanted = g._redacted("Account", account) | {"pair": [r, r]}
-assert str(held) == str(wanted), held
+assert str(held) == str(g._redacted("Account", account)), held
 # One that is a secret whole prints as its marker.
 assert str(g._hiding("Login", {"user": x})) == str(g._hiding("Auth", {"kind": "new", "a": x})) == r
 assert x in str(account) and account == plain
@@ -64,8 +67,8 @@ for one in (held["tokens"], held["pair"], held["auth"], held["key"], held["map"]
         held["node"], held["node"]["next"], held["node"]["next"]["all"], held["node"]["next"]["all"][0],
         held["tree"], held["tree"][0], held["tree"][0][0], held["rest"]):
     assert hides(one)
-# What holds no secret is the dict it was.
-assert held["plain"] is account["plain"] and held["more"] is account["more"]
+# What holds no secret prints as it is.
+assert str(held["plain"]) == str(account["plain"]) and str(held["more"]) == "{'z': 1}"
 assert g._hiding("Token", x) is x and g._hiding("Node", None) is None
 for views, own in ((held.items(), plain.items()), (held.values(), plain.values())):
     assert hides(views)
@@ -126,8 +129,10 @@ login = {"user": x}
 held.update({"login": login}, either=x)
 held.update([("tokens", [x, x])])
 assert hides(held) and hides(held["login"]) and hides(held["tokens"]) and type(login) is dict
-held["more"] = more = {"z": 2}
-assert held["more"] is more and "z" in str(held)
+held["more"] = {"z": 2, "deep": []}
+assert "'more': {'z': 2, 'deep': []}" in str(held)
+held["more"]["deep"].append({"login": x})
+assert hides(held) and hides(held["more"]["deep"][0])
 # One that hides what it was made with does so wherever it is put, and in a copy of that.
 held["other"] = g._hiding("KeyOne", {"one": x})
 for made in (held, copy.deepcopy(held), pickle.loads(pickle.dumps(held))):
@@ -155,6 +160,65 @@ auth["kind"] = "a!b"
 assert hides(auth) and hides(auth["more"])
 assert hides(g._hiding("Auth", {"kind": "new", "more": {"a": x}})["more"])
 `);
+});
+
+test('a member that is marked is hidden by its name, wherever a value holds it', () => {
+    asked(`
+moved = {"new": {"login": x, "name": "seen", "deep": [[{"pass": x, "tokens": [x], "id": None}]]},
+    "tokens": {"a": x}, "node": {"login": [x]}, "plain": {"kind": "x", "a": "b", "either": {"a": x}},
+    "map": [[x]], "auth": {"kind": "none", "leaf": x}, "more": ({"one": x},)}
+held = g._hiding("Account", moved)
+wanted = {"new": {"login": r, "name": "seen", "deep": [[{"pass": r, "tokens": [r], "id": r}]]},
+    "tokens": r, "node": {"login": r}, "plain": {"kind": "x", "a": "b", "either": r},
+    "map": r, "auth": {"kind": "none", "leaf": r}, "more": [{"one": r}]}
+assert g._redacted("Account", moved) == wanted
+assert str(held) == str(wanted) and hides(held)
+for one in (held["new"], held["new"]["deep"], held["new"]["deep"][0][0], held["node"], held["tokens"], held["map"]):
+    assert hides(one)
+# A name is hidden in a member the type has for something else, and one only another type marks is not.
+assert g._redacted("Account", {"name": "a", "key": "b"}) == {"name": "a", "key": r}
+assert str(g._hiding("Node", {"new": {"login": "seen", "key": x}})) == str({"new": {"login": "seen", "key": r}})
+# A member that only leads to one is not, where nothing in it could be a secret of no name.
+assert g._redacted("Account", {"new": {"next": "seen", "auth": "${HIDDEN}"}}) == {"new": {"next": "seen", "auth": r}}
+# Nothing in place of a secret, or of a list or a map of them, is hidden, and nothing elsewhere is not.
+nothing = {"login": None, "tokens": None, "map": {"a": None}, "pair": None, "node": None, "name": None}
+wanted = {"login": r, "tokens": r, "map": {"a": r}, "pair": r, "node": None, "name": None}
+assert g._redacted("Account", nothing) == wanted and str(g._hiding("Account", nothing)) == str(wanted)
+# The table says which types there are.
+assert "Account" in g._HIDDEN and "Plain" in g._HIDDEN and "account" not in g._HIDDEN
+`);
+});
+
+test('a dict and a list made anew by their own types hide what any type marks', () => {
+    asked(`
+Holder = dataclasses.make_dataclass("Holder", ["value"])
+held["new"] = [{"login": x, "names": [{"a": "seen"}]}]
+for value in (held, held["new"], held["tokens"], held["node"], held["node"]["next"]["all"]):
+    for made in (dataclasses.asdict(Holder(value))["value"], dataclasses.astuple(Holder([value]))[0][0],
+            dataclasses.replace(Holder(None), value=value).value):
+        assert type(made) is type(value) and made == value and hides(made)
+    assert hides(dataclasses.asdict(Holder({"a": [value]})))
+again = dataclasses.asdict(Holder(held))["value"]
+assert "seen" in str(again) and hides(again["node"]["next"]) and hides(again["new"][0])
+again["more"] = {"pass": x}
+assert hides(again) and hides(again["more"])
+built = type(held)([("login", x), ("leaf", x), ("name", "a"), ("more", {"id": x})])
+assert str(built) == str({"login": r, "leaf": r, "name": "a", "more": {"id": r}}) and hides(built["more"])
+assert str(type(held)()) == "{}" and str(type(held["tokens"])()) == "[]"
+# A list has no name to go by: a text in it may be a secret, and a dict in it tells by its own names.
+assert str(type(held["tokens"])(iter([x, None, {"name": "a", "one": x}, [x]]))) == str([r, r, {"name": "a", "one": r}, [x]])
+assert hides(type(held)(g._hiding("AccountRest", {"x": "a", "y": x})))
+assert hides(type(held["tokens"])(held["pair"]))
+`);
+    const said = python(
+        filesOf('python/secret-paths-many'),
+        `
+made = g._hiding("All", {"names": ["seen"], "many": {"f64": x}})
+made = type(made)((name, type(made["names"])(held) if name == "names" else held) for name, held in made.items())
+print(made)
+`,
+    );
+    expect(said).toBe("{'names': ['seen'], 'many': {'f64': '[REDACTED]'}}\n");
 });
 
 test('two dicts of which one hides are joined into one that does, and so are two lists', () => {
@@ -214,6 +278,14 @@ apart = copy.deepcopy(made)
 apart["next"]["key"] = "other"
 assert made["next"]["key"] == x and type(apart["next"]["next"]) is type(made)
 g._redacted("Node", deep)
+lists = {"key": x, "name": "a"}
+for _ in range(20_000):
+    lists = [lists]
+under = g._hiding("Node", {"new": lists})["new"]
+assert hides(under)
+while isinstance(under, list):
+    under = under[0]
+assert str(under) == str({"key": r, "name": "a"})
 round = {"key": x}
 round["next"] = round
 made = g._hiding("Node", round)

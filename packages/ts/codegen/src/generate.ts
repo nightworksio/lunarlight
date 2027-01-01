@@ -72,7 +72,8 @@ export interface Options {
      * answer is a dict: each such type says so in its doc, and beside them are `_HIDDEN`, the paths of
      * the secrets in each type by its name, `_redacted(name, value)`, a copy of a value to print with
      * `[REDACTED]` in place of each, and `_hiding(name, value)`, the value in a dict that prints as
-     * that copy does and is else the dict it is. It asks for `shapes`; PHP's have no such table, and
+     * that copy does and is else the dict it is. Both hide a marked member by its name too, wherever
+     * it turns up in the value. It asks for `shapes`; PHP's have no such table, and
      * are refused all the same.
      */
     readonly shapesWithSecrets?: boolean;

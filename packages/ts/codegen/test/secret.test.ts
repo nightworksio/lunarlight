@@ -275,8 +275,8 @@ before = json.dumps(value)
 copy = g._redacted("Depths", value)
 print(copy)
 assert json.dumps(value) == before
-assert copy == {"name": "${SEEN}", "bare": r, "nullable": r, "list": [r, r], "map": {"a": r}, "tuple": ["${SEEN}", r],
-    "deep": {"a": [[r], []]}, "object": {"a": r, "b": "${SEEN}"}, "union": {"kind": "a", "key": r},
+assert copy == {"name": "${SEEN}", "bare": r, "nullable": r, "list": [r, r], "map": {"a": r}, "tuple": [r, r],
+    "deep": {"a": r}, "object": {"a": r, "b": "${SEEN}"}, "union": {"kind": "a", "key": r},
     "option": {"key": r}, "named": [r]}, copy
 assert g._redacted("Depths", {"name": "a", "list": (x,), "union": {"kind": "b"}}) == {
     "name": "a", "list": [r], "union": {"kind": "b"}}
@@ -308,8 +308,8 @@ node = {"name": "a", "key": x, "next": {"key": x, "all": [{"name": "b", "key": x
 account = {"name": "a", odd: x, "tokens": [x], "pair": ["a", x], "auth": {"kind": "basic", "pass": x, "note": "n"},
     "key": {"one": x}, "either": x, "map": {"a": [x]}, "login": login, "node": node, "tree": [[{"leaf": x}], []],
     "plain": {"kind": "x", "a": "a"}, "rest": {"x": "a", "y": x}}
-hidden = {"name": "a", odd: r, "tokens": [r], "pair": ["a", r], "auth": {"kind": "basic", "pass": r, "note": "n"},
-    "key": {"one": r}, "either": r, "map": {"a": [r]}, "login": r,
+hidden = {"name": "a", odd: r, "tokens": [r], "pair": [r, r], "auth": {"kind": "basic", "pass": r, "note": "n"},
+    "key": r, "either": r, "map": {"a": [r]}, "login": r,
     "node": {"name": "a", "key": r, "next": {"key": r, "all": [{"name": "b", "key": r}]}},
     "tree": [[{"leaf": r}], []], "plain": {"kind": "x", "a": "a"}, "rest": {"x": "a", "y": r}}
 copy = g._redacted("Account", account)
