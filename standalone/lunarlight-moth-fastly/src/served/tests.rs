@@ -379,7 +379,7 @@ fn work_after_an_answer_that_waits_is_cut_and_said() {
 async fn stuck(leave: Leave) -> Result<&'static str, Refusal> {
     leave
         .place()?
-        .leave("stuck", future::pending(), |_| async {});
+        .leave("stuck", future::pending::<()>(), |_| async {});
     Ok("left")
 }
 
@@ -408,7 +408,7 @@ fn the_work_a_handler_left_that_the_run_s_end_leaves_undone_is_named_once() {
 async fn stuck_twice(leave: Leave) -> Result<&'static str, Refusal> {
     leave
         .place()?
-        .leave("stuck", future::pending(), |_| future::pending());
+        .leave("stuck", future::pending::<()>(), |_| future::pending());
     Ok("left")
 }
 
