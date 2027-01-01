@@ -23,14 +23,14 @@ impl Explain for NoTimeout {
             &messages::clock_todo(),
         );
         // In milliseconds where the ceiling is a whole number of them, as
-        // a service writes one, and as Rust writes a duration where not.
+        // a service writes one, and as a length of time where not.
         match self.most() {
             None => problem.detailed(&messages::clock_detail_untimed()),
             Some(most) if most.subsec_nanos() % 1_000_000 == 0 => {
                 let millis = u64::try_from(most.as_millis()).unwrap_or(u64::MAX);
                 problem.detailed(&messages::clock_detail_millis(millis))
             }
-            Some(most) => problem.detailed(&messages::clock_detail_lasting(&format!("{most:?}"))),
+            Some(most) => problem.detailed(&messages::clock_detail_lasting(Lasting::of(most))),
         }
     }
 }
@@ -85,13 +85,13 @@ mod tests {
     }
 
     #[test]
-    fn a_ceiling_finer_than_a_millisecond_is_written_as_rust_writes_it() {
+    fn a_ceiling_finer_than_a_millisecond_is_written_in_seconds() {
         let most = Duration::from_micros(1_500);
         let refused = Timeout::within(Duration::MAX, most).unwrap_err();
         let problem = refused.explain(UNTIMED);
         assert_eq!(
             problem.detail(),
-            Some("a timeout is more than no time and at most 1.5ms")
+            Some("a timeout is more than no time and at most 0.0015 seconds")
         );
         assert_eq!(problem.detail(), Some(refused.to_string().as_str()));
         let said = problem.detail_said().map(Said::id);

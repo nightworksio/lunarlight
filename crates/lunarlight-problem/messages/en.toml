@@ -298,9 +298,9 @@ message = "a timeout is more than no time and at most {$most :integer useGroupin
 arguments.most = { kind = "whole", shown = "public" }
 
 [clock.detail.lasting]
-note = "A timeout of more than the longest that is taken was given. The longest is written as the program writes a length of time, such as 1.5µs, and stays as it is."
+note = "A timeout of more than the longest that is taken was given. The longest is a length of time, such as 0.0015 seconds."
 message = "a timeout is more than no time and at most {$most}"
-arguments.most = { kind = "text", shown = "public", holds = "name" }
+arguments.most = { kind = "lasting", shown = "public" }
 
 # A glob, a pattern that paths are matched by, such as `src/*.ts`.
 

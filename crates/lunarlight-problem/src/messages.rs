@@ -382,9 +382,9 @@ pub(crate) fn clock_detail_millis(most: impl Into<Whole>) -> Sentence<'static> {
         .public("most", most)
 }
 
-/// A timeout of more than the longest that is taken was given. The longest is written as the program writes a length of time, such as 1.5µs, and stays as it is.
+/// A timeout of more than the longest that is taken was given. The longest is a length of time, such as 0.0015 seconds.
 #[cfg(feature = "clock")]
-pub(crate) fn clock_detail_lasting(most: &str) -> Sentence<'_> {
+pub(crate) fn clock_detail_lasting(most: Lasting) -> Sentence<'static> {
     let english = format!("a timeout is more than no time and at most {most}");
     Sentence::new("problem.clock.detail.lasting", english)
         .public("most", most)
