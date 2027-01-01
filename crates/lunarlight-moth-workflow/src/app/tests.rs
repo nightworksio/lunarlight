@@ -124,11 +124,8 @@ fn a_firing_whose_store_does_not_answer_fails_and_a_second_job_is_refused() {
         .run_workflows(orders(), engine.clone(), utc("* * * * *").unwrap())
         .unwrap();
     kv.fail_next(lunarlight_store::StoreError::unavailable("down"));
-    assert!(
-        answered(app.fire(JOB, SystemTime::UNIX_EPOCH))
-            .unwrap()
-            .is_err()
-    );
+    let failed = answered(app.fire(JOB, SystemTime::UNIX_EPOCH)).unwrap();
+    assert_eq!(failed.unwrap_err().kind(), "failed");
     let again = app.run_workflows(orders(), engine, utc("* * * * *").unwrap());
     assert!(matches!(again, Err(JobError::Repeated { .. })));
 }
