@@ -16,14 +16,14 @@ totp, err := token.FromBase32(ctx, shared)
 step, held, err := totp.Check(ctx, time.Now(), typed, &lastStep)
 ```
 
-`MintToken` signs a token for one purpose under a key of HMAC or Ed25519,
-its JWK or the PEM of a private key, and `Read` holds one to a ring of
-keys, its purpose, issuer and audience at the instant it is handed.
-`Random` draws a token of random bytes alone, kept by `HashOf` and held to
-it by `HashHolds`. `Codes` mints a one-time code for a purpose and a
-subject and keeps it by an HMAC. `Totp` works out and checks the codes an
-authenticator app shows, and writes the `otpauth://` address the app
-reads.
+`MintToken` signs a token for one purpose under a key of HMAC or Ed25519, its
+JWK or the PEM of a private key, and `Read` holds one to a ring of keys, its
+purpose, issuer and audience at the instant it is handed. `Random` draws a
+token of random bytes alone, kept by `HashOf` and held to it by `HashHolds`.
+
+`Codes` mints a one-time code for a purpose and a subject and keeps it by an
+HMAC. `Totp` works out and checks the codes an authenticator app shows, and
+writes the `otpauth://` address the app reads.
 
 Every key, token and code is a `secret.Secret`: it crosses to the engine as
 the library's secret handle, never as text, and one the engine makes comes
