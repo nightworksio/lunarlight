@@ -5,7 +5,7 @@
 import { byteLength } from '@nightworksio/lunarlight-shared';
 
 import { type Fields, fields, list, number, text } from '../../tools/vectors.ts';
-import { Url, UrlError } from '../src/index.ts';
+import { POSITIONS, type Position, Url, UrlError } from '../src/index.ts';
 
 /** What this package answers for `input`, by its kind: an answer for each item of its list. */
 export function answer(input: Fields): unknown {
@@ -27,9 +27,42 @@ export function answer(input: Fields): unknown {
             const { urls } = fields(rest, ['urls']);
             return list(urls).map((url) => read(text(url))?.toString() ?? null);
         }
+        case 'slice': {
+            const { url, runs } = fields(rest, ['url', 'runs']);
+            const held = Url.parse(text(url));
+            return list(runs).map((run) => {
+                const { from, to } = fields(run, ['from', 'to']);
+                return {
+                    slice: held.slice(place(from), place(to)) ?? null,
+                    exposed: held.exposeSlice(place(from), place(to)) ?? null,
+                };
+            });
+        }
+        case 'origin': {
+            const { pairs } = fields(rest, ['pairs']);
+            return list(pairs).map(origins);
+        }
         default:
             throw new TypeError(`no kind of case ${String(kind)}`);
     }
+}
+
+/** The place `named` names, or none where it is `null`. */
+function place(named: unknown): Position | undefined {
+    const found = POSITIONS.find((position) => position === named);
+    if (found === undefined && named !== null) {
+        throw new TypeError(`${String(named)} is no place`);
+    }
+    return found;
+}
+
+/** Whether the origin of each URL of a pair is a tuple, and whether the two are the same origin. */
+function origins(pair: unknown): unknown {
+    const [one, other] = list(pair).map((url) => Url.parse(text(url)).origin());
+    if (one === undefined || other === undefined) {
+        throw new TypeError('a pair holds two URLs');
+    }
+    return { tuples: [one.isTuple(), other.isTuple()], same: one.sameOrigin(other) };
 }
 
 /** The URL `input` writes, against `base` where one is given, or `undefined` where it is none. */
