@@ -298,10 +298,11 @@ tested.each { project ->
 
 // PIT over the classes `-Plunarlight.mutate` names, each a glob of a class's
 // whole name, as jvm.sh names those of its shard: each mutant tested by every
-// test of every project, the vectors' among them, that runs its line, on the
-// oldest Java, with what each project's tests are told. A mutant no test
-// notices fails the run, as one no test reaches does. The engines' modules
-// are left out, as `coverage` leaves them out.
+// test of every project, the vectors' among them, that runs its line, with what
+// each project's tests are told, on the newest Java they are held to, as PIT
+// runs on none before 17. A mutant no test notices fails the run, as one no
+// test reaches does. The engines' modules are left out, as `coverage` leaves
+// them out.
 tasks.register('mutants', JavaExec) {
     description = 'Fails where a mutant of the classes named is noticed by no test'
     group = 'verification'
@@ -314,7 +315,7 @@ tasks.register('mutants', JavaExec) {
     classpath = configurations.pitest
     // The root project is no Java project, so a package's toolchains find the Java.
     javaLauncher = project(':engine').javaToolchains.launcherFor {
-        languageVersion = JavaLanguageVersion.of(11)
+        languageVersion = JavaLanguageVersion.of(25)
     }
     def mutate = providers.gradleProperty('lunarlight.mutate')
     def report = layout.buildDirectory.dir('mutants')

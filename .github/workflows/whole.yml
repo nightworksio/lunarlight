@@ -417,7 +417,7 @@ jobs:
 
   # Every mutant of the JVM packages (jvm.sh mutants, PIT), the files dealt
   # over 14 shards, two a night (whole.py), each mutant tested by every test
-  # that runs its line, on the oldest Java.
+  # that runs its line, on the newest Java.
   jvm-whole:
     name: jvm whole ${{ matrix.shard }}
     needs: plan

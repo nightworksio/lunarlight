@@ -127,7 +127,19 @@ step() {
         return
       fi
       echo "jvm: shard ${SHARD:-0} of ${SHARDS:-1} mutates ${classes}"
-      gradle mutants -Plunarlight.mutate="$classes"
+      local report="${packages}/build/mutants/mutations.csv" code=0
+      rm -f "$report"
+      gradle mutants -Plunarlight.mutate="$classes" || code=$?
+      # PIT names what was not noticed in its report alone. A mutant whose
+      # tests ran out of time or of memory was noticed.
+      if [[ "$code" -ne 0 && -f "$report" ]]; then
+        echo "jvm: the mutants no test noticed:"
+        awk -F, '$6 !~ /^(KILLED|TIMED_OUT|MEMORY_ERROR|NON_VIABLE)$/ {
+          mutator = $3; sub(/.*[.]/, "", mutator)
+          print "  " $2 ":" $5 " " $4 " " mutator ": " $6
+        }' "$report"
+      fi
+      return "$code"
       ;;
     package)
       built

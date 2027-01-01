@@ -119,7 +119,7 @@ jobs:
   # The JVM packages' (jvm.sh mutants, PIT): each file of the change in one
   # of four shards by its place in the sorted list, each mutant tested by
   # every test of every package, the vectors' among them, that runs its
-  # line, on the oldest Java, over the engines built as adapters.yml's jvm
+  # line, on the newest Java, over the engines built as adapters.yml's jvm
   # job builds them. A mutant no test notices or reaches fails its shard. A
   # shard with no file of the change passes at once.
   jvm:
