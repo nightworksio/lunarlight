@@ -13,6 +13,13 @@
 /// size to what it can afford. A tree is let go of one call deeper for each node within
 /// another, so the depth is what keeps a tree from overflowing the stack.
 ///
+/// The guards read a document with the parser too, each as cheaply as it
+/// can, and most documents need none of that: Markdown is then parsed once,
+/// and MDX with tags and links up to three times more. What a hostile text
+/// can bring about is bounded as well: its bytes are parsed ten times at the
+/// most, and eighteen times as MDX. A caller with a deadline allows that
+/// many times what one parse of the size takes, or fewer bytes.
+///
 /// For a document, the bytes are the whole text, and the depth is that of
 /// its tree, the root counting as one. For front matter, the bytes are
 /// those between its fences, and the depth is that of its mappings,
