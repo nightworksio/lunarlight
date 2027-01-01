@@ -53,7 +53,9 @@ as the marker.
 A `replacement` is a marker as the marker is. Where one marker stands for several
 matches, it is written where every known value among them has it, and the
 marker where they have different ones, or one has none. A value that is known
-with one and without one has it. It is refused as `replacement` where it could
+with one and without one has it.
+
+It is refused as `replacement` where it could
 not be the marker, where it and another marker that is written begin or end as
 the other does, or where it holds a known value, escaped or not.
 
@@ -198,10 +200,11 @@ value, a nested key at the key's own indent among them.
 
 What opens one is held as `BELOW`: the header of a block in YAML, `|` or `>`
 with its indicators, with a tag and an anchor in either order before it or
-none, and blanks and a comment after it or none. `|x` and `|#note` are plain
-values, and `| note` opens none, and neither does a header that a marker follows outside a comment,
-as `|[REDACTED]` stands for a text that began with the sign. Before the key
-on its line stand only blanks, quotes and the `-`, `?` and `:` of a list or a
+none, and blanks and a comment after it or none.
+
+`|x` and `|#note` are plain values, and `| note` opens none, and neither does
+a header that a marker follows outside a comment, as `|[REDACTED]` stands for
+a text that began with the sign. Before the key on its line stand only blanks, quotes and the `-`, `?` and `:` of a list or a
 mapping.
 
 A marker already on a line of the value is left, and ends nothing. What is

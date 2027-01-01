@@ -112,11 +112,15 @@ its quote, as `b"…"` and `$'…'` have.
 **What a command line hands over is read where it can only be read one way**:
 after `<<<`, and after a flag such as `-p` or `--password`, that is a word with no
 quote, backslash, backtick or `$(` in it, or one string that closes on its line
-with none of those in it. Anything else is hidden to the end of its line, and on
-over each next one while a quote is open or the line ends in a backslash. So
-`-p"a b" shown` keeps `shown`, and `-pa\ b shown` does not. A setting whose value
-is such a command, `password=$(…)`, goes to the end of its line too, and so does
-one whose value ends in the name of a key, which has the next word for its own.
+with none of those in it.
+
+Anything else is hidden to the end of its line, and on over each next one while
+a quote is open or the line ends in a backslash. So `-p"a b" shown` keeps
+`shown`, and `-pa\ b shown` does not.
+
+A setting whose value is such a command, `password=$(…)`, goes to the end of
+its line too, and so does one whose value ends in the name of a key, which has
+the next word for its own.
 
 A list or an object under such a key may go on over several lines too, as
 `"tokens": [` with a value on each. Its lines go where they are further from the
