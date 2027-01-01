@@ -39,7 +39,8 @@ impl CommandRules {
         }
     }
 
-    /// The same, for a prefix of at most `bytes`.
+    /// The same, for a prefix of at most `bytes`, counted in UTF-8: one
+    /// past ASCII is as long as its bytes are.
     #[must_use]
     pub const fn prefix_bytes(self, bytes: usize) -> Self {
         Self {
@@ -63,9 +64,12 @@ impl CommandRules {
         }
     }
 
-    /// The same, taking a command whose prefix has white space before it, a
-    /// blank or a line end, as a message typed or pasted in haste has.
-    /// Without this a command begins with its prefix.
+    /// The same, taking a command whose prefix has white space before it, as
+    /// a message typed or pasted in haste has: any Unicode calls white space,
+    /// a blank, a line end, a tab or a no-break space. Without this a
+    /// command begins with its prefix. White space of any of these kinds
+    /// stands between the prefix and the word after it, with this and
+    /// without.
     #[must_use]
     pub const fn after_blanks(self) -> Self {
         Self {

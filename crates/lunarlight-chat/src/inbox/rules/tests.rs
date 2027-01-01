@@ -45,6 +45,10 @@ fn a_command_has_a_blank_before_its_prefix_where_its_rules_say_so() {
         "  ! go d",
         "x !go e",
         " !goes f",
+        "!go\u{a0}g",
+        "!go\r\n\th",
+        "\u{3000}\r\n!go\u{2003}i",
+        "\u{200b}!go j",
     ]);
     let synced = json!({ "next_batch": "s2", "rooms": { "join": { ROOM: { "timeline": {
         "events": serde_json::from_str::<serde_json::Value>(&body).unwrap()["events"]
@@ -53,8 +57,11 @@ fn a_command_has_a_blank_before_its_prefix_where_its_rules_say_so() {
     let since = Syncing::new().since(Cursor::new("s1"));
     let strict = CommandRules::new();
     for (rules, expected) in [
-        (strict, vec!["a"]),
-        (strict.after_blanks(), vec!["a", "b", "c", ""]),
+        (strict, vec!["a", "g", "h"]),
+        (
+            strict.after_blanks(),
+            vec!["a", "b", "c", "", "g", "h", "i"],
+        ),
     ] {
         let inbox = Inbox::matrix_with("!go", BOT, rules).unwrap();
         let verified = matrix_verified(&body);
@@ -93,6 +100,35 @@ fn a_prefix_is_as_long_as_its_rules_say() {
         refused(Inbox::matrix_with("!go", "bot", CommandRules::new())),
         Kind::BadId
     );
+}
+
+#[test]
+fn a_prefix_holds_any_text_without_white_space_counted_in_bytes() {
+    let prefix = "\u{1f680}\u{e9}:/?";
+    let bytes = 9;
+    assert_eq!(prefix.len(), bytes);
+    let made = |prefix: &str, rules: CommandRules| {
+        Inbox::matrix_with(prefix, BOT, rules).map_err(|error| error.reason())
+    };
+    let rules = CommandRules::new();
+    assert!(made(prefix, rules).is_ok());
+    assert!(made(prefix, rules.prefix_bytes(bytes)).is_ok());
+    let short = made(prefix, rules.prefix_bytes(bytes - 1));
+    assert_eq!(short.unwrap_err(), Kind::BadCommand);
+    for blank in ["! go", "!\u{a0}go", "!go\u{2003}", "\n!go"] {
+        let refused = made(blank, rules.after_blanks()).unwrap_err();
+        assert_eq!(refused, Kind::BadCommand, "{blank:?}");
+    }
+    let body = transaction(&[&format!("{prefix} a")]);
+    let verified = matrix_verified(&body);
+    let inbox = made(prefix, rules).unwrap();
+    let read = inbox
+        .read(Vouched::Delivery(&verified), body.as_bytes())
+        .unwrap();
+    let [Interaction::Command(command)] = &read[..] else {
+        panic!("{read:?}")
+    };
+    assert_eq!((command.name(), command.text()), (Some(prefix), "a"));
 }
 
 #[test]

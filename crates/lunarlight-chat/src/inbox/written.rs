@@ -177,6 +177,10 @@ impl Target {
     /// is sent under one: a caller that names each thing it does by a key
     /// of its own names its answers so too.
     ///
+    /// Nothing is added to a key and nothing made of it, so an answer sent
+    /// again under its key is the same message, whichever version of this
+    /// crate sends it. Parts past the limit are refused and none is cut.
+    ///
     /// A homeserver takes two messages under one transaction id as one sent
     /// twice, and the second would be lost, so each part has a key of its
     /// own.
