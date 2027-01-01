@@ -325,6 +325,27 @@ type Response struct {
 	Kept    bool
 }
 
+// String names the response by its status and the length of its body: a
+// header or a body may hold a credential until a cassette of it is scrubbed.
+func (r Response) String() string {
+	if !r.Kept && r.Body == nil {
+		return fmt.Sprintf("Response(%d, a body that was not kept)", r.Status)
+	}
+	return fmt.Sprintf("Response(%d, %d bytes)", r.Status, len(r.Body))
+}
+
+// GoString is as String.
+func (r Response) GoString() string { return r.String() }
+
+// Format writes String, whatever the verb.
+func (r Response) Format(state fmt.State, _ rune) { _, _ = io.WriteString(state, r.String()) }
+
+// MarshalJSON writes String.
+func (r Response) MarshalJSON() ([]byte, error) { return json.Marshal(r.String()) }
+
+// LogValue is String.
+func (r Response) LogValue() slog.Value { return slog.StringValue(r.String()) }
+
 // response is the response the engine writes.
 type response struct {
 	Status  int         `json:"status"`
