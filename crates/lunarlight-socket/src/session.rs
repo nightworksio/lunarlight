@@ -26,6 +26,9 @@ const CLOSED: &str = "it is closed";
 /// Why nothing is sent after a frame the other side holds a part of.
 const CUT: &str = "a frame was cut off as it was sent";
 
+/// Why a message is refused behind others that were given up on.
+const WAITING: &str = "what was sent before it still waits to be written";
+
 /// What a [`Session`] asks of whoever holds its connection, as
 /// [`step`](Session::step) says.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -87,7 +90,9 @@ struct Over(Option<u16>);
 ///
 /// # Where the two sides differ
 ///
-/// A client finishes a message it gave up sending before it sends the next. A
+/// A client finishes a message it gave up sending before it sends the next, so
+/// one given up on may still arrive, and the same message sent again may come
+/// twice. What waits so is held to `most` bytes in all. A
 /// server does not: a client that takes nothing of it would hold the server as
 /// long as it likes, so the connection is [`torn`](Self::torn) and let go of.
 ///
@@ -99,6 +104,9 @@ struct Over(Option<u16>);
 /// Every message it holds is wiped as it is done with.
 pub struct Session {
     frames: Frames,
+    /// The most bytes of a message received, and of what was given up on and
+    /// waits to be written.
+    most: usize,
     /// Where a client's keys are drawn from: a server masks nothing.
     keys: Option<Box<dyn Random + Send>>,
     place: SecretText,
@@ -128,19 +136,25 @@ impl Session {
     /// other socket the same loop carries.
     #[must_use]
     pub fn client(most: usize, place: SecretText, keys: impl Random + Send + 'static) -> Self {
-        Self::of(Frames::new(most), place, Some(Box::new(keys)))
+        Self::of(Frames::new(most), most, place, Some(Box::new(keys)))
     }
 
     /// A server's side of a socket opened at `place`, which takes messages of
     /// up to `most` bytes, each masked, and masks none.
     #[must_use]
     pub fn server(most: usize, place: SecretText) -> Self {
-        Self::of(Frames::from_client(most), place, None)
+        Self::of(Frames::from_client(most), most, place, None)
     }
 
-    fn of(frames: Frames, place: SecretText, keys: Option<Box<dyn Random + Send>>) -> Self {
+    fn of(
+        frames: Frames,
+        most: usize,
+        place: SecretText,
+        keys: Option<Box<dyn Random + Send>>,
+    ) -> Self {
         Self {
             frames,
+            most,
             keys,
             place,
             outbox: VecDeque::new(),
@@ -165,7 +179,9 @@ impl Session {
     /// # Errors
     ///
     /// Where the socket is closed or [`torn`](Self::torn), or no key could be
-    /// drawn to mask it with.
+    /// drawn to mask it with. Where what was given up on still waits to be
+    /// written, and it would make that more than the session's `most`, it is
+    /// refused as timed out and not kept, and the socket stays open.
     pub fn send(&mut self, text: &SecretText) -> Result<(), SocketError> {
         self.message(Opcode::Text, text.expose().as_bytes())
     }
@@ -402,6 +418,12 @@ impl Session {
     /// `payload` queued as the caller's own frame.
     fn message(&mut self, opcode: Opcode, payload: &[u8]) -> Result<(), SocketError> {
         self.open()?;
+        let waiting = self.outbox.iter().map(|frame| frame.len());
+        let waiting = waiting.fold(0, usize::saturating_add);
+        if waiting > 0 && waiting.saturating_add(payload.len()) > self.most {
+            let late = UnansweredKind::TimedOut;
+            return Err(SocketError::new(late, &self.place, WAITING));
+        }
         self.queue(opcode, payload)?;
         self.owed = Owed::Message;
         Ok(())
