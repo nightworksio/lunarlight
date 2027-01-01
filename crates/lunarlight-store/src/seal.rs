@@ -15,13 +15,18 @@
 //! since. What does not open is answered as a store that refused, with no
 //! value: a reader is never handed bytes nobody vouches for.
 //!
+//! A store whose values were sealed in the earlier form of the port, which
+//! has no salt, is read by a [`Sealed`] told so, by
+//! [`opening_earlier`](Sealed::opening_earlier), and by no other: a value it
+//! does not open is refused, never answered as one that is not there.
+//!
 //! Keys are not sealed. A store finds a value by its key and lists by
 //! prefix, so the key is kept as it is given, and nothing that must stay
 //! private belongs in one.
 
 use std::fmt;
 
-use lunarlight_crypto::{Sealer, Sealing, SharedKey};
+use lunarlight_crypto::{CryptoError, Sealer, Sealing, SharedKey};
 use lunarlight_secret::Secret;
 
 use crate::current::Current;
@@ -40,6 +45,8 @@ pub struct Sealed<K, S> {
     sealer: S,
     key: SharedKey,
     purpose: String,
+    /// Whether what does not open is read in the earlier form too.
+    earlier: bool,
 }
 
 impl<K, S> Sealed<K, S> {
@@ -55,7 +62,32 @@ impl<K, S> Sealed<K, S> {
             sealer,
             key,
             purpose: purpose.into(),
+            earlier: false,
         }
+    }
+
+    /// The same, opening values sealed in the earlier form too, as
+    /// [`Sealer::open_earlier`] reads it: for a store that holds values
+    /// written in it.
+    ///
+    /// Each value is asked for in the form of [`Sealer::seal`] first, and in
+    /// the earlier one where it did not open, under the same key, for the
+    /// same purpose and bound to the same place. So whoever could write one
+    /// that opens holds the key, and would write it in either form: a value
+    /// copied to another place opens there in neither.
+    ///
+    /// Every write seals in the form of [`Sealer::seal`], and a value only
+    /// read stays as it is. So a store is rid of the earlier form once each
+    /// value it held was written again, and this is then left out. A build
+    /// that reads the earlier form alone does not open what was written
+    /// since.
+    ///
+    /// Without it such a value is refused as any that does not open, and
+    /// stays in the store.
+    #[must_use]
+    pub fn opening_earlier(mut self) -> Self {
+        self.earlier = true;
+        self
     }
 }
 
@@ -102,11 +134,13 @@ impl<K: Kv, S: Sealer> Sealed<K, S> {
     async fn opened(&self, key: &[String], sealed: &[u8]) -> Result<Vec<u8>, StoreError> {
         let bound = bound(key);
         let sealing = Sealing::new(&self.purpose, &bound);
-        let plain = self
-            .sealer
-            .open(&self.key, sealing, sealed)
-            .await
-            .map_err(StoreError::refused)?;
+        let plain = match self.sealer.open(&self.key, sealing, sealed).await {
+            Err(CryptoError::Unsealed { .. }) if self.earlier => {
+                self.sealer.open_earlier(&self.key, sealing, sealed).await
+            }
+            opened => opened,
+        }
+        .map_err(StoreError::refused)?;
         // The copy the sealer made is zeroed when it is dropped here; the
         // one handed on is the caller's, as any value a store answers is.
         Ok(plain.expose().clone())
