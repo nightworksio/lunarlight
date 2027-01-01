@@ -184,7 +184,8 @@ Schemas and the code written from them are in
   `parse_unique` reads it, then through serde as `strict` does. It is
   refused as `strict::Unread`: the bounded reader's error, or the line
   and column serde stopped at. A byte order mark is refused or passed
-  over as the caller's `strict::Mark` says.
+  over as the caller's `strict::Mark` says. `strict::unique_bounded`
+  reads bytes the caller has bounded, however many they are.
 - A TypeScript package reads as the crate reads, with each value's
   bytes, a key written twice noticed and the same refusals by the same
   kinds, writes `quoted`, `compact` and `indented` as `quoted`,

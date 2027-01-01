@@ -7,7 +7,6 @@ use serde::de::IgnoredAny;
 use serde_json::{Value, json};
 
 use super::*;
-use crate::Kind;
 
 #[derive(Debug, Deserialize, PartialEq)]
 struct Named {
@@ -560,4 +559,69 @@ fn why_a_text_is_unread_is_a_word_a_line_and_a_column() {
     let stopped = read::<Named>("{\n\"name\":1}").unwrap_err();
     assert_eq!((stopped.kind(), stopped.line()), ("unfit", 2));
     assert!(stopped.column().is_some_and(|column| column > 0));
+}
+
+/// `bytes`, which their reader bounded, read as one value.
+fn bounded(bytes: &[u8]) -> Result<Value, Unread> {
+    unique_bounded(bytes, Mark::Refused)
+}
+
+/// Whether `bytes` are refused, and for a key an object names twice.
+fn repeats(bytes: &[u8]) -> Option<bool> {
+    bounded(bytes)
+        .err()
+        .map(|unread| matches!(unread, Unread::Json(error) if error.reason() == Kind::Repeated))
+}
+
+#[test]
+fn bytes_that_name_a_key_twice_are_refused_and_any_others_are_read_as_serde_reads_them() {
+    assert_eq!(
+        bounded(br#"{"a":1,"b":[{"c":2}]}"#).unwrap()["b"][0]["c"],
+        2
+    );
+    assert_eq!(repeats(br#"{"aud":"a","aud":"b"}"#), Some(true));
+    assert_eq!(repeats(br#"[{"x":1},{"y":{"z":1,"z":2}}]"#), Some(true));
+    assert_eq!(repeats(br#"{"a":1,"a":2}"#), Some(true));
+    assert_eq!(bounded(br#"[{"a":1},{"a":2}]"#).unwrap()[1]["a"], 2);
+    assert_eq!(repeats(b"{"), Some(false));
+    assert_eq!(repeats(b""), Some(false));
+    assert_eq!(repeats(nested(200).as_bytes()), Some(false));
+}
+
+#[test]
+fn bytes_serde_json_does_not_read_are_refused() {
+    assert!(bounded(nested(127).as_bytes()).is_ok());
+    assert_eq!(repeats(nested(128).as_bytes()), Some(false));
+    assert_eq!(repeats(nested(129).as_bytes()), Some(false));
+    assert_eq!(repeats("\u{feff}{}".as_bytes()), Some(false));
+    assert_eq!(repeats(b"1e999"), Some(false));
+    assert_eq!(repeats(b"{} {}"), Some(false));
+    assert_eq!(bounded(b" [1.5]\n").unwrap()[0], 1.5);
+    assert_eq!(
+        unique_bounded("\u{feff}[1]".as_bytes(), Mark::Passed),
+        Ok(json!([1]))
+    );
+}
+
+#[test]
+fn bytes_that_are_no_utf_8_are_refused_at_the_first_that_is_none() {
+    assert_eq!(repeats(b"\xff"), Some(false));
+    assert!(matches!(
+        bounded(b"[\"a\xff\"]"),
+        Err(Unread::Json(error)) if error.reason() == Kind::Unexpected && error.at() == 3
+    ));
+    // Nor where serde would pass the text over.
+    assert!(unique_bounded::<IgnoredAny>(b"\"\xff\"", Mark::Refused).is_err());
+}
+
+#[test]
+fn bytes_are_read_however_many_they_are() {
+    // Longer than the bounded reader takes by default.
+    let most = Limits::default().most_bytes();
+    let long = format!("[\"{}\"]", "a".repeat(most));
+    assert!(unique::<Value>(&long, Limits::default(), Mark::Refused).is_err());
+    assert_eq!(
+        bounded(long.as_bytes()).unwrap()[0].as_str().map(str::len),
+        Some(most)
+    );
 }

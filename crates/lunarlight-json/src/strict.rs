@@ -48,7 +48,7 @@ use serde::de::{
     VariantAccess, Visitor,
 };
 
-use crate::{Error, Limits, Options, messages, parse_unique};
+use crate::{Error, Kind, Limits, Options, messages, parse_unique};
 
 /// `bytes` read whole as `T`, each struct from an object alone.
 ///
@@ -202,7 +202,7 @@ impl Unread {
     }
 
     /// Its word, in `snake_case`: what a caller logs and matches on. The
-    /// word of the bounded reader's kind, as [`Kind::name`](crate::Kind::name)
+    /// word of the bounded reader's kind, as [`Kind::name`]
     /// answers it, or `unfit` where serde did not read the text.
     #[must_use]
     pub fn kind(&self) -> &'static str {
@@ -307,6 +307,27 @@ pub fn unique<T: DeserializeOwned>(text: &str, limits: Limits, mark: Mark) -> Re
         Mark::Passed => text.strip_prefix('\u{feff}').unwrap_or(text),
     };
     from_str(value)
+}
+
+/// `bytes` read whole as `T`, as [`unique`] reads a text, however many they
+/// are: for a body, a token's payload or a key set whose bytes the caller
+/// bounded before, by a limit of its own. How deep is the default of
+/// [`Limits`], past which `serde_json` reads nothing either.
+///
+/// # Errors
+///
+/// [`Unread::Json`] of [`Kind::Unexpected`] at the first byte that is no
+/// part of a UTF-8 character, as JSON is written in UTF-8; and as
+/// [`unique`] for the text.
+pub fn unique_bounded<T: DeserializeOwned>(bytes: &[u8], mark: Mark) -> Result<T, Unread> {
+    let text = std::str::from_utf8(bytes).map_err(|wrong| {
+        Unread::Json(Error::in_bytes(
+            Kind::Unexpected,
+            bytes,
+            wrong.valid_up_to(),
+        ))
+    })?;
+    unique(text, Limits::default().bytes(bytes.len()), mark)
 }
 
 /// A deserializer that reads what the one it wraps reads, and gives a
