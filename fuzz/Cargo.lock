@@ -916,6 +916,20 @@ name = "lunarlight-calendar"
 version = "0.0.0"
 
 [[package]]
+name = "lunarlight-catalog"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-codegen",
+ "lunarlight-crypto",
+ "lunarlight-encoding",
+ "lunarlight-locale",
+ "lunarlight-messageformat",
+ "lunarlight-named",
+ "lunarlight-said",
+ "lunarlight-toml",
+]
+
+[[package]]
 name = "lunarlight-cbor"
 version = "0.0.0"
 dependencies = [
@@ -991,6 +1005,16 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-said",
+]
+
+[[package]]
+name = "lunarlight-codegen"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-named",
+ "lunarlight-schema",
+ "lunarlight-shown",
+ "lunarlight-unicode",
 ]
 
 [[package]]
@@ -1220,12 +1244,15 @@ dependencies = [
  "lunarlight-aws",
  "lunarlight-backoff",
  "lunarlight-browser",
+ "lunarlight-calendar",
+ "lunarlight-catalog",
  "lunarlight-cbor",
  "lunarlight-chat",
  "lunarlight-ci",
  "lunarlight-claim",
  "lunarlight-clock",
  "lunarlight-cloudevents",
+ "lunarlight-codegen",
  "lunarlight-codeowners",
  "lunarlight-config",
  "lunarlight-crawl",
