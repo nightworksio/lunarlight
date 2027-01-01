@@ -146,4 +146,42 @@ mod processes {
         killed.wait().unwrap();
         assert_eq!(taken(&claim, "the next").fence().get(), 2);
     }
+
+    #[test]
+    fn a_process_whose_claim_is_seized_while_it_lives_finds_out() {
+        if let Some(root) = contends() {
+            let claim = claim(&root);
+            let mut held = taken(&claim, "the one it is seized from");
+            writeln!(std::io::stdout(), "{HOLDS}").unwrap();
+            std::io::stdin().read_line(&mut String::new()).unwrap();
+            assert_eq!(answered(claim.renew(&mut held)).unwrap(), Ok(false));
+            assert_eq!(answered(claim.release(held)).unwrap(), Ok(false));
+            return;
+        }
+        let made = Scratch::new("lunarlight-claim-std-seized").unwrap();
+        let mut living = process(
+            "a_process_whose_claim_is_seized_while_it_lives_finds_out",
+            made.path(),
+        );
+        let mut said = BufReader::new(living.stdout.take().unwrap()).lines();
+        let holds = said
+            .by_ref()
+            .map_while(Result::ok)
+            .any(|line| line.ends_with(HOLDS));
+        assert!(holds, "the process ended before it had the claim");
+
+        let claim = claim(made.path());
+        let Ok(Taken::Busy { fence, .. }) = answered(claim.take("the next")).unwrap() else {
+            panic!("the process that lives has the claim");
+        };
+        let seized = answered(claim.seize("the next", fence)).unwrap();
+        let Ok(Taken::Held(next)) = seized else {
+            panic!("the claim is not seized: {seized:?}");
+        };
+        writeln!(living.stdin.take().unwrap(), "go on").unwrap();
+        // It writes to the end of its output before it ends.
+        let rest: Vec<String> = said.map_while(Result::ok).collect();
+        assert!(living.wait().unwrap().success(), "{rest:?}");
+        assert_eq!(answered(claim.holds(&next)).unwrap(), Ok(true));
+    }
 }
