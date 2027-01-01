@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/an-escaped-string-with-a-key-in-it",
+  "input": {
+    "text": "token=\\\"\\token=\""
+  },
+  "expect": {
+    "ok": {
+      "text": "token=\\\"[REDACTED]\"",
+      "report": {
+        "key:token": 1
+      }
+    }
+  }
+}

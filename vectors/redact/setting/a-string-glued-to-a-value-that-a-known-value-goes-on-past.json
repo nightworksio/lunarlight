@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "setting/a-string-glued-to-a-value-that-a-known-value-goes-on-past",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "two\nab"
+        }
+      ]
+    },
+    "text": "password: T\"two\nab<<\"EO"
+  },
+  "expect": {
+    "ok": {
+      "text": "password: [REDACTED]",
+      "report": {
+        "key:password": 1
+      }
+    }
+  }
+}

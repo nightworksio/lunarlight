@@ -1,0 +1,16 @@
+{
+  "component": "redact",
+  "case": "taken/a-string-of-a-shell-that-ends-in-a-backslash",
+  "input": {
+    "taken": "-p'token=<<<'\n\\'-p'a"
+  },
+  "expect": {
+    "ok": {
+      "text": "-p'token=<<<[REDACTED]\n[REDACTED]",
+      "taken": [
+        "'",
+        "\\'-p'a"
+      ]
+    }
+  }
+}

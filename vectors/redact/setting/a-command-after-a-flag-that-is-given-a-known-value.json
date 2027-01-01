@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "setting/a-command-after-a-flag-that-is-given-a-known-value",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one"
+        }
+      ]
+    },
+    "text": "--password-stdin $('one'"
+  },
+  "expect": {
+    "ok": {
+      "text": "--password-stdin $('[REDACTED]'",
+      "report": {
+        "known:K": 1
+      }
+    }
+  }
+}

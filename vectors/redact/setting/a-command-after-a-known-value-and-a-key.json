@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "setting/a-command-after-a-known-value-and-a-key",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "two\nab"
+        }
+      ]
+    },
+    "text": "two\nabtoken= $(token=[REDACTED]EOT"
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED]token= [REDACTED][REDACTED][REDACTED]",
+      "report": {
+        "key:_token": 1,
+        "key:token": 1,
+        "known:K": 1
+      }
+    }
+  }
+}

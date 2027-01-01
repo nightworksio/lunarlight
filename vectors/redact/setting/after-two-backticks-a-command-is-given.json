@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/after-two-backticks-a-command-is-given",
+  "input": {
+    "text": "password=``$(cat <<<"
+  },
+  "expect": {
+    "ok": {
+      "text": "password=[REDACTED]",
+      "report": {
+        "key:password": 1
+      }
+    }
+  }
+}

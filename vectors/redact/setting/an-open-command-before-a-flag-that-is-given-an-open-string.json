@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/an-open-command-before-a-flag-that-is-given-an-open-string",
+  "input": {
+    "text": "\"$(sshpass -p '''"
+  },
+  "expect": {
+    "ok": {
+      "text": "\"$(sshpass -p [REDACTED]",
+      "report": {
+        "key:password": 1
+      }
+    }
+  }
+}

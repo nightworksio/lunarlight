@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "setting/two-notes-after-the-sign-are-none",
+  "input": {
+    "text": "DB_PASSWORD:  #  # "
+  },
+  "expect": {
+    "ok": {
+      "text": "DB_PASSWORD:  #  # ",
+      "report": {}
+    }
+  }
+}

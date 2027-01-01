@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-flag-below-an-open-quote-ends-in-one",
+  "input": {
+    "text": "token: \"\n--password \""
+  },
+  "expect": {
+    "ok": {
+      "text": "token: \"\n[REDACTED] \"",
+      "report": {
+        "key:token": 1
+      }
+    }
+  }
+}

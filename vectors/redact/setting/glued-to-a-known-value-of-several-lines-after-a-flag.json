@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "setting/glued-to-a-known-value-of-several-lines-after-a-flag",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "two\nab"
+        }
+      ]
+    },
+    "text": "--password two\nab|"
+  },
+  "expect": {
+    "ok": {
+      "text": "--password [REDACTED]",
+      "report": {
+        "known:K": 1
+      }
+    }
+  }
+}

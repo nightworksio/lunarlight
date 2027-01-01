@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "setting/a-here-string-of-a-sign-right-after-its-key-is-left",
+  "input": {
+    "text": "token:<<<|"
+  },
+  "expect": {
+    "ok": {
+      "text": "token:<<<|",
+      "report": {}
+    }
+  }
+}

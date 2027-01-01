@@ -1,0 +1,21 @@
+{
+  "component": "redact",
+  "case": "known/escaped-in-two-ways-is-none",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one two"
+        }
+      ]
+    },
+    "text": "one\\u0020tw%6f"
+  },
+  "expect": {
+    "ok": {
+      "text": "one\\u0020tw%6f",
+      "report": {}
+    }
+  }
+}

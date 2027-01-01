@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-word-too-long-to-end-a-here-document-by-custom",
+  "input": {
+    "text": "token=<<EOT_EOT_EOT_EOT_EOT_EOT_EOT_EOT_EOT_EOT_EOT_EOT_EOT_EOT_EOT_INPUT\n"
+  },
+  "expect": {
+    "ok": {
+      "text": "token=<<[REDACTED]\n",
+      "report": {
+        "key:token": 1
+      }
+    }
+  }
+}

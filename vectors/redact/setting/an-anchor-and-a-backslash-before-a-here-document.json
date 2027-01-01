@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "setting/an-anchor-and-a-backslash-before-a-here-document",
+  "input": {
+    "text": "token=&a\\\n<<EOT"
+  },
+  "expect": {
+    "ok": {
+      "text": "token=&a\\\n<<EOT",
+      "report": {}
+    }
+  }
+}

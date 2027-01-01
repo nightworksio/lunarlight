@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-quote-glued-to-the-word-of-a-here-document-after-a-flag",
+  "input": {
+    "text": "--password <<EOT'"
+  },
+  "expect": {
+    "ok": {
+      "text": "--password <<[REDACTED][REDACTED]",
+      "report": {
+        "key:password": 2
+      }
+    }
+  }
+}

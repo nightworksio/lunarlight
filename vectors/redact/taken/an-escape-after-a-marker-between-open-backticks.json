@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "taken/an-escape-after-a-marker-between-open-backticks",
+  "input": {
+    "taken": "password=`[REDACTED]\\n"
+  },
+  "expect": {
+    "ok": {
+      "text": "password=`[REDACTED][REDACTED]",
+      "taken": [
+        "\\n"
+      ]
+    }
+  }
+}

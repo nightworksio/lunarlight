@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/an-anchor-that-ends-in-a-key-before-a-block",
+  "input": {
+    "text": "api_key: &token: |2\n"
+  },
+  "expect": {
+    "ok": {
+      "text": "api_key: &[REDACTED] |2\n",
+      "report": {
+        "key:api_key": 1
+      }
+    }
+  }
+}

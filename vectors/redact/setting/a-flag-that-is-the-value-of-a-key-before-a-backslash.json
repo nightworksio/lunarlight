@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-flag-that-is-the-value-of-a-key-before-a-backslash",
+  "input": {
+    "text": "api_key=--password \\\n"
+  },
+  "expect": {
+    "ok": {
+      "text": "api_key=[REDACTED]\n",
+      "report": {
+        "key:api_key": 1
+      }
+    }
+  }
+}

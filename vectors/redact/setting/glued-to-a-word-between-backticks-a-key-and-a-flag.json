@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/glued-to-a-word-between-backticks-a-key-and-a-flag",
+  "input": {
+    "text": "token=`EOT`token=-p"
+  },
+  "expect": {
+    "ok": {
+      "text": "token=`[REDACTED]`[REDACTED]",
+      "report": {
+        "key:token": 2
+      }
+    }
+  }
+}

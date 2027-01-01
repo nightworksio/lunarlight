@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "setting/glued-to-a-string-and-a-known-value-of-several-lines",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "two\nab"
+        }
+      ]
+    },
+    "text": "token: \"''\"\"\"two\nab@\""
+  },
+  "expect": {
+    "ok": {
+      "text": "token: \"[REDACTED]\"[REDACTED]\"",
+      "report": {
+        "key:token": 2
+      }
+    }
+  }
+}

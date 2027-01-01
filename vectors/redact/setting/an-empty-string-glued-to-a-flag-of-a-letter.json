@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "setting/an-empty-string-glued-to-a-flag-of-a-letter",
+  "input": {
+    "text": "sshpass -p\"\" -x"
+  },
+  "expect": {
+    "ok": {
+      "text": "sshpass -p\"\" -x",
+      "report": {}
+    }
+  }
+}

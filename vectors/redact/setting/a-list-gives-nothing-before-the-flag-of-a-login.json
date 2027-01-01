@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "setting/a-list-gives-nothing-before-the-flag-of-a-login",
+  "input": {
+    "text": "[\"--password\", \"-u\"]"
+  },
+  "expect": {
+    "ok": {
+      "text": "[\"--password\", \"-u\"]",
+      "report": {}
+    }
+  }
+}

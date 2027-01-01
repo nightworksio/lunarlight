@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-string-of-three-quotes-on-a-line",
+  "input": {
+    "text": "token: \"\"\"a\"\"\""
+  },
+  "expect": {
+    "ok": {
+      "text": "token: \"\"\"[REDACTED]\"\"\"",
+      "report": {
+        "key:token": 1
+      }
+    }
+  }
+}

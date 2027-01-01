@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-key-below-a-command-below-a-backslash",
+  "input": {
+    "text": "api_key=zq9\\\n$(cat \n  password: "
+  },
+  "expect": {
+    "ok": {
+      "text": "api_key=[REDACTED]\\\n[REDACTED] \n  [REDACTED] ",
+      "report": {
+        "key:api_key": 3
+      }
+    }
+  }
+}

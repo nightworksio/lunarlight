@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-sign-glued-to-the-word-of-a-here-document",
+  "input": {
+    "text": "--password=<<EO)"
+  },
+  "expect": {
+    "ok": {
+      "text": "--password=<<[REDACTED][REDACTED]",
+      "report": {
+        "key:password": 2
+      }
+    }
+  }
+}

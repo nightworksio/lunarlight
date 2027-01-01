@@ -1,0 +1,24 @@
+{
+  "component": "redact",
+  "case": "setting/an-apostrophe-after-a-known-value-of-several-lines",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "two\nab"
+        }
+      ]
+    },
+    "text": "two\nabtoken: '+ \"\n''\\\\\""
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED]token: '[REDACTED]\n[REDACTED]",
+      "report": {
+        "key:_token": 2,
+        "known:K": 1
+      }
+    }
+  }
+}

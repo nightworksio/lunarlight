@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/an-escaped-quote-after-a-flag-and-a-here-string-below",
+  "input": {
+    "text": "--password \\\"\n<<<"
+  },
+  "expect": {
+    "ok": {
+      "text": "--password [REDACTED]\n[REDACTED]",
+      "report": {
+        "key:password": 2
+      }
+    }
+  }
+}

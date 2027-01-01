@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "setting/below-a-known-value-of-several-lines-is-of-no-value",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "two\nab"
+        }
+      ]
+    },
+    "text": "api_key=two\nab\n  two\nab--password "
+  },
+  "expect": {
+    "ok": {
+      "text": "api_key=[REDACTED]\n  [REDACTED] ",
+      "report": {
+        "known:K": 2
+      }
+    }
+  }
+}
