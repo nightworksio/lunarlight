@@ -950,7 +950,7 @@ impl<'a> Walk<'a> {
                 day = day_place.saturating_add(wanted).div_euclid(per_day);
                 continue;
             }
-            if self.stops_before(day, 1) {
+            if self.stops_before(day, 1, 1) {
                 return;
             }
             if self.filter.passes(day) {
