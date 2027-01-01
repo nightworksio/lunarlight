@@ -81,8 +81,9 @@ wrod = "wrod"
 # Unicode's general category of a decimal digit, as its data files name it.
 Nd = "Nd"
 minimun = "minimun"
-# A name named's own test misspells on purpose, whose nearest it asks.
+# Names the tests of named and log misspell on purpose, whose nearest they ask.
 brite = "brite"
+warnin = "warnin"
 # A name a test misspells on purpose, which forge reads as the nearest it
 # knows.
 onn = "onn"
