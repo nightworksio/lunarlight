@@ -531,7 +531,8 @@ mod tests {
             let shared = said.id().starts_with("said.refused.");
             // An XML file's own reason is named with its format first.
             let id = name.strip_prefix("xml_").unwrap_or(name);
-            assert!(said.id().ends_with(id), "{name}: {said:?}");
+            let own = said.id().starts_with(crates) && said.id().ends_with(id);
+            assert!(shared || own, "{name}: {said:?}");
         }
     }
 
