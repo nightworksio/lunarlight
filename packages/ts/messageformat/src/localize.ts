@@ -20,7 +20,7 @@ function byTag(kind: string): ReadonlyMap<string, readonly string[]> {
 }
 
 const DIGITS: ReadonlyMap<string, readonly string[]> = new Map(
-    lines('digits').map(([system, digits]) => [system, [...digits]]),
+    lines('digits').map(([system, digits]) => [system, Array.from(digits)]),
 );
 const NUMBERS = byTag('number');
 const LISTS: ReadonlyMap<string, ReadonlyMap<string, readonly string[]>> = new Map(
@@ -125,7 +125,7 @@ export function numberText(locale: Tag, number: string, fewest: number): string 
         }
     }
     if (fraction !== undefined) {
-        text += point + [...fraction].map(digit).join('');
+        text += point + Array.from(fraction).map(digit).join('');
     }
     if (sign === '-') {
         return minus + text + minusAfter;
