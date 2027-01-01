@@ -276,6 +276,9 @@ impl FunctionErrorKind {
     }
 }
 
+// `named` reads the kind a host's function answers.
+lunarlight_named::named!(FunctionErrorKind);
+
 impl From<FunctionErrorKind> for ErrorKind {
     fn from(kind: FunctionErrorKind) -> Self {
         kind.kind()

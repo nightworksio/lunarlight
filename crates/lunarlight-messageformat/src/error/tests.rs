@@ -136,7 +136,10 @@ fn a_function_answers_with_mf2_s_five_kinds_of_a_function_s_error() {
         assert_eq!(message, kind.kind());
         assert_eq!(message.name(), kind.name());
         assert_eq!(kind.to_string(), message.to_string());
+        assert_eq!(FunctionErrorKind::named(kind.name()), Some(kind));
     }
+    // A kind of a message's own errors is none a function gives.
+    assert_eq!(FunctionErrorKind::named("syntax_error"), None);
 }
 
 #[test]
