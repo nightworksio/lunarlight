@@ -558,7 +558,7 @@ test.each([
     ],
     [
         explained.explainedOriginsTodo(),
-        "List each origin once, as https://host with a port only where it is not 443, http://localhost while developing, or an Android app's android:apk-key-hash: origin.",
+        "List each origin once, as https://host with a port only where it is not 443, http://localhost while developing, or an Android app's origin, whose scheme is android.",
         'webauthn.explained.origins.todo',
         {},
     ],
