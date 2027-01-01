@@ -5,8 +5,8 @@
 # is OLDEST_GLIBC (toolchain.sh) and which has no such PHP of its own. The
 # extension is loaded, says its version and answers once.
 #
-# The image is pinned by its digest, and each source by its SHA-256 as
-# php.net says it. A newer patch of a PHP loads what this one does, as the
+# The image is pinned by its digest, and each source by its SHA-256
+# (toolchain.sh). A newer patch of a PHP loads what this one does, as the
 # API an extension is built against is the minor version's.
 #
 # It needs docker, and a machine of the archives' processor.
@@ -55,34 +55,18 @@ for archive in "$@"; do
   fi
   minor="${BASH_REMATCH[1]}" arch="${BASH_REMATCH[2]}" zts=0
   if [[ -n "${BASH_REMATCH[3]:-}" ]]; then zts=1; fi
-  case "$minor" in
-    8.4) php=8.4.29 sha256=f9b561a9990affaf48d0bec376a6b8c15c3324db0eac178b2a90a31bd285db47 ;;
-    8.5) php=8.5.14 sha256=1aa2b57cb65747377cb76c54c21780b6fb5b1906af431f8e2812e5ab3435e17e ;;
-    *)
-      echo "php: no source of PHP ${minor} is pinned here to load ${name} in" >&2
-      exit 1
-      ;;
-  esac
+  source="$(php_source "$minor" "$scratch")"
   case "$arch" in
     x86_64) image=quay.io/pypa/manylinux2014_x86_64:2026.12.19-1@sha256:f3ba30ce0e39cd5ace96fe94e47cb9c4218e99eb1bb51610ae7a13554759d6cd ;;
     *) image=quay.io/pypa/manylinux2014_aarch64:2026.12.19-1@sha256:9ca301a3e225feaec0fb59af402586a512dbf89d1c0db74984a7c9b60d20d1a0 ;;
   esac
   given="${scratch}/${name%.zip}"
   mkdir "$given"
-  source="${scratch}/php-${php}.tar.xz"
-  if [[ ! -f "$source" ]]; then
-    curl -sSfL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors -o "$source" \
-      "https://www.php.net/distributions/php-${php}.tar.xz"
-  fi
-  if [[ "$(shasum -a 256 "$source" | cut -d ' ' -f 1)" != "$sha256" ]]; then
-    echo "php: the source of PHP ${php} is not the one pinned" >&2
-    exit 1
-  fi
   ln "$source" "${given}/php.tar.xz"
   unzip -q "$archive" lunarlight.so -d "$given"
   cp bindings/php/tests/loads.php "$given/"
   chmod -R a+rX "$scratch"
   docker run --rm --network none --env ZTS="$zts" --env OLDEST_GLIBC="$OLDEST_GLIBC" --volume "${given}:/given:ro" \
     "$image" bash -c "$inside"
-  echo "php: ${name} loads in PHP ${php} on glibc ${OLDEST_GLIBC}"
+  echo "php: ${name} loads in $(basename "$source" .tar.xz) on glibc ${OLDEST_GLIBC}"
 done

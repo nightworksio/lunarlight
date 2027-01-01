@@ -62,12 +62,11 @@ class Loads(Scratch):
         super().setUp()
         self.copy = self.root / "repository"
         (self.copy / "bindings/php/tests").mkdir(parents=True)
-        text = (PHP / "oldest.sh").read_text()
+        text = (PHP / "toolchain.sh").read_text()
         # The sources here are the test's own.
         source = hashlib.sha256(b"php\n").hexdigest()
-        (self.copy / "bindings/php/oldest.sh").write_text(re.sub(r"sha256=[0-9a-f]{64}", f"sha256={source}", text))
-        (self.copy / "bindings/php/oldest.sh").chmod(0o755)
-        for name in ("toolchain.sh", "tests/loads.php"):
+        (self.copy / "bindings/php/toolchain.sh").write_text(re.sub(r"sha256=[0-9a-f]{64}", f"sha256={source}", text))
+        for name in ("oldest.sh", "tests/loads.php"):
             shutil.copy(PHP / name, self.copy / "bindings/php" / name)
         self.tool("curl", 'while [[ "$1" != -o ]]; do shift; done; echo "${SERVED:-php}" > "$2"; echo "$3" >> "$TOP/asked"')
         self.tool("docker", 'echo "$*" | head -n 1 >> "$TOP/called"; for each in "$@"; do case "$each" in '
@@ -119,7 +118,7 @@ class Release(unittest.TestCase):
         self.assertLess(script.index(loads), script.index('attach.sh --once "$archive"'))
         # A PHP a release builds for has a source to load its archives in.
         php = re.search(r'(?m)^        php: \[(.+)\]$', RELEASE).group(1).replace('"', "").split(", ")
-        pinned = re.findall(r"(?m)^    (\d\.\d+)\) php=", (PHP / "oldest.sh").read_text())
+        pinned = re.findall(r"(?m)^    (\d\.\d+)\) php=", (PHP / "toolchain.sh").read_text())
         self.assertEqual(php, pinned)
 
     def test_the_archives_for_linux_are_linked_for_the_oldest_glibc_alone(self):
