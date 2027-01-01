@@ -110,6 +110,7 @@ use crate::sender::{Outgoing, Sender, SenderError};
 use crate::table::{NoVisibility, later, millis};
 use crate::tries::Verdict;
 
+mod done;
 mod room;
 mod unkept;
 mod walk;
@@ -146,9 +147,6 @@ const PLACE: &str = "place";
 /// The part of the key a queue's place among its messages is under, from which
 /// the next claim looks them over.
 const LOOKED: &str = "looked";
-
-/// How many times a claim looks for marks no other consumer is looking at.
-const TRIED: u32 = 3;
 
 /// How many keys are read at a time.
 const PAGE: usize = 100;
@@ -491,45 +489,6 @@ impl<K: Kv, C: Clock> KvQueue<K, C> {
         due::moved(&self.kv, old.as_deref(), new.as_deref(), MARK.as_bytes()).await;
     }
 
-    /// Makes the mark of the message `id` of `queue`, whose work was done at
-    /// `done_at`, and lets go of what `at` is the version of. A mark that is
-    /// there is left as it is. None is made of one done longer ago than is
-    /// remembered: it could stand beside a new message sent under the id.
-    ///
-    /// The two are one write where the store makes them together. Where it does
-    /// not, or the mark is there, the mark is made first, so that one or the
-    /// other always says that the message was done.
-    async fn tidied(
-        &self,
-        queue: &QueueName,
-        id: &MessageId,
-        done_at: i64,
-        at: Versionstamp,
-    ) -> Result<(), StoreError> {
-        let held = self.key(HELD, queue, id);
-        if done_at >= self.now().saturating_sub(self.remembered) {
-            let key = self.key(DONE, queue, id);
-            let mark = format!("{MARK} {done_at}").into_bytes();
-            let writes = vec![
-                Write::Set {
-                    key: key.clone(),
-                    value: mark.clone(),
-                    expected: None,
-                },
-                Write::Delete {
-                    key: held.clone(),
-                    expected: at.clone(),
-                },
-            ];
-            if Together::made(&self.kv, writes).await? == Some(true) {
-                return Ok(());
-            }
-            self.kv.set_if(&key, mark, None).await?;
-        }
-        self.kv.delete_if(&held, at).await?;
-        Ok(())
-    }
-
     /// The messages of `queue` that are due, the first due first, a batch at
     /// most: read from the index up to its first entry that is not due yet, and
     /// through no more than twice a batch of entries, so that a claim that
@@ -585,9 +544,11 @@ impl<K: Kv, C: Clock> KvQueue<K, C> {
                 // store that is full, and keeps no other from being claimed.
                 Some(Row {
                     state: State::Done(done_at),
+                    claims,
                     ..
                 }) => {
-                    let _ = self.tidied(queue, &entry.id, done_at, versionstamp).await;
+                    let done = (done_at, claims);
+                    let _ = self.tidied(queue, &entry.id, done, versionstamp).await;
                 }
                 // One that waits under another entry, or is set aside, and a
                 // value that is no message, which is listed as set aside.
@@ -623,41 +584,18 @@ impl<K: Kv, C: Clock> KvQueue<K, C> {
             match Row::read(&value) {
                 Some(Row {
                     state: State::Done(done_at),
+                    claims,
                     ..
-                }) => self.tidied(queue, &id, done_at, versionstamp).await?,
+                }) => {
+                    let done = (done_at, claims);
+                    self.tidied(queue, &id, done, versionstamp).await?;
+                }
                 Some(row) => {
                     let entry = Due::of(&id, &row);
                     self.reindexed(queue, None, entry.as_ref()).await;
                 }
                 // Listed among those set aside, until it is let go of.
                 None => {}
-            }
-        }
-        Ok(())
-    }
-
-    /// Lets go of the old ones among the next marks of `queue`, twice as many
-    /// marks as a claim hands messages over.
-    ///
-    /// Of the consumers that take the same stretch at once one moves the place
-    /// on, and another takes the stretch after it, or the same one where it has
-    /// tried [`TRIED`] times.
-    async fn cleared(&self, queue: &QueueName) -> Result<(), StoreError> {
-        let (under, place) = (self.of(DONE, queue), self.of(PLACE, queue));
-        let most = self.batched().saturating_mul(2);
-        let mut stretch = Stretch::next(&self.kv, &under, &place, most).await?;
-        for _ in 1..TRIED {
-            if stretch.is_ours {
-                break;
-            }
-            stretch = Stretch::next(&self.kv, &under, &place, most).await?;
-        }
-        let before = self.now().saturating_sub(self.remembered);
-        for key in stretch.keys {
-            let mark = self.kv.get(&key).await?;
-            let is_old = |mark: &Stamped| done_at(&mark.value).is_some_and(|done| done < before);
-            if let Some(mark) = mark.filter(is_old) {
-                self.kv.delete_if(&key, mark.versionstamp).await?;
             }
         }
         Ok(())
@@ -862,7 +800,7 @@ impl<K: Kv, C: Clock> Backlog for KvQueue<K, C> {
         if matches!(verdict, Verdict::Done) {
             // That it is done is written. What is left is the next claim's to
             // tidy where this fails, and no reason to call the work undone.
-            let _ = self.tidied(queue, id, now, at).await;
+            let _ = self.tidied(queue, id, (now, row.claims), at).await;
         }
         Ok(true)
     }
