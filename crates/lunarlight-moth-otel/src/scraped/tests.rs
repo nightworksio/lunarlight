@@ -121,9 +121,6 @@ fn a_template_that_cannot_be_routed_is_refused() {
         Temporality::Cumulative,
     )
     .start(clock);
-    assert!(
-        App::new(())
-            .prometheus::<Scraper>("metrics", &meter)
-            .is_err()
-    );
+    let refused = App::new(()).prometheus::<Scraper>("metrics", &meter);
+    assert_eq!(refused.unwrap_err().kind(), "template");
 }
