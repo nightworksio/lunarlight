@@ -266,6 +266,7 @@ links each layer's page:
 | [l0-text.md](spec/l0-text.md) | L0, what a text is read by |
 | [l1.md](spec/l1.md) | L1, the values |
 | [l1-formats.md](spec/l1-formats.md) | L1, the formats |
+| [l1-schemas.md](spec/l1-schemas.md) | L1, schemas and the code written from them |
 | [l1-names.md](spec/l1-names.md) | L1, versions, identifiers and URLs |
 | [l1-archives.md](spec/l1-archives.md) | L1, the archives |
 | [l1-crypto.md](spec/l1-crypto.md) | L1, crypto |
@@ -283,6 +284,7 @@ links each layer's page:
 | [l2-contract.md](spec/l2-contract.md) | L2, the engine of an API's contract |
 | [l3.md](spec/l3.md) | L3, the edges |
 | [l3-storage.md](spec/l3-storage.md) | L3, the edges that keep data |
+| [l3-files.md](spec/l3-files.md) | L3, the edge that keeps files |
 | [l3-work.md](spec/l3-work.md) | L3, the edges that carry an application's work |
 | [l3-signin.md](spec/l3-signin.md) | L3, sign-in |
 | [l4.md](spec/l4.md) | L4, proof |

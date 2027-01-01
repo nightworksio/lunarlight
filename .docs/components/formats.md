@@ -388,7 +388,7 @@ assert_eq!(refused.kind(), "untaken");
 `Schema::model` reads the schema's types, and `compare` says what changed
 between two and whether a client breaks. See the
 [crate README](../../crates/lunarlight-schema/README.md) and
-[the spec](../spec/l1-formats.md).
+[the spec](../spec/l1-schemas.md).
 
 ## `typed`
 
@@ -411,7 +411,7 @@ impl Typed for Owner {
 a `format` nobody knows, with the one it most likely meant. The derive of
 `lunarlight-moth-derive` writes the `impl` from a struct's fields. See the
 [crate README](../../crates/lunarlight-typed/README.md) and
-[the spec](../spec/l1-formats.md).
+[the spec](../spec/l1-schemas.md).
 
 ## `codegen`
 
@@ -511,7 +511,7 @@ and no line stays indented that far.
 `Generator` writes a client's types from a `schema` model; Moth's
 [contracts](../moth/contracts.md) use it. See the
 [crate README](../../crates/lunarlight-codegen/README.md),
-[the spec](../spec/l1-formats.md) and [`vectors/codegen`](../../vectors/codegen).
+[the spec](../spec/l1-schemas.md) and [`vectors/codegen`](../../vectors/codegen).
 
 ## `cbor`
 
