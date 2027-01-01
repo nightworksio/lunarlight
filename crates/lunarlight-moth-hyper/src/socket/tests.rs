@@ -585,22 +585,30 @@ async fn a_client_that_reads_on_as_the_process_stops_has_its_message_whole() {
     assert_eq!(*heard.lock().unwrap(), ["Ok(())"]);
 }
 
-#[tokio::test(start_paused = true)]
-async fn an_answer_given_up_on_again_and_again_has_the_time_of_one() {
-    let heard = Heard::default();
-    let work = noting(&heard, |mut socket, heard| {
+/// Work that fills the pipe, so nothing more finds room, and then asks for what
+/// it receives again and again, `patience` at a time, until it is told.
+fn impatient(
+    heard: &Heard,
+    patience: Duration,
+) -> impl FnOnce(Box<dyn DynWebSocket>) -> Boxed<'static, ()> + Clone + Send + Sync + 'static {
+    noting(heard, move |mut socket, heard| {
         Box::pin(async move {
-            // All the pipe holds, so the answer to a ping finds no room.
             socket.send_binary(vec![0; (64 << 10) - 4]).await.unwrap();
             loop {
-                let waiting = tokio::time::timeout(Duration::from_secs(50), socket.receive());
+                let waiting = tokio::time::timeout(patience, socket.receive());
                 if let Ok(received) = waiting.await {
                     heard.lock().unwrap().push(format!("{received:?}"));
                     return;
                 }
             }
         })
-    });
+    })
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_answer_given_up_on_again_and_again_has_the_time_of_one() {
+    let heard = Heard::default();
+    let work = impatient(&heard, Duration::from_secs(50));
     let (mut client, _stopping, running) = opened(accepted(64, work));
     let began = Instant::now();
     client.send(Opcode::Ping, b"p").await;
@@ -608,4 +616,65 @@ async fn an_answer_given_up_on_again_and_again_has_the_time_of_one() {
     assert_eq!(began.elapsed(), message());
     let heard = heard.lock().unwrap();
     assert!(heard[0].contains(SLOW), "{heard:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_process_stopping_is_heard_once_however_often_a_receive_is_given_up_on() {
+    let heard = Heard::default();
+    let work = impatient(&heard, Duration::from_secs(2));
+    let (mut client, stopping, running) = opened(accepted(64, work));
+    client.send(Opcode::Ping, b"p").await;
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    let began = Instant::now();
+    stopping.send_replace(true);
+    running.await.unwrap();
+    assert_eq!(began.elapsed(), CLOSING);
+    let heard = heard.lock().unwrap();
+    assert!(heard[0].contains(STOPPED), "{heard:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_process_stopping_gives_a_message_no_more_than_its_time() {
+    let heard = Heard::default();
+    let (_client, stopping, running) = opened(accepted(64, sending_much(&heard)));
+    let began = Instant::now();
+    tokio::time::sleep(message() - Duration::from_secs(2)).await;
+    stopping.send_replace(true);
+    running.await.unwrap();
+    assert_eq!(began.elapsed(), message());
+    let heard = heard.lock().unwrap();
+    assert!(heard[0].contains(SLOW), "{heard:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_silent_client_is_found_however_often_a_receive_is_given_up_on() {
+    let heard = Heard::default();
+    let work = impatient(&heard, Duration::from_secs(7));
+    let (mut client, _stopping, running) = opened(accepted(64, work));
+    let began = Instant::now();
+    assert!(matches!(client.next().await, Some(Arrived::Binary(_))));
+    assert!(matches!(client.next().await, Some(Arrived::Ping(_))));
+    assert_eq!(began.elapsed(), PING);
+    running.await.unwrap();
+    assert_eq!(began.elapsed(), PING.saturating_mul(2));
+    let heard = heard.lock().unwrap();
+    assert!(heard[0].contains("answered no ping"), "{heard:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn what_came_while_the_work_was_away_is_heard_before_its_silence() {
+    let heard = Heard::default();
+    let work = noting(&heard, |mut socket, heard| {
+        Box::pin(async move {
+            tokio::time::sleep(PING.saturating_mul(3)).await;
+            let received = socket.receive().await;
+            heard.lock().unwrap().push(format!("{received:?}"));
+        })
+    });
+    let (mut client, _stopping, running) = opened(accepted(64, work));
+    client.send(Opcode::Text, b"here").await;
+    assert_eq!(client.next().await, Some(Arrived::Close(Some(1000))));
+    client.send(Opcode::Close, &1000_u16.to_be_bytes()).await;
+    running.await.unwrap();
+    assert_eq!(*heard.lock().unwrap(), ["Ok(Text(4 bytes))"]);
 }
