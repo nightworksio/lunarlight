@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { conform, leaving, listening, Lost, onFreePort, overHttp, said, waking, wakingLeft } from "../../lunarlight-moth/tests/hosts.mjs";
+import { conform, leaving, listening, Lost, onFreePort, overHttp, said, talking, waking, wakingLeft } from "../../lunarlight-moth/tests/hosts.mjs";
 import { coldStart, inTurn } from "../../lunarlight-moth-fetch-handler/tests/at-once.mjs";
 
 const { Miniflare } = createRequire(join(process.env.LUNARLIGHT_MINIFLARE, "from.js"))("miniflare");
@@ -132,7 +132,7 @@ try {
     for (const at of [undefined, 1, 9]) atOnce.push(...(await inTurn(send, [], port, at)));
     await listening(send);
     const failures = await conform(send, { unwinds: false, packs: false, leave: leaving(port, () => log) });
-    failures.push(...atOnce);
+    failures.push(...atOnce, ...(await talking(port)));
     // A handler that refuses a body past its bound reads no more of it, and its source
     // is told so.
     const headers = [["host", "localhost"], ["transfer-encoding", "chunked"], [ENDLESS, "1"]];

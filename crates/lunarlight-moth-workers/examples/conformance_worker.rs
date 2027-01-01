@@ -31,7 +31,7 @@ mod worker {
     use lunarlight_clock::SystemClock;
     use lunarlight_clock::Timer as _;
     use lunarlight_egress_fetch::FetchTimer;
-    use lunarlight_moth::conformance;
+    use lunarlight_moth::{Held, conformance};
     use lunarlight_moth_files::conformance::serving;
     use lunarlight_moth_workers::{Console, Env, Worker, serve};
     use lunarlight_pace::Gate;
@@ -52,7 +52,7 @@ mod worker {
     /// How long a request to `/turned` holds the one turn there is.
     const TURN: Duration = Duration::from_millis(100);
 
-    async fn build(env: &Env) -> Result<Worker<()>, Box<dyn Error>> {
+    async fn build(env: &Env) -> Result<Worker<(), Held>, Box<dyn Error>> {
         a_turn().await;
         FetchTimer.sleep(BUILT).await;
         let kv = Arc::new(SqlKv::new(Arc::new(env.d1("DB")?), "kept"));
@@ -76,7 +76,7 @@ mod worker {
         let app = conformance::waking(serving(app, env.r2("FILES")?)?)?
             .log(Console)
             .starting("the store's table", async move { laid.lay_out().await });
-        Ok(Worker::new(app))
+        Ok(Worker::new(conformance::holding(app)?))
     }
 
     serve!(build);
