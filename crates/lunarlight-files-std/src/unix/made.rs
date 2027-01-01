@@ -8,9 +8,11 @@ use lunarlight_files::{Below, FilesError, FilesErrorKind, Kept};
 use rustix::fs::{AtFlags, FileType, Stat, fstat, statat, unlinkat};
 use rustix::io::Errno;
 
-use super::placed::{Placed, placed, same};
-use super::{Calls, Making, SYSTEM, created, mode, opened, refused, step, stepped, walked};
-use crate::{Directory, below_itself, failed, unflushed, unready};
+use super::placed::{Hollow, Placed, placed, same};
+use super::{
+    Calls, Making, Reached, SYSTEM, created, making_way, mode, opened, refused, step, walked,
+};
+use crate::{Directory, below_itself, failed, nameless, unflushed, unready};
 
 /// What a step that refuses to replace answered, or nothing where the name
 /// is taken, with nothing changed; its refusal, said of `path`, where it
@@ -46,7 +48,7 @@ pub(super) fn created_new(
     calls: &Calls<'_>,
 ) -> Result<bool, FilesError> {
     let making = Making { kept, calls };
-    let here = walked(directory, path, Some(making))?;
+    let Reached { here, way, .. } = making_way(directory, path, making)?;
     meanwhile();
     // The file is whole under its hidden name before it has the name asked
     // for, so a reader never sees part of it.
@@ -57,9 +59,15 @@ pub(super) fn created_new(
         .map_err(|error| unready(path, error))
         .and_then(|()| {
             let (from, to) = ((&here, staged.as_str()), (&here, path.name()));
-            let bits = mode(kept.file_mode());
-            let named = fstat(&file).and_then(|looked| placed(from, to, &looked, bits, calls));
-            taken(path, named)
+            let hollow = if kept.is_named_whole() {
+                Hollow::Refused
+            } else {
+                Hollow::Taken(mode(kept.file_mode()))
+            };
+            match fstat(&file).and_then(|looked| placed(from, to, &looked, hollow, calls)) {
+                Err(Errno::NOTSUP) if kept.is_named_whole() => Err(nameless(path)),
+                named => taken(path, named),
+            }
         });
     // The hidden name is gone where the step was a rename, and is taken
     // away where it was a link, the name was taken or the step failed.
@@ -67,7 +75,8 @@ pub(super) fn created_new(
     if made?.is_none() {
         return Ok(false);
     }
-    (calls.fsync)(&here).map_err(|error| unflushed(path, error.into()))?;
+    way.and((calls.fsync)(&here))
+        .map_err(|error| unflushed(path, error.into()))?;
     Ok(true)
 }
 
@@ -93,7 +102,8 @@ pub(super) fn opened_new(
     calls: &Calls<'_>,
 ) -> Result<Option<File>, FilesError> {
     let making = Making { kept, calls };
-    let here = walked(directory, path, Some(making))?;
+    // Whether any of it is on the disk is not said: see `Directory::create_open`.
+    let Reached { here, .. } = making_way(directory, path, making)?;
     meanwhile();
     // Made new, refusing a link: whatever stands at the name is left.
     let bits = kept.file_mode();
@@ -130,14 +140,22 @@ pub(super) fn made_directory(
     calls: &Calls<'_>,
 ) -> Result<bool, FilesError> {
     let making = Making { kept, calls };
-    let (here, root) = stepped(directory, path.into(), path.parents(), Some(making))?;
+    let Reached { here, root, way } = making_way(directory, path, making)?;
     meanwhile();
     // The last step is made whatever `kept` says of the ones on the way,
     // and opened as each of those is: a file or a link at its name is
     // refused, and never taken for the directory.
     let last = Some((making, root));
-    let (_, made) = step(&here, path.name(), path.into(), last, true)?;
-    Ok(made)
+    let (made, named) = step(&here, path.name(), path.into(), last, true)?;
+    let Some(named) = named else {
+        return Ok(false);
+    };
+    // Its own mode and its owner go to the disk with it, and nothing is put in
+    // it here that would take them there.
+    way.and(named)
+        .and((calls.fsync)(&made))
+        .map_err(|error| unflushed(path, error.into()))?;
+    Ok(true)
 }
 
 /// What `looked` is, where it is a plain file or a directory; the refusal
@@ -189,16 +207,23 @@ pub(super) fn renamed(
     }
     // Each end is reached from the root one directory at a time, and
     // neither is resolved by its path again after that.
-    let source = walked(directory, from, None)?;
+    let source = walked(directory, from)?;
     let looked = statat(&source, from.name(), AtFlags::SYMLINK_NOFOLLOW)
         .map_err(|error| refused(from, error))?;
     plain(from, &looked)?;
-    let target = walked(directory, to, Some(Making { kept, calls }))?;
+    // What is moved stands at its own name, which some systems say they moved
+    // it to.
+    if from == to {
+        return Ok(false);
+    }
+    let Reached {
+        here: target, way, ..
+    } = making_way(directory, to, Making { kept, calls })?;
     meanwhile();
     let (old, new) = ((&source, from.name()), (&target, to.name()));
     // An empty file that takes the new name first is its mover's alone.
-    let bits = mode(Kept::OWNER.file_mode());
-    let Some(how) = taken(from, placed(old, new, &looked, bits, calls))? else {
+    let hollow = Hollow::Taken(mode(Kept::OWNER.file_mode()));
+    let Some(how) = taken(from, placed(old, new, &looked, hollow, calls))? else {
         return Ok(false);
     };
     // What landed is held to what was looked at, which was a plain file or
@@ -208,7 +233,7 @@ pub(super) fn renamed(
     let landed = statat(&target, to.name(), AtFlags::SYMLINK_NOFOLLOW);
     if !landed.is_ok_and(|landed| same(&landed, &looked)) {
         let back = match (how, landed) {
-            (Placed::Moved, Ok(landed)) => placed(new, old, &landed, bits, calls).ok(),
+            (Placed::Moved, Ok(landed)) => placed(new, old, &landed, hollow, calls).ok(),
             // It still stands at the old name.
             _ => Some(how),
         };
@@ -232,9 +257,9 @@ pub(super) fn renamed(
             return Err(refused(from, error));
         }
     }
-    for here in [&target, &source] {
-        (calls.fsync)(here).map_err(|error| unflushed(from, error.into()))?;
-    }
+    way.and((calls.fsync)(&target))
+        .and((calls.fsync)(&source))
+        .map_err(|error| unflushed(from, error.into()))?;
     Ok(true)
 }
 

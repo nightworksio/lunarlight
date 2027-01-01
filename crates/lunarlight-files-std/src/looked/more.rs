@@ -14,7 +14,7 @@ use std::time::SystemTime;
 use lunarlight_files::{Below, Entry, EntryKind, FilesError, FilesErrorKind, Kept, Place};
 
 use super::{Calls, SYSTEM, created, io, stepped, synced, walked};
-use crate::{Directory, NoText, below_itself, failed, found, no_text, unready};
+use crate::{Directory, NoText, below_itself, failed, found, nameless, no_text, unready};
 
 /// `contents` put at `path` below `directory` only where nothing stands
 /// there, as `Files::create` says, with `meanwhile` run between reaching
@@ -47,7 +47,17 @@ fn created_new(
         .map_err(|error| unready(path, error))
         .and_then(|()| {
             let new = here.join(path.name());
-            taken(path, placed(&staged, &new, false, calls))
+            let what = if kept.is_named_whole() {
+                What::Whole
+            } else {
+                What::File
+            };
+            match placed(&staged, &new, what, calls) {
+                Err(error) if error.kind() == ErrorKind::Unsupported && kept.is_named_whole() => {
+                    Err(nameless(path))
+                }
+                named => taken(path, named),
+            }
         });
     // The hidden name is taken away whatever was answered: the file keeps
     // the name it was given, or was not wanted.
@@ -82,8 +92,16 @@ enum Placed {
     Both,
 }
 
-/// Gives what stands at `from`, a directory where `directory` says so and a
-/// file otherwise, the name `to`, where nothing stands there.
+/// What is given a name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum What {
+    Directory,
+    File,
+    /// A file whose name nothing empty may take first.
+    Whole,
+}
+
+/// Gives `what` stands at `from` the name `to`, where nothing stands there.
 ///
 /// A file is given it by a hard link, which refuses a name that is taken:
 /// it is at both names until the old one is taken away. A file system that
@@ -96,8 +114,8 @@ enum Placed {
 /// [`ErrorKind::AlreadyExists`], or [`ErrorKind::DirectoryNotEmpty`], where
 /// something stands at `to`, which is left as it is, and what the system
 /// refused otherwise, with nothing at `to`.
-fn placed(from: &Path, to: &Path, directory: bool, calls: &Calls<'_>) -> std::io::Result<Placed> {
-    if directory {
+fn placed(from: &Path, to: &Path, what: What, calls: &Calls<'_>) -> std::io::Result<Placed> {
+    if what == What::Directory {
         // Windows refuses a directory made at any name that is taken. One
         // that is renamed goes over an empty directory alone.
         (calls.make)(to)?;
@@ -106,6 +124,19 @@ fn placed(from: &Path, to: &Path, directory: bool, calls: &Calls<'_>) -> std::io
     match (calls.link)(from, to) {
         Ok(()) => return Ok(Placed::Both),
         Err(error) if error.kind() == ErrorKind::AlreadyExists => return Err(error),
+        Err(error) if what == What::Whole => {
+            // Windows says that it has no links in an error of no kind of its
+            // own, so what has one is told as itself.
+            let own = matches!(
+                error.kind(),
+                ErrorKind::NotFound | ErrorKind::StorageFull | ErrorKind::WouldBlock
+            );
+            return Err(if own {
+                error
+            } else {
+                ErrorKind::Unsupported.into()
+            });
+        }
         // A file system without links says so in many ways, and whatever
         // else it refused the link for, the next step is refused for too.
         Err(_) => {}
@@ -226,7 +257,12 @@ fn renamed(
     }
     let new = walked(directory, to, Some(kept), calls)?.join(to.name());
     meanwhile();
-    let Some(how) = taken(from, placed(&old, &new, looked.is_dir(), calls))? else {
+    let what = if looked.is_dir() {
+        What::Directory
+    } else {
+        What::File
+    };
+    let Some(how) = taken(from, placed(&old, &new, what, calls))? else {
         return Ok(false);
     };
     if how == Placed::Both

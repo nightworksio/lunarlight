@@ -93,7 +93,7 @@ fn opened_as(
     path: &Below,
     meanwhile: &dyn Fn(),
 ) -> Result<Option<File>, FilesError> {
-    let Some(here) = found(walked(directory, path, None))? else {
+    let Some(here) = found(walked(directory, path))? else {
         return Ok(None);
     };
     meanwhile();
@@ -191,7 +191,8 @@ pub(crate) fn read(
 
 /// The calls of a write that the file system of a test cannot be made to
 /// refuse, or that only root may make: making a file or a directory, giving
-/// it its owner and its mode, flushing the directory it was renamed in, and
+/// it its owner and its mode, flushing a directory something was made in,
+/// renamed in or taken out of, and
 /// the two that put a name only where nothing stands. A run makes them as
 /// [`SYSTEM`] does, and a test through calls that fail where it asks.
 struct Calls<'a> {
@@ -316,6 +317,8 @@ pub(crate) struct Stage {
     /// The directory, held open, so the file lands where it was made whatever
     /// is put on the way to it since.
     here: OwnedFd,
+    /// Whether each directory made on the way to it is on the disk.
+    way: Flushed,
     name: String,
     /// What its pieces are written to.
     pub(crate) file: File,
@@ -342,10 +345,15 @@ fn staged(
     calls: &Calls<'_>,
 ) -> Result<Stage, FilesError> {
     let making = Making { kept, calls };
-    let here = walked(directory, path, Some(making))?;
+    let Reached { here, way, .. } = making_way(directory, path, making)?;
     meanwhile();
     let (name, file) = created(directory, &here, path, making)?;
-    Ok(Stage { here, name, file })
+    Ok(Stage {
+        here,
+        way,
+        name,
+        file,
+    })
 }
 
 impl Stage {
@@ -371,7 +379,10 @@ impl Stage {
             let _ = self.take_away(path);
             return Err(error);
         }
-        (calls.fsync)(&self.here).map_err(|error| unflushed(path, error.into()))
+        let named = (calls.fsync)(&self.here);
+        self.way
+            .and(named)
+            .map_err(|error| unflushed(path, error.into()))
     }
 
     /// Takes the hidden file away, which was for `path`.
@@ -416,79 +427,109 @@ pub(crate) fn remove(
     path: &Below,
     meanwhile: &dyn Fn(),
 ) -> Result<bool, FilesError> {
-    let Some(here) = found(walked(directory, path, None))? else {
-        return Ok(false);
-    };
-    meanwhile();
-    match unlinkat(&here, path.name(), AtFlags::empty()) {
-        Ok(()) => Ok(true),
-        Err(Errno::NOENT) => Ok(false),
-        Err(error) => Err(refused(path, error)),
-    }
+    removed(directory, path, AtFlags::empty(), meanwhile, &SYSTEM)
 }
 
 /// Takes away the directory `path` below `directory` where it holds
 /// nothing, as `Files::remove_directory` says, with `meanwhile` run between
 /// reaching the directory it is in and the removal.
+///
+/// `AT_REMOVEDIR` takes away a directory that holds nothing, in the one
+/// call that decides it, and never through a link at its name: a link or
+/// a file there is answered `ENOTDIR`, an escape, and a directory that
+/// holds anything `ENOTEMPTY`, or `EEXIST` where a system says so, a
+/// refusal.
 pub(crate) fn remove_directory(
     directory: &Directory,
     path: &Below,
     meanwhile: &dyn Fn(),
 ) -> Result<bool, FilesError> {
-    let Some(here) = found(walked(directory, path, None))? else {
+    removed(directory, path, AtFlags::REMOVEDIR, meanwhile, &SYSTEM)
+}
+
+/// Takes away what stands at `path`, as `how` says, through `calls`, and
+/// flushes the directory it was in: until then a power cut may bring it back.
+fn removed(
+    directory: &Directory,
+    path: &Below,
+    how: AtFlags,
+    meanwhile: &dyn Fn(),
+    calls: &Calls<'_>,
+) -> Result<bool, FilesError> {
+    let Some(here) = found(walked(directory, path))? else {
         return Ok(false);
     };
     meanwhile();
-    // `AT_REMOVEDIR` takes away a directory that holds nothing, in the one
-    // call that decides it, and never through a link at its name: a link or
-    // a file there is answered `ENOTDIR`, an escape, and a directory that
-    // holds anything `ENOTEMPTY`, or `EEXIST` where a system says so, a
-    // refusal.
-    match unlinkat(&here, path.name(), AtFlags::REMOVEDIR) {
-        Ok(()) => Ok(true),
-        Err(Errno::NOENT) => Ok(false),
-        Err(error) => Err(refused(path, error)),
+    match unlinkat(&here, path.name(), how) {
+        Ok(()) => {}
+        Err(Errno::NOENT) => return Ok(false),
+        Err(error) => return Err(refused(path, error)),
     }
+    (calls.fsync)(&here).map_err(|error| unflushed(path, error.into()))?;
+    Ok(true)
 }
 
 /// The directory `path` is in, held open, each step from the root down
 /// opened through the handle of the one above it and never through a link.
-/// Where `making` is a write's, a missing step is made where its `Kept` says
-/// so, and each is held to be the writer's own where it says that.
-fn walked(
+fn walked(directory: &Directory, path: &Below) -> Result<OwnedFd, FilesError> {
+    stepped(directory, Place::Below(path), path.parents(), None).map(|reached| reached.here)
+}
+
+/// Whether what was made on a way is on the disk: the first refusal to flush
+/// a directory something was made in.
+type Flushed = rustix::io::Result<()>;
+
+/// A directory that was reached, held open.
+struct Reached {
+    here: OwnedFd,
+    /// Who owns the root.
+    root: Uid,
+    /// Whether each directory made on the way is on the disk.
+    way: Flushed,
+}
+
+/// The directory `path` is in for a write, as [`walked`] reaches one: a
+/// missing step is made where the `Kept` of `making` says so, and each is held
+/// to be the writer's own where it says that.
+fn making_way(
     directory: &Directory,
     path: &Below,
-    making: Option<Making<'_>>,
-) -> Result<OwnedFd, FilesError> {
-    stepped(directory, Place::Below(path), path.parents(), making).map(|(here, _)| here)
+    making: Making<'_>,
+) -> Result<Reached, FilesError> {
+    stepped(directory, Place::Below(path), path.parents(), Some(making))
 }
 
 /// The directory `names` lead to from the root, held open, as [`walked`]
-/// reaches one, a refusal said of `place`; and who owns the root.
+/// reaches one, or [`making_way`] where there is a `making`, a refusal said of
+/// `place`.
 fn stepped(
     directory: &Directory,
     place: Place<'_>,
     names: &[String],
     making: Option<Making<'_>>,
-) -> Result<(OwnedFd, Uid), FilesError> {
+) -> Result<Reached, FilesError> {
     let mut here = openat(CWD, directory.root(), OPENING, Mode::empty())
         .map_err(|error| refused_at(place, error))?;
     let root = owner(&here, place)?;
+    let mut way = Ok(());
     for name in names {
         let makes = making.is_some_and(|making| making.kept.makes());
-        (here, _) = step(
+        let (below, made) = step(
             &here,
             name,
             place,
             making.map(|making| (making, root)),
             makes,
         )?;
+        here = below;
+        way = way.and(made.unwrap_or(Ok(())));
     }
-    Ok((here, root))
+    Ok(Reached { here, root, way })
 }
 
 /// The directory `name` in `here`, held open, opened through the handle of
-/// `here` and never through a link, and whether it was made: it is made
+/// `here` and never through a link, and where it was made, whether `here` was
+/// flushed since: it is made
 /// first where it is missing and `makes` says so, as `making` says, and
 /// held to be the writer's own where `making` says that, or that of who owns
 /// the root, which is beside it, where the writer gives what it makes away.
@@ -498,7 +539,7 @@ fn step(
     place: Place<'_>,
     making: Option<(Making<'_>, Uid)>,
     makes: bool,
-) -> Result<(OwnedFd, bool), FilesError> {
+) -> Result<(OwnedFd, Option<Flushed>), FilesError> {
     let made = match making {
         Some((making, _)) if makes => {
             match (making.calls.make)(here, name, mode(making.kept.directory_mode())) {
@@ -511,6 +552,7 @@ fn step(
     };
     let below =
         openat(here, name, STEPPING, Mode::empty()).map_err(|error| refused_at(place, error))?;
+    let mut flushed = None;
     if let Some((making, root)) = making {
         if made {
             // A directory has no handle until it is opened by its name, so
@@ -526,6 +568,8 @@ fn step(
             making
                 .settle(here, &below, making.kept.directory_mode())
                 .map_err(|error| refused_at(place, error))?;
+            // What goes into it is lost with it where its own name is.
+            flushed = Some((making.calls.fsync)(here));
         }
         if making.kept.owned() {
             let owner = owner(&below, place)?;
@@ -535,7 +579,7 @@ fn step(
             }
         }
     }
-    Ok((below, made))
+    Ok((below, flushed))
 }
 
 /// Who owns what `here` holds open.
