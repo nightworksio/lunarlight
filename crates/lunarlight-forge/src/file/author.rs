@@ -77,6 +77,7 @@ pub(crate) struct Signed {
 
 impl Signed {
     /// Whether it names no one, so the forge names the token's account.
+    #[cfg(feature = "graphql")]
     pub(crate) const fn is_empty(&self) -> bool {
         self.author.is_none() && self.committer.is_none()
     }

@@ -174,6 +174,7 @@ impl HubTied {
 impl Account {
     /// The account GitHub or Forgejo names by its login alone, as a push's
     /// commits do.
+    #[cfg(any(test, feature = "events"))]
     pub(crate) fn named(login: String) -> Self {
         HubUser {
             login,

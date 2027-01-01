@@ -132,7 +132,9 @@ mod tests {
     use lunarlight_http::HttpError;
     use lunarlight_http::UnansweredKind;
     #[cfg(feature = "ci")]
-    use lunarlight_said::{Said, Says};
+    use lunarlight_said::Said;
+    use lunarlight_said::Says;
+    #[cfg(feature = "ci")]
     use lunarlight_secret::SecretText;
 
     lunarlight_problem::codes! {
