@@ -19,8 +19,9 @@ namespace Lunarlight\Shown {
      * Unicode ({@see Shown::FORMAT}), a line or paragraph separator or a blank that is no format
      * character ({@see Shown::BLANK}), is written as its escape too, such as `\u{202e}`. A
      * backslash is written as two, so that no text reads as an escape. Every other character is
-     * written as itself. The escapes are those of Rust's `char::escape_default`. A piece of the text that is not UTF-8 is written as U+FFFD by
-     * `value` and `lines`, and as the escape of each of its bytes by the others.
+     * written as itself. The escapes are those of Rust's `char::escape_default`. A piece of the
+     * text that is not UTF-8 is written as U+FFFD by `value` and `lines`, and as the escape of each
+     * of its bytes by the others.
      */
     final class Shown
     {
