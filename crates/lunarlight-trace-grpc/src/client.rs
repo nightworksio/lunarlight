@@ -45,6 +45,16 @@ struct Inner {
     connections: Mutex<Vec<(String, SendRequest<Whole>)>>,
 }
 
+/// The open connection to `origin` among `kept`, those that closed let go of.
+fn open_to(
+    kept: &mut Vec<(String, SendRequest<Whole>)>,
+    origin: &str,
+) -> Option<SendRequest<Whole>> {
+    kept.retain(|(_, send)| !send.is_closed());
+    let held = kept.iter().find(|(held, _)| held == origin);
+    held.map(|(_, send)| send.clone())
+}
+
 impl Grpc {
     /// The client whose TLS accepts what `accepting` does, as
     /// `lunarlight-native` makes it for every native adapter, each request
@@ -152,12 +162,8 @@ impl Grpc {
         opening: Duration,
     ) -> Result<SendRequest<Whole>, String> {
         let key = origin.key();
-        {
-            let mut kept = self.connections();
-            kept.retain(|(_, send)| !send.is_closed());
-            if let Some((_, send)) = kept.iter().find(|(held, _)| *held == key) {
-                return Ok(send.clone());
-            }
+        if let Some(send) = open_to(&mut self.connections(), &key) {
+            return Ok(send);
         }
         let made = tokio::time::timeout(opening, self.made(origin, addresses))
             .await
@@ -165,12 +171,10 @@ impl Grpc {
         // Another request may have made one meanwhile: it is kept, and this
         // one let go of, so an origin keeps one connection.
         let mut kept = self.connections();
-        kept.retain(|(_, send)| !send.is_closed());
-        if let Some((_, send)) = kept.iter().find(|(held, _)| *held == key) {
-            return Ok(send.clone());
-        }
-        kept.push((key, made.clone()));
-        Ok(made)
+        Ok(open_to(&mut kept, &key).unwrap_or_else(|| {
+            kept.push((key, made.clone()));
+            made
+        }))
     }
 
     /// A connection made to `origin`, its work handed to tokio.
