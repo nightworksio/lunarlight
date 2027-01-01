@@ -162,7 +162,8 @@ impl<S: AsyncRead + AsyncWrite + Unpin + Send> ServedSocket<S> {
         let ending = async {
             self.closing(close::DONE).await;
             while !self.session.torn() && !self.session.settled() {
-                if self.read().await.is_err() {
+                // A ping that came meanwhile is answered before more is read.
+                if self.drain().await.is_err() || self.read().await.is_err() {
                     return;
                 }
             }
