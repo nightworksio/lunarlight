@@ -16,10 +16,7 @@ public final class Statements {
     private Statements(Answer read) {
         format = read.text("format");
         listed = read.each("statements", Json::object);
-        checks = read.each("checks", Check::read);
-        if (checks.size() != listed.size()) {
-            throw Json.unread();
-        }
+        checks = Json.sized(read.each("checks", Check::read), listed.size());
     }
 
     /**

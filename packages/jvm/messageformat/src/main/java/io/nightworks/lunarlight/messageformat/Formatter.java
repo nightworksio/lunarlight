@@ -79,10 +79,7 @@ public final class Formatter {
 
     private String answered(String asked) {
         Answer question = Answer.of(Json.read(asked));
-        MessageFunction function = functions.get(question.text("name"));
-        if (function == null) {
-            throw Json.unread();
-        }
+        MessageFunction function = Json.there(functions.get(question.text("name")));
         Object answer;
         try {
             if (question.text("call").equals("select")) {

@@ -188,13 +188,8 @@ public final class Engine {
             throw new LunarlightException(LunarlightException.FAULT, "the engine does not start");
         }
         // A page of the module's memory that its allocator never hands out, for what a call writes
-        // its answers to.
-        int page = made.memory().grow(1);
-        if (page < 0) {
-            throw new LunarlightException(
-                    LunarlightException.FAULT, "the engine's memory cannot grow by a page");
-        }
-        scratch = page * Memory.PAGE_SIZE;
+        // its answers to. Memory that cannot grow answers a page below nothing.
+        scratch = Json.within(made.memory().grow(1), 0, ceiling) * Memory.PAGE_SIZE;
         startedWith = made.memory().pages();
         current = made;
         if (carried == null) {

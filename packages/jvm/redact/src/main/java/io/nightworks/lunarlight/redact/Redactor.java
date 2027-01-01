@@ -97,13 +97,10 @@ public final class Redactor implements AutoCloseable {
     /** Each of {@code texts} as {@link #text} answers it, asked of the engine once. */
     public List<Redacted> texts(List<String> texts) {
         Given.here(texts, "texts");
-        List<Redacted> redacted =
-                Json.each(read("lunarlight_redactor_texts", Json.write(texts)), Redacted::read);
         // Paired by their places, one text less would show what another held.
-        if (redacted.size() != texts.size()) {
-            throw Json.unread();
-        }
-        return redacted;
+        return Json.sized(
+                Json.each(read("lunarlight_redactor_texts", Json.write(texts)), Redacted::read),
+                texts.size());
     }
 
     /** What {@link #text} takes out of {@code text}, in the order it stands. */

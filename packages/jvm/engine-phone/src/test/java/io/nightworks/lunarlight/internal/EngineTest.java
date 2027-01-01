@@ -162,6 +162,37 @@ class EngineTest {
     }
 
     @Test
+    void whatCannotBeFreedIsLeftAndLosesNothing() {
+        Handle zone = zone();
+        HLS.run(
+                frame -> {
+                    HLS.engine.release("lunarlight_none");
+                    return null;
+                });
+        assertEquals("[]", quiet(zone));
+        zone.close();
+    }
+
+    @Test
+    void anEngineThatDoesNotStartIsAFaultEachTimeItIsAsked() {
+        int[] asked = {0};
+        Component none =
+                new Engine(
+                                () -> {
+                                    asked[0]++;
+                                    throw new IllegalStateException("no module");
+                                })
+                        .component("hls", VERSION);
+        for (int time = 1; time <= 2; time++) {
+            LunarlightException refused =
+                    assertThrows(LunarlightException.class, () -> none.run(frame -> null));
+            assertEquals(LunarlightException.FAULT, refused.kind());
+            assertEquals("the engine does not start", refused.getMessage());
+            assertEquals(time, asked[0]);
+        }
+    }
+
+    @Test
     void whatABrokenEngineMadeIsLostAndIsNotFreedInTheNext() {
         Handle before = zone();
         assertEquals("[]", quiet(before));

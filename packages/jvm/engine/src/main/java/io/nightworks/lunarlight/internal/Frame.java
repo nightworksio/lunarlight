@@ -228,11 +228,7 @@ public final class Frame {
 
         /** Runs it, for the text it answers. */
         public String answered() {
-            String text = answeredOrNone();
-            if (text == null) {
-                throw Json.unread();
-            }
-            return text;
+            return Json.there(answeredOrNone());
         }
 
         /** Runs it, for the text it answers or none. */
@@ -296,11 +292,7 @@ public final class Frame {
             while (status == ASKS) {
                 status = asked(memory.readInt(scratch + TASK), host);
             }
-            byte[] answer = taken(scratch + BUFFER);
-            if (answer == null) {
-                throw Json.unread();
-            }
-            return new String(answer, StandardCharsets.UTF_8);
+            return new String(Json.there(taken(scratch + BUFFER)), StandardCharsets.UTF_8);
         }
 
         private int asked(int task, UnaryOperator<String> host) {
@@ -337,31 +329,12 @@ public final class Frame {
 
         /** Runs it, for the handle it answers, which {@code free} frees. */
         public Handle made(String free) {
-            Handle made = madeOrNone(free);
-            if (made == null) {
-                throw Json.unread();
-            }
-            return made;
+            return Json.there(madeOrNone(free));
         }
 
         /** Runs it, for the handle it answers or none. */
         public @Nullable Handle madeOrNone(String free) {
             handle().run();
-            return wrote(free);
-        }
-
-        /** Runs it, for the handle it answers and a word beside it, which {@code word} is told. */
-        public Handle madeBeside(String free, Consumer<String> word) {
-            handle().pointer(scratch + WORD).run();
-            word.accept(kept());
-            Handle made = wrote(free);
-            if (made == null) {
-                throw Json.unread();
-            }
-            return made;
-        }
-
-        private @Nullable Handle wrote(String free) {
             int pointer = memory.readInt(scratch + HANDLE);
             return pointer == 0 ? null : new Handle(engine, pointer, free);
         }
@@ -372,11 +345,15 @@ public final class Frame {
             for (int place = 0; place < given.length; place++) {
                 given[place] = arguments.get(place);
             }
-            int status = (int) engine.invoke(name, given);
-            if (status == FAILED) {
+            return held(engine.invoke(name, given));
+        }
+
+        /** The status a function answered, which is thrown where it says that it failed. */
+        private int held(long status) {
+            if ((int) status == FAILED) {
                 throw failure();
             }
-            return status;
+            return (int) status;
         }
 
         /** A copy of the buffer the engine wrote at {@code at}, which is freed. */
@@ -412,15 +389,12 @@ public final class Frame {
                                 + engine.ceilingMiB()
                                 + " MiB");
             }
-            long status =
+            held(
                     engine.invoke(
                             "lunarlight_buffer_new",
                             length,
                             unsigned(scratch + BUFFER),
-                            unsigned(scratch + FAILURE));
-            if ((int) status == FAILED) {
-                throw failure();
-            }
+                            unsigned(scratch + FAILURE)));
             int pointer = memory.readInt(scratch + BUFFER);
             ends.add(() -> engine.release("lunarlight_buffer_free", unsigned(pointer), length));
             memory.write(pointer, bytes, 0, length);

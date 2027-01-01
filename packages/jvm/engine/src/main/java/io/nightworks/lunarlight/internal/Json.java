@@ -125,11 +125,31 @@ public final class Json {
 
     /** The two texts of the pair {@code value} is, such as a name and what it stands for. */
     public static List<String> pair(@Nullable Object value) {
-        List<String> pair = texts(value);
-        if (pair.size() != 2) {
+        return sized(texts(value), 2);
+    }
+
+    /** {@code value}, where the engine owes an answer and none is a fault. */
+    public static <T> T there(@Nullable T value) {
+        if (value == null) {
             throw unread();
         }
-        return pair;
+        return value;
+    }
+
+    /** {@code items}, where the engine owes {@code size} of them: one less would pair wrong. */
+    public static <T extends @Nullable Object> List<T> sized(List<T> items, int size) {
+        if (items.size() != size) {
+            throw unread();
+        }
+        return items;
+    }
+
+    /** {@code place}, where the engine owes one from {@code first} to {@code last}, both included. */
+    public static int within(int place, int first, int last) {
+        if (place < first || place > last) {
+            throw unread();
+        }
+        return place;
     }
 
     /** What {@code made} makes of each item of the list {@code value} is. */

@@ -28,11 +28,7 @@ public final class Export {
         signal = Word.read(Signal.values(), call(frame, held, "signal").word());
         records = call(frame, held, "records").counted();
         host = call(frame, held, "host").answered();
-        byte[] sent = call(frame, held, "body").answeredBytes();
-        if (sent == null) {
-            throw Json.unread();
-        }
-        body = sent;
+        body = Json.there(call(frame, held, "body").answeredBytes());
         Lent lent = new Lent();
         int secrets = call(frame, held, "secrets").counted();
         for (int place = 0; place < secrets; place++) {
@@ -68,10 +64,7 @@ public final class Export {
     }
 
     private static Map.Entry<String, SecretText> header(@Nullable Object item, Lent lent) {
-        List<@Nullable Object> pair = Json.list(item);
-        if (pair.size() != 2) {
-            throw Json.unread();
-        }
+        List<@Nullable Object> pair = Json.sized(Json.list(item), 2);
         String name = Json.text(pair.get(0));
         return new AbstractMap.SimpleImmutableEntry<>(name, lent.text(pair.get(1)));
     }

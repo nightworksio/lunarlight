@@ -152,11 +152,7 @@ public final class Zone implements AutoCloseable {
     }
 
     private static List<Stretch> stretches(@Nullable Object read, int asked) {
-        List<Stretch> stretches = Json.each(read, Stretch::new);
-        if (stretches.size() != asked) {
-            throw Json.unread();
-        }
-        return stretches;
+        return Json.sized(Json.each(read, Stretch::new), asked);
     }
 
     /** Frees what the engine holds of it. A zone that is closed answers nothing more. */

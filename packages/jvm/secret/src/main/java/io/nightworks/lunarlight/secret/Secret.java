@@ -203,10 +203,17 @@ public final class Secret {
     }
 
     private static byte[] hashed(byte[] value) {
+        return digest("SHA-256").digest(value);
+    }
+
+    /**
+     * What hashes as {@code algorithm} says. Every Java and every Android has the one that is asked
+     * for, and where a runtime had none, nothing would be compared.
+     */
+    static MessageDigest digest(String algorithm) {
         try {
-            return MessageDigest.getInstance("SHA-256").digest(value);
+            return MessageDigest.getInstance(algorithm);
         } catch (NoSuchAlgorithmException missing) {
-            // Every Java and every Android has it.
             throw new IllegalStateException(missing);
         }
     }

@@ -214,11 +214,7 @@ public final class Tag {
 
     /** The one of {@code tags} the engine chose, by its place. */
     static Tag placed(List<Tag> tags, @Nullable Object at) {
-        int place = Json.count(at);
-        if (place < 0 || place >= tags.size()) {
-            throw Json.unread();
-        }
-        return tags.get(place);
+        return tags.get(Json.within(Json.count(at), 0, tags.size() - 1));
     }
 
     static List<Object> texts(List<?> all) {

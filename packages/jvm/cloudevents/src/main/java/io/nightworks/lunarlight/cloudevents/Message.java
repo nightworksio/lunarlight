@@ -127,11 +127,7 @@ public final class Message {
     public static Event readEvent(byte[] document, Limits limits) {
         Given.here(document, "document");
         Given.here(limits, LIMITS);
-        List<Event> events = document(EVENT_JSON, document, limits);
-        if (events.size() != 1) {
-            throw Json.unread();
-        }
-        return events.get(0);
+        return Json.sized(document(EVENT_JSON, document, limits), 1).get(0);
     }
 
     /** The events a JSON list is, refused as {@link #read} refuses a message. */

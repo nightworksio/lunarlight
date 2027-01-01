@@ -106,6 +106,69 @@ class AnswerTest {
     }
 
     @Test
+    void whatTheEngineOwesIsThereAndAsManyAsItOwes() {
+        assertEquals("a", Json.there("a"));
+        fault(() -> Json.there(null));
+        List<String> two = Arrays.asList("a", "b");
+        assertEquals(two, Json.sized(two, 2));
+        fault(() -> Json.sized(two, 1));
+        fault(() -> Json.sized(two, 3));
+        for (int place = 3; place <= 5; place++) {
+            assertEquals(place, Json.within(place, 3, 5));
+        }
+        fault(() -> Json.within(2, 3, 5));
+        fault(() -> Json.within(6, 3, 5));
+        fault(() -> Json.within(0, 0, -1));
+    }
+
+    @Test
+    void aTextIsReadWithWhatItEscapes() {
+        assertEquals(
+                "\" \\ / \b \f \n \r \t \u00e9 \u00c9",
+                Json.read("\"\\\" \\\\ \\/ \\b \\f \\n \\r \\t \\u00e9 \\u00C9\""));
+        String written = Json.write("\"\\\n\u001f\u00e9");
+        assertEquals("\"\\\"\\\\\\u000a\\u001f\u00e9\"", written);
+        assertEquals("\"\\\n\u001f\u00e9", Json.read(written));
+    }
+
+    @Test
+    void whatIsNoJsonIsNoAnswer() {
+        for (String broken :
+                new String[] {
+                    "",
+                    " ",
+                    "{} {}",
+                    "{\"a\" 1}",
+                    "{\"a\":1",
+                    "{\"a\":1 \"b\":2}",
+                    "{a:1}",
+                    "[1",
+                    "[1 2]",
+                    "[1,]",
+                    "tru",
+                    "nul",
+                    "folse",
+                    "1-",
+                    "--1",
+                    "a",
+                    "\"a",
+                    "\"\\",
+                    "\"\\x\"",
+                    "\"\\u00g0\"",
+                    "\"\\u00"
+                }) {
+            fault(() -> Json.read(broken));
+        }
+    }
+
+    @Test
+    void aValueIsReadAsDeepAsOneMayBeAndNoDeeper() {
+        String deepest = "[".repeat(513) + "]".repeat(513);
+        assertEquals(deepest, Json.write(Json.read(deepest)));
+        fault(() -> Json.read("[" + deepest + "]"));
+    }
+
+    @Test
     void aQuestionForAnotherPortIsNotAnswered() {
         String asked = "{\"port\":\"http\",\"call\":\"send\"}";
         assertEquals("send", Answer.asked(asked, "http", "send").text("call"));

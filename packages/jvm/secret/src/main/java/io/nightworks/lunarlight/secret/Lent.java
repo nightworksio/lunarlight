@@ -11,7 +11,6 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -67,10 +66,7 @@ public final class Lent {
     }
 
     private Secret lent(int place) {
-        if (place < 0 || place >= secrets.size()) {
-            throw Json.unread();
-        }
-        return secrets.get(place);
+        return secrets.get(Json.within(place, 0, secrets.size() - 1));
     }
 
     /** The secrets as handles of {@code frame}, in the order they were named. */
@@ -83,27 +79,21 @@ public final class Lent {
         return handles;
     }
 
-    /** What {@code use} makes of the value of {@code secret}, a copy that is wiped after. */
-    public static <T> T value(Secret secret, Function<byte[], T> use) {
-        Given.here(secret, SECRET);
-        Given.here(use, "use");
-        return secret.lent(use);
-    }
-
     /** The secret the engine hands back as {@code handle}, under its name and with its hosts. */
     public static Secret back(Frame frame, Handle handle) {
         Given.here(frame, FRAME);
         Given.here(handle, "handle");
-        byte[] value = frame.call("lunarlight_secret_expose").handle(handle).answeredBytes();
-        if (value == null) {
-            throw Json.unread();
-        }
+        byte[] value = exposed(frame, handle);
         Secret secret = Secret.of(value);
         Arrays.fill(value, (byte) 0);
         String name = frame.call("lunarlight_secret_name").handle(handle).answeredOrNone();
         String bound = frame.call("lunarlight_secret_bound").handle(handle).answeredOrNone();
         secret = name == null ? secret : secret.withName(name);
         return bound == null ? secret : secret.boundTo(Bound.read(Answer.of(Json.read(bound))));
+    }
+
+    private static byte[] exposed(Frame frame, Handle handle) {
+        return Json.there(frame.call("lunarlight_secret_expose").handle(handle).answeredBytes());
     }
 
     /**
@@ -120,11 +110,7 @@ public final class Lent {
         for (int place = 0; place < count; place++) {
             Handle one = frame.call("lunarlight_secret_list_secret").handle(list).number(place).made(FREE);
             try {
-                byte[] value = frame.call("lunarlight_secret_expose").handle(one).answeredBytes();
-                if (value == null) {
-                    throw Json.unread();
-                }
-                values.add(value);
+                values.add(exposed(frame, one));
             } finally {
                 one.close();
             }
