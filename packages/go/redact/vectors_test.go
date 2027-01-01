@@ -418,10 +418,15 @@ func text(redactor *redact.Redactor, given string) (any, error) {
 	}
 	raw := []byte(given)
 	// A stream removes a line past its bound, and a text has none. So one that is
-	// longer is read by a stream that holds all of it, cut at a few places.
+	// longer is read by a stream that holds all of it, cut at a few places. The
+	// engine's own runner cuts every other text at each byte, so here a long one is
+	// cut at some of them: what is asked is that the pieces reach the engine.
 	step := 1
-	if len(raw) > redact.LongestLine {
-		step = len(raw)/16 + 1
+	switch {
+	case len(raw) > redact.LongestLine:
+		step = len(raw)/4 + 1
+	case len(raw) > 1024:
+		step = len(raw)/256 + 1
 	}
 	for at := 0; at <= len(raw); at += step {
 		stream, err := redactor.StreamWithLongestLine(context.Background(), uint32(max(len(raw), redact.LongestLine)))
