@@ -15,7 +15,11 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 # In bytes, gzipped. A budget is raised on purpose, in the change that needs
-# it. Each is the size of the build and 5% more. Most of redact
+# it. Those of redact, session, token, webauthn and redact with webhook are
+# the size of the build and about 1% more, and the others leave more room.
+# Every module carries lunarlight-withheld, which takes a credential out of
+# an error's words, and writes what an error says more as JSON; session and
+# token hand a credential they made beside their JSON. Most of redact
 # is the regex compiler its callers' patterns need, and Aho-Corasick.
 # openid holds the rules of an ID token and their claim patterns, and the
 # ECDSA on P-256 and P-384, the RSA and the Ed25519 a token may be signed
@@ -28,18 +32,18 @@ cd "$(dirname "$0")/../.."
 budget() {
   case "$1" in
     openid) echo 245000 ;;
-    redact) echo 318500 ;;
+    redact) echo 352700 ;;
     webhook) echo 239500 ;;
     webhook-id-token) echo 295000 ;;
     webhook-sign) echo 290000 ;;
     statement) echo 165000 ;;
-    session) echo 78800 ;;
-    token) echo 193700 ;;
-    webauthn) echo 260700 ;;
+    session) echo 101100 ;;
+    token) echo 223900 ;;
+    webauthn) echo 290400 ;;
     auth) echo 500000 ;;
     webhook-id-token,webhook-sign) echo 332500 ;;
     # SPEC 2.3: what a Worker that redacts and verifies carries.
-    redact,webhook) echo 448000 ;;
+    redact,webhook) echo 470300 ;;
     *) return 1 ;;
   esac
 }
