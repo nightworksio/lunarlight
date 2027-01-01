@@ -93,7 +93,9 @@ class Tools(unittest.TestCase):
         # machine, and the wac that `just wit` composes the component with.
         # The notices of a wheel for Windows are written on Windows.
         both = {"linux-aarch64", "darwin-aarch64"}
-        self.assertEqual(built, {"cargo-about": both | {"windows-x86_64"}} | {tool: both for tool in [
+        # The extension's archives for Linux are linked by cargo-zigbuild, on
+        # a runner of each processor.
+        self.assertEqual(built, {"cargo-about": both | {"windows-x86_64"}, "cargo-zigbuild": {"linux-aarch64"}} | {tool: both for tool in [
             "cargo-llvm-cov", "cargo-deny", "cargo-audit", "gitleaks", "actionlint", "zizmor", "typos",
             "wasm-bindgen", "wasm-bindgen-test-runner", "wac"]})
 
