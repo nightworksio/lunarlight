@@ -507,7 +507,7 @@ mod tests {
     /// Two hours after `made` was last modified, when whatever its test
     /// made is older than [`HOUR`].
     fn later(made: &Scratch) -> SystemTime {
-        touched(made) + HOUR * 2
+        touched(made).checked_add(Duration::from_hours(2)).unwrap()
     }
 
     /// A prefix no other test sweeps by: the name drawn for `made`.
