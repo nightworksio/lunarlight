@@ -66,8 +66,10 @@
 //! graphemes it sees. [`Measure`] counts each, so a text is held to a
 //! limit in the unit the limit is set in.
 //!
-//! A grapheme is Unicode's extended grapheme cluster, which a column cannot
-//! be counted in: it is known only from the characters around it.
+//! A grapheme is Unicode's extended grapheme cluster, which a column cannot be
+//! counted in: it is known only from the characters around it. It ends where
+//! `lunarlight-unicode` says, by the Unicode its tables are of, so a text
+//! measured here is cut where `lunarlight-shown` cuts it.
 //!
 //! # Text from bytes
 //!
