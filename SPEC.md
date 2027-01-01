@@ -843,9 +843,10 @@ binding, package, vector and tool lives.
   the same pushes, the nightly runs are on `main`, and Dependabot's
   updates are made against it. The `ci-red` issue lists each watched
   workflow whose latest run on `main` is red, until it is green again.
-- Line coverage: 100% of lines, over every crate, the architecture tooling
-  included. Nothing is excluded; a crate that cannot run where the suite
-  runs is excluded by name in `.github/scripts/coverage.sh`, with the reason.
+- Line coverage: 100% of the lines the host compiles, over every crate, the
+  architecture tooling included. The glue that compiles for wasm32 alone is
+  held by its mutants in its own host, and a function of it with no mutant
+  is named, with what runs it, in `.cargo/mutants-wasm.toml`.
   `ext-lunarlight`'s own code is held to the same floor in `php.yml`, the
   lines its PHP suite runs through the library `cargo llvm-cov` built
   (`php-ext.sh coverage`); the crates it reaches are measured where they

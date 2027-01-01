@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
-# Every line of the workspace is run by the suite: the floor is 100% of
+# Every line the host compiles is run by the suite: the floor is 100% of
 # lines, over every crate, the architecture tooling and its binary included.
-# Nothing is excluded, and every feature is on, so the code behind a feature
-# that is off by default is held to the floor too. A crate that is a
-# stub has no line to miss, and
-# a crate that cannot be run where the suite runs is excluded here, by name,
-# with the reason beside it.
+# No crate is excluded, and every feature is on, so the code behind a feature
+# that is off by default is held to the floor too. A crate that is a stub has
+# no line to miss.
+#
+# The glue that compiles for wasm32 alone is not measured here, as llvm-cov
+# sees no line of it: the files .cargo/mutants-wasm.toml lists. Each is
+# mutated in its own host in place of that, where a mutant no test notices
+# fails the run, and a function of theirs with no mutant is named
+# (mutants-wasm.py unmutated).
 #
 # A line is run when any instance of its function runs it. A function that
 # is compiled more than once (a generic function per instance, and every
