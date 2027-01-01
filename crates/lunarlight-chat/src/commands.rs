@@ -7,7 +7,7 @@
 //! the list is gone and one kept keeps its id
 //! (<https://discord.com/developers/docs/interactions/application-commands#bulk-overwrite-global-application-commands>).
 
-use lunarlight_http::{Method, Request, Response, SecretText};
+use lunarlight_http::{Method, Request, Response};
 use lunarlight_json::{Limits, New, Node, Options, parse_unique};
 
 use crate::act::{segment, under};
