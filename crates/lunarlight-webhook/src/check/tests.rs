@@ -1,33 +1,15 @@
-use std::future::ready;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use jiff::Timestamp;
-use lunarlight_crypto::CryptoError;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_encoding::{encode_base64url, encode_hex};
 use lunarlight_secret::Secret;
-use lunarlight_testkit::{StoppedClock, answered};
+use lunarlight_testkit::{FakeCrypto, StoppedClock, answered};
 use serde_json::json;
 
 use super::*;
 use crate::scheme::Encoding;
 use crate::{openid, vendors};
-
-/// A verifier that refuses every key, as one does that does not check the
-/// algorithm at all, or takes no key of the size it is handed.
-struct Refusing;
-
-impl Verifier for Refusing {
-    fn verify(
-        &self,
-        algorithm: lunarlight_crypto::Algorithm,
-        _key: VerifyingKey<'_>,
-        _message: &[u8],
-        _signature: &[u8],
-    ) -> impl Future<Output = Result<bool, CryptoError>> + Send {
-        ready(Err(CryptoError::Unsupported { algorithm }))
-    }
-}
 
 fn at() -> StoppedClock {
     StoppedClock::at(Timestamp::from_second(1_800_000_000).unwrap())
@@ -35,9 +17,16 @@ fn at() -> StoppedClock {
 
 fn refused(scheme: &Scheme<'_>, headers: &[(&str, &str)], keys: &Keys) -> Option<Refused> {
     let headers = Headers::received(headers.iter().copied());
-    answered(verify(&Refusing, scheme, &headers, b"{}", keys, &at()))
-        .unwrap()
-        .err()
+    answered(verify(
+        &FakeCrypto::refusing(),
+        scheme,
+        &headers,
+        b"{}",
+        keys,
+        &at(),
+    ))
+    .unwrap()
+    .err()
 }
 
 #[test]
@@ -89,7 +78,7 @@ fn a_token_whose_key_the_verifier_refuses_cannot_be_used() {
     let headers = Headers::received([("authorization", format!("Bearer {token}"))]);
     let expected = openid::Expected::google("https://hooks.example", "push@example.com");
     let clock = Counting::default();
-    let verified = openid::verify(&Refusing, &headers, &keys, &expected, &clock);
+    let verified = openid::verify(&FakeCrypto::refusing(), &headers, &keys, &expected, &clock);
     assert_eq!(
         answered(verified).unwrap().err(),
         Some(Refused::UnusableKey)
