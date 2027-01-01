@@ -169,18 +169,6 @@ pub(crate) fn part_wait(what: &dyn Says, seconds: impl Into<Whole>) -> Message<'
         .public("seconds", seconds)
 }
 
-/// A registry is where images are kept.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_unasked() -> Sentence<'static> {
-    Sentence::plain("oci.explained.unasked", "Nothing was asked of the registry.")
-}
-
-/// A registry is where images are kept.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_refused() -> Sentence<'static> {
-    Sentence::plain("oci.explained.refused", "Nothing the registry answered was used.")
-}
-
 /// An image is named by a reference, at a registry, for a platform.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_written_what() -> Sentence<'static> {
@@ -275,34 +263,4 @@ pub(crate) const fn explained_too_many_what() -> Sentence<'static> {
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_too_many_todo() -> Sentence<'static> {
     Sentence::plain("oci.explained.too_many.todo", "Raise the limit on tags or repositories, or name another repository.")
-}
-
-/// A registry is where images are kept.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_unanswered_what() -> Sentence<'static> {
-    Sentence::plain("oci.explained.unanswered.what", "The registry did not answer.")
-}
-
-/// The request is the one sent to the registry.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_unanswered_means() -> Sentence<'static> {
-    Sentence::plain("oci.explained.unanswered.means", "The request may or may not have reached it.")
-}
-
-/// A registry is where images are kept.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_unanswered_todo() -> Sentence<'static> {
-    Sentence::plain("oci.explained.unanswered.todo", "Check that the registry can be reached from here, then try again.")
-}
-
-/// The answer is the registry's.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_unread_what() -> Sentence<'static> {
-    Sentence::plain("oci.explained.unread.what", "The registry's answer cannot be read.")
-}
-
-/// A registry is where images are kept.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_unread_todo() -> Sentence<'static> {
-    Sentence::plain("oci.explained.unread.todo", "Try again later, and report the registry if it answers the same.")
 }

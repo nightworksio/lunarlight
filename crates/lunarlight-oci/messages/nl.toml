@@ -157,16 +157,6 @@ message = "{$what}; het vraagt om {$seconds :integer useGrouping=never}s met rus
 state = "draft"
 source = "f6ff410238a8f075"
 
-[explained.unasked]
-message = "Er is niets aan het register gevraagd."
-state = "draft"
-source = "3c55ca0f894d861e"
-
-[explained.refused]
-message = "Niets van wat het register antwoordde is gebruikt."
-state = "draft"
-source = "680cbc1497d3b665"
-
 [explained.written.what]
 message = "Het image, het register of het platform is niet geschreven zoals een register het leest."
 state = "draft"
@@ -246,28 +236,3 @@ source = "1a795e1c519f104a"
 message = "Verhoog de limiet op tags of repositories, of noem een andere repository."
 state = "draft"
 source = "301e37db8e4a87d0"
-
-[explained.unanswered.what]
-message = "Het register antwoordde niet."
-state = "draft"
-source = "42e9d2662b4ec3c2"
-
-[explained.unanswered.means]
-message = "Het verzoek is misschien wel, misschien niet aangekomen."
-state = "draft"
-source = "467b60642b39bd62"
-
-[explained.unanswered.todo]
-message = "Controleer dat het register van hieruit te bereiken is, en probeer het dan opnieuw."
-state = "draft"
-source = "93765979bf10f954"
-
-[explained.unread.what]
-message = "Het antwoord van het register kan niet worden gelezen."
-state = "draft"
-source = "b669a2491a38cb49"
-
-[explained.unread.todo]
-message = "Probeer het later opnieuw, en meld het register als het hetzelfde antwoordt."
-state = "draft"
-source = "953d1cd87b37e0e6"
