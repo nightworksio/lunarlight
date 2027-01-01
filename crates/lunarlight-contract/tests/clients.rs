@@ -9,9 +9,10 @@
 use std::convert::Infallible;
 use std::sync::{Mutex, PoisonError};
 
-use lunarlight_contract::{Client, Contract, Described, Error, Language, Operation, Typed, Types};
+use lunarlight_contract::{Client, Contract, Described, Error, Language, Operation, Typed};
 use lunarlight_json::New;
 use lunarlight_testkit::answered;
+use lunarlight_typed::Types;
 
 use self::contract::client::{self as rust, Answer, Request, Transport};
 use self::contract::types;

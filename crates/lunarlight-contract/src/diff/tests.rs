@@ -309,7 +309,7 @@ fn a_type_reached_through_another_is_judged_as_the_one_that_names_it() {
     impl Typed for NoteOfLess {
         const NAME: &str = "Note";
         const SCHEMA: &str = NoteOfOwner::SCHEMA;
-        fn uses(types: &mut crate::Types) {
+        fn uses(types: &mut lunarlight_typed::Types) {
             types.add::<OwnerLess>();
         }
     }
@@ -343,7 +343,7 @@ fn a_type_no_operation_reaches_breaks_none() {
     let unused = contract([Operation::delete("forget", "/notes/{id}")])
         .taking(
             &{
-                let mut types = crate::Types::default();
+                let mut types = lunarlight_typed::Types::default();
                 types.add::<Page>();
                 types
             },
@@ -353,7 +353,7 @@ fn a_type_no_operation_reaches_breaks_none() {
     let unused_less = contract([Operation::delete("forget", "/notes/{id}")])
         .taking(
             &{
-                let mut types = crate::Types::default();
+                let mut types = lunarlight_typed::Types::default();
                 types.add::<PageLess>();
                 types
             },
