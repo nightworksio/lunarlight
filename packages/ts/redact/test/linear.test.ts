@@ -73,6 +73,14 @@ test('twice the text is twice the work', () => {
     }
 });
 
+test('a key before an operator is not read up to the blank for each in the line', () => {
+    const keys = new Redactor({ shapes: [] });
+    for (const part of ['token:>', 'token:{']) {
+        const work = (length: number) => looks(() => keys.text(repeated(part, length)));
+        expect(work(4_200), part).toBeLessThan((work(2_100) * 5) / 2);
+    }
+});
+
 test('a line with no escape is looked along once for each reading, and not read', () => {
     const plain = 'a plain line '.repeat(8);
     const work = (...values: string[]) => {
