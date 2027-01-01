@@ -138,7 +138,7 @@ test('the table is read with every component in its layer and at its rank', () =
     expect(placed.get('activitypub')).toEqual({ layer: 2, rank: 1 });
     expect(placed.get('chat')).toEqual({ layer: 2, rank: 2 });
     expect(placed.get('cassette')).toEqual({ layer: 4, rank: 0 });
-    expect(placed.get('testkit')).toEqual({ layer: 4, rank: 0 });
+    expect(placed.get('testkit')).toEqual({ layer: 4, rank: 1 });
     expect(placed.get('crypto')).toEqual({ layer: 1, rank: 2 });
     expect(placed.get('crypto-rustcrypto')).toEqual({ layer: 1, rank: 3 });
     expect(placed.get('store-fastly-kv')).toEqual({ layer: 3, rank: 1 });
