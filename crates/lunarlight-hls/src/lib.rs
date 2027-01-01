@@ -48,6 +48,10 @@
 //! - [`Playlist::rewrite`] writes the text again with the addresses a
 //!   caller replaces, such as a proxy's, and every other byte as it was
 //!   read.
+//! - [`read_every`] finds every address a player might, in a text that need
+//!   not be a playlist: each line, and each quoted `URI` of a tag, known or
+//!   not. [`Every::rewrite`] writes the text again, for a proxy whose player
+//!   takes what the RFC refuses.
 //!
 //! # What is held, and what is not
 //!
@@ -119,6 +123,7 @@
 
 mod attributes;
 mod error;
+mod every;
 // Written by the generator, and laid out as it lays a file out.
 #[rustfmt::skip]
 mod messages;
@@ -135,6 +140,7 @@ mod variables;
 mod write;
 
 pub use error::{Error, Kind};
+pub use every::{Every, read_every};
 pub use options::{Limits, Options};
 pub use playlist::{Address, Attribute, Playlist, PlaylistKind, Role, Skip, Skipped, Tag};
 pub use read::read;

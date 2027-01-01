@@ -23,10 +23,10 @@ const HEADER: &str = "#EXTM3U";
 const TAG: &str = "#EXT";
 
 /// The tag a variant is, whose address is the line after it.
-const VARIANT: &str = "EXT-X-STREAM-INF";
+pub(crate) const VARIANT: &str = "EXT-X-STREAM-INF";
 
 /// The tag a variable is defined with.
-const DEFINE: &str = "EXT-X-DEFINE";
+pub(crate) const DEFINE: &str = "EXT-X-DEFINE";
 
 /// The attributes of `EXT-X-DEFINE` that name its variable. They are
 /// names, which no reference is replaced in.
@@ -58,13 +58,7 @@ const NAMING: [&str; 3] = ["NAME", "IMPORT", "QUERYPARAM"];
 /// ```
 pub fn read<'t>(bytes: &'t [u8], options: &Options) -> Result<Playlist<'t>, Error> {
     let limits = options.limits;
-    if bytes.len() > limits.most_bytes() {
-        let read = bytes.get(..limits.most_bytes()).unwrap_or_default();
-        let limit = limits.most_bytes();
-        return Err(Error::in_bytes(Kind::TooLarge { limit }, read, limit));
-    }
-    let text = std::str::from_utf8(bytes)
-        .map_err(|error| Error::in_bytes(Kind::Encoding, bytes, error.valid_up_to()))?;
+    let text = opened(bytes, limits)?;
     if text.starts_with('\u{feff}') {
         return Err(Error::new(Kind::ByteOrderMark, text, 0));
     }
@@ -73,9 +67,7 @@ pub fn read<'t>(bytes: &'t [u8], options: &Options) -> Result<Playlist<'t>, Erro
     }
     let exposed = options.address.as_ref().map(SecretText::expose);
     let base = exposed.as_deref().map(String::as_str);
-    if base.is_some_and(|base| reference::split(base).scheme.is_none()) {
-        return Err(Error::new(Kind::RelativeBase, text, 0));
-    }
+    based(base, text)?;
     let mut reader = Reader {
         text,
         options,
@@ -112,6 +104,26 @@ pub fn read<'t>(bytes: &'t [u8], options: &Options) -> Result<Playlist<'t>, Erro
         reader.line(line.number, line.content)?;
     }
     reader.finish(limits)
+}
+
+/// The text of `bytes`, within the bytes `limits` allow.
+pub(crate) fn opened(bytes: &[u8], limits: Limits) -> Result<&str, Error> {
+    let limit = limits.most_bytes();
+    if bytes.len() > limit {
+        let read = bytes.get(..limit).unwrap_or_default();
+        return Err(Error::in_bytes(Kind::TooLarge { limit }, read, limit));
+    }
+    std::str::from_utf8(bytes)
+        .map_err(|error| Error::in_bytes(Kind::Encoding, bytes, error.valid_up_to()))
+}
+
+/// Refuses a `base` that `text` was fetched from and nothing can be resolved
+/// against.
+pub(crate) fn based(base: Option<&str>, text: &str) -> Result<(), Error> {
+    if base.is_some_and(|base| reference::split(base).scheme.is_none()) {
+        return Err(Error::new(Kind::RelativeBase, text, 0));
+    }
+    Ok(())
 }
 
 /// Where the first control character of `text` is that is not a line end:

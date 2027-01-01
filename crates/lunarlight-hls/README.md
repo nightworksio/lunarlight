@@ -50,6 +50,10 @@ once, as the RFC answers it.
 - `Playlist::rewrite` writes the text again with the addresses a
   caller replaces, such as a proxy's, and every other byte as it was
   read.
+- `read_every` finds every address a player might, in a text that need
+  not be a playlist: each line, and each quoted `URI` of a tag, known or
+  not. `Every::rewrite` writes the text again, for a proxy whose player
+  takes what the RFC refuses.
 
 ## What is held, and what is not
 
