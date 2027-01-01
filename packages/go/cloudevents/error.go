@@ -83,7 +83,11 @@ func (e *Error) Unwrap() error { return e.said }
 // [*Error], and a request or a fault as it is.
 func raised(err error) error {
 	var said *lunarlight.Error
-	if !errors.As(err, &said) || errors.Is(err, lunarlight.ErrRequest) || errors.Is(err, lunarlight.ErrFault) {
+	if !errors.As(err, &said) {
+		return err
+	}
+	switch said.Kind() {
+	case lunarlight.Request, lunarlight.Unanswered, lunarlight.Fault:
 		return err
 	}
 	detail := said.Detail()

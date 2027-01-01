@@ -230,17 +230,13 @@ func New(ctx context.Context, id, source, eventType string, options ...Option) (
 	if err := made.legible(); err != nil {
 		return Event{}, err
 	}
-	event, err := native.Run(ctx, component, func(f *native.Frame) (Event, error) {
-		if _, err := f.Call("lunarlight_cloudevents_checked", f.JSON(made), f.OutBuffer()); err != nil {
-			return Event{}, err
-		}
-		var checked parts
-		if err := f.TakeJSON(&checked); err != nil {
-			return Event{}, err
-		}
-		return eventOf(checked), nil
+	checked, err := native.Run(ctx, component, func(f *native.Frame) (parts, error) {
+		return native.JSONOf[parts](f, "lunarlight_cloudevents_checked", f.JSON(made))
 	})
-	return event, raised(err)
+	if err != nil {
+		return Event{}, raised(err)
+	}
+	return eventOf(checked), nil
 }
 
 // legible refuses a text that is no UTF-8, which encoding/json would write

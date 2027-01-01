@@ -2,7 +2,6 @@ package cloudevents
 
 import (
 	"context"
-	"encoding/base64"
 	"fmt"
 	"io"
 	"log/slog"
@@ -90,29 +89,21 @@ func messageOf(ctx context.Context, mode Mode, events ...Event) (Message, error)
 	for _, event := range events {
 		written = append(written, event.parts())
 	}
-	message, err := native.Run(ctx, component, func(f *native.Frame) (Message, error) {
-		_, err := f.Call("lunarlight_cloudevents_message", f.Text(string(mode)), f.JSON(written), f.OutBuffer())
-		if err != nil {
-			return Message{}, err
-		}
-		var sent struct {
-			Headers [][2]string `json:"headers"`
-			Body    string      `json:"body"`
-		}
-		if err := f.TakeJSON(&sent); err != nil {
-			return Message{}, err
-		}
-		body, err := base64.StdEncoding.DecodeString(sent.Body)
-		if err != nil {
-			return Message{}, native.Fault("the engine answered a body that is not base64")
-		}
-		message := Message{Header: http.Header{}, Body: body}
-		for _, header := range sent.Headers {
-			message.Header.Add(header[0], header[1])
-		}
-		return message, nil
+	type message struct {
+		Headers [][2]string `json:"headers"`
+		Body    []byte      `json:"body"`
+	}
+	sent, err := native.Run(ctx, component, func(f *native.Frame) (message, error) {
+		return native.JSONOf[message](f, "lunarlight_cloudevents_message", f.Text(string(mode)), f.JSON(written))
 	})
-	return message, raised(err)
+	if err != nil {
+		return Message{}, raised(err)
+	}
+	made := Message{Header: http.Header{}, Body: sent.Body}
+	for _, header := range sent.Headers {
+		made.Header.Add(header[0], header[1])
+	}
+	return made, nil
 }
 
 // WriteJSON is event as a JSON document, compact.
@@ -152,25 +143,21 @@ func Read(ctx context.Context, header http.Header, body []byte, limits Limits) (
 			own = append(own, [2]string{name, value})
 		}
 	}
-	received, err := native.Run(ctx, component, func(f *native.Frame) (Received, error) {
-		_, err := f.Call("lunarlight_cloudevents_received", f.JSON(own), f.Bytes(body), f.JSON(limits.bounded()), f.OutBuffer())
-		if err != nil {
-			return Received{}, err
-		}
-		var read struct {
-			Mode   Mode    `json:"mode"`
-			Events []parts `json:"events"`
-		}
-		if err := f.TakeJSON(&read); err != nil {
-			return Received{}, err
-		}
-		received := Received{Mode: read.Mode, Events: make([]Event, 0, len(read.Events))}
-		for _, event := range read.Events {
-			received.Events = append(received.Events, eventOf(event))
-		}
-		return received, nil
+	type message struct {
+		Mode   Mode    `json:"mode"`
+		Events []parts `json:"events"`
+	}
+	read, err := native.Run(ctx, component, func(f *native.Frame) (message, error) {
+		return native.JSONOf[message](f, "lunarlight_cloudevents_received", f.JSON(own), f.Bytes(body), f.JSON(limits.bounded()))
 	})
-	return received, raised(err)
+	if err != nil {
+		return Received{}, raised(err)
+	}
+	received := Received{Mode: read.Mode, Events: make([]Event, 0, len(read.Events))}
+	for _, event := range read.Events {
+		received.Events = append(received.Events, eventOf(event))
+	}
+	return received, nil
 }
 
 // ReadJSON is the event document writes in JSON, read within limits. It
