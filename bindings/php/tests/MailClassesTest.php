@@ -88,7 +88,9 @@ final class MailClassesTest extends TestCase
         $vendors = $crate['VENDORS'];
         self::assertIsArray($vendors);
         $api = new ReflectionClass(Vendors\Api::class)->getConstants();
-        $named = array_diff(array_keys($vendors), ['KINDS']);
+        // What AWS's own errors are read by is its crate's, which the extension asks and does not name.
+        $own = static fn(string $name): bool => $name !== 'KINDS' && !str_starts_with($name, 'AWS_');
+        $named = array_filter(array_keys($vendors), $own);
         self::assertSame(self::keyed($vendors, array_flip($named)), self::keyed($api, array_flip($named)));
         $bases = [
             'POSTMARK_API' => 'https://api.postmarkapp.com', 'RESEND_API' => 'https://api.resend.com',
