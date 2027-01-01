@@ -98,6 +98,7 @@ namespace Lunarlight\Http {
             Request $signIn,
             ?string $carriedIn = null,
             ?int $refusedWith = null,
+            ?Bound $hosts = null,
         ): Session {
         }
 
@@ -109,8 +110,12 @@ namespace Lunarlight\Http {
          *
          * @throws ValueError as `signingIn()`
          */
-        public static function handed(Jar $jar, string $header, ?int $refusedWith = null): Session
-        {
+        public static function handed(
+            Jar $jar,
+            string $header,
+            ?int $refusedWith = null,
+            ?Bound $hosts = null,
+        ): Session {
         }
 
         /** Whether it is open: signed in to or handed over, and not ended since. */
