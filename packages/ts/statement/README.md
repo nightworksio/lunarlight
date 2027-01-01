@@ -31,6 +31,12 @@ A module that breaks off where it panicked is asked nothing more: that call and
 every later one throws an error of the kind `fault`, until a module started
 anew is handed over, and `whyNot()` says so.
 
+`requireWasm(module)`, or `useWasm(module, { required: true })`, requires the
+module from then on, for as long as the package is loaded, so its own reader
+never reads in the module's place: a module that is refused rejects with a
+`ModuleRequired`, whose `kind` is `module_required`, and `detect` and `read`
+throw one where they find no module in use.
+
 `year` is the year the file is read in, which settles a two-digit year: the
 reader reads no clock. `format` may be left out or `null`, and the file is
 then read as the format it is detected to be. `limits` lowers or raises what a

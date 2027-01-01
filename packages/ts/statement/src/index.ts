@@ -22,4 +22,5 @@ export type {
     Remark,
     Statement,
 } from './statement.ts';
-export { useWasm, whyNot } from './wasm.ts';
+export { VERSION, requireWasm, useWasm, whyNot } from './wasm.ts';
+export { ModuleRequired } from '@nightworksio/lunarlight-handoff';
