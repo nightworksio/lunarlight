@@ -549,8 +549,8 @@ which is recorded; whatever else it raises gives the send up, is raised by
 
 Clock: TypeAlias = Callable[[], datetime]
 """What a recorder reads the time from: called with nothing, it answers the
-instant it is, a ``datetime`` with its offset from UTC. One that raises is
-read as the first instant there is."""
+instant it is, a ``datetime`` with its offset from UTC. One that raises
+leaves what it would date undated."""
 
 
 def _now() -> datetime:
@@ -566,8 +566,8 @@ class Recorder:
 
     The clock is read before each call that may need the time, and once the
     client has answered, while nothing of the recorder is locked, so a clock
-    may call back into it. A clock that raises, or tells no instant, is not
-    raised: what it dates is dated at the first instant there is.
+    may call back into it. What a clock raises is not raised again: one that
+    raises, or tells no instant, leaves the recording undated.
 
     With ``timing`` it keeps how long each answer took, which is another time
     in every recording. With ``naming`` it writes the name of each secret in
