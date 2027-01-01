@@ -164,7 +164,7 @@ struct Found {
 /// use std::time::Duration;
 ///
 /// use lunarlight_queue::KvQueue;
-/// use lunarlight_testkit::{StoppedClock, FakeKv};
+/// use lunarlight_testkit::{FakeKv, StoppedClock};
 ///
 /// let minute = Duration::from_secs(60);
 /// assert!(KvQueue::new(FakeKv::default(), StoppedClock::default(), minute).is_ok());
@@ -185,7 +185,7 @@ struct Found {
 /// use std::time::Duration;
 ///
 /// use lunarlight_queue::KvQueue;
-/// use lunarlight_testkit::{StoppedClock, LaggingKv};
+/// use lunarlight_testkit::{LaggingKv, StoppedClock};
 ///
 /// let minute = Duration::from_secs(60);
 /// let queue = KvQueue::new(LaggingKv::new(1), StoppedClock::default(), minute);
