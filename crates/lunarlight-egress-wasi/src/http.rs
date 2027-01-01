@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use lunarlight_egress::{Egress, Failed, NoResolver, Policy, Timeout, Unkept};
 use lunarlight_http::{
-    BodyPieces, Headers, Http, HttpError, Method, Request, Response, Streamed, StreamedHttp,
-    UnansweredKind,
+    BodyPieces, Headers, Http, HttpError, Method, Request, Response, ShownHeaders, Streamed,
+    StreamedHttp, UnansweredKind,
 };
 use lunarlight_secret::SecretText;
 use wasip2::clocks::monotonic_clock::subscribe_duration;
@@ -33,6 +33,7 @@ pub struct WasiHttp {
     connect: Duration,
     idle: Duration,
     total: Option<Duration>,
+    shown: ShownHeaders,
 }
 
 /// A client that sends what `policy` allows, as far as the host can keep it.
@@ -49,6 +50,7 @@ pub fn client(policy: Policy) -> Result<Egress<WasiHttp, NoResolver>, Unkept> {
         connect: policy.connect.get(),
         idle: policy.idle.get(),
         total: policy.total.map(Timeout::get),
+        shown: policy.shown.clone(),
     };
     Egress::hosted(http, policy)
 }
@@ -140,7 +142,8 @@ impl WasiHttp {
         deadline.wait(&coming.subscribe())?;
         match coming.get() {
             Some(Ok(response)) => {
-                read(response.map_err(|error| failed(&error))?, request, deadline)
+                let response = response.map_err(|error| failed(&error))?;
+                read(response, request, deadline, &self.shown)
             }
             _ => Err(failed(&ErrorCode::HttpResponseIncomplete)),
         }
@@ -216,16 +219,18 @@ fn write(body: OutgoingBody, mut bytes: &[u8], deadline: &Deadline) -> Result<()
     Ok(())
 }
 
-/// `response` with its body still to be read, by `deadline`. The answer to a
-/// `HEAD` has none to read, whatever length it names.
+/// `response` with its body still to be read, by `deadline`, its headers held
+/// as `shown` shows them. The answer to a `HEAD` has none to read, whatever
+/// length it names.
 fn read(
     response: IncomingResponse,
     request: &Request,
     deadline: Deadline,
+    shown: &ShownHeaders,
 ) -> Result<Streamed, Failed> {
     // A value's bytes are read a character for each, as Fetch reads them,
     // so a byte past ASCII is read as every client reads it.
-    let headers = Headers::received_bytes(response.headers().entries());
+    let headers = Headers::received_bytes_showing(response.headers().entries(), shown);
     let head = Response::new(response.status(), headers, Vec::new()).within(request.reads());
     if !request.method.answered_with_body() {
         return Ok(Streamed::bare(head));
