@@ -229,6 +229,32 @@ impl<'t> Titles<'t> {
             {
                 links.push(caret);
             }
+            let image = match node {
+                Node::Image(Image { alt, title, .. }) => Some((alt, title.is_some())),
+                Node::ImageReference(ImageReference {
+                    alt,
+                    reference_kind,
+                    ..
+                }) => Some((alt, *reference_kind == ReferenceKind::Full)),
+                _ => None,
+            };
+            if let Some((alt, titled)) = image {
+                let mut owns = own(whole.start).filter(|_| titled);
+                let described = match (owns.next(), owns.next()) {
+                    (Some(title), None) => {
+                        real.push(title);
+                        title.label
+                    }
+                    _ => whole.end,
+                };
+                let inside = whole.start..described;
+                let held = numbers(&self.found, |title| title.label, &inside);
+                let mut held = self.found.get(held).into_iter().flatten();
+                let held = held.find(|title| title.end <= whole.end && !title.blanks.is_empty());
+                let title = held.map(|title| (Kind::UnclearTitle, title.label));
+                let link = self.described(alt, &whole);
+                unclear = unclear.or(title).or(link);
+            }
             match node {
                 Node::Link(link) => {
                     // Its text ends at the first bracket after all it holds.
@@ -240,30 +266,6 @@ impl<'t> Titles<'t> {
                     reference_kind: ReferenceKind::Full,
                     ..
                 }) => real.extend(own(whole.start).next()),
-                Node::Image(Image { alt, .. })
-                | Node::ImageReference(ImageReference { alt, .. }) => {
-                    let titled = match node {
-                        Node::Image(image) => image.title.is_some(),
-                        Node::ImageReference(image) => image.reference_kind == ReferenceKind::Full,
-                        _ => false,
-                    };
-                    let mut owns = own(whole.start).filter(|_| titled);
-                    let described = match (owns.next(), owns.next()) {
-                        (Some(title), None) => {
-                            real.push(title);
-                            title.label
-                        }
-                        _ => whole.end,
-                    };
-                    let inside = whole.start..described;
-                    let held = numbers(&self.found, |title| title.label, &inside);
-                    let mut held = self.found.get(held).into_iter().flatten();
-                    let held =
-                        held.find(|title| title.end <= whole.end && !title.blanks.is_empty());
-                    let title = held.map(|title| (Kind::UnclearTitle, title.label));
-                    let link = self.described(alt, &whole);
-                    unclear = unclear.or(title).or(link);
-                }
                 _ => {}
             }
         });
