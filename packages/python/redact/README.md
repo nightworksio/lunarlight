@@ -31,6 +31,11 @@ it. A name is shown where it is 1 to 64 ASCII letters, digits, `-`, `.` and
 `_`; any other, or none, is written as the marker, and so is one marker for
 values of different names.
 
+`replaced={"<user>": [name]}` writes a text of its own in place of the secrets
+listed under it. With `shortest_known=4`, no known value of fewer characters
+is looked for, as a short one stands in every text: it is shown, and
+`redactor.left_out` names each.
+
 With `references=Keys.none().named("secret")`, a secret's name under one
 of those keys (`secret = "API_TOKEN"`) is left, and so is a marker
 `[REDACTED:API_TOKEN]` standing alone, a name being words of capitals and

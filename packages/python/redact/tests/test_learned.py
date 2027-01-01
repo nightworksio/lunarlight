@@ -4,6 +4,7 @@ share them."""
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 from datetime import UTC, datetime
 
 import pytest
@@ -101,7 +102,26 @@ def test_values_are_let_go_by_the_system_s_clock_unless_held_for_good() -> None:
 
 
 def test_values_held_for_good_are_timed_again_by_the_clock_they_are_given() -> None:
-    learned = Learned(8).for_good()
-    learned.keep_until(Secret("hunter2hunter2"), datetime(1970, 1, 1, tzinfo=UTC))
-    timed = learned.timed(lambda: datetime(2026, 12, 14, 13, tzinfo=UTC))
+    timed = Learned(8).for_good().timed(lambda: datetime(2026, 12, 14, 13, tzinfo=UTC))
+    timed.keep_until(Secret("hunter2hunter2"), datetime(1970, 1, 1, tzinfo=UTC))
     assert timed.redactor().text("hunter2hunter2") == "hunter2hunter2"
+
+
+@pytest.mark.parametrize(
+    "setting",
+    [
+        lambda learned: learned.timed(lambda: datetime(2026, 12, 14, 13, tzinfo=UTC)),
+        lambda learned: learned.for_good(),
+        lambda learned: learned.margin(60),
+        lambda learned: learned.retained(60),
+        lambda learned: learned.crowded_past(2),
+        lambda learned: learned.spelled(),
+    ],
+    ids=["timed", "for_good", "margin", "retained", "crowded_past", "spelled"],
+)
+def test_a_setting_is_refused_once_a_value_is_learned(setting: Callable[[Learned], Learned]) -> None:
+    learned = setting(Learned(8))
+    learned.keep(Secret("hunter2hunter2"))
+    with pytest.raises(ValueError, match="set before the first is learned"):
+        setting(learned)
+    assert "hunter2hunter2" not in learned.redactor().text("hunter2hunter2")
