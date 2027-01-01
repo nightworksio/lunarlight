@@ -44,7 +44,8 @@ The dialect is five fields of numbers, `*`, ranges, steps after `*` or a
 range, and lists, with Sunday as `0` and `7`, or one of `@hourly`, `@daily`,
 `@midnight`, `@weekly`, `@monthly`, `@yearly` and `@annually`, in at most
 1024 bytes of UTF-8. Where both days are narrowed either is enough, and a
-field that starts with `*` is not narrowed.
+field that starts with `*` is not narrowed. A step of a whole hour or day,
+`*/60` or `*/24`, names the first value alone, and a longer one is refused.
 
 Names, `L`, `W`, `#`, `?`, a step after a single number, other shortcuts, a
 sixth field and an expression that names only days its months never have are

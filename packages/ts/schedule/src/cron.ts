@@ -5,7 +5,7 @@ import { cut, longerThan, lower, smallest, trimmed } from '@nightworksio/lunarli
 import { daysIn } from '@nightworksio/lunarlight-calendar';
 
 import { LAST_YEAR, type Wall, weekday } from './calendar.ts';
-import { BOUNDS, type Field, MOST_BYTES, ScheduleError } from './error.ts';
+import { BOUNDS, type Field, MOST_BYTES, MOST_STEPS, ScheduleError } from './error.ts';
 
 /**
  * The shortcuts an expression may be, each with the expression it stands for: the ones every cron
@@ -28,9 +28,9 @@ export const SHORTCUTS: Readonly<Record<string, string>> = {
  * Each field takes numbers, `*`, ranges `a-b`, steps `/n` after `*` or a range, and lists joined by
  * `,`; Sunday is both `0` and `7`. Where both the day of the month and the day of the
  * week are narrowed, either is enough, and a field that starts with `*` is not narrowed, as Vixie
- * cron reads it. Anything a dialect adds on top is refused with its reason, and so is a step after a
- * single number, such as `5/15`, which crons read as the one number, as up to the field's end, or
- * not at all.
+ * cron reads it. A step of a whole hour or day names the first value alone. Anything a dialect adds
+ * on top is refused with its reason, and so is a step after a single number, such as `5/15`, which
+ * crons read as the one number, as up to the field's end, or not at all.
  */
 export class Cron {
     readonly #fields: Readonly<Record<Field, ReadonlySet<number>>>;
@@ -199,7 +199,7 @@ function partValues(part: string, field: Field, low: number, high: number): numb
     let step: number | undefined;
     if (stepped !== undefined) {
         step = number(stepped, field);
-        if (step === 0 || step > high) {
+        if (step === 0 || step > MOST_STEPS[field]) {
             throw new ScheduleError('step', field);
         }
     }

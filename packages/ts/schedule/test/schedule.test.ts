@@ -14,6 +14,7 @@ import {
     ScheduleError,
     Stretch,
 } from '../src/index.ts';
+import { MOST_STEPS } from '../src/error.ts';
 import { DAYS_AHEAD } from '../src/quiet.ts';
 import { formatter, instant, wallOf } from '../src/zone.ts';
 
@@ -35,6 +36,7 @@ test("the constants are the crate's", () => {
     const table = tables('schedule');
     expect(table['MOST_BYTES']).toBe(MOST_BYTES);
     expect(table['MOST_MINUTES']).toBe(MOST_MINUTES);
+    expect(table['MOST_STEPS']).toEqual(Object.entries(MOST_STEPS));
     expect(table['SHORTCUTS']).toEqual(Object.entries(SHORTCUTS));
     expect(table['QUIET_DAYS_AHEAD']).toBe(DAYS_AHEAD);
 });
@@ -153,7 +155,7 @@ describe('Cron', () => {
             ],
             [
                 new ScheduleError('step', 'minute'),
-                'the minute field holds a step that is not 1 to 59, or one after a single number',
+                'the minute field holds a step that is not 1 to 60, or one after a single number',
             ],
             [new ScheduleError('never'), 'the expression names only days its months never have'],
             [new ScheduleError('window'), 'the window is not two times of day joined by -'],
