@@ -104,6 +104,17 @@ pub(crate) fn work_too_long(after: impl Into<Whole>, longest: impl Into<Whole>, 
         .private("reason", reason)
 }
 
+/// The work is one a program tries again where it fails. The numbers are milliseconds. The reason is what the application or a service said, in English.
+pub(crate) fn work_too_long_millis(after: impl Into<Whole>, longest: impl Into<Whole>, reason: &str) -> Message<'_> {
+    let after: Whole = after.into();
+    let longest: Whole = longest.into();
+    let english = format!("it asked to wait {after}ms, longer than the {longest}ms it may wait: {reason}");
+    Message::new("pace.work.too_long_millis", english)
+        .public("after", after)
+        .public("longest", longest)
+        .private("reason", reason)
+}
+
 /// A run is a piece of work of a program that sends many requests. The reason is one of the messages under `budget`.
 #[cfg(feature = "problem")]
 pub(crate) fn explained_budget_what<'m>(reason: &'m Sentence<'m>) -> Sentence<'m> {
