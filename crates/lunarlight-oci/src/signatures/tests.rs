@@ -63,6 +63,23 @@ fn index(manifests: &[(&str, &[u8])]) -> Vec<u8> {
     .into_bytes()
 }
 
+/// `manifest` with `artifact_type`, where it says one, and a config of the
+/// media type `config`.
+fn saying(manifest: &[u8], artifact_type: Option<&str>, config: &str) -> Vec<u8> {
+    let mut written: serde_json::Value = serde_json::from_slice(manifest).unwrap();
+    if let Some(artifact_type) = artifact_type {
+        written["artifactType"] = artifact_type.into();
+    }
+    written["config"]["mediaType"] = config.into();
+    written.to_string().into_bytes()
+}
+
+/// The listing of `manifests`, none with its type.
+fn untyped(manifests: &[&[u8]]) -> Vec<u8> {
+    let entries: Vec<(&str, &[u8])> = manifests.iter().map(|bytes| ("", *bytes)).collect();
+    index(&entries)
+}
+
 fn told(found: &[Signed]) -> Vec<(&'static str, String)> {
     let found = found.iter();
     found
@@ -186,6 +203,102 @@ fn what_the_registry_has_not_and_what_holds_no_layer_is_passed_over() {
         ],
     );
     assert_eq!(told(&found.unwrap()), [("bundle", "kept".to_owned())]);
+}
+
+#[test]
+fn a_referrer_listed_without_its_type_is_read_and_told_by_what_it_says() {
+    let kept = |bytes: &str| manifest(&[(SIGSTORE_BUNDLE, bytes)]);
+    let bill = "application/spdx+json";
+    for (artifact_type, config, signs) in [
+        (Some(SIGSTORE_BUNDLE), OCI_EMPTY, true),
+        (None, COSIGN_SIGNATURE, true),
+        // What the config says no more of, its layers do.
+        (None, OCI_EMPTY, true),
+        (Some(""), OCI_IMAGE_CONFIG, true),
+        (None, DOCKER_IMAGE_CONFIG, true),
+        (Some(bill), OCI_EMPTY, false),
+        (None, bill, false),
+    ] {
+        let one = saying(&kept("one"), artifact_type, config);
+        for listed in [untyped(&[&one]), index(&[(OCI_IMAGE_CONFIG, &one)])] {
+            let mut answers = vec![
+                response(200, &[], listed),
+                response(404, &[], ""),
+                response(404, &[], ""),
+                response(200, &[], one.clone()),
+            ];
+            if signs {
+                answers.push(response(200, &[], "one"));
+            }
+            let mut session = session(Limits::default());
+            let (found, asked) = driven(session.signatures(&subject()), answers);
+            assert_eq!(
+                found.unwrap().len(),
+                usize::from(signs),
+                "{artifact_type:?} {config}"
+            );
+            let read = format!("{BASE}/manifests/{}", Digest::sha256(&one));
+            assert!(asked.contains(&read), "{asked:?}");
+        }
+    }
+}
+
+#[test]
+fn a_manifest_listed_as_a_signature_is_one_whatever_it_says() {
+    let one = manifest(&[(SIGSTORE_BUNDLE, "one")]);
+    let one = saying(&one, Some("application/spdx+json"), OCI_EMPTY);
+    let mut session = session(Limits::default());
+    let (found, _) = driven(
+        session.signatures(&subject()),
+        vec![
+            response(200, &[], index(&[(SIGSTORE_BUNDLE, &one)])),
+            response(404, &[], ""),
+            response(404, &[], ""),
+            response(200, &[], one.clone()),
+            response(200, &[], "one"),
+        ],
+    );
+    assert_eq!(told(&found.unwrap()), [("bundle", "one".to_owned())]);
+}
+
+#[test]
+fn an_index_listed_without_its_type_is_not_read() {
+    let mut listed: serde_json::Value =
+        serde_json::from_slice(&untyped(&[index(&[]).as_slice()])).unwrap();
+    listed["manifests"][0]["mediaType"] = OCI_INDEX.into();
+    let mut session = session(Limits::default());
+    let (found, asked) = driven(
+        session.signatures(&subject()),
+        vec![
+            response(200, &[], listed.to_string()),
+            response(404, &[], ""),
+            response(404, &[], ""),
+        ],
+    );
+    assert_eq!(found, Ok(Vec::new()));
+    assert_eq!(asked.len(), 3);
+}
+
+#[test]
+fn more_untyped_referrers_than_are_read_are_told_and_not_taken_for_none() {
+    let listed = |count: usize| {
+        let manifests: Vec<Vec<u8>> = (0..count)
+            .map(|at| manifest(&[("application/json", &at.to_string())]))
+            .collect();
+        let entries: Vec<&[u8]> = manifests.iter().map(Vec::as_slice).collect();
+        let mut answers = vec![
+            response(200, &[], untyped(&entries)),
+            response(404, &[], ""),
+            response(404, &[], ""),
+        ];
+        let each = manifests.iter();
+        answers.extend(each.map(|bytes| response(200, &[], bytes.clone())));
+        let mut session = session(Limits::default());
+        let (found, _) = driven(session.signatures(&subject()), answers);
+        found.map(|found| found.len())
+    };
+    assert_eq!(listed(MOST_SIGNATURES), Ok(0));
+    assert_eq!(listed(MOST_SIGNATURES + 1), Err(Kind::TooMany));
 }
 
 #[test]

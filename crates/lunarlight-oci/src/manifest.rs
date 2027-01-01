@@ -149,9 +149,15 @@ impl Descriptor {
             size,
             platform,
             annotations,
-            artifact_type: written.artifact_type,
+            artifact_type: stated(written.artifact_type),
         })
     }
+}
+
+/// `artifact_type`, where it says one: an empty one is none, as the
+/// distribution specification reads it.
+fn stated(artifact_type: Option<String>) -> Option<String> {
+    artifact_type.filter(|stated| !stated.is_empty())
 }
 
 /// Whether an entry of `annotations` and `platform` stands for an image of
@@ -275,6 +281,15 @@ impl Image {
         self.artifact_type.as_deref()
     }
 
+    /// The artifact type a registry is to list it under among the referrers
+    /// of its subject: the one it says, or, where it says none, its
+    /// config's media type
+    /// (<https://github.com/opencontainers/distribution-spec/blob/main/spec.md#listing-referrers>).
+    #[must_use]
+    pub fn listed_type(&self) -> &str {
+        self.artifact_type().unwrap_or(&self.config.media_type)
+    }
+
     /// Its config: for an image, when it was made and how it runs.
     #[must_use]
     pub const fn config(&self) -> &Descriptor {
@@ -382,7 +397,7 @@ impl Manifest {
             }
             Some(Form::Image) => Ok(Self::Image(Box::new(Image {
                 media_type,
-                artifact_type: written.artifact_type,
+                artifact_type: stated(written.artifact_type),
                 config: Descriptor::read(written.config.ok_or_else(malformed)?)?,
                 layers: descriptors(written.layers.unwrap_or_default())?,
                 subject: written.subject.map(Descriptor::read).transpose()?,
