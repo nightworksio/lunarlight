@@ -2,6 +2,7 @@
 // certificate or one revocation list by the key of the authority above it, as the Rust crate's
 // `x509::Check` checks them.
 
+import { thrownAs } from '@nightworksio/lunarlight-shared';
 import { CryptoError } from '../agreement.ts';
 import { type Algorithm, curveOf } from '../algorithm.ts';
 import { signatureFromDer } from '../ecdsa.ts';
@@ -225,7 +226,7 @@ export class Check {
                 } catch (error) {
                     // Another root of the name may have signed it. Nobody knows whether this one
                     // did where its algorithm is not checked, which is no chain to another root.
-                    const unsigned = error as ChainError;
+                    const unsigned = thrownAs(error, ChainError);
                     if (unsigned.kind === 'unsupported_algorithm' && refused.kind === 'no_root') {
                         refused = unsigned;
                     }
