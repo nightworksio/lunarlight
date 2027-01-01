@@ -3,7 +3,7 @@
 use std::fmt;
 use std::time::{Duration, SystemTime};
 
-use lunarlight_moth::JobError;
+use lunarlight_moth::{JobError, Wake};
 use lunarlight_moth_fetch_handler::instant;
 
 use crate::application::Application;
@@ -91,7 +91,8 @@ pub(crate) struct Firing<'f> {
     pub(crate) milliseconds: f64,
 }
 
-/// Runs the jobs of `app` that `firing` is of; answers how many ran.
+/// Runs the jobs of `app` that `firing` is of; answers how many ran, and adds
+/// each job they wake to `wakes`.
 ///
 /// The jobs `crons` names its trigger for run for the firing's instant.
 /// Where it names none, the trigger is the one of every other job, as
@@ -105,6 +106,7 @@ pub(crate) async fn fire(
     firing: Firing<'_>,
     crons: &Crons,
     every: Duration,
+    wakes: &mut Vec<Wake>,
 ) -> Result<usize, Unfired> {
     let until = instant(firing.milliseconds).ok_or(Unfired::Untimed)?;
     let named = crons.of(firing.cron);
@@ -119,8 +121,9 @@ pub(crate) async fn fire(
     };
     let mut failed = Vec::new();
     for (name, at) in &due {
-        if app.fire(name, *at).await.is_err() {
-            failed.push(name.clone());
+        match app.fire(name, *at).await {
+            Ok(wake) => wakes.extend(wake),
+            Err(_) => failed.push(name.clone()),
         }
     }
     if failed.is_empty() {
