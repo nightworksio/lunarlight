@@ -28,6 +28,11 @@ use crate::workspace::{ReadError, entries};
 /// testkit's `tables` writes it.
 pub const FILE: &str = "tables.json";
 
+/// The constant that holds a crate's messages, which is no constant a twin
+/// repeats: a twin's messages are written from the same catalog by the
+/// generator, and held to it there.
+const CATALOG: &str = "MESSAGES";
+
 /// Every identifier of a source in the order it is written, wherever it is
 /// nested, onto `into`.
 fn identifiers(stream: TokenStream, into: &mut Vec<String>) {
@@ -43,7 +48,7 @@ fn identifiers(stream: TokenStream, into: &mut Vec<String>) {
 /// The name of the first public constant `source` declares: a `pub const`
 /// of a module or of a type, named in capitals. One a crate keeps to
 /// itself, `const` or `pub(crate) const`, is none, and neither is a
-/// `pub const fn`. `None` too when the text is not Rust.
+/// `pub const fn` or [`CATALOG`]. `None` too when the text is not Rust.
 #[must_use]
 pub fn constant(source: &str) -> Option<String> {
     let mut names = Vec::new();
@@ -52,6 +57,7 @@ pub fn constant(source: &str) -> Option<String> {
         [public, kind, name]
             if public == "pub"
                 && kind == "const"
+                && name != CATALOG
                 && name.starts_with(|first: char| first.is_ascii_uppercase()) =>
         {
             Some(name.clone())

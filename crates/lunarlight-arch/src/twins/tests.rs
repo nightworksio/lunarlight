@@ -89,6 +89,7 @@ fn what_is_no_public_constant_is_passed_over() {
         "// pub const MOST_BYTES: usize = 1024;",
         "pub const most: usize = 1024;",
         "pub const _: () = ();",
+        "pub const MESSAGES: [(&str, &str); 1] = [];",
         "pub fn most<const N: usize>() -> usize { N }",
         "pub struct Const; pub struct MOST;",
         "pub const MOST_BYTES: usize = {",
