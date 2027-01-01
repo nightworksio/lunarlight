@@ -19,7 +19,7 @@ import {
     httpRequest,
 } from '@nightworksio/lunarlight-http';
 import { Bound, type Carried, Secret, SecretText } from '@nightworksio/lunarlight-secret';
-import { Asking } from '@nightworksio/lunarlight-shared';
+import { Asking, thrownAs } from '@nightworksio/lunarlight-shared';
 
 import { based } from './address.ts';
 import { bodyWithin } from './answer.ts';
@@ -349,7 +349,7 @@ export class ProviderKeys {
             if (error instanceof KeyError) {
                 return new Failure(error.kind === 'too_large' ? 'too_large' : 'malformed');
             }
-            return error as Failure;
+            return thrownAs(error, Failure);
         }
     }
 }

@@ -4,6 +4,7 @@
 // and a token request's with RFC 3986's unreserved characters where its caller asks. A server
 // decodes either alike, and one spelling for every language lets a vector hold the body itself.
 
+import { thrownAs } from '@nightworksio/lunarlight-shared';
 import { percentEncode, percentForm } from '@nightworksio/lunarlight-encoding';
 import { type Carried, Secret } from '@nightworksio/lunarlight-secret';
 
@@ -178,6 +179,6 @@ export function tried(form: Built, change: (form: Form) => Form): Built {
     try {
         return change(form);
     } catch (error) {
-        return error as Failure;
+        return thrownAs(error, Failure);
     }
 }

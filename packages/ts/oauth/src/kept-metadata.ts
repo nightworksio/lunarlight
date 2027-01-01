@@ -8,7 +8,7 @@ import {
     httpRequest,
 } from '@nightworksio/lunarlight-http';
 import { SecretText } from '@nightworksio/lunarlight-secret';
-import { Asking } from '@nightworksio/lunarlight-shared';
+import { Asking, thrownAs } from '@nightworksio/lunarlight-shared';
 
 import { MOST_ANSWER_BYTES } from './answer.ts';
 import { Metadata, type WellKnown } from './discovery.ts';
@@ -227,7 +227,7 @@ export class ProviderMetadata {
             return [metadata, lasts];
         } catch (error) {
             // What refuses an answer is a `Failure`.
-            return error as Failure;
+            return thrownAs(error, Failure);
         }
     }
 }

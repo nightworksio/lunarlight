@@ -2,6 +2,7 @@
 // into one, asks for a code its user enters on another device, and asks for its token until the
 // user has.
 
+import { thrownAs } from '@nightworksio/lunarlight-shared';
 import type { HttpRequest } from '@nightworksio/lunarlight-http';
 import type { JsonObject } from '@nightworksio/lunarlight-json';
 import { inspectedAs, Secret } from '@nightworksio/lunarlight-secret';
@@ -322,7 +323,7 @@ export class Polling {
         try {
             return Token.read(response);
         } catch (error) {
-            const code = (error as Failure).code;
+            const code = thrownAs(error, Failure).code;
             if (code === SLOW_DOWN) {
                 const slower = Math.min(this.#interval + SLOWER, Number.MAX_SAFE_INTEGER);
                 this.#interval = Math.max(slower, stated(response) ?? 0);
