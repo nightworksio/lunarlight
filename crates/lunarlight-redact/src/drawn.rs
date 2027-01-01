@@ -82,9 +82,7 @@ impl MarkerKey {
     /// asked for.
     pub fn random<R: Random + ?Sized>(random: &R) -> Result<Self, RandomError> {
         let key = random.bytes(Self::SHORTEST)?;
-        Self::new(Secret::new(key)).map_err(|_| {
-            RandomError::unavailable("the source gave fewer bytes than it was asked for")
-        })
+        Self::new(Secret::new(key)).map_err(|_| RandomError::TooFew)
     }
 
     /// The marker drawn from `value`, without the scheme of a header before

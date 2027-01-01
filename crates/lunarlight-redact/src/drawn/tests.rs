@@ -109,10 +109,7 @@ impl Random for Short {
 
 #[test]
 fn a_source_that_gives_too_few_bytes_draws_no_key() {
-    assert_eq!(
-        MarkerKey::random(&Short).unwrap_err(),
-        RandomError::unavailable("the source gave fewer bytes than it was asked for")
-    );
+    assert_eq!(MarkerKey::random(&Short).unwrap_err(), RandomError::TooFew);
 }
 
 #[test]
