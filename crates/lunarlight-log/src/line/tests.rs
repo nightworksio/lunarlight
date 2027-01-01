@@ -46,7 +46,7 @@ fn a_line_carries_its_id_its_span_its_time_and_its_fields() {
     let fields = [field("order.id", "o-1"), field("order.id", "o-2")];
     // The span W3C Trace Context's example names.
     let trace = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
-    let trace = lunarlight_trace::read_traceparent(trace).unwrap();
+    let trace = lunarlight_http::trace_context::read_traceparent(trace).unwrap();
     let told = Told::new(Level::Warning, "placed")
         .at(time)
         .of("shop.request.id", "r-1")

@@ -28,6 +28,8 @@ lunarlight-shown.workspace = true
 lunarlight-trace.workspace = true
 
 [dev-dependencies]
+# The `traceparent` a line of a trace is tested with, read.
+lunarlight-http.workspace = true
 # The marker a credential that was taken out is written as.
 lunarlight-secret.workspace = true
 # A redactor that takes a credential out as the rules that ship do, so the
