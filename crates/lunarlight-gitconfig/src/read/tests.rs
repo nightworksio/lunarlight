@@ -36,7 +36,7 @@ fn one(
 
 /// The kind of the refusal of `text`, the byte it names and its line.
 fn refused(text: &str) -> (&'static str, usize, usize) {
-    let error = settings(text, Limits::new()).unwrap_err();
+    let error = settings(text, Limits::new()).err().unwrap();
     (error.kind(), error.at(), error.line())
 }
 
@@ -196,7 +196,9 @@ fn each_setting_knows_its_line() {
 fn a_file_is_held_to_its_most_bytes() {
     let text = "[s]\nk = v\n";
     assert!(settings(text, Limits::new().bytes(text.len())).is_ok());
-    let error = settings(text, Limits::new().bytes(text.len() - 1)).unwrap_err();
+    let error = settings(text, Limits::new().bytes(text.len() - 1))
+        .err()
+        .unwrap();
     assert_eq!(
         (error.reason(), error.at(), error.line()),
         (
@@ -225,16 +227,16 @@ fn a_header_is_held_once_for_every_setting_under_it() {
 
 #[test]
 fn a_header_is_kept_only_once_a_setting_is_under_it() {
-    let (headers, settings) = settings("k\n[a]\n[b]\nk\nk\n[c]\n", Limits::new()).unwrap();
+    let (headers, held) = settings("k\n[a]\n[b]\nk\nk\n[c]\n", Limits::new()).unwrap();
     assert_eq!(headers.len(), 1);
     assert_eq!(
         (headers[0].section.as_str(), &headers[0].subsection),
         ("b", &None)
     );
-    let under: Vec<Option<usize>> = settings.iter().map(|setting| setting.header).collect();
+    let under: Vec<Option<usize>> = held.iter().map(|setting| setting.header).collect();
     assert_eq!(under, [None, Some(0), Some(0)]);
-    let (headers, settings) = settings("[a]\nk\n[b]\nk\n", Limits::new()).unwrap();
+    let (headers, held) = settings("[a]\nk\n[b]\nk\n", Limits::new()).unwrap();
     assert_eq!(headers.len(), 2);
-    let under: Vec<Option<usize>> = settings.iter().map(|setting| setting.header).collect();
+    let under: Vec<Option<usize>> = held.iter().map(|setting| setting.header).collect();
     assert_eq!(under, [Some(0), Some(1)]);
 }
