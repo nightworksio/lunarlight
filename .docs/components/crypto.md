@@ -74,6 +74,8 @@ What is here:
 - `PublicKey` and `PrivateKey`, read from SPKI, PKCS#8, PKCS#1, SEC1, PEM,
   JWK and COSE, and `SharedKey`. Neither private kind prints its key, and
   both are zeroed when dropped.
+- `SealingKey`, a 32-byte key of yours that values are sealed under with
+  associated data, in a form that carries its version.
 - `Signer`, `Verifier`, `Sealer`, `BoxSealer` and `KeyAgreement`, the ports.
 - JWS and JWT, DER and PEM, VAPID, and password hashes (Argon2id, bcrypt,
   PBKDF2).

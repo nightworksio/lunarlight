@@ -330,6 +330,17 @@ and its implementations; the other values are in [L1 values](l1.md) and
   not open with the other. Vectors under `vectors/crypto/seal/` and
   `open/`, made by Node's OpenSSL, its HKDF-SHA256, AES-256-GCM and
   ChaCha20-Poly1305.
+- `SealingKey` is a 32-byte key of the caller's that values are sealed under
+  through `Sealer`, with associated data, and `invalid` at any other length.
+  What it seals is a version, one byte, `1`, and then the sealed form above
+  with AES-256-GCM for the purpose `lunarlight/sealing-key/1`, which names
+  the version, so that a byte changed to another version's opens as neither.
+  The salt and the nonce are drawn by the sealer, and no caller hands one
+  over.
+- One sealing key may seal 2^64 values, as each has a key of its own; GCM's
+  2^32 under one key is not its bound. TypeScript's `sealUnder` and
+  `openUnder` and PHP's `SealingKey` answer the same vectors,
+  `vectors/crypto/seal-under/` and `open-under/`, made by Node's OpenSSL.
 - `BoxSealer`, with its `Dyn…` twin, seals a value for whoever holds a
   private key, in libsodium's sealed-box format (`crypto_box_seal`), so
   libsodium opens what any adapter seals and each adapter opens what
@@ -481,7 +492,7 @@ and its implementations; the other values are in [L1 values](l1.md) and
   `vapid/subject/`, `parts/`, `digest/`, `bucket/`, `rollout/` and
   `password/`, with `x509/read/` and `x509/names/`, and the
   TypeScript adapter package every case of `sign/`, `verify/`, `seal/`,
-  `open/`, `agree/`, `agreement-public/`, `push-seal/`, `push-open/`,
+  `open/`, `seal-under/`, `open-under/`, `agree/`, `agreement-public/`, `push-seal/`, `push-open/`,
   `coded-seal/`, `coded-open/`, `x509/chain/`, `x509/make/`,
   `x509/issue/`, `x509/authority/`, `pkcs12/`, `pkcs12-read/`, `drawn/`,
   `hmac/` and `hmac-holds/`, the HMAC under a `SharedKey` (`hmac` and
@@ -509,7 +520,7 @@ and its implementations; the other values are in [L1 values](l1.md) and
   its bytes leave it only through `exposeBytes()`. A key that cannot be
   read is a `KeyError`, which implements `Problem\Explain` where the build
   carries `problem`.
-- It answers `seal/`, `open/`, `box-seal/`, `box-open/`, `box-public/`,
+- It answers `seal/`, `open/`, `seal-under/`, `open-under/`, `box-seal/`, `box-open/`, `box-public/`,
   `agree/`, `agreement-public/`, `push-seal/`, `push-open/`,
   `coded-seal/`, `coded-open/` and `coded-read/` too. A `SharedKey` seals
   and opens as a `Sealing` with its `Cipher` says, through
