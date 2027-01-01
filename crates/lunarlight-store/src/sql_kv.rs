@@ -418,7 +418,6 @@ impl<S: Sql + Current> Current for SqlKv<S> {}
 
 impl<S: Sql> Kv for SqlKv<S> {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
-        key_held(key, MOST_KEY_BYTES)?;
         let read = format!(
             "SELECT value, epoch, version FROM lunarlight_kv WHERE {}",
             self.about()
@@ -483,7 +482,6 @@ impl<S: Sql> Kv for SqlKv<S> {
     }
 
     async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
-        key_held(key, MOST_KEY_BYTES)?;
         let mut params = self.named(key)?;
         let Some((epoch, version)) = parsed(&expected) else {
             return Ok(false);

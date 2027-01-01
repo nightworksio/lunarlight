@@ -181,6 +181,10 @@ impl<K: Kv, S: Sealer> Kv for Sealed<K, S> {
         self.kv.most_key()
     }
 
+    fn keeps(&self, key: &[String]) -> Result<(), StoreError> {
+        self.kv.keeps(key)
+    }
+
     /// The store beneath says it, and holds the sealed value to it: what
     /// the seal adds to a value counts against it.
     fn most_value(&self) -> usize {

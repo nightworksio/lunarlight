@@ -546,8 +546,7 @@ impl<K: Kv> Records<K> {
             expected: None,
         });
         let checks: Vec<Write> = checks.collect();
-        Write::checked(&checks, self.kv.together())?;
-        Write::held(&checks, self.kv.most_key(), self.kv.most_value())
+        Write::checked(&checks, self.kv.together())
     }
 
     /// What each of `keys` holds, read one after the other.

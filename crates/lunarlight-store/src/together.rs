@@ -130,20 +130,22 @@ impl Write {
         Err(StoreError::refused("a batch writes each key once"))
     }
 
-    /// Whether every key of `writes` is at most `most_key` bytes and every
-    /// value it sets at most `most_value`, as [`key_held`] and
-    /// [`value_held`] hold one write, before anything is asked of the store.
+    /// Whether every key `writes` sets is at most `most_key` bytes and every
+    /// value at most `most_value`, as [`key_held`] and [`value_held`] hold one
+    /// write, before anything is asked of the store. A key that is deleted or
+    /// only checked is of any length, so a batch moves a record from a key that
+    /// is too long to one that is not.
     ///
     /// # Errors
     ///
     /// Refused as they refuse one, where one is longer.
     pub fn held(writes: &[Self], most_key: usize, most_value: usize) -> Result<(), StoreError> {
-        writes.iter().try_for_each(|write| {
-            key_held(write.key(), most_key)?;
-            match write {
-                Self::Set { value, .. } => value_held(value, most_value),
-                Self::Delete { .. } | Self::Check { .. } => Ok(()),
+        writes.iter().try_for_each(|write| match write {
+            Self::Set { key, value, .. } => {
+                key_held(key, most_key)?;
+                value_held(value, most_value)
             }
+            Self::Delete { .. } | Self::Check { .. } => Ok(()),
         })
     }
 }
@@ -299,18 +301,19 @@ mod tests {
     }
 
     #[test]
-    fn a_batch_is_held_to_the_longest_key_and_the_largest_value_of_its_store() {
+    fn what_a_batch_sets_is_held_to_the_longest_key_and_the_largest_value_of_its_store() {
         // Each key is two parts of a byte, and so four bytes, and each value
         // is one.
         let both = [set("a", None), delete("b", "1")];
         assert_eq!(Write::held(&both, 4, 1), Ok(()));
         assert_eq!(Write::held(&both[1..], 4, 0), Ok(()));
+        // A key that is deleted or only checked is of any length.
+        assert_eq!(Write::held(&both[1..], 0, 0), Ok(()));
         let checked = [check("c", None)];
-        assert_eq!(Write::held(&checked, 4, 0), Ok(()));
+        assert_eq!(Write::held(&checked, 0, 0), Ok(()));
         for (writes, most_key, most_value, why) in [
-            (&checked[..], 3, 1, "the key is longer than the 3 bytes"),
             (&both[..1], 3, 1, "the key is longer than the 3 bytes"),
-            (&both[1..], 3, 1, "the key is longer than the 3 bytes"),
+            (&both[..], 3, 1, "the key is longer than the 3 bytes"),
             (&both[..], 4, 0, "the value is larger than the 0 bytes"),
         ] {
             let refused = Write::held(writes, most_key, most_value).unwrap_err();

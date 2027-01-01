@@ -231,7 +231,6 @@ impl Fleeting for MemoryKv {}
 /// Every call answers at once, and does nothing until it is waited for.
 impl Kv for MemoryKv {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
-        key_held(key, MOST_KEY_BYTES)?;
         let held = parted(key).map(|key| self.rows().pairs.get(key).cloned());
         std::future::ready(held).await
     }
@@ -255,7 +254,6 @@ impl Kv for MemoryKv {
     }
 
     async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
-        key_held(key, MOST_KEY_BYTES)?;
         let deleted = parted(key).map(|key| self.rows().delete_if(key, &expected));
         std::future::ready(deleted).await
     }
@@ -319,6 +317,33 @@ impl Kv for MemoryKv {
 mod tests {
     use super::*;
     use crate::testing::now;
+
+    /// A record laid under a longer key than it writes is no other's to leave.
+    #[test]
+    fn a_longer_key_is_read_listed_moved_and_deleted_and_not_written() {
+        let kv = MemoryKv::new();
+        let long = vec!["n".to_owned(), "k".repeat(MOST_KEY_BYTES)];
+        let stamp = kv.rows().put(&long, b"left".to_vec());
+        assert_eq!(now(kv.get(&long)).unwrap().unwrap().value, b"left");
+        assert_eq!(now(kv.keys(&long[..1])), Ok(vec![long.clone()]));
+        let refused = key_held(&long, MOST_KEY_BYTES).err();
+        let again = now(kv.set_if(&long, b"again".to_vec(), Some(stamp.clone())));
+        assert_eq!(again.err(), refused);
+        let set = Write::Set {
+            key: at("a"),
+            value: b"left".to_vec(),
+            expected: None,
+        };
+        let gone = |expected| Write::Delete {
+            key: long.clone(),
+            expected,
+        };
+        let moved = now(kv.write_together(vec![gone(stamp), set]));
+        assert!(matches!(moved, Ok(Together::Written(_))));
+        assert_eq!(now(kv.get(&long)), Ok(None));
+        let stamp = kv.rows().put(&long, b"left".to_vec());
+        assert_eq!(now(kv.delete_if(&long, stamp)), Ok(true));
+    }
 
     fn at(name: &str) -> Vec<String> {
         vec!["n".to_owned(), name.to_owned()]
@@ -413,25 +438,21 @@ mod tests {
     }
 
     #[test]
-    fn a_key_longer_than_every_store_keeps_is_refused_by_every_call() {
+    fn a_key_longer_than_every_store_keeps_is_not_written_and_nothing_is_at_it() {
         let kv = MemoryKv::new();
         // Each part is counted with a byte that closes it.
         let most = vec!["k".repeat(510), String::new()];
         let longer = vec!["k".repeat(511), String::new()];
         let stamp = now(kv.set_if(&most, b"1".to_vec(), None)).unwrap().unwrap();
         assert!(now(kv.get(&most)).unwrap().is_some());
-        let refusals = [
-            now(kv.get(&longer)).unwrap_err(),
-            now(kv.set_if(&longer, b"1".to_vec(), None)).unwrap_err(),
-            now(kv.delete_if(&longer, stamp.clone())).unwrap_err(),
-        ];
-        for refused in refusals {
-            assert_eq!(refused.failed(), crate::FailedKind::Refused);
-            assert_eq!(
-                refused.reason(),
-                "the key is longer than the 512 bytes the store keeps, its parts' and one for each part"
-            );
-        }
+        let refused = now(kv.set_if(&longer, b"1".to_vec(), None)).unwrap_err();
+        assert_eq!(refused.failed(), crate::FailedKind::Refused);
+        assert_eq!(
+            refused.reason(),
+            "the key is longer than the 512 bytes the store keeps, its parts' and one for each part"
+        );
+        assert_eq!(now(kv.get(&longer)), Ok(None));
+        assert_eq!(now(kv.delete_if(&longer, stamp.clone())), Ok(false));
         assert!(now(kv.delete_if(&most, stamp)).unwrap());
     }
 

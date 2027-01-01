@@ -29,11 +29,12 @@ What is here:
 - `Kv::page`, the keys under a prefix read a `Page` at a time: at
   most a `PageSize` of them, and a `Cursor` the next page is asked
   with, which crosses to another request as a text.
-- `MOST_KEY_BYTES`, the longest key a store keeps, and
+- `MOST_KEY_BYTES`, the longest key a store writes, and
   `Kv::most_key` and `Kv::most_value`, the longest key and the largest
-  value one keeps, which it says: a key or a value past them is refused
-  before the store is asked, in the one sentence of `key_held` and
-  `value_held`.
+  value one writes, which it says, as `Kv::keeps` says of one key: a
+  write past them is refused before the store is asked, in the one sentence
+  of `key_held` and `value_held`. A record under a longer key is read,
+  listed and deleted.
 - `Sql`, a database that runs `Statement`s in one transaction and gives
   an `Answer` to each, its rows with the names of their columns as the
   database reports them, with `DynSql`. Its statements may see what

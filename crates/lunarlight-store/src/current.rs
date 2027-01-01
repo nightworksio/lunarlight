@@ -124,6 +124,10 @@ impl Kv for CurrentKv {
         self.0.most_key()
     }
 
+    fn keeps(&self, key: &[String]) -> Result<(), StoreError> {
+        self.0.keeps(key)
+    }
+
     fn most_value(&self) -> usize {
         self.0.most_value()
     }
