@@ -51,9 +51,11 @@ final class CodegenClassesTest extends TestCase
 
     /** A schema of secrets, one by its name, in a list and in a type that is one whole. */
     private const string SECRET = '{"$defs": {"Key": {"type": "string", "x-secret": true}, '
-        . '"Login": {"type": "object", "x-secret": true, "properties": {"user": {"type": "string"}}, "required": ["user"]}, '
+        . '"Login": {"type": "object", "x-secret": true, '
+        . '"properties": {"user": {"type": "string"}}, "required": ["user"]}, '
         . '"Account": {"type": "object", "properties": {"name": {"type": "string"}, "key": {"$ref": "#/$defs/Key"}, '
-        . '"keys": {"type": "array", "items": {"type": "string", "x-secret": true}}, "login": {"$ref": "#/$defs/Login"}}, '
+        . '"keys": {"type": "array", "items": {"type": "string", "x-secret": true}}, '
+        . '"login": {"$ref": "#/$defs/Login"}}, '
         . '"required": ["name"]}}}';
 
     /** A schema of one named type, which every language writes a file of its own for. */
