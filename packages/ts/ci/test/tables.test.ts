@@ -38,8 +38,7 @@ test('the variables and the bounds are the crate’s', () => {
     }).toEqual(
         Object.fromEntries(
             Object.entries(crate).filter(
-                ([name]) =>
-                    !['CIS', 'ID_TOKEN_KINDS', 'OUTPUT_KINDS', 'USES_KINDS'].includes(name),
+                ([name]) => !['CIS', 'ID_TOKEN_KINDS', 'OUTPUT_KINDS', 'USES_KINDS'].includes(name),
             ),
         ),
     );
