@@ -1,5 +1,7 @@
 use super::*;
 
+mod alone;
+
 /// The contract of notes and an operation that streams notes as
 /// server-sent events.
 fn streaming() -> Contract {

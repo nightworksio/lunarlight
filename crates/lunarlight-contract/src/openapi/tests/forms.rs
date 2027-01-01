@@ -23,6 +23,10 @@ fn a_stream_of_events_is_written_as_its_media_type_of_each_event_s_type_and_read
             "text/event-stream": { "schema": { "$ref": "#/components/schemas/Note" } }
         })
     );
+    assert_eq!(
+        document["paths"]["/notes/events"]["get"]["responses"]["200"]["description"],
+        "The answer."
+    );
     let written = streaming().openapi("Notes", "1.0.0");
     let read = Contract::read(&written).unwrap();
     assert_eq!(read.operations(), streaming().operations());
@@ -96,6 +100,10 @@ fn a_file_is_written_as_octets_streamed_where_a_client_streams_it_and_read_back(
         content("/notes/{id}/download"),
         serde_json::json!({ "application/octet-stream": { "x-streamed": true } })
     );
+    assert_eq!(
+        document["paths"]["/notes/{id}/export"]["get"]["responses"]["200"]["description"],
+        "The file."
+    );
     let written = files().openapi("Notes", "1.0.0");
     let read = Contract::read(&written).unwrap();
     let held: Vec<Form> = read
@@ -114,6 +122,8 @@ fn a_file_said_otherwise_or_beside_another_success_is_unread() {
     for said in [
         serde_json::json!({ "x-streamed": false }),
         serde_json::json!({ "x-streamed": true, "schema": {} }),
+        serde_json::json!({ "x-held": true }),
+        serde_json::json!(3),
     ] {
         let mut document = files_json();
         document["paths"]["/notes/{id}/download"]["get"]["responses"]["200"]["content"]["application/octet-stream"] =
