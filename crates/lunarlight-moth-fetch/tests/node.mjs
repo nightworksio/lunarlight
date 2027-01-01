@@ -83,6 +83,40 @@ try {
     // hung up goes on.
     failures.push(...(await waitedFor(send)), ...(await finished(send, port)));
 
+    // The work of such a one alone is handed to `waitUntil`, before it is answered.
+    const keyed = (path, key) => new Request(`http://localhost${path}`, { method: "POST", headers: { "idempotency-key": `"${key}"` } });
+    for (const [path, lasting] of [["/finished", 1], ["/waited", 0]]) {
+      const held = [];
+      let answered = false;
+      const given = { client: "127.0.0.1", waitUntil: (work) => held.push(work) };
+      const answering = served.fetch(keyed(path, "lasts"), given).then((answer) => {
+        answered = true;
+        return answer.status;
+      });
+      await sleep(250);
+      check(`work of ${path} handed to waitUntil before it is answered: ${held.length}, ${answered}`, held.length === lasting && !answered);
+      const status = await answering;
+      check(`the answer of ${path}: ${status}`, status === 200);
+      // What is waited for ends as the work does.
+      await Promise.all(held);
+    }
+
+    // Without one, a Worker is told so once, and a process never.
+    const unwaited = host(app, ports);
+    const toldOf = async (path, key) => {
+      const from = log.length;
+      await unwaited.fetch(keyed(path, key), { client: "127.0.0.1" });
+      return log.slice(from).split("no `waitUntil` is handed in").length - 1;
+    };
+    const lines = [await toldOf("/finished", "process")];
+    globalThis.WebSocketPair = class {};
+    try {
+      lines.push(await toldOf("/waited", "ordinary"), await toldOf("/finished", "first"), await toldOf("/finished", "second"));
+    } finally {
+      delete globalThis.WebSocketPair;
+    }
+    check(`the lines of work nothing waits for: ${lines}`, `${lines}` === "0,0,1,0");
+
     // The ports handed in.
     const get = (path) => send({ method: "GET", path, headers: [["host", "localhost"]], body: "" });
     const region = await get("/region");

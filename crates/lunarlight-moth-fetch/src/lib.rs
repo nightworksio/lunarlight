@@ -167,18 +167,14 @@
 //! `Idempotent::waiting`.
 //!
 //! Work that is `Idempotent::finishing` goes on where its client hangs up, as
-//! the promise of its answer does: in a process by itself, and in a Worker,
-//! which ends what it does for a client that went, where the answer is handed
-//! to `waitUntil` too:
+//! the promise of its answer does. A Worker ends what it does for a client
+//! that went, so that work is handed to `given.waitUntil` before it begins,
+//! and the work of no other request is.
 //!
-//! ```text
-//! const answer = served.fetch(request, given);
-//! ctx.waitUntil(answer);
-//! return answer;
-//! ```
-//!
-//! Cloudflare gives that work thirty seconds past its client. Work it cuts
-//! leaves its key held until the key ends, and no line says so.
+//! Cloudflare gives it thirty seconds past its client. Work it cuts leaves its
+//! key held until the key ends, and no line says so. In a Worker that hands in
+//! no `waitUntil`, the first such request of an application is an error on the
+//! console that says what to hand in.
 //!
 //! # Connections from Node, Bun and Deno
 //!

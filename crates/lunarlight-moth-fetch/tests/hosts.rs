@@ -66,3 +66,10 @@ fn a_durable_object_keeps_the_jobs_that_were_woken_and_runs_each_by_its_alarm() 
 fn node_s_server_hands_on_only_what_is_a_request_of_fetch() {
     lunarlight_testkit::conforms_in_node!("tests/server.mjs").unwrap();
 }
+
+#[test]
+#[ignore = "it needs node"]
+#[expect(clippy::disallowed_types, reason = "node runs the module fetch.js is")]
+fn a_worker_that_hands_in_nothing_to_wait_with_is_told_so_once() {
+    lunarlight_testkit::conforms_in_node!("tests/given.mjs").unwrap();
+}

@@ -314,7 +314,9 @@ Each request is handed in with `given`: `client`, who sent it,
 `waitUntil(promise)`, which the work after its answer is handed to, and
 `wake(job, at)`, which a job the answer or a job wakes is handed to. Where no
 `waitUntil` is handed in, one that logs what the work threw is; where no
-`wake` is, the job runs at its instant within `waitUntil`.
+`wake` is, the job runs at its instant within `waitUntil`. On a Worker, hand in
+`waitUntil` always: work that is `finishing` is kept going by it where its client
+hangs up.
 
 On a Worker, `object.js` is the class of a Durable Object that keeps the
 jobs that were woken and runs each by its alarm, and `waker(env.WAKES)` the

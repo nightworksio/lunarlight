@@ -23,17 +23,34 @@ export const logged = (work) => {
   work.catch((error) => console.error("lunarlight-moth-fetch: the work after an answer threw", error));
 };
 
+// Whether this is a Worker of Cloudflare, by what it alone has. It cuts a request whose
+// client hung up, unless something of it was handed to `waitUntil`; a process does not.
+const cuts = () => globalThis.WebSocketPair !== undefined;
+
+// What is told of work that is to go on where its client hangs up and that no
+// `waitUntil` was handed in for: an error the first time, where the runtime cuts it.
+const unwaiting = () => {
+  let told = false;
+  return () => {
+    if (told || !cuts()) return;
+    told = true;
+    console.error(
+      "lunarlight-moth-fetch: work that is to be finished where its client hangs up is cut there, and its key held, as no `waitUntil` is handed in: hand in `waitUntil: (work) => ctx.waitUntil(work)` with each request",
+    );
+  };
+};
+
 // What `event` answers, handed `given`, with a `waitUntil` that writes what the work
-// threw where it has none.
+// threw where it has none, and then `unwaited`, which is told of work that is to last.
 //
 // A job it leaves with `wake` is kept before the answer is sent, so that a client that
 // was answered has its job run. One that could not be kept is written, and the event
 // answered all the same, as what it did is done. One that work left after the answer
 // wakes is kept within `waitUntil`. A `wake` that throws as it is called leaves the job
 // to the application's host, which waits for its instant itself.
-const handed = async (given = {}, event) => {
+const handed = async (given = {}, event, unwaited) => {
   const keeping = [];
-  const waiting = { waitUntil: logged, ...given };
+  const waiting = given.waitUntil ? { ...given } : { ...given, waitUntil: logged, unwaited };
   const wake = (job, at) => {
     const left = Promise.resolve(given.wake(job, at));
     const kept = left.catch((error) => console.error(`lunarlight-moth-fetch: the job \`${job}\` could not be left to run later`, error));
@@ -49,9 +66,11 @@ const handed = async (given = {}, event) => {
 // handed, and started once for every event after.
 export const host = (app, ports) => {
   const moth = new app.Moth(ports);
+  const unwaited = unwaiting();
   return {
-    // The answer to `request`, a `Request` of Fetch.
-    fetch: (request, given) => handed(given, (given) => moth.fetch(request, given)),
+    // The answer to `request`, a `Request` of Fetch. Work of it that is to go on where
+    // its client hangs up is handed to `waitUntil` before it begins, and no other.
+    fetch: (request, given) => handed(given, (given) => moth.fetch(request, given), unwaited),
     // The job `job` run for the instant `at`, in milliseconds since the epoch, or
     // for now.
     run: (job, at, given) => handed(given, (given) => moth.run(job, at, given)),

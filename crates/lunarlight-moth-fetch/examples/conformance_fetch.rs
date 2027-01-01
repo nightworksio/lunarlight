@@ -17,7 +17,8 @@
 //! `POST /finished`, whose work takes [`WORKING`] and is carried out once for
 //! each `Idempotency-Key`: one sent again to the first waits for it, and the
 //! work of the second goes on where its client hung up. Each answers how many
-//! times its work began. It reads a body
+//! times its work began. `/slow` takes as long and has no key, and
+//! `/slow/done` answers how many times it came to its end. It reads a body
 //! within five seconds rather than the minute the shared application gives
 //! one, so that the test of a body that trickles in past that time ends
 //! soon.
@@ -151,7 +152,21 @@ mod module {
         let app = conformance::later(app)?;
         let app = once(app, "/waited", |said| said.waiting(WAITING))?;
         let app = once(app, "/finished", Idempotent::finishing)?;
+        let ended = Arc::new(AtomicU32::new(0));
+        let done = Arc::clone(&ended);
         let app = conformance::streaming(app)?
+            .get("/slow", move || {
+                let ended = Arc::clone(&ended);
+                async move {
+                    FetchTimer.sleep(WORKING).await;
+                    ended.fetch_add(1, Ordering::Relaxed);
+                    "slow"
+                }
+            })?
+            .get("/slow/done", move || {
+                let times = done.load(Ordering::Relaxed);
+                async move { times.to_string() }
+            })?
             .get("/region", move || {
                 let region = region.clone();
                 async move { region }

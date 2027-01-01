@@ -187,7 +187,9 @@ impl Served {
 
     /// A request: `request`, answered by the application. The work it does
     /// once it has answered is handed to the `waitUntil` of `given`, and a
-    /// job its answer wakes to the `wake` of `given`, as [`Given`] says.
+    /// job its answer wakes to the `wake` of `given`, as [`Given`] says. Work
+    /// that goes on without its client is handed to that `waitUntil` before it
+    /// begins.
     ///
     /// The promise is refused with what the runtime threw as the response was
     /// made.
@@ -202,10 +204,11 @@ impl Served {
             return unserved(None, &Unserved::Unstarted);
         };
         let app = host.app.as_ref();
-        let head = match head_of(request, &host.trusted, given.client()) {
+        let mut head = match head_of(request, &host.trusted, given.client()) {
             Ok(head) => head,
             Err(unreceived) => return unserved(Some(app), &Unserved::Head(unreceived)),
         };
+        head.extensions.insert(given.lasting());
         let mut wake = None;
         let seen = |answer: &mut lunarlight_moth::Response| wake = Wake::taken(answer);
         let over = over(&self.ports);
