@@ -39,13 +39,15 @@
       "a cell is longer than is read"
     ]
   ],
+  "LIMITS": {
+    "bytes": 16777216,
+    "cell_bytes": 16384,
+    "cells": 16384,
+    "file_cells": 1048576,
+    "row_bytes": 65536,
+    "rows": 100000
+  },
   "MARK": "﻿",
-  "MOST_BYTES": 16777216,
-  "MOST_CELLS": 16384,
-  "MOST_CELL_BYTES": 16384,
-  "MOST_FILE_CELLS": 1048576,
-  "MOST_ROWS": 100000,
-  "MOST_ROW_BYTES": 65536,
   "SIGNS": [
     "=",
     "+",
