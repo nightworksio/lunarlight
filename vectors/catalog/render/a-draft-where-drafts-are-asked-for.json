@@ -1,0 +1,24 @@
+{
+  "component": "catalog",
+  "case": "render/a-draft-where-drafts-are-asked-for",
+  "input": {
+    "catalogs": [
+      {
+        "catalog.toml": "prefix = \"acme\"\n",
+        "en.toml": "[a]\nnote = \"Said.\"\nmessage = 'closed'\n",
+        "nl.toml": "[a]\nmessage = 'gesloten'\nstate = \"draft\"\nsource = \"c3eefb58d7c42440\"\n"
+      }
+    ],
+    "said": {
+      "id": "acme.a"
+    },
+    "language": "nl",
+    "drafts": true
+  },
+  "expect": {
+    "ok": {
+      "text": "gesloten",
+      "language": "nl"
+    }
+  }
+}

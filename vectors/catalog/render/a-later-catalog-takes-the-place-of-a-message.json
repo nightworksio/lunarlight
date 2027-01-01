@@ -1,0 +1,27 @@
+{
+  "component": "catalog",
+  "case": "render/a-later-catalog-takes-the-place-of-a-message",
+  "input": {
+    "catalogs": [
+      {
+        "catalog.toml": "prefix = \"acme\"\n",
+        "en.toml": "[a]\nnote = \"Said.\"\nmessage = 'closed'\n",
+        "nl.toml": "[a]\nmessage = 'gesloten'\nstate = \"reviewed\"\nsource = \"c3eefb58d7c42440\"\n"
+      },
+      {
+        "catalog.toml": "prefix = \"acme\"\n",
+        "en.toml": "[a]\nnote = \"Said.\"\nmessage = 'shut'\n"
+      }
+    ],
+    "said": {
+      "id": "acme.a"
+    },
+    "language": "nl"
+  },
+  "expect": {
+    "ok": {
+      "text": "shut",
+      "language": "en"
+    }
+  }
+}

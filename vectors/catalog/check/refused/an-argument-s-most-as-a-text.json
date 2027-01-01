@@ -10,6 +10,12 @@
   "expect": {
     "error": "wrong_type",
     "file": "en.toml",
-    "line": 4
+    "line": 4,
+    "path": [
+      "a",
+      "arguments",
+      "n",
+      "most"
+    ]
   }
 }

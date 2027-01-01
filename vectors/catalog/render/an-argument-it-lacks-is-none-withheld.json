@@ -1,0 +1,21 @@
+{
+  "component": "catalog",
+  "case": "render/an-argument-it-lacks-is-none-withheld",
+  "input": {
+    "catalogs": [
+      {
+        "catalog.toml": "prefix = \"acme\"\n",
+        "en.toml": "[a]\nnote = \"Said.\"\nmessage = '{$path} is gone'\narguments.path = { kind = \"text\", shown = \"private\", holds = \"name\" }\n",
+        "nl.toml": "[a]\nmessage = '{$path} is weg'\nstate = \"reviewed\"\nsource = \"d7881f188e4efa8b\"\n"
+      }
+    ],
+    "said": {
+      "id": "acme.a"
+    },
+    "language": "nl",
+    "shown": true
+  },
+  "expect": {
+    "ok": null
+  }
+}
