@@ -217,7 +217,10 @@ final class CassetteVectorsTest extends VectorsTestCase
         return [0, []];
     }
 
-    /** The scrub a vector asks for: the shapes it names beside those that ship, and what it knows. */
+    /**
+     * The scrub a vector asks for: the shapes it names beside those that ship, what it knows, and
+     * what it replaces, renumbers and keeps.
+     */
     private static function scrub(Input $given): Scrub
     {
         $shapes = array_map(
@@ -227,10 +230,28 @@ final class CassetteVectorsTest extends VectorsTestCase
             $given->objects('shapes'),
         );
 
-        return array_reduce(
-            $given->texts('knowing'),
-            static fn(Scrub $scrub, string $known): Scrub => $scrub->knowing(new Secret($known)),
-            new Scrub(shapes: [...Shape::standard(), ...$shapes]),
-        );
+        $scrub = new Scrub(shapes: [...Shape::standard(), ...$shapes]);
+        foreach ($given->texts('knowing') as $known) {
+            $scrub = $scrub->knowing(new Secret($known));
+        }
+        foreach ($given->list('replacing') as $pair) {
+            self::assertIsArray($pair);
+            [$from, $to] = $pair;
+            self::assertIsString($from);
+            self::assertIsString($to);
+            $scrub = $scrub->replacing(new Secret($from), $to);
+        }
+        if ($given->has('renumbering')) {
+            $ids = $given->object('renumbering');
+            $scrub = $scrub->renumbering($ids->number('fewest'), $ids->number('most'), $ids->number('first'));
+        }
+        foreach ($given->texts('keeping') as $name) {
+            $scrub = $scrub->keeping($name);
+        }
+        foreach ($given->texts('showing') as $name) {
+            $scrub = $scrub->showing($name);
+        }
+
+        return $given->has('at_most') ? $scrub->atMost($given->number('at_most')) : $scrub;
     }
 }
