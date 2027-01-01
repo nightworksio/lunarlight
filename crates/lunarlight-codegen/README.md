@@ -62,8 +62,8 @@ They are written once here, for `Language::Rust`,
   ones too: a `_Secret` in Rust and TypeScript, and a field no `repr`,
   `var_dump` or `print_r` shows in Python and PHP. A shape would print it,
   and is refused as `Shown`, unless `Generator::shapes_with_secrets`
-  asks for Python's, with a table of where the secrets are and a function
-  that answers a copy without them.
+  asks for Python's, with a table of where the secrets are, a function that
+  answers a copy without them, and a dict that prints without them.
 - `Generator::defaults` writes a field as what its schema's `default` says
   where it is left out. For Rust, `Generator::single_option` writes one
   `Option` for a field that may be left out or null, and

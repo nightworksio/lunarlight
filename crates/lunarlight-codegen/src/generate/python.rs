@@ -22,6 +22,7 @@
 use lunarlight_schema::Constant;
 
 use super::hidden::Hidden;
+use super::hiding::HIDING;
 use super::plan::{Body, Fields, Item, Member, PYTHON_BUILT_INS, Plan, Planned, Remaining, whole};
 use super::preset::{Given, given};
 use super::secret::reaches;
@@ -58,73 +59,6 @@ name, `*` any member and `*!a` any but `a`, `#` any item of a list and `#1` the 
 tuple. `?kind=a` goes on where the member `kind` is `a`, and `?kind!a` where it is not.
 `@Node` goes on with the paths of the type `Node`. A path of no part is the value itself. In
 a name, `~0` to `~7` are `~/*?!#=@`.";
-
-/// What of `_hidden.py` is the same whatever the types are: a copy of a
-/// value with no secret in it.
-const REDACTING: &str = r##"def _redacted(shape: str, value: object) -> _typing.Any:
-    """A copy of `value`, which is of the type named `shape`, to print: each secret is `[REDACTED]`.
-
-    Where a secret may be in a value and no path fits what the value is, all of it is
-    `[REDACTED]`. What no type names, as an unknown member, is copied as it is. A `shape` that
-    `_HIDDEN` has no paths of is a `KeyError`.
-    """
-    return _copy(value, _paths(shape))
-
-
-def _paths(shape: str) -> list[list[str]]:
-    return [path.split("/")[1:] for path in _HIDDEN[shape]]
-
-
-def _copy(value: object, paths: list[list[str]]) -> _typing.Any:
-    found: list[list[str]] = []
-    named: set[str] = set()
-    while paths:
-        path = paths.pop()
-        if not path:
-            return "[REDACTED]"
-        part = path[0]
-        if part.startswith("@"):
-            if part not in named:
-                named.add(part)
-                paths += _paths(part[1:])
-        elif part.startswith("?"):
-            if value is not None and _told(value, part[1:]):
-                paths.append(path[1:])
-        else:
-            found.append(path)
-    items = [path for path in found if path[0].startswith("#")]
-    if isinstance(value, dict) and (not found or len(items) < len(found)):
-        return {
-            key: _copy(held, [path[1:] for path in found if _names(path[0], _part(key))])
-            for key, held in value.items()
-        }
-    if isinstance(value, (list, tuple)) and (not found or items):
-        return [
-            _copy(held, [path[1:] for path in items if path[0] in ("#", f"#{at}")])
-            for at, held in enumerate(value)
-        ]
-    return "[REDACTED]" if found and value is not None else value
-
-
-def _names(part: str, name: str) -> bool:
-    if part.startswith("*"):
-        return name not in part.split("!")[1:]
-    return part == name
-
-
-def _told(value: object, asked: str) -> bool:
-    tag, *others = asked.split("!")
-    tag, *wanted = tag.split("=")
-    held = value if isinstance(value, dict) else {}
-    said = [_part(one) for name, one in held.items() if _part(name) == tag]
-    return said == wanted if wanted else not said or said[0] not in others
-
-
-def _part(name: object) -> str:
-    return str(name).translate(_ESCAPED)
-
-
-_ESCAPED: _typing.Final = {ord(one): f"~{at}" for at, one in enumerate("~/*?!#=@")}"##;
 
 /// The files of `plan`: a module for each type, `__init__.py`, and
 /// `_unset.py` where a field may be left out. As `shapes`, each object is
@@ -165,7 +99,8 @@ pub(super) fn files(mut plan: Plan, shapes: bool) -> Vec<File> {
 }
 
 /// `__init__.py`: every type, re-exported, and the value of a field that is
-/// left out, and where the secrets are, where there is one.
+/// left out, and where the secrets are and what hides them, where there is
+/// one.
 fn init(plan: &Plan, unset: bool, hidden: bool) -> String {
     let mut writer = Writer::new(Language::Python);
     writer.comment(HEADER);
@@ -179,6 +114,7 @@ fn init(plan: &Plan, unset: bool, hidden: bool) -> String {
     }
     if hidden {
         writer.line("from ._hidden import _HIDDEN as _HIDDEN");
+        writer.line("from ._hidden import _hiding as _hiding");
         writer.line("from ._hidden import _redacted as _redacted");
     }
     for item in items {
@@ -190,14 +126,15 @@ fn init(plan: &Plan, unset: bool, hidden: bool) -> String {
     writer.finish()
 }
 
-/// `_hidden.py`: where each type of `plan` holds a secret, and what answers a
-/// copy of a value without one.
+/// `_hidden.py`: where each type of `plan` holds a secret, and what prints a
+/// value without one.
 fn table(plan: &Plan, hidden: &Hidden) -> String {
     let mut writer = Writer::new(Language::Python);
     writer.comment(HEADER);
     writer.blank();
     writer.line("from __future__ import annotations");
     writer.blank();
+    writer.line("import copy as _copy");
     writer.line("import types as _types");
     writer.line("import typing as _typing");
     writer.line("from collections import abc as _abc");
@@ -228,7 +165,7 @@ fn table(plan: &Plan, hidden: &Hidden) -> String {
     writer.doc(HIDDEN);
     writer.blank();
     writer.blank();
-    for line in REDACTING.lines() {
+    for line in HIDING.lines() {
         writer.line(line);
     }
     writer.finish()
@@ -240,7 +177,9 @@ fn warned(id: usize, item: &Item, hidden: &Hidden) -> Option<String> {
     if hidden.of(id).is_empty() {
         return item.doc.clone();
     }
-    let copy = span(&format!("_redacted({}, value)", literal(&item.name)));
+    let name = literal(&item.name);
+    let hiding = span(&format!("_hiding({name}, value)"));
+    let copy = span(&format!("_redacted({name}, value)"));
     let said = match &item.body {
         Body::Struct(fields) | Body::Variant { fields, .. } if !item.secret => {
             let mut held: Vec<String> = fields
@@ -255,11 +194,13 @@ fn warned(id: usize, item: &Item, hidden: &Hidden) -> Option<String> {
                 held.push("every member not named here".to_owned());
             }
             format!(
-                "It holds a secret, and a dict prints whole: print {copy} of it, or leave out {}.",
+                "It holds a secret, and a dict prints whole: hold it as {hiding}, print {copy} of it, or leave out {}.",
                 held.join(", ")
             )
         }
-        _ => format!("It holds a secret, and prints whole: print {copy} of it."),
+        _ => format!(
+            "It holds a secret, and prints whole: hold a dict or a list of it as {hiding}, or print {copy} of it."
+        ),
     };
     Some(match &item.doc {
         Some(doc) => format!("{doc}\n\n{said}"),
