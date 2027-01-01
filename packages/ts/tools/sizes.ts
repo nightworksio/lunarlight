@@ -268,7 +268,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // and the refusal of the package's own code in its place.
     // Raised for a credential beside an answer, read in one place.
     // Raised for a module that broke off, which every package that holds it asks nothing more.
-    handoff: 1_500,
+    handoff: 1_250,
     // A playlist read line by line within its limits, the known tags with their forms and the
     // attributes that are addresses, an attribute list split by its grammar, the types a value is
     // read as, variables defined and their references replaced within a budget, and a rewrite of
@@ -440,12 +440,12 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // the patterns of its claims, its screen with no key, what it hands the wasm module, and the
     // words of each refusal; a token and its keys are read by `crypto`, and signatures checked by
     // `crypto-rustcrypto`. What a token is read through is `openid/token`.
-    openid: 4_500,
+    openid: 4_400,
     // How a token is read, which `webhook` reads its own through: a key set, a token within its
     // bound, its signature, its times and its claims, JSON in which no object names a key twice,
     // the instants the Rust crate's clock names, and the `IdToken` of a token a module checked,
     // which brings the token and what hands the module its work.
-    'openid/token': 2_500,
+    'openid/token': 2_400,
     // A pace of a rate and a budget, a cap on requests at once, an allowance in the caller's units,
     // a retry that reads the waits an answer names, its body's through `json`, and a breaker kept
     // through a store; the bucket, the backoff and the breaker are `backoff`'s. Raised for a request
@@ -484,8 +484,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // the marker key taken as a Secret or a text, and any other shape refused. Raised near 2,500 for
     // a known value read escaped, and near 8,700 for a value followed past its line: a string, a
     // here-document, a list, an anchor and a command glued to it, as a shell and YAML read them.
-    // Raised near 150 for a module that is required, and for every call into it handed on by one way.
-    redact: 34_700,
+    redact: 33_500,
     // A message with its arguments, the JSON it leaves as, and how English writes a number, a length
     // of time, a size and a list; a text in quotes and a count with its unit are `shared`'.
     // Raised for what was said with each text in it held, and with no value. Raised for a length
@@ -586,8 +585,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     sse: 2_400,
     // Every format read by its own code, which answers where no module is, beside what it hands the
     // wasm module.
-    // Raised for a module that is required.
-    statement: 17_500,
+    statement: 17_000,
     // A marker written and read, its check, and the places of each name; UTF-8 and the white space
     // around a text are `shared`'.
     textmark: 1_900,
@@ -602,8 +600,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // authenticator app reads a TOTP secret from, and what refuses a name in it. Raised for the
     // standards' types of JWT that no purpose names. Raised for the id and the arguments of what
     // each refusal says.
-    // Raised near 100 for a hash the module works out and holds a token to.
-    token: 8_500,
+    token: 8_200,
     // A TOML reader's refusal read at its setting through the file's structure, near 2,000 of it,
     // a setting a program refuses found from its key path by the same reading, and the sentence
     // that says how to put each of their reasons right; and TOML edited in place, the rest of
@@ -668,8 +665,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // by `bytes`.
     // Raised for the id of what each refusal says and is explained by; for a factory's certificates
     // past their end; and for Google's ML-DSA-87 root, whose key and signature are near 7,600 of it.
-    // Raised near 150 for a configuration, a ceremony and a record the module reads.
-    webauthn: 37_700,
+    webauthn: 37_300,
     // The request of a push, its endpoint and the JSON of a subscription read as the Rust crate
     // reads them, and the answer; the token and the seal are `crypto`'s and `crypto-rustcrypto`'s,
     // and the JSON is read by `bytes`. Raised for the id and the arguments of what each refusal says
