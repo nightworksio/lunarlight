@@ -61,6 +61,8 @@ url = { version = "2.5", default-features = false, features = ["std"] }
 # Exactly this one: what deny.toml skips is what it brings.
 [target.'cfg(all(target_arch = "wasm32", target_os = "wasi"))'.dependencies]
 fastly = { version = "=0.13.3", default-features = false }
+# The URL a request goes to, which a body that breaks off names as it fails.
+lunarlight-secret = { path = "../../crates/lunarlight-secret", version = "0.0.0" }
 
 # The secret for the tests of what a request is taken apart into, and testkit
 # for the example, which runs the suite of every host that connects by itself
