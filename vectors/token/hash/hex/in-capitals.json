@@ -1,0 +1,11 @@
+{
+  "component": "token",
+  "case": "hash/hex/in-capitals",
+  "input": {
+    "hex": "6BA418713C24832C2C5C2005321A5EF4C3B69BA3F67F62486DD65D1810E0C003",
+    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6Imludml0ZStqd3QiLCJraWQiOiIyMDI2LTEyIn0.eyJleHAiOjE4MDAwODY0MDAsImlhdCI6MTgwMDAwMDAwMCwianRpIjoiQUFFQ0F3UUZCZ2NJQ1FvTERBME9EdyJ9.-IsqL-G0S9mlzMIPDt8zPeXEFIkk0j26ZmkzLkgvDYk"
+  },
+  "expect": {
+    "error": "bad_hash"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "token",
+  "case": "hash/hex/empty",
+  "input": {
+    "hex": "",
+    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6Imludml0ZStqd3QiLCJraWQiOiIyMDI2LTEyIn0.eyJleHAiOjE4MDAwODY0MDAsImlhdCI6MTgwMDAwMDAwMCwianRpIjoiQUFFQ0F3UUZCZ2NJQ1FvTERBME9EdyJ9.-IsqL-G0S9mlzMIPDt8zPeXEFIkk0j26ZmkzLkgvDYk"
+  },
+  "expect": {
+    "error": "bad_hash"
+  }
+}

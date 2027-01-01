@@ -1,0 +1,11 @@
+{
+  "component": "token",
+  "case": "hash/hex/with-its-prefix",
+  "input": {
+    "hex": "sha256:6ba418713c24832c2c5c2005321a5ef4c3b69ba3f67f62486dd65d1810e0c003",
+    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6Imludml0ZStqd3QiLCJraWQiOiIyMDI2LTEyIn0.eyJleHAiOjE4MDAwODY0MDAsImlhdCI6MTgwMDAwMDAwMCwianRpIjoiQUFFQ0F3UUZCZ2NJQ1FvTERBME9EdyJ9.-IsqL-G0S9mlzMIPDt8zPeXEFIkk0j26ZmkzLkgvDYk"
+  },
+  "expect": {
+    "error": "bad_hash"
+  }
+}
