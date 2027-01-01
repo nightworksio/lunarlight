@@ -2,12 +2,13 @@ import { HttpError } from '@nightworksio/lunarlight-http';
 import { Code } from '@nightworksio/lunarlight-problem';
 import { expect, test } from 'vitest';
 
-import { Backoff, Failure, GivenUp, Hint, Retry } from '../src/index.ts';
+import { Backoff, Failure, GivenUp, Hint, Retry, Tries } from '../src/index.ts';
 import { NOTES, answer } from './scripted.ts';
 
 const SECOND = 1000;
 const HOUR = 3600 * SECOND;
 const BACKOFF = new Backoff(SECOND, 60 * SECOND);
+const TRIES = new Tries(3, BACKOFF, 12 * HOUR);
 const CODE = Code.declared({
     code: 'ACME-4',
     status: 500,
@@ -15,11 +16,6 @@ const CODE = Code.declared({
     docs: 'Try again.',
     index: 'https://acme.example/errors',
 });
-
-/** The wait `failure` decides on for its try numbered `attempt` of three, waiting at most 12 hours. */
-function decided(failure: Failure, attempt: number): number {
-    return failure.decide(attempt, 3, BACKOFF, 12 * HOUR);
-}
 
 /** The `GivenUp` `work` throws. */
 function givenUp(work: () => unknown): GivenUp {
@@ -38,8 +34,8 @@ test('a reason is kept with its credentials withheld', () => {
     const failure = Failure.again('token=ghp_0123456789abcdefghijklmnopqrstuvwxyzAB failed');
     expect(failure.reason).not.toContain('ghp_0123');
     expect(String(failure)).toBe(failure.reason);
-    const given = givenUp(() => Failure.never(failure.reason).decide(1, 3, BACKOFF, HOUR));
-    expect(given.said).not.toContain('ghp_0123');
+    const given = givenUp(() => TRIES.decide(1, Failure.never(failure.reason)));
+    expect(given.message).not.toContain('ghp_0123');
 });
 
 test('each failure says whether it passes and the wait it names', () => {
@@ -49,6 +45,9 @@ test('each failure says whether it passes and the wait it names', () => {
     expect([after.kind, after.passes, after.named]).toEqual(['after', true, 1500.5]);
     const never = Failure.never('gone');
     expect([never.kind, never.passes, never.named]).toEqual(['never', false, undefined]);
+    expect(JSON.stringify(never.said)).toBe(
+        '{"id":"pace.work.failed","arguments":{"reason":null}}',
+    );
     for (const wait of [-1, Number.NaN, Number.POSITIVE_INFINITY]) {
         expect(() => Failure.after('busy', wait)).toThrow(
             `the wait a failure names is a wait of milliseconds, not ${wait}`,
@@ -84,50 +83,80 @@ test('work that was a request is decided as its retry decides the request', () =
 
 test('a failure that may pass waits its backoff or the wait it names', () => {
     const down = Failure.again('down');
-    expect([decided(down, 1), decided(down, 2)]).toEqual([SECOND, 2 * SECOND]);
-    expect(down.decide(0, 3, BACKOFF, HOUR)).toBe(SECOND);
-    const jittered = new Backoff(SECOND, 60 * SECOND, true);
-    expect(down.decide(1, 3, jittered, HOUR, 32_768)).toBe(750);
-    expect(down.decide(1, 3, jittered, HOUR)).toBe(SECOND);
+    expect([TRIES.decide(1, down), TRIES.decide(2, down)]).toEqual([SECOND, 2 * SECOND]);
+    expect(TRIES.decide(0, down)).toBe(SECOND);
+    const jittered = new Tries(3, new Backoff(SECOND, 60 * SECOND, true), 12 * HOUR);
+    expect(jittered.decide(1, down, 32_768)).toBe(750);
+    expect(jittered.decide(1, down)).toBe(SECOND);
     const busy = Failure.after('busy', 12 * HOUR);
-    expect(decided(busy, 1)).toBe(12 * HOUR);
-    expect(busy.decide(1, 3, jittered, 12 * HOUR, 0)).toBe(12 * HOUR);
+    expect(TRIES.decide(1, busy)).toBe(12 * HOUR);
+    expect(jittered.decide(1, busy, 0)).toBe(12 * HOUR);
 });
 
 test('work is given up where it never passes, its tries are spent or it asks too long', () => {
-    const gone = givenUp(() => decided(Failure.never('gone'), 1));
-    expect([gone.kind, gone.said, gone.message, gone.name]).toEqual([
-        'refused',
-        'gone',
-        'gone',
-        'GivenUp',
-    ]);
-    expect(givenUp(() => decided(Failure.never('gone'), 3)).kind).toBe('refused');
-    const spent = givenUp(() => decided(Failure.again('down'), 3));
-    expect([spent.kind, spent.said]).toEqual(['spent', 'its last try, 3 of 3, failed: down']);
-    expect(givenUp(() => decided(Failure.again('down'), 4)).kind).toBe('spent');
-    const past = givenUp(() => Failure.again('down').decide(5, 4, BACKOFF, 0));
-    expect(past.said).toBe('its last try, 5 of 4, failed: down');
+    const gone = givenUp(() => TRIES.decide(1, Failure.never('gone')));
+    expect([gone.kind, gone.message, gone.name]).toEqual(['refused', 'gone', 'GivenUp']);
+    expect(gone.said.id).toBe('pace.work.failed');
+    expect(givenUp(() => TRIES.decide(3, Failure.never('gone'))).kind).toBe('refused');
+    const spent = givenUp(() => TRIES.decide(3, Failure.again('down')));
+    expect([spent.kind, spent.message]).toEqual(['spent', 'its last try, 3 of 3, failed: down']);
+    expect(JSON.stringify(spent.said)).toBe(
+        '{"id":"pace.work.spent","arguments":{"attempt":3,"most":3,"reason":null}}',
+    );
+    const past = givenUp(() => new Tries(4, BACKOFF, 0).decide(5, Failure.again('down')));
+    expect(past.message).toBe('its last try, 5 of 4, failed: down');
+    expect(givenUp(() => TRIES.decide(4, Failure.again('down'))).kind).toBe('spent');
     const year = Failure.after('busy', 24 * 365 * HOUR);
-    const tooLong = givenUp(() => decided(year, 1));
-    expect([tooLong.kind, tooLong.said]).toEqual([
+    const tooLong = givenUp(() => TRIES.decide(1, year));
+    expect([tooLong.kind, tooLong.message]).toEqual([
         'too_long',
         'it asked to wait 31536000s, longer than the 43200s it may wait: busy',
     ]);
-    const fraction = givenUp(() => Failure.after('busy', 2999.9).decide(1, 3, BACKOFF, 1999.9));
-    expect(fraction.said).toBe('it asked to wait 2s, longer than the 1s it may wait: busy');
-    expect(givenUp(() => decided(Failure.after('busy', 13 * HOUR), 3)).kind).toBe('spent');
+    expect(JSON.stringify(tooLong.said)).toBe(
+        '{"id":"pace.work.too_long","arguments":{"after":31536000,"longest":43200,"reason":null}}',
+    );
+    const short = new Tries(3, BACKOFF, 1999.9);
+    const fraction = givenUp(() => short.decide(1, Failure.after('busy', 2999.9)));
+    expect(fraction.message).toBe('it asked to wait 2s, longer than the 1s it may wait: busy');
+    expect(givenUp(() => TRIES.decide(3, Failure.after('busy', 13 * HOUR))).kind).toBe('spent');
+});
+
+test('a wait longer than a number counts exactly is given up, and said whole', () => {
+    const endless = Failure.after('busy', 1e20);
+    const given = givenUp(() => TRIES.decide(1, endless));
+    expect([given.kind, given.message]).toEqual([
+        'too_long',
+        'it asked to wait 100000000000000000s, longer than the 43200s it may wait: busy',
+    ]);
+    // The longest wait is past 2^53 seconds too.
+    const patient = givenUp(() => new Tries(3, BACKOFF, 1e19).decide(1, endless));
+    expect([patient.kind, patient.message]).toEqual([
+        'too_long',
+        'it asked to wait 100000000000000000s, longer than the 10000000000000000s it may wait: busy',
+    ]);
+    expect(new Tries(3, BACKOFF, 1e20).decide(1, endless)).toBe(1e20);
+});
+
+test('no tries is one try, and once is one try of the same', () => {
+    const none = new Tries(0, BACKOFF, HOUR);
+    expect([none.attempts, none.most, TRIES.most]).toEqual([0, 1, 3]);
+    const spent = givenUp(() => none.decide(1, Failure.again('down')));
+    expect(spent.message).toBe('its last try, 1 of 1, failed: down');
+    const once = TRIES.once();
+    expect([once.attempts, once.backoff, once.longestNamed]).toEqual([1, BACKOFF, 12 * HOUR]);
 });
 
 test('the tries and the longest wait are counts and a wait', () => {
     const down = Failure.again('down');
-    expect(() => down.decide(-1, 3, BACKOFF, HOUR)).toThrow(RangeError);
-    expect(() => down.decide(1, 2 ** 32, BACKOFF, HOUR)).toThrow(RangeError);
-    expect(() => down.decide(1.5, 3, BACKOFF, HOUR)).toThrow(RangeError);
-    expect(() => down.decide(1, 3, BACKOFF, -1)).toThrow(
-        'the longest wait is a wait of milliseconds, not -1',
-    );
-    expect(down.decide(1, 2 ** 32 - 1, BACKOFF, HOUR)).toBe(SECOND);
+    expect(() => TRIES.decide(-1, down)).toThrow(RangeError);
+    expect(() => TRIES.decide(1.5, down)).toThrow(RangeError);
+    expect(() => new Tries(2 ** 32, BACKOFF, HOUR)).toThrow(RangeError);
+    for (const wait of [-1, Number.NaN, Number.POSITIVE_INFINITY]) {
+        expect(() => new Tries(3, BACKOFF, wait)).toThrow(
+            `the longest wait is a wait of milliseconds, not ${wait}`,
+        );
+    }
+    expect(new Tries(2 ** 32 - 1, BACKOFF, HOUR).decide(1, down)).toBe(SECOND);
 });
 
 test('a failure explains itself by whether trying again may do it', () => {

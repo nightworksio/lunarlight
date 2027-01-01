@@ -12,8 +12,10 @@ that goes wrong sends without end.
 - `Gate` is what `AtOnce` holds: so many through at once, for work other
   than a request.
 - `Failure` says why a piece of work was not done and whether trying
-  again may do it, and `Failure.decide` how long it waits before its next
-  try, or throws the `GivenUp` that says why there is none.
+  again may do it.
+- `Tries` says how often work is tried, and `Tries.decide` how long it
+  waits before its next try after a `Failure`, or throws the `GivenUp`
+  that says why there is none.
 
 Each answers as the Rust crate `lunarlight-pace` does, and the shared
 vectors in `vectors/pace` hold both to that. It reads a request and an

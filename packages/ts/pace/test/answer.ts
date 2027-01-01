@@ -28,6 +28,7 @@ import {
     type Reserved,
     Retry,
     Retrying,
+    Tries,
     outcome,
 } from '../src/index.ts';
 import { answer as answerOf, request } from './scripted.ts';
@@ -377,19 +378,14 @@ function failed(rest: Fields): unknown {
     const draw = read['draw'] === undefined ? undefined : number(read['draw']);
     let decided: unknown;
     try {
-        const wait = failure.decide(
-            number(read['attempt']),
-            number(read['most']),
-            backoff,
-            number(read['longest_ms']),
-            draw,
-        );
+        const tries = new Tries(number(read['most']), backoff, number(read['longest_ms']));
+        const wait = tries.decide(number(read['attempt']), failure, draw);
         decided = { wait_ms: wait };
     } catch (error) {
         if (!(error instanceof GivenUp)) {
             throw error;
         }
-        decided = { given_up: { kind: error.kind, said: error.said } };
+        decided = { given_up: { kind: error.kind, said: error.message } };
     }
     return {
         kind: failure.kind,
