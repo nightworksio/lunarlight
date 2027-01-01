@@ -483,6 +483,9 @@ final class HttpVectorsTest extends VectorsTestCase
         if ($place->any('beyond') === true) {
             $listening = $listening->beyond();
         }
+        if ($place->any('strictly') === true) {
+            $listening = $listening->strictly();
+        }
         foreach ($place->texts('names') as $name) {
             $listening = $listening->named(HostName::of($name));
         }

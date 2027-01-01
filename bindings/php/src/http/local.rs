@@ -11,8 +11,8 @@ use crate::number;
 use crate::thrown::made_by_factories;
 
 /// Where a local API listens: its port, whether it is served over TLS,
-/// whether it is offered past this machine, and the names it answers to
-/// besides loopback's. Only the extension makes one.
+/// whether it is offered past this machine, the names it answers to
+/// besides loopback's, and how strictly it reads those. Only the extension makes one.
 #[php_class]
 #[php(name = "Lunarlight\\Http\\Listening")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -53,6 +53,16 @@ impl Listening {
     /// As `encrypted()`.
     pub fn beyond(&self) -> Result<Self, PhpException> {
         Ok(Self(Some(held(self.0.as_ref())?.clone().beyond())))
+    }
+
+    /// The same, answering to `127.0.0.1` and `[::1]` alone of this
+    /// machine's own, as they are written, and with its port alone.
+    ///
+    /// # Errors
+    ///
+    /// As `encrypted()`.
+    pub fn strictly(&self) -> Result<Self, PhpException> {
+        Ok(Self(Some(held(self.0.as_ref())?.clone().strictly())))
     }
 
     /// The same, answering to `name` too, compared without regard to case
