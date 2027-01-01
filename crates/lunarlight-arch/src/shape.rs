@@ -29,7 +29,7 @@
 //!   `lunarlight-withheld`, which holds the rules, calls `withheld_text`
 //!   itself: a type that withholds as it is made cannot be handed a text
 //!   that skipped it.
-//! - Every public error of a component converts into a `Problem` behind a
+//! - Every public error of a crate converts into a `Problem` behind a
 //!   feature, as the `explained` module says.
 //! - A header that carries a credential is written from `http`'s
 //!   `Credential`, and never given a value built from a raw secret outside
@@ -49,7 +49,7 @@
 
 use proc_macro2::{Delimiter, TokenStream, TokenTree};
 
-use crate::layout::{Fact, Facts, Table};
+use crate::layout::{Fact, Facts, Role, Table};
 use crate::source::{
     Angles, Attribute, Finding, Parsed, Rule, after_prelude, group, is_ident, is_punct, item_end,
     line, read, shipped, trees,
@@ -124,33 +124,31 @@ fn findings_by(table: &Facts, workspace: &Workspace) -> Result<Vec<Finding>, Rea
             });
         }
     }
-    let components = components(table, workspace)?;
-    for component in &components {
+    let crates = crates(table, workspace)?;
+    for component in crates.iter().filter(|read| read.row.role.is_component()) {
         found.extend(held(component, table.prefix));
     }
-    found.extend(explained::findings(workspace, &components, table.prefix)?);
+    found.extend(explained::findings(workspace, &crates, table.prefix)?);
     Ok(found)
 }
 
-/// A component of the workspace, its shipped files read into items once for
+/// A crate of the workspace, its shipped files read into items once for
 /// every rule of this module.
-struct Component<'a> {
+struct Crate<'a> {
     package: &'a Package,
     row: &'a Fact,
     items: Vec<Item>,
 }
 
-/// Every component of the workspace, in its packages' order.
-fn components<'a>(
-    table: &'a Facts,
-    workspace: &'a Workspace,
-) -> Result<Vec<Component<'a>>, ReadError> {
+/// Every crate of the workspace that the table places and that is no
+/// tooling, in its packages' order.
+fn crates<'a>(table: &'a Facts, workspace: &'a Workspace) -> Result<Vec<Crate<'a>>, ReadError> {
     let mut found = Vec::new();
     for package in &workspace.packages {
         if let Some(row) = table.row(&package.name)
-            && row.role.is_component()
+            && row.role != Role::Tooling
         {
-            found.push(Component {
+            found.push(Crate {
                 package,
                 row,
                 items: crate_items(workspace, &shipped(package)?),
@@ -163,8 +161,8 @@ fn components<'a>(
 /// Every place one component breaks a rule that is read from its items
 /// alone. A crate the lists of this module name is one of the table's
 /// `prefix`.
-fn held(component: &Component<'_>, prefix: &str) -> Vec<Finding> {
-    let Component { package, items, .. } = component;
+fn held(component: &Crate<'_>, prefix: &str) -> Vec<Finding> {
+    let Crate { package, items, .. } = component;
     let short = package.name.strip_prefix(prefix).unwrap_or_default();
     let listed = |list: &[(&str, &'static str)]| -> Vec<&'static str> {
         list.iter()
