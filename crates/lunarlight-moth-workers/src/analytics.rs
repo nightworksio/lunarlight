@@ -29,6 +29,9 @@
 //! buckets, or a point without some of its attributes, counts what was not
 //! counted.
 
+#[cfg(feature = "problem")]
+mod problem;
+
 use std::fmt;
 
 use lunarlight_trace::{Attribute, Metric, Temporality};

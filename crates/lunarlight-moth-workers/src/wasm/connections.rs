@@ -3,7 +3,6 @@
 //! for what is said in their room.
 
 use std::cell::RefCell;
-use std::error::Error;
 use std::fmt;
 use std::future::Future;
 use std::pin::Pin;
@@ -23,6 +22,7 @@ use worker::web_sys::WebSocket;
 use worker::worker_sys::{DurableObjectState, DurableObjectStorage};
 
 use crate::pure::alarm::{Unset, set_for};
+use crate::pure::unsent::Unsent;
 
 /// What a handler of a connection does, which the object waits for before
 /// it takes the connection's next event.
@@ -375,7 +375,7 @@ impl Socket {
     pub fn send_text(&self, text: &str) -> Result<(), Unsent> {
         self.socket
             .send_with_str(text)
-            .map_err(|thrown| Unsent::of(&thrown))
+            .map_err(|thrown| Unsent::quoting(withheld(&thrown)))
     }
 
     /// Sends `bytes` as a binary frame.
@@ -386,7 +386,7 @@ impl Socket {
     pub fn send_bytes(&self, bytes: &[u8]) -> Result<(), Unsent> {
         self.socket
             .send_with_js_u8_array(&Uint8Array::from(bytes))
-            .map_err(|thrown| Unsent::of(&thrown))
+            .map_err(|thrown| Unsent::quoting(withheld(&thrown)))
     }
 
     /// Closes it with `code` and `reason`.
@@ -398,35 +398,9 @@ impl Socket {
     pub fn close(&self, code: u16, reason: &str) -> Result<(), Unsent> {
         self.socket
             .close_with_code_and_reason(code, reason)
-            .map_err(|thrown| Unsent::of(&thrown))
+            .map_err(|thrown| Unsent::quoting(withheld(&thrown)))
     }
 }
-
-/// Why a socket took nothing, as the runtime said, with every
-/// credential in its words withheld.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Unsent(Quoted);
-
-impl Unsent {
-    /// What the runtime threw.
-    fn of(thrown: &JsValue) -> Self {
-        Self(Quoted::new(message(thrown)))
-    }
-
-    /// The error's kind, in `snake_case`.
-    #[must_use]
-    pub const fn kind(&self) -> &'static str {
-        "unsent"
-    }
-}
-
-impl fmt::Display for Unsent {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "the connection took nothing: {}", self.0)
-    }
-}
-
-impl Error for Unsent {}
 
 /// Now, by the clock of the runtime: a Worker has no other.
 fn now() -> SystemTime {

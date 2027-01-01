@@ -1,7 +1,6 @@
 //! The Worker's bindings, by their names in its configuration, and the
 //! egress clients a Worker has.
 
-use std::error::Error;
 use std::fmt;
 
 use js_sys::Function;
@@ -16,6 +15,7 @@ use lunarlight_store_durable_object::Reached;
 use lunarlight_store_js::member;
 use wasm_bindgen::prelude::*;
 
+use crate::pure::unbound::Unbound;
 use crate::wasm::objects::{Calls, Objects};
 use crate::wasm::sender::WorkersQueues;
 use crate::wasm::workflows::WorkersWorkflows;
@@ -59,7 +59,7 @@ impl Env {
     pub fn binding(&self, name: &str) -> Result<JsValue, Unbound> {
         let binding = member(&self.env, name);
         if binding.is_undefined() || binding.is_null() {
-            return Err(Unbound(name.to_owned()));
+            return Err(Unbound::named(name));
         }
         Ok(binding)
     }
@@ -145,7 +145,7 @@ impl Env {
     pub fn var(&self, name: &str) -> Result<String, Unbound> {
         self.binding(name)?
             .as_string()
-            .ok_or_else(|| Unbound(name.to_owned()))
+            .ok_or_else(|| Unbound::named(name))
     }
 
     /// The secret `name`, kept where it cannot be printed.
@@ -181,32 +181,3 @@ pub fn sockets(policy: Policy) -> Result<Egress<Workers, NoResolver>, Unkept> {
     let connect = CONNECT.with(Function::clone);
     lunarlight_egress_workers::client(policy, connect)
 }
-
-/// A binding, a variable or a secret the Worker does not have.
-///
-/// It names the binding, which is the Worker's configuration and no value
-/// of it.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct Unbound(String);
-
-impl Unbound {
-    /// The name the Worker has no binding of.
-    #[must_use]
-    pub fn name(&self) -> &str {
-        &self.0
-    }
-
-    /// The error's kind, in `snake_case`.
-    #[must_use]
-    pub const fn kind(&self) -> &'static str {
-        "unbound"
-    }
-}
-
-impl fmt::Display for Unbound {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "the Worker has no binding `{}`", self.0)
-    }
-}
-
-impl Error for Unbound {}

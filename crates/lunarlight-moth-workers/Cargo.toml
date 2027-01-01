@@ -47,6 +47,14 @@ crate-type = ["cdylib"]
 required-features = ["gateway"]
 
 [features]
+# The errors of this host convert into a `lunarlight_problem::Problem`, and
+# what they hold as the crate it is of has it. Off by default, so that
+# taking this crate never brings in the error model.
+problem = [
+  "dep:lunarlight-problem",
+  "lunarlight-moth-fetch-handler/problem",
+  "lunarlight-queue/problem",
+]
 # `DiscordGateway` and `SlackGateway`, a bot's or an app's session held by a
 # Durable Object and taken up again by its alarm. Off by default, so that a Worker that holds
 # no bot's session builds none.
@@ -62,6 +70,7 @@ lunarlight-http.workspace = true
 # The time and random bytes the application is handed, which each request's
 # id is drawn from as well; on a Worker each reaches the JavaScript host.
 lunarlight-clock.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
 lunarlight-rand = { workspace = true, features = ["system"] }
 # The driver of a bot's session, and the sockets it is carried over, with
 # the `gateway` feature.
