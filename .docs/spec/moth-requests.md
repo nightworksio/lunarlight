@@ -423,6 +423,8 @@ connection cannot be added inside: `streamed`.
 | its work goes on without its client, `finishing`, and no place is left | `busy` (503), nothing done |
 | what became of the first is not known | `idempotency_key_unsettled` (409) |
 | the first's answer is not given twice | `idempotency_key_unkept` (409) |
+| the first it waited for broke off, `freeing_broken` | as the first's panic, or `idempotency_key_broken` (409) |
+| its caller has as many keys as it may | `idempotency_key_full` (429), nothing done |
 | the store fails | `idempotency_key_unavailable` (503) |
 
 - A key is its caller's, whom the application names of an extractor, so
@@ -443,6 +445,14 @@ connection cannot be added inside: `streamed`.
 - `giving_again` keeps a `4xx` or a `5xx` it says so of, a refusal and a problem
   as the pipeline writes them. What refuses a request before the key is asked for
   is never kept, nor is a panic.
+- Work that runs holds its key past its end: in its process for as long as it
+  runs, and over every other as the host's timer has the key held for longer, a
+  third of the way to its end each time. So it is never done beside itself.
+- `freeing_broken` frees the key of work that panicked, or that its process let
+  go of. Without it a panic settles the key as `unsettled`, at once.
+- `keeping_no_store` keeps an answer that says `no-store`, over a `Fleeting` store
+  alone. `Set-Cookie`, a header marked sensitive and what says of a connection are
+  kept by none.
 - `bounds` names, for a caller and its request, the `OnceBounds` the key is begun
   with and how long one sent again waits. A key that is held keeps its own.
 - A method that is idempotent by RFC 9110 is let past without a key.

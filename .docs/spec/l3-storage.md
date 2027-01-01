@@ -87,6 +87,9 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   what it wraps has it. `CurrentKv` keeps such a store as one type and
   `CurrentSql` such a database, and neither `dyn DynKv` nor `dyn DynSql` is
   ever `Current`.
+- `Fleeting` is the promise that nothing of a store outlives its process, which
+  `MemoryKv` has, and a wrapper of it. What keeps an answer that says `no-store`
+  asks for it.
 - **Who asks for it.** What acts on what it read asks for `Kv + Current`:
   `signin`, `workflow`, and `queue`'s `Once` and `KvQueue::new`. `Lease`,
   `Limiter` and `Once` here do not, as each is decided by a conditional write,
@@ -226,15 +229,27 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   another request.
 
   `settle` says what became of a claim's work, a `Done`: `Answered`,
-  `Unkept`, `Unsettled` or `Undone`, which alone frees the key. A claim that
+  `Unkept`, `Unsettled`, `Undone`, which frees the key, or `Broke`, which frees
+  it once whoever waits was told. A claim that
   is dropped, by a crash or a cancelled request, leaves its key held until
   its end, a day unless `keeping` says otherwise, so work is never done
-  twice while its key is kept. `working`, a minute, only says how long
+  twice while its key is kept. `OnceBounds::freeing` has one this process dropped
+  free its key, as `Broke` does. `working`, a minute, only says how long
   whoever asks again is told to wait.
 
-  One value is kept at the prefix and the SHA-256 of the caller and the key,
+  Work that runs keeps its key past its end: for its process while the claim is
+  held, and for every other where `renew` is called each `renewed_within`.
+  `begin_after` asks for one that waited for the work `Busy` named, and is told
+  `Broke` where that broke off, whoever took it up since. `OnceBounds::attempts`
+  bounds the keys of one caller: those that ended make room, then those answered
+  longest ago, and never one that is under way, not known, or another caller's;
+  where there is none, `Full`.
+
+  One value is kept at the prefix, the SHA-256 of the caller, and that of the
+  caller and the key,
   each framed with its length: the attempt, sixteen bytes drawn; the SHA-256
-  of the request's parts; the end; and the state with the answer, of at most
+  of the request's parts; when it began; the end; the attempt that broke off before
+  it; and the state with the answer, of at most
   `most` bytes, 60,000.
 
   It is written through the conditional write alone,
