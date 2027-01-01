@@ -5,18 +5,13 @@ import {
     longerThan,
     lossy,
     sameAscii,
+    thrownAs,
     trimmed,
     utf8,
 } from '@nightworksio/lunarlight-shared';
 import { JsonError, type Limits as JsonLimits, parse } from '@nightworksio/lunarlight-json';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
-import {
-    type Event,
-    HtmlReader,
-    type Tag,
-    type XmlError,
-    unescape,
-} from '@nightworksio/lunarlight-xml';
+import { type Event, HtmlReader, type Tag, XmlError, unescape } from '@nightworksio/lunarlight-xml';
 
 import { Data } from './data.ts';
 import { Options } from './options.ts';
@@ -141,7 +136,7 @@ export function read(html: string, options: Options = new Options()): Page {
             event = reader.next();
         } catch (error) {
             // The reader throws nothing but where and why it stops, which a page says as its own.
-            const refused = error as XmlError;
+            const refused = thrownAs(error, XmlError);
             stop = new PageStop(refused.kind, bytes, refused.at, refused.limit);
             break;
         }
