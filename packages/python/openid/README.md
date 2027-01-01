@@ -22,13 +22,14 @@ it publishes them, and answers the `IdToken` it is:
 - `claim(name)`, a claim as text, where it carries one a pattern reads;
 - `id` and `until`, which you keep a token by to take it once.
 
-The rules are the issuers and the audiences, and what narrows them: the
-nonce, the access token and the code issued with the token, held as
-`Secret`s, whether their hashes are required, the algorithms, the leeway,
-the age of the sign-in, the lifetime, the fewest bits of an RSA key, and a
-pattern for each claim. A rule is left out or has a value: a nonce that is
-`None` raises, and is never one that is not asked for. `profile="jwt"`
-holds a bearer token, which need name no `sub` or `iat`.
+The rules are the issuers and the audiences, and what narrows them: the nonce,
+the access token and the code issued with the token, held as `Secret`s, whether
+their hashes are required, the algorithms, the leeway, the age of the sign-in,
+the lifetime, the fewest bits of an RSA key, and a pattern for each claim.
+
+A rule is left out or has a value: a nonce that is `None` raises, and is never
+one that is not asked for. `profile="jwt"` holds a bearer token, which need
+name no `sub` or `iat`.
 
 - `screen` holds a token to the rules with no key, for a caller that
   fetches the issuer's keys for each token. It answers the issuer and the
