@@ -387,7 +387,9 @@ namespace Lunarlight\Backoff {
      *   longest pause, or for the next pause where it named no wait. A wait it names of no time says
      *   to ask again at once, and leaves the breaker as it is, handing on the trial it was.
      * - A failure that comes in while it is open, from a request let through before it opened, is
-     *   passed over; a late refusal for a rate limit still extends the pause.
+     *   passed over. A late refusal for a rate limit extends the pause where the wait it names ends
+     *   later, and says nothing more: requests that went together and are refused together open it
+     *   once.
      * - A request that was never sent says nothing of the service, and gives back the trial it held.
      */
     final class Breaker implements JsonSerializable
