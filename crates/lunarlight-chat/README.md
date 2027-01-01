@@ -131,6 +131,9 @@ them:
   Apprise API notifies, and either is logged in
   to by name and password. What an ntfy topic holds
   is read back whole.
+- A Gotify server's notices are read back page by page, of every
+  application (`Account::of_server`) or of one, with a client's token
+  beside the application's that posts (`Target::reading_with`).
 - What was posted is read back: one message by its id
   (`Target::message`), its link (`Target::permalink`), the replies
   in its thread (`Target::replies`), a channel's pins

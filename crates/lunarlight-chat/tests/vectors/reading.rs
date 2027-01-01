@@ -13,7 +13,7 @@
 //! and `thread`, the thread opened from it as `{ "id", "opened",
 //! "archived", "locked" }`, `opened` in RFC 3339 or `null`, and `null`
 //! where none was, and `app`, the Slack app that posted it, where the
-//! message names one. A `history/` case's `input` may name `app`, the app
+//! message names one, or the Gotify application. A `history/` case's `input` may name `app`, the app
 //! its account is of; and the calls that read a message back, each a case
 //! under `call/<vendor>/…` named by its file's first word:
 //!
@@ -30,7 +30,8 @@
 //!   and `expect` the request that reads it back; or `{ "call", "target",
 //!   "account", "message", "status", "headers", "body" }`, its answer,
 //!   and `expect` `{ "ok": { "found" } }`, the message as a `history/`
-//!   case finds one, or `null` where it is gone or another's.
+//!   case finds one, or `null` where it is gone or another's. The account
+//!   is left out for a whole Gotify server.
 //! - `replies`: `input` is `{ "call", "target", "account", "message" }`,
 //!   with `cursor` where the page is a later one, and `expect` the request
 //!   for a page of the replies in the message's thread; or `{ "call",
@@ -117,13 +118,22 @@ pub(crate) fn whoami(input: Json) -> Result<Json, Error> {
     Ok(shown)
 }
 
+/// The account of `vendor` that names nobody: a whole Gotify server's, or
+/// an ntfy topic's.
+fn unnamed(vendor: Vendor) -> Account {
+    match vendor {
+        Vendor::Gotify => Account::of_server(),
+        _ => Account::of_topic(),
+    }
+}
+
 /// A `history/` case's answer.
 pub(crate) fn history(input: Json) -> Result<Json, Error> {
     let input: Asking = serde_json::from_value(input).unwrap();
     let target = target(input.target)?;
     let account = match &input.account {
         Some(id) => Account::kept(target.vendor(), id)?,
-        None => Account::of_topic(),
+        None => unnamed(target.vendor()),
     };
     let account = match &input.app {
         Some(app) => account.of_app(app)?,
@@ -275,13 +285,10 @@ fn message(input: &Json) -> Result<Json, Error> {
     let Some(status) = input.status else {
         return Ok(written(&target.message(&posted)?));
     };
-    let account = Account::kept(
-        target.vendor(),
-        input
-            .account
-            .as_deref()
-            .expect("a message read names its account"),
-    )?;
+    let account = match &input.account {
+        Some(id) => Account::kept(target.vendor(), id)?,
+        None => unnamed(target.vendor()),
+    };
     let read = target.read_message(
         &account,
         &posted,

@@ -144,10 +144,6 @@ fn a_marker_is_not_written_where_it_is_not_read_back() {
             Target::teams_bot("https://smba.example", secret("t"), "a").unwrap(),
             &post(),
         ),
-        (
-            Target::gotify("https://g.example", secret("t")).unwrap(),
-            &post(),
-        ),
     ] {
         let thread = target.cut(post).unwrap();
         assert!(!thread.marked(), "{:?}", target.vendor());
@@ -680,15 +676,15 @@ fn a_page_that_is_not_read_is_refused_and_a_refusal_read_as_one() {
         .read_history(&account(Vendor::Discord, "9"), &answer(200, &[], long))
         .unwrap_err();
     assert_eq!(error.reason(), Kind::Refused);
-    let gotify = Target::gotify("https://g.example", secret("t")).unwrap();
+    let apprise = Target::apprise("https://a.example", secret("k")).unwrap();
     assert_eq!(
-        gotify
-            .history(&account(Vendor::Gotify, "x"), None)
+        apprise
+            .history(&account(Vendor::Apprise, "x"), None)
             .unwrap_err()
             .reason(),
         Kind::Unsupported
     );
-    let unread = gotify.read_history(&account(Vendor::Gotify, "x"), &answer(200, &[], "{}"));
+    let unread = apprise.read_history(&account(Vendor::Apprise, "x"), &answer(200, &[], "{}"));
     assert_eq!(unread.unwrap_err().reason(), Kind::Unsupported);
     let theirs = slack().read_history(&account(Vendor::Discord, "9"), &answer(200, &[], "{}"));
     assert_eq!(theirs.unwrap_err().reason(), Kind::BadId);

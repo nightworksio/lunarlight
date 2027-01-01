@@ -182,7 +182,8 @@ impl Post {
 
     /// The same post, carrying `marker` where the target can read it back
     /// from the channel's history, so that the post is found again: in a
-    /// Slack message's metadata, in a Matrix event's content, and on a
+    /// Slack message's metadata, in a Matrix event's content, in a Gotify
+    /// notice's extras, and on a
     /// Discord bot's, a Mastodon or an ntfy post's link as its fragment,
     /// where it has a link that has none. A plain webhook is sent it as it
     /// is. A Discord webhook writes it so where it
@@ -210,7 +211,8 @@ impl Post {
     /// that names where the post went, so that an application that posts
     /// one thing along several routes to one channel tells its posts apart
     /// when it reads them back. It is written only where the marker is: in
-    /// a Slack message's metadata as `route`, in a Matrix event's content
+    /// a Slack message's metadata and a Gotify notice's extras as `route`,
+    /// in a Matrix event's content
     /// as the marking and `.route`, and in a link's fragment between the
     /// marking and the marker, `{marking}-{route}.{marker}`.
     ///

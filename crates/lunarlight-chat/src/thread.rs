@@ -229,8 +229,8 @@ impl Thread {
     }
 
     /// Whether its first message carries the post's marker, which only a
-    /// target that reads its history back writes, and a Discord webhook
-    /// that is [`marking_links`](Target::marking_links).
+    /// target whose vendor gives its history back writes, and a Discord
+    /// webhook that is [`marking_links`](Target::marking_links).
     #[must_use]
     pub fn marked(&self) -> bool {
         self.head.marker.is_some()
@@ -557,15 +557,19 @@ impl Target {
 
     /// Whether a post that leads to `link` carries its marker to this
     /// target where it reads it back: Slack's Web API in a message's
-    /// metadata, Matrix in an event's content, a Discord bot, Mastodon and
+    /// metadata, Matrix in an event's content, Gotify in a notice's
+    /// extras, a Discord bot, Mastodon and
     /// ntfy on a link with no fragment, or with one where the target
     /// [replaces](Target::replacing_fragments) it, and a Discord webhook
     /// on such a link where it is [`marking_links`](Target::marking_links).
     /// A plain webhook is told the marker as it is, for whoever reads it.
+    /// A Gotify notice carries it whether or not the target holds the
+    /// client token that reads it back, as what posts need not read.
     fn carries_marker(&self, link: Option<&str>) -> bool {
         let on_link = || link.is_some_and(|link| self.replacing || !link.contains('#'));
         match (&self.way, self.vendor) {
             (Way::Api { .. }, Vendor::Slack | Vendor::Matrix)
+            | (Way::Server { .. }, Vendor::Gotify)
             | (Way::Webhook { .. }, Vendor::Webhook) => true,
             (Way::Api { .. }, Vendor::Discord)
             | (Way::Server { .. }, Vendor::Mastodon)

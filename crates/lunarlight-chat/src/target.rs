@@ -337,6 +337,9 @@ pub struct Target {
     pub(crate) team: Option<String>,
     /// How much of a webhook's URL a request shows.
     pub(crate) shown: Shown,
+    /// The client token a Gotify server's notices are read back with,
+    /// which its application's token does not do.
+    pub(crate) reader: Option<Credential>,
 }
 
 impl Target {
@@ -360,6 +363,7 @@ impl Target {
             later: Later::InChannel,
             team: None,
             shown: Shown::Origin,
+            reader: None,
         }
     }
 
@@ -779,9 +783,12 @@ impl Target {
     /// The same target, marking each post under `name` in place of
     /// [`MARKING`](crate::MARKING): the name Slack's metadata is typed by,
     /// with `_` for each `.`, the member of a Matrix event's content,
-    /// `name` and `.marker`, and a link's fragment, `name`, `-` and the
+    /// `name` and `.marker`, a Gotify notice's extra, `name` and `::mark`,
+    /// and a link's fragment, `name`, `-` and the
     /// marker. An application gives a name of its own, so that it finds
-    /// its posts and no other's.
+    /// its posts and no other's. Gotify keeps the extras of `client`,
+    /// `android`, `ios` and `server` for itself
+    /// (<https://gotify.net/docs/msgextras>).
     ///
     /// # Errors
     ///
@@ -903,7 +910,7 @@ fn placed(vendor: Vendor, place: &str, named: fn(&str) -> bool) -> Result<String
 /// # Errors
 ///
 /// [`Kind::BadToken`] where it is not.
-fn carried(token: Secret<String>, vendor: Vendor) -> Result<Credential, Error> {
+pub(crate) fn carried(token: Secret<String>, vendor: Vendor) -> Result<Credential, Error> {
     Credential::new(token).map_err(|_| Error::of(Kind::BadToken, vendor))
 }
 

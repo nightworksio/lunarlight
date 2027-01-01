@@ -129,6 +129,9 @@
 //!   Apprise API notifies, and either is [logged in
 //!   to](Target::logged_in) by name and password. What an ntfy topic holds
 //!   is read back [whole](Account::of_topic).
+//! - A Gotify server's notices are read back page by page, of every
+//!   application ([`Account::of_server`]) or of one, with a client's token
+//!   beside the application's that posts ([`Target::reading_with`]).
 //! - What was posted is read back: one message by its id
 //!   ([`Target::message`]), its link ([`Target::permalink`]), the replies
 //!   in its thread ([`Target::replies`]), a channel's pins
@@ -247,7 +250,8 @@ pub use conversation::{Conversation, MOST_SCOPES_BYTES, Permission, Permissions}
 pub use error::{Error, Kind};
 pub use history::{
     Account, Cursor, Found, FoundThread, MARKING, MOST_MARKER_BYTES, MOST_MARKING_BYTES,
-    MOST_PAGE_BYTES, MOST_TOPIC_BYTES, PAGE_EVENTS, PAGE_MESSAGES, PAGE_STATUSES, Page,
+    MOST_PAGE_BYTES, MOST_TOPIC_BYTES, PAGE_EVENTS, PAGE_MESSAGES, PAGE_NOTICES, PAGE_STATUSES,
+    Page,
 };
 pub use inbox::{
     Callback, Command, Completing, Inbox, Interaction, MOST_CHOICE_CHARS, MOST_CHOICES,

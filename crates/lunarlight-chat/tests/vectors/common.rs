@@ -21,6 +21,8 @@
 //!   its link;
 //! - `user` and `password`: what an ntfy or an Apprise target is logged in
 //!   with;
+//! - `client`: the client's token a Gotify server's notices are read back
+//!   with;
 //! - `tags`: what each ntfy notice is tagged with, or which services an
 //!   Apprise API notifies;
 //! - `tone`: `info`, `success`, `warning` or `failure`, what each notice
@@ -67,6 +69,7 @@ pub(crate) struct Aimed {
     priority: Option<u8>,
     user: Option<String>,
     password: Option<String>,
+    client: Option<String>,
     tags: Option<Vec<String>>,
     tone: Option<String>,
     marking: Option<String>,
@@ -352,6 +355,9 @@ pub(crate) fn target(mut aimed: Aimed) -> Result<Target, Error> {
     target = noted(target, aimed.user.as_deref(), aimed.password, aimed.tone)?;
     if let Some(tags) = &aimed.tags {
         target = target.tags(tags)?;
+    }
+    if let Some(client) = aimed.client {
+        target = target.reading_with(Secret::new(client))?;
     }
     if let Some(name) = &aimed.marking {
         target = target.marking(name)?;

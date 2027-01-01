@@ -237,7 +237,8 @@ others are in [L2 engines](l2.md).
   says whether it may give a role: with Manage Roles, one strictly below
   its highest, or as the owner; never `@everyone` or a managed role.
 - A post carries a marker where its target reads its history back: in a
-  Slack message's metadata, a Matrix event's content, or as the fragment
+  Slack message's metadata, a Matrix event's content, a Gotify notice's
+  extras, or as the fragment
   of a Discord bot's or a Mastodon post's link, under a name the
   application chooses. `whoami` asks who the target posts as, and
   `history` asks for the channel's messages page by page, newest first,
@@ -376,6 +377,14 @@ others are in [L2 engines](l2.md).
   finds every one, and an application knows its own by the marker on the
   link. One deleted since is left out, a line that is not read refuses the
   page, and a page the server cut says so (`truncated`).
+- A Gotify server is read back with a client's token (`reading_with`),
+  another than the application's a notice is posted with, which Gotify
+  lets read nothing. A page is 50 notices, newest first, of every
+  application (`Account::of_server`) or of the one whose id the account is
+  kept under. The next page is asked for by the id this one ends at, never
+  by the path the server writes.
+- One notice is read back by its id as the newest that is not past it,
+  since Gotify gives none by its id alone.
 - An Apprise API passes a notice on to the services of the configuration
   its key names, a secret in the URL: those with any of the target's
   `tags`, told what the notice's `Tone` is. The text goes as Markdown.
