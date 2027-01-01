@@ -1,7 +1,15 @@
 import { expect, test } from 'vitest';
 
 import { failures } from '../../tools/vectors.ts';
-import { FAULT, Fault, ModuleRequired, handoff, through, translated } from '../src/index.ts';
+import {
+    FAULT,
+    Fault,
+    ModuleRequired,
+    handoff,
+    opened,
+    through,
+    translated,
+} from '../src/index.ts';
 import { answer } from './answer.ts';
 import { cases } from './workerd.ts';
 
@@ -260,4 +268,23 @@ test('a module required and refused rejects, with why', async () => {
     await held.use(undefined);
     slow.settle(made());
     await expect(first).rejects.toThrow('a later call was made in its place');
+});
+
+test('a credential beside an answer is read at the place the answer names it by', () => {
+    const json = JSON.stringify({ token: { secret: 1 }, hash: 'h', issued: 7, more: null, of: {} });
+    expect(opened({ json, secrets: ['a', 'b'] })).toEqual({
+        token: 'b',
+        hash: 'h',
+        issued: 7,
+        more: null,
+        of: {},
+    });
+    expect(opened({ json: '{"id": {"secret": 0}}', secrets: [''] })).toEqual({ id: '' });
+});
+
+test("a place that holds no credential is the module's fault", () => {
+    const json = '{"id": {"secret": 0}}';
+    for (const answer of [{ json }, { json, secrets: [] }, { json, secrets: [1] }]) {
+        expect(() => opened(answer)).toThrow(Fault);
+    }
 });
