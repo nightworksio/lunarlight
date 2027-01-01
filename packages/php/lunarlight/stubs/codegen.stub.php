@@ -546,7 +546,8 @@ namespace Lunarlight\Codegen {
          * `_HIDDEN` has the paths of the secrets in each type, at any depth, by the type's name, a union's
          * and each of its variants', and `_redacted(name, value)` is a copy of a value to print, with
          * `[REDACTED]` in place of each secret, and `_hiding(name, value)` the value in a dict that prints
-         * as that copy does. PHP's shapes have no such copy, and are refused all the same.
+         * as that copy does. Both hide a marked member by its name too, wherever it turns up. PHP's
+         * shapes have no such copy, and are refused all the same.
          */
         public function shapesWithSecrets(): self
         {
