@@ -78,7 +78,9 @@ describe('a refusal of the TOML', () => {
                 what: { id: 'toml.reason.duplicate_key', arguments: {} },
             },
         });
-        expect(error.fix).toBe('Keep one of the two, or move one into the table it belongs in.');
+        expect(error.fix?.english).toBe(
+            'Keep one of the two, or move one into the table it belongs in.',
+        );
         expect(error.path).toEqual(['a']);
         expect(error.withPath().english).toBe(
             'line 2, column 1, setting a: a key is written twice',
@@ -148,8 +150,8 @@ describe('a refusal of the TOML', () => {
             8,
             ['server', 'port'],
         ]);
-        expect([error.message, error.fix]).toEqual([read.message, read.fix]);
-        expect(error.fix).toBe(read.fix);
+        expect(error.message).toBe(read.message);
+        expect(error.fix?.english).toBe(read.fix?.english);
         expect(error.fix).not.toBeUndefined();
         const unplaced = ConfigError.toml(text, undefined, 'missing field `b`');
         expect([unplaced.kind, unplaced.at, unplaced.path]).toEqual([

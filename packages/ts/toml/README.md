@@ -24,7 +24,7 @@ try {
     if (error instanceof TomlError) {
         error.kind; // duplicate_key
         error.line; // 2
-        error.fix; // 'Keep one of the two, or move one into the table it belongs in.'
+        error.fix?.english; // 'Keep one of the two, or move one into the table it belongs in.'
     }
 }
 ```

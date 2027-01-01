@@ -13,7 +13,10 @@
 // at, by the same reading: each step of the path being read is pushed with the byte it starts at,
 // and the first byte the whole path is pushed at is the setting's place.
 
+import type { Sentence } from '@nightworksio/lunarlight-said';
+
 import { bytesOf, Cursor, LENIENT, startsValue, type Step } from './lex.ts';
+import * as messages from './messages.ts';
 
 /**
  * What a TOML reader refused a file for, by the name it has in every language: `toml` for the
@@ -51,17 +54,17 @@ const SAID: readonly (readonly [string, TomlReason])[] = [
  * How the file's author puts each reason right, in one short sentence shown beside it. Like the
  * reason it quotes nothing of the file, nor of the reader's message, which may quote a value.
  */
-export const TOML_FIXES: Readonly<Record<TomlReason, string>> = {
-    toml: 'Correct the file at that place, as TOML writes it.',
-    refused_setting: 'Change the setting at that place to one this application takes.',
-    duplicate_key: 'Keep one of the two, or move one into the table it belongs in.',
-    unknown_field: 'Take the setting out, or correct its name.',
-    missing_field: 'Add the setting to the table it belongs in.',
-    duplicate_field: 'Keep one of the two.',
-    invalid_type: 'Write the value as the type the setting takes, such as text in quotes.',
-    invalid_value: 'Write a value the setting takes.',
-    invalid_length: 'Give the setting as many items as it takes.',
-    unknown_variant: 'Write one of the names the setting takes.',
+export const TOML_FIXES: Readonly<Record<TomlReason, () => Sentence>> = {
+    toml: messages.fixToml,
+    refused_setting: messages.fixRefusedSetting,
+    duplicate_key: messages.fixDuplicateKey,
+    unknown_field: messages.fixUnknownField,
+    missing_field: messages.fixMissingField,
+    duplicate_field: messages.fixDuplicateField,
+    invalid_type: messages.fixInvalidType,
+    invalid_value: messages.fixInvalidValue,
+    invalid_length: messages.fixInvalidLength,
+    unknown_variant: messages.fixUnknownVariant,
 };
 
 /**

@@ -449,7 +449,9 @@ describe('a refusal', () => {
             1,
         ]);
         expect(error.message).toBe('line 2, column 1: a key is written twice');
-        expect(error.fix).toBe('Keep one of the two, or move one into the table it belongs in.');
+        expect(error.fix?.english).toBe(
+            'Keep one of the two, or move one into the table it belongs in.',
+        );
         expect(error.path).toEqual(['a']);
         expect(error.name).toBe('TomlError');
         expect(error).toBeInstanceOf(Error);
@@ -527,7 +529,7 @@ describe('the spelling of a file', () => {
             Toml.read('a = 1\nb = 02\nc = 03\n[t]\nd = 1.\n').spelling();
         });
         expect([error.at, error.line, error.column]).toEqual([10, 2, 5]);
-        expect(error.fix).toBe('Correct the file at that place, as TOML writes it.');
+        expect(error.fix?.english).toBe('Correct the file at that place, as TOML writes it.');
         expect(error.message).toBe('line 2, column 5: the TOML reader refuses the file');
         const second = thrown(() => {
             Toml.read('[t]\na = 1.\n[u]\nb = 02\n').spelling();

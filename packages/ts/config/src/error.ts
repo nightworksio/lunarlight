@@ -12,6 +12,7 @@ import {
     KindedError,
     Message,
     type Says,
+    type Sentence,
     joined,
     messageOf,
     refused,
@@ -132,9 +133,10 @@ export class ConfigError extends KindedError<string> {
     readonly limit: number | undefined;
     /**
      * How to put it right, for the file's author to read beside the message: a TOML reader's
-     * refusal and a program's of a setting carry their reason's. Nothing for any other error.
+     * refusal and a program's of a setting carry their reason's. Nothing for any other error. It is
+     * a sentence, whose `english` is its text and whose `said` is what another language says it by.
      */
-    readonly fix: string | undefined;
+    readonly fix: Sentence | undefined;
     /** What is wrong, without its place. */
     readonly #fault: Message;
 

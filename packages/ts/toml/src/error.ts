@@ -4,6 +4,7 @@ import {
     KindedError,
     type Message,
     type Said,
+    type Sentence,
     joined,
     messageOf,
     refused,
@@ -121,9 +122,10 @@ export class TomlError extends KindedError<Name> {
     declare readonly said: Said;
     /**
      * How to put it right, for the file's author to read beside the message: a TOML reader's
-     * refusal and a program's of a setting carry their reason's. Nothing for any other error.
+     * refusal and a program's of a setting carry their reason's. Nothing for any other error. It is
+     * a sentence, whose `english` is its text and whose `said` is what another language says it by.
      */
-    readonly fix: string | undefined;
+    readonly fix: Sentence | undefined;
 
     /**
      * @internal The refusal named `name`, at `place` where the file is the reason, about the setting
@@ -142,7 +144,7 @@ export class TomlError extends KindedError<Name> {
         this.#path = path.length === 0 ? undefined : [...path];
         this.#place = place;
         this.limit = name === 'too_deep' ? MOST_DEPTH : place?.limit;
-        this.fix = reader ? TOML_FIXES[name] : undefined;
+        this.fix = reader ? TOML_FIXES[name]() : undefined;
     }
 
     /**
