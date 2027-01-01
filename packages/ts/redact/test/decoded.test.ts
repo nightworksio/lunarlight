@@ -1,4 +1,4 @@
-import { textOf } from '@nightworksio/lunarlight-shared';
+import { lossy } from '@nightworksio/lunarlight-shared';
 import { expect, test } from 'vitest';
 
 import { quiet, readings } from '../src/decoded.ts';
@@ -6,7 +6,7 @@ import { Redactor } from '../src/index.ts';
 import { utf8 } from './texts.ts';
 
 /** What `line` reads as in each reading that is not the line, as text. */
-const read = (line: string): string[] => readings(utf8(line)).map(({ bytes }) => textOf(bytes));
+const read = (line: string): string[] => readings(utf8(line)).map(({ bytes }) => lossy(bytes));
 
 /** Where each byte of the first reading of `line` was read from. */
 const from = (line: string) => readings(utf8(line))[0]?.from;
@@ -97,7 +97,7 @@ test('a value escaped by any encoder is removed', () => {
         ['p%2fss and p%2Fss', '[X] and [X]'],
         [String.raw`{"s":"p\/ss"}`, '{"s":"[X]"}'],
         ['q=wJalr%2FK7MDENG%2bbPxRfi', 'q=[X]'],
-    ]) {
+    ] as const) {
         expect(redactor.text(text), text).toBe(expected);
     }
 });
