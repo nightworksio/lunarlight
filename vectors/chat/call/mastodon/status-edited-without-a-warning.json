@@ -1,0 +1,33 @@
+{
+  "component": "chat",
+  "case": "call/mastodon/status-edited-without-a-warning",
+  "input": {
+    "call": "status",
+    "target": {
+      "vendor": "mastodon",
+      "base": "https://mastodon.example",
+      "token": "test-token"
+    },
+    "text": "one",
+    "statuses": {
+      "visibility": "private",
+      "language": "en"
+    },
+    "message": "42"
+  },
+  "expect": {
+    "ok": {
+      "method": "PUT",
+      "url": "https://mastodon.example/api/v1/statuses/42",
+      "headers": [
+        "Authorization: Bearer test-token",
+        "Content-Type: application/json; charset=utf-8"
+      ],
+      "body": {
+        "status": "one",
+        "language": "en"
+      },
+      "repeatable": false
+    }
+  }
+}

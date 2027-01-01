@@ -1,0 +1,28 @@
+{
+  "component": "chat",
+  "case": "call/mastodon/status-with-the-link-of-another-post",
+  "input": {
+    "call": "status",
+    "target": {
+      "vendor": "mastodon",
+      "base": "https://mastodon.example",
+      "token": "test-token"
+    },
+    "text": "see https://a.example/#lunarlight-k"
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://mastodon.example/api/v1/statuses",
+      "headers": [
+        "Authorization: Bearer test-token",
+        "Content-Type: application/json; charset=utf-8"
+      ],
+      "body": {
+        "status": "see https://a.example/#lunarlight~k",
+        "visibility": "public"
+      },
+      "repeatable": false
+    }
+  }
+}

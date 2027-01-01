@@ -1,0 +1,16 @@
+{
+  "component": "chat",
+  "case": "call/mastodon/status-of-another-vendor",
+  "input": {
+    "call": "status",
+    "target": {
+      "vendor": "discord",
+      "token": "test-token",
+      "place": "222"
+    },
+    "text": "one"
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

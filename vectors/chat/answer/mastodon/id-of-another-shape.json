@@ -1,0 +1,27 @@
+{
+  "component": "chat",
+  "case": "answer/mastodon/id-of-another-shape",
+  "input": {
+    "target": {
+      "vendor": "mastodon",
+      "base": "https://mastodon.example",
+      "token": "test-token"
+    },
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"id\":\"a/../b?c\",\"url\":\"https://mastodon.example/@a/1\"}"
+  },
+  "expect": {
+    "ok": {
+      "id": null,
+      "permalink": "https://mastodon.example/@a/1",
+      "thread": null,
+      "unusual_id": "a/../b?c"
+    }
+  }
+}

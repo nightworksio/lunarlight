@@ -47,6 +47,7 @@ server allows of a status.
 says one line about a message posted, in Markdown or as it is already
 written for Slack, a Discord bot or a Matrix room, and `commands` and `role`
 register a Discord application's commands and act on a server's roles.
+`status` posts or edits a Mastodon status whose text is written already.
 
 `callback`, `completed` and `refusal` answer an interaction at once, and
 `sync` and `read_sync` read a Matrix room through the bot's own sync.
@@ -93,6 +94,7 @@ implementation follow it together.
 | Microsoft Teams | an activity's token from the Bot Framework, its `serviceurl` claim, in lower case as the Bot Connector writes it (one spelt `serviceUrl` vouches for no service), and the endorsement of its key, a message to the bot, a press of a card's `Action.Execute`, and a reply to the activity | [Authenticate requests from the Bot Connector service](https://learn.microsoft.com/en-us/azure/bot-service/rest-api/bot-framework-rest-connector-authentication); [Universal actions](https://learn.microsoft.com/en-us/adaptive-cards/authoring-cards/universal-action-model); [Reply to activity](https://learn.microsoft.com/en-us/azure/bot-service/rest-api/bot-framework-rest-connector-send-and-receive-messages) |
 | Matrix | sending `m.room.message` under a transaction id, threads, mentions, and an event's 65,536 bytes | [Client-server API](https://spec.matrix.org/latest/client-server-api/) |
 | Mastodon | posting a status, its options, `in_reply_to_id` and `Idempotency-Key` | [statuses](https://docs.joinmastodon.org/methods/statuses/#create) |
+| Mastodon | a status already written, posted, in reply and edited, with its language, its warning and who sees it, and no word of a warning in an edit that has none | [statuses](https://docs.joinmastodon.org/methods/statuses/#edit) |
 | Mastodon | 500 characters, each web address counted as 23 | [instance](https://docs.joinmastodon.org/methods/instance/#v2), `configuration.statuses` |
 | ntfy | publishing as JSON, the topic in the body, `click`, `priority` and an access token | [Publish as JSON](https://docs.ntfy.sh/publish/#publish-as-json); [Message priority](https://docs.ntfy.sh/publish/#message-priority); [Access tokens](https://docs.ntfy.sh/publish/#access-tokens) |
 | ntfy | 4096 bytes of a message, and the codes of its errors | [Message limits](https://docs.ntfy.sh/config/#message-limits); [Limitations](https://docs.ntfy.sh/publish/#limitations) |
