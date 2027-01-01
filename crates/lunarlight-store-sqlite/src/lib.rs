@@ -323,7 +323,8 @@ fn read(row: &Row<'_>, index: usize, place: usize) -> Result<Value, StoreError> 
     }
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
+#[cfg(unix)]
 mod tests {
     use std::fs::Permissions;
     use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
