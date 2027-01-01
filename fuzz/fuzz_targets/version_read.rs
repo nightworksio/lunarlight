@@ -33,8 +33,8 @@
 use libfuzzer_sys::arbitrary::{self, Arbitrary};
 use libfuzzer_sys::fuzz_target;
 use lunarlight_version::{
-    BuildForm, Bump, BumpPattern, Bumps, Evidence, Limits, MOST_FIELD_BYTES, MOST_MESSAGE_BYTES,
-    MOST_PATTERN_BYTES, MOST_TITLE_BYTES, MOST_UPDATES, Scheme, Standing, Step, Version,
+    Bump, BumpPattern, Bumps, Evidence, Limits, MOST_FIELD_BYTES, MOST_MESSAGE_BYTES,
+    MOST_PATTERN_BYTES, MOST_TITLE_BYTES, MOST_UPDATES, Scheme, Standing, Step, TagForm, Version,
 };
 
 const SCHEMES: [Scheme; 4] = [
@@ -133,10 +133,11 @@ fuzz_target!(|input: Input| {
     }
 });
 
-/// Every promise the order of builds by the form `before` begins keeps.
+/// Every promise the order of builds keeps by the form that has `before`
+/// between the version and the build.
 fn built(read: &[&Version], before: &str) {
-    let written = format!("{before}{{build}}");
-    let form = match BuildForm::new(&written) {
+    let written = format!("{{version}}{before}{{build}}");
+    let form = match TagForm::new(&written) {
         Ok(form) => form,
         Err(error) => {
             assert!(!error.kind().is_empty() && !error.to_string().is_empty());
@@ -146,8 +147,8 @@ fn built(read: &[&Version], before: &str) {
     assert_eq!(form.to_string(), written);
     for one in read {
         for two in read {
-            let standing = one.against_built(two, &form);
-            assert_eq!(two.against_built(one, &form), standing.reversed());
+            let standing = one.against_by(two, &form);
+            assert_eq!(two.against_by(one, &form), standing.reversed());
             let without = one.against(two);
             assert!(
                 without == standing || without == Standing::Untellable,
