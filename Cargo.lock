@@ -3680,6 +3680,7 @@ dependencies = [
  "lunarlight-moth-queue",
  "lunarlight-native",
  "lunarlight-port",
+ "lunarlight-problem",
  "lunarlight-queue",
  "lunarlight-rand",
  "lunarlight-redact",

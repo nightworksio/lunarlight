@@ -42,6 +42,8 @@
 //!   queues' table, which [`HostError`] holds where it is on.
 //! - `testing`, the module `testing`, what the tests of a host built over
 //!   this crate share with its own.
+//! - `problem`, a `HostError` that explains itself as a
+//!   `lunarlight_problem::Problem`. Off by default.
 //!
 //! # Its place
 //!
@@ -68,6 +70,8 @@ mod notes;
 mod open;
 mod places;
 pub mod polling;
+#[cfg(feature = "problem")]
+mod problem;
 mod queued;
 mod redirecting;
 pub mod serve;
