@@ -1,0 +1,21 @@
+{
+  "component": "markdown",
+  "case": "parse/mdx/a-quoted-attribute-holds-what-ends-a-tag",
+  "input": {
+    "text": "export const T = <p a=\"/>\" b='{'>\n\ntext</p>\n\nText.\n",
+    "syntax": [
+      "mdx"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..51",
+        "  mdxjsEsm 0..43",
+        "  paragraph 45..50",
+        "    text 45..50"
+      ]
+    }
+  }
+}
