@@ -137,8 +137,10 @@ The others are in [L2 engines](l2.md),
   attestation keys (`StatusList`, the JSON it serves at
   `https://android.googleapis.com/attestation/status`, its entries named by
   serial numbers in hexadecimal, read case-blind and with any leading
-  zeros, what else it holds passed over, and given only where
-  `android-key` is allowed), and a
+  zeros, one of digits alone naming the certificate of that number in
+  decimal too, since the list does not say which it is and a revoked key
+  taken is the worse fault, what else it holds passed over, and given only
+  where `android-key` is allowed), and a
   challenge's lifetime of 30 seconds to 10 minutes. A format that vouches
   by a chain alone (`tpm`, `android-key`, `fido-u2f`, `apple`) is refused
   as `roots` with no roots unless `unrooted` is `allowed`. Its defaults:
