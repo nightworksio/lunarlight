@@ -665,13 +665,12 @@ impl<'m> Planner<'m> {
         }
         let rest = match &fields.rest {
             Rest::Closed => Remaining::Closed,
-            Rest::Open => Remaining::Open,
             Rest::Typed(ty) => Remaining::Typed {
                 name: members.take("rest", "rest").name,
                 ty: self.planned(ty, &format!("{base} value")),
             },
-            // Other members of a kind this generator does not know are
-            // kept, as an open object keeps them.
+            // An open object keeps its other members, and so does one whose
+            // others are of a kind this generator does not know.
             _ => Remaining::Open,
         };
         Fields {
@@ -707,7 +706,6 @@ impl<'m> Planner<'m> {
     /// and where it is.
     fn planned(&mut self, ty: &'m Type, base: &str) -> Planned {
         match ty {
-            Type::Any => Planned::Any,
             Type::Null => Planned::Null,
             Type::Boolean => Planned::Boolean,
             Type::Integer(format) => Planned::Integer(Width::of(format.as_deref())),
@@ -741,8 +739,8 @@ impl<'m> Planner<'m> {
                 self.set(&item, body);
                 Planned::Item(item)
             }
-            // A type the model reads and this generator does not know is
-            // written as any value, which holds whatever it is.
+            // Any value, as a type the model reads and this generator does
+            // not know is written too, which holds whatever it is.
             _ => Planned::Any,
         }
     }
