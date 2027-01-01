@@ -22,13 +22,15 @@ const HUGE: usize = 3 << 20;
 ///
 /// An order whose charge failed is refunded, busy at its first try as well, and
 /// then fails for its charge. The charge of `beside` is asked for beside a sleep
-/// of a day, which its failure gives up.
+/// of a day, which its failure gives up. The body of `hushed`, whose charge is as
+/// long as a `huge` one's, ends as though nothing had stopped it.
 pub(crate) fn orders(flow: Flow<String>, db: Arc<D1>) -> Result<Workflows, Doubled> {
     let body = move |steps: Steps, word: String| {
         let db = Arc::clone(&db);
         async move {
             let took = match charged(&steps, &word).await {
                 Ok(took) => took,
+                Err(_) if word == "hushed" => return Ok(()),
                 Err(stop) => {
                     let refund = busy_once(&db, "refunded".to_owned());
                     let refund = steps.run::<String, _, _>("refund", STANDARD_TRIES, refund);
@@ -49,7 +51,10 @@ pub(crate) fn orders(flow: Flow<String>, db: Arc<D1>) -> Result<Workflows, Doubl
 /// The try the charge of an order of `word` took.
 async fn charged(steps: &Steps, word: &str) -> Result<String, Stop> {
     let beside = word == "beside";
-    let (refused, huge) = (beside || word == "never", word == "huge");
+    let (refused, huge) = (
+        beside || word == "never",
+        word == "huge" || word == "hushed",
+    );
     let charge = move |attempt: Attempt| async move {
         match attempt.number() {
             _ if refused => Err(Failure::never("the card was refused")),

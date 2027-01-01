@@ -494,6 +494,7 @@ try {
     // refused for good; one whose charge answers more than the platform
     // records, which the platform tries once and fails with its own error;
     // one whose charge is refused beside a sleep of a day, which it gives up;
+    // one whose body says nothing of a charge the platform does not record;
     // and the first started again under its id, once the platform holds it.
     const order = async (id, word, status) => {
       answer = await ask(`/flows/${id}`, { method: "POST", body: word });
@@ -505,6 +506,7 @@ try {
     await order("o-2", "never", 201);
     await order("o-4", "huge", 201);
     await order("o-6", "beside", 201);
+    await order("o-7", "hushed", 201);
     const settled = async (id, tries = 60) => {
       let status = "";
       for (let tried = 0; tried < tries && status !== "done" && !status.startsWith("failed"); tried += 1) {
@@ -523,6 +525,15 @@ try {
     check(`the order whose charge is refused beside a day's sleep fails as well, not ${JSON.stringify(beside)}`, beside === refused);
     const huge = await settled("o-4", 10);
     check(`the order whose charge the platform does not record fails at its first try, not ${JSON.stringify(huge)}`, huge === "failed: Step charge-1/1-1 output is too large. Maximum allowed size is 1MiB.");
+    // One whose body goes on past the charge the platform does not record has not
+    // come to its end for that, and a line says so.
+    const hushed = await settled("o-7", 10);
+    check(`an order whose body keeps to itself that its charge stopped ends as the charge does, not ${JSON.stringify(hushed)}`, hushed === huge);
+    const ended = "the body of `orders` ended its instance `o-7` in a run in which its step `charge` waits";
+    const endings = () => logged.filter(({ message }) => message.includes(ended)).length;
+    await eventually(() => endings() > 0);
+    const endedOf = endings();
+    check(`a line says once that the body ended before its step, not ${endedOf} times`, endedOf === 1);
     await order("o-1", "eggs", 200);
     answer = await ask("/flowed");
     const flowed = await answer.text();
