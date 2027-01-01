@@ -392,6 +392,11 @@ type Opened =
  * Slack greets the new connection, the session closes the old one and acknowledges over the new
  * one, so nothing waits on a connection Slack is about to end. Where the new one cannot be had, the
  * old one serves on, and the session asks again after a wait.
+ *
+ * A `disconnect` says that Slack is about to end the connection it comes over, some ten seconds
+ * later where its reason is `warning`. The session asks for the next one after its shortest wait,
+ * and hands over and acknowledges over the old one until Slack greets the new one or ends the old,
+ * so that no time passes with no connection where Slack leaves any.
  */
 export class Session {
     readonly #token: Credential;
@@ -526,6 +531,9 @@ export class Session {
             if (reason === LINK_DISABLED) {
                 return this.#stopped(new GatewayError('disabled'));
             }
+            if (socket === this.#live && socket.greeting === undefined) {
+                return this.#ending(at, link);
+            }
             return [
                 { act: 'close', link, code: CLOSE },
                 ...this.#ended(at, link, { kind: 'asked' }),
@@ -658,6 +666,17 @@ export class Session {
         this.#failures = 0;
         effects.push({ act: 'hello', connections });
         return effects;
+    }
+
+    /**
+     * Slack is about to end the connection `link`, which the session holds and serves on over:
+     * another is asked for after a wait, where the session is after none already, and takes over from
+     * it once greeted.
+     */
+    #ending(at: number, link: number): Effect[] {
+        return this.#state.at === 'settled' && this.#fresh === undefined
+            ? [this.#wait(at, undefined, link, { kind: 'asked' })]
+            : [];
     }
 
     /**
