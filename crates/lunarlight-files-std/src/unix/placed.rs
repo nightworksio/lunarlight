@@ -141,5 +141,27 @@ pub(super) fn same(one: &Stat, other: &Stat) -> bool {
     one.st_dev == other.st_dev && one.st_ino == other.st_ino
 }
 
+/// Whether `now`, a look after a move, is of what was `looked` at before it.
+///
+/// Apple's FAT and exFAT keep a file by where its first bytes are, and give one
+/// that has none another number each time it is moved. So an empty file is the
+/// one that was looked at where it is as empty, as old and as anybody's: there
+/// is nothing in which another would differ.
+pub(super) fn is_moved(now: &Stat, looked: &Stat) -> bool {
+    let empty = |stat: &Stat| {
+        FileType::from_raw_mode(stat.st_mode) == FileType::RegularFile && stat.st_size == 0
+    };
+    let told = |stat: &Stat| {
+        (
+            stat.st_dev,
+            stat.st_mode,
+            stat.st_uid,
+            stat.st_gid,
+            stat.st_mtime,
+        )
+    };
+    same(now, looked) || (empty(now) && empty(looked) && told(now) == told(looked))
+}
+
 #[cfg(test)]
 mod tests;

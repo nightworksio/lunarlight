@@ -16,7 +16,7 @@ use rustix::fs::{
 use rustix::io::Errno;
 
 use super::made::opened_at;
-use super::placed::{At, Hollow, Placed, placed, same};
+use super::placed::{At, Hollow, Placed, is_moved, placed, same};
 use super::{
     Calls, Flushed, Making, Reached, STEPPING, SYSTEM, is_empty, mode, owners, refused_at, seen,
     step, stepped, stepped_from, walked,
@@ -638,13 +638,13 @@ impl Merge<'_> {
                 continue;
             };
             let (aside, standing) = ((&old, name), (&new, name));
-            if !look(standing).is_ok_and(|now| same(&now, looked))
+            if !look(standing).is_ok_and(|now| is_moved(&now, looked))
                 || moved_to(standing, aside, looked, self.calls).is_err()
             {
                 continue;
             }
             match look(aside) {
-                Ok(back) if same(&back, looked) => {}
+                Ok(back) if is_moved(&back, looked) => {}
                 Ok(back) => ours &= moved_to(aside, standing, &back, self.calls).is_ok(),
                 Err(_) => ours = false,
             }

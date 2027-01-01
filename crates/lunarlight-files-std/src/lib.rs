@@ -170,7 +170,7 @@
 //! 2. **The name taken first**, by an empty file or directory made only
 //!    where nothing stands, and then the rename over that. It is for a
 //!    directory, which has no hard links, and for a file system without
-//!    them, as FAT.
+//!    them, as exFAT on a Mac.
 //!    - A file that is to be named whole ([`Kept::named_whole`]), as a claim's
 //!      is, is refused here, as unsupported, with nothing made.
 //!    - For that moment a reader finds the file empty, or the directory, and
