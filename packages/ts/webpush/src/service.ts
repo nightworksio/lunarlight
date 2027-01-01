@@ -19,8 +19,10 @@ export const PUSH_SERVICES: Readonly<Record<PushService, readonly string[]>> = {
 
 /** The service whose endpoints are at `host`, written in lower case, or none. */
 export function serviceAt(host: string): PushService | undefined {
-    const known = Object.entries(PUSH_SERVICES) as [PushService, readonly string[]][];
-    return known.find(([, hosts]) => hosts.some((written) => matches(written, host)))?.[0];
+    const known = (Object.entries(PUSH_SERVICES) as [PushService, readonly string[]][]).flatMap(
+        ([service, hosts]) => hosts.map((written) => [service, written] as const),
+    );
+    return known.find(([, written]) => matches(written, host))?.[0];
 }
 
 /** Whether `host` is the host `known` writes, or a name under it where `known` starts with `*.`. */
