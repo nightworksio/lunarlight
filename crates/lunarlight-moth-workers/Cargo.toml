@@ -141,6 +141,8 @@ lunarlight-webhook-sender.workspace = true
 # The tests' messages, written as JSON and read back.
 lunarlight-json.workspace = true
 lunarlight-schedule.workspace = true
+# A gate of one turn, which the requests of an example wait for one another at.
+lunarlight-pace.workspace = true
 # The example's WebSocket, and the events its stream is handed.
 lunarlight-socket.workspace = true
 lunarlight-sse.workspace = true
