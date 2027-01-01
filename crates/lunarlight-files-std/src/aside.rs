@@ -20,6 +20,9 @@ use crate::unpack::Modes;
 use crate::unpack::{NoTextNames, PassedOver, SEPARATORS, Unpack, UnpackError, Unpacked};
 use crate::{ATTEMPTS, Directory, failed, platform, unready};
 
+/// Whether the platform keeps a name that is no text.
+const ANY_NAME: bool = cfg!(unix);
+
 /// The most rights an owner has, which a directory that is filled gives its
 /// own until it is.
 pub(crate) const OWNERS: u32 = 0o700;
@@ -317,10 +320,11 @@ impl Aside {
             self.unpacked.passed_over.push(PassedOver { path, kind });
             return Ok(());
         }
-        #[cfg(not(unix))]
-        if !text {
-            return Err(UnpackError::NoText { path: shown });
-        }
+        (text || ANY_NAME)
+            .then_some(())
+            .ok_or_else(|| UnpackError::NoText {
+                path: shown.clone(),
+            })?;
         let way = self.way(&left, &shown)?;
         let refused = |detail: &str| {
             let error = failed(FilesErrorKind::Refused, &way.place, detail);

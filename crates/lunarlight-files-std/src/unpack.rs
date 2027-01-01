@@ -21,9 +21,9 @@ const PER_ENTRY: u64 = 2048;
 /// last record GNU tar writes.
 const END: u64 = 10_240;
 
-/// How many bytes of gzip are read out at once, so that what they hold is
+/// How many bytes of gzip are read out at once, 16 KiB, so that what they hold is
 /// never much in memory, however large a piece the caller hands over.
-const PIECE: usize = 16 * 1024;
+const PIECE: usize = 16_384;
 
 /// The bits of a mode that let a file be run.
 const RUN: u32 = 0o111;

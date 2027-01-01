@@ -9,6 +9,7 @@ use lunarlight_testkit::crc32;
 use super::*;
 use crate::tests::{below, names, scratch};
 
+mod shut;
 mod streamed;
 #[cfg(unix)]
 mod unix;

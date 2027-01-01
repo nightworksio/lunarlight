@@ -215,24 +215,23 @@ fn no_directory() -> Misplaced {
 #[cfg(windows)]
 const WRITE_ATTRIBUTES: u32 = 0x0100;
 
-/// `FILE_FLAG_BACKUP_SEMANTICS`, by which alone Windows opens a directory.
+/// `FILE_FLAG_BACKUP_SEMANTICS`, by which alone Windows opens a directory, and
+/// `FILE_FLAG_OPEN_REPARSE_POINT`, by which it opens what stands at the name
+/// and not what that leads to.
 #[cfg(windows)]
-const BACKUP_SEMANTICS: u32 = 0x0200_0000;
+const ITSELF: u32 = 0x0220_0000;
 
 /// The directory `at`, opened so that its time can be set.
-#[cfg(windows)]
 fn held(at: &Path) -> std::io::Result<File> {
-    use std::os::windows::fs::OpenOptionsExt as _;
-    std::fs::OpenOptions::new()
-        .access_mode(WRITE_ATTRIBUTES)
-        .custom_flags(BACKUP_SEMANTICS | super::OPEN_REPARSE_POINT)
-        .open(at)
-}
-
-/// The directory `at`, opened so that its time can be set.
-#[cfg(not(windows))]
-fn held(at: &Path) -> std::io::Result<File> {
-    File::open(at)
+    let mut options = std::fs::OpenOptions::new();
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt as _;
+        options.access_mode(WRITE_ATTRIBUTES).custom_flags(ITSELF);
+    }
+    #[cfg(not(windows))]
+    options.read(true);
+    options.open(at)
 }
 
 /// Whether `error` says that something stands at a name.
