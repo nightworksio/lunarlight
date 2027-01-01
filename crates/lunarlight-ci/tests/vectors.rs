@@ -74,22 +74,32 @@
 //!   `expression`, `no_reference` or `malformed`.
 //! - `workflow/…`: `input` is `{ "text", "values" }`, `values` the most
 //!   values the text is read with, left out for `yaml`'s own. `expect` is
-//!   `{ "ok": { "name", "triggers", "permissions", "env", "jobs" } }`:
-//!   each trigger `{ "event", "filters" }`, the filters `[key, [values]]`
-//!   in order; permissions `null`, `read-all`, `write-all` or `[scope,
-//!   access]` pairs in order; each job `{ "id", "line", "name", "if",
-//!   "needs", "permissions", "env", "uses", "steps" }` and each step `{
-//!   "line", "id", "name", "if", "run", "run_lines", "shell",
-//!   "working_directory", "uses", "with", "env" }`, a `uses` `null` or `{
-//!   "text", "line", "pinned", "form", "error" }`, `run_lines` each line of
+//!   `{ "ok": { "name", "triggers", "permissions", "env", "defaults",
+//!   "jobs", "images" } }`: each trigger `{ "event", "filters" }`, the
+//!   filters `[key, [values]]` in order; permissions `null`, `read-all`,
+//!   `write-all` or `[scope, access]` pairs in order; each job `{ "id",
+//!   "line", "name", "if", "needs", "permissions", "env", "defaults",
+//!   "runs_on", "environment", "container", "services", "uses", "with",
+//!   "secrets", "steps" }` and each step `{ "line", "id", "name", "if",
+//!   "run", "run_lines", "shell", "working_directory", "uses", "with",
+//!   "env" }`, a `uses` `null` or `{ "text", "line", "pinned", "form",
+//!   "error" }`, `run_lines` each line of
 //!   `run` as `[line, text]`, `[]` where there is none, and an `env` or a
 //!   `with` `null` or `{ "line", "expression", "entries" }`, each entry `{
 //!   "name", "value", "line" }`. An error is `{ "error", "line" }`:
 //!   `shape`, or the kind `yaml` names.
+//!
+//!   A `defaults` is `null` or `{ "shell", "working_directory" }`. Each of
+//!   these is `null` where the job has none: its `runs_on` is `{ "group",
+//!   "labels" }`, its `environment` `{ "name", "url" }`, its `container` an
+//!   image, `{ "text", "line", "file", "digest", "pinned" }`, its `services`
+//!   `{ "expression", "entries" }`, each entry `{ "id", "line", "image" }`,
+//!   and its `secrets` `"inherit"` or as a `with`. The `images` of the
+//!   workflow are the text of each, in order.
 //! - `action/…`: `input` is `{ "text", "values" }`, an action's
 //!   `action.yml`, as in `workflow/…`. `expect` is `{ "ok": { "name",
-//!   "using", "steps" } }`, each step as in `workflow/…`, or an error as
-//!   in `workflow/…`.
+//!   "using", "image", "steps" } }`, the image as a job's container and each
+//!   step as in `workflow/…`, or an error as in `workflow/…`.
 //! - `results/request/…`: `input` is `{ "url", "token" }` or `{
 //!   "variables" }`, the service, and `call`, `{ "method" }` with its
 //!   arguments: `lookup` `key`, `restore`, `version`; `reserve` `key`,
@@ -118,7 +128,8 @@
 mod runner {
     use lunarlight_ci::results::{self, Done, Reservation, Results, ResultsError, Signed};
     use lunarlight_ci::workflow::{
-        ActionFile, Permissions, Step, Used, Uses, UsesError, Values, Workflow,
+        ActionFile, Defaults, Handed, Image, Permissions, Services, Step, Used, Uses, UsesError,
+        Values, Workflow,
     };
     use lunarlight_ci::{
         Annotation, Ask, Asking, Found, IdTokenError, Inline, Job, Level, LogLine, PullRequest,
@@ -436,6 +447,38 @@ mod runner {
         })
     }
 
+    fn image(image: Option<&Image>) -> Value {
+        image.map_or(Value::Null, |image| {
+            json!({
+                "text": image.text(), "line": image.line(), "file": image.file(),
+                "digest": image.digest(), "pinned": image.pinned(),
+            })
+        })
+    }
+
+    fn services(services: Option<&Services>) -> Value {
+        services.map_or(Value::Null, |services| {
+            let entries: Vec<Value> = services
+                .entries()
+                .iter()
+                .map(|service| {
+                    json!({
+                        "id": service.id(), "line": service.line(), "image": image(service.image()),
+                    })
+                })
+                .collect();
+            json!({ "expression": services.expression(), "entries": entries })
+        })
+    }
+
+    fn defaults(defaults: Option<&Defaults>) -> Value {
+        defaults.map_or(Value::Null, |defaults| {
+            json!({
+                "shell": defaults.shell(), "working_directory": defaults.working_directory(),
+            })
+        })
+    }
+
     fn steps(steps: &[Step]) -> Vec<Value> {
         steps
             .iter()
@@ -466,9 +509,10 @@ mod runner {
     fn action(input: &Value) -> Result<Value, Value> {
         let action = ActionFile::read(text(input, "text"), &options(input))
             .map_err(|error| error_on_line(error.kind(), Some(error.line())))?;
-        Ok(
-            json!({ "name": action.name(), "using": action.using(), "steps": steps(action.steps()) }),
-        )
+        Ok(json!({
+            "name": action.name(), "using": action.using(), "image": image(action.image()),
+            "steps": steps(action.steps()),
+        }))
     }
 
     fn workflow(input: &Value) -> Result<Value, Value> {
@@ -484,11 +528,27 @@ mod runner {
             .iter()
             .map(|job| {
                 let steps = steps(job.steps());
+                let runs_on = job
+                    .runs_on()
+                    .map(|runner| json!({ "group": runner.group(), "labels": runner.labels() }));
+                let environment = job.environment().map(
+                    |environment| json!({ "name": environment.name(), "url": environment.url() }),
+                );
+                let secrets = match job.secrets() {
+                    Some(Handed::Everything) => json!("inherit"),
+                    Some(Handed::Named(named)) => values(Some(named)),
+                    Some(_) => panic!("no other secrets"),
+                    None => Value::Null,
+                };
                 json!({
                     "id": job.id(), "line": job.line(), "name": job.name(),
                     "if": job.condition(), "needs": job.needs(),
                     "permissions": permissions(job.permissions()),
                     "env": values(job.env()), "uses": used(job.uses()), "steps": steps,
+                    "runs_on": runs_on, "environment": environment,
+                    "defaults": defaults(job.defaults()), "container": image(job.container()),
+                    "services": services(job.services()), "with": values(job.with()),
+                    "secrets": secrets,
                 })
             })
             .collect();
@@ -497,7 +557,9 @@ mod runner {
             "triggers": triggers,
             "permissions": permissions(workflow.permissions()),
             "env": values(workflow.env()),
+            "defaults": defaults(workflow.defaults()),
             "jobs": jobs,
+            "images": workflow.images().map(Image::text).collect::<Vec<_>>(),
         }))
     }
 
