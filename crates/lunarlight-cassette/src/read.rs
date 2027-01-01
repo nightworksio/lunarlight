@@ -336,7 +336,7 @@ impl Cassette {
 /// whole seconds in UTC, from a year of four digits. A year before the
 /// first is written back with a sign and six digits, as it was read, so
 /// the year's first character is asked for apart.
-fn time(text: &str) -> Option<Timestamp> {
+pub(crate) fn time(text: &str) -> Option<Timestamp> {
     let time: Timestamp = text.parse().ok()?;
     let digit = text
         .bytes()

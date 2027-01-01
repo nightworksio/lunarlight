@@ -9,7 +9,7 @@ use lunarlight_json::{Indent, LineEnd, New};
 
 use crate::body::{Body, pieces};
 use crate::cassette::{Cassette, Exchange};
-use crate::read::ReadError;
+use crate::read::{ReadError, time};
 use crate::{Limits, VERSION};
 
 /// An exchange as the file writes it, with what it holds that is not
@@ -178,6 +178,12 @@ impl Cassette {
 /// `time` without what is less than a second.
 fn whole(time: Timestamp) -> String {
     format!("{time:.0}")
+}
+
+/// Whether the format writes `at`: not where it is before the year 0, as
+/// the first instant there is, which a clock that failed tells, is.
+pub(crate) fn writes(at: Timestamp) -> bool {
+    time(&whole(at)).is_some()
 }
 
 #[cfg(test)]
