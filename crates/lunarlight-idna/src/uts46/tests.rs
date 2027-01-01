@@ -141,10 +141,8 @@ fn each_option_turns_its_check_on_and_off() {
     assert_eq!(to_ascii(&"a".repeat(64), strict), Err(Error::Length));
     assert_eq!(to_ascii("a..b", strict), Err(Error::Length));
     assert_eq!(to_ascii("", strict), Err(Error::Length));
-    assert_eq!(
-        to_ascii("example.com.", strict).as_deref(),
-        Ok("example.com.")
-    );
+    assert_eq!(ascii("example.com.").as_deref(), Ok("example.com."));
+    assert_eq!(to_ascii("example.com.", strict), Err(Error::Length));
     let name = [
         "a".repeat(63),
         "b".repeat(63),
