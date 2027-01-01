@@ -125,6 +125,8 @@ mod oauth;
 mod openid;
 #[cfg(php)]
 mod php;
+#[cfg(feature = "crypto")]
+mod polled;
 #[cfg(feature = "problem")]
 mod problem;
 mod property;

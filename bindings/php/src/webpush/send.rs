@@ -12,9 +12,10 @@ use lunarlight_crypto_rustcrypto::RustCrypto;
 
 use super::{Message, Subscription, WebPushError};
 use crate::at::At;
-use crate::crypto::{Subject, VapidKey, at_once, drawing_or};
+use crate::crypto::{Subject, VapidKey, drawing_or};
 use crate::http::Request;
 use crate::number::whole;
+use crate::polled::at_once;
 use crate::time::told;
 
 /// What sends pushes for one application server: its VAPID key, its
