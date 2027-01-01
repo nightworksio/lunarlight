@@ -66,8 +66,8 @@ impl<'a> Part<'a> {
 /// ```
 /// use lunarlight_units::time::iso8601::parts;
 ///
-/// let parts = parts("P1dT2,5h").unwrap();
-/// let read: Vec<_> = parts
+/// let written = parts("P1dT2,5h").unwrap();
+/// let read: Vec<_> = written
 ///     .iter()
 ///     .map(|part| (part.whole(), part.fraction(), part.letter(), part.timed()))
 ///     .collect();
