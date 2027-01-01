@@ -126,7 +126,8 @@ fn the_shapes_that_ship_and_the_spellings_are_the_bridge_s() {
         assert_eq!(through, here);
     }
     let bytes = Secret::new(&[0xff], None);
-    assert_eq!(spellings(&bytes, false).unwrap_err().kind, "request");
+    let refused = spellings(&bytes, false).err().unwrap();
+    assert_eq!(refused.kind, "request");
     for name in [&b"SERVER_TOKEN"[..], b"server_token", b"", b"\xff"] {
         assert_eq!(is_reference(name), bridge::is_reference(name));
     }
@@ -264,7 +265,8 @@ fn a_stream_answers_as_the_text_does_wherever_it_is_cut() {
     let bridged = bridge::Redactor::new("{}", &[]).unwrap();
     for text in TEXTS {
         let through: Vec<Vec<u8>> = redactor.taken(text).iter().map(Secret::expose).collect();
-        let here: Vec<&[u8]> = bridged.taken(text).iter().map(Held::expose).collect();
+        let taken = bridged.taken(text);
+        let here: Vec<&[u8]> = taken.iter().map(Held::expose).collect();
         assert_eq!(through, here);
         assert_eq!(redactor.scan(text), bridged.scan(text));
     }
