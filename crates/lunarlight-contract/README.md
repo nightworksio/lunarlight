@@ -89,6 +89,9 @@ one that breaks a client.
 - `Contract::read_any` reads a document of any writer, of `OpenAPI`
   3.2, 3.1 or 3.0: it keeps what a contract holds, and lists each part it
   does not as a `Skipped`, by its place and its `Reason`.
+  `Contract::read_any_within` and `Contract::read_within` read a
+  document within `Limits` of the caller's, a longer one than the
+  megabyte read by default.
 - `diff` compares the contract released with the one a service
   builds, and `Diff::holds` fails where a change breaks a client
   written against the first: a release's check. An operation that is

@@ -2,8 +2,8 @@
 
 use lunarlight_json::Node;
 
+use super::Reader;
 use super::skipped::Reason;
-use super::{DELIVERIES, Reader};
 use crate::delivery::Delivery;
 use crate::error::{Error, Kind};
 use crate::openapi::{POST, WEBHOOKS};
@@ -19,8 +19,8 @@ impl<'d> Reader<'d> {
     ///
     /// # Errors
     ///
-    /// [`Kind::TooLarge`] at the first `post` past [`DELIVERIES`], of which
-    /// nothing is read.
+    /// [`Kind::TooLarge`] at the first `post` past the most webhooks that are
+    /// read, of which nothing is.
     pub(super) fn deliveries(
         &mut self,
         root: Node<'d>,
@@ -36,7 +36,7 @@ impl<'d> Reader<'d> {
                     self.skips.push(Reason::Unheld, item);
                     continue;
                 }
-                if posts == DELIVERIES {
+                if posts >= self.skips.limits.most_webhooks() {
                     return Err(Error::new(Kind::TooLarge, "/webhooks"));
                 }
                 posts = posts.saturating_add(1);

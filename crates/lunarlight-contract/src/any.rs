@@ -58,25 +58,26 @@
 //!
 //! # What it costs
 //!
-//! The document is JSON of a megabyte and 128 levels at most, each key
-//! once. It holds 1024 operations and as many webhooks at most, and is
-//! refused as a [`Kind::TooLarge`] past either, where more than 32768
-//! parts are skipped or their pointers are more than 16 megabytes, and
-//! where the components its references name are more than 32, each counted
-//! as often as it is named. Each reference is looked up by its name, and
+//! The document is JSON of 128 levels at most, each key once, and is held
+//! to [`Limits`]: past one it is refused as a [`Kind::TooLarge`]. By
+//! default it is a megabyte, holds 1024 operations and as many webhooks,
+//! and is read where at most 32768 parts are skipped, whose pointers are
+//! 16 megabytes at most, and where the components its references name are
+//! 32 at most, each counted as often as it is named. Each reference is looked up by its name, and
 //! each schema is written once, so a document costs in proportion to its
 //! length and to what its references lead to.
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use lunarlight_http::PathTemplate;
-use lunarlight_json::{Node, Options, parse_unique};
+use lunarlight_json::Node;
 use lunarlight_schema::DIALECT;
 
 use crate::carrier::Carrier;
 use crate::contract::Contract;
 use crate::error::{Error, Kind};
-use crate::openapi::{Version, WEBHOOKS};
+use crate::limits::Limits;
+use crate::openapi::{Version, WEBHOOKS, opened_within};
 use crate::operation::Method;
 
 mod latest;
@@ -96,27 +97,6 @@ use types::Candidate;
 /// The prefix of the version of a document whose schemas are of the
 /// dialect of `OpenAPI` 3.0.
 const OLD: &str = "3.0.";
-
-/// How many operations a document holds at most: a contract holds each
-/// name to every other as it takes one.
-const OPERATIONS: usize = 1_024;
-
-/// How many webhooks a document holds at most: a contract holds each name
-/// to every other as it takes one, and its body to every type.
-const DELIVERIES: usize = 1_024;
-
-/// How many parts skipped a document is read with at most.
-const SKIPPED: usize = 32_768;
-
-/// How many bytes the pointers of the parts skipped are at most, all of
-/// them: many parts under one long key each hold that key.
-const POINTED: usize = 16 * 1024 * 1024;
-
-/// How many bytes the components that references name are at most, each
-/// counted every time it is named: what names a component reads it, and
-/// may keep what it says, so a document of a megabyte whose every operation
-/// names one long component would cost a gigabyte.
-const REACHED: usize = 32 * 1024 * 1024;
 
 /// How many references are followed from a parameter, a body or a
 /// response to the component it is: a chain longer, or one that comes
@@ -160,15 +140,27 @@ impl Contract {
     /// # Errors
     ///
     /// [`Error`] of the kind [`Kind::Unread`] where the document is not
-    /// JSON with each key once, of a megabyte and 128 levels at most;
+    /// JSON with each key once, of 128 levels at most;
     /// [`Kind::Version`] where it is not of `OpenAPI` 3.2, 3.1 or 3.0;
-    /// [`Kind::TooLarge`] where it holds more than 1024 operations, 1024
-    /// webhooks or 32768 parts to skip, or names components of more than 32
-    /// megabytes in all; and [`Kind::Schema`] where its schemas do not read
+    /// [`Kind::TooLarge`] where it passes one of the default [`Limits`]: it
+    /// is longer than a megabyte, holds more than 1024 operations, 1024
+    /// webhooks or 32768 parts to skip, names components of more than 32
+    /// megabytes in all, or has types of more than 10000 schemas; and [`Kind::Schema`] where its schemas do not read
     /// as types once 64 of them are left out one by one.
     pub fn read_any(openapi: &str) -> Result<(Self, Vec<Skipped>), Error> {
-        let document =
-            parse_unique(openapi, &Options::new()).map_err(|_| Error::new(Kind::Unread, ""))?;
+        Self::read_any_within(openapi, Limits::new())
+    }
+
+    /// The contract of a document of any writer, as
+    /// [`read_any`](Self::read_any) reads one, within `limits` in place of
+    /// the default ones: for a document its caller knows to be longer. The
+    /// contract keeps them, as [`within`](Self::within) has it.
+    ///
+    /// # Errors
+    ///
+    /// As [`read_any`](Self::read_any), each bound the one of `limits`.
+    pub fn read_any_within(openapi: &str, limits: Limits) -> Result<(Self, Vec<Skipped>), Error> {
+        let document = opened_within(openapi, limits)?;
         let root = document.root();
         let written = root.get("openapi".into()).and_then(|node| node.as_str());
         let version = written.and_then(Version::read);
@@ -177,7 +169,7 @@ impl Contract {
             return Err(Error::new(Kind::Version, "/openapi"));
         }
         let latest = (version == Some(Version::V3_2)).then(|| Latest::of(root));
-        let mut reader = Reader::new(root, old, latest);
+        let mut reader = Reader::new(root, old, latest, limits);
         reader.around(root);
         let found = reader.found(root)?;
         let ids: Vec<(Option<&str>, Method, &str)> = found
@@ -196,7 +188,7 @@ impl Contract {
         }
         // What is over already is refused before its types are read.
         reader.skips.bounded()?;
-        let (mut contract, types) = types::kept(&reader.candidates, &mut reader.skips)?;
+        let (mut contract, types) = types::kept(&reader.candidates, &mut reader.skips, limits)?;
         // The credential is one a contract is guarded by already: its header
         // was held to that as its scheme was read.
         contract.carrier = guard.map(|guard| guard.carrier);
@@ -256,17 +248,19 @@ pub(crate) struct Skips {
     reached: usize,
     /// Whether the document is past one of these bounds.
     over: bool,
+    limits: Limits,
 }
 
 impl Skips {
-    /// No part skipped.
-    fn new() -> Self {
+    /// No part skipped, of a document read within `limits`.
+    fn new(limits: Limits) -> Self {
         Self {
             found: Vec::new(),
             kept: HashSet::new(),
             pointed: 0,
             reached: 0,
             over: false,
+            limits,
         }
     }
 
@@ -301,7 +295,7 @@ impl Skips {
         if self.over || !self.kept.insert((position, reason)) {
             return false;
         }
-        if self.found.len() == SKIPPED {
+        if self.found.len() >= self.limits.most_skipped() {
             self.over = true;
         }
         !self.over
@@ -310,7 +304,7 @@ impl Skips {
     /// Keeps `skipped`, unless its pointer is past what all may be.
     fn keep(&mut self, position: usize, skipped: Skipped) {
         self.pointed = self.pointed.saturating_add(skipped.at().len());
-        if self.pointed > POINTED {
+        if self.pointed > self.limits.most_pointed() {
             self.over = true;
         } else {
             self.found.push((position, skipped));
@@ -318,10 +312,10 @@ impl Skips {
     }
 
     /// Whether the component `node`, which a reference names, is read: not
-    /// once the components named are past [`REACHED`].
+    /// once the components named are past their limit.
     fn reaches(&mut self, node: Node<'_>) -> bool {
         self.reached = self.reached.saturating_add(node.span().len());
-        if self.reached > REACHED {
+        if self.reached > self.limits.most_reached() {
             self.over = true;
         }
         !self.over
@@ -433,12 +427,12 @@ struct Reader<'d> {
 impl<'d> Reader<'d> {
     /// The reader of the document `root`, with each of its components'
     /// schemas a type the contract may hold.
-    fn new(root: Node<'d>, old: bool, latest: Option<Latest<'d>>) -> Self {
+    fn new(root: Node<'d>, old: bool, latest: Option<Latest<'d>>, limits: Limits) -> Self {
         let components = root.get("components".into());
         let mut reader = Self {
             old,
             latest,
-            skips: Skips::new(),
+            skips: Skips::new(limits),
             parameters: named(components, "parameters"),
             responses: named(components, "responses"),
             bodies: named(components, "requestBodies"),
@@ -552,7 +546,7 @@ impl<'d> Reader<'d> {
                     self.beside(item);
                     continue;
                 };
-                if found.len() == OPERATIONS {
+                if found.len() >= self.skips.limits.most_operations() {
                     return Err(Error::new(Kind::TooLarge, "/paths"));
                 }
                 found.push(Found {

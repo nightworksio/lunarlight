@@ -3,7 +3,8 @@
 //! # The shape of a vector
 //!
 //! - `read/…`: `input` is `{ "document" }`, an `OpenAPI` document of any
-//!   writer as its text, which `Contract::read_any` reads. `expect.ok` is
+//!   writer as its text, which `Contract::read_any` reads, and may have
+//!   `bytes`, the most of it read. `expect.ok` is
 //!   `{ "operations", "types", "carrier", "skipped", "refused" }`: each
 //!   operation kept, in the document's order, as `{ "name", "public" }`;
 //!   the name of each type, in the order of the names; the credential's
@@ -12,11 +13,12 @@
 //!   met, as `{ "at", "kind" }`, its JSON Pointer and its reason; and the
 //!   first of those parts the contract refused, as `{ "kind", "at" }`, or
 //!   `null`. A document that is read as none is `expect.error`, the kind:
-//!   `version` where it is of no version that is read.
+//!   `version` where it is of no version that is read, and `too_large`
+//!   where it is longer than is read.
 
 #[cfg(test)]
 mod runner {
-    use lunarlight_contract::{Contract, Operation, Skipped};
+    use lunarlight_contract::{Contract, Limits, Operation, Skipped};
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
     use serde_json::{Value, json};
@@ -25,11 +27,16 @@ mod runner {
     #[serde(deny_unknown_fields)]
     struct Read {
         document: String,
+        bytes: Option<usize>,
     }
 
     fn read(input: Value) -> Value {
         let read: Read = serde_json::from_value(input).unwrap();
-        let (contract, skipped) = match Contract::read_any(&read.document) {
+        let limits = match read.bytes {
+            Some(bytes) => Limits::new().bytes(bytes),
+            None => Limits::new(),
+        };
+        let (contract, skipped) = match Contract::read_any_within(&read.document, limits) {
             Ok(read) => read,
             Err(error) => return json!({ "error": error.kind() }),
         };

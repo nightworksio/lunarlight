@@ -63,8 +63,9 @@ pub enum Kind {
     /// A document of any writer is of a version of `OpenAPI` that is not
     /// read: any but 3.2, 3.1 and 3.0.
     Version,
-    /// A document of any writer holds more operations, or more parts a
-    /// contract does not hold, than one is read with.
+    /// A document is longer, or holds more operations, more webhooks or more
+    /// parts a contract does not hold, than it is read with, as
+    /// [`Limits`](crate::Limits) say.
     TooLarge,
     /// The content type of a file is not a type and a subtype as RFC 9110
     /// writes a media type, without parameters, or is one a contract

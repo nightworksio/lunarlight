@@ -385,10 +385,10 @@ fn a_document_of_as_many_operations_as_are_read_is_read_and_of_one_more_is_too_l
         format!("{{{}}}", each.join(","))
     };
     let (contract, skipped) =
-        Contract::read_any(&document("3.1.0", &paths(OPERATIONS), "{}")).unwrap();
-    assert_eq!(contract.operations().len(), OPERATIONS);
+        Contract::read_any(&document("3.1.0", &paths(Limits::OPERATIONS), "{}")).unwrap();
+    assert_eq!(contract.operations().len(), Limits::OPERATIONS);
     assert_eq!(places(&skipped), Vec::<(&str, &str)>::new());
-    let more = paths(OPERATIONS.saturating_add(1));
+    let more = paths(Limits::OPERATIONS.saturating_add(1));
     let error = Contract::read_any(&document("3.1.0", &more, "{}")).unwrap_err();
     assert_eq!((error.reason(), error.at()), (Kind::TooLarge, "/paths"));
 }
@@ -399,9 +399,9 @@ fn a_document_of_as_many_parts_skipped_as_are_kept_is_read_and_of_one_more_is_to
         let each: Vec<String> = (0..count).map(|at| format!(r#""x-{at}": 0"#)).collect();
         format!(r#"{{"openapi": "3.1.0", {}}}"#, each.join(","))
     };
-    let (_, skipped) = Contract::read_any(&extended(SKIPPED)).unwrap();
-    assert_eq!(skipped.len(), SKIPPED);
-    let error = Contract::read_any(&extended(SKIPPED.saturating_add(1))).unwrap_err();
+    let (_, skipped) = Contract::read_any(&extended(Limits::SKIPPED)).unwrap();
+    assert_eq!(skipped.len(), Limits::SKIPPED);
+    let error = Contract::read_any(&extended(Limits::SKIPPED.saturating_add(1))).unwrap_err();
     assert_eq!((error.reason(), error.at()), (Kind::TooLarge, ""));
 }
 
@@ -418,7 +418,7 @@ fn the_pointers_of_the_parts_skipped_are_kept_as_far_as_their_bound() {
             "{}",
         )
     };
-    let room = POINTED / long;
+    let room = Limits::POINTED / long;
     // 16 megabytes in all.
     assert_eq!(room, 256);
     let (_, skipped) = Contract::read_any(&extended(room)).unwrap();
@@ -434,12 +434,116 @@ fn an_item_that_many_operations_name_is_a_type_of_each_as_far_as_its_bound() {
         r#"{{"schemas": {{"Rows": {{"type": "array", "items": {{"type": "object", "description": "{long}"}}}}}}}}"#
     );
     let answer = r##""responses": {"200": {"description": "Rows.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Rows"}}}}}"##;
-    let each: Vec<String> = (0..=REACHED / long.len())
+    let each: Vec<String> = (0..=Limits::REACHED / long.len())
         .map(|at| format!(r#""/p{at}": {{"get": {{{answer}}}}}"#))
         .collect();
     let paths = format!("{{{}}}", each.join(","));
     let error = Contract::read_any(&document("3.1.0", &paths, &components)).unwrap_err();
     assert_eq!((error.reason(), error.at()), (Kind::TooLarge, ""));
+}
+
+/// A document of as many types as `count`, each of as long a description as
+/// `long`, and an operation that answers the first.
+fn many_types(count: usize, long: usize) -> String {
+    let says = "a".repeat(long);
+    let each: Vec<String> = (0..count)
+        .map(|at| {
+            format!(
+                r#""Type{at}": {{"type": "object", "description": "{says}", "properties": {{"text": {{"type": "string"}}}}}}"#
+            )
+        })
+        .collect();
+    let answer = r##"{"/first": {"get": {"responses": {"200": {"description": "One.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Type0"}}}}}}}}"##;
+    let components = format!(r#"{{"schemas": {{{}}}}}"#, each.join(","));
+    document("3.1.0", answer, &components)
+}
+
+#[test]
+fn a_document_longer_than_a_megabyte_is_read_within_its_callers_limits() {
+    let long = many_types(20, 80 * 1024);
+    assert!(long.len() > Limits::BYTES);
+    for refused in [
+        Contract::read(&long),
+        Contract::read_any(&long).map(|read| read.0),
+    ] {
+        let error = refused.unwrap_err();
+        assert_eq!((error.reason(), error.at()), (Kind::TooLarge, ""));
+    }
+    let just = Limits::new().bytes(long.len());
+    let (contract, skipped) = Contract::read_any_within(&long, just).unwrap();
+    assert_eq!((contract.types().count(), skipped.len()), (20, 0));
+    let less = Limits::new().bytes(long.len() - 1);
+    for refused in [
+        Contract::read_within(&long, less),
+        Contract::read_any_within(&long, less).map(|read| read.0),
+    ] {
+        assert_eq!(refused.unwrap_err().reason(), Kind::TooLarge);
+    }
+
+    // What it writes is read back, and a type is added to it, within the
+    // limits it keeps.
+    let written = contract.openapi("Types", "1");
+    let wide = Limits::new().bytes(written.len());
+    assert_eq!(Contract::read_within(&written, wide).unwrap(), contract);
+    let note = crate::Described::new("Note", r#"{"type": "object", "properties": {}}"#);
+    let sent = contract
+        .sending(crate::Delivery::with("noted", &note))
+        .unwrap();
+    assert_eq!(sent.types().count(), 21);
+}
+
+#[test]
+fn each_bound_of_a_document_is_its_callers() {
+    let gone = format!(r#"{{"/a": {{"get": {{{GONE}}}}}, "/b": {{"get": {{{GONE}}}}}}}"#);
+    let operations = document("3.1.0", &gone, "{}");
+    let hooks = r#"{"openapi": "3.1.0", "webhooks": {"a": {"post": {}}, "b": {"post": {}}}}"#;
+    let parts = r#"{"openapi": "3.1.0", "x-a": 0, "x-b": 0}"#;
+    let response = r#"{"description": "Gone."}"#;
+    let named = document(
+        "3.1.0",
+        r##"{"/a": {"get": {"responses": {"204": {"$ref": "#/components/responses/Gone"}}}}}"##,
+        &format!(r#"{{"responses": {{"Gone": {response}}}}}"#),
+    );
+    let new = Limits::new();
+    let cases: [(&str, &str, Limits, Limits); 5] = [
+        (&operations, "/paths", new.operations(1), new.operations(2)),
+        (hooks, "/webhooks", new.webhooks(1), new.webhooks(2)),
+        (parts, "", new.skipped(1), new.skipped(2)),
+        (parts, "", new.pointed(7), new.pointed(8)),
+        (
+            &named,
+            "",
+            new.reached(response.len() - 1),
+            new.reached(response.len()),
+        ),
+    ];
+    for (document, at, less, enough) in cases {
+        let error = Contract::read_any_within(document, less).unwrap_err();
+        assert_eq!(
+            (error.reason(), error.at()),
+            (Kind::TooLarge, at),
+            "{less:?}"
+        );
+        assert!(
+            Contract::read_any_within(document, enough).is_ok(),
+            "{enough:?}"
+        );
+    }
+    // A type is not left out for a bound that all of them pass together.
+    let types = many_types(3, 0);
+    for less in [new.schemas(1), new.work(1)] {
+        for refused in [
+            Contract::read_any_within(&types, less).map(|read| read.0),
+            Contract::read_within(&types, less),
+        ] {
+            let error = refused.unwrap_err();
+            assert_eq!(
+                (error.reason(), error.at()),
+                (Kind::TooLarge, ""),
+                "{less:?}"
+            );
+        }
+    }
 }
 
 #[test]

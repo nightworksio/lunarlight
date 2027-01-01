@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use lunarlight_codegen::{Language, objects};
 use lunarlight_http::PathTemplate;
 use lunarlight_json::{New, Options, parse};
-use lunarlight_schema::{Model, Schema};
+use lunarlight_schema::{Bound, Model, Schema};
 use lunarlight_typed::refs::identifiers;
 use lunarlight_typed::{DEFS, Types};
 
@@ -15,6 +15,7 @@ use crate::client::keyed::NAME;
 use crate::delivery::Delivery;
 use crate::error::{Error, Kind};
 use crate::format::Formats;
+use crate::limits::Limits;
 use crate::media::{EVENTS, is_json};
 use crate::operation::{Form, Method, Operation, Refusal, Success, folded, shape};
 use crate::rules::rule_kinds;
@@ -53,7 +54,7 @@ const CONSTRUCTOR: &str = "constructor";
 /// A contract [`guarded_by`](Self::guarded_by) a credential has each
 /// operation but a [`public`](Operation::public) one sent with it, as its
 /// [`Carrier`] says.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default)]
 pub struct Contract {
     pub(crate) operations: Vec<Operation>,
     /// Each webhook the application sends, in the order they were added.
@@ -65,13 +66,39 @@ pub struct Contract {
     /// How each operation that is not public is sent its credential, where
     /// one is.
     pub(crate) carrier: Option<Carrier>,
+    /// What its types are read within.
+    limits: Limits,
 }
+
+/// Whether two contracts say the same. What each reads its types within is
+/// no part of that: a contract read from a long document is the one it was
+/// written from.
+impl PartialEq for Contract {
+    fn eq(&self, other: &Self) -> bool {
+        self.operations == other.operations
+            && self.deliveries == other.deliveries
+            && self.types == other.types
+            && self.model == other.model
+            && self.carrier == other.carrier
+    }
+}
+
+impl Eq for Contract {}
 
 impl Contract {
     /// A contract with no operation.
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// The contract, which reads the types it takes from here on within
+    /// `limits`, in place of the default ones: how many schemas they are,
+    /// and how much work that is. The other bounds are a document's.
+    #[must_use]
+    pub const fn within(mut self, limits: Limits) -> Self {
+        self.limits = limits;
+        self
     }
 
     /// The contract, each of whose operations but a
@@ -117,7 +144,8 @@ impl Contract {
     /// contract; [`Kind::Format`] where one names a format the contract does
     /// not know for a value of its type, as [`Unknown`](crate::Unknown) says
     /// it; [`Kind::Schema`] where `lunarlight-schema` does not read
-    /// one as types; [`Kind::Shape`] where its body or its answer, or each
+    /// one as types; [`Kind::TooLarge`] where the types together are more
+    /// than [`Limits`] take; [`Kind::Shape`] where its body or its answer, or each
     /// item of one that is a list, is not
     /// an object, or one of a few as [`objects`] finds them, each named or
     /// written in place as an object of one member that is always there, no
@@ -298,7 +326,7 @@ impl Contract {
         }
         if new {
             self.types.sort_by(|one, other| one.0.cmp(&other.0));
-            self.model = Some(model(&self.types)?);
+            self.model = Some(model(&self.types, self.limits)?);
         }
         Ok(self)
     }
@@ -313,7 +341,7 @@ impl Contract {
             self.model = if self.types.is_empty() {
                 None
             } else {
-                model(&self.types).ok()
+                model(&self.types, self.limits).ok()
             };
         }
         self
@@ -458,16 +486,31 @@ fn taken(name: &str, schema: &str) -> Result<(), Error> {
 }
 
 /// The model of `types`, each under its name in the `$defs` of one
-/// document.
-fn model(types: &[(String, String)]) -> Result<Model, Error> {
+/// document, read within `limits`.
+fn model(types: &[(String, String)], limits: Limits) -> Result<Model, Error> {
     let members = types
         .iter()
         .map(|(name, schema)| (name.as_str(), New::Raw(schema)))
         .collect();
     let text = New::Object(vec![("$defs", New::Object(members))]).compact();
-    Schema::read(&text)
+    Schema::read_all("", &[("", &text)], limits.types(text.len()))
         .and_then(|schema| schema.model())
-        .map_err(|error| Error::schema(&named(error.at()), error))
+        .map_err(|error| {
+            // The types together pass a bound, which is no fault of the one
+            // that was read as they did: left out, the next would pass it.
+            let all = matches!(
+                error.reason(),
+                lunarlight_schema::Kind::TooMuch { .. }
+                    | lunarlight_schema::Kind::TooLarge {
+                        what: Bound::Schemas,
+                        ..
+                    }
+            );
+            if all {
+                return Error::new(Kind::TooLarge, "");
+            }
+            Error::schema(&named(error.at()), error)
+        })
 }
 
 /// Whether `media` is a content type a file is answered with: a type and
