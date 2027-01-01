@@ -302,6 +302,8 @@ assert_eq!(kind("Save changes", &thresholds), Kind::Prose);
 assert_eq!(kind("https://example.com/a", &thresholds), Kind::Url);
 assert_eq!(kind("user_id", &thresholds), Kind::Identifier(Style::Snake));
 assert_eq!(kind("yyyy-MM-dd", &thresholds), Kind::Pattern(PatternKind::Date));
+assert_eq!(kind("#ff8800", &thresholds), Kind::Color);
+assert_eq!(kind("0xFF", &thresholds), Kind::Number);
 assert_eq!(kind("x", &thresholds), Kind::Other);
 ```
 

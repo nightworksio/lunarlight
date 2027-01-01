@@ -260,7 +260,12 @@ pub fn runner(sqlite: &Arc<Sqlite>) -> Runner {
         Duration::from_secs(300),
     )
     .unwrap();
-    Migrator::new(Arc::clone(sqlite), leases, StoppedTimer::new(&clock), "web-1")
+    Migrator::new(
+        Arc::clone(sqlite),
+        leases,
+        StoppedTimer::new(&clock),
+        "web-1",
+    )
 }
 ```
 
