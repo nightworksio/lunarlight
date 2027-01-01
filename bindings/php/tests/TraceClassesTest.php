@@ -323,7 +323,9 @@ final class TraceClassesTest extends TestCase
         $tracer->begin('work')?->end();
         $export = $tracer->take();
         self::assertNotNull($export);
-        foreach ([Answer::of(65536), Answer::of(-1), Answer::unanswered('lost')] as $answer) {
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+        $lost = Answer::unanswered('lost');
+        foreach ([Answer::of(65536), Answer::of(-1), $lost] as $answer) {
             try {
                 $tracer->settle($export, $answer);
                 self::fail('an answer no client gives is refused');
@@ -338,7 +340,7 @@ final class TraceClassesTest extends TestCase
             $meter->flush($endpoint, $unavailable);
             self::fail('a gRPC status other than OK is refused');
         } catch (ExportError $failed) {
-            self::assertSame(['failed', 14], [$failed->kind, $failed->status]);
+            self::assertSame(['failed', 14], [$failed->kind(), $failed->status]);
         }
     }
 
