@@ -20,7 +20,7 @@ interface Hit {
  */
 export class Looked {
     /** Each text the automaton found, and where, by what it is and where it starts. */
-    found: Map<string, Hit> = new Map();
+    found = new Map<string, Hit>();
     /** How much of what is held the automaton has read. */
     read = 0;
     /** Where the first line begins that is not known yet to end no private key. */
