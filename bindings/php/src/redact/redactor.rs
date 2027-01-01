@@ -188,7 +188,7 @@ pub(super) fn redacted(
         out.extend(stream.finish());
         (out, stream.report().clone())
     };
-    report.add(&fired);
+    report.0.add_all(&fired);
     redacted
 }
 
