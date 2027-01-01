@@ -56,8 +56,7 @@ export class Origin {
         const two = other.#tuple;
         return (
             one !== undefined &&
-            two !== undefined &&
-            one.scheme === two.scheme &&
+            one.scheme === two?.scheme &&
             one.host.kind === two.host.kind &&
             one.host.text === two.host.text &&
             one.port === two.port

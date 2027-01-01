@@ -103,6 +103,9 @@ test('an absent part is empty where the one before it ends', () => {
     const bare = Url.parse('http://h');
     expect(bare.portOrKnownDefault()).toBe(80);
     expect(bare.slice('before_port', 'after_port')).toBe('');
+    expect(bare.slice('after_username', 'after_password')).toBe('');
+    expect(Url.parse('http://a@h/').slice('after_password')).toBe('@h/');
+    expect(Url.parse('http://a@h/').slice('before_password', 'after_password')).toBe('');
     expect(bare.slice('before_query')).toBe('');
     expect(bare.exposeSlice(undefined, 'before_fragment')).toBe('http://h/');
     const query = Url.parse('http://h/?q');

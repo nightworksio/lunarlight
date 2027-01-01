@@ -29,7 +29,7 @@ test("a refusal's kinds are the crate's", () => {
         'too_long',
     ]);
     for (const kind of KINDS.filter((each) => each !== 'domain')) {
-        const error = new UrlError(kind as Exclude<typeof kind, 'domain'>);
+        const error = new UrlError(kind);
         expect([error.name, error.kind, error.said.id]).toEqual([
             'UrlError',
             kind,
