@@ -1,0 +1,24 @@
+{
+  "component": "crypto",
+  "case": "x509/authority/ed25519-of-one-name",
+  "input": {
+    "key": {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "d": "nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A",
+      "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+    },
+    "common_name": "Home CA",
+    "permitted": [
+      "home.example"
+    ],
+    "not_before": 1767225600,
+    "not_after": 2082758400
+  },
+  "expect": {
+    "ok": {
+      "signed": "MIH9oAMCAQICFHUlnaE3bdlt0PIfUm9FBIqSPkW3MAUGAytlcDASMRAwDgYDVQQDDAdIb21lIENBMB4XDTI2MDEwMTAwMDAwMFoXDTM2MDEwMTAwMDAwMFowEjEQMA4GA1UEAwwHSG9tZSBDQTAqMAUGAytlcAMhANdamAGCsQq31Uv+08lkBzoO4XLz2qYjJa8CGmj3B1Eao2UwYzASBgNVHRMBAf8ECDAGAQH/AgEAMA4GA1UdDwEB/wQEAwIBBjAeBgNVHR4BAf8EFDASoBAwDoIMaG9tZS5leGFtcGxlMB0GA1UdDgQWBBQh/jHfoVSiYWJr+FQEb9InG3vtSw==",
+      "signature": "AbojjnMvhf2hMTYZNb/q5A8jk6GASkam4myK505dI32BRC1UxZunxNxtsmvDd+Z7wtcDqv+7gcmR0xnM02q5BQ=="
+    }
+  }
+}
