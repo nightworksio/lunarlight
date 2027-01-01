@@ -17,7 +17,7 @@
         "Bearer an-invented-homeserver-token"
       ]
     ],
-    "body": "{\"events\":[{\"type\":\"m.room.message\",\"room_id\":\"!room:example.org\",\"event_id\":\"$cmd1:example.org\",\"sender\":\"@ann:example.org\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.text\",\"body\":\"!deploy a\"}},{\"type\":\"m.room.message\",\"room_id\":\"!room:example.org\",\"event_id\":\"$cmd2:example.org\",\"sender\":\"@ann:example.org\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.text\",\"body\":\" !deploy b\"}},{\"type\":\"m.room.message\",\"room_id\":\"!room:example.org\",\"event_id\":\"$cmd3:example.org\",\"sender\":\"@ann:example.org\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.text\",\"body\":\"\\n!deploy c\"}},{\"type\":\"m.room.message\",\"room_id\":\"!room:example.org\",\"event_id\":\"$cmd4:example.org\",\"sender\":\"@ann:example.org\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.text\",\"body\":\"x !deploy d\"}}]}",
+    "body": "{\"events\":[{\"type\":\"m.room.message\",\"room_id\":\"!room:example.org\",\"event_id\":\"$cmd1:example.org\",\"sender\":\"@ann:example.org\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.text\",\"body\":\"!deploy a\"}},{\"type\":\"m.room.message\",\"room_id\":\"!room:example.org\",\"event_id\":\"$cmd2:example.org\",\"sender\":\"@ann:example.org\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.text\",\"body\":\" !deploy b\"}},{\"type\":\"m.room.message\",\"room_id\":\"!room:example.org\",\"event_id\":\"$cmd3:example.org\",\"sender\":\"@ann:example.org\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.text\",\"body\":\"\\n!deploy c\"}},{\"type\":\"m.room.message\",\"room_id\":\"!room:example.org\",\"event_id\":\"$cmd4:example.org\",\"sender\":\"@ann:example.org\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.text\",\"body\":\"x !deploy d\"}},{\"type\":\"m.room.message\",\"room_id\":\"!room:example.org\",\"event_id\":\"$cmd5:example.org\",\"sender\":\"@ann:example.org\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.text\",\"body\":\" \\t!deploy e\"}}]}",
     "keys": [
       "an-invented-homeserver-token"
     ]
@@ -67,6 +67,25 @@
           "kind": "command",
           "name": "!deploy",
           "text": "c",
+          "options": [],
+          "place": "!room:example.org",
+          "user": "@ann:example.org",
+          "reply": "matrix",
+          "service": null,
+          "workspace": null,
+          "enterprise": null,
+          "parent": null,
+          "roles": null,
+          "member": null,
+          "interaction": null,
+          "replies_to": null,
+          "thread": null,
+          "at": "2027-01-15T08:00:00Z"
+        },
+        {
+          "kind": "command",
+          "name": "!deploy",
+          "text": "e",
           "options": [],
           "place": "!room:example.org",
           "user": "@ann:example.org",

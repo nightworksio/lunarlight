@@ -1,0 +1,17 @@
+{
+  "component": "chat",
+  "case": "call/mastodon/status-vouched-for-that-ends-with-another-link",
+  "input": {
+    "call": "status",
+    "target": {
+      "vendor": "mastodon",
+      "base": "https://mastodon.example",
+      "token": "test-token"
+    },
+    "text": "https://own.example/2#lunarlight-k says https://a.example/2",
+    "vouched": true
+  },
+  "expect": {
+    "error": "bad_marker"
+  }
+}
