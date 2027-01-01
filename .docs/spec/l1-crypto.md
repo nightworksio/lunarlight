@@ -93,9 +93,11 @@ and its implementations; the other values are in [L1 values](l1.md) and
   at a moment the caller gives, and names the first rule it breaks, in one
   order: `empty`, `too_long`, `critical_extension` (policy and any-policy
   constraints are not held to, so one marked critical is
-  refused), `out_of_date` (the key's own certificate may be set aside),
+  refused), `out_of_date` (the key's own certificate may be set aside, and
+  by `ignoring_expiry` every end, and no start),
   `unlinked`, `not_an_authority`, `path_too_long`, `unaccepted_algorithm`,
-  `unsigned`, `no_root`, `root_out_of_date` (the root that signed it is
+  `unsupported_algorithm` (the verifier handed over does not check it, and
+  nothing else is said of the chain), `unsigned`, `no_root`, `root_out_of_date` (the root that signed it is
   held to its dates unless `ignoring_the_roots_dates` sets them aside),
   and last those of the names, `unreadable_constraints`,
   `uncompared_name` and `outside_constraints`. RSA over SHA-1 is accepted only where the caller
@@ -160,16 +162,31 @@ and its implementations; the other values are in [L1 values](l1.md) and
   `common_name`, `dates` or `algorithm`; `x509/make/` vectors.
 - `x509::SelfSignedAuthority` makes an authority of the caller's own, signed
   by its own key, its subject its common name alone. `permitting` names the
-  hosts it may vouch for, each with what is below it, in critical name
-  constraints, and `of_any_name` is asked for where it may vouch for any; it
-  allows no authority below it unless `with_path_length` says so, in critical
-  basic constraints; and its key signs certificates and revocation lists
-  alone. It refuses as `common_name`, `name`, `unreadable_constraints` (no
-  name permitted, or more than are read), `dates` or `algorithm`. The names
-  are names in DNS, so an address is not held by them. `x509/authority/`
-  vectors, and `x509/chain/own-authority-*`, each of which `openssl verify`
-  answers the same; webpki is asked them too, which holds a root to its
-  names and keeps nothing of its path length.
+  hosts it may vouch for, each with what is below it, and the networks
+  (`x509::Network`, an address and its first bits, or one address), in
+  critical name constraints, and `of_any_name` is asked for where it may
+  vouch for anything. It allows no authority below it unless
+  `with_path_length` says so, in critical basic constraints, and its key
+  signs certificates and revocation lists alone.
+- Each kind it is given none of is excluded whole, as RFC 5280 constrains
+  each by itself and the CA/Browser Forum's Baseline Requirements have it
+  written (section 7.1.2.5.2): every host by the empty name, IPv4 by
+  `0.0.0.0/0` and IPv6 by `::/0`. Mailboxes and URIs stay open: no TLS client
+  takes either for the host it connects to, and RFC 5280 gives neither a
+  base that means every one.
+- `for_purposes` names an extended key usage, which it has none of by
+  itself. RFC 5280 gives the usage no meaning in an authority's certificate,
+  and the Baseline Requirements forbid it in a root's own (section
+  7.1.2.1.2) while they ask it of an authority below one.
+- What holds a chain to such an authority as its root: `x509::Check` and
+  OpenSSL to its hosts, its networks and its path length, and OpenSSL to its
+  purposes; `rustls-webpki` to its hosts and its networks alone; and Java's
+  PKIX validator to none of them.
+- It refuses as `common_name`, `network`, `name`, `unreadable_constraints`
+  (neither a host nor a network, or more than are read), `dates` or
+  `algorithm`. `x509/authority/` vectors, and `x509/chain/own-authority-*`,
+  each of which `openssl verify` answers the same, but that it asks the
+  first of two issues of a root alone; webpki is asked them too.
 - `x509::Authority` is an authority the caller holds, its certificate and
   its key, and `issue` the certificate a `SelfSigned` asks for, for the key
   of another. The bytes are those a certificate signed by its own key has,
