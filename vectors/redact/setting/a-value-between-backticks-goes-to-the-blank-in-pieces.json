@@ -1,0 +1,40 @@
+{
+  "component": "redact",
+  "case": "setting/a-value-between-backticks-goes-to-the-blank-in-pieces",
+  "input": {
+    "pieces": [
+      "pass",
+      "word=`",
+      "one",
+      "`)",
+      "tw",
+      "o ",
+      "s",
+      "hown\n",
+      "\"pa",
+      "ssword",
+      "\"",
+      ": `one",
+      "`&two,",
+      " \"sho",
+      "w",
+      "n",
+      "\": 1\np",
+      "as",
+      "sword=",
+      " `",
+      "``o",
+      "n",
+      "e s",
+      "hown"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "password=`[REDACTED]`[REDACTED] shown\n\"password\": `[REDACTED]`[REDACTED], \"shown\": 1\npassword= [REDACTED]",
+      "report": {
+        "key:password": 5
+      }
+    }
+  }
+}

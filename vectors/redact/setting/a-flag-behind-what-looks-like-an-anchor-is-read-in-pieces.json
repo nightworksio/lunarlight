@@ -1,0 +1,47 @@
+{
+  "component": "redact",
+  "case": "setting/a-flag-behind-what-looks-like-an-anchor-is-read-in-pieces",
+  "input": {
+    "pieces": [
+      "\"pas",
+      "sword\"",
+      ": &c",
+      "url -u",
+      " n",
+      ":one",
+      " s",
+      "hown\n",
+      "\"pass",
+      "wor",
+      "d\": ",
+      "!tool",
+      " --",
+      "to",
+      "k",
+      "en one",
+      "\n\"",
+      "passw",
+      "ord\":",
+      " !!s",
+      "tr --t",
+      "ok",
+      "en ",
+      "one\n",
+      "passwo",
+      "rd",
+      ": ",
+      "&base ",
+      "-",
+      "one"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "\"password\": &[REDACTED] -u [REDACTED] shown\n\"password\": ![REDACTED] --token [REDACTED]\n\"password\": !!str [REDACTED] [REDACTED]\npassword: &base [REDACTED]",
+      "report": {
+        "key:password": 5,
+        "key:token": 2
+      }
+    }
+  }
+}

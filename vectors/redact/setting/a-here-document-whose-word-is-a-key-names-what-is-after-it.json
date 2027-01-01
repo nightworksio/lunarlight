@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-here-document-whose-word-is-a-key-names-what-is-after-it",
+  "input": {
+    "text": "--token <<MINEpassword: one\nMINEpassword:"
+  },
+  "expect": {
+    "ok": {
+      "text": "--token <<[REDACTED]\n[REDACTED]",
+      "report": {
+        "key:token": 2
+      }
+    }
+  }
+}
