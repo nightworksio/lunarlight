@@ -530,6 +530,7 @@ pub(crate) fn handed<'a>(secrets: &[&'a Secret], place: usize) -> Result<&'a Sec
     feature = "doctor",
     feature = "egress",
     feature = "hls",
+    feature = "openid",
     feature = "redact",
     feature = "session",
     feature = "token",
