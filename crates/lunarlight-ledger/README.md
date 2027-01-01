@@ -20,6 +20,12 @@ yet is written in at the instant it is first seen, and runs from its
 next instant on, so a job added to a running program does not run at
 once for an instant before it was added.
 
+A job may run at a moment its program names instead, such as when the
+next post is to appear. It is due once its moment came, and the table
+holds the instant it last ran at, claimed as the run of a schedule is.
+A moment a run left where it was is due again once the caller's pause
+since that run has passed, and not each time a process looks.
+
 An instant the table holds that is after now, written by a machine whose
 clock is ahead, is not due until now reaches it: a process whose clock
 is behind runs nothing another already ran.

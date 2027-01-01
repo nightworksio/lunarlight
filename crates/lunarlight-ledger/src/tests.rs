@@ -135,6 +135,68 @@ async fn a_job_of_an_interval_runs_once_for_the_last_instant_however_many_it_mis
     assert_eq!(late.kind(), "run");
 }
 
+/// The pause before a moment a run left where it was is due again.
+const MINUTE: Duration = Duration::from_secs(60);
+
+/// What a caller that reads the ledger and takes the job `post`, of the
+/// moment `moment`, at `now` comes to.
+async fn posted(ledger: &Ledger<Sqlite>, moment: Timestamp, now: Timestamp) -> Taken {
+    let entries = ledger.read().await.unwrap();
+    let taken = ledger.take_moment(&entries, "post", moment, MINUTE, now);
+    taken.await.unwrap()
+}
+
+#[test]
+fn a_moment_that_came_is_due_until_a_run_began_and_again_after_the_pause() {
+    let due = |ran_to, now| moment_due(at(45), MINUTE, ran_to, now);
+    assert!(!due(None, at(44)), "it has not come");
+    assert!(due(None, at(45)));
+    // A run before the moment was of another, and one at it or after it of
+    // this one.
+    assert!(due(Some(ms(44)), at(46)));
+    assert!(!due(Some(ms(45)), at(46)));
+    assert!(!due(Some(ms(50)), at(109)));
+    assert!(due(Some(ms(50)), at(110)));
+    // A clock ahead wrote it, and now has not reached it.
+    assert!(!due(Some(ms(3_600)), at(110)));
+    // With no pause it is due at each instant after the one it ran at.
+    let unpaused = |now| moment_due(at(45), Duration::ZERO, Some(ms(50)), now);
+    assert!(!unpaused(at(50)));
+    assert!(unpaused(at(51)));
+    // Nor is a run of now due again at now, whatever the moment is.
+    let (now, later) = (at(50), at(50).checked_add(Duration::from_nanos(9)).unwrap());
+    assert!(!moment_due(now, Duration::ZERO, Some(ms(50)), later));
+}
+
+#[tokio::test]
+async fn a_job_of_a_moment_runs_once_it_came_though_the_ledger_did_not_know_it() {
+    let ledger = laid_out().await;
+    assert_eq!(posted(&ledger, at(45), at(30)).await, Taken::NotDue);
+    assert_eq!(rows(&ledger.sql).await.len(), 0);
+    assert_eq!(posted(&ledger, at(45), at(50)).await, Taken::Run(at(45)));
+    assert_eq!(rows(&ledger.sql).await, [("post".to_owned(), ms(50))]);
+    // A process that looks a moment later runs nothing another began.
+    assert_eq!(posted(&ledger, at(45), at(51)).await, Taken::NotDue);
+    // The next moment the program names is due as it comes.
+    assert_eq!(posted(&ledger, at(70), at(70)).await, Taken::Run(at(70)));
+    // One the run left where it was is due again once the pause passed.
+    assert_eq!(posted(&ledger, at(70), at(129)).await, Taken::NotDue);
+    assert_eq!(posted(&ledger, at(70), at(130)).await, Taken::Run(at(70)));
+}
+
+#[tokio::test]
+async fn of_two_callers_that_find_one_moment_come_one_claims_the_run() {
+    let ledger = laid_out().await;
+    let (one, other) = (ledger.read().await.unwrap(), ledger.read().await.unwrap());
+    let take = |entries, now| ledger.take_moment(entries, "post", at(45), MINUTE, now);
+    let (first, second) = (take(&one, at(50)).await, take(&other, at(51)).await);
+    assert_eq!(
+        (first.unwrap(), second.unwrap()),
+        (Taken::Run(at(45)), Taken::Elsewhere)
+    );
+    assert_eq!(rows(&ledger.sql).await, [("post".to_owned(), ms(50))]);
+}
+
 #[tokio::test]
 async fn a_row_the_ledger_does_not_write_is_refused() {
     let ledger = laid_out().await;
@@ -183,6 +245,27 @@ async fn a_row_that_cannot_be_written_is_refused_and_its_run_is_not_claimed() {
     let refused = ledger.take(&entries, "sweep", &when, at(90)).await;
     assert!(matches!(refused, Err(LedgerError::Store(_))));
     assert_eq!(rows(&ledger.sql).await, [("sweep".to_owned(), ms(30))]);
+}
+
+#[tokio::test]
+async fn a_moment_whose_row_cannot_be_written_is_refused_and_its_run_is_not_claimed() {
+    let ledger = laid_out().await;
+    for when in ["INSERT", "UPDATE"] {
+        let refuse = format!(
+            "CREATE TRIGGER refused BEFORE {when} ON lunarlight_cron BEGIN SELECT RAISE(ABORT, 'refused'); END"
+        );
+        run_sql(&ledger.sql, &refuse).await;
+        let entries = ledger.read().await.unwrap();
+        let refused = ledger.take_moment(&entries, "post", at(45), MINUTE, at(50));
+        assert!(
+            matches!(refused.await, Err(LedgerError::Store(_))),
+            "{when}"
+        );
+        run_sql(&ledger.sql, "DROP TRIGGER refused").await;
+    }
+    // The row is there, of a job that never ran, so the run is still due.
+    assert_eq!(rows(&ledger.sql).await, [("post".to_owned(), NEVER)]);
+    assert_eq!(posted(&ledger, at(45), at(50)).await, Taken::Run(at(45)));
 }
 
 #[tokio::test]

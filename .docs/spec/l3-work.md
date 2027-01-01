@@ -293,12 +293,17 @@ a platform's cron or a timer, and runs what it claims.
   with `ON CONFLICT DO NOTHING`, and runs from its next instant on. A
   host that starts writes its jobs in, so the first instant after a start
   is not lost.
+- **A moment.** A job of a moment its program names is due once it came,
+  where no run began since. Its row holds the instant it last ran at, or an
+  instant before every other where it never ran, and a run is claimed as
+  above. A moment a run left where it was is due again after the pause the
+  caller names.
 - **A fault.** A row the ledger does not write is refused as `row`, a
   table that cannot be made as `layout`, and a read or write that fails
   as `store`. A run whose claim failed is not run, and is due at the next
   take.
 - `vectors/ledger/` holds which instant is due and what takes in turn come
-  to.
+  to, of a schedule and of a moment.
 
 ## L3 `lunarlight-workflow` (Rust only)
 
