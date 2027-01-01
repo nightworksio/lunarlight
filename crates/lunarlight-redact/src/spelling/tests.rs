@@ -136,7 +136,7 @@ fn lower_digits(url: &str) -> String {
     let mut digits = 0;
     for character in url.chars() {
         if digits > 0 {
-            digits -= 1;
+            digits = u8::saturating_sub(digits, 1);
             out.push(character.to_ascii_lowercase());
         } else {
             digits = if character == '%' { 2 } else { 0 };
