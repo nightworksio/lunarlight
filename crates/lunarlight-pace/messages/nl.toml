@@ -131,7 +131,7 @@ state = "reviewed"
 source = "4315a3ebd57357ba"
 
 [explained.breaker.means]
-message = "Er is niets verzonden, dus daar is niets gewijzigd."
+message = "Er is niets verstuurd, dus daar is niets gewijzigd."
 state = "reviewed"
 source = "d5b21b9d3e7e3857"
 
