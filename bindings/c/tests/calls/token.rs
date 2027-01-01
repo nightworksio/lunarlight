@@ -21,7 +21,7 @@ use super::{NOT_UTF8, NOWHERE, UNREAD, declined, said, unplaced};
 const SHARED: &[u8] = br#"{"kty":"oct","k":"g_Y7VUjF6ChSH7cpdhuVh0WvxisesKpNQpyVXS5d_C8"}"#;
 
 /// A TOTP secret, in base32.
-const TOTP: &[u8] = b"JBSWY3DPEHPK3PXP";
+const TOTP: &[u8] = b"JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP";
 
 /// An answer as the vectors compare it: its JSON and each secret's value.
 type Shown = Result<(String, Vec<Vec<u8>>), Failure>;
