@@ -37,7 +37,8 @@ def wasm_alone(root: pathlib.Path) -> set[str]:
     wasm32-unknown-unknown or wasm32-wasip2 alone is in: its own, and every
     one below its directory."""
     found: set[str] = set()
-    for source in sorted([*root.glob("crates/*/src/**/*.rs"), *root.glob("bindings/*/src/**/*.rs")]):
+    for source in sorted([*root.glob("crates/*/src/**/*.rs"), *root.glob("bindings/*/src/**/*.rs"),
+                          *root.glob("bindings/*/*/src/**/*.rs")]):
         lines = source.read_text().splitlines()
         for before, line in zip(lines, lines[1:]):
             if before.strip() not in ALONE or not (match := MODULE.match(line)):

@@ -562,7 +562,7 @@ class ReadAt(unittest.TestCase):
         unicode = pins.read_at(pins.ROOT, found)
         self.assertEqual(sorted(unicode), ["crates/lunarlight-unicode/data/regenerate.py"])
         read = [item for item in found if item.source == "unicode"]
-        self.assertEqual(len(read), 12)
+        self.assertEqual(len(read), 13)
         self.assertEqual(pins.stale(read, {}, [], unicode), [])
 
 

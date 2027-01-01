@@ -162,7 +162,8 @@ class Workspace(unittest.TestCase):
 
         out = {name for name, (_, manifest) in manifests.items() if says(manifest, "publish") is False}
         self.assertEqual(sorted(out), ["lunarlight-arch", "lunarlight-bridge", "lunarlight-c", "lunarlight-check",
-                                       "lunarlight-testkit", "lunarlight-wasm", "lunarlight-wit"])
+                                       "lunarlight-testkit", "lunarlight-wasm", "lunarlight-wit",
+                                       "lunarlight-wit-component"])
         for name, (path, manifest) in manifests.items():
             if name in out:
                 continue
