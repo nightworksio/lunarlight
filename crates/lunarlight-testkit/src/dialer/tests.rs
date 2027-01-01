@@ -27,7 +27,7 @@ fn read(stream: &mut dyn DynStream, most: usize) -> Result<Vec<u8>, HttpError> {
 
 #[test]
 fn an_answer_of_nothing_is_no_step_and_reads_as_no_close() {
-    let timer = FakeTimer::new(&FakeClock::default());
+    let timer = StoppedTimer::new(&StoppedClock::default());
     let dialer = ScriptedDialer::default().opening(
         &submission(),
         ScriptedStream::default()
