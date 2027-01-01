@@ -46,7 +46,8 @@ struct Paged<T> {
 /// change since the first validators, and while a page answers that it
 /// did not change, the next is asked with its own. Past the last page the
 /// validators name, the next page is asked whatever it holds, as a page
-/// may have been added: where it lists nothing, nothing changed. At the
+/// may have been added: where it lists nothing, nothing changed. It is not
+/// asked where the listing [`ended`](Self::ended) with that page. At the
 /// first page that changed, or was added, the pages before it, which did
 /// not change, are asked again whatever they hold, as their items are
 /// needed, and every page after it the same way, until a page that is not
@@ -58,6 +59,8 @@ struct Paged<T> {
 pub struct Relisting<T> {
     list: List<T>,
     known: Vec<Validators>,
+    /// Whether the last page the validators name was the listing's last.
+    ended: bool,
     /// Each page read, by its number less one: none for a page that did
     /// not change, until it is asked again.
     read: Vec<Option<Paged<T>>>,
@@ -87,6 +90,7 @@ impl<T> List<T> {
         Ok(Relisting {
             list: self,
             known: validators,
+            ended: false,
             read: Vec::new(),
             asking: 0,
             changed: None,
@@ -95,6 +99,23 @@ impl<T> List<T> {
 }
 
 impl<T> Relisting<T> {
+    /// The same relisting, told that the listing ended with the last page
+    /// its validators name, as it did where what was listed with them was
+    /// [`whole`](Listed::whole): where none of those pages changed, nothing
+    /// was added either, and no page past them is asked, which has no
+    /// validators and so counts against a rate limit every time.
+    ///
+    /// The last page of a listing is one that is not full, or lists nothing
+    /// where the forge is read to such a page, so an item added changes it.
+    /// Told so of a listing its limits stopped, it says nothing changed
+    /// where a later page did; and told nothing by its validators, it is
+    /// listed whole as it is without this.
+    #[must_use]
+    pub fn ended(mut self) -> Self {
+        self.ended = true;
+        self
+    }
+
     /// The request for the page numbered `number`, asked only for a change
     /// since its validators where no page has changed yet and the
     /// validators name it.
@@ -182,9 +203,9 @@ impl<T> Flow for Relisting<T> {
         if asked_with.is_some_and(|validators| validators.unchanged(&response)) {
             self.read.push(None);
             let pages = self.list.limits().most_pages();
-            if number >= known && number >= pages {
-                // The pages the limits read did not change, and none past
-                // them is read.
+            if number >= known && (self.ended || number >= pages) {
+                // No page the validators name changed, and none past them is
+                // read: the listing ended with them, or its limits do.
                 return Ok(Step::Done(Some(Relisted::Unchanged)));
             }
             return Ok(Step::Send(self.ask(number.saturating_add(1))));

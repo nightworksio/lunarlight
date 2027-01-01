@@ -109,6 +109,8 @@ enum Asking {
 pub struct Rechecking {
     lists: Lists,
     validators: CheckValidators,
+    /// Whether each listing ended with the last page its validators name.
+    ended: bool,
     /// The relisting of what is asked first, which every run starts with.
     first: Relisting<Check>,
     /// The relisting of what is asked after it, once it is.
@@ -145,11 +147,26 @@ fn relisting(
 }
 
 impl Rechecking {
+    /// The same rechecking, told that both listings ended with the last
+    /// page their validators name, as they did where the checks listed with
+    /// them were [`whole`](Listed::whole): no page past those is asked where
+    /// none of them changed, as
+    /// [`Relisting::ended`](crate::Relisting::ended) says.
+    #[must_use]
+    pub fn ended(mut self) -> Self {
+        self.ended = true;
+        self.first = self.first.ended();
+        self
+    }
+
     /// The first request of what `asking` asks after what was asked first.
     fn ask(&mut self, asking: Asking) -> Result<Step<Option<Rechecked>>, Error> {
-        let then = self
-            .then
-            .insert(relisting(&self.lists, &self.validators, asking)?);
+        let relisting = relisting(&self.lists, &self.validators, asking)?;
+        let then = self.then.insert(if self.ended {
+            relisting.ended()
+        } else {
+            relisting
+        });
         self.asking = asking;
         Ok(Step::Send(then.start()))
     }
@@ -264,6 +281,7 @@ impl Checking {
             then: None,
             lists: self.lists,
             validators,
+            ended: false,
             asking,
             runs: None,
             statuses: None,

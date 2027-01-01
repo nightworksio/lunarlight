@@ -104,6 +104,38 @@ fn pages_that_did_not_change_and_none_added_are_unchanged() {
 }
 
 #[test]
+fn a_listing_that_ended_with_the_pages_named_asks_for_none_past_them() {
+    let relisting = |validators| {
+        let releases = github(Limits::default().page(2)).releases();
+        releases.relisted(validators).unwrap().ended()
+    };
+    let known = || vec![etag("\"1\""), etag("\"2\"")];
+    let (found, asked) = read(relisting(known()), vec![unchanged(), unchanged()]);
+    assert_eq!(found.unwrap(), Some(Relisted::Unchanged));
+    assert_eq!(asked.len(), 2);
+    // The last page named changed: it is read, and what is past it.
+    let (found, asked) = read(
+        relisting(known()),
+        vec![
+            unchanged(),
+            page("\"3\"", released(&["v2", "v1"])),
+            page("\"4\"", released(&["v4", "v3"])),
+            page("\"5\"", released(&["v0"])),
+        ],
+    );
+    let all = ["v4", "v3", "v2", "v1", "v0"];
+    let tags = ["\"4\"", "\"3\"", "\"5\""];
+    assert_eq!(found.unwrap(), Some(listed(&all, true, &tags)));
+    assert_eq!(asked.len(), 4);
+    // Given no validators there is no page it ended with.
+    let (found, _) = read(
+        relisting(Vec::new()),
+        vec![page("\"1\"", released(&["v1"]))],
+    );
+    assert_eq!(found.unwrap(), Some(listed(&["v1"], true, &["\"1\""])));
+}
+
+#[test]
 fn the_pages_before_one_that_changed_are_asked_again_and_the_rest_whatever_they_hold() {
     let releases = github(Limits::default().page(2)).releases();
     let relisting = releases
