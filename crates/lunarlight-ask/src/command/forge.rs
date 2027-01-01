@@ -4,8 +4,9 @@
 use jiff::Timestamp;
 use lunarlight_encoding::encode_base64;
 use lunarlight_forge::{
-    Account, Api, Check, Commit, Error, File, Forge, Issue, Kind, Limits, Listed, MOST_PAGES,
-    Person, PullRequest, Release, Repository, Tag, Token, Which, page_of, public_api, run,
+    Account, Api, Check, Commit, Error, File, Forge, Issue, Kind, Limits, Listed, MOST_ITEMS,
+    MOST_PAGE, MOST_PAGES, Person, PullRequest, Release, Repository, Tag, Token, Which, page_of,
+    public_api, run,
 };
 use lunarlight_http::Http;
 use lunarlight_problem::{Code, Problem};
@@ -14,7 +15,7 @@ use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 use super::call::{
-    AGENT, API, Call, INSIDE, JOB_TOKEN, MOST, MOST_ENTRIES, OfForge, REF, STATE, number,
+    AGENT, API, Call, INSIDE, JOB_TOKEN, MOST, MOST_ENTRIES, OfForge, PAGE, REF, STATE, number,
 };
 use super::explain::{
     ASK_LIMITED, ASK_MISSING, ASK_REFUSED, ASK_TOO_LONG, ASK_UNREADABLE, answered, missing,
@@ -145,12 +146,12 @@ pub(super) fn repository(
     if let Some(agent) = call.one(AGENT) {
         api = api.identified(agent);
     }
-    if let Some(most) = call.count(MOST, MOST_ENTRIES)? {
-        // As many pages as hold them, and never fewer than are read
-        // anyway: a page may hold less than it was asked for.
-        let pages = most.div_ceil(page_of(forge)).max(MOST_PAGES);
-        api = api.limits(Limits::new().items(most).pages(pages));
-    }
+    let most = call.count(MOST, MOST_ENTRIES)?.unwrap_or(MOST_ITEMS);
+    let page = call.count(PAGE, MOST_PAGE)?.unwrap_or(page_of(forge));
+    // As many pages as hold them, and never fewer than are read anyway: a
+    // page may hold less than it was asked for.
+    let pages = most.div_ceil(page).max(MOST_PAGES);
+    api = api.limits(Limits::new().items(most).page(page).pages(pages));
     api.repository(call.word(1))
         .map_err(|error| unasked(&error))
 }

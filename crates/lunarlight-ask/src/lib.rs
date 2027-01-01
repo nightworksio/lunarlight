@@ -61,7 +61,10 @@
 //! - An image's tags, its referrers, a namespace's packages, and the
 //!   versions of a registry that answers them all at once come in no order
 //!   of age, so one longer than is read is refused as `ASK_TOO_LONG` and
-//!   never cut.
+//!   never cut. `--most` takes up to a million of an image's tags, and ten
+//!   thousand of any other listing.
+//! - `--page` asks for fewer items at a time, where a page is longer than is
+//!   read: a hundred releases with long notes, say.
 //!
 //! # The problem
 //!
