@@ -7,7 +7,7 @@ from __future__ import annotations
 import base64
 from typing import Any
 
-from lunarlight.hls import HlsError, Limits, Playlist, read, rewrite, value
+from lunarlight.hls import HlsError, Limits, Playlist, every, read, rewrite, rewrite_every, value
 from lunarlight.secret import Secret, SecretText
 from lunarlight_testing import answer_every, files, vector
 
@@ -46,6 +46,15 @@ def rewritten(case: str, given: dict[str, Any]) -> str:
     return written
 
 
+def replaced(given: dict[str, Any]) -> dict[str, Any]:
+    """Every address of ``given``, and its text with each its ``replace``
+    names replaced."""
+    data = playlist(given)
+    addresses = every(data, **options(given))
+    replace = [given["replace"].get(address["reference"]) for address in addresses]
+    return {"addresses": addresses, "written": rewrite_every(data, replace, **options(given))}
+
+
 def shown(found: Playlist) -> dict[str, Any]:
     """A playlist as a vector writes it."""
     return found._asdict()
@@ -60,6 +69,8 @@ def answer(case: str, given: dict[str, Any]) -> Any:
     try:
         if kind == "read":
             return {"ok": shown(read(playlist(given), **options(given)))}
+        if kind == "every":
+            return {"ok": replaced(given)}
         assert kind == "rewrite", f"{case}: no such kind of case"
         return {"ok": rewritten(case, given)}
     except HlsError as refused:
@@ -67,11 +78,11 @@ def answer(case: str, given: dict[str, Any]) -> Any:
 
 
 def test_every_vector_is_answered_as_it_expects() -> None:
-    every = dict(files("hls"))
-    cases = [name.removesuffix(".json") for name in every if name.endswith(".json")]
+    held = dict(files("hls"))
+    cases = [name.removesuffix(".json") for name in held if name.endswith(".json")]
 
     def one(case: str) -> tuple[Any, Any]:
-        given, expected = vector(every[f"{case}.json"].decode(), "hls", case)
+        given, expected = vector(held[f"{case}.json"].decode(), "hls", case)
         return expected, answer(case, given)
 
     assert answer_every(((case, case) for case in cases), one) > 0
