@@ -164,8 +164,11 @@ fn a_directory_is_given_its_time_and_a_tree_is_as_new_as_the_newest_in_it() {
     std::fs::create_dir(root.join("to")).unwrap();
     let at = UNIX_EPOCH.checked_add(Duration::from_secs(1_000_000_000));
     let restored = Restored {
+        #[cfg(unix)]
+        mode: None,
+        #[cfg(unix)]
+        owner: None,
         modified: at,
-        ..Restored::default()
     };
     let timed = Plan {
         directories: BTreeMap::from([b"d".to_vec(), b"d/in".to_vec()].map(|it| (it, restored))),
