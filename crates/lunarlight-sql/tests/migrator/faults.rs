@@ -495,7 +495,7 @@ struct Broken<'a> {
     sqlite: &'a Sqlite,
     keeps: bool,
     after: After,
-    broken: AtomicBool,
+    severed: AtomicBool,
 }
 
 impl<'a> Broken<'a> {
@@ -504,7 +504,7 @@ impl<'a> Broken<'a> {
             sqlite,
             keeps,
             after,
-            broken: AtomicBool::new(false),
+            severed: AtomicBool::new(false),
         }
     }
 }
@@ -524,7 +524,7 @@ impl Sql for Broken<'_> {
                 .starts_with("INSERT INTO lunarlight_sql_migrations")
         });
         async move {
-            if self.broken.load(Ordering::SeqCst) {
+            if self.severed.load(Ordering::SeqCst) {
                 return match self.after {
                     After::Gone => Err(StoreError::unavailable("the connection is gone")),
                     After::Garbled => Ok(vec![Answer::rows(vec![vec![Value::Integer(1)]])]),
@@ -533,7 +533,7 @@ impl Sql for Broken<'_> {
             if !records {
                 return self.sqlite.transaction(statements).await;
             }
-            self.broken.store(true, Ordering::SeqCst);
+            self.severed.store(true, Ordering::SeqCst);
             if self.keeps {
                 self.sqlite.transaction(statements).await.unwrap();
             }
@@ -583,7 +583,7 @@ async fn a_migration_whose_record_cannot_be_read_after_it_failed_is_not_said_to_
         };
         assert_eq!(
             again.run(&list(&[NOTES, TAGS])).await,
-            Ok(Migrated { ran, lapses: 0 }),
+            Ok(Migrated::new(ran, 0)),
             "kept: {keeps}"
         );
         assert_eq!(tables(&sqlite).await, ["notes", "tags"], "kept: {keeps}");
