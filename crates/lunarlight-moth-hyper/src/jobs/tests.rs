@@ -89,7 +89,8 @@ fn fired_by(
 }
 
 impl Scheduled {
-    /// Fires the job `name` on `clock` and `timer` until `stop`.
+    /// Fires the job `name` on `clock` and `timer` until `stop`, in a
+    /// process that runs each job itself.
     async fn run(
         &self,
         name: &str,
@@ -98,8 +99,26 @@ impl Scheduled {
         stop: impl Future<Output = ()>,
         notes: &Notes,
     ) {
+        self.run_by(name, &Alone, clock, timer, stop, notes).await;
+    }
+
+    /// The same, where `turns` says whether this process runs it.
+    async fn run_by(
+        &self,
+        name: &str,
+        turns: &impl Turns,
+        clock: &FakeClock,
+        timer: &FakeTimer,
+        stop: impl Future<Output = ()>,
+        notes: &Notes,
+    ) {
+        let job = Job {
+            name,
+            when: &self.when,
+            turns,
+        };
         timer
-            .run(run(&self.app, name, &self.when, clock, timer, stop, notes))
+            .run(run(&self.app, job, clock, timer, stop, notes))
             .await;
     }
 
@@ -237,16 +256,12 @@ async fn a_machine_that_slept_runs_once_for_the_instant_it_waited_for() {
     // The first wait ends an hour late, as one does that the machine slept
     // through.
     let timer = Slept::new(&clock);
-    run(
-        &job.app,
-        "sweep",
-        &job.when,
-        &clock,
-        &timer,
-        stopped(told),
-        &notes,
-    )
-    .await;
+    let sweep = Job {
+        name: "sweep",
+        when: &job.when,
+        turns: &Alone,
+    };
+    run(&job.app, sweep, &clock, &timer, stopped(told), &notes).await;
     let runs = job.runs.lock().unwrap().clone();
     let [(woke, due), (now, next)] = runs.as_slice() else {
         panic!("it ran twice: {runs:?}");
@@ -423,7 +438,15 @@ async fn a_job_of_a_moment_runs_at_it_and_again_a_minute_later_where_a_run_left_
     );
     let app = Arc::new(app.unwrap());
     let (written, _) = redacted();
-    let looking = looked(&app, "post", &clock, &timer, stopped(told), &written);
+    let looking = looked(
+        &app,
+        "post",
+        &Alone,
+        &clock,
+        &timer,
+        stopped(told),
+        &written,
+    );
     timer.run(looking).await;
     let due = at("2026-01-01T00:00:40Z");
     assert_eq!(
@@ -451,7 +474,7 @@ async fn a_job_of_a_moment_that_names_none_is_looked_at_once_a_minute() {
     // Stopped two minutes and a half in.
     let stop = timer.sleep(Duration::from_secs(150));
     timer
-        .run(looked(&app, "post", &clock, &timer, stop, &written))
+        .run(looked(&app, "post", &Alone, &clock, &timer, stop, &written))
         .await;
     let asked = asked.lock().unwrap();
     assert!(asked.contains(&at("2026-01-01T00:01:00Z")), "{asked:?}");
@@ -507,6 +530,7 @@ async fn a_run_of_a_moment_that_panics_is_said_and_the_job_is_looked_at_again() 
         .run(looked(
             &app,
             "post",
+            &Alone,
             &clock,
             &timer,
             stopped(told),
@@ -515,4 +539,151 @@ async fn a_run_of_a_moment_that_panics_is_said_and_the_job_is_looked_at_again() 
         .await;
     assert_eq!(*runs.lock().unwrap(), 2);
     assert_eq!(said(&kept), ["error the job `post` stopped with a panic"]);
+}
+
+/// Whether a process runs a job, as a test scripted, one answer for each
+/// instant in turn, and each instant it was asked about with the clock's
+/// reading.
+struct Scripted(Mutex<Vec<Turn>>, Mutex<Vec<(Timestamp, Timestamp)>>);
+
+impl Scripted {
+    fn new(turns: Vec<Turn>) -> Self {
+        Self(Mutex::new(turns), Mutex::new(Vec::new()))
+    }
+
+    fn asked(&self, at: Timestamp, now: Timestamp) -> Turn {
+        self.1.lock().unwrap().push((at, now));
+        self.0.lock().unwrap().remove(0)
+    }
+}
+
+impl Turns for Scripted {
+    fn turn(
+        &self,
+        _: &str,
+        _: &When,
+        at: Timestamp,
+        now: Timestamp,
+    ) -> impl Future<Output = Turn> + Send {
+        std::future::ready(self.asked(at, now))
+    }
+
+    fn moment(
+        &self,
+        _: &str,
+        moment: Timestamp,
+        now: Timestamp,
+    ) -> impl Future<Output = Turn> + Send {
+        std::future::ready(self.asked(moment, now))
+    }
+}
+
+#[tokio::test]
+async fn a_run_another_process_takes_or_none_can_be_told_of_is_not_run_here() {
+    let clock = FakeClock::at(at("2026-01-01T00:00:30Z"));
+    let timer = FakeTimer::new(&clock);
+    let (stop, told) = watch::channel(false);
+    let job = scheduled("tick", "* * * * *", &clock, stop, 1, DONE);
+    let (notes, kept) = redacted();
+    // The third instant is run for the instant the ledger hands it.
+    let handed = at("2026-01-01T00:02:00Z");
+    let turns = Scripted::new(vec![
+        Turn::Pass,
+        Turn::Broke("the job `tick` did not run: the disk is full".to_owned()),
+        Turn::Run(handed),
+    ]);
+    job.run_by("tick", &turns, &clock, &timer, stopped(told), &notes)
+        .await;
+    let runs = job.runs.lock().unwrap().clone();
+    assert_eq!(runs, [(at("2026-01-01T00:03:00Z"), handed)]);
+    assert_eq!(
+        said(&kept),
+        ["error the job `tick` did not run: the disk is full"]
+    );
+    // Each instant is asked about as it comes, by the clock's reading.
+    let minute = |m: &str| at(&format!("2026-01-01T00:0{m}:00Z"));
+    assert_eq!(
+        *turns.1.lock().unwrap(),
+        [
+            (minute("1"), minute("1")),
+            (minute("2"), minute("2")),
+            (minute("3"), minute("3")),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_process_that_slept_asks_whether_it_runs_by_the_clock_it_woke_to() {
+    let clock = FakeClock::at(at("2026-01-01T00:00:30Z"));
+    let (stop, told) = watch::channel(false);
+    let job = scheduled("tick", "* * * * *", &clock, stop, 1, DONE);
+    let (notes, _) = redacted();
+    let woke = at("2026-01-01T01:01:00Z");
+    let turns = Scripted::new(vec![Turn::Run(woke)]);
+    let tick = Job {
+        name: "tick",
+        when: &job.when,
+        turns: &turns,
+    };
+    run(
+        &job.app,
+        tick,
+        &clock,
+        &Slept::new(&clock),
+        stopped(told),
+        &notes,
+    )
+    .await;
+    let asked = turns.1.lock().unwrap().clone();
+    assert_eq!(asked, [(at("2026-01-01T00:01:00Z"), woke)]);
+    assert_eq!(job.ran_at(), [woke]);
+}
+
+#[tokio::test]
+async fn a_moment_another_process_runs_is_looked_at_again_a_minute_later() {
+    let clock = FakeClock::at(at("2026-01-01T00:00:30Z"));
+    let timer = FakeTimer::new(&clock);
+    let (stop, told) = watch::channel(false);
+    let runs: Runs = Arc::new(Mutex::new(Vec::new()));
+    let (fired_at, seen) = (Arc::clone(&runs), clock.clone());
+    let moment = at("2026-01-01T00:00:40Z");
+    let named = SystemTime::try_from(moment).unwrap();
+    let app = App::new(()).schedule_at(
+        "post",
+        move |_| async move { Ok::<_, io::Error>(Some(named)) },
+        move |_, fired: Fired| {
+            let due = Timestamp::try_from(fired.due()).unwrap();
+            fired_at.lock().unwrap().push((seen.now(), due));
+            stop.send_replace(true);
+            async { Ok::<(), io::Error>(()) }
+        },
+    );
+    let app = Arc::new(app.unwrap());
+    let (notes, kept) = redacted();
+    let turns = Scripted::new(vec![
+        Turn::Pass,
+        Turn::Broke("the job `post` did not run: the disk is full".to_owned()),
+        Turn::Run(moment),
+    ]);
+    timer
+        .run(looked(
+            &app,
+            "post",
+            &turns,
+            &clock,
+            &timer,
+            stopped(told),
+            &notes,
+        ))
+        .await;
+    let (second, third) = (at("2026-01-01T00:01:40Z"), at("2026-01-01T00:02:40Z"));
+    assert_eq!(*runs.lock().unwrap(), [(third, moment)]);
+    assert_eq!(
+        *turns.1.lock().unwrap(),
+        [(moment, moment), (moment, second), (moment, third)]
+    );
+    assert_eq!(
+        said(&kept),
+        ["error the job `post` did not run: the disk is full"]
+    );
 }
