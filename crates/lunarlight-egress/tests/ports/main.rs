@@ -24,4 +24,6 @@ mod resolver;
 #[cfg(test)]
 mod shared;
 #[cfg(test)]
+mod streamed;
+#[cfg(test)]
 mod tunnel;

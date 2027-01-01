@@ -45,11 +45,12 @@
 //!   "policy", "names", "bound" }`, `signed` whether the handshake carries a
 //!   secret header, bound as `bound` says. `expect` is `{ "ok": { "url", "addresses" } }`: the URL as it
 //!   is sent, and the addresses as a dial's.
-//! - `tunnel/…`: `input` is `{ "head", "ports", "most", "logins", "policy",
-//!   "names" }`: the bytes a proxy received, as text, the ports a tunnel may
+//! - `tunnel/…`: `input` is `{ "head", "ports", "most", "logins",
+//!   "host_optional", "policy", "names" }`: the bytes a proxy received, as text, the ports a tunnel may
 //!   go to, the most bytes of a head read, which may be left out for 8192,
-//!   and the logins that are let in, each `{ "user", "password" }`, which may
-//!   be left out where nobody is asked who they are.
+//!   the logins that are let in, each `{ "user", "password" }`, which may
+//!   be left out where nobody is asked who they are, and whether a request
+//!   of HTTP/1.1 may have no `Host`, which may be left out for `false`.
 //!   `expect` is `{ "ok": { "host", "port", "head", "addresses" } }`: the
 //!   host and the port the tunnel goes to, the bytes of the head, and the
 //!   addresses as a dial's; or `{ "ok": null }` where the head has not
@@ -70,7 +71,7 @@
 //!   `connect` or the caller's where that is shorter. A request held to
 //!   no address is handed on with the caller's alone, or `null` where it
 //!   gave none, since its client looks its name up. A request with no
-//!   time left is not sent, and is `{ "error": "timed_out" }`; one the
+//!   time left is not sent, and is `{ "error": "unconnected" }`; one the
 //!   policy refuses is `{ "error": "refused" }`.
 //! - `deadline/…`: `input` is `{ "url", "deadline", "redirects", "lookup",
 //!   "answers", "names" }`: a `GET` of `url` sent through the standard
@@ -232,6 +233,8 @@ mod runner {
         most: Option<usize>,
         #[serde(default)]
         logins: Option<Vec<Known>>,
+        #[serde(default)]
+        host_optional: bool,
         policy: Judged,
         names: BTreeMap<String, Answer>,
     }
@@ -533,6 +536,9 @@ mod runner {
         let mut tunnels = Tunnels::to(given.ports, admits);
         if let Some(most) = given.most {
             tunnels = tunnels.within(most);
+        }
+        if given.host_optional {
+            tunnels = tunnels.without_host();
         }
         let egress = Egress::new((), resolver(given.names), policy(given.policy));
         let judged = match tunnels.read(given.head.as_bytes()) {

@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use lunarlight_clock::{Clock, Timer};
 use lunarlight_http::{Http, HttpError, Jar, Request, Response, UnansweredKind};
+use lunarlight_secret::SecretText;
 
 use crate::destination::Destination;
 use crate::hosted::{NoResolver, Timed, Unkept};
@@ -13,9 +14,11 @@ use crate::outward::{self, Inward, Names};
 use crate::policy::{Outward, Policy, SpecialUse};
 use crate::redirect;
 use crate::resolver::Resolver;
+use streamed::{Sends, Whole};
 
 mod connect;
 mod keeping;
+mod streamed;
 
 pub use keeping::Keeping;
 
@@ -121,7 +124,7 @@ impl<H, T> Egress<H, Timed<T>> {
     }
 }
 
-impl<H: Http, R: Resolver + Timer + Clock> Egress<H, R> {
+impl<H: Sync, R: Resolver + Timer + Clock> Egress<H, R> {
     /// `request`, as the policy lets it be sent, and how long its
     /// connection may take to open.
     ///
@@ -143,10 +146,12 @@ impl<H: Http, R: Resolver + Timer + Clock> Egress<H, R> {
     /// A request that carries a secret bound to other hosts than its
     /// URL's, or bound to `https` and sent in the clear, is refused before
     /// anything is looked up, as `judged` refuses it.
-    async fn allowed(&self, request: Request) -> Result<Request, HttpError> {
+    ///
+    /// The answer is read to at most `most` bytes, the policy's own.
+    async fn allowed(&self, request: Request, most: usize) -> Result<Request, HttpError> {
         let url = request.url.clone();
         let began = self.resolver.now();
-        let judging = pin!(self.judged(request));
+        let judging = pin!(self.judged(request.within(most)));
         let judged = self.in_time(judging).await;
         let judged = judged.ok_or_else(|| connect::unopened(&url))?;
         let judged = judged.map_err(|why| connect::unsent(&url, why))?;
@@ -176,7 +181,6 @@ impl<C, R: Resolver> Egress<C, R> {
     /// here, before anything else.
     async fn judged(&self, request: Request) -> Result<Request, Inward> {
         outward::held_to_its_secrets(&request)?;
-        let request = request.within(self.policy.reads());
         // Before anything is looked up: a host that is not listed is not
         // asked about.
         if let Some(hosts) = &self.policy.hosts {
@@ -241,30 +245,33 @@ impl<H: Http, R: Resolver + Timer + Clock> Egress<H, R> {
         jar: Option<&Jar<C>>,
     ) -> Result<Response, HttpError> {
         let url = request.url.clone();
-        let sending = Box::pin(self.sent(request, origins, jar));
+        let client = Whole(&self.client);
+        let sending = Box::pin(self.sent(&client, request, origins, jar));
         let Some(deadline) = self.policy.deadline else {
             return sending.await;
         };
         let sent = self.within(deadline, sending).await;
-        sent.unwrap_or_else(|| {
-            let passed = Policy::DEADLINE_PASSED;
-            Err(HttpError::new(UnansweredKind::TimedOut, &url, passed))
-        })
+        sent.unwrap_or_else(|| Err(passed(&url)))
     }
+}
 
-    /// The answer to `request`, with its redirects followed as the policy
-    /// says, or as `origins` say where it is sent with them, and the cookies
-    /// of every hop kept in `jar` and sent from it, where there is one.
+impl<H: Sync, R: Resolver + Timer + Clock> Egress<H, R> {
+    /// The answer `client` has to `request`, with its redirects followed as
+    /// the policy says, or as `origins` say where it is sent with them, and
+    /// the cookies of every hop kept in `jar` and sent from it, where there
+    /// is one.
     ///
     /// The request a redirect leads on from is the one the policy let
     /// through, without the jar's cookies: each hop is given those of its
     /// own URL as it leaves, so none is carried from one to the next.
-    async fn sent<C: Clock>(
+    async fn sent<S: Sends, C: Clock>(
         &self,
+        client: &S,
         request: Request,
         origins: Option<&Origins>,
         jar: Option<&Jar<C>>,
-    ) -> Result<Response, HttpError> {
+    ) -> Result<S::Answer, HttpError> {
+        let most = client.reads(&self.policy);
         // A request held to addresses before it came here was checked for one
         // host, and by somebody else: no other host is theirs to have meant.
         let follows = match (&request.addresses, origins) {
@@ -275,7 +282,7 @@ impl<H: Http, R: Resolver + Timer + Clock> Egress<H, R> {
         // The caller's own time for each hop's opening, which the time
         // left after the hop before it is not.
         let asked = request.connect;
-        let mut request = self.allowed(request).await?;
+        let mut request = self.allowed(request, most).await?;
         // Where the request began, which its redirects may always lead back
         // to, read from the URL the policy let through.
         let named = origins.map(|origins| {
@@ -283,8 +290,8 @@ impl<H: Http, R: Resolver + Timer + Clock> Egress<H, R> {
             (origins, own)
         });
         for _ in 0..follows {
-            let response = self.exchanged(request.clone(), jar).await?;
-            let Some(next) = redirect::next(&request, &response) else {
+            let response = keeping::exchanged(client, request.clone(), jar).await?;
+            let Some(next) = redirect::next(&request, S::head(&response)) else {
                 return Ok(response);
             };
             if let Some((origins, own)) = &named
@@ -299,15 +306,23 @@ impl<H: Http, R: Resolver + Timer + Clock> Egress<H, R> {
             // not one to follow quietly. The request it leads to is held
             // to what this one carried, so it is refused as any request
             // is, before its name is looked up.
-            request = self
-                .allowed(Request {
-                    connect: asked,
-                    ..next
-                })
-                .await?;
+            // A body that leads on is wanted by nobody, one still arriving
+            // least of all, so it is let go of before the next host is asked.
+            drop(response);
+            let next = Request {
+                connect: asked,
+                ..next
+            };
+            request = self.allowed(next, most).await?;
         }
-        self.exchanged(request, jar).await
+        keeping::exchanged(client, request, jar).await
     }
+}
+
+/// That the policy's deadline passed before the request to `url` was
+/// answered to its end.
+fn passed(url: &SecretText) -> HttpError {
+    HttpError::new(UnansweredKind::TimedOut, url, Policy::DEADLINE_PASSED)
 }
 
 impl<H: Http, R: Resolver + Timer + Clock> Http for Egress<H, R> {

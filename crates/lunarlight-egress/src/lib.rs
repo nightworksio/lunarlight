@@ -61,7 +61,9 @@
 //!   [`Proxy`], with [`ProxyCredentials`], whether a proxy reached in the
 //!   clear may be told who asks, which it is not by default, and
 //!   [`Policy::proxy_at`], a proxy's URL read as that says, a [`ProxyAt`]
-//!   or a [`NotAProxy`] with the [`ProxyFault`] that says why, [`Roots`],
+//!   or a [`NotAProxy`] with the [`ProxyFault`] that says why, with
+//!   [`environment_proxy`] for what an environment variable names, which
+//!   may leave its scheme out, [`Roots`],
 //!   [`Pin`], with [`Pin::list`], the pins a list writes one on each
 //!   line, so the certificate in use and the next both pass while one is
 //!   rotated, or a [`NotAPinList`] with the [`PinListFault`] and the line
@@ -71,6 +73,11 @@
 //!   special-use name such as `printer.local` is refused unasked, as it is
 //!   by default, and [`OneLabel`], the hosts of one label, such as `db`, it may
 //!   lead to wherever they are, each other one being refused unasked.
+//! - A body read as it arrives: where the client it wraps is a
+//!   `lunarlight_http` `StreamedHttp`, so is [`Egress`], and a [`Keeping`]
+//!   and a [`Following`] with it. Each hop is checked as any other, the body
+//!   is read to [`Policy::streamed_most`] bytes, a limit of its own, and the
+//!   policy's times run on to its end.
 //! - [`Policy::IDLE_PASSED`], [`Policy::TOTAL_PASSED`] and
 //!   [`Policy::DEADLINE_PASSED`], why a request was given up on, the same
 //!   whichever adapter sent it.
@@ -114,9 +121,11 @@
 //!   answered alike, so a client maps no internal name; its `kind` tells the
 //!   proxy's log which it was. It is told whom it [`Admits`]: anyone, or
 //!   whoever sends one of the [`Login`]s it holds, each a user and a password a
-//!   client can send, or [`NotALogin`]. It reads and writes no socket: the
-//!   proxy connects to the addresses the tunnel is held to, and copies each
-//!   side to the other.
+//!   client can send, or [`NotALogin`]. [`Tunnels::without_host`] takes a
+//!   request without a `Host`, and [`Refused::answer_saying`] answers one
+//!   refused in the caller's words. It reads and writes no socket: the proxy
+//!   connects to the addresses the tunnel is held to, and copies each side to
+//!   the other.
 //! - [`outward`], the check on its own, for an application that judges an
 //!   address before it stores it, and `outward::internal_ranges`, the ranges
 //!   it refuses as a list to read.
@@ -185,7 +194,7 @@ pub use origins::{NotAnOrigin, Origins};
 pub use pin::Pin;
 pub use pins::{NotAPinList, PinListFault};
 pub use policy::{Outward, Policy, Proxy, ProxyCredentials, Roots, SpecialUse};
-pub use proxy::{NotAProxy, ProxyAt, ProxyFault};
+pub use proxy::{NotAProxy, ProxyAt, ProxyFault, environment_proxy};
 pub use resolver::{DynResolver, Resolver, Unresolved};
 pub use tunnel::{OPENED, Refused, Tunnel, Tunnels};
 

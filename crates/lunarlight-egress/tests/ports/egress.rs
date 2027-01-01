@@ -5,7 +5,7 @@ use std::task::Poll;
 use std::time::Duration;
 
 use lunarlight_egress::{Egress, Hosts, NoResolver, Outward, Pin, Policy, Unkept};
-use lunarlight_http::{Headers, Http, Method, Request, Response, UnansweredKind};
+use lunarlight_http::{Headers, Http, Method, Request, Response, UnansweredKind, UnconnectedKind};
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_testkit::{
     FakeResolver, ScriptedHttp, StoppedClock, StoppedTimer, answered, poll_once,
@@ -776,7 +776,7 @@ fn a_lookup_that_takes_the_whole_connect_sends_nothing() {
         let Poll::Ready(Err(passed)) = poll_once(sending.as_mut()) else {
             panic!("the request is still waiting after the policy's connect");
         };
-        assert_eq!(passed.unanswered(), UnansweredKind::TimedOut);
+        assert_eq!(passed.unconnected(), Some(UnconnectedKind::TimedOut));
         assert_eq!(passed.reason(), Policy::CONNECT_PASSED);
         assert_eq!(http.sent(), Vec::<Request>::new());
         assert_eq!(http.finish(), Ok(()));
@@ -830,7 +830,7 @@ fn a_request_given_no_time_to_open_in_is_not_sent() {
         ..get(OUT_THERE)
     };
     let passed = answered(egress.send(none)).unwrap().unwrap_err();
-    assert_eq!(passed.unanswered(), UnansweredKind::TimedOut);
+    assert_eq!(passed.unconnected(), Some(UnconnectedKind::TimedOut));
     assert_eq!(passed.reason(), Policy::CONNECT_PASSED);
     assert_eq!(http.sent(), Vec::<Request>::new());
     assert_eq!(http.finish(), Ok(()));
@@ -889,7 +889,7 @@ fn an_unheld_request_carries_the_caller_s_connect_alone() {
     let http = ScriptedHttp::default();
     let egress = Egress::new(&http, FakeResolver::default(), policy);
     let passed = answered(egress.send(asked(Some(0)))).unwrap().unwrap_err();
-    assert_eq!(passed.unanswered(), UnansweredKind::TimedOut);
+    assert_eq!(passed.unconnected(), Some(UnconnectedKind::TimedOut));
     assert_eq!(http.sent(), Vec::<Request>::new());
     assert_eq!(http.finish(), Ok(()));
 }

@@ -32,7 +32,9 @@ use std::collections::BTreeSet;
 use std::fmt;
 
 use lunarlight_http::base::{AuthorityError, has_login, host_and_port};
-use lunarlight_http::{Headers, HostNameError, HttpError, UnansweredKind, is_token};
+use lunarlight_http::{
+    Headers, HostNameError, HttpError, UnansweredKind, UnconnectedKind, is_token,
+};
 use lunarlight_said::{Message, Sentence};
 use lunarlight_secret::REDACTED;
 use lunarlight_socket::{Dial, NotADial};
@@ -73,6 +75,7 @@ pub struct Tunnels {
     admits: Admits,
     ports: BTreeSet<u16>,
     most: usize,
+    hostless: bool,
 }
 
 impl Tunnels {
@@ -105,6 +108,22 @@ impl Tunnels {
             admits,
             ports: ports.into_iter().collect(),
             most: Self::MOST_HEAD,
+            hostless: false,
+        }
+    }
+
+    /// The same, with a request of HTTP/1.1 read that has no `Host`, as some
+    /// clients ask for a tunnel without one.
+    ///
+    /// RFC 9112 has a server refuse one, so a request is read two ways by no
+    /// two servers. A tunnel goes where its target says and its `Host` is
+    /// read by nobody, so nothing is read two ways here. A `Host` that does
+    /// come is held to the same rules: one, whose value is a host.
+    #[must_use]
+    pub fn without_host(self) -> Self {
+        Self {
+            hostless: true,
+            ..self
         }
     }
 
@@ -156,7 +175,8 @@ impl Tunnels {
     /// Where the head is no request, longer than [`most`](Self::most),
     /// of another version of HTTP, of another method, from a client that is
     /// not let in, names no host and port as `CONNECT` names them, or a port
-    /// not allowed, has no `Host` or two of them, or carries content, as
+    /// not allowed, has no `Host`, unless it may be [left
+    /// out](Self::without_host), or two of them, or carries content, as
     /// [`Refused`] says.
     pub fn read(&self, received: &[u8]) -> Result<Option<Tunnel>, Refused> {
         let start = blank_lines(received);
@@ -189,7 +209,7 @@ impl Tunnels {
         }
         let fields = self.admits.admitted(fields).ok_or(Refused::Login)?;
         let dial = target(asked.target)?;
-        hosted(&fields, asked.minor)?;
+        hosted(&fields, self.hostless || asked.minor == b'0')?;
         let content = ["content-length", "transfer-encoding"];
         if fields
             .iter()
@@ -307,17 +327,17 @@ fn target(target: &str) -> Result<Dial, Refused> {
     })
 }
 
-/// Nothing where `fields` hold the `Host` HTTP/1.`minor` asks for: one,
-/// where the minor version is 1 or more, and no more than one otherwise,
-/// whose value is a host and maybe a port (RFC 9112, section 3.2).
-fn hosted(fields: &[(&str, &str)], minor: u8) -> Result<(), Refused> {
+/// Nothing where `fields` hold the `Host` a request asks for: one, or none
+/// where it is `optional`, as it is before HTTP/1.1, whose value is a host
+/// and maybe a port (RFC 9112, section 3.2).
+fn hosted(fields: &[(&str, &str)], optional: bool) -> Result<(), Refused> {
     let hosts: Vec<&str> = fields
         .iter()
         .filter(|(name, _)| name.eq_ignore_ascii_case("host"))
         .map(|(_, value)| *value)
         .collect();
     let counted = match hosts.len() {
-        0 => minor == b'0',
+        0 => optional,
         1 => true,
         _ => false,
     };
@@ -437,7 +457,8 @@ pub enum Refused {
     /// The target's host is neither a host name nor an address written as
     /// one, as the host name's own error says.
     Host(HostNameError),
-    /// An HTTP/1.1 request has no `Host`, or any request has two, or one
+    /// An HTTP/1.1 request has no `Host`, where it may not be
+    /// [left out](Tunnels::without_host), or any request has two, or one
     /// whose value is no host.
     HostHeader,
     /// The request says it carries content, which a `CONNECT` has none of:
@@ -494,12 +515,13 @@ impl fmt::Debug for Refused {
 
 impl Refused {
     /// Why `error`, from connecting a tunnel the policy let through, ended
-    /// it: [`TimedOut`](Self::TimedOut) where the wait ran out, and
-    /// [`Unreached`](Self::Unreached) otherwise.
+    /// it: [`TimedOut`](Self::TimedOut) where the wait ran out, before a
+    /// connection was made or after, and [`Unreached`](Self::Unreached)
+    /// otherwise.
     #[must_use]
     pub const fn unreached(error: &HttpError) -> Self {
-        match error.unanswered() {
-            UnansweredKind::TimedOut => Self::TimedOut,
+        match (error.unanswered(), error.unconnected()) {
+            (UnansweredKind::TimedOut, _) | (_, Some(UnconnectedKind::TimedOut)) => Self::TimedOut,
             _ => Self::Unreached,
         }
     }
@@ -569,16 +591,29 @@ impl Refused {
 
     /// The answer to write, which closes the connection: its status, the
     /// `Allow` a `405` names or the `Proxy-Authenticate` a `407` does, and a
-    /// body of plain text that says why.
+    /// body of plain text that says why. It repeats nothing of the request:
+    /// not where it asked to go, and no field of its head.
     #[must_use]
     pub fn answer(&self) -> Vec<u8> {
+        self.answer_saying(&self.to_string())
+    }
+
+    /// The same answer, its body `said` in place of this crate's own words:
+    /// for an application that words its refusals itself.
+    ///
+    /// The client reads all of `said`. Match on the refusal to word it, and
+    /// leave out what it holds for the proxy's log alone: where a port was
+    /// refused ([`UnlistedPort`](Self::UnlistedPort)), and the address or the
+    /// resolver's words in an [`Inward`]. The refusal's `Display` is what may
+    /// be said of each.
+    #[must_use]
+    pub fn answer_saying(&self, said: &str) -> Vec<u8> {
         let status = self.status();
         let instead = match status {
             405 => "Allow: CONNECT\r\n",
             407 => CHALLENGE,
             _ => "",
         };
-        let said = self.to_string();
         format!(
             "HTTP/1.1 {status} {}\r\n{instead}Content-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{said}",
             reason(status),

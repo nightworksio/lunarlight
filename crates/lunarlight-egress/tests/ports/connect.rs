@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use lunarlight_egress::outward::Inward;
 use lunarlight_egress::{Egress, Hosts, Outward, Policy};
-use lunarlight_http::UnansweredKind;
+use lunarlight_http::{UnansweredKind, UnconnectedKind};
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_socket::{
     Dial, Dialer as _, Handshake, Received, Stream as _, WebSocket as _, WebSockets as _,
@@ -458,7 +458,7 @@ fn a_dial_is_held_to_one_connect_over_the_lookup_and_the_opening() {
     let Poll::Ready(Err(passed)) = poll_once(dialing.as_mut()) else {
         panic!("the dial is still waiting after the policy's connect");
     };
-    assert_eq!(passed.unanswered(), UnansweredKind::TimedOut);
+    assert_eq!(passed.unconnected(), Some(UnconnectedKind::TimedOut));
     assert_eq!(passed.reason(), Policy::CONNECT_PASSED);
     assert_eq!(passed.url(), "api.out-there:587");
     assert_eq!(

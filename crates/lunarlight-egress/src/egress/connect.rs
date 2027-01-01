@@ -21,7 +21,7 @@
 use std::pin::pin;
 
 use lunarlight_clock::{Timeout, Timer};
-use lunarlight_http::{HttpError, Method, Request, UnansweredKind};
+use lunarlight_http::{HttpError, Method, Request, UnansweredKind, UnconnectedKind};
 use lunarlight_port::{Raced, first};
 use lunarlight_secret::SecretText;
 use lunarlight_socket::{
@@ -127,9 +127,10 @@ impl<C, R: Timer> Egress<C, R> {
     }
 }
 
-/// That a connection to `place` did not open within the policy's `connect`.
+/// That a connection to `place` did not open within the policy's `connect`,
+/// so nothing of what it was for left.
 pub(super) fn unopened(place: &SecretText) -> HttpError {
-    HttpError::new(UnansweredKind::TimedOut, place, Policy::CONNECT_PASSED)
+    HttpError::unconnecting(place, UnconnectedKind::TimedOut, Policy::CONNECT_PASSED)
 }
 
 /// That nothing was sent to `place`, for the reason `why`: a misdirected
@@ -171,7 +172,7 @@ impl<C, R: Resolver> Egress<C, R> {
             addresses: handshake.addresses.clone(),
             ..Request::new(Method::Get, url)
         };
-        let judged = self.judged(request).await?;
+        let judged = self.judged(request.within(self.policy.reads())).await?;
         // The policy spells a URL with a web scheme, so it reads back. A
         // message is read no further than a body is.
         let handshake = Handshake {
@@ -210,6 +211,11 @@ impl<W: WebSockets, R: Resolver + Timer> WebSockets for Egress<W, R> {
             Ok(Box::new(Guarded::socket(socket, &handshake)) as Box<dyn DynWebSocket>)
         });
         let opened = self.in_time(opening).await;
-        opened.unwrap_or_else(|| Err(unopened(&url)))
+        // The handshake may have been sent and never answered, which is not
+        // told apart here from a connection that never opened.
+        opened.unwrap_or_else(|| {
+            let passed = Policy::CONNECT_PASSED;
+            Err(HttpError::new(UnansweredKind::TimedOut, &url, passed))
+        })
     }
 }
