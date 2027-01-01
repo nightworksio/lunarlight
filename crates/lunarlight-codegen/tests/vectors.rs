@@ -243,7 +243,7 @@ mod runner {
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
-    struct Objects {
+    struct ObjectsOf {
         language: String,
         documents: Vec<(String, String)>,
         #[serde(default)]
@@ -751,7 +751,7 @@ mod runner {
             Some("writer") => written(input),
             Some("generate") => return generated(input),
             Some("objects") => {
-                let input: Objects = serde_json::from_value(input).unwrap();
+                let input: ObjectsOf = serde_json::from_value(input).unwrap();
                 let model = modelled(
                     &input.documents,
                     input.entry.as_deref(),
