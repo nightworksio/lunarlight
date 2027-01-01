@@ -1,6 +1,7 @@
 // How a signed token is read and its signature checked, as `crypto` reads a JWS and a JWK set, with
 // each of `crypto`'s refusals one of this package's.
 
+import { thrownAs } from '@nightworksio/lunarlight-shared';
 import {
     type Algorithm,
     Compact,
@@ -44,7 +45,7 @@ export function asked<T>(ask: () => T, what: string): T {
     try {
         return ask();
     } catch (error) {
-        return refused(error as JwsError, what);
+        return refused(thrownAs(error, JwsError), what);
     }
 }
 
@@ -103,7 +104,7 @@ export async function signed(
     try {
         await token.verify(checking, algorithm, key);
     } catch (error) {
-        refused(error as JwsError, what);
+        refused(thrownAs(error, JwsError), what);
     }
 }
 
