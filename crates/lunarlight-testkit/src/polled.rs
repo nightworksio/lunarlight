@@ -199,9 +199,10 @@ mod tests {
             tell.send(context.waker().clone()).unwrap();
             Poll::Pending
         });
-        let waking = thread::spawn(move || told.recv().unwrap().wake());
-        assert_eq!(waited(woken), 7);
-        waking.join().unwrap();
+        thread::scope(|scope| {
+            scope.spawn(move || told.recv().unwrap().wake());
+            assert_eq!(waited(woken), 7);
+        });
         assert_eq!(waited(ready("at once")), "at once");
     }
 
