@@ -27,12 +27,15 @@ interface redact {
 
   enum checksum { iban, bsn }
 
+  /// A pattern a find must also hold, or several that it must hold all of.
+  variant proof { one(string), every(list<string>) }
+
   /// A shape of one's own: its pattern, what a find must also hold, and the
   /// checksum it must hold to.
   record own-shape {
     name: string,
     pattern: string,
-    proof: option<string>,
+    proof: option<proof>,
     checksum: option<checksum>,
   }
 
@@ -44,6 +47,10 @@ interface redact {
 
   variant shape { %own(own-shape), after(segment-shape), shipped(shipped-shape) }
 
+  /// Values the process holds, and the text that is written in place of them and
+  /// not the marker.
+  record replacement { text: string, known: list<borrow<secret>> }
+
   /// The rules of a redactor, each what ships where it is none.
   record rules {
     marker: option<string>,
@@ -53,6 +60,11 @@ interface redact {
     shapes: option<list<shape>>,
     /// The values the process holds, removed wherever they are.
     known: list<borrow<secret>>,
+    /// More of them, each written as a text of its own.
+    replaced: list<replacement>,
+    /// The fewest characters of one that is looked for. Any shorter is shown,
+    /// and told of by `left-out`.
+    shortest-known: option<u32>,
     /// The keys under which a secret's name is left.
     references: option<keys>,
     /// The values the host shows a person on purpose.
@@ -88,7 +100,7 @@ interface redact {
     /// The engine answered what the world has no type for: a fault of the
     /// component's, not a kind of a newer engine.
     unanswered,
-    marker(string), pattern(pattern-fault), known, marker-key, too-many, leak,
+    marker(string), pattern(pattern-fault), known, replacement, marker-key, too-many, leak,
     /// A kind this version has no case for, by its name.
     other(string),
   }
@@ -105,6 +117,10 @@ interface redact {
     taken: func(text: string) -> list<secret>;
 
     scan: func(text: string) -> result<list<sighting>, failure>;
+
+    /// The name of each known value that is shorter than `shortest-known`, and
+    /// so is shown: none for one without a name.
+    left-out: func() -> result<list<option<string>>, failure>;
     is-marker: func(text: string) -> bool;
 
     /// A value of JSON, as its text, without what the rules match.
@@ -150,14 +166,14 @@ interface redact {
   }
 
   /// Values learned while a process runs. What sets something answers the
-  /// same values, so calls chain.
+  /// same values, so calls chain, and is refused once one is learned.
   resource learned {
     new: static func(rules: rules, shortest: u32) -> result<learned, failure>;
-    told: func(told: borrow<told>) -> learned;
+    told: func(told: borrow<told>) -> result<learned, failure>;
     margin: func(seconds: f64) -> result<learned, failure>;
     retained: func(seconds: f64) -> result<learned, failure>;
     crowded-past: func(many: u32) -> result<learned, failure>;
-    spelled: func() -> learned;
+    spelled: func() -> result<learned, failure>;
     keep: func(secret: borrow<secret>) -> result<_, failure>;
     keep-until: func(secret: borrow<secret>, milliseconds: f64) -> result<_, failure>;
 
