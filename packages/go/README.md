@@ -53,7 +53,7 @@ not made. One given up while the engine works breaks the instance off, and
 the next call starts another, as after a fault. Either is an error of kind
 `unanswered`, which `errors.Is` the context's error as well.
 
-Its memory grows to 256 MiB at most, and never past it, so one large
+Its memory grows to 384 MiB at most, and never past it, so one large
 untrusted input cannot grow the process toward the 4 GiB the engine could
 address. An input past it is a fault, and the next call is answered as
 before.
