@@ -97,6 +97,16 @@ message = "Controleer dat de keten certificaten bevat en de sleutel een privésl
 state = "draft"
 source = "8bcae0bc86c55159"
 
+[explained.certificate.what]
+message = "Het certificaat van de server of de sleutel ervan kon niet worden gelezen."
+state = "reviewed"
+source = "0915ddb2b8fd582d"
+
+[explained.certificate.todo]
+message = "Controleer dat de keten certificaten bevat en dat de sleutel de privésleutel van het eerste is, elk in PEM."
+state = "reviewed"
+source = "34a69c52f54e4423"
+
 [explained.unmade.what]
 message = "De client kon niet worden opgezet."
 state = "draft"
@@ -106,3 +116,13 @@ source = "384f55df2e32e54e"
 message = "Controleer de TLS-instellingen van het beleid en het adres van de proxy."
 state = "draft"
 source = "860b6765a7daa063"
+
+[explained.tls.what]
+message = "TLS kon niet worden opgezet."
+state = "reviewed"
+source = "8c6b5cb23cb4b26c"
+
+[explained.tls.todo]
+message = "Controleer de certificaatautoriteiten en de certificaten die TLS krijgt, zoals het detail zegt."
+state = "reviewed"
+source = "5e08e6a40eddb32b"
