@@ -166,6 +166,8 @@ fn a_commit_is_named_by_its_whole_id_alone() {
              root: \"a/b\" }}"
         )
     );
+    let reading = format!("{:?}", of(&stand, NOWHERE).below(&below("a/b")).read_only());
+    assert_eq!(reading, format!("ReadOnlyCommitFiles({shown})"));
     // A cursor of a branch's walk is not taken by a commit's.
     let branch = BranchFiles::new(stand.repository(), super::stand::BRANCH, &stand).unwrap();
     let sha = stand.put("a", b"1");

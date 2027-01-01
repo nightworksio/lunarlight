@@ -1,5 +1,6 @@
 //! The files of one commit as the files port, which they only read.
 
+use std::fmt;
 use std::future::{Future, ready};
 use std::time::SystemTime;
 
@@ -42,7 +43,6 @@ use crate::commit::CommitFiles;
 ///     settings(&files, at).await
 /// }
 /// ```
-#[derive(Debug)]
 pub struct ReadOnlyCommitFiles<H>(CommitFiles<H>);
 
 impl<H> ReadOnlyCommitFiles<H> {
@@ -60,6 +60,14 @@ impl<H> CommitFiles<H> {
     #[must_use]
     pub const fn read_only(self) -> ReadOnlyCommitFiles<H> {
         ReadOnlyCommitFiles(self)
+    }
+}
+
+/// The commit's files it reads, and whatever sends their requests left
+/// out.
+impl<H> fmt::Debug for ReadOnlyCommitFiles<H> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("ReadOnlyCommitFiles").field(&self.0).finish()
     }
 }
 
