@@ -9,7 +9,7 @@ use lunarlight_port::{all, poll_once};
 use lunarlight_testkit::StoppedTimer;
 
 use super::*;
-use crate::{Lasting, Later, Logger, Then, Wake};
+use crate::{Lasting, Later, Logger, Reader, Then, Wake};
 
 /// How long the tests' work takes, where it takes any.
 const TAKES: Duration = Duration::from_secs(3);
