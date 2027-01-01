@@ -445,7 +445,7 @@ fn webpki(case: &str, name: &str) -> Result<(), rustls::Error> {
             .unwrap();
     let chain = ders("chain");
     let name = ServerName::try_from(name.to_owned()).unwrap();
-    let now = UnixTime::since_unix_epoch(std::time::Duration::from_secs(1_800_000_000));
+    let now = UnixTime::since_unix_epoch(std::time::Duration::from_hours(500_000));
     verifier
         .verify_server_cert(&chain[0], &chain[1..], &name, &[], now)
         .map(drop)
