@@ -244,13 +244,13 @@ person is a passkey or a second factor, which no guess at the password holds
 up.
 
 What keeps one client from doing it to many addresses, or from trying one
-password at each, is the client's own limit. `sign_in`, `prove`, `register` and
-`forgot` each take the client last, its address or the network it is in, as
-`Peer::subject_of` names it, or `None` where the host names none.
+password at each, is the client's own limit. `sign_in`, `prove`, `register`
+and `forgot` each take the client last, its address or the network it is in,
+as `Peer::subject_of` names it, or `None` where the host names none.
 
 Each client is let ten tries at once and one more a minute, guesses and mails
-together, and `Passwords::clients` names another rate. A client past its limit
-uses up nothing of an address's.
+together, and `Passwords::clients` names another rate. A client past its
+limit uses up nothing of an address's.
 
 `verify` counts by the account, and names no client. Put a limit on its route
 as on any other:
