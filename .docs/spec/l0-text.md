@@ -131,9 +131,10 @@ text, and the tables of Unicode. The rest of the layer is in
   label for each of its characters reads it, so a long name costs time
   in its length. `problem` explains the error behind its `idna` feature.
 - One dependency, `unicode`, a rank below it in its own layer (SPEC
-  2.2). Its answers are `url`'s vectors of a host,
-  `vectors/url/wpt/host/`, which hold UTS #46's own test file, and the
-  host names of its callers' vectors,
+  2.2). Its answers are in `vectors/idna/`, the tests Unicode publishes for
+  UTS #46 and for normalization below `unicode/`, in `url`'s vectors of a
+  host, `vectors/url/wpt/host/`, and in the host names of its callers'
+  vectors,
   `vectors/http/host/`, `vectors/mail/host/`,
   `vectors/crypto/x509/make/` and `vectors/webauthn/configuration/`.
 

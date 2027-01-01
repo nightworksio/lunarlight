@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "punycode/decode/cut-short",
+  "input": {
+    "text": "bcher-kv"
+  },
+  "expect": {
+    "ok": null
+  }
+}

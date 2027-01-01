@@ -1,0 +1,15 @@
+{
+  "component": "idna",
+  "case": "to-unicode/a-deviation-punycode-writes-transitional",
+  "input": {
+    "name": "xn--fa-hia.de",
+    "options": [
+      "check_bidi",
+      "check_joiners",
+      "transitional_processing"
+    ]
+  },
+  "expect": {
+    "ok": "fa\u00df.de"
+  }
+}

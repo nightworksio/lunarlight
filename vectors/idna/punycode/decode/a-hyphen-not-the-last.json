@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "punycode/decode/a-hyphen-not-the-last",
+  "input": {
+    "text": "a--tda"
+  },
+  "expect": {
+    "ok": "a\u00a9-"
+  }
+}

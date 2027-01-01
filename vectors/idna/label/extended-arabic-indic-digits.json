@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "label/extended-arabic-indic-digits",
+  "input": {
+    "label": "\u0627\u06f0\u06f9"
+  },
+  "expect": {
+    "ok": true
+  }
+}

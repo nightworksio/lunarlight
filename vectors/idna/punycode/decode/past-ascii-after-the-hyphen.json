@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "punycode/decode/past-ascii-after-the-hyphen",
+  "input": {
+    "text": "b-\u00fc"
+  },
+  "expect": {
+    "ok": null
+  }
+}

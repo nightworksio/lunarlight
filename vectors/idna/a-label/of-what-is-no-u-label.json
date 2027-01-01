@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "a-label/of-what-is-no-u-label",
+  "input": {
+    "label": "xn--a-n3p"
+  },
+  "expect": {
+    "ok": null
+  }
+}

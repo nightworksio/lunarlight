@@ -1,0 +1,15 @@
+{
+  "component": "idna",
+  "case": "to-ascii/an-empty-label-of-dns",
+  "input": {
+    "name": "a..b",
+    "options": [
+      "check_bidi",
+      "check_joiners",
+      "verify_dns_length"
+    ]
+  },
+  "expect": {
+    "error": "length"
+  }
+}

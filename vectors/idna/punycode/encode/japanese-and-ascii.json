@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "punycode/encode/japanese-and-ascii",
+  "input": {
+    "text": "3\u5e74B\u7d44\u91d1\u516b\u5148\u751f"
+  },
+  "expect": {
+    "ok": "3B-ww4c5e180e575a65lsy2b"
+  }
+}

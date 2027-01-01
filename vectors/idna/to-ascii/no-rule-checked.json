@@ -1,0 +1,11 @@
+{
+  "component": "idna",
+  "case": "to-ascii/no-rule-checked",
+  "input": {
+    "name": "-a_b-.\u05d0a",
+    "options": []
+  },
+  "expect": {
+    "ok": "-a_b-.xn--a-zhc"
+  }
+}

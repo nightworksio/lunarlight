@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "label/a-full-stop",
+  "input": {
+    "label": "a.b"
+  },
+  "expect": {
+    "ok": false
+  }
+}

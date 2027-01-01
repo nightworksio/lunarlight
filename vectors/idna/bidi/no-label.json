@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "bidi/no-label",
+  "input": {
+    "labels": []
+  },
+  "expect": {
+    "ok": true
+  }
+}

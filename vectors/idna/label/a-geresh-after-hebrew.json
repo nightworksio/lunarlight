@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "label/a-geresh-after-hebrew",
+  "input": {
+    "label": "\u05d0\u05f3"
+  },
+  "expect": {
+    "ok": true
+  }
+}

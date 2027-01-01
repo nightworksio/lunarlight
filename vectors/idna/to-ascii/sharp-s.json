@@ -1,0 +1,14 @@
+{
+  "component": "idna",
+  "case": "to-ascii/sharp-s",
+  "input": {
+    "name": "fa\u00df.de",
+    "options": [
+      "check_bidi",
+      "check_joiners"
+    ]
+  },
+  "expect": {
+    "ok": "xn--fa-hia.de"
+  }
+}

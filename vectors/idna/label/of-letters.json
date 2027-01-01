@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "label/of-letters",
+  "input": {
+    "label": "b\u00fccher"
+  },
+  "expect": {
+    "ok": true
+  }
+}

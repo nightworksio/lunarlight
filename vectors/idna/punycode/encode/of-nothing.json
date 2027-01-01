@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "punycode/encode/of-nothing",
+  "input": {
+    "text": ""
+  },
+  "expect": {
+    "ok": ""
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "a-label/cut-short",
+  "input": {
+    "label": "xn--bcher-kv"
+  },
+  "expect": {
+    "ok": null
+  }
+}

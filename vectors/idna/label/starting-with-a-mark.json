@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "label/starting-with-a-mark",
+  "input": {
+    "label": "\u0301a"
+  },
+  "expect": {
+    "ok": false
+  }
+}

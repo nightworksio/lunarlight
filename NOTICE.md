@@ -53,6 +53,9 @@ for the first and the last two, which name theirs in their own text.
   <https://www.contributor-covenant.org/version/3/0/>
 - **The MessageFormat working group's test suite**, Copyright © Unicode, Inc.,
   under the Unicode License V3: `vectors/messageformat/conformance/`.
+- **Unicode's tests of UTS #46 and of its normalization forms**, Copyright ©
+  Unicode, Inc., under the Unicode License V3: the cases in
+  `vectors/idna/unicode/`, with the licence beside them.
 - **The CommonMark specification**, Copyright (C) 2014-16 John MacFarlane, and
   **GitHub Flavored Markdown's**, which is made from it: the examples in
   `vectors/markdown/html/render/spec/` and `gfm-spec/` beside it, under

@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "label/a-non-joiner-after-a-virama",
+  "input": {
+    "label": "\u0915\u094d\u200c\u0937"
+  },
+  "expect": {
+    "ok": true
+  }
+}

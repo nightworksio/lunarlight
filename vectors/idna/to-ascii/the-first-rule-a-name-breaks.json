@@ -1,0 +1,17 @@
+{
+  "component": "idna",
+  "case": "to-ascii/the-first-rule-a-name-breaks",
+  "input": {
+    "name": "\u0301-_\u0080",
+    "options": [
+      "check_hyphens",
+      "check_bidi",
+      "check_joiners",
+      "use_std3_ascii_rules",
+      "verify_dns_length"
+    ]
+  },
+  "expect": {
+    "error": "mark"
+  }
+}

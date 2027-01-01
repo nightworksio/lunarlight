@@ -1,0 +1,14 @@
+{
+  "component": "idna",
+  "case": "to-ascii/final-sigma",
+  "input": {
+    "name": "\u03b2\u03cc\u03bb\u03bf\u03c2.com",
+    "options": [
+      "check_bidi",
+      "check_joiners"
+    ]
+  },
+  "expect": {
+    "ok": "xn--nxasmm1c.com"
+  }
+}

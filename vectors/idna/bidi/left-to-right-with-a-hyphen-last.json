@@ -1,0 +1,13 @@
+{
+  "component": "idna",
+  "case": "bidi/left-to-right-with-a-hyphen-last",
+  "input": {
+    "labels": [
+      "a-",
+      "\u05d0"
+    ]
+  },
+  "expect": {
+    "ok": false
+  }
+}
