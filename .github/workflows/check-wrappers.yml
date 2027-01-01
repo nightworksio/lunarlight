@@ -45,6 +45,7 @@ on:
       - crates/lunarlight-lock/**
       - crates/lunarlight-messageformat/**
       - crates/lunarlight-named/**
+      - crates/lunarlight-number/**
       - crates/lunarlight-port/**
       - crates/lunarlight-problem/**
       - crates/lunarlight-rand/**
