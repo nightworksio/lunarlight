@@ -215,7 +215,7 @@ impl Error {
         let written = self.written.as_str();
         match self.why {
             Why::Group => messages::group(written),
-            Why::Opened => messages::opened(),
+            Why::Opened => messages::opened(written),
             Why::Nested => messages::nested(written),
             Why::Argument => messages::argument(written),
             Why::Count => messages::count(written),
@@ -295,10 +295,11 @@ impl Parser<'_> {
                     self.at = self.at.saturating_add(1);
                 }
                 ')' => {
-                    let before = self
-                        .open
-                        .pop()
-                        .ok_or_else(|| Error::of(Why::Opened, String::new()))?;
+                    let Some(before) = self.open.pop() else {
+                        // Go quotes the whole expression, and not the `)`.
+                        let whole = self.quoted(0, self.characters.len());
+                        return Err(Error::of(Why::Opened, whole));
+                    };
                     self.out.push(')');
                     self.times = self.times.max(self.most);
                     self.most = before;
@@ -478,7 +479,9 @@ impl Parser<'_> {
             (Some('<'), _) => Some(from.saturating_add(3)),
             _ => None,
         };
-        if let Some(begin) = named {
+        // Go reads a name only where something is after the `<`, and takes one
+        // that ends the expression for a flag it does not know.
+        if let Some(begin) = named.filter(|begin| self.get(*begin).is_some()) {
             return self.named(begin);
         }
         self.flags()
@@ -643,7 +646,7 @@ impl Parser<'_> {
                 value
             }
             'x' => {
-                let (value, end) = self.hex(at).ok_or_else(|| invalid(at.saturating_add(1)))?;
+                let (value, end) = self.hex(at).map_err(invalid)?;
                 at = end;
                 value
             }
@@ -663,32 +666,34 @@ impl Parser<'_> {
     }
 
     /// The hexadecimal escape after `\x` at `at`: two digits, or any number
-    /// of them in braces, at least one, at most `10FFFF`.
-    fn hex(&self, at: usize) -> Option<(u32, usize)> {
-        if self.get(at)? != '{' {
-            let high = self.get(at)?.to_digit(16)?;
-            let low = self.get(at.saturating_add(1))?.to_digit(16)?;
-            return Some((
-                high.saturating_mul(16).saturating_add(low),
-                at.saturating_add(2),
-            ));
+    /// of them in braces, at least one, at most `10FFFF`; and where it ends.
+    ///
+    /// # Errors
+    ///
+    /// Where it is none, with how far Go reads it, which its words quote:
+    /// two characters whatever they are, and in braces to the first that is
+    /// no digit or takes the number past the most.
+    fn hex(&self, at: usize) -> Result<(u32, usize), usize> {
+        let digit = |at: usize| self.get(at).and_then(|digit| digit.to_digit(16));
+        let mut at = at;
+        if self.get(at) != Some('{') {
+            let end = at.saturating_add(2);
+            let (high, low) = digit(at).zip(digit(at.saturating_add(1))).ok_or(end)?;
+            return Ok((high.saturating_mul(16).saturating_add(low), end));
         }
-        let mut value = 0_u32;
-        let mut digits = 0_usize;
-        let mut at = at.saturating_add(1);
+        let mut value = None;
         loop {
-            let character = self.get(at)?;
             at = at.saturating_add(1);
-            if character == '}' {
-                return (digits > 0).then_some((value, at));
+            let end = at.saturating_add(1);
+            if self.get(at) == Some('}') {
+                return value.map(|value| (value, end)).ok_or(end);
             }
-            value = value
-                .saturating_mul(16)
-                .saturating_add(character.to_digit(16)?);
-            if value > u32::from(char::MAX) {
-                return None;
+            let read = value.unwrap_or(0_u32).saturating_mul(16);
+            let read = read.saturating_add(digit(at).ok_or(end)?);
+            if read > u32::from(char::MAX) {
+                return Err(end);
             }
-            digits = digits.saturating_add(1);
+            value = Some(read);
         }
     }
 
@@ -731,6 +736,7 @@ impl Parser<'_> {
                     continue;
                 }
             }
+            let begin = at;
             let (low, after) = self.member(at).ok_or_else(|| missing(self))??;
             at = after;
             let mut high = low;
@@ -740,10 +746,7 @@ impl Parser<'_> {
                     .member(at.saturating_add(1))
                     .ok_or_else(|| missing(self))??;
                 if end < low {
-                    return Err(Error::of(
-                        Why::Class,
-                        self.quoted(at.saturating_sub(1), after),
-                    ));
+                    return Err(Error::of(Why::Class, self.quoted(begin, after)));
                 }
                 high = end;
                 at = after;
