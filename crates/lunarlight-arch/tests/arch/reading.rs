@@ -670,6 +670,14 @@ fn every_version_written_by_hand_is_held_to_the_root_manifest_s() {
     );
     scratch.write("packages/ts/a/README.md", "const VERSION = '9.9.9';\n");
     scratch.write(
+        ".docs/start/a.md",
+        "# A\n\n```toml\nlunarlight-a = \"1.2.3\"\n```\n",
+    );
+    scratch.write(
+        "crates/kept/tests/starter/a/Cargo.toml.txt",
+        "[package]\nversion = \"0.1.0\"\n\n[dependencies]\nlunarlight-a = \"1.2.3\"\n",
+    );
+    scratch.write(
         "packages/python/a/pyproject.toml",
         "[project]\nname = \"lunarlight-a\"\nversion = \"1.2.3\"\ndependencies = [\"lunarlight-native==1.2.3\", \"pytest==9.2.0\"]\n",
     );
@@ -703,8 +711,10 @@ fn every_version_written_by_hand_is_held_to_the_root_manifest_s() {
     assert_eq!(
         stated,
         [
+            (".docs/start/a.md".to_owned(), 4),
             ("Cargo.toml".to_owned(), 5),
             ("bindings/php/Cargo.toml".to_owned(), 2),
+            ("crates/kept/tests/starter/a/Cargo.toml.txt".to_owned(), 5),
             ("packages/go/version.go".to_owned(), 4),
             ("packages/python/a/pyproject.toml".to_owned(), 3),
             ("packages/python/a/pyproject.toml".to_owned(), 4),
@@ -736,7 +746,9 @@ fn every_version_written_by_hand_is_held_to_the_root_manifest_s() {
     assert_eq!(
         versions::check(&scratch.0).expect("the tree is read"),
         [
+            ".docs/start/a.md:4: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
             "bindings/php/Cargo.toml:2: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
+            "crates/kept/tests/starter/a/Cargo.toml.txt:5: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
             "packages/go/version.go:4: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
             "packages/php/a/composer.json:3: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
             "packages/php/a/composer.json:6: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",

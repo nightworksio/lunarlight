@@ -340,12 +340,20 @@ fn every_version_written_by_hand_is_the_workspace_s() {
         "packages/python/redact/src/lunarlight/redact/__init__.py",
         "packages/go/version.go",
         "packages/swift/Lunarlight/Version.swift",
+        ".docs/moth/tutorial.md",
+        "crates/lunarlight-moth-tokio/tests/starter/field-notes/Cargo.toml.txt",
+        "packages/jvm/README.md",
+        "packages/swift/README.md",
     ] {
         assert!(
             stated.iter().any(|stated| stated.file == file),
             "the version {file} states is not found"
         );
     }
+    // The page of the other languages installs by SwiftPM and by Gradle.
+    let page = ".docs/start/other-languages.md";
+    let installs = stated.iter().filter(|stated| stated.file == page);
+    assert_eq!(installs.count(), 2, "what {page} installs is not found");
     // A workspace of its own asks for the crates of ours it takes at the
     // version as well, beside the one it gives its own.
     for name in lunarlight_arch::table::standalone() {
