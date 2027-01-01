@@ -4,7 +4,7 @@
 use std::ffi::{OsStr, OsString};
 use std::io;
 use std::process::{Child, Command, ExitStatus, Stdio};
-use std::sync::mpsc::{self, RecvTimeoutError};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -107,7 +107,7 @@ fn opener(
 /// arguments, and with nothing to read or write; one still running once
 /// `waits` is over opened it.
 fn ran(program: &OsStr, before: &[&str], page: &Page, waits: Duration) -> Result<(), NoBrowser> {
-    let mut opening = Command::new(program)
+    let opening = Command::new(program)
         .args(before)
         .arg(page.address())
         .stdin(Stdio::null())
@@ -122,21 +122,28 @@ fn ran(program: &OsStr, before: &[&str], page: &Page, waits: Duration) -> Result
     let (hand, handed) = mpsc::channel::<Child>();
     // A thread of its own waits, for as long as the opener runs, so that a
     // browser that outlives the wait leaves nothing unread when it ends.
-    let waiting = thread::Builder::new().spawn(move || {
+    drop(thread::Builder::new().spawn(move || {
         if let Ok(mut opening) = handed.recv() {
             tell.send(opening.wait()).ok();
         }
-    });
-    // Where that thread could not be started, or is gone, the opener is
-    // looked at from here until the wait is over.
-    let ended = match waiting {
-        Ok(_) => match hand.send(opening) {
-            Ok(()) => told.recv_timeout(waits),
-            Err(mpsc::SendError(mut opening)) => looked_at(&mut opening, waits),
-        },
-        Err(_) => looked_at(&mut opening, waits),
-    };
-    settled(ended)
+    }));
+    settled(waited(&hand, &told, opening, waits))
+}
+
+/// How `opening` ended, handed to the thread that waits for it through `hand`
+/// and told by it through `told`, until `waits` is over. Where that thread
+/// could not be started, or is gone, nobody takes it, and it is looked at from
+/// here.
+fn waited(
+    hand: &Sender<Child>,
+    told: &Receiver<io::Result<ExitStatus>>,
+    opening: Child,
+    waits: Duration,
+) -> Result<io::Result<ExitStatus>, RecvTimeoutError> {
+    match hand.send(opening) {
+        Ok(()) => told.recv_timeout(waits),
+        Err(mpsc::SendError(mut opening)) => looked_at(&mut opening, waits),
+    }
 }
 
 /// How an opener went: still running once the wait was over is opened, and
@@ -161,10 +168,8 @@ fn looked_at(
 ) -> Result<io::Result<ExitStatus>, RecvTimeoutError> {
     let began = Instant::now();
     loop {
-        match opening.try_wait() {
-            Ok(Some(status)) => return Ok(Ok(status)),
-            Ok(None) => {}
-            Err(error) => return Ok(Err(error)),
+        if let Some(ended) = opening.try_wait().transpose() {
+            return Ok(ended);
         }
         let waited = began.elapsed();
         if waited >= waits {

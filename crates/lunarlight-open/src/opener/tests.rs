@@ -147,6 +147,13 @@ mod run {
         assert!(began.elapsed() < Duration::from_secs(4));
         running.kill().unwrap();
         running.wait().unwrap();
+        // The thread that would wait was never started, so what it takes the
+        // opener by, and would tell through, is gone.
+        let (hand, handed) = mpsc::channel();
+        let (tell, told) = mpsc::channel();
+        drop((handed, tell));
+        let looked = waited(&hand, &told, started("exit 3"), WAITS);
+        assert_eq!(settled(looked), Err(NoBrowser::NoOpener));
     }
 
     #[test]
