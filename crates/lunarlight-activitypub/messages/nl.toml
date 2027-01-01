@@ -133,21 +133,6 @@ message = "de NodeInfo-discovery noemt geen schema dat wordt gelezen"
 state = "reviewed"
 source = "e13a40b7ffade356"
 
-[part.limit]
-message = """
-.input {$most :integer useGrouping=never}
-.match $most
-1 {{{$what}, namelijk 1 byte}}
-* {{{$what}, namelijk {$most} bytes}}
-"""
-state = "reviewed"
-source = "2286c2f69dd5f2b4"
-
-[part.status]
-message = "{$what} ({$status :integer useGrouping=never})"
-state = "reviewed"
-source = "75a70cf555337a5e"
-
 [signature.crypto]
 message = "de implementatie heeft de sleutel geweigerd"
 state = "reviewed"

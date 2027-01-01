@@ -142,26 +142,6 @@ export function kindNoSchema(): said.Message {
     return new said.Message('activitypub.kind.no_schema', 'the NodeInfo discovery lists no schema that is read');
 }
 
-/** What is one of the messages under `kind`, and says that a document is longer than is read. */
-export function partLimit(what: said.Message, most: number | bigint): said.Message {
-    const given = [
-        said.publicly('what', said.nested(what.said)),
-        said.publicly('most', said.whole(most)),
-    ];
-    if (String(most) === '1') {
-        return new said.Message('activitypub.part.limit', `${what.english}, which is 1 byte`, given);
-    }
-    return new said.Message('activitypub.part.limit', `${what.english}, which is ${most} bytes`, given);
-}
-
-/** What is one of the messages under `kind`. The status is the number a server answers with. */
-export function partStatus(what: said.Message, status: number | bigint): said.Message {
-    return new said.Message('activitypub.part.status', `${what.english} (${status})`, [
-        said.publicly('what', said.nested(what.said)),
-        said.publicly('status', said.whole(status)),
-    ]);
-}
-
 /** The implementation is the library that signs and checks. It ends a message that says a signature is refused. */
 export function signatureCrypto(): said.Message {
     return new said.Message('activitypub.signature.crypto', 'the implementation refused the key');

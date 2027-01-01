@@ -3,7 +3,7 @@
 //! Written from `messages/en.toml` by `lunarlight-catalog`, and never by hand: a test fails
 //! where the two differ.
 
-use lunarlight_said::{Message, Says, Whole};
+use lunarlight_said::{Message, Says};
 #[cfg(feature = "problem")]
 use lunarlight_said::Sentence;
 
@@ -142,28 +142,6 @@ pub(crate) const fn kind_no_actor() -> Message<'static> {
 /// `NodeInfo` is the name of the standard a server says by what it is, and a schema a version of the form it says it in.
 pub(crate) const fn kind_no_schema() -> Message<'static> {
     Message::plain("activitypub.kind.no_schema", "the NodeInfo discovery lists no schema that is read")
-}
-
-/// What is one of the messages under `kind`, and says that a document is longer than is read.
-pub(crate) fn part_limit(what: &dyn Says, most: impl Into<Whole>) -> Message<'_> {
-    let most: Whole = most.into();
-    let english = if most.get() == 1 {
-        format!("{what}, which is 1 byte")
-    } else {
-        format!("{what}, which is {most} bytes")
-    };
-    Message::new("activitypub.part.limit", english)
-        .public("what", what.said())
-        .public("most", most)
-}
-
-/// What is one of the messages under `kind`. The status is the number a server answers with.
-pub(crate) fn part_status(what: &dyn Says, status: impl Into<Whole>) -> Message<'_> {
-    let status: Whole = status.into();
-    let english = format!("{what} ({status})");
-    Message::new("activitypub.part.status", english)
-        .public("what", what.said())
-        .public("status", status)
 }
 
 /// The activity is what somebody on another server did, brought by a request.

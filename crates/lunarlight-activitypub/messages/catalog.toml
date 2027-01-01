@@ -9,9 +9,9 @@ explained = ["problem"]
 [[written]]
 language = "rust"
 file = "src/messages.rs"
-groups = ["explained", "kind", "part"]
+groups = ["explained", "kind"]
 
 [[written]]
 language = "typescript"
 file = "../../packages/ts/activitypub/src/messages.ts"
-groups = ["kind", "part", "signature"]
+groups = ["kind", "signature"]

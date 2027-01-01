@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use lunarlight_http::TooLong;
+use lunarlight_http::ServiceAnswer;
 use lunarlight_said::{Message, Said, Says};
 use lunarlight_signature::digest::Unnamed;
 use lunarlight_signature::{cavage, message};
@@ -225,8 +225,9 @@ impl std::error::Error for Refusal {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Error {
     kind: Kind,
-    status: Option<u16>,
-    long: Option<TooLong>,
+    /// What the server answered: its status, and the limit an answer too
+    /// long was read within.
+    answer: ServiceAnswer,
     signature: Option<Refusal>,
 }
 
@@ -235,8 +236,7 @@ impl Error {
     pub(crate) const fn new(kind: Kind) -> Self {
         Self {
             kind,
-            status: None,
-            long: None,
+            answer: ServiceAnswer::NONE,
             signature: None,
         }
     }
@@ -244,7 +244,7 @@ impl Error {
     /// The server answered `status`, which is not a success.
     pub(crate) fn answered(status: u16) -> Self {
         Self {
-            status: Some(status),
+            answer: ServiceAnswer::of(status),
             ..Self::new(Kind::Status)
         }
     }
@@ -267,20 +267,6 @@ impl Error {
         }
     }
 
-    /// The status the server answered, where that is the reason.
-    #[must_use]
-    pub const fn status(&self) -> Option<u16> {
-        self.status
-    }
-
-    /// The most bytes of a server's answer that were read, where it was
-    /// longer: the limit that held as the client read it, which may be less
-    /// than the request asked for where an egress policy reads less.
-    #[must_use]
-    pub const fn most(&self) -> Option<usize> {
-        TooLong::most_of(self.long)
-    }
-
     /// Why the signature was refused, or could not be made or checked,
     /// where that is the reason.
     #[must_use]
@@ -288,6 +274,10 @@ impl Error {
         self.signature.as_ref()
     }
 }
+
+lunarlight_http::answers!(Error.answer: status, most);
+
+lunarlight_http::answers!(Error.answer where too_long => Kind::TooLarge);
 
 /// A signature refused, or not made or checked, for `refusal`.
 impl From<Refusal> for Error {
@@ -344,31 +334,14 @@ impl From<message::BaseError> for Error {
     }
 }
 
-/// An answer longer than is read, named by the limit that held.
-impl From<TooLong> for Error {
-    fn from(long: TooLong) -> Self {
-        Self {
-            long: Some(long),
-            ..Self::new(Kind::TooLarge)
-        }
-    }
-}
-
-/// The reason, then the most bytes read of an answer too long, the status
-/// or the signature's refusal where there is one.
+/// The reason, then what the server answered or the signature's refusal
+/// where there is one.
 impl Error {
     fn message(&self) -> Message<'_> {
         if let Some(signature) = &self.signature {
             return lunarlight_said::joined::because(&self.kind, signature);
         }
-        let said = match self.most() {
-            Some(most) => messages::part_limit(&self.kind, most),
-            None => self.kind.message(),
-        };
-        match self.status {
-            Some(status) => messages::part_status(&said, status).into_owned(),
-            None => said,
-        }
+        self.answer.around(&self.kind)
     }
 }
 
@@ -385,6 +358,7 @@ mod tests {
     use std::error::Error as _;
 
     use lunarlight_crypto::Algorithm;
+    use lunarlight_http::TooLong;
     use lunarlight_signature::cavage::{Refused, SignatureError};
     use lunarlight_signature::digest::Hash;
     use lunarlight_signature::message::BaseError;
@@ -463,7 +437,7 @@ mod tests {
         );
         assert_eq!(
             answered.said().json(),
-            r#"{"id":"activitypub.part.status","arguments":{"what":{"id":"activitypub.kind.status","arguments":{}},"status":410}}"#
+            r#"{"id":"http.answer.status","arguments":{"fault":{"id":"activitypub.kind.status","arguments":{}},"status":410}}"#
         );
         let refused = Error::from(Refused::Stale);
         assert_eq!(refused.reason(), Kind::Signature);
