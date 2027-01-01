@@ -79,7 +79,7 @@ pub(crate) const TRIES: usize = 8;
 /// use lunarlight_backoff::{Backoff, Trip};
 /// use lunarlight_http::{Headers, Http, Method, Request, Response, UnansweredKind};
 /// use lunarlight_pace::{Breaking, Held};
-/// use lunarlight_testkit::{StoppedClock, ScriptedHttp};
+/// use lunarlight_testkit::{ScriptedHttp, StoppedClock};
 ///
 /// # lunarlight_testkit::StoppedTimer::default().ran(async {
 /// let notes = "https://api.example/notes";
