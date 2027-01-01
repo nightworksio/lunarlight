@@ -1113,8 +1113,8 @@ fn value_at(
         short: seen.short,
     };
     if let Some((quote, start)) = scan::opening(rest, around) {
-        let mut opened = string(seen, from.saturating_add(start), quote, glued, yaml);
-        opened.since = from;
+        let mut past = string(seen, from.saturating_add(start), quote, glued, yaml);
+        past.since = from;
         // A backslash in a string that is handed over may say more than one thing.
         let closed = !matches!(past.until, Some(Until::Quote(Quoted { glued: false, .. })));
         let content = past.values.first().cloned().filter(|_| closed);
