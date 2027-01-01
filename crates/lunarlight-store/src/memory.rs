@@ -7,6 +7,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use crate::current::Current;
 use crate::error::StoreError;
+use crate::fleeting::Fleeting;
 use crate::kv::{Kv, MOST_KEY_BYTES, Pair, Stamped, Versionstamp, key_held, value_held};
 use crate::page::{Cursor, Page, PageSize};
 use crate::together::{Together, Write};
@@ -221,6 +222,9 @@ fn parted(key: &[String]) -> Result<&[String], StoreError> {
 
 /// Nothing else keeps what it holds, so a read sees every write before it.
 impl Current for MemoryKv {}
+
+/// It is a map of this process's own.
+impl Fleeting for MemoryKv {}
 
 /// Every call answers at once, and does nothing until it is waited for.
 impl Kv for MemoryKv {

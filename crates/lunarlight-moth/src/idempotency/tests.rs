@@ -1,3 +1,4 @@
+mod held;
 mod waiting;
 
 use std::sync::Mutex;
@@ -648,6 +649,8 @@ fn each_refusal_says_what_happened_and_what_to_do() {
         IdempotencyRefused::Busy { wait },
         IdempotencyRefused::Unsettled,
         IdempotencyRefused::Unkept,
+        IdempotencyRefused::Broken,
+        IdempotencyRefused::Full,
         IdempotencyRefused::Unavailable,
     ];
     let mut sentences = Vec::new();

@@ -558,6 +558,48 @@ pub(crate) const fn feature_idempotency_unkept_todo() -> Sentence<'static> {
 
 /// A key is a text sent with a request so that the request is carried out once, however often it is sent. Idempotency-Key is the name of a header, and stays as it is.
 #[cfg(feature = "idempotency")]
+pub(crate) const fn feature_idempotency_broken_detail() -> Sentence<'static> {
+    Sentence::plain("moth.feature.idempotency.broken.detail", "the request with this idempotency key broke off")
+}
+
+/// A key is a text sent with a request so that the request is carried out once, however often it is sent. Idempotency-Key is the name of a header, and stays as it is.
+#[cfg(feature = "idempotency")]
+pub(crate) const fn feature_idempotency_broken_what() -> Sentence<'static> {
+    Sentence::plain("moth.feature.idempotency.broken.what", "A request with this Idempotency-Key broke off before it was answered.")
+}
+
+/// A key is a text sent with a request so that the request is carried out once, however often it is sent. Idempotency-Key is the name of a header, and stays as it is.
+#[cfg(feature = "idempotency")]
+pub(crate) const fn feature_idempotency_broken_means() -> Sentence<'static> {
+    Sentence::plain("moth.feature.idempotency.broken.means", "Part of what it asked for may have been done.")
+}
+
+/// A key is a text sent with a request so that the request is carried out once, however often it is sent. Idempotency-Key is the name of a header, and stays as it is.
+#[cfg(feature = "idempotency")]
+pub(crate) const fn feature_idempotency_broken_todo() -> Sentence<'static> {
+    Sentence::plain("moth.feature.idempotency.broken.todo", "Send the same request again to have it carried out.")
+}
+
+/// A key is a text sent with a request so that the request is carried out once, however often it is sent. Idempotency-Key is the name of a header, and stays as it is.
+#[cfg(feature = "idempotency")]
+pub(crate) const fn feature_idempotency_full_detail() -> Sentence<'static> {
+    Sentence::plain("moth.feature.idempotency.full.detail", "whoever sent the request has as many idempotency keys as it may")
+}
+
+/// A key is a text sent with a request so that the request is carried out once, however often it is sent. Idempotency-Key is the name of a header, and stays as it is.
+#[cfg(feature = "idempotency")]
+pub(crate) const fn feature_idempotency_full_what() -> Sentence<'static> {
+    Sentence::plain("moth.feature.idempotency.full.what", "Whoever sent the request has as many Idempotency-Keys in use as it may.")
+}
+
+/// A key is a text sent with a request so that the request is carried out once, however often it is sent. Idempotency-Key is the name of a header, and stays as it is.
+#[cfg(feature = "idempotency")]
+pub(crate) const fn feature_idempotency_full_todo() -> Sentence<'static> {
+    Sentence::plain("moth.feature.idempotency.full.todo", "Wait until one of the requests under way is answered, and send it again.")
+}
+
+/// A key is a text sent with a request so that the request is carried out once, however often it is sent. Idempotency-Key is the name of a header, and stays as it is.
+#[cfg(feature = "idempotency")]
 pub(crate) const fn feature_idempotency_unavailable_detail() -> Sentence<'static> {
     Sentence::plain("moth.feature.idempotency.unavailable.detail", "the idempotency key could not be looked up")
 }

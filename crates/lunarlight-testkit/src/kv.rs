@@ -3,7 +3,7 @@
 use std::fmt;
 
 use lunarlight_store::{
-    Current, Cursor, Kv, MemoryKv, Page, PageSize, Pair, Stamped, StoreError, Together,
+    Current, Cursor, Fleeting, Kv, MemoryKv, Page, PageSize, Pair, Stamped, StoreError, Together,
     Versionstamp, Write,
 };
 
@@ -56,6 +56,8 @@ impl FakeKv {
 }
 
 impl Current for FakeKv {}
+
+impl Fleeting for FakeKv {}
 
 impl Kv for FakeKv {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {

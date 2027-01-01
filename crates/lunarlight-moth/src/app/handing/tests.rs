@@ -208,6 +208,8 @@ fn one_sent_again_waits_for_the_first_by_the_timer_its_host_hands_over() {
     assert!(lunarlight_port::poll_once(answering()).is_pending());
     let handed = timer.ran(answering()).unwrap();
     assert_eq!(kind(&handed.response), "idempotency_key_busy");
-    let waits = [Duration::from_millis(50), Duration::from_millis(10)];
+    // The first is that of the key the first holds, to hold it for longer.
+    let held = Duration::from_hours(8);
+    let waits = [held, Duration::from_millis(50), Duration::from_millis(10)];
     assert_eq!(timer.waits(), waits);
 }

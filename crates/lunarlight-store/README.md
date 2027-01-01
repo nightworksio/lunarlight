@@ -23,6 +23,8 @@ What is here:
   and which a component asks for that acts on what it read, as a sign-in
   does, with `CurrentKv` and `CurrentSql` for a caller that keeps such a
   store or database as one type.
+- `Fleeting`, which a store has that is gone with its process, and which a
+  component asks for that keeps what must not be written down.
 - `Kv::page`, the keys under a prefix read a `Page` at a time: at
   most a `PageSize` of them, and a `Cursor` the next page is asked
   with, which crosses to another request as a text.

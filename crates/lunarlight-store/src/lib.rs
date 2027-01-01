@@ -21,6 +21,8 @@
 //!   and which a component asks for that acts on what it read, as a sign-in
 //!   does, with [`CurrentKv`] and [`CurrentSql`] for a caller that keeps such a
 //!   store or database as one type.
+//! - [`Fleeting`], which a store has that is gone with its process, and which a
+//!   component asks for that keeps what must not be written down.
 //! - [`Kv::page`], the keys under a prefix read a [`Page`] at a time: at
 //!   most a [`PageSize`] of them, and a [`Cursor`] the next page is asked
 //!   with, which crosses to another request as a text.
@@ -158,6 +160,7 @@
 pub mod address;
 mod current;
 mod error;
+mod fleeting;
 mod kv;
 #[cfg(feature = "lease")]
 mod lease;
@@ -193,6 +196,7 @@ mod testing;
 
 pub use current::{Current, CurrentKv, CurrentSql};
 pub use error::{Closing, FailedKind, StoreError};
+pub use fleeting::Fleeting;
 pub use kv::{
     DynKv, Kv, MOST_KEY_BYTES, Pair, Stamped, Versionstamp, key_bytes, key_held, value_held,
 };
@@ -208,7 +212,7 @@ pub use lunarlight_port::Boxed;
 pub use memory::MemoryKv;
 pub use migrate::{MigrateError, Migration, migrate};
 #[cfg(feature = "once")]
-pub use once::{Begun, Claim, Done, Once, OnceBounds};
+pub use once::{Begun, Claim, Done, Once, OnceBounds, Waited};
 pub use page::{Cursor, NoPage, Page, PageSize, Swept};
 #[cfg(feature = "pieces")]
 pub use pieced::{NoRoom, Pieced};

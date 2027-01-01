@@ -708,6 +708,41 @@ message = "Lees wat het heeft gemaakt op de plek waar dat wordt bewaard."
 state = "reviewed"
 source = "180b31c4e22145f1"
 
+[feature.idempotency.broken.detail]
+message = "het verzoek met deze idempotency key is afgebroken"
+state = "draft"
+source = "c012a47e8f2286ca"
+
+[feature.idempotency.broken.what]
+message = "Een verzoek met deze Idempotency-Key is afgebroken voordat het was beantwoord."
+state = "draft"
+source = "33964fb153631a1a"
+
+[feature.idempotency.broken.means]
+message = "Een deel van wat het vroeg, kan gedaan zijn."
+state = "draft"
+source = "dab024db79175572"
+
+[feature.idempotency.broken.todo]
+message = "Stuur hetzelfde verzoek nog eens om het te laten uitvoeren."
+state = "draft"
+source = "ce3b1d14c572226b"
+
+[feature.idempotency.full.detail]
+message = "wie het verzoek stuurde, heeft al zoveel idempotency keys als mag"
+state = "draft"
+source = "e8e7a0341bbf5a07"
+
+[feature.idempotency.full.what]
+message = "Wie het verzoek stuurde, heeft al zoveel Idempotency-Keys in gebruik als mag."
+state = "draft"
+source = "8da592ff00148b21"
+
+[feature.idempotency.full.todo]
+message = "Wacht tot een van de lopende verzoeken is beantwoord, en stuur het dan nog eens."
+state = "draft"
+source = "01994a8b09a40424"
+
 [feature.idempotency.unavailable.detail]
 message = "de idempotency key kon niet worden opgezocht"
 state = "reviewed"
