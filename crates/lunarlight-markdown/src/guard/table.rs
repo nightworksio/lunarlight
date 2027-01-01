@@ -320,7 +320,7 @@ fn heads_nothing(start: &Start, constructs: &Constructs) -> bool {
 fn starts_block(rest: &[u8], constructs: &Constructs) -> bool {
     let text = std::str::from_utf8(rest).unwrap_or_default();
     (constructs.heading_atx && line::atx(rest))
-        || (constructs.code_fenced && crate::guard::open::fence(text).is_some())
+        || (constructs.code_fenced && crate::guard::block::fence(text).is_some())
         || (constructs.thematic_break && line::thematic(rest))
 }
 

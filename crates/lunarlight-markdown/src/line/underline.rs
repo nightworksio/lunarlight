@@ -13,7 +13,7 @@
 
 use lunarlight_lines::Ends;
 
-use super::{opener, ruled};
+use super::{Mark, body, label, opener, ruled};
 use crate::{Error, Kind};
 
 /// Refuses a text with an underline that may underline nothing, straight
@@ -43,7 +43,7 @@ pub(crate) fn underline(text: &str, notes: bool) -> Result<(), Error> {
             (lines, under, bracket, defined, loose) = (0, false, false, false, None);
             continue;
         }
-        let here = is_underline(content);
+        let here = ruled(body(content));
         if here {
             if let Some((at, true)) = loose {
                 return Err(Error::new(Kind::LooseUnderline, text, at));
@@ -60,16 +60,6 @@ pub(crate) fn underline(text: &str, notes: bool) -> Result<(), Error> {
         lines = lines.saturating_add(1);
     }
     Ok(())
-}
-
-/// Whether a line is nothing but `=` or nothing but `-`, after its indent
-/// and its `>`s and before the spaces it ends in.
-fn is_underline(content: &str) -> bool {
-    ruled(
-        content
-            .trim_start_matches([' ', '\t', '>'])
-            .trim_end_matches([' ', '\t']),
-    )
 }
 
 /// Whether a line's text starts with `[`, after its indent and the markers
@@ -90,30 +80,21 @@ fn starts_with_bracket(content: &str, notes: bool) -> bool {
     }
 }
 
-/// The longest label of a footnote the parser reads, in bytes.
-const LABEL: usize = 999;
-
 /// How long `[^label]:` at the start of `rest` is where the parser is
 /// certain to read it as the start of a footnote's definition, and
 /// otherwise nothing.
 ///
-/// The parser takes a label of a byte to 999 with no space, tab or `[` in
-/// it, and reads the pairs a backslash makes. A label with a backslash or a
-/// `]` in it is left as it is here: `[^a b]:` and its like are definitions
-/// to the parser, and taking one for a footnote would hide it.
+/// A label with a backslash in it is left as it is here, and so is one the
+/// parser refuses: `[^a b]:` and its like are definitions to the parser,
+/// and taking one for a footnote would hide it.
 fn note(rest: &[u8]) -> usize {
-    let Some(label) = rest.strip_prefix(b"[^") else {
+    let Some((length, Mark::Note)) = opener(rest, true) else {
         return 0;
     };
-    let length = label
-        .iter()
-        .take_while(|byte| !matches!(byte, b' ' | b'\t' | b'[' | b']' | b'\\'))
-        .count();
-    let closed = label
-        .get(length..)
-        .is_some_and(|end| end.starts_with(b"]:"));
-    if closed && (1..=LABEL).contains(&length) {
-        length.saturating_add(4)
+    // `[^`, the label, and `]:`.
+    let written = rest.get(2..length.saturating_sub(2)).unwrap_or_default();
+    if label(written) && !written.contains(&b'\\') {
+        length
     } else {
         0
     }

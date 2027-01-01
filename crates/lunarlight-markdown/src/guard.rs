@@ -12,6 +12,7 @@
 //! the guards are all that stands.
 
 mod apart;
+mod block;
 mod crowd;
 mod heading;
 mod open;
