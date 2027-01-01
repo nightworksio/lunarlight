@@ -4,7 +4,13 @@ What Unicode says of a character, at Unicode 17.0.0, from the tables of
 the Rust crate `lunarlight-unicode`, whose twin it is.
 
 ```ts
-import { clusters, columns, isAlphabetic, isMark, smallLetter } from '@nightworksio/lunarlight-unicode';
+import {
+    clusters,
+    columns,
+    isAlphabetic,
+    isMark,
+    smallLetter,
+} from '@nightworksio/lunarlight-unicode';
 
 isAlphabetic(0xe9) && !isAlphabetic(0x301); // true
 isMark(0x301); // true

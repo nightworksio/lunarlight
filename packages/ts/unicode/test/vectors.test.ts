@@ -25,7 +25,8 @@ test.each(Object.entries(ANSWERS))('every vector of %s is answered', async (kind
 });
 
 test('no vector is lost', () => {
-    const counted = (kind: string): number => all.filter((vector) => kindOf(vector) === kind).length;
+    const counted = (kind: string): number =>
+        all.filter((vector) => kindOf(vector) === kind).length;
     expect(counted('graphemes')).toBeGreaterThanOrEqual(50);
     expect(counted('columns')).toBe(5);
 });
