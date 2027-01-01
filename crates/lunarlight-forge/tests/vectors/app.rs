@@ -178,7 +178,7 @@ pub(crate) fn minted(mut input: Input) -> Result<Json, Error> {
         .map(|_| match answered(tokens.token()).unwrap() {
             Ok(lent) => {
                 let carrying = Api::github().token(lent.token().clone()).unwrap();
-                let request = carrying.asking(Method::Get, "/").unwrap();
+                let request = carrying.asking(Method::Get, "/rate_limit").unwrap();
                 json!({ "token": carried(&request), "ends": time(lent.ends()) })
             }
             Err(error) => json!({ "error": error.kind() }),

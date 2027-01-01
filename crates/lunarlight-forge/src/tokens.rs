@@ -299,6 +299,8 @@ impl<H: Http, T: Tokens, C: Clock> Renewing<H, T, C> {
                 }
             }
         }
+        // Held no longer: what asks for it meanwhile waits for the next.
+        self.known().held = None;
         let answered = self.tokens.token().await;
         let mut known = self.known();
         // A count of askings, which no program makes enough of to end.
@@ -311,7 +313,6 @@ impl<H: Http, T: Tokens, C: Clock> Renewing<H, T, C> {
                 instead: refused.is_some(),
             })
         });
-        // A token refused is not sent again, whether another was lent or not.
         known.held = held.as_ref().ok().cloned();
         known.failed = held.as_ref().err().cloned();
         held
