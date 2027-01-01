@@ -143,6 +143,21 @@ impl Record {
         })
     }
 
+    /// Whether `bytes`, which are no record, are what is left of one: nothing,
+    /// or the beginning of a claim's file, cut anywhere, with the NULs after it
+    /// that a disk fills a file with whose bytes it lost. Anything else is
+    /// another's file.
+    pub(crate) fn is_cut(mut bytes: &[u8]) -> bool {
+        while let Some(rest) = bytes.strip_suffix(b"\0") {
+            bytes = rest;
+        }
+        let begins = MARK.as_bytes();
+        begins.starts_with(bytes)
+            || bytes
+                .strip_prefix(begins)
+                .is_some_and(|rest| rest.starts_with(b"\n"))
+    }
+
     /// Whether its holder let it go.
     #[must_use]
     pub const fn is_free(&self) -> bool {

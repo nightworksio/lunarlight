@@ -133,6 +133,7 @@ mod claim {
 
         assert_eq!(machine.ran(claim.release(first)), Ok(true));
         let (fence, record) = machine.ran(claim.standing()).unwrap().unwrap();
+        let record = record.unwrap();
         assert_eq!((fence, record.is_free()), (Fence::FIRST, true));
         assert_eq!(machine.presence.known(), Vec::<String>::new());
 
@@ -435,6 +436,193 @@ mod claim {
         assert_eq!(machine.presence.known(), Vec::<String>::new());
     }
 
+    impl Machine {
+        /// A machine whose files name one empty before it is filled.
+        fn naming_empty_first() -> Self {
+            let machine = Self::default();
+            machine.files.name_empty_first();
+            machine
+        }
+
+        /// The same files and host, as another process has them.
+        fn beside(&self) -> Self {
+            Self {
+                files: self.files.clone(),
+                timer: StoppedTimer::default(),
+                presence: self.presence.clone(),
+            }
+        }
+
+        fn stands(&self, fence: u64, holds: &[u8]) {
+            let held = self.files.hold_file(&at(fence), holds, Kept::OWNER);
+            held.unwrap();
+        }
+    }
+
+    /// The number somebody unknown has the claim under.
+    fn unread(taken: Result<Taken, ClaimError>) -> u64 {
+        match taken {
+            Ok(Taken::Unread { fence }) => fence.get(),
+            other => panic!("the claim is not somebody's unknown: {other:?}"),
+        }
+    }
+
+    fn lost(taken: &Result<Taken, ClaimError>) {
+        assert!(matches!(taken, Ok(Taken::Lost)), "{taken:?}");
+    }
+
+    #[test]
+    fn a_number_is_reserved_by_an_empty_file_where_that_is_asked_for_alone() {
+        let machine = Machine::naming_empty_first();
+        let refused = machine.ran(machine.claim().take("one")).unwrap_err();
+        let ClaimError::Files(error) = refused else {
+            panic!("{refused:?}");
+        };
+        assert_eq!(error.reason(), FilesErrorKind::Unsupported);
+        assert_eq!(machine.files.paths(), Vec::<String>::new());
+
+        for machine in [machine, Machine::default()] {
+            let claim = machine.claim().reserving(true);
+            let mut first = held(machine.ran(claim.take("one")));
+            assert_eq!(machine.ran(claim.renew(&mut first)), Ok(true));
+            let other = machine.claim().reserving(true);
+            assert_eq!(busy(machine.ran(other.take("two"))), (1, "one".to_owned()));
+            assert_eq!(machine.ran(claim.release(first)), Ok(true));
+            assert_eq!(held(machine.ran(other.take("two"))).fence().get(), 2);
+        }
+    }
+
+    #[test]
+    fn nobody_takes_a_claim_whose_maker_reserved_it_and_still_writes_it() {
+        let machine = Machine::naming_empty_first();
+        let beside = machine.beside();
+        machine.files.after_name_taken(&at(1), move |_| {
+            // Whether they ask for the same or not.
+            for reserves in [false, true] {
+                let other = beside.claim().reserving(reserves);
+                assert_eq!(unread(beside.ran(other.take("two"))), 1);
+                assert_eq!(unread(beside.ran(other.seize("two", Fence::FIRST))), 1);
+            }
+            assert_eq!(
+                beside.ran(beside.claim().standing()),
+                Ok(Some((Fence::FIRST, None)))
+            );
+        });
+        let claim = machine.claim().reserving(true);
+        let first = held(machine.ran(claim.take("one")));
+        assert_eq!(machine.ran(claim.holds(&first)), Ok(true));
+        let other = machine.claim().reserving(true);
+        assert_eq!(busy(machine.ran(other.take("two"))), (1, "one".to_owned()));
+    }
+
+    #[test]
+    fn a_maker_that_is_slow_gives_way_to_the_one_a_person_let_past_it() {
+        let machine = Machine::naming_empty_first();
+        let beside = machine.beside();
+        machine.files.after_name_taken(&at(1), move |_| {
+            let other = beside.claim().reserving(true);
+            let next = held(beside.ran(other.seize_unread("two", Fence::FIRST)));
+            assert_eq!(next.fence().get(), 2);
+            // It is held for as long as its process lives.
+            std::mem::forget(next);
+        });
+        let claim = machine.claim().reserving(true);
+        lost(&machine.ran(claim.take("one")));
+        assert_eq!(machine.files.paths(), ["locks/import/2"]);
+        assert_eq!(busy(machine.ran(claim.take("one"))), (2, "two".to_owned()));
+    }
+
+    #[test]
+    fn a_maker_that_came_to_the_end_is_not_passed_as_somebody_unknown() {
+        let machine = Machine::default();
+        let claim = machine.claim();
+        let first = held(machine.ran(claim.take("one")));
+        let other = machine.claim();
+        let seized = machine.ran(other.seize_unread("two", Fence::FIRST));
+        assert_eq!(busy(seized), (1, "one".to_owned()));
+        assert_eq!(machine.ran(claim.holds(&first)), Ok(true));
+
+        // It wrote after the other looked, and before the other's file stood.
+        let machine = Machine::default();
+        machine.stands(1, b"");
+        after_reads(&machine.files, 1, 0, |files| {
+            let whole = written("held", 0, "one");
+            files.hold_file(&at(1), &whole, Kept::OWNER).unwrap();
+        });
+        lost(&machine.ran(machine.claim().seize_unread("two", Fence::FIRST)));
+        assert_eq!(machine.files.paths(), ["locks/import/1"]);
+    }
+
+    #[test]
+    fn what_is_left_of_a_claim_s_file_holds_it_until_a_person_says_otherwise() {
+        let whole = written("held", 3, "one");
+        let cuts = (0..whole.len()).map(|end| whole[..end].to_vec());
+        let filled = [&whole[..9], &whole[..40], &[]].map(|left| [left, &[0; 99]].concat());
+        for left in cuts.chain(filled) {
+            let machine = Machine::default();
+            let claim = machine.claim();
+            machine.stands(1, &left);
+            let shown = String::from_utf8_lossy(&left).into_owned();
+            assert_eq!(unread(machine.ran(claim.take("two"))), 1, "{shown}");
+            // Not by its age, however long that is.
+            let waited = machine.ran(claim.wait("two", LIFETIME * 5));
+            assert_eq!(unread(waited), 1, "{shown}");
+            assert!(machine.slept() >= LIFETIME * 5);
+            let past = machine.ran(claim.seize_unread("two", Fence::FIRST));
+            assert_eq!(held(past).fence().get(), 2, "{shown}");
+            assert_eq!(machine.files.paths(), ["locks/import/2"]);
+        }
+        // Anything else is another's file, and nobody gets past it.
+        for other in [
+            &b"x"[..],
+            b"lunarlight-claim 2\n",
+            b"\0notes",
+            b"lunarlight-claim 12",
+        ] {
+            let machine = Machine::default();
+            machine.stands(1, other);
+            let claim = machine.claim();
+            for refused in [
+                machine.ran(claim.take("two")),
+                machine.ran(claim.seize_unread("two", Fence::FIRST)),
+            ] {
+                let refused = refused.unwrap_err();
+                assert!(matches!(refused, ClaimError::Foreign { .. }), "{refused:?}");
+            }
+            assert_eq!(machine.files.paths(), ["locks/import/1"]);
+        }
+    }
+
+    #[test]
+    fn whoever_held_the_claim_below_an_unread_file_has_lost_it_and_holds_nobody_off() {
+        let machine = Machine::default();
+        let claim = machine.claim();
+        let mut first = held(machine.ran(claim.take("one")));
+        machine.stands(2, b"");
+        let other = machine.claim();
+        let Ok(Taken::Unread { fence }) = machine.ran(other.take("two")) else {
+            panic!("the claim is somebody's unknown");
+        };
+        assert_eq!(fence.get(), 2);
+        // Naming the holder that was there is no way past the one unknown.
+        assert_eq!(unread(machine.ran(other.seize("two", Fence::FIRST))), 2);
+        let next = held(machine.ran(other.seize_unread("two", fence)));
+        assert_eq!(next.fence().get(), 3);
+        assert_eq!(machine.ran(claim.renew(&mut first)), Ok(false));
+        assert_eq!(machine.ran(other.holds(&next)), Ok(true));
+    }
+
+    #[test]
+    fn a_file_that_is_not_read_below_a_higher_number_is_nobody_s() {
+        let machine = Machine::default();
+        machine.stands(1, b"");
+        machine.stands(2, &written("free", 0, "one"));
+        let claim = machine.claim();
+        let next = held(machine.ran(claim.take("two")));
+        assert_eq!(next.fence().get(), 3);
+        assert_eq!(machine.files.paths(), ["locks/import/3"]);
+    }
+
     #[test]
     fn a_claim_is_seized_from_a_holder_that_lives_and_they_find_out() {
         let machine = Machine::default();
@@ -517,18 +705,25 @@ mod claim {
     }
 
     #[test]
-    fn a_file_that_holds_nothing_is_nobody_s_claim_and_its_number_is_passed() {
+    fn an_empty_file_has_its_number_from_the_moment_it_stands() {
         let machine = Machine::default();
         let claim = machine.claim();
-        machine.files.hold_file(&at(3), b"", Kept::OWNER).unwrap();
-        assert_eq!(machine.ran(claim.standing()), Ok(None));
-        let first = held(machine.ran(claim.take("one")));
+        machine.stands(3, b"");
+        let Ok(Some((three, None))) = machine.ran(claim.standing()) else {
+            panic!("the file at 3 is not told");
+        };
+        assert_eq!(unread(machine.ran(claim.take("one"))), 3);
+        // The number a person saw, and no other.
+        let below = machine.ran(claim.seize_unread("one", Fence::FIRST));
+        assert_eq!(unread(below), 3);
+        let nameless = machine.ran(claim.seize_unread("", three)).unwrap_err();
+        assert_eq!(nameless, ClaimError::Holder);
+        let first = held(machine.ran(claim.seize_unread("one", three)));
         assert_eq!(first.fence().get(), 4);
-        // Its maker died, and what it left is cleared away.
         assert_eq!(machine.files.paths(), ["locks/import/4"]);
 
         // One that is being made above it is another's to have, or to lose.
-        machine.files.hold_file(&at(5), b"", Kept::OWNER).unwrap();
+        machine.stands(5, b"");
         assert_eq!(machine.ran(claim.holds(&first)), Ok(false));
     }
 

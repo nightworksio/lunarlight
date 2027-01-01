@@ -50,6 +50,7 @@ pub struct Claim<F, T, P> {
     lifetime_ms: u64,
     every: Duration,
     kept: Kept,
+    reserves: bool,
 }
 
 /// Neither its ports nor its directory is shown, which may name what it
@@ -101,6 +102,18 @@ pub enum Taken {
         /// What its file says: who holds it, among the rest.
         record: Record,
     },
+    /// Somebody unknown has it: a file stands at the highest number that is
+    /// empty, or that is a part of what a claim's file says.
+    ///
+    /// Somebody is making a claim this moment, which takes one file system a
+    /// write, or crashed while they were, or a power cut took the end of their
+    /// file. Nothing tells which, so the claim is theirs, and only
+    /// [`Claim::seize_unread`] gets past it. Ask once more before a person is
+    /// told: one that is being made is read by then.
+    Unread {
+        /// The number the file has.
+        fence: Fence,
+    },
     /// Another was taking it in the same moment. Whoever asks again finds it
     /// held, or free.
     Lost,
@@ -112,11 +125,8 @@ struct Look {
     /// The highest number there, read or not.
     highest: Option<Fence>,
     standing: BTreeMap<Fence, Record>,
-    /// The numbers whose files hold nothing. No claim makes one, as each file
-    /// has its name with all it says or not at all, so none is a claim that
-    /// somebody is about to hold. What left it, a disk that lost what it held
-    /// or a person, holds nothing by it, and its number is passed.
-    hollow: Vec<Fence>,
+    /// The numbers whose files hold no record, or a part of one.
+    unread: Vec<Fence>,
 }
 
 impl<F: Files, T: Timer, P: Presence> Claim<F, T, P> {
@@ -148,6 +158,7 @@ impl<F: Files, T: Timer, P: Presence> Claim<F, T, P> {
             lifetime_ms,
             every: quarter.clamp(SHORTEST, LOOKS),
             kept: Kept::OWNER,
+            reserves: false,
         })
     }
 
@@ -164,11 +175,29 @@ impl<F: Files, T: Timer, P: Presence> Claim<F, T, P> {
 
     /// The same, with its files made as `kept` says. Unless it is said, only
     /// their owner reads them, so processes of several users that share a
-    /// claim say otherwise. Whatever it says, a claim's file is
-    /// [named whole](Kept::named_whole).
+    /// claim say otherwise. Whether its file is
+    /// [named whole](Kept::named_whole) is not read from it:
+    /// [`reserving`](Self::reserving) says that.
     #[must_use]
     pub fn kept(self, kept: Kept) -> Self {
         Self { kept, ..self }
+    }
+
+    /// The same, its number reserved by an empty file before it is filled, where
+    /// `reserves` says so and the file system has no way to give a whole file
+    /// its name, as exFAT has none on a Mac. Unless it is said, the claim is
+    /// refused there as
+    /// [`FilesErrorKind::Unsupported`](lunarlight_files::FilesErrorKind::Unsupported).
+    /// On any other file system it makes no difference.
+    ///
+    /// Two never hold the claim by it, as everybody reads an empty file as held
+    /// by somebody unknown, [`Taken::Unread`], whether they ask for this or not.
+    /// The price is a crash in that one moment: nothing tells it from somebody
+    /// who is still at it, so the claim is taken no more until a person says
+    /// that it is to be, by [`seize_unread`](Self::seize_unread).
+    #[must_use]
+    pub fn reserving(self, reserves: bool) -> Self {
+        Self { reserves, ..self }
     }
 
     /// Takes the claim for `holder` where it is free, or its holder is known
@@ -230,7 +259,7 @@ impl<F: Files, T: Timer, P: Presence> Claim<F, T, P> {
         }
         let look = self.look().await?;
         watch.look(&look.standing, slept);
-        self.take_over(holder, look, watch, None).await
+        self.take_over(holder, look, watch, Seized::Nothing).await
     }
 
     /// Takes the claim for `holder` from whoever holds it under `from`,
@@ -258,7 +287,34 @@ impl<F: Files, T: Timer, P: Presence> Claim<F, T, P> {
             return Err(ClaimError::Holder);
         }
         let look = self.look().await?;
-        self.take_over(holder, look, &Watch::new(), Some(from))
+        self.take_over(holder, look, &Watch::new(), Seized::Held(from))
+            .await
+    }
+
+    /// Takes the claim for `holder` past the file numbered `from`, which nobody
+    /// can read: for a person who was told [`Taken::Unread`] and says that
+    /// whoever was making it is gone.
+    ///
+    /// Nothing else gets past one, not its age, not a holder that is known to
+    /// be gone, and not [`seize`](Self::seize), as no file says whose it is.
+    /// Where the file reads by then, its maker came to the end, and it is
+    /// answered as [`take`](Self::take) answers it: the person saw no holder,
+    /// and takes the claim from none.
+    ///
+    /// Whoever was making it may be slow and not gone. They look once their
+    /// file is written, find the higher number, and take theirs away. Whoever
+    /// held the claim before, under a lower number, finds the same as they next
+    /// ask, as the one of [`seize`](Self::seize) does.
+    ///
+    /// # Errors
+    ///
+    /// As [`take`](Self::take).
+    pub async fn seize_unread(&self, holder: &str, from: Fence) -> Result<Taken, ClaimError> {
+        if !is_holder(holder) {
+            return Err(ClaimError::Holder);
+        }
+        let look = self.look().await?;
+        self.take_over(holder, look, &Watch::new(), Seized::Unread(from))
             .await
     }
 
@@ -269,10 +325,15 @@ impl<F: Files, T: Timer, P: Presence> Claim<F, T, P> {
         holder: &str,
         look: Look,
         watch: &Watch,
-        seized: Option<Fence>,
+        seized: Seized,
     ) -> Result<Taken, ClaimError> {
+        if let Some(fence) = look.unread()
+            && seized != Seized::Unread(fence)
+        {
+            return Ok(Taken::Unread { fence });
+        }
         for (fence, record) in look.standing.iter().rev() {
-            if seized != Some(*fence) && !self.is_over(*fence, record, watch).await {
+            if !seized.passes(&look, *fence) && !self.is_over(*fence, record, watch).await {
                 return Ok(Taken::Busy {
                     fence: *fence,
                     record: record.clone(),
@@ -311,19 +372,14 @@ impl<F: Files, T: Timer, P: Presence> Claim<F, T, P> {
 
     /// Makes the file of `held`, and looks once more: `judged` is what was
     /// found over before it, or is `seized`.
-    async fn make(
-        &self,
-        held: Held,
-        judged: &Look,
-        seized: Option<Fence>,
-    ) -> Result<Taken, ClaimError> {
+    async fn make(&self, held: Held, judged: &Look, seized: Seized) -> Result<Taken, ClaimError> {
         let path = self.path(held.fence)?;
         let written = held.record.to_string().into_bytes();
-        // A number is a claim from the moment its file is there, so none may
-        // stand empty first: another would take it for nobody's while this one
-        // still writes it.
-        let whole = self.kept.named_whole(true);
-        let made = self.files.create(&path, written, whole).await;
+        // A number is a claim from the moment its file is there. One that could
+        // stand empty first is made where the caller asks for it alone, as a
+        // crash in that moment holds everybody off.
+        let kept = self.kept.named_whole(!self.reserves);
+        let made = self.files.create(&path, written, kept).await;
         if !matches!(made, Ok(true)) {
             if made.as_ref().is_err_and(is_unflushed) {
                 // It is there, and a power cut may take it away again: the
@@ -364,7 +420,7 @@ impl<F: Files, T: Timer, P: Presence> Claim<F, T, P> {
         &self,
         held: &Held,
         judged: &Look,
-        seized: Option<Fence>,
+        seized: Seized,
     ) -> Result<bool, ClaimError> {
         let look = self.look().await?;
         let over = |(fence, record): (&Fence, &Record)| {
@@ -372,16 +428,16 @@ impl<F: Files, T: Timer, P: Presence> Claim<F, T, P> {
             *fence == held.fence
                 || record.is_free()
                 || was == Some(record)
-                || (seized == Some(*fence) && was.is_some_and(|was| record.is_of(was)))
+                || (seized.passes(judged, *fence) && was.is_some_and(|was| record.is_of(was)))
         };
         Ok(look.is_held(held) && look.standing.iter().all(over))
     }
 
     /// Takes away the files of the holders that were `judged`, which
-    /// nothing reads again, and those that hold nothing. One that cannot be
+    /// nothing reads again, and those that were not read. One that cannot be
     /// taken away is judged again by the next that takes the claim.
     async fn clear(&self, judged: &Look) -> Result<(), ClaimError> {
-        for fence in &judged.hollow {
+        for fence in &judged.unread {
             self.files.remove(&self.path(*fence)?).await.ok();
         }
         for (fence, record) in &judged.standing {
@@ -574,14 +630,20 @@ impl<F: Files, T: Timer, P: Presence> Claim<F, T, P> {
     }
 
     /// The number the claim was last taken under and what its file says,
-    /// [`free`](Record::is_free) where it was let go of; `None` where nobody
-    /// ever took it. Whether its holder lives is not asked.
+    /// [`free`](Record::is_free) where it was let go of, or no record where the
+    /// file is not read, as [`Taken::Unread`] says; `None` where nobody ever
+    /// took it. Whether its holder lives is not asked.
     ///
     /// # Errors
     ///
     /// As [`renew`](Self::renew).
-    pub async fn standing(&self) -> Result<Option<(Fence, Record)>, ClaimError> {
-        Ok(self.look().await?.standing.pop_last())
+    pub async fn standing(&self) -> Result<Option<(Fence, Option<Record>)>, ClaimError> {
+        let mut look = self.look().await?;
+        if let Some(fence) = look.unread() {
+            return Ok(Some((fence, None)));
+        }
+        let standing = look.standing.pop_last();
+        Ok(standing.map(|(fence, record)| (fence, Some(record))))
     }
 
     /// What stands in the claim's directory. A name that is no number is
@@ -599,15 +661,18 @@ impl<F: Files, T: Timer, P: Presence> Claim<F, T, P> {
             // One that is gone since it was listed was cleared away by the
             // holder of a higher one.
             if let Some(bytes) = self.files.read(&path, MOST).await? {
-                if bytes.is_empty() {
-                    look.hollow.push(fence);
-                    continue;
+                match Record::read(&bytes) {
+                    Ok(record) => {
+                        look.standing.insert(fence, record);
+                    }
+                    Err(_) if Record::is_cut(&bytes) => look.unread.push(fence),
+                    Err(error) => {
+                        return Err(ClaimError::Foreign {
+                            path: path.as_str().to_owned(),
+                            error,
+                        });
+                    }
                 }
-                let record = Record::read(&bytes).map_err(|error| ClaimError::Foreign {
-                    path: path.as_str().to_owned(),
-                    error,
-                })?;
-                look.standing.insert(fence, record);
             }
         }
         Ok(look)
@@ -621,7 +686,38 @@ impl<F: Files, T: Timer, P: Presence> Claim<F, T, P> {
     }
 }
 
+/// What a person says the claim is taken from, whoever holds it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Seized {
+    Nothing,
+    /// The holder they saw under this number.
+    Held(Fence),
+    /// Somebody unknown, whose file at this number nobody can read.
+    Unread(Fence),
+}
+
+impl Seized {
+    /// Whether the holder that stands in `look` under `fence` is passed,
+    /// whether they live or not: the one that is named, and with an unread file
+    /// each below it. Its maker judged those over before it took the number,
+    /// and each finds itself overtaken by it as it next looks.
+    fn passes(self, look: &Look, fence: Fence) -> bool {
+        match self {
+            Self::Nothing => false,
+            Self::Held(from) => from == fence,
+            Self::Unread(from) => look.unread.contains(&from) && fence < from,
+        }
+    }
+}
+
 impl Look {
+    /// The number somebody unknown has: the highest, where its file is not
+    /// read. Below a higher number a file that is not read is nobody's: its
+    /// maker looks once it is written, and gives way to the higher.
+    fn unread(&self) -> Option<Fence> {
+        self.highest.filter(|highest| self.unread.contains(highest))
+    }
+
     /// Whether `held` is the highest there, and its file says what it wrote.
     fn is_held(&self, held: &Held) -> bool {
         self.highest == Some(held.fence)
