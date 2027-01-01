@@ -8,7 +8,8 @@
 [env]
 PYO3_BUILD_EXTENSION_MODULE = "1"
 
-# macOS refuses to link a library with symbols nobody defines unless it is
-# told they are looked up when it is loaded, as maturin tells it.
+# macOS refuses to link a program with symbols nobody defines unless it is
+# told they are looked up when it is loaded. build.rs tells it of the module
+# itself, in every build, and this of the tests of the crate.
 [target.'cfg(target_os = "macos")']
 rustflags = ["-C", "link-arg=-undefined", "-C", "link-arg=dynamic_lookup"]
