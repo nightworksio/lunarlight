@@ -2,7 +2,7 @@
 // the Rust crate's `Target` holds it, so that a gate that checks a path and the service that serves
 // it read the same one.
 
-import { longerThan, lossy, RefusedAt, utf8 } from '@nightworksio/lunarlight-shared';
+import { longerThan, lossy, RefusedAt, thrownAs, utf8 } from '@nightworksio/lunarlight-shared';
 import { UNRESERVED, percentDecode } from '@nightworksio/lunarlight-encoding';
 
 import { PercentError, percentDecodeText } from './percent.ts';
@@ -166,7 +166,7 @@ export class Target {
             try {
                 percentDecodeText(piece);
             } catch (error) {
-                throw new TargetError('text', start + (error as PercentError).at);
+                throw new TargetError('text', start + thrownAs(error, PercentError).at);
             }
         }
         for (const [start, segment] of this.#rawSegments()) {
