@@ -43,24 +43,22 @@ library="$(bindings/php/library.sh)"
 
 version="$(awk -F'"' '/^\[workspace.package\]/ { found = 1 } found && /^version/ { print $2; exit }' Cargo.toml)"
 failed=0
-# The parts of a component that a build may leave out, each registered with a
-# version of its own beside the component's.
-parts() {
-  case "$1" in
-    egress) echo egress-tokio ;;
-    webhook) echo webhook-sign ;;
-    *) ;;
-  esac
-}
+# What the extension carries: the features its layers and its default name,
+# each a component, or a part of one that a build may leave out, which is
+# registered with a version of its own beside the component's.
+layers='default|base|values|engines|edges|proof'
+carries="$(awk -v layers="^(${layers}) = " '
+  /^\[/ { within = $0 == "[features]" }
+  within && $0 ~ layers { sub(/^[^=]*=/, ""); gsub(/[^a-z0-9-]+/, "\n"); print }
+' bindings/php/Cargo.toml | grep . | grep -vxE "$layers" | sort -u)"
 carried=()
-for component in activitypub backoff cassette cbor ci clock cloudevents codegen codeowners config crawl crypto crypto-rustcrypto csv doctor egress gateway glob http ical ident ip json jsonld locale mail merge messageformat named oauth openid problem prose redact schedule secret shown socket sse statement token toml trace units webhook webpush yaml; do
-  if ! grep -q '^version.workspace = true' "crates/lunarlight-${component}/Cargo.toml"; then
+for component in $carries; do
+  manifest="crates/lunarlight-${component}/Cargo.toml"
+  if [[ -f "$manifest" ]] && ! grep -q '^version.workspace = true' "$manifest"; then
     echo "php: crates/lunarlight-${component} has a version of its own, and the extension registers the workspace's" >&2
     failed=1
   fi
-  for registered_as in "$component" $(parts "$component"); do
-    carried+=("LUNARLIGHT_$(tr '[:lower:]-' '[:upper:]_' <<<"$registered_as")_VERSION")
-  done
+  carried+=("LUNARLIGHT_$(tr '[:lower:]-' '[:upper:]_' <<<"$component")_VERSION")
 done
 # One PHP answers for all of them, a line to each: this runs for every mutant.
 # shellcheck disable=SC2016 # PHP's variables
