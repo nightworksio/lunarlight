@@ -103,6 +103,31 @@ pub(crate) fn shown(listed: &[Entry]) -> Vec<(&str, EntryKind)> {
         .collect()
 }
 
+/// Holds `list` to what a listing of `directory`, which holds one file whose
+/// name is no text, answers as it is told what to do with such a name.
+#[cfg(unix)]
+pub(crate) fn other_names_are_listed(
+    directory: &Path,
+    list: impl Fn(&Directory, usize) -> Result<Option<Vec<Entry>>, FilesError>,
+) {
+    std::fs::write(directory.join("a"), "x").unwrap();
+    let files = Directory::new(directory);
+    let passing = files.clone().with_no_text(NoText::PassedOver);
+    let named = [Entry::new("a", EntryKind::File)];
+    assert_eq!(list(&passing, 2).unwrap().unwrap(), named);
+    // What is passed over was read, and is held to the bound.
+    assert_eq!(list(&passing, 1), Err(FilesError::too_many(Place::Root, 1)));
+    let telling = files.with_no_text(NoText::Told);
+    let shown = Entry::no_text("caf\u{fffd}", EntryKind::File);
+    let [first] = named;
+    assert_eq!(list(&telling, 2).unwrap().unwrap(), [first, shown]);
+    // No path reaches one, so a walk leaves it out.
+    let walk = telling.walk_blocking(Place::Root, Walk::deep(), &Cursor::start());
+    let walked = walk.unwrap().unwrap();
+    let paths: Vec<&str> = walked.found().iter().map(|at| at.path().as_str()).collect();
+    assert_eq!(paths, ["a"]);
+}
+
 /// A file made new at `config/claim` below `root` by `create`, a
 /// platform's own way of making one, through the `calls` it makes it by.
 pub(crate) fn claimed<C>(
@@ -403,4 +428,14 @@ fn a_call_the_system_said_would_wait_cut_short_or_took_too_long_is_unavailable()
         assert_eq!(refused.reason(), reason, "{kind:?}");
         assert_eq!(refused.path(), "state/kept");
     }
+}
+
+#[test]
+fn a_file_the_system_stops_writing_over_is_said_to_be_written_in_part() {
+    let (_dir, root, _elsewhere) = project("overwrite-partial");
+    // Opened to be read alone, so the system refuses to write to it.
+    let file = File::open(root.join("config/kept.json")).unwrap();
+    let refused = overwritten(file, &below("config/kept.json"), b"x").unwrap_err();
+    assert_eq!(refused.reason(), FilesErrorKind::Partial);
+    assert_eq!(refused.path(), "config/kept.json");
 }

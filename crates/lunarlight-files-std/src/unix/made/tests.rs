@@ -8,11 +8,9 @@ use rustix::fd::OwnedFd;
 use rustix::fs::fstat;
 use rustix::io::Errno;
 
-use super::{
-    below_itself, create, create_open, created_new, make_directory, opened_new, rename, renamed,
-    taken,
-};
+use super::{create, create_open, created_new, make_directory, opened_new, rename, renamed, taken};
 use crate::Directory;
+use crate::below_itself;
 use crate::tests::{below, claimed, names, project, scratch, untouched};
 use crate::unix::tests::{mode, pipe};
 use crate::unix::{Calls, SYSTEM};
@@ -190,81 +188,71 @@ fn created_through(root: &Path, calls: &Calls<'_>) -> Result<bool, FilesError> {
     claimed(root, calls, created_new)
 }
 
+/// What a file system without the rename that refuses to replace answers.
+fn unplaced(_: &OwnedFd, _: &str, _: &OwnedFd, _: &str) -> rustix::io::Result<()> {
+    Err(Errno::INVAL)
+}
+
+/// What one without hard links answers, on Linux.
+fn unlinked(_: &OwnedFd, _: &str, _: &OwnedFd, _: &str) -> rustix::io::Result<()> {
+    Err(Errno::PERM)
+}
+
+/// A file system that has neither.
+const BARE: Calls<'static> = Calls {
+    place: &unplaced,
+    link: &unlinked,
+    ..SYSTEM
+};
+
 #[test]
-fn a_file_system_with_no_step_that_refuses_to_replace_is_unsupported_and_leaves_nothing() {
-    for unknown in [Errno::INVAL, Errno::NOSYS, Errno::NOTSUP] {
-        let (_dir, root, _elsewhere) = project("create-unsupported");
-        let put = move |_: &_, _: &str, _: &str| Err(unknown);
-        let refused = created_through(
-            &root,
-            &Calls {
-                put: &put,
-                ..SYSTEM
-            },
-        )
-        .unwrap_err();
-        assert_eq!(refused.reason(), FilesErrorKind::Unsupported, "{refused}");
-        assert_eq!(refused.path(), "config/claim");
-        assert!(
-            refused
-                .detail()
-                .starts_with("the file system has no step that refuses to replace: "),
-            "{refused}"
-        );
-        assert_eq!(names(&root.join("config")), ["kept.json"]);
+fn a_file_is_made_new_on_every_file_system_and_what_is_there_is_left() {
+    for calls in [
+        Calls {
+            place: &unplaced,
+            ..SYSTEM
+        },
+        BARE,
+    ] {
+        let (_dir, root, elsewhere) = project("create-fallen-back");
+        assert_eq!(created_through(&root, &calls), Ok(true));
+        let claim = root.join("config/claim");
+        assert_eq!(std::fs::read(&claim).unwrap(), b"ours");
+        assert_eq!(mode(&claim), 0o600);
+        assert_eq!(std::fs::metadata(&claim).unwrap().nlink(), 1);
+        assert_eq!(names(&root.join("config")), ["claim", "kept.json"]);
+
+        std::fs::write(&claim, "theirs").unwrap();
+        assert_eq!(created_through(&root, &calls), Ok(false));
+        assert_eq!(std::fs::read(&claim).unwrap(), b"theirs");
+
+        std::fs::remove_file(&claim).unwrap();
+        symlink(elsewhere.join("never-made"), &claim).unwrap();
+        assert_eq!(created_through(&root, &calls), Ok(false));
+        assert!(claim.is_symlink() && untouched(&elsewhere));
+
+        std::fs::remove_file(&claim).unwrap();
+        std::fs::create_dir(&claim).unwrap();
+        assert_eq!(created_through(&root, &calls), Ok(false));
+        assert_eq!(names(&claim), Vec::<String>::new());
+        assert_eq!(names(&root.join("config")), ["claim", "kept.json"]);
     }
 }
 
 #[test]
 fn a_step_the_platform_refuses_says_so_and_leaves_nothing() {
     let (_dir, root, _elsewhere) = project("create-refused");
-    let put = |_: &_, _: &str, _: &str| Err(Errno::IO);
+    let place = |_: &_, _: &str, _: &_, _: &str| Err(Errno::IO);
     let refused = created_through(
         &root,
         &Calls {
-            put: &put,
+            place: &place,
             ..SYSTEM
         },
     )
     .unwrap_err();
     assert_eq!(refused.reason(), FilesErrorKind::Refused, "{refused}");
     assert_eq!(names(&root.join("config")), ["kept.json"]);
-}
-
-#[test]
-fn a_step_that_is_a_link_leaves_one_name() {
-    let (_dir, root, _elsewhere) = project("create-linked");
-    let put = |here: &OwnedFd, name: &str, new: &str| {
-        rustix::fs::linkat(here, name, here, new, rustix::fs::AtFlags::empty())
-    };
-    assert_eq!(
-        created_through(
-            &root,
-            &Calls {
-                put: &put,
-                ..SYSTEM
-            }
-        ),
-        Ok(true)
-    );
-    assert_eq!(names(&root.join("config")), ["claim", "kept.json"]);
-    assert_eq!(
-        std::fs::metadata(root.join("config/claim"))
-            .unwrap()
-            .nlink(),
-        1
-    );
-    assert_eq!(
-        created_through(
-            &root,
-            &Calls {
-                put: &put,
-                ..SYSTEM
-            }
-        ),
-        Ok(false)
-    );
-    assert_eq!(names(&root.join("config")), ["claim", "kept.json"]);
 }
 
 #[test]
@@ -279,11 +267,11 @@ fn a_file_made_new_whose_directory_cannot_be_flushed_is_named_in_place() {
         },
     )
     .unwrap_err();
-    assert_eq!(refused.reason(), FilesErrorKind::Refused);
+    assert_eq!(refused.reason(), FilesErrorKind::Unflushed);
     assert!(
         refused
             .detail()
-            .starts_with("the file is in place, and its directory was not flushed: "),
+            .starts_with("its directory was not flushed: "),
         "{refused}"
     );
     assert_eq!(std::fs::read(root.join("config/claim")).unwrap(), b"ours");
@@ -310,29 +298,19 @@ fn a_name_taken_is_not_flushed_for() {
 }
 
 #[test]
-fn each_answer_of_the_step_is_read_as_taken_unsupported_or_refused() {
+fn each_answer_of_the_step_is_read_as_taken_or_refused() {
     let path = below("config/claim");
-    assert_eq!(taken(&path, Ok(())), Ok(false));
-    assert_eq!(taken(&path, Err(Errno::EXIST)), Ok(true));
-    assert_eq!(taken(&path, Err(Errno::NOTEMPTY)), Ok(true));
-    for unknown in [Errno::INVAL, Errno::NOSYS, Errno::NOTSUP] {
-        assert_eq!(
-            reason(taken(&path, Err(unknown))),
-            FilesErrorKind::Unsupported
-        );
+    assert_eq!(taken(&path, Ok(7)), Ok(Some(7)));
+    assert_eq!(taken::<()>(&path, Err(Errno::EXIST)), Ok(None));
+    assert_eq!(taken::<()>(&path, Err(Errno::NOTEMPTY)), Ok(None));
+    for (errno, why) in [
+        (Errno::INVAL, FilesErrorKind::Refused),
+        (Errno::ACCESS, FilesErrorKind::Refused),
+        (Errno::NOENT, FilesErrorKind::Absent),
+        (Errno::LOOP, FilesErrorKind::Escaped),
+    ] {
+        assert_eq!(reason(taken::<()>(&path, Err(errno))), why, "{errno:?}");
     }
-    assert_eq!(
-        reason(taken(&path, Err(Errno::ACCESS))),
-        FilesErrorKind::Refused
-    );
-    assert_eq!(
-        reason(taken(&path, Err(Errno::NOENT))),
-        FilesErrorKind::Absent
-    );
-    assert_eq!(
-        reason(taken(&path, Err(Errno::LOOP))),
-        FilesErrorKind::Escaped
-    );
 }
 
 #[test]
@@ -779,22 +757,47 @@ fn renamed_through(root: &Path, calls: &Calls<'_>) -> Result<bool, FilesError> {
 }
 
 #[test]
-fn a_move_the_file_system_has_no_step_for_is_unsupported_and_moves_nothing() {
-    let (_dir, root, _elsewhere) = project("move-unsupported");
-    let place = |_: &_, _: &str, _: &_, _: &str| Err(Errno::INVAL);
-    let refused = renamed_through(
-        &root,
-        &Calls {
-            place: &place,
+fn a_file_or_a_directory_is_moved_on_every_file_system_and_never_over_anything() {
+    for calls in [
+        Calls {
+            place: &unplaced,
             ..SYSTEM
         },
-    )
-    .unwrap_err();
-    assert_eq!(refused.reason(), FilesErrorKind::Unsupported);
-    assert_eq!(refused.path(), "config/kept.json");
-    assert!(root.join("config/kept.json").is_file());
-    assert_eq!(names(&root.join("moved")), Vec::<String>::new());
+        BARE,
+    ] {
+        let (_dir, root, _elsewhere) = project("move-fallen-back");
+        let files = Directory::new(&root);
+        let moves = |from: &str, to: &str| {
+            let (from, to) = (below(from), below(to));
+            renamed(&files, &from, &to, Kept::OWNER, &|| (), &calls)
+        };
+        assert_eq!(moves("config/kept.json", "config/b"), Ok(true));
+        assert_eq!(names(&root.join("config")), ["b"]);
+        assert_eq!(std::fs::read(root.join("config/b")).unwrap(), b"state");
+        assert_eq!(moves("config", "settings"), Ok(true));
+        assert_eq!(names(&root), ["settings"]);
+        assert_eq!(std::fs::read(root.join("settings/b")).unwrap(), b"state");
 
+        std::fs::write(root.join("other"), "other").unwrap();
+        std::fs::create_dir(root.join("empty")).unwrap();
+        for (from, to) in [
+            ("settings/b", "other"),
+            ("settings/b", "empty"),
+            ("settings/b", "settings/b"),
+            ("settings", "other"),
+            ("settings", "empty"),
+        ] {
+            assert_eq!(moves(from, to), Ok(false), "{from} to {to}");
+        }
+        assert_eq!(names(&root), ["empty", "other", "settings"]);
+        assert_eq!(std::fs::read(root.join("other")).unwrap(), b"other");
+        assert_eq!(std::fs::read(root.join("settings/b")).unwrap(), b"state");
+    }
+}
+
+#[test]
+fn a_move_the_platform_refuses_says_so_and_moves_nothing() {
+    let (_dir, root, _elsewhere) = project("move-refused");
     let denied = |_: &_, _: &str, _: &_, _: &str| Err(Errno::ACCESS);
     let refused = renamed_through(
         &root,
@@ -804,6 +807,77 @@ fn a_move_the_file_system_has_no_step_for_is_unsupported_and_moves_nothing() {
         },
     );
     assert_eq!(reason(refused), FilesErrorKind::Refused);
+    assert!(root.join("config/kept.json").is_file());
+    assert_eq!(names(&root.join("moved")), Vec::<String>::new());
+}
+
+#[test]
+fn what_was_swapped_in_for_what_is_moved_stays_at_its_name_on_every_file_system() {
+    for calls in [
+        Calls {
+            place: &unplaced,
+            ..SYSTEM
+        },
+        BARE,
+    ] {
+        let (dir, root, _elsewhere) = project("move-race-fallen-back");
+        let aside = dir.path().join("aside.json");
+        let swap = || {
+            std::fs::rename(root.join("config/kept.json"), &aside).unwrap();
+            std::fs::write(root.join("config/kept.json"), "theirs").unwrap();
+        };
+        let (from, to) = (below("config/kept.json"), below("landed.json"));
+        let files = Directory::new(&root);
+        let moved = renamed(&files, &from, &to, Kept::OWNER, &swap, &calls);
+        assert_eq!(reason(moved), FilesErrorKind::Escaped);
+        assert_eq!(names(&root), ["config"]);
+        let left = std::fs::read(root.join("config/kept.json")).unwrap();
+        assert_eq!(left, b"theirs");
+    }
+}
+
+#[test]
+fn a_file_written_at_the_old_name_while_it_is_moved_by_a_link_stays() {
+    let (_dir, root, _elsewhere) = project("move-linked-replaced");
+    let old = root.join("config/kept.json");
+    let link = |from: &OwnedFd, name: &str, to: &OwnedFd, new: &str| {
+        (SYSTEM.link)(from, name, to, new)?;
+        std::fs::remove_file(&old).unwrap();
+        std::fs::write(&old, "newer").unwrap();
+        Ok(())
+    };
+    let calls = Calls {
+        place: &unplaced,
+        link: &link,
+        ..SYSTEM
+    };
+    assert_eq!(renamed_through(&root, &calls), Ok(true));
+    assert_eq!(std::fs::read(&old).unwrap(), b"newer");
+    let moved = std::fs::read(root.join("moved/kept.json")).unwrap();
+    assert_eq!(moved, b"state");
+}
+
+#[test]
+fn a_file_whose_old_name_cannot_be_taken_away_is_not_moved() {
+    if rustix::process::geteuid().is_root() {
+        return;
+    }
+    let (_dir, root, _elsewhere) = project("move-linked-refused");
+    let config = root.join("config");
+    let closed = |bits| {
+        std::fs::set_permissions(&config, std::os::unix::fs::PermissionsExt::from_mode(bits))
+            .unwrap();
+    };
+    closed(0o500);
+    let calls = Calls {
+        place: &unplaced,
+        ..SYSTEM
+    };
+    let refused = renamed_through(&root, &calls);
+    closed(0o700);
+    assert_eq!(reason(refused), FilesErrorKind::Refused);
+    assert_eq!(names(&root.join("moved")), Vec::<String>::new());
+    assert_eq!(std::fs::read(config.join("kept.json")).unwrap(), b"state");
 }
 
 #[test]
@@ -826,11 +900,11 @@ fn a_move_whose_directories_cannot_be_flushed_is_named_as_moved() {
             },
         )
         .unwrap_err();
-        assert_eq!(refused.reason(), FilesErrorKind::Refused, "{unflushed}");
+        assert_eq!(refused.reason(), FilesErrorKind::Unflushed, "{unflushed}");
         assert!(
             refused
                 .detail()
-                .starts_with("it is moved, and a directory was not flushed: "),
+                .starts_with("its directory was not flushed: "),
             "{refused}"
         );
         assert_eq!(
@@ -859,4 +933,171 @@ fn a_move_that_found_the_name_taken_flushes_nothing() {
     );
     assert_eq!(moved, Ok(false));
     assert_eq!(flushed.get(), 0);
+}
+
+/// What root was asked to give away: the number of each file, and to whom.
+type Given = std::cell::RefCell<Vec<(u64, u32, u32)>>;
+
+/// Calls as root makes them, which note in `given` what they give away.
+fn as_root(
+    given: &Given,
+) -> impl Fn(&OwnedFd, rustix::fs::Uid, rustix::fs::Gid) -> rustix::io::Result<()> + '_ {
+    |file, owner, group| {
+        let number = std::fs::File::from(file.try_clone().unwrap())
+            .metadata()
+            .unwrap()
+            .ino();
+        given
+            .borrow_mut()
+            .push((number, owner.as_raw(), group.as_raw()));
+        Ok(())
+    }
+}
+
+#[test]
+fn what_root_makes_goes_to_the_owner_of_the_directory_it_is_in() {
+    let (_dir, root, _elsewhere) = project("inherit");
+    let given = Given::default();
+    let fchown = as_root(&given);
+    let calls = Calls {
+        writer: &|| rustix::fs::Uid::ROOT,
+        fchown: &fchown,
+        ..SYSTEM
+    };
+    let files = Directory::new(&root);
+    let kept = Kept::OWNER.inheriting_owner(true);
+    let at = below("made/claim");
+    let made = created_new(&files, &at, b"ours", kept, &|| (), &calls);
+    assert_eq!(made, Ok(true));
+    let opened = opened_new(&files, &below("made/open"), kept, &|| (), &calls);
+    assert!(opened.unwrap().is_some());
+    let directory = super::made_directory(&files, &below("made/in"), kept, &|| (), &calls);
+    assert_eq!(directory, Ok(true));
+
+    let owner = std::fs::metadata(&root).unwrap();
+    let to = |path: &str| {
+        let made = std::fs::metadata(root.join(path)).unwrap();
+        (made.ino(), owner.uid(), owner.gid())
+    };
+    let all = ["made", "made/claim", "made/open", "made/in"].map(to);
+    assert_eq!(*given.borrow(), all);
+
+    // Nobody else gives anything away, and root does where it is asked.
+    given.borrow_mut().clear();
+    let person = Calls {
+        writer: &|| rustix::fs::Uid::from_raw(rustix::process::geteuid().as_raw().max(1)),
+        fchown: &fchown,
+        ..SYSTEM
+    };
+    let loose = kept.owning(false);
+    for (name, kept, calls) in [
+        ("made/person", loose, &person),
+        ("made/root", Kept::PRIVATE, &calls),
+    ] {
+        let made = created_new(&files, &below(name), b"", kept, &|| (), calls);
+        assert_eq!(made, Ok(true), "{name}");
+    }
+    assert!(given.borrow().is_empty());
+}
+
+#[test]
+fn a_file_that_cannot_be_given_away_is_not_made() {
+    let (_dir, root, _elsewhere) = project("inherit-refused");
+    let calls = Calls {
+        writer: &|| rustix::fs::Uid::ROOT,
+        fchown: &|_, _, _| Err(Errno::PERM),
+        ..SYSTEM
+    };
+    let files = Directory::new(&root);
+    let kept = Kept::PRIVATE.inheriting_owner(true);
+    let made = created_new(&files, &below("config/a"), b"", kept, &|| (), &calls);
+    assert_eq!(reason(made), FilesErrorKind::Refused);
+    let opened = opened_new(&files, &below("config/a"), kept, &|| (), &calls);
+    assert_eq!(reason(opened), FilesErrorKind::Refused);
+    assert_eq!(names(&root.join("config")), ["kept.json"]);
+}
+
+#[test]
+fn root_trusts_the_owner_of_the_root_where_it_gives_to_them_and_only_then() {
+    if rustix::process::geteuid().is_root() {
+        // Nobody else owns a directory here to tell the two apart by.
+        return;
+    }
+    let (_dir, root, _elsewhere) = project("inherit-owned");
+    let calls = Calls {
+        writer: &|| rustix::fs::Uid::ROOT,
+        fchown: &|_, _, _| Ok(()),
+        ..SYSTEM
+    };
+    let make = |files: &Directory, name: &str, kept| {
+        created_new(files, &below(name), b"", kept, &|| (), &calls)
+    };
+    let files = Directory::new(&root);
+    let giving = Kept::OWNER.inheriting_owner(true);
+    assert_eq!(make(&files, "config/a", giving), Ok(true));
+    // The directory is the person's, and what root keeps is its own.
+    let kept = make(&files, "config/b", Kept::OWNER);
+    assert_eq!(reason(kept), FilesErrorKind::NotOwned);
+    let system = Directory::new("/");
+    let usr = below("usr");
+    let own = super::made_directory(&system, &usr, Kept::OWNER, &|| (), &calls);
+    assert_eq!(own, Ok(false));
+    // And one of neither is nobody's that is trusted: the root here is the
+    // system's, and the directory below it the person's.
+    let path = root.join("config/c");
+    let from_the_top = path.to_str().unwrap().trim_start_matches('/');
+    let theirs = make(&system, from_the_top, giving);
+    assert_eq!(reason(theirs), FilesErrorKind::NotOwned);
+}
+
+#[test]
+fn another_directory_put_where_root_made_one_is_not_given_away() {
+    let (_dir, root, _elsewhere) = project("inherit-swapped");
+    // What its owner had there takes the place of the one that was made.
+    let make = |here: &OwnedFd, name: &str, bits| {
+        (SYSTEM.make)(here, name, bits)?;
+        std::fs::write(root.join(name).join("theirs"), "theirs").unwrap();
+        Ok(())
+    };
+    let calls = Calls {
+        make: &make,
+        writer: &|| rustix::fs::Uid::ROOT,
+        fchown: &|_, _, _| panic!("nothing is given away"),
+        ..SYSTEM
+    };
+    let files = Directory::new(&root);
+    let kept = Kept::PRIVATE.inheriting_owner(true);
+    let swapped = created_new(&files, &below("made/a"), b"", kept, &|| (), &calls);
+    assert_eq!(reason(swapped), FilesErrorKind::Escaped);
+    assert_eq!(names(&root.join("made")), ["theirs"]);
+    // One that stood there is opened, and neither given away nor refused.
+    let there = super::made_directory(&files, &below("config"), kept, &|| (), &calls);
+    assert_eq!(there, Ok(false));
+}
+
+#[test]
+fn modes_left_to_the_umask_are_those_the_system_makes() {
+    use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
+    let (_dir, root, _elsewhere) = project("umask");
+    std::fs::File::options()
+        .write(true)
+        .create_new(true)
+        .mode(0o666)
+        .open(root.join("file"))
+        .unwrap();
+    let mut builder = std::fs::DirBuilder::new();
+    builder.mode(0o777).create(root.join("directory")).unwrap();
+    let calls = Calls {
+        fchmod: &|_, _| panic!("the system made the mode"),
+        ..SYSTEM
+    };
+    let kept = Kept::SHARED
+        .with_file_mode(0o666)
+        .with_directory_mode(0o777)
+        .narrowed_by_umask(true);
+    let files = Directory::new(&root);
+    let made = created_new(&files, &below("made/new"), b"", kept, &|| (), &calls);
+    assert_eq!(made, Ok(true));
+    assert_eq!(mode(&root.join("made")), mode(&root.join("directory")));
+    assert_eq!(mode(&root.join("made/new")), mode(&root.join("file")));
 }

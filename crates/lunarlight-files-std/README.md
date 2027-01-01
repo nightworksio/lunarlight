@@ -26,6 +26,16 @@ later may pass; every other is refused in its words.
   new one whole, a crash keeps one of them, and a link standing at the
   name is replaced and not written through. A write that fails takes its
   own file away.
+- Where the directory alone could not be flushed, the file is in its
+  place and the refusal is
+  `FilesErrorKind::Unflushed`:
+  it may not survive a power cut. After any other refusal of a write the
+  old file is there as it was.
+- What root makes is root's, unless the write asks for the owner of its
+  directory (`Kept::inheriting_owner`). Then a file, and each directory
+  made on the way, is given the owner and the group of the directory it
+  is in, by its own handle, and a file before it has its name. So nothing
+  that was put at a name meanwhile is given away.
 - The hidden name is `.<name>.<writer>.<process>.<count>.writing`, the
   file's own name cut where that would be too long. The writer is who
   `Directory::writing_as` says the program is, and `_` where nothing
@@ -45,14 +55,19 @@ later may pass; every other is refused in its words.
   piece, and refused as changed: by when it was last written, as finely as
   the file system keeps that, and by its length.
 - A removal takes the name away through its directory's handle.
+- A file is written over where it stands by
+  `Directory::overwrite_blocking` alone, for one that cannot be
+  replaced: through no link, once its handle is known to be of a plain
+  file. That one write may be seen half done.
 - A file made only where none is is written whole under a hidden name,
-  as a write's is, and given its own name in one step that refuses to
+  as a write's is, and given its own name by a step that refuses to
   replace: of two callers one wins, and whatever stands at the name, a
   link among it, is left as it is.
 - A move is one rename between the handles of the two directories that
-  refuses to replace. What is moved is looked at first and refused
-  unless it is a plain file or a directory, and what landed is held to
-  what was looked at and put back where anything else was swapped in.
+  refuses to replace, where the file system has it. What is moved is
+  looked at first and refused unless it is a plain file or a directory,
+  and what landed is held to what was looked at and put back where
+  anything else was swapped in.
 - A directory is made through the handle of the one above it and opened
   as every step is, so a file or a link at its name is refused.
 - A directory is taken away through the handle of the one above it,
@@ -65,7 +80,9 @@ later may pass; every other is refused in its words.
   refused.
 - A listing reads the names of a directory reached as every step is,
   holds them to a bound as it reads, and names what stands at each
-  without following it.
+  without following it. One of a directory with a name that is no text is
+  refused, unless `Directory::with_no_text` has such a name passed
+  over or told.
 - A walk lists the directory and, where it goes deep, each directory
   below it in turn, and names the files in the order of the bytes of
   their paths, a page at a time. A link, a pipe or a device is named
@@ -73,7 +90,8 @@ later may pass; every other is refused in its words.
   among them, and nothing is read through one. A page reads the names
   of the directories on its way again, within twice as many names as
   the walk names files, and a name that is no text refuses the walk
-  as it refuses a listing. The cursor of a page is bound to the root's
+  as it refuses a listing, or is left out where a listing does not
+  refuse it. The cursor of a page is bound to the root's
   path as it was given, which is written in no cursor.
 
 Beside the ports, `Directory::create_open` makes a file only where none
@@ -111,16 +129,43 @@ holds one is refused, or the entry is passed over and told, as
 Unpacking stops at the first entry that is refused, and what it made
 stays: unpack into a directory of its own, then move it into place.
 
+## Where no rename refuses to replace
+
+Linux and Apple's systems have a rename that refuses to replace, and a
+file system may still not know it, as NFS does not. There, and on every
+other platform, a file made only where none is and a move take the next
+of these that the file system has. None of them replaces what stands at
+the name, and none shows a file half written.
+
+1. **A hard link**, for a file. It has both names until the old one is
+   taken away, which is the next step.
+   - A crash between the two leaves both. Of a file made new the old one
+     is its hidden name, which a sweep takes away, and a read of the file
+     takes no notice of it. Of a move both are the file, whole, and the
+     move asked again answers that its name is taken.
+   - A file moved so has two names for that moment, and a read that
+     refuses such a file refuses it.
+2. **The name taken first**, by an empty file or directory made only
+   where nothing stands, and then the rename over that. It is for a
+   directory, which has no hard links, and for a file system without
+   them, as FAT.
+   - For that moment a reader finds the file empty, or the directory, and
+     a crash there leaves it so. What was to be moved stands whole at its
+     old name. The name is taken from then on, until somebody removes
+     what is empty.
+   - Whoever writes over the empty file in that moment is looked for, and
+     what they wrote is left. Between that look and the rename nothing
+     holds them off, so of two writers in that moment the last one stands.
+     A directory is renamed over an empty one alone, which the system
+     holds to.
+
 ## Each platform
 
 - **Unix** gets all of the above, through `openat`, `mkdirat`, `renameat`
   and `unlinkat` with `O_NOFOLLOW`, `O_NONBLOCK` and `O_CLOEXEC`. The
   step that refuses to replace is `renameat2` with `RENAME_NOREPLACE` on
-  Linux and `renameatx_np` with `RENAME_EXCL` on Apple's systems; a file
-  system that has neither refuses a move and a file made only where none
-  is as unsupported. Any other Unix has no such rename: a move is
-  refused as unsupported there, and a file is made only where none is by
-  a hard link from its hidden name, so it has two names for a moment.
+  Linux and `renameatx_np` with `RENAME_EXCL` on Apple's systems. No
+  other Unix has one.
 - **Windows** has no flag that refuses a link on the way, so each step
   there is looked at first and refused where it is a link, a junction
   among them: a link put on the way between the look and the open is not
@@ -129,13 +174,21 @@ stays: unpack into a directory of its own, then move it into place.
   itself too, which finds its name taken, so the last step has no such
   moment: a link that points at nothing has no file made where it points.
   A mode means nothing there and is not set, whose a directory is is not
-  asked, and a file's names are not counted: the access list a file takes
-  from its directory says who reads it. A rename replaces the target, and
-  the directory is not flushed, which Windows has no call for. The
-  standard library has no rename that refuses to replace, so a move is
-  refused as unsupported, and a file is made only where none is by a
-  hard link from its hidden name, which a file system without hard links
-  refuses.
+  asked and nothing is given away, and a file's names are not counted:
+  the access list a file takes from its directory says who reads it.
+- **Windows' renames** replace: the standard library asks for that, and
+  has no safe call that does not. So a file made new and a file moved
+  take the hard link, which `CreateHardLinkW` makes on NTFS and refuses
+  where the name exists. FAT has none, and ReFS has none in its older
+  versions: there the name is taken first, as it is for every directory.
+  A rename goes over an empty directory from Windows 10 1607 on, on a file system that knows
+  such a rename, NTFS among them: anywhere else a directory is not
+  moved, and is refused with nothing changed.
+- **Windows flushes no directory**, and has no call for it that the
+  standard library makes. The bytes of a file are flushed before it has
+  its name. That the name itself is on the disk is not known, so what is
+  answered as written there is in its place and may not survive a power
+  cut, and no refusal says so.
 - **Any other platform**, WASI among them, is read the way Windows is,
   with no flag for the last step either.
 - **Every platform but Unix** also holds each segment of a path, as it
@@ -153,9 +206,10 @@ Windows itself: a link and a junction on the way and at a name, a link
 that points at nothing, and the names it does not take as a file's.
 
 The way Windows is walked is tested on Unix too, with what the platform
-answers there given by the test. Modes, whose a directory is, pipes, a
-file's names counted and a move are Unix's, and tested there alone.
-Nothing is run on WASI.
+answers there given by the test. Modes, whose a directory is, pipes and
+a file's names counted are Unix's, and tested there alone. What root
+gives away, and a file system without one of the steps above, are calls a
+test answers. Nothing is run on WASI.
 
 ## Waiting
 

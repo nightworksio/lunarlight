@@ -215,6 +215,7 @@ mod tests {
             files.write_blocking(&hidden, b"", Kept::PRIVATE).err(),
             files.create_blocking(&hidden, b"", Kept::PRIVATE).err(),
             files.create_open(&hidden, Kept::PRIVATE).err(),
+            files.overwrite_blocking(&hidden, b"").err(),
             files.stage_blocking(&hidden, Kept::PRIVATE).err(),
             files.rename_blocking(&kept, &hidden, Kept::PRIVATE).err(),
         ];
