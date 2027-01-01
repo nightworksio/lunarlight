@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Native\Tests;
 
 use Error;
+use Lunarlight\Tests\Support\Alone;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -28,9 +29,6 @@ final class FaultTest extends TestCase
 
     /** What the thread `panickedOnAnotherThread` starts panics with. */
     private const string ELSEWHERE = 'a thread PHP runs no request on panicked';
-
-    /** The variable `vectors.sh` names the library the suite loads in. */
-    private const string LIBRARY = 'LUNARLIGHT_PHP_LIBRARY';
 
     /** @return array<string, array{string}> */
     public static function functions(): array
@@ -78,7 +76,7 @@ final class FaultTest extends TestCase
     #[DataProvider('functions')]
     public function testAPanicWritesNothingToStandardError(string $function): void
     {
-        [$answered, $written] = self::ranAlone(sprintf(
+        [$answered, $written] = Alone::ran(sprintf(
             'try { %s(); } catch (Error $error) { echo $error::class, ": ", $error->getMessage(); }',
             $function,
         ));
@@ -88,7 +86,7 @@ final class FaultTest extends TestCase
 
     public function testAPanicNotTheExtensionsIsToldByTheHookBeforeIt(): void
     {
-        [$answered, $written] = self::ranAlone(
+        [$answered, $written] = Alone::ran(
             'Lunarlight\Native\Tests\panickedOnAnotherThread(); echo "answered";',
         );
         self::assertSame('answered', $answered);
@@ -101,7 +99,7 @@ final class FaultTest extends TestCase
 
     public function testAPanicOfTheExtensionAfterOneNotItsIsStillSaidInNoWords(): void
     {
-        [$answered, $written] = self::ranAlone(
+        [$answered, $written] = Alone::ran(
             'Lunarlight\Native\Tests\panickedOnAnotherThread();'
             . ' try { Lunarlight\Native\Tests\panickedWhereExtPhpRsCatches(); }'
             . ' catch (Error $error) { echo $error->getMessage(); }',
@@ -109,32 +107,5 @@ final class FaultTest extends TestCase
         self::assertSame(self::SAID, $answered);
         self::assertStringContainsString(self::ELSEWHERE, $written);
         self::assertStringNotContainsString(self::PANICKED_WITH, $written);
-    }
-
-    /**
-     * What a PHP of its own, with the extension and nothing else loaded, writes to its output and
-     * to standard error as it runs `$code`; it ends as a run that succeeded.
-     *
-     * @return array{string, string}
-     */
-    private static function ranAlone(string $code): array
-    {
-        $library = getenv(self::LIBRARY);
-        self::assertIsString($library, self::LIBRARY . ' names no library');
-        $php = proc_open(
-            [PHP_BINARY, '-n', '-d', "extension={$library}", '-r', $code],
-            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
-            $pipes,
-        );
-        self::assertIsResource($php);
-        $answered = stream_get_contents($pipes[1]);
-        $written = stream_get_contents($pipes[2]);
-        fclose($pipes[1]);
-        fclose($pipes[2]);
-        self::assertSame(0, proc_close($php));
-        self::assertIsString($answered);
-        self::assertIsString($written);
-
-        return [$answered, $written];
     }
 }

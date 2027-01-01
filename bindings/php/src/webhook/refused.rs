@@ -15,14 +15,13 @@ use ext_php_rs::zend::ce;
 use lunarlight_withheld::withheld_text;
 
 use super::enums::{Reason, Timing, told};
-use crate::entries;
-use crate::failure;
 use crate::openid::refusing::{self, Refusing};
 #[cfg(feature = "problem")]
 use crate::problem::made::explained_if_made;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
 use crate::thrown::Made;
+use crate::{calling, entries, failure};
 
 /// Why a delivery is refused. Answer every one the same way, such as with
 /// a 401, and keep the reason for your own log.
@@ -130,7 +129,7 @@ pub(crate) fn unkept(failed: &ZendObject) -> Result<Made<Refused>, PhpException>
         return Err(failure::type_error("what failed is a Throwable"));
     }
     let class = failed.get_class_name().map_err(PhpException::from)?;
-    let message = failed.try_call_method("getMessage", vec![]).ok();
+    let message = calling::method(failed, "getMessage", vec![]).ok();
     let message = message.ok_or_else(failure::thrown)?;
     let message = message.str().unwrap_or_default();
     let said = withheld_text(&format!("{class}: {message}"));

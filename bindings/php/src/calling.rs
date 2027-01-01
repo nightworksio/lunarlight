@@ -1,0 +1,62 @@
+//! The one way into PHP's code: a callable called, an object's method, or a
+//! class asked for by its name, which an autoloader may have to load.
+//!
+//! A fatal error of PHP's jumps out of the code it is met in, to where the
+//! engine last said it would catch one, and runs no destructor of the frames
+//! it passes: a secret on the extension's stack is then neither wiped nor
+//! freed. So each call here is a place the engine catches one, and what was
+//! caught goes on through the extension's frames as a panic does, which
+//! drops what each holds, and is handed to PHP as the fatal error it is
+//! where the handler ends (`fault`). `lunarlight-arch` holds every file of
+//! the extension to these, as a call made another way is one a jump passes.
+
+use std::panic::AssertUnwindSafe;
+
+use ext_php_rs::convert::IntoZvalDyn;
+use ext_php_rs::error::Result;
+#[cfg(calling_method)]
+use ext_php_rs::types::ZendObject;
+use ext_php_rs::types::{ZendCallable, Zval};
+#[cfg(calling_class)]
+use ext_php_rs::zend::ClassEntry;
+use ext_php_rs::zend::{ExecutorGlobals, try_catch};
+
+/// What `callable` answers for `arguments`.
+///
+/// # Errors
+///
+/// That it cannot be called, or threw, and then what it threw is pending.
+pub(crate) fn call(callable: &ZendCallable<'_>, arguments: Vec<&dyn IntoZvalDyn>) -> Result<Zval> {
+    guarded(|| callable.try_call(arguments))
+}
+
+#[cfg(calling_method)]
+/// What the method `name` of `object` answers for `arguments`. What it
+/// threw is pending after, and its answer is then null.
+///
+/// # Errors
+///
+/// That `object` has no such method.
+pub(crate) fn method(
+    object: &ZendObject,
+    name: &str,
+    arguments: Vec<&dyn IntoZvalDyn>,
+) -> Result<Zval> {
+    guarded(|| object.try_call_method(name, arguments))
+}
+
+#[cfg(calling_class)]
+/// The class `name`, loaded where it is not yet, or none where PHP has none.
+pub(crate) fn class(name: &str) -> Option<&'static ClassEntry> {
+    guarded(|| ClassEntry::try_find(name))
+}
+
+/// What `work` answers, which calls PHP and holds nothing that is to be
+/// dropped or wiped: a fatal error of PHP's jumps past it.
+fn guarded<T>(work: impl FnOnce() -> T) -> T {
+    // PHP forgets which function it is in as it jumps, and this one goes on.
+    let running = ExecutorGlobals::get().current_execute_data;
+    // No code of the extension's own runs in `work`, and what PHP runs there
+    // of the extension's catches its own panics, so a jump is what fails.
+    try_catch(AssertUnwindSafe(work)).unwrap_or_else(|_| crate::fault::jumped(running))
+}

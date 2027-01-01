@@ -22,7 +22,7 @@ use ext_php_rs::types::{ClassRef, ZendCallable, ZendHashTable, ZendObject, Zval}
 use super::refusal::Refusal as _;
 use super::{HttpError, Request, Response, SessionError, held, held_by};
 use crate::thrown::made_by_factories;
-use crate::{failure, interface};
+use crate::{calling, failure, interface};
 
 /// The name of the interface an application's flow implements.
 const FLOW: &str = "Lunarlight\\Http\\Flow";
@@ -180,7 +180,7 @@ impl<'a> Asked<'a> {
     /// `Request`. A `Flow` has the method, so the call is made, and what it
     /// throws is PHP's to throw.
     fn started(&self) -> Result<lunarlight_http::Request, PhpException> {
-        let started = self.flow.0.try_call_method("start", vec![]).ok();
+        let started = calling::method(self.flow.0, "start", vec![]).ok();
         let started = started.ok_or_else(failure::thrown)?;
         held_by(
             &started,
@@ -211,7 +211,7 @@ impl lunarlight_http::Flow for Asked<'_> {
             .into_zval(false)
             .map_err(PhpException::from)?;
         // As in `started()`.
-        let answered = self.flow.0.try_call_method("answer", vec![&response]).ok();
+        let answered = calling::method(self.flow.0, "answer", vec![&response]).ok();
         let answered = answered.ok_or_else(failure::thrown)?;
         let step = answered.extract::<ClassRef<Step>>();
         let step = step.ok_or_else(|| failure::type_error("a flow answers a Step"))?;
@@ -252,7 +252,7 @@ where
             return Err(HttpError::thrown(refused));
         }
         let asked = Request(Some(request)).into_zval(false)?;
-        let answered = send.try_call(vec![&asked]).map_err(|_| failure::thrown())?;
+        let answered = calling::call(&send, vec![&asked]).map_err(|_| failure::thrown())?;
         let wanted = "the sender answered no Response";
         let response = held_by(&answered, wanted, |response: &Response| response.0.as_ref())?;
         told()?;

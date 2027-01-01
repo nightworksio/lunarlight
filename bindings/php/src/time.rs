@@ -2,10 +2,9 @@
 
 use ext_php_rs::exception::PhpException;
 use ext_php_rs::types::Zval;
-use ext_php_rs::zend::ClassEntry;
 use jiff::Timestamp;
 
-use crate::{failure, php};
+use crate::{calling, failure, php};
 
 #[cfg(time_told)]
 /// The instant `clock` tells, a `Lunarlight\Clock\Clock` or a PSR-20
@@ -33,7 +32,7 @@ pub(crate) fn told(clock: Option<&Zval>) -> Result<Timestamp, PhpException> {
         .filter(|clock| {
             CLOCKS
                 .iter()
-                .filter_map(|name| ClassEntry::try_find(name))
+                .filter_map(|name| calling::class(name))
                 .any(|entry| clock.instance_of(entry))
         })
         .ok_or_else(|| {
@@ -41,7 +40,7 @@ pub(crate) fn told(clock: Option<&Zval>) -> Result<Timestamp, PhpException> {
                 "a Lunarlight\\Clock\\Clock or a Psr\\Clock\\ClockInterface was expected",
             )
         })?;
-    let now = clock.try_call_method("now", vec![])?;
+    let now = calling::method(clock, "now", vec![])?;
     // What `now()` threw is still pending, and PHP throws it as it is, in
     // place of the refusal of the nothing it answered.
     instant(Some(&now))
@@ -66,15 +65,14 @@ pub(crate) fn instant(when: Option<&Zval>) -> Result<Timestamp, PhpException> {
     let date = when
         .object()
         .filter(|date| {
-            ClassEntry::try_find("DateTimeInterface").is_some_and(|entry| date.instance_of(entry))
+            calling::class("DateTimeInterface").is_some_and(|entry| date.instance_of(entry))
         })
         .ok_or_else(|| failure::type_error("a DateTimeInterface was expected"))?;
     let unreadable = |what: &str| failure::failed("the date cannot be read", what);
-    let seconds = date
-        .try_call_method("getTimestamp", vec![])?
+    let seconds = calling::method(date, "getTimestamp", vec![])?
         .long()
         .ok_or_else(|| unreadable("getTimestamp() answered no whole number"))?;
-    let micros = php::text(&date.try_call_method("format", vec![&"u"])?)?;
+    let micros = php::text(&calling::method(date, "format", vec![&"u"])?)?;
     let micros: i32 = std::str::from_utf8(&micros)
         .ok()
         .and_then(|micros| micros.parse().ok())

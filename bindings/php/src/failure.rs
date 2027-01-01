@@ -22,9 +22,12 @@ use ext_php_rs::types::ZendCallable;
 use ext_php_rs::types::ZendObject;
 #[cfg(failure_call)]
 use ext_php_rs::types::Zval;
-use ext_php_rs::zend::ce;
 #[cfg(failure_new)]
-use ext_php_rs::zend::{ClassEntry, ExecutorGlobals};
+use ext_php_rs::zend::ExecutorGlobals;
+use ext_php_rs::zend::ce;
+
+#[cfg(failure_new)]
+use crate::calling;
 
 #[cfg(failure_call)]
 /// What `method`, a static method written as `Class::method`, answers for
@@ -37,7 +40,7 @@ pub(crate) fn call(method: &str, arguments: Vec<&dyn IntoZvalDyn>) -> Result<Zva
     // Every PHP has what the extension calls.
     let callable = ZendCallable::try_from_name(method).ok();
     let callable = callable.ok_or((MISSING, method)).map_err(unmet)?;
-    callable.try_call(arguments).map_err(|_| thrown())
+    crate::calling::call(&callable, arguments).map_err(|_| thrown())
 }
 
 #[cfg(failure_new)]
@@ -48,12 +51,12 @@ pub(crate) fn call(method: &str, arguments: Vec<&dyn IntoZvalDyn>) -> Result<Zva
 /// An `Error` where the class is not loaded, and whatever its constructor
 /// throws.
 pub(crate) fn new(class: &str, arguments: Vec<&dyn IntoZvalDyn>) -> Result<Zval, PhpException> {
-    let entry = ClassEntry::try_find(class).ok_or((MISSING, class));
+    let entry = calling::class(class).ok_or((MISSING, class));
     let entry = entry.map_err(unmet)?;
     let object = ZendObject::new(entry);
     // The classes made here are PHP's own and the extension's, whose
     // constructors throw for none of the arguments they are given.
-    let constructed = object.try_call_method("__construct", arguments).ok();
+    let constructed = calling::method(&object, "__construct", arguments).ok();
     constructed
         .filter(|_| !ExecutorGlobals::has_exception())
         .ok_or_else(thrown)?;
@@ -143,7 +146,7 @@ pub(crate) fn type_error(message: impl Into<String>) -> PhpException {
 pub(crate) fn randomizer(
     random: &ext_php_rs::types::Zval,
 ) -> Result<&ext_php_rs::types::ZendObject, PhpException> {
-    let randomizer = ext_php_rs::zend::ClassEntry::try_find("Random\\Randomizer");
+    let randomizer = crate::calling::class("Random\\Randomizer");
     random
         .object()
         .filter(|random| randomizer.is_some_and(|entry| random.instance_of(entry)))

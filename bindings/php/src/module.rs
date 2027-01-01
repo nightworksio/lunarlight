@@ -113,6 +113,8 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
     #[cfg(debug_assertions)]
     let module = crate::fault::tests(module);
     #[cfg(debug_assertions)]
+    let module = crate::fault::fatal::tests(module);
+    #[cfg(debug_assertions)]
     let module = crate::unmet::tests(module);
     #[cfg(all(debug_assertions, says))]
     let module = crate::enumeration::tests(module);

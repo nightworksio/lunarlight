@@ -20,7 +20,7 @@ use lunarlight_http::{Http as _, UnansweredKind};
 
 use super::{Cassette, Refused, Scrub};
 use crate::http::{HttpError, Request, Response, held, held_by};
-use crate::{failure, time};
+use crate::{calling, failure, time};
 
 thread_local! {
     /// The moment PHP's clock told last, which the crate's recorder reads
@@ -112,7 +112,7 @@ impl Asking {
         let reads = request.reads();
         let handed = Request(Some(request)).into_zval(false)?;
         let client = ZendCallable::new(&self.client)?;
-        let answered = client.try_call(vec![&handed]);
+        let answered = calling::call(&client, vec![&handed]);
         let unanswered = ExecutorGlobals::get()
             .exception()
             .and_then(ZendClassObject::<HttpError>::from_zend_obj)

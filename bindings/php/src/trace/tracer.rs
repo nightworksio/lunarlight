@@ -10,7 +10,7 @@ use super::export::{Answer, Endpoint, Export, Queued, flush, settle, settles_thr
 use super::{Drawn, Limits, Scope, SpanContext, counts, described, drawn};
 use crate::redact::Redactor;
 use crate::time::{self, Told};
-use crate::{failure, number};
+use crate::{calling, failure, number};
 
 /// The kind of a span begun without one: work inside the service.
 const INTERNAL: &str = "internal";
@@ -228,7 +228,7 @@ fn draw(random: Option<&Zval>) -> Result<Vec<u8>, PhpException> {
     let Some(random) = random.filter(|random| !random.is_null()) else {
         return failure::call("random_bytes", vec![&most]).and_then(|bytes| drawn(&bytes));
     };
-    let bytes = failure::randomizer(random)?.try_call_method("getBytes", vec![&most])?;
+    let bytes = calling::method(failure::randomizer(random)?, "getBytes", vec![&most])?;
     drawn(&bytes)
 }
 
