@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
+use ArgumentCountError;
 use Error;
 use PHPUnit\Framework\TestCase;
 use Throwable;
@@ -75,6 +76,8 @@ final class UnmetTest extends TestCase
         self::assertIsCallable($unmet);
         self::assertFalse($unmet(\count(self::thrown())));
         self::assertFalse($unmet(-1));
+        $this->expectException(ArgumentCountError::class);
+        $unmet();
     }
 
     /**

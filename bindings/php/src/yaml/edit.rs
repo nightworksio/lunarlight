@@ -5,13 +5,13 @@ use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
-use lunarlight_yaml::{Error, Kind};
+use lunarlight_yaml::Error;
 
 use super::tree::Written;
 use super::{Document, Node, Options, YamlError, utf8};
 use crate::failure;
 use crate::number::count;
-use crate::thrown::made_by_factories;
+use crate::thrown::{made_by_factories, unmade_object};
 
 /// A YAML file, read once and edited one edit after another, each made on
 /// the file as the ones before it left it, with every other byte of it as
@@ -211,17 +211,14 @@ impl Edit {
     ///
     /// # Errors
     ///
-    /// A `YamlError` of what the crate refuses the edit for, and of
-    /// `Reason::Empty` for an object that holds no file.
+    /// A `YamlError` of what the crate refuses the edit for, and an `Error`
+    /// for an object that holds no file.
     fn edited(
         &mut self,
         edit: impl FnOnce(&mut lunarlight_yaml::Yaml) -> Result<(), Error>,
     ) -> Result<(), PhpException> {
-        let made = match self.0.as_mut() {
-            Some(file) => edit(file),
-            None => Err(Error::new(Kind::Empty, "", 0)),
-        };
-        made.map_err(YamlError::thrown)
+        let file = self.0.as_mut().ok_or_else(unmade_object)?;
+        edit(file).map_err(YamlError::thrown)
     }
 }
 

@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
+use Closure;
 use Lunarlight\Redact\Redactor;
 use Lunarlight\Secret\Secret;
+use Lunarlight\Tests\Support\Printing;
 use Lunarlight\Tests\Support\Said;
 use Lunarlight\Tests\Support\Stopped;
 use Lunarlight\Tests\Support\Tables;
@@ -20,6 +22,7 @@ use Lunarlight\Trace\Scope;
 use Lunarlight\Trace\SpanContext;
 use Lunarlight\Trace\Tracer;
 use Lunarlight\Trace\TraceState;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use stdClass;
@@ -361,6 +364,79 @@ final class TraceClassesTest extends TestCase
         $this->expectException(ValueError::class);
         // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
         new Meter('notes', new Redactor(), 'weekly');
+    }
+
+    /** @return array<string, array{string, Closure(): mixed}> */
+    public static function unnamed(): array
+    {
+        $collector = static fn(): Secret => new Secret('https://collector.example/v1/traces');
+
+        return [
+            'a signal' => [
+                'the signal is none of traces, metrics and logs',
+                static fn(): mixed => Endpoint::grpc(new Secret('https://collector.example'), 'profiles'),
+            ],
+            'a kind' => [
+                'the kind is none of internal, server, client, producer and consumer',
+                static fn(): mixed => new Tracer('notes', Endpoint::json($collector()), new Redactor())
+                    ->begin('work', 'batch'),
+            ],
+            'a severity' => [
+                'the severity is none of trace, debug, info, warn, error and fatal',
+                static fn(): mixed => new Logger('notes', Endpoint::json($collector()), new Redactor())
+                    ->emit('loud', 'x'),
+            ],
+            'an address that is no text' => [
+                'a secret held in a text is not UTF-8',
+                static fn(): mixed => Endpoint::json(new Secret("https://collector.example/\xff")),
+            ],
+        ];
+    }
+
+    #[DataProvider('unnamed')]
+    public function testANameThereIsNotIsRefusedWithTheOnesThereAre(string $message, Closure $call): void
+    {
+        $refused = Printing::thrown($call);
+        self::assertSame([ValueError::class, $message], [$refused::class, $refused->getMessage()]);
+    }
+
+    public function testAResourceAndAScopeOfNoVersionAreWrittenWithWhatIsSent(): void
+    {
+        $clock = Stopped::at('2027-01-15T08:00:00Z');
+        $scope = new Scope('mine');
+        self::assertNull($scope->version);
+        $resource = ['service.version' => '1.2.3'];
+        $endpoint = Endpoint::json(new Secret('https://collector.example/v1/all'));
+        $logger = new Logger('notes', $endpoint, new Redactor(), $resource, scope: $scope);
+        $logger->emit('info', 'x', clock: $clock);
+        $meter = new Meter('notes', new Redactor(), 'delta', $resource, scope: $scope, clock: $clock);
+        $meter->counter('requests')->add(1);
+        foreach ([$logger->take(), $meter->take($endpoint, $clock)] as $export) {
+            self::assertNotNull($export);
+            self::assertStringContainsString(
+                '{"key":"service.version","value":{"stringValue":"1.2.3"}}',
+                $export->body(),
+            );
+            self::assertStringContainsString('"scope":{"name":"mine"}', $export->body());
+        }
+    }
+
+    public function testASpanTakesAListOfOneTypeAndEveryAttributeAtOnce(): void
+    {
+        $endpoint = Endpoint::json(new Secret('https://collector.example/v1/traces'));
+        $tracer = new Tracer('notes', $endpoint, new Redactor());
+        $span = $tracer->begin('work');
+        self::assertNotNull($span);
+        foreach ([[1, true], [true, 1], ['a', 1]] as $mixed) {
+            $refused = Printing::thrown(static fn(): mixed => $span->set('mixed', $mixed));
+            self::assertInstanceOf(TypeError::class, $refused);
+        }
+        $span->setAll(['flags' => [true, false], 'names' => ['a', 'b']]);
+        $span->end();
+        $body = $tracer->take()?->body() ?? '';
+        self::assertStringContainsString('{"values":[{"boolValue":true},{"boolValue":false}]}', $body);
+        self::assertStringContainsString('{"values":[{"stringValue":"a"},{"stringValue":"b"}]}', $body);
+        self::assertStringNotContainsString('mixed', $body);
     }
 
     public function testALoggerHoldsWhatItIsToldUntilItIsSettled(): void

@@ -224,19 +224,21 @@ impl Recorder {
         // A recorder its own client sends through asks in a call of its
         // own, and the one before is asked again once it is done.
         let before = ASKING.replace(Some(asking));
-        let answer = match lunarlight_port::poll_once(self.engine.send(request.clone())) {
-            Poll::Ready(answer) => Some(answer),
-            Poll::Pending => None,
-        };
+        let mut answered = None;
+        if let Poll::Ready(answer) = lunarlight_port::poll_once(self.engine.send(request.clone())) {
+            answered = Some(answer);
+        }
         let went = ASKING.replace(before).and_then(|asking| asking.went);
-        match (answer, went) {
-            (Some(Ok(response)), Some(Went::Answered)) => Ok(Response(Some(response))),
-            (Some(Err(refused)), None) => Err(HttpError::thrown(refused)),
-            (_, Some(Went::Unanswered(error))) => Err(failure::throw(error)),
-            (_, Some(Went::Threw(thrown))) => Err(thrown),
+        match went {
+            Some(Went::Unanswered(error)) => Err(failure::throw(error)),
+            Some(Went::Threw(thrown)) => Err(thrown),
             // The engine records every answer, and asks the client of every
             // request it does not refuse, at once.
-            _ => Err(failure::failed(UNRECORDED, "its answer was not read")),
+            Some(Went::Answered) | None => answered
+                .ok_or((UNRECORDED, "its answer was not read"))
+                .map_err(failure::unmet)?
+                .map(|response| Response(Some(response)))
+                .map_err(HttpError::thrown),
         }
     }
 

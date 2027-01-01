@@ -11,6 +11,7 @@ use Lunarlight\Http\Method;
 use Lunarlight\Http\Request;
 use Lunarlight\Locale;
 use Lunarlight\MessageFormat;
+use Lunarlight\OpenId;
 use Lunarlight\Problem\Code;
 use Lunarlight\Problem\Explain;
 use Lunarlight\Redact;
@@ -56,6 +57,16 @@ final class ExplainedTest extends TestCase
             'a message that is not read' => [
                 MessageFormat\Unreadable::class,
                 static fn(): mixed => MessageFormat\Message::parse('{$x'),
+                'Something is wrong with the message.',
+            ],
+            'a header that is not read' => [
+                MessageFormat\Unreadable::class,
+                static fn(): mixed => MessageFormat\PluralForms::parse('nplurals=2'),
+                'The Plural-Forms header of the catalog cannot be read.',
+            ],
+            'a message not read to be pseudo-localised' => [
+                MessageFormat\Unreadable::class,
+                static fn(): mixed => MessageFormat\Pseudo::preset('accented')->write('{$x'),
                 'Something is wrong with the message.',
             ],
             'an expression with no value' => [
@@ -125,6 +136,7 @@ final class ExplainedTest extends TestCase
                 new Webhook\Refused(Webhook\Reason::WrongSignature),
                 Webhook\Refused::unkept($thrown),
                 new Webhook\Unsigned(Webhook\UnsignedReason::NoId),
+                new OpenId\Refused(OpenId\Reason::WrongSignature),
                 Printing::thrown(static fn(): mixed => Statement\Reader::read('', new Statement\Options(2026))),
             ] as $refused
         ) {

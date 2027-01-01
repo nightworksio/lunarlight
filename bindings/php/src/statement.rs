@@ -33,7 +33,9 @@ use crate::entries::unexpected_value_exception;
 use crate::failure::{unmet, value_error};
 use crate::identity::Classes;
 #[cfg(feature = "problem")]
-use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem, explained};
+use crate::problem::made::explained_if_made;
+#[cfg(feature = "problem")]
+use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
 use crate::thrown::{Made, thrown_by_factories};
 
 pub(crate) use format::{Format, startup};
@@ -251,18 +253,11 @@ fn written(value: &impl serde::Serialize) -> Result<Value, PhpException> {
 #[php(extends(ce = unexpected_value_exception, stub = "\\UnexpectedValueException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = thrown_by_factories)]
+#[derive(Default)]
 pub struct Unreadable {
-    error: lunarlight_statement::Error,
-}
-
-/// A file that is no text, which PHP never makes of a final class of an
-/// extension with no constructor.
-impl Default for Unreadable {
-    fn default() -> Self {
-        Self {
-            error: lunarlight_statement::Error::NotText,
-        }
-    }
+    /// The crate's error, which none is where PHP made the exception with no
+    /// constructor, which PHP never does of a final class of an extension.
+    error: Option<lunarlight_statement::Error>,
 }
 
 #[php_impl]
@@ -270,13 +265,15 @@ impl Unreadable {
     /// The name of the refusal in every language, such as `malformed`.
     #[php(getter)]
     pub fn get_reason(&self) -> &'static str {
-        self.error.kind()
+        self.error
+            .as_ref()
+            .map_or_else(Default::default, lunarlight_statement::Error::kind)
     }
 
     /// The kind of the error, in `snake_case`: the name it has in every
     /// language, which every refusal answers.
     pub fn kind(&self) -> &'static str {
-        self.error.kind()
+        self.get_reason()
     }
 }
 
@@ -285,7 +282,7 @@ impl Unreadable {
     /// by the id of its message.
     fn thrown(error: &lunarlight_statement::Error) -> PhpException {
         let fields = Self {
-            error: error.clone(),
+            error: Some(error.clone()),
         };
         Made::of(fields, error).thrown()
     }
@@ -297,6 +294,6 @@ impl Unreadable {
 #[php_impl_interface]
 impl Explain for Unreadable {
     fn explain(&self, code: &Code) -> Result<Problem, PhpException> {
-        Ok(explained(&self.error, code))
+        explained_if_made(self.error.as_ref(), code)
     }
 }

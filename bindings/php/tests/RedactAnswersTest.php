@@ -19,6 +19,7 @@ use Lunarlight\Redact\Spelling;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
 use Lunarlight\Tests\Support\Moving;
+use Lunarlight\Tests\Support\Printing;
 use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\TestCase;
 use ReflectionClassConstant;
@@ -139,6 +140,17 @@ final class RedactAnswersTest extends TestCase
     {
         self::assertSame('c2VzYW1l', Spelling::of('base64', 'sesame'));
         self::assertContains('SESAME', Spelling::spellings('sesame', true));
+    }
+
+    public function testASpellingThereIsNotIsRefusedWithTheOneItMostLikelyMeant(): void
+    {
+        foreach (['base46' => '; did you mean base64?', 'nothing like one' => ''] as $name => $meant) {
+            $refused = Printing::thrown(static fn(): mixed => Spelling::of($name, 'sesame'));
+            self::assertSame(
+                [ValueError::class, "there is no spelling {$name}{$meant}"],
+                [$refused::class, $refused->getMessage()],
+            );
+        }
     }
 
     public function testANameOfASecretIsWordsOfCapitalsAndDigitsWithinTheCratesBounds(): void

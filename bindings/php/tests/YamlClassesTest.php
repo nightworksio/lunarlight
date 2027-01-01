@@ -8,6 +8,7 @@ use Closure;
 use Error;
 use Lunarlight\Problem\Code;
 use Lunarlight\Problem\Explain;
+use Lunarlight\Tests\Support\Printing;
 use Lunarlight\Tests\Support\Tables;
 use Lunarlight\Yaml\Document;
 use Lunarlight\Yaml\Edit;
@@ -26,6 +27,7 @@ use Lunarlight\Yaml\Yaml;
 use Lunarlight\Yaml\YamlError;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use ReflectionMethod;
 use RuntimeException;
 use Throwable;
 use TypeError;
@@ -580,6 +582,13 @@ final class YamlClassesTest extends TestCase
             $scope = self::class;
             self::assertSame("Call to private {$class}::__construct() from scope {$scope}", self::made($class));
         }
+        $refused = Printing::thrown(static fn(): mixed => new ReflectionMethod(Tree::class, '__construct')->invoke(
+            Tree::sequence([]),
+        ));
+        self::assertSame(
+            [Error::class, 'the object is not made: only the extension makes one'],
+            [$refused::class, $refused->getMessage()],
+        );
     }
 
     /** What making an object of `class` from outside the extension throws, by its message. */

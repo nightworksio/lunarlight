@@ -150,6 +150,7 @@ final class OpenIdClassesTest extends TestCase
                 [Reason::from($kind), 'sub', Timing::NotYet],
                 [$refused->reason, $refused->what, $refused->timing],
             );
+            self::assertSame($kind, $refused->kind());
         }
         // A time not named is one that expired, as every language makes it.
         $late = Reason::OutsideTolerance->message('');
