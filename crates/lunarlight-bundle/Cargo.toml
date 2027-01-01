@@ -11,6 +11,11 @@ publish.workspace = true
 keywords = ["wasm", "bundle", "wasm-bindgen", "spa", "build"]
 categories = ["wasm", "development-tools::build-utils"]
 
+[features]
+# `Failed` converts into a `lunarlight_problem::Problem`. Off by default, so
+# that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem"]
+
 [dependencies]
 # Each file packed in brotli beforehand. No program that writes it has a
 # build for each system to pin, and one of another version writes other
@@ -20,6 +25,7 @@ brotli.workspace = true
 lunarlight-crypto.workspace = true
 # Each file packed in gzip.
 lunarlight-gzip.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
 # The list a server reads, the app checked as it is served, and what each
 # file is said to be.
 lunarlight-spa.workspace = true
