@@ -13,7 +13,7 @@ import { cut, lower, trimmed } from '@nightworksio/lunarlight-shared';
 import { Address, type Range } from '@nightworksio/lunarlight-ip';
 
 import { hostAndPort } from './base.ts';
-import { isToken, quotedAt, tokenAt } from './field.ts';
+import { blanksPast, isToken, quotedAt, tokenAt } from './field.ts';
 import { HostName } from './host.ts';
 import { addressOf } from './local.ts';
 import type { Headers } from './retry.ts';
@@ -191,7 +191,7 @@ export function endToEnd(headers: Headers): Headers {
 function forwarded(field: string, hops: (Client | undefined)[]): void {
     let at = 0;
     for (;;) {
-        at = past(field, at);
+        at = blanksPast(field, at);
         if (at >= field.length) {
             return;
         }
@@ -200,7 +200,7 @@ function forwarded(field: string, hops: (Client | undefined)[]): void {
             continue;
         }
         const read = element(field, at);
-        const end = read === undefined ? at : past(field, read[1]);
+        const end = read === undefined ? at : blanksPast(field, read[1]);
         if (read !== undefined && (end >= field.length || field[end] === ',')) {
             hops.push(read[0]);
             at = end;
@@ -209,15 +209,6 @@ function forwarded(field: string, hops: (Client | undefined)[]): void {
             at = pastElement(field, at);
         }
     }
-}
-
-/** Where the spaces and tabs from `at` of `field` end. */
-function past(field: string, at: number): number {
-    let end = at;
-    while (field[end] === ' ' || field[end] === '\t') {
-        end += 1;
-    }
-    return end;
 }
 
 /** What the pairs of a `Forwarded` element say: the node it is `for`, and the scheme and host. */

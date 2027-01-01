@@ -26,7 +26,7 @@ import {
     utf8,
 } from '@nightworksio/lunarlight-shared';
 
-import { isToken, parameterIn, tokenAt } from './field.ts';
+import { blanksPast, isToken, parameterIn, tokenAt } from './field.ts';
 import { MediaType } from './media.ts';
 
 /** The media type of a form posted in parts, without its boundary. */
@@ -554,15 +554,6 @@ function headerOf(line: Uint8Array): readonly [string, string] | undefined {
         : undefined;
 }
 
-/** Where the spaces and tabs from `at` of `text` end. */
-function space(text: string, at: number): number {
-    let end = at;
-    while (text[end] === ' ' || text[end] === '\t') {
-        end += 1;
-    }
-    return end;
-}
-
 /** A parameter of a disposition: its name in lower case, its value, and where what follows starts. */
 type Parameter = readonly [name: string, value: string, after: number];
 
@@ -574,13 +565,13 @@ function parameterAt(value: string, at: number): Parameter | 'end' | undefined {
     if (at >= value.length) {
         return 'end';
     }
-    const name = value[at] === ';' ? tokenAt(value, space(value, at + 1)) : undefined;
+    const name = value[at] === ';' ? tokenAt(value, blanksPast(value, at + 1)) : undefined;
     if (name === undefined || value[name[1]] !== '=') {
         return undefined;
     }
     const from = name[1] + 1;
     const read = value[from] === '"' ? quoted(value, from + 1) : tokenAt(value, from);
-    return read === undefined ? undefined : [lower(name[0]), read[0], space(value, read[1])];
+    return read === undefined ? undefined : [lower(name[0]), read[0], blanksPast(value, read[1])];
 }
 
 /**
@@ -604,7 +595,7 @@ function disposition(
     const parameters: (readonly [string, string])[] = [];
     // Each turn reads on from where the parameter before ended, so the turns end with the value.
     for (
-        let read = parameterAt(value, space(value, kind[1]));
+        let read = parameterAt(value, blanksPast(value, kind[1]));
         read !== 'end';
         read = parameterAt(value, read[2])
     ) {

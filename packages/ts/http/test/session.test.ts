@@ -557,3 +557,13 @@ test('a token from an answer with no host every reader finds opens nothing', () 
     ]);
     expect([failed?.kind, failed?.status]).toEqual(['unopened', 200]);
 });
+
+test('a token from an answer of a host no binding holds opens nothing', () => {
+    const session = Session.signingIn(jar(), post('https://a_b.example/login')).carriedIn(
+        'X-Auth-Token',
+    );
+    const { failed } = ran(session.signed(each('https://api.example/a')), 'X-Auth-Token', [
+        answer(200, ['X-Auth-Token', 't1']),
+    ]);
+    expect([failed?.kind, failed?.status]).toEqual(['unopened', 200]);
+});
