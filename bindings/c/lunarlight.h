@@ -1778,7 +1778,9 @@ void lunarlight_learned_free(struct LunarlightLearned *_learned);
 enum LunarlightStatus lunarlight_told_new(struct LunarlightTold **out,
                                           struct LunarlightFailure *failure);
 
-// Tells `told` the time, `millis` milliseconds after the Unix epoch.
+// Tells `told` the time, `millis` milliseconds after the Unix epoch, or that
+// there is none to tell, `NaN`. A time before the year -9999 or past the year
+// 9999 is refused, and `told` then tells none, at which no value is let go.
 enum LunarlightStatus lunarlight_told_set(const struct LunarlightTold *told,
                                           double millis,
                                           struct LunarlightFailure *failure);

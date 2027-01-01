@@ -345,8 +345,8 @@ impl Told {
         Self(Owned::new(made.unwrap(), lunarlight_told_free))
     }
 
-    pub fn set(&self, millis: f64) {
-        checked(|failure| lunarlight_told_set(self.0.lent(), millis, failure)).unwrap();
+    pub fn set(&self, millis: f64) -> Result<(), Failure> {
+        checked(|failure| lunarlight_told_set(self.0.lent(), millis, failure)).map(drop)
     }
 
     pub fn now(&self) -> f64 {
