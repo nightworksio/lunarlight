@@ -66,7 +66,7 @@ func exposed(headers []trace.ExportHeader, name string) string {
 }
 
 func TestAnEndpointAndAnExportShowTheirHostAlone(t *testing.T) {
-	endpoint, err := trace.JSONEndpoint(context.Background(), 
+	endpoint, err := trace.JSONEndpoint(context.Background(),
 		secret.New(address),
 		trace.SecretHeader{Name: "authorization", Value: secret.New("Bearer " + token)},
 	)
