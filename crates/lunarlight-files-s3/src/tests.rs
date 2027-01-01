@@ -238,16 +238,22 @@ impl Rotating {
             ..Self::new(&[])
         }
     }
-}
 
-impl Provide for Rotating {
-    async fn credentials(&self) -> Result<lunarlight_aws::Dated, CredentialsError> {
+    fn next(&self) -> Result<lunarlight_aws::Dated, CredentialsError> {
         if let Some(kind) = self.failing {
             return Err(CredentialsError::new(kind, "the source failed"));
         }
         let token = self.tokens.lock().unwrap().pop().unwrap();
         let keys = keys().with_session_token(Secret::new(token));
         Ok(lunarlight_aws::Dated::new(keys, None))
+    }
+}
+
+impl Provide for Rotating {
+    fn credentials(
+        &self,
+    ) -> impl Future<Output = Result<lunarlight_aws::Dated, CredentialsError>> + Send {
+        std::future::ready(self.next())
     }
 }
 
@@ -287,7 +293,7 @@ fn credentials_that_cannot_be_had_send_nothing_and_are_told_by_their_kind() {
         assert_eq!(error.reason(), reason, "{kind:?}");
         assert_eq!(error.detail(), "the source failed");
         http.finish().unwrap();
-        assert!(http.sent().is_empty());
+        assert_eq!(http.sent().len(), 0);
     }
     // Credentials no header carries are refused as the request is signed.
     let http = ScriptedHttp::default();
@@ -295,7 +301,7 @@ fn credentials_that_cannot_be_had_send_nothing_and_are_told_by_their_kind() {
     let objects = S3Objects::new(&bucket(), broken, &http, clock()).unwrap();
     let error = answered(objects.exists("kept")).unwrap().unwrap_err();
     assert_eq!(error.reason(), FilesErrorKind::Refused);
-    assert!(http.sent().is_empty());
+    assert_eq!(http.sent().len(), 0);
 }
 
 #[test]
