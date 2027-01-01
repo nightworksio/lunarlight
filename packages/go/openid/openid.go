@@ -271,13 +271,7 @@ func init() {
 		}
 		return nil
 	}
-	native.TakeIDToken = func(f *native.Frame) (any, error) {
-		token, err := taken(f)
-		if err != nil {
-			return nil, err
-		}
-		return token, nil
-	}
+	native.TakeIDToken = func(f *native.Frame) (any, error) { return taken(f) }
 }
 
 // IDToken is a token that was checked. What it says is asked for, and is
@@ -290,58 +284,29 @@ type IDToken struct {
 	until   time.Time
 }
 
-// read is what the call function writes of handle into OutBuffer, as text.
-func read(f *native.Frame, function string, handle *native.Handle) (string, error) {
-	if _, err := f.Call(function, f.Handle(handle), f.OutBuffer()); err != nil {
-		return "", err
-	}
-	return f.TakeText()
+// sayings is what a token says, as the engine writes it.
+type sayings struct {
+	Issuer  string  `json:"issuer"`
+	Subject *string `json:"subject"`
 }
 
 // taken is the token the call that wrote OutHandle answers, with what it
-// says.
+// says, its id and until when it is taken.
 func taken(f *native.Frame) (*IDToken, error) {
-	handle, err := f.TakeHandle("lunarlight_id_token_free")
-	if err != nil {
-		return nil, err
+	handle := f.Handed("lunarlight_id_token_free")
+	said, err := native.JSONOf[sayings](f, "lunarlight_id_token_said", f.Handle(handle))
+	token := &IDToken{handle: handle, issuer: said.Issuer, subject: said.Subject}
+	if err == nil {
+		token.id, err = f.TextOf("lunarlight_id_token_id", f.Handle(handle))
 	}
-	if handle == nil {
-		return nil, native.Fault("the engine answered no token")
+	var until string
+	if err == nil {
+		until, err = f.TextOf("lunarlight_id_token_until", f.Handle(handle))
 	}
-	token, err := said(f, handle)
-	if err != nil {
-		f.Free(handle)
-		return nil, err
+	if err == nil {
+		token.until, err = native.Instant(until)
 	}
-	return token, nil
-}
-
-// said is the token handle holds, with what it says, its id and until
-// when it is taken.
-func said(f *native.Frame, handle *native.Handle) (*IDToken, error) {
-	if _, err := f.Call("lunarlight_id_token_said", f.Handle(handle), f.OutBuffer()); err != nil {
-		return nil, err
-	}
-	var told struct {
-		Issuer  string  `json:"issuer"`
-		Subject *string `json:"subject"`
-	}
-	if err := f.TakeJSON(&told); err != nil {
-		return nil, err
-	}
-	id, err := read(f, "lunarlight_id_token_id", handle)
-	if err != nil {
-		return nil, err
-	}
-	written, err := read(f, "lunarlight_id_token_until", handle)
-	if err != nil {
-		return nil, err
-	}
-	until, err := time.Parse(time.RFC3339Nano, written)
-	if err != nil {
-		return nil, native.Fault("the engine wrote an instant that is not RFC 3339")
-	}
-	return &IDToken{handle: handle, issuer: told.Issuer, subject: told.Subject, id: id, until: until}, nil
+	return token, err
 }
 
 // Issuer is who issued it.
@@ -378,10 +343,7 @@ func (t *IDToken) Claim(ctx context.Context, name string) (string, bool, error) 
 		found bool
 	}
 	found, err := native.Run(ctx, component, func(f *native.Frame) (claimed, error) {
-		if _, err := f.Call("lunarlight_id_token_claim", f.Handle(t.handle), f.Text(name), f.OutBuffer()); err != nil {
-			return claimed{}, err
-		}
-		text, ok, err := f.TakeOptional()
+		text, ok, err := f.OptionalOf("lunarlight_id_token_claim", f.Handle(t.handle), f.Text(name))
 		return claimed{text: text, found: ok}, err
 	})
 	return found.text, found.found, refused(err)
@@ -431,34 +393,25 @@ type Screened struct {
 func Screen(ctx context.Context, token secret.Secret, rules Rules, clock func() time.Time) (Screened, error) {
 	var secrets []secret.Secret
 	request := presented(token, rules, clock, &secrets)
-	screened, err := native.Run(ctx, component, func(f *native.Frame) (Screened, error) {
-		if _, err := f.Call("lunarlight_openid_screen", f.JSON(request), lend.Secrets(f, secrets), f.OutBuffer()); err != nil {
-			return Screened{}, err
-		}
-		var said struct {
-			Issuer string  `json:"issuer"`
-			KeyID  *string `json:"key_id"`
-		}
-		if err := f.TakeJSON(&said); err != nil {
-			return Screened{}, err
-		}
-		screened := Screened{Issuer: said.Issuer}
-		if said.KeyID != nil {
-			screened.KeyID = *said.KeyID
-		}
-		return screened, nil
+	type screened struct {
+		Issuer string  `json:"issuer"`
+		KeyID  *string `json:"key_id"`
+	}
+	said, err := native.Run(ctx, component, func(f *native.Frame) (screened, error) {
+		return native.JSONOf[screened](f, "lunarlight_openid_screen", f.JSON(request), lend.Secrets(f, secrets))
 	})
-	return screened, refused(err)
+	passed := Screened{Issuer: said.Issuer}
+	if said.KeyID != nil {
+		passed.KeyID = *said.KeyID
+	}
+	return passed, refused(err)
 }
 
 // IsAlgorithm answers whether name names an algorithm a token is checked
 // with, as JWS names it.
 func IsAlgorithm(ctx context.Context, name string) (bool, error) {
 	is, err := native.Run(ctx, component, func(f *native.Frame) (bool, error) {
-		if _, err := f.Call("lunarlight_openid_is_algorithm", f.Text(name), f.OutBool()); err != nil {
-			return false, err
-		}
-		return f.ReadBool()
+		return f.BoolOf("lunarlight_openid_is_algorithm", f.Text(name))
 	})
 	return is, refused(err)
 }
