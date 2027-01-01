@@ -243,7 +243,7 @@ impl<K: Kv, C: Clock, T: Timer, R: Random> Cache<K, C, T, R> {
 
     /// The store's key for the entry of `key`.
     fn at<V>(&self, key: &Key<V>) -> Vec<String> {
-        key.parts(&self.prefix, ENTRY)
+        key.within(&self.kv, &self.prefix, ENTRY)
     }
 
     /// What the store holds at `at`. An entry that is none, or whose value

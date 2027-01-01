@@ -4,17 +4,25 @@
 use std::fmt;
 use std::marker::PhantomData;
 
+use lunarlight_crypto::{Framing, Parts};
 use lunarlight_said::Message;
 use lunarlight_secret::REDACTED;
+use lunarlight_store::Kv;
 
 use crate::lifetimes::Lifetimes;
 use crate::messages;
 
 /// The most bytes a key's kind, subject and name hold together: enough for
-/// a name a program makes, and short of what stores refuse a key for. A
-/// name often comes from a request, so without a bound whoever sends the
-/// request chooses how long a key is.
+/// a name a program makes. A name often comes from a request, so without a
+/// bound whoever sends the request chooses how long a key is.
+///
+/// A key of as many is kept in every store: where the store does not write
+/// one so long, as it says by [`Kv::keeps`], it is kept under a digest of
+/// it.
 pub const MOST_KEY_BYTES: usize = 384;
+
+/// What the digest of a key too long for its store is taken under.
+const DIGESTED: &str = "lunarlight-cache.key.v1";
 
 /// That a kind of value is the same for everyone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -173,6 +181,24 @@ impl<V> Key<V> {
         parts.push(self.kind.to_owned());
         parts.push(self.name.clone());
         parts
+    }
+
+    /// The key of `kv` for it, after `prefix` and `part`: its
+    /// [`parts`](Self::parts), or where `kv` does not write a key so long, a
+    /// digest of what follows `part`, under a word no other key has there. So a
+    /// store that keeps shorter keys keeps the values of long ones too.
+    pub(crate) fn within<K: Kv>(&self, kv: &K, prefix: &[String], part: &str) -> Vec<String> {
+        let mut at = self.parts(prefix, part);
+        if kv.keeps(&at).is_ok() {
+            return at;
+        }
+        let own = at.split_off(prefix.len().saturating_add(1));
+        let mut digest = Parts::new(Framing::BigEndian, DIGESTED);
+        for part in own {
+            digest.push(part);
+        }
+        at.extend(["long".to_owned(), digest.digest().hex()]);
+        at
     }
 }
 

@@ -2198,6 +2198,7 @@ dependencies = [
  "jiff",
  "lunarlight-backoff",
  "lunarlight-clock",
+ "lunarlight-crypto",
  "lunarlight-lock",
  "lunarlight-port",
  "lunarlight-problem",
