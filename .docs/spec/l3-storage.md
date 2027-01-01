@@ -171,14 +171,16 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   other by its code.
 - `Records` keeps typed values in a `Kv`: a change is written at the
   versionstamp it read, and tried again at once, as often as `Attempts`
-  says, where another writer came first. Nothing waits (that is `pace`'s),
-  so a record many writers change at once fails as `Contended`. A write
-  the store did not answer is read back, and made again where the key is
-  at the versionstamp it was made at. Anything else fails as `Unsettled`: the
-  write may lie beneath another writer's, and a value that is the one sent
-  may be another's, as two that count write alike. So a change is made once
-  or not at all. A `Limiter` counts such a request again and gives nothing
-  back twice, which errs on the side of the limit.
+  says, where another writer came first. Nothing waits (that is
+  `pace`'s), so a record many writers change at once fails as
+  `Contended`. A write the store did not answer is read back, and made
+  again where the key is at the versionstamp it was made at. Anything
+  else fails as `Unsettled`: the write may lie beneath another writer's,
+  and a value that is the one sent may be another's, as two that count
+  write alike. So is a change that, asked for again, leaves the record:
+  the first write may still land. So a change is made once or not at
+  all. A `Limiter` counts such a request again and gives nothing back
+  twice, which errs on the side of the limit.
 - `Records`' `update_together` does the same for `Several` records, each an
   `At` of a type of its own: each is read with its versionstamp, one
   function decides on all of them, and all are written in one batch or none.
@@ -189,7 +191,8 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
 - After a batch the store did not answer, the records are read back, and it
   is made again only where each is as it was and the batch replaces or
   removes one that was there, as then one of the two lands at most.
-  Anything else is `Unsettled`. An error does not say which record it is of.
+  Anything else is `Unsettled`. `RecordError::place` says which record
+  could not be read or written, by its place and never by its key.
 - `Lease` (the `lease` feature, off by default) is a lock held for a
   while at one key of a `Kv`, for work that outlives a process, written
   only through its conditional write, so of the runners that ask at once
