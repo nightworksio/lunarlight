@@ -467,7 +467,7 @@ mod claim {
         }
     }
 
-    fn lost(taken: Result<Taken, ClaimError>) {
+    fn lost(taken: &Result<Taken, ClaimError>) {
         assert!(matches!(taken, Ok(Taken::Lost)), "{taken:?}");
     }
 
@@ -527,7 +527,7 @@ mod claim {
             std::mem::forget(next);
         });
         let claim = machine.claim().reserving(true);
-        lost(machine.ran(claim.take("one")));
+        lost(&machine.ran(claim.take("one")));
         assert_eq!(machine.files.paths(), ["locks/import/2"]);
         assert_eq!(busy(machine.ran(claim.take("one"))), (2, "two".to_owned()));
     }
@@ -549,7 +549,7 @@ mod claim {
             let whole = written("held", 0, "one");
             files.hold_file(&at(1), &whole, Kept::OWNER).unwrap();
         });
-        lost(machine.ran(machine.claim().seize_unread("two", Fence::FIRST)));
+        lost(&machine.ran(machine.claim().seize_unread("two", Fence::FIRST)));
         assert_eq!(machine.files.paths(), ["locks/import/1"]);
     }
 
