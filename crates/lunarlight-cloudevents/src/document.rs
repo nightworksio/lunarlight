@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use lunarlight_encoding::{decode_base64, encode_base64_onto};
-use lunarlight_json::{Document, Node, parse_unique, quote_into};
+use lunarlight_json::{Document, Itemised, Node, parse_unique, quote_into};
 
 use crate::event::{DATA, Data, Event, SPEC_VERSION, VERSION, is_json, unread};
 use crate::value::{self, Value};
@@ -42,19 +42,48 @@ impl Event {
     /// its event. A batch is read whole or not at all.
     pub fn batch_from_json(document: &[u8], limits: &Limits) -> Result<Vec<Self>, Error> {
         read(document, limits, |document| {
-            let root = document.root();
-            let lunarlight_json::Value::Array(events) = root.value() else {
-                return Err(Error::new(Kind::NotABatch));
-            };
-            if events.len() > limits.most_events() {
-                return Err(Error::new(Kind::TooManyEvents));
-            }
-            events
-                .items()
+            events(document, limits)?
+                .into_iter()
                 .enumerate()
                 .map(|(place, event)| one(&event, limits).map_err(|error| error.of_event(place)))
                 .collect()
         })
+    }
+
+    /// The answer for each event the bytes of a JSON document of a batch
+    /// write, in their order: the event, or why it is none.
+    ///
+    /// [`batch_from_json`](Self::batch_from_json) reads a batch whole or not
+    /// at all, so one producer's event that is off loses every other in its
+    /// batch. Here it loses itself alone, whether it breaks a rule, nests past
+    /// the limits, writes a name twice or is no JSON inside. A caller that
+    /// acknowledges the batch has dealt with the refused ones too, as nobody
+    /// sends them again.
+    ///
+    /// # Errors
+    ///
+    /// An [`Error`] where there is no batch to read events from: the document
+    /// is too large, no JSON around its events or no array, or has more events
+    /// than the limits allow.
+    pub fn each_of_batch(
+        document: &[u8],
+        limits: &Limits,
+    ) -> Result<Vec<Result<Self, Error>>, Error> {
+        let batch = Itemised::of(document, &limits.json(), &[], &[]).map_err(refused)?;
+        let outer = batch.outer().map_err(refused)?;
+        Ok(events(&outer, limits)?
+            .into_iter()
+            .enumerate()
+            .map(|(place, event)| {
+                // What stands for no item is a scalar.
+                batch
+                    .item(&event)
+                    .ok_or_else(|| Error::new(Kind::NotAnEvent))
+                    .and_then(|item| item.read().map_err(refused))
+                    .and_then(|event| one(&event.root(), limits))
+                    .map_err(|error| error.of_event(place))
+            })
+            .collect())
     }
 
     /// The event as a JSON document, compact: the version, the
@@ -135,9 +164,25 @@ fn read<T>(
         return Err(Error::new(Kind::TooLarge));
     }
     let text = std::str::from_utf8(bytes).map_err(|_| Error::new(Kind::Json))?;
-    let document =
-        parse_unique(text, &limits.json()).map_err(|error| Error::new(unread(error.reason())))?;
+    let document = parse_unique(text, &limits.json()).map_err(refused)?;
     answer(&document)
+}
+
+/// Why a document is not read, as the reader of JSON says it.
+fn refused(error: lunarlight_json::Error) -> Error {
+    Error::new(unread(error.reason()))
+}
+
+/// The values of the batch `document` writes, no more than `limits` allow.
+fn events<'d>(document: &'d Document<'_>, limits: &Limits) -> Result<Vec<Node<'d>>, Error> {
+    let root = document.root();
+    let lunarlight_json::Value::Array(events) = root.value() else {
+        return Err(Error::new(Kind::NotABatch));
+    };
+    if events.len() > limits.most_events() {
+        return Err(Error::new(Kind::TooManyEvents));
+    }
+    Ok(events.items().collect())
 }
 
 /// The event `node` writes.

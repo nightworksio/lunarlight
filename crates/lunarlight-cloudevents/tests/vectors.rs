@@ -20,6 +20,9 @@
 //!   the event.
 //! - `json/batch/…`: the same of a batch, and `ok` is the list of its
 //!   events.
+//! - `json/each/…`: the same of a batch, and `ok` is the list of what is
+//!   answered for each of its events: `{ "ok": <event> }`, or an error as
+//!   below.
 //! - `json/write/…`: `input` holds `event`, whose parts are given one by
 //!   one, and `ok` is its document as a text.
 //! - `http/read/…`: `input` holds `headers`, each a name and its value, in
@@ -208,6 +211,12 @@ mod runner {
         } else if case.starts_with("json/batch/") {
             Event::batch_from_json(&document(), &limits)
                 .map(|events| events.iter().map(parts).collect())
+        } else if case.starts_with("json/each/") {
+            Event::each_of_batch(&document(), &limits).map(|read| {
+                read.into_iter()
+                    .map(|read| told(read.map(|event| parts(&event))))
+                    .collect()
+            })
         } else if case.starts_with("json/write/") {
             input
                 .event
@@ -226,6 +235,11 @@ mod runner {
         } else {
             panic!("{case} is no kind of case this runner knows");
         };
+        told(answered)
+    }
+
+    /// `answered` as a vector holds it.
+    fn told(answered: Result<Json, Error>) -> Json {
         match answered {
             Ok(answer) => json!({ "ok": answer }),
             Err(error) => {

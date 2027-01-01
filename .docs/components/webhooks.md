@@ -229,7 +229,7 @@ expect(mode).toBe('binary');
 What is here:
 
 - `Event`, each attribute held to its rule as it is given, with
-  `from_json` and `to_json`, and a batch of them.
+  `from_json` and `to_json`, and a batch of them, whole or event by event.
 - `Message` and `Received`: an event over HTTP, in the binary, the
   structured and the batched mode.
 - `with_trace` and `trace`: the W3C Trace Context of the span an event was
