@@ -161,7 +161,11 @@ def stepped(learned: Learned, now: list[datetime], step: dict[str, Any]) -> Any:
     """What one step of a vector answers: what is held, or ``None`` for a
     step that answers nothing."""
     ((what, one),) = step.items()
-    if what == "keep":
+    if what == "at" and one is None:
+        # Past the last instant the engine reads, and read once.
+        now[0] = datetime.max.replace(tzinfo=UTC)
+        assert learned.crowded() is None
+    elif what == "keep":
         learned.keep(carried(one))
     elif what == "keep_until":
         learned.keep_until(Secret(one["value"], one.get("name")), millis(one["expires"]))
@@ -280,6 +284,9 @@ def answer(given: dict[str, Any]) -> Any:
         return {"ok": redacted(given)}
     except (RuleError, TooMany, Leak) as refused:
         return {"error": refused.kind}
+    except ValueError:
+        # A setting of the values learned that the engine cannot take.
+        return {"error": "request"}
 
 
 def test_every_vector_is_answered_as_it_expects() -> None:

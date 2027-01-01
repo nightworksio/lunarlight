@@ -91,6 +91,20 @@ def test_a_clock_that_raises_lets_no_value_go() -> None:
     assert "swordfish-swordfish" not in shown
 
 
+def test_a_clock_past_the_last_instant_lets_no_value_go() -> None:
+    learned = Learned(8).retained(1).timed(lambda: datetime.max.replace(tzinfo=UTC))
+    learned.sent(SecretText(["a ", Secret("hunter2hunter2")]))
+    learned.keep_until(Secret("swordfish-swordfish"), datetime(2000, 1, 1, tzinfo=UTC))
+    assert learned.redactor().text("hunter2hunter2 swordfish-swordfish") == "[REDACTED] [REDACTED]"
+
+
+@pytest.mark.parametrize("seconds", [-1, -0.001, float("nan"), float("inf")])
+def test_a_length_of_time_below_none_or_of_no_number_is_refused(seconds: float) -> None:
+    for setting in (Learned(8).margin, Learned(8).retained):
+        with pytest.raises(ValueError, match="the seconds are no duration"):
+            setting(seconds)
+
+
 def test_values_are_let_go_by_the_system_s_clock_unless_held_for_good() -> None:
     long_ago = datetime(1970, 1, 1, tzinfo=UTC)
     learned = Learned(8)
