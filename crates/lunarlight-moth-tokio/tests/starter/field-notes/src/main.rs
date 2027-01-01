@@ -16,5 +16,5 @@ async fn main() -> Result<(), Box<dyn Error>> {
         std::io::stdout().write_all(document.as_bytes())?;
         return Ok(());
     }
-    host::served().await
+    Box::pin(host::served()).await
 }
