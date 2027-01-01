@@ -1,0 +1,54 @@
+{
+  "component": "socket",
+  "case": "session/two-pings-read-at-once-are-answered-in-turn",
+  "input": {
+    "role": "client",
+    "key": "37fa213d",
+    "steps": [
+      {
+        "receives": "890161890162"
+      },
+      {
+        "step": null
+      },
+      {
+        "writes": null
+      },
+      {
+        "step": null
+      },
+      {
+        "step": null
+      },
+      {
+        "writes": null
+      },
+      {
+        "step": null
+      },
+      {
+        "step": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      "write",
+      {
+        "written": "8a8137fa213d56"
+      },
+      {
+        "heard": null
+      },
+      "write",
+      {
+        "written": "8a8137fa213d55"
+      },
+      {
+        "heard": null
+      },
+      "read"
+    ]
+  }
+}

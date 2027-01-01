@@ -1,0 +1,37 @@
+{
+  "component": "socket",
+  "case": "session/a-side-that-cannot-write-answers-no-ping-while-it-waits",
+  "input": {
+    "role": "server",
+    "steps": [
+      {
+        "close": 1000
+      },
+      {
+        "unwritable": "the connection was reset"
+      },
+      {
+        "receives": "898137fa213d47"
+      },
+      {
+        "settled": null
+      },
+      {
+        "writes": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      {
+        "error": "the connection was reset"
+      },
+      null,
+      false,
+      {
+        "written": ""
+      }
+    ]
+  }
+}
