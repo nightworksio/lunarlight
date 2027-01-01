@@ -92,6 +92,24 @@ test.each([
         'http.unanswered.timed_out',
         { url: null, reason: null },
     ],
+    [
+        messages.answerLimit(within, 1),
+        'within, which is 1 byte',
+        'http.answer.limit',
+        { fault: { id: 'acme.within', arguments: {} }, most: 1 },
+    ],
+    [
+        messages.answerLimit(within, 4096),
+        'within, which is 4096 bytes',
+        'http.answer.limit',
+        { fault: { id: 'acme.within', arguments: {} }, most: 4096 },
+    ],
+    [
+        messages.answerStatus(within, 503),
+        'within (503)',
+        'http.answer.status',
+        { fault: { id: 'acme.within', arguments: {} }, status: 503 },
+    ],
 ])('%s', (message, english, id, given) => {
     expect(message.english).toBe(english);
     expect(JSON.stringify(message.said)).toBe(JSON.stringify({ id, arguments: given }));

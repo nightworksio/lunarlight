@@ -1,7 +1,15 @@
+import { Message } from '@nightworksio/lunarlight-said';
 import { SecretText } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
-import { CallError, httpRequest, jsonBodyOf, tooLongClause, withJson } from '../src/index.ts';
+import {
+    aroundAnswer,
+    CallError,
+    httpRequest,
+    jsonBodyOf,
+    tooLongClause,
+    withJson,
+} from '../src/index.ts';
 
 test('a JSON request keeps what else it was', () => {
     const request = withJson(
@@ -81,6 +89,36 @@ test('a limit is worded with its unit agreeing, and no limit is worded at all', 
     expect(tooLongClause(0)).toBe(', which is 0 bytes');
     expect(tooLongClause(4096)).toBe(', which is 4096 bytes');
     expect(tooLongClause(undefined)).toBe('');
+});
+
+test('a client puts the limit and the status around its own message', () => {
+    const reason = new Message('acme.reason', 'the answer is too long');
+    const around = (answer: { mostBytes?: number; status?: number }): [string, string] => {
+        const said = aroundAnswer(reason, answer);
+        return [said.english, JSON.stringify(said.said)];
+    };
+    const own = '{"id":"acme.reason","arguments":{}}';
+    const within = (most: number): string =>
+        `{"id":"http.answer.limit","arguments":{"fault":${own},"most":${most}}}`;
+    expect(aroundAnswer(reason, {})).toBe(reason);
+    expect(around({ mostBytes: 1 })).toEqual([
+        'the answer is too long, which is 1 byte',
+        within(1),
+    ]);
+    expect(around({ mostBytes: 0 })).toEqual([
+        'the answer is too long, which is 0 bytes',
+        within(0),
+    ]);
+    expect(around({ mostBytes: 4096, status: 200 })).toEqual([
+        'the answer is too long, which is 4096 bytes (200)',
+        `{"id":"http.answer.status","arguments":{"fault":${within(4096)},"status":200}}`,
+    ]);
+    expect(around({ status: 503 })).toEqual([
+        'the answer is too long (503)',
+        `{"id":"http.answer.status","arguments":{"fault":${own},"status":503}}`,
+    ]);
+    // A client that reads an answer however long it is names no limit.
+    expect(aroundAnswer(reason, { mostBytes: Number.POSITIVE_INFINITY })).toBe(reason);
 });
 
 test('an answer too long names the limit its client read it within, not the one asked for', () => {

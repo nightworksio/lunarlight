@@ -104,3 +104,23 @@ export function unansweredTimedOut(url: string, reason: string): said.Message {
         said.privately('reason', said.text(reason)),
     ]);
 }
+
+/** The fault is a message of its own, and says that an answer is longer than is read. */
+export function answerLimit(fault: said.Message, most: number | bigint): said.Message {
+    const given = [
+        said.publicly('fault', said.nested(fault.said)),
+        said.publicly('most', said.whole(most)),
+    ];
+    if (String(most) === '1') {
+        return new said.Message('http.answer.limit', `${fault.english}, which is ${most} byte`, given);
+    }
+    return new said.Message('http.answer.limit', `${fault.english}, which is ${most} bytes`, given);
+}
+
+/** A service is what a request was sent to. The fault is a message of its own. The status is the number a service answers with. */
+export function answerStatus(fault: said.Message, status: number | bigint): said.Message {
+    return new said.Message('http.answer.status', `${fault.english} (${status})`, [
+        said.publicly('fault', said.nested(fault.said)),
+        said.publicly('status', said.whole(status)),
+    ]);
+}
