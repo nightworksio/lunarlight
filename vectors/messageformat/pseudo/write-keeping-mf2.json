@@ -49,6 +49,7 @@
         ".input {$n :number} .match $n one {{a &x; b}} * {{&x; c}}": ".input {$n :number} .match $n one {{[\u00e1 &x; \u0180~]}} * {{[&x; \u00e7~]}}",
         ".match $a * {{}}": [
           "missing_selector_annotation",
+          1,
           7,
           9
         ]
