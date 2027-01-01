@@ -25,10 +25,7 @@ func NewLogger(ctx context.Context, service string, endpoint *Endpoint, redactor
 	described := options.described(service)
 	handle, err := native.Run(ctx, component, func(f *native.Frame) (*native.Handle, error) {
 		lent := f.Handle(native.Redactor(redactor))
-		if _, err := f.Call("lunarlight_trace_logger_new", f.JSON(described), f.Handle(endpoint.held()), lent, f.OutHandle()); err != nil {
-			return nil, err
-		}
-		return f.TakeHandle("lunarlight_trace_logger_free")
+		return f.Made("lunarlight_trace_logger_new", "lunarlight_trace_logger_free", f.JSON(described), f.Handle(endpoint.held()), lent)
 	})
 	if err != nil {
 		return nil, raised(err)

@@ -27,10 +27,7 @@ func NewMeter(ctx context.Context, service string, redactor *redact.Redactor, te
 	clock := options.clock()
 	now := millis(clock())
 	handle, err := native.Run(ctx, component, func(f *native.Frame) (*native.Handle, error) {
-		if _, err := f.Call("lunarlight_trace_meter_new", f.JSON(described), f.Handle(native.Redactor(redactor)), f.F64(now), f.OutHandle()); err != nil {
-			return nil, err
-		}
-		return f.TakeHandle("lunarlight_trace_meter_free")
+		return f.Made("lunarlight_trace_meter_new", "lunarlight_trace_meter_free", f.JSON(described), f.Handle(native.Redactor(redactor)), f.F64(now))
 	})
 	if err != nil {
 		return nil, raised(err)
@@ -48,10 +45,7 @@ func (m *Meter) Temporality() Temporality { return m.temporality }
 // by the same name, the meter hands out the same one.
 func (m *Meter) Counter(ctx context.Context, name, description, unit string) (*Counter, error) {
 	handle, err := native.Run(ctx, component, func(f *native.Frame) (*native.Handle, error) {
-		if _, err := f.Call("lunarlight_trace_meter_counter", f.Handle(m.handle), f.Text(name), f.Text(description), f.Text(unit), f.OutHandle()); err != nil {
-			return nil, err
-		}
-		return f.TakeHandle("lunarlight_trace_counter_free")
+		return f.Made("lunarlight_trace_meter_counter", "lunarlight_trace_counter_free", f.Handle(m.handle), f.Text(name), f.Text(description), f.Text(unit))
 	})
 	if err != nil {
 		return nil, raised(err)
@@ -75,10 +69,7 @@ func (m *Meter) Histogram(ctx context.Context, name, description, unit string, b
 		written = finite
 	}
 	handle, err := native.Run(ctx, component, func(f *native.Frame) (*native.Handle, error) {
-		if _, err := f.Call("lunarlight_trace_meter_histogram", f.Handle(m.handle), f.Text(name), f.Text(description), f.Text(unit), f.JSON(written), f.OutHandle()); err != nil {
-			return nil, err
-		}
-		return f.TakeHandle("lunarlight_trace_histogram_free")
+		return f.Made("lunarlight_trace_meter_histogram", "lunarlight_trace_histogram_free", f.Handle(m.handle), f.Text(name), f.Text(description), f.Text(unit), f.JSON(written))
 	})
 	if err != nil {
 		return nil, raised(err)
@@ -119,10 +110,7 @@ func (m *Meter) Counts(ctx context.Context) (Counts, error) {
 func (m *Meter) Prometheus(ctx context.Context) (string, error) {
 	now := millis(m.clock())
 	written, err := native.Run(ctx, component, func(f *native.Frame) (string, error) {
-		if _, err := f.Call("lunarlight_trace_meter_prometheus", f.Handle(m.handle), f.F64(now), f.OutBuffer()); err != nil {
-			return "", err
-		}
-		return f.TakeText()
+		return f.TextOf("lunarlight_trace_meter_prometheus", f.Handle(m.handle), f.F64(now))
 	})
 	return written, raised(err)
 }

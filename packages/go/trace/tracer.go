@@ -131,11 +131,7 @@ type Counts struct {
 // counted.
 func counted(ctx context.Context, function string, handle *native.Handle) (Counts, error) {
 	return native.Run(ctx, component, func(f *native.Frame) (Counts, error) {
-		var counts Counts
-		if _, err := f.Call(function, f.Handle(handle), f.OutBuffer()); err != nil {
-			return counts, err
-		}
-		return counts, f.TakeJSON(&counts)
+		return native.JSONOf[Counts](f, function, f.Handle(handle))
 	})
 }
 
@@ -143,10 +139,7 @@ func counted(ctx context.Context, function string, handle *native.Handle) (Count
 // named answers.
 func pending(ctx context.Context, function string, handle *native.Handle) (int, error) {
 	return native.Run(ctx, component, func(f *native.Frame) (int, error) {
-		if _, err := f.Call(function, f.Handle(handle), f.OutSize()); err != nil {
-			return 0, err
-		}
-		held, err := f.ReadSize()
+		held, err := f.SizeOf(function, f.Handle(handle))
 		return int(held), err
 	})
 }
@@ -155,10 +148,7 @@ func pending(ctx context.Context, function string, handle *native.Handle) (int, 
 // engine's function named answers.
 func due(ctx context.Context, function string, handle *native.Handle, now time.Time) (bool, error) {
 	return native.Run(ctx, component, func(f *native.Frame) (bool, error) {
-		if _, err := f.Call(function, f.Handle(handle), f.F64(millis(now)), f.OutBool()); err != nil {
-			return false, err
-		}
-		return f.ReadBool()
+		return f.BoolOf(function, f.Handle(handle), f.F64(millis(now)))
 	})
 }
 
@@ -167,10 +157,7 @@ func due(ctx context.Context, function string, handle *native.Handle, now time.T
 func taken(ctx context.Context, function string, handle *native.Handle, args func(f *native.Frame) []native.Arg) (*Export, error) {
 	handed, err := native.Run(ctx, component, func(f *native.Frame) (*handedOver, error) {
 		lent := append([]native.Arg{f.Handle(handle)}, args(f)...)
-		if _, err := f.Call(function, append(lent, f.OutHandle())...); err != nil {
-			return nil, err
-		}
-		held, err := f.TakeHandle("lunarlight_trace_export_free")
+		held, err := f.Made(function, "lunarlight_trace_export_free", lent...)
 		if err != nil || held == nil {
 			return nil, err
 		}
@@ -249,10 +236,7 @@ func NewTracer(ctx context.Context, service string, endpoint *Endpoint, redactor
 	described := options.described(service)
 	handle, err := native.Run(ctx, component, func(f *native.Frame) (*native.Handle, error) {
 		lent := f.Handle(native.Redactor(redactor))
-		if _, err := f.Call("lunarlight_trace_tracer_new", f.JSON(described), f.Handle(endpoint.held()), lent, f.OutHandle()); err != nil {
-			return nil, err
-		}
-		return f.TakeHandle("lunarlight_trace_tracer_free")
+		return f.Made("lunarlight_trace_tracer_new", "lunarlight_trace_tracer_free", f.JSON(described), f.Handle(endpoint.held()), lent)
 	})
 	if err != nil {
 		return nil, raised(err)
@@ -283,10 +267,7 @@ func (t *Tracer) Begin(ctx context.Context, name string, kind Kind, parent *Span
 	}
 	now := millis(t.clock())
 	handle, err := native.Run(ctx, component, func(f *native.Frame) (*native.Handle, error) {
-		if _, err := f.Call("lunarlight_trace_tracer_begin", f.Handle(t.handle), f.JSON(begun), f.Bytes(drawn), f.F64(now), f.OutHandle()); err != nil {
-			return nil, err
-		}
-		return f.TakeHandle("lunarlight_trace_span_free")
+		return f.Made("lunarlight_trace_tracer_begin", "lunarlight_trace_span_free", f.Handle(t.handle), f.JSON(begun), f.Bytes(drawn), f.F64(now))
 	})
 	if err != nil {
 		return nil, raised(err)
@@ -303,11 +284,7 @@ func (t *Tracer) Begin(ctx context.Context, name string, kind Kind, parent *Span
 func (t *Tracer) CarriedOn(ctx context.Context, headers []Header) (*SpanContext, error) {
 	written := writtenHeaders(headers)
 	read, err := native.Run(ctx, component, func(f *native.Frame) (*shown, error) {
-		var read *shown
-		if _, err := f.Call("lunarlight_trace_tracer_carried_on", f.Handle(t.handle), f.JSON(written), f.OutBuffer()); err != nil {
-			return nil, err
-		}
-		return read, f.TakeJSON(&read)
+		return native.JSONOf[*shown](f, "lunarlight_trace_tracer_carried_on", f.Handle(t.handle), f.JSON(written))
 	})
 	if err != nil || read == nil {
 		return nil, raised(err)
@@ -375,11 +352,7 @@ func (s *Span) Close() { s.handle.Close() }
 // Context is where it stands in its trace.
 func (s *Span) Context(ctx context.Context) (SpanContext, error) {
 	read, err := native.Run(ctx, component, func(f *native.Frame) (shown, error) {
-		var read shown
-		if _, err := f.Call("lunarlight_trace_span_context", f.Handle(s.handle), f.OutBuffer()); err != nil {
-			return read, err
-		}
-		return read, f.TakeJSON(&read)
+		return native.JSONOf[shown](f, "lunarlight_trace_span_context", f.Handle(s.handle))
 	})
 	if err != nil {
 		return SpanContext{}, raised(err)
@@ -391,10 +364,7 @@ func (s *Span) Context(ctx context.Context) (SpanContext, error) {
 // trace is sampled.
 func (s *Span) Recording(ctx context.Context) (bool, error) {
 	return native.Run(ctx, component, func(f *native.Frame) (bool, error) {
-		if _, err := f.Call("lunarlight_trace_span_recording", f.Handle(s.handle), f.OutBool()); err != nil {
-			return false, err
-		}
-		return f.ReadBool()
+		return f.BoolOf("lunarlight_trace_span_recording", f.Handle(s.handle))
 	})
 }
 

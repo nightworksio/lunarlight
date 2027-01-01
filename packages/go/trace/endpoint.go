@@ -80,18 +80,11 @@ func newEndpoint(ctx context.Context, encoding Encoding, url secret.Secret, sign
 		given["signal"] = string(signal)
 	}
 	held, err := native.Run(ctx, component, func(f *native.Frame) (made, error) {
-		if _, err := f.Call("lunarlight_trace_endpoint_new", f.JSON(given), lend.Secrets(f, secrets), f.OutHandle()); err != nil {
-			return made{}, err
-		}
-		handle, err := f.TakeHandle("lunarlight_trace_endpoint_free")
+		handle, err := f.Made("lunarlight_trace_endpoint_new", "lunarlight_trace_endpoint_free", f.JSON(given), lend.Secrets(f, secrets))
 		if err != nil {
 			return made{}, err
 		}
-		if _, err := f.Call("lunarlight_trace_endpoint_host", f.Handle(handle), f.OutBuffer()); err != nil {
-			f.Free(handle)
-			return made{}, err
-		}
-		host, err := f.TakeText()
+		host, err := f.TextOf("lunarlight_trace_endpoint_host", f.Handle(handle))
 		return made{handle: handle, host: host}, err
 	})
 	if err != nil {
@@ -236,110 +229,63 @@ func (c crossed) secret(ctx context.Context) (secret.Secret, error) {
 // secret its request names exposed, and nothing of it left in the engine.
 func exported(f *native.Frame, held *native.Handle) (*handedOver, error) {
 	defer f.Free(held)
+	lent := f.Handle(held)
 	export := &Export{}
-	if _, err := f.Call("lunarlight_trace_export_signal", f.Handle(held), f.OutStr()); err != nil {
-		return nil, err
-	}
-	signal, err := f.ReadStr()
-	if err != nil {
-		return nil, err
-	}
+	signal, err := f.StrOf("lunarlight_trace_export_signal", lent)
 	export.signal = Signal(signal)
-	if _, err := f.Call("lunarlight_trace_export_records", f.Handle(held), f.OutSize()); err != nil {
-		return nil, err
-	}
-	records, err := f.ReadSize()
-	if err != nil {
-		return nil, err
+	var records uint32
+	if err == nil {
+		records, err = f.SizeOf("lunarlight_trace_export_records", lent)
 	}
 	export.records = int(records)
-	if _, err := f.Call("lunarlight_trace_export_host", f.Handle(held), f.OutBuffer()); err != nil {
-		return nil, err
+	if err == nil {
+		export.host, err = f.TextOf("lunarlight_trace_export_host", lent)
 	}
-	if export.host, err = f.TakeText(); err != nil {
-		return nil, err
+	if err == nil {
+		export.body, err = f.BytesOf("lunarlight_trace_export_body", lent)
 	}
-	if _, err := f.Call("lunarlight_trace_export_body", f.Handle(held), f.OutBuffer()); err != nil {
-		return nil, err
-	}
-	body, err := f.TakeWhole()
-	if err != nil {
-		return nil, err
-	}
-	export.body = append([]byte{}, body...)
-	secrets, err := exposed(f, held)
-	if err != nil {
-		return nil, err
-	}
-	if _, err := f.Call("lunarlight_trace_export_request", f.Handle(held), f.OutBuffer()); err != nil {
-		return nil, err
+	var secrets []crossed
+	if err == nil {
+		secrets, err = exposed(f, lent)
 	}
 	var said request
-	if err := f.TakeJSON(&said); err != nil {
-		return nil, err
+	if err == nil {
+		said, err = native.JSONOf[request](f, "lunarlight_trace_export_request", lent)
 	}
-	return &handedOver{export: export, said: said, secrets: secrets}, nil
+	return &handedOver{export: export, said: said, secrets: secrets}, err
 }
 
-// exposed is each secret the export held names, in its place.
-func exposed(f *native.Frame, held *native.Handle) ([]crossed, error) {
-	if _, err := f.Call("lunarlight_trace_export_secrets", f.Handle(held), f.OutSize()); err != nil {
-		return nil, err
-	}
-	count, err := f.ReadSize()
-	if err != nil {
-		return nil, err
-	}
+// exposed is each secret the export lent names, in its place.
+func exposed(f *native.Frame, lent native.Arg) ([]crossed, error) {
+	count, err := f.SizeOf("lunarlight_trace_export_secrets", lent)
 	secrets := make([]crossed, 0, count)
-	for place := range count {
-		if _, err := f.Call("lunarlight_trace_export_secret", f.Handle(held), f.U32(place), f.OutHandle()); err != nil {
-			return nil, err
-		}
-		lent, err := f.TakeHandle("lunarlight_secret_free")
-		if err != nil {
-			return nil, err
-		}
-		one, err := cross(f, lent)
-		f.Free(lent)
-		if err != nil {
-			return nil, err
-		}
+	for place := uint32(0); err == nil && place < count; place++ {
+		named := f.Own("lunarlight_trace_export_secret", "lunarlight_secret_free", lent, f.U32(place))
+		var one crossed
+		one, err = cross(f, native.Arg{uint64(named)})
 		secrets = append(secrets, one)
 	}
-	return secrets, nil
+	return secrets, err
 }
 
 // cross is the secret lent, with its name and the hosts it is bound to.
-func cross(f *native.Frame, lent *native.Handle) (crossed, error) {
-	name, named, err := optional(f, "lunarlight_secret_name", lent)
-	if err != nil {
-		return crossed{}, err
+func cross(f *native.Frame, lent native.Arg) (crossed, error) {
+	var one crossed
+	var err error
+	one.name, one.named, err = f.OptionalOf("lunarlight_secret_name", lent)
+	var hosts string
+	var tied bool
+	if err == nil {
+		hosts, tied, err = f.OptionalOf("lunarlight_secret_bound", lent)
 	}
-	written, tied, err := optional(f, "lunarlight_secret_bound", lent)
-	if err != nil {
-		return crossed{}, err
-	}
-	var bound *hostsOf
 	if tied {
-		bound = &hostsOf{}
-		if err := native.Unmarshal([]byte(written), bound); err != nil {
-			return crossed{}, err
-		}
+		one.bound = &hostsOf{}
+		err = native.Unmarshal([]byte(hosts), one.bound)
 	}
-	if _, err := f.Call("lunarlight_secret_expose", f.Handle(lent), f.OutBuffer()); err != nil {
-		return crossed{}, err
+	if err == nil {
+		one.value, err = f.TextOf("lunarlight_secret_expose", lent)
 	}
-	value, err := f.TakeText()
-	return crossed{value: value, name: name, named: named, bound: bound}, err
-}
-
-// optional is what the engine's function named says of the secret lent, and
-// whether it says anything.
-func optional(f *native.Frame, function string, lent *native.Handle) (string, bool, error) {
-	if _, err := f.Call(function, f.Handle(lent), f.OutBuffer()); err != nil {
-		return "", false, err
-	}
-	return f.TakeOptional()
+	return one, err
 }
 
 // read is the request said, its secrets those secrets.
@@ -501,10 +447,7 @@ func settle(ctx context.Context, function string, handle *native.Handle, export 
 		records = uint32(export.records)
 	}
 	taken, failed := native.Run(ctx, component, func(f *native.Frame) (uint32, error) {
-		if _, err := f.Call(function, f.Handle(handle), f.U32(records), f.JSON(written), f.Bytes(body), f.OutSize()); err != nil {
-			return 0, err
-		}
-		return f.ReadSize()
+		return f.SizeOf(function, f.Handle(handle), f.U32(records), f.JSON(written), f.Bytes(body))
 	})
 	if failed != nil {
 		return 0, raised(failed)

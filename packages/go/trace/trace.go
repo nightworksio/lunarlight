@@ -364,11 +364,7 @@ func NewTraceState(members ...[2]string) TraceState {
 func ReadTraceState(ctx context.Context, values ...string) (TraceState, error) {
 	listed := append([]string{}, values...)
 	read, err := native.Run(ctx, component, func(f *native.Frame) (stateRead, error) {
-		var read stateRead
-		if _, err := f.Call("lunarlight_trace_tracestate", f.JSON(listed), f.OutBuffer()); err != nil {
-			return read, err
-		}
-		return read, f.TakeJSON(&read)
+		return native.JSONOf[stateRead](f, "lunarlight_trace_tracestate", f.JSON(listed))
 	})
 	if err != nil {
 		return TraceState{}, raised(err)
@@ -432,11 +428,7 @@ func (c SpanContext) handed() map[string]any {
 func (c SpanContext) Carried(ctx context.Context) ([]Header, error) {
 	handed := c.handed()
 	written, err := native.Run(ctx, component, func(f *native.Frame) ([][2]string, error) {
-		var written [][2]string
-		if _, err := f.Call("lunarlight_trace_carried", f.JSON(handed), f.OutBuffer()); err != nil {
-			return nil, err
-		}
-		return written, f.TakeJSON(&written)
+		return native.JSONOf[[][2]string](f, "lunarlight_trace_carried", f.JSON(handed))
 	})
 	if err != nil {
 		return nil, raised(err)
@@ -477,11 +469,7 @@ func ReadTraceparent(ctx context.Context, text string) (SpanContext, error) {
 		Sampled  bool   `json:"sampled"`
 	}
 	said, err := native.Run(ctx, component, func(f *native.Frame) (read, error) {
-		var said read
-		if _, err := f.Call("lunarlight_trace_traceparent", f.Text(text), f.OutBuffer()); err != nil {
-			return said, err
-		}
-		return said, f.TakeJSON(&said)
+		return native.JSONOf[read](f, "lunarlight_trace_traceparent", f.Text(text))
 	})
 	if err != nil {
 		return SpanContext{}, raised(err)
@@ -495,11 +483,7 @@ func ReadTraceparent(ctx context.Context, text string) (SpanContext, error) {
 func Received(ctx context.Context, headers []Header) (*SpanContext, error) {
 	written := writtenHeaders(headers)
 	read, err := native.Run(ctx, component, func(f *native.Frame) (*shown, error) {
-		var read *shown
-		if _, err := f.Call("lunarlight_trace_received", f.JSON(written), f.OutBuffer()); err != nil {
-			return nil, err
-		}
-		return read, f.TakeJSON(&read)
+		return native.JSONOf[*shown](f, "lunarlight_trace_received", f.JSON(written))
 	})
 	if err != nil || read == nil {
 		return nil, raised(err)
