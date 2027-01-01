@@ -742,7 +742,10 @@ fn one_translation_says_what_the_check_of_its_catalog_says_of_it() {
             let catalog = Catalog::read(files, Limits::new()).unwrap();
             let entry = catalog.message("a").unwrap();
             let written = Translated::of(entry, message, state).made_from(&source);
-            assert_eq!(catalog.translations()[0].messages(), [written.clone()]);
+            assert_eq!(
+                catalog.translations()[0].messages(),
+                std::slice::from_ref(&written)
+            );
             let language = "nl".parse().unwrap();
             let alone = check_translation(entry, &language, &written);
             let within: Vec<Finding> = check(&catalog)
