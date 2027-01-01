@@ -131,7 +131,12 @@ final class HttpWritten
             $policy = match ($directive[0]) {
                 'upgrade-insecure-requests' => $policy->upgradingInsecureRequests(),
                 'require-trusted-types-for' => $policy->requiringTrustedTypes(),
-                'trusted-types' => $policy->trustedTypes($values),
+                'trusted-types' => $policy->trustedTypes(array_map(
+                    static fn(mixed $name): string => \is_string($name)
+                        ? $name
+                        : throw new RuntimeException('a policy is named by a text'),
+                    $values,
+                )),
                 'report-to' => $policy->reportTo(\is_string($values[0] ?? null)
                     ? $values[0]
                     : throw new RuntimeException('a policy reports to one group')),
