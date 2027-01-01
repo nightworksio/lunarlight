@@ -1,6 +1,11 @@
 import { utf8 } from '@nightworksio/lunarlight-shared';
-import { type Cipher, CryptoError, type Sealing,
-    SealingKey, SharedKey } from '@nightworksio/lunarlight-crypto';
+import {
+    type Cipher,
+    CryptoError,
+    type Sealing,
+    SealingKey,
+    SharedKey,
+} from '@nightworksio/lunarlight-crypto';
 import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 import { describe, expect, test } from 'vitest';
 
