@@ -112,10 +112,10 @@ struct Look {
     /// The highest number there, read or not.
     highest: Option<Fence>,
     standing: BTreeMap<Fence, Record>,
-    /// The numbers whose files hold nothing: each is being made, by files
-    /// that take a name before they fill it, or was when its maker died.
-    /// Nobody holds the claim by one. Its maker looks once it is filled, and
-    /// finds any higher.
+    /// The numbers whose files hold nothing. No claim makes one, as each file
+    /// has its name with all it says or not at all, so none is a claim that
+    /// somebody is about to hold. What left it, a disk that lost what it held
+    /// or a person, holds nothing by it, and its number is passed.
     hollow: Vec<Fence>,
 }
 
@@ -164,7 +164,8 @@ impl<F: Files, T: Timer, P: Presence> Claim<F, T, P> {
 
     /// The same, with its files made as `kept` says. Unless it is said, only
     /// their owner reads them, so processes of several users that share a
-    /// claim say otherwise.
+    /// claim say otherwise. Whatever it says, a claim's file is
+    /// [named whole](Kept::named_whole).
     #[must_use]
     pub fn kept(self, kept: Kept) -> Self {
         Self { kept, ..self }
@@ -318,7 +319,11 @@ impl<F: Files, T: Timer, P: Presence> Claim<F, T, P> {
     ) -> Result<Taken, ClaimError> {
         let path = self.path(held.fence)?;
         let written = held.record.to_string().into_bytes();
-        let made = self.files.create(&path, written, self.kept).await;
+        // A number is a claim from the moment its file is there, so none may
+        // stand empty first: another would take it for nobody's while this one
+        // still writes it.
+        let whole = self.kept.named_whole(true);
+        let made = self.files.create(&path, written, whole).await;
         if !matches!(made, Ok(true)) {
             if made.as_ref().is_err_and(is_unflushed) {
                 // It is there, and a power cut may take it away again: the
@@ -341,7 +346,12 @@ impl<F: Files, T: Timer, P: Presence> Claim<F, T, P> {
                 let removed = self.files.remove(&path).await;
                 self.forget(held).await;
                 other?;
-                removed?;
+                // One that a power cut brings back is of a holder that is gone.
+                if let Err(error) = removed
+                    && !is_unflushed(&error)
+                {
+                    return Err(error.into());
+                }
                 Ok(Taken::Lost)
             }
         }
