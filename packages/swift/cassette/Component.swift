@@ -37,6 +37,7 @@ public struct Leak: Refusal, Equatable {
     public let message: String
     /// Where each credential is, such as `exchange 0, in the URL`.
     public let places: [String]
+    public let said: JSON?
 }
 
 /// What `work` answers, a cassette the engine refuses for a credential
@@ -45,7 +46,9 @@ func scrubbing<Answer>(_ work: () throws -> Answer) throws -> Answer {
     do {
         return try work()
     } catch let said as EngineError where said.kind == "leak" {
-        throw Leak(kind: said.kind, message: said.message, places: try said.detail.needed("places", \.asTexts))
+        throw Leak(
+            kind: said.kind, message: said.message, places: try said.detail.needed("places", \.asTexts),
+            said: said.said)
     }
 }
 
