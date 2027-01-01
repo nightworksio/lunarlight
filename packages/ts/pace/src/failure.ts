@@ -1,30 +1,27 @@
 // Why a piece of work was not done, and whether trying again may do it: what a queue's handler and
 // a workflow's step each answer, so that whatever tries work again reads one failure alike.
 
-import { type Backoff, MOST_WAIT } from '@nightworksio/lunarlight-backoff';
-import { counted } from '@nightworksio/lunarlight-bytes';
+import { MOST_WAIT } from '@nightworksio/lunarlight-backoff';
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
+import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 import { withheldText } from '@nightworksio/lunarlight-secret';
 
 import type { Hint } from './hint.ts';
+import * as messages from './messages.ts';
 import { type Answer, Retry } from './retry.ts';
-
-/** The most tries a piece of work is counted in, as Rust's `u32` holds them. */
-const MOST_TRIES = 0xff_ff_ff_ff;
 
 /** Whether a failure may pass, and after how long: its kind, named as the factory that makes it. */
 export type FailureKind = 'again' | 'after' | 'never';
 
-/** Why a piece of work is tried no more, as {@link Failure.decide} says. */
+/** Why a piece of work is tried no more, as `Tries.decide` says. */
 export type GivenUpKind = 'refused' | 'spent' | 'too_long';
 
-/** A count of tries, as Rust's `u32` holds one; a `RangeError` for any other number. */
-function tries(count: number, what: string): number {
-    return counted(count, what, MOST_TRIES);
-}
-
-/** A wait of milliseconds, a part of one kept; a `RangeError` for any other number. */
-function lasting(wait: number, what: string): number {
+/**
+ * A wait of milliseconds, a part of one kept; a `RangeError` for any other number.
+ *
+ * @internal
+ */
+export function lasting(wait: number, what: string): number {
     if (!Number.isFinite(wait) || wait < 0) {
         throw new RangeError(`${what} is a wait of milliseconds, not ${wait}`);
     }
@@ -38,16 +35,24 @@ function lasting(wait: number, what: string): number {
  * Its reason is kept, and shown where the work is given up, so every credential in it is withheld
  * when it is made.
  */
-export class Failure implements Explain {
+export class Failure implements Explain, Says {
+    /**
+     * What it says, in no language. Its reason is private in it, as it may quote what the work was
+     * of.
+     */
+    readonly said: Said;
     /** Why the work was not done, with every credential in it withheld. */
     readonly reason: string;
     /** Whether it may pass, and after how long. */
     readonly kind: FailureKind;
     /** The wait it names, in milliseconds, a part of one kept, where it names one. */
     readonly named: number | undefined;
+    readonly #message: Message;
 
     private constructor(reason: string, kind: FailureKind, named?: number) {
         this.reason = withheldText(reason);
+        this.#message = messages.workFailed(this.reason);
+        this.said = this.#message.said;
         this.kind = kind;
         this.named = named;
     }
@@ -120,47 +125,6 @@ export class Failure implements Explain {
         return this.kind !== 'never';
     }
 
-    /**
-     * How long the work waits before it is tried again, in milliseconds, where its try numbered
-     * `attempt`, the first being 1, failed so, and it is tried `most` times in all: the wait the
-     * failure names, or `backoff`'s, moved by `drawn` where it is jittered.
-     *
-     * What a queue's message and a workflow's step each ask, so that the two try work again by the
-     * one rule.
-     *
-     * @throws {GivenUp} where the work is tried no more: the failure will never pass, whatever the
-     *     try; this try was the last; or the failure names a wait longer than `longest`, which
-     *     whatever tries the work does not wait, as a service's `Retry-After` of a year is no wait at
-     *     all
-     * @throws {RangeError} where a count is not one Rust's `u32` holds, or `longest` is no wait
-     */
-    decide(
-        attempt: number,
-        most: number,
-        backoff: Backoff,
-        longest: number,
-        drawn?: number,
-    ): number {
-        tries(attempt, 'the try');
-        tries(most, 'the most tries');
-        lasting(longest, 'the longest wait');
-        if (!this.passes) {
-            throw GivenUp.refused(this.reason);
-        }
-        if (attempt >= most) {
-            throw GivenUp.spent(attempt, most, this.reason);
-        }
-        if (this.named !== undefined) {
-            if (this.named > longest) {
-                throw GivenUp.tooLong(this.named, longest, this.reason);
-            }
-            return this.named;
-        }
-        // A try numbered from 1 is the failure numbered from 0 that the backoff counts: the first
-        // waits its first wait.
-        return backoff.wait(Math.max(attempt - 1, 0), drawn);
-    }
-
     /** Why the work was not done, with every credential in it withheld. */
     toString(): string {
         return this.reason;
@@ -168,61 +132,31 @@ export class Failure implements Explain {
 
     /** A piece of work that failed, by whether trying again may do it; its reason is the detail. */
     explain(code: Code): Problem {
-        const means = this.passes
-            ? 'It is tried again after its wait, and given up after its last try.'
-            : 'It is given up at once, as trying again would only fail again.';
-        return new Problem(
+        return Problem.saying(
             code,
-            'A piece of work was not done.',
-            means,
-            'Read why in the detail, and mend what the work needs.',
-            this.reason,
-        );
+            messages.explainedWorkWhat(),
+            this.passes ? messages.explainedWorkAgain() : messages.explainedWorkNever(),
+            messages.explainedWorkTodo(),
+        ).withDetail(this.#message);
     }
 }
 
 /**
  * A piece of work tried no more: why, as one of a few kinds, and in words made of its failure's
- * reason, in which every credential is withheld. Its `message` is those words.
+ * reason, in which every credential is withheld. Its `message` is those words: the reason, and,
+ * where its tries were spent or its wait too long, which try it was or how long it asked to wait.
  */
-export class GivenUp extends Error {
+export class GivenUp extends Error implements Says {
     override readonly name = 'GivenUp';
+    /** What it says, in no language. The failure's reason is private in it. */
+    readonly said: Said;
     /** Why, as one of a few kinds. */
     readonly kind: GivenUpKind;
 
-    private constructor(kind: GivenUpKind, said: string) {
-        super(said);
+    /** @internal */
+    constructor(kind: GivenUpKind, message: Message) {
+        super(message.english);
+        this.said = message.said;
         this.kind = kind;
-    }
-
-    /** Work whose failure will never pass, given up for `reason`. */
-    static refused(reason: string): GivenUp {
-        return new GivenUp('refused', reason);
-    }
-
-    /** Work whose try `attempt` of `most` was its last, given up for `reason`. */
-    static spent(attempt: number, most: number, reason: string): GivenUp {
-        return new GivenUp('spent', `its last try, ${attempt} of ${most}, failed: ${reason}`);
-    }
-
-    /**
-     * Work that asked to wait `after` milliseconds, longer than the `longest` it may, given up for
-     * `reason`. Each wait is said in whole seconds, a part of one left out, as Rust's
-     * `Duration::as_secs` says it.
-     */
-    static tooLong(after: number, longest: number, reason: string): GivenUp {
-        const [asked, most] = [Math.floor(after / 1000), Math.floor(longest / 1000)];
-        return new GivenUp(
-            'too_long',
-            `it asked to wait ${asked}s, longer than the ${most}s it may wait: ${reason}`,
-        );
-    }
-
-    /**
-     * Why, in words: the failure's reason, and, where its tries were spent or its wait too long,
-     * which try it was or how long it asked to wait.
-     */
-    get said(): string {
-        return this.message;
     }
 }

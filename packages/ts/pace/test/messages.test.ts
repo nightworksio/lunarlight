@@ -58,6 +58,19 @@ test.each([
         { reason: { id: 'acme.within', arguments: {} } },
     ],
     [messages.breakerStore('x-reason'), 'x-reason', 'pace.breaker.store', { reason: null }],
+    [messages.workFailed('x-reason'), 'x-reason', 'pace.work.failed', { reason: null }],
+    [
+        messages.workSpent(2, 3, 'x-reason'),
+        'its last try, 2 of 3, failed: x-reason',
+        'pace.work.spent',
+        { attempt: 2, most: 3, reason: null },
+    ],
+    [
+        messages.workTooLong(2, 3, 'x-reason'),
+        'it asked to wait 2s, longer than the 3s it may wait: x-reason',
+        'pace.work.too_long',
+        { after: 2, longest: 3, reason: null },
+    ],
     [
         messages.explainedBudgetWhat(within),
         'The request was not sent: within.',
@@ -158,6 +171,30 @@ test.each([
         messages.explainedStoreTodo(),
         'Check the store the breaker is kept in.',
         'pace.explained.store.todo',
+        {},
+    ],
+    [
+        messages.explainedWorkWhat(),
+        'A piece of work was not done.',
+        'pace.explained.work.what',
+        {},
+    ],
+    [
+        messages.explainedWorkAgain(),
+        'It is tried again after its wait, and given up after its last try.',
+        'pace.explained.work.again',
+        {},
+    ],
+    [
+        messages.explainedWorkNever(),
+        'It is given up at once, as trying again would only fail again.',
+        'pace.explained.work.never',
+        {},
+    ],
+    [
+        messages.explainedWorkTodo(),
+        'Read why in the detail, and mend what the work needs.',
+        'pace.explained.work.todo',
         {},
     ],
 ])('%s', (message, english, id, given) => {

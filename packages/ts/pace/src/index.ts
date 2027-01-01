@@ -29,9 +29,10 @@
  *   the order they came, for work other than a request.
  * - {@link Failure}, why a piece of work was not done and whether trying again may do it, of a
  *   reason or, by `Failure.answered`, of the answer to a request as a `Retry` would decide it.
- *   `Failure.decide` says how long the work waits before its next try, or throws the
- *   {@link GivenUp} that says why there is none: what a queue's message and a workflow's step are
- *   tried again by.
+ * - {@link Tries}, how often a piece of work is tried, how long it waits between two tries and the
+ *   longest wait a failure may name. `Tries.decide` says how long the work waits before its next
+ *   try, or throws the {@link GivenUp} that says why there is none: what a queue's message and a
+ *   workflow's step are tried again by.
  *
  * A {@link Spent}, an {@link Overdrawn}, a {@link Tripped}, a {@link KeptError} and a
  * {@link Failure} each explain themselves as the problem package's `Problem`. Every wait is in
@@ -56,6 +57,7 @@ export {
     type Wait,
 } from './retry.ts';
 export { MOST_SENDINGS, Retrying } from './retrying.ts';
+export { Tries } from './tries.ts';
 // The rate a pace keeps, the jitter a retry moves its waits by, and the breaker a breaking sender
 // keeps, as a caller names them from the package it configures: they are the backoff package's,
 // where a store's bucket of requests coming in is kept by the same rate.
