@@ -1,0 +1,38 @@
+{
+  "component": "chat",
+  "case": "post/apprise/over-plain-http-where-allowed",
+  "input": {
+    "target": {
+      "vendor": "apprise",
+      "base": "http://apprise.lan:8000",
+      "place": "team-1",
+      "allowing_http": true
+    },
+    "post": {
+      "title": "Deploy done",
+      "markdown": "The **build** passed.",
+      "link": "https://ci.example/run/1"
+    }
+  },
+  "expect": {
+    "ok": {
+      "title": "Deploy done",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "http://apprise.lan:8000/notify/team-1",
+          "headers": [
+            "Content-Type: application/json; charset=utf-8",
+            "Accept: application/json"
+          ],
+          "body": {
+            "title": "Deploy done",
+            "body": "The **build** passed\\.\n\n<https://ci.example/run/1>",
+            "format": "markdown"
+          },
+          "repeatable": false
+        }
+      ]
+    }
+  }
+}
