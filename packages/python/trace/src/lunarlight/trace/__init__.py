@@ -37,7 +37,7 @@ from ._export import MOST_ANSWER, Counts, Export, Send, Sent
 from ._limits import SCOPE, Limits, Scope
 from ._logger import SEVERITIES, Logger, Severity
 from ._meter import DEFAULT_BOUNDS, SECONDS_BOUNDS, TEMPORALITIES, Counter, Histogram, Meter, Temporality
-from ._refused import ExportError, TraceparentError, TraceStateError, Unanswered
+from ._refused import ExportError, MisdirectedError, TraceparentError, TraceStateError, Unanswered
 from ._tracer import KINDS, Kind, Span, Status, Tracer
 
 __all__ = [
@@ -68,6 +68,7 @@ __all__ = [
     "Limits",
     "Logger",
     "Meter",
+    "MisdirectedError",
     "Scope",
     "Send",
     "Sent",

@@ -34,7 +34,7 @@ class Endpoint:
     alone.
 
     One bound to other hosts than the collector's is refused as it is made,
-    with a ``ValueError`` that names the secret and the host."""
+    with a :class:`MisdirectedError` that names the secret and the host."""
 
     __slots__ = ("_encoding", "_headers", "_native", "_signal", "_url")
 

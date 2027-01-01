@@ -27,7 +27,7 @@ from types import TracebackType
 from typing import Any, Final, NoReturn, TypeAlias, cast, final
 
 import lunarlight_native
-from lunarlight.secret import Lent, Misdirected, MisdirectedKind, Secret, SecretText, without_credentials
+from lunarlight.secret import Lent, Misdirected, Secret, SecretText, without_credentials
 from lunarlight_native import Failed, Failure, Fault, Refusal, Refusing, shown
 from lunarlight_native import _native as native
 
@@ -121,10 +121,7 @@ class Refused(Refusal):
 
 
 def _refused(said: Failed) -> Refused:
-    detail = said.detail
-    if said.kind != "misdirected":
-        return Refused(said.kind, said.message)
-    held = Misdirected(MisdirectedKind(detail["reason"]), detail["secret"], detail["host"])
+    held = Misdirected.read(said.detail) if said.kind == "misdirected" else None
     return Refused(said.kind, said.message, held)
 
 

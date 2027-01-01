@@ -16,6 +16,7 @@ from lunarlight.trace import (
     Limits,
     Logger,
     Meter,
+    MisdirectedError,
     Sent,
     SpanContext,
     Status,
@@ -217,18 +218,20 @@ def held(value: str, bound: dict[str, Any] | None) -> Secret:
 
 def collector(asked: dict[str, Any]) -> Any:
     """The host of a collector, or that a secret of it is bound elsewhere,
-    which a ``ValueError`` says in the engine's words."""
+    which the refusal says in the engine's words and names the secret of."""
     url = held(asked["url"], asked["url_bound"])
     key = held("Bearer tok-4f9a", asked["key_bound"])
     try:
         made = Endpoint(asked["encoding"], url, asked["signal"], [("authorization", key)])
-    except ValueError as refused:
-        said = str(refused)
+    except MisdirectedError as refused:
+        said, why = str(refused), refused
     else:
         return {"ok": {"host": made.host}}
     assert said.startswith("a secret bound to hosts")
     assert "tok-4f9a" not in said
-    return {"error": "misdirected"}
+    assert str(why.misdirected) == said
+    assert why.misdirected.secret in {one["name"] for one in (asked["url_bound"], asked["key_bound"]) if one}
+    return {"error": why.kind}
 
 
 def answer(case: str, asked: dict[str, Any]) -> Any:
