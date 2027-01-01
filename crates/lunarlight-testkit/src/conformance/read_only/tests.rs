@@ -1,6 +1,6 @@
 use std::time::SystemTime;
 
-use lunarlight_files::Walked;
+use lunarlight_files::{FilesError, Walked};
 
 use super::*;
 use crate::FakeFiles;
