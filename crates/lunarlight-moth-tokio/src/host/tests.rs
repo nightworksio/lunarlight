@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use lunarlight_clock::{Clock as _, Timer as _};
+use lunarlight_clock::Timer as _;
 use lunarlight_egress::{Outward, Policy};
 use lunarlight_moth::{App, Level};
 use lunarlight_rand::Random as _;
