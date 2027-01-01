@@ -52,13 +52,15 @@ test("the bounds, signs, delimiters, mark and kinds are the crate's own", () => 
     const { KINDS: kinds, ...rest } = tables('csv');
     expect(rest).toEqual({
         DELIMITERS,
+        LIMITS: {
+            bytes: MOST_BYTES,
+            cell_bytes: MOST_CELL_BYTES,
+            cells: MOST_CELLS,
+            file_cells: MOST_FILE_CELLS,
+            row_bytes: MOST_ROW_BYTES,
+            rows: MOST_ROWS,
+        },
         MARK,
-        MOST_BYTES,
-        MOST_CELL_BYTES,
-        MOST_CELLS,
-        MOST_FILE_CELLS,
-        MOST_ROWS,
-        MOST_ROW_BYTES,
         SIGNS,
     });
     expect(kinds).toEqual(KINDS.map((kind) => [kind, says(kind)]));

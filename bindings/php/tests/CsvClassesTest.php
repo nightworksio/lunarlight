@@ -43,13 +43,8 @@ final class CsvClassesTest extends TestCase
             [
                 'DELIMITERS' => $tables['DELIMITERS'],
                 'KINDS' => array_column(self::pairs($tables['KINDS']), 0),
+                'LIMITS' => $tables['LIMITS'],
                 'MARK' => $tables['MARK'],
-                'MOST_BYTES' => $tables['MOST_BYTES'],
-                'MOST_CELLS' => $tables['MOST_CELLS'],
-                'MOST_CELL_BYTES' => $tables['MOST_CELL_BYTES'],
-                'MOST_FILE_CELLS' => $tables['MOST_FILE_CELLS'],
-                'MOST_ROWS' => $tables['MOST_ROWS'],
-                'MOST_ROW_BYTES' => $tables['MOST_ROW_BYTES'],
             ],
             [
                 'DELIMITERS' => array_map(
@@ -57,13 +52,15 @@ final class CsvClassesTest extends TestCase
                     Delimiter::cases(),
                 ),
                 'KINDS' => array_map(static fn(Reason $reason): string => $reason->value, Reason::cases()),
+                'LIMITS' => [
+                    'bytes' => $limits->mostBytes(),
+                    'cell_bytes' => $limits->mostCellBytes(),
+                    'cells' => $limits->mostCells(),
+                    'file_cells' => $limits->mostFileCells(),
+                    'row_bytes' => $limits->mostRowBytes(),
+                    'rows' => $limits->mostRows(),
+                ],
                 'MARK' => Writer::MARK,
-                'MOST_BYTES' => $limits->mostBytes(),
-                'MOST_CELLS' => $limits->mostCells(),
-                'MOST_CELL_BYTES' => $limits->mostCellBytes(),
-                'MOST_FILE_CELLS' => $limits->mostFileCells(),
-                'MOST_ROWS' => $limits->mostRows(),
-                'MOST_ROW_BYTES' => $limits->mostRowBytes(),
             ],
         );
         foreach (self::pairs([$tables['SIGNS']])[0] as $sign) {
