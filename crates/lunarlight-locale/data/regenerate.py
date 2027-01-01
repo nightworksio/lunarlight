@@ -79,6 +79,9 @@ def main():
     subtags["language"] = [name for name in languages if len(name) == 2]
     subtags["language-3"] = [bitmap({name for name in languages if len(name) == 3})]
     write("subtags.txt", header["File-Date"], subtags)
+    for kind in ("language", "region", "variant", "tag"):
+        # By the bytes of what is replaced, which a reader halves the line by.
+        canonical[kind].sort(key=lambda word: word.partition("=")[0])
     write("canonical.txt", header["File-Date"], canonical)
 
 

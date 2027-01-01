@@ -44,8 +44,8 @@ found by halving, comparing the bytes of the keys.
 |-------------------------|---------------|
 | `grandfathered` | The whole tags that were registered before subtags were. |
 | `iso-639-1` | The codes of ISO 639-1: the languages of two letters that are not deprecated, and not `sh`, which ISO 639-1 withdrew and the registry keeps without marking it. |
-| `language`, `region`, `variant` | `old=new` for a subtag with a replacement. |
-| `tag` | `old=new` for a whole tag with a replacement. |
+| `language`, `region`, `variant` | `old=new` for a subtag with a replacement, sorted by `old`. |
+| `tag` | `old=new` for a whole tag with a replacement, sorted by `old`. |
 | `extlang-<language>` | The extended languages that may follow that language. |
 
 | Line of `subtags.txt` | What it holds |
