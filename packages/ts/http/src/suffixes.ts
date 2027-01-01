@@ -34,7 +34,7 @@ export class Suffixes {
         if (rule === undefined || rule.startsWith('//')) {
             return;
         }
-        const bare = rule.replace(/^\./u, '').replace(/\.$/u, '');
+        const bare = rule.replace(/^\./u, '');
         let set = this.#names;
         let name = bare;
         if (bare.startsWith('!')) {
@@ -44,7 +44,8 @@ export class Suffixes {
             set = this.#wildcards;
             name = bare.slice(2);
         }
-        const written = asAscii(name);
+        // The dot of the root is taken off the name, so that `*.` is a wildcard of nothing.
+        const written = asAscii(name.replace(/\.$/u, ''));
         if (written !== undefined) {
             set.add(written);
         }
