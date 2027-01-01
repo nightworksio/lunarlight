@@ -664,7 +664,9 @@ pub(crate) use handle;
     feature = "secret",
     feature = "webhook"
 ))]
-pub(crate) struct Lent<R: Deref<Target: Handle>>(R);
+pub(crate) struct Lent<R: Deref<Target: Handle>> {
+    handle: R,
+}
 
 #[cfg(any(
     feature = "locale",
@@ -678,7 +680,7 @@ impl<R: Deref<Target: Handle>> Deref for Lent<R> {
     type Target = R::Target;
 
     fn deref(&self) -> &Self::Target {
-        &self.0
+        &self.handle
     }
 }
 
@@ -692,7 +694,7 @@ impl<R: Deref<Target: Handle>> Deref for Lent<R> {
 ))]
 impl<R: DerefMut<Target: Handle>> DerefMut for Lent<R> {
     fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.0
+        &mut self.handle
     }
 }
 
@@ -707,7 +709,7 @@ impl<R: DerefMut<Target: Handle>> DerefMut for Lent<R> {
 impl<R: Deref<Target: Handle>> Drop for Lent<R> {
     fn drop(&mut self) {
         if std::thread::panicking() {
-            self.0.broken().0.store(true, Ordering::Relaxed);
+            self.handle.broken().0.store(true, Ordering::Relaxed);
         }
     }
 }
@@ -747,7 +749,7 @@ impl<'a, H: Handle> Held for &'a H {
 
     fn lent(self) -> Result<Self::Lent, Failure> {
         self.broken().unbroken()?;
-        Ok(Lent(self))
+        Ok(Lent { handle: self })
     }
 }
 
@@ -764,7 +766,7 @@ impl<'a, H: Handle> Held for &'a mut H {
 
     fn lent(self) -> Result<Self::Lent, Failure> {
         self.broken().unbroken()?;
-        Ok(Lent(self))
+        Ok(Lent { handle: self })
     }
 }
 
