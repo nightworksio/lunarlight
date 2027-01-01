@@ -605,6 +605,18 @@ in [L1 names](l1-names.md), the readers of archives in
   writes, which is what is sent.
 - An array and a dict print whole, so `shapes` of a model that holds a
   secret is refused as `shown`, with the name of each type that holds one.
+- `shapes_with_secrets` writes Python's all the same, for a client whose every
+  answer is a dict. Each type that holds a secret says so in its doc, with the
+  fields to leave out. PHP's are refused, as they are types for phpstan alone.
+- Beside those types, `_HIDDEN` maps the name of each to the paths of its
+  secrets at any depth: `/token`, `/#` for any item of a list, `/#1` for the
+  second of a tuple, `/*` for any member of a map and `/*!a` for any but `a`.
+- A tagged union is in `_HIDDEN` by its own name, its paths after the tag's
+  value (`/?kind=basic/pass`), and each variant by the variant's type too. A
+  type that holds itself is named in a path (`/@Node`), which goes on there.
+- `_redacted(name, value)` answers a copy with `[REDACTED]` in place of each
+  secret. Where a secret may be in a value and the value is not what its type
+  says, all of it is replaced. A member no type names is copied as it is.
 - `defaults` writes a field that may be left out as what its schema's
   `default` says: serde's `default` in Rust, the field's own in Python and
   PHP, `@default` in its doc in TypeScript. One its type does not hold, a list

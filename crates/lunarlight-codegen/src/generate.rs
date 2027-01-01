@@ -9,6 +9,7 @@ use crate::language::Language;
 use crate::reserved::Place;
 
 mod collision;
+mod hidden;
 mod layout;
 mod objects;
 mod open;
@@ -29,7 +30,7 @@ mod width;
 pub use collision::{Collided, Collision};
 pub use objects::{names, objects};
 pub use open::Opened;
-use plan::{Asked, Descriptions, Plan};
+use plan::{Asked, Descriptions, Plan, Shapes};
 use rust::Styled;
 pub use secret::Shown;
 pub use width::WIDTHS;
@@ -287,11 +288,39 @@ impl Generator {
     ///   `dict[str, Any]`.
     ///
     /// An array and a dict print whole whatever holds them, so a model that
-    /// holds a secret is refused as [`Shown`].
+    /// holds a secret is refused as [`Shown`], unless
+    /// [`shapes_with_secrets`](Self::shapes_with_secrets) asks for it in
+    /// Python.
     #[must_use]
     pub fn shapes(self) -> Self {
         let asked = Asked {
-            shapes: true,
+            shapes: self.asked.shapes.max(Shapes::Safe),
+            ..self.asked
+        };
+        Self { asked, ..self }
+    }
+
+    /// This generator, writing [`shapes`](Self::shapes), in Python also of a
+    /// model that holds a secret, for a client whose every answer is a dict.
+    ///
+    /// A dict still prints whole, so each such type says so in its doc, with
+    /// the fields to leave out, and two names are beside them:
+    ///
+    /// - `_HIDDEN` has the paths of the secrets in each type, at any depth, by
+    ///   the name of the type. A tagged union is there by its own name, and
+    ///   each of its variants by the variant's too, which is its type's
+    ///   `__name__`: a tag says which variant a value is only within its
+    ///   union.
+    /// - `_redacted(name, value)` is a copy of a value of the type `name` to
+    ///   print, with `[REDACTED]` in place of each secret. Where a value is
+    ///   none of its type and a secret may be in it, all of it is.
+    ///
+    /// PHP's shapes are types for phpstan alone, with no such copy beside
+    /// them, so there a model that holds a secret is refused all the same.
+    #[must_use]
+    pub fn shapes_with_secrets(self) -> Self {
+        let asked = Asked {
+            shapes: Shapes::WithSecrets,
             ..self.asked
         };
         Self { asked, ..self }
@@ -394,26 +423,33 @@ impl Generator {
     /// [`Unkept::Collided`] where the language writes two names of the model
     /// alike, with every such two, unless this generator is
     /// [`numbered`](Self::numbered), and [`Unkept::Shown`] where it writes
-    /// [`shapes`](Self::shapes) and the model holds a secret.
+    /// [`shapes`](Self::shapes) and the model holds a secret, which Python's
+    /// may by [`shapes_with_secrets`](Self::shapes_with_secrets).
     pub fn files(&self, model: &Model) -> Result<Vec<File>, Unkept> {
         let shaped = matches!(self.language, Language::Php | Language::Python);
         let asked = Asked {
-            shapes: self.asked.shapes && shaped,
+            shapes: if shaped {
+                self.asked.shapes
+            } else {
+                Shapes::Unasked
+            },
             ..self.asked
         };
+        let shaped = asked.shapes > Shapes::Unasked;
+        let told = asked.shapes == Shapes::WithSecrets && self.language == Language::Python;
         let plan = Plan::new(model, self.language, &self.root, asked);
         if !self.numbered && !plan.collisions.is_empty() {
             return Err(Collided::new(plan.collisions).into());
         }
-        if asked.shapes && plan.secret {
+        if shaped && !told && plan.secret {
             return Err(Shown::new(secret::secretive(&plan)).into());
         }
         let mut files = match self.language {
             Language::Rust => rust::files(&plan, self.styled),
             Language::TypeScript => typescript::files(&plan),
-            Language::Php if asked.shapes => shapes::files(&plan, &self.namespace.join("\\")),
+            Language::Php if shaped => shapes::files(&plan, &self.namespace.join("\\")),
             Language::Php => php::files(&plan, &self.namespace.join("\\")),
-            Language::Python => python::files(&plan, asked.shapes),
+            Language::Python => python::files(plan, shaped),
         };
         files.sort_by(|one, other| one.path.cmp(&other.path));
         Ok(files)

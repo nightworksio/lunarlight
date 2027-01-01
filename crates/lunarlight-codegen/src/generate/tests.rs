@@ -998,11 +998,21 @@ fn a_shape_that_would_print_a_secret_is_refused_and_each_that_would_is_named() {
         };
         assert_eq!(shown.types(), ["A", "B", "BC"]);
     }
+    let told = Generator::new(Language::Php).shapes_with_secrets();
+    assert_eq!(told.files(&model).unwrap_err().kind(), "shown");
+    // Whichever is asked last, what was asked by name is written.
+    let told = Generator::new(Language::Python).shapes_with_secrets();
+    let files = told.files(&model).unwrap();
+    assert_eq!(told.shapes().files(&model), Ok(files));
     for language in Language::ALL {
         assert!(Generator::new(language).files(&model).is_ok());
     }
     for language in [Language::Rust, Language::TypeScript] {
-        assert!(Generator::new(language).shapes().files(&model).is_ok());
+        let plain = Generator::new(language).files(&model);
+        assert!(plain.is_ok());
+        assert_eq!(Generator::new(language).shapes().files(&model), plain);
+        let told = Generator::new(language).shapes_with_secrets();
+        assert_eq!(told.files(&model), plain);
     }
 }
 
