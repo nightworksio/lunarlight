@@ -1,0 +1,12 @@
+{
+  "component": "crypto",
+  "case": "open-under/of-version-0",
+  "input": {
+    "key": "QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8=",
+    "bound": "aW52aXRhdGlvbiA0Mg==",
+    "sealed": "ABAREhMUFRYXGBkaGxwdHh8AAQIDBAUGBwgJCgvkIckcovEzawrENjnXnQ00JQKaj+1YIPmoCpvticQv"
+  },
+  "expect": {
+    "error": "unsealed"
+  }
+}

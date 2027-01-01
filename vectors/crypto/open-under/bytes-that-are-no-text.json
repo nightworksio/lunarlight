@@ -1,0 +1,12 @@
+{
+  "component": "crypto",
+  "case": "open-under/bytes-that-are-no-text",
+  "input": {
+    "key": "QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8=",
+    "bound": "aW52aXRhdGlvbiA0Mg==",
+    "sealed": "ARAREhMUFRYXGBkaGxwdHh8AAQIDBAUGBwgJCgt6RVavJPiTMK0cLhkO+LHU6pIX"
+  },
+  "expect": {
+    "ok": "/wD+"
+  }
+}

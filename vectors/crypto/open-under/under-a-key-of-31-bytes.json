@@ -1,0 +1,12 @@
+{
+  "component": "crypto",
+  "case": "open-under/under-a-key-of-31-bytes",
+  "input": {
+    "key": "QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVpbXF1eXw==",
+    "bound": "aW52aXRhdGlvbiA0Mg==",
+    "sealed": "ARAREhMUFRYXGBkaGxwdHh8AAQIDBAUGBwgJCgvkIckcovEzawrENjnXnQ00JQKaj+1YIPmoCpvticQv"
+  },
+  "expect": {
+    "error": "invalid"
+  }
+}
