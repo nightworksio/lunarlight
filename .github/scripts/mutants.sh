@@ -209,6 +209,7 @@ if [[ "$side" != host ]]; then
         "${here}/wasm-bindgen.sh" --install
         LUNARLIGHT_MINIFLARE="${LUNARLIGHT_MINIFLARE:-$("${here}/miniflare.sh")}"
         export LUNARLIGHT_MINIFLARE
+        needs deno bun
         ;;
       deno)
         "${here}/wasm-bindgen.sh" --install

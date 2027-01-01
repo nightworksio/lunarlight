@@ -84,7 +84,7 @@ backend. Their tests are ignored unless they are asked for:
 | Recipe | What it holds | What it needs |
 |--------|---------------|---------------|
 | `just postgres` | the Postgres adapter against a real server | a server the tests may do anything to: `docker run --rm -d -p 5432:5432 -e POSTGRES_PASSWORD=lunarlight postgres:17-alpine` |
-| `just workerd` | the adapters for Cloudflare Workers inside workerd | node, and the `wasm-bindgen` of the version in `Cargo.lock`, which `just workerd --install` builds |
+| `just workerd` | the adapters for Cloudflare Workers inside workerd | node, Deno, Bun, `openssl`, and the `wasm-bindgen` of the version in `Cargo.lock`, which `just workerd --install` builds |
 
 [`.cargo/mutants-wasm.toml`](.cargo/mutants-wasm.toml) lists the crates that
 are glue to a host, workerd among them, and what each is tested in; a new one
