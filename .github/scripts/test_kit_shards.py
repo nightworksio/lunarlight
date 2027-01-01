@@ -180,6 +180,21 @@ class Verdict(Scratch):
                 self.assertIn("is not below the working directory", run.stderr)
         self.assertEqual(shards("verdict", "[0]", "reported", cwd=self.root).returncode, 0)
 
+    def test_a_report_that_leads_out_of_the_working_directory_is_read_by_no_command(self):
+        reported = self.reported(s0="success\n")
+        (self.root / "here/reported").mkdir(parents=True)
+        (self.root / "here/reported/0").symlink_to(reported / "0")
+        for command in (("verdict", "[0]", "reported"), ("passed", "[0]", "reported", "1", "b"),
+                        ("passed", "[0]", str(reported), "1", "b")):
+            with self.subTest(command=command):
+                run = shards(*command, cwd=self.root / "here")
+                self.assertEqual((run.returncode, run.stdout), (2, ""))
+                self.assertIn("is not below the working directory", run.stderr)
+        # A directory beside it whose name starts with its own is not below it.
+        (self.root / "here-too").mkdir()
+        (self.root / "here-too/0").write_text("success\n")
+        self.assertEqual(shards("verdict", "[0]", "../here-too", cwd=self.root / "here").returncode, 2)
+
 
 class Workflow(unittest.TestCase):
     def test_each_shard_runs_the_commands_with_its_index_and_the_count(self):

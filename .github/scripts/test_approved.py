@@ -49,9 +49,10 @@ class Approved(unittest.TestCase):
                          "user": {"login": "owner"}}],
             jobs(1): {"jobs": [{"name": "crates-publish", "conclusion": "success"}]}}
 
-    def held(self, answers: dict, job: str = "crates-second", **variables: str) -> subprocess.CompletedProcess:
+    def held(self, answers: dict, job: str = "crates-second", asks: tuple[str, ...] = ("crates", "crates-publish"),
+             **variables: str) -> subprocess.CompletedProcess:
         (self.root / "answers").write_text(json.dumps(answers))
-        return subprocess.run([sys.executable, str(HERE / "approved.py"), "crates", "crates-publish"], cwd=self.root,
+        return subprocess.run([sys.executable, str(HERE / "approved.py"), *asks], cwd=self.root,
                               capture_output=True, text=True, check=False, env={
             **os.environ, "PATH": f"{self.root / 'bin'}{os.pathsep}{os.environ['PATH']}", "GITHUB_JOB": job,
             "ANSWERS": str(self.root / "answers"), "GITHUB_REPOSITORY": "acme/app", "GITHUB_RUN_ID": "7",
@@ -114,8 +115,16 @@ class Approved(unittest.TestCase):
                 self.assertEqual(self.held({key: value for key, value in self.answers().items() if key != path})
                                  .returncode, 1)
                 self.assertEqual(self.held(self.answers() | {path: ["?"]}).returncode, 1)
-        self.assertEqual(subprocess.run([sys.executable, str(HERE / "approved.py")], capture_output=True,
-                                        check=False).returncode, 2)
+
+    def test_anything_but_an_environment_of_the_list_and_its_job_is_asked_of_nobody(self):
+        every = {path.replace("environments/crates", "environments/npm"): answer
+                 for path, answer in self.answers().items()} | self.answers()
+        for asks in ((), ("crates",), ("npm", "crates-publish"), ("crates", "ext"), ("crates-publish", "crates"),
+                     ("crates/../npm", "crates-publish"), ("crates", "crates-publish", "x")):
+            with self.subTest(asks=asks):
+                ran = self.held(every, asks=asks)
+                self.assertEqual((ran.returncode, ran.stdout), (2, ""))
+                self.assertIn("approved.py <environment> <job>", ran.stderr)
 
 
 if __name__ == "__main__":
