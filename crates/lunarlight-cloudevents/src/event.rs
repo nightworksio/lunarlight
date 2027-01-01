@@ -535,6 +535,8 @@ pub(crate) const fn unread(kind: lunarlight_json::Kind) -> Kind {
         lunarlight_json::Kind::TooLarge { .. } => Kind::TooLarge,
         lunarlight_json::Kind::TooDeep { .. } => Kind::TooDeep,
         lunarlight_json::Kind::Repeated => Kind::Repeated,
+        // Of an event read by itself: what is no object is none.
+        lunarlight_json::Kind::NotAnObject => Kind::NotAnEvent,
         _ => Kind::Json,
     }
 }

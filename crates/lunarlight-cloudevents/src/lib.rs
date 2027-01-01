@@ -14,6 +14,7 @@
 //!   can always be written.
 //! - [`Event::from_json`] and [`Event::to_json`] are the JSON event format,
 //!   and [`Event::batch_from_json`] and [`Event::batch_to_json`] its batch.
+//!   [`Event::each_of_batch`] answers for each event of a batch by itself.
 //! - [`Message`] is an event over HTTP, in its binary, its structured or
 //!   its batched [`Mode`], and [`Received::read`] reads a request or a
 //!   response in whichever it came.
@@ -48,7 +49,7 @@
 //! What is read is bounded by [`Limits`]: its bytes, its depth, the
 //! extensions of an event and the events of a batch. A name given twice is
 //! refused, since two readers could read it as two events, and a batch is
-//! read whole or not at all.
+//! read whole or not at all, unless it is read by [`Event::each_of_batch`].
 //!
 //! An [`Error`] says why by a [`Kind`], names the attribute it is about and
 //! its event's place in a batch, and never a value: an event may carry a

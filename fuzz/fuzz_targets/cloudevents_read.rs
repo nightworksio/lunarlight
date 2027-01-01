@@ -2,7 +2,8 @@
 //! without stopping the process, and what it reads it writes so that it
 //! reads again as the same.
 //!
-//! The bytes are read as a document of one event, as one of a batch, and as
+//! The bytes are read as a document of one event, as one of a batch, whole
+//! and event by event, and as
 //! a message: the lines before the first empty one as its headers, each a
 //! name, a `:` and a value, and what follows as its body. An event that is
 //! read is written as JSON and read as itself, and as a message in each
@@ -33,6 +34,7 @@ fuzz_target!(|data: &[u8]| {
             Ok(events) => batch(&events, &limits),
             Err(error) => refused(&error, Some(limits.most_events())),
         }
+        each(data, &limits);
         message(data, &limits);
     }
 });
@@ -114,6 +116,33 @@ fn batch(events: &[Event], limits: &Limits) {
     assert_eq!(read.as_deref(), Ok(events));
     for event in events {
         taken(event, limits);
+    }
+}
+
+/// The bytes as a batch whose events are answered one by one: each is what
+/// the strict reader reads, or is refused in its own place.
+fn each(data: &[u8], limits: &Limits) {
+    let whole = Event::batch_from_json(data, limits);
+    match Event::each_of_batch(data, limits) {
+        Ok(read) => {
+            assert!(read.len() <= limits.most_events());
+            for (place, read) in read.iter().enumerate() {
+                match read {
+                    Ok(event) => taken(event, limits),
+                    Err(error) => {
+                        assert_eq!(error.event(), Some(place));
+                        refused(error, Some(limits.most_events()));
+                    }
+                }
+            }
+            if let Ok(whole) = whole {
+                assert_eq!(read.into_iter().collect::<Result<Vec<_>, _>>(), Ok(whole));
+            }
+        }
+        Err(error) => {
+            assert_eq!(error.event(), None);
+            assert!(whole.is_err());
+        }
     }
 }
 

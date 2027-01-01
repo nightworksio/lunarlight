@@ -137,3 +137,74 @@ fn a_batch_is_read_whole_and_says_which_event_is_off() {
         "event 1: specversion: a required attribute is missing"
     );
 }
+
+#[test]
+fn each_event_of_a_batch_is_answered_by_itself() {
+    let limits = Limits::new();
+    let deep = "[".repeat(200_000) + &"]".repeat(200_000);
+    let batch = format!(
+        "[{{{LEAST}}},{{}},1,[],{{{LEAST},\"data\":{deep}}},{{{LEAST},\"data\":{{\"a\":1,\"a\":2}}}},{{\"id\":nul}},{{{LEAST},\"data\":2}}]"
+    );
+    let read = Event::each_of_batch(batch.as_bytes(), &limits).unwrap();
+    let said: Vec<_> = read
+        .iter()
+        .map(|read| {
+            read.as_ref()
+                .map(|event| event.id())
+                .map_err(|error| (error.reason(), error.event()))
+        })
+        .collect();
+    assert_eq!(
+        said,
+        [
+            Ok("1"),
+            Err((Kind::Missing, Some(1))),
+            Err((Kind::NotAnEvent, Some(2))),
+            Err((Kind::NotAnEvent, Some(3))),
+            Err((Kind::TooDeep, Some(4))),
+            Err((Kind::Repeated, Some(5))),
+            Err((Kind::Json, Some(6))),
+            Ok("1"),
+        ]
+    );
+    // Where every event is one, it is what the strict reader answers.
+    let whole = format!("[{{{LEAST}}},{{{LEAST},\"data\":[1]}}]");
+    let strict = Event::batch_from_json(whole.as_bytes(), &limits).unwrap();
+    let each: Result<Vec<_>, _> = Event::each_of_batch(whole.as_bytes(), &limits)
+        .unwrap()
+        .into_iter()
+        .collect();
+    assert_eq!(each, Ok(strict));
+}
+
+#[test]
+fn a_batch_that_is_none_has_no_events_to_answer() {
+    let limits = Limits::new();
+    let batch = format!("[{{{LEAST}}},{{{LEAST}}}]");
+    let read = |document: &str, limits: Limits| {
+        Event::each_of_batch(document.as_bytes(), &limits)
+            .map(|read| read.iter().filter(|read| read.is_ok()).count())
+            .map_err(|error| (error.reason(), error.event()))
+    };
+    assert_eq!(read("[]", limits), Ok(0));
+    for (document, kind) in [
+        ("{}", Kind::NotABatch),
+        ("1", Kind::NotABatch),
+        ("[", Kind::Json),
+        ("[{},]", Kind::Json),
+    ] {
+        assert_eq!(read(document, limits), Err((kind, None)), "{document}");
+    }
+    assert_eq!(read(&batch, limits.bytes(batch.len())), Ok(2));
+    assert_eq!(
+        read(&batch, limits.bytes(batch.len() - 1)),
+        Err((Kind::TooLarge, None))
+    );
+    assert_eq!(read(&batch, limits.events(2)), Ok(2));
+    assert_eq!(
+        read(&batch, limits.events(1)),
+        Err((Kind::TooManyEvents, None))
+    );
+    assert_eq!(read(&batch, limits.depth(2)), Ok(2));
+    assert_eq!(read(&batch, limits.depth(1)), Err((Kind::TooDeep, None)));
+}
