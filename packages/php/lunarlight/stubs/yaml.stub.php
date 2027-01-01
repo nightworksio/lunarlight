@@ -385,15 +385,20 @@ namespace Lunarlight\Yaml {
         /**
          * Writes the scalar `path` names as `value`, in the style the old one was written in where
          * that style holds it, a block after `|` or `>` among them. A string is quoted where the
-         * readers {@see Options::$quoting} names would read it as anything else.
+         * readers {@see Options::$quoting} names would read it as anything else. A sequence or a
+         * mapping is a block below the key, or stands in brackets where the scalar does, and the
+         * comment beside the scalar stays where it is.
          *
          * @param list<string> $path
          * @throws YamlError `empty` for a file that holds no document; `no_path` where a key or an
          *                   index on the path is not there, `mismatch` where it steps into a scalar
          *                   or names an item by what is no index, `not_scalar` where it names a
          *                   sequence or a mapping, and `shared` where it reaches its value through an
-         *                   alias or an anchor; the bounds over the text that would be written; and
-         *                   `layout` where that text says anything else but the new value
+         *                   alias or an anchor; `long_key` where a key of `value` would be written in
+         *                   more than 1024 characters, and `tag` where a tag in it is none, or the
+         *                   options take no tags; the bounds over the text that would be written, and a
+         *                   mapping of `value` with a key twice; and `layout` where that text says
+         *                   anything else but the new value
          * @throws TypeError where a step is no string
          * @throws ValueError where a step or `value` is not UTF-8
          */
@@ -401,14 +406,15 @@ namespace Lunarlight\Yaml {
             #[SensitiveParameter]
             array $path,
             #[SensitiveParameter]
-            bool|int|string|null $value,
+            bool|int|string|Tree|null $value,
         ): void {
         }
 
         /**
          * Writes the scalar `path` names as `value`, as {@see Edit::set()} writes it, and adds the
          * keys on the way that a block mapping does not have, each in a line of its own after the
-         * mapping's last member. A file that holds no document is an empty mapping.
+         * mapping's last member. A file that holds no document is an empty mapping, and so is a null
+         * the path steps into.
          *
          * @param list<string> $path
          * @throws YamlError as {@see Edit::set()}, but for a key that is not there, and for a file
@@ -423,18 +429,39 @@ namespace Lunarlight\Yaml {
             #[SensitiveParameter]
             array $path,
             #[SensitiveParameter]
-            bool|int|string|null $value,
+            bool|int|string|Tree|null $value,
+        ): void {
+        }
+
+        /**
+         * Writes `value` at `path` as {@see Edit::put()} does, but for where the first key it adds
+         * goes: before the member at `index`, from 0, of the block mapping that lacks it, above the
+         * comments right above that member. A key that is there is set where it stands.
+         *
+         * @param list<string> $path
+         * @throws YamlError as {@see Edit::put()}, and `no_path` where `index` is past the mapping's
+         *                   members
+         * @throws TypeError where a step is no string
+         * @throws ValueError where a step or `value` is not UTF-8, or `index` is below zero
+         */
+        public function putAt(
+            #[SensitiveParameter]
+            array $path,
+            int $index,
+            #[SensitiveParameter]
+            bool|int|string|Tree|null $value,
         ): void {
         }
 
         /**
          * Adds `value` as an item after the last of the sequence at `path`: a line of its own at the
-         * column of the others, or in the brackets they stand in.
+         * column of the others, or in the brackets they stand in. A null there is made a sequence of
+         * the one item.
          *
          * @param list<string> $path
-         * @throws YamlError as {@see Edit::set()}, but `mismatch` where `path` names no sequence, and
-         *                   `layout` where the item cannot be written there with every other value as
-         *                   it is
+         * @throws YamlError as {@see Edit::set()}, but `mismatch` where `path` names no sequence and no
+         *                   null, and `layout` where the item cannot be written there with every other
+         *                   value as it is
          * @throws TypeError where a step is no string
          * @throws ValueError where a step or `value` is not UTF-8
          */
@@ -442,7 +469,7 @@ namespace Lunarlight\Yaml {
             #[SensitiveParameter]
             array $path,
             #[SensitiveParameter]
-            bool|int|string|null $value,
+            bool|int|string|Tree|null $value,
         ): void {
         }
 
@@ -461,7 +488,7 @@ namespace Lunarlight\Yaml {
             array $path,
             int $index,
             #[SensitiveParameter]
-            bool|int|string|null $value,
+            bool|int|string|Tree|null $value,
         ): void {
         }
 
@@ -475,6 +502,55 @@ namespace Lunarlight\Yaml {
          * @throws ValueError where a step is not UTF-8, or `index` is below zero
          */
         public function removeAt(#[SensitiveParameter] array $path, int $index): void
+        {
+        }
+    }
+
+    /**
+     * A value an {@see Edit} writes that is more than `null`, a bool, an int or a string: a sequence
+     * or a mapping of values, or a text with a tag. It may hold a credential, so a dump shows nothing
+     * of it, and only its factories make one.
+     */
+    final class Tree
+    {
+        /** How many sequences and mappings deep a value is built. */
+        public const int MOST_DEPTH = 256;
+
+        private function __construct()
+        {
+        }
+
+        /**
+         * The sequence of `items`, in their order.
+         *
+         * @param list<bool|int|string|Tree|null> $items
+         * @throws TypeError where an item is none of those
+         * @throws ValueError where one is a string that is not UTF-8, or the sequence nests deeper than
+         *                    {@see Tree::MOST_DEPTH}
+         */
+        public static function sequence(#[SensitiveParameter] array $items): Tree
+        {
+        }
+
+        /**
+         * The mapping of `entries`, each a list of a key and its value, in their order. An array of
+         * PHP makes an int of a key that is a whole number, and holds no key twice, so the keys are
+         * not its own.
+         *
+         * @param list<array{string, bool|int|string|Tree|null}> $entries
+         * @throws TypeError where an entry is no such list
+         * @throws ValueError as {@see Tree::sequence()}
+         */
+        public static function mapping(#[SensitiveParameter] array $entries): Tree
+        {
+        }
+
+        /**
+         * The text `text` with the tag `tag`, as it is written, with its `!`: `!secret` and
+         * `db_password` are `!secret db_password`. An edit writes one only where its {@see Options}
+         * take tags.
+         */
+        public static function tagged(string $tag, #[SensitiveParameter] string $text): Tree
         {
         }
     }
