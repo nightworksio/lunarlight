@@ -150,9 +150,7 @@ extern "C" fn construct(call: &mut ExecuteData, _: &mut Zval) {
 ///
 /// A `ValueError` where it is none.
 fn kind(name: &str) -> Result<FunctionErrorKind, PhpException> {
-    FunctionErrorKind::ALL
-        .into_iter()
-        .find(|kind| kind.name() == name)
+    FunctionErrorKind::named(name)
         .ok_or_else(|| value_error(format!("{name} is no kind of error a function gives")))
 }
 
