@@ -114,8 +114,8 @@ not bring the others with it.
    | Layer | Outside crates |
    |-------|----------------|
    | L0 | `base16ct`, `base64`, `getrandom`, `jiff`, `js-sys`, `serde`, `zeroize` |
-   | L1 | `argon2`, `base64`, `blowfish`, `http`, `jiff`, `pbkdf2`, `quick-xml`, `saphyr-parser`, `serde`, `serde_json`, `sha1`, `sha2`, `zeroize` |
-   | L2 | `aho-corasick`, `ed25519-compact`, `fixed_decimal`, `hmac`, `icu_calendar`, `icu_datetime`, `icu_decimal`, `icu_list`, `icu_locale_core`, `icu_normalizer`, `jiff`, `markdown`, `oxc_allocator`, `oxc_ast`, `oxc_ast_visit`, `oxc_parser`, `oxc_span`, `oxc_str`, `php-ast`, `php-lexer`, `php-rs-parser`, `proc-macro2`, `regex`, `serde`, `serde_json`, `sha1`, `sha2`, `syn`, `url`, `zeroize` |
+   | L1 | `argon2`, `base64`, `blowfish`, `hmac`, `http`, `jiff`, `pbkdf2`, `quick-xml`, `saphyr-parser`, `serde`, `serde_json`, `sha1`, `sha2`, `zeroize` |
+   | L2 | `aho-corasick`, `ed25519-compact`, `fixed_decimal`, `icu_calendar`, `icu_datetime`, `icu_decimal`, `icu_list`, `icu_locale_core`, `icu_normalizer`, `jiff`, `markdown`, `oxc_allocator`, `oxc_ast`, `oxc_ast_visit`, `oxc_parser`, `oxc_span`, `oxc_str`, `php-ast`, `php-lexer`, `php-rs-parser`, `proc-macro2`, `regex`, `serde`, `serde_json`, `syn`, `url`, `zeroize` |
    | L3 | `http`, `jiff`, `serde`, `serde_json` |
    | L4 | `aho-corasick`, `jiff`, `serde`, `serde_json` |
 
