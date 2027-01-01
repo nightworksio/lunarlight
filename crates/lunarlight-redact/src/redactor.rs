@@ -486,6 +486,32 @@ impl Redactor {
         Ok(())
     }
 
+    /// The field `name` of an object and `value` under it, as
+    /// [`Redactor::value`] reads one of an object, adding what fired to
+    /// `report`.
+    ///
+    /// For a host that walks a value of its own, which is more than JSON: one
+    /// question answers the name to show, whether a key removed what is under
+    /// it, and what is left of it. A list or an object of the host's is asked
+    /// about as an empty one, and is the host's to walk where it is left: a
+    /// key that removes the empty one removes any, as nothing in a list or an
+    /// object spares it.
+    ///
+    /// A `value` that holds more than [`MOST_VALUES`] goes whole, as what was
+    /// not read is not shown.
+    #[must_use]
+    pub fn field(&self, name: &str, value: Value, report: &mut Report) -> Field {
+        let (name, value) = self.judged(name, value, report);
+        let value = match value {
+            Ok(mut value) => match self.value_reported(&mut value, report) {
+                Ok(()) => Under::Left(value),
+                Err(TooMany) => Under::Removed(self.rules.marker().to_owned()),
+            },
+            Err(marker) => Under::Removed(marker),
+        };
+        Field { name, value }
+    }
+
     /// Whether `other` is this redactor, or a clone of it.
     #[cfg(test)]
     pub(crate) fn shares(&self, other: &Self) -> bool {
@@ -542,7 +568,7 @@ impl Redactor {
             Value::Object(fields) => {
                 let within = depth.saturating_add(1);
                 for (name, value) in fields {
-                    if let (_, Ok(value)) = self.field(&name, value, report) {
+                    if let (_, Ok(value)) = self.judged(&name, value, report) {
                         unread.push(Unread::Gone(value, within));
                     }
                 }
@@ -565,7 +591,7 @@ impl Redactor {
         // The names whose values are still to be read where they are.
         let mut kept = BTreeSet::new();
         for (name, value) in std::mem::take(fields) {
-            let (shown, value) = self.field(&name, value, report);
+            let (shown, value) = self.judged(&name, value, report);
             if fields.contains_key(&shown) {
                 let before = fields.insert(shown.clone(), Value::from(self.rules.marker()));
                 let before = before.filter(|_| kept.remove(&shown));
@@ -590,7 +616,7 @@ impl Redactor {
     /// The name a field is shown by, and its value where no key's rule
     /// removed it, or the marker that stands for it where one did, counted
     /// unless the value was a marker already.
-    fn field(
+    fn judged(
         &self,
         name: &str,
         value: Value,
@@ -639,6 +665,26 @@ impl Redactor {
         };
         (shown, Err(marker))
     }
+}
+
+/// A field of an object without what the rules match, as [`Redactor::field`]
+/// answers it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Field {
+    /// The name it is shown by: a name is text like any other.
+    pub name: String,
+    /// What is under it.
+    pub value: Under,
+}
+
+/// What is under a field once the rules have read it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Under {
+    /// A key removed it, and this stands for it. It was not read, and is none
+    /// of the [`MOST_VALUES`] a value may hold.
+    Removed(String),
+    /// No key did, and this is left of it.
+    Left(Value),
 }
 
 /// The most lists and objects a value is read through. A list or an object
