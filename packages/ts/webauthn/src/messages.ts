@@ -394,23 +394,3 @@ export function metadataOlder(): said.Message {
 export function metadataExpired(): said.Message {
     return new said.Message('webauthn.metadata.expired', "the metadata's next issue is overdue");
 }
-
-/** The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes. It follows one of the messages under `metadata`. The answer was longer than this many bytes. */
-export function partLimit(what: said.Message, most: number | bigint): said.Message {
-    const given = [
-        said.publicly('what', said.nested(what.said)),
-        said.publicly('most', said.whole(most)),
-    ];
-    if (String(most) === '1') {
-        return new said.Message('webauthn.part.limit', `${what.english}, which is ${most} byte`, given);
-    }
-    return new said.Message('webauthn.part.limit', `${what.english}, which is ${most} bytes`, given);
-}
-
-/** The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes. It follows one of the messages under `metadata`. The status is the number of an HTTP answer, such as 404. */
-export function partStatus(what: said.Message, status: number | bigint): said.Message {
-    return new said.Message('webauthn.part.status', `${what.english} (${status})`, [
-        said.publicly('what', said.nested(what.said)),
-        said.publicly('status', said.whole(status)),
-    ]);
-}

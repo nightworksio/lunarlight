@@ -1,13 +1,9 @@
 // Each message this package says, its English, its id and what of it leaves as JSON: the text of a
 // failure is held where it fails, and the id and the arguments are what a client reads instead.
-import { Message } from '@nightworksio/lunarlight-said';
 import { expect, test } from 'vitest';
 
 import * as explained from '../src/explained.ts';
 import * as messages from '../src/messages.ts';
-
-/** A message within another. */
-const within = new Message('acme.within', 'within');
 
 test.each([
     [
@@ -452,24 +448,6 @@ test.each([
         "the metadata's next issue is overdue",
         'webauthn.metadata.expired',
         {},
-    ],
-    [
-        messages.partLimit(within, 1),
-        'within, which is 1 byte',
-        'webauthn.part.limit',
-        { what: { id: 'acme.within', arguments: {} }, most: 1 },
-    ],
-    [
-        messages.partLimit(within, 2),
-        'within, which is 2 bytes',
-        'webauthn.part.limit',
-        { what: { id: 'acme.within', arguments: {} }, most: 2 },
-    ],
-    [
-        messages.partStatus(within, 2),
-        'within (2)',
-        'webauthn.part.status',
-        { what: { id: 'acme.within', arguments: {} }, status: 2 },
     ],
     [
         explained.explainedUnbuilt(),

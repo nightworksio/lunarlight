@@ -280,12 +280,12 @@ test('each kind says what is wrong', () => {
     for (const kind of METADATA_KINDS) {
         expect(new MetadataError(kind).said.id).toBe(`webauthn.metadata.${kind}`);
     }
-    const what = { id: 'webauthn.metadata.answered', arguments: {} };
+    const fault = { id: 'webauthn.metadata.answered', arguments: {} };
     const answered = new MetadataError('answered', { status: 404 });
     expect(answered.message.endsWith(' (404)')).toBe(true);
     expect(JSON.parse(JSON.stringify(answered.said))).toEqual({
-        id: 'webauthn.part.status',
-        arguments: { what, status: 404 },
+        id: 'http.answer.status',
+        arguments: { fault, status: 404 },
     });
     const long = new MetadataError('too_long', { mostBytes: 4 });
     expect(long.message).toBe('the metadata is longer than is read, which is 4 bytes');

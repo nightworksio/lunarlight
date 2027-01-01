@@ -9,7 +9,7 @@ explained = ["problem"]
 [[written]]
 language = "rust"
 file = "src/messages.rs"
-groups = ["kind", "metadata", "part"]
+groups = ["kind", "metadata"]
 
 [[written]]
 language = "rust"
@@ -19,7 +19,7 @@ groups = ["explained"]
 [[written]]
 language = "typescript"
 file = "../../packages/ts/webauthn/src/messages.ts"
-groups = ["kind", "metadata", "part"]
+groups = ["kind", "metadata"]
 
 [[written]]
 language = "typescript"
