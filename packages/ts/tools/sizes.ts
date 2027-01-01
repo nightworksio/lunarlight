@@ -45,7 +45,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Raised for the reader of a path template, which refuses one as `lunarlight-http` does and in
     // its words. Raised for the id and the arguments of what each refusal says. Raised for why no
     // connection was made, and for each place of a credential and each stray as a message.
-    cassette: 11_600,
+    // Raised for the rest of a path, which a template may end in.
+    cassette: 11_800,
     // Each CI told by its variable, the request for the run's ID token and its answer read, and the
     // JWT's claims checked; base64url is `crypto`'s, the request, the URL's checks and the request
     // token's `http`'s. Raised for a JSON value on one line of a log, its `#`, control and
