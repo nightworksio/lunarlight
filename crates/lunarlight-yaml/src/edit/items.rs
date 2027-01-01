@@ -47,8 +47,9 @@ use saphyr_parser::Event;
 
 use super::events::{Read, but, events, writes};
 use super::layout::{ITEM, Layout};
+use super::places::{after_line, column, line_end};
 use super::tree::{Piece, Tree, pieces, sound};
-use super::{Adds, after_line, column, edited, index, is_null, line_end, opening};
+use super::{Adds, edited, index, is_null, opening};
 use crate::read::blanks;
 use crate::{Document, Error, Kind, Options, read};
 

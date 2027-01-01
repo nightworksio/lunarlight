@@ -13,8 +13,9 @@ use std::ops::Range;
 
 use saphyr_parser::{Event, Parser, ScalarStyle};
 
+use super::places::{opens_flow, scalar_end, unindented};
 use super::tree::Piece;
-use super::{Scalar, after_dash, opens_flow, same, scalar_end, unindented};
+use super::{Scalar, after_dash, same};
 use crate::Quoting;
 use crate::offsets::Offsets;
 use crate::read::{own, written_tag};

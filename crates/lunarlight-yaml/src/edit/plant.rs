@@ -11,8 +11,9 @@ use std::ops::Range;
 
 use super::block::{Header, Mark};
 use super::layout::{ITEM, Layout};
+use super::places::{column, dash, line_end, line_start, line_stop};
 use super::tree::Piece;
-use super::{Around, Target, column, dash, line_end, line_start, line_stop};
+use super::{Around, Target};
 use crate::Options;
 use crate::read::own;
 
