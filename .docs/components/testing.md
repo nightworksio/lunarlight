@@ -17,7 +17,14 @@ runtime and no real clock.
 
 ## `testkit`
 
-Take it as a dev-dependency. A fake does what its port says, in memory:
+Take it as a dev-dependency, at the version of the other crates, whose
+ports its fakes implement:
+
+```sh
+cargo add --dev lunarlight-testkit
+```
+
+A fake does what its port says, in memory:
 `StoppedClock`, `StoppedTimer`, `FakeRandom`, `FakeSecrets`, `FakeResolver`,
 `FakeKv`, `FakeFiles`, `FakeCrypto` and more. A future made of fakes
 answers at once, so `answered` polls it with no runtime.

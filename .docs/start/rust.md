@@ -5,65 +5,61 @@ The Rust crates are the engines. Each component is a crate of its own,
 
 ## Install
 
-Nothing is on crates.io yet: until 0.1.0, take the crates from git. One
-component:
+Take `lunarlight` with only the components you name:
 
-```toml
-[dependencies]
-lunarlight-redact = { git = "https://github.com/nightworksio/lunarlight" }
-lunarlight-secret = { git = "https://github.com/nightworksio/lunarlight" }
+```sh
+cargo add lunarlight --no-default-features --features redact,secret
 ```
 
-Or `lunarlight`, with only the components you name, or a whole layer:
-
-```toml
-[dependencies]
-lunarlight = { git = "https://github.com/nightworksio/lunarlight", default-features = false, features = ["redact", "webhook"] }
-# lunarlight = { git = "…", default-features = false, features = ["engines"] }
-```
-
-`lunarlight::redact`, `lunarlight::webhook` and the rest are then each
-crate under its short name. The toolchain is Rust 1.98 or later, edition
-2024.
-
-Once 0.1.0 is released, every crate is on crates.io:
+`lunarlight::redact`, `lunarlight::secret` and the rest are each a crate
+under its short name. A feature may also name a whole layer, such as
+`engines`. Or take the crates alone:
 
 ```sh
 cargo add lunarlight-redact lunarlight-secret
-cargo add lunarlight --no-default-features --features redact,webhook
 ```
 
-For tests, take `lunarlight-testkit` from git as a dev-dependency: it has
-a fake for every port, and it is never on crates.io. [Testing](../components/testing.md) shows them.
+The toolchain is Rust 1.98 or later, edition 2024.
+[Stability](../stability.md) says how that moves, and what a 0.x version
+promises.
+
+For tests there is `lunarlight-testkit`, which has a fake for every port:
+
+```sh
+cargo add --dev lunarlight-testkit
+```
+
+Take it at the version of the other crates, whose ports its fakes
+implement. [Testing](../components/testing.md) shows them.
 
 ## A first program
 
-A credential held in a `Secret` cannot be printed by accident:
+It knows a password, and takes it out of a line before the line is
+written:
 
-<!-- from: crates/lunarlight-secret/src/lib.rs -->
-
-```rust
-let token: Secret<String> = Secret::named("API_TOKEN", "not-a-real-token");
-assert_eq!(format!("{token:?}"), "[REDACTED:API_TOKEN]");
-assert_eq!(format!("sent with {token}"), "sent with [REDACTED:API_TOKEN]");
-assert_eq!(serde_json::to_string(&token)?, r#""[REDACTED:API_TOKEN]""#);
-assert_eq!(token.expose(), "not-a-real-token");
-```
-
-And a line that holds one anyway is cleaned before it is written:
-
-<!-- from: crates/lunarlight-redact/src/lib.rs -->
+<!-- from: crates/lunarlight/src/lib.rs -->
 
 ```rust
-let redactor = Redactor::builder()
-    .known(vec![Secret::named("DATABASE_PASSWORD", "hunter2")])
-    .named_known(true)
-    .build()?;
+use lunarlight::redact::{Redactor, RuleError};
+use lunarlight::secret::Secret;
 
-// By value, under the name it was learned by, and by key.
-let line = redactor.text("login failed for hunter2");
-assert_eq!(line, "login failed for [REDACTED:DATABASE_PASSWORD]");
+fn main() -> Result<(), RuleError> {
+    let password = Secret::named("DATABASE_PASSWORD", "hunter2");
+    let redactor = Redactor::builder()
+        .known(vec![password])
+        .named_known(true)
+        .build()?;
+
+    // login failed for [REDACTED:DATABASE_PASSWORD]
+    let line = redactor.text("login failed for hunter2");
+    println!("{line}");
+    Ok(())
+}
 ```
+
+A `Secret` cannot be printed by accident: `println!("{password}")` writes
+`[REDACTED:DATABASE_PASSWORD]`, and `password.expose()` alone gives the
+value. [Secrets and redaction](../components/secrets.md) has the rest.
 
 ## How the crates fit together
 

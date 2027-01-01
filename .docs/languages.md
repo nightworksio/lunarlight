@@ -15,34 +15,30 @@ says which language carries which component.
 | Rust | a crate per component, or `lunarlight` for all of them | the engines themselves |
 | PHP | `ext-lunarlight` | one extension whose classes are the API |
 | PHP, for tools | `nightworksio/lunarlight` on Composer | declares the extension's classes for an analysis and an editor, and requires the extension at its own version |
-| TypeScript, Workers | `@nightworksio/lunarlight-wasm` | one WebAssembly module carrying every component it holds by default |
+| WebAssembly, for a JavaScript host | `@nightworksio/lunarlight-wasm` | one module carrying every component it holds by default |
 | TypeScript | `@nightworksio/lunarlight-<component>` on npm | a package per component, with the module's API |
-| C, Kotlin | `lunarlight-c` | the engines as a C ABI, with its header `lunarlight.h`, and a secret as a handle |
+| C | `lunarlight-c` | the engines as a C ABI, with its header `lunarlight.h`, and a secret as a handle |
 | Python | `lunarlight-native`, and a typed package per component | one extension of the engines |
 | Any that speaks WIT | `lunarlight-wit` | the engines as a WebAssembly component, typed by a WIT world |
 | Go | `github.com/nightworksio/lunarlight-go` | a package for each component its engine carries |
 | Swift | `github.com/nightworksio/lunarlight-swift`, by SwiftPM | a module for each component, over the C ABI |
 | Java, Kotlin, Android | `io.nightworks.lunarlight:lunarlight-<component>` | a package per component, over the engines as JVM bytecode |
 
-Any language that calls C gets `lunarlight-c`, a mobile plugin's Kotlin
-among them.
+Every package of every language has one version, the release's.
+[Stability](stability.md) says what that means, and on which platforms each
+is tested.
 
-Python has a package of every component the bridge carries, each named
-`lunarlight-<component>`: `redact`, `openid`, `webhook`, `statement`,
-`messageformat`, `locale`, `trace`, `cloudevents`, `doctor`, `egress`,
-`cassette`, `problem`, `hls`, `http`, `schedule`, `session`, `token` and
-`webauthn`. Beside them is `lunarlight-secret`, a secret of Python's own
-that nothing prints.
+Python and Go have a package of every component the C ABI carries, and Swift
+and the JVM one of each but `session`, `token` and `webauthn`.
+[The start page](start/other-languages.md#what-each-carries) lists them. In
+each, `secret` is the language's own, a value that nothing prints.
 
-Go's module runs the engines' WebAssembly build, which the module embeds
-and wazero runs. It has a package of every component the bridge carries,
-builds without cgo on every platform Go does, and its `secret` package is
-Go's own.
+Go's module embeds the engines' WebAssembly build, which wazero runs, and
+builds without cgo on every platform Go does.
 
 Swift's package links the C ABI as an XCFramework on iOS and macOS, and as
-a static library on Linux, on x86_64 and aarch64 with glibc 2.26 or later. It has a module of each
-component Go has a package of but `session`, `token` and `webauthn`, and an
-application links only what the modules it imports call.
+a static library on Linux, on x86_64 and aarch64 with glibc 2.26 or later.
+An application links only what the modules it imports call.
 
 The JVM's packages run the same build compiled to JVM bytecode, so a jar
 holds nothing native. [packages/jvm](../packages/jvm/README.md) says which
