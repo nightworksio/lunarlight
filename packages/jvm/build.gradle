@@ -280,10 +280,11 @@ dependencies {
 tasks.register('mutants', JavaExec) {
     description = 'Fails where a mutant of the classes named is noticed by no test'
     group = 'verification'
-    def tested = [*measured, project(':vectors')]
-    tested.each { project ->
-        dependsOn project.tasks.named('testClasses')
-    }
+    def tested = measured.toList() + [project(':vectors')]
+    // What is on each project's class path is built first, the jars of the
+    // projects it is over among it.
+    def paths = files(tested.collect { it.sourceSets.test.runtimeClasspath })
+    inputs.files(paths)
     mainClass = 'org.pitest.mutationtest.commandline.MutationCoverageReport'
     classpath = configurations.pitest
     // The root project is no Java project, so a package's toolchains find the Java.
@@ -305,7 +306,7 @@ tasks.register('mutants', JavaExec) {
             "--targetClasses=${mutate.get()}",
             "--excludedClasses=${modules.join(',')}",
             '--targetTests=io.nightworks.lunarlight.*',
-            "--classPath=${files(tested.collect { it.sourceSets.test.runtimeClasspath }).files.join(',')}",
+            "--classPath=${paths.files.join(',')}",
             "--sourceDirs=${measured.collectMany { it.sourceSets.main.java.srcDirs }.join(',')}",
             "--jvmArgs=${told.join(',')}",
             '--mutationThreshold=100',
