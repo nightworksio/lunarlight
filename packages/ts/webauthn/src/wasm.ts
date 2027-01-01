@@ -7,7 +7,15 @@
 // of its own.
 
 import { HOST_RANDOM, type Random, secondsOf } from '@nightworksio/lunarlight-shared';
-import { handoff, through, translated } from '@nightworksio/lunarlight-handoff';
+import {
+    type Exports,
+    type RequireWasm,
+    type UseWasm,
+    type WhyNot,
+    handoff,
+    settled,
+    through,
+} from '@nightworksio/lunarlight-handoff';
 
 import { CHALLENGE_LENGTH } from './bounds.ts';
 import { Begun, Ceremony, type User } from './ceremony.ts';
@@ -27,8 +35,7 @@ export const VERSION = '0.0.0';
  * What this package asks of the module. Each request and each answer is JSON. A check answers at
  * once, since the module verifies with its own code, and is awaited all the same.
  */
-export interface Module {
-    readonly versions: () => string;
+export interface Module extends Exports {
     readonly webauthnBeginRegistration: (request: string, random: Uint8Array) => string;
     readonly webauthnBeginAuthentication: (request: string, random: Uint8Array) => string;
     readonly webauthnFinishRegistration: (request: string) => string | Promise<string>;
@@ -48,38 +55,22 @@ const taken = handoff<Module>('webauthn', VERSION, [
  *
  * Give it the module's exports once the module is started, or a promise of them, such as
  * `import('@nightworksio/lunarlight-wasm')`. A module that is missing, not started, built without
- * `webauthn` or of another version is refused, and the package's own code is used, which answers
- * the same: {@link whyNot} says which of those it was. The call made last decides, whichever
- * settles first, and one that is refused puts the package's own code back.
- *
- * With `required`, it is {@link requireWasm}: a module that is refused rejects with a
- * `ModuleRequired`, and the package's own code never answers from then on.
+ * `webauthn`, of another version or broken off is refused, and the package's own code is used, which
+ * answers the same: {@link whyNot} says which of those it was. The call made last decides, whichever
+ * settles first, and one that is refused puts the package's own code back. With `required`, it is
+ * {@link requireWasm}.
  */
-export async function useWasm(
-    given: unknown,
-    options?: { readonly required?: boolean },
-): Promise<boolean> {
-    if (options?.required === true) {
-        await taken.require(given);
-        return true;
-    }
-    return taken.use(given);
-}
+export const useWasm: UseWasm = taken.useWasm;
 
 /**
- * Takes `given` as {@link useWasm} does, and from now on requires a module: where it is refused,
- * this rejects with a `ModuleRequired`, and so does every later ceremony that finds none in use, so
- * that the package's own code never answers in the module's place. The requirement stays for as
- * long as the package is loaded, whatever is given after.
+ * Takes a module as {@link useWasm} does, and from now on requires one: where it is refused, this
+ * rejects with a `ModuleRequired`, and so does every later call that finds none in use, so that the
+ * package's own code never answers in the module's place, for as long as the package is loaded.
  */
-export async function requireWasm(given: unknown): Promise<void> {
-    await taken.require(given);
-}
+export const requireWasm: RequireWasm = taken.requireWasm;
 
-/** Why the package's own code answers and no module, in words for a log, or nothing where one does. */
-export function whyNot(): string | undefined {
-    return taken.whyNot();
-}
+/** Why no module answers, in words for a log, or nothing where one does. */
+export const whyNot: WhyNot = taken.whyNot;
 
 /**
  * The module the ceremonies are handed to, or nothing where the package's own code answers. A
@@ -120,6 +111,7 @@ export function begunRegistration(
     };
     return begun(
         through(
+            asked,
             () => asked.webauthnBeginRegistration(JSON.stringify(request), drawn(random)),
             refusal,
         ),
@@ -141,6 +133,7 @@ export function begunAuthentication(
     };
     return begun(
         through(
+            asked,
             () => asked.webauthnBeginAuthentication(JSON.stringify(request), drawn(random)),
             refusal,
         ),
@@ -171,7 +164,7 @@ export async function registered(
         ),
         now: millis(now),
     };
-    const answer = (await finished(() =>
+    const answer = (await finished(asked, () =>
         asked.webauthnFinishRegistration(JSON.stringify(request)),
     )) as Finished;
     return {
@@ -202,7 +195,7 @@ export async function authenticated(
         record: record.toJson(),
         now: millis(now),
     };
-    const answer = (await finished(() =>
+    const answer = (await finished(asked, () =>
         asked.webauthnFinishAuthentication(JSON.stringify(request)),
     )) as Finished & { readonly counter_regressed: boolean };
     return {
@@ -213,15 +206,9 @@ export async function authenticated(
     };
 }
 
-/** What `call` answers, read as JSON, or what the package's own code throws for what it threw. */
-async function finished(call: () => string | Promise<string>): Promise<unknown> {
-    let answer: string;
-    try {
-        answer = await call();
-    } catch (error) {
-        throw translated(error, refusal);
-    }
-    return JSON.parse(answer);
+/** What `call` asks of `asked` answers, read as JSON, or what the package's own code throws. */
+async function finished(asked: Module, call: () => string | Promise<string>): Promise<unknown> {
+    return JSON.parse(await settled(asked, call, refusal));
 }
 
 /** What the module answers for a ceremony it checked. */

@@ -112,6 +112,10 @@ A module that is missing, not started, built without openid, or of another
 version than this package (as its `versions()` says) is refused, and the
 package's own code answers: `whyNot()` says which of those it was.
 
+A module that breaks off where it panicked is asked nothing more: that call and
+every later one throws an error of the kind `fault`, until a module started
+anew is handed over, and `whyNot()` says so.
+
 With `requireWasm(module)`, or `useWasm(module, { required: true })`, the
 package's own code never answers in the module's place, for as long as the
 package is loaded: a call that finds no module in use throws a

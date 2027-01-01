@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
+import { Fault } from '@nightworksio/lunarlight-handoff';
 import { IdToken } from '@nightworksio/lunarlight-openid';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { afterEach, expect, test } from 'vitest';
@@ -784,4 +785,42 @@ test('a refusal to sign of the module is one of the package', async () => {
     await expect(
         sign('standard_webhooks', { secret: Secret.of('k') }, { body, at: NOW }),
     ).rejects.toMatchObject({ kind: 'no_id', message: new Unsigned('no_id').message });
+});
+
+test('a delivery is accepted once and released by the module that verified it', async () => {
+    const [first, second] = [fake(), fake()];
+    await useWasm(first.module);
+    const verified = await verify('stripe', delivery);
+    await useWasm(second.module);
+    const seen = { insert: () => Promise.resolve(true), release: () => Promise.resolve() };
+    expect(await once(verified, seen, NOW)).toBe(verified);
+    await release(verified, seen);
+    expect(first.asked.slice(1)).toEqual([{ until: NOW.toISOString() }, { released: true }]);
+    expect(second.asked).toEqual([]);
+});
+
+test('a module that broke off answers nothing more, and accepts no delivery it verified', async () => {
+    const { module, asked } = fake();
+    await useWasm({
+        ...module,
+        sign: () => {
+            throw Object.assign(new Error('unreachable'), { name: 'RuntimeError' });
+        },
+    });
+    const verified = await verify('stripe', delivery);
+    const shared = { secret: Secret.of('k'), id: 'k1' };
+    await expect(sign('stripe', shared, { body, at: NOW })).rejects.toThrow(Fault);
+    await expect(verify('stripe', delivery)).rejects.toThrow(Fault);
+    expect(() => botFrameworkEndorsement({ keys: [] }, 'msteams')).toThrow(Fault);
+    const seen = { insert: () => Promise.resolve(true), release: () => Promise.resolve() };
+    await expect(once(verified, seen, NOW)).rejects.toThrow(Fault);
+    await expect(release(verified, seen)).rejects.toThrow(Fault);
+    expect(asked).toHaveLength(1);
+    for (const why of [whyNot(), whyNotCheckingIdTokens(), whyNotSigning()]) {
+        expect(why).toContain('the module broke off');
+    }
+    // One started anew verifies, and knows nothing of what the other verified.
+    await useWasm(fake().module);
+    expect((await verify('stripe', delivery)).id).toBe('acme:1');
+    await expect(once(verified, seen, NOW)).rejects.toThrow(Fault);
 });

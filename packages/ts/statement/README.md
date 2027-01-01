@@ -27,6 +27,10 @@ the package's own reader reads until one that matches is given. `whyNot()` says
 which of those it was, in words for a log, and the call made last decides,
 whichever settles first.
 
+A module that breaks off where it panicked is asked nothing more: that call and
+every later one throws an error of the kind `fault`, until a module started
+anew is handed over, and `whyNot()` says so.
+
 `year` is the year the file is read in, which settles a two-digit year: the
 reader reads no clock. `format` may be left out or `null`, and the file is
 then read as the format it is detected to be. `limits` lowers or raises what a

@@ -191,6 +191,10 @@ the package's own code answers: `whyNot()` says which of those it was, in
 words for a log, so a version that slipped is seen. The call made last
 decides, whichever settles first.
 
+A module that breaks off where it panicked is asked nothing more: that call and
+every later one throws an error of the kind `fault`, until a module started
+anew is handed over, and `whyNot()` says so.
+
 Checking the Bot Framework's token and signing are parts of the module a build
 may leave out: a Worker that verifies vendors' deliveries builds it with
 `webhook` and without `webhook-id-token` and `webhook-sign`, and carries no
@@ -201,10 +205,13 @@ With such a module `verify` and the rest use it, and `verifyBotFramework`,
 the same tokens and headers; `whyNotCheckingIdTokens()` and `whyNotSigning()`
 say why. openid is handed the module of its own, with its own `useWasm`.
 
-`once` and `release` hand the module the delivery it verified. A `Verified` that
-the module did not make, such as one written out by hand or one
-`verifiedToken` made, is accepted by the package's own code, which answers
-the same. An `until` that is no time is refused, as a `TypeError`, with or
+`once` and `release` hand a delivery to the module that verified it, where
+another has been handed over since too, and to the package's own code where
+none is in use.
+
+A `Verified` that no module made, such as one written out by
+hand or one `verifiedToken` made, is accepted by the package's own code, which
+answers the same. An `until` that is no time is refused, as a `TypeError`, with or
 without the module.
 
 `requireWasm(module)`, or `useWasm(module, { required: true })`, requires the

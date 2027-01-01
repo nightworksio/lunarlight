@@ -1,31 +1,52 @@
-/** The module a package was given, and why it has none. */
-export interface Handoff<M> {
+import { BROKEN, type Exports, isBroken } from './thrown.ts';
+
+/**
+ * Takes `given`, the module's exports or a promise of them, and answers whether the package uses it
+ * from now on.
+ *
+ * The call made last decides, whichever settles first: a call that a later one overtook answers
+ * `false` and changes nothing. Until the last call settles, the choice in place stays. A module
+ * that is refused puts the package's own code back.
+ *
+ * With `required`, it is a {@link RequireWasm}: a module that is refused rejects with a
+ * {@link ModuleRequired}, and the package's own code never answers from then on.
+ */
+export type UseWasm = (
+    given: unknown,
+    options?: { readonly required?: boolean },
+) => Promise<boolean>;
+
+/**
+ * Takes `given` as a {@link UseWasm} does, and from now on requires a module: where it is refused,
+ * this rejects with a {@link ModuleRequired}, and so does every later call that finds none in use,
+ * so the package's own code never answers in its place. The requirement stays for as long as the
+ * package is loaded, whatever is given after.
+ */
+export type RequireWasm = (given: unknown) => Promise<void>;
+
+/**
+ * Says why no module answers, in words for a log, or nothing where one does. A module that broke
+ * off is in use and answers nothing, and this says so.
+ */
+export type WhyNot = () => string | undefined;
+
+/** The module a package was given, and why it has none: the same few calls in every package. */
+export interface Handoff<M extends Exports> {
+    /** Takes a module. */
+    readonly useWasm: UseWasm;
+    /** Takes a module, and requires one from then on. */
+    readonly requireWasm: RequireWasm;
+    /** Why no module answers. */
+    readonly whyNot: WhyNot;
     /**
-     * Takes `given`, the module's exports or a promise of them, and answers whether the package
-     * uses it from now on.
-     *
-     * The call made last decides, whichever settles first: a call that a later one overtook
-     * answers `false` and changes nothing. Until the last call settles, the choice in place stays.
-     * A module that is refused puts the package's own code back.
-     */
-    readonly use: (given: unknown) => Promise<boolean>;
-    /**
-     * Takes `given` as `use` does, and from now on requires a module: where it is refused, this
-     * rejects with a {@link ModuleRequired}, and so does every later call of `module` that finds
-     * none in use, so the package's own code never answers in its place. The requirement stays for
-     * as long as the package is loaded, whatever is given after.
-     */
-    readonly require: (given: unknown) => Promise<void>;
-    /**
-     * The module in use, or nothing where the package's own code answers.
+     * The module in use, or nothing where the package's own code answers. One that broke off is in
+     * use still, and what is asked of it through `through` or `settled` is a `Fault`.
      *
      * @throws {@link ModuleRequired} where a module is required and none is in use.
      */
     readonly module: () => M | undefined;
     /** Whether a module is required, so that the package's own code never answers. */
     readonly required: () => boolean;
-    /** Why no module is in use, in words for a log, or nothing where one is. */
-    readonly whyNot: () => string | undefined;
 }
 
 /**
@@ -50,9 +71,10 @@ export class ModuleRequired extends Error {
  * functions `exported`.
  *
  * A module is used only where it carries the engine at the package's own version, since one of
- * another version may answer otherwise.
+ * another version may answer otherwise. One that broke off is refused, whoever asked it then: its
+ * memory is as the panic left it.
  */
-export function handoff<M>(
+export function handoff<M extends Exports>(
     engine: string,
     version: string,
     exported: readonly string[],
@@ -73,6 +95,9 @@ export function handoff<M>(
         );
         if (missing !== undefined) {
             return `the module exports no ${missing}: it is not started, or was built without ${engine}`;
+        }
+        if (isBroken(candidate as unknown as Exports)) {
+            return BROKEN;
         }
         const versions = JSON.parse((candidate['versions'] as () => string)()) as Readonly<
             Record<string, unknown>
@@ -107,18 +132,26 @@ export function handoff<M>(
         return refused === undefined;
     };
 
+    const requireWasm = async (given: unknown): Promise<void> => {
+        required = true;
+        const used = await taking(given);
+        if (used === undefined) {
+            throw new ModuleRequired(engine, 'a later call was made in its place');
+        }
+        if ('why' in state) {
+            throw new ModuleRequired(engine, state.why);
+        }
+    };
+
     return {
-        use: async (given) => (await taking(given)) ?? false,
-        async require(given) {
-            required = true;
-            const used = await taking(given);
-            if (used === undefined) {
-                throw new ModuleRequired(engine, 'a later call was made in its place');
+        async useWasm(given, options) {
+            if (options?.required === true) {
+                await requireWasm(given);
+                return true;
             }
-            if ('why' in state) {
-                throw new ModuleRequired(engine, state.why);
-            }
+            return (await taking(given)) ?? false;
         },
+        requireWasm,
         module() {
             if ('held' in state) {
                 return state.held;
@@ -129,6 +162,11 @@ export function handoff<M>(
             return undefined;
         },
         required: () => required,
-        whyNot: () => ('why' in state ? state.why : undefined),
+        whyNot() {
+            if ('why' in state) {
+                return state.why;
+            }
+            return isBroken(state.held) ? BROKEN : undefined;
+        },
     };
 }

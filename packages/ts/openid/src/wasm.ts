@@ -2,7 +2,15 @@
 // package's version, and the package's own code otherwise. The two answer the same.
 
 import { nameOf } from '@nightworksio/lunarlight-crypto';
-import { type Detail, handoff, through } from '@nightworksio/lunarlight-handoff';
+import {
+    type Detail,
+    type Exports,
+    type RequireWasm,
+    type UseWasm,
+    type WhyNot,
+    handoff,
+    through,
+} from '@nightworksio/lunarlight-handoff';
 
 import { writtenAt } from './clock.ts';
 import { KINDS, Refused, TIMING_NAMES } from './refused.ts';
@@ -28,8 +36,7 @@ export const VERSION = '0.0.0';
  * its place there: the module holds it as a secret from there, and no credential is written into
  * JSON.
  */
-interface Module {
-    readonly versions: () => string;
+interface Module extends Exports {
     readonly openidCheck: (request: string, secrets: string[]) => Checked;
     readonly openidScreen: (request: string, secrets: string[]) => string;
 }
@@ -54,37 +61,22 @@ const taken = handoff<Module>('openid', VERSION, ['openidCheck', 'openidScreen']
  *
  * Give it the module's exports once the module is started, or a promise of them, such as
  * `import('@nightworksio/lunarlight-wasm')`. A module that is missing, not started, built without
- * openid or of another version is refused, and the package's own code is used, which answers the
- * same: {@link whyNot} says which of those it was. The call made last decides, whichever settles
- * first, and one that is refused puts the package's own code back.
- *
- * With `required`, it is {@link requireWasm}.
+ * openid, of another version or broken off is refused, and the package's own code is used, which
+ * answers the same: {@link whyNot} says which of those it was. The call made last decides, whichever
+ * settles first, and one that is refused puts the package's own code back. With `required`, it is
+ * {@link requireWasm}.
  */
-export async function useWasm(
-    given: unknown,
-    options?: { readonly required?: boolean },
-): Promise<boolean> {
-    if (options?.required === true) {
-        await requireWasm(given);
-        return true;
-    }
-    return taken.use(given);
-}
+export const useWasm: UseWasm = taken.useWasm;
 
 /**
- * Takes `given` as {@link useWasm} does, and from now on requires a module, so that the package's own
- * code never answers in the module's place, for as long as the package is loaded, whatever is given
- * after. It rejects with a `ModuleRequired` where the module is refused, and so does every later
- * call that finds none in use.
+ * Takes a module as {@link useWasm} does, and from now on requires one: where it is refused, this
+ * rejects with a `ModuleRequired`, and so does every later call that finds none in use, so that the
+ * package's own code never answers in the module's place, for as long as the package is loaded.
  */
-export async function requireWasm(given: unknown): Promise<void> {
-    await taken.require(given);
-}
+export const requireWasm: RequireWasm = taken.requireWasm;
 
-/** Why the package's own code answers and no module, in words for a log, or nothing where one does. */
-export function whyNot(): string | undefined {
-    return taken.whyNot();
-}
+/** Why no module answers, in words for a log, or nothing where one does. */
+export const whyNot: WhyNot = taken.whyNot;
 
 /**
  * The ID token `check` presents, where one of its keys signed it and it says what its rules ask.
@@ -106,7 +98,10 @@ export async function checkIdToken(check: IdTokenCheck): Promise<IdToken> {
         // Keys that are not there are none, which is what JSON says with `null`.
         jwks: check.jwks ?? null,
     };
-    return tokenOf(through(() => asked.openidCheck(JSON.stringify(request), secrets), refusal));
+    return tokenOf(
+        asked,
+        through(asked, () => asked.openidCheck(JSON.stringify(request), secrets), refusal),
+    );
 }
 
 /**
@@ -129,7 +124,11 @@ export function screenIdToken(screen: IdTokenScreen): ScreenedIdToken {
     }
     const secrets: string[] = [];
     const request = stated(screen, secrets);
-    const written = through(() => asked.openidScreen(JSON.stringify(request), secrets), refusal);
+    const written = through(
+        asked,
+        () => asked.openidScreen(JSON.stringify(request), secrets),
+        refusal,
+    );
     const screened = JSON.parse(written) as {
         readonly issuer: string;
         readonly key_id: string | null;
@@ -169,11 +168,13 @@ function stated(given: IdTokenScreen, secrets: string[]): object {
 }
 
 /**
- * The token a module checked, as the package's own {@link IdToken}: a token of the Bot Framework
- * that the webhook package hands its module is one too.
+ * The token `checked`, which the module `asked` gave, as the package's own {@link IdToken}: a token
+ * of the Bot Framework that the webhook package hands its module is one too. What it says is asked
+ * of the module as long as the token is held, and is a fault once the module broke off.
  */
-export function tokenOf(checked: Checked): IdToken {
-    const said = JSON.parse(checked.said()) as {
+export function tokenOf(asked: Exports, checked: Checked): IdToken {
+    const told = <T>(call: () => T): T => through(asked, call, refusal);
+    const said = JSON.parse(told(() => checked.said())) as {
         readonly issuer: string;
         readonly subject: string | null;
     };
@@ -181,9 +182,9 @@ export function tokenOf(checked: Checked): IdToken {
         said.issuer,
         // A bearer token that names no one is written with a subject of null.
         said.subject ?? undefined,
-        (name) => checked.claim(name) ?? undefined,
-        checked.id(),
-        new Date(checked.until()),
+        (name) => told(() => checked.claim(name)) ?? undefined,
+        told(() => checked.id()),
+        new Date(told(() => checked.until())),
     );
 }
 

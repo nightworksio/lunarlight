@@ -13,11 +13,15 @@ import type { Clock } from '@nightworksio/lunarlight-clock';
 import type { Secret } from '@nightworksio/lunarlight-secret';
 import { type PrivateKey, PublicKey, SharedKey } from '@nightworksio/lunarlight-crypto';
 import {
+    type Exports,
     type Holding,
+    type RequireWasm,
+    type UseWasm,
+    type WhyNot,
     handoff,
     opened,
+    settled,
     through,
-    translated,
 } from '@nightworksio/lunarlight-handoff';
 
 import { JTI_BYTES, RANDOM_BYTES } from './bounds.ts';
@@ -46,8 +50,7 @@ type Held = Holding | Promise<Holding>;
  * answer, as a `Holding`; a TOTP code is answered as its digits alone. A signature is made and
  * checked by the module's own code, which answers at once, and is awaited all the same.
  */
-export interface Module {
-    readonly versions: () => string;
+export interface Module extends Exports {
     readonly tokenMint: (request: string, random: Uint8Array, secrets: string[]) => Held;
     readonly tokenRead: (request: string, secrets: string[]) => Answer;
     readonly tokenRandom: (random: Uint8Array) => Holding;
@@ -74,38 +77,22 @@ const taken = handoff<Module>('token', VERSION, [
  * carries the tokens at this package's version, and answers whether it does.
  *
  * Give it the module's exports once the module is started, or a promise of them. A module that is
- * missing, not started, built without `token` or of another version is refused, and the package's
- * own code is used, which answers the same: {@link whyNot} says which of those it was. The call made
- * last decides, whichever settles first, and one that is refused puts the package's own code back.
- *
- * With `required`, it is {@link requireWasm}: a module that is refused rejects with a
- * `ModuleRequired`, and the package's own code never answers from then on.
+ * missing, not started, built without `token`, of another version or broken off is refused, and the
+ * package's own code is used, which answers the same: {@link whyNot} says which of those it was. The
+ * call made last decides, whichever settles first, and one that is refused puts the package's own
+ * code back. With `required`, it is {@link requireWasm}.
  */
-export async function useWasm(
-    given: unknown,
-    options?: { readonly required?: boolean },
-): Promise<boolean> {
-    if (options?.required === true) {
-        await taken.require(given);
-        return true;
-    }
-    return taken.use(given);
-}
+export const useWasm: UseWasm = taken.useWasm;
 
 /**
- * Takes `given` as {@link useWasm} does, and from now on requires a module: where it is refused,
- * this rejects with a `ModuleRequired`, and so does every later call that finds none in use, so
- * that the package's own code never answers in the module's place. The requirement stays for as
- * long as the package is loaded, whatever is given after.
+ * Takes a module as {@link useWasm} does, and from now on requires one: where it is refused, this
+ * rejects with a `ModuleRequired`, and so does every later call that finds none in use, so that the
+ * package's own code never answers in the module's place, for as long as the package is loaded.
  */
-export async function requireWasm(given: unknown): Promise<void> {
-    await taken.require(given);
-}
+export const requireWasm: RequireWasm = taken.requireWasm;
 
-/** Why the package's own code answers and no module, in words for a log, or nothing where one does. */
-export function whyNot(): string | undefined {
-    return taken.whyNot();
-}
+/** Why no module answers, in words for a log, or nothing where one does. */
+export const whyNot: WhyNot = taken.whyNot;
 
 /**
  * The module tokens and codes are handed to, or nothing where the package's own code answers.
@@ -113,31 +100,16 @@ export function whyNot(): string | undefined {
  *
  * @throws `ModuleRequired` where a module is required and none is in use.
  */
-export function handed(): Module | undefined {
-    return taken.module();
-}
+export const handed: () => Module | undefined = taken.module;
 
 /** The package's refusal for the module's of `kind`, or nothing where the kind is none of its own. */
 function refusal(kind: string): TokenError | undefined {
     return KINDS.includes(kind as Kind) ? new TokenError(kind as Kind) : undefined;
 }
 
-/** What `call` answers, read as JSON, or the package's own refusal for what the module threw. */
-async function asking<T>(call: () => Answer): Promise<T> {
-    try {
-        return JSON.parse(await call()) as T;
-    } catch (error) {
-        throw translated(error, refusal);
-    }
-}
-
-/** What `call` answers, as it is, or the package's own refusal for what the module threw. */
-async function told<T>(call: () => T | Promise<T>): Promise<T> {
-    try {
-        return await call();
-    } catch (error) {
-        throw translated(error, refusal);
-    }
+/** What `call` asks of `asked` answers, read as JSON, or the package's own refusal. */
+async function asking<T>(asked: Module, call: () => Answer): Promise<T> {
+    return JSON.parse(await settled(asked, call, refusal)) as T;
 }
 
 /** `count` bytes from `random`, or none where it has none to give. */
@@ -227,7 +199,9 @@ export async function minted(
     };
     const jti = drawn(random, JTI_BYTES);
     // The token is read from beside the answer straight into its `Token`, and held nowhere else.
-    const answer = opened(await told(() => asked.tokenMint(JSON.stringify(request), jti, secrets)));
+    const answer = opened(
+        await settled(asked, () => asked.tokenMint(JSON.stringify(request), jti, secrets), refusal),
+    );
     return {
         token: new Token(String(answer['token'])),
         hash: Hash.read(String(answer['hash'])),
@@ -275,13 +249,13 @@ export function read(
         now: millis(clock),
         token: lent(presented, secrets),
     };
-    return asking(() => asked.tokenRead(JSON.stringify(request), secrets));
+    return asking(asked, () => asked.tokenRead(JSON.stringify(request), secrets));
 }
 
 /** A token of random bytes alone, through the module, as `Token.random` says. @internal */
 export function randomToken(asked: Module, random: Random = HOST_RANDOM): Token {
     const bytes = drawn(random, RANDOM_BYTES);
-    const holding = through(() => asked.tokenRandom(bytes), refusal);
+    const holding = through(asked, () => asked.tokenRandom(bytes), refusal);
     bytes.fill(0);
     return new Token(String(opened(holding)['token']));
 }
@@ -316,7 +290,11 @@ export async function codeMinted(
     const bytes = draws(random);
     try {
         const answer = opened(
-            await told(() => asked.codeMint(JSON.stringify(request), bytes, secrets)),
+            await settled(
+                asked,
+                () => asked.codeMint(JSON.stringify(request), bytes, secrets),
+                refusal,
+            ),
         );
         return { code: String(answer['code']), kept: String(answer['kept']) };
     } finally {
@@ -338,7 +316,7 @@ export function codeKept(
         ...coding(key, digits, purpose, subject, secrets),
         code: lent(code, secrets),
     };
-    return asking(() => asked.codeKept(JSON.stringify(request), secrets));
+    return asking(asked, () => asked.codeKept(JSON.stringify(request), secrets));
 }
 
 /** Whether a code holds, through the module, as `Codes.holds` says. @internal */
@@ -357,7 +335,7 @@ export function codeHolds(
         kept,
         presented: lent(presented, secrets),
     };
-    return asking(() => asked.codeHolds(JSON.stringify(request), secrets));
+    return asking(asked, () => asked.codeHolds(JSON.stringify(request), secrets));
 }
 
 /** The request of a TOTP secret of `digits` digits, the secret lent as its base32. */
@@ -375,7 +353,7 @@ export function totpCoded(
     const secrets: string[] = [];
     // `Totp.code` refused any step that is no whole number up to `TOTP_MOST_STEP` before asking.
     const request = { ...totping(secret, digits, secrets), step };
-    return told(() => asked.totpCode(JSON.stringify(request), secrets));
+    return settled(asked, () => asked.totpCode(JSON.stringify(request), secrets), refusal);
 }
 
 /** The step a presented TOTP code holds at, through the module, as `Totp.check` says. @internal */
@@ -397,7 +375,7 @@ export async function totpChecked(
         presented: lent(presented, secrets),
         after,
     };
-    const held = await asking<number | null>(() =>
+    const held = await asking<number | null>(asked, () =>
         asked.totpCheck(JSON.stringify(request), secrets),
     );
     return held ?? undefined;

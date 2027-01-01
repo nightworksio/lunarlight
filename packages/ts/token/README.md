@@ -140,6 +140,9 @@ await requireWasm(import('@nightworksio/lunarlight-wasm'));
 - A module that is missing, not started, built without `token`, or of
   another version than this package is refused, and the package's own code
   answers: `whyNot()` says which of those it was, in words for a log.
+- A module that breaks off where it panicked is asked nothing more: that call
+  and every later one throws an error of the kind `fault`, until a module
+  started anew is handed over, and `whyNot()` says so.
 - `requireWasm(module)`, or `useWasm(module, { required: true })`, requires
   the module for as long as the package is loaded: a module that is refused
   rejects with a `ModuleRequired`, and so does every call that finds no

@@ -260,6 +260,10 @@ a log, so a version that slipped is seen. The call made last decides,
 whichever settles first, and a redactor, a gate or an `Alike` keeps the engine
 it was made with.
 
+A module that breaks off where it panicked is asked nothing more: that call and
+every later one throws an error of the kind `fault`, until a module started
+anew is handed over, and `whyNot()` says so.
+
 What JavaScript means beyond JSON is settled once, before either engine is
 asked, so the module and the package's own code are handed the same JSON:
 

@@ -267,7 +267,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // The module a package was given, and why it has none; raised for a module that is required,
     // and the refusal of the package's own code in its place.
     // Raised for a credential beside an answer, read in one place.
-    handoff: 1_100,
+    // Raised for a module that broke off, which every package that holds it asks nothing more.
+    handoff: 1_500,
     // A playlist read line by line within its limits, the known tags with their forms and the
     // attributes that are addresses, an attribute list split by its grammar, the types a value is
     // read as, variables defined and their references replaced within a budget, and a rewrite of
