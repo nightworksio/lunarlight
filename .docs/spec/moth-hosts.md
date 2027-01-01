@@ -534,7 +534,8 @@ in from JavaScript.
 
 - **Ports handed in.** The JavaScript hands in one object of ports, and
   the module reads each by a member: `fetch` and `connect` for egress,
-  held to a policy; `vars` and `secret(name)`; `sql(kind)` and `kv(kind)`,
+  held to a policy; `vars`, and `secret(name)`, whose answer is waited
+  for where it is a promise; `sql(kind)` and `kv(kind)`,
   of which the application makes the adapter of that kind; `ai`,
   `streams` and any other by its name. A port that is not handed in is
   `Unbound`, which names it and no value.
