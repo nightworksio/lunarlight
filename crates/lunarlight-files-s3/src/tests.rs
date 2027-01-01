@@ -8,7 +8,7 @@ use lunarlight_files::{
 };
 use lunarlight_http::{Headers, Method, Response};
 use lunarlight_secret::Secret;
-use lunarlight_testkit::{ScriptedHttp, StoppedClock, answered, received};
+use lunarlight_testkit::{FakeProvide, ScriptedHttp, StoppedClock, answered, received};
 
 use super::*;
 
@@ -217,44 +217,10 @@ fn a_bucket_is_configured_as_the_sdks_read_one() {
     );
 }
 
-/// A provider that answers the session tokens it was given, in turn, or
-/// the error it was given.
-struct Rotating {
-    tokens: std::sync::Mutex<Vec<&'static str>>,
-    failing: Option<CredentialsKind>,
-}
-
-impl Rotating {
-    fn new(tokens: &[&'static str]) -> Self {
-        Self {
-            tokens: std::sync::Mutex::new(tokens.iter().rev().copied().collect()),
-            failing: None,
-        }
-    }
-
-    fn failing(kind: CredentialsKind) -> Self {
-        Self {
-            failing: Some(kind),
-            ..Self::new(&[])
-        }
-    }
-
-    fn next(&self) -> Result<lunarlight_aws::Dated, CredentialsError> {
-        if let Some(kind) = self.failing {
-            return Err(CredentialsError::new(kind, "the source failed"));
-        }
-        let token = self.tokens.lock().unwrap().pop().unwrap();
-        let keys = keys().with_session_token(Secret::new(token));
-        Ok(lunarlight_aws::Dated::new(keys, None))
-    }
-}
-
-impl Provide for Rotating {
-    fn credentials(
-        &self,
-    ) -> impl Future<Output = Result<lunarlight_aws::Dated, CredentialsError>> + Send {
-        std::future::ready(self.next())
-    }
+/// What a provider answers, whose credentials have the session token `token`.
+fn lasting(token: &'static str) -> lunarlight_aws::Dated {
+    let keys = keys().with_session_token(Secret::new(token));
+    lunarlight_aws::Dated::lasting(keys)
 }
 
 #[test]
@@ -262,7 +228,7 @@ fn each_request_is_signed_with_what_the_provider_answers_then() {
     let http = ScriptedHttp::default()
         .answering(Method::Head, KEPT, answer(200, ""))
         .answering(Method::Head, KEPT, answer(200, ""));
-    let provider = Rotating::new(&["first", "second"]);
+    let provider = FakeProvide::answering(Ok(lasting("first"))).then(Ok(lasting("second")));
     let objects = S3Objects::new(&bucket(), &provider, &http, clock()).unwrap();
     let key = "state/kept.json";
     assert_eq!(answered(objects.exists(key)).unwrap(), Ok(true));
@@ -287,7 +253,8 @@ fn credentials_that_cannot_be_had_send_nothing_and_are_told_by_their_kind() {
         (CredentialsKind::Unset, FilesErrorKind::Refused),
     ] {
         let http = ScriptedHttp::default();
-        let provider = Rotating::failing(kind);
+        let provider =
+            FakeProvide::answering(Err(CredentialsError::new(kind, "the source failed")));
         let objects = S3Objects::new(&bucket(), provider, &http, clock()).unwrap();
         let error = answered(objects.exists("kept")).unwrap().unwrap_err();
         assert_eq!(error.reason(), reason, "{kind:?}");
