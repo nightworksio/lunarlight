@@ -26,7 +26,8 @@ final class OpenIdKeySizeTest extends TestCase
         self::assertIsString($n);
         self::assertIsString($e);
         $jwk = ['kty' => 'RSA', 'kid' => 'short', 'n' => self::base64url($n), 'e' => self::base64url($e)];
-        $claims = ['iss' => 'https://issuer.example', 'aud' => 'us', 'sub' => 'one', 'exp' => 1_800_000_300];
+        $now = 1_800_000_000;
+        $claims = ['iss' => 'https://issuer.example', 'aud' => 'us', 'sub' => 'one', 'iat' => $now, 'exp' => $now + 300];
         $signed = self::json(['alg' => 'RS256', 'kid' => 'short']) . '.' . self::json($claims);
         self::assertTrue(openssl_sign($signed, $signature, $key, \OPENSSL_ALGO_SHA256));
         self::assertIsString($signature);
