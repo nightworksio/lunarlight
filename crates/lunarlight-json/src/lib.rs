@@ -19,6 +19,9 @@
 //!   is. [`parse_frame`] reads a text so within its reader's own limits,
 //!   and refuses it as one of the reader's own reasons, a [`Refusal`],
 //!   which is how a message of a connection is read.
+//! - [`Itemised`] reads a list of many people's things item by item, so
+//!   that one nested too deep, or that is no JSON inside, costs no other: a
+//!   batch of events, or what every member of every room wrote.
 //! - [`Document::set`], [`put`](Document::put), [`insert`](Document::insert),
 //!   [`remove`](Document::remove) and [`rename`](Document::rename) plan an
 //!   edit by path as [`Edits`], which a caller applies with
@@ -135,6 +138,7 @@ mod error;
 mod frame;
 #[cfg(feature = "serde")]
 mod held;
+mod itemised;
 mod live;
 // Written by the generator, and laid out as it lays a file out.
 #[rustfmt::skip]
@@ -164,6 +168,7 @@ pub use error::{Error, Kind};
 pub use frame::{Refusal, Refused, parse_frame};
 #[cfg(feature = "serde")]
 pub use held::canonical;
+pub use itemised::{Item, Itemised, Toward};
 pub use new::{New, Number};
 pub use options::{Indent, Limits, LineEnd, MOST_INDENT, Options};
 pub use parse::{parse, parse_object, parse_unique};

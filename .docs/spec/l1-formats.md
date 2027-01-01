@@ -141,6 +141,12 @@ Schemas and the code written from them are in
   limits and refuses it as one of the reader's own reasons, which is how a
   message of a connection is read. `Node::as_u64` is a number written in
   digits alone, to 2⁶⁴ − 1, and `Node::as_str` (TS `asString`) a string.
+- `Itemised::of` (TS `itemised`, PHP `Json::itemised()`) reads a list of
+  many people's things item by item, so that one nested past the limits, or
+  that is no JSON inside, costs no other. The outer part is read as strictly
+  as any text, each item in it only named, and an item is read when it is
+  asked for. An item ends where its brackets do, so the time is linear in the
+  text, and nothing calls itself for a level of it.
 - An error is a kind, a byte offset and a line, never a part of the
   document.
 - What each refusal says, a pointer's, an envelope's and `strict::Unread`'s

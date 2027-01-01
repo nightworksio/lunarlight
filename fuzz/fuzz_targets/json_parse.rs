@@ -5,14 +5,19 @@
 //! The two differ only where this crate says so: it passes over a byte
 //! order mark, keeps a number too large for a float as it is written, and
 //! stops at its own depth. Such texts are not compared.
+//!
+//! Any bytes are read item by item as well, as a list and as an object whose
+//! members are lists: what the whole reader reads, each item of it reads,
+//! and each refusal is placed within what it is of.
 
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use lunarlight_json::{Kind, Node, Options, Value, parse};
+use lunarlight_json::{Itemised, Kind, Limits, Node, Options, Toward, Value, parse, parse_unique};
 use serde_json::Value as Json;
 
 fuzz_target!(|data: &[u8]| {
+    itemised(data);
     let Ok(text) = std::str::from_utf8(data) else {
         return;
     };
@@ -91,5 +96,41 @@ fn kind(node: &Node<'_>) -> &'static str {
         Value::String(_) => "string",
         Value::Array(_) => "array",
         Value::Object(_) => "object",
+    }
+}
+
+/// The bytes read item by item, as `Itemised` reads them.
+fn itemised(data: &[u8]) {
+    let small = Options::new().limits(Limits::default().bytes(4096).depth(16));
+    for way in [&[][..], &[Toward::Each], &[Toward::Named("a")]] {
+        let read = Itemised::of(data, &small, way, &["b"]);
+        let outer = read
+            .as_ref()
+            .map_err(|error| *error)
+            .and_then(Itemised::outer);
+        let whole = std::str::from_utf8(data)
+            .ok()
+            .and_then(|text| parse_unique(text, &small).ok());
+        match &outer {
+            Ok(outer) => {
+                for node in outer.nodes() {
+                    assert!(outer.text().get(node.span()).is_some());
+                }
+            }
+            Err(error) => {
+                assert!(error.at() <= data.len(), "{error:?}");
+                assert!(whole.is_none(), "{error:?}");
+            }
+        }
+        for item in read.iter().flat_map(Itemised::items) {
+            match item.read() {
+                Ok(item) => assert!(matches!(item.root().value(), Value::Object(_))),
+                Err(error) => {
+                    assert!(error.at() <= item.bytes().len(), "{error:?}");
+                    let list = error.reason() == Kind::NotAnObject;
+                    assert!(list || whole.is_none(), "{error:?}");
+                }
+            }
+        }
     }
 }
