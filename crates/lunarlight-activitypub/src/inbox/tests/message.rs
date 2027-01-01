@@ -405,3 +405,11 @@ fn rfc_9421_s_fields_are_read_within_the_inbox_s_bytes() {
     assert_eq!(within(most), Ok(()));
     assert_eq!(within(most - 1), Err("too_long"));
 }
+
+#[test]
+fn a_delivery_with_no_body_signed_by_rfc_9421_needs_no_digest_and_one_with_a_body_does() {
+    let headers = delivered_by_message(&rsa(), b"", now());
+    assert!(headers.get("content-digest").is_none());
+    assert_eq!(check(&headers, b""), Ok(()));
+    assert_eq!(check(&headers, b"{}"), Err("uncovered"));
+}
