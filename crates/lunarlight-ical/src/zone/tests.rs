@@ -507,7 +507,7 @@ fn each_rdate_of_a_zone_is_a_time_the_expansion_names() {
                 END:VTIMEZONE\r\nEND:VCALENDAR\r\n";
     let calendar = Calendar::read(text.as_bytes(), Limits::new()).unwrap();
     let lookup = |_: &str| None;
-    let today = lunarlight_calendar::days(2026, 1, 1);
+    let today = lunarlight_calendar::days(2026, 1, 1).unwrap();
     let read = |budget: &mut Budget| {
         let mut zones = Zones::new(calendar.component(), &lookup, today, today);
         let here = zones.get("Here", budget).unwrap().unwrap().clone();
