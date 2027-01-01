@@ -3,6 +3,7 @@
 use std::fmt;
 
 use lunarlight_said::Message;
+use lunarlight_withheld::Quoted;
 
 use crate::messages;
 
@@ -10,7 +11,10 @@ use crate::messages;
 ///
 /// It carries the secret's name, and where a file or a store is involved
 /// why it could not be read, and never a value: a secret that could not be
-/// read has none, and one given twice is not shown to say so.
+/// read has none, and one given twice is not shown to say so. What the
+/// system or a store said is a [`Quoted`], which can only be made by
+/// withholding every credential in it, so no adapter can write the words of
+/// a store into one as they came.
 ///
 /// It is not `#[non_exhaustive]`: these four are every way there is for a
 /// secret not to be read, so a match on them needs no arm for another, and
@@ -33,8 +37,8 @@ pub enum SecretError {
         name: String,
         /// The file.
         path: String,
-        /// Why it could not be read.
-        reason: String,
+        /// Why it could not be read, in the system's words.
+        reason: Quoted,
     },
     /// The store the secret is kept in did not answer, or answered that it
     /// could not read it: a platform's secret manager, or a vault.
@@ -48,7 +52,7 @@ pub enum SecretError {
         name: String,
         /// Why it could not be read, in the store's own words with any
         /// credential they quote withheld.
-        reason: String,
+        reason: Quoted,
     },
 }
 
@@ -63,7 +67,22 @@ impl SecretError {
     pub fn unavailable(name: impl Into<String>, reason: impl fmt::Display) -> Self {
         Self::Unavailable {
             name: name.into(),
-            reason: lunarlight_withheld::withheld_text(&reason.to_string()),
+            reason: Quoted::new(reason),
+        }
+    }
+
+    /// The secret `name` could not be read from the file at `path`, for the
+    /// `reason` the system gives, in which every credential is withheld.
+    #[must_use]
+    pub fn unreadable(
+        name: impl Into<String>,
+        path: impl Into<String>,
+        reason: impl fmt::Display,
+    ) -> Self {
+        Self::Unreadable {
+            name: name.into(),
+            path: path.into(),
+            reason: Quoted::new(reason),
         }
     }
 
@@ -97,9 +116,11 @@ impl SecretError {
             Self::Missing { name } => messages::unread_missing(name),
             Self::Clashing { name } => messages::unread_clashing(name),
             Self::Unreadable { name, path, reason } => {
-                messages::unread_unreadable(name, path, reason)
+                messages::unread_unreadable(name, path, reason.as_str())
             }
-            Self::Unavailable { name, reason } => messages::unread_unavailable(name, reason),
+            Self::Unavailable { name, reason } => {
+                messages::unread_unavailable(name, reason.as_str())
+            }
         }
     }
 }

@@ -142,11 +142,11 @@ mod tests {
 
     #[test]
     fn an_unreadable_secret_keeps_its_name_its_file_and_the_reason_as_detail() {
-        let problem = SecretError::Unreadable {
-            name: name(),
-            path: "/run/secrets/smtp".to_owned(),
-            reason: "Permission denied (os error 13)".to_owned(),
-        }
+        let problem = SecretError::unreadable(
+            name(),
+            "/run/secrets/smtp",
+            "Permission denied (os error 13)",
+        )
         .explain(NO_SECRET);
         assert_eq!(
             problem.what(),

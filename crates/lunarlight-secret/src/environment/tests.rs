@@ -132,11 +132,7 @@ fn a_secret_file_that_cannot_be_read_is_named_with_why() {
     let secrets = vars(&[("TOKEN_FILE", &path)]);
     assert_eq!(
         read(&secrets, "TOKEN").unwrap_err(),
-        SecretError::Unreadable {
-            name: "TOKEN".to_owned(),
-            path,
-            reason: "entity not found".to_owned(),
-        }
+        SecretError::unreadable("TOKEN", path, "entity not found")
     );
 }
 
@@ -231,11 +227,8 @@ fn a_secret_given_two_ways_is_refused() {
 fn where_there_are_no_files_a_variable_is_read_and_a_file_is_refused_with_why() {
     let held = fixture("clash");
     let named = fixture("clash/named");
-    let no_files = |name: &str, path: String| SecretError::Unreadable {
-        name: name.to_owned(),
-        path,
-        reason: "this target has no files".to_owned(),
-    };
+    let no_files =
+        |name: &str, path: String| SecretError::unreadable(name, path, "this target has no files");
 
     // A variable is read, and a secrets directory that cannot be asked what
     // it holds clashes with nothing.
