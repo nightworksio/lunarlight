@@ -48,10 +48,11 @@ mod runner {
             given["name"].as_str().unwrap(),
             given["pattern"].as_str().unwrap(),
         )?;
-        let shape = match given["proof"].as_str() {
-            Some(proof) => shape.proven_by(proof)?,
-            None => shape,
+        let proofs = match &given["proof"] {
+            Value::Array(proofs) => proofs.iter().map(|proof| proof.as_str().unwrap()).collect(),
+            proof => Vec::from_iter(proof.as_str()),
         };
+        let shape = proofs.into_iter().try_fold(shape, Shape::proven_by)?;
         Ok(match given["checksum"].as_str() {
             Some(name) => shape.checked_by(Checksum::named(name).unwrap()),
             None => shape,
@@ -88,6 +89,20 @@ mod runner {
         }
     }
 
+    /// The values `given` lists, each replaced by the text of its own where it
+    /// has one.
+    fn knowing(builder: Builder, given: &Value) -> Builder {
+        let (replaced, plain): (Vec<_>, Vec<_>) = given
+            .as_array()
+            .unwrap()
+            .iter()
+            .partition(|one| one.get("replacement").is_some());
+        replaced.into_iter().fold(
+            builder.known(plain.into_iter().map(known).collect()),
+            |builder, one| builder.known_as(one["replacement"].as_str().unwrap(), vec![known(one)]),
+        )
+    }
+
     fn builder(rules: &Value) -> Result<Builder, RuleError> {
         let mut builder = Redactor::builder();
         for (rule, given) in rules.as_object().into_iter().flatten() {
@@ -101,7 +116,11 @@ mod runner {
                 "named_known" => builder.named_known(given.as_bool().unwrap()),
                 "keys" => builder.keys(keys(given)),
                 "shapes" => builder.shapes(each().map(shape).collect::<Result<_, _>>()?),
-                "known" => builder.known(each().map(known).collect()),
+                "known" => knowing(builder, given),
+                "shortest_known" => {
+                    let shortest = usize::try_from(given.as_u64().unwrap()).unwrap();
+                    builder.shortest_known(shortest.try_into().unwrap())
+                }
                 "references" => builder.references(keys(given)),
                 // A redactor is handed them once it is made.
                 "handed" => builder,
@@ -185,7 +204,7 @@ mod runner {
         let given = &input["learned"];
         let shortest = usize::try_from(given["shortest"].as_u64().unwrap()).unwrap();
         let rules = builder(&input["rules"]).map_err(|error| error.kind())?;
-        let mut learned = Learned::new(rules, NonZeroUsize::new(shortest).unwrap());
+        let mut learned = Learned::builder(rules, NonZeroUsize::new(shortest).unwrap());
         // A `timed` of `system` is the clock every language's values are
         // made with; the crate has no default, so it is handed here.
         let system = given["timed"].as_str() == Some("system");
@@ -212,6 +231,7 @@ mod runner {
         if given["spelled"].as_bool() == Some(true) {
             learned = learned.spelled();
         }
+        let learned = learned.build();
         let mut answers = Vec::new();
         for step in input["steps"].as_array().unwrap() {
             let (what, given) = step.as_object().unwrap().iter().next().unwrap();
@@ -270,10 +290,20 @@ mod runner {
         assert!(again.is_empty());
 
         let answer = json!({ "text": once, "report": report });
-        for at in 0..=text.len() {
+        // A stream removes a line past its bound, 64 KiB if nothing else is said,
+        // and a text has none. So one that is longer is read by a stream that holds
+        // all of it, cut at a few places.
+        let long = text.len() > 64 * 1024;
+        let step = if long { text.len().div_ceil(16) } else { 1 };
+        for at in (0..=text.len()).step_by(step) {
             let (first, second) = text.as_bytes().split_at(at);
             let pieces = [first, second].into_iter();
-            assert_eq!(streamed(redactor.stream(), pieces), answer, "cut at {at}");
+            let stream = if long {
+                redactor.stream().longest_line(text.len())
+            } else {
+                redactor.stream()
+            };
+            assert_eq!(streamed(stream, pieces), answer, "cut at {at}");
         }
         answer
     }
@@ -337,6 +367,9 @@ mod runner {
             return Ok(spelled(value));
         } else if let Some(name) = input["reference"].as_str() {
             return Ok(json!({ "is": is_reference(name) }));
+        } else if input.get("left_out").is_some() {
+            let redactor = redactor(&input["rules"]).map_err(|error| error.kind())?;
+            return Ok(json!(redactor.left_out()));
         } else if let Some(name) = input["holds"].as_str() {
             return Ok(json!({ "is": keys(&input["keys"]).holds(name) }));
         } else if input.get("gate").is_some() {

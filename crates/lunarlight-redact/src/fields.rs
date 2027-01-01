@@ -27,8 +27,10 @@
 //! - `--password …` may be a sentence about a flag, as [`flags`] reads it;
 //! - `<password>…</password>` is a value where the element ends, as [`tags`]
 //!   reads it;
-//! - `password: |` says that the lines below it are the value, as far as
-//!   [`MOST_BELOW`] lines.
+//! - a value may go on past its line, as a block, a here-document and a
+//!   string left open do. Each key is told with where its value starts, an
+//!   [`Opener`], and how far the value goes is told last, of a line whose
+//!   other matches are known.
 //!
 //! It is read once, from the front, and [`scan`] says what keeps that linear.
 
@@ -39,12 +41,16 @@ use regex::bytes::Regex;
 
 use crate::error::RuleError;
 use crate::keys::{self, Keys};
-use crate::scan::{self, LOOK, is_space};
+use crate::scan::{self, Around, LOOK, is_space};
 use crate::shape::{RANDOM, compiled};
 use crate::spared;
 
 pub(crate) mod flags;
+pub(crate) mod opener;
 mod tags;
+
+use opener::{ENTRY, Form, KNOWN_TAG, here_in, last_here};
+pub(crate) use opener::{Opener, Place};
 
 /// A list or an object that holds something, and is no place for a value and no
 /// block of source code: a string or a name with a value comes first.
@@ -65,14 +71,15 @@ pub(crate) const NUMBER: &str = r"^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[
 /// credential: left as they are after a quoted key.
 pub(crate) const LITERALS: &[&str] = &["true", "false", "null"];
 
-/// What says that the value is the lines below: the sign that opens a block in
-/// YAML.
-pub(crate) const BELOW: &str = r"^[|>][+0-9-]{0,2}$";
-
-/// The most lines a value below its key is read over. A line further is part
-/// of no value that is likely, and is taken as `overlong`, which ends the
-/// value: one line of `token: |` hides no more of what follows it than this.
-pub(crate) const MOST_BELOW: usize = 64;
+/// What says that the value is the lines below: the header of a block scalar
+/// in YAML (1.2.2, 8.1.1), with the tag and the anchor that may stand before
+/// it, in either order (6.9), and up to the sign of the comment that may
+/// follow it, which blanks part from it (6.6).
+///
+/// The indicators after the sign are read wider than YAML has them, as `|0`
+/// is, and so are the signs of a tag and an anchor: what is none to a reader
+/// of YAML is no reason to show what is below it.
+pub(crate) const BELOW: &str = r"^(?:![^ \t]*[ \t]+(?:&[^ \t]+[ \t]+)?|&[^ \t]+[ \t]+(?:![^ \t]*[ \t]+)?)?[|>][+0-9-]{0,2}(?:$|[ \t]+#)";
 
 /// An `=` as a URL within a query writes it, and as JSON does, in lower case.
 pub(crate) const ESCAPED_EQUALS: &[&str] = &["%3d", r"\u003d"];
@@ -133,6 +140,8 @@ static PATTERNS: LazyLock<Result<Fields, RuleError>> = LazyLock::new(|| {
         place: pattern(PLACE)?,
         next: pattern(NEXT)?,
         below: pattern(BELOW)?,
+        known_tag: pattern(KNOWN_TAG)?,
+        entry: pattern(ENTRY)?,
         random: pattern(RANDOM)?,
         number: pattern(NUMBER)?,
     })
@@ -146,6 +155,8 @@ pub(crate) struct Fields {
     place: Regex,
     next: Regex,
     below: Regex,
+    known_tag: Regex,
+    entry: Regex,
     random: Regex,
     number: Regex,
 }
@@ -171,41 +182,55 @@ impl Found {
             quote: None,
         }
     }
-}
 
-/// A value that is the lines below its key.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Below {
-    pub(crate) key: usize,
-    /// How far its key is from the margin. The value is further.
-    indent: usize,
-    /// How many lines of it are taken.
-    taken: usize,
-}
-
-impl Below {
-    /// Where in `line` there is a part of the value, or nothing where the line
-    /// is not part of it. A part may be empty.
-    pub(crate) fn part(self, line: &[u8]) -> Option<Range<usize>> {
-        let start = scan::run(line, is_space);
-        let end = scan::back(line, is_space).max(start);
-        (start == line.len() || start > self.indent).then_some(start..end)
-    }
-
-    /// The same value with one line more taken, or nothing where it has taken
-    /// [`MOST_BELOW`]: the line is then `overlong`, and the value ends.
-    pub(crate) fn took(self) -> Option<Self> {
-        (self.taken < MOST_BELOW).then_some(Self {
-            taken: self.taken.saturating_add(1),
+    /// The value in `line`, or what of it is on either side of the first single
+    /// quote that a backslash is before, where it is between single quotes. A
+    /// shell has the value end there, and another language does not: all of it
+    /// goes but for the two signs, which are left for both to be read by, and
+    /// the keys after it are looked for.
+    fn parts(self, line: &[u8]) -> (Self, Option<Self>) {
+        let Range { start, end } = self.value;
+        let before = line.get(..start).unwrap_or_default();
+        let text = line.get(self.value.clone()).unwrap_or_default();
+        if !before.ends_with(b"'") {
+            return (self, None);
+        }
+        let quote = scan::run(text, |byte| byte != b'\'');
+        let first = text.get(..quote).unwrap_or_default();
+        let escapes = scan::back(first, |byte| byte == b'\\');
+        if quote == text.len() || escapes == quote {
+            return (self, None);
+        }
+        let rest = start.saturating_add(quote).saturating_add(1)..end;
+        let rest = Self {
+            value: rest,
+            ..self.clone()
+        };
+        let first = Self {
+            value: start..start.saturating_add(escapes),
             ..self
-        })
+        };
+        (first, Some(rest))
     }
 }
 
-/// What a separator says of the text around it.
-enum Read {
-    Value(Found),
-    Below(Below),
+/// What a separator or a flag says of what follows it.
+#[derive(Debug, Default)]
+struct Read {
+    /// The tag and the anchor before a value that may be passwords, and the
+    /// value, in their order.
+    found: Vec<Found>,
+    /// The key, where its value may go on past the line.
+    opener: Option<Opener>,
+}
+
+impl From<Found> for Read {
+    fn from(found: Found) -> Self {
+        Self {
+            found: vec![found],
+            opener: None,
+        }
+    }
 }
 
 impl Fields {
@@ -213,20 +238,24 @@ impl Fields {
         PATTERNS.clone()
     }
 
-    /// Where in `line` there is a value under one of `keys`, and which, and the
-    /// key whose value is below the line. A name under one of `references`
-    /// is no value.
+    /// Where in `line`, a piece of one that stands at `place`, there is a value
+    /// under one of `keys`, and which, and each key whose value may go on past
+    /// the line. A name under one of `references` is no value.
     pub(crate) fn found(
         &self,
         line: &[u8],
         keys: &Keys,
         references: Option<&Keys>,
-    ) -> (Vec<Found>, Option<Below>) {
+        place: Place,
+    ) -> (Vec<Found>, Vec<Opener>) {
         let mut found = Vec::new();
-        let mut below = None;
+        let mut openers = Vec::new();
         let mut answered = 0;
+        let mut apostrophe = false;
         let mut tags = tags::Tags::default();
-        let mut flags = flags::Flags::new(self, line, keys, references);
+        let last = last_here(line);
+        let site = Form::Flag.site(true, place.ends, last);
+        let mut flags = flags::Flags::new(self, line, keys, references, site);
         // Where the query starts that every key after it is in, and the first
         // quote of each kind, if there is one.
         let first = |signs: &[u8]| scan::run(line, |byte| !signs.contains(&byte));
@@ -235,37 +264,41 @@ impl Fields {
             if *byte == b'<' {
                 found.extend(tags.read(self, line, at, keys, references));
             }
+            apostrophe ^= *byte == b'\'';
             // What is written within a value that goes is gone with it.
             if at < answered {
                 continue;
             }
-            let value = match byte {
+            let read = match byte {
                 b'=' | b':' => {
                     let behind = Behind {
+                        here: last,
                         query: query < at,
-                        double: double < at,
-                        single: single < at,
+                        quotes: Quotes {
+                            double: double < at,
+                            single: single < at,
+                        },
+                        apostrophe,
                     };
-                    match self.separated(line, at, keys, references, behind) {
-                        Some(Read::Value(value)) => Some(value),
-                        Some(Read::Below(value)) => {
-                            below = Some(value);
-                            None
-                        }
-                        None => None,
-                    }
+                    self.separated(line, at, keys, references, place, behind)
                 }
                 b'-' => flags.read(at),
-                b'%' | b'\\' => self.escaped(line, at, keys, references),
+                b'%' | b'\\' => self.escaped(line, at, keys, references).map(Read::from),
                 _ => None,
-            };
-            if let Some(value) = value {
-                answered = value.value.end;
-                found.push(value);
+            }
+            .unwrap_or_default();
+            openers.extend(read.opener);
+            for value in read.found {
+                let (first, rest) = value.parts(line);
+                answered = rest
+                    .as_ref()
+                    .map_or(first.value.end, |rest| rest.value.start);
+                let parts = std::iter::once(first).chain(rest);
+                found.extend(parts.filter(|part| !part.value.is_empty()));
             }
         }
         found.extend(tags.unfinished(self, line));
-        (found, below)
+        (found, openers)
     }
 
     /// What is said by the separator at `at`, where the name of a key is before
@@ -276,6 +309,7 @@ impl Fields {
         at: usize,
         keys: &Keys,
         references: Option<&Keys>,
+        place: Place,
         behind: Behind,
     ) -> Option<Read> {
         let (before, from) = line.split_at_checked(at)?;
@@ -296,95 +330,154 @@ impl Fields {
         let rest = from.get(separator..)?;
         let after = scan::run(rest, is_space);
         let rest = rest.get(after..)?;
+        let from = at.saturating_add(separator).saturating_add(after);
         let spaced = closed < at || after > 0;
-        let written = if end < closed && !assigned {
-            Written::Quoted
-        } else if colon {
-            Written::Colon {
-                sure: !spaced || is_sure(name),
-            }
-        } else if spaced {
-            Written::Assigned
+        let quoted = end < closed && !assigned;
+        let written = Written::of(name, quoted, colon, spaced, behind);
+        let form = if colon {
+            Form::Yaml
+        } else if after > 0 {
+            Form::Spaced
         } else {
-            Written::Joined {
-                behind,
-                // A flag's value is one argument.
-                sure: !name.starts_with(b"-") && is_sure(name),
-            }
+            Form::Joined
         };
-        let look = scan::window(rest);
-        if matches!(written, Written::Quoted | Written::Colon { .. }) && self.below.is_match(look) {
-            return indent(before.get(..start)?).map(|indent| {
-                Read::Below(Below {
-                    key,
-                    indent,
-                    taken: 0,
-                })
-            });
+        let indent = place.starts.then(|| indent(before.get(..start)?)).flatten();
+        let header = colon && indent.is_some() && self.is_header(rest, place.ends);
+        // With no blank before it, what looks like a tag begins the value, and
+        // may hold another key.
+        let tagged = header || (colon && after > 0);
+        let (words, first) = if tagged {
+            self.properties(rest, place.ends)
+        } else {
+            (Vec::new(), 0)
+        };
+        // A word between the key and its value is a tag or an anchor, or a
+        // password that looks like one.
+        let sure = matches!(written, Written::Quoted | Written::Colon { sure: true });
+        let given = words.into_iter().filter(|word| {
+            self.real(rest, word.clone()).is_some()
+                && (sure || self.is_random(rest.get(word.clone()).unwrap_or_default()))
+        });
+        let placed =
+            |range: &Range<usize>| from.saturating_add(range.start)..from.saturating_add(range.end);
+        let mut read = Read {
+            found: given.map(|word| Found::new(key, placed(&word))).collect(),
+            opener: Some(Opener {
+                key,
+                at: from,
+                form,
+                indent,
+                header,
+                tagged,
+            }),
+        };
+        let value = rest.get(first..)?;
+        // Nothing is given here, or a note alone. What is below may be the
+        // value.
+        if header || value.is_empty() || (after > 0 && is_note(value, false)) {
+            return Some(read);
         }
+        let start = from.saturating_add(first);
+        let site = form.site(after > 0, place.ends, behind.here);
+        if let Some(here) = here_in(line, start, site) {
+            let withheld = here.withheld(self, line).into_iter();
+            read.found
+                .extend(withheld.map(|part| Found::new(key, part)));
+            return Some(read);
+        }
+        let look = scan::window(value);
         // `DB_PASSWORD= DB_HOST=localhost` sets nothing.
         let unset = assigned && closed == at && after > 0 && self.next.is_match(look);
-        let word = matches!(written, Written::Colon { .. }) && self.is_sentence(name, look);
-        if unset || word {
-            return None;
+        if unset || (matches!(written, Written::Colon { .. }) && self.is_sentence(name, look)) {
+            read.opener = read.opener.filter(|_| value.starts_with(b"#"));
+            return Some(read);
         }
-        let value = if is_authorization(name) {
+        // The quote that closes a quoted key says how many strings its JSON is
+        // written in, and so where the string ends that all of it is in.
+        let quote = matches!(written, Written::Quoted)
+            .then(|| quoted_by(before.get(end..closed).unwrap_or_default()))
+            .flatten()
+            .map(|quote| end.saturating_add(quote.start)..end.saturating_add(quote.end));
+        let found = self.valued(value, name, written, behind, quote);
+        read.found.extend(
+            found
+                .filter(|(range, _)| {
+                    let text = value.get(range.clone()).unwrap_or_default();
+                    !is_no_value(keys, references, name, text)
+                })
+                .map(|(range, quote)| Found {
+                    key,
+                    value: placed(
+                        &(first.saturating_add(range.start)..first.saturating_add(range.end)),
+                    ),
+                    quote,
+                }),
+        );
+        Some(read)
+    }
+
+    /// Where the value is in `rest`, which follows the key called `name` and
+    /// its separator, and the `quote` that closes the key where the marker is
+    /// written between it.
+    fn valued(
+        &self,
+        rest: &[u8],
+        name: &[u8],
+        written: Written,
+        behind: Behind,
+        quote: Option<Range<usize>>,
+    ) -> Option<(Range<usize>, Option<Range<usize>>)> {
+        let credentials = if is_authorization(name) {
             self.authorization(rest, written)
         } else {
             None
         };
-        // The quote that closes a quoted key says how many strings its JSON is
-        // written in, and so where the string ends that all of it is in.
-        let key_quote = matches!(written, Written::Quoted)
-            .then(|| quoted_by(before.get(end..closed).unwrap_or_default()))
-            .flatten();
-        let level = key_quote
-            .as_ref()
-            .map(|quote| quote.len().saturating_sub(1));
-        let (value, whole) = value
+        let level = quote.as_ref().map(|quote| quote.len().saturating_sub(1));
+        let (value, whole) = credentials
             .map(|value| (value, false))
-            .or_else(|| self.value(rest, written, level))?;
-        // Asked of a short value only, because what stays is read again by what
-        // starts within it.
-        let text = rest.get(value.clone())?;
+            .or_else(|| self.value(rest, written, behind.apostrophe, level))?;
         // After a quoted key the text is JSON, or written as JSON is, and a
         // marker in place of a number, a list or an object would leave it
         // neither. A value that starts past `rest`'s first byte is between
         // quotes, and a text. A list or an object whose bracket does not
         // close goes on past the line, and its marker is written as it is.
-        let quote = if matches!(written, Written::Quoted) && value.start == 0 {
-            if LITERALS.iter().any(|literal| text == literal.as_bytes()) {
-                return None;
-            }
-            (whole || self.number.is_match(text))
-                .then_some(key_quote)
-                .flatten()
-                .map(|quote| end.saturating_add(quote.start)..end.saturating_add(quote.end))
-        } else {
-            None
-        };
-        if is_no_value(keys, references, name, text) {
+        if !matches!(written, Written::Quoted) || value.start > 0 {
+            return Some((value, None));
+        }
+        let text = rest.get(value.clone())?;
+        if LITERALS.iter().any(|literal| text == literal.as_bytes()) {
             return None;
         }
-        let start = at.saturating_add(separator).saturating_add(after);
-        Some(Read::Value(Found {
-            key,
-            value: start.saturating_add(value.start)..start.saturating_add(value.end),
-            quote,
-        }))
+        let quote = quote.filter(|_| whole || self.number.is_match(text));
+        Some((value, quote))
     }
 
     /// Where the value is in `rest`, which follows a key and its separator,
     /// and whether it is a list or an object that its bracket closes. `level`
-    /// is the escapes of the quote that closes the key, where one does.
+    /// is the escapes of the quote that closes the key, where one does, and
+    /// an `apostrophe` may be open before it.
     fn value(
         &self,
         rest: &[u8],
         written: Written,
+        apostrophe: bool,
         level: Option<usize>,
     ) -> Option<(Range<usize>, bool)> {
-        if let Some(quoted) = scan::quoted(rest) {
-            return Some((quoted, false));
+        // Prose writes a word between backticks after a colon. One that none
+        // closes on the line is a string that goes on.
+        let around = Around {
+            apostrophe,
+            backtick: true,
+            short: false,
+        };
+        if let Some((quote, start)) = scan::opening(rest, around) {
+            let content = rest.get(start..)?;
+            let closing = scan::closing(content, quote);
+            let prose = matches!(written, Written::Colon { .. }) && quote.is_backtick();
+            if !prose || closing.is_none() {
+                let end = closing.map_or(content.len(), |closing| closing.start);
+                return (end > 0).then(|| (start..start.saturating_add(end), false));
+            }
         }
         if rest.first().is_some_and(|byte| b"[{".contains(byte))
             && (matches!(written, Written::Quoted) || self.nested.is_match(scan::window(rest)))
@@ -402,8 +495,8 @@ impl Fields {
                 (end > 0).then_some(0..end)
             }
             Written::Joined { behind, sure } => self.real(rest, 0..joined(rest, behind, sure)),
-            Written::Colon { sure } => pairs(rest).or_else(|| self.word(rest, sure, b"", b"")),
-            Written::Assigned => self.word(rest, false, SOURCE_ENDS, SOURCE),
+            Written::Colon { sure } => pairs(rest).or_else(|| self.word(rest, sure, written)),
+            Written::Assigned => self.word(rest, false, written),
         };
         value.map(|value| (value, false))
     }
@@ -456,17 +549,22 @@ impl Fields {
         let parameters = if one_word { None } else { parameters(rest) };
         let value = match (parameters, written) {
             (Some(end), _) => Some(0..end),
-            (None, Written::Assigned) => self.word(rest, known, SOURCE_ENDS, SOURCE),
-            (None, Written::Colon { sure }) => self.word(rest, known || sure, b"", b""),
-            (None, Written::Quoted | Written::Joined { .. }) => self.word(rest, known, b"", b""),
+            (None, Written::Assigned) => self.word(rest, known, written),
+            (None, Written::Colon { sure }) => self.word(rest, known || sure, written),
+            (None, Written::Quoted | Written::Joined { .. }) => self.word(rest, known, written),
         }?;
         Some(0..start.saturating_add(value.end))
     }
 
     /// The one word `rest` begins with, where it is a value: the last one, or
-    /// `sure` to be, or random. Not where it has one of `code` in it, or one of
-    /// `ends` after it.
-    fn word(&self, rest: &[u8], sure: bool, ends: &[u8], code: &[u8]) -> Option<Range<usize>> {
+    /// `sure` to be, or random. Not where it reads as source code, in an
+    /// assignment.
+    fn word(&self, rest: &[u8], sure: bool, written: Written) -> Option<Range<usize>> {
+        let (ends, code) = if matches!(written, Written::Assigned) {
+            (SOURCE_ENDS, SOURCE)
+        } else {
+            (b"".as_slice(), b"".as_slice())
+        };
         let end = scan::run(rest, is_word);
         let text = rest.get(..end)?;
         let stop = scan::back(text, |byte| b",;)}]".contains(&byte));
@@ -476,15 +574,23 @@ impl Fields {
             return None;
         }
         // A line is read without the spaces it ends with, so a space is always
-        // before something.
-        let last = !after.is_empty() || !rest.get(end).copied().is_some_and(is_space);
+        // before something. In YAML that is a note where a `#` begins it, and
+        // prose has one for a number, `see #12`.
+        let spaced = rest.get(end).copied().is_some_and(is_space);
+        let noted = || {
+            let next = rest.get(end..).unwrap_or_default();
+            let next = next.get(scan::run(next, is_space)..).unwrap_or_default();
+            let property = matches!(text.first(), Some(b'!' | b'&'));
+            matches!(written, Written::Colon { .. }) && is_note(next, property)
+        };
+        let last = !after.is_empty() || !spaced || noted();
         (sure || last || self.is_random(word))
             .then(|| self.real(rest, 0..stop))
             .flatten()
     }
 
     /// `value`, unless it is a place for one, or a word about one, or nothing.
-    fn real(&self, rest: &[u8], value: Range<usize>) -> Option<Range<usize>> {
+    pub(crate) fn real(&self, rest: &[u8], value: Range<usize>) -> Option<Range<usize>> {
         let text = rest.get(value.clone()).unwrap_or_default();
         if text.len() > LOOK {
             return Some(value);
@@ -508,7 +614,7 @@ impl Fields {
         if name.eq_ignore_ascii_case(b"pass") {
             let word = look.get(..scan::run(look, is_word)).unwrap_or_default();
             let random = word.len() >= SHORTEST_PASSWORD && self.random.is_match(word);
-            scan::quoted(look).is_none() && !random
+            scan::opening(look, Around::default()).is_none() && !random
         } else {
             is_one_of(WORDS, name) && !self.is_key(look)
         }
@@ -540,17 +646,58 @@ enum Written {
     Assigned,
 }
 
+impl Written {
+    /// How the key called `name` is written, which is `quoted` or not, with a
+    /// `colon` or another separator, `spaced` or not.
+    fn of(name: &[u8], quoted: bool, colon: bool, spaced: bool, behind: Behind) -> Self {
+        if quoted {
+            Self::Quoted
+        } else if colon {
+            Self::Colon {
+                sure: !spaced || is_sure(name),
+            }
+        } else if spaced {
+            Self::Assigned
+        } else {
+            Self::Joined {
+                behind,
+                // A flag's value is one argument.
+                sure: !name.starts_with(b"-") && is_sure(name),
+            }
+        }
+    }
+}
+
+/// Whether `text` begins with a note, a `#` and a blank after it. After a
+/// `property`, a word that begins as a tag or an anchor does, a `#` alone is
+/// one.
+fn is_note(text: &[u8], property: bool) -> bool {
+    text.first() == Some(&b'#') && (property || text.get(1).copied().is_some_and(is_space))
+}
+
 /// What is before a key on its line that says where its value ends: a `?` or
 /// an `&`, which puts it in a query, and a quote of either kind, which may
 /// begin a string it is written in.
 #[derive(Clone, Copy)]
 struct Behind {
+    /// Where the last `<<` of the line is, as [`last_here`] has it.
+    here: Option<usize>,
     query: bool,
+    quotes: Quotes,
+    /// Whether an apostrophe before the key is open, which the next one may
+    /// close.
+    apostrophe: bool,
+}
+
+/// Which quotes are before a key on its line, each of which may begin the
+/// string it is written in.
+#[derive(Clone, Copy)]
+struct Quotes {
     double: bool,
     single: bool,
 }
 
-impl Behind {
+impl Quotes {
     /// Whether `byte` is a quote that ends the string the key may be in.
     fn ends(self, byte: u8) -> bool {
         (self.double && byte == b'"') || (self.single && byte == b'\'')
@@ -599,10 +746,11 @@ fn quoted_by(closing: &[u8]) -> Option<Range<usize>> {
 }
 
 /// How far from the margin a key is that has only `before` before it, or
-/// nothing where that is more than a list's dashes and a quote.
+/// nothing where that is more than a list's dashes, a mapping's `?` and `:`
+/// and a quote.
 fn indent(before: &[u8]) -> Option<usize> {
     let start = scan::back(before, |byte| matches!(byte, b'"' | b'\''));
-    (scan::back(before, |byte| b" -\"'".contains(&byte)) == 0).then_some(start)
+    (scan::back(before, |byte| b" -?:\"'".contains(&byte)) == 0).then_some(start)
 }
 
 /// Whether `text`, the value under the key `name`, is no value: a name under
@@ -635,7 +783,7 @@ fn joined(rest: &[u8], behind: Behind, sure: bool) -> usize {
     {
         return queried(rest);
     }
-    let set = |byte: u8| !b" \t&;\\".contains(&byte) && !behind.ends(byte);
+    let set = |byte: u8| !b" \t&;\\".contains(&byte) && !behind.quotes.ends(byte);
     let mut end = scan::run(rest, set);
     loop {
         let more = rest.get(end..).unwrap_or_default();
@@ -766,7 +914,7 @@ fn is_name(byte: u8) -> bool {
 }
 
 /// Whether a word goes on at `byte`.
-fn is_word(byte: u8) -> bool {
+pub(crate) fn is_word(byte: u8) -> bool {
     !b" \t\"'\\".contains(&byte)
 }
 

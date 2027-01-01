@@ -41,7 +41,10 @@ fn the_lines_of_a_body_are_read_back_once_for_each_line() {
 }
 
 /// A body of many lines, one to each piece, is looked through about as often
-/// as the whole text is, and not again for each line held while it arrives.
+/// as the whole text is, and not again for each line held while it arrives:
+/// neither for the known values in it, nor for what each line is to a body,
+/// nor for the lines too long to be read. Each of those, looked for again in
+/// the lines held, is over a hundred lines for each one.
 #[test]
 fn a_body_of_many_lines_is_looked_through_once_however_it_arrives() {
     let redactor = Redactor::builder().build().unwrap();

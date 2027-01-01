@@ -87,6 +87,11 @@ fn each_rule_is_taken_as_it_is_given() {
         };
         assert_ne!(one.text(line), none.text(line), "{set}");
     }
+    let twice = made(
+        r#"{ "shapes": [{ "name": "acme", "pattern": "acme_[a-z]{4}", "proof": ["_w", "z$"] }] }"#,
+    );
+    let said: Value = serde_json::from_str(&twice.text("a acme_wxyz acme_wxyy")).unwrap();
+    assert_eq!(said["text"], "a [REDACTED] acme_wxyy");
     let unproven = made(r#"{ "shapes": [{ "name": "acme", "pattern": "acme_[a-z]{4}" }] }"#);
     let said: Value = serde_json::from_str(&unproven.text("a acme_wxyz")).unwrap();
     assert_eq!(said["text"], "a [REDACTED]");
@@ -128,6 +133,38 @@ fn a_rule_that_cannot_be_made_is_refused_by_its_kind() {
     assert_eq!(known.kind, "known");
     assert_eq!(known.message, RuleError::Known.to_string());
     assert!(known.detail.is_empty());
+    // A text that replaces a value may hold one, and is not quoted either.
+    let secret = Secret::new(b"hunter2", None);
+    let rules = r#"{ "replaced": [{ "text": "<hunter2>", "known": [0] }] }"#;
+    let replacement = Redactor::new(rules, &[&secret]).unwrap_err();
+    assert_eq!(replacement.kind, "replacement");
+    assert!(!replacement.message.contains("hunter2"));
+    assert!(replacement.detail.is_empty());
+}
+
+#[test]
+fn a_value_is_replaced_by_its_own_text_and_a_short_one_is_told_of() {
+    let secrets = [
+        Secret::new(b"hunter2", Some("DB")),
+        Secret::new(b"swordfish", None),
+        Secret::new(b"ab", Some("SHORT")),
+        Secret::new(b"c", None),
+    ];
+    let secrets: Vec<&Secret> = secrets.iter().collect();
+    let rules = r#"{ "known": [0, 2], "shortest_known": 3,
+        "replaced": [{ "text": "<gone>", "known": [1, 3] }] }"#;
+    let redactor = Redactor::new(rules, &secrets).unwrap();
+    let said: Value = serde_json::from_str(&redactor.text("hunter2 swordfish ab c")).unwrap();
+    assert_eq!(said["text"], "[REDACTED] <gone> ab c");
+    assert_eq!(redactor.left_out(), r#"["SHORT",null]"#);
+    for refused in [
+        r#"{ "shortest_known": 0 }"#,
+        r#"{ "replaced": [{ "text": "<gone>", "known": [9] }] }"#,
+        r#"{ "replaced": [{ "text": "<gone>" }] }"#,
+    ] {
+        let error = Redactor::new(refused, &secrets).unwrap_err();
+        assert_eq!(error.kind, Failure::REQUEST, "{refused}");
+    }
 }
 
 #[test]
@@ -565,7 +602,8 @@ fn what_is_learned_is_removed_by_the_redactor_and_found_by_the_gate_it_hands_out
         .unwrap()
         .crowded_past(1)
         .unwrap()
-        .spelled();
+        .spelled()
+        .unwrap();
     assert_eq!(crowded.crowded(), None);
     assert_eq!(crowded.many(), 1);
     assert_eq!(Learned::new("{}", 4, &[]).unwrap().many(), 4096);
@@ -615,7 +653,7 @@ fn what_a_learned_is_made_of_is_refused_by_its_kind_and_quoted_nowhere() {
 fn a_value_is_let_go_by_the_clock_the_host_reads_or_tells() {
     let told = Told::new();
     assert!(told.now().is_nan());
-    let learned = Learned::new("{}", 4, &[]).unwrap().told(&told);
+    let learned = Learned::new("{}", 4, &[]).unwrap().told(&told).unwrap();
     told.set(0.0);
     learned
         .keep_until(&secret("hunter2", None), 60_000.0)
@@ -631,6 +669,7 @@ fn a_value_is_let_go_by_the_clock_the_host_reads_or_tells() {
     let margined = Learned::new("{}", 4, &[])
         .unwrap()
         .timed(|| 61_000.0)
+        .unwrap()
         .margin(10.0)
         .unwrap()
         .retained(1.0)
@@ -640,7 +679,10 @@ fn a_value_is_let_go_by_the_clock_the_host_reads_or_tells() {
         .unwrap();
     assert!(said(&margined).contains("[REDACTED]"));
     // A clock that cannot be read lets nothing go.
-    let unread = Learned::new("{}", 4, &[]).unwrap().timed(|| f64::NAN);
+    let unread = Learned::new("{}", 4, &[])
+        .unwrap()
+        .timed(|| f64::NAN)
+        .unwrap();
     unread.keep_until(&secret("hunter2", None), -1.0).unwrap();
     assert!(said(&unread).contains("[REDACTED]"));
     assert_eq!(
@@ -661,10 +703,78 @@ fn a_value_is_let_go_by_the_clock_the_host_reads_or_tells() {
     );
 }
 
+/// How values are held is set for every handle of them, and settled by the
+/// first of them, or by what asks of what is held: none of it is changed for
+/// the others from then on.
+#[test]
+fn how_values_are_held_is_set_on_every_handle_before_the_first_and_refused_after() {
+    let fresh = || Learned::new("{}", 4, &[]).unwrap();
+    let held = secret("hunter2", None);
+    let settles: [fn(&Learned, &Secret); 6] = [
+        |learned, held| learned.keep(held).unwrap(),
+        |learned, held| learned.keep_until(held, 0.0).unwrap(),
+        |learned, held| learned.sent(r#"[{ "secret": 0 }]"#, &[held]).unwrap(),
+        |learned, _| assert_eq!(learned.crowded(), None),
+        |learned, _| drop(learned.redactor().unwrap()),
+        |learned, _| drop(learned.gate().unwrap()),
+    ];
+    for settle in settles {
+        let learned = fresh();
+        // A set on one handle is a set on each, and asking how many are many
+        // settles nothing.
+        let other = learned.crowded_past(7).unwrap();
+        assert_eq!((learned.many(), other.many()), (7, 7));
+        learned.crowded_past(8).unwrap();
+        settle(&other, &held);
+        assert_eq!((learned.many(), other.many()), (8, 8));
+        for refused in [
+            learned.timed(|| 0.0),
+            learned.told(&Told::new()),
+            learned.margin(1.0),
+            learned.retained(1.0),
+            learned.crowded_past(1),
+            learned.spelled(),
+        ] {
+            let refused = refused.unwrap_err();
+            assert_eq!(
+                (refused.kind, refused.message.as_str()),
+                (
+                    "request",
+                    "how the values are held is set before the first is learned"
+                )
+            );
+        }
+        // What was refused changed nothing, and what one learns both remove.
+        assert_eq!(learned.many(), 8);
+        other.keep(&held).unwrap();
+        let text = learned.redactor().unwrap().text("hunter2 aHVudGVyMg");
+        assert!(text.contains(r#""text":"[REDACTED] aHVudGVyMg""#), "{text}");
+    }
+    // A value that cannot be learned settles nothing.
+    let learned = fresh();
+    learned.keep(&Secret::new(&[0xff], None)).unwrap_err();
+    assert!(learned.spelled().is_ok());
+    assert!(!format!("{learned:?}").contains("hunter2"));
+}
+
+#[test]
+fn a_poisoned_stage_is_taken_all_the_same() {
+    let learned = Learned::new("{}", 4, &[]).unwrap();
+    let poisoner = learned.clone();
+    let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let _stage = poisoner.stage();
+        panic!("poisoned");
+    }));
+    assert!(caught.is_err());
+    learned.keep(&secret("hunter2", None)).unwrap();
+    let text = learned.redactor().unwrap().text("hunter2");
+    assert!(text.contains("[REDACTED]"), "{text}");
+}
+
 #[test]
 fn a_secret_that_carries_its_expiry_is_held_a_margin_past_it_kept_or_sent() {
     let told = Told::new();
-    let learned = Learned::new("{}", 4, &[]).unwrap().told(&told);
+    let learned = Learned::new("{}", 4, &[]).unwrap().told(&told).unwrap();
     told.set(0.0);
     learned
         .keep(&secret("hunter2", Some("KEPT")).with_expires(60_000.0))
@@ -767,6 +877,7 @@ fn a_refusal_a_host_makes_is_the_one_the_engine_tells() {
             }),
         ),
         ("known", failed(RuleError::Known)),
+        ("replacement", failed(RuleError::Replacement)),
         ("marker_key", failed(RuleError::MarkerKey)),
         (
             "too_many",

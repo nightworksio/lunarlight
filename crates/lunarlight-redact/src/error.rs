@@ -30,6 +30,11 @@ pub enum RuleError {
     },
     /// The known values are too many, or too long, to be looked for at once.
     Known,
+    /// The text that replaces a known value cannot stand in its place: a
+    /// marker could not either, or it is not told from another marker, or it
+    /// holds a known value. It is not said which, nor what the text is, as it
+    /// may hold one.
+    Replacement,
     /// The key markers are drawn with is shorter than
     /// [`MarkerKey::SHORTEST`](crate::MarkerKey::SHORTEST) bytes.
     MarkerKey,
@@ -44,6 +49,7 @@ impl RuleError {
             Self::Marker { .. } => "marker",
             Self::Pattern { .. } => "pattern",
             Self::Known => "known",
+            Self::Replacement => "replacement",
             Self::MarkerKey => "marker_key",
         }
     }
@@ -65,6 +71,10 @@ impl fmt::Display for RuleError {
             Self::Known => {
                 f.write_str("the known values are too many or too long to be looked for at once")
             }
+            Self::Replacement => write!(
+                f,
+                "a text that replaces a known value cannot stand in its place; use one line of text, {SHORTEST_MARKER} bytes or more, that holds no known value and neither begins nor ends as it or another marker does, such as [GONE]"
+            ),
             Self::MarkerKey => write!(
                 f,
                 "the key markers are drawn with is shorter than {} bytes",

@@ -5,6 +5,10 @@
 //! first needed. [`Learned`] holds them as they come, shared by every clone,
 //! and hands out a redactor of the rules and every value it holds.
 //!
+//! How they are held is said before there are any, by a [`LearnedBuilder`],
+//! and is settled from then on: a margin or a clock one clone changed would
+//! change what every other clone lets go.
+//!
 //! A value is held until it can no longer be valid, where a clock says when
 //! that is, and for as long as the process runs where none does. However
 //! many there are, none is let go before its time: a value forgotten to
@@ -61,7 +65,12 @@ enum Crowded {
     Said,
 }
 
-struct Held {
+/// How the values learned are held, before there are any: what
+/// [`Learned::builder`] starts and [`LearnedBuilder::build`] ends.
+///
+/// Its `Debug` names the secrets its rules know, and shows none.
+#[derive(Clone)]
+pub struct LearnedBuilder {
     rules: Builder,
     shortest: NonZeroUsize,
     many: NonZeroUsize,
@@ -69,6 +78,86 @@ struct Held {
     retained: SignedDuration,
     spelled: bool,
     clock: Option<Arc<dyn Clock + Send>>,
+}
+
+impl fmt::Debug for LearnedBuilder {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("LearnedBuilder")
+            .field("rules", &self.rules)
+            .field("shortest", &self.shortest)
+            .field("many", &self.many)
+            .field("margin", &self.margin)
+            .field("retained", &self.retained)
+            .field("spelled", &self.spelled)
+            .field("timed", &self.clock.is_some())
+            .finish()
+    }
+}
+
+impl LearnedBuilder {
+    /// The same, letting go by `clock` of a value once it can no longer be
+    /// valid: [`Learned::MARGIN`] after its expiry where it has one, and
+    /// [`Learned::RETAINED`] after it was last sent where it was only sent.
+    #[must_use]
+    pub fn timed(self, clock: impl Clock + Send + 'static) -> Self {
+        Self {
+            clock: Some(Arc::new(clock)),
+            ..self
+        }
+    }
+
+    /// The same, holding a value `margin` past its expiry.
+    #[must_use]
+    pub fn margin(self, margin: SignedDuration) -> Self {
+        Self { margin, ..self }
+    }
+
+    /// The same, holding a value that was only sent for `retained` after it
+    /// was last sent.
+    #[must_use]
+    pub fn retained(self, retained: SignedDuration) -> Self {
+        Self { retained, ..self }
+    }
+
+    /// The same, taking `many` values for many.
+    #[must_use]
+    pub fn crowded_past(self, many: NonZeroUsize) -> Self {
+        Self { many, ..self }
+    }
+
+    /// The same, removing each value in every
+    /// [`Spelling`](crate::Spelling) as well as as it is.
+    #[must_use]
+    pub fn spelled(self) -> Self {
+        Self {
+            spelled: true,
+            ..self
+        }
+    }
+
+    /// How many values are many, as [`Learned::many`] says it of the values
+    /// built.
+    #[must_use]
+    pub const fn many(&self) -> NonZeroUsize {
+        self.many
+    }
+
+    /// The values, none of them learned yet, held as this says by every
+    /// clone.
+    #[must_use]
+    pub fn build(self) -> Learned {
+        Learned(Arc::new(Mutex::new(Held {
+            settings: self,
+            values: Vec::new(),
+            next: None,
+            built: None,
+            crowded: Crowded::Not,
+        })))
+    }
+}
+
+struct Held {
+    settings: LearnedBuilder,
     values: Vec<Entry>,
     /// The soonest time a value is held through.
     next: Option<Timestamp>,
@@ -87,9 +176,9 @@ impl fmt::Debug for Learned {
             .collect();
         values.sort();
         f.debug_struct("Learned")
-            .field("shortest", &held.shortest)
-            .field("many", &held.many)
-            .field("timed", &held.clock.is_some())
+            .field("shortest", &held.settings.shortest)
+            .field("many", &held.settings.many)
+            .field("timed", &held.settings.clock.is_some())
             .field("values", &values)
             .finish_non_exhaustive()
     }
@@ -97,7 +186,7 @@ impl fmt::Debug for Learned {
 
 impl Held {
     fn now(&self) -> Option<Timestamp> {
-        self.clock.as_ref().map(Clock::now)
+        self.settings.clock.as_ref().map(Clock::now)
     }
 
     /// `secret` held until `until`, or longer where it is held longer, and
@@ -130,7 +219,7 @@ impl Held {
         if let Until::At(at) = until {
             self.next = Some(self.next.map_or(at, |next| next.min(at)));
         }
-        if self.values.len() > self.many.get() && self.crowded == Crowded::Not {
+        if self.values.len() > self.settings.many.get() && self.crowded == Crowded::Not {
             self.crowded = Crowded::Unsaid;
         }
     }
@@ -158,7 +247,7 @@ impl Held {
                 Until::Ever => None,
             })
             .min();
-        if self.values.len() <= self.many.get() {
+        if self.values.len() <= self.settings.many.get() {
             self.crowded = Crowded::Not;
         }
     }
@@ -176,7 +265,7 @@ impl Held {
     /// it, or for as long as the process runs where there is no clock.
     fn expiring(&self, expires: Timestamp) -> Until {
         match self.now() {
-            Some(_) => Self::after(expires, self.margin),
+            Some(_) => Self::after(expires, self.settings.margin),
             None => Until::Ever,
         }
     }
@@ -190,13 +279,13 @@ impl Held {
     /// Each value held of at least the shortest length, in each spelling
     /// where it is to be spelled.
     fn known(&self) -> Vec<Secret<String>> {
-        let shortest = self.shortest.get();
+        let shortest = self.settings.shortest.get();
         let long = self
             .values
             .iter()
             .map(|value| &value.secret)
             .filter(|secret| secret.expose().chars().count() >= shortest);
-        if self.spelled {
+        if self.settings.spelled {
             long.flat_map(spellings).collect()
         } else {
             long.cloned().collect()
@@ -222,15 +311,15 @@ impl Learned {
         None => NonZeroUsize::MIN,
     };
 
-    /// Values learned for a redactor of `rules`, none of them yet, each left
-    /// alone where it is shorter than `shortest` characters: a short value
-    /// stands for every place its characters are.
+    /// Values to be learned for a redactor of `rules`, each left alone where
+    /// it is shorter than `shortest` characters: a short value stands for
+    /// every place its characters are.
     ///
     /// It lets go of no value until it is given a clock, and takes
     /// [`Learned::MANY_VALUES`] values for many.
     #[must_use]
-    pub fn new(rules: Builder, shortest: NonZeroUsize) -> Self {
-        Self(Arc::new(Mutex::new(Held {
+    pub const fn builder(rules: Builder, shortest: NonZeroUsize) -> LearnedBuilder {
+        LearnedBuilder {
             rules,
             shortest,
             many: Self::MANY_VALUES,
@@ -238,53 +327,7 @@ impl Learned {
             retained: Self::RETAINED,
             spelled: false,
             clock: None,
-            values: Vec::new(),
-            next: None,
-            built: None,
-            crowded: Crowded::Not,
-        })))
-    }
-
-    /// The same, letting go by `clock` of a value once it can no longer be
-    /// valid: [`Learned::MARGIN`] after its expiry where it has one, and
-    /// [`Learned::RETAINED`] after it was last sent where it was only sent.
-    #[must_use]
-    pub fn timed(self, clock: impl Clock + Send + 'static) -> Self {
-        self.held().clock = Some(Arc::new(clock));
-        self
-    }
-
-    /// The same, holding a value `margin` past its expiry.
-    #[must_use]
-    pub fn margin(self, margin: SignedDuration) -> Self {
-        self.held().margin = margin;
-        self
-    }
-
-    /// The same, holding a value that was only sent for `retained` after it
-    /// was last sent.
-    #[must_use]
-    pub fn retained(self, retained: SignedDuration) -> Self {
-        self.held().retained = retained;
-        self
-    }
-
-    /// The same, taking `many` values for many.
-    #[must_use]
-    pub fn crowded_past(self, many: NonZeroUsize) -> Self {
-        self.held().many = many;
-        self
-    }
-
-    /// The same, removing each value in every
-    /// [`Spelling`](crate::Spelling) as well as as it is.
-    #[must_use]
-    pub fn spelled(self) -> Self {
-        let mut held = self.held();
-        held.spelled = true;
-        held.built = None;
-        drop(held);
-        self
+        }
     }
 
     fn held(&self) -> MutexGuard<'_, Held> {
@@ -341,7 +384,7 @@ impl Learned {
         let mut held = self.held();
         held.prune();
         let retained = match held.now() {
-            Some(now) => Held::after(now, held.retained),
+            Some(now) => Held::after(now, held.settings.retained),
             None => Until::Ever,
         };
         for secret in text.secrets() {
@@ -359,12 +402,12 @@ impl Learned {
     }
 
     /// How many values are many: [`Learned::MANY_VALUES`], or what
-    /// [`Learned::crowded_past`] set. A caller that reads its own count of
-    /// what it handed over warns as it nears this, before
+    /// [`LearnedBuilder::crowded_past`] set. A caller that reads its own
+    /// count of what it handed over warns as it nears this, before
     /// [`Learned::crowded`] says it is past.
     #[must_use]
     pub fn many(&self) -> NonZeroUsize {
-        self.held().many
+        self.held().settings.many
     }
 
     /// How many values are held, where more are held than are many, told
@@ -393,7 +436,7 @@ impl Learned {
         if let Some(built) = &held.built {
             return Ok(built.clone());
         }
-        let mut rules = held.rules.clone();
+        let mut rules = held.settings.rules.clone();
         rules.add_known(held.known());
         let built = rules.build()?;
         held.built = Some(built.clone());

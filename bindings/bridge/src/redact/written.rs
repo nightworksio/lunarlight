@@ -18,6 +18,7 @@ pub struct Writing {
     rules: Map<String, Value>,
     secrets: Vec<Secret>,
     known: Vec<usize>,
+    replaced: Vec<(String, usize)>,
     handed: Vec<usize>,
     marker_key: Option<usize>,
 }
@@ -40,6 +41,7 @@ impl Writing {
             rules,
             secrets: Vec::new(),
             known: Vec::new(),
+            replaced: Vec::new(),
             handed: Vec::new(),
             marker_key: None,
         }
@@ -72,6 +74,31 @@ impl Writing {
         Ok(())
     }
 
+    /// A known value, named `name` where it has one, that `text` replaces and
+    /// not the marker. A text that cannot is refused where a redactor is made.
+    ///
+    /// # Errors
+    ///
+    /// [`NotText`] where the value is not UTF-8.
+    pub fn known_as(
+        &mut self,
+        value: &[u8],
+        name: Option<&str>,
+        text: &str,
+    ) -> Result<(), NotText> {
+        let place = self.lent(value, name)?;
+        self.replaced
+            .extend(place.map(|place| (text.to_owned(), place)));
+        Ok(())
+    }
+
+    /// The fewest characters of a known value that is looked for. None is
+    /// refused where a redactor is made, as a request that cannot be read.
+    pub fn shortest_known(&mut self, shortest: usize) {
+        self.rules
+            .insert("shortest_known".to_owned(), json!(shortest));
+    }
+
     /// A value the host shows a person on purpose, left where it stands
     /// alone.
     ///
@@ -101,6 +128,11 @@ impl Writing {
     pub fn written(self) -> Written {
         let mut rules = self.rules.clone();
         rules.insert("known".to_owned(), json!(self.known));
+        if !self.replaced.is_empty() {
+            let replaced = self.replaced.iter();
+            let replaced = replaced.map(|(text, place)| json!({ "text": text, "known": [place] }));
+            rules.insert("replaced".to_owned(), replaced.collect());
+        }
         rules.insert("handed".to_owned(), json!(self.handed));
         if let Some(place) = self.marker_key {
             rules.insert("marker_key".to_owned(), json!(place));
@@ -171,10 +203,13 @@ impl Written {
         self.writing.secrets.iter().collect()
     }
 
-    /// How many known values they hold.
+    /// How many known values they hold, those with a text of their own too.
     #[must_use]
     pub const fn known(&self) -> usize {
-        self.writing.known.len()
+        self.writing
+            .known
+            .len()
+            .saturating_add(self.writing.replaced.len())
     }
 
     /// How many values handed they hold.

@@ -2,9 +2,12 @@
 
 use std::ops::Range;
 
-use super::{Fields, Found, SHORTEST_PASSWORD, is_one_of, is_word, position, starts_setting};
+use super::opener::{Site, here_in};
+use super::{
+    Fields, Found, Opener, Read, SHORTEST_PASSWORD, is_one_of, is_word, position, starts_setting,
+};
 use crate::keys::Keys;
-use crate::scan::{self, is_space};
+use crate::scan::{self, Around, is_space};
 use crate::spared;
 
 /// Flags that take a user and a password, `name:password`.
@@ -61,6 +64,38 @@ enum Password {
     Any,
 }
 
+/// An argument: where it starts, where it does with its quote, if it has one,
+/// and where it is between its quotes.
+struct Argument {
+    start: usize,
+    at: usize,
+    /// Where a shell has it start, at once after a flag of a letter and past the
+    /// blanks after any.
+    from: usize,
+    quoted: Option<Range<usize>>,
+}
+
+/// What the name of a flag ends with that is given a credential by what the
+/// command reads.
+const STDIN: &[u8] = b"-stdin";
+
+/// A flag that is known for what it takes: where it ends, and what that is.
+#[derive(Clone, Copy)]
+struct Login {
+    end: usize,
+    given: Given,
+}
+
+/// What a flag that is no key takes.
+#[derive(Clone, Copy)]
+enum Given {
+    Password,
+    /// A `name:password`, in a line whose command is `known` to take one.
+    Login {
+        known: bool,
+    },
+}
+
 /// The flags of one line.
 ///
 /// A flag is only read where a word starts, and no further than the word after
@@ -71,6 +106,8 @@ pub(super) struct Flags<'l> {
     keys: &'l Keys,
     /// The keys under which a name is a reference, where they are read.
     references: Option<&'l Keys>,
+    /// What a here-document that is an argument of the line is read by.
+    site: Site,
     /// Once a flag has made them matter.
     commands: Option<Commands>,
 }
@@ -81,25 +118,28 @@ impl<'l> Flags<'l> {
         line: &'l [u8],
         keys: &'l Keys,
         references: Option<&'l Keys>,
+        site: Site,
     ) -> Self {
         Self {
             fields,
             line,
             keys,
             references,
+            site,
             commands: None,
         }
     }
 
-    /// The value of the flag that starts at `at`, where it is one that has a
+    /// What the flag says that starts at `at`, where it is one that has a
     /// credential.
-    pub(super) fn read(&mut self, at: usize) -> Option<Found> {
+    pub(super) fn read(&mut self, at: usize) -> Option<Read> {
         let (before, from) = self.line.split_at_checked(at)?;
         if before.last().is_some_and(|byte| is_word(*byte)) {
             return None;
         }
-        let end = scan::run(from, |byte| is_word(byte) && !b"=,".contains(&byte));
-        let flag = from.get(..end)?;
+        let length = scan::run(from, |byte| is_word(byte) && !b"=,".contains(&byte));
+        let flag = from.get(..length)?;
+        let end = at.saturating_add(length);
         // A key is compared without its dashes.
         if let Some((key, name)) = position(flag, 0, self.keys) {
             let (line, references) = (self.line, self.references);
@@ -107,38 +147,81 @@ impl<'l> Flags<'l> {
                 let value = line.get(value.clone()).unwrap_or_default();
                 spared::named(references, name, value)
             };
-            return self
-                .named(at.saturating_add(end))
-                .filter(|value| !named(value))
-                .map(|value| Found::new(key, value));
+            return self.given(key, end, |flags, argument| {
+                flags.named(end, argument).filter(|value| !named(value))
+            });
         }
+        if let Some(read) = self.unnamed(at, flag) {
+            return Some(read);
+        }
+        // `--password-stdin <<EOF` is given the password by what it reads.
+        let name = flag.strip_suffix(STDIN)?;
+        let (key, _) = position(name, 0, self.keys)?;
+        let argument = self.argument(end)?;
+        here_in(self.line, argument.at, self.site)?;
+        self.given(key, end, |_, _| None)
+    }
+
+    /// What the `flag` at `at` says that is known for what it takes, where the line
+    /// is one it takes that in.
+    fn unnamed(&mut self, at: usize, flag: &[u8]) -> Option<Read> {
+        let length = flag.len();
+        let end = at.saturating_add(length);
         let attached = flag.get(..2)?;
-        let value = if is_one_of(LOGINS, flag) {
-            self.login(at.saturating_add(end), end == 2)
+        let login = if is_one_of(LOGINS, flag) {
+            self.login(end, length == 2)
         } else if is_one_of(LOGINS, attached) {
             self.login(at.saturating_add(2), true)
         } else if attached == b"-p" {
-            self.password(at.saturating_add(2), flag == b"-p")
+            let quoted = matches!(self.line.get(end), Some(b'"' | b'\'' | b'\\'));
+            self.password(at.saturating_add(2), flag == b"-p" && !quoted)
         } else {
             None
         }?;
         let (key, _) = position(b"password", 0, self.keys)?;
-        Some(Found::new(key, value))
+        self.given(key, login.end, |flags, argument| match login.given {
+            Given::Password => flags.whole(argument),
+            Given::Login { known } => flags.pair(argument, known),
+        })
     }
 
-    /// The value after a flag that is named for a key and ends at `end`: the
-    /// word after it, unless it is one that is between two flags in a
-    /// sentence. It is a value whatever it reads as where a space or a comma
-    /// is before it, and it is neither an operator (`= x`, `:=`) nor a setting
-    /// of its own (`id=npmrc,src=.npmrc`), and the line does not read as
-    /// prose. Elsewhere it is one where it reads as random, or is before a
-    /// flag.
-    fn named(&mut self, end: usize) -> Option<Range<usize>> {
-        let (start, quoted) = self.argument(end).filter(|(start, _)| *start > end)?;
-        if let Some(quoted) = quoted {
-            return Some(quoted);
-        }
+    /// What is said of the argument after a flag for `key` that ends at `end`,
+    /// whose value `value` tells, where it is no here-document.
+    fn given(
+        &mut self,
+        key: usize,
+        end: usize,
+        value: impl FnOnce(&mut Self, &Argument) -> Option<Range<usize>>,
+    ) -> Option<Read> {
+        let argument = self.argument(end)?;
+        let found = match here_in(self.line, argument.at, self.site) {
+            Some(here) => here.withheld(self.fields, self.line),
+            None => value(self, &argument).into_iter().collect(),
+        };
+        Some(Read {
+            found: found
+                .into_iter()
+                .map(|value| Found::new(key, value))
+                .collect(),
+            opener: Some(Opener::after(key, argument.from)),
+        })
+    }
+
+    /// The value of a flag that is named for a key and ends at `end`, in its
+    /// `argument`: the word, unless it is one that is between two flags in a
+    /// sentence. It is a value whatever it reads as where a space or a comma is
+    /// before it, and it is neither an operator (`= x`, `:=`) nor a setting of
+    /// its own (`id=npmrc,src=.npmrc`), and the line does not read as prose.
+    /// Elsewhere it is one where it reads as random, or is before a flag.
+    fn named(&mut self, end: usize, argument: &Argument) -> Option<Range<usize>> {
+        let start = argument.start;
         let line = self.line;
+        if start == end {
+            return None;
+        }
+        if argument.quoted.is_some() {
+            return argument.quoted.clone();
+        }
         let rest = line.get(start..)?;
         let word = self.word(start)?;
         let text = line.get(word.clone())?;
@@ -158,62 +241,110 @@ impl<'l> Flags<'l> {
         (told || (!is_one_of(BETWEEN, text) && (flag || plain))).then_some(word)
     }
 
-    /// The `name:password` after a flag that ends at `end`, and is `short`, of
-    /// one letter, or a long one.
-    fn login(&mut self, end: usize, short: bool) -> Option<Range<usize>> {
-        let (start, quoted) = self.argument(end)?;
-        let value = quoted.or_else(|| self.word(start))?;
+    /// A flag that ends at `end` and takes a `name:password`, and is `short`,
+    /// of one letter, or a long one: where the line has a command that takes
+    /// one so, or its argument reads as one.
+    fn login(&mut self, end: usize, short: bool) -> Option<Login> {
+        let commands = self.commands();
+        let known = if short {
+            commands.curl
+        } else {
+            commands.logins
+        };
+        let login = Login {
+            end,
+            given: Given::Login { known },
+        };
+        let given = known
+            || self
+                .argument(end)
+                .is_some_and(|argument| self.pair(&argument, known).is_some());
+        given.then_some(login)
+    }
+
+    /// The `name:password` that `argument` is, whatever the password reads as
+    /// where the command is `known` to take one.
+    fn pair(&self, argument: &Argument, known: bool) -> Option<Range<usize>> {
+        let value = self.whole(argument)?;
         let text = self.line.get(value.clone())?;
         let colon = scan::run(text, |byte| byte != b':');
         let password = text.get(colon.saturating_add(1)..)?;
         self.fields.real(password, 0..password.len())?;
         let told = password.len() >= SHORTEST_PASSWORD && self.fields.is_random(password);
-        let commands = self.commands();
-        let given = if short {
-            commands.curl
-        } else {
-            commands.logins
-        };
-        (told || given).then_some(value)
+        (told || known).then_some(value)
     }
 
-    /// The password after a `-p` that ends at `end`, and is a flag `alone` or has
-    /// something right after it.
-    fn password(&mut self, end: usize, alone: bool) -> Option<Range<usize>> {
+    /// A `-p` that ends at `end`, and is a flag `alone` or has something right
+    /// after it, where the line has a command that takes a password so.
+    fn password(&mut self, end: usize, alone: bool) -> Option<Login> {
         let taken = match self.commands().after_p {
             Password::Never => false,
             Password::Attached => !alone,
             Password::Any => true,
         };
-        if taken {
-            let (start, quoted) = self.argument(end)?;
-            quoted.or_else(|| self.word(start))
-        } else {
-            None
-        }
+        taken.then_some(Login {
+            end,
+            given: Given::Password,
+        })
     }
 
-    /// Where the argument starts after a flag that ends at `end`, and where it is
-    /// between its quotes, if it has any. As a command line writes it, and as a
-    /// list does: `["--password", "…"]`.
-    fn argument(&self, end: usize) -> Option<(usize, Option<Range<usize>>)> {
+    /// What `argument` is: what is between its quotes, or its word.
+    fn whole(&self, argument: &Argument) -> Option<Range<usize>> {
+        argument
+            .quoted
+            .clone()
+            .or_else(|| self.word(argument.start))
+    }
+
+    /// The argument after a flag that ends at `end`. As a command line writes it,
+    /// and as a list does: `["--password", "…"]`. At the end of the line, the
+    /// word there is empty and no value.
+    fn argument(&self, end: usize) -> Option<Argument> {
         let rest = self.line.get(end..)?;
         let gap = scan::run(rest, |byte| !is_word(byte) || byte == b',');
         let start = end.saturating_add(gap);
-        if rest.get(gap).is_none_or(|byte| *byte == b'-') {
-            return None;
-        }
         let before = self.line.get(end..start)?;
         let quote = scan::back(before, |byte| !is_space(byte) && byte != b',');
-        let quoted =
-            scan::quoted(self.line.get(end.saturating_add(quote)..)?).filter(|_| quote > 0);
-        Some((
+        // A shell has it start at the quote that is after the flag, whatever is after
+        // that.
+        let next = end.saturating_add(scan::run(rest, is_space));
+        let letter = end
+            .checked_sub(2)
+            .is_some_and(|dash| self.line.get(dash) == Some(&b'-'));
+        let opened =
+            matches!(self.line.get(next), Some(b'"' | b'\'' | b'\\')) && (next > end || letter);
+        let given = self.line.get(next..).unwrap_or_default();
+        let empty = matches!(given, [one, other, blank, ..] if one == other && is_space(*blank));
+        // Right after a flag of a letter, and in a string of its own in a list, a dash
+        // may begin what is given.
+        let own = if gap == 0 {
+            letter
+        } else {
+            matches!(before.last(), Some(b'"' | b'\''))
+                && before.contains(&b',')
+                && !is_flag(rest.get(gap..).unwrap_or_default())
+        };
+        // Another flag is no argument, and nor is an empty one.
+        if rest.get(gap) == Some(&b'-') && !(own || (opened && !empty)) {
+            return None;
+        }
+        if quote == 0 {
+            return Some(Argument {
+                start,
+                at: start,
+                from: if opened { next } else { start },
+                quoted: None,
+            });
+        }
+        let at = end.saturating_add(quote);
+        let quoted = scan::quoted(self.line.get(at..)?, Around::default());
+        Some(Argument {
             start,
-            quoted.map(|found| {
-                end.saturating_add(quote).saturating_add(found.start)
-                    ..end.saturating_add(quote).saturating_add(found.end)
-            }),
-        ))
+            at,
+            from: if opened { next } else { at },
+            quoted: quoted
+                .map(|found| at.saturating_add(found.start)..at.saturating_add(found.end)),
+        })
     }
 
     /// The word that starts at `start`, where it can be a value.
@@ -246,4 +377,17 @@ impl<'l> Flags<'l> {
             }
         })
     }
+}
+
+/// Whether the word `text` begins with, which is a dash, is another flag: one that
+/// takes a credential, or `--name`.
+fn is_flag(text: &[u8]) -> bool {
+    let word = text.get(..scan::run(text, is_word)).unwrap_or_default();
+    let named = word.strip_prefix(b"--").is_some_and(|name| {
+        !name.is_empty()
+            && name
+                .iter()
+                .all(|byte| byte.is_ascii_alphanumeric() || *byte == b'-')
+    });
+    word == b"-p" || is_one_of(LOGINS, word) || named
 }

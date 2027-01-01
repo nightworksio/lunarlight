@@ -446,7 +446,7 @@ fn any_text_is_redacted_the_same_whole_twice_and_in_pieces() {
 /// Pieces of real text, put together in ways nobody writes it.
 #[test]
 fn keys_and_private_keys_are_redacted_the_same_whole_twice_and_in_pieces() {
-    const PARTS: [&str; 36] = [
+    const PARTS: [&str; 49] = [
         "-----BEGIN RSA PRIV<>ATE KEY-----",
         "-----END RSA PRIV<>ATE KEY-----",
         "QUJDRA==",
@@ -483,6 +483,19 @@ fn keys_and_private_keys_are_redacted_the_same_whole_twice_and_in_pieces() {
         "curl -u a:b",
         "secret: |\n  ",
         "\n    ",
+        "password:\n  ",
+        "password: \"",
+        "password = ",
+        "'",
+        "\"\"\"",
+        "`",
+        "\\\n",
+        "!s3cr3t ",
+        "&a ",
+        "# ",
+        "<<EOT\n",
+        "$(cat <<'EOT'\n",
+        "\nEOT",
     ];
     let redactor = Redactor::builder()
         .known(known(&["one\ntwo", "QUJD"]))
@@ -695,6 +708,99 @@ fn a_long_line_is_read_whole() {
     assert!(expected.0.ends_with(" -u [REDACTED]"));
     let pieces = text.as_bytes().chunks(7);
     assert_eq!(streamed(redactor.stream(), pieces), expected);
+}
+
+/// No count of lines ends a value below its key: each is removed for as long
+/// as it is further from the margin than the key, blank lines between them
+/// or not, and the first that is no further is shown, and what is under it.
+#[test]
+fn a_value_below_its_key_is_removed_to_its_last_line_however_it_arrives() {
+    let redactor = Redactor::builder().build().unwrap();
+    for lines in [1, 32, 33, 64, 65, 300] {
+        let (block, marked) = ("    word\n", "    [REDACTED]\n");
+        let (block, marked) = (block.repeat(lines), marked.repeat(lines));
+        let after = "  next: shown\n    shown\n";
+        let text = format!("a:\n  token: |\n{block}\n  \r\n{block}{after}");
+        let expected = whole(&redactor, &text);
+        assert_eq!(
+            expected.0,
+            format!("a:\n  token: |\n{marked}\n  \r\n{marked}{after}")
+        );
+        assert_eq!(expected.1.total(), 2 * u64::try_from(lines).unwrap());
+        let pieces = text.as_bytes().split_inclusive(|byte| *byte == b'\n');
+        assert_eq!(streamed(redactor.stream(), pieces), expected, "{lines}");
+        for size in [1, 2, 7, 64, 1000] {
+            assert_eq!(
+                streamed(redactor.stream(), text.as_bytes().chunks(size)),
+                expected,
+                "{lines} in pieces of {size}"
+            );
+        }
+    }
+}
+
+/// A line too long to be read does not end the value it is in, wherever it
+/// is cut.
+#[test]
+fn a_value_below_its_key_goes_on_after_a_line_too_long() {
+    let redactor = Redactor::builder().build().unwrap();
+    let text = format!("token: |\n  a\n  {}\n  b\nnext: 1", "x".repeat(400));
+    let bytes = text.as_bytes();
+    for size in 1..=bytes.len() {
+        let stream = redactor.stream().longest_line(20);
+        let (out, report) = streamed(stream, bytes.chunks(size));
+        assert_eq!(
+            out, "token: |\n  [REDACTED]\n[REDACTED]\n  [REDACTED]\nnext: 1",
+            "in pieces of {size}"
+        );
+        assert_eq!(
+            (report.count("key:token"), report.count("overlong")),
+            (2, 1)
+        );
+    }
+}
+
+/// What takes the break before a line writes it on the line before, so it is
+/// of the value there, wherever it began, as it is when the text is read
+/// again. So it is in a stream that let go of the line before it already.
+#[test]
+fn a_line_written_on_one_of_a_value_below_its_key_is_of_it() {
+    let redactor = Redactor::builder()
+        .known(known(&["one\ntwo", "next", "x\n\n\ny"]))
+        .build()
+        .unwrap();
+    let begin = joined("-----BEGIN PRIV<>ATE KEY-----");
+    for (text, expected) in [
+        (
+            "token: |\n  a one\ntwo c\n  b\nlast: 1".to_owned(),
+            "token: |\n  [REDACTED]\n  [REDACTED]\nlast: 1",
+        ),
+        (
+            "token: |\n  a x\n\n\ny\n  b\nlast: 1".to_owned(),
+            "token: |\n  [REDACTED]\n  [REDACTED]\nlast: 1",
+        ),
+        (
+            format!("token: |\n  {begin}\n  QUJD\nb c\n  d\nlast: 1"),
+            "token: |\n  [REDACTED][REDACTED]\n  [REDACTED]\nlast: 1",
+        ),
+        // One that a match begins on is where it began.
+        (
+            "token: |\n  a\nnext: 1\n  b".to_owned(),
+            "token: |\n  [REDACTED]\n[REDACTED]: 1\n  b",
+        ),
+        (
+            "a one\ntwo\ntoken: |\n  a\nlast: 1".to_owned(),
+            "a [REDACTED]\ntoken: |\n  [REDACTED]\nlast: 1",
+        ),
+    ] {
+        let once = whole(&redactor, &text);
+        assert_eq!(once.0, expected);
+        assert_eq!(redactor.text(expected), expected, "redacted again");
+        for size in 1..=text.len() {
+            let pieces = text.as_bytes().chunks(size);
+            assert_eq!(streamed(redactor.stream(), pieces), once, "by {size}");
+        }
+    }
 }
 
 /// Read again from within a line, a key is not at its margin, and the lines
@@ -954,6 +1060,117 @@ fn a_line_too_long_after_one_that_was_cut_is_read_from_its_start() {
             streamed(stream(), bytes.chunks(size)),
             once,
             "in pieces of {size}"
+        );
+    }
+}
+
+/// What a known value takes of a line's end, a value that goes on past its
+/// line goes on over, whole, twice and in pieces alike.
+#[test]
+fn a_value_that_goes_on_is_read_as_it_is_written_without_what_is_gone() {
+    let redactor = Redactor::builder()
+        .known(known(&["one\ntwo"]))
+        .build()
+        .unwrap();
+    for (text, expected) in [
+        (
+            "token: one\ntwo rest\n  more\nnext: 1",
+            "token: [REDACTED] rest\n  [REDACTED]\nnext: 1",
+        ),
+        (
+            "token: one\ntwo token: \"a\n  b\" c\n  d\nnext: 1",
+            "token: [REDACTED] token: \"[REDACTED]\n  [REDACTED]\" c\n  [REDACTED]\nnext: 1",
+        ),
+        (
+            "token: | # one\ntwo token = \"a\n  more\nnext: 1",
+            "token: | # [REDACTED] token = \"[REDACTED]\n  [REDACTED]\nnext: 1",
+        ),
+        (
+            "token = <<EOT one\ntwo token = \"a\nmore\nEOT\n\"next",
+            "token = <<EOT [REDACTED] token = \"[REDACTED]\n[REDACTED]\nEOT\n\"next",
+        ),
+        (
+            "token:\n  one\ntwo a\n  b\nnext: 1",
+            "token:\n  [REDACTED]\n  [REDACTED]\nnext: 1",
+        ),
+        (
+            "it's one\ntwo token='a''b\nc' d",
+            "it's [REDACTED] token='[REDACTED]\n[REDACTED]' d",
+        ),
+        (
+            "it's\none\ntwo token='a''b\nc' d\nnext",
+            "it's\n[REDACTED] token='[REDACTED]\n[REDACTED]' d\nnext",
+        ),
+        (
+            "its one\ntwo token='a''b\nc' d\nnext",
+            "its [REDACTED] token='[REDACTED]\n[REDACTED]' d\nnext",
+        ),
+        (
+            "token=one\ntwo\\\nthree\nfour",
+            "token=[REDACTED]\\\n[REDACTED]\nfour",
+        ),
+        ("token=one\ntwo a\\\nthree", "token=[REDACTED] a\\\nthree"),
+        (
+            "token=\\\n\none\ntwo\nthree",
+            "token=\\\n\n[REDACTED]\nthree",
+        ),
+        (
+            "token=\\\n \t\n  a\nthree",
+            "token=\\\n \t\n  [REDACTED]\nthree",
+        ),
+        ("token = \"a\\\n\" b", "token = \"[REDACTED]\n\" b"),
+        (
+            "token = \"a one\ntwo\" b \"c",
+            "token = \"[REDACTED]\" b \"c",
+        ),
+        (
+            "- token: a\n  b\n   c\nd",
+            "- token: [REDACTED]\n  b\n   c\nd",
+        ),
+        (
+            "token = <<EOT\none\ntwo\nEOT x\ny",
+            "token = <<EOT\n[REDACTED]\n[REDACTED]\n[REDACTED]",
+        ),
+        ("token: \"a\" b\n  c", "token: \"[REDACTED]\" b\n  c"),
+        ("token=one\ntwo a\n  b", "token=[REDACTED] a\n  b"),
+        ("token=one\ntwo\n  b", "token=[REDACTED]\n  [REDACTED]"),
+        (
+            "token:\n- one\ntwo\n- b\n c\nd",
+            "token:\n- [REDACTED]\n- [REDACTED]\n [REDACTED]\nd",
+        ),
+        (
+            "token=$(a one\ntwo <<EOT\nb\nEOT\nc",
+            "token=[REDACTED]\n[REDACTED]\nEOT\nc",
+        ),
+        ("token=$(one\ntwo c\nd <<EOT", "token=[REDACTED]\nd <<EOT"),
+        (
+            "--token <<<\"one\ntwo b\nc\" d",
+            "--token <<<[REDACTED]\n[REDACTED]",
+        ),
+        (
+            "token=<<<one\ntwo\\\nb\nc",
+            "token=<<<[REDACTED][REDACTED]\n[REDACTED]\nc",
+        ),
+        (
+            "token:one\ntwo\n b\n\n\n c\nd",
+            "token:[REDACTED]\n [REDACTED]\n\n\n [REDACTED]\nd",
+        ),
+    ] {
+        assert_eq!(cut_anywhere(&redactor, text), expected, "{text}");
+        assert_eq!(redactor.text(expected), expected, "{text}");
+    }
+}
+
+#[test]
+fn a_line_too_long_to_be_read_ends_no_value_that_goes_on() {
+    let redactor = Redactor::builder().build().unwrap();
+    let text = format!("token = \"a\n{}\" y\nb\" c\n  d", "x".repeat(30));
+    for size in 1..=text.len() {
+        let stream = redactor.stream().longest_line(20);
+        let (out, _) = streamed(stream, text.as_bytes().chunks(size));
+        assert_eq!(
+            out, "token = \"[REDACTED]\n[REDACTED]\n[REDACTED]\" c\n  d",
+            "by {size}"
         );
     }
 }

@@ -110,3 +110,29 @@ fn the_rules_that_ship_write_the_marker_and_every_key_and_shape() {
     );
     assert_eq!(text(&shipped, "password=hunter2"), "password=[REDACTED]");
 }
+
+#[test]
+fn a_value_with_a_text_of_its_own_is_named_by_its_place_beside_it() {
+    let mut writing = Writing::new(MARKER, false);
+    writing.known(b"swordfish", None).unwrap();
+    writing.known_as(b"marlin", Some("B"), "<fish>").unwrap();
+    writing.known_as(b"", None, "<none>").unwrap();
+    assert!(matches!(
+        writing.known_as(&[0xff], None, "<fish>"),
+        Err(NotText)
+    ));
+    writing.shortest_known(7);
+    writing.known(b"cod", Some("SHORT")).unwrap();
+    let written = writing.written();
+    let rules: Value = serde_json::from_str(written.rules()).unwrap();
+    assert_eq!(
+        rules["replaced"],
+        json!([{ "text": "<fish>", "known": [1] }])
+    );
+    assert_eq!(rules["shortest_known"], json!(7));
+    assert_eq!([written.known(), written.secrets().len()], [3, 3]);
+    assert_eq!(
+        text(&written, "swordfish marlin cod"),
+        "[REDACTED] marlin cod"
+    );
+}

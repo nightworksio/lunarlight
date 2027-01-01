@@ -14,6 +14,8 @@
 //!   "shapes": [{ "name": "acme", "pattern": "acme_[a-z]{8}", "proof": "acme_abcdefgh" },
 //!              { "name": "account", "pattern": "account ([A-Z0-9 ]+)", "checksum": "iban" }],
 //!   "known": [0, 1],
+//!   "replaced": [{ "text": "<host>", "known": [4] }],
+//!   "shortest_known": 4,
 //!   "references": { "named": ["secret"] },
 //!   "handed": [2],
 //!   "marker_key": 3 }
@@ -23,7 +25,9 @@
 //! handle among those the call is handed, as the `secret` module says, and
 //! reported under the secret's name: a value a redactor is told of crosses
 //! as text nowhere, and neither does one the values learned keep, nor one a
-//! gate looks for. With `named_known`, each is written as
+//! gate looks for. `replaced` names more of them, each written as the text
+//! beside it, and a value shorter than `shortest_known` characters is not
+//! looked for, which `Redactor::left_out` tells of. With `named_known`, each is written as
 //! `[REDACTED:NAME]` where its name can be shown, as
 //! `lunarlight_redact::Builder::named_known` says.
 //!
@@ -61,14 +65,17 @@
 //! [`Alike`] where two values differ but for their shape, and [`Learned`]
 //! holds the values learned while the process runs, letting go of each by a
 //! clock: one the host reads when it is asked, or a [`Told`] the host sets.
+//! How they are held is set before the first is learned, and refused after.
 
 use std::borrow::Cow;
 use std::num::NonZeroUsize;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_clock::Clock;
 use lunarlight_redact::{
-    Builder, Checksum, Leak, MOST_DEPTH, MarkerKey, Report, RuleError, Shape, TooMany,
+    Builder, Checksum, Leak, LearnedBuilder, MOST_DEPTH, MarkerKey, Report, RuleError, Shape,
+    TooMany,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -101,12 +108,24 @@ pub(crate) struct Rules {
     shapes: Option<Vec<Given>>,
     #[serde(default)]
     known: Vec<usize>,
+    #[serde(default)]
+    replaced: Vec<Replaced>,
+    #[serde(default, deserialize_with = "never_null")]
+    shortest_known: Option<NonZeroUsize>,
     #[serde(default, deserialize_with = "never_null")]
     references: Option<GivenKeys>,
     #[serde(default)]
     handed: Vec<usize>,
     #[serde(default, deserialize_with = "never_null")]
     marker_key: Option<usize>,
+}
+
+/// Known values, each by its place, that one text of their own replaces.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Replaced {
+    text: String,
+    known: Vec<usize>,
 }
 
 /// Why rules that hand a value are refused where no redactor is made of
@@ -148,9 +167,27 @@ struct GivenShape {
     name: String,
     pattern: String,
     #[serde(default, deserialize_with = "never_null")]
-    proof: Option<String>,
+    proof: Option<Proof>,
     #[serde(default, deserialize_with = "never_null")]
     checksum: Option<String>,
+}
+
+/// What has to be found in what a shape would remove: one pattern, or a list of
+/// them that must all be.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Proof {
+    One(String),
+    All(Vec<String>),
+}
+
+impl Proof {
+    fn into_patterns(self) -> Vec<String> {
+        match self {
+            Self::One(pattern) => vec![pattern],
+            Self::All(patterns) => patterns,
+        }
+    }
 }
 
 /// The rules `rules` describe, each value they know the one at its place
@@ -170,7 +207,10 @@ impl Rules {
     /// no marker with one.
     #[cfg(feature = "cassette")]
     pub(crate) const fn knows(&self) -> bool {
-        !self.known.is_empty() || self.hands() || self.marker_key.is_some()
+        !self.known.is_empty()
+            || !self.replaced.is_empty()
+            || self.hands()
+            || self.marker_key.is_some()
     }
 
     /// Whether they hand a value.
@@ -208,8 +248,19 @@ pub(crate) fn built(rules: Rules, secrets: &[&Secret]) -> Result<Builder, Failur
         let key = lunarlight_secret::Secret::named_if(key.name(), key.expose());
         builder = builder.marker_key(MarkerKey::new(key).map_err(failed)?);
     }
-    let known = rules.known.into_iter().map(|place| whole(secrets, place));
-    Ok(builder.known(known.collect::<Result<_, _>>()?))
+    if let Some(shortest) = rules.shortest_known {
+        builder = builder.shortest_known(shortest);
+    }
+    let each = |places: Vec<usize>| -> Result<Vec<_>, Failure> {
+        places
+            .into_iter()
+            .map(|place| whole(secrets, place))
+            .collect()
+    };
+    for Replaced { text, known } in rules.replaced {
+        builder = builder.known_as(&text, each(known)?);
+    }
+    Ok(builder.known(each(rules.known)?))
 }
 
 /// The shape `given` describes. A checksum it names that there is none of
@@ -221,10 +272,13 @@ fn shape(given: GivenShape) -> Result<Shape, Failure> {
         .map(|name| Checksum::named(&name).ok_or_else(|| unknown_checksum(&name)))
         .transpose()?;
     let shape = Shape::new(&given.name, &given.pattern).map_err(failed)?;
-    let shape = match given.proof {
-        Some(proof) => shape.proven_by(&proof).map_err(failed)?,
-        None => shape,
-    };
+    let shape = given
+        .proof
+        .map(Proof::into_patterns)
+        .unwrap_or_default()
+        .iter()
+        .try_fold(shape, |shape, proof| shape.proven_by(proof))
+        .map_err(failed)?;
     Ok(match checksum {
         Some(checksum) => shape.checked_by(checksum),
         None => shape,
@@ -302,7 +356,7 @@ impl Redactor {
     /// # Errors
     ///
     /// A [`Failure`] of the kind of the `RuleError`, `marker`, `pattern`,
-    /// `marker_key` or `known`,
+    /// `replacement`, `marker_key` or `known`,
     /// or of kind `request` where `rules` is not JSON of the shape above or
     /// names a value it was not handed.
     pub fn new(rules: &str, secrets: &[&Secret]) -> Result<Self, Failure> {
@@ -349,6 +403,15 @@ impl Redactor {
         let mut report = Report::default();
         let text = self.0.text_reported(text, &mut report);
         json!({ "text": text, "report": report })
+    }
+
+    /// The names of the known values that are not looked for, as each is
+    /// shorter than `shortest_known` says, as a JSON list: null for one
+    /// without a name, and never a value. A host warns of them, as each is
+    /// shown wherever it is written.
+    #[must_use]
+    pub fn left_out(&self) -> String {
+        written(&self.0.left_out())
     }
 
     /// What [`text`](Self::text) takes out of `text`, each a secret: what
@@ -647,8 +710,22 @@ impl Alike {
 /// Values learned while the process runs, removed by the redactor it hands
 /// out. Every method that sets something answers with the same values, so
 /// calls chain as they do in the packages.
+///
+/// What is set is set for every handle of the values, and settled by the
+/// first value learned, or by the first thing asked of what is held but
+/// [`Learned::many`]: a margin or a clock set later would change what the
+/// others let go, so it is refused, as a request of the caller's.
 #[derive(Debug, Clone)]
-pub struct Learned(lunarlight_redact::Learned);
+pub struct Learned(Arc<Mutex<Stage>>);
+
+/// Whether how the values are held may still be set.
+#[derive(Debug)]
+enum Stage {
+    /// It may: no value is learned and nothing is asked of them.
+    Setting(Box<LearnedBuilder>),
+    /// It is settled.
+    Learning(lunarlight_redact::Learned),
+}
 
 impl Learned {
     /// Values learned for a redactor of `rules`, each value they know the
@@ -664,25 +741,69 @@ impl Learned {
     /// refuses it.
     pub fn new(rules: &str, shortest: u32, secrets: &[&Secret]) -> Result<Self, Failure> {
         let shortest = counted(shortest, "the shortest value")?;
-        Ok(Self(lunarlight_redact::Learned::new(
-            builder(rules, secrets)?,
-            shortest,
-        )))
+        let learned = lunarlight_redact::Learned::builder(builder(rules, secrets)?, shortest);
+        Ok(Self(Arc::new(Mutex::new(Stage::Setting(Box::new(
+            learned,
+        ))))))
+    }
+
+    /// The stage they are at, by a lock held for no call of the host's: a
+    /// clock is read after it is let go of.
+    fn stage(&self) -> MutexGuard<'_, Stage> {
+        // A panic while the lock was held leaves one stage or the other
+        // whole, so the lock is taken all the same.
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The same values, held as `with` makes of how they were.
+    ///
+    /// # Errors
+    ///
+    /// A [`Failure`] of kind `request` where that is settled.
+    fn set(&self, with: impl FnOnce(LearnedBuilder) -> LearnedBuilder) -> Result<Self, Failure> {
+        match &mut *self.stage() {
+            Stage::Setting(held) => **held = with(held.as_ref().clone()),
+            Stage::Learning(_) => {
+                return Err(Failure::new(
+                    Failure::REQUEST,
+                    "how the values are held is set before the first is learned",
+                ));
+            }
+        }
+        Ok(self.clone())
+    }
+
+    /// The values to learn or to ask, how they are held settled from here
+    /// on.
+    fn learning(&self) -> lunarlight_redact::Learned {
+        let mut stage = self.stage();
+        let learned = match &*stage {
+            Stage::Setting(held) => held.as_ref().clone().build(),
+            Stage::Learning(learned) => learned.clone(),
+        };
+        *stage = Stage::Learning(learned.clone());
+        learned
     }
 
     /// The same, letting go of a value by the host's clock, which `now`
     /// reads: the milliseconds since the Unix epoch, as a host's date gives
     /// them. A clock that cannot be read answers `NaN`, which is the first
     /// instant there is, at which no value is let go.
-    #[must_use]
-    pub fn timed(&self, now: impl Fn() -> f64 + Send + Sync + 'static) -> Self {
-        Self(self.0.clone().timed(Read(now)))
+    ///
+    /// # Errors
+    ///
+    /// A [`Failure`] of kind `request` where how they are held is settled.
+    pub fn timed(&self, now: impl Fn() -> f64 + Send + Sync + 'static) -> Result<Self, Failure> {
+        self.set(|held| held.timed(Read(now)))
     }
 
     /// The same, letting go of a value by the time the host tells `told`,
     /// for a host that cannot be called back.
-    #[must_use]
-    pub fn told(&self, told: &Told) -> Self {
+    ///
+    /// # Errors
+    ///
+    /// A [`Failure`] of kind `request` where how they are held is settled.
+    pub fn told(&self, told: &Told) -> Result<Self, Failure> {
         let told = told.clone();
         self.timed(move || told.now())
     }
@@ -691,34 +812,42 @@ impl Learned {
     ///
     /// # Errors
     ///
-    /// A [`Failure`] of kind `request` where `seconds` is no duration.
+    /// A [`Failure`] of kind `request` where `seconds` is no duration, or
+    /// how they are held is settled.
     pub fn margin(&self, seconds: f64) -> Result<Self, Failure> {
-        Ok(Self(self.0.clone().margin(self::seconds(seconds)?)))
+        let margin = self::seconds(seconds)?;
+        self.set(|held| held.margin(margin))
     }
 
     /// The same, holding a value that was only sent for `seconds`.
     ///
     /// # Errors
     ///
-    /// A [`Failure`] of kind `request` where `seconds` is no duration.
+    /// A [`Failure`] of kind `request` where `seconds` is no duration, or
+    /// how they are held is settled.
     pub fn retained(&self, seconds: f64) -> Result<Self, Failure> {
-        Ok(Self(self.0.clone().retained(self::seconds(seconds)?)))
+        let retained = self::seconds(seconds)?;
+        self.set(|held| held.retained(retained))
     }
 
     /// The same, taking `many` values for many.
     ///
     /// # Errors
     ///
-    /// A [`Failure`] of kind `request` where `many` is 0.
+    /// A [`Failure`] of kind `request` where `many` is 0, or how they are
+    /// held is settled.
     pub fn crowded_past(&self, many: u32) -> Result<Self, Failure> {
         let many = counted(many, "how many are many")?;
-        Ok(Self(self.0.clone().crowded_past(many)))
+        self.set(|held| held.crowded_past(many))
     }
 
     /// The same, removing each value in every spelling as well.
-    #[must_use]
-    pub fn spelled(&self) -> Self {
-        Self(self.0.clone().spelled())
+    ///
+    /// # Errors
+    ///
+    /// A [`Failure`] of kind `request` where how they are held is settled.
+    pub fn spelled(&self) -> Result<Self, Failure> {
+        self.set(LearnedBuilder::spelled)
     }
 
     /// The secret `secret`, reported under its name, held for as long as
@@ -730,7 +859,8 @@ impl Learned {
     /// A [`Failure`] of kind `request` where its value is not UTF-8. It
     /// quotes nothing of it.
     pub fn keep(&self, secret: &Secret) -> Result<(), Failure> {
-        self.0.keep(&secret.text()?);
+        let secret = secret.text()?;
+        self.learning().keep(&secret);
         Ok(())
     }
 
@@ -742,8 +872,9 @@ impl Learned {
     ///
     /// A [`Failure`] of kind `request` where its value is not UTF-8.
     pub fn keep_until(&self, secret: &Secret, expires: f64) -> Result<(), Failure> {
-        self.0
-            .keep_until(&secret.text()?, instant(expires, Timestamp::MAX));
+        let secret = secret.text()?;
+        self.learning()
+            .keep_until(&secret, instant(expires, Timestamp::MAX));
         Ok(())
     }
 
@@ -760,22 +891,28 @@ impl Learned {
     /// UTF-8. It quotes nothing of it.
     pub fn sent(&self, text: &str, secrets: &[&Secret]) -> Result<(), Failure> {
         let written: Written = read(text)?;
-        self.0.sent(&self::text(written, secrets)?);
+        let text = self::text(written, secrets)?;
+        self.learning().sent(&text);
         Ok(())
     }
 
     /// How many values are many: the count `crowded_past` set, or the
-    /// crate's own, for a host to warn as it nears it.
+    /// crate's own, for a host to warn as it nears it. It settles nothing,
+    /// as it asks of how they are held alone.
     #[must_use]
     pub fn many(&self) -> usize {
-        self.0.many().get()
+        match &*self.stage() {
+            Stage::Setting(held) => held.many(),
+            Stage::Learning(learned) => learned.many(),
+        }
+        .get()
     }
 
     /// How many values are held, where more are held than are many, told
     /// once each time it becomes so.
     #[must_use]
     pub fn crowded(&self) -> Option<usize> {
-        self.0.crowded()
+        self.learning().crowded()
     }
 
     /// A redactor of the rules and every value held now.
@@ -784,7 +921,7 @@ impl Learned {
     ///
     /// A [`Failure`] of kind `marker` or `known`: write nothing then.
     pub fn redactor(&self) -> Result<Redactor, Failure> {
-        self.0.redactor().map(Redactor).map_err(failed)
+        self.learning().redactor().map(Redactor).map_err(failed)
     }
 
     /// A gate for every value held now of at least the shortest length.
@@ -793,7 +930,7 @@ impl Learned {
     ///
     /// A [`Failure`] of kind `known`.
     pub fn gate(&self) -> Result<Gate, Failure> {
-        self.0.gate().map(Gate).map_err(failed)
+        self.learning().gate().map(Gate).map_err(failed)
     }
 }
 
@@ -850,7 +987,7 @@ struct About {
 /// The refusal of `kind` about what `about` describes, `{ "marker" }` or
 /// `{ "name", "reason" }` as JSON, as the engine tells it: the same kind,
 /// message and detail, for a host that makes one itself, as a PHP caller
-/// constructs one. Its kind is `marker`, `pattern`, `known` or `marker_key`,
+/// constructs one. Its kind is `marker`, `pattern`, `known`, `replacement` or `marker_key`,
 /// of rules that cannot be made; `too_many`, of a value with more values
 /// than are read; or `leak`, of a text that holds a known secret.
 ///
@@ -868,6 +1005,7 @@ pub fn refused(kind: &str, about: &str) -> Result<Failure, Failure> {
         "marker" => failed(RuleError::Marker { marker }),
         "pattern" => failed(RuleError::Pattern { name, reason }),
         "known" => failed(RuleError::Known),
+        "replacement" => failed(RuleError::Replacement),
         "marker_key" => failed(RuleError::MarkerKey),
         "too_many" => Failure::new(TooMany.kind(), TooMany),
         "leak" => Failure::new(Leak.kind(), Leak),

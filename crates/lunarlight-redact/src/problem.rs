@@ -25,6 +25,10 @@ impl Explain for RuleError {
                 "The known values are too many or too long to be looked for at once.".to_owned(),
                 "Hand over fewer values, and credentials alone.",
             ),
+            Self::Replacement => (
+                "A text that replaces a known value cannot stand in its place.".to_owned(),
+                "Use one line of text, 3 bytes or more, that holds no known value and neither begins nor ends as it or another marker does, such as [GONE].",
+            ),
             Self::MarkerKey => (
                 "The key markers are drawn with is too short.".to_owned(),
                 "Give a key of 32 random bytes or more.",
@@ -94,6 +98,12 @@ mod tests {
                 "The known values are too many or too long to be looked for at once.",
                 "Hand over fewer values, and credentials alone.",
                 "the known values are too many or too long to be looked for at once",
+            ),
+            (
+                RuleError::Replacement,
+                "A text that replaces a known value cannot stand in its place.",
+                "Use one line of text, 3 bytes or more, that holds no known value and neither begins nor ends as it or another marker does, such as [GONE].",
+                "a text that replaces a known value cannot stand in its place; use one line of text, 3 bytes or more, that holds no known value and neither begins nor ends as it or another marker does, such as [GONE]",
             ),
             (
                 RuleError::MarkerKey,

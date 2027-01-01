@@ -1,5 +1,11 @@
 use super::*;
 
+/// A line that stands whole.
+const WHOLE: Place = Place {
+    starts: true,
+    ends: true,
+};
+
 fn found(line: &str) -> Vec<&str> {
     let keys = Keys::none().named(&[
         "password",
@@ -13,7 +19,7 @@ fn found(line: &str) -> Vec<&str> {
     ]);
     Fields::new()
         .unwrap()
-        .found(line.as_bytes(), &keys, None)
+        .found(line.as_bytes(), &keys, None, WHOLE)
         .0
         .into_iter()
         .map(|found| &line[found.value])
@@ -238,7 +244,7 @@ fn a_number_after_a_quoted_key_is_written_between_its_quote() {
     let keys = Keys::none().named(&["pin"]);
     let quotes = |line: &str| -> Vec<String> {
         let fields = Fields::new().unwrap();
-        let found = fields.found(line.as_bytes(), &keys, None).0;
+        let found = fields.found(line.as_bytes(), &keys, None, WHOLE).0;
         found
             .into_iter()
             .map(|found| found.quote.map_or("", |quote| &line[quote]).to_owned())
@@ -284,16 +290,266 @@ fn what_is_longer_than_a_look_is_a_value() {
     }
 }
 
+/// What opens a value below its key, and how far from the margin the key is.
 #[test]
-fn a_value_below_its_key_takes_so_many_lines_and_no_more() {
-    let mut below = Some(Below {
-        key: 0,
-        indent: 0,
-        taken: 0,
-    });
-    for _ in 0..MOST_BELOW {
-        below = below.and_then(Below::took);
-        assert!(below.is_some());
+fn the_header_of_a_block_opens_the_value_below_its_key() {
+    let keys = Keys::none().named(&["token"]);
+    let fields = Fields::new().unwrap();
+    let opened = |line: &str, ends| {
+        let place = Place { starts: true, ends };
+        let openers = fields.found(line.as_bytes(), &keys, None, place).1;
+        let header = openers.into_iter().find(|opener| opener.header);
+        header.and_then(|opener| opener.indent)
+    };
+    let long = "a".repeat(LOOK * 2);
+    for header in [
+        "|",
+        ">",
+        "|-",
+        ">+",
+        "|2",
+        "|2-",
+        ">-9",
+        "!!str |",
+        "! |",
+        "!a >-",
+        "&a |",
+        "&a !!str >-",
+        "!!str &a\t|",
+        "!<tag:yaml.org,2002:str> |",
+        &format!("!{long} &{long} |"),
+    ] {
+        let line = format!("token: {header}");
+        assert_eq!(opened(&line, true), Some(0), "{header}");
+        // One that a marker follows is none, but where a comment does first.
+        assert_eq!(opened(&line, false), None, "{header}");
+        let commented = format!("  token: {header}{}# a |", " ".repeat(LOOK * 2));
+        for ends in [true, false] {
+            assert_eq!(opened(&commented, ends), Some(2), "{header}");
+        }
     }
-    assert_eq!(below.and_then(Below::took), None);
+    for (line, indent) in [
+        ("token:|", 0),
+        ("token : |", 0),
+        ("\"token\": |", 0),
+        ("'token' : |", 0),
+        ("- token: |", 2),
+        ("- - \"token\": |", 4),
+        ("? token: |", 2),
+        (": token: |", 2),
+    ] {
+        assert_eq!(opened(line, true), Some(indent), "{line}");
+    }
+    for line in [
+        "token: |x",
+        "token: |#note",
+        "token: | note",
+        "token: |123",
+        "token: a | b",
+        "token: ||",
+        "token: !a",
+        "token: & |",
+        "token: !a!b&c|",
+        "token: !a !b |",
+        "token: &a &b |",
+        "token = |",
+        "token=|",
+        "a token: |",
+        "{token: |",
+        "? token",
+        ": |",
+    ] {
+        assert_eq!(opened(line, true), None, "{line}");
+    }
+}
+
+#[test]
+fn a_header_is_at_the_margin_or_none() {
+    let keys = Keys::none().named(&["token"]);
+    let place = Place {
+        starts: false,
+        ends: true,
+    };
+    let (found, openers) = Fields::new()
+        .unwrap()
+        .found(b"token: |", &keys, None, place);
+    assert!(found.is_empty());
+    let indents: Vec<_> = openers.iter().map(|opener| opener.indent).collect();
+    assert_eq!(indents, [None]);
+}
+
+/// The words that may be a password that looks like a tag or an anchor, and
+/// where what they stand before starts.
+#[test]
+fn a_tag_and_an_anchor_stand_before_a_value() {
+    let fields = Fields::new().unwrap();
+    for (text, ends, words, at) in [
+        ("!a b", true, vec!["a"], 3),
+        ("&a\t b", true, vec!["a"], 4),
+        ("!a &b c", true, vec!["a", "b"], 6),
+        ("&a !b c", true, vec!["a", "b"], 6),
+        ("!a !b c", true, vec!["a"], 3),
+        ("&a &b c", true, vec!["a"], 3),
+        ("!!str &b c", true, vec!["b"], 9),
+        ("!!strs b", true, vec!["!strs"], 7),
+        ("!<tag:a> b", true, vec![], 9),
+        ("!<!a> b", true, vec![], 6),
+        ("!<a> b", true, vec!["<a>"], 5),
+        ("! b", true, vec![], 2),
+        // Alone, or before a comment, one is a value, unless it is known.
+        ("!a", true, vec![], 0),
+        ("&a", true, vec![], 0),
+        ("!a # b", true, vec![], 0),
+        ("!!str", true, vec![], 5),
+        ("!!str # b", true, vec![], 6),
+        // A marker follows.
+        ("!a ", false, vec!["a"], 3),
+        ("!a", false, vec!["a"], 2),
+        ("a !b", true, vec![], 0),
+        // No tag ends in what ends a word between brackets, or a statement.
+        ("!a, b", true, vec![], 0),
+        ("&a; b", true, vec![], 0),
+        ("!a) b", true, vec![], 0),
+        ("!a] b", true, vec![], 0),
+        ("!a &b} c", true, vec!["a"], 3),
+        ("", true, vec![], 0),
+    ] {
+        let (found, start) = fields.properties(text.as_bytes(), ends);
+        let found: Vec<_> = found.into_iter().map(|word| &text[word]).collect();
+        assert_eq!((found, start), (words, at), "{text}");
+    }
+}
+
+/// What stands for the word of a here-document or a here-string: how its lines
+/// end, where it has any, and whether it is left as one by custom.
+#[test]
+fn a_here_document_is_known_by_what_begins_it() {
+    use opener::Ending::{Blanks, Exact, Php, Tabs};
+    let (flag, joined, spaced, yaml) = (Form::Flag, Form::Joined, Form::Spaced, Form::Yaml);
+    for (text, form, here) in [
+        ("<<EOT", joined, Some(("EOT", Some(Exact), true))),
+        ("<< end_KEY x", spaced, Some(("end_KEY", Some(Exact), true))),
+        ("<<\\EOT;", joined, Some(("EOT", Some(Exact), true))),
+        ("<<'EOT' x", flag, Some(("EOT", Some(Exact), true))),
+        ("<<-EOT", joined, Some(("EOT", Some(Tabs), true))),
+        ("<<-EOT", flag, Some(("EOT", Some(Tabs), true))),
+        ("<<-EOT", spaced, Some(("EOT", Some(Blanks), true))),
+        ("<<-EOT", yaml, Some(("EOT", Some(Blanks), true))),
+        ("<<~EOT", joined, Some(("EOT", Some(Blanks), true))),
+        ("$(cat <<-EOT", spaced, Some(("EOT", Some(Tabs), true))),
+        ("\"$( cat <<EOT", joined, Some(("EOT", Some(Exact), true))),
+        // A word that is none by custom may be a secret.
+        ("<<hunter2", joined, Some(("hunter2", Some(Exact), false))),
+        ("<<EOT1", joined, Some(("EOT1", Some(Exact), false))),
+        ("<<EOT_", joined, Some(("EOT_", Some(Exact), false))),
+        (
+            "<<\"two words\" x",
+            joined,
+            Some(("two words", Some(Exact), false)),
+        ),
+        ("<<'EOT", joined, Some(("EOT", Some(Exact), false))),
+        // PHP is written after a blank, and where a word by custom ends a line.
+        ("<<<EOT \t", spaced, Some(("EOT", Some(Php), true))),
+        ("<<<'EOT'", yaml, Some(("EOT", Some(Php), true))),
+        ("<<<EOT", joined, Some(("EOT", Some(Php), true))),
+        ("<<<EOT x", spaced, Some(("EOT", Some(Php), false))),
+        ("<<<hunter2", spaced, Some(("hunter2", Some(Php), false))),
+        ("<<<EOT x", joined, Some(("EOT", None, false))),
+        ("<<<hunter2", joined, Some(("hunter2", None, false))),
+        ("<<< \"a b\" c", flag, Some(("a b", None, false))),
+        ("<<<EOT", flag, Some(("EOT", None, false))),
+        ("$(cat <<<EOT)", spaced, Some(("EOT)", None, false))),
+        // A here-string between quotes is a part of what they are around.
+        ("\"$(cat <<<EOT)\"", joined, None),
+        ("<<", joined, None),
+        ("<EOT", joined, None),
+        ("<<<<EOT", joined, None),
+        ("a <<EOT", joined, None),
+        ("$ <<EOT", joined, None),
+        ("$(cat EOT", joined, None),
+    ] {
+        let line = text.as_bytes();
+        let site = form.site(true, true, last_here(line));
+        let found = here_in(line, 0, site).map(|here| (&text[here.word], here.ends, here.usual));
+        assert_eq!(found, here, "{text}");
+    }
+}
+
+#[test]
+fn what_a_marker_follows_is_left_to_it() {
+    for (text, word) in [
+        ("<<EOT", Some(("EOT", false))),
+        ("<<EOT ", Some(("EOT", true))),
+        ("<<", Some(("", false))),
+        ("<<<\"", Some(("", false))),
+        ("$(", Some(("", false))),
+        ("$", None),
+    ] {
+        let line = text.as_bytes();
+        let site = Form::Joined.site(false, false, last_here(line));
+        let found = here_in(line, 0, site).map(|here| (&text[here.word], here.usual));
+        assert_eq!(found, word, "{text}");
+    }
+}
+
+#[test]
+fn the_last_here_document_of_a_line_is_found_before_a_string() {
+    for (line, last) in [
+        ("<<a <<b", Some(4)),
+        ("<<a <<<b", Some(0)),
+        ("<<<a <<<b", Some(5)),
+        ("<a <<<<b <", None),
+        ("", None),
+    ] {
+        assert_eq!(last_here(line.as_bytes()), last, "{line}");
+    }
+}
+
+/// The command a here-document is given to goes, where it is more than a name.
+#[test]
+fn what_a_here_document_withholds() {
+    let fields = Fields::new().unwrap();
+    for (text, withheld) in [
+        ("$(cat <<EOT", vec![]),
+        ("$(a b <<EOT", vec!["a b"]),
+        ("$(a b <<hunter2", vec!["a b", "hunter2"]),
+        ("$(a1 <<<b", vec!["a1", "b"]),
+        ("<<$TOKEN", vec!["$TOKEN"]),
+        ("<<<$TOKEN", vec![]),
+    ] {
+        let line = text.as_bytes();
+        let site = Form::Joined.site(false, true, last_here(line));
+        let here = here_in(line, 0, site).unwrap();
+        let parts = here.withheld(&fields, line).into_iter();
+        assert_eq!(
+            parts.map(|part| &text[part]).collect::<Vec<_>>(),
+            withheld,
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn a_here_document_ends_at_its_word() {
+    use opener::Ending::{Blanks, Exact, Php, Tabs};
+    for (line, ending, end) in [
+        ("EOT", Exact, Some(3)),
+        ("\tEOT", Exact, None),
+        ("EOT ", Exact, None),
+        ("EOT;", Exact, None),
+        ("\t\tEOT", Tabs, Some(5)),
+        ("\t EOT", Tabs, None),
+        ("\tEOT;", Tabs, None),
+        ("\t EOT", Blanks, Some(5)),
+        (" EOT;", Blanks, None),
+        (" \tEOT;", Php, Some(5)),
+        ("EOT, 1", Php, Some(3)),
+        ("EOT", Php, Some(3)),
+        ("EOTX", Php, None),
+        ("EOT_", Php, None),
+        ("EO", Exact, None),
+    ] {
+        let found = opener::here_end(line.as_bytes(), b"EOT", ending);
+        assert_eq!(found, end, "{line:?} {ending:?}");
+    }
 }

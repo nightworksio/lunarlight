@@ -66,27 +66,28 @@ fn a_body_right_after_what_a_rule_took_is_held_until_its_end_may_have_come() {
             format!("{begin}QUJD{end}{body}\nQUI=\n{end}"),
             "[REDACTED][REDACTED]",
         ),
+        // What is glued to a value goes with it, and leaves nothing for a body to
+        // begin with.
         (
             format!("{quoted}{body}\n{end}"),
-            r#"password="[REDACTED][REDACTED]"#,
+            "password=\"[REDACTED]\"[REDACTED]\nEND",
         ),
         (
             format!("{quoted}{body}\nno end"),
-            "password=\"[REDACTED]\"BODY\nno end",
+            "password=\"[REDACTED]\"[REDACTED]\nno end",
         ),
         // A key that a marker ends, beside a word that would be a header of it.
         (
             format!("{begin}\n[REDACTED]Authorization: Bearer Version: 1{body}\n{end}"),
             "[REDACTED][REDACTED]Authorization: [REDACTED] [REDACTED]",
         ),
-        // The quote a reading writes after its marker makes a full line of 39
-        // signs.
+        // And what is glued to a list.
         (
             format!("\"password\":[\"a\"]{}\n{end}", &body[..39]),
-            r#""password":"[REDACTED][REDACTED]"#,
+            "\"password\":[REDACTED]\nEND",
         ),
     ] {
-        let expected = expected.replace("BODY", &body);
+        let expected = expected.replace("END", &end);
         assert_eq!(
             cut_anywhere(&redactor, &format!("{text}{after}")),
             format!("{expected}{after}"),

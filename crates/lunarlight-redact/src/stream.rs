@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use crate::report::Report;
 use crate::rules::{Carried, Looked, OVERLONG, READINGS, Rules, Span, breaks, line_end, lines};
+use crate::scan;
 use crate::taken::{Mark, Places};
 
 /// The longest line that is read whole, unless the caller says otherwise.
@@ -257,10 +258,19 @@ impl Stream {
             if line <= self.longest {
                 return;
             }
+            let mut marker = Vec::new();
             match self.open.take() {
-                Some(open) => self.rules.close(open, out, &mut self.report),
-                None if self.covered == 0 => self.rules.mark(OVERLONG, out, &mut self.report),
+                Some(open) => self.rules.close(open, &mut marker, &mut self.report),
+                None if self.covered == 0 => {
+                    self.rules.mark(OVERLONG, &mut marker, &mut self.report);
+                }
                 None => {}
+            }
+            // The readings after the first read it too: a value that goes on
+            // goes on past it.
+            if !marker.is_empty() {
+                let marker = self.read_again(marker, None);
+                out.extend(marker);
             }
         }
         self.overlong = true;
@@ -289,6 +299,7 @@ impl Stream {
         }
         let length = self.held.len();
         let from = self.long.from.min(length);
+        scan::looked(length.saturating_sub(from));
         let mut last = from..length;
         for line in lines(self.held.get(from..).unwrap_or_default()) {
             let line = from.saturating_add(line.start)..from.saturating_add(line.end);
@@ -322,6 +333,7 @@ impl Stream {
     fn release(&mut self, until: usize, out: &mut Vec<u8>) {
         let mut until = until;
         let unread = self.unread();
+        self.carried.covered = self.covered;
         let mut spans = self.rules.spans(
             &self.held,
             until,
@@ -445,11 +457,10 @@ impl Stream {
     /// often as the whole text is.
     ///
     /// Each reading after the first goes on from what the last line it read
-    /// left, as reading the whole text does, which is a private key that is
-    /// open: nothing else goes past a line when a text is read again. A
-    /// reading that is handed nothing new, as the one before it changed
-    /// nothing, and that has no key open, would read nothing either, and is
-    /// passed over.
+    /// left, as reading the whole text does: a private key or a value that is
+    /// open. A reading that is handed nothing new, as the one before it
+    /// changed nothing, and that goes on from what that one went on from,
+    /// would read and leave the same, and is not made.
     ///
     /// Nothing written is held for it. Where lines are read, what is let go
     /// of ends where a line of the text does, and what a reading writes of it
@@ -462,21 +473,26 @@ impl Stream {
     /// Where `places` are kept, each reading moves them on.
     fn read_again(&mut self, written: Vec<u8>, mut places: Option<&mut Places>) -> Vec<u8> {
         // What the first reading wrote is new to the second.
-        let mut changed = true;
+        let mut new = true;
         let mut text = written;
+        let mut before = Carried::default();
+        let mut after = Carried::default();
         for (index, carried) in self.again.iter_mut().enumerate() {
-            if changed || carried.keeps_key() {
-                let before = index.saturating_add(1);
-                let read = self.rules.reading_on(
-                    &text,
-                    before,
-                    carried,
-                    &mut self.report,
-                    places.as_deref_mut(),
-                );
-                changed = read.is_some();
-                text = read.unwrap_or(text);
+            if !new && *carried == before {
+                carried.clone_from(&after);
+                continue;
             }
+            before.clone_from(carried);
+            let read = self.rules.reading_on(
+                &text,
+                index.saturating_add(1),
+                carried,
+                &mut self.report,
+                places.as_deref_mut(),
+            );
+            new = read.is_some();
+            text = read.unwrap_or(text);
+            after.clone_from(carried);
         }
         text
     }
@@ -484,7 +500,7 @@ impl Stream {
 
 /// What each reading after the first starts a text with.
 fn afresh() -> Vec<Carried> {
-    (1..=READINGS).map(Carried::reading).collect()
+    vec![Carried::default(); READINGS]
 }
 
 #[cfg(test)]
