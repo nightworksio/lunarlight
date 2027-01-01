@@ -299,8 +299,9 @@ export class Api {
      * `group/subgroup`, written as one segment, as GitLab names a group by its path.
      *
      * @throws {ForgeError} `bad_name` where `login` is empty, `.` or `..`, longer than is read, or
-     *   holds a `/`, or on GitLab where it holds a name that is empty, `.` or `..`, or more names
-     *   than a group's path, one fewer than {@link MOST_GITLAB_NAMES}
+     *   holds a character no login of the forge has, as {@link Api.user} says, or on GitLab where it
+     *   holds a name that is empty, `.` or `..`, or more names than a group's path, one fewer than
+     *   {@link MOST_GITLAB_NAMES}
      */
     organization(login: string): Owner {
         return organization(this, login);
@@ -309,8 +310,14 @@ export class Api {
     /**
      * The user `login` names.
      *
+     * A login is written into searches as well as paths, where a space or a `:` would begin another
+     * term and ask for more than the owner's. So one is taken only in the characters its forge names
+     * accounts by: ASCII letters and digits, `-` and `_`, and on GitHub an app's `[bot]` at the end;
+     * on GitLab `.` as well; and on Forgejo `.`, and the `@`, `:` and letters past ASCII of an
+     * account federated from another server, such as `@ana@example.com`.
+     *
      * @throws {ForgeError} `bad_name` where `login` is empty, `.` or `..`, longer than is read, or
-     *   holds a `/`
+     *   holds a character no login of the forge has
      */
     user(login: string): Owner {
         return user(this, login);

@@ -181,13 +181,25 @@ describe('an owner', () => {
     test('is named below its API as its forge names it', () => {
         const cases: [Api, 'organization' | 'user', string, string][] = [
             [Api.github(), 'organization', 'acme', 'https://api.github.com/orgs/acme'],
-            [Api.github(), 'user', 'octo cat', 'https://api.github.com/users/octo%20cat'],
+            [Api.github(), 'user', 'octo-cat_acme', 'https://api.github.com/users/octo-cat_acme'],
+            [
+                Api.github(),
+                'user',
+                'dependabot[bot]',
+                'https://api.github.com/users/dependabot%5Bbot%5D',
+            ],
+            [
+                Api.codeberg(),
+                'user',
+                '@zoë.b-c_1@example.com:8443',
+                'https://codeberg.org/api/v1/users/%40zo%C3%AB.b-c_1%40example.com%3A8443',
+            ],
             [Api.codeberg(), 'organization', 'forgejo', 'https://codeberg.org/api/v1/orgs/forgejo'],
             [
                 Api.gitlab(),
                 'organization',
-                'group/sub',
-                'https://gitlab.com/api/v4/groups/group%2Fsub',
+                'group/sub-a_b.c',
+                'https://gitlab.com/api/v4/groups/group%2Fsub-a_b.c',
             ],
             [Api.gitlab(), 'user', 'root', 'https://gitlab.com/api/v4/users/root'],
         ];
@@ -222,6 +234,29 @@ describe('an owner', () => {
         ]) {
             expect(kindOf(named)).toBe('bad_name');
         }
+    });
+
+    test.each([
+        [Api.github(), 'acme user:victim'],
+        [Api.github(), 'acme:victim'],
+        [Api.github(), 'acme"victim'],
+        [Api.github(), 'acme.app'],
+        [Api.github(), 'acmé'],
+        [Api.github(), '[bot]'],
+        [Api.github(), 'a[bot]b'],
+        [Api.github(), 'acme\n'],
+        [Api.gitlab(), 'acme victim'],
+        [Api.gitlab(), '@acme'],
+        [Api.gitlab(), 'acme:victim'],
+        [Api.gitlab(), 'acmé'],
+        [Api.gitlab(), 'acme[bot]'],
+        [Api.codeberg(), 'acme victim'],
+        [Api.codeberg(), 'acme\tvictim'],
+        [Api.codeberg(), 'acme&victim'],
+        [Api.codeberg(), 'acme[bot]'],
+    ])('whose login would add to what is asked is refused (%#)', (api, login) => {
+        expect(kindOf(() => api.organization(login))).toBe('bad_name');
+        expect(kindOf(() => api.user(login))).toBe('bad_name');
     });
 
     test('lists what each forge keeps of it, and refuses what it keeps not', () => {
