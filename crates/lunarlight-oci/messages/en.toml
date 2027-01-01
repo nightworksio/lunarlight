@@ -125,6 +125,12 @@ message = "{$what} at {$origin}"
 arguments.what = { kind = "message", shown = "public" }
 arguments.origin = { kind = "text", shown = "private", holds = "name" }
 
+[part.wait]
+note = "What is one of the messages under `kind`, with the status and the origin after it. The seconds are how long the registry asked to be sent nothing."
+message = "{$what}; it asks to be left alone for {$seconds :integer useGrouping=never}s"
+arguments.what = { kind = "message", shown = "public" }
+arguments.seconds = { kind = "whole", shown = "public" }
+
 # In three sentences: what happened, what it means and what to do.
 
 [explained.unasked]

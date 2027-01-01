@@ -152,6 +152,11 @@ message = "{$what} bij {$origin}"
 state = "draft"
 source = "d63e40daf047a0a1"
 
+[part.wait]
+message = "{$what}; het vraagt om {$seconds :integer useGrouping=never}s met rust gelaten te worden"
+state = "draft"
+source = "f6ff410238a8f075"
+
 [explained.unasked]
 message = "Er is niets aan het register gevraagd."
 state = "draft"

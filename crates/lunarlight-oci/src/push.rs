@@ -130,7 +130,7 @@ impl Flow for Upload<'_> {
             Answer::Final(response) => response,
         };
         if !response.succeeded() {
-            return Err(Error::answered(Kind::Answered, response.status));
+            return Err(Error::refused(Kind::Answered, &response));
         }
         let Some(bytes) = self.bytes.take() else {
             return Ok(Step::Done(self.descriptor.clone()));
@@ -241,7 +241,7 @@ impl Flow for Mount<'_> {
         } else if response.succeeded() {
             Ok(Step::Done(true))
         } else {
-            Err(Error::answered(Kind::Answered, response.status))
+            Err(Error::refused(Kind::Answered, &response))
         }
     }
 }
@@ -312,7 +312,7 @@ impl Flow for MountOrUpload<'_> {
             Answer::Final(response) => response,
         };
         if !response.succeeded() {
-            return Err(Error::answered(Kind::Answered, response.status));
+            return Err(Error::refused(Kind::Answered, &response));
         }
         let Some(bytes) = self.bytes.take() else {
             return Ok(Step::Done(Pushed::Uploaded(self.descriptor.clone())));
@@ -358,7 +358,7 @@ impl Flow for Put<'_> {
         if response.succeeded() {
             Ok(Step::Done(self.digest.clone()))
         } else {
-            Err(Error::answered(Kind::Answered, response.status))
+            Err(Error::refused(Kind::Answered, &response))
         }
     }
 }
