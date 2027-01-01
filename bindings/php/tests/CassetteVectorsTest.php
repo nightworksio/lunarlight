@@ -110,6 +110,7 @@ final class CassetteVectorsTest extends VectorsTestCase
                 'body' => self::body($response->body),
             ]]),
             'latency_ms' => $read->latency,
+            ...($read->unconnected === null ? [] : ['unconnected' => $read->unconnected->value]),
         ];
     }
 
