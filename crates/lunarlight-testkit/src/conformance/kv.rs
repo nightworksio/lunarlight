@@ -374,9 +374,7 @@ async fn a_key_is_the_list_of_its_parts<K: Kv>(kv: &K) -> Result<(), Failure> {
     .collect();
     for key in &keys {
         ensure(
-            kv.set_if(key, key.concat().into_bytes(), None)
-                .await?
-                .is_some(),
+            kv.set_if(key, VALUE.to_vec(), None).await?.is_some(),
             "two keys of different parts are one",
         )?;
     }
