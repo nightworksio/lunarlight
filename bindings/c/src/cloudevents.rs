@@ -32,6 +32,29 @@ pub unsafe extern "C" fn lunarlight_cloudevents_received(
     })
 }
 
+/// What is answered for each event of the batch the bytes at `document`
+/// write in JSON, read within the limits the JSON at `limits` sets, so that
+/// one that is none costs no other: `{ "events" }`, each `{ "event" }`, its
+/// parts, or `{ "refused" }`, the `kind`, the `message` and the `detail` of
+/// why it is none.
+///
+/// # Safety
+///
+/// Each pointer is null or valid for what it is, as of every function.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lunarlight_cloudevents_each(
+    document: *const u8,
+    document_len: usize,
+    limits: *const u8,
+    limits_len: usize,
+    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    boundary!(failure, place[out], read[bytes(document, document_len), text(limits, limits_len)] => {
+        Ok(answered(out, cloudevents::each(document, limits)?))
+    })
+}
+
 /// The parts of the event the JSON at `event` writes as its parts, each
 /// held to its rule.
 ///

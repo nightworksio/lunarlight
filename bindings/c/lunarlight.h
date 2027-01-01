@@ -372,6 +372,22 @@ enum LunarlightStatus lunarlight_cloudevents_received(const uint8_t *headers,
                                                       struct LunarlightBuffer *out,
                                                       struct LunarlightFailure *failure);
 
+// What is answered for each event of the batch the bytes at `document`
+// write in JSON, read within the limits the JSON at `limits` sets, so that
+// one that is none costs no other: `{ "events" }`, each `{ "event" }`, its
+// parts, or `{ "refused" }`, the `kind`, the `message` and the `detail` of
+// why it is none.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_cloudevents_each(const uint8_t *document,
+                                                  size_t document_len,
+                                                  const uint8_t *limits,
+                                                  size_t limits_len,
+                                                  struct LunarlightBuffer *out,
+                                                  struct LunarlightFailure *failure);
+
 // The parts of the event the JSON at `event` writes as its parts, each
 // held to its rule.
 //
