@@ -128,7 +128,9 @@ export class Sitemap {
      * The bytes are UTF-8, as the protocol asks, with a byte order mark or without. Elements are
      * told by their local names, whatever prefix or namespace they are written with, as the readers
      * a site writes for read them. An entry with no `loc`, or an empty one, is no entry, and
-     * `skipped` counts it. No document type is read, and no entity XML does not define.
+     * `skipped` counts it. No document type is read, and no entity XML does not define. White space
+     * before the XML declaration and `--` in a comment, which XML does not allow and real sitemaps
+     * have, are read past.
      *
      * @throws {SitemapError} `too_large` for bytes past `Limits.mostSitemapBytes`, before any is
      * read; `encoding` for bytes that are not UTF-8; `xml` for a text that is not XML; `too_deep`
@@ -316,15 +318,12 @@ function said(element: XmlElement, name: string): string | undefined {
 class Source {
     readonly #bytes: Uint8Array;
     readonly #text: string;
-    /** The units of a byte order mark the reader does not see. */
-    readonly #mark: number;
     readonly #reader: XmlReader;
 
     constructor(bytes: Uint8Array, text: string) {
         this.#bytes = bytes;
         this.#text = text;
-        this.#mark = text.startsWith('\ufeff') ? 1 : 0;
-        this.#reader = new XmlReader(text.slice(this.#mark), MOST_DEPTH);
+        this.#reader = new XmlReader(text, MOST_DEPTH, true);
     }
 
     /** The next event of the document. */
@@ -361,9 +360,9 @@ class Source {
         }
     }
 
-    /** The refusal of `kind` at the unit `at` of what the reader reads. */
+    /** The refusal of `kind` at the unit `at` of the text. */
     refused(kind: Kind, at: number, limit?: number): SitemapError {
-        const byte = byteLength(this.#text.slice(0, this.#mark + at));
+        const byte = byteLength(this.#text.slice(0, at));
         return new SitemapError(kind, this.#bytes, byte, limit);
     }
 
