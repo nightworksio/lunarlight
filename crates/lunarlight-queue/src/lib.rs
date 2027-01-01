@@ -47,7 +47,8 @@
 //! - [`Backlog`], what such a queue does whichever store it is in, which a
 //!   host polls and [`SqlQueue`] is; [`KvQueue`], one in a key-value store,
 //!   for a host with no database; and [`MemoryQueue`], one in the process's
-//!   memory, whose messages are lost as it stops.
+//!   memory, whose messages are lost as it stops. [`Claims`] is how each
+//!   claims its messages unless it is told otherwise.
 //! - [`Outbox`], messages kept in a table of the database with the data
 //!   they belong to, and sent from there to a host's own queue.
 //! - [`Letters`], the messages a backlog and an outbox keep set aside, each
@@ -238,6 +239,7 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 mod backlog;
+mod claims;
 mod consumer;
 mod event;
 mod kept;
@@ -260,6 +262,7 @@ mod tries;
 mod testing;
 
 pub use backlog::{Backlog, Claim, DynBacklog, Polled};
+pub use claims::Claims;
 pub use consumer::{Consumer, Delivery, Handler, Handling, Received};
 pub use event::{Envelope, MOST_MESSAGE_BYTES};
 pub use kept::{KvQueue, MemoryQueue, Unkept};
