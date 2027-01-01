@@ -1,6 +1,6 @@
 // Text for a log a CI runner reads commands from, which starts none, as the Rust crate writes it.
 
-import { isControl, lower } from '@nightworksio/lunarlight-shared';
+import { isControl, isWhite, lower } from '@nightworksio/lunarlight-shared';
 import { isFormat } from '@nightworksio/lunarlight-shown';
 
 /** The escape a colour starts with, which a log keeps. */
@@ -155,15 +155,9 @@ function command(after: string): string | undefined {
     return undefined;
 }
 
-/**
- * A character of Unicode's White_Space, as Rust's `char::is_whitespace` tells one: JavaScript's
- * `\s` holds U+FEFF, which is none, and leaves out U+0085, which is one.
- */
-const WHITE_SPACE = /^[\t\n\v\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]$/u;
-
 /** Whether `text` is empty or white space alone, as Rust's `str::trim` tells it. */
 export function isBlank(text: string): boolean {
-    return Array.from(text).every((character) => WHITE_SPACE.test(character));
+    return Array.from(text).every(isWhite);
 }
 
 /**
@@ -175,7 +169,7 @@ function leading(line: string): number {
     let passed = true;
     while (passed && at < line.length) {
         const character = String.fromCodePoint(Number(line.codePointAt(at)));
-        const step = WHITE_SPACE.test(character) ? character.length : colour(line, at);
+        const step = isWhite(character) ? character.length : colour(line, at);
         passed = step > 0;
         at += step;
     }
