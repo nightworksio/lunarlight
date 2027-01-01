@@ -6,7 +6,7 @@ import { cases } from './cases.ts';
 
 test('every vector of mint/, read/, once/, hash/, random/ and code/ is answered', async () => {
     const all = cases();
-    expect(all.length).toBeGreaterThanOrEqual(157);
+    expect(all.length).toBeGreaterThanOrEqual(165);
     expect(await failures(all, answer)).toEqual([]);
 });
 
