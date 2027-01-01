@@ -893,7 +893,9 @@ under one prefix, at the instant the host's clock reads.
 - `CommitFiles` reads the files of one commit, by its whole id, with the
   branch's batched reading and no head asked for. It is no `Files` and has
   no call that writes. A commit that is not there is `Absent`, which a call
-  that finds nothing asks the forge once.
+  that finds nothing asks the forge once. `ReadOnlyCommitFiles` is a
+  `Files` over it that refuses each call that changes something as
+  `Unsupported`, with no request sent.
 - A directory holds a marker file, `MARKER`, made with it or in the commit
   that takes a file out of it, so it outlives its files. No listing names
   a marker, and no link or submodule is followed, replaced or removed.
@@ -954,7 +956,9 @@ under one prefix, at the instant the host's clock reads.
   S3 and `files-r2` over R2 inside workerd and over a bucket in memory in
   Node pass the suite; `files-s3`'s requests and answers are `aws`'s
   vectors. `files-forge` passes it over a stand-in for each forge, and its
-  requests and answers are `forge`'s vectors.
+  requests and answers are `forge`'s vectors. `read_only_files_conformance`
+  holds a `Files` that only reads to the contract, over files its caller
+  put there, as `ReadOnlyCommitFiles` is.
 - What each refusal says is a message of the crate's catalog. The path and
   the platform's words are private in it.
 

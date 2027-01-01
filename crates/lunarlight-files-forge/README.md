@@ -52,6 +52,10 @@ as few requests: many at once, one, a directory or a walk. It is no
 `Files`, as a commit never changes, so nothing that writes is there to
 call.
 
+`ReadOnlyCommitFiles` hands the same files to code that takes any
+`Files` and only reads. Each call that changes something is refused as
+`FilesErrorKind::Unsupported`, and the forge is asked nothing.
+
 A commit the forge does not hold is refused as `FilesErrorKind::Absent`,
 and never read as one that holds nothing.
 
