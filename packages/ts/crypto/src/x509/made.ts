@@ -60,8 +60,9 @@ const IDENTIFIER_BYTES = 20;
 
 /** The contents of the object identifiers written here. */
 const COMMON_NAME = Uint8Array.of(0x55, 0x04, 0x03);
-const BASIC_CONSTRAINTS = Uint8Array.of(0x55, 0x1d, 0x13);
-const KEY_USAGE = Uint8Array.of(0x55, 0x1d, 0x0f);
+export const BASIC_CONSTRAINTS = Uint8Array.of(0x55, 0x1d, 0x13);
+export const NAME_CONSTRAINTS = Uint8Array.of(0x55, 0x1d, 0x1e);
+export const KEY_USAGE = Uint8Array.of(0x55, 0x1d, 0x0f);
 const EXTENDED_KEY_USAGE = Uint8Array.of(0x55, 0x1d, 0x25);
 const SUBJECT_ALT_NAME = Uint8Array.of(0x55, 0x1d, 0x11);
 const SUBJECT_KEY_IDENTIFIER = Uint8Array.of(0x55, 0x1d, 0x0e);
@@ -200,12 +201,41 @@ export class Named {
     }
 }
 
-/** What a certificate to be made holds, which each of its methods copies with one part changed. */
-interface Asked {
-    readonly names: readonly Named[];
-    readonly commonName: string | undefined;
+/** The seconds a certificate holds between, both included. */
+export interface Dates {
     readonly notBefore: number;
     readonly notAfter: number;
+}
+
+/**
+ * From the second `notBefore` to the second `notAfter`. It throws the {@link MadeError} `dates`
+ * where either is not one a date is written for, or the first is after the last.
+ */
+export function datesOf(notBefore: number, notAfter: number): Dates {
+    const written = (second: number): boolean =>
+        Number.isSafeInteger(second) && second >= FIRST_SECOND && second <= LAST_SECOND;
+    if (!written(notBefore) || !written(notAfter) || notBefore > notAfter) {
+        throw new MadeError('dates');
+    }
+    return { notBefore, notAfter };
+}
+
+/**
+ * `name` as a common name. It throws the {@link MadeError} `common_name` where it is empty, longer
+ * than {@link MOST_COMMON_NAME} characters, or holds a control character.
+ */
+export function commonName(name: string): string {
+    const count = characters(name);
+    if (count === 0 || count > MOST_COMMON_NAME || holdsControl(name)) {
+        throw new MadeError('common_name');
+    }
+    return name;
+}
+
+/** What a certificate to be made holds, which each of its methods copies with one part changed. */
+interface Asked extends Dates {
+    readonly names: readonly Named[];
+    readonly commonName: string | undefined;
     readonly purposes: readonly Purpose[];
     readonly algorithm: Algorithm | undefined;
 }
@@ -264,11 +294,7 @@ export class SelfSigned {
      * control character.
      */
     withCommonName(name: string): SelfSigned {
-        const count = characters(name);
-        if (count === 0 || count > MOST_COMMON_NAME || holdsControl(name)) {
-            throw new MadeError('common_name');
-        }
-        return new SelfSigned({ ...this.#asked, commonName: name });
+        return new SelfSigned({ ...this.#asked, commonName: commonName(name) });
     }
 
     /**
@@ -278,12 +304,7 @@ export class SelfSigned {
      * first is after the last.
      */
     holding(notBefore: number, notAfter: number): SelfSigned {
-        const written = (second: number): boolean =>
-            Number.isSafeInteger(second) && second >= FIRST_SECOND && second <= LAST_SECOND;
-        if (!written(notBefore) || !written(notAfter) || notBefore > notAfter) {
-            throw new MadeError('dates');
-        }
-        return new SelfSigned({ ...this.#asked, notBefore, notAfter });
+        return new SelfSigned({ ...this.#asked, ...datesOf(notBefore, notAfter) });
     }
 
     /** The same certificate, its key for `purposes`, and for no purpose named where they are none. */
@@ -311,7 +332,7 @@ export class SelfSigned {
      * is read.
      */
     async sign(sign: Sign, publicOf: PublicOf, key: PrivateKey): Promise<Certificate> {
-        const signed = under(this, key.kind());
+        const signed = under(this.#asked.algorithm, key.kind());
         const tbs = toBeSigned(this, signed.identifier, await publicOf(key));
         return certificateOf(signed, sign, key, tbs);
     }
@@ -330,12 +351,13 @@ export interface Under {
 }
 
 /**
- * The algorithm a key of the kind `kind` signs what is `asked` under. It throws the
+ * The algorithm a key of the kind `kind` signs a certificate under: `asked`, where the caller names
+ * one. It throws the
  * {@link MadeError} `algorithm` where it does not fit the key or is not one a certificate is signed
  * under here.
  */
-export function under(asked: SelfSigned, kind: KeyKind): Under {
-    const algorithm = askedOf(asked).algorithm ?? DEFAULTS[kind] ?? 'RsaPkcs1Sha256';
+export function under(asked: Algorithm | undefined, kind: KeyKind): Under {
+    const algorithm = asked ?? DEFAULTS[kind] ?? 'RsaPkcs1Sha256';
     const named = IDENTIFIERS[algorithm];
     if (named === undefined || !fits(algorithm, kind)) {
         throw new MadeError('algorithm');
@@ -388,9 +410,18 @@ function common(asked: Asked): string | undefined {
     );
 }
 
+/** The algorithm what is `asked` is signed under, where the caller names one. */
+export function algorithmOf(asked: SelfSigned): Algorithm | undefined {
+    return askedOf(asked).algorithm;
+}
+
 /** The name of the subject of what is `asked`, as DER. */
 export function subjectOf(asked: SelfSigned): Bytes {
-    const named = common(askedOf(asked));
+    return subjectNamed(common(askedOf(asked)));
+}
+
+/** The name of the common name `named` alone, as DER, or an empty one. */
+export function subjectNamed(named: string | undefined): Bytes {
     return named === undefined
         ? write(SEQUENCE)
         : write(
@@ -414,11 +445,33 @@ export function toBeSigned(
     key: PublicKey,
     issuer?: Issuer,
 ): Bytes {
-    const { notBefore, notAfter } = askedOf(asked);
     const spki = key.toSpki();
-    const subject = subjectOf(asked);
-    const validity = write(SEQUENCE, moment(notBefore), moment(notAfter));
-    const extensions = extensionsOf(asked, key, spki, issuer);
+    return signedPart(identifier, spki, {
+        subject: subjectOf(asked),
+        dates: askedOf(asked),
+        extensions: extensionsOf(asked, key, spki, issuer),
+        issuer: issuer?.name,
+    });
+}
+
+/**
+ * What a certificate says beside its key, each but the dates as DER: its subject, its extensions,
+ * and the name it is issued under where that is not its own.
+ */
+export interface Part {
+    readonly subject: Bytes;
+    readonly dates: Dates;
+    readonly extensions: Bytes;
+    readonly issuer?: Bytes | undefined;
+}
+
+/**
+ * The signed part of the certificate of the key whose `SubjectPublicKeyInfo` is `spki`, which says
+ * `part`, under the algorithm `identifier` names.
+ */
+export function signedPart(identifier: Bytes, spki: Bytes, part: Part): Bytes {
+    const { subject, dates, extensions, issuer } = part;
+    const validity = write(SEQUENCE, moment(dates.notBefore), moment(dates.notAfter));
     const serial = sha256(joined([spki, subject, validity, extensions])).slice(0, 20);
     const first = new DataView(serial.buffer);
     first.setUint8(0, (first.getUint8(0) & 0x7f) | 0x40);
@@ -427,7 +480,7 @@ export function toBeSigned(
         VERSION_3,
         write(INTEGER, serial),
         identifier,
-        issuer?.name ?? subject,
+        issuer ?? subject,
         validity,
         subject,
         spki,
@@ -466,7 +519,7 @@ function extensionsOf(
     const unnamed = common(parts) === undefined;
     written.push(
         extension(SUBJECT_ALT_NAME, unnamed, generalNames(asked)),
-        extension(SUBJECT_KEY_IDENTIFIER, false, write(OCTET_STRING, keyIdentifier(spki))),
+        identified(spki),
     );
     if (issuer !== undefined) {
         const named = write(SEQUENCE, write(implicit(0), issuer.identifier));
@@ -483,11 +536,16 @@ export function keyIdentifier(spki: Bytes): Bytes {
     return sha256(subjectKey(spki)).slice(0, IDENTIFIER_BYTES);
 }
 
+/** The extension that identifies the key whose `SubjectPublicKeyInfo` is `spki`. */
+export function identified(spki: Bytes): Bytes {
+    return extension(SUBJECT_KEY_IDENTIFIER, false, write(OCTET_STRING, keyIdentifier(spki)));
+}
+
 /**
  * One extension of the type whose object identifier's content is `named`, marked critical where
  * `critical` says so, whose value is `value`.
  */
-function extension(named: Bytes, critical: boolean, value: Bytes): Bytes {
+export function extension(named: Bytes, critical: boolean, value: Bytes): Bytes {
     return write(SEQUENCE, oid(named), ...(critical ? [CRITICAL] : []), write(OCTET_STRING, value));
 }
 

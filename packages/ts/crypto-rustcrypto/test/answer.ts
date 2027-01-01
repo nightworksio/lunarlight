@@ -4,7 +4,7 @@
 // and the coding;
 // VAPID's tokens, signed here and checked by the key, since ECDSA's signature is random; the
 // chains of `x509/chain/` and the tokens of `x5c/`, whose signatures are checked here; the
-// certificates of `x509/make/` and `x509/issue/`, signed here; the bundles of `pkcs12/`, written
+// certificates of `x509/make/`, `x509/issue/` and `x509/authority/`, signed here; the bundles of `pkcs12/`, written
 // here, and of `pkcs12-read/`, read here; and the keys of `drawn/`, drawn here, each of which signs what its public half then checks, an RSA key held to
 // its shape; and the HMACs of `hmac/` and `hmac-holds/`, computed here.
 
@@ -156,6 +156,20 @@ export async function answer(input: Fields): Promise<unknown> {
                 'not_before',
                 'not_after',
                 'purposes',
+                'algorithm',
+            ]),
+        );
+    }
+    if (path.startsWith('x509/authority/')) {
+        return owned(
+            fields(input, [
+                'case',
+                'key',
+                'common_name',
+                'permitted',
+                'path_length',
+                'not_before',
+                'not_after',
                 'algorithm',
             ]),
         );
@@ -383,6 +397,31 @@ async function issued(input: Fields): Promise<unknown> {
     ).ignoringTheRootsDates();
     await check.verify(verify, [certificate]);
     return signedPart(certificate, holder.key());
+}
+
+/**
+ * What `x509/authority/` answers, as `x509/make/` does of a certificate for a key. It is an
+ * authority a certificate is issued under.
+ */
+async function owned(input: Fields): Promise<unknown> {
+    const name = text(input['common_name']);
+    let asked =
+        input['permitted'] === null
+            ? x509.SelfSignedAuthority.ofAnyName(name)
+            : x509.SelfSignedAuthority.permitting(name, list(input['permitted']).map(text));
+    if ('path_length' in input) {
+        asked = asked.withPathLength(Number(input['path_length']));
+    }
+    if ('not_before' in input) {
+        asked = asked.holding(Number(input['not_before']), Number(input['not_after']));
+    }
+    if ('algorithm' in input) {
+        asked = asked.signedUnder(algorithmOf(text(input['algorithm'])));
+    }
+    const key = privateOf(input['key']);
+    const certificate = await asked.sign(sign, publicOf, key);
+    x509.Authority.of(certificate, key);
+    return signedPart(certificate, certificate.key());
 }
 
 /** The private key `value` is as a JWK. */

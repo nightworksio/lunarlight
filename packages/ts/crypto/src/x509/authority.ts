@@ -14,6 +14,7 @@ import {
     MadeError,
     type PublicOf,
     type SelfSigned,
+    algorithmOf,
     certificateOf,
     generalNames,
     keyIdentifier,
@@ -97,7 +98,7 @@ export class Authority {
         asked: SelfSigned,
         key: PublicKey,
     ): Promise<Certificate> {
-        const signed = under(asked, this.#key.kind());
+        const signed = under(algorithmOf(asked), this.#key.kind());
         if (!(await publicOf(this.#key)).equals(this.#certificate.key())) {
             throw new MadeError('unpaired');
         }
