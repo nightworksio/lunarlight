@@ -21,6 +21,11 @@
 //! under is the one a rebound request carries, so a caller names only its
 //! own.
 //!
+//! [`Listening::strictly`] takes less: `127.0.0.1` and `[::1]` as they are
+//! written and no other spelling or name of this machine, each with its
+//! port. It is for an API whose one client is a program that was handed the
+//! address whole, to which any other spelling is a stranger's.
+//!
 //! A browser sends no `Origin` with a `GET` it navigates to or loads an
 //! image by, so a page of another site reaches the API through those.
 //! Such a request carries `Sec-Fetch-Site` (Fetch Metadata), and one that
@@ -64,12 +69,15 @@ const HTTP_PORT: u16 = 80;
 /// The port a `Host` or an `Origin` with none names over HTTPS.
 const HTTPS_PORT: u16 = 443;
 
+/// The hosts a strict API answers to, as they are written.
+const STRICT: [&str; 2] = ["127.0.0.1", "[::1]"];
+
 /// The name every loopback address answers to, and every name under it.
 const LOCALHOST: &str = "localhost";
 
 /// Where a local API listens: the port, whether it is served over TLS,
-/// whether it is offered past this machine, and the names it answers to
-/// besides loopback's.
+/// whether it is offered past this machine, the names it answers to
+/// besides loopback's, and how strictly it reads those.
 ///
 /// The port rather than an address, as an API offered to a network takes
 /// an address on each family it can, and a request names whichever one the
@@ -79,6 +87,7 @@ pub struct Listening {
     port: u16,
     encrypted: bool,
     beyond: bool,
+    strict: bool,
     names: Vec<HostName>,
 }
 
@@ -91,6 +100,7 @@ impl Listening {
             port,
             encrypted: false,
             beyond: false,
+            strict: false,
             names: Vec::new(),
         }
     }
@@ -108,6 +118,22 @@ impl Listening {
     #[must_use]
     pub fn beyond(mut self) -> Self {
         self.beyond = true;
+        self
+    }
+
+    /// Answering to `127.0.0.1` and `[::1]` alone of this machine's own
+    /// names and addresses, each as it is written here: not to `localhost`
+    /// or a name under it, nor to another loopback address or another
+    /// spelling of these two. And a `Host` or an `Origin` that names no port
+    /// is refused, whatever its scheme's is.
+    ///
+    /// A browser leaves the port out where it is its scheme's, 80 or 443, so
+    /// one reaches an API held strictly at another port alone. What the
+    /// caller adds by name, with [`beyond`](Self::beyond) or
+    /// [`named`](Self::named), answers still, with its port.
+    #[must_use]
+    pub fn strictly(mut self) -> Self {
+        self.strict = true;
         self
     }
 
@@ -222,17 +248,22 @@ impl Listening {
     }
 
     /// Whether `authority` names a host this answers to, at its port, a
-    /// missing port being `default`.
+    /// missing port being `default`, or refused where this is strict.
     fn answers(&self, authority: &str, default: u16) -> bool {
         let Ok((host, port)) = host_and_port(authority) else {
             return false;
         };
-        if port.unwrap_or(default) != self.port {
+        let port = port.or_else(|| (!self.strict).then_some(default));
+        if port != Some(self.port) {
             return false;
         }
         match Named::read(host) {
-            Some(Named::Address(address)) => self.beyond || is_loopback(address),
-            Some(Named::Name(name)) => is_localhost(&name) || self.names.contains(&name),
+            Some(Named::Address(_)) if self.beyond => true,
+            Some(Named::Address(_)) if self.strict => STRICT.contains(&host),
+            Some(Named::Address(address)) => is_loopback(address),
+            Some(Named::Name(name)) => {
+                (!self.strict && is_localhost(&name)) || self.names.contains(&name)
+            }
             None => false,
         }
     }

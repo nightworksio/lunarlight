@@ -15,6 +15,8 @@ pub(crate) struct Place {
     pub(crate) port: u16,
     pub(crate) encrypted: bool,
     pub(crate) beyond: bool,
+    #[serde(default)]
+    pub(crate) strictly: bool,
     pub(crate) names: Vec<String>,
 }
 
@@ -34,6 +36,9 @@ pub(crate) fn answer(case: &str, input: &Input) -> Json {
     }
     if place.beyond {
         listening = listening.beyond();
+    }
+    if place.strictly {
+        listening = listening.strictly();
     }
     for name in &place.names {
         listening = listening.named(HostName::new(name).expect("a name it answers to is one"));
