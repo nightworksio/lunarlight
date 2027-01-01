@@ -510,6 +510,7 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/wit/src/locale.rs", 300),
     ("bindings/wit/src/messageformat.rs", 450),
     ("bindings/wit/src/openid.rs", 200),
+    ("bindings/wit/src/placed.rs", 100),
     ("bindings/wit/src/problem.rs", 150),
     ("bindings/wit/src/quiet.rs", 100),
     ("bindings/wit/src/redact.rs", 350),

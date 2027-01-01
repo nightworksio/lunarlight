@@ -81,6 +81,8 @@ mod locale;
 mod messageformat;
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
 mod openid;
+#[cfg(any(test, all(target_os = "wasi", target_env = "p2")))]
+mod placed;
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
 mod problem;
 #[cfg(any(test, all(target_os = "wasi", target_env = "p2")))]
