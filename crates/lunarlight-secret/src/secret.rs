@@ -11,12 +11,7 @@ use zeroize::{Zeroize, Zeroizing};
 
 use crate::bound::{Bound, BoundError, Carried, Misdirected};
 
-/// What is shown in place of a secret's value.
-///
-/// One spelling for the whole of Lunarlight, so a reader of a log, a recorded
-/// exchange or an error's detail learns one marker, and a scan for it finds
-/// every place a value was taken out.
-pub const REDACTED: &str = "[REDACTED]";
+pub use lunarlight_withheld::REDACTED;
 
 /// What every redaction opens with, named or not: [`REDACTED`] without its
 /// closing bracket.

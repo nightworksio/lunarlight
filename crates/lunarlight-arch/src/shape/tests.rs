@@ -567,22 +567,28 @@ fn only_the_secret_crate_closes_its_error() {
 }
 
 #[test]
-fn the_secret_crate_withholds_as_it_likes() {
+fn the_secret_crate_and_the_one_of_the_rules_withhold_as_they_like() {
     const SECRET: &[Row<u8>] = &[
         Row::new("core", 0, Role::Core),
         Row::new("secret", 0, Role::Core),
+        Row::new("withheld", 0, Role::Core),
     ];
     let scratch = Scratch::new("quotes");
     let withholds = "#![deny(clippy::arithmetic_side_effects)]\npub struct SecretError(String);\nimpl SecretError {\n    pub fn kind(&self) -> &'static str { \"a\" }\n    pub fn new(a: &str) -> Self { Self(withheld_text(a)) }\n}\n";
     scratch.write("crates/core/src/lib.rs", withholds);
     scratch.write("crates/secret/src/lib.rs", withholds);
+    scratch.write("crates/withheld/src/lib.rs", withholds);
     let table = Table {
         rows: SECRET,
         ..TABLE
     };
     let found = findings(
         &table,
-        &scratch.workspace(vec![scratch.package("core"), scratch.package("secret")]),
+        &scratch.workspace(vec![
+            scratch.package("core"),
+            scratch.package("secret"),
+            scratch.package("withheld"),
+        ]),
     )
     .expect("every file is read");
     assert_eq!(

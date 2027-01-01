@@ -8,7 +8,7 @@
 
 #![cfg(test)]
 
-use lunarlight_secret::withheld::path_without_credentials;
+use lunarlight_withheld::path_without_credentials;
 use serde::Deserialize;
 
 /// Paths of one kind.

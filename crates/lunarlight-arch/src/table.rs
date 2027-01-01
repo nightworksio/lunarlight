@@ -29,8 +29,8 @@ mod rows;
 pub enum Layer {
     /// L0: `glob`, `port`, `backoff`, `named`, `ip`, `cbor`, `bytes`,
     /// `calendar`, `unicode`, `encoding`, `lock`, `said` and `textmark`,
-    /// which name nothing; a rank above them `clock`, `rand`, `lines`, `units`, `idna`
-    /// and `places`; and above those `secret` and `shown`.
+    /// which name nothing; a rank above them `withheld`, `clock`, `rand`, `lines`, `units`,
+    /// `idna` and `places`; and above those `secret` and `shown`.
     Base,
     /// L1: `problem` and `directive`, which name none of the layer; a rank
     /// above them `http`, `locale`, `xml`, `json`, `yaml`, `toml`, `crypto`,

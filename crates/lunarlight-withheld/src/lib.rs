@@ -1,4 +1,15 @@
-//! Keeping a credential out of anything an operator is shown.
+//! Layer 0, base: another system's words, kept with every credential in them
+//! withheld.
+//!
+//! ```
+//! use lunarlight_withheld::{Quoted, withheld};
+//!
+//! let said = "upstream https://ana:not-a-real-one@indexer.example/api refused";
+//! let shown = "upstream https://[REDACTED]@indexer.example/api refused";
+//! assert_eq!(withheld(said), shown);
+//! // An error holds the words in a type only withholding makes.
+//! assert_eq!(Quoted::new(said).as_str(), shown);
+//! ```
 //!
 //! A service that fails while authenticating says so with the credential in hand, and
 //! that sentence becomes an error's detail, a condition, and a notification. So the
@@ -6,16 +17,18 @@
 //! rather than at the dozens of call sites that produce them: a rule you have to
 //! remember at each of them is a rule that will be forgotten at one.
 //!
-//! Beside the secret types rather than beside any error model or configuration file:
-//! whatever carries a service's own words outward is built above this layer, and it
-//! cannot reach up into a layer above itself to have them cleaned.
+//! In the lowest layer rather than beside any error model or configuration file:
+//! whatever carries a service's own words outward is built above this crate, and it
+//! cannot reach up into a crate above itself to have them cleaned. `lunarlight-secret`,
+//! whose types hold a credential that is known to be one, stands above it too and
+//! hands it on as its `withheld`.
 //!
 //! Two shapes arrive here and they are told apart by shape. A settings line is a name,
 //! a separator and a value, and its name is a name: one word, no spaces, with a value
 //! after it rather than a clause. A sentence has a colon in it because English does.
 //! Reading the front of a sentence as the name of what follows is how "the indexer
 //! refused the key: your subscription has expired" becomes "the indexer refused the
-//! key: [REDACTED]", a diagnosis with its diagnosis removed, on every such error, every
+//! key: `[REDACTED]`", a diagnosis with its diagnosis removed, on every such error, every
 //! time, and how "Unauthorized: the request was refused" loses its reason to its own
 //! first word.
 //!
@@ -32,21 +45,31 @@
 //! each call site decides for itself is a rule most of them will decide differently.
 //!
 //! The marker shown in place of a value is [`REDACTED`] for the functions of this
-//! module. A project that already shows another wording keeps it with a [`Withholder`].
+//! crate. A project that already shows another wording keeps it with a [`Withholder`].
 //!
 //! An error that quotes another system holds its words in a [`Quoted`], which can only
 //! be made by withholding them, so every such error withholds by the same rule. A
 //! message that is kept to be told in another language is a [`QuotedSaid`], for the
 //! same reason.
 
+#![forbid(unsafe_code)]
+// An overflow panics in a debug build and wraps in a release one, so each
+// sum is checked or saturating, and says why it cannot pass its bound.
+#![deny(clippy::arithmetic_side_effects)]
+
 mod address;
 mod escaped;
 mod jwt;
-pub(crate) mod key;
+mod key;
 mod logins;
-pub(crate) mod names;
+mod names;
 mod quoted;
 mod said;
+
+pub mod tables;
+
+#[cfg(test)]
+mod testing;
 
 pub use address::login;
 pub use jwt::JWT;
@@ -62,11 +85,17 @@ use std::borrow::Cow;
 
 use lunarlight_unicode::is_white_space;
 
-use crate::secret::REDACTED;
 use jwt::jwt_in;
 use logins::Logins;
 
-/// The rules of this module, with the marker a project shows in place of a value.
+/// What is shown in place of a secret's value.
+///
+/// One spelling for the whole of Lunarlight, so a reader of a log, a recorded
+/// exchange or an error's detail learns one marker, and a scan for it finds
+/// every place a value was taken out.
+pub const REDACTED: &str = "[REDACTED]";
+
+/// The rules of this crate, with the marker a project shows in place of a value.
 ///
 /// The marker is the one thing about the rules a project words for itself: an operator
 /// who has read `(set, not shown)` for years should go on reading it. Everything else,
@@ -286,7 +315,8 @@ impl<'a> Withholder<'a> {
     /// name its host alone, as `//host/path` does, or be a path, or be written wrongly,
     /// as `<name>:<password>@host` without its scheme is, and an error that refuses it
     /// shows it.
-    pub(crate) fn url_without_credentials(&self, url: &str) -> String {
+    #[must_use]
+    pub fn url_without_credentials(&self, url: &str) -> String {
         if address::has_scheme(url) {
             return self.without_credentials(url);
         }

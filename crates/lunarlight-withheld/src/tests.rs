@@ -2,7 +2,7 @@ use super::{
     Withholder, is_secret, login, path_without_credentials, plain_name, withheld, withheld_by,
     withheld_text, without_credentials, without_query,
 };
-use crate::secret::REDACTED;
+use crate::REDACTED;
 use crate::testing::a_credential;
 
 #[test]

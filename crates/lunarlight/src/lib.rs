@@ -124,6 +124,9 @@ pub use lunarlight_unicode as unicode;
 #[cfg(feature = "units")]
 pub use lunarlight_units as units;
 
+#[cfg(feature = "withheld")]
+pub use lunarlight_withheld as withheld;
+
 #[cfg(feature = "cloudevents")]
 pub use lunarlight_cloudevents as cloudevents;
 

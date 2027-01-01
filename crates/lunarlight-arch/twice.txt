@@ -12,11 +12,11 @@ crates/lunarlight-oauth/src/answer.rs:is_code
 crates/lunarlight-slack/src/lib.rs:is_code
 
 # Two alphabets that happen to hold the same bytes: hls's are those RFC
-# 8216 writes a variable's name in, secret's those base64url writes (RFC
-# 4648, section 5), and each answers to its own RFC, so neither crate
+# 8216 writes a variable's name in, withheld's those base64url writes
+# (RFC 4648, section 5), and each answers to its own RFC, so neither crate
 # takes the other's word for it.
 crates/lunarlight-hls/src/variables.rs:is_name_byte
-crates/lunarlight-secret/src/withheld/jwt.rs:is_base64url
+crates/lunarlight-withheld/src/jwt.rs:is_base64url
 
 # Kept apart: http's challenge and link errors refuse two fields for the
 # same three reasons, named with the same three words in every language.

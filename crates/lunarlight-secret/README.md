@@ -11,7 +11,7 @@ whose value leaves only through an explicit `expose`.
 Every other component that carries a credential carries it in one of
 these types, which is why this crate is in the lowest layer. It names
 the components that read a host's name and an address, which name none
-themselves, and the one that writes its port.
+themselves, the one that writes its port, and the one that withholds.
 
 A secret shows its name wherever it is printed, and its value only to
 a caller that asks for it by name:

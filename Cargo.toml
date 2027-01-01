@@ -206,6 +206,7 @@ lunarlight-webhook = { path = "crates/lunarlight-webhook", version = "0.0.0" }
 lunarlight-webhook-sender = { path = "crates/lunarlight-webhook-sender", version = "0.0.0" }
 lunarlight-webauthn = { path = "crates/lunarlight-webauthn", version = "0.0.0" }
 lunarlight-webpush = { path = "crates/lunarlight-webpush", version = "0.0.0" }
+lunarlight-withheld = { path = "crates/lunarlight-withheld", version = "0.0.0" }
 lunarlight-workflow = { path = "crates/lunarlight-workflow", version = "0.0.0" }
 lunarlight-wrangler = { path = "crates/lunarlight-wrangler", version = "0.0.0" }
 lunarlight-xml = { path = "crates/lunarlight-xml", version = "0.0.0" }

@@ -68,12 +68,12 @@ pub const CREDENTIAL_LAST_WORDS: &[&str] = &["_pass"];
 
 /// Words that name a credential where a path segment holds one whole, beside
 /// [`CREDENTIAL_WORDS`] and what a credential's name ends with.
-pub(crate) const SEGMENT_WORDS: &[&str] = &["PASSCODE", "PASSKEY"];
+pub const SEGMENT_WORDS: &[&str] = &["PASSCODE", "PASSKEY"];
 
 /// The names of a credential, whole: after a path's segment that names a credential,
 /// what is one of these is a name too, and anything else is the credential, though it
 /// ends in such a word.
-pub(crate) const KEY_NAMES: &[&str] = &[
+pub const KEY_NAMES: &[&str] = &[
     "access_key",
     "access_token",
     "api_key",
@@ -111,7 +111,7 @@ pub(crate) const KEY_NAMES: &[&str] = &[
 
 /// The path segments after which forty hexadecimal digits are a commit's hash. Anywhere
 /// else they are as likely a token, which several code hosts write so.
-pub(crate) const COMMIT_WORDS: &[&str] = &[
+pub const COMMIT_WORDS: &[&str] = &[
     "archive",
     "blame",
     "blob",
@@ -136,7 +136,7 @@ pub(crate) const COMMIT_WORDS: &[&str] = &[
 /// A scheme comes first and the credential second (`Bearer …`, `Basic …`) and a cookie
 /// line is a list of pairs, so neither reads as a setting with one value after it. The
 /// rest of the line goes, rather than the next word.
-pub(crate) const SECRET_HEADERS: &[&str] = &[
+pub const SECRET_HEADERS: &[&str] = &[
     "AUTHORIZATION",
     "PROXY-AUTHORIZATION",
     "COOKIE",

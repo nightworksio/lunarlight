@@ -24,6 +24,8 @@ the areas.
 
 - [`secret`](components/secrets.md#secret): a credential that prints as
   its name, never its value.
+- [`withheld`](components/secrets.md#withheld): credentials taken out of
+  another system's words.
 - [`shown`](components/secrets.md#shown): text written so a terminal shows
   what it is.
 - [`clock`](components/time.md#clock), [`rand`](components/time.md#rand),

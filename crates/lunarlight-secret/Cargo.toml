@@ -21,9 +21,9 @@ lunarlight-ip.workspace = true
 lunarlight-port.workspace = true
 # What a refusal says: a message's id with its arguments.
 lunarlight-said.workspace = true
-# The classes a word is read by, of one version of Unicode in every
-# toolchain and in every twin.
-lunarlight-unicode.workspace = true
+# The rules that take a credential out of a text, which `withheld` hands
+# on.
+lunarlight-withheld.workspace = true
 serde.workspace = true
 # Each byte of two values compared in time that no optimisation shortens.
 subtle.workspace = true
@@ -33,8 +33,8 @@ zeroize.workspace = true
 base16ct.workspace = true
 # The vectors answered, and the tables the twins read written.
 lunarlight-testkit = { workspace = true, features = ["tables", "vectors"] }
-# The JWT rule compiled, which the withholder's own scanner is held to.
-regex.workspace = true
+# The classes a word is read by, which the tables hand the twins.
+lunarlight-unicode.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 

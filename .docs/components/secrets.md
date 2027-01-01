@@ -10,6 +10,7 @@ hold one anyway.
 | Component | What it is for | Rust | PHP | TypeScript |
 |---|---|---|---|---|
 | [`secret`](#secret) | a value that prints as its name, never its value | yes | yes | yes |
+| [`withheld`](#withheld) | credentials taken out of another system's words | yes | | |
 | [`settings`](#settings) | an application's settings read once into its own type | yes | | |
 | [`redact`](#redact) | credentials taken out of text, JSON and streams | yes | yes | yes |
 | [`shown`](#shown) | text from elsewhere, written so a terminal shows what it is | yes | yes | yes |
@@ -121,6 +122,28 @@ missing, two sources clash, it is unreadable, or its store is
 unavailable. See the
 [crate README](../../crates/lunarlight-secret/README.md),
 [the spec](../spec/l0.md) and [`vectors/secret`](../../vectors/secret).
+
+## `withheld`
+
+An error that quotes a driver or a service can quote a credential with
+it. `withheld` reads another system's words and takes each credential out:
+
+<!-- from: crates/lunarlight-withheld/src/lib.rs -->
+
+```rust
+use lunarlight_withheld::{Quoted, withheld};
+
+let said = "upstream https://ana:not-a-real-one@indexer.example/api refused";
+let shown = "upstream https://[REDACTED]@indexer.example/api refused";
+assert_eq!(withheld(said), shown);
+// An error holds the words in a type only withholding makes.
+assert_eq!(Quoted::new(said).as_str(), shown);
+```
+
+`secret` hands all of it on as `lunarlight_secret::withheld`, and its
+TypeScript package and PHP class hold the same rules. See the
+[crate README](../../crates/lunarlight-withheld/README.md) and
+[the spec](../spec/l0.md).
 
 ## `settings`
 
