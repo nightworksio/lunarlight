@@ -66,9 +66,12 @@
 //! await listen(served, { port: 8080 });
 //!
 //! // A Worker, which packs what it sends and wants a body's length of its own stream
-//! const served = (env) => host(app, { ...portsOf(env), packs: true, pipe: (length) => new FixedLengthStream(length) });
+//! let served;
 //! export default {
-//!   fetch: (request, env, ctx) => served(env).fetch(request, { waitUntil: (work) => ctx.waitUntil(work) }),
+//!   fetch: (request, env, ctx) => {
+//!     served ??= host(app, { ...portsOf(env), packs: true, pipe: (length) => new FixedLengthStream(length) });
+//!     return served.fetch(request, { waitUntil: (work) => ctx.waitUntil(work) });
+//!   },
 //! };
 //! ```
 //!
@@ -114,13 +117,22 @@
 //! in the application's source, so they hold no secret. Any other error
 //! may quote what was answered, a key among them, and is not written.
 //!
-//! # One application for each isolate or process
+//! # One application for each set of ports
+//!
+//! `host(app, ports)` is one application, built with the ports it is called
+//! with. Call it once for each set of ports and keep what it answers: a
+//! Worker calls it with its `env` at the first event its isolate takes, Deno,
+//! Node and Bun as they start, and a Durable Object with a database of its
+//! own once for itself, beside the one of its Worker.
 //!
 //! A runtime takes one event after another, and several at once while one
-//! waits. The first event builds the application, with the ports it hands
-//! in, and starts it, its start steps run; those that arrive while it starts
-//! wait for that start, and every later one finds it started. A build or a
-//! start that fails leaves nothing started, so the next event tries again.
+//! waits. The first event builds the application and starts it, its start
+//! steps run; those that arrive while it starts wait for that start, and
+//! every later one finds it started. A build or a start that fails leaves
+//! nothing started, so the next event tries again.
+//!
+//! An application JavaScript holds no more is let go of with its ports,
+//! where the runtime has a `FinalizationRegistry`, as each of these has.
 //!
 //! # The ports
 //!
@@ -245,9 +257,10 @@
 //!
 //! A panic traps, as WebAssembly unwinds nothing: the application answers
 //! nothing, and the runtime throws. What the panic said is a line on the
-//! console first, through the application's redactor. An isolate or a
-//! process that goes on holds what the panic left in its memory, so a
-//! handler that can fail answers a `Result`, and does not panic.
+//! console first, through the redactor of the application that started last
+//! where the module serves several. An isolate or a process that goes on
+//! holds what the panic left in its memory, so a handler that can fail
+//! answers a `Result`, and does not panic.
 //!
 //! A request's body and a response's are the application's, and may hold a
 //! credential, so nothing here prints one: the host's own lines name none.
@@ -291,19 +304,20 @@ pub const NODE: &str = include_str!("../node.js");
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 #[doc(hidden)]
 pub mod __private {
-    pub use crate::entry::{fetch, jobs, limits, next_due, run};
-    pub use {wasm_bindgen, wasm_bindgen_futures, web_sys};
+    pub use crate::entry::Served;
+    pub use {js_sys, wasm_bindgen, web_sys};
 }
 
 /// Serves the application that `build` makes: writes into the calling
-/// crate the functions that [`ENTRY`] hands the runtime's events to.
+/// crate the class `Moth`, an application for each set of ports it is made
+/// with, that [`ENTRY`] hands the runtime's events to.
 ///
 /// `build` is a function of the `Ports` handed in that answers a
 /// [`Fetch`], or an error, which is not looked at: its words may quote
 /// whatever a port answered. It is a function that answers at once or an
 /// `async` one, which may ask before it answers, as
 /// `lunarlight_moth_fetch_handler::Build` says. It is called by the first
-/// event a runtime takes, and again by the next where it failed.
+/// event an application takes, and again by the next where it failed.
 ///
 /// It is written once in a `cdylib` crate, and writes nothing anywhere but
 /// on `wasm32-unknown-unknown`.
@@ -318,87 +332,84 @@ pub mod __private {
 #[macro_export]
 macro_rules! serve {
     ($build:expr) => {
-        /// A request, answered by the application.
+        /// The application served with `ports`, made here, where its build
+        /// is named as the caller names it.
         #[cfg(all(target_family = "wasm", target_os = "unknown"))]
-        #[$crate::__private::wasm_bindgen::prelude::wasm_bindgen(
-                                    js_name = mothFetch,
-                                    wasm_bindgen = $crate::__private::wasm_bindgen,
-                                    wasm_bindgen_futures = $crate::__private::wasm_bindgen_futures
-                                )]
-        pub async fn __lunarlight_moth_fetch_fetch(
-            request: $crate::__private::web_sys::Request,
+        fn __lunarlight_moth_fetch_served(
             ports: $crate::__private::wasm_bindgen::JsValue,
-            given: $crate::__private::wasm_bindgen::JsValue,
-        ) -> ::core::result::Result<
-            $crate::__private::web_sys::Response,
-            $crate::__private::wasm_bindgen::JsValue,
-        > {
-            $crate::__private::fetch($build, &request, ports, given).await
+        ) -> $crate::__private::Served {
+            $crate::__private::Served::new(ports, $build)
         }
 
-        /// A job of the application, run for an instant.
+        // wasm-bindgen's derive of an exported struct names `wasm_bindgen`
+        // as it is, whatever path it is given, so the class is in a module
+        // of its own that brings that name in, where no name of the caller's
+        // is in the way.
         #[cfg(all(target_family = "wasm", target_os = "unknown"))]
-        #[$crate::__private::wasm_bindgen::prelude::wasm_bindgen(
-                                    js_name = mothRun,
-                                    wasm_bindgen = $crate::__private::wasm_bindgen,
-                                    wasm_bindgen_futures = $crate::__private::wasm_bindgen_futures
-                                )]
-        pub async fn __lunarlight_moth_fetch_run(
-            ports: $crate::__private::wasm_bindgen::JsValue,
-            job: ::std::string::String,
-            due: $crate::__private::wasm_bindgen::JsValue,
-            given: $crate::__private::wasm_bindgen::JsValue,
-        ) -> ::core::result::Result<(), $crate::__private::wasm_bindgen::JsValue> {
-            $crate::__private::run($build, ports, &job, due, given).await
-        }
+        #[doc(hidden)]
+        mod __lunarlight_moth_fetch {
+            use $crate::__private::wasm_bindgen;
 
-        /// The application's jobs.
-        #[cfg(all(target_family = "wasm", target_os = "unknown"))]
-        #[$crate::__private::wasm_bindgen::prelude::wasm_bindgen(
-                                    js_name = mothJobs,
-                                    wasm_bindgen = $crate::__private::wasm_bindgen,
-                                    wasm_bindgen_futures = $crate::__private::wasm_bindgen_futures
-                                )]
-        pub async fn __lunarlight_moth_fetch_jobs(
-            ports: $crate::__private::wasm_bindgen::JsValue,
-        ) -> ::core::result::Result<
-            $crate::__private::wasm_bindgen::JsValue,
-            $crate::__private::wasm_bindgen::JsValue,
-        > {
-            $crate::__private::jobs($build, ports).await
-        }
+            /// The application served with one set of ports, which
+            /// `fetch.js` makes one of for each.
+            #[$crate::__private::wasm_bindgen::prelude::wasm_bindgen(
+                                                js_name = Moth,
+                                                wasm_bindgen = $crate::__private::wasm_bindgen
+                                            )]
+            pub struct __LunarlightMothFetch {
+                served: $crate::__private::Served,
+            }
 
-        /// The application's job due first after an instant.
-        #[cfg(all(target_family = "wasm", target_os = "unknown"))]
-        #[$crate::__private::wasm_bindgen::prelude::wasm_bindgen(
-                                    js_name = mothNext,
-                                    wasm_bindgen = $crate::__private::wasm_bindgen,
-                                    wasm_bindgen_futures = $crate::__private::wasm_bindgen_futures
-                                )]
-        pub async fn __lunarlight_moth_fetch_next(
-            ports: $crate::__private::wasm_bindgen::JsValue,
-            after: $crate::__private::wasm_bindgen::JsValue,
-        ) -> ::core::result::Result<
-            $crate::__private::wasm_bindgen::JsValue,
-            $crate::__private::wasm_bindgen::JsValue,
-        > {
-            $crate::__private::next_due($build, ports, after).await
-        }
+            #[$crate::__private::wasm_bindgen::prelude::wasm_bindgen(
+                                                js_class = Moth,
+                                                wasm_bindgen = $crate::__private::wasm_bindgen
+                                            )]
+            impl __LunarlightMothFetch {
+                /// The application, built with `ports` by its first event.
+                #[wasm_bindgen(constructor)]
+                pub fn new(ports: $crate::__private::wasm_bindgen::JsValue) -> Self {
+                    Self {
+                        served: super::__lunarlight_moth_fetch_served(ports),
+                    }
+                }
 
-        /// The limits the application is served within.
-        #[cfg(all(target_family = "wasm", target_os = "unknown"))]
-        #[$crate::__private::wasm_bindgen::prelude::wasm_bindgen(
-                                    js_name = mothLimits,
-                                    wasm_bindgen = $crate::__private::wasm_bindgen,
-                                    wasm_bindgen_futures = $crate::__private::wasm_bindgen_futures
-                                )]
-        pub async fn __lunarlight_moth_fetch_limits(
-            ports: $crate::__private::wasm_bindgen::JsValue,
-        ) -> ::core::result::Result<
-            $crate::__private::wasm_bindgen::JsValue,
-            $crate::__private::wasm_bindgen::JsValue,
-        > {
-            $crate::__private::limits($build, ports).await
+                /// A request, answered by the application.
+                pub fn fetch(
+                    &self,
+                    request: $crate::__private::web_sys::Request,
+                    given: $crate::__private::wasm_bindgen::JsValue,
+                ) -> $crate::__private::js_sys::Promise {
+                    self.served.fetch(request, given)
+                }
+
+                /// A job of the application, run for an instant.
+                pub fn run(
+                    &self,
+                    job: ::std::string::String,
+                    due: $crate::__private::wasm_bindgen::JsValue,
+                    given: $crate::__private::wasm_bindgen::JsValue,
+                ) -> $crate::__private::js_sys::Promise {
+                    self.served.run(job, due, given)
+                }
+
+                /// The application's jobs.
+                pub fn jobs(&self) -> $crate::__private::js_sys::Promise {
+                    self.served.jobs()
+                }
+
+                /// The application's job due first after an instant.
+                pub fn next(
+                    &self,
+                    after: $crate::__private::wasm_bindgen::JsValue,
+                ) -> $crate::__private::js_sys::Promise {
+                    self.served.next(after)
+                }
+
+                /// The limits the application is served within.
+                pub fn limits(&self) -> $crate::__private::js_sys::Promise {
+                    self.served.limits()
+                }
+            }
         }
     };
 }

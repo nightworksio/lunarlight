@@ -43,12 +43,15 @@ const portsOf = (env) => ({
   pipe: (length) => new FixedLengthStream(length),
 });
 
+let served;
 export default {
-  fetch: (request, env, ctx) =>
-    host(app, portsOf(env)).fetch(request, {
+  fetch: (request, env, ctx) => {
+    served ??= host(app, portsOf(env));
+    return served.fetch(request, {
       waitUntil: (work) => ctx.waitUntil(work),
       client: request.headers.get("cf-connecting-ip") ?? undefined,
-    }),
+    });
+  },
 };
 `;
 

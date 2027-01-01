@@ -535,14 +535,17 @@ in from JavaScript.
 - **Ports handed in.** The JavaScript hands in one object of ports, and
   the module reads each by a member: `fetch` and `connect` for egress,
   held to a policy; `vars`, and `secret(name)`, whose answer is waited
-  for where it is a promise; `sql(kind)` and `kv(kind)`,
-  of which the application makes the adapter of that kind; `ai`,
-  `streams` and any other by its name. A port that is not handed in is
-  `Unbound`, which names it and no value.
-- **One application for each isolate or process.** The first event builds
-  the application from the ports and starts it; the events that arrive
-  while it starts wait for that start, and one that fails leaves nothing
-  started, so that the next event tries again.
+  for where it is a promise; `sql(kind)` and `kv(kind)`, of which the
+  application makes the adapter of that kind; `ai`, `streams` and any
+  other by its name. A port that is not handed in is `Unbound`, which
+  names it and no value.
+- **One application for each set of ports.** `host(app, ports)` of
+  `fetch.js` is one, made by the class `Moth` the module exports, and the
+  JavaScript keeps it: a Worker calls it once for its isolate, and a
+  Durable Object with a database of its own once for itself. The first
+  event builds the application from the ports and starts it; the events
+  that arrive while it starts wait for that start, and one that fails
+  leaves nothing started, so that the next event tries again.
 - **Requests.** As on a Worker: a request's method, URL and headers become
   an `http` crate `Request`, and a body is read as far as the application
   reads one, one byte past its limit at most. `given.client` is who sent
