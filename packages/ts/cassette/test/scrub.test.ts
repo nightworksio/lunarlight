@@ -1,11 +1,5 @@
 import { textOf, utf8 } from '@nightworksio/lunarlight-shared';
-import {
-    Gate,
-    MOST_VALUES,
-    Redactor,
-    segmentAfter,
-    shapes,
-} from '@nightworksio/lunarlight-redact';
+import { Gate, MOST_VALUES, Redactor, segmentAfter, shapes } from '@nightworksio/lunarlight-redact';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { expect, test, vi } from 'vitest';
