@@ -5,7 +5,8 @@ use std::future::Future;
 use js_sys::{Array, Error, Function, Object, Promise, Reflect, Uint8Array};
 use lunarlight_egress::{Egress, Policy, Timed, Timeout, Unkept, as_judged, timer_millis};
 use lunarlight_http::{
-    BodyPieces, Headers, Http, HttpError, Request, Response, Streamed, StreamedHttp, UnansweredKind,
+    BodyPieces, Headers, Http, HttpError, Request, Response, ShownHeaders, Streamed, StreamedHttp,
+    UnansweredKind,
 };
 use lunarlight_secret::SecretText;
 use send_wrapper::SendWrapper;
@@ -100,6 +101,8 @@ pub struct FetchHttp {
     /// own otherwise. The host runs one thread, which the function is never
     /// sent from.
     through: Option<SendWrapper<Function>>,
+    /// The headers of an answer that are shown where it is printed.
+    shown: ShownHeaders,
 }
 
 /// A client that sends what `policy` allows, as far as `fetch` can keep it.
@@ -116,6 +119,7 @@ pub fn client(policy: Policy) -> Result<Egress<FetchHttp, Timed<FetchTimer>>, Un
         idle: policy.idle,
         total: policy.total,
         through: None,
+        shown: policy.shown.clone(),
     };
     Egress::hosted_on(http, FetchTimer, policy)
 }
@@ -139,6 +143,7 @@ pub fn client_through(
         idle: policy.idle,
         total: policy.total,
         through: Some(SendWrapper::new(fetch)),
+        shown: policy.shown.clone(),
     };
     Egress::hosted_on(http, FetchTimer, policy)
 }
@@ -157,19 +162,22 @@ impl StreamedHttp for FetchHttp {
     fn stream(&self, request: Request) -> impl Future<Output = Result<Streamed, HttpError>> + Send {
         let (idle, total) = (self.idle, self.total);
         let through = self.through.as_deref().cloned();
-        SendWrapper::new(async move { sent(request, idle, total, through.as_ref()).await })
+        let shown = self.shown.clone();
+        SendWrapper::new(async move { sent(request, idle, total, through.as_ref(), &shown).await })
     }
 }
 
 /// What `request` is answered with, where `fetch` can send it, its body
 /// still to be read, within `total` where there is one, and with nothing
 /// coming back for no more than `idle`; sent through `through` where it is
-/// handed one, and through the host's own `fetch` otherwise.
+/// handed one, and through the host's own `fetch` otherwise. The headers of
+/// the answer that are shown are those of `shown`.
 pub(crate) async fn sent(
     request: Request,
     idle: Timeout,
     total: Option<Timeout>,
     through: Option<&Function>,
+    shown: &ShownHeaders,
 ) -> Result<Streamed, HttpError> {
     if let Some(refused) = unsendable(&request) {
         return Err(refused);
@@ -179,6 +187,7 @@ pub(crate) async fn sent(
         timer_millis(idle),
         total.map(timer_millis),
         through,
+        shown,
     )
     .await
     .map_err(|(unanswered, why)| HttpError::new(unanswered, &request.url, why))
@@ -294,12 +303,14 @@ fn ended(thrown: &JsValue, timers: &Timers, url: &str) -> Failure {
 
 /// What `request`, which may be sent, is answered with, within `total`
 /// milliseconds where there is a total, and with nothing coming back for no
-/// more than `idle`, through `through` where there is one.
+/// more than `idle`, through `through` where there is one, its headers held
+/// as `shown` shows them.
 async fn exchange(
     request: &Request,
     idle: i32,
     total: Option<i32>,
     through: Option<&Function>,
+    shown: &ShownHeaders,
 ) -> Result<Streamed, Failure> {
     let unsent = |_| {
         let why = "its URL or one of its headers cannot be sent";
@@ -325,12 +336,13 @@ async fn exchange(
         ended(&thrown, &timers, &url)
     })?;
     let headers = Array::from(&answer.headers());
+    let headers = headers.iter().filter_map(|pair| {
+        let pair = Array::from(&pair);
+        Some((pair.get(0).as_string()?, pair.get(1).as_string()?))
+    });
     let head = Response::new(
         answer.status(),
-        Headers::received(headers.iter().filter_map(|pair| {
-            let pair = Array::from(&pair);
-            Some((pair.get(0).as_string()?, pair.get(1).as_string()?))
-        })),
+        Headers::received_showing(headers, shown),
         Vec::new(),
     )
     .within(request.reads());

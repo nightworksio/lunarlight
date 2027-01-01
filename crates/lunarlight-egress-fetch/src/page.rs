@@ -4,7 +4,9 @@ use std::future::Future;
 
 use js_sys::{Reflect, global};
 use lunarlight_egress::Timeout;
-use lunarlight_http::{Http, HttpError, Request, Response, Streamed, StreamedHttp, UnansweredKind};
+use lunarlight_http::{
+    Http, HttpError, Request, Response, ShownHeaders, Streamed, StreamedHttp, UnansweredKind,
+};
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
 
@@ -26,17 +28,32 @@ use crate::limits::unpaged;
 /// is [`Broken`](UnansweredKind::Broken) even where the network is what
 /// failed: `fetch` does not say how far it came, so it may have been acted
 /// on.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct PageHttp {
     idle: Timeout,
     total: Timeout,
+    shown: ShownHeaders,
+}
+
+impl PageHttp {
+    /// The same client, the headers of an answer that are shown where it is
+    /// printed being those of `shown`, rather than the
+    /// [standard](ShownHeaders::STANDARD) ones.
+    #[must_use]
+    pub fn showing(self, shown: ShownHeaders) -> Self {
+        Self { shown, ..self }
+    }
 }
 
 /// A client of the server the page came from, which gives a request up once
 /// nothing has come back for `idle`, or after `total` in all.
 #[must_use]
 pub const fn page(idle: Timeout, total: Timeout) -> PageHttp {
-    PageHttp { idle, total }
+    PageHttp {
+        idle,
+        total,
+        shown: ShownHeaders::STANDARD,
+    }
 }
 
 /// The origin of the page this runs in, `https://notes.example`: the address
@@ -63,7 +80,7 @@ impl StreamedHttp for PageHttp {
     /// The future is made and awaited on the page's one thread, as
     /// `FetchHttp`'s is on a Worker's.
     fn stream(&self, request: Request) -> impl Future<Output = Result<Streamed, HttpError>> + Send {
-        let Self { idle, total } = *self;
+        let Self { idle, total, shown } = self.clone();
         SendWrapper::new(async move {
             // Only a browser that says no is offline: one that says yes may
             // be, and one that says nothing is asked.
@@ -73,7 +90,7 @@ impl StreamedHttp for PageHttp {
                 return Err(refused);
             }
             let url = request.url.clone();
-            let streamed = sent(request, idle, Some(total), None).await?;
+            let streamed = sent(request, idle, Some(total), None, &shown).await?;
             // A page is not shown where a redirect leads, nor its status: it
             // is told of one by a status there is none of.
             if streamed.head().status == 0 {
