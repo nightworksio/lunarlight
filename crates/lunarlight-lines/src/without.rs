@@ -56,6 +56,27 @@ pub fn without(
     Ok(left)
 }
 
+/// `ranges` in order, those that overlap or touch made one: as [`without`]
+/// takes them, whatever order they were found in.
+///
+/// ```
+/// use lunarlight_lines::merged;
+///
+/// assert_eq!(merged(vec![5..7, 0..2, 2..3, 6..9]), [0..3, 5..9]);
+/// ```
+#[must_use]
+pub fn merged(mut ranges: Vec<Range<usize>>) -> Vec<Range<usize>> {
+    ranges.sort_by_key(|range| range.start);
+    let mut all: Vec<Range<usize>> = Vec::with_capacity(ranges.len());
+    for range in ranges {
+        match all.last_mut() {
+            Some(last) if range.start <= last.end => last.end = last.end.max(range.end),
+            _ => all.push(range),
+        }
+    }
+    all
+}
+
 /// Whether `start..end` names a part of `text`, of whole characters,
 /// starting at or after `after`, where the range before it starts.
 fn named(text: &str, start: usize, end: usize, after: usize) -> Result<(), Error> {
@@ -195,5 +216,15 @@ mod tests {
         assert_eq!(left(text, Ends::All, [0..1, 1..3, 3..5]), "");
         assert_eq!(left(text, Ends::All, std::iter::once(5..5)), text);
         assert_eq!(left(text, Ends::All, [1..3, 1..3]), "a\nb");
+    }
+
+    #[test]
+    fn ranges_that_overlap_or_touch_are_one() {
+        assert_eq!(
+            merged(vec![5..7, 0..2, 2..3, 6..9, 10..11]),
+            [0..3, 5..9, 10..11]
+        );
+        assert_eq!(merged(vec![3..4, 0..10]), vec![0..10]);
+        assert_eq!(merged(Vec::new()), Vec::<Range<usize>>::new());
     }
 }
