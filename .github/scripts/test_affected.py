@@ -109,7 +109,8 @@ class Workflows(unittest.TestCase):
 
     def test_a_pull_request_is_held_against_its_base_and_a_landed_push_against_itself(self):
         landed = {"ci": "needs.bases.outputs.preflight || needs.bases.outputs.landed",
-                  "php": "steps.preflight.outputs.base || steps.landed.outputs.commit",
+                  "php": "steps.preflight.outputs.base || steps.landed.outputs.commit || "
+                         "github.ref != 'refs/heads/main' && inputs.suites && github.sha || ''",
                   "python": "steps.preflight.outputs.base || steps.landed.outputs.commit", "codeql": None}
         for workflow, commit in landed.items():
             base = "github.event.pull_request.base.sha" + (f" || {commit}" if commit else "")
@@ -117,6 +118,17 @@ class Workflows(unittest.TestCase):
                 self.assertIn(f"          BASE: ${{{{ {base} }}}}\n"
                               '        run: .github/scripts/affected.py run ${BASE:+"$BASE"}\n',
                               jobs(workflow)["reach"])
+
+    def test_a_run_by_hand_asks_the_suites_it_names_and_on_main_every_one(self):
+        text = (ROOT / ".github/workflows/php.yml").read_text()
+        given = re.search(r"(?ms)^  workflow_dispatch:\n    inputs:\n      suites:\n(.*?)^\S", text).group(1)
+        self.assertEqual(set(re.findall(r"php(?:-\w+)?", given)), affected.WORKFLOWS["php"])
+        self.assertIn('        type: string\n        default: ""\n', given)
+        # Main's runs are read as an answer for every suite, so none there
+        # may ask a part.
+        self.assertIn("          AGAIN: ${{ steps.landed.outputs.again || "
+                      "github.ref != 'refs/heads/main' && inputs.suites || '' }}\n", jobs("php")["reach"])
+        self.assertEqual(text.count("inputs.suites"), 2)
 
     def test_the_kit_s_tiers_of_the_workspace_are_named_by_a_suite_each(self):
         body = jobs("ci")["rust"]
