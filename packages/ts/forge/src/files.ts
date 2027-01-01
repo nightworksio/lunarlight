@@ -653,9 +653,7 @@ export class Ladder {
     #settled(response: HttpResponse): Committed {
         const { kind, status, answered } = this.#unsaid;
         const unsaid =
-            kind === 'declined'
-                ? new ForgeError('conflict', { status, answered })
-                : this.#unsaid;
+            kind === 'declined' ? new ForgeError('conflict', { status, answered }) : this.#unsaid;
         return new Committed(moveSettled(this.#from, this.#commit, unsaid, response));
     }
 

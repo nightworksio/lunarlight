@@ -256,7 +256,10 @@ describe('a token refused', () => {
         const api = Api.github();
         const clock = new At();
         for (const [statuses, bodies] of [
-            [[401, 201], ['a body', 'a body']],
+            [
+                [401, 201],
+                ['a body', 'a body'],
+            ],
             [[403], ['a body']],
             [[407], ['a body']],
             [[500], ['a body']],

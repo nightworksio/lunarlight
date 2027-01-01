@@ -225,7 +225,7 @@ const made = await repository.openIssue(new NewIssue('It broke').body('Here is h
   `revokeInstallationToken` revokes the token the API carries. A signer that
   throws makes a `ForgeError` of `unsigned`, with what it threw as `crypto`.
 - `api.minting(app, key, installed).narrowed(narrowing).through(send, sign,
-  clock)` is the same as a `Tokens` for `api.renewing`, which asks it for a
+clock)` is the same as a `Tokens` for `api.renewing`, which asks it for a
   token shortly before the one it holds ends. The key, the JWT and each
   token are shown by nothing and go to the API's own host alone.
 - A refusal is a `ForgeError` with the `kind` it has in every language: a
